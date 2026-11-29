@@ -58,6 +58,9 @@ CASES = [
     ("comment thread is GitHub", POST, "See the PR comment thread.", None),
     ("email thread", POST, "Per the email thread, yes.", None),
     ("the thread alone", POST, "I read the thread.", None),
+    ("main thread is technical", POST, "The bug is on the main thread.", None),
+    ("UI thread is technical", POST, "Run it on the UI thread.", None),
+    ("earlier word exempts", POST, "See the email reply-all thread.", None),
     ("about this thread", POST, "The note about this thread is done.", None),
     ("too far from the", POST, "Read the docs and then check this thread.", None),
 ]

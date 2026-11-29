@@ -211,7 +211,7 @@ Learned on [gha#2220](https://github.com/Morrison-Lab/gha/pull/2220) (2026-11-28
   Any value works, for example `-H "x-opencode-session: <pr>-review"`.
   With the header, `glm-5`, `glm-5.1`, `kimi-k2.5` and `qwen3.6-plus` returned "isn't included in OpenCode Go", and `deepseek-v4-pro` returned the real quota answer, `GoUsageLimitError`.
   Try a model that Go includes before calling the route exhausted.
-- `hooks/no-waiver-without-live-probe` refuses a coordinator message calling a reviewer waived or exhausted unless agy was probed live in that turn.
+- `hooks/no-waiver-without-live-probe.py` refuses a coordinator message calling a reviewer waived or exhausted unless agy was probed live in that turn.
   agy is absent in a cloud container.
   **Do:** keep the waiver on the PR, and write "the review route is recorded on the PR" to the coordinator.
   **Don't:** repeat the waiver wording in a hearthbot message without an agy probe through Remote Control.

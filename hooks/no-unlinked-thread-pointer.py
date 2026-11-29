@@ -26,7 +26,8 @@ What counts:
     "thread"). On 2026-11-28 a post said "dds#60 thread" with no link, and
     Ezra answered "always link when you mention threads". "The review
     thread", "the comment thread" and similar GitHub or email threads are
-    not project threads, so a word from NOT_PROJECT before "thread" passes.
+    not project threads, nor are programming threads ("the main thread"),
+    so a name holding any word from NOT_PROJECT passes.
   - Fenced code and inline code spans are removed first.
 Fails open on any parse trouble.
 """
@@ -44,7 +45,11 @@ POINTER = re.compile(
 NAMED = re.compile(
     r"(?<![\w#])(?:[\w.-]+#\d+|the(?: [\w#.'-]+){1,4}) threads?\b", re.I)
 NOT_PROJECT = {"review", "comment", "comments", "conversation", "discussion",
-               "email", "mail", "slack", "reply", "issue", "pr", "this"}
+               "email", "mail", "slack", "reply", "issue", "pr", "this", "chat",
+               # Programming threads, as no-unlinked-session-mention.py exempts.
+               "main", "ui", "gui", "worker", "background", "render", "io",
+               "event", "ci", "pool", "os", "daemon", "child", "parent", "r",
+               "python", "julia"}
 THREAD_LINK = re.compile(r"\(#cmsg_\w+\)|[?&]thread=cmsg_\w+")
 UNIT_BREAK = re.compile(r"\n[ \t]*\n|\n(?=(?:[-*+]|\d+[.)])[ \t])")
 
@@ -70,7 +75,8 @@ def unlinked_pointer(text: str):
             return m.group(0)
         for m in NAMED.finditer(unit):
             words = m.group(0).split()
-            if len(words) >= 2 and words[-2].lower() not in NOT_PROJECT:
+            middle = {w.lower() for w in words[1:-1]}
+            if len(words) >= 2 and not NOT_PROJECT & middle:
                 return m.group(0)
     return None
 

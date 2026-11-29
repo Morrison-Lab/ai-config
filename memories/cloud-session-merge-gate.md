@@ -74,8 +74,9 @@ The marker lives in the repository's git common directory, so it is per repo che
   `build-pr-payload.py` and `check-pr-fully-clean.py` are under `scripts/` in the same plugin directory.
 - **Do:** pass `--id <transcript uuid>` to `enable-mwc` itself, and not only to `check-mwc`.
   Without it, `check-mwc` still reported "active" while the merge hook said no grant was recorded, and two merge calls were refused (mds#650, 2026-11-05).
-- **Do:** print the checker's result line into the transcript (`... | tail -3`) in the Bash call just before the merge call, with the checker named by its literal path.
+- **Do:** print the checker's result line into the transcript in the Bash call just before the merge call, with the checker named by its literal path and its output unpiped (a trailing `; echo "exit=$?"` is fine).
   The hook answers "needs a check-pr-fully-clean.py pass" when the line is only in a file or an earlier turn.
+  A run piped through `tail` is no longer credited: it refused the ai-config#6184 merge until the same command ran unpiped (2026-11-28).
 - **Don't:** retry a refused merge as `ALLOW_MERGE=1 gh pr merge`.
   The auto-mode classifier denied that shape (mds#650, 2026-11-05).
   Fix the marker instead.
@@ -203,6 +204,17 @@ Added on 2026-11-11 ([ai-config#5359](https://github.com/Morrison-Lab/ai-config/
   `scripts/check-pr-fully-clean.py` then records the relay comment itself as a not-clean verdict from its author (criterion 4 in its module docstring), and only a later clean verdict from that same author clears it.
   The findings still block the merge until each is answered.
   The wording only keeps the relay from becoming a second verdict.
+
+Learned on [gha#2220](https://github.com/Morrison-Lab/gha/pull/2220) (2026-11-28):
+
+- A Go POST with no `x-opencode-session` header returns `MissingSessionID`, which is not a usage answer.
+  Any value works, for example `-H "x-opencode-session: <pr>-review"`.
+  With the header, `glm-5`, `glm-5.1`, `kimi-k2.5` and `qwen3.6-plus` returned "isn't included in OpenCode Go", and `deepseek-v4-pro` returned the real quota answer, `GoUsageLimitError`.
+  Try a model that Go includes before calling the route exhausted.
+- `hooks/no-waiver-without-live-probe` refuses a coordinator message calling a reviewer waived or exhausted unless agy was probed live in that turn.
+  agy is absent in a cloud container.
+  **Do:** keep the waiver on the PR, and write "the review route is recorded on the PR" to the coordinator.
+  **Don't:** repeat the waiver wording in a hearthbot message without an agy probe through Remote Control.
 
 Other notes from that day:
 

@@ -3889,8 +3889,9 @@ def search_includers(target: str, subfiles: list, deadline: float):
     """(paths in `target`, [(repo, path, ref), ...] in its owner's other
     repos) of the Markdown and Quarto files that GitHub code search finds
     may include one of `subfiles`. In `target`, a file holding the word
-    "include" and the name of a subfile's directory, or one inside that
-    directory (an include by bare file name from a sibling). Elsewhere, a
+    "include" or "child" and the name of a subfile's directory, or one
+    inside that directory holding either word (an include by bare file name
+    from a sibling). Elsewhere, a
     file holding the directory's whole path, which an include of the
     subfile from another repo writes (mcs includes mds subfiles through a
     submodule). None when a search fails, is incomplete, or runs past
@@ -3904,8 +3905,15 @@ def search_includers(target: str, subfiles: list, deadline: float):
         if len(parts) < 2:
             return None
         dirs.add(("/".join(parts[:-1]), parts[-2]))
-    queries = sorted({f'"{name}" include repo:{target}' for _, name in dirs}
-                     | {f"include repo:{target} path:{full}" for full, _ in dirs}
+    # A knitr child chunk loads a file with no word "include" in it, but
+    # always with the word "child" (`#| child:`, `child=`, `knit_child`), so
+    # each query runs with both words (round 4 of #6206). GitHub's code
+    # search takes no OR, so searching each file name would cost one query
+    # per piece, past the rate limit for a split like mds#895's.
+    queries = sorted({f'"{name}" {word} repo:{target}' for _, name in dirs
+                      for word in ("include", "child")}
+                     | {f"{word} repo:{target} path:{full}" for full, _ in dirs
+                        for word in ("include", "child")}
                      | {f'"{full}" org:{owner}' for full, _ in dirs})
     found, foreign = set(), set()
     for q in queries:

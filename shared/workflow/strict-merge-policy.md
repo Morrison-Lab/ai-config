@@ -136,7 +136,7 @@ The lines after that include must then read, line for line, as the tail of `S` w
 The resulting lines are compared rather than the added ones, since git may report the added block shifted past an identical line.
 Each piece is written as that include's sibling (the same path with only the file name changed), so it loads the file beside the one the include loads, whichever page renders it.
 Every file that includes `S` must load the pieces so, or the pages it serves lose them.
-The guard finds those files with GitHub code search, in the repo (any file naming `S`'s directory and the word "include", and any file in that directory holding the word "include") and across the owner's other repos (any file naming `S`'s directory path, as mcs's includes of mds subfiles through its submodule do).
+The guard finds those files with GitHub code search, in the repo (any file naming `S`'s directory and the word "include" or "child", and any file in that directory holding either word, since a knitr child chunk need not say "include") and across the owner's other repos (any file naming `S`'s directory path, as mcs's includes of mds subfiles through its submodule do).
 It reads each Markdown, Quarto, R Markdown or notebook file found.
 It denies when the search fails or is incomplete, when it finds a file it cannot read, when a file of another repo includes a file named as `S` is, whatever its path, and when any line naming `S`'s file name is not an include shortcode standing alone on its line (a knitr `child` option, an inline include, a notebook cell, or prose), quoted path or not.
 Each piece is a subfile, its name starting with `_`, so the split adds no page Quarto would render.
@@ -144,6 +144,7 @@ A self-link directory, such as mds's `mds/` (a symlink to the repo root), counts
 Pieces loaded out of order, after another file, twice, or beside any other added line are content, and so is an include that stands where deleted lines were, since no check here proves which page renders it.
 
 Its limit is the index: code search reads the default branch, and its index can lag a recent push, so a file that began including `S` after the last index goes unseen.
+A child path computed when the page renders (`child: !expr paste0(...)`) names no file a text check can read, so it goes unseen too.
 The search gets three seconds beyond the guard's eight-second fetch budget, which keeps every budget 2 s inside the hook's 20 s timeout.
 
 A multi-line comment counts as moved only when the whole block, opener to closer, moves line for line.

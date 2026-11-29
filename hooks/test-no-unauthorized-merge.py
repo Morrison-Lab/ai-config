@@ -3827,7 +3827,8 @@ def _with_pages(pages, fn):
     asked, saved = [], _guard._code_search_page
     def stub(q, page, deadline):
         asked.append((q, page))
-        bodies = pages.get(q, [])
+        # A query the case does not list finds nothing.
+        bodies = pages.get(q, [_page([])])
         return bodies[page - 1] if page <= len(bodies) else None
     _guard._code_search_page = stub
     try:
@@ -3860,7 +3861,8 @@ for _label, _pages, _want in [
 _T = "morrison-lab/mds"
 _SUBS = ["_subfiles/la/_exm-a.qmd"]
 _QS = ['"la" include repo:morrison-lab/mds', "include repo:morrison-lab/mds path:_subfiles/la",
-       '"_subfiles/la" org:morrison-lab']
+       '"_subfiles/la" org:morrison-lab', '"la" child repo:morrison-lab/mds',
+       "child repo:morrison-lab/mds path:_subfiles/la"]
 _got, _asked = _with_pages({_QS[0]: [_page([_item("Morrison-Lab/mds", "_sec.qmd"),
                                             _item("Morrison-Lab/mds", "x.R")])],
                             _QS[1]: [_page([])],

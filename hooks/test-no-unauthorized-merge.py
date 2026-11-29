@@ -2085,6 +2085,16 @@ for _desc, _line in (("a `</div>` in inline code", "Close the panel with `</div>
                [_Q], {(_L, 15, "diff"): _hunks(_Q, [(6, 6, [_KT], [_MP]), (9, 9, [_MP], [_KT])]),
                       _PROSE_FILE: "\n".join(["---", "title: x", "---", "## Kernels {#sec-k}", _line,
                                               _MP, "## Margins {#sec-m}", _line, _KT, ""])})
+# The fifteenth review: a `# comment` in an indented code block or a raw
+# `<pre>` block is not a heading either.
+for _desc, _blk in (("an indented code block", ["Run this:", "", "    # fit the model", "    x <- 1", ""]),
+                    ("a raw pre block", ["<pre>", "# fit the model", "x <- 1", "</pre>"])):
+    _a = 5 + len(_blk)
+    _b = _a + 2 + len(_blk)
+    _move_case(f"a swap below {_desc} under labelled headings is not infra", "BLOCK", [_Q],
+               {(_L, 15, "diff"): _hunks(_Q, [(_a, _a, [_KT], [_MP]), (_b, _b, [_MP], [_KT])]),
+                _PROSE_FILE: "\n".join(["---", "title: x", "---", "## Kernels {#sec-k}", *_blk, _MP,
+                                        "## Margins {#sec-m}", *_blk, _KT, ""])})
 _move_case("a move out from under an unchanged label is a pure move", "allow", _AB,
            {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(2, 1, [_MOVED[0]], [])])
             + _add_b(_MOVED[:1]),

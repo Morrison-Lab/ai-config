@@ -2706,10 +2706,11 @@ def _text_of(path: str, status: str, head_text) -> list | None:
 def _code_mask(lines: list) -> list:
     """mask[j]: line j is inside the YAML front matter, an HTML comment or a
     code fence (its closer included), where a `# comment` or a `:::` is not
-    a heading or a div delimiter. Hiding divs are left out: their own
-    delimiters still nest."""
+    a heading or a div delimiter. Raw `<pre>`, `<script>`, `<style>` and
+    `<textarea>` blocks count too (round-15 review). Hiding divs are left
+    out: their own delimiters still nest."""
     fm = front_matter_len(lines)
-    comment, fence, out = False, None, []
+    comment, fence, raw, out = False, None, None, []
     for n, line in enumerate(lines):
         if n < fm:
             out.append(True)
@@ -2723,10 +2724,19 @@ def _code_mask(lines: list) -> list:
             out.append(True)
             if s.startswith(fence) and not s[len(fence):].strip("`~").strip():
                 fence = None
+        elif raw is not None:
+            out.append(True)
+            if re.search(rf"</{raw}\s*>", s, re.IGNORECASE):
+                raw = None
         else:
             out.append(False)
+            tag = re.match(r"<(pre|script|style|textarea)\b", s, re.IGNORECASE)
             if "<!--" in rest:
                 comment = "-->" not in rest[rest.rfind("<!--"):]
+            elif tag:
+                name = tag.group(1).lower()
+                if not re.search(rf"</{name}\s*>", s, re.IGNORECASE):
+                    raw = name
             else:
                 m = re.match(r"(`{3,}|~{3,})", s)
                 if m:
@@ -2832,7 +2842,9 @@ def _label_span(lines: list, i: int, opened: list) -> tuple:
             # A closer with no opener in the section never ends it: a span
             # may only run long, never stop short and leave lines unowned.
             nest = max(nest, 0)
-            m = re.match(r"(#+)\s", t)
+            # An ATX heading has at most three leading spaces; four or more
+            # make an indented code line (round-15 review).
+            m = None if opened[j] else re.match(r" {0,3}(#+)\s", lines[j])
             if not nest and m and len(m.group(1)) <= len(heading.group(1)):
                 return i, j - 1
         return i, len(lines) - 1

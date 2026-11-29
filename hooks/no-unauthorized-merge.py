@@ -2703,12 +2703,45 @@ def _text_of(path: str, status: str, head_text) -> list | None:
     return None if head is None else head.split("\n")
 
 
-def _label_body(lines: list, i: int) -> tuple:
+def _code_mask(lines: list) -> list:
+    """mask[j]: line j is inside the YAML front matter, an HTML comment or a
+    code fence (its closer included), where a `# comment` or a `:::` is not
+    a heading or a div delimiter. Hiding divs are left out: their own
+    delimiters still nest."""
+    fm = front_matter_len(lines)
+    comment, fence, out = False, None, []
+    for n, line in enumerate(lines):
+        if n < fm:
+            out.append(True)
+            continue
+        s = line.strip()
+        rest = strip_comments(line)
+        if comment:
+            out.append(True)
+            comment = "-->" not in rest
+        elif fence is not None:
+            out.append(True)
+            if s.startswith(fence) and not s[len(fence):].strip("`~").strip():
+                fence = None
+        else:
+            out.append(False)
+            if "<!--" in rest:
+                comment = "-->" not in rest[rest.rfind("<!--"):]
+            else:
+                m = re.match(r"(`{3,}|~{3,})", s)
+                if m:
+                    fence = m.group(1)
+    return out
+
+
+def _label_body(lines: list, i: int, opened: list) -> tuple:
     """What the label on line `i` cites, as visible lines with crossref ids
     read by type: a div's lines to its closer, a heading's lines to the next
     heading of its level or above, or else the labelled line and the next
     visible one. An unchanged line, such as a div title, can sit between a
-    label and the body it names, so the whole body is compared."""
+    label and the body it names, so the whole body is compared. `opened` is
+    _code_mask(lines): a `# comment` or `:::` inside a code fence, comment
+    or front matter ends nothing (round-12 review of ai-config#6196)."""
     s = lines[i].strip()
     heading = re.match(r"(#+)\s", s)
     depth = 1 if re.match(r":{3,}\s*\S", s) else 0
@@ -2717,7 +2750,7 @@ def _label_body(lines: list, i: int) -> tuple:
     out = [_xref_key(visible_text(lines[i]).strip())]
     # No cap: a truncated body would hide a swap below the cut.
     for j in range(i + 1, len(lines)):
-        t = lines[j].strip()
+        t = "" if opened[j] else lines[j].strip()
         if depth:
             if re.fullmatch(r":{3,}", t):
                 depth -= 1
@@ -2770,7 +2803,7 @@ def _label_block(lines: list, i: int) -> tuple:
     return tuple(k for n, k in enumerate(out) if k or n == 0)
 
 
-def _label_span(lines: list, i: int) -> tuple:
+def _label_span(lines: list, i: int, opened: list) -> tuple:
     """The line range (lo, hi), inclusive, that the label on line `i` cites,
     by the same rules as _label_body: a div to its closer, a heading to the
     line before the next heading of its level or above, or else the
@@ -2780,7 +2813,7 @@ def _label_span(lines: list, i: int) -> tuple:
     depth = 1 if re.match(r":{3,}\s*\S", s) else 0
     if depth or heading:
         for j in range(i + 1, len(lines)):
-            t = lines[j].strip()
+            t = "" if opened[j] else lines[j].strip()
             if depth:
                 if re.fullmatch(r":{3,}", t):
                     depth -= 1
@@ -2928,12 +2961,13 @@ def revealed_text(*diffs) -> bool:
                 ((base, "base_vis", "base_hid", gone), (head, "head_vis", None, came))):
             state = _open_after(lines)
             spans = []
+            mask = _code_mask(lines)
             for i, line in enumerate(lines):
                 for label in re.findall(r"\{#([\w:.-]+)", line):
                     if i in changed:
-                        after[side].setdefault(label, set()).add(_label_body(lines, i))
+                        after[side].setdefault(label, set()).add(_label_body(lines, i, mask))
                     present[side].add(label)
-                    spans.append((label, *_label_span(lines, i)))
+                    spans.append((label, *_label_span(lines, i, mask)))
             if Path(path).name.startswith("_"):
                 # An included subfile holds what its parent's label cites.
                 present[side].add(("file", path))

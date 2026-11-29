@@ -2057,6 +2057,14 @@ _move_case("a rotation whose statement is repeated under a summary is not infra"
                                     ":::", "", "::: {#thm-not-unique}", "Intro B.", _UNIQ, ":::", "",
                                     "::: {#thm-exists}", "Intro C.", _NONU, ":::", "",
                                     "## Summary {#sec-sum}", _UNIQ, ""])})
+# The twelfth review: a `# comment` in a code chunk is not a heading, so it
+# does not end a labelled section and leave the lines below it unowned.
+_KT = "The kernel trick maps inputs to a feature space."
+_move_case("a swap below code-chunk comments under labelled headings is not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(9, 9, [_KT], [_MP]), (15, 15, [_MP], [_KT])]),
+            _PROSE_FILE: "\n".join(["---", "title: x", "---", "## Kernels {#sec-k}", "```{r}",
+                                    "# fit the model", "x <- 1", "```", _MP, "## Margins {#sec-m}",
+                                    "```{r}", "# fit the model", "y <- 2", "```", _KT, ""])})
 _move_case("a move out from under an unchanged label is a pure move", "allow", _AB,
            {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(2, 1, [_MOVED[0]], [])])
             + _add_b(_MOVED[:1]),

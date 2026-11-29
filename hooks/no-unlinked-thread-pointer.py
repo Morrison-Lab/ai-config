@@ -21,6 +21,12 @@ What counts:
     warn-pr-without-thread-link.py. A pointer in a unit with no thread link of
     its own blocks, so a list of three "each in its thread" items with one link
     at the bottom still blocks for the other two.
+  - A named thread is a pointer too: "dds#60 thread" (a repo#N before
+    "thread") or "the GLM thread" (up to four words between "the" and
+    "thread"). On 2026-11-28 a post said "dds#60 thread" with no link, and
+    Ezra answered "always link when you mention threads". "The review
+    thread", "the comment thread" and similar GitHub or email threads are
+    not project threads, so a word from NOT_PROJECT before "thread" passes.
   - Fenced code and inline code spans are removed first.
 Fails open on any parse trouble.
 """
@@ -28,13 +34,17 @@ import json
 import re
 import sys
 
-REPLY_TOOL = re.compile(r"(^|__)(reply|post_message|update_message)$")
+REPLY_TOOL = re.compile(r"(^|__)(reply|post_message|update_message|edit_message)$")
 FENCE = re.compile(
     r"^ {0,3}(```+|~~~+).*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)", re.M | re.S)
 INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", re.S)
 POINTER = re.compile(
     r"\bin (?:its|that|their|each|every|the (?:relevant|respective|matching|right|"
     r"owning|same))(?: \w+)? threads?\b", re.I)
+NAMED = re.compile(
+    r"(?<![\w#])(?:[\w.-]+#\d+|the(?: [\w#.'-]+){1,4}) threads?\b", re.I)
+NOT_PROJECT = {"review", "comment", "comments", "conversation", "discussion",
+               "email", "mail", "slack", "reply", "issue", "pr", "this"}
 THREAD_LINK = re.compile(r"\(#cmsg_\w+\)|[?&]thread=cmsg_\w+")
 UNIT_BREAK = re.compile(r"\n[ \t]*\n|\n(?=(?:[-*+]|\d+[.)])[ \t])")
 
@@ -58,6 +68,10 @@ def unlinked_pointer(text: str):
         m = POINTER.search(unit)
         if m:
             return m.group(0)
+        for m in NAMED.finditer(unit):
+            words = m.group(0).split()
+            if len(words) >= 2 and words[-2].lower() not in NOT_PROJECT:
+                return m.group(0)
     return None
 
 

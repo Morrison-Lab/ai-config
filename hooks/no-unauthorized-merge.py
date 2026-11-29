@@ -2195,8 +2195,10 @@ _INLINE_LINK = re.compile(
     r"(?<!!)\[([^\[\]]*)\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*(?:\s+\"[^\"]*\")?\)")
 # A one-line HTML comment, which no page renders. One holding a shortcode
 # (`<!-- {{< include ... >}} -->`) is not stripped: Quarto expands a shortcode
-# even inside a comment, so its text can reach the page.
-_HTML_COMMENT = re.compile(r"<!--(?:(?!\{\{).)*?-->")
+# even inside a comment, so its text can reach the page. A diff line holds no
+# newline, so re.S changes nothing here; it keeps the pattern correct if a
+# caller ever passes joined lines.
+_HTML_COMMENT = re.compile(r"<!--(?:(?!\{\{).)*?-->", re.S)
 _DIFF_HEADER = re.compile(r"diff --git a/(\S+) b/(\S+)$")
 
 

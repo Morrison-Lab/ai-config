@@ -3468,17 +3468,15 @@ def _pieces_after_include(f, head, plus, s, tails, page_lines, new,
     anchor = _include_ref(head[k])
     base = anchor[:anchor.rfind("/") + 1]
     home = s[:s.rfind("/") + 1]
-    pieces, gaps = [], [[]]
+    pieces = []
     for _, line in plus:
         if _is_separator(line):
-            gaps[-1].append(visible_text(line))
             continue
         ref = _include_ref(line) or ""
         name = ref[len(base):] if ref.startswith(base) else ""
         if not name or "/" in name or home + name not in new:
             return None
         pieces.append(home + name)
-        gaps.append([])
     # The tail of `s` is the pieces' lines, whole and in this order, with
     # only blank lines and slide breaks between and around them.
     tail = [visible_text(t) for t in tails[s]]
@@ -3497,14 +3495,28 @@ def _pieces_after_include(f, head, plus, s, tails, page_lines, new,
     if not pieces or not all(_is_separator(t) for t in rest):
         return None
     tail_gaps.append(rest)
-    # The breaks between two pieces stand in the same order as in `s`, so
-    # every slide holds what it held. Only the breaks before the first piece
-    # and after the last may trade places, since git may slide the added
-    # block past the break that stood after the include of `s` (round-1
-    # review of #6206: a slide break moved between pieces passed).
-    if gaps[1:-1] != tail_gaps[1:-1]:
-        return None
-    if Counter(gaps[0] + gaps[-1]) != Counter(tail_gaps[0] + tail_gaps[-1]):
+    # What the page holds after the include of `s` must be what it held
+    # there before with the tail of `s` put back in front, line for line:
+    # the pieces in order and every blank line and slide break where it
+    # stood, so every slide holds what it held. Git may report the added
+    # block shifted past an identical line, which changes no file, so the
+    # resulting lines are compared, not the added ones (rounds 1 and 2 of
+    # #6206: a slide break moved between or around the pieces passed).
+    added_at = {n - 1 for n, _ in plus}
+    order = iter(pieces)
+    actual, before, j = [], [], k + 1
+    while j < len(head) and (j in added_at or _is_separator(head[j])):
+        if j in added_at and not _is_separator(head[j]):
+            actual.append(("piece", next(order)))
+        else:
+            actual.append(visible_text(head[j]))
+            if j not in added_at:
+                before.append(visible_text(head[j]))
+        j += 1
+    expected = list(tail_gaps[0])
+    for p, gap in zip(pieces, tail_gaps[1:]):
+        expected += [("piece", p)] + gap
+    if actual != expected + before:
         return None
     between = Counter(t for gap in tail_gaps for t in gap)
     return [line for _, line in plus], between, k
@@ -3850,8 +3862,11 @@ def _code_search_page(q: str, page: int, deadline: float):
 
 def _code_search(q: str, deadline: float) -> list | None:
     """Every item of a GitHub code search, or None when a page fails, is
-    incomplete, or the results run past SEARCH_PAGES_MAX pages."""
-    items = []
+    incomplete, or the results run past SEARCH_PAGES_MAX pages. Results can
+    shift between pages, so one item can come back twice while another is
+    skipped: items are counted once each by repository and path, and that
+    count must reach the reported total (round 2 of #6206)."""
+    items = {}
     for page in range(1, SEARCH_PAGES_MAX + 1):
         data = _code_search_page(q, page, deadline)
         if data is None or data.get("incomplete_results"):
@@ -3859,9 +3874,13 @@ def _code_search(q: str, deadline: float) -> list | None:
         got, total = data.get("items"), data.get("total_count")
         if not isinstance(got, list) or not isinstance(total, int):
             return None
-        items.extend(got)
+        for item in got:
+            if not isinstance(item, dict):
+                return None
+            repo = (item.get("repository") or {}).get("full_name")
+            items.setdefault((repo, item.get("path")), item)
         if len(items) >= total or not got:
-            return items if len(items) == total else None
+            return list(items.values()) if len(items) == total else None
     return None
 
 

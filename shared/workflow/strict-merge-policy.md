@@ -131,8 +131,9 @@ Each passes only in a shape that gives a reader no new words:
 A subfile split is a page split at subfile level, and its include lines are its scaffolding (Ezra, 2026-11-28: "pure moves count as infra, even between repos";
 [ai-config#6202](https://github.com/Morrison-Lab/ai-config/issues/6202), shaped on [mds#895](https://github.com/Morrison-Lab/mds/pull/895)).
 The PR cuts later blocks off the end of an existing subfile `S` into new subfiles `P` beside it (`_name.qmd`) and changes nothing else in `S`.
-An added `{{< include P >}}` line passes when a page loads the pieces right after its unchanged include of `S`, in the order they stood in `S`, each whole, with the same blank lines and slide breaks between each two pieces, in the same order, that `S` had.
-Only the breaks before the first piece and after the last may trade places, since git may slide the added block past the break that stood after the include of `S`.
+An added `{{< include P >}}` line passes when a page loads the pieces right after its unchanged include of `S`, in the order they stood in `S`, each whole.
+The lines after that include must then read, line for line, as the tail of `S` with each piece in place of its lines, followed by what stood after the include before: every blank line and slide break where it stood, so every slide holds what it held.
+The resulting lines are compared rather than the added ones, since git may report the added block shifted past an identical line.
 Each piece is written as that include's sibling (the same path with only the file name changed), so it loads the file beside the one the include loads, whichever page renders it.
 Every file that includes `S` must load the pieces so, or the pages it serves lose them.
 The guard finds those files with GitHub code search, in the repo (any file naming `S`'s directory and the word "include", and every file in that directory) and across the owner's other repos (any file naming `S`'s directory path, as mcs's includes of mds subfiles through its submodule do).

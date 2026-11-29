@@ -1800,6 +1800,11 @@ _subfile_case("a subfile split that moves a slide break between its pieces is no
 _subfile_case("a subfile split that adds a slide break between its pieces is not infra", "BLOCK",
               added=["", "{{< slidebreak >}}", "", _inc(_SUB_EXM), "", "{{< slidebreak >}}", "",
                      _inc(_SUB_REM)])
+# The second adversarial round of #6206 at 1242d2f.
+_subfile_case("a subfile split that moves a slide break after its last piece is not infra",
+              "BLOCK", added=["", _inc(_SUB_EXM), "", _inc(_SUB_REM), "", "{{< slidebreak >}}"])
+_subfile_case("a subfile split that drops the blank line before its slide break is not infra",
+              "BLOCK", added=["{{< slidebreak >}}", "", _inc(_SUB_EXM), "", _inc(_SUB_REM), ""])
 # No in-place shape passes: an include's path is read from whichever page
 # renders the file, so the guard cannot tell which file it loads.
 _INPL = "_subfiles/_sec_lb.qmd"
@@ -3792,6 +3797,94 @@ for _desc, _input in [
 _ok = 3 in _shapes
 check(_ok)
 print(f"  {'ok' if _ok else 'WRONG':<6} check_mcp_merge's annotation covers the 3-tuple mwr note")
+
+# The includer search of the subfile-split route, with code search stubbed
+# (round 2 of ai-config#6206).
+_SHA40 = "e" * 40
+
+
+def _item(repo, path, sha=_SHA40):
+    return {"path": path, "repository": {"full_name": repo},
+            "url": f"https://api.github.com/repositories/1/contents/{path}?ref={sha}"}
+
+
+def _with_pages(pages, fn):
+    """Run fn with _code_search_page answering from `pages`, a dict of
+    query to a list of page bodies; returns (fn's result, queries asked)."""
+    asked, saved = [], _guard._code_search_page
+    def stub(q, page, deadline):
+        asked.append((q, page))
+        bodies = pages.get(q, [])
+        return bodies[page - 1] if page <= len(bodies) else None
+    _guard._code_search_page = stub
+    try:
+        return fn(), asked
+    finally:
+        _guard._code_search_page = saved
+
+
+def _page(items, total=None, incomplete=False):
+    return {"items": items, "total_count": len(items) if total is None else total,
+            "incomplete_results": incomplete}
+
+
+_Q = "q"
+_a, _b, _c = _item("o/r", "a.qmd"), _item("o/r", "b.qmd"), _item("o/r", "c.qmd")
+for _label, _pages, _want in [
+    ("returns every item of a one-page search", [_page([_a, _b])], 2),
+    ("pages until it holds the total", [_page([_a], 2), _page([_b], 2)], 2),
+    ("fails when a page repeats an item and skips another", [_page([_a, _b], 3), _page([_b], 3),
+                                                             _page([], 3)], None),
+    ("fails on an incomplete page", [_page([_a], incomplete=True)], None),
+    ("fails when a page cannot be read", [_page([_a], 2)], None),
+    ("fails past its page cap", [_page([_item("o/r", f"{i}.qmd")], 99) for i in range(9)], None),
+    ("fails when an item is not an object", [_page(["a.qmd"])], None),
+]:
+    _got, _ = _with_pages({_Q: _pages}, lambda: _guard._code_search(_Q, time.monotonic() + 5))
+    _ok = (_got is None) if _want is None else (_got is not None and len(_got) == _want)
+    _check(f"_code_search {_label}", _ok)
+
+_T = "morrison-lab/mds"
+_SUBS = ["_subfiles/la/_exm-a.qmd"]
+_QS = ['"la" include repo:morrison-lab/mds', "include repo:morrison-lab/mds path:_subfiles/la",
+       '"_subfiles/la" org:morrison-lab']
+_got, _asked = _with_pages({_QS[0]: [_page([_item("Morrison-Lab/mds", "_sec.qmd"),
+                                            _item("Morrison-Lab/mds", "x.R")])],
+                            _QS[1]: [_page([])],
+                            _QS[2]: [_page([_item("Morrison-Lab/mcs", "ch/v.qmd"),
+                                            _item("Morrison-Lab/mds", "_sec.qmd")])]},
+                           lambda: _guard.search_includers(_T, _SUBS, time.monotonic() + 5))
+_check("search_includers asks the in-repo, directory and org queries",
+       sorted({q for q, _ in _asked}) == sorted(_QS))
+_check("search_includers splits own-repo files from other repos' and skips non-pages",
+       _got == ({"_sec.qmd"}, [("morrison-lab/mcs", "ch/v.qmd", _SHA40)]))
+_got, _ = _with_pages({_QS[0]: [_page([])], _QS[1]: [_page([])],
+                       _QS[2]: [_page([_item("Morrison-Lab/mcs", "ch/v.qmd", "main")])]},
+                      lambda: _guard.search_includers(_T, _SUBS, time.monotonic() + 5))
+_check("search_includers fails on an other-repo match with no commit ref", _got is None)
+_got, _ = _with_pages({_QS[0]: [_page([])], _QS[1]: [_page([], incomplete=True)],
+                       _QS[2]: [_page([])]},
+                      lambda: _guard.search_includers(_T, _SUBS, time.monotonic() + 5))
+_check("search_includers fails when one query fails", _got is None)
+_check("search_includers fails on a subfile at the repo root",
+       _guard.search_includers(_T, ["_exm-a.qmd"], time.monotonic() + 5) is None)
+for _label, _text, _want in [
+    ("an include through a submodule path", "{{< include ../mds/_subfiles/la/_exm-a.qmd >}}", True),
+    ("a quoted include", '{{< include "mds/_subfiles/la/_exm-a.qmd" >}}', True),
+    ("an inline include naming the file", "See {{< include x/_exm-a.qmd >}}.", True),
+    ("an include of a neighbor", "{{< include ../mds/_subfiles/la/_exm-b.qmd >}}", False),
+    ("an include of a longer name", "{{< include ../mds/_subfiles/la/x_exm-a.qmd >}}", False),
+    ("a prose mention", "The file _subfiles/la/_exm-a.qmd moved.", False),
+]:
+    _check(f"foreign_includes reads {_label} as {_want}",
+           _guard.foreign_includes(_text, _SUBS) is _want)
+for _label, _line, _want in [
+    ("a standalone include", "{{< include _exm-a.qmd >}}", False),
+    ("an inline include naming a split file", "x {{< include _exm-a.qmd >}}", True),
+    ("an inline include naming another file", "x {{< include _exm-b.qmd >}}", False),
+]:
+    _check(f"_may_include reads {_label} as {_want}",
+           bool(_guard._may_include(_line, {"_exm-a.qmd"})) is _want)
 
 total = checks
 print(f"\n{total - wrong}/{total} correct" + ("" if wrong == 0 else f"  ({wrong} WRONG)"))

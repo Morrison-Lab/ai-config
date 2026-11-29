@@ -1711,27 +1711,40 @@ _SUB_REM_DIV = [":::{#rem-a}", "#### Frames", "", "The frame matters more than t
 _SUB_TAIL = ["", "{{< slidebreak >}}", ""] + _SUB_EXM_DIV + [""] + _SUB_REM_DIV
 
 
-def _inc(path):
-    return "{{< include mds/" + path + " >}}"
+def _inc(path, via="lds/"):
+    # Written through the repo's link to its own root, as mds writes `mds/`.
+    return "{{< include " + via + path + " >}}"
 
 
 _SEC_ADDED = ["", "{{< slidebreak >}}", "", _inc(_SUB_EXM), "", _inc(_SUB_REM)]
+_REVIEW = "_subfiles/_review_la.qmd"
+_NO_SEARCH = object()
 
 
-def _subfile_case(desc, want, added=None, exm=None, rem=None, anchor=None, tail=None):
+def _subfile_case(desc, want, added=None, exm=None, rem=None, anchor=None, tail=None,
+                  self_link=".", includers=None, extra=None):
     added = _SEC_ADDED if added is None else added
     exm = _SUB_EXM_DIV if exm is None else exm
     rem = _SUB_REM_DIV if rem is None else rem
     anchor = _inc(_SUB) if anchor is None else anchor
     tail = _SUB_TAIL if tail is None else tail
+    includers = {_SEC} if includers is None else includers
     # A hunk that leaves no lines names the line before it, the old last line.
     diff = _hunks(_SUB, [(len(_SUB_KEEP) + 1, len(_SUB_KEEP), tail, [])])
     diff += _add_b(exm, _SUB_EXM) + _add_b(rem, _SUB_REM)
     diff += _hunks(_SEC, [(2, 2, [], added)])
     texts = {(_L, 15, "diff"): diff,
+             (_L, "lds", TEST_HEAD_SHA): self_link,
              (_L, _SUB, TEST_HEAD_SHA): "\n".join(_SUB_KEEP),
              (_L, _SEC, TEST_HEAD_SHA): "\n".join([anchor] + added + ["", "## Next", ""])}
-    _move_case(desc, want, [_SUB, _SUB_EXM, _SUB_REM, _SEC], texts)
+    texts.update(extra or {})
+    saved = _guard.search_includers
+    _guard.search_includers = lambda target, subfiles, deadline: (
+        None if includers is _NO_SEARCH else set(includers))
+    try:
+        _move_case(desc, want, [_SUB, _SUB_EXM, _SUB_REM, _SEC], texts)
+    finally:
+        _guard.search_includers = saved
 
 
 _subfile_case("a subfile split that includes each piece after the old file is infra", "allow")
@@ -1747,8 +1760,27 @@ _subfile_case("a subfile split that includes a piece twice is not infra", "BLOCK
               added=_SEC_ADDED + ["", _inc(_SUB_REM)])
 _subfile_case("a subfile split whose section adds prose beside the includes is not infra", "BLOCK",
               added=_SEC_ADDED + ["", "The answer to Q2 is C = 10."])
-# The in-place shape: the moved div's lines leave, and an include of its new
-# subfile takes their place in the same run of the diff.
+# The second adversarial round of ai-config#6206.
+_subfile_case("a subfile split whose pieces are written through another directory is not infra",
+              "BLOCK", added=["", "{{< slidebreak >}}", "", _inc(_SUB_EXM, "answers/"), "",
+                              _inc(_SUB_REM, "answers/")])
+_subfile_case("a subfile split through a self-link the repo does not hold is not infra", "BLOCK",
+              self_link=None)
+_subfile_case("a subfile split another page still includes without its pieces is not infra",
+              "BLOCK", includers={_SEC, _REVIEW},
+              extra={(_L, _REVIEW, TEST_HEAD_SHA): "# Review\n\n" + _inc(_SUB) + "\n"})
+_subfile_case("a subfile split whose other includer cannot be read is not infra", "BLOCK",
+              includers={_SEC, _REVIEW}, extra={(_L, _REVIEW, TEST_HEAD_SHA): None})
+_subfile_case("a subfile split whose includer search fails is not infra", "BLOCK",
+              includers=_NO_SEARCH)
+_subfile_case("a subfile split with an include of the old file's name elsewhere is not infra",
+              "BLOCK", includers={_SEC, _REVIEW},
+              extra={(_L, _REVIEW, TEST_HEAD_SHA): "{{< include ../la/_def-a.qmd >}}\n"})
+_subfile_case("a subfile split whose other includers hold unrelated includes is infra", "allow",
+              includers={_SEC, _REVIEW},
+              extra={(_L, _REVIEW, TEST_HEAD_SHA): "{{< include lds/_subfiles/la/_def-b.qmd >}}\n"})
+# No in-place shape passes: an include's path is read from whichever page
+# renders the file, so the guard cannot tell which file it loads.
 _INPL = "_subfiles/_sec_lb.qmd"
 _INPL_NEW = "_subfiles/lb/_exm-b.qmd"
 _INPL_DIV = [":::{#exm-b}", "#### A framed widget", "", "Every framed widget here is a thing.", ":::"]
@@ -1759,8 +1791,10 @@ def _inplace_case(desc, want, hunks):
     _move_case(desc, want, [_INPL, _INPL_NEW], {(_L, 15, "diff"): diff})
 
 
-_inplace_case("a div replaced in place by an include of its new subfile is infra", "allow",
+_inplace_case("a div replaced in place by an include of its new subfile is not infra", "BLOCK",
               [(5, 5, _INPL_DIV, [_inc(_INPL_NEW)])])
+_inplace_case("an in-place include written through another directory is not infra", "BLOCK",
+              [(5, 5, _INPL_DIV, [_inc("lb/_exm-b.qmd", "outtakes/")])])
 _inplace_case("an include of the moved div placed in another run is not infra", "BLOCK",
               [(5, 5, _INPL_DIV, []), (20, 15, [], [_inc(_INPL_NEW)])])
 # The second adversarial round: an allowlist per kind, not a denylist.
@@ -2065,6 +2099,14 @@ _move_case("a statement moved one way between included subfiles is a pure move",
            {(_L, 15, "diff"): _hunks(_HINGE, [(2, 1, [_HL], [])]) + _hunks(_SQUARED, [(2, 2, [], [_HL])]),
             (_L, _HINGE, TEST_HEAD_SHA): "Hinge intro.\n",
             (_L, _SQUARED, TEST_HEAD_SHA): f"Squared intro.\n{_HL}\n"})
+# Two remarks moved whole to another subfile: each loses and regains its own
+# opener, read as `:::{#<rem>}`, which is no trade (mds#895, ai-config#6202).
+_REMS = ["::: {#rem-hinge-a}", _HL, ":::", "", "::: {#rem-hinge-b}", _SL, ":::"]
+_move_case("two remarks moved whole to another subfile are a pure move", "allow",
+           [_HINGE, _SQUARED],
+           {(_L, 15, "diff"): _hunks(_HINGE, [(2, 1, _REMS, [])]) + _hunks(_SQUARED, [(2, 2, [], _REMS)]),
+            (_L, _HINGE, TEST_HEAD_SHA): "Hinge intro.\n",
+            (_L, _SQUARED, TEST_HEAD_SHA): "Squared intro.\n" + "\n".join(_REMS) + "\n"})
 # The ninth review: three containers rotating lines form a cycle with no
 # pair of opposite edges, so a pairwise check missed it.
 _EXI = "A convex loss always has at least one minimizer on a compact set."

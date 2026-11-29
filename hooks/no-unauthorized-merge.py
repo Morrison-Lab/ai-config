@@ -2201,6 +2201,7 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
 # Everything fails closed, on its own budget, which with the path fetch's stays
 # under the 20 s hooks.json timeout (a killed hook does not deny).
 PURE_MOVE_FETCH_BUDGET_S = 8.0
+SPLIT_INCLUDER_EXTRA_S = 5.0
 _COMPANION_RE = re.compile(
     r"\bmov(?:ed|es|e|ing)\s+(?:from|to)\s+(?:https://github\.com/)?"
     r"([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+?)(?:#|/pull/)(\d+)\b",
@@ -2894,25 +2895,37 @@ def _swapped(events: tuple, present: tuple, moved: tuple) -> bool:
     is a reorg and passes (Ezra, 2026-11-29: "pure reorg PRs like 3374 count
     as infra").
 
-    `events[0]` maps each deleted line's key to the containers it was
-    deleted from, and `events[1]` each added line's key to the containers it
-    was added to. A line counts only for its innermost container, the
+    `events[0]` maps each deleted line's key to a count of the containers it
+    was deleted from, and `events[1]` each added line's key to a count of
+    the containers it was added to. A line counts only for its innermost container, the
     smallest span enclosing that line's own position. Counting it for every
     enclosing label let a labelled subsection moved whole between labelled
     chapters read as its parents trading lines (round-10 review), and
     deciding ownership by text rather than position let a copy of the
-    statement in a smaller label elsewhere hide a swap (round 11)."""
-    deleted = {k for k in moved[0] if re.search(r"\w", k)}
-    added = {k for k in moved[1] if re.search(r"\w", k)}
+    statement in a smaller label elsewhere hide a swap (round 11).
+
+    Each event is a count, and a container trades a key only by its net
+    change: one that loses and gains the same key has kept it. Keys are read
+    with ids generalized (`:::{#<rem>}`), so every remark moved to another
+    file loses and regains its own opener, and reading that as each remark
+    trading openers with every other denied any move of two remarks
+    (mds#895, ai-config#6202).
+
+    A slide break is left out: it cites nothing, and a subfile split moves
+    the ones between divs into the pieces while each page that includes
+    them gains its own, which read as every container trading slide breaks
+    with every other (mds#895)."""
+    deleted = {k for k in moved[0] if re.search(r"\w", k) and not _is_separator(k)}
+    added = {k for k in moved[1] if re.search(r"\w", k) and not _is_separator(k)}
     kept = present[0] & present[1]
     succ = {}
-    for k, gainers in events[1].items():
-        if k not in deleted:
-            continue
-        for y in events[0].get(k, ()):
-            for x in gainers:
-                if y != x and y in kept and x in kept and k in added:
-                    succ.setdefault(y, set()).add(x)
+    for k in deleted & added:
+        net = Counter(events[1].get(k, Counter()))
+        net.subtract(events[0].get(k, Counter()))
+        losers = [c for c, n in net.items() if n < 0 and c in kept]
+        gainers = [c for c, n in net.items() if n > 0 and c in kept]
+        for y in losers:
+            succ.setdefault(y, set()).update(gainers)
     return _has_cycle(succ)
 
 
@@ -2999,7 +3012,7 @@ def revealed_text(*diffs) -> bool:
                 key = _xref_key(visible_text(lines[i]).strip())
                 keys[key] += 1
                 if re.search(r"\w", key):
-                    events[side].setdefault(key, set()).update(_owners(spans, i))
+                    events[side].setdefault(key, Counter()).update(_owners(spans, i))
             moved[side].update(keys)
             for i, line in enumerate(lines):
                 key = visible_text(line).strip()
@@ -3351,22 +3364,31 @@ def _prose_view(line: str) -> str:
 _INCLUDE_LINE = re.compile(r"\{\{<\s*include\s+(\S+?)\s*>\}\}")
 
 
-def _split_include(frm: str, line: str, new: set) -> str | None:
-    """The new subfile that `line`, an include shortcode alone on its line in
-    repo file `frm`, loads, or None. The path may be written from `frm`'s
-    directory or the repo root, and either way through a leading self-link
-    directory (mds writes `mds/_subfiles/...` through `mds -> .`)."""
+def _include_ref(line: str) -> str | None:
+    """The path of an include shortcode standing alone on `line`, or None."""
     m = _INCLUDE_LINE.fullmatch(line.strip())
-    if not m:
+    return m.group(1) if m else None
+
+
+def _split_include(frm: str, line: str, wanted: set, self_link: str | None = None) -> str | None:
+    """The one subfile in `wanted` that `line`, an include shortcode alone on
+    its line in repo file `frm`, can load, or None.
+
+    Quarto reads an include's path from the page it renders, which for a
+    subfile the guard cannot know, so the path is tried from `frm`'s
+    directory and from the repo root. A leading directory is dropped only
+    when it is `self_link`, a directory the caller read as a link to the
+    repo root (mds writes `mds/_subfiles/...` through `mds -> .`)."""
+    ref = _include_ref(line)
+    if ref is None:
         return None
-    ref = m.group(1)
     refs = [ref]
-    if "/" in ref:
-        refs.append(ref.split("/", 1)[1])
+    if self_link and ref.startswith(self_link + "/"):
+        refs.append(ref[len(self_link) + 1:])
     hits = set()
     for r in refs:
         for cand in (_repo_join(frm, r), _repo_join("x", r)):
-            if cand in new and os.path.basename(cand).startswith("_"):
+            if cand in wanted and os.path.basename(cand).startswith("_"):
                 hits.add(cand)
     return hits.pop() if len(hits) == 1 else None
 
@@ -3405,25 +3427,39 @@ def _tail_deletion(text: str, path: str) -> list | None:
 _SEPARATOR = re.compile(r"\{\{<\s*slidebreak\s*>\}\}")
 
 
-def _pieces_after_include(f, head, plus, s, tails, page_lines, new) -> list | None:
-    """The added lines of one run in repo file `f` that load, right after the
-    unchanged include of `s`, the subfiles split off the end of `s`, in the
-    order they stood in `s` (ai-config#6202), or None."""
+def _is_separator(line: str) -> bool:
+    """A blank line or a slide break: what stands between a split's pieces."""
+    t = line.strip()
+    return not t or bool(_SEPARATOR.fullmatch(t))
+
+
+def _pieces_after_include(f, head, plus, s, tails, page_lines, new,
+        self_link=None) -> tuple | None:
+    """(added lines, breaks between the pieces, the anchor's line index) for
+    one run in repo file `f` that loads, right after its unchanged include of
+    `s`, the subfiles split off the end of `s`, in the order they stood in
+    `s` (ai-config#6202), or None."""
     k = plus[0][0] - 2
     # Git may slide the added block past a separator that stood after `s`.
-    while k >= 0 and (not head[k].strip() or _SEPARATOR.fullmatch(head[k].strip())):
+    while k >= 0 and _is_separator(head[k]):
         k -= 1
-    if k < 0 or _split_include(f, head[k], {s}) != s:
+    if k < 0 or _split_include(f, head[k], {s}, self_link) != s:
         return None
+    # Each piece is written as the anchor's sibling, so whichever page renders
+    # `f`, it loads the file beside the one the anchor loads.
+    anchor = _include_ref(head[k])
+    base = anchor[:anchor.rfind("/") + 1]
+    home = s[:s.rfind("/") + 1]
     pieces, seps = [], Counter()
     for _, line in plus:
         if _is_separator(line):
             seps[visible_text(line)] += 1
             continue
-        p = _split_include(f, line, new)
-        if p is None:
+        ref = _include_ref(line) or ""
+        name = ref[len(base):] if ref.startswith(base) else ""
+        if not name or "/" in name or home + name not in new:
             return None
-        pieces.append(p)
+        pieces.append(home + name)
     # The tail of `s` is the pieces' lines, whole and in this order, with
     # only blank lines and slide breaks between and around them.
     tail = [visible_text(t) for t in tails[s]]
@@ -3442,18 +3478,16 @@ def _pieces_after_include(f, head, plus, s, tails, page_lines, new) -> list | No
     between.update(rest)
     # The page keeps the same breaks between the pieces, in any order, since
     # git may slide the added block past the break that stood after `s`.
-    return ([line for _, line in plus], between) if seps == between else None
+    return ([line for _, line in plus], between, k) if seps == between else None
 
 
-def _is_separator(line: str) -> bool:
-    t = line.strip()
-    return not t or bool(_SEPARATOR.fullmatch(t))
-
-
-def drop_split_scaffolding(text: str, files: dict, head_text) -> dict | None:
+def drop_split_scaffolding(text: str, files: dict, head_text, self_link=None,
+        find_includers=None) -> dict | None:
     """`files` (diff_lines output) with a page split's scaffolding removed, or
     None to deny. `head_text(path)` returns a file's head text, or None.
-    Unchanged when the PR adds no new page."""
+    `self_link` names a directory read as a link to the repo root, and
+    `find_includers(subfiles)` returns the paths of the files that may
+    include any of them, or None. Unchanged when the PR adds no new page."""
     new = new_files(text)
     pages = sorted(p for p in new if p.endswith(".qmd"))
     if not pages:
@@ -3489,56 +3523,60 @@ def drop_split_scaffolding(text: str, files: dict, head_text) -> dict | None:
         if p in out:
             for line in page_scaffolding(page_lines[p], fm_allowed, callouts, copies, known):
                 _take(out[p][0], visible_text(line))
-    # A subfile split replaces each moved block with an include of its new
-    # subfile (ai-config#6202). The include passes only in the run of the
-    # diff that deleted every line the subfile holds, so it sits where they
-    # left and cannot carry them under another label.
-    for s in sources:
-        for minus, plus in runs.get(s, []):
-            gone = Counter(visible_text(t) for t in minus)
-            taken, rest = [], []
-            for _, line in plus:
-                if not visible_text(line).strip():
-                    continue
-                p = _split_include(s, line, new)
-                body = Counter(visible_text(t) for t in page_lines.get(p, [])
-                               if visible_text(t).strip())
-                if p is None or not body or body - gone:
-                    rest.append(line)
-                    continue
-                gone -= body
-                taken.append(line)
-            # The blank lines around the includes go with them.
-            drop = taken if rest or not taken else [t for _, t in plus]
-            for line in drop:
-                _take(out[s][0], visible_text(line))
-    # Or the split cuts the subfile's later blocks off its end into new
-    # subfiles, and each page that includes it loads them right after it.
+    # A subfile split (ai-config#6202) cuts a subfile's later blocks off its
+    # end into new subfiles, and every file that includes it loads them right
+    # after that include. `find_includers` lists the files that may include
+    # it; without it, or when it fails, the include lines stay content.
     tails = {s: _tail_deletion(text, s) for s in sources}
     tails = {s: t for s, t in tails.items() if t}
-    loaded = set()
-    for f in sorted(q for q in runs if tails and q in out and q not in new):
-        head = head_text(f)
-        if head is None:
-            return None
-        lines = head.split("\n")
-        for minus, plus in runs[f]:
-            if minus or not plus:
-                continue
-            for s in sorted(tails):
-                got = _pieces_after_include(f, lines, plus, s, tails, page_lines, new)
-                if got is not None:
-                    added, between = got
+    if tails and find_includers is not None:
+        loaded, anchors = set(), set()
+        for f in sorted(q for q in runs if q in out and q not in new):
+            head = head_text(f)
+            if head is None:
+                return None
+            lines = head.split("\n")
+            for minus, plus in runs[f]:
+                if minus or not plus:
+                    continue
+                for s in sorted(tails):
+                    got = _pieces_after_include(f, lines, plus, s, tails, page_lines,
+                                                new, self_link)
+                    if got is None:
+                        continue
+                    added, between, k = got
                     for line in added:
                         _take(out[f][0], visible_text(line))
+                    anchors.add((f, k, s))
                     # The breaks between the pieces in the tail of `s` are
                     # paid by this page's copy of them, once however many
-                    # pages load `s`.
+                    # files load `s`.
                     if s not in loaded and s in out:
                         loaded.add(s)
                         for t in between.elements():
                             _take(out[s][1], t)
                     break
+        # A file that includes a split subfile and does not load its pieces
+        # loses them, so every include that may name one, read by its file
+        # name since its directory depends on the page, must be an anchor.
+        if loaded:
+            found = find_includers(sorted(loaded))
+            if found is None:
+                return None
+            names = {os.path.basename(s) for s in loaded}
+            for q in sorted(set(found) | set(runs)):
+                head = head_text(q)
+                if head is None:
+                    if q not in runs:
+                        return None
+                    continue
+                for j, line in enumerate(head.split("\n")):
+                    ref = _include_ref(line)
+                    if ref is None or os.path.basename(ref) not in names:
+                        continue
+                    s = _split_include(q, line, loaded, self_link)
+                    if s is None or (q, j, s) not in anchors:
+                        return None
     # Short lines that stand on a source page, past those that pay a deletion.
     on_source = {visible_text(t) for s in sources for t in source_lines[s]
                  if len(t.strip()) < 8 or not re.search(r"\w", t)}
@@ -3735,6 +3773,72 @@ def fetch_file_text(target: str, path: str, sha: str, deadline: float) -> str | 
         return None
 
 
+_INCLUDER_SUFFIXES = (".qmd", ".md", ".Rmd", ".markdown")
+
+
+def search_includers(target: str, subfiles: list, deadline: float) -> set | None:
+    """The paths of `target`'s Markdown and Quarto files that GitHub code
+    search finds holding the word "include" and the name of the directory of
+    one of `subfiles`, or None when a search fails, is incomplete, or has
+    more than one page of results. Code search reads only the default branch,
+    so a file that gained such an include in the last few minutes can be
+    missing (ai-config#6202)."""
+    import json
+    import urllib.parse
+    dirs = set()
+    for s in subfiles:
+        parts = s.split("/")
+        if len(parts) < 2:
+            return None
+        dirs.add(parts[-2])
+    found = set()
+    for d in sorted(dirs):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
+        q = f'"{d}" include repo:{target}'
+        body = None
+        if shutil.which("gh"):
+            try:
+                out = subprocess.run(["gh", "api", "-X", "GET", "search/code", "-f", f"q={q}",
+                                      "-f", "per_page=100"], capture_output=True, text=True,
+                                     timeout=remaining, check=False)
+            except (OSError, subprocess.SubprocessError):
+                out = None
+            if out is not None and out.returncode == 0:
+                body = out.stdout
+        else:
+            token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+            if not token:
+                return None
+            url = ("https://api.github.com/search/code?per_page=100&q="
+                   + urllib.parse.quote(q))
+            req = urllib.request.Request(url, headers={
+                "User-Agent": INFRA_FETCH_USER_AGENT, "Authorization": f"Bearer {token}",
+                "Accept": "application/vnd.github+json"})
+            try:
+                with urllib.request.urlopen(req, timeout=remaining) as resp:
+                    body = resp.read().decode("utf-8")
+            except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+                body = None
+        try:
+            data = json.loads(body) if body else None
+        except ValueError:
+            data = None
+        if not isinstance(data, dict) or data.get("incomplete_results"):
+            return None
+        items = data.get("items")
+        if not isinstance(items, list) or data.get("total_count") != len(items):
+            return None
+        for item in items:
+            path = item.get("path") if isinstance(item, dict) else None
+            if not isinstance(path, str):
+                return None
+            if path.endswith(_INCLUDER_SUFFIXES):
+                found.add(path)
+    return found
+
+
 def companions(body: str, target: str, number: int) -> set:
     """Every (repo, number) a Morrison-Lab PR body names as the other half of a move."""
     found = set()
@@ -3895,7 +3999,29 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
         return True
     # A page split within this repo: its scaffolding counts as part of the
     # move (ai-config#6195). A cross-repo pair below is pooled without it.
-    split = drop_split_scaffolding(own_text, own, own_head)
+    # A repo such as mds holds a link to its own root, named after the repo,
+    # that its include paths are written through; GitHub reads it as ".".
+    name = target.split("/")[-1]
+    link = own_head(name)
+    self_link = name if link is not None and link.strip() in (".", "./") else None
+
+    def find_includers(subfiles):
+        # Reading every file that may include a split subfile takes longer
+        # than the rest of the check (mds#895: 77 files), so it gets a few
+        # seconds more, still well inside the hook's 20-second timeout.
+        late = deadline + SPLIT_INCLUDER_EXTRA_S
+        found = search_includers(target, subfiles, late)
+        if found is None:
+            return None
+        want = sorted(p for p in found if p not in heads)
+        if want:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=min(PREFETCH_WORKERS, len(want))) as pool:
+                heads.update(zip(want, pool.map(
+                    lambda p: fetch_file_text(target, p, head_sha, late), want)))
+        return found
+
+    split = drop_split_scaffolding(own_text, own, own_head, self_link, find_includers)
     if split is not None and all_moved(split):
         return True
     body = fetch_pr_text(target, number, "body", deadline)

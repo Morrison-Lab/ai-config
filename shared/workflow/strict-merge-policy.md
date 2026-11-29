@@ -130,14 +130,16 @@ Each passes only in a shape that gives a reader no new words:
 
 A subfile split is a page split at subfile level, and its include lines are its scaffolding (Ezra, 2026-11-28: "pure moves count as infra, even between repos";
 [ai-config#6202](https://github.com/Morrison-Lab/ai-config/issues/6202), shaped on [mds#895](https://github.com/Morrison-Lab/mds/pull/895)).
-An added `{{< include P >}}` line passes when `P` is a subfile (`_name.qmd`) the PR adds, written from the including file's directory or the repo root, through a self-link directory such as mds's `mds/` if need be, in one of two shapes:
+The PR cuts later blocks off the end of an existing subfile `S` into new subfiles `P` beside it (`_name.qmd`) and changes nothing else in `S`.
+An added `{{< include P >}}` line passes when a page loads the pieces right after its unchanged include of `S`, in the order they stood in `S`, each whole, with the same blank lines and slide breaks between them that `S` had.
+Each piece is written as that include's sibling (the same path with only the file name changed), so it loads the file beside the one the include loads, whichever page renders it.
+Every file that includes `S` must load the pieces so, or the pages it serves lose them: the guard finds those files with GitHub code search and denies when the search fails, is incomplete, or finds a file it cannot read.
+A self-link directory, such as mds's `mds/` (a symlink to the repo root), counts only when the repo really holds that symlink.
+Pieces loaded out of order, after another file, twice, or beside any other added line are content, and so is an include that stands where deleted lines were, since no check here proves which page renders it.
 
-- **in place:** it is in the same run of the diff that deleted every line `P` holds, so it sits where those lines left;
-- **after the old file:** the PR cuts later blocks off the end of an existing subfile `S` into new subfiles and changes nothing else in `S`.
-  A page loads them right after its unchanged include of `S`, in the order they stood in `S`, each whole, with the same blank lines and slide breaks between them that `S` had.
-  Each page that includes `S` may load them so.
-
-Pieces loaded out of order, after another file, twice, or beside any other added line are content.
+Its limits: code search reads the default branch, and its index can lag a recent push, so a file that began including `S` after the last index goes unseen;
+a bare-name include written inside `S`'s own directory is not searched for;
+and the search gets five seconds beyond the guard's eight-second fetch budget.
 
 A multi-line comment counts as moved only when the whole block, opener to closer, moves line for line.
 Text that was hidden or code at base and reads as prose at head is content, whether the text moved out of its delimiters or a delimiter moved past it: YAML front matter, an HTML comment, a code fence, a raw `<div>`, or a div that can hide its content (`.content-hidden`, `.content-visible`, `.hidden`, `when-format`, `when-profile`, `display:none`).
@@ -145,6 +147,7 @@ The guard rebuilds each file's base from its head and the diff to compare the tw
 A changed labelled line (`{#id}`) must keep what it labels (a div to its closer, a heading to the next heading of its level, or else the blank-line block holding it, with a caption's table on either side), so moving, swapping or renaming a label onto other content is content.
 Two kept labels, or two included subfiles (`_name.qmd`), that exchange moved lines, or three or more that rotate them in a cycle, are content too (a changed line counts only for the innermost label or subfile enclosing its position, so a labelled subsection moved whole between chapters is a reorg), since swapping two results' statements under fixed labels changes every reference to them.
 A one-way move between them is a reorg and passes.
+A container trades a line only by its net change, so a div moved whole, which loses and regains its own opener, trades nothing, and a slide break, which cites nothing, never counts as a trade.
 A diff holding a line break other than a newline (a carriage return, a form feed, a Unicode line separator) is content, since the guard would read it as lines git never saw, and any error inside the check denies.
 Everything else must still be a move: a rewrite of moved code (a lint fix, a changed chunk option) is an edit, so put it in a stacked PR of its own.
 A PR qualifies only when every changed line is one of these or other infrastructure;

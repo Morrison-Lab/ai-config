@@ -1926,6 +1926,42 @@ _move_case("a line moved out of a hiding div beside a link retarget is not a pur
             + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
             (_L, "chapters/a.qmd", TEST_HEAD_SHA):
             f"x\n{_HTML_DIV}\nSee the [contours](https://example.org/mds/b.html#def-contour-plot).\n:::\ny\n"})
+# Heading adjustments (ai-config#6201): a level change that keeps the text,
+# carried by every subheading, is infra; a changed text or a subheading left
+# behind is not.
+_HP = "chapters/metrics.qmd"
+
+
+def _head_page(*heads):
+    return "\n".join(["---", "title: x", "---", *[x for h in heads for x in (h, "", "Prose under it.", "")]])
+
+
+_move_case("a heading promoted with its subheading is infra", "allow", [_HP],
+           {(_L, 15, "diff"): _hunks(_HP, [(4, 4, ["### Squared error {#sec-squared}"],
+                                             ["## Squared error {#sec-squared}"]),
+                                            (8, 8, ["#### Its scale"], ["### Its scale"])]),
+            (_L, _HP, TEST_HEAD_SHA): _head_page("## Squared error {#sec-squared}", "### Its scale")})
+_move_case("a heading promoted without its subheading is not infra", "BLOCK", [_HP],
+           {(_L, 15, "diff"): _hunks(_HP, [(4, 4, ["### Squared error"], ["## Squared error"])]),
+            (_L, _HP, TEST_HEAD_SHA): _head_page("## Squared error", "#### Its scale")})
+_move_case("a heading whose text changes with its level is not infra", "BLOCK", [_HP],
+           {(_L, 15, "diff"): _hunks(_HP, [(4, 4, ["### Squared error"], ["## Squared loss"])]),
+            (_L, _HP, TEST_HEAD_SHA): _head_page("## Squared loss")})
+_move_case("a section moved to another page with its headings promoted is infra", "allow", _AB,
+           {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(3, 2, ["## Squared error", "",
+                                                                "The squared error penalizes large residuals.",
+                                                                "", "### Its scale"], [])])
+            + _add_b(["# Squared error", "", "The squared error penalizes large residuals.", "",
+                      "## Its scale"]),
+            (_L, "chapters/a.qmd", TEST_HEAD_SHA): "x\ny\n",
+            (_L, "chapters/b.qmd", TEST_HEAD_SHA):
+            "# Squared error\n\nThe squared error penalizes large residuals.\n\n## Its scale\n"})
+_move_case("a code comment moved out of its fence as a heading is not infra", "BLOCK", _AB,
+           {(_L, 15, "diff"): "diff --git a/chapters/a.qmd b/chapters/a.qmd\n" "deleted file mode 100644\n"
+            "index 1111111..0000000\n" "--- a/chapters/a.qmd\n" "+++ /dev/null\n" "@@ -1,3 +0,0 @@\n"
+            "-```{r}\n" "-## Solution to HW3 Q2 is C = 10\n" "-```\n"
+            + _add_b(["```{r}", "```", "# Solution to HW3 Q2 is C = 10"]),
+            (_L, "chapters/b.qmd", TEST_HEAD_SHA): "```{r}\n```\n# Solution to HW3 Q2 is C = 10\n"})
 _move_case("a line moved out of a code fence is not a pure move", "BLOCK", _AB,
            {(_L, 15, "diff"): _HIDDEN_DEL + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
             (_L, "chapters/a.qmd", TEST_HEAD_SHA): "x\n```\n```\ny\n"})

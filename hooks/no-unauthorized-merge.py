@@ -3033,6 +3033,10 @@ def revealed_text(*diffs) -> bool:
             moved[side].update(keys)
             for i, line in enumerate(lines):
                 key = visible_text(line).strip()
+                # A heading may change level as it moves (relevel_headings), so
+                # a hidden `## x` counts against a visible `# x`.
+                h = _heading(key)
+                key = h[1] if h else key
                 # A delimiter with no word (`:::`, a fence) shows nothing itself;
                 # what it reveals is the lines it no longer encloses.
                 if not re.search(r"\w", key):
@@ -3961,6 +3965,107 @@ def _prefetch_heads(target: str, sha: str, deadline: float, text: str, links: di
         return dict(zip(sorted(want), texts))
 
 
+_ATX = re.compile(r"(#{1,6})[ \t]+(\S.*)")
+
+
+def _heading(key: str):
+    """(level, text) for a changed line's key that is an ATX heading written
+    at the left margin, else None."""
+    m = _ATX.fullmatch(key)
+    return (len(m.group(1)), m.group(2).rstrip(" \t#").rstrip()) if m else None
+
+
+def relevel_headings(files: dict, head_text) -> dict | None:
+    """`files` (diff_lines output) with each heading whose level alone
+    changed rewritten to its old line, so the move detector pays it as moved;
+    None to deny. Ezra, 2026-11-29: "that kind of heading adjustment counts
+    as infra too", "especially when a heading becomes a page title"
+    (ai-config#6201).
+
+    Changed headings pair across all files by text, a deleted `## X` with an
+    added `# X`, so a heading may move and change level at once. Each added
+    one must stand outside code and math at head, and a promotion or
+    demotion must carry its subheadings: every heading below a changed one,
+    up to the next heading at or above its new level, shifts by the same
+    amount. A heading whose text changes stays content."""
+    added, deleted, raw = Counter(), Counter(), {}
+    for path, (a, d) in files.items():
+        added.update((path, *h) for h in map(_heading, a) if h)
+        for t in d:
+            h = _heading(t)
+            if h:
+                deleted[h] += 1
+                raw.setdefault(h, []).append(t)
+    # Same-level headings are ordinary moves, left to the detector.
+    same = Counter()
+    for (path, level, text), n in added.items():
+        same[(level, text)] += n
+    spare_del = deleted - same
+    spare_add = Counter()
+    left = Counter(deleted) & same
+    for (path, level, text), n in sorted(added.items()):
+        k = min(n, left[(level, text)])
+        left[(level, text)] -= k
+        if n - k:
+            spare_add[(path, level, text)] = n - k
+    old_levels = {}
+    for (level, text), n in sorted(spare_del.items()):
+        old_levels.setdefault(text, []).extend([level] * n)
+    pairs = {}
+    for (path, level, text), n in sorted(spare_add.items()):
+        for _ in range(n):
+            olds = [x for x in old_levels.get(text, []) if x != level]
+            if not olds:
+                break
+            old_levels[text].remove(olds[0])
+            pairs.setdefault(path, []).append((level, text, olds[0]))
+    if not pairs:
+        return files
+    out = {p: (list(a), list(d)) for p, (a, d) in files.items()}
+    for path, changes in pairs.items():
+        head = head_text(path)
+        if head is None:
+            return None
+        lines = head.split("\n")
+        blocked = code_or_math_lines(head)
+        if blocked is None:
+            return None
+        mask = _code_mask(lines)
+        pending = Counter((level, text) for level, text, _ in changes)
+        delta_of = {}
+        for level, text, old in changes:
+            delta_of.setdefault((level, text), []).append(level - old)
+        heads = []
+        for i, line in enumerate(lines):
+            h = _heading(visible_text(line).strip()) if not line[:1].isspace() else None
+            if h is None:
+                continue
+            if i in blocked or mask[i]:
+                if pending[h]:
+                    return None
+                continue
+            if pending[h]:
+                pending[h] -= 1
+                heads.append((h[0], delta_of[h].pop()))
+            else:
+                heads.append((h[0], 0))
+        if any(pending.values()):
+            return None
+        for j, (level, delta) in enumerate(heads):
+            if not delta:
+                continue
+            for sub_level, sub_delta in heads[j + 1:]:
+                if sub_level <= level:
+                    break
+                if sub_delta != delta:
+                    return None
+        a = out[path][0]
+        for level, text, old in changes:
+            new_line = next(t for t in a if _heading(t) == (level, text))
+            a[a.index(new_line)] = raw[(old, text)].pop()
+    return out
+
+
 def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") -> bool:
     """True when PR `number` in `target`, alone or pooled with a companion that
     names it back, changes nothing outside infra paths but moved lines and
@@ -4008,6 +4113,9 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
         return False
     # An empty `own` is a pass: every non-infra file was a hyperlink change or
     # a 100% rename (a PR with no non-infra path passed the path test already).
+    own = relevel_headings(dict(own), own_head)
+    if own is None:
+        return False
 
     def all_moved(files):
         return all(n == 0 for n in detector.unmoved_counts(files).values())

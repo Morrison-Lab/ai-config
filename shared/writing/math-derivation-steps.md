@@ -617,6 +617,31 @@ A line that shows an ungrouped form on purpose,
 such as an exercise asking which grouping is meant,
 carries `<!-- check-precedence-parens: allow -->`.
 
+## Write an observation index as a plain subscript
+
+A subscript holds an index and parentheses hold a function's input
+(Ezra, 2026-11-29: "why don't we write y_i and yhat_i instead of y(i) etc").
+The style rule is the "Scripts" list on psw's
+[Delimiters and scripts](https://morrison-lab.github.io/psw/chapters/notation/delimiters-and-scripts.html),
+and the macros repository's `notation-choices.qmd` ("Subscripts and parentheses");
+this section is the agent's writer and reviewer instruction for it.
+
+- **Do:** write observation i's outcome as `\outvari` (`y_i`), its prediction as `\hat{y}_i`,
+  and a fitted function at observation i's input as `\hat{y}(x_i)`.
+- **Don't:** write `\outvar_{(i)}`, `y(i)`, `\hat{y}(i)`, or an f form such as `\modmemf{i}` for observation i.
+  `y_{(i)}` prints the ith order statistic, and `y(i)` reads as y applied to the number i.
+- **Reviewer:** flag each parenthesized index in a math diff.
+  Quote the expression and its subscripted form.
+
+The deterministic half is gha's
+[`check-index-parens`](https://github.com/Morrison-Lab/gha/tree/main/check-index-parens),
+which fails a pull request adding any of those forms.
+Its whole-tree count on 2026-11-29 was 561 lines in lds, every one the old observation convention,
+18 in sds (order statistics and jackknife deletions), and 1 in psw (the rule's own counterexample);
+per the no-sweeps rule, existing lines change only when they are edited anyway or when Ezra says "sweep".
+A genuine order statistic or leave-one-out deletion carries
+`<!-- check-index-parens: allow: <reason> -->`.
+
 ## Teaching material: exercise, solution, theorem, proof
 
 In course notes and other teaching material,

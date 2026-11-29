@@ -2336,12 +2336,50 @@ def _transcript_records(transcript_path: str):
                 yield rec
 
 
-def _user_prompts(transcript_path: str):
-    """Each prompt the user typed, oldest first; tool results, meta and sidechain records skipped."""
+def _queued_principal_bodies(rec, detector) -> list:
+    """The principal's message bodies in a wake queued while the agent was working (ai-config#6135).
+
+    A message the person types in a project thread while a turn is running
+    reaches the transcript as an `attachment` record of type
+    `queued_command`, not as a user record, so a merge line typed then was
+    never read. Only a strict human-principal wake counts: the prompt opens
+    with `<wake` and the body comes from a `<message>` tag whose attributes
+    are exactly `from="human"`, `trust="principal"` and `trigger="true"`
+    (`sdk_principal_bodies`). Meta, sidechain, task-notification and
+    non-human-origin records give nothing, and so does a relay's
+    `<cited>` entry. Each body is returned on its own, as plain text.
+    """
+    if not isinstance(rec, dict) or rec.get("type") != "attachment":
+        return []
+    if rec.get("isMeta") or rec.get("isSidechain"):
+        return []
+    att = rec.get("attachment")
+    if not isinstance(att, dict) or att.get("type") != "queued_command" or att.get("isMeta"):
+        return []
+    if att.get("commandMode") == "task-notification":
+        return []
+    for origin in (att.get("origin"), rec.get("origin")):
+        if origin is not None and not (isinstance(origin, dict) and origin.get("kind") == "human"):
+            return []
+    prompt = att.get("prompt")
+    if not isinstance(prompt, str) or detector is None \
+            or not hasattr(detector, "sdk_principal_bodies"):
+        return []
+    return [b for b in detector.sdk_principal_bodies(prompt) if b.strip()]
+
+
+def _user_prompts(transcript_path: str, detector=None):
+    """Each prompt the user typed, oldest first; tool results, meta and sidechain records skipped.
+
+    With `detector`, a human-principal wake queued mid-turn counts too,
+    one prompt per principal message body (`_queued_principal_bodies`).
+    """
     for rec in _transcript_records(transcript_path):
         text = _prompt_text(rec)
         if text is not None:
             yield text
+            continue
+        yield from _queued_principal_bodies(rec, detector)
 
 
 def transcript_merge_grant(payload: dict | None = None) -> bool:
@@ -2360,7 +2398,7 @@ def transcript_merge_grant(payload: dict | None = None) -> bool:
         return False
     granted = False
     try:
-        for prompt in _user_prompts(path.strip()):
+        for prompt in _user_prompts(path.strip(), detector):
             if detector.revokes(prompt):
                 granted = False
             elif detector.merge_word(prompt, strict=True):
@@ -2391,7 +2429,7 @@ def transcript_named_grant(payload: dict | None, target: str | None, number: int
         return False
     granted = set()
     try:
-        for prompt in _user_prompts(path.strip()):
+        for prompt in _user_prompts(path.strip(), detector):
             if detector.revokes(prompt):
                 granted = set()
             else:

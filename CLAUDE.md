@@ -1160,6 +1160,8 @@ exactly as it applies to `<m:oMath>` versus `<m:oMathPara>` in Word/OOXML.
 Parenthesize to make operator precedence explicit:
 `\set{x : (x \in A) \lor (x \in B)}`, not `\set{x : x \in A \lor x \in B}` (Ezra, 2026-11-19);
 gha's `check-precedence-parens` enforces it on added lines.
+Write an observation index as a plain subscript, `\outvari` or `\hat{y}_i`, never `\outvar_{(i)}` or `\hat{y}(i)` (Ezra, 2026-11-29);
+gha's `check-index-parens` enforces it on added lines.
 
 When running `code-review` or the `ard`/`ardi` loop on a diff that touches
 math, apply this in addition to the fact-check above.

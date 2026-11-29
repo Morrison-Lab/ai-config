@@ -1698,6 +1698,71 @@ _split_case("an include-in-header that also injects text is not infra", "BLOCK",
             src_fm=[f'    include-in-header: {{text: "<style>main{{display:none}}</style>", file: ../{_STUB}}}'])
 _split_case("a bare key added to the old page's front matter is not infra", "BLOCK",
             src_fm=[f"    include-in-header: ../{_STUB}", "    toc:"])
+# A subfile split (ai-config#6202), shaped on mds#895: a multi-div subfile
+# keeps its first div, its later divs move to subfiles of their own, and the
+# section that includes it loads them right after it.
+_SUB = "_subfiles/la/_def-a.qmd"
+_SUB_EXM = "_subfiles/la/_exm-a.qmd"
+_SUB_REM = "_subfiles/la/_rem-a.qmd"
+_SEC = "_subfiles/_sec_la.qmd"
+_SUB_KEEP = [":::{#def-a}", "#### A thing", "", "A **thing** is a widget with a frame.", "", ":::"]
+_SUB_EXM_DIV = [":::{#exm-a}", "#### A framed widget", "", "Every framed widget here is a thing.", "", ":::"]
+_SUB_REM_DIV = [":::{#rem-a}", "#### Frames", "", "The frame matters more than the widget does.", ":::"]
+_SUB_TAIL = ["", "{{< slidebreak >}}", ""] + _SUB_EXM_DIV + [""] + _SUB_REM_DIV
+
+
+def _inc(path):
+    return "{{< include mds/" + path + " >}}"
+
+
+_SEC_ADDED = ["", "{{< slidebreak >}}", "", _inc(_SUB_EXM), "", _inc(_SUB_REM)]
+
+
+def _subfile_case(desc, want, added=None, exm=None, rem=None, anchor=None, tail=None):
+    added = _SEC_ADDED if added is None else added
+    exm = _SUB_EXM_DIV if exm is None else exm
+    rem = _SUB_REM_DIV if rem is None else rem
+    anchor = _inc(_SUB) if anchor is None else anchor
+    tail = _SUB_TAIL if tail is None else tail
+    # A hunk that leaves no lines names the line before it, the old last line.
+    diff = _hunks(_SUB, [(len(_SUB_KEEP) + 1, len(_SUB_KEEP), tail, [])])
+    diff += _add_b(exm, _SUB_EXM) + _add_b(rem, _SUB_REM)
+    diff += _hunks(_SEC, [(2, 2, [], added)])
+    texts = {(_L, 15, "diff"): diff,
+             (_L, _SUB, TEST_HEAD_SHA): "\n".join(_SUB_KEEP),
+             (_L, _SEC, TEST_HEAD_SHA): "\n".join([anchor] + added + ["", "## Next", ""])}
+    _move_case(desc, want, [_SUB, _SUB_EXM, _SUB_REM, _SEC], texts)
+
+
+_subfile_case("a subfile split that includes each piece after the old file is infra", "allow")
+_subfile_case("a subfile split whose section loads the pieces out of order is not infra", "BLOCK",
+              added=["", "{{< slidebreak >}}", "", _inc(_SUB_REM), "", _inc(_SUB_EXM)])
+_subfile_case("a subfile split whose pieces load after another file is not infra", "BLOCK",
+              anchor=_inc("_subfiles/la/_def-b.qmd"))
+_subfile_case("a subfile split that drops the slide break between pieces is not infra", "BLOCK",
+              added=["", "", _inc(_SUB_EXM), "", _inc(_SUB_REM)])
+_subfile_case("a subfile split whose piece adds a sentence is not infra", "BLOCK",
+              rem=_SUB_REM_DIV[:-1] + ["A sentence the old subfile never had."] + [":::"])
+_subfile_case("a subfile split that includes a piece twice is not infra", "BLOCK",
+              added=_SEC_ADDED + ["", _inc(_SUB_REM)])
+_subfile_case("a subfile split whose section adds prose beside the includes is not infra", "BLOCK",
+              added=_SEC_ADDED + ["", "The answer to Q2 is C = 10."])
+# The in-place shape: the moved div's lines leave, and an include of its new
+# subfile takes their place in the same run of the diff.
+_INPL = "_subfiles/_sec_lb.qmd"
+_INPL_NEW = "_subfiles/lb/_exm-b.qmd"
+_INPL_DIV = [":::{#exm-b}", "#### A framed widget", "", "Every framed widget here is a thing.", ":::"]
+
+
+def _inplace_case(desc, want, hunks):
+    diff = _hunks(_INPL, hunks) + _add_b(_INPL_DIV, _INPL_NEW)
+    _move_case(desc, want, [_INPL, _INPL_NEW], {(_L, 15, "diff"): diff})
+
+
+_inplace_case("a div replaced in place by an include of its new subfile is infra", "allow",
+              [(5, 5, _INPL_DIV, [_inc(_INPL_NEW)])])
+_inplace_case("an include of the moved div placed in another run is not infra", "BLOCK",
+              [(5, 5, _INPL_DIV, []), (20, 15, [], [_inc(_INPL_NEW)])])
 # The second adversarial round: an allowlist per kind, not a denylist.
 for _desc, _body in (
         ("a kable call", ["knitr::kable(cars)"]),

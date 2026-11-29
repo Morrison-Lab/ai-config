@@ -128,6 +128,17 @@ Each passes only in a shape that gives a reader no new words:
   Each of its words, link text included, is a word of a moved heading or one of a few that say where the content went ("see", "covers", "moved", "page" and the like);
   a number or any other word is content.
 
+A subfile split is a page split at subfile level, and its include lines are its scaffolding (Ezra, 2026-11-28: "pure moves count as infra, even between repos";
+[ai-config#6202](https://github.com/Morrison-Lab/ai-config/issues/6202), shaped on [mds#895](https://github.com/Morrison-Lab/mds/pull/895)).
+An added `{{< include P >}}` line passes when `P` is a subfile (`_name.qmd`) the PR adds, written from the including file's directory or the repo root, through a self-link directory such as mds's `mds/` if need be, in one of two shapes:
+
+- **in place:** it is in the same run of the diff that deleted every line `P` holds, so it sits where those lines left;
+- **after the old file:** the PR cuts later blocks off the end of an existing subfile `S` into new subfiles and changes nothing else in `S`.
+  A page loads them right after its unchanged include of `S`, in the order they stood in `S`, each whole, with the same blank lines and slide breaks between them that `S` had.
+  Each page that includes `S` may load them so.
+
+Pieces loaded out of order, after another file, twice, or beside any other added line are content.
+
 A multi-line comment counts as moved only when the whole block, opener to closer, moves line for line.
 Text that was hidden or code at base and reads as prose at head is content, whether the text moved out of its delimiters or a delimiter moved past it: YAML front matter, an HTML comment, a code fence, a raw `<div>`, or a div that can hide its content (`.content-hidden`, `.content-visible`, `.hidden`, `when-format`, `when-profile`, `display:none`).
 The guard rebuilds each file's base from its head and the diff to compare the two.

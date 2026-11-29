@@ -3348,6 +3348,108 @@ def _prose_view(line: str) -> str:
     return "".join(seg for prose, seg in _split_code_spans(strip_comments(line)) if prose)
 
 
+_INCLUDE_LINE = re.compile(r"\{\{<\s*include\s+(\S+?)\s*>\}\}")
+
+
+def _split_include(frm: str, line: str, new: set) -> str | None:
+    """The new subfile that `line`, an include shortcode alone on its line in
+    repo file `frm`, loads, or None. The path may be written from `frm`'s
+    directory or the repo root, and either way through a leading self-link
+    directory (mds writes `mds/_subfiles/...` through `mds -> .`)."""
+    m = _INCLUDE_LINE.fullmatch(line.strip())
+    if not m:
+        return None
+    ref = m.group(1)
+    refs = [ref]
+    if "/" in ref:
+        refs.append(ref.split("/", 1)[1])
+    hits = set()
+    for r in refs:
+        for cand in (_repo_join(frm, r), _repo_join("x", r)):
+            if cand in new and os.path.basename(cand).startswith("_"):
+                hits.add(cand)
+    return hits.pop() if len(hits) == 1 else None
+
+
+def _tail_deletion(text: str, path: str) -> list | None:
+    """The lines a diff deletes from the end of `path`, in order, when that is
+    all it does to `path` (one block of deleted lines that reaches the end of
+    the file, and no added line), else None."""
+    cur, body = None, []
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            m = _DIFF_HEADER.fullmatch(line)
+            cur = m.group(2) if m else None
+            continue
+        if cur == path and not line.startswith("\\"):
+            body.append(line)
+    hunks, h = [], None
+    for line in body:
+        if line.startswith("@@"):
+            h = []
+            hunks.append(h)
+        elif h is not None:
+            h.append(line)
+    if len(hunks) != 1:
+        return None
+    lines = hunks[0]
+    first = next((k for k, t in enumerate(lines) if t.startswith("-")), None)
+    if first is None or any(t.startswith("+") for t in lines):
+        return None
+    tail = lines[first:]
+    if not all(t.startswith("-") for t in tail):
+        return None
+    return [t[1:] for t in tail]
+
+
+_SEPARATOR = re.compile(r"\{\{<\s*slidebreak\s*>\}\}")
+
+
+def _pieces_after_include(f, head, plus, s, tails, page_lines, new) -> list | None:
+    """The added lines of one run in repo file `f` that load, right after the
+    unchanged include of `s`, the subfiles split off the end of `s`, in the
+    order they stood in `s` (ai-config#6202), or None."""
+    k = plus[0][0] - 2
+    # Git may slide the added block past a separator that stood after `s`.
+    while k >= 0 and (not head[k].strip() or _SEPARATOR.fullmatch(head[k].strip())):
+        k -= 1
+    if k < 0 or _split_include(f, head[k], {s}) != s:
+        return None
+    pieces, seps = [], Counter()
+    for _, line in plus:
+        if _is_separator(line):
+            seps[visible_text(line)] += 1
+            continue
+        p = _split_include(f, line, new)
+        if p is None:
+            return None
+        pieces.append(p)
+    # The tail of `s` is the pieces' lines, whole and in this order, with
+    # only blank lines and slide breaks between and around them.
+    tail = [visible_text(t) for t in tails[s]]
+    i, between = 0, Counter()
+    for p in pieces:
+        while i < len(tail) and _is_separator(tail[i]):
+            between[tail[i]] += 1
+            i += 1
+        body = [visible_text(t) for t in page_lines.get(p, [])]
+        if not body or tail[i:i + len(body)] != body:
+            return None
+        i += len(body)
+    rest = tail[i:]
+    if not pieces or not all(_is_separator(t) for t in rest):
+        return None
+    between.update(rest)
+    # The page keeps the same breaks between the pieces, in any order, since
+    # git may slide the added block past the break that stood after `s`.
+    return ([line for _, line in plus], between) if seps == between else None
+
+
+def _is_separator(line: str) -> bool:
+    t = line.strip()
+    return not t or bool(_SEPARATOR.fullmatch(t))
+
+
 def drop_split_scaffolding(text: str, files: dict, head_text) -> dict | None:
     """`files` (diff_lines output) with a page split's scaffolding removed, or
     None to deny. `head_text(path)` returns a file's head text, or None.
@@ -3387,6 +3489,56 @@ def drop_split_scaffolding(text: str, files: dict, head_text) -> dict | None:
         if p in out:
             for line in page_scaffolding(page_lines[p], fm_allowed, callouts, copies, known):
                 _take(out[p][0], visible_text(line))
+    # A subfile split replaces each moved block with an include of its new
+    # subfile (ai-config#6202). The include passes only in the run of the
+    # diff that deleted every line the subfile holds, so it sits where they
+    # left and cannot carry them under another label.
+    for s in sources:
+        for minus, plus in runs.get(s, []):
+            gone = Counter(visible_text(t) for t in minus)
+            taken, rest = [], []
+            for _, line in plus:
+                if not visible_text(line).strip():
+                    continue
+                p = _split_include(s, line, new)
+                body = Counter(visible_text(t) for t in page_lines.get(p, [])
+                               if visible_text(t).strip())
+                if p is None or not body or body - gone:
+                    rest.append(line)
+                    continue
+                gone -= body
+                taken.append(line)
+            # The blank lines around the includes go with them.
+            drop = taken if rest or not taken else [t for _, t in plus]
+            for line in drop:
+                _take(out[s][0], visible_text(line))
+    # Or the split cuts the subfile's later blocks off its end into new
+    # subfiles, and each page that includes it loads them right after it.
+    tails = {s: _tail_deletion(text, s) for s in sources}
+    tails = {s: t for s, t in tails.items() if t}
+    loaded = set()
+    for f in sorted(q for q in runs if tails and q in out and q not in new):
+        head = head_text(f)
+        if head is None:
+            return None
+        lines = head.split("\n")
+        for minus, plus in runs[f]:
+            if minus or not plus:
+                continue
+            for s in sorted(tails):
+                got = _pieces_after_include(f, lines, plus, s, tails, page_lines, new)
+                if got is not None:
+                    added, between = got
+                    for line in added:
+                        _take(out[f][0], visible_text(line))
+                    # The breaks between the pieces in the tail of `s` are
+                    # paid by this page's copy of them, once however many
+                    # pages load `s`.
+                    if s not in loaded and s in out:
+                        loaded.add(s)
+                        for t in between.elements():
+                            _take(out[s][1], t)
+                    break
     # Short lines that stand on a source page, past those that pay a deletion.
     on_source = {visible_text(t) for s in sources for t in source_lines[s]
                  if len(t.strip()) < 8 or not re.search(r"\w", t)}

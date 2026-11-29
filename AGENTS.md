@@ -304,9 +304,9 @@ Read a request for everything it plainly asks, do every safe step it covers, and
 - **View every page of a document render before calling its PR ready** ([`review-rendered-documents`](shared/workflow/review-rendered-documents.md)).
 - **Revert a premature or defective merge at once**, and reopen the issues it closed.
 - **A purely infrastructure PR carries a standing `mwc` grant** in pushable repos once fully clean (Ezra, 2026-11-21: "infra has permanent mwc in all repos");
-  never ask about one, on a card or otherwise.
+  never ask about one, even on a card.
   Handle it yourself through the merge, and never ask the user about it (Ezra, 2026-11-20).
-  Link-only, id-only and render-identical LaTeX changes count as infrastructure, even in content files;
+  Link-only, id-only, render-identical LaTeX and pure-move changes are infra, in content files or across repos;
   the test is in [`strict-merge-policy`](shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant).
 - **Slide an infra repo's floating tag yourself** once [`slide-tag`](skills/slide-tag/SKILL.md)'s gates pass;
   never ask first or leave it to another thread (Ezra, 2026-11-20).

@@ -95,6 +95,16 @@ That includes renaming an id that other sites link to, though their links break:
 Ezra declined that carve-out (2026-11-21).
 A LaTeX change that leaves the rendered math the same counts as infrastructure too (Ezra, 2026-11-22),
 such as swapping a semantic macro in for the raw LaTeX it expands to.
+A pure move counts as infrastructure too, within one repo or between repos (Ezra, 2026-11-28: "pure moves count as infra, even between repos").
+A pure move deletes lines in one place and adds them unchanged in another: a split, a reorder, or a move from lds to dds.
+A link target the move had to repoint is allowed, since a hyperlink change is infrastructure on its own;
+any other edit to a moved line, a new line, a binary file, or a changed word of a link's text makes it content.
+`hooks/no-unauthorized-merge.py` decides this itself, with the move detector of the PR-size cap (`hooks/no-oversized-pr-push.py`, kept in step with gha's `check-pr-size`), so a pure-move PR merges through the merge tool with its head SHA pinned and no `ALLOW_MERGE=1` (ai-config#6189).
+A move between repos is two PRs, and each body names the other ("Moved from Morrison-Lab/lds#3355", "Moved to Morrison-Lab/dds#80").
+The guard pools the two diffs, and passes either PR only when every changed line of both is a move.
+A one-way mention does not pool.
+The scaffolding a page split adds (the new page's YAML header, render-list and navbar entries, a redirect stub, a pointer sentence) is new lines, so a split PR that carries it is not a pure move:
+put the scaffolding in a small PR of its own, which takes a typed merge line, and keep the move PR pure.
 A PR qualifies only when every changed line is one of these or other infrastructure;
 a changed word of prose, code or a caption, or any change to the math a reader sees, makes it content.
 

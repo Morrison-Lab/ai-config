@@ -151,6 +151,12 @@ def changed_lines(cwd, mb, tip):
     out = git(cwd, "diff", "-M", "--unified=0", "--no-color", "--no-ext-diff", mb, tip)
     if out is None:
         return None
+    return parse_diff(out)
+
+
+def parse_diff(out):
+    """{path: (added, deleted)} stripped line texts of a unified diff's text.
+    The merge guard's pure-move grant reads a PR diff with it (ai-config#6189)."""
     files, cur, old, header = {}, None, None, False
     for line in out.splitlines():
         if line.startswith("diff --git "):

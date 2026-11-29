@@ -3020,7 +3020,14 @@ def revealed_text(*diffs) -> bool:
             for i, line in enumerate(lines):
                 for label in re.findall(r"\{#([\w:.-]+)", line):
                     if i in changed:
-                        after[side].setdefault(label, set()).add(_label_body(lines, i, mask))
+                        # Heading levels are read off, since relevel_headings
+                        # lets a heading and its subheadings shift together;
+                        # a shift that moves a section's end changes the text
+                        # its body holds, which still differs here.
+                        body = _label_body(lines, i, mask)
+                        body = tuple((h[1] if (h := _heading(x)) else x) if isinstance(x, str) else x
+                                     for x in body)
+                        after[side].setdefault(label, set()).add(body)
                     present[side].add(label)
                     spans.append((label, *_label_span(lines, i, mask)))
             if Path(path).name.startswith("_"):
@@ -3039,6 +3046,10 @@ def revealed_text(*diffs) -> bool:
             moved[side].update(keys)
             for i, line in enumerate(lines):
                 key = visible_text(line).strip()
+                # A heading may change level as it moves (relevel_headings), so
+                # a hidden `## x` counts against a visible `# x`.
+                h = _heading(key)
+                key = h[1] if h else key
                 # A delimiter with no word (`:::`, a fence) shows nothing itself;
                 # what it reveals is the lines it no longer encloses.
                 if not re.search(r"\w", key):
@@ -4076,6 +4087,271 @@ def _prefetch_heads(target: str, sha: str, deadline: float, text: str, links: di
         return dict(zip(sorted(want), texts))
 
 
+# A closing run of `#` counts only after a space, as Pandoc reads it, so
+# `## Programming in C#` keeps its `#` (round 1 of #6210).
+_ATX = re.compile(r"(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*")
+_SETEXT = re.compile(r"(=+|-+)[ \t]*")
+_HEADING_PAGES = (".qmd", ".md", ".Rmd")
+
+
+def _heading(key: str):
+    """(level, text) for a line that is an ATX heading written at the left
+    margin, else None."""
+    m = _ATX.fullmatch(key)
+    return (len(m.group(1)), m.group(2)) if m and m.group(2).strip() else None
+
+
+_DIV_FENCE = re.compile(r"(:{3,})[ \t]*(\S.*)?")
+
+
+# A div whose first heading Quarto makes its title, not a section: a
+# callout, or a cross-reference div such as a definition or theorem.
+_CALLOUTS = {"callout-note", "callout-tip", "callout-warning", "callout-caution", "callout-important"}
+_CROSSREF_ID = re.compile(r"(?:def|thm|lem|cor|prp|cnj|exm|exr|sol|rem|alg)-\S")
+_QUOTED = re.compile(r"\"[^\"]*\"|'[^']*'")
+_ATTR_TOKEN = re.compile(r"(?<![^\s{])([#.])([^\s{}=]+)(?=[\s}]|$)")
+_NAMED_DIV = re.compile(r"(?<![^\s{])(?:title|name)=(?:\"[^\"]+\"|'[^']+'|[^\s}\"']+)")
+_EMPTY_ATX = re.compile(r"#{1,6}[ \t]*")
+# A line that loads another file's text, which may hold headings the outline
+# never reads: an include shortcode (expanded even inside a comment) or a
+# knitr child chunk (round 7 of #6210).
+_LOADS_TEXT = re.compile(r"\{\{<\s*include\b|^\s*`{3,}\s*\{.*\bchild\s*=|^\s*#\|\s*child\s*:")
+
+
+def _div_classes(attrs: str) -> set:
+    """The classes a div opener names, with quoted values blanked."""
+    attrs = attrs.strip().rstrip(":").strip()
+    if not attrs.startswith("{"):
+        return {attrs}
+    return {n for k, n in _ATTR_TOKEN.findall(_QUOTED.sub('""', attrs)) if k == "."}
+
+
+def _valid_opener(attrs: str) -> bool:
+    """True when a div opener's text after the colons is one word or one
+    `{...}` group, then nothing but colons, as Pandoc requires; anything else
+    makes the line paragraph text (round 6 of #6210)."""
+    rest = attrs.strip().rstrip(":").strip()
+    if re.fullmatch(r"[^\s{}]+", rest):
+        return True
+    bare = _QUOTED.sub('""', rest)
+    return bare.startswith("{") and bare.endswith("}") and bare.count("{") == bare.count("}") == 1
+
+
+def _titled_div(attrs: str) -> bool:
+    """True when a div opener's attributes (the text after its colons) name
+    a callout type exactly, or give the div a cross-reference id; a value
+    inside quotes, or a class that only starts with `callout-`, does not
+    count (round 5 of #6210)."""
+    attrs = attrs.strip().rstrip(":").strip()
+    if not attrs.startswith("{"):
+        return attrs in _CALLOUTS
+    # Quarto takes the first heading as the title only when the div has no
+    # title (callouts) or name (theorem divs) of its own (round 6 of #6210).
+    if _NAMED_DIV.search(attrs):
+        return False
+    for kind, name in _ATTR_TOKEN.findall(_QUOTED.sub('""', attrs)):
+        if (kind == "." and name in _CALLOUTS) or (kind == "#" and _CROSSREF_ID.match(name)):
+            return True
+    return False
+
+
+def _outline(lines: list) -> tuple | None:
+    """(headings, unsure) for a page: headings is [(line index, level,
+    text)] of the ATX and setext headings Pandoc surely makes sections, and
+    unsure is the set of indices of lines it may or may not read as one;
+    None when the page's div fences cannot be read.
+
+    Neither error is safe (rounds 2 to 4 of #6210): a heading read where
+    Pandoc reads none ends a section early, and a real heading missed lets a
+    promotion adopt it. So a heading is sure only outside fenced divs and
+    where a block may start: at the top of the content, after a blank line,
+    a sure heading or a div fence, or after a comment or code fence that
+    itself started a block (one that starts mid-paragraph is inline text,
+    and so is the line after it). The first heading inside a callout or a
+    cross-reference div is its title and no heading at all. Any other
+    heading-shaped line is unsure, and relevel_headings denies when one sits
+    inside a shifted section. Front matter, comments, code, raw blocks and
+    math hold no heading. A div opener where no block may start, or a fence
+    left unbalanced, makes the whole page unreadable."""
+    blocked = code_or_math_lines("\n".join(lines))
+    if blocked is None:
+        return None
+    mask = _code_mask(lines)
+    start = front_matter_len(lines)
+
+    def hidden(i):
+        return i in blocked or bool(mask[i])
+
+    may_start, sure_lines = {}, set()
+
+    def ends_block(j):
+        s = lines[j].strip()
+        if not hidden(j):
+            return bool(_DIV_FENCE.fullmatch(s))
+        k = j
+        while k > start and hidden(k - 1):
+            k -= 1
+        # _code_mask leaves a whole-line `<!--` opener unmasked, so the run
+        # starts there (round 5 of #6210).
+        if k > start and not hidden(k - 1) and lines[k - 1].strip() == "<!--":
+            k -= 1
+        return (may_start.get(k, False) and lines[k].strip().startswith(("```", "~~~", "<!--"))
+                and (s.startswith(("```", "~~~")) or s.endswith("-->")))
+
+    out, unsure, stack = [], set(), []
+    for i, line in enumerate(lines):
+        if i < start:
+            continue
+        may_start[i] = (i == start or not lines[i - 1].strip() or (i - 1) in sure_lines
+                        or ends_block(i - 1))
+        s = line.strip()
+        m = None if hidden(i) else _DIV_FENCE.fullmatch(s)
+        if m and m.group(2) and not m.group(2).startswith(":"):
+            if not may_start[i] or not _valid_opener(m.group(2)):
+                return None
+            if stack:
+                # A nested div is its parent's first block, so no heading
+                # after it is the parent's title (round 5 of #6210).
+                stack[-1][1] = True
+            tabset = "panel-tabset" in _div_classes(m.group(2))
+            stack.append([_titled_div(m.group(2)), False, tabset, None])
+            continue
+        if m:
+            if not stack:
+                return None
+            stack.pop()
+            continue
+        title = False
+        if stack and s:
+            title = stack[-1][0] and not stack[-1][1]
+            stack[-1][1] = True
+        if _LOADS_TEXT.search(line):
+            # The loaded file may hold a subheading or a sibling the shift
+            # check cannot see, so a shifted section over it denies.
+            unsure.add(i)
+        if hidden(i):
+            continue
+        indented = line[:1].isspace()
+        h = None if indented else _heading(line)
+        setext = False
+        under = lines[i + 1] if i + 1 < len(lines) else ""
+        if not h and (s and not _SETEXT.fullmatch(s) and not hidden(i + 1)
+                      and _SETEXT.fullmatch(under.strip())):
+            h, setext = (1 if under.strip()[0] == "=" else 2, s), True
+            # Pandoc reads a setext heading indented up to three spaces
+            # (round 5 of #6210), so an indented one is unsure, not missed.
+            indented = indented or under[:1].isspace()
+        if not h and not indented and _EMPTY_ATX.fullmatch(line):
+            # An empty heading (`##`) is a real section to Pandoc; it pairs
+            # with nothing, so it can only be unsure (round 6 of #6210).
+            if not title:
+                unsure.add(i)
+            continue
+        if not h or title:
+            continue
+        tab = False
+        if len(stack) == 1 and stack[0][2] and not indented:
+            # A heading at a top-level tabset's first heading level is a tab
+            # label in HTML but a real heading in the PDF and DOCX handouts,
+            # so it is sure: a shift must carry it (rounds 7 and 8 of #6210).
+            if stack[0][3] is None:
+                stack[0][3] = h[0]
+            tab = h[0] == stack[0][3]
+        if may_start[i] and (tab or not stack) and not indented:
+            out.append((i, *h))
+            sure_lines.update((i, i + 1) if setext else (i,))
+        else:
+            unsure.add(i)
+    if stack:
+        return None
+    return out, unsure
+
+
+def relevel_headings(files: dict, diff_text: str, head_text) -> dict | None:
+    """`files` (diff_lines output) with each heading whose level alone
+    changed rewritten to its old line, so the move detector pays it as moved;
+    None to deny. Ezra, 2026-11-29: "that kind of heading adjustment counts
+    as infra too", "especially when a heading becomes a page title"
+    (ai-config#6201).
+
+    Each changed page's base is rebuilt from its head and the diff, and the
+    headings changed on each side pair by text, by position within a page
+    first and then across pages, so a heading may move and change level at
+    once. A pair changes the level only when every heading inside its
+    section, on the base page and on the head page alike, shifts by the
+    same amount: a promotion carries its subheadings and adopts no sibling,
+    and two headings cannot trade levels. A heading whose words change, a
+    heading in a file that is not a page, and a line that reads as a
+    heading only on one side stay content (round 1 of #6210)."""
+    pages, unsure = [], {}
+    for path, (status, hunks) in sorted(_file_hunks(diff_text).items()):
+        if path not in files or is_infra_path(path) or not path.endswith(_HEADING_PAGES):
+            continue
+        a, d = files[path]
+        if not any(map(_heading, list(a) + list(d))):
+            continue
+        head = _text_of(path, status, head_text)
+        if head is None:
+            return None
+        sides = _sides(status, hunks, head)
+        if sides is None:
+            return None
+        base, gone, came = sides
+        bo, ho = _outline(base), _outline(head)
+        if bo is None or ho is None:
+            return None
+        unsure[path] = (bo[1], ho[1])
+        pages.append((path, [[*e, 0] for e in bo[0]], gone, [[*e, 0] for e in ho[0]], came))
+    olds = [(p, e) for p, bo, gone, _, _ in pages for e in bo if e[0] in gone]
+    news = [(p, e) for p, _, _, ho, came in pages for e in ho if e[0] in came]
+    pairs, used = [], set()
+    for same_page in (True, False):
+        for p, e in news:
+            if any(e is n for _, _, n in pairs):
+                continue
+            for k, (q, o) in enumerate(olds):
+                if k not in used and o[2] == e[2] and (q == p) == same_page:
+                    used.add(k)
+                    pairs.append((q, o, e))
+                    break
+    # A changed heading with no partner gets no shift, which every section
+    # it sits in then refuses unless it shifts by zero too.
+    for _, o in olds:
+        o[3] = None
+    for _, e in news:
+        e[3] = None
+    for _, o, e in pairs:
+        o[3] = e[3] = e[1] - o[1]
+    for path, bo, _, ho, _ in pages:
+        for outline, doubt in zip((bo, ho), unsure[path]):
+            for j, (at, level, _, delta) in enumerate(outline):
+                if not delta:
+                    continue
+                end = None
+                for sub_at, sub_level, _, sub_delta in outline[j + 1:]:
+                    if sub_level <= level:
+                        end = sub_at
+                        break
+                    if sub_delta != delta:
+                        return None
+                # A line Pandoc may read as a heading, inside the section,
+                # could be a sibling the shift adopts (round 3 of #6210).
+                if any(at < k and (end is None or k < end) for k in doubt):
+                    return None
+    out = {p: (list(a), list(d)) for p, (a, d) in files.items()}
+    for q, o, e in pairs:
+        if not e[3]:
+            continue
+        p = next(pg[0] for pg in pages if any(x is e for x in pg[3]))
+        a, d = out[p][0], out[q][1]
+        new_key = next((t for t in a if _heading(t) == (e[1], e[2])), None)
+        old_key = next((t for t in d if _heading(t) == (o[1], o[2])), None)
+        if new_key is None or old_key is None:
+            return None
+        a[a.index(new_key)] = old_key
+    return out
+
+
 def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") -> bool:
     """True when PR `number` in `target`, alone or pooled with a companion that
     names it back, changes nothing outside infra paths but moved lines and
@@ -4123,6 +4399,9 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
         return False
     # An empty `own` is a pass: every non-infra file was a hyperlink change or
     # a 100% rename (a PR with no non-infra path passed the path test already).
+    own = relevel_headings(dict(own), own_text, own_head)
+    if own is None:
+        return False
 
     def all_moved(files):
         return all(n == 0 for n in detector.unmoved_counts(files).values())

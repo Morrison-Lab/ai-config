@@ -157,6 +157,23 @@ A one-way move between them is a reorg and passes.
 A container trades a line only by its net change, so a div moved whole, which loses and regains its own opener, trades nothing, and a slide break, which cites nothing, never counts as a trade.
 Lines are compared with their ids, so two lines that differ only in the ids they cite are different lines, and two labels that trade them swap what each cites.
 A diff holding a line break other than a newline (a carriage return, a form feed, a Unicode line separator) is content, since the guard would read it as lines git never saw, and any error inside the check denies.
+A heading whose level alone changes is a reorg too, as when a section becomes a page and its heading becomes the page's top level (Ezra, 2026-11-29: "that kind of heading adjustment counts as infra too", "especially when a heading becomes a page title";
+[ai-config#6201](https://github.com/Morrison-Lab/ai-config/issues/6201)).
+The guard rebuilds each changed page's base and reads the ATX and setext headings on both sides.
+It counts a heading as a section only outside front matter, comments, code, math and fenced divs, and only where a block may start.
+A block may start at the top of the content, or after a blank line, a counted heading or a div fence.
+It may also start after a comment or code fence that itself started a block, since one that starts mid-paragraph is inline text, and so is the line after it.
+A heading that is the first block of a callout (a class that is exactly a callout type, such as `.callout-note`) or of a cross-reference div (whose own id starts `def-`, `thm-` and so on) is that div's title and no section, unless the div names its own `title` or `name`.
+Any other heading-shaped line may or may not be a section: one in any other div, one after a nested div inside a callout, one with no break before it, an empty heading (`##`), or a setext heading indented by a space or more.
+So may whatever an include shortcode (`{{< include >}}`, even inside a comment) or a knitr `child` chunk loads, which the guard does not read.
+Such a line, or an include line, denies the change when it sits inside a shifted section, since it could hold a sibling the shift adopts.
+So a section built from includes still needs a typed merge line until the guard reads them ([#6211](https://github.com/Morrison-Lab/ai-config/issues/6211)).
+In a `.panel-tabset` div outside any other div, a heading at the level of the tabset's first heading is a tab label in HTML but a real heading in the PDF and Word handouts, so the guard counts it: a shift passes only when it moves the tab labels by the same number of levels.
+A page whose div fences are unbalanced, or with a div opener where no block may start or with text after its attributes, is denied too.
+It then pairs each changed heading with one of the same words, in the order of the changed lines, on the same page first and then on a moved section's new page.
+A pair passes when every heading inside its section, on the base page and on the head page alike, shifts by the same number of levels: a section carries its subheadings, adopts no sibling, and two headings cannot trade levels.
+A section may change its parent, as when a lone subsection is promoted or a section is demoted into the one before it.
+A heading whose words change (including a trailing `#` written with no space before it, which Pandoc shows as a word), a `#` line in a file that is not a page (an R script's comment), and a line that reads as a heading on one side only (a code comment moved out of its fence) are content.
 Everything else must still be a move: a rewrite of moved code (a lint fix, a changed chunk option) is an edit, so put it in a stacked PR of its own.
 A PR qualifies only when every changed line is one of these or other infrastructure;
 a changed word of prose, code or a caption, or any change to the math a reader sees, makes it content.

@@ -1965,6 +1965,185 @@ _move_case("a line moved out of a hiding div beside a link retarget is not a pur
             + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
             (_L, "chapters/a.qmd", TEST_HEAD_SHA):
             f"x\n{_HTML_DIV}\nSee the [contours](https://example.org/mds/b.html#def-contour-plot).\n:::\ny\n"})
+# Heading adjustments (ai-config#6201): a level change that keeps the text,
+# carried by every subheading, is infra; a changed text or a subheading left
+# behind is not.
+_HP = "chapters/metrics.qmd"
+
+
+def _head_page(*heads):
+    return "\n".join(["---", "title: x", "---", *[x for h in heads for x in (h, "", "Prose under it.", "")]])
+
+
+_move_case("a heading promoted with its subheading is infra", "allow", [_HP],
+           {(_L, 15, "diff"): _hunks(_HP, [(4, 4, ["### Squared error {#sec-squared}"],
+                                             ["## Squared error {#sec-squared}"]),
+                                            (8, 8, ["#### Its scale"], ["### Its scale"])]),
+            (_L, _HP, TEST_HEAD_SHA): _head_page("## Squared error {#sec-squared}", "### Its scale")})
+_move_case("a heading promoted without its subheading is not infra", "BLOCK", [_HP],
+           {(_L, 15, "diff"): _hunks(_HP, [(4, 4, ["### Squared error"], ["## Squared error"])]),
+            (_L, _HP, TEST_HEAD_SHA): _head_page("## Squared error", "#### Its scale")})
+_move_case("a code comment whose hashes change in place is not infra", "BLOCK", [_HP],
+           {(_L, 15, "diff"): _hunks(_HP, [(5, 5, ["## Fit the model"], ["# Fit the model"])]),
+            (_L, _HP, TEST_HEAD_SHA): "---\ntitle: x\n---\n```{r}\n# Fit the model\n```\n"})
+_move_case("a heading whose text changes with its level is not infra", "BLOCK", [_HP],
+           {(_L, 15, "diff"): _hunks(_HP, [(4, 4, ["### Squared error"], ["## Squared loss"])]),
+            (_L, _HP, TEST_HEAD_SHA): _head_page("## Squared loss")})
+_move_case("a section moved to another page with its headings promoted is infra", "allow", _AB,
+           {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(4, 3, ["## Squared error", "",
+                                                                "The squared error penalizes large residuals.",
+                                                                "", "### Its scale"], [])])
+            + _add_b(["# Squared error", "", "The squared error penalizes large residuals.", "",
+                      "## Its scale"]),
+            (_L, "chapters/a.qmd", TEST_HEAD_SHA): "x\ny\n\n",
+            (_L, "chapters/b.qmd", TEST_HEAD_SHA):
+            "# Squared error\n\nThe squared error penalizes large residuals.\n\n## Its scale\n"})
+_move_case("a code comment moved out of its fence as a heading is not infra", "BLOCK", _AB,
+           {(_L, 15, "diff"): "diff --git a/chapters/a.qmd b/chapters/a.qmd\n" "deleted file mode 100644\n"
+            "index 1111111..0000000\n" "--- a/chapters/a.qmd\n" "+++ /dev/null\n" "@@ -1,3 +0,0 @@\n"
+            "-```{r}\n" "-## Solution to HW3 Q2 is C = 10\n" "-```\n"
+            + _add_b(["```{r}", "```", "# Solution to HW3 Q2 is C = 10"]),
+            (_L, "chapters/b.qmd", TEST_HEAD_SHA): "```{r}\n```\n# Solution to HW3 Q2 is C = 10\n"})
+# The first adversarial round of #6210 at b23200b.
+
+
+def _relevel_case(desc, want, hunks, head, path=_HP):
+    _move_case(desc, want, [path], {(_L, 15, "diff"): _hunks(path, hunks),
+                                    (_L, path, TEST_HEAD_SHA): head})
+
+
+_relevel_case("promoting the second of two same-named headings over a sibling is not infra",
+              "BLOCK", [(8, 8, ["## Solution"], ["# Solution"])],
+              _head_page("# Solution", "# Solution", "## Y"))
+_relevel_case("two headings that trade levels are not infra", "BLOCK",
+              [(4, 4, ["# The bias of the estimator"], ["## The bias of the estimator"]),
+               (8, 8, ["## The variance of it all"], ["# The variance of it all"])],
+              _head_page("## The bias of the estimator", "# The variance of it all"))
+_relevel_case("a heading that loses a hash Pandoc shows as a word is not infra", "BLOCK",
+              [(4, 4, ["## Programming in C#"], ["# Programming in C"])],
+              _head_page("# Programming in C"))
+_relevel_case("a closing hash sequence dropped with a level change is infra", "allow",
+              [(4, 4, ["## Programming in C ##"], ["# Programming in C"])],
+              _head_page("# Programming in C"))
+_relevel_case("a heading demoted into the section before it is infra", "allow",
+              [(8, 8, ["# The bias of the estimator"], ["## The bias of the estimator"])],
+              _head_page("# Hard margins section", "## The bias of the estimator"))
+_relevel_case("a promotion that adopts a setext sibling is not infra", "BLOCK",
+              [(4, 4, ["## The bias of the estimator"], ["# The bias of the estimator"])],
+              "---\ntitle: x\n---\n# The bias of the estimator\n\nProse under it.\n\n"
+              "The variance of it all\n---\n\nProse under it.\n")
+_relevel_case("a commented-out heading does not end a promoted section", "BLOCK",
+              [(4, 4, ["## The bias of the estimator"], ["# The bias of the estimator"])],
+              "---\ntitle: x\n---\n# The bias of the estimator\n\n<!-- --># Fake top level heading here\n\n"
+              "## The variance of it all\n")
+_relevel_case("a comment's hashes changed in an R script are not infra", "BLOCK",
+              [(1, 1, ["## Fit the model to the data"], ["# Fit the model to the data"])],
+              "# Fit the model to the data\nfit <- lm(y ~ x)\n", path="chapters/_subfiles/fit/_fit.R")
+# The second adversarial round of #6210 at 3ea5de4: a heading Pandoc does not
+# make a section, inside a div or with no blank line before it, must not end a
+# promoted section early.
+_PROMOTE = [(4, 4, ["## The bias of the estimator"], ["# The bias of the estimator"])]
+_relevel_case("a callout's title heading does not end a promoted section", "BLOCK", _PROMOTE,
+              "---\ntitle: x\n---\n# The bias of the estimator\n\n::: {.callout-note collapse=true}\n\n"
+              "# Source\n\nAdapted from the notes.\n:::\n\n## The variance of it all\n")
+_relevel_case("a heading in a format-only div does not end a promoted section", "BLOCK", _PROMOTE,
+              "---\ntitle: x\n---\n# The bias of the estimator\n\n"
+              '::: {.content-visible when-format="pdf"}\n\n# Handout only\n:::\n\n## The variance of it all\n')
+_relevel_case("a setext underline with no blank line before it does not end a promoted section",
+              "BLOCK", _PROMOTE,
+              "---\ntitle: x\n---\n# The bias of the estimator\n\nProse line one\nprose line two\n===\n\n"
+              "## The variance of it all\n")
+# The third round, at d17fad2: a real sibling the outline would miss must
+# not be adopted either, so a line Pandoc may read as a heading denies.
+_BIAS = "---\ntitle: x\n---\n# The bias of the estimator\n\n"
+_SIB = "## The variance of it all\n"
+_FENCE = "`" * 3
+for _desc, _between in [
+        ("right after a div closer", "::: {.callout-note}\nNote text.\n:::\n"),
+        ("right after a code fence", _FENCE + "{r}\nx <- 1\n" + _FENCE + "\n"),
+        ("right after a one-line comment", "<!-- a note -->\n"),
+        ("inside a div that shows on the website",
+         '::: {.content-visible when-format="html"}\n\n' + _SIB + "\nText.\n:::\n"),
+        ("after an unclosed div opener", "::: {.note}\n\nStray.\n\n"),
+        ("after a div opener that continues a paragraph", "Para line.\n::: {.note}\n\n")]:
+    _relevel_case(f"a sibling {_desc} is not adopted by a promotion", "BLOCK", _PROMOTE,
+                  _BIAS + _between + ("" if "website" in _desc else _SIB))
+# A fence Pandoc reads as paragraph text must not make a `#` line after it
+# look like a heading that ends the promoted section before its sibling.
+_PROMOTE2 = [(4, 4, ["## The bias of the estimator"], ["# The bias of the estimator"])]
+_relevel_case("a balanced div opener that continues a paragraph does not end a promoted section",
+              "BLOCK", _PROMOTE2,
+              _BIAS + "::: {.a}\n\nText.\n::: {.b}\n\n:::\n\nMore.\n:::\n# Not a heading\n\n" + _SIB)
+_relevel_case("a stray div closer does not end a promoted section", "BLOCK", _PROMOTE2,
+              _BIAS + "More.\n:::\n# Not a heading\n\n" + _SIB)
+# The fourth round, at 7be30bf: a comment or tilde fence that starts
+# mid-paragraph is inline text, so the line after it is no heading; and a
+# callout's or result div's title, or a subheading right under its heading,
+# must not block a real promotion.
+_NOT_H = "# Not a heading to Pandoc\n\n"
+for _desc, _between in [("a comment", "Para text.\n<!--\nnote\n-->\n"),
+                        ("a tilde fence", "Para text.\n~~~\ncode\n~~~\n")]:
+    _relevel_case(f"{_desc} that starts mid-paragraph does not end a promoted section", "BLOCK",
+                  _PROMOTE2, _BIAS + _between + _NOT_H + _SIB)
+for _desc, _div in [("a titled callout", "::: {.callout-note collapse=true}\n## Source\n\n"
+                                         "Adapted from the notes.\n:::\n"),
+                    ("a titled definition div", "::: {#def-bias}\n#### Bias\n\n"
+                                                "The bias is the mean error.\n:::\n")]:
+    _relevel_case(f"a promoted section holding {_desc} is infra", "allow", _PROMOTE2,
+                  _BIAS + _div)
+_relevel_case("a heading promoted with its subheading on the next line is infra", "allow",
+              [(4, 4, ["## The bias of the estimator", "### Its scale"],
+                ["# The bias of the estimator", "## Its scale"])],
+              "---\ntitle: x\n---\n# The bias of the estimator\n## Its scale\n\nProse.\n")
+# The fifth round, at 8d8c382: an indented setext sibling, a div that only
+# looks titled, and a heading after a nested div are not titles or misses;
+# a subheading after a block-level comment is a real heading.
+_SIB_BODY = "## The variance of it all\n\nBody.\n:::\n"
+for _desc, _tail in [
+        ("an indented setext sibling", "Prose.\n\n   The variance of it all\n---\n"),
+        ("a sibling in a div whose attribute value names a definition id",
+         '::: {.content-visible when-format="html" data-ref="#def-bias"}\n' + _SIB_BODY),
+        ("a sibling in a div with a class that only starts with callout-",
+         "::: {.callout-note-like}\n" + _SIB_BODY),
+        ("a sibling after a nested div inside a callout",
+         "::: {.callout-note}\n::: {.inner}\nInner text.\n:::\n\n" + _SIB_BODY)]:
+    _relevel_case(f"{_desc} is not adopted by a promotion", "BLOCK", _PROMOTE2, _BIAS + _tail)
+# The sixth round, at 6902532: a div with its own title or name keeps its
+# first heading as a section, an opener with trailing text is paragraph
+# text, and an empty heading is a section.
+for _desc, _tail in [
+        ("a callout with a title attribute", '::: {.callout-note title="Note"}\n' + _SIB_BODY),
+        ("a theorem div with a name attribute", '::: {#thm-x name="Bias"}\n' + _SIB_BODY),
+        ("an opener with trailing text", "::: {.callout-note} trailing\n" + _SIB_BODY),
+        ("an empty heading", "##\n\nBody.\n")]:
+    _relevel_case(f"a sibling in {_desc} is not adopted by a promotion", "BLOCK", _PROMOTE2,
+                  _BIAS + _tail)
+# The seventh round, at 57f2ce6: an include or child chunk can hold a
+# subsection the outline never sees, and a tabset's tab headings are labels.
+for _desc, _tail in [
+        ("an include shortcode", "Prose.\n\n{{< include _subfiles/x/_sec.qmd >}}\n"),
+        ("a child chunk", "Prose.\n\n```{r}\n#| child: _subfiles/x/_sec.qmd\n```\n")]:
+    _relevel_case(f"a promotion over {_desc} is not infra", "BLOCK", _PROMOTE2, _BIAS + _tail)
+_TABS = ("---\ntitle: x\n---\n# In code\n\n::: {.panel-tabset}\n## Python\n\nCode.\n\n{inner}"
+         "## R\n\nCode.\n:::\n\n# Next section\n")
+# Tab labels are real headings in the PDF handout, so a shift must carry them.
+_relevel_case("a promotion that leaves its tab labels behind is not infra", "BLOCK",
+              [(4, 4, ["## In code"], ["# In code"])], _TABS.replace("{inner}", ""))
+_relevel_case("a demotion that carries its tab labels is infra", "allow",
+              [(4, 4, ["# In code"], ["## In code"]), (7, 7, ["## Python"], ["### Python"]),
+               (11, 11, ["## R"], ["### R"])],
+              _TABS.replace("{inner}", "").replace("# In code", "## In code", 1)
+              .replace("## Python", "### Python").replace("## R", "### R"))
+_relevel_case("a heading below the tab level in a tabset still counts", "BLOCK",
+              [(4, 4, ["## In code"], ["# In code"])], _TABS.replace("{inner}", "### Detail\n\nMore.\n\n"))
+_relevel_case("a subheading right after a block-level comment is carried by its promotion", "allow",
+              [(4, 4, ["## The bias of the estimator"], ["# The bias of the estimator"]),
+               (11, 11, ["### Its scale"], ["## Its scale"])],
+              _BIAS + "Prose.\n\n<!--\nnote\n-->\n## Its scale\n")
+_relevel_case("a heading promoted right after a div closer is infra", "allow",
+              [(7, 7, ["## The bias of the estimator"], ["# The bias of the estimator"])],
+              "---\ntitle: x\n---\n::: {.callout-note}\nNote text.\n:::\n# The bias of the estimator\n\n"
+              "Prose under it.\n")
 _move_case("a line moved out of a code fence is not a pure move", "BLOCK", _AB,
            {(_L, 15, "diff"): _HIDDEN_DEL + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
             (_L, "chapters/a.qmd", TEST_HEAD_SHA): "x\n```\n```\ny\n"})

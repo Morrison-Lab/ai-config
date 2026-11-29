@@ -12,7 +12,9 @@ Four authorization paths: the per-command ALLOW_MERGE=1 / --allow-merge
 override, an active session `/mwc` grant, a STANDING per-repository grant for
 PRs targeting a repo in STANDING_MERGE_GRANT_REPOS, and a STANDING infra-PR
 grant for PRs in an INFRA_GRANT_OWNERS repo whose every changed path matches
-INFRA_PATH_PATTERNS.
+INFRA_PATH_PATTERNS, or whose every other changed line is a pure move, within
+the PR or pooled with a cross-repo companion PR (pure_move_applies,
+ai-config#6189).
 """
 from __future__ import annotations
 
@@ -1810,8 +1812,9 @@ INFRA_PATH_PATTERNS = tuple(re.compile(p) for p in (
 # no case depends on a live PR's files; the grant's own logic is tested
 # in-process with the fetch stubbed.
 INFRA_GRANT_DISABLE_ENV = "NO_UNAUTHORIZED_MERGE_DISABLE_INFRA_GRANT"
-# ONE budget shared by both GitHub calls, and well under the 10s `timeout`
-# hooks.json gives this hook. A hook killed by its timeout does not deny, so a
+# ONE budget shared by both GitHub calls, and well under the `timeout`
+# hooks.json gives this hook (20s; this budget plus PURE_MOVE_FETCH_BUDGET_S is
+# 14s). A hook killed by its timeout does not deny, so a
 # fetch allowed to outlast it would turn a slow network into an allowed merge;
 # running out of budget here returns None, which denies.
 INFRA_FETCH_BUDGET_S = 6.0
@@ -2142,13 +2145,196 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
         paths, head_sha = res
     else:
         paths, head_sha = res, ""
-    if not paths or not all(is_infra_path(p) for p in paths):
-        return False
-    if not head_sha:
+    if not paths or not head_sha:
         return False
     p_sha = pinned_sha.lower()
     h_sha = head_sha.lower()
-    return p_sha == h_sha or (len(p_sha) >= 7 and h_sha.startswith(p_sha))
+    if not (p_sha == h_sha or (len(p_sha) >= 7 and h_sha.startswith(p_sha))):
+        return False
+    if all(is_infra_path(p) for p in paths):
+        return True
+    # The merge pins `pinned_sha`, so a diff read after a newer push describes
+    # a head the merge will refuse; the diff read here is the one merged.
+    return pure_move_applies(target.lower(), number, set(paths))
+
+
+# --- Pure-move PRs count as infra (ai-config#6189) ------------------------
+#
+# Ezra, 2026-11-28: "pure moves count as infra, even between repos". A PR whose
+# every changed line outside INFRA_PATH_PATTERNS is a line deleted in one place
+# and added unchanged in another merges under the infra grant. The detector is
+# the PR-size cap's move exemption (`no-oversized-pr-push.py`, ai-config#6172,
+# kept in step with gha's check-pr-size), loaded from that file, not copied.
+#
+# A move between repositories is two PRs, one deleting and one adding. Each
+# names the other in its body ("Moved from Morrison-Lab/lds#3355", "Moved to
+# Morrison-Lab/dds#80"), and their two diffs are pooled, so each PR passes only
+# when every changed line of BOTH is paid for as a move. A one-way mention
+# does not pool: an unrelated PR cannot lend its deletions.
+#
+# Before matching, a markdown link target `](...)` is blanked, so a link the
+# move had to repoint does not count as an edit: a hyperlink change is infra
+# on its own (Ezra, 2026-11-21). Nothing else is normalized: a moved line with
+# any other edit, a new line, a binary file, or a mode-only change denies.
+# Everything fails closed, on its own budget, which with the path fetch's stays
+# under the 20 s hooks.json timeout (a killed hook does not deny).
+PURE_MOVE_FETCH_BUDGET_S = 8.0
+_COMPANION_RE = re.compile(
+    r"\bmov(?:ed|es|e|ing)\s+(?:from|to)\s+(?:https://github\.com/)?"
+    r"([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+?)(?:#|/pull/)(\d+)\b",
+    re.IGNORECASE,
+)
+_LINK_TARGET = re.compile(r"\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*(?:\s+\"[^\"]*\")?\)")
+_DIFF_HEADER = re.compile(r"diff --git a/(\S+) b/(\S+)$")
+
+
+def _load_move_detector():
+    """The PR-size cap hook, loaded as a module for its move detector."""
+    import importlib.util
+    path = Path(__file__).with_name("no-oversized-pr-push.py")
+    spec = importlib.util.spec_from_file_location("_nua_move_detector", path)
+    if spec is None or spec.loader is None:
+        return None
+    module = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)
+    except Exception:  # noqa: BLE001 -- any load failure denies, below
+        return None
+    if not all(hasattr(module, n) for n in ("parse_diff", "unmoved_counts")):
+        return None
+    return module
+
+
+def fetch_pr_text(target: str, number: int, kind: str, deadline: float) -> str | None:
+    """PR `number`'s unified diff (`kind="diff"`) or body (`kind="body"`), or None."""
+    remaining = deadline - time.monotonic()
+    if remaining <= 0 or number <= 0:
+        return None
+    endpoint = f"repos/{target}/pulls/{number}"
+    if shutil.which("gh"):
+        args = ["gh", "api", endpoint]
+        args += (["-H", "Accept: application/vnd.github.diff"] if kind == "diff"
+                 else ["--jq", '.body // ""'])
+        try:
+            out = subprocess.run(args, capture_output=True, text=True,
+                                 timeout=remaining, check=False)
+        except (OSError, subprocess.SubprocessError):
+            out = None
+        if out is not None:
+            return out.stdout if out.returncode == 0 else None
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    headers = {"User-Agent": INFRA_FETCH_USER_AGENT,
+               "Accept": ("application/vnd.github.diff" if kind == "diff"
+                          else "application/vnd.github+json")}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(f"https://api.github.com/{endpoint}", headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=remaining) as resp:
+            raw = resp.read().decode("utf-8")
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+        return None
+    if kind == "diff":
+        return raw
+    try:
+        body = json.loads(raw).get("body")
+    except (ValueError, AttributeError):
+        return None
+    return body if isinstance(body, str) else ""
+
+
+def companions(body: str, target: str, number: int) -> set:
+    """Every (repo, number) a Morrison-Lab PR body names as the other half of a move."""
+    found = set()
+    for owner, name, num in _COMPANION_RE.findall(body or ""):
+        ref = (f"{owner}/{name}".lower(), int(num))
+        if owner.lower() in INFRA_GRANT_OWNERS and ref != (target, number):
+            found.add(ref)
+    return found
+
+
+def diff_lines(text: str, detector) -> dict | None:
+    """{path: (added, deleted)} of a PR diff's non-infra files, or None when the
+    diff holds anything the move detector cannot vouch for."""
+    pairs, cur, binary, pure_rename = {}, None, set(), set()
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            m = _DIFF_HEADER.fullmatch(line)
+            if not m:
+                return None
+            cur = m.group(2)
+            pairs[cur] = m.group(1)
+        elif cur is not None and line == "similarity index 100%":
+            pure_rename.add(cur)
+        elif cur is not None and (line.startswith("Binary files ") or line == "GIT binary patch"):
+            binary.add(cur)
+    if not pairs:
+        return None
+    parsed = detector.parse_diff(text)
+    files = {}
+    for new, old in pairs.items():
+        if is_infra_path(new) and is_infra_path(old):
+            continue
+        if new in binary:
+            return None
+        if new not in parsed:
+            # No changed line: only a 100% rename is a move; a mode change is not.
+            if new in pure_rename:
+                continue
+            return None
+        added, deleted = parsed[new]
+        files[new] = ([_LINK_TARGET.sub("]()", t) for t in added],
+                      [_LINK_TARGET.sub("]()", t) for t in deleted])
+    return files
+
+
+def pure_move_applies(target: str, number: int, paths: set) -> bool:
+    """True when PR `number` in `target`, alone or pooled with a companion that
+    names it back, changes nothing outside infra paths but moved lines."""
+    detector = _load_move_detector()
+    if detector is None:
+        return False
+    deadline = time.monotonic() + PURE_MOVE_FETCH_BUDGET_S
+    own_text = fetch_pr_text(target, number, "diff", deadline)
+    if not own_text:
+        return False
+    own = diff_lines(own_text, detector)
+    if own is None:
+        return False
+    # The diff must cover every path the file list named (renames' old paths too).
+    seen = set()
+    for line in own_text.splitlines():
+        m = _DIFF_HEADER.fullmatch(line) if line.startswith("diff --git ") else None
+        if m:
+            seen |= {m.group(1), m.group(2)}
+    if not paths <= seen:
+        return False
+    if not own:
+        return False
+
+    def all_moved(files):
+        return all(n == 0 for n in detector.unmoved_counts(files).values())
+
+    if all_moved(dict(own)):
+        return True
+    body = fetch_pr_text(target, number, "body", deadline)
+    refs = companions(body or "", target, number)
+    if len(refs) != 1:
+        return False
+    (other_repo, other_number), = refs
+    other_body = fetch_pr_text(other_repo, other_number, "body", deadline)
+    if (target, number) not in companions(other_body or "", other_repo, other_number):
+        return False
+    other_text = fetch_pr_text(other_repo, other_number, "diff", deadline)
+    other = diff_lines(other_text, detector) if other_text else None
+    if not other:
+        return False
+    pooled = {("a", p): v for p, v in own.items()}
+    pooled.update({("b", p): v for p, v in other.items()})
+    return all_moved(pooled)
 
 
 def standing_infra_grant(masked_seg: str, inert_seg: str) -> bool:

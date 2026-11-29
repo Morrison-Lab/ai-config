@@ -306,7 +306,8 @@ Read a request for everything it plainly asks, do every safe step it covers, and
 - **A purely infrastructure PR carries a standing `mwc` grant** in pushable repos once fully clean (Ezra, 2026-11-21: "infra has permanent mwc in all repos");
   never ask about one, on a card or otherwise.
   Handle it yourself through the merge, and never ask the user about it (Ezra, 2026-11-20).
-  Link-only, id-only and render-identical LaTeX changes count as infrastructure, even in content files;
+  Link-only, id-only and render-identical LaTeX changes count as infrastructure, even in content files,
+  and so does a pure move, within one repo or between repos (Ezra, 2026-11-28: "pure moves count as infra, even between repos");
   the test is in [`strict-merge-policy`](shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant).
 - **Slide an infra repo's floating tag yourself** once [`slide-tag`](skills/slide-tag/SKILL.md)'s gates pass;
   never ask first or leave it to another thread (Ezra, 2026-11-20).

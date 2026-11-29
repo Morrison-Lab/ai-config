@@ -474,6 +474,8 @@ The shipped version shares one 6-second budget across both calls, returns "no de
 - **Don't:** give each call its own timeout.
   The sum is what the kill measures.
 
+The pure-move grant (ai-config#6189) adds up to four more reads (the PR's diff and body, and a cross-repo companion's), on its own 8-second budget after the path fetch's 6, so the hook's registered timeout went from 10 to 20 seconds and the budget test now sums both.
+
 ## 5. Adding & Modifying Hooks: Checklist
 
 When authoring a new hook:

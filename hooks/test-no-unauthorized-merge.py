@@ -1332,6 +1332,7 @@ INFRA_FILES = [".github/workflows/ci.yml", "CLAUDE.md", ".claude/settings.json"]
 TEST_HEAD_SHA = "a" * 40
 WRONG_HEAD_SHA = "b" * 40
 _real_fetch = _guard.fetch_pr_changed_paths
+_real_fetch_text = _guard.fetch_pr_text
 _disable = _guard.INFRA_GRANT_DISABLE_ENV
 
 
@@ -1346,6 +1347,8 @@ def _infra_case(desc, want, files, command=None, mcp=None, disabled=False, head_
         return (files, head_sha)
 
     _guard.fetch_pr_changed_paths = fake_fetch
+    # No case here reads a live diff: the pure-move grant gets none (ai-config#6189).
+    _guard.fetch_pr_text = lambda *a, **k: None
     saved = os.environ.pop(_disable, None)
     if disabled:
         os.environ[_disable] = "1"
@@ -1356,6 +1359,7 @@ def _infra_case(desc, want, files, command=None, mcp=None, disabled=False, head_
             hit = _guard.offending(command)
     finally:
         _guard.fetch_pr_changed_paths = _real_fetch
+        _guard.fetch_pr_text = _real_fetch_text
         os.environ.pop(_disable, None)
         if saved is not None:
             os.environ[_disable] = saved
@@ -1403,6 +1407,123 @@ _infra_case("nested CLAUDE.md and the lint/spell/link config are infra", "allow"
             ["sub/dir/CLAUDE.md", "AGENTS.md", ".lintr", ".lintr.R",
              "lychee.toml", "_typos.toml", "inst/WORDLIST"],
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+
+# Pure-move PRs count as infra (Ezra, 2026-11-28: "pure moves count as
+# infra, even between repos"; ai-config#6189). The diffs are stubbed.
+_DEL_A = (
+    "diff --git a/chapters/a.qmd b/chapters/a.qmd\n"
+    "index 1111111..2222222 100644\n"
+    "--- a/chapters/a.qmd\n"
+    "+++ b/chapters/a.qmd\n"
+    "@@ -3,3 +2,0 @@\n"
+    "-The margin is the distance to the nearest point.\n"
+    "-\n"
+    "-See [the kernel trick](#def-kernel) for more.\n"
+)
+
+
+def _add_b(lines, path="chapters/b.qmd"):
+    body = "".join(f"+{t}\n" for t in lines)
+    return (
+        f"diff --git a/{path} b/{path}\n"
+        "new file mode 100644\n"
+        "index 0000000..3333333\n"
+        "--- /dev/null\n"
+        f"+++ b/{path}\n"
+        f"@@ -0,0 +1,{len(lines)} @@\n" + body
+    )
+
+
+_MOVED = ["The margin is the distance to the nearest point.", "",
+          "See [the kernel trick](svms.qmd#def-kernel) for more."]
+_BINARY = (
+    "diff --git a/images/x.png b/images/x.png\n"
+    "new file mode 100644\n"
+    "index 0000000..4444444\n"
+    "Binary files /dev/null and b/images/x.png differ\n"
+)
+
+
+def _move_case(desc, want, files, texts, repo="lds", number=15, sha=TEST_HEAD_SHA):
+    global checks, wrong
+    calls = []
+
+    def fake_fetch(target, n):
+        return (files, TEST_HEAD_SHA)
+
+    def fake_text(target, n, kind, deadline):
+        calls.append((target, n, kind))
+        return texts.get((target, n, kind))
+
+    _guard.fetch_pr_changed_paths = fake_fetch
+    _guard.fetch_pr_text = fake_text
+    saved = os.environ.pop(_disable, None)
+    try:
+        hit = _guard.check_mcp_merge({"tool_name": _MCP, "tool_input": {
+            "owner": "Morrison-Lab", "repo": repo, "pullNumber": number, "expectedHeadSha": sha}})
+    finally:
+        _guard.fetch_pr_changed_paths = _real_fetch
+        _guard.fetch_pr_text = _real_fetch_text
+        if saved is not None:
+            os.environ[_disable] = saved
+    got = "allow" if hit is None else "BLOCK"
+    checks += 1
+    ok = got == want
+    wrong += not ok
+    print(f"  {got if ok else 'WRONG':<6} {desc}  (reads: {calls})")
+
+
+_AB = ["chapters/a.qmd", "chapters/b.qmd"]
+_L = "morrison-lab/lds"
+_D = "morrison-lab/dds"
+_move_case("a move between two pages, with a repointed link, is infra", "allow", _AB,
+           {(_L, 15, "diff"): _DEL_A + _add_b(_MOVED)})
+_move_case("a moved line with an edited word is not a pure move", "BLOCK", _AB,
+           {(_L, 15, "diff"): _DEL_A + _add_b(
+               ["The margin is the distance to the closest point.", "", _MOVED[2]])})
+_move_case("a move plus one new sentence is not a pure move", "BLOCK", _AB,
+           {(_L, 15, "diff"): _DEL_A + _add_b(_MOVED + ["This new sentence was never on page a."])})
+_move_case("a link whose words changed is not a pure move", "BLOCK", _AB,
+           {(_L, 15, "diff"): _DEL_A + _add_b(
+               [_MOVED[0], "", "See [kernels](svms.qmd#def-kernel) for more."])})
+_move_case("a binary file in a move denies", "BLOCK", _AB + ["images/x.png"],
+           {(_L, 15, "diff"): _DEL_A + _add_b(_MOVED) + _BINARY})
+_move_case("a file the diff omits denies", "BLOCK", _AB + ["chapters/c.qmd"],
+           {(_L, 15, "diff"): _DEL_A + _add_b(_MOVED)})
+_move_case("a pure move with the wrong expectedHeadSha denies", "BLOCK", _AB,
+           {(_L, 15, "diff"): _DEL_A + _add_b(_MOVED)}, sha=WRONG_HEAD_SHA)
+_move_case("an unreadable diff denies", "BLOCK", _AB, {})
+_move_case("a cross-repo move named both ways is infra (destination half)", "allow",
+           ["chapters/b.qmd"],
+           {(_D, 15, "diff"): _add_b(_MOVED),
+            (_D, 15, "body"): "Moved from Morrison-Lab/lds#16, unchanged.",
+            (_L, 16, "body"): "Moved to https://github.com/Morrison-Lab/dds/pull/15.",
+            (_L, 16, "diff"): _DEL_A}, repo="dds")
+_move_case("a cross-repo move named both ways is infra (source half)", "allow",
+           ["chapters/a.qmd"],
+           {(_L, 16, "diff"): _DEL_A,
+            (_L, 16, "body"): "Moved to Morrison-Lab/dds#15.",
+            (_D, 15, "body"): "Moved from Morrison-Lab/lds#16.",
+            (_D, 15, "diff"): _add_b(_MOVED)}, number=16)
+_move_case("a companion that does not name the PR back cannot lend its lines", "BLOCK",
+           ["chapters/b.qmd"],
+           {(_D, 15, "diff"): _add_b(_MOVED),
+            (_D, 15, "body"): "Moved from Morrison-Lab/lds#16.",
+            (_L, 16, "body"): "Unrelated cleanup.",
+            (_L, 16, "diff"): _DEL_A}, repo="dds")
+_move_case("a companion outside Morrison-Lab is ignored", "BLOCK",
+           ["chapters/b.qmd"],
+           {(_D, 15, "diff"): _add_b(_MOVED),
+            (_D, 15, "body"): "Moved from someone/lds#16.",
+            ("someone/lds", 16, "body"): "Moved to Morrison-Lab/dds#15.",
+            ("someone/lds", 16, "diff"): _DEL_A}, repo="dds")
+_move_case("a cross-repo pair whose source half also adds a line denies", "BLOCK",
+           ["chapters/b.qmd"],
+           {(_D, 15, "diff"): _add_b(_MOVED),
+            (_D, 15, "body"): "Moved from Morrison-Lab/lds#16.",
+            (_L, 16, "body"): "Moved to Morrison-Lab/dds#15.",
+            (_L, 16, "diff"): _DEL_A + _add_b(["A brand new paragraph lands here."], "chapters/z.qmd")},
+           repo="dds")
 
 # What the grant must not cover.
 _infra_case("one content file among infra files", "BLOCK",
@@ -1495,9 +1616,12 @@ _timeouts = [h.get("timeout") for entries in _hooks_json.get("hooks", {}).values
              for e in entries for h in e.get("hooks", [])
              if h.get("script") == "no-unauthorized-merge.py"]
 checks += 1
-_ok = bool(_timeouts) and all(t and _guard.INFRA_FETCH_BUDGET_S + 2 <= t for t in _timeouts)
+# The pure-move grant's fetches run after the path fetch, so the sum is what
+# the kill measures (ai-config#6189).
+_budget = _guard.INFRA_FETCH_BUDGET_S + _guard.PURE_MOVE_FETCH_BUDGET_S
+_ok = bool(_timeouts) and all(t and _budget + 2 <= t for t in _timeouts)
 wrong += not _ok
-print(f"  {'allow' if _ok else 'WRONG':<6} the fetch budget ({_guard.INFRA_FETCH_BUDGET_S}s) "
+print(f"  {'allow' if _ok else 'WRONG':<6} the fetch budgets ({_budget}s) "
       f"leaves 2s under every registered hook timeout ({_timeouts})")
 
 # merge_pr_number directly: the flag-value exclusion, which no verdict case

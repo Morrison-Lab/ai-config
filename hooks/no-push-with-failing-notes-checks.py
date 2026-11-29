@@ -739,9 +739,12 @@ def evaluate(command: str):
                     " ".join(fetched[r] for r in terms_from(git_root, cg[0]) if fetched.get(r))),
                 runnable))
         failed = [(n, out) for n, status, out in results if status == "fail"]
+        unrun = [n for n, status, _ in results if status == "error"]
         for n, status, out in results:
             if status == "error":
                 notes.append(f"{n} could not run locally ({out}); CI will still run it.")
+        if unrun:
+            notes.append(unrun_summary(git_root, unrun))
         if failed:
             body = "\n\n".join(f"{n} failed against {base}:\n{findings(out)}" for n, out in failed)
             return "deny", (
@@ -752,6 +755,26 @@ def evaluate(command: str):
                 f"prefix the push with {BYPASS_VAR}='<reason>' (logged)."
             )
     return ("note", " ".join(notes)) if notes else None
+
+
+LOCAL_RUNNER = os.path.join("tools", "run_local_checks.py")
+
+
+def unrun_summary(git_root: str, unrun: list[str]) -> str:
+    """Say that the checks this hook skipped are unchecked, not passed (lds#3307).
+
+    The per-check notes end "CI will still run it", which read as a pass: on lds#3302 a
+    clean push-hook run was taken for the repo's own pre-push runner, and CI then failed
+    check-term-links, one of the 13 lines this hook refuses to run. The hook still fails
+    open (a check it cannot run must not wedge a push), so the remedy is a summary that
+    names the count and the repo's runner when it has one.
+    """
+    count = f"{len(unrun)} check{'s' if len(unrun) != 1 else ''}"
+    head = (f"This hook did not run {count} ({', '.join(unrun)}), so a push it lets through "
+            "is unchecked on them, not clean.")
+    if os.path.isfile(os.path.join(git_root, LOCAL_RUNNER)):
+        return head + f" Run `python3 {LOCAL_RUNNER}` before pushing: it runs them as CI does."
+    return head + " Run them as the repo's CI workflow does before pushing."
 
 
 def main() -> int:

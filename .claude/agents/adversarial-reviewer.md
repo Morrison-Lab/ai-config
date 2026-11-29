@@ -393,6 +393,12 @@ On a reply or sweep that resolves project threads, check that each resolved thre
 Read the listing; do not report the output of `hooks/require-pr-read-before-resolve.py` as your finding.
 See [`idle-thread-sweep`](../../shared/workflow/idle-thread-sweep.md).
 
+## New work sent to a resolved thread
+
+On a reply, sweep or transcript that sends new work to a project thread with `message_thread`, check that the thread was not resolved at the time, or that a `set_thread_resolved` call with that `thread_id` and `resolved: false` came first in the same turn, and flag a send to a resolved thread left resolved.
+Read the transcript; do not report the output of `hooks/require-reopen-before-resuming-thread.py` as your finding.
+See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#reopen-a-resolved-thread-before-sending-it-new-work).
+
 ## Threads resolved without UMS
 
 On a reply, skill or sweep that resolves a project thread, check that a UMS pass ran in that thread after its last work and that its last report carries a `UMS executed:` line, and flag a coordinator resolve made on status alone without reading that line.

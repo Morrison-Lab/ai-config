@@ -2258,6 +2258,18 @@
         ]
       },
       {
+        "matcher": "mcp__hearthbot__message_thread",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/require-reopen-before-resuming-thread.py\"'",
+            "timeout": 10,
+            "script": "require-reopen-before-resuming-thread.py",
+            "why": "Ezra, 2026-11-29: always reopen a thread when sending it new work (lds#3241 stalled in a resolved thread the hourly backlog check skipped). Denies message_thread to a thread the transcript last shows resolved (a set_thread_resolved(true) by thread_id, or a list_threads row marked resolved) until set_thread_resolved(false) reopens it. Best-effort; fails open."
+          }
+        ]
+      },
+      {
         "matcher": ".*",
         "hooks": [
           {

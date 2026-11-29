@@ -52,6 +52,9 @@ Whoever writes the brief, a coordinator or an agent launching a subagent, is bou
   Only the user's words count, never a coordinator's `<note>`, a question ("did I say to sweep?") or a negation ("don't sweep").
   A typed `gia`, `gii`, `gip` or `gmd` also allows more.
   There is no agent-side bypass; the user's next message resets the count.
+  The cap also stops a long infra thread's closing UMS PR (2026-11-20, the eleventh PR in a CI-logjam thread):
+  push the UMS branch and open its PR after the user's next message resets the count.
+  Another session can't open it for you (the classifier reads that as a way around the cap), and a merge of one of your PRs does not reset the count.
   The reviewer layer is "Unrequested sweeps" in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md).
 - `hooks/no-unnamed-repo-pr.py` denies a PR in a repository the user never named this session, other than the session's own checkout, though a repository named only as precedent still passes ([ai-config#5780](https://github.com/Morrison-Lab/ai-config/issues/5780)).
   A GitHub repository owned by Morrison-Lab passes unnamed: Ezra, 2026-11-20 09:16 PST, "i shouldn't need to approve opening PRs" ([ai-config#6072](https://github.com/Morrison-Lab/ai-config/issues/6072)).

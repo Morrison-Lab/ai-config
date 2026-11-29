@@ -85,6 +85,34 @@ Re-running the same curl just before the merge passed.
 - **Do:** run the cross-harness review just before each merge call, after any other push in the session.
 - **Don't:** reuse a review from earlier in the session when another branch was pushed since.
 
+## A three-PR stack of guard changes (ai-config#6206, #6209, #6210)
+
+Measured 2026-11-29; all three merged, the last at 08:22 PST.
+
+The push-size hook counted 1222 lines for [ai-config#6210](https://github.com/Morrison-Lab/ai-config/pull/6210), whose real diff was 469.
+The worktree's `origin/main` predated the base PR's merge, so the count held the base's lines too.
+Fetching `main` in that worktree and pushing again passed.
+Merging a stacked base also deletes its branch, so `validate` on the child failed fetching it until the child's next push.
+
+- **Do:** `git fetch origin main` in the worktree before pushing a branch whose base just merged.
+- **Don't:** split a PR because of a size count taken against a stale ref.
+
+The adversarial review of that guard ran eight rounds, and the coordinator then relayed the scope rule.
+Once a small infra fix has passed two review rounds, merge it when the gates pass and file later findings as issues.
+Push again only for a false allow (a change wrongly passed as infra).
+A false deny can wait ([ai-config#6211](https://github.com/Morrison-Lab/ai-config/issues/6211) holds one).
+
+- **Do:** sort each late finding into false allow (fix now) or false deny (file it).
+- **Don't:** push a fix for every finding of every round.
+
+Other first-try refusals in that run:
+
+- `no-unrequested-sweep-in-brief` denied a reviewer brief that named every notes repo;
+  "the lab's Quarto notes pages" passed.
+- The test stop hook does not credit a suite run inside a wrapper script;
+  it wants `python3 hooks/test-<name>.py` run directly after the last edit.
+- A test fixture holding Quarto's `{.class}` braces breaks `str.format` (IndexError); build it with `str.replace`.
+
 ## A stacked base whose findings are fixed only in its child cannot pass the gate
 
 The final-head gate judges each head on its own.

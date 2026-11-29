@@ -4110,6 +4110,19 @@ _CALLOUTS = {"callout-note", "callout-tip", "callout-warning", "callout-caution"
 _CROSSREF_ID = re.compile(r"(?:def|thm|lem|cor|prp|cnj|exm|exr|sol|rem|alg)-\S")
 _QUOTED = re.compile(r"\"[^\"]*\"|'[^']*'")
 _ATTR_TOKEN = re.compile(r"(?<![^\s{])([#.])([^\s{}=]+)(?=[\s}]|$)")
+_NAMED_DIV = re.compile(r"(?<![^\s{])(?:title|name)=(?:\"[^\"]+\"|'[^']+'|[^\s}\"']+)")
+_EMPTY_ATX = re.compile(r"#{1,6}[ \t]*")
+
+
+def _valid_opener(attrs: str) -> bool:
+    """True when a div opener's text after the colons is one word or one
+    `{...}` group, then nothing but colons, as Pandoc requires; anything else
+    makes the line paragraph text (round 6 of #6210)."""
+    rest = attrs.strip().rstrip(":").strip()
+    if re.fullmatch(r"[^\s{}]+", rest):
+        return True
+    bare = _QUOTED.sub('""', rest)
+    return bare.startswith("{") and bare.endswith("}") and bare.count("{") == bare.count("}") == 1
 
 
 def _titled_div(attrs: str) -> bool:
@@ -4120,6 +4133,10 @@ def _titled_div(attrs: str) -> bool:
     attrs = attrs.strip().rstrip(":").strip()
     if not attrs.startswith("{"):
         return attrs in _CALLOUTS
+    # Quarto takes the first heading as the title only when the div has no
+    # title (callouts) or name (theorem divs) of its own (round 6 of #6210).
+    if _NAMED_DIV.search(attrs):
+        return False
     for kind, name in _ATTR_TOKEN.findall(_QUOTED.sub('""', attrs)):
         if (kind == "." and name in _CALLOUTS) or (kind == "#" and _CROSSREF_ID.match(name)):
             return True
@@ -4178,7 +4195,7 @@ def _outline(lines: list) -> tuple | None:
         s = line.strip()
         m = None if hidden(i) else _DIV_FENCE.fullmatch(s)
         if m and m.group(2) and not m.group(2).startswith(":"):
-            if not may_start[i]:
+            if not may_start[i] or not _valid_opener(m.group(2)):
                 return None
             if stack:
                 # A nested div is its parent's first block, so no heading
@@ -4207,6 +4224,12 @@ def _outline(lines: list) -> tuple | None:
             # Pandoc reads a setext heading indented up to three spaces
             # (round 5 of #6210), so an indented one is unsure, not missed.
             indented = indented or under[:1].isspace()
+        if not h and not indented and _EMPTY_ATX.fullmatch(line):
+            # An empty heading (`##`) is a real section to Pandoc; it pairs
+            # with nothing, so it can only be unsure (round 6 of #6210).
+            if not title:
+                unsure.add(i)
+            continue
         if not h or title:
             continue
         if may_start[i] and not stack and not indented:

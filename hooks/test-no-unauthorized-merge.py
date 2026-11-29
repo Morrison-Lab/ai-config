@@ -2108,6 +2108,16 @@ for _desc, _tail in [
         ("a sibling after a nested div inside a callout",
          "::: {.callout-note}\n::: {.inner}\nInner text.\n:::\n\n" + _SIB_BODY)]:
     _relevel_case(f"{_desc} is not adopted by a promotion", "BLOCK", _PROMOTE2, _BIAS + _tail)
+# The sixth round, at 6902532: a div with its own title or name keeps its
+# first heading as a section, an opener with trailing text is paragraph
+# text, and an empty heading is a section.
+for _desc, _tail in [
+        ("a callout with a title attribute", '::: {.callout-note title="Note"}\n' + _SIB_BODY),
+        ("a theorem div with a name attribute", '::: {#thm-x name="Bias"}\n' + _SIB_BODY),
+        ("an opener with trailing text", "::: {.callout-note} trailing\n" + _SIB_BODY),
+        ("an empty heading", "##\n\nBody.\n")]:
+    _relevel_case(f"a sibling in {_desc} is not adopted by a promotion", "BLOCK", _PROMOTE2,
+                  _BIAS + _tail)
 _relevel_case("a subheading right after a block-level comment is carried by its promotion", "allow",
               [(4, 4, ["## The bias of the estimator"], ["# The bias of the estimator"]),
                (11, 11, ["### Its scale"], ["## Its scale"])],

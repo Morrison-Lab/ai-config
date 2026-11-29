@@ -839,3 +839,12 @@ and leaves the stale 3-format object in `inputTargetIndexCache` for every subseq
 - **Do:** when a preview helper script (`skip-pdf-in-previews.py`) strips `pdf:` from `_quarto-website.yml`,
   strip `pdf:` from `_quarto.yml` too and delete `.quarto/idx/` so stale `projectFormats` entries do not poison `inputTargetIndexCache`.
 - **Don't:** put `format:` keys only in a `--profile` file (`_quarto-website.yml`) while leaving `_quarto.yml` without a `format:` map.
+
+## Tabset labels are real headings in PDF and Word output
+
+Quarto turns each heading at a `.panel-tabset`'s first heading level into a tab in HTML.
+For LaTeX and DOCX its tabset filter (`render_tabset_with_l4_headings` in `/opt/quarto/share/filters/main.lua`) emits each label as a `pandoc.Header`, capped at level 4 (read 2026-11-29 on [ai-config#6210](https://github.com/Morrison-Lab/ai-config/pull/6210)).
+So a section shifted past its own tab labels changes the PDF handout's outline while the web page looks the same.
+
+- **Do:** treat tab labels as headings in any check of a page's outline.
+- **Don't:** skip them as HTML-only labels.

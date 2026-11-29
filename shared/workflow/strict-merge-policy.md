@@ -144,6 +144,7 @@ and the search gets five seconds beyond the guard's eight-second fetch budget.
 A multi-line comment counts as moved only when the whole block, opener to closer, moves line for line.
 Text that was hidden or code at base and reads as prose at head is content, whether the text moved out of its delimiters or a delimiter moved past it: YAML front matter, an HTML comment, a code fence, a raw `<div>`, or a div that can hide its content (`.content-hidden`, `.content-visible`, `.hidden`, `when-format`, `when-profile`, `display:none`).
 The guard rebuilds each file's base from its head and the diff to compare the two.
+A link retargeted in place, inside a hiding div or not, moves nothing out of hiding and passes ([#6208](https://github.com/Morrison-Lab/ai-config/issues/6208)).
 A changed labelled line (`{#id}`) must keep what it labels (a div to its closer, a heading to the next heading of its level, or else the blank-line block holding it, with a caption's table on either side), so moving, swapping or renaming a label onto other content is content.
 Two kept labels, or two included subfiles (`_name.qmd`), that exchange moved lines, or three or more that rotate them in a cycle, are content too (a changed line counts only for the innermost label or subfile enclosing its position, so a labelled subsection moved whole between chapters is a reorg), since swapping two results' statements under fixed labels changes every reference to them.
 A one-way move between them is a reorg and passes.

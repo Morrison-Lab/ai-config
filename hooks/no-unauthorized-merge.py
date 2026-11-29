@@ -2616,9 +2616,26 @@ def hidden_deletions(text: str, head_text) -> bool:
     inside an HTML comment, a code fence, a fenced div that can hide content
     or a raw HTML `<div>`, whose delimiters stay in place, or when a file
     cannot be read: text that was hidden or code there may read as prose
-    where it was added (ai-config#6195)."""
+    where it was added (ai-config#6195).
+
+    A run whose every deleted line is re-added in the same run reading the
+    same (a link retargeted in place, split_in_place) moves nothing out of
+    hiding, so its point is skipped: a caption link retargeted inside a
+    `when-format` div was denied (lds#3424). revealed_text still compares
+    what each side hides, so a retargeted link that closes a comment early
+    is caught there."""
+    in_place = {}
+    for path, runs in change_runs(text).items():
+        for run in runs:
+            minus, plus = run
+            split = split_in_place([run]) if minus and plus else None
+            if split is not None and not split[1] and not split[2]:
+                in_place.setdefault(path, set()).add(plus[0][0])
     for path, points in _deletion_points(text).items():
         if is_infra_path(path) or not path.endswith((".qmd", ".md", ".Rmd")):
+            continue
+        points = [n for n in points if n not in in_place.get(path, ())]
+        if not points:
             continue
         head = head_text(path)
         if head is None:

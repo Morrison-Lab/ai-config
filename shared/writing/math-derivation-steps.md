@@ -630,7 +630,8 @@ this section is the agent's writer and reviewer instruction for it.
   and a fitted function at observation i's input as `\hat{y}(x_i)`.
 - **Don't:** write `\outvar_{(i)}`, `y(i)`, `\hat{y}(i)`, or an f form such as `\modmemf{i}` for observation i.
   `y_{(i)}` prints the ith order statistic, and `y(i)` reads as y applied to the number i.
-- **Reviewer:** flag each parenthesized index in a math diff, quoting the expression and its subscripted form.
+- **Reviewer:** flag each parenthesized index in a math diff.
+  Quote the expression and its subscripted form.
 
 The deterministic half is gha's
 [`check-index-parens`](https://github.com/Morrison-Lab/gha/tree/main/check-index-parens),

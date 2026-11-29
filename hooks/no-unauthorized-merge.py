@@ -2777,16 +2777,35 @@ def _swapped(bodies: tuple, moved: tuple) -> bool:
     swaps what kept labels cite, so every
     reference to them names the other content. A one-way move between them
     is a reorg and passes (Ezra, 2026-11-29: "pure reorg PRs like 3374 count
-    as infra")."""
+    as infra").
+
+    A line counts only for its innermost container on that side, the
+    smallest body holding it (a label's body includes its own label line).
+    Otherwise a labelled subsection moved whole from one labelled chapter to
+    another, its own label and body unchanged, would read as its parents
+    trading lines (round-10 review of ai-config#6196)."""
     deleted = {k for k in moved[0] if re.search(r"\w", k)}
     added = {k for k in moved[1] if re.search(r"\w", k)}
+
+    def owners(side, keys):
+        best = {}
+        for c, body in bodies[side].items():
+            size = sum(body.values())
+            for k in keys & body.keys():
+                if k not in best or size < best[k][0]:
+                    best[k] = (size, {c})
+                elif size == best[k][0]:
+                    best[k][1].add(c)
+        return {k: v[1] for k, v in best.items()}
+
+    own0, own1 = owners(0, added), owners(1, deleted)
     lost_by = {}
     gains = {}
     for c in bodies[0].keys() & bodies[1].keys():
         for k in bodies[0][c] - bodies[1][c]:
-            if k in added:
+            if k in added and c in own0.get(k, ()):
                 lost_by.setdefault(k, set()).add(c)
-        gains[c] = {k for k in bodies[1][c] - bodies[0][c] if k in deleted}
+        gains[c] = {k for k in bodies[1][c] - bodies[0][c] if k in deleted and c in own1.get(k, ())}
     succ = {}
     for x, ks in gains.items():
         for k in ks:
@@ -2865,7 +2884,7 @@ def revealed_text(*diffs) -> bool:
                     body = _label_body(lines, i)
                     if i in changed:
                         after[side].setdefault(label, set()).add(body)
-                    bodies[side].setdefault(label, Counter()).update(body[1:])
+                    bodies[side].setdefault(label, Counter()).update(body)
             keys = Counter(_xref_key(visible_text(lines[i]).strip()) for i in changed)
             if Path(path).name.startswith("_"):
                 # An included subfile holds what its parent's label cites.

@@ -2025,6 +2025,23 @@ _move_case("two different statements moved down a chain of subfiles is a pure mo
             (_L, _SA, TEST_HEAD_SHA): "A intro.\n",
             (_L, _SB, TEST_HEAD_SHA): f"B intro.\n{_UNIQ}\n",
             (_L, _SC, TEST_HEAD_SHA): f"C intro.\n{_NONU}\n"})
+# The tenth review: labelled subsections moved whole between labelled
+# chapters keep what every label cites, so the parents' line trade is a reorg.
+_KH, _KP = "## Kernels {#sec-kernels}", "A kernel computes an inner product in feature space."
+_MH, _MP = "## Margins {#sec-margins}", "The margin is the distance to the nearest point."
+
+
+def _chapters(first, second):
+    return "\n".join(["---", "title: x", "---", "# Chapter A {#sec-a}", "Intro A.", *first,
+                      "# Chapter B {#sec-b}", "Intro B.", *second, ""])
+
+
+_move_case("labelled subsections swapped whole between labelled chapters are a pure move", "allow",
+           [_Q], {(_L, 15, "diff"): _hunks(_Q, [(6, 6, [_KH, _KP], [_MH, _MP]), (10, 10, [_MH, _MP], [_KH, _KP])]),
+                  _PROSE_FILE: _chapters([_MH, _MP], [_KH, _KP])})
+_move_case("subsection headings swapped over their paragraphs are not infra", "BLOCK",
+           [_Q], {(_L, 15, "diff"): _hunks(_Q, [(6, 6, [_KH, _KP], [_MH, _KP]), (10, 10, [_MH, _MP], [_KH, _MP])]),
+                  _PROSE_FILE: _chapters([_MH, _KP], [_KH, _MP])})
 _move_case("a move out from under an unchanged label is a pure move", "allow", _AB,
            {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(2, 1, [_MOVED[0]], [])])
             + _add_b(_MOVED[:1]),

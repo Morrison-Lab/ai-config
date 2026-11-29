@@ -2773,7 +2773,8 @@ def _label_block(lines: list, i: int) -> tuple:
 def _swapped(bodies: tuple, moved: tuple) -> bool:
     """True when two containers that exist on both sides, each a label's body
     or an included subfile (`_name.qmd`), exchange moved lines: each gains a
-    line the other loses. That swaps what two kept labels cite, so every
+    line the other loses, or three or more rotate them in a cycle. That
+    swaps what kept labels cite, so every
     reference to them names the other content. A one-way move between them
     is a reorg and passes (Ezra, 2026-11-29: "pure reorg PRs like 3374 count
     as infra")."""
@@ -2786,8 +2787,38 @@ def _swapped(bodies: tuple, moved: tuple) -> bool:
             if k in added:
                 lost_by.setdefault(k, set()).add(c)
         gains[c] = {k for k in bodies[1][c] - bodies[0][c] if k in deleted}
-    edges = {(y, x) for x, ks in gains.items() for k in ks for y in lost_by.get(k, ()) if y != x}
-    return any((x, y) in edges for y, x in edges)
+    succ = {}
+    for x, ks in gains.items():
+        for k in ks:
+            for y in lost_by.get(k, ()):
+                if y != x:
+                    succ.setdefault(y, set()).add(x)
+    return _has_cycle(succ)
+
+
+def _has_cycle(succ: dict) -> bool:
+    """True when the directed graph `succ` (node -> set of successors) has a
+    cycle of any length. A rotation of moved lines among three or more
+    containers is a cycle with no pair of opposite edges, so checking only
+    pairs let it through (round-9 review of ai-config#6196)."""
+    state = {}
+    for root in succ:
+        if root in state:
+            continue
+        state[root] = 1
+        stack = [(root, iter(succ.get(root, ())))]
+        while stack:
+            node, it = stack[-1]
+            nxt = next(it, None)
+            if nxt is None:
+                state[node] = 2
+                stack.pop()
+            elif state.get(nxt) == 1:
+                return True
+            elif nxt not in state:
+                state[nxt] = 1
+                stack.append((nxt, iter(succ.get(nxt, ()))))
+    return False
 
 
 def revealed_text(*diffs) -> bool:

@@ -2000,6 +2000,31 @@ _move_case("a statement moved one way between included subfiles is a pure move",
            {(_L, 15, "diff"): _hunks(_HINGE, [(2, 1, [_HL], [])]) + _hunks(_SQUARED, [(2, 2, [], [_HL])]),
             (_L, _HINGE, TEST_HEAD_SHA): "Hinge intro.\n",
             (_L, _SQUARED, TEST_HEAD_SHA): f"Squared intro.\n{_HL}\n"})
+# The ninth review: three containers rotating lines form a cycle with no
+# pair of opposite edges, so a pairwise check missed it.
+_EXI = "A convex loss always has at least one minimizer on a compact set."
+_move_case("three statements rotated among unchanged labelled divs are not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(5, 5, [_UNIQ], [_EXI]), (9, 9, [_NONU], [_UNIQ]),
+                                          (13, 13, [_EXI], [_NONU])]),
+            _PROSE_FILE: "\n".join(["---", "title: x", "---", "::: {#thm-unique}", _EXI, ":::", "",
+                                    "::: {#thm-not-unique}", _UNIQ, ":::", "",
+                                    "::: {#thm-exists}", _NONU, ":::", "",
+                                    "By @thm-unique, ridge has one solution.", ""])})
+_SA, _SB, _SC = (f"chapters/_subfiles/l/_{c}.qmd" for c in "abc")
+_move_case("three statements rotated among included subfiles are not infra", "BLOCK",
+           [_SA, _SB, _SC],
+           {(_L, 15, "diff"): _hunks(_SA, [(2, 2, [_UNIQ], [_EXI])]) + _hunks(_SB, [(2, 2, [_NONU], [_UNIQ])])
+            + _hunks(_SC, [(2, 2, [_EXI], [_NONU])]),
+            (_L, _SA, TEST_HEAD_SHA): f"A intro.\n{_EXI}\n",
+            (_L, _SB, TEST_HEAD_SHA): f"B intro.\n{_UNIQ}\n",
+            (_L, _SC, TEST_HEAD_SHA): f"C intro.\n{_NONU}\n"})
+_move_case("two different statements moved down a chain of subfiles is a pure move", "allow",
+           [_SA, _SB, _SC],
+           {(_L, 15, "diff"): _hunks(_SA, [(2, 1, [_UNIQ], [])]) + _hunks(_SB, [(2, 2, [_NONU], [_UNIQ])])
+            + _hunks(_SC, [(2, 2, [], [_NONU])]),
+            (_L, _SA, TEST_HEAD_SHA): "A intro.\n",
+            (_L, _SB, TEST_HEAD_SHA): f"B intro.\n{_UNIQ}\n",
+            (_L, _SC, TEST_HEAD_SHA): f"C intro.\n{_NONU}\n"})
 _move_case("a move out from under an unchanged label is a pure move", "allow", _AB,
            {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(2, 1, [_MOVED[0]], [])])
             + _add_b(_MOVED[:1]),

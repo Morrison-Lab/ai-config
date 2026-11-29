@@ -2172,10 +2172,14 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
 # when every changed line of BOTH is paid for as a move. A one-way mention
 # does not pool: an unrelated PR cannot lend its deletions.
 #
-# Before matching, a markdown link target `](...)` is blanked, so a link the
-# move had to repoint does not count as an edit: a hyperlink change is infra
-# on its own (Ezra, 2026-11-21). Nothing else is normalized: a moved line with
-# any other edit, a new line, a binary file, or a mode-only change denies.
+# Before matching, each changed line is reduced to its reader-visible words
+# (`visible_text`): inline links unwrapped to their text and one-line HTML
+# comments dropped. So a hyperlink change, which is infra on its own (Ezra,
+# 2026-11-21: "hyperlink changes count as infra"), passes whether it stands
+# alone in a file (the file's changed lines then read the same, even rewrapped)
+# or rides on a moved line (ai-config#6063). Nothing else is normalized: any
+# other edit, a new line, an image change, a binary file, a mode-only change,
+# or a line that opens or closes a multi-line comment denies.
 # Everything fails closed, on its own budget, which with the path fetch's stays
 # under the 20 s hooks.json timeout (a killed hook does not deny).
 PURE_MOVE_FETCH_BUDGET_S = 8.0
@@ -2184,8 +2188,32 @@ _COMPANION_RE = re.compile(
     r"([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+?)(?:#|/pull/)(\d+)\b",
     re.IGNORECASE,
 )
-_LINK_TARGET = re.compile(r"\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*(?:\s+\"[^\"]*\")?\)")
+# An inline link `[text](target)`, not an image `![alt](src)`: the words a
+# reader sees are `text`, so adding, removing or repointing the link leaves
+# them the same (Ezra, 2026-11-21: "hyperlink changes count as infra").
+_INLINE_LINK = re.compile(
+    r"(?<!!)\[([^\[\]]*)\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*(?:\s+\"[^\"]*\")?\)")
+# A one-line HTML comment, which no page renders. One holding a shortcode
+# (`<!-- {{< include ... >}} -->`) is not stripped: Quarto expands a shortcode
+# even inside a comment, so its text can reach the page.
+_HTML_COMMENT = re.compile(r"<!--(?:(?!\{\{).)*?-->")
 _DIFF_HEADER = re.compile(r"diff --git a/(\S+) b/(\S+)$")
+
+
+def visible_text(line: str) -> str:
+    """A changed line's reader-visible words: HTML comments dropped, inline
+    links unwrapped to their text, whitespace collapsed (ai-config#6063)."""
+    text = _HTML_COMMENT.sub("", line)
+    text = _INLINE_LINK.sub(r"\1", text)
+    return " ".join(text.split())
+
+
+def opens_or_closes_comment(line: str) -> bool:
+    """A changed line with a comment delimiter left over after one-line comments
+    are dropped: it may comment content in or out, so it never counts as
+    link-only or moved."""
+    text = _HTML_COMMENT.sub("", line)
+    return "<!--" in text or "-->" in text
 
 
 def _load_move_detector():
@@ -2286,8 +2314,15 @@ def diff_lines(text: str, detector) -> dict | None:
                 continue
             return None
         added, deleted = parsed[new]
-        files[new] = ([_LINK_TARGET.sub("]()", t) for t in added],
-                      [_LINK_TARGET.sub("]()", t) for t in deleted])
+        if any(opens_or_closes_comment(t) for t in added + deleted):
+            return None
+        added = [visible_text(t) for t in added]
+        deleted = [visible_text(t) for t in deleted]
+        # A hyperlink change: the file's changed lines read the same with links
+        # unwrapped, even when the edit rewrapped them (ai-config#6063).
+        if " ".join(added).split() == " ".join(deleted).split():
+            continue
+        files[new] = (added, deleted)
     return files
 
 
@@ -2312,8 +2347,8 @@ def pure_move_applies(target: str, number: int, paths: set) -> bool:
             seen |= {m.group(1), m.group(2)}
     if not paths <= seen:
         return False
-    if not own:
-        return False
+    # An empty `own` is a pass: every non-infra file was a hyperlink change or
+    # a 100% rename (a PR with no non-infra path passed the path test already).
 
     def all_moved(files):
         return all(n == 0 for n in detector.unmoved_counts(files).values())
@@ -2330,7 +2365,7 @@ def pure_move_applies(target: str, number: int, paths: set) -> bool:
         return False
     other_text = fetch_pr_text(other_repo, other_number, "diff", deadline)
     other = diff_lines(other_text, detector) if other_text else None
-    if not other:
+    if other is None:
         return False
     pooled = {("a", p): v for p, v in own.items()}
     pooled.update({("b", p): v for p, v in other.items()})

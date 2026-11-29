@@ -1525,6 +1525,55 @@ _move_case("a cross-repo pair whose source half also adds a line denies", "BLOCK
             (_L, 16, "diff"): _DEL_A + _add_b(["A brand new paragraph lands here."], "chapters/z.qmd")},
            repo="dds")
 
+
+# Hyperlink-only changes in content files are infra (Ezra, 2026-11-21:
+# "hyperlink changes count as infra"; ai-config#6063). Shaped on lds#3346.
+def _edit(path, old, new):
+    minus = "".join(f"-{t}\n" for t in old)
+    plus = "".join(f"+{t}\n" for t in new)
+    return (
+        f"diff --git a/{path} b/{path}\n"
+        "index 5555555..6666666 100644\n"
+        f"--- a/{path}\n"
+        f"+++ b/{path}\n"
+        f"@@ -4,{len(old)} +4,{len(new)} @@\n" + minus + plus
+    )
+
+
+_Q = "chapters/trees-lab.qmd"
+_move_case("a PR that only adds links is infra", "allow", [_Q],
+           {(_L, 15, "diff"): _edit(_Q,
+               ["The BART exercises use the method of @chipman2010bart."],
+               ["The [BART](#def-bart) exercises use the method of @chipman2010bart."])})
+_move_case("a link added and a check-term-links comment dropped is infra", "allow", [_Q],
+           {(_L, 15, "diff"): _edit(_Q,
+               ["[Fit](#def-fit) Bayesian trees (BART) to `medv`, <!-- check-term-links: allow: a name -->"],
+               ["[Fit](#def-fit) [Bayesian trees (BART)](#def-bart) to `medv`,"])})
+_move_case("a link change that rewraps the lines is infra", "allow", [_Q],
+           {(_L, 15, "diff"): _edit(_Q,
+               ["Report the mean squared error of the fit", "on the test set."],
+               ["Report the [mean squared error](#def-mse) of the fit on the", "[test set](#def-test-set)."])})
+_move_case("a link change beside an edited word is not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _edit(_Q,
+               ["The BART exercises use the method of @chipman2010bart."],
+               ["The [BART](#def-bart) labs use the method of @chipman2010bart."])})
+_move_case("a link text turned into an @-reference is not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _edit(_Q,
+               ["See [the BART definition](#def-bart)."],
+               ["See @def-bart."])})
+_move_case("a changed image source is not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _edit(_Q,
+               ["![A tree](images/tree-a.png)"],
+               ["![A tree](images/tree-b.png)"])})
+_move_case("a line that opens a comment is not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _edit(_Q,
+               ["The BART exercises use the method of @chipman2010bart."],
+               ["<!-- The BART exercises use the method of @chipman2010bart."])})
+_move_case("an edit inside a commented-out include is not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _edit(_Q,
+               ["<!-- {{< include outtakes/_a.qmd >}} -->"],
+               ["<!-- {{< include outtakes/_b.qmd >}} -->"])})
+
 # What the grant must not cover.
 _infra_case("one content file among infra files", "BLOCK",
             INFRA_FILES + ["_subfiles/_def-probability.qmd"],

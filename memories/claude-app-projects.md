@@ -180,6 +180,15 @@ The steps were:
 
 - **Do:** when a content PR's merge grant arrives as a card tap or a typed "mwr" in a project thread, tell Ezra in one line that the guard cannot read thread grants, and ask him to press Merge on the PR.
 - **Do:** merge a link-only or id-only PR from a thread through the steps above, after reading the diff to confirm that it changes only links or ids.
+
+Correction, 2026-11-28: the guard refused [lds#3346](https://github.com/Morrison-Lab/lds/pull/3346), which only adds `#def-bart` links, and it needed Ezra's typed merge line.
+Until [ai-config#6063](https://github.com/Morrison-Lab/ai-config/issues/6063), `no-unauthorized-merge.py` classified a PR by its paths alone, so no `chapters/` PR passed its infra grant;
+mds#882 got through on the `allow_merge` override, not on the grant.
+The guard now reads the diff and passes a hyperlink-only PR with its head SHA pinned, and it passes lds#3346 at `bedccb1`.
+An id-only PR still needs the diff read and an override.
+
+- **Do:** merge a hyperlink-only PR through `mcp__github__merge_pull_request` with `expectedHeadSha`, and no `allow_merge`.
+- **Don't:** tell a thread that a link-only PR merges under the grant without checking that the guard's diff test passes it.
 - **Don't:** retry the guarded merge, or route around it with `enable-mwc`, once the guard has refused a thread grant.
 
 ## Claude Projects: stacking a generator PR into a link-only PR makes the base a content PR

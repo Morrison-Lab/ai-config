@@ -97,7 +97,7 @@ A LaTeX change that leaves the rendered math the same counts as infrastructure t
 such as swapping a semantic macro in for the raw LaTeX it expands to.
 A pure move counts as infrastructure too, within one repo or between repos (Ezra, 2026-11-28: "pure moves count as infra, even between repos").
 A pure move deletes lines in one place and adds them unchanged in another: a split, a reorder, or a move from lds to dds.
-A link target the move had to repoint is allowed, since a hyperlink change is infrastructure on its own;
+A link the move had to add, repoint or remove is allowed, since a hyperlink change is infrastructure on its own;
 any other edit to a moved line, a new line, a binary file, or a changed word of a link's text makes it content.
 `hooks/no-unauthorized-merge.py` decides this itself, with the move detector of the PR-size cap (`hooks/no-oversized-pr-push.py`, kept in step with gha's `check-pr-size`), so a pure-move PR merges through the merge tool with its head SHA pinned and no `ALLOW_MERGE=1` (ai-config#6189).
 A move between repos is two PRs, and each body names the other ("Moved from Morrison-Lab/lds#3355", "Moved to Morrison-Lab/dds#80").
@@ -112,7 +112,11 @@ a changed word of prose, code or a caption, or any change to the math a reader s
   Before telling the user a PR waits on `mwc`, list its changed paths.
   If every path matches `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py` (`.github/`, `.claude/`, `CLAUDE.md`/`AGENTS.md`, lint, spell and link-check configuration) or the repo is gha, macros or ai-config, report it as merging under the infra grant, not as waiting on the user (Ezra, 2026-11-07, about lds#2009: "it's infra and shouldn't need my word").
   A PR in a content file whose every changed line is a hyperlink, id or render-identical LaTeX change, as defined above, is infra too;
-  the path list and the hooks cannot see that, so read the diff to classify it.
+  `hooks/no-unauthorized-merge.py` decides the hyperlink case itself (ai-config#6063):
+  a content file whose changed lines read the same once each inline link `[text](target)` is unwrapped to its text and one-line HTML comments are dropped is a hyperlink change, even when the edit rewrapped the lines.
+  An image, an `@id` cross-reference, or a comment holding a shortcode is not unwrapped, so changing one is content to the guard.
+  So a hyperlink-only PR merges through the merge tool with its head SHA pinned and no override.
+  The guard cannot yet see an id change or a render-identical LaTeX change, so read the diff to classify those.
   `hooks/no-mwc-ask-for-infra-pr.py` denies a reply that asks otherwise (ai-config#5097), including a reply that asks the user to type a merge line such as `merge gha 2152 <sha>` for one (ai-config#6021).
   It also denies a decision card or a coordinator relay that asks to merge infra PRs, such as "Merge the six caller PRs?",
   because Ezra answered that card with "infra has permanent mwc in all repos" (2026-11-21, ai-config#6054).

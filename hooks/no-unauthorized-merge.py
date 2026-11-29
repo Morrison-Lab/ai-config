@@ -2750,6 +2750,11 @@ def revealed_text(*diffs) -> bool:
     reference cites (ai-config#6197)."""
     seen = {"base_vis": Counter(), "base_hid": Counter(), "head_vis": Counter()}
     after = ({}, {})
+    # Every label's body on each side, and the lines the diff deletes: a line
+    # moved into the body of a label that stays (two results' statements
+    # swapped under fixed labels) changes what that label cites.
+    bodies = ({}, {})
+    moved = set()
     renames = {}
     for text, _head in diffs:
         subs = []
@@ -2771,9 +2776,14 @@ def revealed_text(*diffs) -> bool:
         for side, (lines, vis, hid, changed) in enumerate(
                 ((base, "base_vis", "base_hid", gone), (head, "head_vis", None, came))):
             state = _open_after(lines)
-            for i in changed:
-                for label in re.findall(r"\{#([\w:.-]+)", lines[i]):
-                    after[side].setdefault(label, set()).add(_label_body(lines, i))
+            for i, line in enumerate(lines):
+                for label in re.findall(r"\{#([\w:.-]+)", line):
+                    body = _label_body(lines, i)
+                    if i in changed:
+                        after[side].setdefault(label, set()).add(body)
+                    bodies[side].setdefault(label, Counter()).update(body[1:])
+            if side == 0:
+                moved.update(_xref_key(visible_text(lines[i]).strip()) for i in gone)
             for i, line in enumerate(lines):
                 key = visible_text(line).strip()
                 # A delimiter with no word (`:::`, a fence) shows nothing itself;
@@ -2789,6 +2799,10 @@ def revealed_text(*diffs) -> bool:
         return True
     if any(after[0].get(old) != after[1].get(new) for old, new in renames.items()):
         return True
+    moved = {k for k in moved if re.search(r"\w", k)}
+    for label in bodies[0].keys() & bodies[1].keys():
+        if any(k in moved for k in bodies[1][label] - bodies[0][label]):
+            return True
     return any(n > seen["base_vis"][k] and seen["base_hid"][k]
                for k, n in seen["head_vis"].items())
 

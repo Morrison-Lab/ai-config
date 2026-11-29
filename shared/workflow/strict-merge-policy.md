@@ -132,6 +132,7 @@ A multi-line comment counts as moved only when the whole block, opener to closer
 Text that was hidden or code at base and reads as prose at head is content, whether the text moved out of its delimiters or a delimiter moved past it: YAML front matter, an HTML comment, a code fence, a raw `<div>`, or a div that can hide its content (`.content-hidden`, `.content-visible`, `.hidden`, `when-format`, `when-profile`, `display:none`).
 The guard rebuilds each file's base from its head and the diff to compare the two.
 A changed labelled line (`{#id}`) must keep what it labels (a div to its closer, a heading to the next heading of its level, or else the next visible line), so moving, swapping or renaming a label onto other content is content.
+A line moved into what a label that stays labels is content too, since swapping two results' statements under fixed labels changes every reference to them.
 A diff holding a line break other than a newline (a carriage return, a form feed, a Unicode line separator) is content, since the guard would read it as lines git never saw, and any error inside the check denies.
 Everything else must still be a move: a rewrite of moved code (a lint fix, a changed chunk option) is an edit, so put it in a stacked PR of its own.
 A PR qualifies only when every changed line is one of these or other infrastructure;

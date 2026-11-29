@@ -1945,6 +1945,19 @@ _head_case("a rename whose reference follows an unchanged label is infra", "allo
            [(4, 4, ["::: {#def-risk-old}"], ["::: {#def-risk}"]),
             (8, 8, ["As @def-risk-old shows, the loss is convex."],
              ["As @def-risk shows, the loss is convex."])])
+# Two results' statements swapped under labels that stay (the fifth review):
+# every reference then cites the opposite fact.
+_UNIQ = "The minimizer of a strictly convex loss is unique."
+_NONU = "The minimizer of a convex loss need not be unique."
+for _desc, _la, _lb in (("divs", "::: {#thm-unique}", "::: {#thm-not-unique}"),
+                        ("headings", "## Unique minimizer {#sec-unique}",
+                         "## Non-unique minimizer {#sec-nonunique}")):
+    _close = ":::" if _la.startswith(":") else "prose"
+    _move_case(f"two statements swapped under unchanged labelled {_desc} are not infra", "BLOCK",
+               [_Q], {(_L, 15, "diff"): _hunks(_Q, [(5, 5, [_UNIQ], [_NONU]), (9, 9, [_NONU], [_UNIQ])]),
+                      _PROSE_FILE: "\n".join(["---", "title: x", "---", _la, _NONU, _close, "prose",
+                                              _lb, _UNIQ, _close, "By @thm-unique, ridge has one solution.",
+                                              ""])})
 _move_case("a move out from under an unchanged label is a pure move", "allow", _AB,
            {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(2, 1, [_MOVED[0]], [])])
             + _add_b(_MOVED[:1]),

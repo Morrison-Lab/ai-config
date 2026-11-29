@@ -1698,6 +1698,144 @@ _split_case("an include-in-header that also injects text is not infra", "BLOCK",
             src_fm=[f'    include-in-header: {{text: "<style>main{{display:none}}</style>", file: ../{_STUB}}}'])
 _split_case("a bare key added to the old page's front matter is not infra", "BLOCK",
             src_fm=[f"    include-in-header: ../{_STUB}", "    toc:"])
+# A subfile split (ai-config#6202), shaped on mds#895: a multi-div subfile
+# keeps its first div, its later divs move to subfiles of their own, and the
+# section that includes it loads them right after it.
+_SUB = "_subfiles/la/_def-a.qmd"
+_SUB_EXM = "_subfiles/la/_exm-a.qmd"
+_SUB_REM = "_subfiles/la/_rem-a.qmd"
+_SEC = "_subfiles/_sec_la.qmd"
+_SUB_KEEP = [":::{#def-a}", "#### A thing", "", "A **thing** is a widget with a frame.", "", ":::"]
+_SUB_EXM_DIV = [":::{#exm-a}", "#### A framed widget", "", "Every framed widget here is a thing.", "", ":::"]
+_SUB_REM_DIV = [":::{#rem-a}", "#### Frames", "", "The frame matters more than the widget does.", ":::"]
+_SUB_TAIL = ["", "{{< slidebreak >}}", ""] + _SUB_EXM_DIV + [""] + _SUB_REM_DIV
+
+
+def _inc(path, via="lds/"):
+    # Written through the repo's link to its own root, as mds writes `mds/`.
+    return "{{< include " + via + path + " >}}"
+
+
+_SEC_ADDED = ["", "{{< slidebreak >}}", "", _inc(_SUB_EXM), "", _inc(_SUB_REM)]
+_REVIEW = "_subfiles/_review_la.qmd"
+_NO_SEARCH = object()
+
+
+def _subfile_case(desc, want, added=None, exm=None, rem=None, anchor=None, tail=None,
+                  self_link=".", includers=None, extra=None, foreign=(),
+                  exm_path=_SUB_EXM, rem_path=_SUB_REM):
+    added = _SEC_ADDED if added is None else added
+    exm = _SUB_EXM_DIV if exm is None else exm
+    rem = _SUB_REM_DIV if rem is None else rem
+    anchor = _inc(_SUB) if anchor is None else anchor
+    tail = _SUB_TAIL if tail is None else tail
+    includers = {_SEC} if includers is None else includers
+    # A hunk that leaves no lines names the line before it, the old last line.
+    diff = _hunks(_SUB, [(len(_SUB_KEEP) + 1, len(_SUB_KEEP), tail, [])])
+    diff += _add_b(exm, exm_path) + _add_b(rem, rem_path)
+    diff += _hunks(_SEC, [(2, 2, [], added)])
+    texts = {(_L, 15, "diff"): diff,
+             (_L, "lds", TEST_HEAD_SHA): self_link,
+             (_L, _SUB, TEST_HEAD_SHA): "\n".join(_SUB_KEEP),
+             (_L, _SEC, TEST_HEAD_SHA): "\n".join([anchor] + added + ["", "## Next", ""])}
+    texts.update(extra or {})
+    saved = _guard.search_includers
+    _guard.search_includers = lambda target, subfiles, deadline: (
+        None if includers is _NO_SEARCH else (set(includers), list(foreign)))
+    try:
+        _move_case(desc, want, [_SUB, exm_path, rem_path, _SEC], texts)
+    finally:
+        _guard.search_includers = saved
+
+
+_subfile_case("a subfile split that includes each piece after the old file is infra", "allow")
+_subfile_case("a subfile split whose section loads the pieces out of order is not infra", "BLOCK",
+              added=["", "{{< slidebreak >}}", "", _inc(_SUB_REM), "", _inc(_SUB_EXM)])
+_subfile_case("a subfile split whose pieces load after another file is not infra", "BLOCK",
+              anchor=_inc("_subfiles/la/_def-b.qmd"))
+_subfile_case("a subfile split that drops the slide break between pieces is not infra", "BLOCK",
+              added=["", "", _inc(_SUB_EXM), "", _inc(_SUB_REM)])
+_subfile_case("a subfile split whose piece adds a sentence is not infra", "BLOCK",
+              rem=_SUB_REM_DIV[:-1] + ["A sentence the old subfile never had."] + [":::"])
+_subfile_case("a subfile split that includes a piece twice is not infra", "BLOCK",
+              added=_SEC_ADDED + ["", _inc(_SUB_REM)])
+_subfile_case("a subfile split whose section adds prose beside the includes is not infra", "BLOCK",
+              added=_SEC_ADDED + ["", "The answer to Q2 is C = 10."])
+# The second adversarial round of ai-config#6206.
+_subfile_case("a subfile split whose pieces are written through another directory is not infra",
+              "BLOCK", added=["", "{{< slidebreak >}}", "", _inc(_SUB_EXM, "answers/"), "",
+                              _inc(_SUB_REM, "answers/")])
+_subfile_case("a subfile split through a self-link the repo does not hold is not infra", "BLOCK",
+              self_link=None)
+_subfile_case("a subfile split another page still includes without its pieces is not infra",
+              "BLOCK", includers={_SEC, _REVIEW},
+              extra={(_L, _REVIEW, TEST_HEAD_SHA): "# Review\n\n" + _inc(_SUB) + "\n"})
+_subfile_case("a subfile split whose other includer cannot be read is not infra", "BLOCK",
+              includers={_SEC, _REVIEW}, extra={(_L, _REVIEW, TEST_HEAD_SHA): None})
+_subfile_case("a subfile split whose includer search fails is not infra", "BLOCK",
+              includers=_NO_SEARCH)
+_subfile_case("a subfile split with an include of the old file's name elsewhere is not infra",
+              "BLOCK", includers={_SEC, _REVIEW},
+              extra={(_L, _REVIEW, TEST_HEAD_SHA): "{{< include ../la/_def-a.qmd >}}\n"})
+_subfile_case("a subfile split whose other includers hold unrelated includes is infra", "allow",
+              includers={_SEC, _REVIEW},
+              extra={(_L, _REVIEW, TEST_HEAD_SHA): "{{< include lds/_subfiles/la/_def-b.qmd >}}\n"})
+# The first adversarial round of #6206 at 8ae957e.
+_subfile_case("a subfile split another page includes by a quoted path is not infra", "BLOCK",
+              includers={_SEC, _REVIEW},
+              extra={(_L, _REVIEW, TEST_HEAD_SHA): '{{< include "lds/_subfiles/la/_def-a.qmd" >}}\n'})
+_subfile_case("a subfile split another page includes inline is not infra", "BLOCK",
+              includers={_SEC, _REVIEW},
+              extra={(_L, _REVIEW, TEST_HEAD_SHA): "See {{< include lds/_subfiles/la/_def-a.qmd >}} here.\n"})
+_FOREIGN = ("morrison-lab/mcs", "chapters/vectors.qmd", "f" * 40)
+_subfile_case("a subfile split another repo includes through a submodule is not infra", "BLOCK",
+              foreign=[_FOREIGN],
+              extra={_FOREIGN: "{{< include ../mds/_subfiles/la/_def-a.qmd >}}\n"})
+_subfile_case("a subfile split whose other-repo match includes other files is infra", "allow",
+              foreign=[_FOREIGN],
+              extra={_FOREIGN: "{{< include ../mds/_subfiles/la/_def-b.qmd >}}\n"})
+_subfile_case("a subfile split whose other-repo match cannot be read is not infra", "BLOCK",
+              foreign=[_FOREIGN], extra={_FOREIGN: None})
+_subfile_case("a subfile split that moves a slide break between its pieces is not infra", "BLOCK",
+              added=["", _inc(_SUB_EXM), "", "{{< slidebreak >}}", "", _inc(_SUB_REM)])
+_subfile_case("a subfile split that adds a slide break between its pieces is not infra", "BLOCK",
+              added=["", "{{< slidebreak >}}", "", _inc(_SUB_EXM), "", "{{< slidebreak >}}", "",
+                     _inc(_SUB_REM)])
+# The second adversarial round of #6206 at 1242d2f.
+_subfile_case("a subfile split that moves a slide break after its last piece is not infra",
+              "BLOCK", added=["", _inc(_SUB_EXM), "", _inc(_SUB_REM), "", "{{< slidebreak >}}"])
+_subfile_case("a subfile split that drops the blank line before its slide break is not infra",
+              "BLOCK", added=["{{< slidebreak >}}", "", _inc(_SUB_EXM), "", _inc(_SUB_REM), ""])
+# The third adversarial round of #6206 at 42a64cb.
+_subfile_case("a subfile split another page loads as a knitr child is not infra", "BLOCK",
+              includers={_SEC, _REVIEW},
+              extra={(_L, _REVIEW, TEST_HEAD_SHA):
+                     "# Review\n\n```{r}\n#| child: lds/_subfiles/la/_def-a.qmd\n```\n"})
+_subfile_case("a subfile split another repo includes through a ./ segment is not infra", "BLOCK",
+              foreign=[_FOREIGN],
+              extra={_FOREIGN: "{{< include ../mds/_subfiles/la/./_def-a.qmd >}}\n"})
+_PLAIN_EXM, _PLAIN_REM = "_subfiles/la/exm-a.qmd", "_subfiles/la/rem-a.qmd"
+_subfile_case("a subfile split whose pieces are pages, not subfiles, is not infra", "BLOCK",
+              added=["", "{{< slidebreak >}}", "", _inc(_PLAIN_EXM), "", _inc(_PLAIN_REM)],
+              exm_path=_PLAIN_EXM, rem_path=_PLAIN_REM)
+# No in-place shape passes: an include's path is read from whichever page
+# renders the file, so the guard cannot tell which file it loads.
+_INPL = "_subfiles/_sec_lb.qmd"
+_INPL_NEW = "_subfiles/lb/_exm-b.qmd"
+_INPL_DIV = [":::{#exm-b}", "#### A framed widget", "", "Every framed widget here is a thing.", ":::"]
+
+
+def _inplace_case(desc, want, hunks):
+    diff = _hunks(_INPL, hunks) + _add_b(_INPL_DIV, _INPL_NEW)
+    _move_case(desc, want, [_INPL, _INPL_NEW], {(_L, 15, "diff"): diff})
+
+
+_inplace_case("a div replaced in place by an include of its new subfile is not infra", "BLOCK",
+              [(5, 5, _INPL_DIV, [_inc(_INPL_NEW)])])
+_inplace_case("an in-place include written through another directory is not infra", "BLOCK",
+              [(5, 5, _INPL_DIV, [_inc("lb/_exm-b.qmd", "outtakes/")])])
+_inplace_case("an include of the moved div placed in another run is not infra", "BLOCK",
+              [(5, 5, _INPL_DIV, []), (20, 15, [], [_inc(_INPL_NEW)])])
 # The second adversarial round: an allowlist per kind, not a denylist.
 for _desc, _body in (
         ("a kable call", ["knitr::kable(cars)"]),
@@ -2000,6 +2138,23 @@ _move_case("a statement moved one way between included subfiles is a pure move",
            {(_L, 15, "diff"): _hunks(_HINGE, [(2, 1, [_HL], [])]) + _hunks(_SQUARED, [(2, 2, [], [_HL])]),
             (_L, _HINGE, TEST_HEAD_SHA): "Hinge intro.\n",
             (_L, _SQUARED, TEST_HEAD_SHA): f"Squared intro.\n{_HL}\n"})
+# Two remarks moved whole to another subfile: each loses and regains its own
+# opener, read as `:::{#<rem>}`, which is no trade (mds#895, ai-config#6202).
+_REMS = ["::: {#rem-hinge-a}", _HL, ":::", "", "::: {#rem-hinge-b}", _SL, ":::"]
+_move_case("two remarks moved whole to another subfile are a pure move", "allow",
+           [_HINGE, _SQUARED],
+           {(_L, 15, "diff"): _hunks(_HINGE, [(2, 1, _REMS, [])]) + _hunks(_SQUARED, [(2, 2, [], _REMS)]),
+            (_L, _HINGE, TEST_HEAD_SHA): "Hinge intro.\n",
+            (_L, _SQUARED, TEST_HEAD_SHA): "Squared intro.\n" + "\n".join(_REMS) + "\n"})
+# Lines that differ only in the ids they cite are different content: two
+# labels trading them swap what each cites (round 1 of #6206).
+_BYC = "By @lem-convex, the minimizer is unique."
+_BYN = "By @lem-nonconvex, the minimizer is unique."
+_move_case("two labels trading lines that differ only in their crossrefs are not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(5, 4, [_BYC], []), (6, 6, [], [_BYN]),
+                                          (10, 9, [_BYN], []), (11, 11, [], [_BYC])]),
+            _PROSE_FILE: "\n".join(["---", "title: x", "---", "::: {#thm-a}", "Intro A.", _BYN, ":::", "",
+                                    "::: {#thm-b}", "Intro B.", _BYC, ":::", ""])})
 # The ninth review: three containers rotating lines form a cycle with no
 # pair of opposite edges, so a pairwise check missed it.
 _EXI = "A convex loss always has at least one minimizer on a compact set."
@@ -2246,7 +2401,8 @@ _timeouts = [h.get("timeout") for entries in _hooks_json.get("hooks", {}).values
 checks += 1
 # The pure-move grant's fetches run after the path fetch, so the sum is what
 # the kill measures (ai-config#6189).
-_budget = _guard.INFRA_FETCH_BUDGET_S + _guard.PURE_MOVE_FETCH_BUDGET_S
+_budget = (_guard.INFRA_FETCH_BUDGET_S + _guard.PURE_MOVE_FETCH_BUDGET_S
+           + _guard.SPLIT_INCLUDER_EXTRA_S)
 _ok = bool(_timeouts) and all(t and _budget + 2 <= t for t in _timeouts)
 wrong += not _ok
 print(f"  {'allow' if _ok else 'WRONG':<6} the fetch budgets ({_budget}s) "
@@ -3654,6 +3810,106 @@ for _desc, _input in [
 _ok = 3 in _shapes
 check(_ok)
 print(f"  {'ok' if _ok else 'WRONG':<6} check_mcp_merge's annotation covers the 3-tuple mwr note")
+
+# The includer search of the subfile-split route, with code search stubbed
+# (round 2 of ai-config#6206).
+_SHA40 = "e" * 40
+
+
+def _item(repo, path, sha=_SHA40):
+    return {"path": path, "repository": {"full_name": repo},
+            "url": f"https://api.github.com/repositories/1/contents/{path}?ref={sha}"}
+
+
+def _with_pages(pages, fn):
+    """Run fn with _code_search_page answering from `pages`, a dict of
+    query to a list of page bodies; returns (fn's result, queries asked)."""
+    asked, saved = [], _guard._code_search_page
+    def stub(q, page, deadline):
+        asked.append((q, page))
+        # A query the case does not list finds nothing.
+        bodies = pages.get(q, [_page([])])
+        return bodies[page - 1] if page <= len(bodies) else None
+    _guard._code_search_page = stub
+    try:
+        return fn(), asked
+    finally:
+        _guard._code_search_page = saved
+
+
+def _page(items, total=None, incomplete=False):
+    return {"items": items, "total_count": len(items) if total is None else total,
+            "incomplete_results": incomplete}
+
+
+_Q = "q"
+_a, _b, _c = _item("o/r", "a.qmd"), _item("o/r", "b.qmd"), _item("o/r", "c.qmd")
+for _label, _pages, _want in [
+    ("returns every item of a one-page search", [_page([_a, _b])], 2),
+    ("pages until it holds the total", [_page([_a], 2), _page([_b], 2)], 2),
+    ("fails when a page repeats an item and skips another", [_page([_a, _b], 3), _page([_b], 3),
+                                                             _page([], 3)], None),
+    ("fails on an incomplete page", [_page([_a], incomplete=True)], None),
+    ("fails when a page cannot be read", [_page([_a], 2)], None),
+    ("fails past its page cap", [_page([_item("o/r", f"{i}.qmd")], 99) for i in range(9)], None),
+    ("fails when an item is not an object", [_page(["a.qmd"])], None),
+]:
+    _got, _ = _with_pages({_Q: _pages}, lambda: _guard._code_search(_Q, time.monotonic() + 5))
+    _ok = (_got is None) if _want is None else (_got is not None and len(_got) == _want)
+    _check(f"_code_search {_label}", _ok)
+
+_T = "morrison-lab/mds"
+_SUBS = ["_subfiles/la/_exm-a.qmd"]
+_QS = ['"la" include repo:morrison-lab/mds', "include repo:morrison-lab/mds path:_subfiles/la",
+       '"_subfiles/la" org:morrison-lab', '"la" child repo:morrison-lab/mds',
+       "child repo:morrison-lab/mds path:_subfiles/la"]
+_got, _asked = _with_pages({_QS[0]: [_page([_item("Morrison-Lab/mds", "_sec.qmd"),
+                                            _item("Morrison-Lab/mds", "x.R")])],
+                            _QS[1]: [_page([])],
+                            _QS[2]: [_page([_item("Morrison-Lab/mcs", "ch/v.qmd"),
+                                            _item("Morrison-Lab/mds", "_sec.qmd")])]},
+                           lambda: _guard.search_includers(_T, _SUBS, time.monotonic() + 5))
+_check("search_includers asks the in-repo, directory and org queries",
+       sorted({q for q, _ in _asked}) == sorted(_QS))
+_check("search_includers splits own-repo files from other repos' and skips non-pages",
+       _got == ({"_sec.qmd"}, [("morrison-lab/mcs", "ch/v.qmd", _SHA40)]))
+_got, _ = _with_pages({_QS[0]: [_page([])], _QS[1]: [_page([])],
+                       _QS[2]: [_page([_item("Morrison-Lab/mcs", "ch/v.qmd", "main")])]},
+                      lambda: _guard.search_includers(_T, _SUBS, time.monotonic() + 5))
+_check("search_includers fails on an other-repo match with no commit ref", _got is None)
+_got, _ = _with_pages({_QS[0]: [_page([])], _QS[1]: [_page([], incomplete=True)],
+                       _QS[2]: [_page([])]},
+                      lambda: _guard.search_includers(_T, _SUBS, time.monotonic() + 5))
+_check("search_includers fails when one query fails", _got is None)
+_got, _ = _with_pages({_QS[0]: [_page([_item("Morrison-Lab/mds", "nb/review.ipynb")])],
+                       _QS[1]: [_page([])], _QS[2]: [_page([])]},
+                      lambda: _guard.search_includers(_T, _SUBS, time.monotonic() + 5))
+_check("search_includers reads a notebook as a possible includer",
+       _got == ({"nb/review.ipynb"}, []))
+_check("search_includers fails on a subfile at the repo root",
+       _guard.search_includers(_T, ["_exm-a.qmd"], time.monotonic() + 5) is None)
+for _label, _text, _want in [
+    ("an include through a submodule path", "{{< include ../mds/_subfiles/la/_exm-a.qmd >}}", True),
+    ("a quoted include", '{{< include "mds/_subfiles/la/_exm-a.qmd" >}}', True),
+    ("an inline include naming the file", "See {{< include x/_exm-a.qmd >}}.", True),
+    ("an include of a neighbor", "{{< include ../mds/_subfiles/la/_exm-b.qmd >}}", False),
+    ("an include of a longer name", "{{< include ../mds/_subfiles/la/x_exm-a.qmd >}}", False),
+    ("a prose mention", "The file _subfiles/la/_exm-a.qmd moved.", True),
+    ("a knitr child option", "#| child: ../mds/_subfiles/la/_exm-a.qmd", True),
+    ("an include through a ./ segment", "{{< include ../mds/_subfiles/la/./_exm-a.qmd >}}", True),
+    ("an include through a // segment", "{{< include ../mds/_subfiles//la/_exm-a.qmd >}}", True),
+    ("an unrelated line", "{{< include ../mds/_subfiles/la/_def-b.qmd >}}", False),
+]:
+    _check(f"foreign_includes reads {_label} as {_want}",
+           _guard.foreign_includes(_text, _SUBS) is _want)
+for _label, _line, _want in [
+    ("a standalone include", "{{< include _exm-a.qmd >}}", False),
+    ("an inline include naming a split file", "x {{< include _exm-a.qmd >}}", True),
+    ("an inline include naming another file", "x {{< include _exm-b.qmd >}}", False),
+    ("a knitr child chunk naming a split file", "```{r, child='la/_exm-a.qmd'}", True),
+]:
+    _check(f"_may_include reads {_label} as {_want}",
+           bool(_guard._may_include(_line, {"_exm-a.qmd"})) is _want)
 
 total = checks
 print(f"\n{total - wrong}/{total} correct" + ("" if wrong == 0 else f"  ({wrong} WRONG)"))

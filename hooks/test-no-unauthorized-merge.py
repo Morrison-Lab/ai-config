@@ -2108,6 +2108,61 @@ _NG_CASES = [
      _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash --auto"), "BLOCK"),
     ("a repo-named grant, Bash target unknown", _NG_LIST, _ng_bash("gh pr merge 24 --squash"), "BLOCK"),
 ]
+
+
+def _ng_queued(prompt, **att):
+    """A message typed in a project thread while a turn ran: a queued_command attachment."""
+    attachment = {"type": "queued_command", "prompt": prompt, "commandMode": "prompt"}
+    attachment.update(att)
+    return {"type": "attachment", "attachment": attachment}
+
+
+# ai-config#6135: a merge line the person types while a turn is running reaches
+# the transcript as a queued_command. A strict human-principal wake grants;
+# anything else queued grants nothing.
+_NG_LINREG = _TG_WAKE.format("merge lds#3207, merge lds#3221, merge lds#3224")
+_NG_CASES += [
+    ("a queued principal wake grants each PR it names", [_ng_queued(_NG_LINREG)],
+     _ng_mcp(3221, "lds"), "allow"),
+    ("a queued principal wake grants the last PR it names", [_ng_queued(_NG_LINREG)],
+     _ng_mcp(3224, "lds"), "allow"),
+    ("a queued principal wake does not grant an unnamed PR", [_ng_queued(_NG_LINREG)],
+     _ng_mcp(3225, "lds"), "BLOCK"),
+    ("a queued principal wake binds its repo", [_ng_queued(_NG_LINREG)],
+     _ng_mcp(3221, "mds"), "BLOCK"),
+    ("a queued wake with a human origin grants",
+     [_ng_queued(_NG_LINREG, origin={"kind": "human"})], _ng_mcp(3207, "lds"), "allow"),
+    ("a queued plain line (no wake) is not a grant", [_ng_queued("merge lds#3207")],
+     _ng_mcp(3207, "lds"), "BLOCK"),
+    ("a queued wake from a peer is not a grant",
+     [_ng_queued(_NG_LINREG.replace('trust="principal"', 'trust="peer"'))],
+     _ng_mcp(3207, "lds"), "BLOCK"),
+    ("a queued task notification is not a grant",
+     [_ng_queued(_NG_LINREG, commandMode="task-notification")], _ng_mcp(3207, "lds"), "BLOCK"),
+    ("a queued wake with a peer origin is not a grant",
+     [_ng_queued(_NG_LINREG, origin={"kind": "peer"})], _ng_mcp(3207, "lds"), "BLOCK"),
+    ("a queued relay origin is not a grant",
+     [_ng_queued(_NG_LINREG, origin={"kind": "task-notification", "subkind": "projects-relay"})],
+     _ng_mcp(3207, "lds"), "BLOCK"),
+    ("a queued meta record is not a grant", [_ng_queued(_NG_LINREG, isMeta=True)],
+     _ng_mcp(3207, "lds"), "BLOCK"),
+    ("a queued relay's cited user line is not a grant",
+     [_ng_queued(_TG_RELAY.format("merge lds#3207", "carry on"))], _ng_mcp(3207, "lds"), "BLOCK"),
+    ("a queued wake grant, then a typed revocation, clears it",
+     [_ng_queued(_NG_LINREG), _tg_user("hold off")], _ng_mcp(3207, "lds"), "BLOCK"),
+    ("a typed grant, then a queued principal 'hold off', clears it",
+     [_tg_user("merge lds#3207"), _ng_queued(_TG_WAKE.format("hold off"))],
+     _ng_mcp(3207, "lds"), "BLOCK"),
+]
+_TG_CASES_QUEUED = [
+    ("a queued principal wake 'merge them all' grants", [_ng_queued(_TG_WAKE.format("merge them all"))],
+     "allow"),
+    ("a queued plain 'merge them all' is not a grant", [_ng_queued("merge them all")], "BLOCK"),
+]
+for _desc, _records, _want in _TG_CASES_QUEUED:
+    _got = _tg_verdict(_records)
+    check(_got == _want)
+    print(f"  {_got:<6} {_desc}")
 print("named-PR merge grant:")
 for _desc, _records, _merge, _want in _NG_CASES:
     _got = _tg_verdict(_records, _merge)

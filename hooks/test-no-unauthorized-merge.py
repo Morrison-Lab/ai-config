@@ -1722,7 +1722,8 @@ _NO_SEARCH = object()
 
 
 def _subfile_case(desc, want, added=None, exm=None, rem=None, anchor=None, tail=None,
-                  self_link=".", includers=None, extra=None, foreign=()):
+                  self_link=".", includers=None, extra=None, foreign=(),
+                  exm_path=_SUB_EXM, rem_path=_SUB_REM):
     added = _SEC_ADDED if added is None else added
     exm = _SUB_EXM_DIV if exm is None else exm
     rem = _SUB_REM_DIV if rem is None else rem
@@ -1731,7 +1732,7 @@ def _subfile_case(desc, want, added=None, exm=None, rem=None, anchor=None, tail=
     includers = {_SEC} if includers is None else includers
     # A hunk that leaves no lines names the line before it, the old last line.
     diff = _hunks(_SUB, [(len(_SUB_KEEP) + 1, len(_SUB_KEEP), tail, [])])
-    diff += _add_b(exm, _SUB_EXM) + _add_b(rem, _SUB_REM)
+    diff += _add_b(exm, exm_path) + _add_b(rem, rem_path)
     diff += _hunks(_SEC, [(2, 2, [], added)])
     texts = {(_L, 15, "diff"): diff,
              (_L, "lds", TEST_HEAD_SHA): self_link,
@@ -1742,7 +1743,7 @@ def _subfile_case(desc, want, added=None, exm=None, rem=None, anchor=None, tail=
     _guard.search_includers = lambda target, subfiles, deadline: (
         None if includers is _NO_SEARCH else (set(includers), list(foreign)))
     try:
-        _move_case(desc, want, [_SUB, _SUB_EXM, _SUB_REM, _SEC], texts)
+        _move_case(desc, want, [_SUB, exm_path, rem_path, _SEC], texts)
     finally:
         _guard.search_includers = saved
 
@@ -1805,6 +1806,18 @@ _subfile_case("a subfile split that moves a slide break after its last piece is 
               "BLOCK", added=["", _inc(_SUB_EXM), "", _inc(_SUB_REM), "", "{{< slidebreak >}}"])
 _subfile_case("a subfile split that drops the blank line before its slide break is not infra",
               "BLOCK", added=["{{< slidebreak >}}", "", _inc(_SUB_EXM), "", _inc(_SUB_REM), ""])
+# The third adversarial round of #6206 at 42a64cb.
+_subfile_case("a subfile split another page loads as a knitr child is not infra", "BLOCK",
+              includers={_SEC, _REVIEW},
+              extra={(_L, _REVIEW, TEST_HEAD_SHA):
+                     "# Review\n\n```{r}\n#| child: lds/_subfiles/la/_def-a.qmd\n```\n"})
+_subfile_case("a subfile split another repo includes through a ./ segment is not infra", "BLOCK",
+              foreign=[_FOREIGN],
+              extra={_FOREIGN: "{{< include ../mds/_subfiles/la/./_def-a.qmd >}}\n"})
+_PLAIN_EXM, _PLAIN_REM = "_subfiles/la/exm-a.qmd", "_subfiles/la/rem-a.qmd"
+_subfile_case("a subfile split whose pieces are pages, not subfiles, is not infra", "BLOCK",
+              added=["", "{{< slidebreak >}}", "", _inc(_PLAIN_EXM), "", _inc(_PLAIN_REM)],
+              exm_path=_PLAIN_EXM, rem_path=_PLAIN_REM)
 # No in-place shape passes: an include's path is read from whichever page
 # renders the file, so the guard cannot tell which file it loads.
 _INPL = "_subfiles/_sec_lb.qmd"
@@ -3906,7 +3919,8 @@ def _with_pages(pages, fn):
     asked, saved = [], _guard._code_search_page
     def stub(q, page, deadline):
         asked.append((q, page))
-        bodies = pages.get(q, [])
+        # A query the case does not list finds nothing.
+        bodies = pages.get(q, [_page([])])
         return bodies[page - 1] if page <= len(bodies) else None
     _guard._code_search_page = stub
     try:
@@ -3939,7 +3953,8 @@ for _label, _pages, _want in [
 _T = "morrison-lab/mds"
 _SUBS = ["_subfiles/la/_exm-a.qmd"]
 _QS = ['"la" include repo:morrison-lab/mds', "include repo:morrison-lab/mds path:_subfiles/la",
-       '"_subfiles/la" org:morrison-lab']
+       '"_subfiles/la" org:morrison-lab', '"la" child repo:morrison-lab/mds',
+       "child repo:morrison-lab/mds path:_subfiles/la"]
 _got, _asked = _with_pages({_QS[0]: [_page([_item("Morrison-Lab/mds", "_sec.qmd"),
                                             _item("Morrison-Lab/mds", "x.R")])],
                             _QS[1]: [_page([])],
@@ -3958,6 +3973,11 @@ _got, _ = _with_pages({_QS[0]: [_page([])], _QS[1]: [_page([], incomplete=True)]
                        _QS[2]: [_page([])]},
                       lambda: _guard.search_includers(_T, _SUBS, time.monotonic() + 5))
 _check("search_includers fails when one query fails", _got is None)
+_got, _ = _with_pages({_QS[0]: [_page([_item("Morrison-Lab/mds", "nb/review.ipynb")])],
+                       _QS[1]: [_page([])], _QS[2]: [_page([])]},
+                      lambda: _guard.search_includers(_T, _SUBS, time.monotonic() + 5))
+_check("search_includers reads a notebook as a possible includer",
+       _got == ({"nb/review.ipynb"}, []))
 _check("search_includers fails on a subfile at the repo root",
        _guard.search_includers(_T, ["_exm-a.qmd"], time.monotonic() + 5) is None)
 for _label, _text, _want in [
@@ -3966,7 +3986,11 @@ for _label, _text, _want in [
     ("an inline include naming the file", "See {{< include x/_exm-a.qmd >}}.", True),
     ("an include of a neighbor", "{{< include ../mds/_subfiles/la/_exm-b.qmd >}}", False),
     ("an include of a longer name", "{{< include ../mds/_subfiles/la/x_exm-a.qmd >}}", False),
-    ("a prose mention", "The file _subfiles/la/_exm-a.qmd moved.", False),
+    ("a prose mention", "The file _subfiles/la/_exm-a.qmd moved.", True),
+    ("a knitr child option", "#| child: ../mds/_subfiles/la/_exm-a.qmd", True),
+    ("an include through a ./ segment", "{{< include ../mds/_subfiles/la/./_exm-a.qmd >}}", True),
+    ("an include through a // segment", "{{< include ../mds/_subfiles//la/_exm-a.qmd >}}", True),
+    ("an unrelated line", "{{< include ../mds/_subfiles/la/_def-b.qmd >}}", False),
 ]:
     _check(f"foreign_includes reads {_label} as {_want}",
            _guard.foreign_includes(_text, _SUBS) is _want)
@@ -3974,6 +3998,7 @@ for _label, _line, _want in [
     ("a standalone include", "{{< include _exm-a.qmd >}}", False),
     ("an inline include naming a split file", "x {{< include _exm-a.qmd >}}", True),
     ("an inline include naming another file", "x {{< include _exm-b.qmd >}}", False),
+    ("a knitr child chunk naming a split file", "```{r, child='la/_exm-a.qmd'}", True),
 ]:
     _check(f"_may_include reads {_label} as {_want}",
            bool(_guard._may_include(_line, {"_exm-a.qmd"})) is _want)

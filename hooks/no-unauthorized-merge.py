@@ -4101,22 +4101,48 @@ def _heading(key: str):
     return (len(m.group(1)), m.group(2)) if m and m.group(2).strip() else None
 
 
+_DIV_FENCE = re.compile(r"(:{3,})[ \t]*(\S.*)?")
+
+
 def _outline(lines: list) -> list | None:
     """[(line index, level, text)] of a page's ATX and setext headings, read
-    off the raw lines outside front matter, comments, code, raw blocks and
-    math; None when the fences cannot be read. A setext underline after any
-    text line counts, which can only read more headings than Pandoc does."""
+    off the raw lines; None when the fences cannot be read.
+
+    It may read fewer headings than the page renders, never more: a heading
+    it misses only makes a section longer, so the shift check covers more,
+    while one it invents ends a section early and lets a promotion adopt
+    the sibling after it (round 2 of #6210). So it leaves out front matter,
+    comments, code, raw blocks and math; anything inside a fenced div, where
+    a heading is a callout's or a result's title, or shows in one format
+    only; and a heading with no blank line before it, which Pandoc reads as
+    part of the paragraph above."""
     blocked = code_or_math_lines("\n".join(lines))
     if blocked is None:
         return None
     mask = _code_mask(lines)
+    start = front_matter_len(lines)
+    depth, in_div = 0, []
+    for i, line in enumerate(lines):
+        m = None if (i in blocked or mask[i]) else _DIV_FENCE.fullmatch(line.strip())
+        if m and m.group(2) and not m.group(2).startswith(":"):
+            depth += 1
+            in_div.append(True)
+        elif m and not m.group(2):
+            in_div.append(True)
+            depth = max(depth - 1, 0)
+        else:
+            in_div.append(depth > 0)
 
     def free(i):
-        return i not in blocked and not mask[i] and not lines[i][:1].isspace()
+        return (i not in blocked and not mask[i] and not in_div[i]
+                and not lines[i][:1].isspace())
+
+    def after_blank(i):
+        return i == start or (i > start and not lines[i - 1].strip())
 
     out = []
     for i, line in enumerate(lines):
-        if not free(i):
+        if not free(i) or not after_blank(i):
             continue
         h = _heading(line)
         if h:

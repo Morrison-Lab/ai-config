@@ -159,7 +159,10 @@ Lines are compared with their ids, so two lines that differ only in the ids they
 A diff holding a line break other than a newline (a carriage return, a form feed, a Unicode line separator) is content, since the guard would read it as lines git never saw, and any error inside the check denies.
 A heading whose level alone changes is a reorg too, as when a section becomes a page and its heading becomes the page's top level (Ezra, 2026-11-29: "that kind of heading adjustment counts as infra too", "especially when a heading becomes a page title";
 [ai-config#6201](https://github.com/Morrison-Lab/ai-config/issues/6201)).
-The guard rebuilds each changed page's base, reads the ATX and setext headings on both sides (outside front matter, comments, code and math), and pairs each changed heading with one of the same words, by position on the same page first and then on a moved section's new page.
+The guard rebuilds each changed page's base and reads the ATX and setext headings on both sides.
+It reads only a heading that Pandoc makes a section: one outside front matter, comments, code, math and fenced divs, with a blank line before it.
+So a callout's title heading, or a heading in a format-only div, ends no section, and the guard may miss a real section but never invents one.
+It then pairs each changed heading with one of the same words, in the order of the changed lines, on the same page first and then on a moved section's new page.
 A pair passes when every heading inside its section, on the base page and on the head page alike, shifts by the same number of levels: a section carries its subheadings, adopts no sibling, and two headings cannot trade levels.
 A section may change its parent, as when a lone subsection is promoted or a section is demoted into the one before it.
 A heading whose words change (including a trailing `#` written with no space before it, which Pandoc shows as a word), a `#` line in a file that is not a page (an R script's comment), and a line that reads as a heading on one side only (a code comment moved out of its fence) are content.

@@ -1990,12 +1990,12 @@ _move_case("a heading whose text changes with its level is not infra", "BLOCK", 
            {(_L, 15, "diff"): _hunks(_HP, [(4, 4, ["### Squared error"], ["## Squared loss"])]),
             (_L, _HP, TEST_HEAD_SHA): _head_page("## Squared loss")})
 _move_case("a section moved to another page with its headings promoted is infra", "allow", _AB,
-           {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(3, 2, ["## Squared error", "",
+           {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(4, 3, ["## Squared error", "",
                                                                 "The squared error penalizes large residuals.",
                                                                 "", "### Its scale"], [])])
             + _add_b(["# Squared error", "", "The squared error penalizes large residuals.", "",
                       "## Its scale"]),
-            (_L, "chapters/a.qmd", TEST_HEAD_SHA): "x\ny\n",
+            (_L, "chapters/a.qmd", TEST_HEAD_SHA): "x\ny\n\n",
             (_L, "chapters/b.qmd", TEST_HEAD_SHA):
             "# Squared error\n\nThe squared error penalizes large residuals.\n\n## Its scale\n"})
 _move_case("a code comment moved out of its fence as a heading is not infra", "BLOCK", _AB,
@@ -2039,6 +2039,20 @@ _relevel_case("a commented-out heading does not end a promoted section", "BLOCK"
 _relevel_case("a comment's hashes changed in an R script are not infra", "BLOCK",
               [(1, 1, ["## Fit the model to the data"], ["# Fit the model to the data"])],
               "# Fit the model to the data\nfit <- lm(y ~ x)\n", path="chapters/_subfiles/fit/_fit.R")
+# The second adversarial round of #6210 at 3ea5de4: a heading Pandoc does not
+# make a section, inside a div or with no blank line before it, must not end a
+# promoted section early.
+_PROMOTE = [(4, 4, ["## The bias of the estimator"], ["# The bias of the estimator"])]
+_relevel_case("a callout's title heading does not end a promoted section", "BLOCK", _PROMOTE,
+              "---\ntitle: x\n---\n# The bias of the estimator\n\n::: {.callout-note collapse=true}\n\n"
+              "# Source\n\nAdapted from the notes.\n:::\n\n## The variance of it all\n")
+_relevel_case("a heading in a format-only div does not end a promoted section", "BLOCK", _PROMOTE,
+              "---\ntitle: x\n---\n# The bias of the estimator\n\n"
+              '::: {.content-visible when-format="pdf"}\n\n# Handout only\n:::\n\n## The variance of it all\n')
+_relevel_case("a setext underline with no blank line before it does not end a promoted section",
+              "BLOCK", _PROMOTE,
+              "---\ntitle: x\n---\n# The bias of the estimator\n\nProse line one\nprose line two\n===\n\n"
+              "## The variance of it all\n")
 _move_case("a line moved out of a code fence is not a pure move", "BLOCK", _AB,
            {(_L, 15, "diff"): _HIDDEN_DEL + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
             (_L, "chapters/a.qmd", TEST_HEAD_SHA): "x\n```\n```\ny\n"})

@@ -155,3 +155,14 @@ On that PR, two more hooks refused a first try:
 - **Don't:** name a branch or hook containing "sweep" inside a brief, a check-in or a coordinator message.
 - **Do:** search files with the Grep tool, in its own call, after a test run.
 - **Don't:** pipe `grep` through Bash, even chained after a test command.
+
+Merging it under the infra grant (2026-11-29) took three more lessons:
+
+- `check-pr-fully-clean.py` works in a cloud session.
+  Its GraphQL 403 warning is the script's own fallback to the CCR route, and exit 1 there meant a real gap (a running `validate`, unread annotations), not a broken script.
+- The auto-mode classifier denied a `curl` probe of the hosted reviewers (Ollama, OpenCode Go) as "Unsanctioned Communication".
+  With no reviewer CLI on `PATH` (`command -v` alone, exit 1), the merge went through on the Claude review and the checker's exit 0.
+- Safety Net blocks `git stash drop`, even for an entry whose edits have merged.
+- **Do:** read annotations with `scripts/batch-read-annotations.py --sha <head>`, post one disposition comment, and rerun the checker with every run id in `--annotations-read`.
+- **Don't:** retry the hosted-reviewer probe in another shape after the classifier denies it, or retry a blocked `git stash drop`;
+  leave the stash entry and say so.

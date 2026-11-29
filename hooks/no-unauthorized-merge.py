@@ -2754,11 +2754,13 @@ def _label_block(lines: list, i: int) -> tuple:
 
     lo, hi = edge(i, -1), edge(i, 1)
     if re.match(r"(:|Table:)\s", lines[i].strip()):
+        # The caption's table: the one just above it when there is one, else
+        # the one just below.
         up = skip_blank(lo - 1, -1)
-        if up >= 0:
-            lo = edge(up, -1)
         down = skip_blank(hi + 1, 1)
-        if down < len(lines):
+        if up >= 0 and re.match(r"[|+]", lines[up].strip()):
+            lo = edge(up, -1)
+        elif down < len(lines):
             hi = edge(down, 1)
     out = [_xref_key(visible_text(lines[i]).strip())]
     out += [_xref_key(visible_text(lines[j]).strip()) for j in range(lo, hi + 1) if j != i]
@@ -2766,6 +2768,26 @@ def _label_block(lines: list, i: int) -> tuple:
     if nxt < len(lines):
         out.append(_xref_key(visible_text(lines[nxt]).strip()))
     return tuple(k for n, k in enumerate(out) if k or n == 0)
+
+
+def _swapped(bodies: tuple, moved: tuple) -> bool:
+    """True when two containers that exist on both sides, each a label's body
+    or an included subfile (`_name.qmd`), exchange moved lines: each gains a
+    line the other loses. That swaps what two kept labels cite, so every
+    reference to them names the other content. A one-way move between them
+    is a reorg and passes (Ezra, 2026-11-29: "pure reorg PRs like 3374 count
+    as infra")."""
+    deleted = {k for k in moved[0] if re.search(r"\w", k)}
+    added = {k for k in moved[1] if re.search(r"\w", k)}
+    lost_by = {}
+    gains = {}
+    for c in bodies[0].keys() & bodies[1].keys():
+        for k in bodies[0][c] - bodies[1][c]:
+            if k in added:
+                lost_by.setdefault(k, set()).add(c)
+        gains[c] = {k for k in bodies[1][c] - bodies[0][c] if k in deleted}
+    edges = {(y, x) for x, ks in gains.items() for k in ks for y in lost_by.get(k, ()) if y != x}
+    return any((x, y) in edges for y, x in edges)
 
 
 def revealed_text(*diffs) -> bool:
@@ -2785,7 +2807,7 @@ def revealed_text(*diffs) -> bool:
     # moved into the body of a label that stays (two results' statements
     # swapped under fixed labels) changes what that label cites.
     bodies = ({}, {})
-    moved = set()
+    moved = (Counter(), Counter())
     renames = {}
     for text, _head in diffs:
         subs = []
@@ -2813,8 +2835,12 @@ def revealed_text(*diffs) -> bool:
                     if i in changed:
                         after[side].setdefault(label, set()).add(body)
                     bodies[side].setdefault(label, Counter()).update(body[1:])
-            if side == 0:
-                moved.update(_xref_key(visible_text(lines[i]).strip()) for i in gone)
+            keys = Counter(_xref_key(visible_text(lines[i]).strip()) for i in changed)
+            if Path(path).name.startswith("_"):
+                # An included subfile holds what its parent's label cites.
+                bodies[side].setdefault(("file", path), Counter()).update(
+                    _xref_key(visible_text(t).strip()) for t in lines)
+            moved[side].update(keys)
             for i, line in enumerate(lines):
                 key = visible_text(line).strip()
                 # A delimiter with no word (`:::`, a fence) shows nothing itself;
@@ -2830,10 +2856,8 @@ def revealed_text(*diffs) -> bool:
         return True
     if any(after[0].get(old) != after[1].get(new) for old, new in renames.items()):
         return True
-    moved = {k for k in moved if re.search(r"\w", k)}
-    for label in bodies[0].keys() & bodies[1].keys():
-        if any(k in moved for k in bodies[1][label] - bodies[0][label]):
-            return True
+    if _swapped(bodies, moved):
+        return True
     return any(n > seen["base_vis"][k] and seen["base_hid"][k]
                for k, n in seen["head_vis"].items())
 

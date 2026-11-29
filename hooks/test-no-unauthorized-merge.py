@@ -1981,6 +1981,25 @@ _LONG = ["---", "title: x", "---", "## Unique minimizer {#sec-unique}"] + ["pros
 _move_case("two statements swapped far below unchanged headings are not infra", "BLOCK", [_Q],
            {(_L, 15, "diff"): _hunks(_Q, [(415, 415, [_UNIQ], [_NONU]), (827, 827, [_NONU], [_UNIQ])]),
             _PROSE_FILE: "\n".join(_LONG)})
+# The eighth review: a one-way move between sections is a reorg, and a swap
+# between included subfiles is caught as well as one between labels.
+_move_case("a paragraph moved one way between labelled sections is a pure move", "allow", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(5, 4, [_UNIQ], []), (8, 7, [], [_UNIQ])]),
+            _PROSE_FILE: "\n".join(["---", "title: x", "---", "## Unique {#sec-unique}", "prose",
+                                    "## Other {#sec-other}", _UNIQ, "prose", ""])})
+_HINGE, _SQUARED = "chapters/_subfiles/svms/_hinge.qmd", "chapters/_subfiles/svms/_squared.qmd"
+_HL = "The hinge loss is zero for points beyond the margin."
+_SL = "The squared loss penalizes every residual."
+_move_case("statements swapped between two included subfiles are not infra", "BLOCK",
+           [_HINGE, _SQUARED],
+           {(_L, 15, "diff"): _hunks(_HINGE, [(2, 2, [_HL], [_SL])]) + _hunks(_SQUARED, [(2, 2, [_SL], [_HL])]),
+            (_L, _HINGE, TEST_HEAD_SHA): f"Hinge intro.\n{_SL}\n",
+            (_L, _SQUARED, TEST_HEAD_SHA): f"Squared intro.\n{_HL}\n"})
+_move_case("a statement moved one way between included subfiles is a pure move", "allow",
+           [_HINGE, _SQUARED],
+           {(_L, 15, "diff"): _hunks(_HINGE, [(2, 1, [_HL], [])]) + _hunks(_SQUARED, [(2, 2, [], [_HL])]),
+            (_L, _HINGE, TEST_HEAD_SHA): "Hinge intro.\n",
+            (_L, _SQUARED, TEST_HEAD_SHA): f"Squared intro.\n{_HL}\n"})
 _move_case("a move out from under an unchanged label is a pure move", "allow", _AB,
            {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(2, 1, [_MOVED[0]], [])])
             + _add_b(_MOVED[:1]),

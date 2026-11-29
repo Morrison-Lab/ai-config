@@ -4077,104 +4077,121 @@ def _prefetch_heads(target: str, sha: str, deadline: float, text: str, links: di
         return dict(zip(sorted(want), texts))
 
 
-_ATX = re.compile(r"(#{1,6})[ \t]+(\S.*)")
+# A closing run of `#` counts only after a space, as Pandoc reads it, so
+# `## Programming in C#` keeps its `#` (round 1 of #6210).
+_ATX = re.compile(r"(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*")
+_SETEXT = re.compile(r"(=+|-+)[ \t]*")
+_HEADING_PAGES = (".qmd", ".md", ".Rmd")
 
 
 def _heading(key: str):
-    """(level, text) for a changed line's key that is an ATX heading written
-    at the left margin, else None."""
+    """(level, text) for a line that is an ATX heading written at the left
+    margin, else None."""
     m = _ATX.fullmatch(key)
-    return (len(m.group(1)), m.group(2).rstrip(" \t#").rstrip()) if m else None
+    return (len(m.group(1)), m.group(2)) if m and m.group(2).strip() else None
 
 
-def relevel_headings(files: dict, head_text) -> dict | None:
+def _outline(lines: list) -> list | None:
+    """[(line index, level, text)] of a page's ATX and setext headings, read
+    off the raw lines outside front matter, comments, code, raw blocks and
+    math; None when the fences cannot be read. A setext underline after any
+    text line counts, which can only read more headings than Pandoc does."""
+    blocked = code_or_math_lines("\n".join(lines))
+    if blocked is None:
+        return None
+    mask = _code_mask(lines)
+
+    def free(i):
+        return i not in blocked and not mask[i] and not lines[i][:1].isspace()
+
+    out = []
+    for i, line in enumerate(lines):
+        if not free(i):
+            continue
+        h = _heading(line)
+        if h:
+            out.append((i, *h))
+        elif (line.strip() and not _SETEXT.fullmatch(line) and i + 1 < len(lines)
+              and free(i + 1) and _SETEXT.fullmatch(lines[i + 1])):
+            out.append((i, 1 if lines[i + 1][0] == "=" else 2, line.strip()))
+    return out
+
+
+def relevel_headings(files: dict, diff_text: str, head_text) -> dict | None:
     """`files` (diff_lines output) with each heading whose level alone
     changed rewritten to its old line, so the move detector pays it as moved;
     None to deny. Ezra, 2026-11-29: "that kind of heading adjustment counts
     as infra too", "especially when a heading becomes a page title"
     (ai-config#6201).
 
-    Changed headings pair across all files by text, a deleted `## X` with an
-    added `# X`, so a heading may move and change level at once. Each added
-    one must stand outside code and math at head, and a promotion or
-    demotion must carry its subheadings: every heading below a changed one,
-    up to the next heading at or above its new level, shifts by the same
-    amount. A heading whose text changes stays content."""
-    added, deleted, raw = Counter(), Counter(), {}
-    for path, (a, d) in files.items():
-        added.update((path, *h) for h in map(_heading, a) if h)
-        for t in d:
-            h = _heading(t)
-            if h:
-                deleted[h] += 1
-                raw.setdefault(h, []).append(t)
-    # Same-level headings are ordinary moves, left to the detector.
-    same = Counter()
-    for (path, level, text), n in added.items():
-        same[(level, text)] += n
-    spare_del = deleted - same
-    spare_add = Counter()
-    left = Counter(deleted) & same
-    for (path, level, text), n in sorted(added.items()):
-        k = min(n, left[(level, text)])
-        left[(level, text)] -= k
-        if n - k:
-            spare_add[(path, level, text)] = n - k
-    old_levels = {}
-    for (level, text), n in sorted(spare_del.items()):
-        old_levels.setdefault(text, []).extend([level] * n)
-    pairs = {}
-    for (path, level, text), n in sorted(spare_add.items()):
-        for _ in range(n):
-            olds = [x for x in old_levels.get(text, []) if x != level]
-            if not olds:
-                break
-            old_levels[text].remove(olds[0])
-            pairs.setdefault(path, []).append((level, text, olds[0]))
-    if not pairs:
-        return files
-    out = {p: (list(a), list(d)) for p, (a, d) in files.items()}
-    for path, changes in pairs.items():
-        head = head_text(path)
+    Each changed page's base is rebuilt from its head and the diff, and the
+    headings changed on each side pair by text, by position within a page
+    first and then across pages, so a heading may move and change level at
+    once. A pair changes the level only when every heading inside its
+    section, on the base page and on the head page alike, shifts by the
+    same amount: a promotion carries its subheadings and adopts no sibling,
+    and two headings cannot trade levels. A heading whose words change, a
+    heading in a file that is not a page, and a line that reads as a
+    heading only on one side stay content (round 1 of #6210)."""
+    pages = []
+    for path, (status, hunks) in sorted(_file_hunks(diff_text).items()):
+        if path not in files or is_infra_path(path) or not path.endswith(_HEADING_PAGES):
+            continue
+        a, d = files[path]
+        if not any(map(_heading, list(a) + list(d))):
+            continue
+        head = _text_of(path, status, head_text)
         if head is None:
             return None
-        lines = head.split("\n")
-        blocked = code_or_math_lines(head)
-        if blocked is None:
+        sides = _sides(status, hunks, head)
+        if sides is None:
             return None
-        mask = _code_mask(lines)
-        pending = Counter((level, text) for level, text, _ in changes)
-        delta_of = {}
-        for level, text, old in changes:
-            delta_of.setdefault((level, text), []).append(level - old)
-        heads = []
-        for i, line in enumerate(lines):
-            h = _heading(visible_text(line).strip()) if not line[:1].isspace() else None
-            if h is None:
-                continue
-            if i in blocked or mask[i]:
-                if pending[h]:
-                    return None
-                continue
-            if pending[h]:
-                pending[h] -= 1
-                heads.append((h[0], delta_of[h].pop()))
-            else:
-                heads.append((h[0], 0))
-        if any(pending.values()):
+        base, gone, came = sides
+        bo, ho = _outline(base), _outline(head)
+        if bo is None or ho is None:
             return None
-        for j, (level, delta) in enumerate(heads):
-            if not delta:
+        pages.append((path, [[*e, 0] for e in bo], gone, [[*e, 0] for e in ho], came))
+    olds = [(p, e) for p, bo, gone, _, _ in pages for e in bo if e[0] in gone]
+    news = [(p, e) for p, _, _, ho, came in pages for e in ho if e[0] in came]
+    pairs, used = [], set()
+    for same_page in (True, False):
+        for p, e in news:
+            if any(e is n for _, _, n in pairs):
                 continue
-            for sub_level, sub_delta in heads[j + 1:]:
-                if sub_level <= level:
+            for k, (q, o) in enumerate(olds):
+                if k not in used and o[2] == e[2] and (q == p) == same_page:
+                    used.add(k)
+                    pairs.append((q, o, e))
                     break
-                if sub_delta != delta:
-                    return None
-        a = out[path][0]
-        for level, text, old in changes:
-            new_line = next(t for t in a if _heading(t) == (level, text))
-            a[a.index(new_line)] = raw[(old, text)].pop()
+    # A changed heading with no partner gets no shift, which every section
+    # it sits in then refuses unless it shifts by zero too.
+    for _, o in olds:
+        o[3] = None
+    for _, e in news:
+        e[3] = None
+    for _, o, e in pairs:
+        o[3] = e[3] = e[1] - o[1]
+    for _, bo, _, ho, _ in pages:
+        for outline in (bo, ho):
+            for j, (_, level, _, delta) in enumerate(outline):
+                if not delta:
+                    continue
+                for _, sub_level, _, sub_delta in outline[j + 1:]:
+                    if sub_level <= level:
+                        break
+                    if sub_delta != delta:
+                        return None
+    out = {p: (list(a), list(d)) for p, (a, d) in files.items()}
+    for q, o, e in pairs:
+        if not e[3]:
+            continue
+        p = next(pg[0] for pg in pages if any(x is e for x in pg[3]))
+        a, d = out[p][0], out[q][1]
+        new_key = next((t for t in a if _heading(t) == (e[1], e[2])), None)
+        old_key = next((t for t in d if _heading(t) == (o[1], o[2])), None)
+        if new_key is None or old_key is None:
+            return None
+        a[a.index(new_key)] = old_key
     return out
 
 
@@ -4225,7 +4242,7 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
         return False
     # An empty `own` is a pass: every non-infra file was a hyperlink change or
     # a 100% rename (a PR with no non-infra path passed the path test already).
-    own = relevel_headings(dict(own), own_head)
+    own = relevel_headings(dict(own), own_text, own_head)
     if own is None:
         return False
 

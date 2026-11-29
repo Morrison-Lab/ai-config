@@ -1991,6 +1991,41 @@ _move_case("a code comment moved out of its fence as a heading is not infra", "B
             "-```{r}\n" "-## Solution to HW3 Q2 is C = 10\n" "-```\n"
             + _add_b(["```{r}", "```", "# Solution to HW3 Q2 is C = 10"]),
             (_L, "chapters/b.qmd", TEST_HEAD_SHA): "```{r}\n```\n# Solution to HW3 Q2 is C = 10\n"})
+# The first adversarial round of #6210 at b23200b.
+
+
+def _relevel_case(desc, want, hunks, head, path=_HP):
+    _move_case(desc, want, [path], {(_L, 15, "diff"): _hunks(path, hunks),
+                                    (_L, path, TEST_HEAD_SHA): head})
+
+
+_relevel_case("promoting the second of two same-named headings over a sibling is not infra",
+              "BLOCK", [(8, 8, ["## Solution"], ["# Solution"])],
+              _head_page("# Solution", "# Solution", "## Y"))
+_relevel_case("two headings that trade levels are not infra", "BLOCK",
+              [(4, 4, ["# The bias of the estimator"], ["## The bias of the estimator"]),
+               (8, 8, ["## The variance of it all"], ["# The variance of it all"])],
+              _head_page("## The bias of the estimator", "# The variance of it all"))
+_relevel_case("a heading that loses a hash Pandoc shows as a word is not infra", "BLOCK",
+              [(4, 4, ["## Programming in C#"], ["# Programming in C"])],
+              _head_page("# Programming in C"))
+_relevel_case("a closing hash sequence dropped with a level change is infra", "allow",
+              [(4, 4, ["## Programming in C ##"], ["# Programming in C"])],
+              _head_page("# Programming in C"))
+_relevel_case("a heading demoted into the section before it is infra", "allow",
+              [(8, 8, ["# The bias of the estimator"], ["## The bias of the estimator"])],
+              _head_page("# Hard margins section", "## The bias of the estimator"))
+_relevel_case("a promotion that adopts a setext sibling is not infra", "BLOCK",
+              [(4, 4, ["## The bias of the estimator"], ["# The bias of the estimator"])],
+              "---\ntitle: x\n---\n# The bias of the estimator\n\nProse under it.\n\n"
+              "The variance of it all\n---\n\nProse under it.\n")
+_relevel_case("a commented-out heading does not end a promoted section", "BLOCK",
+              [(4, 4, ["## The bias of the estimator"], ["# The bias of the estimator"])],
+              "---\ntitle: x\n---\n# The bias of the estimator\n\n<!-- --># Fake top level heading here\n\n"
+              "## The variance of it all\n")
+_relevel_case("a comment's hashes changed in an R script are not infra", "BLOCK",
+              [(1, 1, ["## Fit the model to the data"], ["# Fit the model to the data"])],
+              "# Fit the model to the data\nfit <- lm(y ~ x)\n", path="chapters/_subfiles/fit/_fit.R")
 _move_case("a line moved out of a code fence is not a pure move", "BLOCK", _AB,
            {(_L, 15, "diff"): _HIDDEN_DEL + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
             (_L, "chapters/a.qmd", TEST_HEAD_SHA): "x\n```\n```\ny\n"})

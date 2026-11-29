@@ -38,7 +38,7 @@ A repository's main worktree is the checkout other sessions, subagents and backg
 A `git checkout -B <branch>` run from the wrong directory left the main checkout on a fixer's branch with a stale index ([ai-config#4233](https://github.com/Morrison-Lab/ai-config/issues/4233)), and a switch under a running subagent put a commit on the wrong branch ([ai-config#3204](https://github.com/Morrison-Lab/ai-config/issues/3204)).
 
 - **Do:** give each branch its own worktree (`git worktree add <dir> <branch>`) and run its git commands there, with `git -C <dir>` or after `cd <dir>`.
-- **Do:** to read the default branch without switching, fetch it and read the ref: `git grep <pattern> origin/main -- <path>` or `git show origin/main:<path>` (lds#3026, 2026-11-28, where a `git checkout --detach origin/main` was denied).
+- **Do:** to read the default branch without switching, run `git fetch origin main`, then read the ref: `git grep <pattern> origin/main -- <path>` or `git show origin/main:<path>` ([lds#3026](https://github.com/Morrison-Lab/lds/issues/3026), 2026-11-28, where a `git checkout --detach origin/main` was denied).
 - **Do:** leave a checkout on its branch while a background job or subagent you started is still reading it.
 - **Don't:** run `git switch` or a branch-changing `git checkout` in the main worktree of a repository that has linked worktrees.
 

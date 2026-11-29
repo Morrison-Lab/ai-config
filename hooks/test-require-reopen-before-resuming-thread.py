@@ -33,7 +33,9 @@ RESOLVED_ROW = f'{{"id": "{TID}", "title": "Work the top unowned lds issue", "st
 OPEN_ROW = f'{{"id": "{TID}", "title": "Work the top unowned lds issue", "state": "done", "resolved": false}}'
 WORD_ROW = f"- {TID} Work the top unowned lds issue (done, resolved)"
 UNRESOLVED_WORD_ROW = f"- {TID} Work the top unowned lds issue (done, unresolved)"
-OTHER_RESOLVED = '{"id": "cmsg_OTHER1", "title": "Other", "state": "done", "resolved": true}'
+TITLE_WORD_ROW = f'{{"id": "{TID}", "title": "Fix resolved-issue handling, keep resolved threads", "state": "done"}}'
+STATE_ROW = f'{{"id": "{TID}", "title": "Work the top unowned lds issue", "state": "resolved"}}'
+OTHER_RESOLVED ='{"id": "cmsg_OTHER1", "title": "Other", "state": "done", "resolved": true}'
 
 ARGS = {"thread_id": TID, "text": "Resume lds#3241."}
 
@@ -52,6 +54,10 @@ CASES = [
      [USER, use(LIST, {"state": "done"}, "l1"), result(UNRESOLVED_WORD_ROW, "l1")], False),
     ("list_threads row flags resolved false", ARGS,
      [USER, use(LIST, {"state": "done"}, "l1"), result(OPEN_ROW, "l1")], False),
+    ("the word in an open thread's title does not count", ARGS,
+     [USER, use(LIST, {"state": "done"}, "l1"), result(TITLE_WORD_ROW, "l1")], False),
+    ("state field resolved counts", ARGS,
+     [USER, use(LIST, {}, "l1"), result(STATE_ROW, "l1")], True),
     ("neighbour row resolved does not count", ARGS,
      [USER, use(LIST, {"state": "done"}, "l1"), result(OPEN_ROW + "\n" + OTHER_RESOLVED, "l1")], False),
     ("later unresolved row overrides earlier resolve", ARGS,

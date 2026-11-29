@@ -51,10 +51,13 @@ LIST_TOOL = "list_threads"
 
 ROW_WINDOW = 600
 OTHER_ID = re.compile(r"\bcmsg_[A-Za-z0-9]+")
-# A row marked resolved: a JSON flag, or the bare word not negated.
+# A row marked resolved: a JSON flag, a state field, or the bare word as a
+# status token in a list such as "(done, resolved)". The bare word in a title
+# ("Fix resolved-issue handling") does not count.
 RESOLVED_MARK = re.compile(
     r"[\"']resolved[\"']\s*:\s*true"
-    r"|(?<![\w-])(?<!un)(?<!not )resolved(?![\"']?\s*:\s*false)\b",
+    r"|[\"']?state[\"']?\s*[:=]\s*[\"']?resolved\b"
+    r"|[(,\[]\s*resolved\s*[),\]]",
     re.I,
 )
 

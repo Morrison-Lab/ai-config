@@ -2156,7 +2156,12 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
         return True
     # The merge pins `pinned_sha`, so a diff read after a newer push describes
     # a head the merge will refuse; the diff read here is the one merged.
-    return pure_move_applies(target.lower(), number, set(paths), head_sha)
+    # A crash or a timeout in the hook does not deny, so the pure-move check
+    # fails closed on any error inside it.
+    try:
+        return pure_move_applies(target.lower(), number, set(paths), head_sha)
+    except Exception:
+        return False
 
 
 # --- Pure-move PRs count as infra (ai-config#6189) ------------------------
@@ -2570,11 +2575,16 @@ _HIDING_DIV = re.compile(
     r"|unless-profile|display:\s*none|\bhidden\b", re.IGNORECASE)
 
 
-def _open_after(lines: list) -> list:
-    """open_after[i]: after the first i lines, an HTML comment, a code fence,
-    a fenced div that can hide content, or a raw `<div>` is still open."""
+def _open_after(lines: list, front_matter: bool = True) -> list:
+    """open_after[i]: after the first i lines, the YAML front matter (when
+    `front_matter`), an HTML comment, a code fence, a fenced div that can hide
+    content, or a raw `<div>` is still open."""
     comment, fence, divs, raw, out = False, None, [], 0, [False]
-    for line in lines:
+    fm = front_matter_len(lines) if front_matter else 0
+    for n, line in enumerate(lines):
+        if n < fm:
+            out.append(n < fm - 1)
+            continue
         s = line.strip()
         rest = strip_comments(line)
         if comment:
@@ -2612,7 +2622,9 @@ def hidden_deletions(text: str, head_text) -> bool:
         head = head_text(path)
         if head is None:
             return True
-        state = _open_after(head.split("\n"))
+        # Front matter text that lands as prose is caught by revealed_text;
+        # a split edits its source page's front matter as scaffolding.
+        state = _open_after(head.split("\n"), front_matter=False)
         if any(state[min(max(n - 1, 0), len(state) - 1)] for n in points):
             return True
     return False
@@ -2660,6 +2672,10 @@ def _sides(status: str, hunks: list, head: list) -> tuple | None:
     if status == "deleted":
         base = [t for h in hunks for t, _ in h[2]]
         return base, set(range(len(base))), set()
+    if status == "new":
+        new = [t for h in hunks for t, _ in h[3]]
+        body = head[:-1] if head and head[-1] == "" else head
+        return ([], set(), set(range(len(new)))) if body == new else None
     base, gone, came, pos = [], set(), set(), 0
     for start, count, old, new in hunks:
         s = start if count == 0 else start - 1
@@ -2687,17 +2703,59 @@ def _text_of(path: str, status: str, head_text) -> list | None:
     return None if head is None else head.split("\n")
 
 
+_LABEL_BODY_MAX = 400
+
+
+def _label_body(lines: list, i: int) -> tuple:
+    """What the label on line `i` cites, as visible lines with crossref ids
+    read by type: a div's lines to its closer, a heading's lines to the next
+    heading of its level or above, or else the labelled line and the next
+    visible one. An unchanged line, such as a div title, can sit between a
+    label and the body it names, so the whole body is compared."""
+    s = lines[i].strip()
+    heading = re.match(r"(#+)\s", s)
+    out = [_xref_key(visible_text(lines[i]).strip())]
+    depth = 1 if re.match(r":{3,}\s*\S", s) else 0
+    for j in range(i + 1, min(len(lines), i + 1 + _LABEL_BODY_MAX)):
+        t = lines[j].strip()
+        if depth:
+            if re.fullmatch(r":{3,}", t):
+                depth -= 1
+                if not depth:
+                    return tuple(out)
+            elif re.match(r":{3,}\s*\S", t):
+                depth += 1
+        elif heading:
+            m = re.match(r"(#+)\s", t)
+            if m and len(m.group(1)) <= len(heading.group(1)):
+                return tuple(out)
+        key = visible_text(lines[j]).strip()
+        if key:
+            out.append(_xref_key(key))
+            if not depth and not heading:
+                return tuple(out)
+    return tuple(out)
+
+
 def revealed_text(*diffs) -> bool:
     """True when a Markdown or Quarto line that was hidden or code at base (in
     a comment, a code fence, a hiding div or a raw `<div>`) reads as prose at
     head, counted over all the files of every (diff text, head_text) pair in
     `diffs` together, or when a file cannot be read. Moving a delimiter past
     the text it hid changes no text line, so only the two sides' states show
-    it (ai-config#6195). Also True when a labelled line (`{#id}`) on both
-    sides is followed by a different line: moving or swapping a label alone
-    changes which content a reference cites (ai-config#6197)."""
+    it (ai-config#6195). Also True when a label (`{#id}`) on a changed line is
+    followed by a different line than it was, read by content: a label moved
+    or swapped alone, or renamed (by the in-place pairing of
+    xref_renames_consistent) onto another div, changes which content a
+    reference cites (ai-config#6197)."""
     seen = {"base_vis": Counter(), "base_hid": Counter(), "head_vis": Counter()}
     after = ({}, {})
+    renames = {}
+    for text, _head in diffs:
+        subs = []
+        for runs in change_runs(text).values():
+            split_in_place(runs, subs)
+        renames.update({old: new for (sig, old), (_, new) in subs if sig == "#"})
     files = [(path, entry, head_text) for text, head_text in diffs
              for path, entry in _file_hunks(text).items()]
     for path, (status, hunks), head_text in files:
@@ -2709,17 +2767,13 @@ def revealed_text(*diffs) -> bool:
         sides = _sides(status, hunks, head)
         if sides is None:
             return True
-        base = sides[0]
-        for side, (lines, vis, hid) in enumerate(((base, "base_vis", "base_hid"),
-                                                 (head, "head_vis", None))):
+        base, gone, came = sides
+        for side, (lines, vis, hid, changed) in enumerate(
+                ((base, "base_vis", "base_hid", gone), (head, "head_vis", None, came))):
             state = _open_after(lines)
-            nxt = ""
-            for i in range(len(lines) - 1, -1, -1):
+            for i in changed:
                 for label in re.findall(r"\{#([\w:.-]+)", lines[i]):
-                    after[side].setdefault(label, set()).add(nxt)
-                key = visible_text(lines[i]).strip()
-                if key:
-                    nxt = key
+                    after[side].setdefault(label, set()).add(_label_body(lines, i))
             for i, line in enumerate(lines):
                 key = visible_text(line).strip()
                 # A delimiter with no word (`:::`, a fence) shows nothing itself;
@@ -2732,6 +2786,8 @@ def revealed_text(*diffs) -> bool:
                 else:
                     seen[vis][key] += 1
     if any(after[0][k] != after[1][k] for k in after[0].keys() & after[1].keys()):
+        return True
+    if any(after[0].get(old) != after[1].get(new) for old, new in renames.items()):
         return True
     return any(n > seen["base_vis"][k] and seen["base_hid"][k]
                for k, n in seen["head_vis"].items())
@@ -3374,6 +3430,12 @@ def links_outside_code(target: str, links: dict, sha: str, deadline: float) -> b
     return True
 
 
+# `str.splitlines` breaks a line at each of these as well as at "\n", so a
+# diff holding one is read as lines git never saw, and text after it escapes
+# the line checks. A pure move holds none of them.
+_OTHER_BREAK = re.compile("[\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]")
+
+
 def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") -> bool:
     """True when PR `number` in `target`, alone or pooled with a companion that
     names it back, changes nothing outside infra paths but moved lines and
@@ -3383,7 +3445,7 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
         return False
     deadline = time.monotonic() + PURE_MOVE_FETCH_BUDGET_S
     own_text = fetch_pr_text(target, number, "diff", deadline)
-    if not own_text:
+    if not own_text or _OTHER_BREAK.search(own_text):
         return False
     res = diff_lines(own_text, detector)
     if res is None:
@@ -3438,6 +3500,8 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
     if (target, number) not in companions(other_body or "", other_repo, other_number):
         return False
     other_text = fetch_pr_text(other_repo, other_number, "diff", deadline)
+    if other_text and _OTHER_BREAK.search(other_text):
+        return False
     res = diff_lines(other_text, detector) if other_text else None
     # The companion's head is not pinned, so its hyperlink-only files cannot
     # be read at a known commit: they deny.

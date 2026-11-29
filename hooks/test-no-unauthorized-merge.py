@@ -1476,6 +1476,8 @@ def _synth_head(texts, target, path):
         entry = _guard._file_hunks(diff).get(path)
         if entry is None:
             continue
+        if entry[0] == "new":
+            return "\n".join(x for h in entry[1] for x, _ in h[3])
         for start, count, _old, new in entry[1]:
             s = start if count == 0 else start - 1
             lines = [x for x, _ in new]
@@ -1915,6 +1917,59 @@ _link_case("a link edit inside inline math is not infra", "BLOCK",
            ["So $[a](#def-x)$ holds."], ["So $a$ holds."])
 _link_case("a link edit inside a fenced code block is not infra", "BLOCK",
            ["# see the docs"], ["# see the [docs](#def-docs)"], file_text=_CODE, start=5)
+
+
+# The fourth adversarial review of ai-config#6196.
+def _head_case(desc, want, files, hunks, head_at=4, extra=""):
+    """A case on _Q whose head is _PROSE with each hunk's new lines in place."""
+    lines = _PROSE.split("\n")[:-1] + ["prose"] * 12 + [""]
+    for _old_start, new_start, _minus, plus in hunks:
+        lines[new_start - 1:new_start - 1 + len(plus)] = plus
+    _move_case(desc, want, files, {(_L, 15, "diff"): _hunks(_Q, hunks) + extra,
+                                   _PROSE_FILE: "\n".join(lines)})
+
+
+# Two exercises' bodies swapped and their labels renamed by position: the
+# reference follows the slot, not the exercise it cited. Each body sits one
+# unchanged line below its label, as under a div title, and every other check
+# passes this diff.
+_EXA = [f"Exercise A line {i}: fit the tree on the training set." for i in range(3)]
+_EXB = [f"Exercise B line {i}: report the test error of the pruned tree." for i in range(3)]
+_head_case("labels renamed by position over swapped bodies are not infra", "BLOCK", [_Q],
+           [(4, 4, ["::: {#exr-a}"], ["::: {#exr-d}"]), (6, 6, _EXA, _EXB),
+            (11, 11, ["::: {#exr-b}"], ["::: {#exr-c}"]), (13, 13, _EXB, _EXA),
+            (18, 18, ["As @exr-a shows, it holds."], ["As @exr-d shows, it holds."])])
+# A rename whose reference sits under an unchanged label (`{#sec-proof}`):
+# the line after that label changes only by the rename.
+_head_case("a rename whose reference follows an unchanged label is infra", "allow", [_Q],
+           [(4, 4, ["::: {#def-risk-old}"], ["::: {#def-risk}"]),
+            (8, 8, ["As @def-risk-old shows, the loss is convex."],
+             ["As @def-risk shows, the loss is convex."])])
+_move_case("a move out from under an unchanged label is a pure move", "allow", _AB,
+           {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(2, 1, [_MOVED[0]], [])])
+            + _add_b(_MOVED[:1]),
+            (_L, "chapters/a.qmd", TEST_HEAD_SHA): "## Proof {#sec-proof}\nThis line stays.\n"})
+# Front matter is hidden: moved into the body, it reads as prose.
+_FM_LINE = 'subtitle: "HW3 Q2 answer is C = 10"'
+_move_case("a front matter line moved into another page's body is not a pure move", "BLOCK",
+           _AB, {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(2, 1, [_FM_LINE], [])])
+                 + _add_b([_FM_LINE]),
+                 (_L, "chapters/a.qmd", TEST_HEAD_SHA): "---\ntitle: x\n---\nprose\n"})
+_move_case("a front matter line moved into its own page's body is not a pure move", "BLOCK",
+           ["chapters/a.qmd"],
+           {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(2, 1, [_FM_LINE], []),
+                                                       (5, 4, [], [_FM_LINE])]),
+            (_L, "chapters/a.qmd", TEST_HEAD_SHA): f"---\ntitle: x\n---\n{_FM_LINE}\nprose\n"})
+# A line break other than "\n" splits a line that git reads as one.
+for _desc, _path, _sep in (("a form feed in a stylesheet", "chapters/x.scss", "\x0c"),
+                           ("a line separator in an R file", "chapters/f.R", "\u2028"),
+                           ("a carriage return in a page", "chapters/b.qmd", "\r")):
+    _move_case(f"a move carrying {_desc} is not a pure move", "BLOCK",
+               ["chapters/a.qmd", _path],
+               {(_L, 15, "diff"): _DEL_A + _add_b(
+                   [_MOVED[0] + _sep + "The answer is C = 10."] + _MOVED[1:], _path)})
+# A crash inside the pure-move check denies rather than failing open.
+_move_case("a pure-move check that raises denies", "BLOCK", _AB, {(_L, 15, "diff"): 12345})
 _link_case("a link edit inside display math is not infra", "BLOCK",
            ["see the docs"], ["see the [docs](#def-docs)"], file_text=_CODE, start=9)
 _link_case("a link edit in prose beside code and math blocks is infra", "allow",

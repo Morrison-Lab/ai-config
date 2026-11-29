@@ -1035,7 +1035,7 @@ check(report_growth("quoted spans", quoted_spans))
 # so a linear scan clears SCAN_FLOOR_SECONDS.
 def _visible_scan(text):
     _guard.visible_text(text)
-    _guard.opens_or_closes_comment(text)
+    _guard._comment_blocks([text])
 
 
 _cgrowth, _clarge, _cbase = growth_of(
@@ -1552,6 +1552,84 @@ _move_case("a cross-repo pair whose source half also adds a line denies", "BLOCK
             (_L, 16, "body"): "Moved to Morrison-Lab/dds#15.",
             (_L, 16, "diff"): _DEL_A + _add_b(["A brand new paragraph lands here."], "chapters/z.qmd")},
            repo="dds")
+
+
+# A page split's scaffolding counts as part of the move (Ezra, 2026-11-28, of
+# lds#3355: "this kind of reorg counts as infra"; ai-config#6195). Shaped on
+# lds#3355: chapters/svms.qmd loses its kernel section to a new page.
+_SRC = "chapters/svms.qmd"
+_NEWP = "chapters/svms-kernels.qmd"
+_STUB = "moved-anchors-svms.html"
+_YML = "_quarto-website.yml"
+_SPLIT_MOVED = ["# Kernels", "", "The kernel trick maps inputs to features.", "",
+                "<!--", "An old draft of the kernel remark.", "-->"]
+_POINTER = ["# More", "", "<!-- no-figure: a pointer -->",
+            "The [Kernels page](svms-kernels.qmd) covers the kernel trick."]
+_NEW_PAGE = (
+    ["---", 'title: "Kernels"', "format:", "  revealjs:",
+     "    output-file: svms-kernels-slides.html", "---", "",
+     "```{r}", "library(reticulate)", "```", "",
+     "::: {.callout-note appearance='simple' collapse=true}", "# Source", "",
+     "Adapted from the lecture notes.", ":::", ""]
+    + _SPLIT_MOVED
+    + ["", "# References {#references .unnumbered}", "", "::: {#refs}", ":::"])
+_SRC_HEAD = ["---", 'title: "SVMs"', "format:", "  html:",
+             f"    include-in-header: ../{_STUB}", "---", "",
+             "# Hard margins", "", "The hard margin is kept here.", ""]
+_STUB_LINES = ["<script>", '(function () { var ids = ["sec-kernels"]; })();', "</script>"]
+
+
+def _hunks(path, hunks):
+    out = (f"diff --git a/{path} b/{path}\n" "index 7777777..8888888 100644\n"
+           f"--- a/{path}\n" f"+++ b/{path}\n")
+    for old_start, new_start, minus, plus in hunks:
+        out += f"@@ -{old_start},{len(minus)} +{new_start},{len(plus)} @@\n"
+        out += "".join(f"-{t}\n" for t in minus) + "".join(f"+{t}\n" for t in plus)
+    return out
+
+
+def _split_case(desc, want, page=None, pointer=None, nav=None, stub=None,
+                src_fm=None, head=True):
+    page = _NEW_PAGE if page is None else page
+    pointer = _POINTER if pointer is None else pointer
+    nav = [f"    - {_NEWP}"] if nav is None else nav
+    stub = _STUB_LINES if stub is None else stub
+    src_fm = [f"    include-in-header: ../{_STUB}"] if src_fm is None else src_fm
+    diff = _hunks(_SRC, [(4, 4, ["  html: default"], ["  html:"] + src_fm),
+                         (11, 11 + len(src_fm), _SPLIT_MOVED, pointer)])
+    diff += _add_b(page, _NEWP) + _add_b(stub, _STUB)
+    diff += _hunks(_YML, [(10, 11, [], nav)])
+    texts = {(_L, 15, "diff"): diff}
+    if head:
+        texts[(_L, _SRC, TEST_HEAD_SHA)] = "\n".join(
+            _SRC_HEAD[:4] + src_fm + _SRC_HEAD[5:] + pointer + [""])
+    _move_case(desc, want, [_SRC, _NEWP, _STUB, _YML], texts)
+
+
+_split_case("a page split with its scaffolding is infra", "allow")
+_split_case("a split whose navbar entry carries the new page's title is infra", "allow",
+            nav=[f"    - {_NEWP}", '          - text: "Kernels"', f"            href: {_NEWP}"])
+_split_case("a split whose new page adds a sentence is not infra", "BLOCK",
+            page=_NEW_PAGE[:-5] + ["A sentence the old page never had."] + _NEW_PAGE[-5:])
+_split_case("a split whose preamble holds prose outside a Source callout is not infra", "BLOCK",
+            page=_NEW_PAGE[:7] + ["This page covers kernels in depth.", ""] + _NEW_PAGE[7:])
+_split_case("a split whose new page uncomments a moved draft is not infra", "BLOCK",
+            page=[t for t in _NEW_PAGE if t != "<!--"])
+_split_case("a split whose pointer does not link the new page is not infra", "BLOCK",
+            pointer=_POINTER[:3] + ["The kernel trick is covered elsewhere."])
+_split_case("a split whose pointer runs long is not infra", "BLOCK",
+            pointer=_POINTER + [f"Pointer line {i} links [Kernels](svms-kernels.qmd)." for i in range(12)])
+_split_case("a navbar text that is not a new page's title is not infra", "BLOCK",
+            nav=[f"    - {_NEWP}", '          - text: "Something else"', f"            href: {_NEWP}"])
+_split_case("a navbar entry for a page the PR does not add is not infra", "BLOCK",
+            nav=["    - chapters/other.qmd"])
+_split_case("a redirect stub no source page loads is not infra", "BLOCK",
+            src_fm=[])
+_split_case("a redirect stub with markup outside its script is not infra", "BLOCK",
+            stub=["<p>Moved.</p>"] + _STUB_LINES)
+_split_case("a new page holding only scaffolding is not a split", "BLOCK",
+            page=_NEW_PAGE[:17] + _NEW_PAGE[-5:])
+_split_case("a split whose source page cannot be read denies", "BLOCK", head=False)
 
 
 # Hyperlink-only changes in content files are infra (Ezra, 2026-11-21:

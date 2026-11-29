@@ -29,6 +29,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
 from pathlib import Path
 
 # A command word begins only at a *command position*. Segments reaching
@@ -2185,8 +2186,11 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
 # block of the head file (read with scripts/lib/fences.py). A rewrap, a joined
 # paragraph, an indentation change or a link-shaped edit in code all deny.
 # Nothing else is normalized: any other edit, a new line, an image change, a
-# binary file, a mode-only change, or a line that opens or closes a multi-line
-# comment denies.
+# binary file or a mode-only change denies. A line that opens or closes a
+# multi-line comment passes only inside a block moved whole: the same lines, in
+# order, deleted by one run and added by another (ai-config#6195). A page
+# split's scaffolding is the one kind of new line that passes; see
+# drop_split_scaffolding.
 # Everything fails closed, on its own budget, which with the path fetch's stays
 # under the 20 s hooks.json timeout (a killed hook does not deny).
 PURE_MOVE_FETCH_BUDGET_S = 8.0
@@ -2423,12 +2427,290 @@ def code_or_math_lines(text: str) -> set | None:
     return lines
 
 
-def opens_or_closes_comment(line: str) -> bool:
-    """A changed line with a comment delimiter left over after one-line comments
-    are dropped: it may comment content in or out, so it never counts as
-    link-only or moved."""
-    text = strip_comments(line)
-    return "<!--" in text or "-->" in text
+def _comment_blocks(lines: list) -> list | None:
+    """Each multi-line comment in `lines` (one run of a diff), as a tuple of
+    stripped lines from opener to closer, or None when a delimiter is unpaired
+    within the run or blocks nest."""
+    blocks, cur = [], None
+    for line in lines:
+        rest = strip_comments(line)
+        opens, closes = "<!--" in rest, "-->" in rest
+        if cur is None:
+            if closes:
+                return None
+            if opens:
+                cur = [line.strip()]
+            continue
+        if opens:
+            return None
+        cur.append(line.strip())
+        if closes:
+            blocks.append(tuple(cur))
+            cur = None
+    return None if cur is not None else blocks
+
+
+def _holds_block(seq: list, block: tuple) -> bool:
+    n = len(block)
+    return any(tuple(seq[i:i + n]) == block for i in range(len(seq) - n + 1))
+
+
+def comment_blocks_moved_whole(runs: dict) -> bool:
+    """True when every multi-line comment a run adds is deleted, line for line
+    and in order, by some run of the same diff, and every one a run deletes is
+    added the same way: the block moved whole (ai-config#6195), so nothing was
+    commented in or out. `runs` is `change_runs` output for the files checked."""
+    deleted = [[t.strip() for t in minus] for rs in runs.values() for minus, _ in rs]
+    added = [[t.strip() for _, t in plus] for rs in runs.values() for _, plus in rs]
+    for sources, targets in ((added, deleted), (deleted, added)):
+        for seq in sources:
+            blocks = _comment_blocks(seq)
+            if blocks is None:
+                return False
+            if not all(any(_holds_block(t, b) for t in targets) for b in blocks):
+                return False
+    return True
+
+
+# --- A page split's scaffolding counts as part of the move (ai-config#6195) --
+#
+# Ezra, 2026-11-28, of lds#3355 (the SVM page split): "this kind of reorg
+# counts as infra". Splitting a page moves its content and also adds lines
+# that move nothing. When a PR adds a new `.qmd` page and takes lines out of an
+# existing one (the source), these kinds are dropped before the move check,
+# each only in its own shape:
+#   - a new page's YAML front matter;
+#   - a line on a new page that also stands on a source page at head, beyond
+#     the copies that pay for deleted lines (setup chunks, a Source callout);
+#   - in a `_quarto*.yml` file, an added entry naming a new page
+#     (`- chapters/x.qmd`, `href:` or `file:`) or a `text:` equal to a new
+#     page's title;
+#   - a new `moved-anchors-*.html` redirect stub that is one `<script>` block,
+#     loaded by a source page's front matter, and in that front matter an
+#     added bare key (`html:`) or the `include-in-header` line naming it;
+#   - one pointer section on a source page: a single run of at most
+#     POINTER_MAX_LINES non-blank added lines that between them link to every
+#     new page.
+# Every new page must still hold at least one moved line, and everything else
+# must still be paid for as a move: a rewrite of moved code is an edit.
+POINTER_MAX_LINES = 12
+PREAMBLE_MAX_LINES = 80
+_REDIRECT_STUB = re.compile(r"(?:.+/)?moved-anchors-[\w.-]+\.html")
+_QUARTO_CONFIG = re.compile(r"(?:.+/)?_quarto(?:-[\w-]+)?\.ya?ml")
+_NAV_ENTRY = re.compile(r"(?:-\s+)?(?:(href|file|text):\s+)?([\"']?)(.+?)\2")
+_BARE_KEY = re.compile(r"\s*[\w-]+:\s*")
+
+
+def new_files(text: str) -> set:
+    """The paths a diff adds as new files."""
+    out, cur = set(), None
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            m = _DIFF_HEADER.fullmatch(line)
+            cur = m.group(2) if m else None
+        elif cur is not None and line.startswith("new file mode "):
+            out.add(cur)
+    return out
+
+
+def front_matter_len(lines: list) -> int:
+    """How many leading lines a YAML front matter block takes, or 0."""
+    if not lines or lines[0].strip() != "---":
+        return 0
+    for i in range(1, len(lines)):
+        if lines[i].strip() in ("---", "..."):
+            return i + 1
+    return 0
+
+
+def front_matter_title(lines: list) -> str | None:
+    for line in lines[1:max(front_matter_len(lines) - 1, 1)]:
+        m = re.fullmatch(r"title:\s*([\"']?)(.+?)\1\s*", line)
+        if m:
+            return m.group(2)
+    return None
+
+
+def _fenced(lines: list) -> set | None:
+    fences = _load_fences()
+    if fences is None:
+        return None
+    try:
+        fenced, unclosed, _orphans = fences.find_fence_spans("\n".join(lines))
+    except Exception:  # noqa: BLE001 -- fail closed
+        return None
+    return None if unclosed else set(fenced)
+
+
+def page_scaffolding(lines: list) -> list:
+    """The scaffolding lines of a new page (ai-config#6195): its front matter;
+    its preamble, the lines before its first heading, when each is blank, in a
+    fenced code chunk (setup) or in a `Source` callout (the attribution), and
+    there are at most PREAMBLE_MAX_LINES of them; and a closing references
+    section (`# References ...`, `::: {#refs}`, `:::`)."""
+    fm = front_matter_len(lines)
+    fenced = _fenced(lines)
+    if fenced is None:
+        return lines[:fm]
+    out = list(lines[:fm])
+    preamble, i, ok = [], fm, True
+    while i < len(lines):
+        line = lines[i]
+        if i not in fenced and line.startswith("#"):
+            break
+        if i in fenced or not line.strip():
+            preamble.append(line)
+            i += 1
+            continue
+        # A callout whose first non-blank line is a `Source` heading, up to its close.
+        nxt = next((t for t in lines[i + 1:] if t.strip()), "")
+        if (re.fullmatch(r":{3,}\s*\{\.callout-[\w-]+[^}]*\}\s*", line)
+                and re.fullmatch(r"#{1,6} Source\s*", nxt)):
+            j = i + 1
+            while j < len(lines) and not re.fullmatch(r":{3,}\s*", lines[j]):
+                if lines[j].startswith(":::"):
+                    ok = False
+                    break
+                j += 1
+            if not ok or j >= len(lines):
+                ok = False
+                break
+            preamble.extend(lines[i:j + 1])
+            i = j + 1
+            continue
+        ok = False
+        break
+    if ok and sum(1 for t in preamble if t.strip()) <= PREAMBLE_MAX_LINES:
+        out.extend(preamble)
+    tail = [t for t in lines if t.strip()][-3:]
+    if (len(tail) == 3 and re.fullmatch(r"# References(?: \{[^}]*\})?\s*", tail[0])
+            and re.fullmatch(r":::\s*\{#refs\}\s*", tail[1])
+            and re.fullmatch(r":::\s*", tail[2])):
+        out.extend(tail)
+    return out
+
+
+def _take(items: list, value) -> bool:
+    """Remove one `value` from `items`; False when there is none."""
+    try:
+        items.remove(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _relative(path: str, frm: str) -> str:
+    return os.path.relpath(path, os.path.dirname(frm) or ".")
+
+
+def drop_split_scaffolding(text: str, files: dict, head_text) -> dict | None:
+    """`files` (diff_lines output) with a page split's scaffolding removed, or
+    None to deny. `head_text(path)` returns a file's head text, or None.
+    Unchanged when the PR adds no new page."""
+    new = new_files(text)
+    pages = sorted(p for p in new if p.endswith(".qmd"))
+    if not pages:
+        return files
+    runs = change_runs(text)
+    out = {p: (list(a), list(d)) for p, (a, d) in files.items()}
+    sources = [p for p in out if p.endswith(".qmd") and p not in new and out[p][1]]
+    if not sources:
+        return None
+    page_lines = {p: [t for _, plus in runs.get(p, []) for _, t in plus] for p in pages}
+    source_lines = {}
+    for s in sources:
+        head = head_text(s)
+        if head is None:
+            return None
+        source_lines[s] = head.split("\n")
+    titles = {front_matter_title(page_lines[p]) for p in pages} - {None}
+    # Each new page's front matter, preamble and references tail.
+    for p in pages:
+        if p in out:
+            for line in page_scaffolding(page_lines[p]):
+                _take(out[p][0], visible_text(line))
+    # Copies of lines that stay on a source page, past those that pay a deletion.
+    on_source = {visible_text(t) for s in sources for t in source_lines[s]}
+    added_total, deleted_total = Counter(), Counter()
+    for a, d in out.values():
+        added_total.update(a)
+        deleted_total.update(d)
+    for p in pages:
+        if p not in out:
+            continue
+        for t in list(out[p][0]):
+            if t in on_source and added_total[t] > deleted_total[t]:
+                out[p][0].remove(t)
+                added_total[t] -= 1
+    # Navigation entries.
+    for path in [q for q in out if _QUARTO_CONFIG.fullmatch(q)]:
+        for t in list(out[path][0]):
+            m = _NAV_ENTRY.fullmatch(t.strip())
+            if not m:
+                continue
+            key, value = m.group(1), m.group(3)
+            if (key == "text" and value in titles) or (key != "text" and value in pages):
+                out[path][0].remove(t)
+    # Redirect stubs and the front matter lines that load them.
+    stubs = set()
+    for p in sorted(q for q in new if _REDIRECT_STUB.fullmatch(q) and q in out):
+        body = [t.strip() for _, plus in runs.get(p, []) for _, t in plus if t.strip()]
+        name = os.path.basename(p)
+        loaded = any(name in line and "include-in-header" in line
+                     for s in sources
+                     for line in source_lines[s][:front_matter_len(source_lines[s])])
+        script_only = (len(body) >= 2 and body[0] == "<script>" and body[-1] == "</script>"
+                       and not any("<script" in t or "</script" in t for t in body[1:-1]))
+        if loaded and script_only and not out[p][1]:
+            del out[p]
+            stubs.add(name)
+    for s in sources:
+        fm = front_matter_len(source_lines[s])
+        for minus, plus in runs.get(s, []):
+            if not plus or plus[0][0] > fm:
+                continue
+            # `html: default` opened up to take the stub's include-in-header.
+            for old in minus:
+                m = re.fullmatch(r"(\s*[\w-]+:)\s*default\s*", old)
+                if m and any(line.rstrip() == m.group(1) for _, line in plus):
+                    _take(out[s][1], visible_text(old))
+            for no, line in plus:
+                if no > fm:
+                    continue
+                if _BARE_KEY.fullmatch(line) or (
+                        "include-in-header" in line and any(n in line for n in stubs)):
+                    _take(out[s][0], visible_text(line))
+    # One pointer section per source page.
+    for s in sources:
+        fm = front_matter_len(source_lines[s])
+        left = Counter(out[s][0])
+        mine = {no: line for _, plus in runs.get(s, []) for no, line in plus
+                if no > fm and left[visible_text(line)] > 0
+                and added_total[visible_text(line)] > deleted_total[visible_text(line)]}
+        marked = [no for no, line in mine.items() if line.strip()]
+        if not marked:
+            continue
+        # One block of the head file: between its first and last added line,
+        # every line is one of them or reads as blank, like a one-line comment
+        # (the diff can split the block into runs around blank context lines).
+        head = source_lines[s]
+        span = range(min(marked), max(marked) + 1)
+        if not all(n in mine or (n - 1 < len(head) and not visible_text(head[n - 1]).strip())
+                   for n in span):
+            continue
+        lines = [mine[n] for n in span if n in mine]
+        joined = "\n".join(lines)
+        if (len(marked) <= POINTER_MAX_LINES
+                and all(f"]({_relative(p, s)}" in joined for p in pages)):
+            for line in lines:
+                _take(out[s][0], visible_text(line))
+    # Each new page must still carry moved content: a substantive line, as the
+    # move detector's `is_short` counts one.
+    for p in pages:
+        if p not in out or not any(len(t.strip()) >= 8 and re.search(r"\w", t)
+                                   for t in out[p][0]):
+            return None
+    return {p: v for p, v in out.items() if v[0] or v[1]}
 
 
 def _load_move_detector():
@@ -2552,6 +2834,12 @@ def diff_lines(text: str, detector) -> tuple[dict, dict] | None:
         return None
     parsed = detector.parse_diff(text)
     runs = change_runs(text)
+    checked = {p: r for p, r in runs.items()
+               if not (is_infra_path(p) and is_infra_path(pairs.get(p, p)))}
+    # A line that opens or closes a multi-line comment passes only as part of
+    # a block moved whole (ai-config#6195); then it is paid like any moved line.
+    if not comment_blocks_moved_whole(checked):
+        return None
     files, links = {}, {}
     for new, old in pairs.items():
         if is_infra_path(new) and is_infra_path(old):
@@ -2562,9 +2850,6 @@ def diff_lines(text: str, detector) -> tuple[dict, dict] | None:
             # No changed line: only a 100% rename is a move; a mode change is not.
             if new in pure_rename:
                 continue
-            return None
-        added, deleted = parsed[new]
-        if any(opens_or_closes_comment(t) for t in added + deleted):
             return None
         # A hyperlink change is a line swapped in place for one that reads the
         # same with links unwrapped (ai-config#6063); the rest must be moves.
@@ -2624,6 +2909,12 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
         return all(n == 0 for n in detector.unmoved_counts(files).values())
 
     if all_moved(dict(own)):
+        return True
+    # A page split within this repo: its scaffolding counts as part of the
+    # move (ai-config#6195). A cross-repo pair below is pooled without it.
+    split = drop_split_scaffolding(
+        own_text, own, lambda p: fetch_file_text(target, p, head_sha, deadline))
+    if split is not None and all_moved(split):
         return True
     body = fetch_pr_text(target, number, "body", deadline)
     refs = companions(body or "", target, number)

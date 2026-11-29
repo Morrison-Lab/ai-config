@@ -103,8 +103,18 @@ any other edit to a moved line, a new line, a binary file, or a changed word of 
 A move between repos is two PRs, and each body names the other ("Moved from Morrison-Lab/lds#3355", "Moved to Morrison-Lab/dds#80").
 The guard pools the two diffs, and passes either PR only when every changed line of both is a move.
 A one-way mention does not pool.
-The scaffolding a page split adds (the new page's YAML header, render-list and navbar entries, a redirect stub, a pointer sentence) is new lines, so a split PR that carries it is not a pure move:
-put the scaffolding in a small PR of its own, which takes a typed merge line, and keep the move PR pure.
+A page split's scaffolding counts as part of the move (Ezra, 2026-11-28, of the SVM page split lds#3355: "this kind of reorg counts as infra";
+ai-config#6195).
+When a PR adds a new page and moves lines out of an existing one, the guard drops these before the move check, each only in its own shape:
+
+- the new page's YAML front matter, its preamble (the lines before its first heading, when each is blank, in a setup code chunk or in a `Source` callout, 80 lines at most) and a closing `# References` section;
+- a line on the new page that also stands on the old page at head, past the copies that pay for deleted lines;
+- render-list, navbar and sidebar entries in `_quarto*.yml` that name the new page, and `text:` lines equal to its title;
+- a new `moved-anchors-*.html` redirect stub that is one `<script>` block and that the old page's front matter loads, with that `include-in-header` line;
+- one pointer section on the old page: a block of at most 12 added lines that between them link to every new page.
+
+A multi-line comment counts as moved only when the whole block, opener to closer, moves line for line.
+Everything else must still be a move: a rewrite of moved code (a lint fix, a changed chunk option) is an edit, so put it in a stacked PR of its own.
 A PR qualifies only when every changed line is one of these or other infrastructure;
 a changed word of prose, code or a caption, or any change to the math a reader sees, makes it content.
 

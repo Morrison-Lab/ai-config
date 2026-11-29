@@ -2076,6 +2076,25 @@ _relevel_case("a balanced div opener that continues a paragraph does not end a p
               _BIAS + "::: {.a}\n\nText.\n::: {.b}\n\n:::\n\nMore.\n:::\n# Not a heading\n\n" + _SIB)
 _relevel_case("a stray div closer does not end a promoted section", "BLOCK", _PROMOTE2,
               _BIAS + "More.\n:::\n# Not a heading\n\n" + _SIB)
+# The fourth round, at 7be30bf: a comment or tilde fence that starts
+# mid-paragraph is inline text, so the line after it is no heading; and a
+# callout's or result div's title, or a subheading right under its heading,
+# must not block a real promotion.
+_NOT_H = "# Not a heading to Pandoc\n\n"
+for _desc, _between in [("a comment", "Para text.\n<!--\nnote\n-->\n"),
+                        ("a tilde fence", "Para text.\n~~~\ncode\n~~~\n")]:
+    _relevel_case(f"{_desc} that starts mid-paragraph does not end a promoted section", "BLOCK",
+                  _PROMOTE2, _BIAS + _between + _NOT_H + _SIB)
+for _desc, _div in [("a titled callout", "::: {.callout-note collapse=true}\n## Source\n\n"
+                                         "Adapted from the notes.\n:::\n"),
+                    ("a titled definition div", "::: {#def-bias}\n#### Bias\n\n"
+                                                "The bias is the mean error.\n:::\n")]:
+    _relevel_case(f"a promoted section holding {_desc} is infra", "allow", _PROMOTE2,
+                  _BIAS + _div)
+_relevel_case("a heading promoted with its subheading on the next line is infra", "allow",
+              [(4, 4, ["## The bias of the estimator", "### Its scale"],
+                ["# The bias of the estimator", "## Its scale"])],
+              "---\ntitle: x\n---\n# The bias of the estimator\n## Its scale\n\nProse.\n")
 _relevel_case("a heading promoted right after a div closer is infra", "allow",
               [(7, 7, ["## The bias of the estimator"], ["# The bias of the estimator"])],
               "---\ntitle: x\n---\n::: {.callout-note}\nNote text.\n:::\n# The bias of the estimator\n\n"

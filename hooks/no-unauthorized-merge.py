@@ -4104,15 +4104,9 @@ def _heading(key: str):
 _DIV_FENCE = re.compile(r"(:{3,})[ \t]*(\S.*)?")
 
 
-def _ends_block(line: str, hidden: bool) -> bool:
-    """True when `line`, a line the outline does not read, surely ends a
-    block, so a heading right after it needs no blank line: a div fence, a
-    code-fence closer, or a whole-line HTML comment."""
-    s = line.strip()
-    if _DIV_FENCE.fullmatch(s):
-        return True
-    return hidden and (s.startswith(("```", "~~~")) or s == "-->"
-                       or (s.startswith("<!--") and s.endswith("-->")))
+# A div whose first heading Quarto makes its title, not a section: a
+# callout, or a cross-reference div such as a definition or theorem.
+_TITLED_DIV = re.compile(r"\.callout-|#(?:def|thm|lem|cor|prp|cnj|exm|exr|sol|rem|alg)-")
 
 
 def _outline(lines: list) -> tuple | None:
@@ -4121,15 +4115,18 @@ def _outline(lines: list) -> tuple | None:
     unsure is the set of indices of lines it may or may not read as one;
     None when the page's div fences cannot be read.
 
-    Neither error is safe (rounds 2 and 3 of #6210): a heading read where
+    Neither error is safe (rounds 2 to 4 of #6210): a heading read where
     Pandoc reads none ends a section early, and a real heading missed lets a
-    promotion adopt it. So a heading-shaped line inside a fenced div (a
-    callout's title, or a section that shows in one format only), or with
-    neither a blank line nor the end of a block before it, is unsure, and
-    relevel_headings denies when one sits inside a shifted section. Front
-    matter, comments, code, raw blocks and math hold no heading. A div
-    opener that continues a paragraph, or a fence left unbalanced, is text
-    to Pandoc and makes the whole page unreadable."""
+    promotion adopt it. So a heading is sure only outside fenced divs and
+    where a block may start: at the top of the content, after a blank line,
+    a sure heading or a div fence, or after a comment or code fence that
+    itself started a block (one that starts mid-paragraph is inline text,
+    and so is the line after it). The first heading inside a callout or a
+    cross-reference div is its title and no heading at all. Any other
+    heading-shaped line is unsure, and relevel_headings denies when one sits
+    inside a shifted section. Front matter, comments, code, raw blocks and
+    math hold no heading. A div opener where no block may start, or a fence
+    left unbalanced, makes the whole page unreadable."""
     blocked = code_or_math_lines("\n".join(lines))
     if blocked is None:
         return None
@@ -4139,47 +4136,56 @@ def _outline(lines: list) -> tuple | None:
     def hidden(i):
         return i in blocked or bool(mask[i])
 
-    depth, in_div = 0, []
+    may_start, sure_lines = {}, set()
+
+    def ends_block(j):
+        s = lines[j].strip()
+        if not hidden(j):
+            return bool(_DIV_FENCE.fullmatch(s))
+        k = j
+        while k > start and hidden(k - 1):
+            k -= 1
+        return (may_start.get(k, False) and lines[k].strip().startswith(("```", "~~~", "<!--"))
+                and (s.startswith(("```", "~~~")) or s.endswith("-->")))
+
+    out, unsure, stack = [], set(), []
     for i, line in enumerate(lines):
-        m = None if hidden(i) else _DIV_FENCE.fullmatch(line.strip())
+        if i < start:
+            continue
+        may_start[i] = (i == start or not lines[i - 1].strip() or (i - 1) in sure_lines
+                        or ends_block(i - 1))
+        s = line.strip()
+        m = None if hidden(i) else _DIV_FENCE.fullmatch(s)
         if m and m.group(2) and not m.group(2).startswith(":"):
-            prev = lines[i - 1] if i > start else ""
-            if prev.strip() and not _heading(prev) and not _ends_block(prev, hidden(i - 1)):
+            if not may_start[i]:
                 return None
-            depth += 1
-            in_div.append(True)
-        elif m and not m.group(2):
-            if not depth:
+            stack.append([bool(_TITLED_DIV.search(m.group(2))), False])
+            continue
+        if m:
+            if not stack:
                 return None
-            in_div.append(True)
-            depth -= 1
-        else:
-            in_div.append(depth > 0)
-    if depth:
-        return None
-
-    def open_line(i):
-        return not hidden(i) and not lines[i][:1].isspace()
-
-    def sure_start(i):
-        if i == start or (i > start and not lines[i - 1].strip()):
-            return not in_div[i]
-        return i > start and not in_div[i] and _ends_block(lines[i - 1], hidden(i - 1))
-
-    out, unsure = [], set()
-    for i, line in enumerate(lines):
-        if not open_line(i) or i < start:
+            stack.pop()
+            continue
+        title = False
+        if stack and s:
+            title = stack[-1][0] and not stack[-1][1]
+            stack[-1][1] = True
+        if hidden(i) or line[:1].isspace():
             continue
         h = _heading(line)
-        if not h and (line.strip() and not _SETEXT.fullmatch(line) and i + 1 < len(lines)
-                      and open_line(i + 1) and _SETEXT.fullmatch(lines[i + 1])):
-            h = (1 if lines[i + 1][0] == "=" else 2, line.strip())
-        if not h:
+        setext = False
+        if not h and (s and not _SETEXT.fullmatch(line) and i + 1 < len(lines)
+                      and not hidden(i + 1) and _SETEXT.fullmatch(lines[i + 1])):
+            h, setext = (1 if lines[i + 1][0] == "=" else 2, s), True
+        if not h or title:
             continue
-        if sure_start(i):
+        if may_start[i] and not stack:
             out.append((i, *h))
+            sure_lines.update((i, i + 1) if setext else (i,))
         else:
             unsure.add(i)
+    if stack:
+        return None
     return out, unsure
 
 

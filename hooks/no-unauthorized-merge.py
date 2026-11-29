@@ -4112,6 +4112,18 @@ _QUOTED = re.compile(r"\"[^\"]*\"|'[^']*'")
 _ATTR_TOKEN = re.compile(r"(?<![^\s{])([#.])([^\s{}=]+)(?=[\s}]|$)")
 _NAMED_DIV = re.compile(r"(?<![^\s{])(?:title|name)=(?:\"[^\"]+\"|'[^']+'|[^\s}\"']+)")
 _EMPTY_ATX = re.compile(r"#{1,6}[ \t]*")
+# A line that loads another file's text, which may hold headings the outline
+# never reads: an include shortcode (expanded even inside a comment) or a
+# knitr child chunk (round 7 of #6210).
+_LOADS_TEXT = re.compile(r"\{\{<\s*include\b|^\s*`{3,}\s*\{.*\bchild\s*=|^\s*#\|\s*child\s*:")
+
+
+def _div_classes(attrs: str) -> set:
+    """The classes a div opener names, with quoted values blanked."""
+    attrs = attrs.strip().rstrip(":").strip()
+    if not attrs.startswith("{"):
+        return {attrs}
+    return {n for k, n in _ATTR_TOKEN.findall(_QUOTED.sub('""', attrs)) if k == "."}
 
 
 def _valid_opener(attrs: str) -> bool:
@@ -4201,7 +4213,8 @@ def _outline(lines: list) -> tuple | None:
                 # A nested div is its parent's first block, so no heading
                 # after it is the parent's title (round 5 of #6210).
                 stack[-1][1] = True
-            stack.append([_titled_div(m.group(2)), False])
+            tabset = "panel-tabset" in _div_classes(m.group(2))
+            stack.append([_titled_div(m.group(2)), False, tabset, None])
             continue
         if m:
             if not stack:
@@ -4212,6 +4225,10 @@ def _outline(lines: list) -> tuple | None:
         if stack and s:
             title = stack[-1][0] and not stack[-1][1]
             stack[-1][1] = True
+        if _LOADS_TEXT.search(line):
+            # The loaded file may hold a subheading or a sibling the shift
+            # check cannot see, so a shifted section over it denies.
+            unsure.add(i)
         if hidden(i):
             continue
         indented = line[:1].isspace()
@@ -4232,6 +4249,13 @@ def _outline(lines: list) -> tuple | None:
             continue
         if not h or title:
             continue
+        if stack and stack[-1][2] and not indented:
+            # Quarto makes each heading at a tabset's first heading level a
+            # tab label, not a section (round 7 of #6210).
+            if stack[-1][3] is None:
+                stack[-1][3] = h[0]
+            if h[0] == stack[-1][3]:
+                continue
         if may_start[i] and not stack and not indented:
             out.append((i, *h))
             sure_lines.update((i, i + 1) if setext else (i,))

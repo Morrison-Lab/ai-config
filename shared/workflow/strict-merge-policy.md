@@ -165,7 +165,9 @@ A block may start at the top of the content, or after a blank line, a counted he
 It may also start after a comment or code fence that itself started a block, since one that starts mid-paragraph is inline text, and so is the line after it.
 A heading that is the first block of a callout (a class that is exactly a callout type, such as `.callout-note`) or of a cross-reference div (whose own id starts `def-`, `thm-` and so on) is that div's title and no section, unless the div names its own `title` or `name`.
 Any other heading-shaped line may or may not be a section: one in any other div, one after a nested div inside a callout, one with no break before it, an empty heading (`##`), or a setext heading indented by a space or more.
-Such a line denies the change when it sits inside a shifted section, since it could be a sibling the shift adopts.
+So may whatever an include shortcode (`{{< include >}}`, even inside a comment) or a knitr `child` chunk loads, which the guard does not read.
+Such a line, or an include line, denies the change when it sits inside a shifted section, since it could hold a sibling the shift adopts.
+In a `.panel-tabset` div, a heading at the level of the tabset's first heading is a tab label and no section, so a shift carries the tabs it holds.
 A page whose div fences are unbalanced, or with a div opener where no block may start or with text after its attributes, is denied too.
 It then pairs each changed heading with one of the same words, in the order of the changed lines, on the same page first and then on a moved section's new page.
 A pair passes when every heading inside its section, on the base page and on the head page alike, shifts by the same number of levels: a section carries its subheadings, adopts no sibling, and two headings cannot trade levels.

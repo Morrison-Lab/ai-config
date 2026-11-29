@@ -2118,6 +2118,18 @@ for _desc, _tail in [
         ("an empty heading", "##\n\nBody.\n")]:
     _relevel_case(f"a sibling in {_desc} is not adopted by a promotion", "BLOCK", _PROMOTE2,
                   _BIAS + _tail)
+# The seventh round, at 57f2ce6: an include or child chunk can hold a
+# subsection the outline never sees, and a tabset's tab headings are labels.
+for _desc, _tail in [
+        ("an include shortcode", "Prose.\n\n{{< include _subfiles/x/_sec.qmd >}}\n"),
+        ("a child chunk", "Prose.\n\n```{r}\n#| child: _subfiles/x/_sec.qmd\n```\n")]:
+    _relevel_case(f"a promotion over {_desc} is not infra", "BLOCK", _PROMOTE2, _BIAS + _tail)
+_TABS = ("---\ntitle: x\n---\n# In code\n\n::: {.panel-tabset}\n## Python\n\nCode.\n\n{inner}"
+         "## R\n\nCode.\n:::\n\n# Next section\n")
+_relevel_case("a promotion carries the tab labels of a tabset it holds", "allow",
+              [(4, 4, ["## In code"], ["# In code"])], _TABS.replace("{inner}", ""))
+_relevel_case("a heading below the tab level in a tabset still counts", "BLOCK",
+              [(4, 4, ["## In code"], ["# In code"])], _TABS.replace("{inner}", "### Detail\n\nMore.\n\n"))
 _relevel_case("a subheading right after a block-level comment is carried by its promotion", "allow",
               [(4, 4, ["## The bias of the estimator"], ["# The bias of the estimator"]),
                (11, 11, ["### Its scale"], ["## Its scale"])],

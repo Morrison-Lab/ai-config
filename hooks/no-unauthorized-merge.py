@@ -2703,9 +2703,6 @@ def _text_of(path: str, status: str, head_text) -> list | None:
     return None if head is None else head.split("\n")
 
 
-_LABEL_BODY_MAX = 400
-
-
 def _label_body(lines: list, i: int) -> tuple:
     """What the label on line `i` cites, as visible lines with crossref ids
     read by type: a div's lines to its closer, a heading's lines to the next
@@ -2718,7 +2715,8 @@ def _label_body(lines: list, i: int) -> tuple:
     if not depth and not heading:
         return _label_block(lines, i)
     out = [_xref_key(visible_text(lines[i]).strip())]
-    for j in range(i + 1, min(len(lines), i + 1 + _LABEL_BODY_MAX)):
+    # No cap: a truncated body would hide a swap below the cut.
+    for j in range(i + 1, len(lines)):
         t = lines[j].strip()
         if depth:
             if re.fullmatch(r":{3,}", t):
@@ -2762,8 +2760,6 @@ def _label_block(lines: list, i: int) -> tuple:
         down = skip_blank(hi + 1, 1)
         if down < len(lines):
             hi = edge(down, 1)
-    hi = min(hi, i + _LABEL_BODY_MAX)
-    lo = max(lo, i - _LABEL_BODY_MAX)
     out = [_xref_key(visible_text(lines[i]).strip())]
     out += [_xref_key(visible_text(lines[j]).strip()) for j in range(lo, hi + 1) if j != i]
     nxt = skip_blank(hi + 1, 1)
@@ -3466,11 +3462,14 @@ def diff_lines(text: str, detector) -> tuple[dict, dict] | None:
     return files, links
 
 
-def links_outside_code(target: str, links: dict, sha: str, deadline: float) -> bool:
+def links_outside_code(target: str, links: dict, sha: str, deadline: float,
+                       head_text=None) -> bool:
     """True when every hyperlink-change line sits outside fenced code and `$$`
-    display math in the head file at `sha`."""
+    display math in the head file at `sha` (read through `head_text` when
+    given)."""
     for path, numbers in links.items():
-        text = fetch_file_text(target, path, sha, deadline)
+        text = (head_text(path) if head_text is not None
+                else fetch_file_text(target, path, sha, deadline))
         if text is None:
             return False
         blocked = code_or_math_lines(text)
@@ -3483,6 +3482,26 @@ def links_outside_code(target: str, links: dict, sha: str, deadline: float) -> b
 # diff holding one is read as lines git never saw, and text after it escapes
 # the line checks. A pure move holds none of them.
 _OTHER_BREAK = re.compile("[\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]")
+
+
+PREFETCH_WORKERS = 8
+
+
+def _prefetch_heads(target: str, sha: str, deadline: float, text: str, links: dict) -> dict:
+    """{path: head text or None} for every non-infra Markdown or Quarto file
+    the diff adds or changes, plus each hyperlink-change file, read
+    concurrently. A path left out is read on demand by the caller."""
+    want = set(links)
+    for path, (status, _hunks) in _file_hunks(text).items():
+        if (status != "deleted" and not is_infra_path(path)
+                and path.endswith((".qmd", ".md", ".Rmd"))):
+            want.add(path)
+    if not want:
+        return {}
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=min(PREFETCH_WORKERS, len(want))) as pool:
+        texts = pool.map(lambda p: fetch_file_text(target, p, sha, deadline), sorted(want))
+        return dict(zip(sorted(want), texts))
 
 
 def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") -> bool:
@@ -3500,8 +3519,6 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
     if res is None:
         return False
     own, own_links = res
-    if own_links and not links_outside_code(target, own_links, head_sha, deadline):
-        return False
     # The diff must cover every path the file list named (renames' old paths too).
     seen = set()
     for line in own_text.splitlines():
@@ -3510,12 +3527,17 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
             seen |= {m.group(1), m.group(2)}
     if not paths <= seen:
         return False
-    heads = {}
+    # Read the head files the checks below need in parallel: a link-fix PR
+    # touches dozens of pages, and read one by one they outran the budget.
+    heads = _prefetch_heads(target, head_sha, deadline, own_text, own_links)
 
     def own_head(path):
         if path not in heads:
             heads[path] = fetch_file_text(target, path, head_sha, deadline)
         return heads[path]
+
+    if own_links and not links_outside_code(target, own_links, head_sha, deadline, own_head):
+        return False
 
     # Text moved out from between comment delimiters that stay in place was
     # hidden, and may be visible where it lands (ai-config#6195).

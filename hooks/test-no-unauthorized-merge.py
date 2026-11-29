@@ -1974,6 +1974,13 @@ _move_case("two tables' rows swapped under unchanged captions is not infra", "BL
                                     "| model | error |", "|---|---|", "| ridge | 0.12 |", "",
                                     ": Lasso test error {#tbl-lasso}", "",
                                     "@tbl-ridge shows the ridge error.", ""])})
+# The same swap 410 lines below each heading (the seventh review): a body
+# truncated at a cap would miss it.
+_LONG = ["---", "title: x", "---", "## Unique minimizer {#sec-unique}"] + ["prose"] * 410 + [
+    _NONU, "## Non-unique minimizer {#sec-nonunique}"] + ["prose"] * 410 + [_UNIQ, ""]
+_move_case("two statements swapped far below unchanged headings are not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(415, 415, [_UNIQ], [_NONU]), (827, 827, [_NONU], [_UNIQ])]),
+            _PROSE_FILE: "\n".join(_LONG)})
 _move_case("a move out from under an unchanged label is a pure move", "allow", _AB,
            {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(2, 1, [_MOVED[0]], [])])
             + _add_b(_MOVED[:1]),

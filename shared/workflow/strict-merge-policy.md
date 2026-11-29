@@ -133,6 +133,7 @@ Text that was hidden or code at base and reads as prose at head is content, whet
 The guard rebuilds each file's base from its head and the diff to compare the two.
 A changed labelled line (`{#id}`) must keep what it labels (a div to its closer, a heading to the next heading of its level, or else the blank-line block holding it, with a caption's table on either side), so moving, swapping or renaming a label onto other content is content.
 A line moved into what a label that stays labels is content too, since swapping two results' statements under fixed labels changes every reference to them.
+The guard reads labels only in the files a diff touches, so a move between two included subfiles under a parent page's labels is not yet compared ([#6200](https://github.com/Morrison-Lab/ai-config/issues/6200)).
 A diff holding a line break other than a newline (a carriage return, a form feed, a Unicode line separator) is content, since the guard would read it as lines git never saw, and any error inside the check denies.
 Everything else must still be a move: a rewrite of moved code (a lint fix, a changed chunk option) is an edit, so put it in a stacked PR of its own.
 A PR qualifies only when every changed line is one of these or other infrastructure;

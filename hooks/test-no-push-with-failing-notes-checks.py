@@ -343,6 +343,19 @@ for case, before, after in (
     verdict, out = run("git push origin feat", make_repo({"cluster-checks.yml": BUNDLED.replace(before, after)}), 0)
     expect(f"{case} fails open with a note naming the check, never runs or skips silently",
            (verdict, "check-avoided-words could not run locally" in out.get("systemMessage", "")), ("NOTE", True))
+UNRUN = BUNDLED.replace("CAW_WHOLE_TREE='${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}'",
+                        "CAW_WHOLE_TREE='${{ inputs.whole }}'")
+_, out = run("git push origin feat", make_repo({"cluster-checks.yml": UNRUN}), 0)
+msg = out.get("systemMessage", "")
+expect("T87 a skipped check is summed up as unchecked, not clean (lds#3307)",
+       ("did not run 1 check (check-avoided-words)" in msg, "not clean" in msg, "run_local_checks" in msg),
+       (True, True, False))
+with_runner = make_repo({"cluster-checks.yml": UNRUN})
+os.makedirs(os.path.join(with_runner, "tools"))
+open(os.path.join(with_runner, "tools", "run_local_checks.py"), "w", encoding="utf-8").write("")
+_, out = run("git push origin feat", with_runner, 0)
+expect("T88 the summary names the repo's own runner when it has one",
+       "python3 tools/run_local_checks.py" in out.get("systemMessage", ""), True)
 commented = hook.parse_run_check_lines(BUNDLED.replace(
     "check-avoided-words.py\n", "check-avoided-words.py # trailing note\n"))
 expect("T62 a trailing shell comment is not passed as arguments",

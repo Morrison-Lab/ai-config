@@ -1958,6 +1958,22 @@ for _desc, _la, _lb in (("divs", "::: {#thm-unique}", "::: {#thm-not-unique}"),
                       _PROSE_FILE: "\n".join(["---", "title: x", "---", _la, _NONU, _close, "prose",
                                               _lb, _UNIQ, _close, "By @thm-unique, ridge has one solution.",
                                               ""])})
+# The same swap where the label trails its content (the sixth review).
+_OLS = "\\hat{\\beta} = (X^T X)^{-1} X^T y"
+_RIDGE = "\\hat{\\beta} = (X^T X + \\lambda I)^{-1} X^T y"
+_move_case("two equations' math swapped under unchanged labels is not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(5, 5, [_OLS], [_RIDGE]), (9, 9, [_RIDGE], [_OLS])]),
+            _PROSE_FILE: "\n".join(["---", "title: x", "---", "$$", _RIDGE, "$$ {#eq-ols}", "",
+                                    "$$", _OLS, "$$ {#eq-ridge}", "",
+                                    "@eq-ols gives the least-squares estimate.", ""])})
+_move_case("two tables' rows swapped under unchanged captions is not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(6, 6, ["| ridge | 0.12 |"], ["| lasso | 0.31 |"]),
+                                          (12, 12, ["| lasso | 0.31 |"], ["| ridge | 0.12 |"])]),
+            _PROSE_FILE: "\n".join(["---", "title: x", "---", "| model | error |", "|---|---|",
+                                    "| lasso | 0.31 |", "", ": Ridge test error {#tbl-ridge}", "",
+                                    "| model | error |", "|---|---|", "| ridge | 0.12 |", "",
+                                    ": Lasso test error {#tbl-lasso}", "",
+                                    "@tbl-ridge shows the ridge error.", ""])})
 _move_case("a move out from under an unchanged label is a pure move", "allow", _AB,
            {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(2, 1, [_MOVED[0]], [])])
             + _add_b(_MOVED[:1]),

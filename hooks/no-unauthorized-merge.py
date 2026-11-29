@@ -2714,8 +2714,10 @@ def _label_body(lines: list, i: int) -> tuple:
     label and the body it names, so the whole body is compared."""
     s = lines[i].strip()
     heading = re.match(r"(#+)\s", s)
-    out = [_xref_key(visible_text(lines[i]).strip())]
     depth = 1 if re.match(r":{3,}\s*\S", s) else 0
+    if not depth and not heading:
+        return _label_block(lines, i)
+    out = [_xref_key(visible_text(lines[i]).strip())]
     for j in range(i + 1, min(len(lines), i + 1 + _LABEL_BODY_MAX)):
         t = lines[j].strip()
         if depth:
@@ -2732,9 +2734,42 @@ def _label_body(lines: list, i: int) -> tuple:
         key = visible_text(lines[j]).strip()
         if key:
             out.append(_xref_key(key))
-            if not depth and not heading:
-                return tuple(out)
     return tuple(out)
+
+
+def _label_block(lines: list, i: int) -> tuple:
+    """For a label on neither a div opener nor a heading (a `$$ {#eq-x}`
+    closer, a `: Caption {#tbl-x}` line, an image or code-cell line): the
+    blank-line block holding it, which holds an equation's math, and for a
+    caption the block on each side of it too, which holds a table's rows; a
+    caption can lead or follow its table across one blank line. The next
+    visible line after the block is included as well."""
+    def edge(j, step):
+        while 0 <= j + step < len(lines) and lines[j + step].strip():
+            j += step
+        return j
+
+    def skip_blank(j, step):
+        while 0 <= j < len(lines) and not lines[j].strip():
+            j += step
+        return j
+
+    lo, hi = edge(i, -1), edge(i, 1)
+    if re.match(r"(:|Table:)\s", lines[i].strip()):
+        up = skip_blank(lo - 1, -1)
+        if up >= 0:
+            lo = edge(up, -1)
+        down = skip_blank(hi + 1, 1)
+        if down < len(lines):
+            hi = edge(down, 1)
+    hi = min(hi, i + _LABEL_BODY_MAX)
+    lo = max(lo, i - _LABEL_BODY_MAX)
+    out = [_xref_key(visible_text(lines[i]).strip())]
+    out += [_xref_key(visible_text(lines[j]).strip()) for j in range(lo, hi + 1) if j != i]
+    nxt = skip_blank(hi + 1, 1)
+    if nxt < len(lines):
+        out.append(_xref_key(visible_text(lines[nxt]).strip()))
+    return tuple(k for n, k in enumerate(out) if k or n == 0)
 
 
 def revealed_text(*diffs) -> bool:

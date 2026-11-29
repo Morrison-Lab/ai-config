@@ -46,6 +46,23 @@ CASES = [
     ("other tool", "Bash", "echo in its thread", None),
     ("CRLF paragraphs", POST, f"Say yes in its thread.\r\n\r\n{L}", "in its thread"),
     ("within is not in", POST, "It is within its threads of work.", None),
+    # Named threads (Ezra, 2026-11-28: "always link when you mention threads").
+    ("repo#N thread", POST, "> dds#60 thread", "dds#60 thread"),
+    ("the named thread", POST, "Ask the GLM thread for it.", "the GLM thread"),
+    ("the named thread, two words", POST, "See the IMDb clustering thread.",
+     "the IMDb clustering thread"),
+    ("named thread linked", POST, "Ask the [GLM thread](#cmsg_01A).", None),
+    ("repo#N thread linked", POST, f"dds#60 thread: {L}", None),
+    ("edit_message", "mcp__hearthbot__edit_message", "Ask the GLM thread.", "the GLM thread"),
+    ("review thread is GitHub", POST, "I answered the review thread.", None),
+    ("comment thread is GitHub", POST, "See the PR comment thread.", None),
+    ("email thread", POST, "Per the email thread, yes.", None),
+    ("the thread alone", POST, "I read the thread.", None),
+    ("main thread is technical", POST, "The bug is on the main thread.", None),
+    ("UI thread is technical", POST, "Run it on the UI thread.", None),
+    ("earlier word exempts", POST, "See the email reply-all thread.", None),
+    ("about this thread", POST, "The note about this thread is done.", None),
+    ("too far from the", POST, "Read the docs and then check this thread.", None),
 ]
 
 

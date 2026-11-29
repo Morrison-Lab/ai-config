@@ -3020,7 +3020,14 @@ def revealed_text(*diffs) -> bool:
             for i, line in enumerate(lines):
                 for label in re.findall(r"\{#([\w:.-]+)", line):
                     if i in changed:
-                        after[side].setdefault(label, set()).add(_label_body(lines, i, mask))
+                        # Heading levels are read off, since relevel_headings
+                        # lets a heading and its subheadings shift together;
+                        # a shift that moves a section's end changes the text
+                        # its body holds, which still differs here.
+                        body = _label_body(lines, i, mask)
+                        body = tuple((h[1] if (h := _heading(x)) else x) if isinstance(x, str) else x
+                                     for x in body)
+                        after[side].setdefault(label, set()).add(body)
                     present[side].add(label)
                     spans.append((label, *_label_span(lines, i, mask)))
             if Path(path).name.startswith("_"):

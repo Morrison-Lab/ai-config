@@ -1965,6 +1965,9 @@ _move_case("a heading promoted with its subheading is infra", "allow", [_HP],
 _move_case("a heading promoted without its subheading is not infra", "BLOCK", [_HP],
            {(_L, 15, "diff"): _hunks(_HP, [(4, 4, ["### Squared error"], ["## Squared error"])]),
             (_L, _HP, TEST_HEAD_SHA): _head_page("## Squared error", "#### Its scale")})
+_move_case("a code comment whose hashes change in place is not infra", "BLOCK", [_HP],
+           {(_L, 15, "diff"): _hunks(_HP, [(5, 5, ["## Fit the model"], ["# Fit the model"])]),
+            (_L, _HP, TEST_HEAD_SHA): "---\ntitle: x\n---\n```{r}\n# Fit the model\n```\n"})
 _move_case("a heading whose text changes with its level is not infra", "BLOCK", [_HP],
            {(_L, 15, "diff"): _hunks(_HP, [(4, 4, ["### Squared error"], ["## Squared loss"])]),
             (_L, _HP, TEST_HEAD_SHA): _head_page("## Squared loss")})

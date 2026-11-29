@@ -1466,6 +1466,25 @@ _BINARY = (
 )
 
 
+def _synth_head(texts, target, path):
+    """A head file of prose lines, with each hunk's head lines from the case's
+    diff for `target` placed where the hunk puts them."""
+    head = ["prose"] * 40
+    for (t, _n, kind), diff in texts.items():
+        if t != target or kind != "diff" or not diff:
+            continue
+        entry = _guard._file_hunks(diff).get(path)
+        if entry is None:
+            continue
+        for start, count, _old, new in entry[1]:
+            s = start if count == 0 else start - 1
+            lines = [x for x, _ in new]
+            if len(head) < s + len(lines) + 5:
+                head += ["prose"] * (s + len(lines) + 5 - len(head))
+            head[s:s + len(lines)] = lines
+    return "\n".join(head)
+
+
 def _move_case(desc, want, files, texts, repo="lds", number=15, sha=TEST_HEAD_SHA):
     global checks, wrong
     calls = []
@@ -1480,8 +1499,10 @@ def _move_case(desc, want, files, texts, repo="lds", number=15, sha=TEST_HEAD_SH
     def fake_file(target, path, at, deadline):
         calls.append((target, path, at[:7]))
         # A head file a case does not name reads as plain prose with no
-        # comment open; a case names one as None to make it unreadable.
-        return texts.get((target, path, at), "prose\n" * 40)
+        # comment open, holding the diff's head lines where its hunks put
+        # them; a case names one as None to make it unreadable.
+        key = (target, path, at)
+        return texts[key] if key in texts else _synth_head(texts, target, path)
 
     _guard.fetch_pr_changed_paths = fake_fetch
     _guard.fetch_pr_text = fake_text
@@ -1566,7 +1587,7 @@ _YML = "_quarto-website.yml"
 _SPLIT_MOVED = ["# Kernels", "", "The kernel trick maps inputs to features.", "",
                 "<!--", "An old draft of the kernel remark.", "-->"]
 _POINTER = ["# More", "", "<!-- no-figure: a pointer -->",
-            "The [Kernels page](svms-kernels.qmd) covers the kernel trick."]
+            "The [Kernels page](svms-kernels.qmd) covers kernels."]
 _NEW_PAGE = (
     ["---", 'title: "Kernels"', "format:", "  revealjs:",
      "    output-file: svms-kernels-slides.html", "---", "",
@@ -1729,6 +1750,44 @@ _move_case("a reorder that also renames a navbar entry is not infra", "BLOCK", [
                '+          - text: "Bias and Variance"')})
 _move_case("a reorder that also adds a page to the render list is not infra", "BLOCK", [_YML],
            {(_L, 15, "diff"): _REORDER + _hunks(_YML, [(300, 300, [], ["    - chapters/new.qmd"])])})
+# A line moved from one list to another under a different key is not a reorder
+# (the third adversarial review: render to resources publishes the raw page).
+_YML_HEAD = ["project:", "  resources:", "    - data/auto.csv", "    - chapters/svms.qmd",
+             "  render:", "    - chapters/intro.qmd", ""]
+_move_case("a page moved from render: to resources: is not a reorder", "BLOCK", [_YML],
+           {(_L, 15, "diff"): _hunks(_YML, [(4, 4, [], ["    - chapters/svms.qmd"]),
+                                            (6, 7, ["    - chapters/svms.qmd"], [])]),
+            (_L, _YML, TEST_HEAD_SHA): "\n".join(_YML_HEAD)})
+_move_case("a page moved within render: is a reorder", "allow", [_YML],
+           {(_L, 15, "diff"): _hunks(_YML, [(5, 5, [], ["    - chapters/svms.qmd"]),
+                                            (6, 7, ["    - chapters/svms.qmd"], [])]),
+            (_L, _YML, TEST_HEAD_SHA): "\n".join(
+                ["project:", "  resources:", "    - data/auto.csv", "  render:",
+                 "    - chapters/svms.qmd", "    - chapters/intro.qmd", ""])})
+# A hiding div's delimiter moved past the text it hid (the third review).
+_HID_TEXT = "Solution to HW3 Q2: C = 10, by cross-validation."
+_A = "chapters/a.qmd"
+_move_case("a hiding div's opener moved below the text it hid is not a pure move", "BLOCK",
+           [_A], {(_L, 15, "diff"): _hunks(_A, [(2, 1, ["::: {.content-hidden}"], []),
+                                                (4, 3, [], ["::: {.content-hidden}"])]),
+                  (_L, _A, TEST_HEAD_SHA): "\n".join(
+                      ["Intro paragraph here.", _HID_TEXT, "::: {.content-hidden}", ":::", ""])})
+_move_case("a hiding div's closer moved above the text it hid is not a pure move", "BLOCK",
+           [_A], {(_L, 15, "diff"): _hunks(_A, [(2, 2, [], [":::"]), (3, 4, [":::"], [])]),
+                  (_L, _A, TEST_HEAD_SHA): "\n".join(
+                      ["::: {.content-hidden}", ":::", _HID_TEXT, "Outro here.", ""])})
+_move_case("a code fence moved past the code it held is not a pure move", "BLOCK",
+           [_A], {(_L, 15, "diff"): _hunks(_A, [(2, 1, ["```"], []), (4, 3, [], ["```"])]),
+                  (_L, _A, TEST_HEAD_SHA): "\n".join(["Intro.", _HID_TEXT, "```", "```", ""])})
+# A pointer or a title that states something new (the third review).
+_split_case("a pointer that states an answer is not infra", "BLOCK",
+            pointer=_POINTER[:3] + ["See [Kernels](svms-kernels.qmd). The HW3 Q2 answer is C = 10."])
+_split_case("a pointer whose link text states an answer is not infra", "BLOCK",
+            pointer=_POINTER[:3] + ["See [the answer is C = 10](svms-kernels.qmd)."])
+_split_case("a new page title that states an answer is not scaffolding", "BLOCK",
+            page=_NEW_PAGE[:1] + ['title: "HW3 Q2 answer is C = 10"'] + _NEW_PAGE[2:])
+_split_case("a pointer heading with a new word is not infra", "BLOCK",
+            pointer=["# Answers"] + _POINTER[1:])
 # Text moved out from between comment delimiters that stay put was hidden.
 _HIDDEN_DEL = (
     "diff --git a/chapters/a.qmd b/chapters/a.qmd\n"
@@ -1783,6 +1842,11 @@ _CODE = "---\ntitle: x\n---\n```{r}\nx\n```\nprose\n$$\nmath\n$$\nprose\n"
 
 def _link_case(desc, want, old, new, file_text=_PROSE, start=4):
     diff = _edit(_Q, old, new).replace("@@ -4,", f"@@ -{start},").replace(" +4,", f" +{start},")
+    if file_text is not None:
+        # The head holds the new lines where the hunk says.
+        lines = file_text.split("\n")
+        lines[start - 1:start - 1 + len(new)] = new
+        file_text = "\n".join(lines)
     texts = {(_L, 15, "diff"): diff, _PROSE_FILE: file_text}
     _move_case(desc, want, [_Q], texts)
 
@@ -1799,11 +1863,30 @@ _link_case("links to a page, a URL and a page anchor are infra", "allow",
             "[mean](https://morrison-lab.github.io/pds/expectation.html#def-expectation)."])
 # Cross-reference fixes are infra (Ezra, 2026-11-28: "fixing hyperlinks and/or
 # crossrefs counts as infra"; ai-config#6197).
-_link_case("a repointed cross-reference is infra", "allow",
+_link_case("a reference repointed between two labels that both stay is not infra", "BLOCK",
            ["As @def-risk-old shows, the loss is convex."],
            ["As @def-risk shows, the loss is convex."])
+for _desc, _old, _new in (
+        ("a theorem", "The minimizer is unique, by @thm-strict-convexity.",
+         "The minimizer is unique, by @thm-nonuniqueness."),
+        ("a table", "@tbl-ridge shows that ridge has the lowest test error.",
+         "@tbl-lasso shows that ridge has the lowest test error."),
+        ("a solution", "The answer is in @sol-q1.", "The answer is in @sol-hw3-q2.")):
+    _link_case(f"a sentence that now cites a different {_desc} is not infra", "BLOCK",
+               [_old], [_new])
 _link_case("a renamed label of the same type is infra", "allow",
            ["::: {#def-risk-old}"], ["::: {#def-risk}"])
+# A label rename with the references that follow it, in one PR.
+_RENAME = _hunks(_Q, [(4, 4, ["::: {#def-risk-old}"], ["::: {#def-risk}"]),
+                      (8, 8, ["As @def-risk-old shows, the loss is convex."],
+                       ["As @def-risk shows, the loss is convex."])])
+_move_case("a label rename and the references that follow it are infra", "allow", [_Q],
+           {(_L, 15, "diff"): _RENAME})
+_move_case("two labels swapped are not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(4, 4, ["::: {#thm-unique}", "::: {#thm-not-unique}"],
+                                           ["::: {#thm-not-unique}", "::: {#thm-unique}"])])})
+_move_case("a reference that does not follow the label's rename is not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _RENAME.replace("+As @def-risk shows", "+As @def-loss shows")})
 _link_case("a broken cross-reference fixed by a link is infra", "allow",
            ["See [the risk](#def-risk-old)."], ["See [the risk](#def-risk)."])
 _link_case("a cross-reference that changes type is not infra", "BLOCK",

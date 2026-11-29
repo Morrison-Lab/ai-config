@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""PreToolUse deny: an 11th PR on one ask with no sweep ask (ai-config#4829, #5773).
+"""PreToolUse warning: an 11th PR on one ask with no sweep ask (ai-config#4829, #5773).
 
-DENIES a PR create once LIMIT (default 10) PRs succeeded since the user's latest
+WARNS (never denies) on a PR create once LIMIT (default 10) PRs succeeded since the user's latest
 message, unless a clause the user wrote asks to sweep (not a question, no
 negation before the word) or they typed gia, gii, gip or gmd; the grant lasts until
 the next user message. Only the user's
@@ -12,6 +12,12 @@ option, question or consequence mentions PRs or a sweep is the user's word too
 (scripts/lib/card_answer.py, ai-config#5839). No agent-side bypass. Not seen:
 creates in subagent transcripts; a slow sweep across many user messages. Fails
 open on a missing transcript or helper.
+
+Why a warning, not a deny (ai-config#6072, #6148): opening a PR never needs the
+user's approval (Ezra, 2026-11-20 09:16 PST: "i shouldn't need to approve opening
+PRs"; 2026-11-29 12:53 PST: "make the 10-PR cap in no-unrequested-sweep-pr a
+warning instead of a deny"). The warning still names the sweep rule, so an
+unrequested pass over existing content is caught at the moment it would ship.
 """
 import importlib.util
 import json
@@ -36,10 +42,10 @@ GH_CREATE = re.compile(r"\bgh\s+pr\s+create\b")
 REASON = (
     "[hook: no-unrequested-sweep-pr] This would be PR number {n} since the user's latest "
     "message, and no message the user wrote in this session asks for a sweep (ai-config#4829, "
-    "#5773). Do not open it. If it fixes existing content nobody asked you to fix, stop: "
+    "#5773). If it fixes existing content nobody asked you to fix, do not open it: "
     "fix it when someone next edits that passage, or file one issue listing it. If the ask "
-    "really needs more PRs (a stack or a split), ask the user, naming the PRs already opened; "
-    "their reply resets the count, and a reply saying to sweep allows the rest. See "
+    "really needs more PRs (a stack or a split), open it without asking: opening a PR never "
+    "needs the user's approval (ai-config#6072). See "
     "shared/workflow/no-sweeps-by-default.md."
 )
 
@@ -156,8 +162,7 @@ def main():
     if reason:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
-            "permissionDecisionReason": reason}}))
+            "additionalContext": reason}}))
     return 0
 
 

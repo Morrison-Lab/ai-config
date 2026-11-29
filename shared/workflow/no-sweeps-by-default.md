@@ -48,12 +48,12 @@ Whoever writes the brief, a coordinator or an agent launching a subagent, is bou
   A typed `gia`, `gii`, `gip`, `gmd` or `ardia` grants it, as for the PR guard.
   It catches the widening when the work is handed over, before `no-unrequested-sweep-pr.py` can see any PR.
 
-- `hooks/no-unrequested-sweep-pr.py` denies a PR creation (`gh pr create` or `mcp__github__create_pull_request`) once ten PRs were opened since the user's latest message, unless a sentence the user wrote asks for a sweep.
+- `hooks/no-unrequested-sweep-pr.py` warns, and never denies, on a PR creation (`gh pr create` or `mcp__github__create_pull_request`) once ten PRs were opened since the user's latest message, unless a sentence the user wrote asks for a sweep.
+  Ezra, 2026-11-29 12:53 PST: "make the 10-PR cap in no-unrequested-sweep-pr a warning instead of a deny", since opening a PR never needs his approval ([ai-config#6148](https://github.com/Morrison-Lab/ai-config/issues/6148)).
   Only the user's words count, never a coordinator's `<note>`, a question ("did I say to sweep?") or a negation ("don't sweep").
-  A typed `gia`, `gii`, `gip` or `gmd` also allows more.
-  There is no agent-side bypass; the user's next message resets the count.
-  The cap also stops a long infra thread's closing UMS PR (2026-11-20, the eleventh PR in a CI-logjam thread):
-  push the UMS branch and open its PR after the user's next message resets the count.
+  A typed `gia`, `gii`, `gip` or `gmd` also silences it.
+  The user's next message resets the count.
+  On the warning, drop a PR that fixes existing content nobody asked about, and open any other PR the ask needs.
   Another session can't open it for you (the classifier reads that as a way around the cap), and a merge of one of your PRs does not reset the count.
   The reviewer layer is "Unrequested sweeps" in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md).
 - `hooks/no-unnamed-repo-pr.py` denies a PR in a repository the user never named this session, other than the session's own checkout, though a repository named only as precedent still passes ([ai-config#5780](https://github.com/Morrison-Lab/ai-config/issues/5780)).

@@ -677,7 +677,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unrequested-sweep-pr.py\"",
             "timeout": 10,
             "script": "no-unrequested-sweep-pr.py",
-            "why": "ai-config#5773. Ezra, 2026-11-17: \"how did a sweep get started without my authorization?\" after a spelling-check thread opened about 25 unrequested fix PRs, none titled \"sweep\". DENIES a PR creation once 10 PRs were opened since the user's latest message, unless a message the user wrote (not a coordinator note) asks for a sweep. See shared/workflow/no-sweeps-by-default.md. Fails open on a missing transcript."
+            "why": "ai-config#5773. Ezra, 2026-11-17: \"how did a sweep get started without my authorization?\" after a spelling-check thread opened about 25 unrequested fix PRs, none titled \"sweep\". WARNS (never denies, ai-config#6148) on a PR creation once 10 PRs were opened since the user's latest message, unless a message the user wrote (not a coordinator note) asks for a sweep. See shared/workflow/no-sweeps-by-default.md. Fails open on a missing transcript."
           },
           {
             "type": "command",
@@ -1429,7 +1429,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unrequested-sweep-pr.py\"",
             "timeout": 10,
             "script": "no-unrequested-sweep-pr.py",
-            "why": "The MCP half of the Bash entry (ai-config#5773): a remote session opens PRs with mcp__github__create_pull_request. Same script, same deny."
+            "why": "The MCP half of the Bash entry (ai-config#5773): a remote session opens PRs with mcp__github__create_pull_request. Same script, same warning."
           }
         ]
       },

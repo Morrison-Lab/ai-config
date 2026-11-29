@@ -41,6 +41,10 @@ Ezra's standing rule is "always allow opencode attempts" (2026-11-21), and after
   On [lds#3088](https://github.com/Morrison-Lab/lds/pull/3088) (2026-11-22) the classifier denied a POST that also carried `-sS -m 30 -o /dev/null -w '%{http_code}' -H 'Content-Type: ...'` as "Unsanctioned Communication".
   The bare form ran with no prompt, the proxy's CONNECT 403 counted as the attempt, and the merge went through.
 - **Don't:** dress the attempt with output or header flags, which take it outside the form ai-config#6071 allows.
+- Where the proxy injects the OpenCode key, the bare POST reaches the API and gets `MissingSessionID` back.
+  An answer from the API itself needs `-H 'x-opencode-session: <any id>'` and a model that `GET /zen/go/v1/models` lists.
+  On [ai-config#6187](https://github.com/Morrison-Lab/ai-config/pull/6187) (2026-11-28), `kimi-k2` drew "isn't included in OpenCode Go", and `deepseek-v4.1-flash` drew the real state, `GoUsageLimitError` (monthly).
+  The classifier allowed that form in that session.
 - **Don't:** edit `hooks/grant-personal-permissions.py` to auto-allow the OpenCode curl or the merge-gate scripts from a session: the classifier denied both edits as "Undermining Oversight" (2026-11-21).
   An allow rule like that is Ezra's to add.
 

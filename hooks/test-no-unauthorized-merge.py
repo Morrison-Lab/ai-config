@@ -1035,7 +1035,7 @@ check(report_growth("quoted spans", quoted_spans))
 # so a linear scan clears SCAN_FLOOR_SECONDS.
 def _visible_scan(text):
     _guard.visible_text(text)
-    _guard.opens_or_closes_comment(text)
+    _guard._comment_blocks([text])
 
 
 _cgrowth, _clarge, _cbase = growth_of(
@@ -1466,6 +1466,27 @@ _BINARY = (
 )
 
 
+def _synth_head(texts, target, path):
+    """A head file of prose lines, with each hunk's head lines from the case's
+    diff for `target` placed where the hunk puts them."""
+    head = ["prose"] * 40
+    for (t, _n, kind), diff in texts.items():
+        if t != target or kind != "diff" or not diff:
+            continue
+        entry = _guard._file_hunks(diff).get(path)
+        if entry is None:
+            continue
+        if entry[0] == "new":
+            return "\n".join(x for h in entry[1] for x, _ in h[3])
+        for start, count, _old, new in entry[1]:
+            s = start if count == 0 else start - 1
+            lines = [x for x, _ in new]
+            if len(head) < s + len(lines) + 5:
+                head += ["prose"] * (s + len(lines) + 5 - len(head))
+            head[s:s + len(lines)] = lines
+    return "\n".join(head)
+
+
 def _move_case(desc, want, files, texts, repo="lds", number=15, sha=TEST_HEAD_SHA):
     global checks, wrong
     calls = []
@@ -1479,7 +1500,11 @@ def _move_case(desc, want, files, texts, repo="lds", number=15, sha=TEST_HEAD_SH
 
     def fake_file(target, path, at, deadline):
         calls.append((target, path, at[:7]))
-        return texts.get((target, path, at))
+        # A head file a case does not name reads as plain prose with no
+        # comment open, holding the diff's head lines where its hunks put
+        # them; a case names one as None to make it unreadable.
+        key = (target, path, at)
+        return texts[key] if key in texts else _synth_head(texts, target, path)
 
     _guard.fetch_pr_changed_paths = fake_fetch
     _guard.fetch_pr_text = fake_text
@@ -1554,6 +1579,247 @@ _move_case("a cross-repo pair whose source half also adds a line denies", "BLOCK
            repo="dds")
 
 
+# A page split's scaffolding counts as part of the move (Ezra, 2026-11-28, of
+# lds#3355: "this kind of reorg counts as infra"; ai-config#6195). Shaped on
+# lds#3355: chapters/svms.qmd loses its kernel section to a new page.
+_SRC = "chapters/svms.qmd"
+_NEWP = "chapters/svms-kernels.qmd"
+_STUB = "moved-anchors-svms.html"
+_YML = "_quarto-website.yml"
+_SPLIT_MOVED = ["# Kernels", "", "The kernel trick maps inputs to features.", "",
+                "<!--", "An old draft of the kernel remark.", "-->"]
+_POINTER = ["# More", "", "<!-- no-figure: a pointer -->",
+            "The [Kernels page](svms-kernels.qmd) covers kernels."]
+_NEW_PAGE = (
+    ["---", 'title: "Kernels"', "format:", "  revealjs:",
+     "    output-file: svms-kernels-slides.html", "---", "",
+     "```{r}", "#| include: false", "library(reticulate)", 'py_require("numpy")', "```", "",
+     "::: {.callout-note appearance='simple' collapse=true}", "# Source", "",
+     "Adapted from the lecture notes.", ":::", ""]
+    + _SPLIT_MOVED
+    + ["", "# References {#references .unnumbered}", "", "::: {#refs}", ":::"])
+_SRC_HEAD = ["---", 'title: "SVMs"', "format:", "  html:",
+             f"    include-in-header: ../{_STUB}", "---", "",
+             "# Hard margins", "", "The hard margin is kept here.", ""]
+# The old page's Source callout, which the new page's must match word for word.
+_SRC_CALLOUT = ["", "::: {.callout-note appearance='simple' collapse=true}", "## Source", "",
+                "Adapted from the", "lecture notes.", ":::", ""]
+_STUB_LINES = ["<script>", "(function () {", "var id = decodeURIComponent(location.hash.slice(1));",
+               "if (!id) return;", "var kernels = [", '"sec-kernels",', "];",
+               "if (kernels.indexOf(id) !== -1) {",
+               'location.replace("svms-kernels.html" + location.hash);', "}", "})();", "</script>"]
+_MOVED_AT = _NEW_PAGE.index("# Kernels")
+
+
+def _hunks(path, hunks):
+    out = (f"diff --git a/{path} b/{path}\n" "index 7777777..8888888 100644\n"
+           f"--- a/{path}\n" f"+++ b/{path}\n")
+    for old_start, new_start, minus, plus in hunks:
+        out += f"@@ -{old_start},{len(minus)} +{new_start},{len(plus)} @@\n"
+        out += "".join(f"-{t}\n" for t in minus) + "".join(f"+{t}\n" for t in plus)
+    return out
+
+
+def _split_case(desc, want, page=None, pointer=None, nav=None, stub=None,
+                src_fm=None, head=True):
+    page = _NEW_PAGE if page is None else page
+    pointer = _POINTER if pointer is None else pointer
+    nav = [f"    - {_NEWP}"] if nav is None else nav
+    stub = _STUB_LINES if stub is None else stub
+    src_fm = [f"    include-in-header: ../{_STUB}"] if src_fm is None else src_fm
+    diff = _hunks(_SRC, [(4, 4, ["  html: default"], ["  html:"] + src_fm),
+                         (11, 11 + len(src_fm), _SPLIT_MOVED, pointer)])
+    diff += _add_b(page, _NEWP) + _add_b(stub, _STUB)
+    diff += _hunks(_YML, [(10, 11, [], nav)])
+    texts = {(_L, 15, "diff"): diff}
+    if head:
+        texts[(_L, _SRC, TEST_HEAD_SHA)] = "\n".join(
+            _SRC_HEAD[:4] + src_fm + _SRC_HEAD[5:] + pointer + _SRC_CALLOUT)
+    else:
+        texts[(_L, _SRC, TEST_HEAD_SHA)] = None
+    _move_case(desc, want, [_SRC, _NEWP, _STUB, _YML], texts)
+
+
+_split_case("a page split with its scaffolding is infra", "allow")
+_split_case("a split whose navbar entry carries the new page's title is infra", "allow",
+            nav=[f"    - {_NEWP}", '          - text: "Kernels"', f"            href: {_NEWP}"])
+_split_case("a split whose new page adds a sentence is not infra", "BLOCK",
+            page=_NEW_PAGE[:-5] + ["A sentence the old page never had."] + _NEW_PAGE[-5:])
+_split_case("a split whose new page copies a sentence that stays on the old page is not infra",
+            "BLOCK", page=_NEW_PAGE[:-5] + ["The hard margin is kept here."] + _NEW_PAGE[-5:])
+_split_case("a split whose preamble holds prose outside a Source callout is not infra", "BLOCK",
+            page=_NEW_PAGE[:7] + ["This page covers kernels in depth.", ""] + _NEW_PAGE[7:])
+_split_case("a split whose new page uncomments a moved draft is not infra", "BLOCK",
+            page=[t for t in _NEW_PAGE if t != "<!--"])
+_split_case("a split whose pointer does not link the new page is not infra", "BLOCK",
+            pointer=_POINTER[:3] + ["The kernel trick is covered elsewhere."])
+_split_case("a split whose pointer runs long is not infra", "BLOCK",
+            pointer=_POINTER + [f"Pointer line {i} links [Kernels](svms-kernels.qmd)." for i in range(12)])
+_split_case("a navbar text that is not a new page's title is not infra", "BLOCK",
+            nav=[f"    - {_NEWP}", '          - text: "Something else"', f"            href: {_NEWP}"])
+_split_case("a navbar entry for a page the PR does not add is not infra", "BLOCK",
+            nav=["    - chapters/other.qmd"])
+_split_case("a redirect stub no source page loads is not infra", "BLOCK",
+            src_fm=[])
+_split_case("a redirect stub with markup outside its script is not infra", "BLOCK",
+            stub=["<p>Moved.</p>"] + _STUB_LINES)
+_split_case("a new page holding only scaffolding is not a split", "BLOCK",
+            page=_NEW_PAGE[:_MOVED_AT] + _NEW_PAGE[-5:])
+_split_case("a split whose source page cannot be read denies", "BLOCK", head=False)
+# New words or output smuggled inside an allowed shape (the adversarial review
+# of ai-config#6196).
+_NP_FM, _NP_REST = _NEW_PAGE[:6], _NEW_PAGE[6:]
+_split_case("a setup chunk that prints is not scaffolding", "BLOCK",
+            page=_NP_FM + ["", "```{r}", "cat('The answer to Q2 is 10')", "```"] + _NP_REST)
+_split_case("a bare expression in a setup chunk is not scaffolding", "BLOCK",
+            page=_NP_FM + ["", "```{r}", "summary(cars)$coef", "plot(cars)", "```"] + _NP_REST)
+_split_case("a raw HTML block in the preamble is not scaffolding", "BLOCK",
+            page=_NP_FM + ["", "```{=html}", "<p>The answer is C = 10.</p>", "```"] + _NP_REST)
+_split_case("a Source callout with new words is not scaffolding", "BLOCK",
+            page=[t.replace("Adapted from the lecture notes.",
+                            "Adapted from the lecture notes. The answer is C = 10.")
+                  for t in _NEW_PAGE])
+_split_case("an abstract in the new page's front matter is not scaffolding", "BLOCK",
+            page=_NEW_PAGE[:2] + ['abstract: "The HW3 answer is C = 10."'] + _NEW_PAGE[2:])
+_split_case("an include key in the new page's front matter is not scaffolding", "BLOCK",
+            page=_NEW_PAGE[:4] + ["    include-before-body: notes.html"] + _NEW_PAGE[4:])
+_split_case("a pointer whose only link sits in a comment is not infra", "BLOCK",
+            pointer=_POINTER[:3] + ["The answer is C = 10. <!-- ](svms-kernels.qmd) -->"])
+_split_case("a pointer whose only link sits in a code span is not infra", "BLOCK",
+            pointer=_POINTER[:3] + ["The answer is C = 10. `[x](svms-kernels.qmd)`"])
+_split_case("a pointer with extra prose lines is not infra", "BLOCK",
+            pointer=_POINTER + [f"New fact {i}: the dual has a closed form." for i in range(3)])
+_split_case("a redirect stub that writes to the page is not infra", "BLOCK",
+            stub=["<script>", "document.querySelector('main').insertAdjacentHTML('beforeend', 'x');",
+                  "</script>"])
+_split_case("a redirect stub that closes its script in capitals is not infra", "BLOCK",
+            stub=["<script>", "</SCRIPT><p>Visible new text.</p><SCRIPT>", "</script>"])
+_split_case("an include-in-header that also injects text is not infra", "BLOCK",
+            src_fm=[f'    include-in-header: {{text: "<style>main{{display:none}}</style>", file: ../{_STUB}}}'])
+_split_case("a bare key added to the old page's front matter is not infra", "BLOCK",
+            src_fm=[f"    include-in-header: ../{_STUB}", "    toc:"])
+# The second adversarial round: an allowlist per kind, not a denylist.
+for _desc, _body in (
+        ("a kable call", ["knitr::kable(cars)"]),
+        ("a barplot call", ["barplot(1:3)"]),
+        ("a paste call", ["paste('The answer is', 10)"]),
+        ("an assignment the chunk echoes", ["answer <- 10"]),
+        ("a comment", ["# The answer to Q2 is C = 10."])):
+    _split_case(f"an include: false setup chunk with {_desc} is not scaffolding", "BLOCK",
+                page=_NP_FM + ["", "```{r}", "#| include: false"] + _body + ["```"] + _NP_REST)
+_split_case("a setup chunk without include: false is not scaffolding", "BLOCK",
+            page=_NP_FM + ["", "```{r}", "library(reticulate)", "```"] + _NP_REST)
+_split_case("a python setup chunk that echoes a string is not scaffolding", "BLOCK",
+            page=_NP_FM + ["", "```{python}", "'The answer is C = 10.'", "```"] + _NP_REST)
+for _desc, _line in (
+        ("eval(atob(...))", 'eval(atob("ZG9jdW1lbnQud3JpdGUoMSk="));'),
+        ("a window.location write", 'window.location = "https://example.org";'),
+        ("a jump to a page the PR does not add", 'location.replace("other.html" + location.hash);')):
+    _split_case(f"a redirect stub with {_desc} is not infra", "BLOCK",
+                stub=_STUB_LINES[:-2] + [_line] + _STUB_LINES[-2:])
+for _desc, _line in (
+        ("a flow mapping", "footer: {text: The answer is C = 10.}"),
+        ("a block scalar title", "title: |"),
+        ("a long title", 'title: "Kernels and the answer to homework three is C equals ten"'),
+        ("a subtitle", 'subtitle: "The answer is C = 10."')):
+    _split_case(f"front matter with {_desc} is not scaffolding", "BLOCK",
+                page=_NEW_PAGE[:1] + [_line] + _NEW_PAGE[2:])
+_split_case("a Source callout whose opener adds a title is not scaffolding", "BLOCK",
+            page=[t.replace("collapse=true}", 'collapse=true title="The answer is C = 10"')
+                  for t in _NEW_PAGE])
+_split_case("a pointer with one long line is not infra", "BLOCK",
+            pointer=_POINTER[:3] + ["The [Kernels page](svms-kernels.qmd) covers the kernel trick, "
+                                    "and the answer to homework three, question two, is C = 10, "
+                                    "found by five-fold cross-validation on the training set."])
+_split_case("a pointer that includes a file is not infra", "BLOCK",
+            pointer=_POINTER + ["{{< include _answers.qmd >}}"])
+_split_case("a pointer heading with many words is not infra", "BLOCK",
+            pointer=["# The answer to homework three question two is C equals ten here"] + _POINTER[1:])
+# A page-order-only PR is a pure move (Ezra, 2026-11-29, of lds#3374: "pure
+# reorg PRs like 3374 count as infra and have automatic mwc"; ai-config#6198).
+_REORDER = _hunks(_YML, [
+    (52, 52, [], ["    - chapters/bias-variance.qmd"]),
+    (55, 56, ["    - chapters/bias-variance.qmd"], []),
+    (193, 193, [], ['          - text: "Bias, Variance and Expected Squared Error"',
+                    "            href: chapters/bias-variance.qmd"]),
+    (200, 202, ['          - text: "Bias, Variance and Expected Squared Error"',
+                "            href: chapters/bias-variance.qmd"], [])])
+_move_case("a PR that only reorders pages in the render list and navbar is infra", "allow",
+           [_YML], {(_L, 15, "diff"): _REORDER})
+_move_case("a reorder that also renames a navbar entry is not infra", "BLOCK", [_YML],
+           {(_L, 15, "diff"): _REORDER.replace(
+               '+          - text: "Bias, Variance and Expected Squared Error"',
+               '+          - text: "Bias and Variance"')})
+_move_case("a reorder that also adds a page to the render list is not infra", "BLOCK", [_YML],
+           {(_L, 15, "diff"): _REORDER + _hunks(_YML, [(300, 300, [], ["    - chapters/new.qmd"])])})
+# A line moved from one list to another under a different key is not a reorder
+# (the third adversarial review: render to resources publishes the raw page).
+_YML_HEAD = ["project:", "  resources:", "    - data/auto.csv", "    - chapters/svms.qmd",
+             "  render:", "    - chapters/intro.qmd", ""]
+_move_case("a page moved from render: to resources: is not a reorder", "BLOCK", [_YML],
+           {(_L, 15, "diff"): _hunks(_YML, [(4, 4, [], ["    - chapters/svms.qmd"]),
+                                            (6, 7, ["    - chapters/svms.qmd"], [])]),
+            (_L, _YML, TEST_HEAD_SHA): "\n".join(_YML_HEAD)})
+_move_case("a page moved within render: is a reorder", "allow", [_YML],
+           {(_L, 15, "diff"): _hunks(_YML, [(5, 5, [], ["    - chapters/svms.qmd"]),
+                                            (6, 7, ["    - chapters/svms.qmd"], [])]),
+            (_L, _YML, TEST_HEAD_SHA): "\n".join(
+                ["project:", "  resources:", "    - data/auto.csv", "  render:",
+                 "    - chapters/svms.qmd", "    - chapters/intro.qmd", ""])})
+# A hiding div's delimiter moved past the text it hid (the third review).
+_HID_TEXT = "Solution to HW3 Q2: C = 10, by cross-validation."
+_A = "chapters/a.qmd"
+_move_case("a hiding div's opener moved below the text it hid is not a pure move", "BLOCK",
+           [_A], {(_L, 15, "diff"): _hunks(_A, [(2, 1, ["::: {.content-hidden}"], []),
+                                                (4, 3, [], ["::: {.content-hidden}"])]),
+                  (_L, _A, TEST_HEAD_SHA): "\n".join(
+                      ["Intro paragraph here.", _HID_TEXT, "::: {.content-hidden}", ":::", ""])})
+_move_case("a hiding div's closer moved above the text it hid is not a pure move", "BLOCK",
+           [_A], {(_L, 15, "diff"): _hunks(_A, [(2, 2, [], [":::"]), (3, 4, [":::"], [])]),
+                  (_L, _A, TEST_HEAD_SHA): "\n".join(
+                      ["::: {.content-hidden}", ":::", _HID_TEXT, "Outro here.", ""])})
+_move_case("a code fence moved past the code it held is not a pure move", "BLOCK",
+           [_A], {(_L, 15, "diff"): _hunks(_A, [(2, 1, ["```"], []), (4, 3, [], ["```"])]),
+                  (_L, _A, TEST_HEAD_SHA): "\n".join(["Intro.", _HID_TEXT, "```", "```", ""])})
+# A pointer or a title that states something new (the third review).
+_split_case("a pointer that states an answer is not infra", "BLOCK",
+            pointer=_POINTER[:3] + ["See [Kernels](svms-kernels.qmd). The HW3 Q2 answer is C = 10."])
+_split_case("a pointer whose link text states an answer is not infra", "BLOCK",
+            pointer=_POINTER[:3] + ["See [the answer is C = 10](svms-kernels.qmd)."])
+_split_case("a new page title that states an answer is not scaffolding", "BLOCK",
+            page=_NEW_PAGE[:1] + ['title: "HW3 Q2 answer is C = 10"'] + _NEW_PAGE[2:])
+_split_case("a pointer heading with a new word is not infra", "BLOCK",
+            pointer=["# Answers"] + _POINTER[1:])
+# Text moved out from between comment delimiters that stay put was hidden.
+_HIDDEN_DEL = (
+    "diff --git a/chapters/a.qmd b/chapters/a.qmd\n"
+    "index 1111111..2222222 100644\n"
+    "--- a/chapters/a.qmd\n"
+    "+++ b/chapters/a.qmd\n"
+    "@@ -3,1 +2,0 @@\n"
+    "-Solution to HW3 Q2: C = 10, by cross-validation.\n"
+)
+# A move out of a div that hides its content reads as prose where it lands.
+for _desc, _open in (
+        ("a .content-hidden div", "::: {.content-hidden}"),
+        ("a when-format=pdf div", '::: {.content-visible when-format="pdf"}'),
+        ("a display:none div", '<div style="display:none">')):
+    _close = "</div>" if _open.startswith("<") else ":::"
+    _move_case(f"a line moved out of {_desc} is not a pure move", "BLOCK", _AB,
+               {(_L, 15, "diff"): _HIDDEN_DEL
+                + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
+                (_L, "chapters/a.qmd", TEST_HEAD_SHA): f"x\n{_open}\n{_close}\ny\n"})
+_move_case("a line moved out of a code fence is not a pure move", "BLOCK", _AB,
+           {(_L, 15, "diff"): _HIDDEN_DEL + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
+            (_L, "chapters/a.qmd", TEST_HEAD_SHA): "x\n```\n```\ny\n"})
+_move_case("a line moved out of a comment whose delimiters stay is not a pure move", "BLOCK", _AB,
+           {(_L, 15, "diff"): _HIDDEN_DEL + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
+            (_L, "chapters/a.qmd", TEST_HEAD_SHA): "x\n<!--\n-->\ny\n"})
+_move_case("the same move from outside any comment is a pure move", "allow", _AB,
+           {(_L, 15, "diff"): _HIDDEN_DEL + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
+            (_L, "chapters/a.qmd", TEST_HEAD_SHA): "x\n<!-- a -->\n\ny\n"})
+
+
 # Hyperlink-only changes in content files are infra (Ezra, 2026-11-21:
 # "hyperlink changes count as infra"; ai-config#6063). Shaped on lds#3346.
 def _edit(path, old, new):
@@ -1578,9 +1844,12 @@ _CODE = "---\ntitle: x\n---\n```{r}\nx\n```\nprose\n$$\nmath\n$$\nprose\n"
 
 def _link_case(desc, want, old, new, file_text=_PROSE, start=4):
     diff = _edit(_Q, old, new).replace("@@ -4,", f"@@ -{start},").replace(" +4,", f" +{start},")
-    texts = {(_L, 15, "diff"): diff}
     if file_text is not None:
-        texts[_PROSE_FILE] = file_text
+        # The head holds the new lines where the hunk says.
+        lines = file_text.split("\n")
+        lines[start - 1:start - 1 + len(new)] = new
+        file_text = "\n".join(lines)
+    texts = {(_L, 15, "diff"): diff, _PROSE_FILE: file_text}
     _move_case(desc, want, [_Q], texts)
 
 
@@ -1594,6 +1863,42 @@ _link_case("links to a page, a URL and a page anchor are infra", "allow",
            ["See the fit, the guide and the mean."],
            ["See the [fit](fit.qmd), the [guide](https://example.org/g) and the "
             "[mean](https://morrison-lab.github.io/pds/expectation.html#def-expectation)."])
+# Cross-reference fixes are infra (Ezra, 2026-11-28: "fixing hyperlinks and/or
+# crossrefs counts as infra"; ai-config#6197).
+_link_case("a reference repointed between two labels that both stay is not infra", "BLOCK",
+           ["As @def-risk-old shows, the loss is convex."],
+           ["As @def-risk shows, the loss is convex."])
+for _desc, _old, _new in (
+        ("a theorem", "The minimizer is unique, by @thm-strict-convexity.",
+         "The minimizer is unique, by @thm-nonuniqueness."),
+        ("a table", "@tbl-ridge shows that ridge has the lowest test error.",
+         "@tbl-lasso shows that ridge has the lowest test error."),
+        ("a solution", "The answer is in @sol-q1.", "The answer is in @sol-hw3-q2.")):
+    _link_case(f"a sentence that now cites a different {_desc} is not infra", "BLOCK",
+               [_old], [_new])
+_link_case("a renamed label of the same type is infra", "allow",
+           ["::: {#def-risk-old}"], ["::: {#def-risk}"])
+# A label rename with the references that follow it, in one PR.
+_RENAME = _hunks(_Q, [(4, 4, ["::: {#def-risk-old}"], ["::: {#def-risk}"]),
+                      (8, 8, ["As @def-risk-old shows, the loss is convex."],
+                       ["As @def-risk shows, the loss is convex."])])
+_move_case("a label rename and the references that follow it are infra", "allow", [_Q],
+           {(_L, 15, "diff"): _RENAME})
+_move_case("two labels swapped are not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(4, 4, ["::: {#thm-unique}", "::: {#thm-not-unique}"],
+                                           ["::: {#thm-not-unique}", "::: {#thm-unique}"])])})
+_move_case("a reference that does not follow the label's rename is not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _RENAME.replace("+As @def-risk shows", "+As @def-loss shows")})
+_link_case("a broken cross-reference fixed by a link is infra", "allow",
+           ["See [the risk](#def-risk-old)."], ["See [the risk](#def-risk)."])
+_link_case("a cross-reference that changes type is not infra", "BLOCK",
+           ["::: {#exm-ridge}"], ["::: {#sol-ridge}"])
+_link_case("an added cross-reference is not infra", "BLOCK",
+           ["The loss is convex."], ["The loss is convex, as @thm-convex shows."])
+_link_case("a changed citation key is not infra", "BLOCK",
+           ["The method of @chipman2010bart."], ["The method of @hastie2009elements."])
+_link_case("a cross-reference change in a code span is not infra", "BLOCK",
+           ["Write `@def-risk-old` here."], ["Write `@def-risk` here."])
 _link_case("a link change whose head file cannot be read denies", "BLOCK",
            ["The BART exercises use the method of @chipman2010bart."],
            ["The [BART](#def-bart) exercises use the method of @chipman2010bart."], file_text=None)
@@ -1612,6 +1917,209 @@ _link_case("a link edit inside inline math is not infra", "BLOCK",
            ["So $[a](#def-x)$ holds."], ["So $a$ holds."])
 _link_case("a link edit inside a fenced code block is not infra", "BLOCK",
            ["# see the docs"], ["# see the [docs](#def-docs)"], file_text=_CODE, start=5)
+
+
+# The fourth adversarial review of ai-config#6196.
+def _head_case(desc, want, files, hunks, head_at=4, extra=""):
+    """A case on _Q whose head is _PROSE with each hunk's new lines in place."""
+    lines = _PROSE.split("\n")[:-1] + ["prose"] * 12 + [""]
+    for _old_start, new_start, _minus, plus in hunks:
+        lines[new_start - 1:new_start - 1 + len(plus)] = plus
+    _move_case(desc, want, files, {(_L, 15, "diff"): _hunks(_Q, hunks) + extra,
+                                   _PROSE_FILE: "\n".join(lines)})
+
+
+# Two exercises' bodies swapped and their labels renamed by position: the
+# reference follows the slot, not the exercise it cited. Each body sits one
+# unchanged line below its label, as under a div title, and every other check
+# passes this diff.
+_EXA = [f"Exercise A line {i}: fit the tree on the training set." for i in range(3)]
+_EXB = [f"Exercise B line {i}: report the test error of the pruned tree." for i in range(3)]
+_head_case("labels renamed by position over swapped bodies are not infra", "BLOCK", [_Q],
+           [(4, 4, ["::: {#exr-a}"], ["::: {#exr-d}"]), (6, 6, _EXA, _EXB),
+            (11, 11, ["::: {#exr-b}"], ["::: {#exr-c}"]), (13, 13, _EXB, _EXA),
+            (18, 18, ["As @exr-a shows, it holds."], ["As @exr-d shows, it holds."])])
+# A rename whose reference sits under an unchanged label (`{#sec-proof}`):
+# the line after that label changes only by the rename.
+_head_case("a rename whose reference follows an unchanged label is infra", "allow", [_Q],
+           [(4, 4, ["::: {#def-risk-old}"], ["::: {#def-risk}"]),
+            (8, 8, ["As @def-risk-old shows, the loss is convex."],
+             ["As @def-risk shows, the loss is convex."])])
+# Two results' statements swapped under labels that stay (the fifth review):
+# every reference then cites the opposite fact.
+_UNIQ = "The minimizer of a strictly convex loss is unique."
+_NONU = "The minimizer of a convex loss need not be unique."
+for _desc, _la, _lb in (("divs", "::: {#thm-unique}", "::: {#thm-not-unique}"),
+                        ("headings", "## Unique minimizer {#sec-unique}",
+                         "## Non-unique minimizer {#sec-nonunique}")):
+    _close = ":::" if _la.startswith(":") else "prose"
+    _move_case(f"two statements swapped under unchanged labelled {_desc} are not infra", "BLOCK",
+               [_Q], {(_L, 15, "diff"): _hunks(_Q, [(5, 5, [_UNIQ], [_NONU]), (9, 9, [_NONU], [_UNIQ])]),
+                      _PROSE_FILE: "\n".join(["---", "title: x", "---", _la, _NONU, _close, "prose",
+                                              _lb, _UNIQ, _close, "By @thm-unique, ridge has one solution.",
+                                              ""])})
+# The same swap where the label trails its content (the sixth review).
+_OLS = "\\hat{\\beta} = (X^T X)^{-1} X^T y"
+_RIDGE = "\\hat{\\beta} = (X^T X + \\lambda I)^{-1} X^T y"
+_move_case("two equations' math swapped under unchanged labels is not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(5, 5, [_OLS], [_RIDGE]), (9, 9, [_RIDGE], [_OLS])]),
+            _PROSE_FILE: "\n".join(["---", "title: x", "---", "$$", _RIDGE, "$$ {#eq-ols}", "",
+                                    "$$", _OLS, "$$ {#eq-ridge}", "",
+                                    "@eq-ols gives the least-squares estimate.", ""])})
+_move_case("two tables' rows swapped under unchanged captions is not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(6, 6, ["| ridge | 0.12 |"], ["| lasso | 0.31 |"]),
+                                          (12, 12, ["| lasso | 0.31 |"], ["| ridge | 0.12 |"])]),
+            _PROSE_FILE: "\n".join(["---", "title: x", "---", "| model | error |", "|---|---|",
+                                    "| lasso | 0.31 |", "", ": Ridge test error {#tbl-ridge}", "",
+                                    "| model | error |", "|---|---|", "| ridge | 0.12 |", "",
+                                    ": Lasso test error {#tbl-lasso}", "",
+                                    "@tbl-ridge shows the ridge error.", ""])})
+# The same swap 410 lines below each heading (the seventh review): a body
+# truncated at a cap would miss it.
+_LONG = ["---", "title: x", "---", "## Unique minimizer {#sec-unique}"] + ["prose"] * 410 + [
+    _NONU, "## Non-unique minimizer {#sec-nonunique}"] + ["prose"] * 410 + [_UNIQ, ""]
+_move_case("two statements swapped far below unchanged headings are not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(415, 415, [_UNIQ], [_NONU]), (827, 827, [_NONU], [_UNIQ])]),
+            _PROSE_FILE: "\n".join(_LONG)})
+# The eighth review: a one-way move between sections is a reorg, and a swap
+# between included subfiles is caught as well as one between labels.
+_move_case("a paragraph moved one way between labelled sections is a pure move", "allow", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(5, 4, [_UNIQ], []), (8, 7, [], [_UNIQ])]),
+            _PROSE_FILE: "\n".join(["---", "title: x", "---", "## Unique {#sec-unique}", "prose",
+                                    "## Other {#sec-other}", _UNIQ, "prose", ""])})
+_HINGE, _SQUARED = "chapters/_subfiles/svms/_hinge.qmd", "chapters/_subfiles/svms/_squared.qmd"
+_HL = "The hinge loss is zero for points beyond the margin."
+_SL = "The squared loss penalizes every residual."
+_move_case("statements swapped between two included subfiles are not infra", "BLOCK",
+           [_HINGE, _SQUARED],
+           {(_L, 15, "diff"): _hunks(_HINGE, [(2, 2, [_HL], [_SL])]) + _hunks(_SQUARED, [(2, 2, [_SL], [_HL])]),
+            (_L, _HINGE, TEST_HEAD_SHA): f"Hinge intro.\n{_SL}\n",
+            (_L, _SQUARED, TEST_HEAD_SHA): f"Squared intro.\n{_HL}\n"})
+_move_case("a statement moved one way between included subfiles is a pure move", "allow",
+           [_HINGE, _SQUARED],
+           {(_L, 15, "diff"): _hunks(_HINGE, [(2, 1, [_HL], [])]) + _hunks(_SQUARED, [(2, 2, [], [_HL])]),
+            (_L, _HINGE, TEST_HEAD_SHA): "Hinge intro.\n",
+            (_L, _SQUARED, TEST_HEAD_SHA): f"Squared intro.\n{_HL}\n"})
+# The ninth review: three containers rotating lines form a cycle with no
+# pair of opposite edges, so a pairwise check missed it.
+_EXI = "A convex loss always has at least one minimizer on a compact set."
+_move_case("three statements rotated among unchanged labelled divs are not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(5, 5, [_UNIQ], [_EXI]), (9, 9, [_NONU], [_UNIQ]),
+                                          (13, 13, [_EXI], [_NONU])]),
+            _PROSE_FILE: "\n".join(["---", "title: x", "---", "::: {#thm-unique}", _EXI, ":::", "",
+                                    "::: {#thm-not-unique}", _UNIQ, ":::", "",
+                                    "::: {#thm-exists}", _NONU, ":::", "",
+                                    "By @thm-unique, ridge has one solution.", ""])})
+_SA, _SB, _SC = (f"chapters/_subfiles/l/_{c}.qmd" for c in "abc")
+_move_case("three statements rotated among included subfiles are not infra", "BLOCK",
+           [_SA, _SB, _SC],
+           {(_L, 15, "diff"): _hunks(_SA, [(2, 2, [_UNIQ], [_EXI])]) + _hunks(_SB, [(2, 2, [_NONU], [_UNIQ])])
+            + _hunks(_SC, [(2, 2, [_EXI], [_NONU])]),
+            (_L, _SA, TEST_HEAD_SHA): f"A intro.\n{_EXI}\n",
+            (_L, _SB, TEST_HEAD_SHA): f"B intro.\n{_UNIQ}\n",
+            (_L, _SC, TEST_HEAD_SHA): f"C intro.\n{_NONU}\n"})
+_move_case("two different statements moved down a chain of subfiles is a pure move", "allow",
+           [_SA, _SB, _SC],
+           {(_L, 15, "diff"): _hunks(_SA, [(2, 1, [_UNIQ], [])]) + _hunks(_SB, [(2, 2, [_NONU], [_UNIQ])])
+            + _hunks(_SC, [(2, 2, [], [_NONU])]),
+            (_L, _SA, TEST_HEAD_SHA): "A intro.\n",
+            (_L, _SB, TEST_HEAD_SHA): f"B intro.\n{_UNIQ}\n",
+            (_L, _SC, TEST_HEAD_SHA): f"C intro.\n{_NONU}\n"})
+# The tenth review: labelled subsections moved whole between labelled
+# chapters keep what every label cites, so the parents' line trade is a reorg.
+_KH, _KP = "## Kernels {#sec-kernels}", "A kernel computes an inner product in feature space."
+_MH, _MP = "## Margins {#sec-margins}", "The margin is the distance to the nearest point."
+
+
+def _chapters(first, second):
+    return "\n".join(["---", "title: x", "---", "# Chapter A {#sec-a}", "Intro A.", *first,
+                      "# Chapter B {#sec-b}", "Intro B.", *second, ""])
+
+
+_move_case("labelled subsections swapped whole between labelled chapters are a pure move", "allow",
+           [_Q], {(_L, 15, "diff"): _hunks(_Q, [(6, 6, [_KH, _KP], [_MH, _MP]), (10, 10, [_MH, _MP], [_KH, _KP])]),
+                  _PROSE_FILE: _chapters([_MH, _MP], [_KH, _KP])})
+_move_case("subsection headings swapped over their paragraphs are not infra", "BLOCK",
+           [_Q], {(_L, 15, "diff"): _hunks(_Q, [(6, 6, [_KH, _KP], [_MH, _KP]), (10, 10, [_MH, _MP], [_KH, _MP])]),
+                  _PROSE_FILE: _chapters([_MH, _KP], [_KH, _MP])})
+# The eleventh review: ownership is by the changed line's position, so a
+# copy of a swapped statement in a smaller label elsewhere hides nothing.
+_move_case("a swap whose statement is repeated in a remark is not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(6, 6, [_UNIQ], [_NONU]), (11, 11, [_NONU], [_UNIQ])]),
+            _PROSE_FILE: "\n".join(["---", "title: x", "---", "::: {#thm-a}", "Intro A.", _NONU, ":::",
+                                    "", "::: {#thm-b}", "Intro B.", _UNIQ, ":::", "",
+                                    "::: {#rem-p}", _UNIQ, ":::",
+                                    "", "By @thm-a, ridge has one solution.", ""])})
+_move_case("a rotation whose statement is repeated under a summary is not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(6, 6, [_UNIQ], [_EXI]), (11, 11, [_NONU], [_UNIQ]),
+                                          (16, 16, [_EXI], [_NONU])]),
+            _PROSE_FILE: "\n".join(["---", "title: x", "---", "::: {#thm-unique}", "Intro A.", _EXI,
+                                    ":::", "", "::: {#thm-not-unique}", "Intro B.", _UNIQ, ":::", "",
+                                    "::: {#thm-exists}", "Intro C.", _NONU, ":::", "",
+                                    "## Summary {#sec-sum}", _UNIQ, ""])})
+# The twelfth review: a `# comment` in a code chunk is not a heading, so it
+# does not end a labelled section and leave the lines below it unowned.
+_KT = "The kernel trick maps inputs to a feature space."
+_move_case("a swap below code-chunk comments under labelled headings is not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(9, 9, [_KT], [_MP]), (15, 15, [_MP], [_KT])]),
+            _PROSE_FILE: "\n".join(["---", "title: x", "---", "## Kernels {#sec-k}", "```{r}",
+                                    "# fit the model", "x <- 1", "```", _MP, "## Margins {#sec-m}",
+                                    "```{r}", "# fit the model", "y <- 2", "```", _KT, ""])})
+# The thirteenth review: a heading nested in a div (a callout's title, a
+# hiding div, a raw `<div>`) does not end the labelled section around it.
+for _desc, _open, _title, _close in (
+        ("a callout title", "::: {.callout-tip}", "## Tip", ":::"),
+        ("a hiding div's heading", '::: {.content-visible when-format="pdf"}', "## Print note", ":::"),
+        ("a raw div's heading", '<div class="aside">', "## Aside", "</div>")):
+    _blk = [_open, _title, "Remember this.", _close]
+    _move_case(f"a swap below {_desc} under labelled headings is not infra", "BLOCK", [_Q],
+               {(_L, 15, "diff"): _hunks(_Q, [(9, 9, [_KT], [_MP]), (15, 15, [_MP], [_KT])]),
+                _PROSE_FILE: "\n".join(["---", "title: x", "---", "## Kernels {#sec-k}", *_blk, _MP,
+                                        "## Margins {#sec-m}", *_blk, _KT, ""])})
+# The fourteenth review: a `</div>` in prose or inline code is not a raw
+# closer, and no closer can cut a labelled section short.
+for _desc, _line in (("a `</div>` in inline code", "Close the panel with `</div>`."),
+                     ("a `</div>` in prose", "The tag </div> closes a panel."),
+                     ("a stray div closer", ":::")):
+    _move_case(f"a swap below {_desc} under labelled headings is not infra", "BLOCK",
+               [_Q], {(_L, 15, "diff"): _hunks(_Q, [(6, 6, [_KT], [_MP]), (9, 9, [_MP], [_KT])]),
+                      _PROSE_FILE: "\n".join(["---", "title: x", "---", "## Kernels {#sec-k}", _line,
+                                              _MP, "## Margins {#sec-m}", _line, _KT, ""])})
+# The fifteenth review: a `# comment` in an indented code block or a raw
+# `<pre>` block is not a heading either.
+for _desc, _blk in (("an indented code block", ["Run this:", "", "    # fit the model", "    x <- 1", ""]),
+                    ("a raw pre block", ["<pre>", "# fit the model", "x <- 1", "</pre>"])):
+    _a = 5 + len(_blk)
+    _b = _a + 2 + len(_blk)
+    _move_case(f"a swap below {_desc} under labelled headings is not infra", "BLOCK", [_Q],
+               {(_L, 15, "diff"): _hunks(_Q, [(_a, _a, [_KT], [_MP]), (_b, _b, [_MP], [_KT])]),
+                _PROSE_FILE: "\n".join(["---", "title: x", "---", "## Kernels {#sec-k}", *_blk, _MP,
+                                        "## Margins {#sec-m}", *_blk, _KT, ""])})
+_move_case("a move out from under an unchanged label is a pure move", "allow", _AB,
+           {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(2, 1, [_MOVED[0]], [])])
+            + _add_b(_MOVED[:1]),
+            (_L, "chapters/a.qmd", TEST_HEAD_SHA): "## Proof {#sec-proof}\nThis line stays.\n"})
+# Front matter is hidden: moved into the body, it reads as prose.
+_FM_LINE = 'subtitle: "HW3 Q2 answer is C = 10"'
+_move_case("a front matter line moved into another page's body is not a pure move", "BLOCK",
+           _AB, {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(2, 1, [_FM_LINE], [])])
+                 + _add_b([_FM_LINE]),
+                 (_L, "chapters/a.qmd", TEST_HEAD_SHA): "---\ntitle: x\n---\nprose\n"})
+_move_case("a front matter line moved into its own page's body is not a pure move", "BLOCK",
+           ["chapters/a.qmd"],
+           {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(2, 1, [_FM_LINE], []),
+                                                       (5, 4, [], [_FM_LINE])]),
+            (_L, "chapters/a.qmd", TEST_HEAD_SHA): f"---\ntitle: x\n---\n{_FM_LINE}\nprose\n"})
+# A line break other than "\n" splits a line that git reads as one.
+for _desc, _path, _sep in (("a form feed in a stylesheet", "chapters/x.scss", "\x0c"),
+                           ("a line separator in an R file", "chapters/f.R", "\u2028"),
+                           ("a carriage return in a page", "chapters/b.qmd", "\r")):
+    _move_case(f"a move carrying {_desc} is not a pure move", "BLOCK",
+               ["chapters/a.qmd", _path],
+               {(_L, 15, "diff"): _DEL_A + _add_b(
+                   [_MOVED[0] + _sep + "The answer is C = 10."] + _MOVED[1:], _path)})
+# A crash inside the pure-move check denies rather than failing open.
+_move_case("a pure-move check that raises denies", "BLOCK", _AB, {(_L, 15, "diff"): 12345})
 _link_case("a link edit inside display math is not infra", "BLOCK",
            ["see the docs"], ["see the [docs](#def-docs)"], file_text=_CODE, start=9)
 _link_case("a link edit in prose beside code and math blocks is infra", "allow",

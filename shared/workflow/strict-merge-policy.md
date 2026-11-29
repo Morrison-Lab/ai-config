@@ -89,6 +89,7 @@ Do not enable session-wide `/mwc` for it.
 
 Hyperlink changes and id changes count as infrastructure too, in any repo and in content files (Ezra, 2026-11-21).
 A hyperlink change adds, fixes, repoints or removes a link while the words a reader sees stay the same.
+Fixing a cross-reference is infrastructure too (Ezra, 2026-11-28: "fixing hyperlinks and/or crossrefs counts as infra").
 An id change adds, renames or deduplicates an anchor or cross-reference id (`{#def-...}`, `{#sec-...}`, `{#eq-...}`),
 together with the references that follow it.
 That includes renaming an id that other sites link to, though their links break:
@@ -103,8 +104,38 @@ any other edit to a moved line, a new line, a binary file, or a changed word of 
 A move between repos is two PRs, and each body names the other ("Moved from Morrison-Lab/lds#3355", "Moved to Morrison-Lab/dds#80").
 The guard pools the two diffs, and passes either PR only when every changed line of both is a move.
 A one-way mention does not pool.
-The scaffolding a page split adds (the new page's YAML header, render-list and navbar entries, a redirect stub, a pointer sentence) is new lines, so a split PR that carries it is not a pure move:
-put the scaffolding in a small PR of its own, which takes a typed merge line, and keep the move PR pure.
+A pure reorg counts as infrastructure, merging with no typed line (Ezra, 2026-11-29, of [lds#3374](https://github.com/Morrison-Lab/lds/pull/3374): "pure reorg PRs like 3374 count as infra and have automatic mwc";
+[ai-config#6198](https://github.com/Morrison-Lab/ai-config/issues/6198)).
+A PR that only reorders pages in the `render:` list, navbar or sidebar is a pure move, so the guard passes it as one.
+Renaming an entry or adding or removing a page in the same PR makes it content.
+So does moving a config line to a list under another key, such as a page from `render:` to `resources:`, which publishes the page's raw source: a moved line in a YAML config must keep the keys it sits under.
+A page split's scaffolding counts as part of the move (Ezra, 2026-11-28, of the SVM page split [lds#3355](https://github.com/Morrison-Lab/lds/pull/3355): "this kind of reorg counts as infra";
+[ai-config#6195](https://github.com/Morrison-Lab/ai-config/issues/6195)).
+When a PR adds a new page and moves lines out of an existing one onto it, the guard drops these before the move check.
+Each passes only in a shape that gives a reader no new words:
+
+- the new page's front matter lines for a plain `title` of at most eight words, each from a moved heading or the old page's title, `format` and its output keys, `engine` and `resources`, plus any line the old page's front matter already holds;
+  any other key, such as an `abstract`, a `subtitle`, an `include-*` key or a flow mapping, is content;
+- in the new page's preamble (before its first heading, 80 lines at most): R, Python or Julia chunks with `#| include: false` whose other lines are only `library(...)`, `import ...`, a `py_require(...)` of literal package names, or a `file` or `label` option, or chunks whose every line already stands on the old page;
+  a comment, an assignment or any other call in a new setup chunk is content.
+  Also a `Source` callout whose opener is the old page's and whose words already stand, in order, in the old page's `Source` callout;
+- a closing `# References` section;
+- a short line (blank, a fence, a div marker) that stands on the old page at head, past the copies that pay for deleted lines;
+  a copied line with words is content;
+- render-list, navbar and sidebar entries in `_quarto*.yml` that name the new page, and `text:` lines equal to its title;
+- a new `moved-anchors-*.html` redirect stub whose every line follows the redirect template (id lists and a `location.replace` to a new page), loaded by an `include-in-header: <path>` line in the old page's front matter that names that file, which passes too, with the `html: default` it opens up to `html:`;
+- one pointer block on the old page: at most one heading of at most twelve words, two more prose lines than there are new pages, 25 words per new page and no shortcode, whose prose (outside comments and code) links every new page.
+  Each of its words, link text included, is a word of a moved heading or one of a few that say where the content went ("see", "covers", "moved", "page" and the like);
+  a number or any other word is content.
+
+A multi-line comment counts as moved only when the whole block, opener to closer, moves line for line.
+Text that was hidden or code at base and reads as prose at head is content, whether the text moved out of its delimiters or a delimiter moved past it: YAML front matter, an HTML comment, a code fence, a raw `<div>`, or a div that can hide its content (`.content-hidden`, `.content-visible`, `.hidden`, `when-format`, `when-profile`, `display:none`).
+The guard rebuilds each file's base from its head and the diff to compare the two.
+A changed labelled line (`{#id}`) must keep what it labels (a div to its closer, a heading to the next heading of its level, or else the blank-line block holding it, with a caption's table on either side), so moving, swapping or renaming a label onto other content is content.
+Two kept labels, or two included subfiles (`_name.qmd`), that exchange moved lines, or three or more that rotate them in a cycle, are content too (a changed line counts only for the innermost label or subfile enclosing its position, so a labelled subsection moved whole between chapters is a reorg), since swapping two results' statements under fixed labels changes every reference to them.
+A one-way move between them is a reorg and passes.
+A diff holding a line break other than a newline (a carriage return, a form feed, a Unicode line separator) is content, since the guard would read it as lines git never saw, and any error inside the check denies.
+Everything else must still be a move: a rewrite of moved code (a lint fix, a changed chunk option) is an edit, so put it in a stacked PR of its own.
 A PR qualifies only when every changed line is one of these or other infrastructure;
 a changed word of prose, code or a caption, or any change to the math a reader sees, makes it content.
 
@@ -112,13 +143,17 @@ a changed word of prose, code or a caption, or any change to the math a reader s
   Before telling the user a PR waits on `mwc`, list its changed paths.
   If every path matches `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py` (`.github/`, `.claude/`, `CLAUDE.md`/`AGENTS.md`, lint, spell and link-check configuration) or the repo is gha, macros or ai-config, report it as merging under the infra grant, not as waiting on the user (Ezra, 2026-11-07, about lds#2009: "it's infra and shouldn't need my word").
   A PR in a content file whose every changed line is a hyperlink, id or render-identical LaTeX change, as defined above, is infra too;
-  `hooks/no-unauthorized-merge.py` decides the hyperlink case itself (ai-config#6063):
-  a line swapped in place for one that reads the same, once each inline link `[text](target)` with a link-shaped target (`#id`, a URL, a page path) is unwrapped to its text and one-line HTML comments are dropped, is a hyperlink change.
+  `hooks/no-unauthorized-merge.py` decides the hyperlink case itself ([ai-config#6063](https://github.com/Morrison-Lab/ai-config/issues/6063)): a line swapped in place for one that reads the same, once each inline link `[text](target)` with a link-shaped target (`#id`, a URL, a page path) is unwrapped to its text and one-line HTML comments are dropped, is a hyperlink change.
   The comparison is line for line, and it keeps indentation: a rewrap, a joined paragraph or an indentation change is content to the guard.
   Code spans and `$` math are compared as written, and a changed line inside a fenced code block, a `$$` display block, or indented four spaces denies.
-  An image, an `@id` cross-reference, or a comment holding a shortcode is not unwrapped, so changing one is content too.
-  So a hyperlink-only PR whose links do not rewrap its lines merges through the merge tool with its head SHA pinned and no override.
-  The guard cannot yet see an id change or a render-identical LaTeX change, so read the diff to classify those.
+  Fixing a cross-reference counts too (Ezra, 2026-11-28: "fixing hyperlinks and/or crossrefs counts as infra";
+  [ai-config#6197](https://github.com/Morrison-Lab/ai-config/issues/6197)).
+  The guard passes a changed Quarto cross-reference (`@def-x`) or label (`{#def-x}`) when it follows a label rename the same PR makes, one to one, so every reference still cites the same div.
+  Repointing a reference between two labels that both stay, swapping two labels, changing a type, adding or dropping one, or changing a citation key is content, since it can change which result a sentence cites.
+  The guard cannot yet tell that a repointed reference was broken before, so read the diff to classify a broken-reference fix ([ai-config#6199](https://github.com/Morrison-Lab/ai-config/issues/6199)).
+  An image or a comment holding a shortcode is not unwrapped, so changing one is content too.
+  So a hyperlink-only or crossref-fix PR whose edits do not rewrap its lines merges through the merge tool with its head SHA pinned and no override.
+  The guard cannot yet see a new id or a render-identical LaTeX change, so read the diff to classify those.
   `hooks/no-mwc-ask-for-infra-pr.py` denies a reply that asks otherwise (ai-config#5097), including a reply that asks the user to type a merge line such as `merge gha 2152 <sha>` for one (ai-config#6021).
   It also denies a decision card or a coordinator relay that asks to merge infra PRs, such as "Merge the six caller PRs?",
   because Ezra answered that card with "infra has permanent mwc in all repos" (2026-11-21, ai-config#6054).

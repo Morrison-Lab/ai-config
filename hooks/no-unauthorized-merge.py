@@ -29,6 +29,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
 from pathlib import Path
 
 # A command word begins only at a *command position*. Segments reaching
@@ -2155,7 +2156,12 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
         return True
     # The merge pins `pinned_sha`, so a diff read after a newer push describes
     # a head the merge will refuse; the diff read here is the one merged.
-    return pure_move_applies(target.lower(), number, set(paths), head_sha)
+    # A crash or a timeout in the hook does not deny, so the pure-move check
+    # fails closed on any error inside it.
+    try:
+        return pure_move_applies(target.lower(), number, set(paths), head_sha)
+    except Exception:
+        return False
 
 
 # --- Pure-move PRs count as infra (ai-config#6189) ------------------------
@@ -2176,7 +2182,9 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
 # (`visible_text`): outside code spans and `$` math, an inline link whose
 # target looks like one (`#id`, a URL, a page path) is unwrapped to its text,
 # one-line HTML comments are dropped and runs of spaces collapse; leading
-# indentation is kept exactly. So a hyperlink change, which is infra on its own
+# indentation is kept exactly. A line that differs from its partner only in
+# crossref ids pairs too, when those ids follow a label rename (_XREF,
+# ai-config#6197). So a hyperlink change, which is infra on its own
 # (Ezra, 2026-11-21: "hyperlink changes count as infra"), passes whether it
 # stands alone or rides on a moved line (ai-config#6063). A file passes as a
 # hyperlink change only line for line: each run of deleted lines is replaced
@@ -2185,8 +2193,11 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
 # block of the head file (read with scripts/lib/fences.py). A rewrap, a joined
 # paragraph, an indentation change or a link-shaped edit in code all deny.
 # Nothing else is normalized: any other edit, a new line, an image change, a
-# binary file, a mode-only change, or a line that opens or closes a multi-line
-# comment denies.
+# binary file or a mode-only change denies. A line that opens or closes a
+# multi-line comment passes only inside a block moved whole: the same lines, in
+# order, deleted by one run and added by another (ai-config#6195). A page
+# split's scaffolding is the one kind of new line that passes; see
+# drop_split_scaffolding.
 # Everything fails closed, on its own budget, which with the path fetch's stays
 # under the 20 s hooks.json timeout (a killed hook does not deny).
 PURE_MOVE_FETCH_BUDGET_S = 8.0
@@ -2286,6 +2297,21 @@ def _split_math(text: str) -> list:
     return out
 
 
+# A Quarto cross-reference (`@def-x`) or the label it points at (`{#def-x}`):
+# fixing one is infra (Ezra, 2026-11-28: "fixing hyperlinks and/or crossrefs
+# counts as infra"; ai-config#6197). A line that differs from its partner only
+# in such ids pairs in place, and the PR passes only when every changed id
+# follows a label rename the same PR makes (`{#old}` to `{#new}`), one to one,
+# with no new id that is also an old one. So a reference keeps pointing at the
+# same div. A repoint between two labels that both stay, or a swap of two
+# labels, would change which result a sentence cites, and denies, as does a
+# change of type (an example to a solution) or an added or dropped id. Only
+# Quarto's crossref types and the course sites' `dat-`, never a citation key.
+_XREF = re.compile(
+    r"(?<![\w@#.])([@#])(fig|tbl|lst|tip|nte|wrn|imp|cau|thm|lem|cor|prp|cnj|def|exm|exr"
+    r"|sol|rem|eq|sec|alg|dat)-[\w:.-]*\w")
+
+
 def _unwrap_links(text: str) -> str:
     return _INLINE_LINK.sub(
         lambda m: m.group(1) if _LINK_TARGET_OK.fullmatch(m.group(2)) else m.group(0),
@@ -2350,7 +2376,37 @@ def change_runs(text: str) -> dict:
     return runs
 
 
-def split_in_place(runs: list) -> tuple[list, list, list] | None:
+def _xref_key(text: str) -> str:
+    """`text` with each crossref or label id read as its sigil and type."""
+    return _XREF.sub(lambda m: f"{m.group(1)}<{m.group(2)}>", text)
+
+
+def _xref_subs(old: str, new: str) -> list:
+    """[((sigil, old id), (sigil, new id)), ...] where `old` and `new`, which
+    read the same under _xref_key, name different ids."""
+    a = [(m.group(1), m.group(0)[1:]) for m in _XREF.finditer(old)]
+    b = [(m.group(1), m.group(0)[1:]) for m in _XREF.finditer(new)]
+    return [(x, y) for x, y in zip(a, b) if x != y]
+
+
+def xref_renames_consistent(subs: list) -> bool:
+    """True when every changed crossref id follows a label rename in the same
+    PR, one to one, and no new id is also an old one (ai-config#6197)."""
+    if not subs:
+        return True
+    renames = {}
+    for (sig_a, old), (sig_b, new) in subs:
+        if sig_a != sig_b:
+            return False
+        if renames.setdefault(old, new) != new:
+            return False
+    if len(set(renames.values())) != len(renames) or set(renames) & set(renames.values()):
+        return False
+    labels = {(old, new) for (sig, old), (_, new) in subs if sig == "#"}
+    return all((old, new) in labels for old, new in renames.items())
+
+
+def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, list, list] | None:
     """Split a file's changed runs into in-place edits and the rest.
 
     A deleted line and an added line of the SAME run that read the same are
@@ -2361,12 +2417,15 @@ def split_in_place(runs: list) -> tuple[list, list, list] | None:
     told apart from prose: a link edit inside one passes. Returns
     (head line numbers, unmatched added texts, unmatched deleted texts), or
     None when an in-place line is indented four spaces or a tab, which can
-    make an indented code block."""
+    make an indented code block. With `xref_subs`, a line left over that
+    differs from a deleted partner only in crossref ids pairs too, and its id
+    changes are appended to `xref_subs` for xref_renames_consistent."""
     numbers, added, deleted = [], [], []
     for minus, plus in runs:
         pending = {}
         for old in minus:
             pending.setdefault(visible_text(old), []).append(old)
+        left = []
         for no, new in plus:
             key = visible_text(new)
             if pending.get(key):
@@ -2374,6 +2433,23 @@ def split_in_place(runs: list) -> tuple[list, list, list] | None:
                 if new.startswith(("    ", "\t")) or old.startswith(("    ", "\t")):
                     return None
                 numbers.append(no)
+            else:
+                left.append((no, new, key))
+        by_xref = {}
+        if xref_subs is not None:
+            for k, olds in pending.items():
+                for old in olds:
+                    if _XREF.search(old):
+                        by_xref.setdefault(_xref_key(k), []).append((k, old))
+        for no, new, key in left:
+            cands = by_xref.get(_xref_key(key)) if _XREF.search(new) else None
+            if cands:
+                k, old = cands.pop()
+                pending[k].remove(old)
+                if new.startswith(("    ", "\t")) or old.startswith(("    ", "\t")):
+                    return None
+                numbers.append(no)
+                xref_subs.extend(_xref_subs(k, key))
             else:
                 added.append(key)
         deleted.extend(k for k, olds in pending.items() for _ in olds)
@@ -2423,12 +2499,998 @@ def code_or_math_lines(text: str) -> set | None:
     return lines
 
 
-def opens_or_closes_comment(line: str) -> bool:
-    """A changed line with a comment delimiter left over after one-line comments
-    are dropped: it may comment content in or out, so it never counts as
-    link-only or moved."""
-    text = strip_comments(line)
-    return "<!--" in text or "-->" in text
+def _comment_blocks(lines: list) -> list | None:
+    """Each multi-line comment in `lines` (one run of a diff), as a tuple of
+    stripped lines from opener to closer, or None when a delimiter is unpaired
+    within the run or blocks nest."""
+    blocks, cur = [], None
+    for line in lines:
+        rest = strip_comments(line)
+        opens, closes = "<!--" in rest, "-->" in rest
+        if cur is None:
+            if closes:
+                return None
+            if opens:
+                cur = [line.strip()]
+            continue
+        if opens:
+            return None
+        cur.append(line.strip())
+        if closes:
+            blocks.append(tuple(cur))
+            cur = None
+    return None if cur is not None else blocks
+
+
+def comment_blocks_moved_whole(runs: dict) -> bool:
+    """True when the multi-line comments the diff's runs add are exactly the
+    ones they delete, each block whole and line for line (ai-config#6195).
+    `runs` is `change_runs` output for the files checked. Text moved out from
+    between UNCHANGED delimiters is `hidden_deletions`'s job."""
+    sides = []
+    for pick in (lambda r: [t.strip() for t in r[0]], lambda r: [t.strip() for _, t in r[1]]):
+        found = Counter()
+        for rs in runs.values():
+            for run in rs:
+                blocks = _comment_blocks(pick(run))
+                if blocks is None:
+                    return False
+                found.update(blocks)
+        sides.append(found)
+    return sides[0] == sides[1]
+
+
+def _deletion_points(text: str) -> dict:
+    """{path: [head line number each run of deleted lines sits before]}, for
+    the files a diff changes without deleting them."""
+    points, cur, new_no, gone, last = {}, None, None, set(), None
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            m = _DIFF_HEADER.fullmatch(line)
+            cur, new_no, last = (m.group(2) if m else None), None, None
+            continue
+        if cur is not None and new_no is None and line.startswith("deleted file mode"):
+            gone.add(cur)
+        if line.startswith("@@"):
+            # A hunk that keeps no new line (`+2,0`) sits AFTER its start line.
+            h = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", line)
+            new_no, last = None, None
+            if h:
+                new_no = int(h.group(1)) + (1 if h.group(2) == "0" else 0)
+            continue
+        if cur is None or new_no is None:
+            continue
+        if line.startswith("-"):
+            if last != new_no:
+                points.setdefault(cur, []).append(new_no)
+                last = new_no
+        elif line.startswith("+") or line.startswith(" ") or line == "":
+            new_no += 1
+    return {p: v for p, v in points.items() if p not in gone}
+
+
+# A fenced div or raw HTML element that can keep its content off a page.
+_HIDING_DIV = re.compile(
+    r"content-hidden|content-visible|\.hidden\b|when-format|unless-format|when-profile"
+    r"|unless-profile|display:\s*none|\bhidden\b", re.IGNORECASE)
+
+
+def _open_after(lines: list, front_matter: bool = True) -> list:
+    """open_after[i]: after the first i lines, the YAML front matter (when
+    `front_matter`), an HTML comment, a code fence, a fenced div that can hide
+    content, or a raw `<div>` is still open."""
+    comment, fence, divs, raw, out = False, None, [], 0, [False]
+    fm = front_matter_len(lines) if front_matter else 0
+    for n, line in enumerate(lines):
+        if n < fm:
+            out.append(n < fm - 1)
+            continue
+        s = line.strip()
+        rest = strip_comments(line)
+        if comment:
+            comment = "-->" not in rest
+        elif fence is not None:
+            if s.startswith(fence) and not s[len(fence):].strip("`~").strip():
+                fence = None
+        elif "<!--" in rest:
+            comment = "-->" not in rest[rest.rfind("<!--"):]
+        else:
+            m = re.match(r"(`{3,}|~{3,})", s)
+            if m:
+                fence = m.group(1)
+            elif re.fullmatch(r":{3,}", s):
+                if divs:
+                    divs.pop()
+            elif re.match(r":{3,}\s*\S", s):
+                divs.append(bool(_HIDING_DIV.search(s)))
+            raw += len(re.findall(r"<div\b", s, re.IGNORECASE))
+            raw -= len(re.findall(r"</div\s*>", s, re.IGNORECASE))
+            raw = max(raw, 0)
+        out.append(comment or fence is not None or any(divs) or raw > 0)
+    return out
+
+
+def hidden_deletions(text: str, head_text) -> bool:
+    """True when a run of deleted lines in a Markdown or Quarto file sat
+    inside an HTML comment, a code fence, a fenced div that can hide content
+    or a raw HTML `<div>`, whose delimiters stay in place, or when a file
+    cannot be read: text that was hidden or code there may read as prose
+    where it was added (ai-config#6195)."""
+    for path, points in _deletion_points(text).items():
+        if is_infra_path(path) or not path.endswith((".qmd", ".md", ".Rmd")):
+            continue
+        head = head_text(path)
+        if head is None:
+            return True
+        # Front matter text that lands as prose is caught by revealed_text;
+        # a split edits its source page's front matter as scaffolding.
+        state = _open_after(head.split("\n"), front_matter=False)
+        if any(state[min(max(n - 1, 0), len(state) - 1)] for n in points):
+            return True
+    return False
+
+
+def _file_hunks(text: str) -> dict:
+    """{new path: (status, [(new start, new count, old lines, new lines)])}
+    for a diff, with status "new", "deleted" or "changed"."""
+    out, cur, hunk = {}, None, None
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            m = _DIFF_HEADER.fullmatch(line)
+            cur, hunk = (m.group(2) if m else None), None
+            if cur is not None:
+                out[cur] = ["changed", []]
+            continue
+        if cur is None:
+            continue
+        if hunk is None and line.startswith("new file mode"):
+            out[cur][0] = "new"
+        elif hunk is None and line.startswith("deleted file mode"):
+            out[cur][0] = "deleted"
+        elif line.startswith("@@"):
+            h = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", line)
+            if not h:
+                hunk = None
+                continue
+            hunk = (int(h.group(1)), 1 if h.group(2) is None else int(h.group(2)), [], [])
+            out[cur][1].append(hunk)
+        elif hunk is not None and line.startswith(("-", "+", " ")) or (hunk is not None and line == ""):
+            body = line[1:] if line else ""
+            if line.startswith("-"):
+                hunk[2].append((body, True))
+            elif line.startswith("+"):
+                hunk[3].append((body, True))
+            else:
+                hunk[2].append((body, False))
+                hunk[3].append((body, False))
+    return {p: (s, h) for p, (s, h) in out.items()}
+
+
+def _sides(status: str, hunks: list, head: list) -> tuple | None:
+    """(base lines, changed base indices, changed head indices) for one file,
+    the base rebuilt from its head and its hunks; None when they disagree."""
+    if status == "deleted":
+        base = [t for h in hunks for t, _ in h[2]]
+        return base, set(range(len(base))), set()
+    if status == "new":
+        new = [t for h in hunks for t, _ in h[3]]
+        body = head[:-1] if head and head[-1] == "" else head
+        return ([], set(), set(range(len(new)))) if body == new else None
+    base, gone, came, pos = [], set(), set(), 0
+    for start, count, old, new in hunks:
+        s = start if count == 0 else start - 1
+        if s < pos or s + count > len(head):
+            return None
+        base.extend(head[pos:s])
+        for i, (t, changed) in enumerate(new):
+            if changed:
+                came.add(s + i)
+            if head[s + i] != t:
+                return None
+        for t, changed in old:
+            if changed:
+                gone.add(len(base))
+            base.append(t)
+        pos = s + count
+    base.extend(head[pos:])
+    return base, gone, came
+
+
+def _text_of(path: str, status: str, head_text) -> list | None:
+    if status == "deleted":
+        return []
+    head = head_text(path)
+    return None if head is None else head.split("\n")
+
+
+def _code_mask(lines: list) -> list:
+    """mask[j]: line j is inside the YAML front matter, an HTML comment or a
+    code fence (its closer included), where a `# comment` or a `:::` is not
+    a heading or a div delimiter. Raw `<pre>`, `<script>`, `<style>` and
+    `<textarea>` blocks count too (round-15 review). Hiding divs are left
+    out: their own delimiters still nest."""
+    fm = front_matter_len(lines)
+    comment, fence, raw, out = False, None, None, []
+    for n, line in enumerate(lines):
+        if n < fm:
+            out.append(True)
+            continue
+        s = line.strip()
+        rest = strip_comments(line)
+        if comment:
+            out.append(True)
+            comment = "-->" not in rest
+        elif fence is not None:
+            out.append(True)
+            if s.startswith(fence) and not s[len(fence):].strip("`~").strip():
+                fence = None
+        elif raw is not None:
+            out.append(True)
+            if re.search(rf"</{raw}\s*>", s, re.IGNORECASE):
+                raw = None
+        else:
+            out.append(False)
+            tag = re.match(r"<(pre|script|style|textarea)\b", s, re.IGNORECASE)
+            if "<!--" in rest:
+                comment = "-->" not in rest[rest.rfind("<!--"):]
+            elif tag:
+                name = tag.group(1).lower()
+                if not re.search(rf"</{name}\s*>", s, re.IGNORECASE):
+                    raw = name
+            else:
+                m = re.match(r"(`{3,}|~{3,})", s)
+                if m:
+                    fence = m.group(1)
+    return out
+
+
+def _label_body(lines: list, i: int, opened: list) -> tuple:
+    """What the label on line `i` cites, as visible lines with crossref ids
+    read by type: a div's lines to its closer, a heading's lines to the next
+    heading of its level or above, or else the labelled line and the next
+    visible one. An unchanged line, such as a div title, can sit between a
+    label and the body it names, so the whole body is compared. `opened` is
+    _code_mask(lines): a `# comment` or `:::` inside a code fence, comment
+    or front matter ends nothing (round-12 review of ai-config#6196)."""
+    s = lines[i].strip()
+    div = re.match(r":{3,}\s*\S", s)
+    if not div and not re.match(r"(#+)\s", s):
+        return _label_block(lines, i)
+    # One rule for both: the span _label_span reads, less a div's closer.
+    # No cap: a truncated body would hide a swap below the cut.
+    _, hi = _label_span(lines, i, opened)
+    if div and hi > i and re.fullmatch(r":{3,}", lines[hi].strip()):
+        hi -= 1
+    out = [_xref_key(visible_text(lines[i]).strip())]
+    for j in range(i + 1, hi + 1):
+        key = visible_text(lines[j]).strip()
+        if key:
+            out.append(_xref_key(key))
+    return tuple(out)
+
+
+def _label_block(lines: list, i: int) -> tuple:
+    """For a label on neither a div opener nor a heading (a `$$ {#eq-x}`
+    closer, a `: Caption {#tbl-x}` line, an image or code-cell line): the
+    blank-line block holding it, which holds an equation's math, and for a
+    caption the block on each side of it too, which holds a table's rows; a
+    caption can lead or follow its table across one blank line. The next
+    visible line after the block is included as well."""
+    def edge(j, step):
+        while 0 <= j + step < len(lines) and lines[j + step].strip():
+            j += step
+        return j
+
+    def skip_blank(j, step):
+        while 0 <= j < len(lines) and not lines[j].strip():
+            j += step
+        return j
+
+    lo, hi = edge(i, -1), edge(i, 1)
+    if re.match(r"(:|Table:)\s", lines[i].strip()):
+        # The caption's table: the one just above it when there is one, else
+        # the one just below.
+        up = skip_blank(lo - 1, -1)
+        down = skip_blank(hi + 1, 1)
+        if up >= 0 and re.match(r"[|+]", lines[up].strip()):
+            lo = edge(up, -1)
+        elif down < len(lines):
+            hi = edge(down, 1)
+    out = [_xref_key(visible_text(lines[i]).strip())]
+    out += [_xref_key(visible_text(lines[j]).strip()) for j in range(lo, hi + 1) if j != i]
+    nxt = skip_blank(hi + 1, 1)
+    if nxt < len(lines):
+        out.append(_xref_key(visible_text(lines[nxt]).strip()))
+    return tuple(k for n, k in enumerate(out) if k or n == 0)
+
+
+def _label_span(lines: list, i: int, opened: list) -> tuple:
+    """The line range (lo, hi), inclusive, that the label on line `i` cites,
+    by the same rules as _label_body: a div to its closer, a heading to the
+    line before the next heading of its level or above, or else the
+    _label_block range through its next visible line.
+
+    A heading's section ends only at a heading at its own div depth: a
+    callout's `## Tip` title, or a heading inside a hiding or raw `<div>`,
+    does not end it (round-13 review of ai-config#6196). Every doubt widens
+    the span rather than shortening it, since a short span leaves lines with
+    no owner and can hide a swap."""
+    s = lines[i].strip()
+    heading = re.match(r"(#+)\s", s)
+    depth = 1 if re.match(r":{3,}\s*\S", s) else 0
+    if depth or heading:
+        nest = 0
+        for j in range(i + 1, len(lines)):
+            t = "" if opened[j] else lines[j].strip()
+            if depth:
+                if re.fullmatch(r":{3,}", t):
+                    depth -= 1
+                    if not depth:
+                        return i, j
+                elif re.match(r":{3,}\s*\S", t):
+                    depth += 1
+                continue
+            if re.fullmatch(r":{3,}", t):
+                nest -= 1
+            elif re.match(r":{3,}\s*\S", t):
+                nest += 1
+            if re.match(r"</?div\b", t, re.IGNORECASE):
+                # Raw HTML block lines only: a `</div>` in prose or inline
+                # code closes nothing (round-14 review).
+                nest += len(re.findall(r"<div\b", t, re.IGNORECASE))
+                nest -= len(re.findall(r"</div\s*>", t, re.IGNORECASE))
+            # A closer with no opener in the section never ends it: a span
+            # may only run long, never stop short and leave lines unowned.
+            nest = max(nest, 0)
+            # An ATX heading has at most three leading spaces; four or more
+            # make an indented code line (round-15 review).
+            m = None if opened[j] else re.match(r" {0,3}(#+)\s", lines[j])
+            if not nest and m and len(m.group(1)) <= len(heading.group(1)):
+                return i, j - 1
+        return i, len(lines) - 1
+
+    def edge(j, step):
+        while 0 <= j + step < len(lines) and lines[j + step].strip():
+            j += step
+        return j
+
+    def skip_blank(j, step):
+        while 0 <= j < len(lines) and not lines[j].strip():
+            j += step
+        return j
+
+    lo, hi = edge(i, -1), edge(i, 1)
+    if re.match(r"(:|Table:)\s", s):
+        up = skip_blank(lo - 1, -1)
+        down = skip_blank(hi + 1, 1)
+        if up >= 0 and re.match(r"[|+]", lines[up].strip()):
+            lo = edge(up, -1)
+        elif down < len(lines):
+            hi = edge(down, 1)
+    nxt = skip_blank(hi + 1, 1)
+    return lo, min(nxt, len(lines) - 1)
+
+
+def _owners(spans: list, i: int) -> set:
+    """The innermost containers holding line `i`: those of the smallest
+    span in `spans` (container, lo, hi) that encloses it, ties all kept."""
+    best, out = None, set()
+    for c, lo, hi in spans:
+        if lo <= i <= hi:
+            size = hi - lo
+            if best is None or size < best:
+                best, out = size, {c}
+            elif size == best:
+                out.add(c)
+    return out
+
+
+def _swapped(events: tuple, present: tuple, moved: tuple) -> bool:
+    """True when two containers that exist on both sides, each a label's body
+    or an included subfile (`_name.qmd`), exchange moved lines: each gains a
+    line the other loses, or three or more rotate them in a cycle. That
+    swaps what kept labels cite, so every
+    reference to them names the other content. A one-way move between them
+    is a reorg and passes (Ezra, 2026-11-29: "pure reorg PRs like 3374 count
+    as infra").
+
+    `events[0]` maps each deleted line's key to the containers it was
+    deleted from, and `events[1]` each added line's key to the containers it
+    was added to. A line counts only for its innermost container, the
+    smallest span enclosing that line's own position. Counting it for every
+    enclosing label let a labelled subsection moved whole between labelled
+    chapters read as its parents trading lines (round-10 review), and
+    deciding ownership by text rather than position let a copy of the
+    statement in a smaller label elsewhere hide a swap (round 11)."""
+    deleted = {k for k in moved[0] if re.search(r"\w", k)}
+    added = {k for k in moved[1] if re.search(r"\w", k)}
+    kept = present[0] & present[1]
+    succ = {}
+    for k, gainers in events[1].items():
+        if k not in deleted:
+            continue
+        for y in events[0].get(k, ()):
+            for x in gainers:
+                if y != x and y in kept and x in kept and k in added:
+                    succ.setdefault(y, set()).add(x)
+    return _has_cycle(succ)
+
+
+def _has_cycle(succ: dict) -> bool:
+    """True when the directed graph `succ` (node -> set of successors) has a
+    cycle of any length. A rotation of moved lines among three or more
+    containers is a cycle with no pair of opposite edges, so checking only
+    pairs let it through (round-9 review of ai-config#6196)."""
+    state = {}
+    for root in succ:
+        if root in state:
+            continue
+        state[root] = 1
+        stack = [(root, iter(succ.get(root, ())))]
+        while stack:
+            node, it = stack[-1]
+            nxt = next(it, None)
+            if nxt is None:
+                state[node] = 2
+                stack.pop()
+            elif state.get(nxt) == 1:
+                return True
+            elif nxt not in state:
+                state[nxt] = 1
+                stack.append((nxt, iter(succ.get(nxt, ()))))
+    return False
+
+
+def revealed_text(*diffs) -> bool:
+    """True when a Markdown or Quarto line that was hidden or code at base (in
+    a comment, a code fence, a hiding div or a raw `<div>`) reads as prose at
+    head, counted over all the files of every (diff text, head_text) pair in
+    `diffs` together, or when a file cannot be read. Moving a delimiter past
+    the text it hid changes no text line, so only the two sides' states show
+    it (ai-config#6195). Also True when a label (`{#id}`) on a changed line is
+    followed by a different line than it was, read by content: a label moved
+    or swapped alone, or renamed (by the in-place pairing of
+    xref_renames_consistent) onto another div, changes which content a
+    reference cites (ai-config#6197)."""
+    seen = {"base_vis": Counter(), "base_hid": Counter(), "head_vis": Counter()}
+    after = ({}, {})
+    # The containers (labels, subfiles) on each side, and for each changed
+    # line the innermost container at its position: lines traded between
+    # labels that stay (two results' statements swapped under fixed labels)
+    # change what those labels cite.
+    events = ({}, {})
+    present = (set(), set())
+    moved = (Counter(), Counter())
+    renames = {}
+    for text, _head in diffs:
+        subs = []
+        for runs in change_runs(text).values():
+            split_in_place(runs, subs)
+        renames.update({old: new for (sig, old), (_, new) in subs if sig == "#"})
+    files = [(path, entry, head_text) for text, head_text in diffs
+             for path, entry in _file_hunks(text).items()]
+    for path, (status, hunks), head_text in files:
+        if is_infra_path(path) or not path.endswith((".qmd", ".md", ".Rmd")):
+            continue
+        head = _text_of(path, status, head_text)
+        if head is None:
+            return True
+        sides = _sides(status, hunks, head)
+        if sides is None:
+            return True
+        base, gone, came = sides
+        for side, (lines, vis, hid, changed) in enumerate(
+                ((base, "base_vis", "base_hid", gone), (head, "head_vis", None, came))):
+            state = _open_after(lines)
+            spans = []
+            mask = _code_mask(lines)
+            for i, line in enumerate(lines):
+                for label in re.findall(r"\{#([\w:.-]+)", line):
+                    if i in changed:
+                        after[side].setdefault(label, set()).add(_label_body(lines, i, mask))
+                    present[side].add(label)
+                    spans.append((label, *_label_span(lines, i, mask)))
+            if Path(path).name.startswith("_"):
+                # An included subfile holds what its parent's label cites.
+                present[side].add(("file", path))
+                spans.append((("file", path), 0, max(len(lines) - 1, 0)))
+            keys = Counter()
+            for i in changed:
+                key = _xref_key(visible_text(lines[i]).strip())
+                keys[key] += 1
+                if re.search(r"\w", key):
+                    events[side].setdefault(key, set()).update(_owners(spans, i))
+            moved[side].update(keys)
+            for i, line in enumerate(lines):
+                key = visible_text(line).strip()
+                # A delimiter with no word (`:::`, a fence) shows nothing itself;
+                # what it reveals is the lines it no longer encloses.
+                if not re.search(r"\w", key):
+                    continue
+                if state[i] or state[i + 1]:
+                    if hid:
+                        seen[hid][key] += 1
+                else:
+                    seen[vis][key] += 1
+    if any(after[0][k] != after[1][k] for k in after[0].keys() & after[1].keys()):
+        return True
+    if any(after[0].get(old) != after[1].get(new) for old, new in renames.items()):
+        return True
+    if _swapped(events, present, moved):
+        return True
+    return any(n > seen["base_vis"][k] and seen["base_hid"][k]
+               for k, n in seen["head_vis"].items())
+
+
+def _yaml_parents(lines: list) -> list:
+    """For each line of a YAML file, the keys of the lines it nests under."""
+    out, stack = [], []
+    for line in lines:
+        body = line.lstrip(" ")
+        if not body.strip() or body.startswith("#"):
+            out.append(tuple(k for _, k in stack))
+            continue
+        indent = len(line) - len(body)
+        item = body.startswith("- ")
+        if item:
+            indent += 2
+            body = body[2:]
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        out.append(tuple(k for _, k in stack))
+        m = re.match(r"([\w.-]+):", body)
+        if m:
+            stack.append((indent, m.group(1)))
+    return out
+
+
+def yaml_moves_keep_parents(text: str, head_text) -> bool:
+    """True when every line a YAML config deletes and adds again sits under
+    the same keys on both sides: a reorder within a list, never a move from
+    `render:` to `resources:` (ai-config#6198). False when a file cannot be
+    read."""
+    for path, (status, hunks) in _file_hunks(text).items():
+        if is_infra_path(path) or not path.endswith((".yml", ".yaml")):
+            continue
+        head = _text_of(path, status, head_text)
+        if head is None:
+            return False
+        sides = _sides(status, hunks, head)
+        if sides is None:
+            return False
+        base, gone, came = sides
+        bp, hp = _yaml_parents(base), _yaml_parents(head)
+        was, now = {}, {}
+        for i in gone:
+            was.setdefault(base[i].strip(), set()).add(bp[i])
+        for i in came:
+            now.setdefault(head[i].strip(), set()).add(hp[i])
+        if any(k in was and now[k] != was[k] for k in now):
+            return False
+    return True
+
+
+# --- A page split's scaffolding counts as part of the move (ai-config#6195) --
+#
+# Ezra, 2026-11-28, of lds#3355 (the SVM page split): "this kind of reorg
+# counts as infra". Splitting a page moves its content and also adds lines
+# that move nothing. When a PR adds a new `.qmd` page and moves lines from an
+# existing page (a source) onto it, these are dropped before the move check,
+# each only in a shape that carries no new words for a reader. Every kind is
+# an allowlist (the second adversarial review of ai-config#6196 broke each
+# denylist the first version had):
+#   - a new page's front matter lines: a plain `title` of at most
+#     TITLE_MAX_WORDS words, each from a moved heading or the old page's
+#     title, a line matching _FM_ALLOWED (format and output
+#     keys, engine, resources), or a line that stands in a source page's front
+#     matter;
+#   - its preamble, before its first heading: `{r}`, `{python}` or `{julia}`
+#     chunks with `#| include: false` whose other lines match _SETUP_LINE
+#     (library, import, literal py_require, file and label options), or whose
+#     every line stands on a source page, and a `Source` callout whose opener
+#     equals a source page's and whose words stand, in order, in that callout;
+#   - a closing references section (`# References`, `::: {#refs}`, `:::`);
+#   - short lines (blank, a fence, a div marker) that stand on a source page;
+#   - `_quarto*.yml` entries naming a new page, and `text:` equal to its title;
+#   - a new `moved-anchors-*.html` stub whose every line matches the redirect
+#     template in _STUB_LINES, jumping only to a new page, loaded by a source
+#     page's `include-in-header: <path>` line naming that file, which is
+#     dropped too, with the `html: default` it opens up to `html:`;
+#   - one pointer block on a source page: at most one heading of at most
+#     TITLE_MAX_WORDS + 4 words, len(new pages) + 2 prose lines and
+#     POINTER_MAX_WORDS words per new page, each from _POINTER_VOCAB or a
+#     moved heading, no shortcode, and prose that links every new page outside
+#     comments and code.
+# Every new page must still hold a moved line; everything else must still be
+# a move, so a rewrite of moved code is an edit.
+POINTER_EXTRA_LINES = 2
+PREAMBLE_MAX_LINES = 80
+_REDIRECT_STUB = re.compile(r"(?:.+/)?moved-anchors-[\w.-]+\.html")
+_QUARTO_CONFIG = re.compile(r"(?:.+/)?_quarto(?:-[\w-]+)?\.ya?ml")
+_NAV_ENTRY = re.compile(r"(?:-\s+)?(?:(href|file|text):\s+)?([\"']?)(.+?)\2")
+# Front matter lines a new page may add, block style only (no flow mapping,
+# no block scalar): output plumbing, never words a reader sees. A title is
+# words, and is bounded by TITLE_MAX_WORDS.
+_FM_ALLOWED = tuple(re.compile(p) for p in (
+    r"---|\.\.\.",
+    r"format:",
+    r"\s+(?:html|revealjs|pdf|docx)(?::|: default)",
+    r"\s+output-file: [\w.-]+",
+    r"\s+shift-heading-level-by: -?\d",
+    r"engine: (?:knitr|jupyter)",
+    r"resources:",
+    r"\s+- [\w./-]+",
+))
+TITLE_MAX_WORDS = 8
+_TITLE = re.compile(r"title: (?:\"([^\"|>{}\[\]]+)\"|'([^'|>{}\[\]]+)'|([^\"'|>{}\[\]#][^|>{}\[\]#]*))")
+# A setup chunk renders nothing: `include: false`, and besides options that
+# name a file or label, only library, import and py_require lines.
+_CHUNK_OPEN = re.compile(r"```+\s*\{(?:r|python|julia)\}\s*")
+_SETUP_LINE = re.compile(
+    r"#\| include: false|#\| (?:file|label): [\w./-]+|library\([\w.]+\)"
+    r"|import [\w.]+(?: as \w+)?|py_require\(\"[\w.=<>-]+\"(?:, ?\"[\w.=<>-]+\")*\)")
+# The one script a redirect stub may hold, line by line: a list of ids per
+# new page, and a jump to the page that holds the id in the address.
+_STUB_LINES = tuple(re.compile(p) for p in (
+    r"<script>", r"</script>", r"//.*", r"\(function \(\) \{", r"\}\)\(\);",
+    r"var id = decodeURIComponent\(location\.hash\.slice\(1\)\);", r"if \(!id\) return;",
+    r"var [A-Za-z_]\w* = \[", r"\];", r"\"[\w:.-]+\",?",
+    r"if \([A-Za-z_]\w*\.indexOf\(id\) !== -1\) \{", r"return;", r"\}",
+    r"location\.replace\(\"([\w./-]+\.html)\" \+ location\.hash\);",
+))
+POINTER_MAX_WORDS = 25
+# The words a pointer or a new page's title may use: the words of the headings
+# the split moves and of the old page's title, and for a pointer these few
+# words that say where the content went. A number or any other word is new
+# content (the third adversarial review of ai-config#6196 had a pointer state
+# "The HW3 Q2 answer is C = 10").
+_POINTER_VOCAB = frozenset((
+    "see also the a an and of on in to for from is are now has have its this "
+    "that these those page pages section sections chapter chapters covers cover "
+    "covered moved move lives live continues continued more details detail "
+    "further here there which where next other part parts topic topics read "
+    "rest material content notes own separate split out").split())
+
+
+def _tokens(text: str) -> list:
+    return [t.lower() for t in re.findall(r"[^\W_]+", text)]
+
+
+def _known(token: str, words: set) -> bool:
+    return (token in words or token.rstrip("s") in words or f"{token}s" in words)
+
+
+def new_files(text: str) -> set:
+    """The paths a diff adds as new files."""
+    out, cur = set(), None
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            m = _DIFF_HEADER.fullmatch(line)
+            cur = m.group(2) if m else None
+        elif cur is not None and line.startswith("new file mode "):
+            out.add(cur)
+    return out
+
+
+def front_matter_len(lines: list) -> int:
+    """How many leading lines a YAML front matter block takes, or 0."""
+    if not lines or lines[0].strip() != "---":
+        return 0
+    for i in range(1, len(lines)):
+        if lines[i].strip() in ("---", "..."):
+            return i + 1
+    return 0
+
+
+def front_matter_title(lines: list) -> str | None:
+    for line in lines[1:max(front_matter_len(lines) - 1, 1)]:
+        if line.startswith("title:"):
+            value = line[len("title:"):].strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            return value or None
+    return None
+
+
+def _fenced(lines: list) -> set | None:
+    fences = _load_fences()
+    if fences is None:
+        return None
+    try:
+        fenced, unclosed, _orphans = fences.find_fence_spans("\n".join(lines))
+    except Exception:  # noqa: BLE001 -- fail closed
+        return None
+    return None if unclosed else set(fenced)
+
+
+def _words(lines: list) -> str:
+    """The reader-visible words of `lines`, joined with single spaces."""
+    return " ".join(" ".join(visible_text(t).split()) for t in lines if visible_text(t).strip())
+
+
+def source_callout(lines: list) -> tuple | None:
+    """(opener line, words of the body) of a page's `Source` callout, or None."""
+    for i, line in enumerate(lines):
+        nxt = next((t for t in lines[i + 1:] if t.strip()), "")
+        if (re.fullmatch(r":{3,}\s*\{\.callout-[\w-]+[^}]*\}\s*", line)
+                and re.fullmatch(r"#{1,6} Source\s*", nxt)):
+            j = i + 1
+            while j < len(lines) and not lines[j].startswith(":::"):
+                j += 1
+            body = [t for t in lines[i + 1:j] if not re.fullmatch(r"#{1,6} Source\s*", t)]
+            return line.strip(), _words(body)
+    return None
+
+
+def _setup_chunk(chunk: list, copies: set) -> bool:
+    """A preamble chunk that renders nothing new: an R, Python or Julia chunk
+    with `#| include: false` whose other lines name a file or label or load a
+    package, or one whose every line already stands on a source page."""
+    if not _CHUNK_OPEN.fullmatch(chunk[0].strip()) or chunk[-1].strip("`").strip():
+        return False
+    body = [t.strip() for t in chunk[1:-1] if t.strip()]
+    if body and all(t in copies for t in body):
+        return True
+    return "#| include: false" in body and all(_SETUP_LINE.fullmatch(t) for t in body)
+
+
+def _title_ok(line: str, known: set) -> bool:
+    m = _TITLE.fullmatch(line.rstrip())
+    if not m:
+        return False
+    value = next(g for g in m.groups() if g is not None)
+    return (len(value.split()) <= TITLE_MAX_WORDS
+            and all(_known(t, known) for t in _tokens(value)))
+
+
+def page_scaffolding(lines: list, fm_allowed: set, callouts: set, copies: set,
+                     known: frozenset = frozenset()) -> list:
+    """The scaffolding lines of a new page (ai-config#6195); see the comment
+    above TITLE_MAX_WORDS. `fm_allowed` holds the stripped front matter lines
+    of the source pages, `callouts` their Source callouts, `copies` the
+    stripped lines that stand or stood on them, and `known` the words a title
+    may use."""
+    fm = front_matter_len(lines)
+    out = []
+    for line in lines[:fm]:
+        if (line.strip() in fm_allowed or _title_ok(line, known)
+                or any(p.fullmatch(line.rstrip()) for p in _FM_ALLOWED)):
+            out.append(line)
+    fenced = _fenced(lines)
+    if fenced is None:
+        return out
+    preamble, i = [], fm
+    while i < len(lines):
+        line = lines[i]
+        if i not in fenced and line.startswith("#"):
+            break
+        if not line.strip():
+            preamble.append(line)
+            i += 1
+            continue
+        if i in fenced:
+            j = i
+            while j + 1 < len(lines) and j + 1 in fenced:
+                j += 1
+            chunk = lines[i:j + 1]
+            # A chunk that is not setup stays in the move check, where it
+            # denies unless it moved.
+            if _setup_chunk(chunk, copies):
+                preamble.extend(chunk)
+            i = j + 1
+            continue
+        nxt = next((t for t in lines[i + 1:] if t.strip()), "")
+        if (re.fullmatch(r":{3,}\s*\{\.callout-[\w-]+[^}]*\}\s*", line)
+                and re.fullmatch(r"#{1,6} Source\s*", nxt)):
+            j = i + 1
+            while j < len(lines) and not lines[j].startswith(":::"):
+                j += 1
+            if j >= len(lines) or not re.fullmatch(r":{3,}\s*", lines[j]):
+                return out + _references_tail(lines)
+            # The opener must be a source page's, and the words must stand, in
+            # order, in that callout: trimming the old credit adds no words.
+            mine = source_callout(lines[i:j + 1])
+            if mine and mine[1] and any(mine[0] == o and mine[1] in w for o, w in callouts):
+                preamble.extend(lines[i:j + 1])
+            i = j + 1
+            continue
+        return out + _references_tail(lines)
+    if sum(1 for t in preamble if t.strip()) <= PREAMBLE_MAX_LINES:
+        out.extend(preamble)
+    return out + _references_tail(lines)
+
+
+def _references_tail(lines: list) -> list:
+    tail = [t for t in lines if t.strip()][-3:]
+    if (len(tail) == 3 and re.fullmatch(r"# References(?: \{[^}]*\})?\s*", tail[0])
+            and re.fullmatch(r":::\s*\{#refs\}\s*", tail[1])
+            and re.fullmatch(r":::\s*", tail[2])):
+        return tail
+    return []
+
+
+def _take(items: list, value) -> bool:
+    """Remove one `value` from `items`; False when there is none."""
+    try:
+        items.remove(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _relative(path: str, frm: str) -> str:
+    # Repo-relative paths from a diff, never a filesystem self-path, so the
+    # parts are compared as text by hand.
+    here = [d for d in frm.split("/")[:-1] if d]
+    there = [d for d in path.split("/") if d]
+    k = 0
+    while k < len(here) and k < len(there) - 1 and here[k] == there[k]:
+        k += 1
+    return "/".join([".."] * (len(here) - k) + there[k:])
+
+
+def _repo_join(frm: str, ref: str) -> str | None:
+    """`ref`, written in repo file `frm`, as a repo-relative path, or None
+    when it climbs above the repo root."""
+    parts = [d for d in frm.split("/")[:-1] if d]
+    for d in ref.split("/"):
+        if d == "..":
+            if not parts:
+                return None
+            parts.pop()
+        elif d and d != ".":
+            parts.append(d)
+    return "/".join(parts)
+
+
+def _prose_view(line: str) -> str:
+    """`line` outside code spans and with HTML comments dropped."""
+    return "".join(seg for prose, seg in _split_code_spans(strip_comments(line)) if prose)
+
+
+def drop_split_scaffolding(text: str, files: dict, head_text) -> dict | None:
+    """`files` (diff_lines output) with a page split's scaffolding removed, or
+    None to deny. `head_text(path)` returns a file's head text, or None.
+    Unchanged when the PR adds no new page."""
+    new = new_files(text)
+    pages = sorted(p for p in new if p.endswith(".qmd"))
+    if not pages:
+        return files
+    runs = change_runs(text)
+    out = {p: (list(a), list(d)) for p, (a, d) in files.items()}
+    page_lines = {p: [t for _, plus in runs.get(p, []) for _, t in plus] for p in pages}
+    on_pages = {visible_text(t) for p in pages for t in page_lines[p]
+                if len(t.strip()) >= 8 and re.search(r"\w", t)}
+    # A source page gives lines to a new page.
+    sources = [p for p in out if p.endswith(".qmd") and p not in new
+               and any(t in on_pages for t in out[p][1])]
+    if not sources:
+        return None
+    source_lines = {}
+    for s in sources:
+        head = head_text(s)
+        if head is None:
+            return None
+        source_lines[s] = head.split("\n")
+    fm_allowed = {t.strip() for s in sources
+                  for t in source_lines[s][:front_matter_len(source_lines[s])]}
+    callouts = {source_callout(source_lines[s]) for s in sources} - {None}
+    copies = {t.strip() for s in sources for t in source_lines[s]}
+    copies |= {t.strip() for s in sources for minus, _ in runs.get(s, []) for t in minus}
+    titles = {front_matter_title(page_lines[p]) for p in pages} - {None}
+    # The words of the headings the split moves and of the old pages' titles.
+    known = {t for s in sources for minus, _ in runs.get(s, []) for line in minus
+             if line.startswith("#") for t in _tokens(visible_text(line))}
+    known |= {t for s in sources for t in _tokens(front_matter_title(source_lines[s]) or "")}
+    known = frozenset(known)
+    for p in pages:
+        if p in out:
+            for line in page_scaffolding(page_lines[p], fm_allowed, callouts, copies, known):
+                _take(out[p][0], visible_text(line))
+    # Short lines that stand on a source page, past those that pay a deletion.
+    on_source = {visible_text(t) for s in sources for t in source_lines[s]
+                 if len(t.strip()) < 8 or not re.search(r"\w", t)}
+    added_total, deleted_total = Counter(), Counter()
+    for a, d in out.values():
+        added_total.update(a)
+        deleted_total.update(d)
+    for p in pages:
+        if p not in out:
+            continue
+        for t in list(out[p][0]):
+            if t in on_source and added_total[t] > deleted_total[t]:
+                out[p][0].remove(t)
+                added_total[t] -= 1
+    # Navigation entries.
+    for path in [q for q in out if _QUARTO_CONFIG.fullmatch(q)]:
+        for t in list(out[path][0]):
+            m = _NAV_ENTRY.fullmatch(t.strip())
+            if not m:
+                continue
+            key, value = m.group(1), m.group(3)
+            if (key == "text" and value in titles) or (key != "text" and value in pages):
+                out[path][0].remove(t)
+    # Redirect stubs, the include-in-header lines that load them, and the
+    # `html: default` each opens up to `html:` to hold that line.
+    loads = {}
+    for s in sources:
+        for line in source_lines[s][:front_matter_len(source_lines[s])]:
+            m = re.fullmatch(r"\s*include-in-header:\s*(\S+)\s*", line)
+            if m:
+                loads.setdefault(os.path.basename(m.group(1)), []).append((s, line))
+    for p in sorted(q for q in new if _REDIRECT_STUB.fullmatch(q) and q in out):
+        body = [t.strip() for _, plus in runs.get(p, []) for _, t in plus if t.strip()]
+        name = os.path.basename(p)
+        loaders = [(s, line) for s, line in loads.get(name, [])
+                   if _repo_join(s, line.split(":", 1)[1].strip()) == p]
+        if not loaders or out[p][1] or len(body) < 2:
+            continue
+        if body[0] != "<script>" or body[-1] != "</script>":
+            continue
+        # Every line is one of the stub template's, and each jump lands on a
+        # new page, written relative to every page that loads the stub.
+        targets = {_relative(q[:-len(".qmd")] + ".html", s) for q in pages for s, _ in loaders}
+        ok = True
+        for t in body:
+            hit = next((m for m in (rx.fullmatch(t) for rx in _STUB_LINES) if m), None)
+            if hit is None or (hit.groups() and hit.group(1) not in targets):
+                ok = False
+                break
+        if not ok:
+            continue
+        del out[p]
+        for s, line in loaders:
+            if not _take(out[s][0], visible_text(line)):
+                continue
+            for minus, plus in runs.get(s, []):
+                for old in minus:
+                    m = re.fullmatch(r"(\s*[\w-]+:)\s*default\s*", old)
+                    if (m and any(t.rstrip() == m.group(1) for _, t in plus)
+                            and visible_text(m.group(1)) in out[s][0]):
+                        _take(out[s][1], visible_text(old))
+                        _take(out[s][0], visible_text(m.group(1)))
+    # One pointer block per source page.
+    for s in sources:
+        fm = front_matter_len(source_lines[s])
+        left = Counter(out[s][0])
+        mine = {no: line for _, plus in runs.get(s, []) for no, line in plus
+                if no > fm and left[visible_text(line)] > 0
+                and added_total[visible_text(line)] > deleted_total[visible_text(line)]}
+        marked = [no for no, line in mine.items() if visible_text(line).strip()]
+        if not marked:
+            continue
+        # One block of the head file: between its first and last added line,
+        # every line is one of them or reads as blank, like a one-line comment
+        # (the diff can split the block into runs around blank context lines).
+        head = source_lines[s]
+        span = range(min(marked), max(marked) + 1)
+        if not all(n in mine or (n - 1 < len(head) and not visible_text(head[n - 1]).strip())
+                   for n in span):
+            continue
+        lines = [mine[n] for n in span if n in mine]
+        headings = [t for t in lines if t.startswith("#")]
+        prose = [t for t in lines if visible_text(t).strip() and not t.startswith("#")]
+        joined = "\n".join(_prose_view(t) for t in prose)
+        # The pointer is the one place new words pass, so they are few, and
+        # each says where the content went or names it.
+        words = len(_words(prose).split())
+        heading_words = len(_words(headings).split())
+        vocab = known | _POINTER_VOCAB
+        if (len(headings) <= 1 and heading_words <= TITLE_MAX_WORDS + 4
+                and all(_known(t, vocab) for t in _tokens(_words(prose + headings)))
+                and len(prose) <= len(pages) + POINTER_EXTRA_LINES
+                and words <= POINTER_MAX_WORDS * len(pages)
+                and not any("{{" in t for t in lines)
+                and all(f"]({_relative(p, s)}" in joined for p in pages)):
+            for line in lines:
+                _take(out[s][0], visible_text(line))
+    # Each new page must still carry moved content: a substantive line, as the
+    # move detector's `is_short` counts one.
+    for p in pages:
+        if p not in out or not any(len(t.strip()) >= 8 and re.search(r"\w", t)
+                                   for t in out[p][0]):
+            return None
+    return {p: v for p, v in out.items() if v[0] or v[1]}
 
 
 def _load_move_detector():
@@ -2552,7 +3614,13 @@ def diff_lines(text: str, detector) -> tuple[dict, dict] | None:
         return None
     parsed = detector.parse_diff(text)
     runs = change_runs(text)
-    files, links = {}, {}
+    checked = {p: r for p, r in runs.items()
+               if not (is_infra_path(p) and is_infra_path(pairs.get(p, p)))}
+    # A line that opens or closes a multi-line comment passes only as part of
+    # a block moved whole (ai-config#6195); then it is paid like any moved line.
+    if not comment_blocks_moved_whole(checked):
+        return None
+    files, links, subs = {}, {}, []
     for new, old in pairs.items():
         if is_infra_path(new) and is_infra_path(old):
             continue
@@ -2563,12 +3631,9 @@ def diff_lines(text: str, detector) -> tuple[dict, dict] | None:
             if new in pure_rename:
                 continue
             return None
-        added, deleted = parsed[new]
-        if any(opens_or_closes_comment(t) for t in added + deleted):
-            return None
         # A hyperlink change is a line swapped in place for one that reads the
         # same with links unwrapped (ai-config#6063); the rest must be moves.
-        split = split_in_place(runs.get(new, []))
+        split = split_in_place(runs.get(new, []), subs)
         if split is None:
             return None
         numbers, added, deleted = split
@@ -2576,20 +3641,51 @@ def diff_lines(text: str, detector) -> tuple[dict, dict] | None:
             links[new] = numbers
         if added or deleted:
             files[new] = (added, deleted)
+    if not xref_renames_consistent(subs):
+        return None
     return files, links
 
 
-def links_outside_code(target: str, links: dict, sha: str, deadline: float) -> bool:
+def links_outside_code(target: str, links: dict, sha: str, deadline: float,
+                       head_text=None) -> bool:
     """True when every hyperlink-change line sits outside fenced code and `$$`
-    display math in the head file at `sha`."""
+    display math in the head file at `sha` (read through `head_text` when
+    given)."""
     for path, numbers in links.items():
-        text = fetch_file_text(target, path, sha, deadline)
+        text = (head_text(path) if head_text is not None
+                else fetch_file_text(target, path, sha, deadline))
         if text is None:
             return False
         blocked = code_or_math_lines(text)
         if blocked is None or any(n - 1 in blocked for n in numbers):
             return False
     return True
+
+
+# `str.splitlines` breaks a line at each of these as well as at "\n", so a
+# diff holding one is read as lines git never saw, and text after it escapes
+# the line checks. A pure move holds none of them.
+_OTHER_BREAK = re.compile("[\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]")
+
+
+PREFETCH_WORKERS = 8
+
+
+def _prefetch_heads(target: str, sha: str, deadline: float, text: str, links: dict) -> dict:
+    """{path: head text or None} for every non-infra Markdown or Quarto file
+    the diff adds or changes, plus each hyperlink-change file, read
+    concurrently. A path left out is read on demand by the caller."""
+    want = set(links)
+    for path, (status, _hunks) in _file_hunks(text).items():
+        if (status != "deleted" and not is_infra_path(path)
+                and path.endswith((".qmd", ".md", ".Rmd"))):
+            want.add(path)
+    if not want:
+        return {}
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=min(PREFETCH_WORKERS, len(want))) as pool:
+        texts = pool.map(lambda p: fetch_file_text(target, p, sha, deadline), sorted(want))
+        return dict(zip(sorted(want), texts))
 
 
 def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") -> bool:
@@ -2601,14 +3697,12 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
         return False
     deadline = time.monotonic() + PURE_MOVE_FETCH_BUDGET_S
     own_text = fetch_pr_text(target, number, "diff", deadline)
-    if not own_text:
+    if not own_text or _OTHER_BREAK.search(own_text):
         return False
     res = diff_lines(own_text, detector)
     if res is None:
         return False
     own, own_links = res
-    if own_links and not links_outside_code(target, own_links, head_sha, deadline):
-        return False
     # The diff must cover every path the file list named (renames' old paths too).
     seen = set()
     for line in own_text.splitlines():
@@ -2617,6 +3711,28 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
             seen |= {m.group(1), m.group(2)}
     if not paths <= seen:
         return False
+    # Read the head files the checks below need in parallel: a link-fix PR
+    # touches dozens of pages, and read one by one they outran the budget.
+    heads = _prefetch_heads(target, head_sha, deadline, own_text, own_links)
+
+    def own_head(path):
+        if path not in heads:
+            heads[path] = fetch_file_text(target, path, head_sha, deadline)
+        return heads[path]
+
+    if own_links and not links_outside_code(target, own_links, head_sha, deadline, own_head):
+        return False
+
+    # Text moved out from between comment delimiters that stay in place was
+    # hidden, and may be visible where it lands (ai-config#6195).
+    if hidden_deletions(own_text, own_head):
+        return False
+    # A delimiter moved past the text it hid reveals that text with no text
+    # line changed, and a config line moved to another list changes what it
+    # does (ai-config#6195, ai-config#6198).
+    if (revealed_text((own_text, own_head))
+            or not yaml_moves_keep_parents(own_text, own_head)):
+        return False
     # An empty `own` is a pass: every non-infra file was a hyperlink change or
     # a 100% rename (a PR with no non-infra path passed the path test already).
 
@@ -2624,6 +3740,11 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
         return all(n == 0 for n in detector.unmoved_counts(files).values())
 
     if all_moved(dict(own)):
+        return True
+    # A page split within this repo: its scaffolding counts as part of the
+    # move (ai-config#6195). A cross-repo pair below is pooled without it.
+    split = drop_split_scaffolding(own_text, own, own_head)
+    if split is not None and all_moved(split):
         return True
     body = fetch_pr_text(target, number, "body", deadline)
     refs = companions(body or "", target, number)
@@ -2634,10 +3755,26 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
     if (target, number) not in companions(other_body or "", other_repo, other_number):
         return False
     other_text = fetch_pr_text(other_repo, other_number, "diff", deadline)
+    if other_text and _OTHER_BREAK.search(other_text):
+        return False
     res = diff_lines(other_text, detector) if other_text else None
     # The companion's head is not pinned, so its hyperlink-only files cannot
     # be read at a known commit: they deny.
     if res is None or res[1]:
+        return False
+    # Its head is read through GitHub's `refs/pull/N/head` ref.
+    other_ref = f"refs/pull/{other_number}/head"
+    other_heads = {}
+
+    def other_head(path):
+        if path not in other_heads:
+            other_heads[path] = fetch_file_text(other_repo, path, other_ref, deadline)
+        return other_heads[path]
+
+    # Text hidden on one side may be moved to the other, so the two pool.
+    if (hidden_deletions(other_text, other_head)
+            or revealed_text((own_text, own_head), (other_text, other_head))
+            or not yaml_moves_keep_parents(other_text, other_head)):
         return False
     other = res[0]
     pooled = {("a", p): v for p, v in own.items()}

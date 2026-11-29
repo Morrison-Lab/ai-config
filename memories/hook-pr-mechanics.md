@@ -151,5 +151,7 @@ On that PR, two more hooks refused a first try:
   A file or branch name holding "sweep" counts as the word.
   `create_pull_request` with the hook's name in the title drew a `warn-sweep-pr-without-ask` warning too.
 - `prefer-dedicated-tools-over-bash` refused `grep -rn ... | grep -v ...` even after a test run in the same command.
-- **Do:** describe such work in a brief by what it does ("the 10-PR cap"), and run Grep through the tool, separate from test runs.
+- **Do:** describe such work in a brief by what it does ("the 10-PR cap").
 - **Don't:** name a branch or hook containing "sweep" inside a brief, a check-in or a coordinator message.
+- **Do:** search files with the Grep tool, in its own call, after a test run.
+- **Don't:** pipe `grep` through Bash, even chained after a test command.

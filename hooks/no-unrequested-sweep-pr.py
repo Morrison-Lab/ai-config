@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """PreToolUse warning: an 11th PR on one ask with no sweep ask (ai-config#4829, #5773).
 
-WARNS (never denies) on a PR create once LIMIT (default 10) PRs succeeded since the user's latest
-message, unless a clause the user wrote asks to sweep (not a question, no
+WARNS (never denies) on a PR create once LIMIT (default 10) PRs succeeded
+since the user's latest message, unless a clause the user wrote asks to sweep (not a question, no
 negation before the word) or they typed gia, gii, gip or gmd; the grant lasts until
 the next user message. Only the user's
 words count (user_bodies() in remind-plain-english-merge-word.py: a principal
 wake message, a relay's cited user entries, never a `<note>`); a relay citing an
 old message again does not reset the count. A verified decision-card tap whose
 option, question or consequence mentions PRs or a sweep is the user's word too
-(scripts/lib/card_answer.py, ai-config#5839). No agent-side bypass. Not seen:
+(scripts/lib/card_answer.py, ai-config#5839). Not seen:
 creates in subagent transcripts; a slow sweep across many user messages. Fails
 open on a missing transcript or helper.
 

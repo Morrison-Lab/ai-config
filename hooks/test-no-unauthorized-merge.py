@@ -1479,7 +1479,9 @@ def _move_case(desc, want, files, texts, repo="lds", number=15, sha=TEST_HEAD_SH
 
     def fake_file(target, path, at, deadline):
         calls.append((target, path, at[:7]))
-        return texts.get((target, path, at))
+        # A head file a case does not name reads as plain prose with no
+        # comment open; a case names one as None to make it unreadable.
+        return texts.get((target, path, at), "prose\n" * 40)
 
     _guard.fetch_pr_changed_paths = fake_fetch
     _guard.fetch_pr_text = fake_text
@@ -1568,7 +1570,9 @@ _POINTER = ["# More", "", "<!-- no-figure: a pointer -->",
 _NEW_PAGE = (
     ["---", 'title: "Kernels"', "format:", "  revealjs:",
      "    output-file: svms-kernels-slides.html", "---", "",
-     "```{r}", "library(reticulate)", "```", "",
+     "```{r}", '#| code-summary: "Code: load reticulate"', "# Python chunks need numpy.",
+     "library(reticulate) # nolint: undesirable_function_linter.",
+     'py_packages <- c("numpy")', "py_require(py_packages)", "```", "",
      "::: {.callout-note appearance='simple' collapse=true}", "# Source", "",
      "Adapted from the lecture notes.", ":::", ""]
     + _SPLIT_MOVED
@@ -1576,6 +1580,9 @@ _NEW_PAGE = (
 _SRC_HEAD = ["---", 'title: "SVMs"', "format:", "  html:",
              f"    include-in-header: ../{_STUB}", "---", "",
              "# Hard margins", "", "The hard margin is kept here.", ""]
+# The old page's Source callout, which the new page's must match word for word.
+_SRC_CALLOUT = ["", "::: {.callout-note appearance='simple' collapse=true}", "## Source", "",
+                "Adapted from the", "lecture notes.", ":::", ""]
 _STUB_LINES = ["<script>", '(function () { var ids = ["sec-kernels"]; })();', "</script>"]
 
 
@@ -1602,7 +1609,9 @@ def _split_case(desc, want, page=None, pointer=None, nav=None, stub=None,
     texts = {(_L, 15, "diff"): diff}
     if head:
         texts[(_L, _SRC, TEST_HEAD_SHA)] = "\n".join(
-            _SRC_HEAD[:4] + src_fm + _SRC_HEAD[5:] + pointer + [""])
+            _SRC_HEAD[:4] + src_fm + _SRC_HEAD[5:] + pointer + _SRC_CALLOUT)
+    else:
+        texts[(_L, _SRC, TEST_HEAD_SHA)] = None
     _move_case(desc, want, [_SRC, _NEWP, _STUB, _YML], texts)
 
 
@@ -1611,6 +1620,8 @@ _split_case("a split whose navbar entry carries the new page's title is infra", 
             nav=[f"    - {_NEWP}", '          - text: "Kernels"', f"            href: {_NEWP}"])
 _split_case("a split whose new page adds a sentence is not infra", "BLOCK",
             page=_NEW_PAGE[:-5] + ["A sentence the old page never had."] + _NEW_PAGE[-5:])
+_split_case("a split whose new page copies a sentence that stays on the old page is not infra",
+            "BLOCK", page=_NEW_PAGE[:-5] + ["The hard margin is kept here."] + _NEW_PAGE[-5:])
 _split_case("a split whose preamble holds prose outside a Source callout is not infra", "BLOCK",
             page=_NEW_PAGE[:7] + ["This page covers kernels in depth.", ""] + _NEW_PAGE[7:])
 _split_case("a split whose new page uncomments a moved draft is not infra", "BLOCK",
@@ -1628,8 +1639,55 @@ _split_case("a redirect stub no source page loads is not infra", "BLOCK",
 _split_case("a redirect stub with markup outside its script is not infra", "BLOCK",
             stub=["<p>Moved.</p>"] + _STUB_LINES)
 _split_case("a new page holding only scaffolding is not a split", "BLOCK",
-            page=_NEW_PAGE[:17] + _NEW_PAGE[-5:])
+            page=_NEW_PAGE[:21] + _NEW_PAGE[-5:])
 _split_case("a split whose source page cannot be read denies", "BLOCK", head=False)
+# New words or output smuggled inside an allowed shape (the adversarial review
+# of ai-config#6196).
+_NP_FM, _NP_REST = _NEW_PAGE[:6], _NEW_PAGE[6:]
+_split_case("a setup chunk that prints is not scaffolding", "BLOCK",
+            page=_NP_FM + ["", "```{r}", "cat('The answer to Q2 is 10')", "```"] + _NP_REST)
+_split_case("a bare expression in a setup chunk is not scaffolding", "BLOCK",
+            page=_NP_FM + ["", "```{r}", "summary(cars)$coef", "plot(cars)", "```"] + _NP_REST)
+_split_case("a raw HTML block in the preamble is not scaffolding", "BLOCK",
+            page=_NP_FM + ["", "```{=html}", "<p>The answer is C = 10.</p>", "```"] + _NP_REST)
+_split_case("a Source callout with new words is not scaffolding", "BLOCK",
+            page=[t.replace("Adapted from the lecture notes.",
+                            "Adapted from the lecture notes. The answer is C = 10.")
+                  for t in _NEW_PAGE])
+_split_case("an abstract in the new page's front matter is not scaffolding", "BLOCK",
+            page=_NEW_PAGE[:2] + ['abstract: "The HW3 answer is C = 10."'] + _NEW_PAGE[2:])
+_split_case("an include key in the new page's front matter is not scaffolding", "BLOCK",
+            page=_NEW_PAGE[:4] + ["    include-before-body: notes.html"] + _NEW_PAGE[4:])
+_split_case("a pointer whose only link sits in a comment is not infra", "BLOCK",
+            pointer=_POINTER[:3] + ["The answer is C = 10. <!-- ](svms-kernels.qmd) -->"])
+_split_case("a pointer whose only link sits in a code span is not infra", "BLOCK",
+            pointer=_POINTER[:3] + ["The answer is C = 10. `[x](svms-kernels.qmd)`"])
+_split_case("a pointer with extra prose lines is not infra", "BLOCK",
+            pointer=_POINTER + [f"New fact {i}: the dual has a closed form." for i in range(3)])
+_split_case("a redirect stub that writes to the page is not infra", "BLOCK",
+            stub=["<script>", "document.querySelector('main').insertAdjacentHTML('beforeend', 'x');",
+                  "</script>"])
+_split_case("a redirect stub that closes its script in capitals is not infra", "BLOCK",
+            stub=["<script>", "</SCRIPT><p>Visible new text.</p><SCRIPT>", "</script>"])
+_split_case("an include-in-header that also injects text is not infra", "BLOCK",
+            src_fm=[f'    include-in-header: {{text: "<style>main{{display:none}}</style>", file: ../{_STUB}}}'])
+_split_case("a bare key added to the old page's front matter is not infra", "BLOCK",
+            src_fm=[f"    include-in-header: ../{_STUB}", "    toc:"])
+# Text moved out from between comment delimiters that stay put was hidden.
+_HIDDEN_DEL = (
+    "diff --git a/chapters/a.qmd b/chapters/a.qmd\n"
+    "index 1111111..2222222 100644\n"
+    "--- a/chapters/a.qmd\n"
+    "+++ b/chapters/a.qmd\n"
+    "@@ -3,1 +2,0 @@\n"
+    "-Solution to HW3 Q2: C = 10, by cross-validation.\n"
+)
+_move_case("a line moved out of a comment whose delimiters stay is not a pure move", "BLOCK", _AB,
+           {(_L, 15, "diff"): _HIDDEN_DEL + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
+            (_L, "chapters/a.qmd", TEST_HEAD_SHA): "x\n<!--\n-->\ny\n"})
+_move_case("the same move from outside any comment is a pure move", "allow", _AB,
+           {(_L, 15, "diff"): _HIDDEN_DEL + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
+            (_L, "chapters/a.qmd", TEST_HEAD_SHA): "x\n<!-- a -->\n\ny\n"})
 
 
 # Hyperlink-only changes in content files are infra (Ezra, 2026-11-21:
@@ -1656,9 +1714,7 @@ _CODE = "---\ntitle: x\n---\n```{r}\nx\n```\nprose\n$$\nmath\n$$\nprose\n"
 
 def _link_case(desc, want, old, new, file_text=_PROSE, start=4):
     diff = _edit(_Q, old, new).replace("@@ -4,", f"@@ -{start},").replace(" +4,", f" +{start},")
-    texts = {(_L, 15, "diff"): diff}
-    if file_text is not None:
-        texts[_PROSE_FILE] = file_text
+    texts = {(_L, 15, "diff"): diff, _PROSE_FILE: file_text}
     _move_case(desc, want, [_Q], texts)
 
 

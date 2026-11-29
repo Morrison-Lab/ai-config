@@ -105,15 +105,21 @@ The guard pools the two diffs, and passes either PR only when every changed line
 A one-way mention does not pool.
 A page split's scaffolding counts as part of the move (Ezra, 2026-11-28, of the SVM page split lds#3355: "this kind of reorg counts as infra";
 ai-config#6195).
-When a PR adds a new page and moves lines out of an existing one, the guard drops these before the move check, each only in its own shape:
+When a PR adds a new page and moves lines out of an existing one onto it, the guard drops these before the move check.
+Each passes only in a shape that gives a reader no new words:
 
-- the new page's YAML front matter, its preamble (the lines before its first heading, when each is blank, in a setup code chunk or in a `Source` callout, 80 lines at most) and a closing `# References` section;
-- a line on the new page that also stands on the old page at head, past the copies that pay for deleted lines;
+- the new page's front matter lines for `title`, `format` and its output keys, `engine` and `resources`, plus any line the old page's front matter already holds;
+  an `abstract`, a `subtitle` or an `include-*` key is content;
+- in the new page's preamble (before its first heading, 80 lines at most): R, Python or Julia setup chunks whose lines are only options, comments, `library` or import lines, assignments and quiet calls (none of `cat`, `print`, `plot` and the like), and a `Source` callout whose words already stand, in order, in the old page's `Source` callout;
+- a closing `# References` section;
+- a short line (blank, a fence, a div marker) that stands on the old page at head, past the copies that pay for deleted lines;
+  a copied line with words is content;
 - render-list, navbar and sidebar entries in `_quarto*.yml` that name the new page, and `text:` lines equal to its title;
-- a new `moved-anchors-*.html` redirect stub that is one `<script>` block and that the old page's front matter loads, with that `include-in-header` line;
-- one pointer section on the old page: a block of at most 12 added lines that between them link to every new page.
+- a new `moved-anchors-*.html` redirect stub that is one `<script>` block of ids, comments and code that writes nothing to the page, loaded by an `include-in-header: <path>` line in the old page's front matter, which passes too, with the `html: default` it opens up to `html:`;
+- one pointer block on the old page: at most one heading and two more prose lines than there are new pages, whose prose (outside comments and code) links every new page.
 
 A multi-line comment counts as moved only when the whole block, opener to closer, moves line for line.
+Text moved out from between comment delimiters that stay in place was hidden, so that move is content.
 Everything else must still be a move: a rewrite of moved code (a lint fix, a changed chunk option) is an edit, so put it in a stacked PR of its own.
 A PR qualifies only when every changed line is one of these or other infrastructure;
 a changed word of prose, code or a caption, or any change to the math a reader sees, makes it content.

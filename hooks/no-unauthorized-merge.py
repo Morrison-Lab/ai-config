@@ -2450,55 +2450,127 @@ def _comment_blocks(lines: list) -> list | None:
     return None if cur is not None else blocks
 
 
-def _holds_block(seq: list, block: tuple) -> bool:
-    n = len(block)
-    return any(tuple(seq[i:i + n]) == block for i in range(len(seq) - n + 1))
-
-
 def comment_blocks_moved_whole(runs: dict) -> bool:
-    """True when every multi-line comment a run adds is deleted, line for line
-    and in order, by some run of the same diff, and every one a run deletes is
-    added the same way: the block moved whole (ai-config#6195), so nothing was
-    commented in or out. `runs` is `change_runs` output for the files checked."""
-    deleted = [[t.strip() for t in minus] for rs in runs.values() for minus, _ in rs]
-    added = [[t.strip() for _, t in plus] for rs in runs.values() for _, plus in rs]
-    for sources, targets in ((added, deleted), (deleted, added)):
-        for seq in sources:
-            blocks = _comment_blocks(seq)
-            if blocks is None:
-                return False
-            if not all(any(_holds_block(t, b) for t in targets) for b in blocks):
-                return False
-    return True
+    """True when the multi-line comments the diff's runs add are exactly the
+    ones they delete, each block whole and line for line (ai-config#6195).
+    `runs` is `change_runs` output for the files checked. Text moved out from
+    between UNCHANGED delimiters is `hidden_deletions`'s job."""
+    sides = []
+    for pick in (lambda r: [t.strip() for t in r[0]], lambda r: [t.strip() for _, t in r[1]]):
+        found = Counter()
+        for rs in runs.values():
+            for run in rs:
+                blocks = _comment_blocks(pick(run))
+                if blocks is None:
+                    return False
+                found.update(blocks)
+        sides.append(found)
+    return sides[0] == sides[1]
+
+
+def _deletion_points(text: str) -> dict:
+    """{path: [head line number each run of deleted lines sits before]}, for
+    the files a diff changes without deleting them."""
+    points, cur, new_no, gone, last = {}, None, None, set(), None
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            m = _DIFF_HEADER.fullmatch(line)
+            cur, new_no, last = (m.group(2) if m else None), None, None
+            continue
+        if cur is not None and new_no is None and line.startswith("deleted file mode"):
+            gone.add(cur)
+        if line.startswith("@@"):
+            # A hunk that keeps no new line (`+2,0`) sits AFTER its start line.
+            h = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", line)
+            new_no, last = None, None
+            if h:
+                new_no = int(h.group(1)) + (1 if h.group(2) == "0" else 0)
+            continue
+        if cur is None or new_no is None:
+            continue
+        if line.startswith("-"):
+            if last != new_no:
+                points.setdefault(cur, []).append(new_no)
+                last = new_no
+        elif line.startswith("+") or line.startswith(" ") or line == "":
+            new_no += 1
+    return {p: v for p, v in points.items() if p not in gone}
+
+
+def _open_after(lines: list) -> list:
+    """open_after[i]: an HTML comment is still open after the first i lines."""
+    state, out = False, [False]
+    for line in lines:
+        rest = strip_comments(line)
+        if state:
+            state = "-->" not in rest
+        elif "<!--" in rest:
+            state = "-->" not in rest[rest.rfind("<!--"):]
+        out.append(state)
+    return out
+
+
+def hidden_deletions(text: str, head_text) -> bool:
+    """True when a run of deleted lines in a Markdown or Quarto file sat inside
+    an HTML comment whose delimiters stay in place, or when a file cannot be
+    read: text that was hidden there may be visible where it was added."""
+    for path, points in _deletion_points(text).items():
+        if is_infra_path(path) or not path.endswith((".qmd", ".md", ".Rmd")):
+            continue
+        head = head_text(path)
+        if head is None:
+            return True
+        state = _open_after(head.split("\n"))
+        if any(state[min(max(n - 1, 0), len(state) - 1)] for n in points):
+            return True
+    return False
 
 
 # --- A page split's scaffolding counts as part of the move (ai-config#6195) --
 #
 # Ezra, 2026-11-28, of lds#3355 (the SVM page split): "this kind of reorg
 # counts as infra". Splitting a page moves its content and also adds lines
-# that move nothing. When a PR adds a new `.qmd` page and takes lines out of an
-# existing one (the source), these kinds are dropped before the move check,
-# each only in its own shape:
-#   - a new page's YAML front matter;
-#   - a line on a new page that also stands on a source page at head, beyond
-#     the copies that pay for deleted lines (setup chunks, a Source callout);
-#   - in a `_quarto*.yml` file, an added entry naming a new page
-#     (`- chapters/x.qmd`, `href:` or `file:`) or a `text:` equal to a new
-#     page's title;
-#   - a new `moved-anchors-*.html` redirect stub that is one `<script>` block,
-#     loaded by a source page's front matter, and in that front matter an
-#     added bare key (`html:`) or the `include-in-header` line naming it;
-#   - one pointer section on a source page: a single run of at most
-#     POINTER_MAX_LINES non-blank added lines that between them link to every
-#     new page.
-# Every new page must still hold at least one moved line, and everything else
-# must still be paid for as a move: a rewrite of moved code is an edit.
-POINTER_MAX_LINES = 12
+# that move nothing. When a PR adds a new `.qmd` page and moves lines from an
+# existing page (a source) onto it, these are dropped before the move check,
+# each only in a shape that carries no new words for a reader:
+#   - a new page's front matter lines: `title`, the keys in _FM_KEYS, a
+#     `- path` resource item, and any line that stands in a source page's
+#     front matter;
+#   - its preamble, before its first heading: setup chunks (`{r}`, `{python}`
+#     or `{julia}`) whose lines are options, comments or quiet statements
+#     (_SETUP_LINE, with no _NOISY call), and a `Source` callout whose words
+#     are a source page's Source callout's words;
+#   - a closing references section (`# References`, `::: {#refs}`, `:::`);
+#   - short lines (blank, a fence, a div marker) that stand on a source page;
+#   - `_quarto*.yml` entries naming a new page, and `text:` equal to its title;
+#   - a new `moved-anchors-*.html` stub: one `<script>` block of id strings,
+#     comments and code that writes nothing to the page, loaded by a source
+#     page's `include-in-header: <path>` line, which is dropped too, with the
+#     `html: default` it opens up to `html:`;
+#   - one pointer block on a source page: at most one heading and
+#     len(new pages) + 2 prose lines, whose prose links every new page.
+# Every new page must still hold a moved line; everything else must still be
+# a move, so a rewrite of moved code is an edit.
+POINTER_EXTRA_LINES = 2
 PREAMBLE_MAX_LINES = 80
 _REDIRECT_STUB = re.compile(r"(?:.+/)?moved-anchors-[\w.-]+\.html")
 _QUARTO_CONFIG = re.compile(r"(?:.+/)?_quarto(?:-[\w-]+)?\.ya?ml")
 _NAV_ENTRY = re.compile(r"(?:-\s+)?(?:(href|file|text):\s+)?([\"']?)(.+?)\2")
-_BARE_KEY = re.compile(r"\s*[\w-]+:\s*")
+_FM_KEYS = frozenset({"format", "engine", "resources", "html", "revealjs", "pdf",
+                      "docx", "output-file", "shift-heading-level-by"})
+_FM_LINE = re.compile(r"(\s*)([\w-]+):(.*)")
+_FM_ITEM = re.compile(r"\s+-\s+[\w./-]+\s*")
+_CHUNK_OPEN = re.compile(r"```+\s*\{(?:r|python|julia)\b[^}=]*\}\s*")
+_SETUP_LINE = re.compile(
+    r"\s*(?:#.*|library\([\w.]+\)\s*(?:#.*)?|import [\w., ]+|from [\w.]+ import [\w., ]+"
+    r"|using [\w., ]+|[\w.]+\s*(?:<-|=)\s*.+|[\w.:]+\(.*\)\s*(?:#.*)?|[})\]]+\s*(?:#.*)?)?")
+_NOISY = re.compile(
+    r"\b(?:cat|print|message|warning|writeLines|plot|display|show|knit_print|asis_output"
+    r"|HTML|htmltools|IRdisplay|println|printf|show|sink)\s*[(@]|@printf|#\|\s*(?:output|results)\s*:")
+_STUB_LINE = re.compile(r"\s*(?://.*|\"[\w:.-]+\",?|'[\w:.-]+',?)?\s*")
+_STUB_WRITES = re.compile(
+    r"innerHTML|outerHTML|insertAdjacent|document\.write|createElement|textContent"
+    r"|innerText|appendChild|append\(|prepend|\.style|setAttribute|<", re.IGNORECASE)
 
 
 def new_files(text: str) -> set:
@@ -2525,9 +2597,11 @@ def front_matter_len(lines: list) -> int:
 
 def front_matter_title(lines: list) -> str | None:
     for line in lines[1:max(front_matter_len(lines) - 1, 1)]:
-        m = re.fullmatch(r"title:\s*([\"']?)(.+?)\1\s*", line)
-        if m:
-            return m.group(2)
+        if line.startswith("title:"):
+            value = line[len("title:"):].strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            return value or None
     return None
 
 
@@ -2542,52 +2616,100 @@ def _fenced(lines: list) -> set | None:
     return None if unclosed else set(fenced)
 
 
-def page_scaffolding(lines: list) -> list:
-    """The scaffolding lines of a new page (ai-config#6195): its front matter;
-    its preamble, the lines before its first heading, when each is blank, in a
-    fenced code chunk (setup) or in a `Source` callout (the attribution), and
-    there are at most PREAMBLE_MAX_LINES of them; and a closing references
-    section (`# References ...`, `::: {#refs}`, `:::`)."""
-    fm = front_matter_len(lines)
-    fenced = _fenced(lines)
-    if fenced is None:
-        return lines[:fm]
-    out = list(lines[:fm])
-    preamble, i, ok = [], fm, True
-    while i < len(lines):
-        line = lines[i]
-        if i not in fenced and line.startswith("#"):
-            break
-        if i in fenced or not line.strip():
-            preamble.append(line)
-            i += 1
-            continue
-        # A callout whose first non-blank line is a `Source` heading, up to its close.
+def _words(lines: list) -> str:
+    """The reader-visible words of `lines`, joined with single spaces."""
+    return " ".join(" ".join(visible_text(t).split()) for t in lines if visible_text(t).strip())
+
+
+def source_callout(lines: list) -> str | None:
+    """The words of a page's `Source` callout body, or None."""
+    for i, line in enumerate(lines):
         nxt = next((t for t in lines[i + 1:] if t.strip()), "")
         if (re.fullmatch(r":{3,}\s*\{\.callout-[\w-]+[^}]*\}\s*", line)
                 and re.fullmatch(r"#{1,6} Source\s*", nxt)):
             j = i + 1
-            while j < len(lines) and not re.fullmatch(r":{3,}\s*", lines[j]):
-                if lines[j].startswith(":::"):
-                    ok = False
-                    break
+            while j < len(lines) and not lines[j].startswith(":::"):
                 j += 1
-            if not ok or j >= len(lines):
-                ok = False
-                break
-            preamble.extend(lines[i:j + 1])
+            body = [t for t in lines[i + 1:j] if not re.fullmatch(r"#{1,6} Source\s*", t)]
+            return _words(body)
+    return None
+
+
+def _setup_chunk(chunk: list) -> bool:
+    """A preamble code chunk that only sets the page up: an R, Python or Julia
+    chunk whose lines are options, comments or quiet statements."""
+    if not _CHUNK_OPEN.fullmatch(chunk[0].strip()) or chunk[-1].strip("`").strip():
+        return False
+    body = chunk[1:-1]
+    if any(_NOISY.search(t) for t in body):
+        return False
+    return all(t.startswith((" ", "\t")) or _SETUP_LINE.fullmatch(t) for t in body)
+
+
+def page_scaffolding(lines: list, fm_allowed: set, callouts: set) -> list:
+    """The scaffolding lines of a new page (ai-config#6195); see the comment
+    above POINTER_EXTRA_LINES. `fm_allowed` holds the stripped front matter
+    lines of the source pages and `callouts` their Source callouts' words."""
+    fm = front_matter_len(lines)
+    out = []
+    for line in lines[:fm]:
+        m = _FM_LINE.fullmatch(line)
+        if (line.strip() in ("---", "...") or line.strip() in fm_allowed
+                or _FM_ITEM.fullmatch(line)
+                or (m and not m.group(1) and m.group(2) == "title")
+                or (m and m.group(2) in _FM_KEYS and "include" not in m.group(3))):
+            out.append(line)
+    fenced = _fenced(lines)
+    if fenced is None:
+        return out
+    preamble, i = [], fm
+    while i < len(lines):
+        line = lines[i]
+        if i not in fenced and line.startswith("#"):
+            break
+        if not line.strip():
+            preamble.append(line)
+            i += 1
+            continue
+        if i in fenced:
+            j = i
+            while j + 1 < len(lines) and j + 1 in fenced:
+                j += 1
+            chunk = lines[i:j + 1]
+            # A chunk that is not setup stays in the move check, where it
+            # denies unless it moved.
+            if _setup_chunk(chunk):
+                preamble.extend(chunk)
             i = j + 1
             continue
-        ok = False
-        break
-    if ok and sum(1 for t in preamble if t.strip()) <= PREAMBLE_MAX_LINES:
+        nxt = next((t for t in lines[i + 1:] if t.strip()), "")
+        if (re.fullmatch(r":{3,}\s*\{\.callout-[\w-]+[^}]*\}\s*", line)
+                and re.fullmatch(r"#{1,6} Source\s*", nxt)):
+            j = i + 1
+            while j < len(lines) and not lines[j].startswith(":::"):
+                j += 1
+            if j >= len(lines) or not re.fullmatch(r":{3,}\s*", lines[j]):
+                return out + _references_tail(lines)
+            # Its words must stand, in order, in a source page's callout:
+            # trimming the old credit to the moved half adds no words.
+            words = source_callout(lines[i:j + 1])
+            if words and any(words in c for c in callouts):
+                preamble.extend(lines[i:j + 1])
+            i = j + 1
+            continue
+        return out + _references_tail(lines)
+    if sum(1 for t in preamble if t.strip()) <= PREAMBLE_MAX_LINES:
         out.extend(preamble)
+    return out + _references_tail(lines)
+
+
+def _references_tail(lines: list) -> list:
     tail = [t for t in lines if t.strip()][-3:]
     if (len(tail) == 3 and re.fullmatch(r"# References(?: \{[^}]*\})?\s*", tail[0])
             and re.fullmatch(r":::\s*\{#refs\}\s*", tail[1])
             and re.fullmatch(r":::\s*", tail[2])):
-        out.extend(tail)
-    return out
+        return tail
+    return []
 
 
 def _take(items: list, value) -> bool:
@@ -2603,6 +2725,11 @@ def _relative(path: str, frm: str) -> str:
     return os.path.relpath(path, os.path.dirname(frm) or ".")
 
 
+def _prose_view(line: str) -> str:
+    """`line` outside code spans and with HTML comments dropped."""
+    return "".join(seg for prose, seg in _split_code_spans(strip_comments(line)) if prose)
+
+
 def drop_split_scaffolding(text: str, files: dict, head_text) -> dict | None:
     """`files` (diff_lines output) with a page split's scaffolding removed, or
     None to deny. `head_text(path)` returns a file's head text, or None.
@@ -2613,24 +2740,31 @@ def drop_split_scaffolding(text: str, files: dict, head_text) -> dict | None:
         return files
     runs = change_runs(text)
     out = {p: (list(a), list(d)) for p, (a, d) in files.items()}
-    sources = [p for p in out if p.endswith(".qmd") and p not in new and out[p][1]]
+    page_lines = {p: [t for _, plus in runs.get(p, []) for _, t in plus] for p in pages}
+    on_pages = {visible_text(t) for p in pages for t in page_lines[p]
+                if len(t.strip()) >= 8 and re.search(r"\w", t)}
+    # A source page gives lines to a new page.
+    sources = [p for p in out if p.endswith(".qmd") and p not in new
+               and any(t in on_pages for t in out[p][1])]
     if not sources:
         return None
-    page_lines = {p: [t for _, plus in runs.get(p, []) for _, t in plus] for p in pages}
     source_lines = {}
     for s in sources:
         head = head_text(s)
         if head is None:
             return None
         source_lines[s] = head.split("\n")
+    fm_allowed = {t.strip() for s in sources
+                  for t in source_lines[s][:front_matter_len(source_lines[s])]}
+    callouts = {source_callout(source_lines[s]) for s in sources} - {None}
     titles = {front_matter_title(page_lines[p]) for p in pages} - {None}
-    # Each new page's front matter, preamble and references tail.
     for p in pages:
         if p in out:
-            for line in page_scaffolding(page_lines[p]):
+            for line in page_scaffolding(page_lines[p], fm_allowed, callouts):
                 _take(out[p][0], visible_text(line))
-    # Copies of lines that stay on a source page, past those that pay a deletion.
-    on_source = {visible_text(t) for s in sources for t in source_lines[s]}
+    # Short lines that stand on a source page, past those that pay a deletion.
+    on_source = {visible_text(t) for s in sources for t in source_lines[s]
+                 if len(t.strip()) < 8 or not re.search(r"\w", t)}
     added_total, deleted_total = Counter(), Counter()
     for a, d in out.values():
         added_total.update(a)
@@ -2651,43 +2785,43 @@ def drop_split_scaffolding(text: str, files: dict, head_text) -> dict | None:
             key, value = m.group(1), m.group(3)
             if (key == "text" and value in titles) or (key != "text" and value in pages):
                 out[path][0].remove(t)
-    # Redirect stubs and the front matter lines that load them.
-    stubs = set()
+    # Redirect stubs, the include-in-header lines that load them, and the
+    # `html: default` each opens up to `html:` to hold that line.
+    loads = {}
+    for s in sources:
+        for line in source_lines[s][:front_matter_len(source_lines[s])]:
+            m = re.fullmatch(r"\s*include-in-header:\s*(\S+)\s*", line)
+            if m:
+                loads.setdefault(os.path.basename(m.group(1)), []).append((s, line))
     for p in sorted(q for q in new if _REDIRECT_STUB.fullmatch(q) and q in out):
         body = [t.strip() for _, plus in runs.get(p, []) for _, t in plus if t.strip()]
         name = os.path.basename(p)
-        loaded = any(name in line and "include-in-header" in line
-                     for s in sources
-                     for line in source_lines[s][:front_matter_len(source_lines[s])])
-        script_only = (len(body) >= 2 and body[0] == "<script>" and body[-1] == "</script>"
-                       and not any("<script" in t or "</script" in t for t in body[1:-1]))
-        if loaded and script_only and not out[p][1]:
+        script_only = (len(body) >= 2 and body[0].lower() == "<script>"
+                       and body[-1].lower() == "</script>"
+                       and all(_STUB_LINE.fullmatch(t) or not _STUB_WRITES.search(t)
+                               for t in body[1:-1]))
+        if name in loads and script_only and not out[p][1]:
             del out[p]
-            stubs.add(name)
-    for s in sources:
-        fm = front_matter_len(source_lines[s])
-        for minus, plus in runs.get(s, []):
-            if not plus or plus[0][0] > fm:
-                continue
-            # `html: default` opened up to take the stub's include-in-header.
-            for old in minus:
-                m = re.fullmatch(r"(\s*[\w-]+:)\s*default\s*", old)
-                if m and any(line.rstrip() == m.group(1) for _, line in plus):
-                    _take(out[s][1], visible_text(old))
-            for no, line in plus:
-                if no > fm:
+            for s, line in loads[name]:
+                if not os.path.normpath(os.path.join(os.path.dirname(s), line.split(":", 1)[1].strip())) == p:
                     continue
-                if _BARE_KEY.fullmatch(line) or (
-                        "include-in-header" in line and any(n in line for n in stubs)):
-                    _take(out[s][0], visible_text(line))
-    # One pointer section per source page.
+                if not _take(out[s][0], visible_text(line)):
+                    continue
+                for minus, plus in runs.get(s, []):
+                    for old in minus:
+                        m = re.fullmatch(r"(\s*[\w-]+:)\s*default\s*", old)
+                        if (m and any(t.rstrip() == m.group(1) for _, t in plus)
+                                and visible_text(m.group(1)) in out[s][0]):
+                            _take(out[s][1], visible_text(old))
+                            _take(out[s][0], visible_text(m.group(1)))
+    # One pointer block per source page.
     for s in sources:
         fm = front_matter_len(source_lines[s])
         left = Counter(out[s][0])
         mine = {no: line for _, plus in runs.get(s, []) for no, line in plus
                 if no > fm and left[visible_text(line)] > 0
                 and added_total[visible_text(line)] > deleted_total[visible_text(line)]}
-        marked = [no for no, line in mine.items() if line.strip()]
+        marked = [no for no, line in mine.items() if visible_text(line).strip()]
         if not marked:
             continue
         # One block of the head file: between its first and last added line,
@@ -2699,8 +2833,10 @@ def drop_split_scaffolding(text: str, files: dict, head_text) -> dict | None:
                    for n in span):
             continue
         lines = [mine[n] for n in span if n in mine]
-        joined = "\n".join(lines)
-        if (len(marked) <= POINTER_MAX_LINES
+        headings = [t for t in lines if t.startswith("#")]
+        prose = [t for t in lines if visible_text(t).strip() and not t.startswith("#")]
+        joined = "\n".join(_prose_view(t) for t in prose)
+        if (len(headings) <= 1 and len(prose) <= len(pages) + POINTER_EXTRA_LINES
                 and all(f"]({_relative(p, s)}" in joined for p in pages)):
             for line in lines:
                 _take(out[s][0], visible_text(line))
@@ -2902,6 +3038,17 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
             seen |= {m.group(1), m.group(2)}
     if not paths <= seen:
         return False
+    heads = {}
+
+    def own_head(path):
+        if path not in heads:
+            heads[path] = fetch_file_text(target, path, head_sha, deadline)
+        return heads[path]
+
+    # Text moved out from between comment delimiters that stay in place was
+    # hidden, and may be visible where it lands (ai-config#6195).
+    if hidden_deletions(own_text, own_head):
+        return False
     # An empty `own` is a pass: every non-infra file was a hyperlink change or
     # a 100% rename (a PR with no non-infra path passed the path test already).
 
@@ -2912,8 +3059,7 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
         return True
     # A page split within this repo: its scaffolding counts as part of the
     # move (ai-config#6195). A cross-repo pair below is pooled without it.
-    split = drop_split_scaffolding(
-        own_text, own, lambda p: fetch_file_text(target, p, head_sha, deadline))
+    split = drop_split_scaffolding(own_text, own, own_head)
     if split is not None and all_moved(split):
         return True
     body = fetch_pr_text(target, number, "body", deadline)
@@ -2929,6 +3075,11 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
     # The companion's head is not pinned, so its hyperlink-only files cannot
     # be read at a known commit: they deny.
     if res is None or res[1]:
+        return False
+    # Its head is read through GitHub's `refs/pull/N/head` ref.
+    other_ref = f"refs/pull/{other_number}/head"
+    if hidden_deletions(other_text,
+                        lambda p: fetch_file_text(other_repo, p, other_ref, deadline)):
         return False
     other = res[0]
     pooled = {("a", p): v for p, v in own.items()}

@@ -143,3 +143,13 @@ On a later follow-up (2026-11-25), the same classifier denied turning `no-unrequ
 - **Don't:** retry a refused GitHub read unchanged: the refused attempt still counts for `no-tight-github-polling`, so the retry needs `ALLOW_REPEAT_GITHUB_READ=1`.
 - **Do:** make a second branch with `git worktree add`.
   Switching the main checkout's branch is refused.
+
+Ezra's typed line (2026-11-29 12:53 PST) then cleared the edit, which landed in [ai-config#6217](https://github.com/Morrison-Lab/ai-config/pull/6217).
+On that PR, two more hooks refused a first try:
+
+- `no-unrequested-sweep-in-brief.py` refused a `send_later` check-in that named the branch `claude/sweep-cap-warning`.
+  A file or branch name holding "sweep" counts as the word.
+  `create_pull_request` with the hook's name in the title drew a `warn-sweep-pr-without-ask` warning too.
+- `prefer-dedicated-tools-over-bash` refused `grep -rn ... | grep -v ...` even after a test run in the same command.
+- **Do:** describe such work in a brief by what it does ("the 10-PR cap"), and run Grep through the tool, separate from test runs.
+- **Don't:** name a branch or hook containing "sweep" inside a brief, a check-in or a coordinator message.

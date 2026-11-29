@@ -74,22 +74,41 @@ Each firing has the coordinator run the check above.
 The coordinator starts a thread on every issue the check reports as overdue, whether or not other threads are working.
 It also starts a thread on the top unowned issue, whether or not other threads are working.
 Its prompt exists only in the scheduled task, so this file holds the source text, and the task is updated from it.
-Prompt as of 2026-11-07:
+Prompt as of 2026-11-29 (read back from the live task after the edit):
 
 > Hourly backlog check (Ezra's rule, ai-config#4967 / #4968 / #5088).
 > Step 1, owners: read the last activity of every owner thread listed in project memory with read_thread, not list_threads with state "working", which can return empty.
-> Restart any owner with no post or PR event in the last 60 minutes whose repo has an open issue or PR, by message_thread or a new thread, and say which you restarted.
-> Step 2, backlog, whether or not any thread is working: run `python3 scripts/check-unowned-issues.py` from an ai-config checkout and start a thread on every issue it reports OVERDUE.
-> Then find the top open issue that no thread, open PR or claim comment owns, across the project repos (lds, mds, pds, sds, mcs, psw, ai-config, gha, macros): rank by P1, P2, P3 label, then by age, and check live PR and thread state first rather than trusting memory.
+> Also list resolved threads (list_threads with state "done", plus include_pull_requests where offered) and pick out every resolved thread that still has an open PR (Ezra 2026-11-29 12:55 PM "yes", REOPEN ON RESUME).
+> Reopen each such thread first, then restart it.
+> Restart any owner or reopened thread with no post or PR event in the last 60 minutes whose repo has an open issue or PR, by message_thread or a new thread, and say which you reopened and restarted.
+> Whenever you send new work to a resolved thread, reopen it in the same turn.
+> Step 2, backlog: if no thread is working, find the top open lds issue that no thread, open PR or claim comment owns and that is not blocked: rank lds issues by P1, P2, P3 label, then by age (Ezra 2026-11-15: "yes for this project lds is top priority").
+> Only when no lds issue is unowned and unblocked, fall back to the other project repos (mds, pds, sds, mcs, psw, ai-config, gha, macros), ranked the same way.
+> Check live PR and thread state first rather than trusting memory.
 > Start a thread on it.
 > Standing limits apply: issue first, small PRs, no merges without mwc or a standing grant, FERPA, no browser use, never Codex, never force-push or push to main.
-> Reply "no action" only after step 1 restarted nothing and step 2 found nothing to start.
+> Reply "no action" only after step 1 reopened and restarted nothing and step 2 found nothing to start.
+
+The task's prompt can be changed only from the session it posts into, or by a thread that passes `ask_owner: true` to `update_trigger`, which shows Ezra a card to allow the exact change.
 
 "No browser use" in that prompt means the Claude in Chrome plugin (Ezra, 2026-11-19: "i meant the claude in browser plugin");
 the next edit of the live task should say "no Claude in Chrome" instead.
 
 Hooks do not run in cloud sessions ([#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)), so the scheduled task is the only enforcement there.
 Update or delete that task rather than adding a second one.
+
+## Reopen a resolved thread before sending it new work
+
+Ezra, 2026-11-29 12:55 PM, "yes" to "always reopen a thread when sending it new work, and have the hourly check also look at resolved threads that still have open PRs".
+The thread "Work the top unowned lds issue" was resolved, then sent more work on lds#3241 without being reopened.
+It went quiet waiting on CI, and the hourly check skipped it because it was resolved.
+
+- **Do:** call `set_thread_resolved` with the thread's `thread_id` and `resolved: false` in the same turn, before the `message_thread` that gives it new work.
+- **Do:** in the hourly check, list resolved threads with their PRs, and reopen and restart each one that still has an open PR.
+- **Don't:** rely on the send to reopen the thread, or skip a thread in the hourly check because it is resolved.
+
+`hooks/require-reopen-before-resuming-thread.py` denies `message_thread` to a thread the transcript last shows resolved, by a `set_thread_resolved(true)` call or a `list_threads` row, until a `set_thread_resolved(false)` call reopens it.
+It cannot see a thread resolved by the person or in an earlier session, so the hourly check's resolved-thread step is the backstop.
 
 ## While a PR waits, report hourly and keep working
 

@@ -236,6 +236,20 @@ go read the history first (step 2).
    #   independent of committing: the resolved changes stay as working-tree edits.
    ```
 
+## A submodule-pin conflict can be an uninitialized submodule
+
+A fresh cloud clone leaves submodules unchecked-out,
+so git cannot see whether the PR's pin is an ancestor of the base's,
+and a PR whose only change against `main` is an older pin reads as `dirty`.
+On sds#612 (2026-11-28), the PR pinned `latex-macros` at d3fca4b and `main` at ac93b7f;
+after `git submodule update --init latex-macros`,
+`git merge origin/main` fast-forwarded the pin with no conflict at all.
+
+- **Do:** init the submodule and check `git -C <sub> merge-base --is-ancestor <pr-pin> <base-pin>` before resolving a gitlink by hand;
+  if the PR pin is an ancestor, merging the base keeps the base's pin, and the PR body should drop its "bump" bullet.
+- **Don't:** reach for `git checkout <ref> -- <submodule>` to pick a side;
+  the Safety Net hook blocks it, and an initialized submodule usually makes the choice unnecessary.
+
 ## ⚠️ "ours" and "theirs" flip between merge and rebase
 
 - In a **merge** (`git merge X` on branch `B`): `ours`/`:2:` = `B` (where you

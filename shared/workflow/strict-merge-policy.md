@@ -154,6 +154,10 @@ A one-way move between them is a reorg and passes.
 A container trades a line only by its net change, so a div moved whole, which loses and regains its own opener, trades nothing, and a slide break, which cites nothing, never counts as a trade.
 Lines are compared with their ids, so two lines that differ only in the ids they cite are different lines, and two labels that trade them swap what each cites.
 A diff holding a line break other than a newline (a carriage return, a form feed, a Unicode line separator) is content, since the guard would read it as lines git never saw, and any error inside the check denies.
+A heading whose level alone changes is a reorg too, as when a section becomes a page and its heading becomes the page's top level (Ezra, 2026-11-29: "that kind of heading adjustment counts as infra too", "especially when a heading becomes a page title";
+[ai-config#6201](https://github.com/Morrison-Lab/ai-config/issues/6201)).
+The guard pairs each added ATX heading with a deleted one of the same text, in the same file or a moved section's new one, and passes the pair when every heading under it shifts by the same number of levels, so the outline keeps its shape.
+A heading whose words change, one promoted past its own subheadings, and a line that reads as a heading only at head (a code comment moved out of its fence, or `#` lines changed inside one) are content.
 Everything else must still be a move: a rewrite of moved code (a lint fix, a changed chunk option) is an edit, so put it in a stacked PR of its own.
 A PR qualifies only when every changed line is one of these or other infrastructure;
 a changed word of prose, code or a caption, or any change to the math a reader sees, makes it content.

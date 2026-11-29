@@ -3387,8 +3387,6 @@ def _prose_view(line: str) -> str:
 # Quarto strips the quotes off a quoted shortcode argument, so
 # `{{< include "a/_b.qmd" >}}` loads `a/_b.qmd` (round-1 review of #6206).
 _INCLUDE_LINE = re.compile(r"""\{\{<\s*include\s+(?:"([^"\n]+)"|'([^'\n]+)'|([^\s"']+?))\s*>\}\}""")
-# Any include shortcode, unescaped (`{{</* include */>}}` shows the text).
-_INCLUDE_ANY = re.compile(r"\{\{<\s*include\b")
 
 
 def _include_ref(line: str) -> str | None:
@@ -3398,11 +3396,12 @@ def _include_ref(line: str) -> str | None:
 
 
 def _may_include(line: str, names: set) -> bool:
-    """True when `line` holds an include shortcode that this file cannot read
-    as one standing alone, and names one of `names`: the guard cannot tell
-    which file it loads, so the caller denies."""
-    return (_include_ref(line) is None and bool(_INCLUDE_ANY.search(line))
-            and any(n in line for n in names))
+    """True when `line` names one of `names` and is not an include shortcode
+    standing alone: the guard cannot tell what such a line loads (a knitr
+    `child` option, an inline include, a notebook cell's JSON string), so the
+    caller denies. A prose mention denies too, which only costs a typed line
+    (round 3 of #6206)."""
+    return _include_ref(line) is None and any(n in line for n in names)
 
 
 def _split_include(frm: str, line: str, wanted: set, self_link: str | None = None) -> str | None:
@@ -3491,7 +3490,9 @@ def _pieces_after_include(f, head, plus, s, tails, page_lines, new,
             continue
         ref = _include_ref(line) or ""
         name = ref[len(base):] if ref.startswith(base) else ""
-        if not name or "/" in name or home + name not in new:
+        # A piece is a subfile (`_name.qmd`), which Quarto never renders as
+        # a page of its own.
+        if not name.startswith("_") or "/" in name or home + name not in new:
             return None
         pieces.append(home + name)
     # The tail of `s` is the pieces' lines, whole and in this order, with
@@ -3833,7 +3834,7 @@ def fetch_file_text(target: str, path: str, sha: str, deadline: float) -> str | 
         return None
 
 
-_INCLUDER_SUFFIXES = (".qmd", ".md", ".Rmd", ".markdown")
+_INCLUDER_SUFFIXES = (".qmd", ".md", ".Rmd", ".Rmarkdown", ".markdown", ".ipynb")
 
 
 SEARCH_PAGES_MAX = 5
@@ -3905,8 +3906,9 @@ def search_includers(target: str, subfiles: list, deadline: float):
     """(paths in `target`, [(repo, path, ref), ...] in its owner's other
     repos) of the Markdown and Quarto files that GitHub code search finds
     may include one of `subfiles`. In `target`, a file holding the word
-    "include" and the name of a subfile's directory, or one inside that
-    directory (an include by bare file name from a sibling). Elsewhere, a
+    "include" or "child" and the name of a subfile's directory, or one
+    inside that directory holding either word (an include by bare file name
+    from a sibling). Elsewhere, a
     file holding the directory's whole path, which an include of the
     subfile from another repo writes (mcs includes mds subfiles through a
     submodule). None when a search fails, is incomplete, or runs past
@@ -3920,8 +3922,15 @@ def search_includers(target: str, subfiles: list, deadline: float):
         if len(parts) < 2:
             return None
         dirs.add(("/".join(parts[:-1]), parts[-2]))
-    queries = sorted({f'"{name}" include repo:{target}' for _, name in dirs}
-                     | {f"include repo:{target} path:{full}" for full, _ in dirs}
+    # A knitr child chunk loads a file with no word "include" in it, but
+    # always with the word "child" (`#| child:`, `child=`, `knit_child`), so
+    # each query runs with both words (round 4 of #6206). GitHub's code
+    # search takes no OR, so searching each file name would cost one query
+    # per piece, past the rate limit for a split like mds#895's.
+    queries = sorted({f'"{name}" {word} repo:{target}' for _, name in dirs
+                      for word in ("include", "child")}
+                     | {f"{word} repo:{target} path:{full}" for full, _ in dirs
+                        for word in ("include", "child")}
                      | {f'"{full}" org:{owner}' for full, _ in dirs})
     found, foreign = set(), set()
     for q in queries:
@@ -3955,8 +3964,9 @@ def foreign_includes(text: str, subfiles: list) -> bool:
     for line in text.split("\n"):
         if _may_include(line, names):
             return True
+        # By file name, not path: `./` or `//` segments load the same file.
         ref = _include_ref(line)
-        if ref and any(ref == s or ref.endswith("/" + s) for s in subfiles):
+        if ref and os.path.basename(ref) in names:
             return True
     return False
 

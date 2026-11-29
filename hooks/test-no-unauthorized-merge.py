@@ -1352,6 +1352,7 @@ TEST_HEAD_SHA = "a" * 40
 WRONG_HEAD_SHA = "b" * 40
 _real_fetch = _guard.fetch_pr_changed_paths
 _real_fetch_text = _guard.fetch_pr_text
+_real_fetch_file = _guard.fetch_file_text
 _disable = _guard.INFRA_GRANT_DISABLE_ENV
 
 
@@ -1368,6 +1369,7 @@ def _infra_case(desc, want, files, command=None, mcp=None, disabled=False, head_
     _guard.fetch_pr_changed_paths = fake_fetch
     # No case here reads a live diff: the pure-move grant gets none (ai-config#6189).
     _guard.fetch_pr_text = lambda *a, **k: None
+    _guard.fetch_file_text = lambda *a, **k: None
     saved = os.environ.pop(_disable, None)
     if disabled:
         os.environ[_disable] = "1"
@@ -1379,6 +1381,7 @@ def _infra_case(desc, want, files, command=None, mcp=None, disabled=False, head_
     finally:
         _guard.fetch_pr_changed_paths = _real_fetch
         _guard.fetch_pr_text = _real_fetch_text
+        _guard.fetch_file_text = _real_fetch_file
         os.environ.pop(_disable, None)
         if saved is not None:
             os.environ[_disable] = saved
@@ -1474,8 +1477,13 @@ def _move_case(desc, want, files, texts, repo="lds", number=15, sha=TEST_HEAD_SH
         calls.append((target, n, kind))
         return texts.get((target, n, kind))
 
+    def fake_file(target, path, at, deadline):
+        calls.append((target, path, at[:7]))
+        return texts.get((target, path, at))
+
     _guard.fetch_pr_changed_paths = fake_fetch
     _guard.fetch_pr_text = fake_text
+    _guard.fetch_file_text = fake_file
     saved = os.environ.pop(_disable, None)
     try:
         hit = _guard.check_mcp_merge({"tool_name": _MCP, "tool_input": {
@@ -1483,6 +1491,7 @@ def _move_case(desc, want, files, texts, repo="lds", number=15, sha=TEST_HEAD_SH
     finally:
         _guard.fetch_pr_changed_paths = _real_fetch
         _guard.fetch_pr_text = _real_fetch_text
+        _guard.fetch_file_text = _real_fetch_file
         if saved is not None:
             os.environ[_disable] = saved
     got = "allow" if hit is None else "BLOCK"
@@ -1560,38 +1569,77 @@ def _edit(path, old, new):
 
 
 _Q = "chapters/trees-lab.qmd"
-_move_case("a PR that only adds links is infra", "allow", [_Q],
-           {(_L, 15, "diff"): _edit(_Q,
-               ["The BART exercises use the method of @chipman2010bart."],
-               ["The [BART](#def-bart) exercises use the method of @chipman2010bart."])})
-_move_case("a link added and a check-term-links comment dropped is infra", "allow", [_Q],
-           {(_L, 15, "diff"): _edit(_Q,
-               ["[Fit](#def-fit) Bayesian trees (BART) to `medv`, <!-- check-term-links: allow: a name -->"],
-               ["[Fit](#def-fit) [Bayesian trees (BART)](#def-bart) to `medv`,"])})
-_move_case("a link change that rewraps the lines is infra", "allow", [_Q],
-           {(_L, 15, "diff"): _edit(_Q,
-               ["Report the mean squared error of the fit", "on the test set."],
-               ["Report the [mean squared error](#def-mse) of the fit on the", "[test set](#def-test-set)."])})
-_move_case("a link change beside an edited word is not infra", "BLOCK", [_Q],
-           {(_L, 15, "diff"): _edit(_Q,
-               ["The BART exercises use the method of @chipman2010bart."],
-               ["The [BART](#def-bart) labs use the method of @chipman2010bart."])})
-_move_case("a link text turned into an @-reference is not infra", "BLOCK", [_Q],
-           {(_L, 15, "diff"): _edit(_Q,
-               ["See [the BART definition](#def-bart)."],
-               ["See @def-bart."])})
-_move_case("a changed image source is not infra", "BLOCK", [_Q],
-           {(_L, 15, "diff"): _edit(_Q,
-               ["![A tree](images/tree-a.png)"],
-               ["![A tree](images/tree-b.png)"])})
-_move_case("a line that opens a comment is not infra", "BLOCK", [_Q],
-           {(_L, 15, "diff"): _edit(_Q,
-               ["The BART exercises use the method of @chipman2010bart."],
-               ["<!-- The BART exercises use the method of @chipman2010bart."])})
-_move_case("an edit inside a commented-out include is not infra", "BLOCK", [_Q],
-           {(_L, 15, "diff"): _edit(_Q,
-               ["<!-- {{< include outtakes/_a.qmd >}} -->"],
-               ["<!-- {{< include outtakes/_b.qmd >}} -->"])})
+# The head file the guard reads for fences: lines 4 onward are prose.
+_PROSE_FILE = (_L, _Q, TEST_HEAD_SHA)
+_PROSE = "---\ntitle: x\n---\n" + "prose\n" * 10
+# Lines 4-6 sit inside a fenced code block, and line 9 inside $$ display math.
+_CODE = "---\ntitle: x\n---\n```{r}\nx\n```\nprose\n$$\nmath\n$$\nprose\n"
+
+
+def _link_case(desc, want, old, new, file_text=_PROSE, start=4):
+    diff = _edit(_Q, old, new).replace("@@ -4,", f"@@ -{start},").replace(" +4,", f" +{start},")
+    texts = {(_L, 15, "diff"): diff}
+    if file_text is not None:
+        texts[_PROSE_FILE] = file_text
+    _move_case(desc, want, [_Q], texts)
+
+
+_link_case("a PR that only adds links is infra", "allow",
+           ["The BART exercises use the method of @chipman2010bart."],
+           ["The [BART](#def-bart) exercises use the method of @chipman2010bart."])
+_link_case("a link added and a check-term-links comment dropped is infra", "allow",
+           ["[Fit](#def-fit) Bayesian trees (BART) to `medv`, <!-- check-term-links: allow: a name -->"],
+           ["[Fit](#def-fit) [Bayesian trees (BART)](#def-bart) to `medv`,"])
+_link_case("links to a page, a URL and a page anchor are infra", "allow",
+           ["See the fit, the guide and the mean."],
+           ["See the [fit](fit.qmd), the [guide](https://example.org/g) and the "
+            "[mean](https://morrison-lab.github.io/pds/expectation.html#def-expectation)."])
+_link_case("a link change whose head file cannot be read denies", "BLOCK",
+           ["The BART exercises use the method of @chipman2010bart."],
+           ["The [BART](#def-bart) exercises use the method of @chipman2010bart."], file_text=None)
+_link_case("a link change that rewraps the lines is not infra", "BLOCK",
+           ["Report the mean squared error of the fit", "on the test set."],
+           ["Report the [mean squared error](#def-mse) of the fit on the", "[test set](#def-test-set)."])
+_link_case("an indentation-only change is not infra", "BLOCK",
+           ["    x = 1"], ["x = 1"])
+_link_case("joining two paragraphs is not infra", "BLOCK",
+           ["a", "", "b"], ["a b"])
+_link_case("a link-shaped code edit is not infra", "BLOCK",
+           ["y <- f[i](x)"], ["y <- f[i](y)"])
+_link_case("a link edit inside a code span is not infra", "BLOCK",
+           ["Write `[a](#def-x)` here."], ["Write `a` here."])
+_link_case("a link edit inside inline math is not infra", "BLOCK",
+           ["So $[a](#def-x)$ holds."], ["So $a$ holds."])
+_link_case("a link edit inside a fenced code block is not infra", "BLOCK",
+           ["# see the docs"], ["# see the [docs](#def-docs)"], file_text=_CODE, start=5)
+_link_case("a link edit inside display math is not infra", "BLOCK",
+           ["see the docs"], ["see the [docs](#def-docs)"], file_text=_CODE, start=9)
+_link_case("a link edit in prose beside code and math blocks is infra", "allow",
+           ["see the docs"], ["see the [docs](#def-docs)"], file_text=_CODE, start=7)
+_link_case("a link change indented as code is not infra", "BLOCK",
+           ["    see the docs"], ["    see the [docs](#def-docs)"])
+_link_case("a link change beside an edited word is not infra", "BLOCK",
+           ["The BART exercises use the method of @chipman2010bart."],
+           ["The [BART](#def-bart) labs use the method of @chipman2010bart."])
+_link_case("a link text turned into an @-reference is not infra", "BLOCK",
+           ["See [the BART definition](#def-bart)."],
+           ["See @def-bart."])
+_link_case("a changed image source is not infra", "BLOCK",
+           ["![A tree](images/tree-a.png)"],
+           ["![A tree](images/tree-b.png)"])
+_link_case("a line that opens a comment is not infra", "BLOCK",
+           ["The BART exercises use the method of @chipman2010bart."],
+           ["<!-- The BART exercises use the method of @chipman2010bart."])
+_link_case("an edit inside a commented-out include is not infra", "BLOCK",
+           ["<!-- {{< include outtakes/_a.qmd >}} -->"],
+           ["<!-- {{< include outtakes/_b.qmd >}} -->"])
+_move_case("a companion's hyperlink-only file denies (its head is not pinned)", "BLOCK",
+           ["chapters/b.qmd"],
+           {(_D, 15, "diff"): _add_b(_MOVED),
+            (_D, 15, "body"): "Moved from Morrison-Lab/lds#16.",
+            (_L, 16, "body"): "Moved to Morrison-Lab/dds#15.",
+            (_L, 16, "diff"): _DEL_A + _edit(_Q, ["See the docs."], ["See the [docs](#def-docs)."])},
+           repo="dds")
 
 # What the grant must not cover.
 _infra_case("one content file among infra files", "BLOCK",

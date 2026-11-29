@@ -113,9 +113,11 @@ a changed word of prose, code or a caption, or any change to the math a reader s
   If every path matches `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py` (`.github/`, `.claude/`, `CLAUDE.md`/`AGENTS.md`, lint, spell and link-check configuration) or the repo is gha, macros or ai-config, report it as merging under the infra grant, not as waiting on the user (Ezra, 2026-11-07, about lds#2009: "it's infra and shouldn't need my word").
   A PR in a content file whose every changed line is a hyperlink, id or render-identical LaTeX change, as defined above, is infra too;
   `hooks/no-unauthorized-merge.py` decides the hyperlink case itself (ai-config#6063):
-  a content file whose changed lines read the same once each inline link `[text](target)` is unwrapped to its text and one-line HTML comments are dropped is a hyperlink change, even when the edit rewrapped the lines.
-  An image, an `@id` cross-reference, or a comment holding a shortcode is not unwrapped, so changing one is content to the guard.
-  So a hyperlink-only PR merges through the merge tool with its head SHA pinned and no override.
+  a line swapped in place for one that reads the same, once each inline link `[text](target)` with a link-shaped target (`#id`, a URL, a page path) is unwrapped to its text and one-line HTML comments are dropped, is a hyperlink change.
+  The comparison is line for line, and it keeps indentation: a rewrap, a joined paragraph or an indentation change is content to the guard.
+  Code spans and `$` math are compared as written, and a changed line inside a fenced code block, a `$$` display block, or indented four spaces denies.
+  An image, an `@id` cross-reference, or a comment holding a shortcode is not unwrapped, so changing one is content too.
+  So a hyperlink-only PR whose links do not rewrap its lines merges through the merge tool with its head SHA pinned and no override.
   The guard cannot yet see an id change or a render-identical LaTeX change, so read the diff to classify those.
   `hooks/no-mwc-ask-for-infra-pr.py` denies a reply that asks otherwise (ai-config#5097), including a reply that asks the user to type a merge line such as `merge gha 2152 <sha>` for one (ai-config#6021).
   It also denies a decision card or a coordinator relay that asks to merge infra PRs, such as "Merge the six caller PRs?",

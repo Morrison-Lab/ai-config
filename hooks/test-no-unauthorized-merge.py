@@ -2076,6 +2076,15 @@ for _desc, _open, _title, _close in (
                {(_L, 15, "diff"): _hunks(_Q, [(9, 9, [_KT], [_MP]), (15, 15, [_MP], [_KT])]),
                 _PROSE_FILE: "\n".join(["---", "title: x", "---", "## Kernels {#sec-k}", *_blk, _MP,
                                         "## Margins {#sec-m}", *_blk, _KT, ""])})
+# The fourteenth review: a `</div>` in prose or inline code is not a raw
+# closer, and no closer can cut a labelled section short.
+for _desc, _line in (("a `</div>` in inline code", "Close the panel with `</div>`."),
+                     ("a `</div>` in prose", "The tag </div> closes a panel."),
+                     ("a stray div closer", ":::")):
+    _move_case(f"a swap below {_desc} under labelled headings is not infra", "BLOCK",
+               [_Q], {(_L, 15, "diff"): _hunks(_Q, [(6, 6, [_KT], [_MP]), (9, 9, [_MP], [_KT])]),
+                      _PROSE_FILE: "\n".join(["---", "title: x", "---", "## Kernels {#sec-k}", _line,
+                                              _MP, "## Margins {#sec-m}", _line, _KT, ""])})
 _move_case("a move out from under an unchanged label is a pure move", "allow", _AB,
            {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(2, 1, [_MOVED[0]], [])])
             + _add_b(_MOVED[:1]),

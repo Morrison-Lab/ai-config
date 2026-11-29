@@ -2800,10 +2800,11 @@ def _label_span(lines: list, i: int, opened: list) -> tuple:
     line before the next heading of its level or above, or else the
     _label_block range through its next visible line.
 
-    A heading's section ends only at a heading at its own div depth, or
-    where a div it sits inside closes: a callout's `## Tip` title, or a
-    heading inside a hiding or raw `<div>`, does not end it (round-13 review
-    of ai-config#6196)."""
+    A heading's section ends only at a heading at its own div depth: a
+    callout's `## Tip` title, or a heading inside a hiding or raw `<div>`,
+    does not end it (round-13 review of ai-config#6196). Every doubt widens
+    the span rather than shortening it, since a short span leaves lines with
+    no owner and can hide a swap."""
     s = lines[i].strip()
     heading = re.match(r"(#+)\s", s)
     depth = 1 if re.match(r":{3,}\s*\S", s) else 0
@@ -2823,10 +2824,14 @@ def _label_span(lines: list, i: int, opened: list) -> tuple:
                 nest -= 1
             elif re.match(r":{3,}\s*\S", t):
                 nest += 1
-            nest += len(re.findall(r"<div\b", t, re.IGNORECASE))
-            nest -= len(re.findall(r"</div\s*>", t, re.IGNORECASE))
-            if nest < 0:
-                return i, j - 1
+            if re.match(r"</?div\b", t, re.IGNORECASE):
+                # Raw HTML block lines only: a `</div>` in prose or inline
+                # code closes nothing (round-14 review).
+                nest += len(re.findall(r"<div\b", t, re.IGNORECASE))
+                nest -= len(re.findall(r"</div\s*>", t, re.IGNORECASE))
+            # A closer with no opener in the section never ends it: a span
+            # may only run long, never stop short and leave lines unowned.
+            nest = max(nest, 0)
             m = re.match(r"(#+)\s", t)
             if not nest and m and len(m.group(1)) <= len(heading.group(1)):
                 return i, j - 1

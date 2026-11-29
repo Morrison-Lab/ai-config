@@ -2065,6 +2065,17 @@ _move_case("a swap below code-chunk comments under labelled headings is not infr
             _PROSE_FILE: "\n".join(["---", "title: x", "---", "## Kernels {#sec-k}", "```{r}",
                                     "# fit the model", "x <- 1", "```", _MP, "## Margins {#sec-m}",
                                     "```{r}", "# fit the model", "y <- 2", "```", _KT, ""])})
+# The thirteenth review: a heading nested in a div (a callout's title, a
+# hiding div, a raw `<div>`) does not end the labelled section around it.
+for _desc, _open, _title, _close in (
+        ("a callout title", "::: {.callout-tip}", "## Tip", ":::"),
+        ("a hiding div's heading", '::: {.content-visible when-format="pdf"}', "## Print note", ":::"),
+        ("a raw div's heading", '<div class="aside">', "## Aside", "</div>")):
+    _blk = [_open, _title, "Remember this.", _close]
+    _move_case(f"a swap below {_desc} under labelled headings is not infra", "BLOCK", [_Q],
+               {(_L, 15, "diff"): _hunks(_Q, [(9, 9, [_KT], [_MP]), (15, 15, [_MP], [_KT])]),
+                _PROSE_FILE: "\n".join(["---", "title: x", "---", "## Kernels {#sec-k}", *_blk, _MP,
+                                        "## Margins {#sec-m}", *_blk, _KT, ""])})
 _move_case("a move out from under an unchanged label is a pure move", "allow", _AB,
            {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(2, 1, [_MOVED[0]], [])])
             + _add_b(_MOVED[:1]),

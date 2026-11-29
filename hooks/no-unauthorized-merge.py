@@ -2743,25 +2743,16 @@ def _label_body(lines: list, i: int, opened: list) -> tuple:
     _code_mask(lines): a `# comment` or `:::` inside a code fence, comment
     or front matter ends nothing (round-12 review of ai-config#6196)."""
     s = lines[i].strip()
-    heading = re.match(r"(#+)\s", s)
-    depth = 1 if re.match(r":{3,}\s*\S", s) else 0
-    if not depth and not heading:
+    div = re.match(r":{3,}\s*\S", s)
+    if not div and not re.match(r"(#+)\s", s):
         return _label_block(lines, i)
-    out = [_xref_key(visible_text(lines[i]).strip())]
+    # One rule for both: the span _label_span reads, less a div's closer.
     # No cap: a truncated body would hide a swap below the cut.
-    for j in range(i + 1, len(lines)):
-        t = "" if opened[j] else lines[j].strip()
-        if depth:
-            if re.fullmatch(r":{3,}", t):
-                depth -= 1
-                if not depth:
-                    return tuple(out)
-            elif re.match(r":{3,}\s*\S", t):
-                depth += 1
-        elif heading:
-            m = re.match(r"(#+)\s", t)
-            if m and len(m.group(1)) <= len(heading.group(1)):
-                return tuple(out)
+    _, hi = _label_span(lines, i, opened)
+    if div and hi > i and re.fullmatch(r":{3,}", lines[hi].strip()):
+        hi -= 1
+    out = [_xref_key(visible_text(lines[i]).strip())]
+    for j in range(i + 1, hi + 1):
         key = visible_text(lines[j]).strip()
         if key:
             out.append(_xref_key(key))
@@ -2807,11 +2798,17 @@ def _label_span(lines: list, i: int, opened: list) -> tuple:
     """The line range (lo, hi), inclusive, that the label on line `i` cites,
     by the same rules as _label_body: a div to its closer, a heading to the
     line before the next heading of its level or above, or else the
-    _label_block range through its next visible line."""
+    _label_block range through its next visible line.
+
+    A heading's section ends only at a heading at its own div depth, or
+    where a div it sits inside closes: a callout's `## Tip` title, or a
+    heading inside a hiding or raw `<div>`, does not end it (round-13 review
+    of ai-config#6196)."""
     s = lines[i].strip()
     heading = re.match(r"(#+)\s", s)
     depth = 1 if re.match(r":{3,}\s*\S", s) else 0
     if depth or heading:
+        nest = 0
         for j in range(i + 1, len(lines)):
             t = "" if opened[j] else lines[j].strip()
             if depth:
@@ -2821,10 +2818,18 @@ def _label_span(lines: list, i: int, opened: list) -> tuple:
                         return i, j
                 elif re.match(r":{3,}\s*\S", t):
                     depth += 1
-            else:
-                m = re.match(r"(#+)\s", t)
-                if m and len(m.group(1)) <= len(heading.group(1)):
-                    return i, j - 1
+                continue
+            if re.fullmatch(r":{3,}", t):
+                nest -= 1
+            elif re.match(r":{3,}\s*\S", t):
+                nest += 1
+            nest += len(re.findall(r"<div\b", t, re.IGNORECASE))
+            nest -= len(re.findall(r"</div\s*>", t, re.IGNORECASE))
+            if nest < 0:
+                return i, j - 1
+            m = re.match(r"(#+)\s", t)
+            if not nest and m and len(m.group(1)) <= len(heading.group(1)):
+                return i, j - 1
         return i, len(lines) - 1
 
     def edge(j, step):

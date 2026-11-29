@@ -2770,7 +2770,67 @@ def _label_block(lines: list, i: int) -> tuple:
     return tuple(k for n, k in enumerate(out) if k or n == 0)
 
 
-def _swapped(bodies: tuple, moved: tuple) -> bool:
+def _label_span(lines: list, i: int) -> tuple:
+    """The line range (lo, hi), inclusive, that the label on line `i` cites,
+    by the same rules as _label_body: a div to its closer, a heading to the
+    line before the next heading of its level or above, or else the
+    _label_block range through its next visible line."""
+    s = lines[i].strip()
+    heading = re.match(r"(#+)\s", s)
+    depth = 1 if re.match(r":{3,}\s*\S", s) else 0
+    if depth or heading:
+        for j in range(i + 1, len(lines)):
+            t = lines[j].strip()
+            if depth:
+                if re.fullmatch(r":{3,}", t):
+                    depth -= 1
+                    if not depth:
+                        return i, j
+                elif re.match(r":{3,}\s*\S", t):
+                    depth += 1
+            else:
+                m = re.match(r"(#+)\s", t)
+                if m and len(m.group(1)) <= len(heading.group(1)):
+                    return i, j - 1
+        return i, len(lines) - 1
+
+    def edge(j, step):
+        while 0 <= j + step < len(lines) and lines[j + step].strip():
+            j += step
+        return j
+
+    def skip_blank(j, step):
+        while 0 <= j < len(lines) and not lines[j].strip():
+            j += step
+        return j
+
+    lo, hi = edge(i, -1), edge(i, 1)
+    if re.match(r"(:|Table:)\s", s):
+        up = skip_blank(lo - 1, -1)
+        down = skip_blank(hi + 1, 1)
+        if up >= 0 and re.match(r"[|+]", lines[up].strip()):
+            lo = edge(up, -1)
+        elif down < len(lines):
+            hi = edge(down, 1)
+    nxt = skip_blank(hi + 1, 1)
+    return lo, min(nxt, len(lines) - 1)
+
+
+def _owners(spans: list, i: int) -> set:
+    """The innermost containers holding line `i`: those of the smallest
+    span in `spans` (container, lo, hi) that encloses it, ties all kept."""
+    best, out = None, set()
+    for c, lo, hi in spans:
+        if lo <= i <= hi:
+            size = hi - lo
+            if best is None or size < best:
+                best, out = size, {c}
+            elif size == best:
+                out.add(c)
+    return out
+
+
+def _swapped(events: tuple, present: tuple, moved: tuple) -> bool:
     """True when two containers that exist on both sides, each a label's body
     or an included subfile (`_name.qmd`), exchange moved lines: each gains a
     line the other loses, or three or more rotate them in a cycle. That
@@ -2779,38 +2839,24 @@ def _swapped(bodies: tuple, moved: tuple) -> bool:
     is a reorg and passes (Ezra, 2026-11-29: "pure reorg PRs like 3374 count
     as infra").
 
-    A line counts only for its innermost container on that side, the
-    smallest body holding it (a label's body includes its own label line).
-    Otherwise a labelled subsection moved whole from one labelled chapter to
-    another, its own label and body unchanged, would read as its parents
-    trading lines (round-10 review of ai-config#6196)."""
+    `events[0]` maps each deleted line's key to the containers it was
+    deleted from, and `events[1]` each added line's key to the containers it
+    was added to. A line counts only for its innermost container, the
+    smallest span enclosing that line's own position. Counting it for every
+    enclosing label let a labelled subsection moved whole between labelled
+    chapters read as its parents trading lines (round-10 review), and
+    deciding ownership by text rather than position let a copy of the
+    statement in a smaller label elsewhere hide a swap (round 11)."""
     deleted = {k for k in moved[0] if re.search(r"\w", k)}
     added = {k for k in moved[1] if re.search(r"\w", k)}
-
-    def owners(side, keys):
-        best = {}
-        for c, body in bodies[side].items():
-            size = sum(body.values())
-            for k in keys & body.keys():
-                if k not in best or size < best[k][0]:
-                    best[k] = (size, {c})
-                elif size == best[k][0]:
-                    best[k][1].add(c)
-        return {k: v[1] for k, v in best.items()}
-
-    own0, own1 = owners(0, added), owners(1, deleted)
-    lost_by = {}
-    gains = {}
-    for c in bodies[0].keys() & bodies[1].keys():
-        for k in bodies[0][c] - bodies[1][c]:
-            if k in added and c in own0.get(k, ()):
-                lost_by.setdefault(k, set()).add(c)
-        gains[c] = {k for k in bodies[1][c] - bodies[0][c] if k in deleted and c in own1.get(k, ())}
+    kept = present[0] & present[1]
     succ = {}
-    for x, ks in gains.items():
-        for k in ks:
-            for y in lost_by.get(k, ()):
-                if y != x:
+    for k, gainers in events[1].items():
+        if k not in deleted:
+            continue
+        for y in events[0].get(k, ()):
+            for x in gainers:
+                if y != x and y in kept and x in kept and k in added:
                     succ.setdefault(y, set()).add(x)
     return _has_cycle(succ)
 
@@ -2853,10 +2899,12 @@ def revealed_text(*diffs) -> bool:
     reference cites (ai-config#6197)."""
     seen = {"base_vis": Counter(), "base_hid": Counter(), "head_vis": Counter()}
     after = ({}, {})
-    # Every label's body on each side, and the lines the diff deletes: a line
-    # moved into the body of a label that stays (two results' statements
-    # swapped under fixed labels) changes what that label cites.
-    bodies = ({}, {})
+    # The containers (labels, subfiles) on each side, and for each changed
+    # line the innermost container at its position: lines traded between
+    # labels that stay (two results' statements swapped under fixed labels)
+    # change what those labels cite.
+    events = ({}, {})
+    present = (set(), set())
     moved = (Counter(), Counter())
     renames = {}
     for text, _head in diffs:
@@ -2879,17 +2927,23 @@ def revealed_text(*diffs) -> bool:
         for side, (lines, vis, hid, changed) in enumerate(
                 ((base, "base_vis", "base_hid", gone), (head, "head_vis", None, came))):
             state = _open_after(lines)
+            spans = []
             for i, line in enumerate(lines):
                 for label in re.findall(r"\{#([\w:.-]+)", line):
-                    body = _label_body(lines, i)
                     if i in changed:
-                        after[side].setdefault(label, set()).add(body)
-                    bodies[side].setdefault(label, Counter()).update(body)
-            keys = Counter(_xref_key(visible_text(lines[i]).strip()) for i in changed)
+                        after[side].setdefault(label, set()).add(_label_body(lines, i))
+                    present[side].add(label)
+                    spans.append((label, *_label_span(lines, i)))
             if Path(path).name.startswith("_"):
                 # An included subfile holds what its parent's label cites.
-                bodies[side].setdefault(("file", path), Counter()).update(
-                    _xref_key(visible_text(t).strip()) for t in lines)
+                present[side].add(("file", path))
+                spans.append((("file", path), 0, max(len(lines) - 1, 0)))
+            keys = Counter()
+            for i in changed:
+                key = _xref_key(visible_text(lines[i]).strip())
+                keys[key] += 1
+                if re.search(r"\w", key):
+                    events[side].setdefault(key, set()).update(_owners(spans, i))
             moved[side].update(keys)
             for i, line in enumerate(lines):
                 key = visible_text(line).strip()
@@ -2906,7 +2960,7 @@ def revealed_text(*diffs) -> bool:
         return True
     if any(after[0].get(old) != after[1].get(new) for old, new in renames.items()):
         return True
-    if _swapped(bodies, moved):
+    if _swapped(events, present, moved):
         return True
     return any(n > seen["base_vis"][k] and seen["base_hid"][k]
                for k, n in seen["head_vis"].items())

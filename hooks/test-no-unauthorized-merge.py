@@ -2042,6 +2042,21 @@ _move_case("labelled subsections swapped whole between labelled chapters are a p
 _move_case("subsection headings swapped over their paragraphs are not infra", "BLOCK",
            [_Q], {(_L, 15, "diff"): _hunks(_Q, [(6, 6, [_KH, _KP], [_MH, _KP]), (10, 10, [_MH, _MP], [_KH, _MP])]),
                   _PROSE_FILE: _chapters([_MH, _KP], [_KH, _MP])})
+# The eleventh review: ownership is by the changed line's position, so a
+# copy of a swapped statement in a smaller label elsewhere hides nothing.
+_move_case("a swap whose statement is repeated in a remark is not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(6, 6, [_UNIQ], [_NONU]), (11, 11, [_NONU], [_UNIQ])]),
+            _PROSE_FILE: "\n".join(["---", "title: x", "---", "::: {#thm-a}", "Intro A.", _NONU, ":::",
+                                    "", "::: {#thm-b}", "Intro B.", _UNIQ, ":::", "",
+                                    "::: {#rem-p}", _UNIQ, ":::",
+                                    "", "By @thm-a, ridge has one solution.", ""])})
+_move_case("a rotation whose statement is repeated under a summary is not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(6, 6, [_UNIQ], [_EXI]), (11, 11, [_NONU], [_UNIQ]),
+                                          (16, 16, [_EXI], [_NONU])]),
+            _PROSE_FILE: "\n".join(["---", "title: x", "---", "::: {#thm-unique}", "Intro A.", _EXI,
+                                    ":::", "", "::: {#thm-not-unique}", "Intro B.", _UNIQ, ":::", "",
+                                    "::: {#thm-exists}", "Intro C.", _NONU, ":::", "",
+                                    "## Summary {#sec-sum}", _UNIQ, ""])})
 _move_case("a move out from under an unchanged label is a pure move", "allow", _AB,
            {(_L, 15, "diff"): _hunks("chapters/a.qmd", [(2, 1, [_MOVED[0]], [])])
             + _add_b(_MOVED[:1]),

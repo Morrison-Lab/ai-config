@@ -189,6 +189,10 @@ Do not use the pay-as-you-go path `/zen/v1`, which has no funds and returns 402 
 - Models seen on `/models` on 2026-10-15 include `deepseek-v4.1-flash` (the vendor estimates about 87,000 requests per week on Go at 410 input, 71,300 cached and 310 output tokens per request, with input at $0.15 per million tokens off-peak;
   a review that returns a longer answer gets fewer requests, and several smaller models list lower prices) and `gemini-4-argon-contributor` (the Argon model, 2x usage for a limited time).
   Treat `/models` as the authority, since the vendor says the list changes as models are added.
+  Ids also leave the list: on 2026-11-29, `kimi-k2.6` returned 410 `ModelDeprecated` and `glm-5.2` returned 400 ("isn't included in OpenCode Go") on `/chat/completions` ([ai-config#6204](https://github.com/Morrison-Lab/ai-config/pull/6204)).
+  Each `/models` entry also names its own `api.chat-completions.base_url`, such as `https://opencode.ai/inference/go/openai/v1` for `deepseek-v4.1-flash` that day.
+  - **Do:** read `/models` before a merge-gate review and pick an id it lists.
+  - **Don't:** reuse a model id from an earlier session's notes without checking that `/models` still lists it.
 - `cat-jam-free` and `longcat-2.5-preview-free` answered through the proxy on 2026-10-15 while the Go quota was exhausted.
   On 2026-11-09 both returned "Upstream request failed: Model is unavailable".
   Those two ids were free for a limited time and reasoning models (a 16-token request returned only reasoning).
@@ -441,6 +445,9 @@ Each fact below was measured in a claude.ai cloud session on the date given, so 
   `kimi-k3`, `glm-5.3` and `deepseek-v4-pro:0813` were refused as "not included in your free usage" (2026-11-09).
   On 2026-11-14 every model tried, `gpt-oss:120b` and `gemma4:31b-cloud` included, was refused with "Add usage credits or subscribe", so the free allowance can run out too ([gha#2004](https://github.com/Morrison-Lab/gha/pull/2004)).
   Try both free-plan ids before recording Ollama as unavailable in a waiver.
+  A 200 from `/api/tags` says nothing about whether a review can run: on 2026-11-29 the tags probe returned 200 while a `kimi-k3` request to `/api/generate` returned 402 ([ai-config#6204](https://github.com/Morrison-Lab/ai-config/pull/6204)).
+  - **Do:** send the review to `/api/chat` with `gpt-oss:120b`, then `gemma4:31b-cloud`.
+  - **Don't:** record Ollama as unavailable after a 402 on a non-free id or on `/api/generate`, as that waiver did.
 - Send `"stream": false` and read `message.content`.
   A non-streaming request with a diff of about 30 KB returned a full review on 2026-11-05.
   The Go gateway's 30-second cutoff above did not apply.

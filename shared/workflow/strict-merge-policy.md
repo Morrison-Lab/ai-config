@@ -89,6 +89,7 @@ Do not enable session-wide `/mwc` for it.
 
 Hyperlink changes and id changes count as infrastructure too, in any repo and in content files (Ezra, 2026-11-21).
 A hyperlink change adds, fixes, repoints or removes a link while the words a reader sees stay the same.
+Fixing a cross-reference is infrastructure too (Ezra, 2026-11-28: "fixing hyperlinks and/or crossrefs counts as infra").
 An id change adds, renames or deduplicates an anchor or cross-reference id (`{#def-...}`, `{#sec-...}`, `{#eq-...}`),
 together with the references that follow it.
 That includes renaming an id that other sites link to, though their links break:
@@ -103,23 +104,29 @@ any other edit to a moved line, a new line, a binary file, or a changed word of 
 A move between repos is two PRs, and each body names the other ("Moved from Morrison-Lab/lds#3355", "Moved to Morrison-Lab/dds#80").
 The guard pools the two diffs, and passes either PR only when every changed line of both is a move.
 A one-way mention does not pool.
-A page split's scaffolding counts as part of the move (Ezra, 2026-11-28, of the SVM page split lds#3355: "this kind of reorg counts as infra";
-ai-config#6195).
+A pure reorg counts as infrastructure, merging with no typed line (Ezra, 2026-11-29, of [lds#3374](https://github.com/Morrison-Lab/lds/pull/3374): "pure reorg PRs like 3374 count as infra and have automatic mwc";
+[ai-config#6198](https://github.com/Morrison-Lab/ai-config/issues/6198)).
+A PR that only reorders pages in the `render:` list, navbar or sidebar is a pure move, so the guard passes it as one.
+Renaming an entry or adding or removing a page in the same PR makes it content.
+A page split's scaffolding counts as part of the move (Ezra, 2026-11-28, of the SVM page split [lds#3355](https://github.com/Morrison-Lab/lds/pull/3355): "this kind of reorg counts as infra";
+[ai-config#6195](https://github.com/Morrison-Lab/ai-config/issues/6195)).
 When a PR adds a new page and moves lines out of an existing one onto it, the guard drops these before the move check.
 Each passes only in a shape that gives a reader no new words:
 
-- the new page's front matter lines for `title`, `format` and its output keys, `engine` and `resources`, plus any line the old page's front matter already holds;
-  an `abstract`, a `subtitle` or an `include-*` key is content;
-- in the new page's preamble (before its first heading, 80 lines at most): R, Python or Julia setup chunks whose lines are only options, comments, `library` or import lines, assignments and quiet calls (none of `cat`, `print`, `plot` and the like), and a `Source` callout whose words already stand, in order, in the old page's `Source` callout;
+- the new page's front matter lines for a plain `title` of at most eight words, `format` and its output keys, `engine` and `resources`, plus any line the old page's front matter already holds;
+  any other key, such as an `abstract`, a `subtitle`, an `include-*` key or a flow mapping, is content;
+- in the new page's preamble (before its first heading, 80 lines at most): R, Python or Julia chunks with `#| include: false` whose other lines are only `library(...)`, `import ...`, a `py_require(...)` of literal package names, or a `file` or `label` option, or chunks whose every line already stands on the old page;
+  a comment, an assignment or any other call in a new setup chunk is content.
+  Also a `Source` callout whose opener is the old page's and whose words already stand, in order, in the old page's `Source` callout;
 - a closing `# References` section;
 - a short line (blank, a fence, a div marker) that stands on the old page at head, past the copies that pay for deleted lines;
   a copied line with words is content;
 - render-list, navbar and sidebar entries in `_quarto*.yml` that name the new page, and `text:` lines equal to its title;
-- a new `moved-anchors-*.html` redirect stub that is one `<script>` block of ids, comments and code that writes nothing to the page, loaded by an `include-in-header: <path>` line in the old page's front matter, which passes too, with the `html: default` it opens up to `html:`;
-- one pointer block on the old page: at most one heading and two more prose lines than there are new pages, whose prose (outside comments and code) links every new page.
+- a new `moved-anchors-*.html` redirect stub whose every line follows the redirect template (id lists and a `location.replace` to a new page), loaded by an `include-in-header: <path>` line in the old page's front matter that names that file, which passes too, with the `html: default` it opens up to `html:`;
+- one pointer block on the old page: at most one heading of at most twelve words, two more prose lines than there are new pages, 25 words per new page and no shortcode, whose prose (outside comments and code) links every new page.
 
 A multi-line comment counts as moved only when the whole block, opener to closer, moves line for line.
-Text moved out from between comment delimiters that stay in place was hidden, so that move is content.
+Text moved out from between delimiters that stay in place was hidden or code, so that move is content: an HTML comment, a code fence, a raw `<div>`, or a div that can hide its content (`.content-hidden`, `.content-visible`, `.hidden`, `when-format`, `when-profile`, `display:none`).
 Everything else must still be a move: a rewrite of moved code (a lint fix, a changed chunk option) is an edit, so put it in a stacked PR of its own.
 A PR qualifies only when every changed line is one of these or other infrastructure;
 a changed word of prose, code or a caption, or any change to the math a reader sees, makes it content.
@@ -132,9 +139,13 @@ a changed word of prose, code or a caption, or any change to the math a reader s
   a line swapped in place for one that reads the same, once each inline link `[text](target)` with a link-shaped target (`#id`, a URL, a page path) is unwrapped to its text and one-line HTML comments are dropped, is a hyperlink change.
   The comparison is line for line, and it keeps indentation: a rewrap, a joined paragraph or an indentation change is content to the guard.
   Code spans and `$` math are compared as written, and a changed line inside a fenced code block, a `$$` display block, or indented four spaces denies.
-  An image, an `@id` cross-reference, or a comment holding a shortcode is not unwrapped, so changing one is content too.
-  So a hyperlink-only PR whose links do not rewrap its lines merges through the merge tool with its head SHA pinned and no override.
-  The guard cannot yet see an id change or a render-identical LaTeX change, so read the diff to classify those.
+  Fixing a cross-reference counts too (Ezra, 2026-11-28: "fixing hyperlinks and/or crossrefs counts as infra";
+  [ai-config#6197](https://github.com/Morrison-Lab/ai-config/issues/6197)).
+  The guard reads each Quarto cross-reference (`@def-x`) and label (`{#def-x}`) of a crossref type as its type alone, so repointing a reference or renaming a label to another id of the same type passes.
+  Changing its type (an example to a solution), adding or dropping one, or changing a citation key is content.
+  An image or a comment holding a shortcode is not unwrapped, so changing one is content too.
+  So a hyperlink-only or crossref-fix PR whose edits do not rewrap its lines merges through the merge tool with its head SHA pinned and no override.
+  The guard cannot yet see a new id or a render-identical LaTeX change, so read the diff to classify those.
   `hooks/no-mwc-ask-for-infra-pr.py` denies a reply that asks otherwise (ai-config#5097), including a reply that asks the user to type a merge line such as `merge gha 2152 <sha>` for one (ai-config#6021).
   It also denies a decision card or a coordinator relay that asks to merge infra PRs, such as "Merge the six caller PRs?",
   because Ezra answered that card with "infra has permanent mwc in all repos" (2026-11-21, ai-config#6054).

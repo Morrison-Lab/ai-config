@@ -1570,9 +1570,7 @@ _POINTER = ["# More", "", "<!-- no-figure: a pointer -->",
 _NEW_PAGE = (
     ["---", 'title: "Kernels"', "format:", "  revealjs:",
      "    output-file: svms-kernels-slides.html", "---", "",
-     "```{r}", '#| code-summary: "Code: load reticulate"', "# Python chunks need numpy.",
-     "library(reticulate) # nolint: undesirable_function_linter.",
-     'py_packages <- c("numpy")', "py_require(py_packages)", "```", "",
+     "```{r}", "#| include: false", "library(reticulate)", 'py_require("numpy")', "```", "",
      "::: {.callout-note appearance='simple' collapse=true}", "# Source", "",
      "Adapted from the lecture notes.", ":::", ""]
     + _SPLIT_MOVED
@@ -1583,7 +1581,11 @@ _SRC_HEAD = ["---", 'title: "SVMs"', "format:", "  html:",
 # The old page's Source callout, which the new page's must match word for word.
 _SRC_CALLOUT = ["", "::: {.callout-note appearance='simple' collapse=true}", "## Source", "",
                 "Adapted from the", "lecture notes.", ":::", ""]
-_STUB_LINES = ["<script>", '(function () { var ids = ["sec-kernels"]; })();', "</script>"]
+_STUB_LINES = ["<script>", "(function () {", "var id = decodeURIComponent(location.hash.slice(1));",
+               "if (!id) return;", "var kernels = [", '"sec-kernels",', "];",
+               "if (kernels.indexOf(id) !== -1) {",
+               'location.replace("svms-kernels.html" + location.hash);', "}", "})();", "</script>"]
+_MOVED_AT = _NEW_PAGE.index("# Kernels")
 
 
 def _hunks(path, hunks):
@@ -1639,7 +1641,7 @@ _split_case("a redirect stub no source page loads is not infra", "BLOCK",
 _split_case("a redirect stub with markup outside its script is not infra", "BLOCK",
             stub=["<p>Moved.</p>"] + _STUB_LINES)
 _split_case("a new page holding only scaffolding is not a split", "BLOCK",
-            page=_NEW_PAGE[:21] + _NEW_PAGE[-5:])
+            page=_NEW_PAGE[:_MOVED_AT] + _NEW_PAGE[-5:])
 _split_case("a split whose source page cannot be read denies", "BLOCK", head=False)
 # New words or output smuggled inside an allowed shape (the adversarial review
 # of ai-config#6196).
@@ -1673,6 +1675,60 @@ _split_case("an include-in-header that also injects text is not infra", "BLOCK",
             src_fm=[f'    include-in-header: {{text: "<style>main{{display:none}}</style>", file: ../{_STUB}}}'])
 _split_case("a bare key added to the old page's front matter is not infra", "BLOCK",
             src_fm=[f"    include-in-header: ../{_STUB}", "    toc:"])
+# The second adversarial round: an allowlist per kind, not a denylist.
+for _desc, _body in (
+        ("a kable call", ["knitr::kable(cars)"]),
+        ("a barplot call", ["barplot(1:3)"]),
+        ("a paste call", ["paste('The answer is', 10)"]),
+        ("an assignment the chunk echoes", ["answer <- 10"]),
+        ("a comment", ["# The answer to Q2 is C = 10."])):
+    _split_case(f"an include: false setup chunk with {_desc} is not scaffolding", "BLOCK",
+                page=_NP_FM + ["", "```{r}", "#| include: false"] + _body + ["```"] + _NP_REST)
+_split_case("a setup chunk without include: false is not scaffolding", "BLOCK",
+            page=_NP_FM + ["", "```{r}", "library(reticulate)", "```"] + _NP_REST)
+_split_case("a python setup chunk that echoes a string is not scaffolding", "BLOCK",
+            page=_NP_FM + ["", "```{python}", "'The answer is C = 10.'", "```"] + _NP_REST)
+for _desc, _line in (
+        ("eval(atob(...))", 'eval(atob("ZG9jdW1lbnQud3JpdGUoMSk="));'),
+        ("a window.location write", 'window.location = "https://example.org";'),
+        ("a jump to a page the PR does not add", 'location.replace("other.html" + location.hash);')):
+    _split_case(f"a redirect stub with {_desc} is not infra", "BLOCK",
+                stub=_STUB_LINES[:-2] + [_line] + _STUB_LINES[-2:])
+for _desc, _line in (
+        ("a flow mapping", "footer: {text: The answer is C = 10.}"),
+        ("a block scalar title", "title: |"),
+        ("a long title", 'title: "Kernels and the answer to homework three is C equals ten"'),
+        ("a subtitle", 'subtitle: "The answer is C = 10."')):
+    _split_case(f"front matter with {_desc} is not scaffolding", "BLOCK",
+                page=_NEW_PAGE[:1] + [_line] + _NEW_PAGE[2:])
+_split_case("a Source callout whose opener adds a title is not scaffolding", "BLOCK",
+            page=[t.replace("collapse=true}", 'collapse=true title="The answer is C = 10"')
+                  for t in _NEW_PAGE])
+_split_case("a pointer with one long line is not infra", "BLOCK",
+            pointer=_POINTER[:3] + ["The [Kernels page](svms-kernels.qmd) covers the kernel trick, "
+                                    "and the answer to homework three, question two, is C = 10, "
+                                    "found by five-fold cross-validation on the training set."])
+_split_case("a pointer that includes a file is not infra", "BLOCK",
+            pointer=_POINTER + ["{{< include _answers.qmd >}}"])
+_split_case("a pointer heading with many words is not infra", "BLOCK",
+            pointer=["# The answer to homework three question two is C equals ten here"] + _POINTER[1:])
+# A page-order-only PR is a pure move (Ezra, 2026-11-29, of lds#3374: "pure
+# reorg PRs like 3374 count as infra and have automatic mwc"; ai-config#6198).
+_REORDER = _hunks(_YML, [
+    (52, 52, [], ["    - chapters/bias-variance.qmd"]),
+    (55, 56, ["    - chapters/bias-variance.qmd"], []),
+    (193, 193, [], ['          - text: "Bias, Variance and Expected Squared Error"',
+                    "            href: chapters/bias-variance.qmd"]),
+    (200, 202, ['          - text: "Bias, Variance and Expected Squared Error"',
+                "            href: chapters/bias-variance.qmd"], [])])
+_move_case("a PR that only reorders pages in the render list and navbar is infra", "allow",
+           [_YML], {(_L, 15, "diff"): _REORDER})
+_move_case("a reorder that also renames a navbar entry is not infra", "BLOCK", [_YML],
+           {(_L, 15, "diff"): _REORDER.replace(
+               '+          - text: "Bias, Variance and Expected Squared Error"',
+               '+          - text: "Bias and Variance"')})
+_move_case("a reorder that also adds a page to the render list is not infra", "BLOCK", [_YML],
+           {(_L, 15, "diff"): _REORDER + _hunks(_YML, [(300, 300, [], ["    - chapters/new.qmd"])])})
 # Text moved out from between comment delimiters that stay put was hidden.
 _HIDDEN_DEL = (
     "diff --git a/chapters/a.qmd b/chapters/a.qmd\n"
@@ -1682,6 +1738,19 @@ _HIDDEN_DEL = (
     "@@ -3,1 +2,0 @@\n"
     "-Solution to HW3 Q2: C = 10, by cross-validation.\n"
 )
+# A move out of a div that hides its content reads as prose where it lands.
+for _desc, _open in (
+        ("a .content-hidden div", "::: {.content-hidden}"),
+        ("a when-format=pdf div", '::: {.content-visible when-format="pdf"}'),
+        ("a display:none div", '<div style="display:none">')):
+    _close = "</div>" if _open.startswith("<") else ":::"
+    _move_case(f"a line moved out of {_desc} is not a pure move", "BLOCK", _AB,
+               {(_L, 15, "diff"): _HIDDEN_DEL
+                + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
+                (_L, "chapters/a.qmd", TEST_HEAD_SHA): f"x\n{_open}\n{_close}\ny\n"})
+_move_case("a line moved out of a code fence is not a pure move", "BLOCK", _AB,
+           {(_L, 15, "diff"): _HIDDEN_DEL + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
+            (_L, "chapters/a.qmd", TEST_HEAD_SHA): "x\n```\n```\ny\n"})
 _move_case("a line moved out of a comment whose delimiters stay is not a pure move", "BLOCK", _AB,
            {(_L, 15, "diff"): _HIDDEN_DEL + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
             (_L, "chapters/a.qmd", TEST_HEAD_SHA): "x\n<!--\n-->\ny\n"})
@@ -1728,6 +1797,23 @@ _link_case("links to a page, a URL and a page anchor are infra", "allow",
            ["See the fit, the guide and the mean."],
            ["See the [fit](fit.qmd), the [guide](https://example.org/g) and the "
             "[mean](https://morrison-lab.github.io/pds/expectation.html#def-expectation)."])
+# Cross-reference fixes are infra (Ezra, 2026-11-28: "fixing hyperlinks and/or
+# crossrefs counts as infra"; ai-config#6197).
+_link_case("a repointed cross-reference is infra", "allow",
+           ["As @def-risk-old shows, the loss is convex."],
+           ["As @def-risk shows, the loss is convex."])
+_link_case("a renamed label of the same type is infra", "allow",
+           ["::: {#def-risk-old}"], ["::: {#def-risk}"])
+_link_case("a broken cross-reference fixed by a link is infra", "allow",
+           ["See [the risk](#def-risk-old)."], ["See [the risk](#def-risk)."])
+_link_case("a cross-reference that changes type is not infra", "BLOCK",
+           ["::: {#exm-ridge}"], ["::: {#sol-ridge}"])
+_link_case("an added cross-reference is not infra", "BLOCK",
+           ["The loss is convex."], ["The loss is convex, as @thm-convex shows."])
+_link_case("a changed citation key is not infra", "BLOCK",
+           ["The method of @chipman2010bart."], ["The method of @hastie2009elements."])
+_link_case("a cross-reference change in a code span is not infra", "BLOCK",
+           ["Write `@def-risk-old` here."], ["Write `@def-risk` here."])
 _link_case("a link change whose head file cannot be read denies", "BLOCK",
            ["The BART exercises use the method of @chipman2010bart."],
            ["The [BART](#def-bart) exercises use the method of @chipman2010bart."], file_text=None)

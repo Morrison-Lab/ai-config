@@ -1029,6 +1029,25 @@ check(report_growth("chained substitutions", chained_substitutions))
 check(report_growth("quoted spans", quoted_spans))
 
 
+# The hyperlink reader's comment stripping (ai-config#6063) runs on every
+# changed line of a PR's diff. Its unbalanced input is a run of `<!--` with no
+# `-->`; the lazy regex it replaced took 8.7s on 8000 of them. Baseline sized
+# so a linear scan clears SCAN_FLOOR_SECONDS.
+def _visible_scan(text):
+    _guard.visible_text(text)
+    _guard.opens_or_closes_comment(text)
+
+
+_cgrowth, _clarge, _cbase = growth_of(
+    lambda n: "<!-- x " * n, small=40000, scan=_visible_scan)
+_cok = (_cbase >= SCAN_FLOOR_SECONDS and _cgrowth <= SCAN_GROWTH_BOUND
+        and _clarge <= SCAN_ABSURD_SECONDS)
+print(f"  {'allow' if _cok else 'SLOW ':<6} unclosed comment openers grew "
+      f"{_cgrowth:.1f}x (bound {SCAN_GROWTH_BOUND:g}x, "
+      f"{_clarge * 1000:.0f}ms CPU, baseline {_cbase * 1000:.1f}ms)")
+check(_cok)
+
+
 # Negative control. A ratio test that never fires is indistinguishable from a
 # scanner that is fine, so prove the bound still catches what it exists for:
 # a deliberately quadratic scan, measured through the same helper against the

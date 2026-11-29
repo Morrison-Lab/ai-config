@@ -2195,17 +2195,38 @@ _INLINE_LINK = re.compile(
     r"(?<!!)\[([^\[\]]*)\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*(?:\s+\"[^\"]*\")?\)")
 # A one-line HTML comment, which no page renders. One holding a shortcode
 # (`<!-- {{< include ... >}} -->`) is not stripped: Quarto expands a shortcode
-# even inside a comment, so its text can reach the page. A diff line holds no
-# newline, so re.S changes nothing here; it keeps the pattern correct if a
-# caller ever passes joined lines.
-_HTML_COMMENT = re.compile(r"<!--(?:(?!\{\{).)*?-->", re.S)
+# even inside a comment, so its text can reach the page. This is a linear scan
+# rather than a regex: a lazy `<!--.*?-->` pattern rescans the rest of the
+# line from every unclosed opener, 8.7 s on 8000 of them (memories/hooks.md
+# section 5.6).
 _DIFF_HEADER = re.compile(r"diff --git a/(\S+) b/(\S+)$")
+
+
+def strip_comments(line: str) -> str:
+    """`line` with each complete `<!-- ... -->` span dropped, except a span
+    holding `{{`, which is kept whole. An opener with no closer is kept."""
+    out = []
+    pos = 0
+    while True:
+        start = line.find("<!--", pos)
+        if start < 0:
+            break
+        end = line.find("-->", start + 4)
+        if end < 0:
+            break
+        out.append(line[pos:start])
+        span = line[start:end + 3]
+        if "{{" in span:
+            out.append(span)
+        pos = end + 3
+    out.append(line[pos:])
+    return "".join(out)
 
 
 def visible_text(line: str) -> str:
     """A changed line's reader-visible words: HTML comments dropped, inline
     links unwrapped to their text, whitespace collapsed (ai-config#6063)."""
-    text = _HTML_COMMENT.sub("", line)
+    text = strip_comments(line)
     text = _INLINE_LINK.sub(r"\1", text)
     return " ".join(text.split())
 
@@ -2214,7 +2235,7 @@ def opens_or_closes_comment(line: str) -> bool:
     """A changed line with a comment delimiter left over after one-line comments
     are dropped: it may comment content in or out, so it never counts as
     link-only or moved."""
-    text = _HTML_COMMENT.sub("", line)
+    text = strip_comments(line)
     return "<!--" in text or "-->" in text
 
 

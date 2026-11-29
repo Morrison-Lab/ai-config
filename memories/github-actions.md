@@ -977,6 +977,10 @@ To find active runs, page the unfiltered list and filter on `.status` yourself, 
 
 - **Do:** give a rare, must-run job its own group, `queue: max` (see the `queue` section below), or a re-run on that annotation.
 - **Do:** re-run a replaced preview deploy when its PR's preview 404s after a green build.
+- **Do:** after the "Preview available" comment, fetch the page and confirm it is not
+  the site's 404 stub before testing it: Pages served the comment's preview about
+  10 minutes after the comment on lds#3406 and lds#3415 (2026-11-29), and lds's
+  `404.html` meanwhile redirects to the main site, so a browser check reads main's figure.
 - **Don't:** read a job's absent log as a runner failure, or a cancelled cleanup as harmless because the next one will run.
 
 ## Python Execution in Runner Environments

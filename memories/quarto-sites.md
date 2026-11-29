@@ -447,6 +447,20 @@ Working set for a typical
   source, failed on `curl/curl.h`, and `gh` would not load.
   Fixed by an apt step for `libcurl4-openssl-dev` before the install (psw#707).
   Any workflow that installs R packages, renv or not, needs the apt step.
+  3rd occurrence, 2026-11-29, a different failure on the same image change:
+  vds's `lint-project` and `lint-changed-files` (qwt-derived) loaded a cached noble
+  binary of xml2, which failed with `libxml2.so.2: cannot open shared object file`.
+  `setup-r` with `use-public-rspm: true` exports `RSPM` as the runner's own
+  (resolute) binary repo but does not set `repos` for an `Rscript {0}` step.
+  Fixed with `install.packages(..., repos = Sys.getenv("RSPM"))` (vds#41);
+  dropping `repos` instead fails with "trying to use CRAN without setting a mirror".
+  Third recurrence, so the fix belongs in the qwt template, not repo by repo.
+- **lintr lints `{ojs}` chunks as R** and reports `unexpected '/'` on each
+  `//|` option line: lintr skips only chunks whose engine knitr knows.
+  Register the engine in `.lintr.R` with
+  `knitr::knit_engines$set(ojs = function(options) NULL)`, as lds's `.lintr.R` does.
+  vds lacked it until its first OJS page (vds#39, 2026-11-29);
+  any qwt-derived repo adding an `{ojs}` chunk hits it.
 - Diagnostic order matters: the TinyTeX 403 masks the renv gap — fixing the first
   failure surfaces the second on the next run, so read each new failed run's log
   fresh instead of assuming the prior diagnosis still applies.

@@ -4104,53 +4104,83 @@ def _heading(key: str):
 _DIV_FENCE = re.compile(r"(:{3,})[ \t]*(\S.*)?")
 
 
-def _outline(lines: list) -> list | None:
-    """[(line index, level, text)] of a page's ATX and setext headings, read
-    off the raw lines; None when the fences cannot be read.
+def _ends_block(line: str, hidden: bool) -> bool:
+    """True when `line`, a line the outline does not read, surely ends a
+    block, so a heading right after it needs no blank line: a div fence, a
+    code-fence closer, or a whole-line HTML comment."""
+    s = line.strip()
+    if _DIV_FENCE.fullmatch(s):
+        return True
+    return hidden and (s.startswith(("```", "~~~")) or s == "-->"
+                       or (s.startswith("<!--") and s.endswith("-->")))
 
-    It may read fewer headings than the page renders, never more: a heading
-    it misses only makes a section longer, so the shift check covers more,
-    while one it invents ends a section early and lets a promotion adopt
-    the sibling after it (round 2 of #6210). So it leaves out front matter,
-    comments, code, raw blocks and math; anything inside a fenced div, where
-    a heading is a callout's or a result's title, or shows in one format
-    only; and a heading with no blank line before it, which Pandoc reads as
-    part of the paragraph above."""
+
+def _outline(lines: list) -> tuple | None:
+    """(headings, unsure) for a page: headings is [(line index, level,
+    text)] of the ATX and setext headings Pandoc surely makes sections, and
+    unsure is the set of indices of lines it may or may not read as one;
+    None when the page's div fences cannot be read.
+
+    Neither error is safe (rounds 2 and 3 of #6210): a heading read where
+    Pandoc reads none ends a section early, and a real heading missed lets a
+    promotion adopt it. So a heading-shaped line inside a fenced div (a
+    callout's title, or a section that shows in one format only), or with
+    neither a blank line nor the end of a block before it, is unsure, and
+    relevel_headings denies when one sits inside a shifted section. Front
+    matter, comments, code, raw blocks and math hold no heading. A div
+    opener that continues a paragraph, or a fence left unbalanced, is text
+    to Pandoc and makes the whole page unreadable."""
     blocked = code_or_math_lines("\n".join(lines))
     if blocked is None:
         return None
     mask = _code_mask(lines)
     start = front_matter_len(lines)
+
+    def hidden(i):
+        return i in blocked or bool(mask[i])
+
     depth, in_div = 0, []
     for i, line in enumerate(lines):
-        m = None if (i in blocked or mask[i]) else _DIV_FENCE.fullmatch(line.strip())
+        m = None if hidden(i) else _DIV_FENCE.fullmatch(line.strip())
         if m and m.group(2) and not m.group(2).startswith(":"):
+            prev = lines[i - 1] if i > start else ""
+            if prev.strip() and not _heading(prev) and not _ends_block(prev, hidden(i - 1)):
+                return None
             depth += 1
             in_div.append(True)
         elif m and not m.group(2):
+            if not depth:
+                return None
             in_div.append(True)
-            depth = max(depth - 1, 0)
+            depth -= 1
         else:
             in_div.append(depth > 0)
+    if depth:
+        return None
 
-    def free(i):
-        return (i not in blocked and not mask[i] and not in_div[i]
-                and not lines[i][:1].isspace())
+    def open_line(i):
+        return not hidden(i) and not lines[i][:1].isspace()
 
-    def after_blank(i):
-        return i == start or (i > start and not lines[i - 1].strip())
+    def sure_start(i):
+        if i == start or (i > start and not lines[i - 1].strip()):
+            return not in_div[i]
+        return i > start and not in_div[i] and _ends_block(lines[i - 1], hidden(i - 1))
 
-    out = []
+    out, unsure = [], set()
     for i, line in enumerate(lines):
-        if not free(i) or not after_blank(i):
+        if not open_line(i) or i < start:
             continue
         h = _heading(line)
-        if h:
+        if not h and (line.strip() and not _SETEXT.fullmatch(line) and i + 1 < len(lines)
+                      and open_line(i + 1) and _SETEXT.fullmatch(lines[i + 1])):
+            h = (1 if lines[i + 1][0] == "=" else 2, line.strip())
+        if not h:
+            continue
+        if sure_start(i):
             out.append((i, *h))
-        elif (line.strip() and not _SETEXT.fullmatch(line) and i + 1 < len(lines)
-              and free(i + 1) and _SETEXT.fullmatch(lines[i + 1])):
-            out.append((i, 1 if lines[i + 1][0] == "=" else 2, line.strip()))
-    return out
+        else:
+            unsure.add(i)
+    return out, unsure
 
 
 def relevel_headings(files: dict, diff_text: str, head_text) -> dict | None:
@@ -4169,7 +4199,7 @@ def relevel_headings(files: dict, diff_text: str, head_text) -> dict | None:
     and two headings cannot trade levels. A heading whose words change, a
     heading in a file that is not a page, and a line that reads as a
     heading only on one side stay content (round 1 of #6210)."""
-    pages = []
+    pages, unsure = [], {}
     for path, (status, hunks) in sorted(_file_hunks(diff_text).items()):
         if path not in files or is_infra_path(path) or not path.endswith(_HEADING_PAGES):
             continue
@@ -4186,7 +4216,8 @@ def relevel_headings(files: dict, diff_text: str, head_text) -> dict | None:
         bo, ho = _outline(base), _outline(head)
         if bo is None or ho is None:
             return None
-        pages.append((path, [[*e, 0] for e in bo], gone, [[*e, 0] for e in ho], came))
+        unsure[path] = (bo[1], ho[1])
+        pages.append((path, [[*e, 0] for e in bo[0]], gone, [[*e, 0] for e in ho[0]], came))
     olds = [(p, e) for p, bo, gone, _, _ in pages for e in bo if e[0] in gone]
     news = [(p, e) for p, _, _, ho, came in pages for e in ho if e[0] in came]
     pairs, used = [], set()
@@ -4207,16 +4238,22 @@ def relevel_headings(files: dict, diff_text: str, head_text) -> dict | None:
         e[3] = None
     for _, o, e in pairs:
         o[3] = e[3] = e[1] - o[1]
-    for _, bo, _, ho, _ in pages:
-        for outline in (bo, ho):
-            for j, (_, level, _, delta) in enumerate(outline):
+    for path, bo, _, ho, _ in pages:
+        for outline, doubt in zip((bo, ho), unsure[path]):
+            for j, (at, level, _, delta) in enumerate(outline):
                 if not delta:
                     continue
-                for _, sub_level, _, sub_delta in outline[j + 1:]:
+                end = None
+                for sub_at, sub_level, _, sub_delta in outline[j + 1:]:
                     if sub_level <= level:
+                        end = sub_at
                         break
                     if sub_delta != delta:
                         return None
+                # A line Pandoc may read as a heading, inside the section,
+                # could be a sibling the shift adopts (round 3 of #6210).
+                if any(at < k and (end is None or k < end) for k in doubt):
+                    return None
     out = {p: (list(a), list(d)) for p, (a, d) in files.items()}
     for q, o, e in pairs:
         if not e[3]:

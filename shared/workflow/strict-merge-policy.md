@@ -160,8 +160,9 @@ A diff holding a line break other than a newline (a carriage return, a form feed
 A heading whose level alone changes is a reorg too, as when a section becomes a page and its heading becomes the page's top level (Ezra, 2026-11-29: "that kind of heading adjustment counts as infra too", "especially when a heading becomes a page title";
 [ai-config#6201](https://github.com/Morrison-Lab/ai-config/issues/6201)).
 The guard rebuilds each changed page's base and reads the ATX and setext headings on both sides.
-It reads only a heading that Pandoc makes a section: one outside front matter, comments, code, math and fenced divs, with a blank line before it.
-So a callout's title heading, or a heading in a format-only div, ends no section, and the guard may miss a real section but never invents one.
+It counts a heading only when Pandoc surely makes it a section: outside front matter, comments, code, math and fenced divs, after a blank line or the end of a block (a div fence, a code fence, a one-line comment).
+A heading-shaped line it cannot be sure of, inside a div (a callout's title, or a section shown in one format only) or with no break before it, denies the change when it sits inside a shifted section, since it could be a sibling the shift adopts.
+A page whose div fences are unbalanced, or with a div opener that continues a paragraph, is denied too.
 It then pairs each changed heading with one of the same words, in the order of the changed lines, on the same page first and then on a moved section's new page.
 A pair passes when every heading inside its section, on the base page and on the head page alike, shifts by the same number of levels: a section carries its subheadings, adopts no sibling, and two headings cannot trade levels.
 A section may change its parent, as when a lone subsection is promoted or a section is demoted into the one before it.

@@ -2053,6 +2053,33 @@ _relevel_case("a setext underline with no blank line before it does not end a pr
               "BLOCK", _PROMOTE,
               "---\ntitle: x\n---\n# The bias of the estimator\n\nProse line one\nprose line two\n===\n\n"
               "## The variance of it all\n")
+# The third round, at d17fad2: a real sibling the outline would miss must
+# not be adopted either, so a line Pandoc may read as a heading denies.
+_BIAS = "---\ntitle: x\n---\n# The bias of the estimator\n\n"
+_SIB = "## The variance of it all\n"
+_FENCE = "`" * 3
+for _desc, _between in [
+        ("right after a div closer", "::: {.callout-note}\nNote text.\n:::\n"),
+        ("right after a code fence", _FENCE + "{r}\nx <- 1\n" + _FENCE + "\n"),
+        ("right after a one-line comment", "<!-- a note -->\n"),
+        ("inside a div that shows on the website",
+         '::: {.content-visible when-format="html"}\n\n' + _SIB + "\nText.\n:::\n"),
+        ("after an unclosed div opener", "::: {.note}\n\nStray.\n\n"),
+        ("after a div opener that continues a paragraph", "Para line.\n::: {.note}\n\n")]:
+    _relevel_case(f"a sibling {_desc} is not adopted by a promotion", "BLOCK", _PROMOTE,
+                  _BIAS + _between + ("" if "website" in _desc else _SIB))
+# A fence Pandoc reads as paragraph text must not make a `#` line after it
+# look like a heading that ends the promoted section before its sibling.
+_PROMOTE2 = [(4, 4, ["## The bias of the estimator"], ["# The bias of the estimator"])]
+_relevel_case("a balanced div opener that continues a paragraph does not end a promoted section",
+              "BLOCK", _PROMOTE2,
+              _BIAS + "::: {.a}\n\nText.\n::: {.b}\n\n:::\n\nMore.\n:::\n# Not a heading\n\n" + _SIB)
+_relevel_case("a stray div closer does not end a promoted section", "BLOCK", _PROMOTE2,
+              _BIAS + "More.\n:::\n# Not a heading\n\n" + _SIB)
+_relevel_case("a heading promoted right after a div closer is infra", "allow",
+              [(7, 7, ["## The bias of the estimator"], ["# The bias of the estimator"])],
+              "---\ntitle: x\n---\n::: {.callout-note}\nNote text.\n:::\n# The bias of the estimator\n\n"
+              "Prose under it.\n")
 _move_case("a line moved out of a code fence is not a pure move", "BLOCK", _AB,
            {(_L, 15, "diff"): _HIDDEN_DEL + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
             (_L, "chapters/a.qmd", TEST_HEAD_SHA): "x\n```\n```\ny\n"})

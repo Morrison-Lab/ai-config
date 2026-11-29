@@ -3370,8 +3370,6 @@ def _prose_view(line: str) -> str:
 # Quarto strips the quotes off a quoted shortcode argument, so
 # `{{< include "a/_b.qmd" >}}` loads `a/_b.qmd` (round-1 review of #6206).
 _INCLUDE_LINE = re.compile(r"""\{\{<\s*include\s+(?:"([^"\n]+)"|'([^'\n]+)'|([^\s"']+?))\s*>\}\}""")
-# Any include shortcode, unescaped (`{{</* include */>}}` shows the text).
-_INCLUDE_ANY = re.compile(r"\{\{<\s*include\b")
 
 
 def _include_ref(line: str) -> str | None:
@@ -3381,11 +3379,12 @@ def _include_ref(line: str) -> str | None:
 
 
 def _may_include(line: str, names: set) -> bool:
-    """True when `line` holds an include shortcode that this file cannot read
-    as one standing alone, and names one of `names`: the guard cannot tell
-    which file it loads, so the caller denies."""
-    return (_include_ref(line) is None and bool(_INCLUDE_ANY.search(line))
-            and any(n in line for n in names))
+    """True when `line` names one of `names` and is not an include shortcode
+    standing alone: the guard cannot tell what such a line loads (a knitr
+    `child` option, an inline include, a notebook cell's JSON string), so the
+    caller denies. A prose mention denies too, which only costs a typed line
+    (round 3 of #6206)."""
+    return _include_ref(line) is None and any(n in line for n in names)
 
 
 def _split_include(frm: str, line: str, wanted: set, self_link: str | None = None) -> str | None:
@@ -3474,7 +3473,9 @@ def _pieces_after_include(f, head, plus, s, tails, page_lines, new,
             continue
         ref = _include_ref(line) or ""
         name = ref[len(base):] if ref.startswith(base) else ""
-        if not name or "/" in name or home + name not in new:
+        # A piece is a subfile (`_name.qmd`), which Quarto never renders as
+        # a page of its own.
+        if not name.startswith("_") or "/" in name or home + name not in new:
             return None
         pieces.append(home + name)
     # The tail of `s` is the pieces' lines, whole and in this order, with
@@ -3816,7 +3817,7 @@ def fetch_file_text(target: str, path: str, sha: str, deadline: float) -> str | 
         return None
 
 
-_INCLUDER_SUFFIXES = (".qmd", ".md", ".Rmd", ".markdown")
+_INCLUDER_SUFFIXES = (".qmd", ".md", ".Rmd", ".Rmarkdown", ".markdown", ".ipynb")
 
 
 SEARCH_PAGES_MAX = 5
@@ -3938,8 +3939,9 @@ def foreign_includes(text: str, subfiles: list) -> bool:
     for line in text.split("\n"):
         if _may_include(line, names):
             return True
+        # By file name, not path: `./` or `//` segments load the same file.
         ref = _include_ref(line)
-        if ref and any(ref == s or ref.endswith("/" + s) for s in subfiles):
+        if ref and os.path.basename(ref) in names:
             return True
     return False
 

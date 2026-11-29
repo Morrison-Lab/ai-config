@@ -136,8 +136,10 @@ The lines after that include must then read, line for line, as the tail of `S` w
 The resulting lines are compared rather than the added ones, since git may report the added block shifted past an identical line.
 Each piece is written as that include's sibling (the same path with only the file name changed), so it loads the file beside the one the include loads, whichever page renders it.
 Every file that includes `S` must load the pieces so, or the pages it serves lose them.
-The guard finds those files with GitHub code search, in the repo (any file naming `S`'s directory and the word "include", and every file in that directory) and across the owner's other repos (any file naming `S`'s directory path, as mcs's includes of mds subfiles through its submodule do).
-It denies when the search fails or is incomplete, when it finds a file it cannot read, when a file of another repo includes `S`, and when an include shortcode naming `S` does not stand alone on its line, quoted path or not.
+The guard finds those files with GitHub code search, in the repo (any file naming `S`'s directory and the word "include", and any file in that directory holding the word "include") and across the owner's other repos (any file naming `S`'s directory path, as mcs's includes of mds subfiles through its submodule do).
+It reads each Markdown, Quarto, R Markdown or notebook file found.
+It denies when the search fails or is incomplete, when it finds a file it cannot read, when a file of another repo includes a file named as `S` is, whatever its path, and when any line naming `S`'s file name is not an include shortcode standing alone on its line (a knitr `child` option, an inline include, a notebook cell, or prose), quoted path or not.
+Each piece is a subfile, its name starting with `_`, so the split adds no page Quarto would render.
 A self-link directory, such as mds's `mds/` (a symlink to the repo root), counts only when the repo really holds that symlink.
 Pieces loaded out of order, after another file, twice, or beside any other added line are content, and so is an include that stands where deleted lines were, since no check here proves which page renders it.
 

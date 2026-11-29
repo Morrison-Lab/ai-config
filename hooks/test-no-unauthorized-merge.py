@@ -1947,6 +1947,24 @@ for _desc, _open in (
                {(_L, 15, "diff"): _HIDDEN_DEL
                 + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
                 (_L, "chapters/a.qmd", TEST_HEAD_SHA): f"x\n{_open}\n{_close}\ny\n"})
+# A link retargeted in place inside a hiding div moves nothing out of it
+# (lds#3424); a line moved out beside such an edit still does.
+_HTML_DIV = '::: {.content-visible when-format="html"}'
+_RETARGET = ("diff --git a/chapters/a.qmd b/chapters/a.qmd\n" "index 1111111..2222222 100644\n"
+             "--- a/chapters/a.qmd\n" "+++ b/chapters/a.qmd\n" "@@ -3,1 +3,1 @@\n"
+             "-See the [contours](a.qmd#def-contour-plot).\n"
+             "+See the [contours](https://example.org/mds/b.html#def-contour-plot).\n")
+_move_case("a link retargeted in place inside a hiding div is a pure move", "allow", ["chapters/a.qmd"],
+           {(_L, 15, "diff"): _RETARGET,
+            (_L, "chapters/a.qmd", TEST_HEAD_SHA):
+            f"x\n{_HTML_DIV}\nSee the [contours](https://example.org/mds/b.html#def-contour-plot).\n:::\ny\n"})
+_move_case("a line moved out of a hiding div beside a link retarget is not a pure move", "BLOCK", _AB,
+           {(_L, 15, "diff"): _RETARGET.replace(
+               "@@ -3,1 +3,1 @@\n", "@@ -3,2 +3,1 @@\n").replace(
+               "\n+See", "\n-Solution to HW3 Q2: C = 10, by cross-validation.\n+See")
+            + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
+            (_L, "chapters/a.qmd", TEST_HEAD_SHA):
+            f"x\n{_HTML_DIV}\nSee the [contours](https://example.org/mds/b.html#def-contour-plot).\n:::\ny\n"})
 _move_case("a line moved out of a code fence is not a pure move", "BLOCK", _AB,
            {(_L, 15, "diff"): _HIDDEN_DEL + _add_b(["Solution to HW3 Q2: C = 10, by cross-validation."]),
             (_L, "chapters/a.qmd", TEST_HEAD_SHA): "x\n```\n```\ny\n"})

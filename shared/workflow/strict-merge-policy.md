@@ -167,7 +167,8 @@ A heading that is the first block of a callout (a class that is exactly a callou
 Any other heading-shaped line may or may not be a section: one in any other div, one after a nested div inside a callout, one with no break before it, an empty heading (`##`), or a setext heading indented by a space or more.
 So may whatever an include shortcode (`{{< include >}}`, even inside a comment) or a knitr `child` chunk loads, which the guard does not read.
 Such a line, or an include line, denies the change when it sits inside a shifted section, since it could hold a sibling the shift adopts.
-In a `.panel-tabset` div, a heading at the level of the tabset's first heading is a tab label and no section, so a shift carries the tabs it holds.
+So a section built from includes still needs a typed merge line until the guard reads them ([#6211](https://github.com/Morrison-Lab/ai-config/issues/6211)).
+In a `.panel-tabset` div outside any other div, a heading at the level of the tabset's first heading is a tab label in HTML but a real heading in the PDF and Word handouts, so the guard counts it: a shift passes only when it moves the tab labels by the same number of levels.
 A page whose div fences are unbalanced, or with a div opener where no block may start or with text after its attributes, is denied too.
 It then pairs each changed heading with one of the same words, in the order of the changed lines, on the same page first and then on a moved section's new page.
 A pair passes when every heading inside its section, on the base page and on the head page alike, shifts by the same number of levels: a section carries its subheadings, adopts no sibling, and two headings cannot trade levels.

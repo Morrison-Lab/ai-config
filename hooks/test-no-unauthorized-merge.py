@@ -2126,8 +2126,14 @@ for _desc, _tail in [
     _relevel_case(f"a promotion over {_desc} is not infra", "BLOCK", _PROMOTE2, _BIAS + _tail)
 _TABS = ("---\ntitle: x\n---\n# In code\n\n::: {.panel-tabset}\n## Python\n\nCode.\n\n{inner}"
          "## R\n\nCode.\n:::\n\n# Next section\n")
-_relevel_case("a promotion carries the tab labels of a tabset it holds", "allow",
+# Tab labels are real headings in the PDF handout, so a shift must carry them.
+_relevel_case("a promotion that leaves its tab labels behind is not infra", "BLOCK",
               [(4, 4, ["## In code"], ["# In code"])], _TABS.replace("{inner}", ""))
+_relevel_case("a demotion that carries its tab labels is infra", "allow",
+              [(4, 4, ["# In code"], ["## In code"]), (7, 7, ["## Python"], ["### Python"]),
+               (11, 11, ["## R"], ["### R"])],
+              _TABS.replace("{inner}", "").replace("# In code", "## In code", 1)
+              .replace("## Python", "### Python").replace("## R", "### R"))
 _relevel_case("a heading below the tab level in a tabset still counts", "BLOCK",
               [(4, 4, ["## In code"], ["# In code"])], _TABS.replace("{inner}", "### Detail\n\nMore.\n\n"))
 _relevel_case("a subheading right after a block-level comment is carried by its promotion", "allow",

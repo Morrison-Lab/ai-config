@@ -4249,14 +4249,15 @@ def _outline(lines: list) -> tuple | None:
             continue
         if not h or title:
             continue
-        if stack and stack[-1][2] and not indented:
-            # Quarto makes each heading at a tabset's first heading level a
-            # tab label, not a section (round 7 of #6210).
-            if stack[-1][3] is None:
-                stack[-1][3] = h[0]
-            if h[0] == stack[-1][3]:
-                continue
-        if may_start[i] and not stack and not indented:
+        tab = False
+        if len(stack) == 1 and stack[0][2] and not indented:
+            # A heading at a top-level tabset's first heading level is a tab
+            # label in HTML but a real heading in the PDF and DOCX handouts,
+            # so it is sure: a shift must carry it (rounds 7 and 8 of #6210).
+            if stack[0][3] is None:
+                stack[0][3] = h[0]
+            tab = h[0] == stack[0][3]
+        if may_start[i] and (tab or not stack) and not indented:
             out.append((i, *h))
             sure_lines.update((i, i + 1) if setext else (i,))
         else:

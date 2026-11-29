@@ -181,6 +181,7 @@ Learned on [ai-config#5023](https://github.com/Morrison-Lab/ai-config/pull/5023)
 - **Do:** show each absent CLI with its own Bash call, `command -v agy` and so on, one CLI per call, unredirected.
 - **Don't:** probe them in one call (`command -v agy; command -v codex; ...`).
   `hooks/warn-merge-without-cross-harness-review.py` does not credit a combined call, and it refused the mcs#189 merge until each probe ran alone (2026-11-25).
+  2nd occurrence, 2026-11-29 on [lds#3417](https://github.com/Morrison-Lab/lds/pull/3417): a combined probe and an OpenCode curl that began with `S=...; python3 ...` were not credited, and the merge went through once each probe and a bare `curl` ran in its own call.
 - Start a Remote Control session on the Mac (`start_remote_control`, read-only brief) to run `agy` on `gh pr diff N -R O/R`.
   Ask for it in parallel with the fully-clean checker, not after, because Ezra must approve the card.
 - Run `check-pr-fully-clean.py` as its own Bash call, with no `&&` and no pipe.

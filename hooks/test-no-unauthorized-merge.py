@@ -1722,7 +1722,7 @@ _NO_SEARCH = object()
 
 
 def _subfile_case(desc, want, added=None, exm=None, rem=None, anchor=None, tail=None,
-                  self_link=".", includers=None, extra=None):
+                  self_link=".", includers=None, extra=None, foreign=()):
     added = _SEC_ADDED if added is None else added
     exm = _SUB_EXM_DIV if exm is None else exm
     rem = _SUB_REM_DIV if rem is None else rem
@@ -1740,7 +1740,7 @@ def _subfile_case(desc, want, added=None, exm=None, rem=None, anchor=None, tail=
     texts.update(extra or {})
     saved = _guard.search_includers
     _guard.search_includers = lambda target, subfiles, deadline: (
-        None if includers is _NO_SEARCH else set(includers))
+        None if includers is _NO_SEARCH else (set(includers), list(foreign)))
     try:
         _move_case(desc, want, [_SUB, _SUB_EXM, _SUB_REM, _SEC], texts)
     finally:
@@ -1779,6 +1779,27 @@ _subfile_case("a subfile split with an include of the old file's name elsewhere 
 _subfile_case("a subfile split whose other includers hold unrelated includes is infra", "allow",
               includers={_SEC, _REVIEW},
               extra={(_L, _REVIEW, TEST_HEAD_SHA): "{{< include lds/_subfiles/la/_def-b.qmd >}}\n"})
+# The first adversarial round of #6206 at 8ae957e.
+_subfile_case("a subfile split another page includes by a quoted path is not infra", "BLOCK",
+              includers={_SEC, _REVIEW},
+              extra={(_L, _REVIEW, TEST_HEAD_SHA): '{{< include "lds/_subfiles/la/_def-a.qmd" >}}\n'})
+_subfile_case("a subfile split another page includes inline is not infra", "BLOCK",
+              includers={_SEC, _REVIEW},
+              extra={(_L, _REVIEW, TEST_HEAD_SHA): "See {{< include lds/_subfiles/la/_def-a.qmd >}} here.\n"})
+_FOREIGN = ("morrison-lab/mcs", "chapters/vectors.qmd", "f" * 40)
+_subfile_case("a subfile split another repo includes through a submodule is not infra", "BLOCK",
+              foreign=[_FOREIGN],
+              extra={_FOREIGN: "{{< include ../mds/_subfiles/la/_def-a.qmd >}}\n"})
+_subfile_case("a subfile split whose other-repo match includes other files is infra", "allow",
+              foreign=[_FOREIGN],
+              extra={_FOREIGN: "{{< include ../mds/_subfiles/la/_def-b.qmd >}}\n"})
+_subfile_case("a subfile split whose other-repo match cannot be read is not infra", "BLOCK",
+              foreign=[_FOREIGN], extra={_FOREIGN: None})
+_subfile_case("a subfile split that moves a slide break between its pieces is not infra", "BLOCK",
+              added=["", _inc(_SUB_EXM), "", "{{< slidebreak >}}", "", _inc(_SUB_REM)])
+_subfile_case("a subfile split that adds a slide break between its pieces is not infra", "BLOCK",
+              added=["", "{{< slidebreak >}}", "", _inc(_SUB_EXM), "", "{{< slidebreak >}}", "",
+                     _inc(_SUB_REM)])
 # No in-place shape passes: an include's path is read from whichever page
 # renders the file, so the guard cannot tell which file it loads.
 _INPL = "_subfiles/_sec_lb.qmd"
@@ -2161,6 +2182,15 @@ _move_case("two remarks moved whole to another subfile are a pure move", "allow"
            {(_L, 15, "diff"): _hunks(_HINGE, [(2, 1, _REMS, [])]) + _hunks(_SQUARED, [(2, 2, [], _REMS)]),
             (_L, _HINGE, TEST_HEAD_SHA): "Hinge intro.\n",
             (_L, _SQUARED, TEST_HEAD_SHA): "Squared intro.\n" + "\n".join(_REMS) + "\n"})
+# Lines that differ only in the ids they cite are different content: two
+# labels trading them swap what each cites (round 1 of #6206).
+_BYC = "By @lem-convex, the minimizer is unique."
+_BYN = "By @lem-nonconvex, the minimizer is unique."
+_move_case("two labels trading lines that differ only in their crossrefs are not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(5, 4, [_BYC], []), (6, 6, [], [_BYN]),
+                                          (10, 9, [_BYN], []), (11, 11, [], [_BYC])]),
+            _PROSE_FILE: "\n".join(["---", "title: x", "---", "::: {#thm-a}", "Intro A.", _BYN, ":::", "",
+                                    "::: {#thm-b}", "Intro B.", _BYC, ":::", ""])})
 # The ninth review: three containers rotating lines form a cycle with no
 # pair of opposite edges, so a pairwise check missed it.
 _EXI = "A convex loss always has at least one minimizer on a compact set."
@@ -2407,7 +2437,8 @@ _timeouts = [h.get("timeout") for entries in _hooks_json.get("hooks", {}).values
 checks += 1
 # The pure-move grant's fetches run after the path fetch, so the sum is what
 # the kill measures (ai-config#6189).
-_budget = _guard.INFRA_FETCH_BUDGET_S + _guard.PURE_MOVE_FETCH_BUDGET_S
+_budget = (_guard.INFRA_FETCH_BUDGET_S + _guard.PURE_MOVE_FETCH_BUDGET_S
+           + _guard.SPLIT_INCLUDER_EXTRA_S)
 _ok = bool(_timeouts) and all(t and _budget + 2 <= t for t in _timeouts)
 wrong += not _ok
 print(f"  {'allow' if _ok else 'WRONG':<6} the fetch budgets ({_budget}s) "

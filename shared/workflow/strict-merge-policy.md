@@ -163,8 +163,8 @@ The guard rebuilds each changed page's base and reads the ATX and setext heading
 It counts a heading as a section only outside front matter, comments, code, math and fenced divs, and only where a block may start.
 A block may start at the top of the content, or after a blank line, a counted heading or a div fence.
 It may also start after a comment or code fence that itself started a block, since one that starts mid-paragraph is inline text, and so is the line after it.
-The first heading inside a callout or a cross-reference div (a definition, a theorem) is that div's title and no section.
-Any other heading-shaped line, such as one in a div shown in one format only or one with no break before it, may or may not be a section.
+A heading that is the first block of a callout (a class that is exactly a callout type, such as `.callout-note`) or of a cross-reference div (whose own id starts `def-`, `thm-` and so on) is that div's title and no section.
+Any other heading-shaped line may or may not be a section: one in any other div, one after a nested div inside a callout, one with no break before it, or a setext heading indented by a space or more.
 Such a line denies the change when it sits inside a shifted section, since it could be a sibling the shift adopts.
 A page whose div fences are unbalanced, or with a div opener where no block may start, is denied too.
 It then pairs each changed heading with one of the same words, in the order of the changed lines, on the same page first and then on a moved section's new page.

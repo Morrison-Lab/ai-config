@@ -2095,6 +2095,23 @@ _relevel_case("a heading promoted with its subheading on the next line is infra"
               [(4, 4, ["## The bias of the estimator", "### Its scale"],
                 ["# The bias of the estimator", "## Its scale"])],
               "---\ntitle: x\n---\n# The bias of the estimator\n## Its scale\n\nProse.\n")
+# The fifth round, at 8d8c382: an indented setext sibling, a div that only
+# looks titled, and a heading after a nested div are not titles or misses;
+# a subheading after a block-level comment is a real heading.
+_SIB_BODY = "## The variance of it all\n\nBody.\n:::\n"
+for _desc, _tail in [
+        ("an indented setext sibling", "Prose.\n\n   The variance of it all\n---\n"),
+        ("a sibling in a div whose attribute value names a definition id",
+         '::: {.content-visible when-format="html" data-ref="#def-bias"}\n' + _SIB_BODY),
+        ("a sibling in a div with a class that only starts with callout-",
+         "::: {.callout-note-like}\n" + _SIB_BODY),
+        ("a sibling after a nested div inside a callout",
+         "::: {.callout-note}\n::: {.inner}\nInner text.\n:::\n\n" + _SIB_BODY)]:
+    _relevel_case(f"{_desc} is not adopted by a promotion", "BLOCK", _PROMOTE2, _BIAS + _tail)
+_relevel_case("a subheading right after a block-level comment is carried by its promotion", "allow",
+              [(4, 4, ["## The bias of the estimator"], ["# The bias of the estimator"]),
+               (11, 11, ["### Its scale"], ["## Its scale"])],
+              _BIAS + "Prose.\n\n<!--\nnote\n-->\n## Its scale\n")
 _relevel_case("a heading promoted right after a div closer is infra", "allow",
               [(7, 7, ["## The bias of the estimator"], ["# The bias of the estimator"])],
               "---\ntitle: x\n---\n::: {.callout-note}\nNote text.\n:::\n# The bias of the estimator\n\n"

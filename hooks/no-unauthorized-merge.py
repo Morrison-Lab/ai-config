@@ -4106,7 +4106,24 @@ _DIV_FENCE = re.compile(r"(:{3,})[ \t]*(\S.*)?")
 
 # A div whose first heading Quarto makes its title, not a section: a
 # callout, or a cross-reference div such as a definition or theorem.
-_TITLED_DIV = re.compile(r"\.callout-|#(?:def|thm|lem|cor|prp|cnj|exm|exr|sol|rem|alg)-")
+_CALLOUTS = {"callout-note", "callout-tip", "callout-warning", "callout-caution", "callout-important"}
+_CROSSREF_ID = re.compile(r"(?:def|thm|lem|cor|prp|cnj|exm|exr|sol|rem|alg)-\S")
+_QUOTED = re.compile(r"\"[^\"]*\"|'[^']*'")
+_ATTR_TOKEN = re.compile(r"(?<![^\s{])([#.])([^\s{}=]+)(?=[\s}]|$)")
+
+
+def _titled_div(attrs: str) -> bool:
+    """True when a div opener's attributes (the text after its colons) name
+    a callout type exactly, or give the div a cross-reference id; a value
+    inside quotes, or a class that only starts with `callout-`, does not
+    count (round 5 of #6210)."""
+    attrs = attrs.strip().rstrip(":").strip()
+    if not attrs.startswith("{"):
+        return attrs in _CALLOUTS
+    for kind, name in _ATTR_TOKEN.findall(_QUOTED.sub('""', attrs)):
+        if (kind == "." and name in _CALLOUTS) or (kind == "#" and _CROSSREF_ID.match(name)):
+            return True
+    return False
 
 
 def _outline(lines: list) -> tuple | None:
@@ -4145,6 +4162,10 @@ def _outline(lines: list) -> tuple | None:
         k = j
         while k > start and hidden(k - 1):
             k -= 1
+        # _code_mask leaves a whole-line `<!--` opener unmasked, so the run
+        # starts there (round 5 of #6210).
+        if k > start and not hidden(k - 1) and lines[k - 1].strip() == "<!--":
+            k -= 1
         return (may_start.get(k, False) and lines[k].strip().startswith(("```", "~~~", "<!--"))
                 and (s.startswith(("```", "~~~")) or s.endswith("-->")))
 
@@ -4159,7 +4180,11 @@ def _outline(lines: list) -> tuple | None:
         if m and m.group(2) and not m.group(2).startswith(":"):
             if not may_start[i]:
                 return None
-            stack.append([bool(_TITLED_DIV.search(m.group(2))), False])
+            if stack:
+                # A nested div is its parent's first block, so no heading
+                # after it is the parent's title (round 5 of #6210).
+                stack[-1][1] = True
+            stack.append([_titled_div(m.group(2)), False])
             continue
         if m:
             if not stack:
@@ -4170,16 +4195,21 @@ def _outline(lines: list) -> tuple | None:
         if stack and s:
             title = stack[-1][0] and not stack[-1][1]
             stack[-1][1] = True
-        if hidden(i) or line[:1].isspace():
+        if hidden(i):
             continue
-        h = _heading(line)
+        indented = line[:1].isspace()
+        h = None if indented else _heading(line)
         setext = False
-        if not h and (s and not _SETEXT.fullmatch(line) and i + 1 < len(lines)
-                      and not hidden(i + 1) and _SETEXT.fullmatch(lines[i + 1])):
-            h, setext = (1 if lines[i + 1][0] == "=" else 2, s), True
+        under = lines[i + 1] if i + 1 < len(lines) else ""
+        if not h and (s and not _SETEXT.fullmatch(s) and not hidden(i + 1)
+                      and _SETEXT.fullmatch(under.strip())):
+            h, setext = (1 if under.strip()[0] == "=" else 2, s), True
+            # Pandoc reads a setext heading indented up to three spaces
+            # (round 5 of #6210), so an indented one is unsure, not missed.
+            indented = indented or under[:1].isspace()
         if not h or title:
             continue
-        if may_start[i] and not stack:
+        if may_start[i] and not stack and not indented:
             out.append((i, *h))
             sure_lines.update((i, i + 1) if setext else (i,))
         else:

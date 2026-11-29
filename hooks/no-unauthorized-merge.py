@@ -2296,7 +2296,8 @@ def visible_text(line: str) -> str:
     """A changed line's reader-visible text (ai-config#6063): outside code spans
     and `$` math, one-line HTML comments dropped, link-shaped inline links
     unwrapped to their text and runs of whitespace collapsed. Leading
-    indentation is kept exactly, and trailing whitespace dropped."""
+    indentation is kept exactly, and trailing whitespace dropped, except that
+    two or more trailing spaces (a Markdown hard break) leave a marker."""
     body = line.lstrip()
     lead = line[:len(line) - len(body)]
     parts = []
@@ -2308,7 +2309,8 @@ def visible_text(line: str) -> str:
             if prose2:
                 piece = re.sub(r"\s+", " ", _unwrap_links(strip_comments(piece)))
             parts.append(piece)
-    return (lead + "".join(parts)).rstrip()
+    hard_break = "  <hard break>" if line.endswith("  ") and line.strip() else ""
+    return (lead + "".join(parts)).rstrip() + hard_break
 
 
 def change_runs(text: str) -> dict:
@@ -2353,7 +2355,10 @@ def split_in_place(runs: list) -> tuple[list, list, list] | None:
 
     A deleted line and an added line of the SAME run that read the same are
     an edit in place (a hyperlink change), never a move: their head line
-    numbers are returned for the caller's code and math check. Returns
+    numbers are returned for the caller's code and math check. Pairing
+    ignores order within a run, so a reorder there passes too; a reorder is
+    a move, which is infra anyway. Front matter and raw HTML blocks are not
+    told apart from prose: a link edit inside one passes. Returns
     (head line numbers, unmatched added texts, unmatched deleted texts), or
     None when an in-place line is indented four spaces or a tab, which can
     make an indented code block."""

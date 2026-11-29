@@ -1616,6 +1616,10 @@ _link_case("a link edit inside display math is not infra", "BLOCK",
            ["see the docs"], ["see the [docs](#def-docs)"], file_text=_CODE, start=9)
 _link_case("a link edit in prose beside code and math blocks is infra", "allow",
            ["see the docs"], ["see the [docs](#def-docs)"], file_text=_CODE, start=7)
+_link_case("a link change that drops a hard break is not infra", "BLOCK",
+           ["see the docs  "], ["see the [docs](#def-docs)"])
+_link_case("a link change that keeps a hard break is infra", "allow",
+           ["see the docs  "], ["see the [docs](#def-docs)  "])
 _link_case("a link change indented as code is not infra", "BLOCK",
            ["    see the docs"], ["    see the [docs](#def-docs)"])
 _link_case("a link change beside an edited word is not infra", "BLOCK",

@@ -2155,7 +2155,7 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
         return True
     # The merge pins `pinned_sha`, so a diff read after a newer push describes
     # a head the merge will refuse; the diff read here is the one merged.
-    return pure_move_applies(target.lower(), number, set(paths))
+    return pure_move_applies(target.lower(), number, set(paths), head_sha)
 
 
 # --- Pure-move PRs count as infra (ai-config#6189) ------------------------
@@ -2172,10 +2172,21 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
 # when every changed line of BOTH is paid for as a move. A one-way mention
 # does not pool: an unrelated PR cannot lend its deletions.
 #
-# Before matching, a markdown link target `](...)` is blanked, so a link the
-# move had to repoint does not count as an edit: a hyperlink change is infra
-# on its own (Ezra, 2026-11-21). Nothing else is normalized: a moved line with
-# any other edit, a new line, a binary file, or a mode-only change denies.
+# Before matching, each changed line is reduced to its reader-visible text
+# (`visible_text`): outside code spans and `$` math, an inline link whose
+# target looks like one (`#id`, a URL, a page path) is unwrapped to its text,
+# one-line HTML comments are dropped and runs of spaces collapse; leading
+# indentation is kept exactly. So a hyperlink change, which is infra on its own
+# (Ezra, 2026-11-21: "hyperlink changes count as infra"), passes whether it
+# stands alone or rides on a moved line (ai-config#6063). A file passes as a
+# hyperlink change only line for line: each run of deleted lines is replaced
+# by as many added lines, each reading the same as its partner, none indented
+# four spaces or more, and none inside a fenced code block or a `$$` display
+# block of the head file (read with scripts/lib/fences.py). A rewrap, a joined
+# paragraph, an indentation change or a link-shaped edit in code all deny.
+# Nothing else is normalized: any other edit, a new line, an image change, a
+# binary file, a mode-only change, or a line that opens or closes a multi-line
+# comment denies.
 # Everything fails closed, on its own budget, which with the path fetch's stays
 # under the 20 s hooks.json timeout (a killed hook does not deny).
 PURE_MOVE_FETCH_BUDGET_S = 8.0
@@ -2184,8 +2195,240 @@ _COMPANION_RE = re.compile(
     r"([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+?)(?:#|/pull/)(\d+)\b",
     re.IGNORECASE,
 )
-_LINK_TARGET = re.compile(r"\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*(?:\s+\"[^\"]*\")?\)")
+# An inline link `[text](target)`, not an image `![alt](src)`: the words a
+# reader sees are `text`, so adding, removing or repointing the link leaves
+# them the same (Ezra, 2026-11-21: "hyperlink changes count as infra").
+_INLINE_LINK = re.compile(
+    r"(?<!!)\[([^\[\]]*)\]\(([^()\s]*(?:\([^()\s]*\)[^()\s]*)*)(?:\s+\"[^\"]*\")?\)")
+# Only a target shaped like a link is unwrapped, so code such as `f[i](x)` that
+# the pattern also matches is compared as written.
+_LINK_TARGET_OK = re.compile(
+    r"#[\w:.-]+|https?://\S+|mailto:\S+|[\w./-]+\.(?:qmd|md|html|pdf)(?:#[\w:.-]+)?")
+_HUNK_HEADER = re.compile(r"@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+# A one-line HTML comment, which no page renders. One holding a shortcode
+# (`<!-- {{< include ... >}} -->`) is not stripped: Quarto expands a shortcode
+# even inside a comment, so its text can reach the page. This is a linear scan
+# rather than a regex: a lazy `<!--.*?-->` pattern rescans the rest of the
+# line from every unclosed opener, 8.7 s on 8000 of them (memories/hooks.md
+# section 5.6).
 _DIFF_HEADER = re.compile(r"diff --git a/(\S+) b/(\S+)$")
+
+
+def strip_comments(line: str) -> str:
+    """`line` with each complete `<!-- ... -->` span dropped, except a span
+    holding `{{`, which is kept whole. An opener with no closer is kept."""
+    out = []
+    pos = 0
+    while True:
+        start = line.find("<!--", pos)
+        if start < 0:
+            break
+        end = line.find("-->", start + 4)
+        if end < 0:
+            break
+        out.append(line[pos:start])
+        span = line[start:end + 3]
+        if "{{" in span:
+            out.append(span)
+        pos = end + 3
+    out.append(line[pos:])
+    return "".join(out)
+
+
+def _split_code_spans(line: str) -> list:
+    """[(is_prose, text), ...] for `line`, with each backtick code span as a
+    non-prose piece. An opener with no closer makes the rest non-prose."""
+    out, pos, n = [], 0, len(line)
+    while True:
+        start = line.find("`", pos)
+        if start < 0:
+            out.append((True, line[pos:]))
+            return out
+        stop = start
+        while stop < n and line[stop] == "`":
+            stop += 1
+        run = stop - start
+        close = -1
+        scan = stop
+        while True:
+            k = line.find("`", scan)
+            if k < 0:
+                break
+            m = k
+            while m < n and line[m] == "`":
+                m += 1
+            if m - k == run:
+                close = k
+                break
+            scan = m
+        out.append((True, line[pos:start]))
+        if close < 0:
+            out.append((False, line[start:]))
+            return out
+        out.append((False, line[start:close + run]))
+        pos = close + run
+
+
+def _split_math(text: str) -> list:
+    """[(is_prose, text), ...] with each `$...$` span non-prose; an unpaired
+    `$` makes the rest non-prose."""
+    marks = [i for i, c in enumerate(text) if c == "$" and (i == 0 or text[i - 1] != "\\")]
+    out, pos = [], 0
+    for a, b in zip(marks[0::2], marks[1::2]):
+        out.append((True, text[pos:a]))
+        out.append((False, text[a:b + 1]))
+        pos = b + 1
+    if len(marks) % 2:
+        out.append((True, text[pos:marks[-1]]))
+        out.append((False, text[marks[-1]:]))
+    else:
+        out.append((True, text[pos:]))
+    return out
+
+
+def _unwrap_links(text: str) -> str:
+    return _INLINE_LINK.sub(
+        lambda m: m.group(1) if _LINK_TARGET_OK.fullmatch(m.group(2)) else m.group(0),
+        text)
+
+
+def visible_text(line: str) -> str:
+    """A changed line's reader-visible text (ai-config#6063): outside code spans
+    and `$` math, one-line HTML comments dropped, link-shaped inline links
+    unwrapped to their text and runs of whitespace collapsed. Leading
+    indentation is kept exactly, and trailing whitespace dropped, except that
+    two or more trailing spaces (a Markdown hard break) leave a marker."""
+    body = line.lstrip()
+    lead = line[:len(line) - len(body)]
+    parts = []
+    for prose, seg in _split_code_spans(body):
+        if not prose:
+            parts.append(seg)
+            continue
+        for prose2, piece in _split_math(seg):
+            if prose2:
+                piece = re.sub(r"\s+", " ", _unwrap_links(strip_comments(piece)))
+            parts.append(piece)
+    hard_break = "  <hard break>" if line.endswith("  ") and line.strip() else ""
+    return (lead + "".join(parts)).rstrip() + hard_break
+
+
+def change_runs(text: str) -> dict:
+    """{new path: [(deleted texts, [(new line number, added text), ...]), ...]},
+    one entry per run of changed lines between context lines of a diff."""
+    runs, cur, new_no = {}, None, None
+    minus, plus = [], []
+
+    def flush():
+        if cur is not None and (minus or plus):
+            runs.setdefault(cur, []).append((list(minus), list(plus)))
+        minus.clear()
+        plus.clear()
+
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            flush()
+            m = _DIFF_HEADER.fullmatch(line)
+            cur, new_no = (m.group(2) if m else None), None
+            continue
+        if line.startswith("@@"):
+            flush()
+            h = _HUNK_HEADER.match(line)
+            new_no = int(h.group(1)) if h else None
+            continue
+        if cur is None or new_no is None:
+            continue
+        if line.startswith("-"):
+            minus.append(line[1:])
+        elif line.startswith("+"):
+            plus.append((new_no, line[1:]))
+            new_no += 1
+        elif line.startswith(" ") or line == "":
+            flush()
+            new_no += 1
+    flush()
+    return runs
+
+
+def split_in_place(runs: list) -> tuple[list, list, list] | None:
+    """Split a file's changed runs into in-place edits and the rest.
+
+    A deleted line and an added line of the SAME run that read the same are
+    an edit in place (a hyperlink change), never a move: their head line
+    numbers are returned for the caller's code and math check. Pairing
+    ignores order within a run, so a reorder there passes too; a reorder is
+    a move, which is infra anyway. Front matter and raw HTML blocks are not
+    told apart from prose: a link edit inside one passes. Returns
+    (head line numbers, unmatched added texts, unmatched deleted texts), or
+    None when an in-place line is indented four spaces or a tab, which can
+    make an indented code block."""
+    numbers, added, deleted = [], [], []
+    for minus, plus in runs:
+        pending = {}
+        for old in minus:
+            pending.setdefault(visible_text(old), []).append(old)
+        for no, new in plus:
+            key = visible_text(new)
+            if pending.get(key):
+                old = pending[key].pop()
+                if new.startswith(("    ", "\t")) or old.startswith(("    ", "\t")):
+                    return None
+                numbers.append(no)
+            else:
+                added.append(key)
+        deleted.extend(k for k, olds in pending.items() for _ in olds)
+    return numbers, added, deleted
+
+
+def _load_fences():
+    lib = Path(__file__).resolve().parent.parent / "scripts" / "lib" / "fences.py"
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_nua_fences", lib)
+    if spec is None or spec.loader is None:
+        return None
+    module = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)
+    except Exception:  # noqa: BLE001 -- any load failure denies, below
+        return None
+    return module if hasattr(module, "find_fence_spans") else None
+
+
+def code_or_math_lines(text: str) -> set | None:
+    """0-based indices of lines inside a fenced code block or a `$$` display
+    block, or None when the fences cannot be read."""
+    fences = _load_fences()
+    if fences is None:
+        return None
+    try:
+        fenced, unclosed, _orphans = fences.find_fence_spans(text)
+    except Exception:  # noqa: BLE001 -- fail closed
+        return None
+    if unclosed:
+        return None
+    lines = set(fenced)
+    inside = False
+    for i, line in enumerate(text.split("\n")):
+        s = line.strip()
+        if inside:
+            lines.add(i)
+        if s.startswith("$$"):
+            if inside:
+                inside = False
+            elif len(s) >= 4 and s.endswith("$$"):
+                lines.add(i)
+            else:
+                inside = True
+                lines.add(i)
+    return lines
+
+
+def opens_or_closes_comment(line: str) -> bool:
+    """A changed line with a comment delimiter left over after one-line comments
+    are dropped: it may comment content in or out, so it never counts as
+    link-only or moved."""
+    text = strip_comments(line)
+    return "<!--" in text or "-->" in text
 
 
 def _load_move_detector():
@@ -2246,6 +2489,38 @@ def fetch_pr_text(target: str, number: int, kind: str, deadline: float) -> str |
     return body if isinstance(body, str) else ""
 
 
+def fetch_file_text(target: str, path: str, sha: str, deadline: float) -> str | None:
+    """`path`'s text in `target` at commit `sha`, or None."""
+    import urllib.parse
+    remaining = deadline - time.monotonic()
+    if remaining <= 0 or not sha:
+        return None
+    endpoint = f"repos/{target}/contents/{urllib.parse.quote(path)}?ref={sha}"
+    accept = "application/vnd.github.raw"
+    if shutil.which("gh"):
+        try:
+            out = subprocess.run(["gh", "api", endpoint, "-H", f"Accept: {accept}"],
+                                 capture_output=True, text=True,
+                                 timeout=remaining, check=False)
+        except (OSError, subprocess.SubprocessError):
+            out = None
+        if out is not None:
+            return out.stdout if out.returncode == 0 else None
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    headers = {"User-Agent": INFRA_FETCH_USER_AGENT, "Accept": accept}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(f"https://api.github.com/{endpoint}", headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=remaining) as resp:
+            return resp.read().decode("utf-8")
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+        return None
+
+
 def companions(body: str, target: str, number: int) -> set:
     """Every (repo, number) a Morrison-Lab PR body names as the other half of a move."""
     found = set()
@@ -2256,9 +2531,11 @@ def companions(body: str, target: str, number: int) -> set:
     return found
 
 
-def diff_lines(text: str, detector) -> dict | None:
-    """{path: (added, deleted)} of a PR diff's non-infra files, or None when the
-    diff holds anything the move detector cannot vouch for."""
+def diff_lines(text: str, detector) -> tuple[dict, dict] | None:
+    """({path: (added, deleted)}, {path: [head line numbers]}) for a PR diff's
+    non-infra files: the files left for the move detector, and the hyperlink
+    changes, whose lines the caller must still find outside code and math.
+    None when the diff holds anything the move detector cannot vouch for."""
     pairs, cur, binary, pure_rename = {}, None, set(), set()
     for line in text.splitlines():
         if line.startswith("diff --git "):
@@ -2274,7 +2551,8 @@ def diff_lines(text: str, detector) -> dict | None:
     if not pairs:
         return None
     parsed = detector.parse_diff(text)
-    files = {}
+    runs = change_runs(text)
+    files, links = {}, {}
     for new, old in pairs.items():
         if is_infra_path(new) and is_infra_path(old):
             continue
@@ -2286,14 +2564,38 @@ def diff_lines(text: str, detector) -> dict | None:
                 continue
             return None
         added, deleted = parsed[new]
-        files[new] = ([_LINK_TARGET.sub("]()", t) for t in added],
-                      [_LINK_TARGET.sub("]()", t) for t in deleted])
-    return files
+        if any(opens_or_closes_comment(t) for t in added + deleted):
+            return None
+        # A hyperlink change is a line swapped in place for one that reads the
+        # same with links unwrapped (ai-config#6063); the rest must be moves.
+        split = split_in_place(runs.get(new, []))
+        if split is None:
+            return None
+        numbers, added, deleted = split
+        if numbers:
+            links[new] = numbers
+        if added or deleted:
+            files[new] = (added, deleted)
+    return files, links
 
 
-def pure_move_applies(target: str, number: int, paths: set) -> bool:
+def links_outside_code(target: str, links: dict, sha: str, deadline: float) -> bool:
+    """True when every hyperlink-change line sits outside fenced code and `$$`
+    display math in the head file at `sha`."""
+    for path, numbers in links.items():
+        text = fetch_file_text(target, path, sha, deadline)
+        if text is None:
+            return False
+        blocked = code_or_math_lines(text)
+        if blocked is None or any(n - 1 in blocked for n in numbers):
+            return False
+    return True
+
+
+def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") -> bool:
     """True when PR `number` in `target`, alone or pooled with a companion that
-    names it back, changes nothing outside infra paths but moved lines."""
+    names it back, changes nothing outside infra paths but moved lines and
+    hyperlinks."""
     detector = _load_move_detector()
     if detector is None:
         return False
@@ -2301,8 +2603,11 @@ def pure_move_applies(target: str, number: int, paths: set) -> bool:
     own_text = fetch_pr_text(target, number, "diff", deadline)
     if not own_text:
         return False
-    own = diff_lines(own_text, detector)
-    if own is None:
+    res = diff_lines(own_text, detector)
+    if res is None:
+        return False
+    own, own_links = res
+    if own_links and not links_outside_code(target, own_links, head_sha, deadline):
         return False
     # The diff must cover every path the file list named (renames' old paths too).
     seen = set()
@@ -2312,8 +2617,8 @@ def pure_move_applies(target: str, number: int, paths: set) -> bool:
             seen |= {m.group(1), m.group(2)}
     if not paths <= seen:
         return False
-    if not own:
-        return False
+    # An empty `own` is a pass: every non-infra file was a hyperlink change or
+    # a 100% rename (a PR with no non-infra path passed the path test already).
 
     def all_moved(files):
         return all(n == 0 for n in detector.unmoved_counts(files).values())
@@ -2329,9 +2634,12 @@ def pure_move_applies(target: str, number: int, paths: set) -> bool:
     if (target, number) not in companions(other_body or "", other_repo, other_number):
         return False
     other_text = fetch_pr_text(other_repo, other_number, "diff", deadline)
-    other = diff_lines(other_text, detector) if other_text else None
-    if not other:
+    res = diff_lines(other_text, detector) if other_text else None
+    # The companion's head is not pinned, so its hyperlink-only files cannot
+    # be read at a known commit: they deny.
+    if res is None or res[1]:
         return False
+    other = res[0]
     pooled = {("a", p): v for p, v in own.items()}
     pooled.update({("b", p): v for p, v in other.items()})
     return all_moved(pooled)

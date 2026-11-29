@@ -9,7 +9,7 @@
 
 - No cap on open PRs per repo.
   Ezra, 2026-11-18: "the 3-pr cap seems way too small?", then "start it" on the recommendation to remove it ([ai-config#5825](https://github.com/Morrison-Lab/ai-config/issues/5825)).
-  The PR size limits, the clean-review gate and the per-message `no-unrequested-sweep-pr` hook still bound the work.
+  The PR size limits, the clean-review gate and the per-message `no-unrequested-sweep-pr` warning still bound the work.
 - A freeze stops new work, not issue filing.
   Ezra, 2026-11-12: "a freeze shouldn't prevent you from filing issues" ([ai-config#5574](https://github.com/Morrison-Lab/ai-config/issues/5574)).
   File what you find during any freeze and leave it unclaimed.

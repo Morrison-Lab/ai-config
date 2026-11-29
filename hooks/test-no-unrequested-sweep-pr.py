@@ -50,7 +50,8 @@ def denies(records, tool=MCP, tool_input=None, env=None, path=None):
                        text=True, timeout=20, env={**os.environ, **(env or {})})
     assert p.returncode == 0, p.stderr
     out = json.loads(p.stdout)["hookSpecificOutput"] if p.stdout.strip() else {}
-    return out.get("permissionDecision") == "deny"
+    assert "permissionDecision" not in out, "the cap warns and never denies (ai-config#6072)"
+    return bool(out.get("additionalContext"))
 
 
 ASK = wake("add a check that flags British spellings")

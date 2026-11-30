@@ -225,7 +225,9 @@ Other notes from that day:
   `glm-5.3` returned that on three diffs in a row while `kimi-k3` answered, so list first the model that last answered.
 - `scripts/summarize-pr-annotations.sh` did not finish in a cloud session: it printed an HTTP 403 line about 1,500 times in five minutes ([ai-config#5377](https://github.com/Morrison-Lab/ai-config/issues/5377)).
   Its header already pages by hand around one proxy 403 (gha#1432), and which call still gets the 403 was not read.
-  Until that issue is fixed, read `repos/<owner>/<repo>/commits/<sha>/check-runs` and each `repos/<owner>/<repo>/check-runs/<id>/annotations` with `gh api`, which took under a minute.
+  Until that issue is fixed, run `python3 scripts/batch-read-annotations.py --repo <owner>/<repo> --sha <head>`, which read 5 runs in under a minute on ai-config#6229 (2026-11-29).
+  - **Do:** pass its last stdout line to the checker's `--annotations-read`.
+  - **Don't:** read `check-runs/<id>/annotations` with a bare `gh api` in a cloud session: `prefer-mcp-over-bash-in-cloud` denies it, and no MCP tool reads annotations.
 
 ## Wording the annotation disposition comment
 

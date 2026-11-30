@@ -65,10 +65,11 @@ REASON = (
     "typed merge line, or a merge question or card) and names {ref}, which is an "
     "infrastructure PR ({why}). Infra PRs carry a standing merge grant once fully clean "
     "(strict-merge-policy.md; Ezra, 2026-11-07 about lds#2009: \"it's infra and shouldn't need "
-    "my word\"; 2026-11-21: \"infra has permanent mwc in all repos\"). Do not ask for or wait on his word. In a project, an owner thread never merges: "
-    "send the PR's final head to the coordinator, whose runner thread merges it once the "
-    "fully-clean checker exits 0, and say it merges under the infra grant. Outside a project, "
-    "merge it yourself once fully clean. Drop it from the mwc list. ai-config#5097, #5111."
+    "my word\"; 2026-11-21: \"infra has permanent mwc in all repos\"). Do not ask for or wait on his word. Merge it yourself once "
+    "the fully-clean checker exits 0, in a project thread too: a project may have no runner "
+    "thread, and Ezra's rule is that the thread that finishes an infra PR merges it "
+    "(2026-11-20: \"always handle infra PRs yourself\"; ai-config#6231). Say it merges under "
+    "the infra grant, and drop it from the mwc list. ai-config#5097, #5111."
 )
 
 

@@ -191,6 +191,17 @@ It compares line for line, so a link change that rewraps its lines still needs t
 - **Do:** merge a hyperlink-only PR through `mcp__github__merge_pull_request` with `expectedHeadSha`, and no `allow_merge`.
 - **Don't:** tell a thread that a link-only PR merges under the grant without checking that the guard's diff test passes it.
 
+Measured 2026-11-29 on [sds#661](https://github.com/Morrison-Lab/sds/pull/661).
+The guard's line-for-line test refused a link whose text held `$` math, because `visible_text` split out the math before unwrapping links.
+[ai-config#6230](https://github.com/Morrison-Lab/ai-config/pull/6230) fixed it.
+`claude plugin marketplace update Morrison-Lab` and `claude plugin update ai-config@Morrison-Lab` then installed the fix.
+The thread that wrote the fix kept running the hooks it loaded at start ([#5603](https://github.com/Morrison-Lab/ai-config/issues/5603)), so its guard still refused the merge.
+The hook reported that the installed snapshot's gates would have allowed it.
+A new thread started by the coordinator loaded the fixed guard and merged sds#661 at `5a423b2`.
+
+- **Do:** after a guard fix merges, update the plugin and ask the coordinator for a short new thread to do the blocked merge.
+- **Don't:** retry the merge in the thread that loaded the old guard.
+
 ## Claude Projects: stacking a generator PR into a link-only PR makes the base a content PR
 
 Measured 2026-11-25 on [lds#3179](https://github.com/Morrison-Lab/lds/pull/3179).

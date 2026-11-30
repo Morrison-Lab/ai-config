@@ -2198,6 +2198,18 @@ _link_case("links to a page, a URL and a page anchor are infra", "allow",
            ["See the fit, the guide and the mean."],
            ["See the [fit](fit.qmd), the [guide](https://example.org/g) and the "
             "[mean](https://morrison-lab.github.io/pds/expectation.html#def-expectation)."])
+# A link whose text holds `$` math unwraps too (ai-config#6228, shaped on sds#661).
+_link_case("a link whose text holds inline math is infra", "allow",
+           [r"maps each value $\predvar$ to the mean of $\Outvar$ given $\Predvar = \predvar$:"],
+           [r"maps each value $\predvar$ to the [mean of $\Outvar$ given $\Predvar = \predvar$]"
+            r"(https://morrison-lab.github.io/pds/expectation.html#def-cond-expectation): "
+            r"<!-- check-term-links: allow: a verb -->"])
+_link_case("a link around math that also changes the math is not infra", "BLOCK",
+           [r"the mean of $\Outvar$ given $\Predvar$."],
+           [r"the [mean of $\Outvar$ given $\Predvar = \predvar$](#def-cond-expectation)."])
+_link_case("a link-shaped span inside math is compared as written", "BLOCK",
+           [r"the set $\{x\}$ here."],
+           [r"the set $[x](#def-x)$ here."])
 # Cross-reference fixes are infra (Ezra, 2026-11-28: "fixing hyperlinks and/or
 # crossrefs counts as infra"; ai-config#6197).
 _link_case("a reference repointed between two labels that both stay is not infra", "BLOCK",

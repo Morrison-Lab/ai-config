@@ -1429,6 +1429,13 @@ _infra_case("nested CLAUDE.md and the lint/spell/link config are infra", "allow"
             ["sub/dir/CLAUDE.md", "AGENTS.md", ".lintr", ".lintr.R",
              "lychee.toml", "_typos.toml", "inst/WORDLIST"],
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case(".gitignore and AI instruction files at any depth are infra", "allow",
+            [".gitignore", "sub/.gitignore", "CLAUDE.md", "sub/.claude/settings.json",
+             ".cursorrules", ".cursor/rules/style.mdc"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("a file merely named like .gitignore is not infra", "BLOCK",
+            ["CLAUDE.md", "chapters/gitignore.qmd"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 
 # Pure-move PRs count as infra (Ezra, 2026-11-28: "pure moves count as
 # infra, even between repos"; ai-config#6189). The diffs are stubbed.

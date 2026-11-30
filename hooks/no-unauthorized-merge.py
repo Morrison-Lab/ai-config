@@ -2340,10 +2340,19 @@ def visible_text(line: str) -> str:
         if not prose:
             parts.append(seg)
             continue
+        # Each `$` math span becomes a placeholder before links are unwrapped,
+        # so a link whose text holds math (`[mean of $Y$](#def-x)`) unwraps,
+        # while a bracket inside math is never read as a link (ai-config#6228).
+        maths = []
+        masked = []
         for prose2, piece in _split_math(seg):
             if prose2:
-                piece = re.sub(r"\s+", " ", _unwrap_links(strip_comments(piece)))
-            parts.append(piece)
+                masked.append(piece)
+            else:
+                masked.append(f"\x00{len(maths)}\x00")
+                maths.append(piece)
+        text = re.sub(r"\s+", " ", _unwrap_links(strip_comments("".join(masked))))
+        parts.append(re.sub(r"\x00(\d+)\x00", lambda m: maths[int(m.group(1))], text))
     hard_break = "  <hard break>" if line.endswith("  ") and line.strip() else ""
     return (lead + "".join(parts)).rstrip() + hard_break
 

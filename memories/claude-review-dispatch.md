@@ -752,3 +752,20 @@ This is a different failure from the config-file-revert bug that section already
 - **Don't:** assume "@claude review" only ever dispatches the review workflow --- in a repo running both workflows off the same mention prefix, it can wake the general agent too.
 
 (ai-config UMS pass, 2026-09-28 09:18 PT, from a session on `Morrison-Lab/mln`.)
+
+## A superseded round's red `require-clean-verdict` blocks the merge gate after a clean re-review
+
+Measured 2026-11-29 on [pds#529](https://github.com/Morrison-Lab/pds/pull/529).
+The head got two review runs.
+The first round ([run 46335240177](https://github.com/Morrison-Lab/pds/actions/runs/46335240177)) said `NOT_CLEAN`, and its `review / require-clean-verdict` failed.
+A re-review on the same head said "Ready for merge", and its own `require-clean-verdict` passed.
+`check-pr-fully-clean.py` exited 0.
+`enforce-mwc-review-gate.py` still refused the merge with "Cannot merge with failing or incomplete CI checks: review / require-clean-verdict", because it reads every check run on the head by name, and the superseded failure is still one of them.
+
+Re-running the **whole** old run (`actions_run_trigger` with `rerun_workflow_run`) cleared it.
+Attempt 2 reviewed the same head again and came back clean.
+Its `require-clean-verdict` passed and took attempt 1's place in the head's check list, and then the merge went through.
+`rerun_failed_jobs` would rerun only the gate job, against attempt 1's stale `NOT_CLEAN` verdict, so it would fail again.
+
+- **Do:** when a clean re-review on an unchanged head leaves an older red `require-clean-verdict` behind, rerun that older run in full, then read its new annotations and rerun the checker.
+- **Don't:** rerun only the failed job of the superseded run, and don't push an empty commit to refresh the checks.

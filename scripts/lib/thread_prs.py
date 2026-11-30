@@ -22,6 +22,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from typing import Callable, Dict, List
 
 SEARCH_QUERY = '"claude-projects-attribution" is:pull-request is:open'
@@ -43,12 +44,25 @@ class ThreadPrsUnknown(Exception):
     """The open-PR set could not be read completely."""
 
 
-def gh_fetcher(timeout: float) -> Callable[[List[str]], str]:
+def gh_fetcher(timeout: float, budget: float = 0) -> Callable[[List[str]], str]:
+    """Run `gh` with a per-call timeout and, when `budget` > 0, a total budget.
+
+    A hook killed by its own timeout is a non-blocking error, so the tool call
+    goes through; the total budget makes the read raise first (ai-config#6224).
+    """
+    deadline = time.monotonic() + budget if budget > 0 else None
+
     def fetch(args: List[str]) -> str:
+        call_timeout = timeout
+        if deadline is not None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ThreadPrsUnknown(f"time budget of {budget:g} s spent")
+            call_timeout = min(timeout, remaining)
         try:
             proc = subprocess.run(
                 ["gh", *args], capture_output=True, encoding="utf-8",
-                timeout=timeout, check=False,
+                errors="replace", timeout=call_timeout, check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise ThreadPrsUnknown(f"gh {' '.join(args[:2])}: {exc}") from exc
@@ -86,7 +100,10 @@ def open_prs_by_thread(fetch) -> Dict[str, List[str]]:
     for page in range(1, MAX_PAGES + 1):
         data = _search_page(fetch, page)
         if total is None:
-            total = int(data.get("total_count") or 0)
+            try:
+                total = int(data.get("total_count") or 0)
+            except (TypeError, ValueError) as exc:
+                raise ThreadPrsUnknown("search total_count is not a number") from exc
         items = data["items"]
         for item in items:
             if not isinstance(item, dict):
@@ -109,7 +126,9 @@ def pr_state(fetch, owner: str, repo: str, number: int) -> str:
         data = json.loads(out)
     except ValueError as exc:
         raise ThreadPrsUnknown(f"{owner}/{repo}#{number} read is not JSON") from exc
-    state = str((data or {}).get("state") or "")
+    if not isinstance(data, dict):
+        raise ThreadPrsUnknown(f"{owner}/{repo}#{number} read is not an object")
+    state = str(data.get("state") or "")
     if state == "open":
         return "open"
     if state == "closed":

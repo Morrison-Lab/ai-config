@@ -50,17 +50,27 @@ def page(items, total=None, incomplete=False):
 
 
 WAKE = {"type": "user", "message": {"role": "user", "content":
-        f'<wake reason="spawn"><thread ts="{OWN}"></thread></wake>'}}
+        f'<wake reason="spawn"><thread ts="{OWN}"><message>You are a Thread Session created '
+        'by this project</message></thread></wake>'}}
+# A coordinator's wake names a thread but carries no Thread Session marker.
+COORD_WAKE = {"type": "user", "message": {"role": "user", "content":
+              f'<wake reason="mention"><thread ts="{OWN}"></thread></wake>'}}
 
 
-def created(n, uid="c1"):
+def created(n, uid="c1", extra="", via_bash=False):
+    use = ({"type": "tool_use", "id": uid, "name": "Bash", "input": {"command": "gh pr create --fill"}}
+           if via_bash else
+           {"type": "tool_use", "id": uid, "name": "mcp__github__create_pull_request", "input": {}})
     return [
-        {"type": "assistant", "message": {"role": "assistant", "content": [
-            {"type": "tool_use", "id": uid, "name": "mcp__github__create_pull_request", "input": {}}]}},
+        {"type": "assistant", "message": {"role": "assistant", "content": [use]}},
         {"type": "user", "message": {"role": "user", "content": [
             {"type": "tool_result", "tool_use_id": uid,
-             "content": f'{{"url":"https://github.com/Morrison-Lab/ai-config/pull/{n}"}}'}]}},
+             "content": f'{{"url":"https://github.com/Morrison-Lab/ai-config/pull/{n}"{extra}}}'}]}},
     ]
+
+
+STACKED = ',"body":"Stacked on https://github.com/Morrison-Lab/ai-config/pull/5"'
+PULL = "repos/Morrison-Lab/ai-config/pulls/"
 
 
 EMPTY = {"search": [page([])]}
@@ -90,6 +100,20 @@ CASES = [
      [WAKE, *created(77)], {**EMPTY, "pulls": {"repos/Morrison-Lab/ai-config/pulls/77": "merged"}}, False),
     ("PR created here unreadable denies", {"resolved": True},
      [WAKE, *created(77)], EMPTY, True),
+    ("coordinator without thread_id has no own thread: denies", {"resolved": True}, [COORD_WAKE],
+     EMPTY, True),
+    ("coordinator's created PRs do not block another thread's resolve",
+     {"resolved": True, "thread_id": OWN}, [COORD_WAKE, *created(77)],
+     {**EMPTY, "pulls": {PULL + "77": "open"}}, False),
+    ("only the created PR's own URL counts, not one its body links", {"resolved": True},
+     [WAKE, *created(77, extra=STACKED)],
+     {**EMPTY, "pulls": {PULL + "77": "merged", PULL + "5": "open"}}, False),
+    ("PR created with gh pr create in Bash and open denies", {"resolved": True},
+     [WAKE, *created(78, via_bash=True)], {**EMPTY, "pulls": {PULL + "78": "open"}}, True),
+    ("non-numeric total_count denies", {"resolved": True}, [WAKE],
+     {"search": [{"total_count": "lots", "incomplete_results": False, "items": []}]}, True),
+    ("string message entry does not crash the read", {"resolved": True},
+     [WAKE, {"type": "user", "message": "plain"}], EMPTY, False),
     ("resolved false is not checked", {"resolved": False}, [WAKE], {"fail": True}, False),
     ("other tool is not checked", None, [WAKE], {"fail": True}, False),
 ]

@@ -4,8 +4,8 @@
 ai-config#6224. A thread owns a PR when the PR body's attribution block links
 `thread=cmsg_...`. The hourly backlog routine runs this to find resolved
 threads that still own an open PR, however long ago the thread started:
-`list_threads` returns the most recent threads first, so a read that does not
-follow every cursor misses an old thread (mlg#336's thread, started
+a `list_threads` page reads only the most recently started threads, so a read
+that does not follow every cursor misses an old thread (mlg#336's thread, started
 2026-11-09, sat resolved for twelve days).
 
 Output is JSON: {"threads": {"cmsg_...": ["https://github.com/.../pull/N", ...]}}.

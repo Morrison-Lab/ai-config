@@ -36,6 +36,20 @@ When PSW and this guidance disagree, PSW wins.
   so no check can tell it from a plain word, and that case rests on this rule alone.
 - **Prefer simple declarative sentences and active voice.** Subject, verb,
   point. Name the actor, then the action.
+- **Make the first reading the right one: no garden-path sentences**
+  (Ezra, 2026-11-29, on an mlg exam solution,
+  [Morrison-Lab/mlg#462](https://github.com/Morrison-Lab/mlg/pull/462)).
+  A garden-path sentence leads the reader into one parse,
+  then forces a reread when the rest does not fit.
+  A common cause is a gerund subject followed by a word that is both a plural noun and a verb,
+  such as "needs", "uses" or "fits".
+  PSW's rule is
+  [Avoid garden-path sentences](https://morrison-lab.github.io/psw/chapters/grammar.html#avoid-garden-path-sentences).
+  No deterministic check can tell which noun-or-verb words a reader will misparse,
+  so this rule rests on review.
+  - **Do:** write "To compare the two models, we need data that neither model was trained on".
+  - **Don't:** write "Comparing the two needs data that neither model was trained on",
+    which reads "the two needs" as one noun phrase until "data".
 - **Join independent clauses with coordinating conjunctions** (and, but, so, or)
   over subordinate constructions. Prefer "X is fast, but Y is correct" over
   "While X is fast, Y is correct."

@@ -2261,6 +2261,13 @@
             "timeout": 10,
             "script": "require-pr-read-before-resolve.py",
             "why": "A thread with an open PR must not be resolved (ai-config#5806; lds#2623 was open when its thread was resolved on 2026-11-17). Denies set_thread_resolved(true) unless list_threads with include_pull_requests ran since the last user turn, and when its result row for the thread shows an open or draft PR."
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-resolve-with-open-pr.py\"",
+            "timeout": 30,
+            "script": "no-resolve-with-open-pr.py",
+            "why": "A thread that owns an open PR must not be resolved (Ezra, 2026-11-29: 'don't let this happen again', after mlg#336 sat open in a resolved thread for twelve days). Denies set_thread_resolved(true) when a live GitHub search finds an open PR whose attribution block links the thread, or a PR this session created is still open, and denies when the read fails (ai-config#6224)."
           }
         ]
       },

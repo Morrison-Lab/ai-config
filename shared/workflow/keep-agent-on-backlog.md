@@ -110,6 +110,16 @@ It went quiet waiting on CI, and the hourly check skipped it because it was reso
 `hooks/require-reopen-before-resuming-thread.py` denies `message_thread` to a thread the transcript last shows resolved, by a `set_thread_resolved(true)` call or a `list_threads` row, until a `set_thread_resolved(false)` call reopens it.
 It cannot see a thread resolved by the person or in an earlier session, so the hourly check's resolved-thread step is the backstop.
 
+`list_threads` returns the most recently started threads first, so a check that reads one page misses an old thread.
+The thread that owned mlg#336 started on 2026-11-09 and sat resolved with that PR open for twelve days ([ai-config#6224](https://github.com/Morrison-Lab/ai-config/issues/6224)).
+
+- **Do:** in the hourly check, run `python3 scripts/open-prs-by-thread.py` from an ai-config checkout.
+  It lists every open PR whose attribution block links a thread, keyed by thread id, and exits 2 when the read is incomplete.
+  Reopen and restart each listed thread of this project that is resolved.
+- **Don't:** read only the first page of `list_threads` and conclude that no resolved thread owns an open PR.
+
+`hooks/no-resolve-with-open-pr.py` denies `set_thread_resolved(true)` while the thread owns an open PR, by the same live read, and denies when the read fails.
+
 ## While a PR waits, report hourly and keep working
 
 [ai-config#5116](https://github.com/Morrison-Lab/ai-config/issues/5116).

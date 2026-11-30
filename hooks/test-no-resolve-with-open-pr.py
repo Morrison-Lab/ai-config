@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Tests for hooks/no-resolve-with-open-pr.py (ai-config#6224).
+
+A fake `gh` on PATH answers the search and PR reads from a JSON fixture, so the
+tests make no network call.
+
+Run: python3 hooks/test-no-resolve-with-open-pr.py [hooks/no-resolve-with-open-pr.py]
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "no-resolve-with-open-pr.py")
+RESOLVE = "mcp__hearthbot__set_thread_resolved"
+OWN = "cmsg_014QLd5McmoUEgMPRiXeVnjS4BoPcuu2peeai1pGZnWpdv"
+OTHER = "cmsg_014QLd5McmoUEgMPRiXeVnjSOTHER"
+
+FAKE_GH = r'''#!/usr/bin/env python3
+import json, os, sys
+fx = json.load(open(os.environ["FAKE_GH_FIXTURE"], encoding="utf-8"))
+args = sys.argv[1:]
+if fx.get("fail"):
+    sys.stderr.write("HTTP 401\n"); sys.exit(1)
+if "search/issues" in args:
+    page = int([a for a in args if a.startswith("page=")][0].split("=")[1])
+    print(json.dumps(fx["search"][page - 1])); sys.exit(0)
+path = args[1]
+state = fx.get("pulls", {}).get(path)
+if state is None:
+    sys.stderr.write("HTTP 404\n"); sys.exit(1)
+print(json.dumps({"state": "closed" if state != "open" else "open", "merged": state == "merged"}))
+'''
+
+
+def body(tid):
+    return ("<!-- claude-projects-attribution: {} -->\n_Requested by **Ezra** · "
+            f"[project thread](https://claude.ai/code/project/chan_X?thread={tid})_")
+
+
+def item(n, tid):
+    return {"html_url": f"https://github.com/Morrison-Lab/mlg/pull/{n}", "body": body(tid)}
+
+
+def page(items, total=None, incomplete=False):
+    return {"total_count": len(items) if total is None else total,
+            "incomplete_results": incomplete, "items": items}
+
+
+WAKE = {"type": "user", "message": {"role": "user", "content":
+        f'<wake reason="spawn"><thread ts="{OWN}"><message>You are a Thread Session created '
+        'by this project</message></thread></wake>'}}
+# A coordinator's wake names a thread but carries no Thread Session marker.
+COORD_WAKE = {"type": "user", "message": {"role": "user", "content":
+              f'<wake reason="mention"><thread ts="{OWN}"></thread></wake>'}}
+
+
+def created(n, uid="c1", extra="", via_bash=False):
+    use = ({"type": "tool_use", "id": uid, "name": "Bash", "input": {"command": "gh pr create --fill"}}
+           if via_bash else
+           {"type": "tool_use", "id": uid, "name": "mcp__github__create_pull_request", "input": {}})
+    return [
+        {"type": "assistant", "message": {"role": "assistant", "content": [use]}},
+        {"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": uid,
+             "content": f'{{"url":"https://github.com/Morrison-Lab/ai-config/pull/{n}"{extra}}}'}]}},
+    ]
+
+
+STACKED = ',"body":"Stacked on https://github.com/Morrison-Lab/ai-config/pull/5"'
+PULL = "repos/Morrison-Lab/ai-config/pulls/"
+
+
+EMPTY = {"search": [page([])]}
+
+# (name, tool_input, transcript entries, fixture, should_deny)
+CASES = [
+    ("own thread owns an open PR", {"resolved": True}, [WAKE],
+     {"search": [page([item(336, OWN)])]}, True),
+    ("own thread owns no open PR", {"resolved": True}, [WAKE],
+     {"search": [page([item(9, OTHER)])]}, False),
+    ("thread_id argument owns an open PR", {"resolved": True, "thread_id": OTHER}, [WAKE],
+     {"search": [page([item(9, OTHER)])]}, True),
+    ("thread_id argument owns none, own thread does", {"resolved": True, "thread_id": OTHER}, [WAKE],
+     {"search": [page([item(336, OWN)])]}, False),
+    ("gh fails: unknown denies", {"resolved": True}, [WAKE], {"fail": True}, True),
+    ("incomplete_results denies", {"resolved": True}, [WAKE],
+     {"search": [page([], incomplete=True)]}, True),
+    ("short read denies", {"resolved": True}, [WAKE],
+     {"search": [page([item(9, OTHER)], total=150)]}, True),
+    ("second page is read", {"resolved": True}, [WAKE],
+     {"search": [page([item(i, OTHER) for i in range(100)], total=101),
+                 page([item(500, OWN)], total=101)]}, True),
+    ("no own thread and no thread_id denies", {"resolved": True}, [], EMPTY, True),
+    ("PR created here and still open denies (index lag)", {"resolved": True},
+     [WAKE, *created(77)], {**EMPTY, "pulls": {"repos/Morrison-Lab/ai-config/pulls/77": "open"}}, True),
+    ("PR created here and merged allows", {"resolved": True},
+     [WAKE, *created(77)], {**EMPTY, "pulls": {"repos/Morrison-Lab/ai-config/pulls/77": "merged"}}, False),
+    ("PR created here unreadable denies", {"resolved": True},
+     [WAKE, *created(77)], EMPTY, True),
+    ("coordinator without thread_id has no own thread: denies", {"resolved": True}, [COORD_WAKE],
+     EMPTY, True),
+    ("coordinator's created PRs do not block another thread's resolve",
+     {"resolved": True, "thread_id": OWN}, [COORD_WAKE, *created(77)],
+     {**EMPTY, "pulls": {PULL + "77": "open"}}, False),
+    ("only the created PR's own URL counts, not one its body links", {"resolved": True},
+     [WAKE, *created(77, extra=STACKED)],
+     {**EMPTY, "pulls": {PULL + "77": "merged", PULL + "5": "open"}}, False),
+    ("PR created with gh pr create in Bash and open denies", {"resolved": True},
+     [WAKE, *created(78, via_bash=True)], {**EMPTY, "pulls": {PULL + "78": "open"}}, True),
+    ("non-numeric total_count denies", {"resolved": True}, [WAKE],
+     {"search": [{"total_count": "lots", "incomplete_results": False, "items": []}]}, True),
+    ("string message entry does not crash the read", {"resolved": True},
+     [WAKE, {"type": "user", "message": "plain"}], EMPTY, False),
+    ("resolved false is not checked", {"resolved": False}, [WAKE], {"fail": True}, False),
+    ("other tool is not checked", None, [WAKE], {"fail": True}, False),
+]
+
+
+def run(tool_input, entries, fixture, tmp):
+    fx = os.path.join(tmp, "fx.json")
+    with open(fx, "w", encoding="utf-8") as fh:
+        json.dump(fixture, fh)
+    tpath = os.path.join(tmp, "t.jsonl")
+    with open(tpath, "w", encoding="utf-8") as fh:
+        for e in entries:
+            fh.write(json.dumps(e) + "\n")
+    name = RESOLVE if tool_input is not None else "mcp__hearthbot__post_message"
+    payload = {"tool_name": name, "tool_input": tool_input or {"text": "hi"}, "transcript_path": tpath}
+    env = {**os.environ, "PATH": f"{tmp}{os.pathsep}{os.environ.get('PATH', '')}",
+           "FAKE_GH_FIXTURE": fx}
+    out = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
+                         capture_output=True, text=True, env=env, timeout=60)
+    if out.returncode != 0:
+        raise AssertionError(f"hook exited {out.returncode}: {out.stderr}")
+    return '"deny"' in out.stdout, out.stdout
+
+
+def main() -> int:
+    failures = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        gh = os.path.join(tmp, "gh")
+        with open(gh, "w", encoding="utf-8") as fh:
+            fh.write(FAKE_GH.replace("#!/usr/bin/env python3", f"#!{sys.executable}", 1))
+        os.chmod(gh, 0o755)
+        for name, tool_input, entries, fixture, want in CASES:
+            got, out = run(tool_input, entries, fixture, tmp)
+            ok = got == want
+            failures += not ok
+            print(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f": {out}"))
+    print(f"{len(CASES) - failures}/{len(CASES)} passed")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

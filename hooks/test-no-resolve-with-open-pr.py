@@ -20,7 +20,7 @@ OTHER = "cmsg_014QLd5McmoUEgMPRiXeVnjSOTHER"
 
 FAKE_GH = r'''#!/usr/bin/env python3
 import json, os, sys
-fx = json.load(open(os.environ["FAKE_GH_FIXTURE"]))
+fx = json.load(open(os.environ["FAKE_GH_FIXTURE"], encoding="utf-8"))
 args = sys.argv[1:]
 if fx.get("fail"):
     sys.stderr.write("HTTP 401\n"); sys.exit(1)
@@ -97,10 +97,10 @@ CASES = [
 
 def run(tool_input, entries, fixture, tmp):
     fx = os.path.join(tmp, "fx.json")
-    with open(fx, "w") as fh:
+    with open(fx, "w", encoding="utf-8") as fh:
         json.dump(fixture, fh)
     tpath = os.path.join(tmp, "t.jsonl")
-    with open(tpath, "w") as fh:
+    with open(tpath, "w", encoding="utf-8") as fh:
         for e in entries:
             fh.write(json.dumps(e) + "\n")
     name = RESOLVE if tool_input is not None else "mcp__hearthbot__post_message"
@@ -118,7 +118,7 @@ def main() -> int:
     failures = 0
     with tempfile.TemporaryDirectory() as tmp:
         gh = os.path.join(tmp, "gh")
-        with open(gh, "w") as fh:
+        with open(gh, "w", encoding="utf-8") as fh:
             fh.write(FAKE_GH.replace("#!/usr/bin/env python3", f"#!{sys.executable}", 1))
         os.chmod(gh, 0o755)
         for name, tool_input, entries, fixture, want in CASES:

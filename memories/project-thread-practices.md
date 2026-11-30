@@ -73,9 +73,7 @@ An idle thread is any unresolved thread, not only one in `review_ready` or `bloc
   On 2026-11-20, `list_prs` with `limit: 100` returned 40 old merged PRs from other sessions, marked `truncated`, and none of the seven this thread had opened.
   So also read each of the thread's own PRs with `pull_request_read` (method `get`) and resolve only when every one is merged or closed.
 - **Don't:** take a `list_prs` listing that does not name the thread's PRs as evidence that none is open.
-- **Mechanism:** `hooks/no-resolve-with-open-pr.py` denies `set_thread_resolved(true)` when a live GitHub read finds an open PR whose attribution block links the thread,
-  or one this session created that is still open,
-  and it denies when that read fails ([ai-config#6224](https://github.com/Morrison-Lab/ai-config/issues/6224)).
+- **Mechanism:** `hooks/no-resolve-with-open-pr.py` denies `set_thread_resolved(true)` when a live GitHub read finds an open PR whose attribution block links the thread, or one this session created that is still open, and it denies when that read fails ([ai-config#6224](https://github.com/Morrison-Lab/ai-config/issues/6224)).
   Ezra's message of 2026-11-29 at 17:07 PST read "don't let this happen again", after mlg#336 sat open in a resolved thread for twelve days.
 - **Do:** reopen a resolved thread with `set_thread_resolved` (`thread_id`, `resolved: false`) in the same turn you send it new work (Ezra, 2026-11-29, after lds#3241 stalled in a resolved thread).
 - **Don't:** send work to a resolved thread and leave it resolved, where the hourly backlog check cannot see it.

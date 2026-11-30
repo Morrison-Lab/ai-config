@@ -1789,8 +1789,14 @@ INFRA_GRANT_OWNERS = frozenset({"morrison-lab"})
 # can hold analysis code, not tooling.
 INFRA_PATH_PATTERNS = tuple(re.compile(p) for p in (
     r"\.github/.+",
-    r"\.claude/.+",
+    # AI instruction files and .gitignore files, at any depth (Ezra,
+    # 2026-11-29: "edits to .gitignore files and ai files like claude.md
+    # count as infra"; ai-config#6227, pds#532).
+    r"(?:.+/)?\.claude/.+",
     r"(?:.+/)?(?:CLAUDE|AGENTS|GEMINI)\.md",
+    r"(?:.+/)?\.gitignore",
+    r"(?:.+/)?\.cursorrules",
+    r"(?:.+/)?\.cursor/rules/.+",
     # A repo's own authoring or contributing instructions, at the root only
     # (lds AUTHORING.md: lds#3246, lds#3279). A chapter named AUTHORING.md
     # deeper in the tree is content, so the pattern is not path-prefixed.

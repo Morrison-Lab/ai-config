@@ -76,6 +76,8 @@ A PR whose diff is only infrastructure --- CI workflows, tooling and scripts, co
 The exact path list the merge guard accepts is `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py`.
 `scripts/merge-infra-pr` reads that same list from a fresh ai-config clone, so the wrapper and the hook cannot drift apart (ai-config#5293).
 Agent configuration is infra in every repo, content repos included (Ezra, 2026-11-11: "the infra grant should cover agent-config files").
+So are `.gitignore` files and AI instruction files such as `CLAUDE.md`, at any depth (Ezra, 2026-11-29: "edits to .gitignore files and ai files like claude.md count as infra";
+ai-config#6227).
 Of the rest of `tools/`, only preview and CI helpers named in the list count: each one changes only what a PR preview or a CI run does, never what the published site shows, such as `tools/skip-pdf-in-previews.py` (Ezra, 2026-11-11, of lds#2319: "the infra grant should cover this").
 Figure, data and content generators stay out, and so do build steps that shape the published site, such as `build_math_macros.py`.
 Every other rule in this section still binds, including the clean automated review on the current head,
@@ -180,7 +182,7 @@ a changed word of prose, code or a caption, or any change to the math a reader s
 
 - **Classify before asking.**
   Before telling the user a PR waits on `mwc`, list its changed paths.
-  If every path matches `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py` (`.github/`, `.claude/`, `CLAUDE.md`/`AGENTS.md`, lint, spell and link-check configuration) or the repo is gha, macros or ai-config, report it as merging under the infra grant, not as waiting on the user (Ezra, 2026-11-07, about lds#2009: "it's infra and shouldn't need my word").
+  If every path matches `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py` (`.github/`, AI instruction files such as `.claude/` and `CLAUDE.md`/`AGENTS.md`, `.gitignore` files, lint, spell and link-check configuration) or the repo is gha, macros or ai-config, report it as merging under the infra grant, not as waiting on the user (Ezra, 2026-11-07, about lds#2009: "it's infra and shouldn't need my word").
   A PR in a content file whose every changed line is a hyperlink, id or render-identical LaTeX change, as defined above, is infra too;
   `hooks/no-unauthorized-merge.py` decides the hyperlink case itself ([ai-config#6063](https://github.com/Morrison-Lab/ai-config/issues/6063)): a line swapped in place for one that reads the same, once each inline link `[text](target)` with a link-shaped target (`#id`, a URL, a page path) is unwrapped to its text and one-line HTML comments are dropped, is a hyperlink change.
   The comparison is line for line, and it keeps indentation: a rewrap, a joined paragraph or an indentation change is content to the guard.

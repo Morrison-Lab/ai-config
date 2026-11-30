@@ -592,8 +592,8 @@ An infra PR is one where every changed path is tooling or agent configuration
 
 - `.github/**`: CI workflows, reusable actions and their scripts, dependabot,
   and Copilot's instructions
-- `.claude/**`
-- `CLAUDE.md`, `AGENTS.md` and `GEMINI.md`, at any depth
+- AI instruction files at any depth: `.claude/**`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules` and `.cursor/rules/**`
+- `.gitignore` files at any depth (Ezra, 2026-11-29: "edits to .gitignore files and ai files like claude.md count as infra")
 - `.lintr`, `.lintr.R`, `lychee.toml`, `_typos.toml` and `inst/WORDLIST`
 - `tools/check_*`, `tools/check-*` and `tools/tests/**`
 - preview and CI helpers under `tools/`, by name (`skip-pdf-in-previews`, `rerun_timed_out`): each changes only what a PR preview or a CI run does, never the published site (ai-config#5293)

@@ -24,6 +24,10 @@ Do not paraphrase a question into a looser rule, and do not fill the gap with a 
 
 - Working route: `ssh -p 922 morri313@csci-lab-head` with key `~/.ssh/id_ed25519_condor` from `cf463-02`, `GSSAPIAuthentication=no`, `+CSCI_GrpDesktop = True`.
   Desktops have Apptainer and R, no Quarto; set `request_disk`.
+- Execute nodes mount the NFS home, and jobs run as the submitter (`condor-batch` once ran jobs in the home with `should_transfer_files = NO`).
+  So a credential file already in the home is readable by a job under the same Unix permissions as on the head.
+  A value passed through the submit file's `environment` is different: it lands in the job ClassAd, which any pool user can read with `condor_q -l`.
+  Check this before calling a design a credential exposure (gha#2247, 2026-11-30).
 - `condor-batch` in `Morrison-Lab/gha` (the `condor-batch` composite action) is the CI route: one HTCondor job per workflow job, on `cse-head.cluster.cs.wwu.edu`.
 
 ## Known deviation to fix

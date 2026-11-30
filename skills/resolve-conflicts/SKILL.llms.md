@@ -105,6 +105,14 @@ If you can’t see why a side changed the hunk, you’re not ready to resolve it
     #   independent of committing: the resolved changes stay as working-tree edits.
     ```
 
+## Keep every added line in the merge commit; make deliberate removals in a later commit
+
+gha’s `check-merge-drops` reports any line either parent added that the merge commit drops. It cannot tell a deliberate removal from a lost line, so a merge that also rewords or deletes by hand goes red. On [mds#913](https://github.com/Morrison-Lab/mds/pull/913) (2026-11-30), the merge commit dropped main’s three-axiom sentence and four stale `check-term-links: allow` comments, all on purpose. The PR failed in fail mode, and a force push to rebuild the history was denied, so the only fix was to close mds#913 and its stacked PR and open [mds#926](https://github.com/Morrison-Lab/mds/pull/926) and [mds#928](https://github.com/Morrison-Lab/mds/pull/928).
+
+- **Do:** keep every line both sides added in the merge commit, even if the result reads wrong for that one commit. Put each deliberate removal or rewording in a separate ordinary commit after the merge.
+- **Do:** before pushing a merge, run the check locally against the pre-merge head: clone `Morrison-Lab/gha`, then run `PYTHONPATH=<gha>/check-common MERGE_DROPS_FAIL=true MERGE_DROPS_BASE_REF=<pre-merge head> MERGE_DROPS_HEAD_REF=HEAD python3 <gha>/check-merge-drops/check-merge-drops.py`.
+- **Don’t:** edit lines by hand inside the merge commit, however deliberate the edit.
+
 ## A submodule-pin conflict can be an uninitialized submodule
 
 A fresh cloud clone leaves submodules unchecked-out, so git cannot see whether the PR’s pin is an ancestor of the base’s, and a PR whose only change against `main` is an older pin reads as `dirty`. On sds#612 (2026-11-28), the PR pinned `latex-macros` at d3fca4b and `main` at ac93b7f; after `git submodule update --init latex-macros`, `git merge origin/main` fast-forwarded the pin with no conflict at all.

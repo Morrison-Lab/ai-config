@@ -390,6 +390,7 @@ cookieconsent.run({
   <li><a href="#verify-before-you-act-dont-trust-mergeable-alone" id="toc-verify-before-you-act-dont-trust-mergeable-alone" class="nav-link" data-scroll-target="#verify-before-you-act-dont-trust-mergeable-alone">Verify before you act — don’t trust <code>mergeable</code> alone</a></li>
   <li><a href="#core-principle-consolidate-the-best-of-both-branches" id="toc-core-principle-consolidate-the-best-of-both-branches" class="nav-link" data-scroll-target="#core-principle-consolidate-the-best-of-both-branches">Core principle: consolidate the best of both branches</a></li>
   <li><a href="#procedure" id="toc-procedure" class="nav-link" data-scroll-target="#procedure">Procedure</a></li>
+  <li><a href="#keep-every-added-line-in-the-merge-commit-make-deliberate-removals-in-a-later-commit" id="toc-keep-every-added-line-in-the-merge-commit-make-deliberate-removals-in-a-later-commit" class="nav-link" data-scroll-target="#keep-every-added-line-in-the-merge-commit-make-deliberate-removals-in-a-later-commit">Keep every added line in the merge commit; make deliberate removals in a later commit</a></li>
   <li><a href="#a-submodule-pin-conflict-can-be-an-uninitialized-submodule" id="toc-a-submodule-pin-conflict-can-be-an-uninitialized-submodule" class="nav-link" data-scroll-target="#a-submodule-pin-conflict-can-be-an-uninitialized-submodule">A submodule-pin conflict can be an uninitialized submodule</a></li>
   <li><a href="#ours-and-theirs-flip-between-merge-and-rebase" id="toc-ours-and-theirs-flip-between-merge-and-rebase" class="nav-link" data-scroll-target="#ours-and-theirs-flip-between-merge-and-rebase">⚠️ “ours” and “theirs” flip between merge and rebase</a></li>
   <li><a href="#relationship-to-other-skills" id="toc-relationship-to-other-skills" class="nav-link" data-scroll-target="#relationship-to-other-skills">Relationship to other skills</a></li>
@@ -508,6 +509,15 @@ cookieconsent.run({
 <span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="co">#   A conflicted pop does NOT auto-drop the stash, and dropping it is</span></span>
 <span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="co">#   independent of committing: the resolved changes stay as working-tree edits.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div></li>
 </ol>
+</section>
+<section id="keep-every-added-line-in-the-merge-commit-make-deliberate-removals-in-a-later-commit" class="level2">
+<h2 class="anchored" data-anchor-id="keep-every-added-line-in-the-merge-commit-make-deliberate-removals-in-a-later-commit">Keep every added line in the merge commit; make deliberate removals in a later commit</h2>
+<p>gha’s <code>check-merge-drops</code> reports any line either parent added that the merge commit drops. It cannot tell a deliberate removal from a lost line, so a merge that also rewords or deletes by hand goes red. On <a href="https://github.com/Morrison-Lab/mds/pull/913">mds#913</a> (2026-11-30), the merge commit dropped main’s three-axiom sentence and four stale <code>check-term-links: allow</code> comments, all on purpose. The PR failed in fail mode, and a force push to rebuild the history was denied, so the only fix was to close mds#913 and its stacked PR and open <a href="https://github.com/Morrison-Lab/mds/pull/926">mds#926</a> and <a href="https://github.com/Morrison-Lab/mds/pull/928">mds#928</a>.</p>
+<ul>
+<li><strong>Do:</strong> keep every line both sides added in the merge commit, even if the result reads wrong for that one commit. Put each deliberate removal or rewording in a separate ordinary commit after the merge.</li>
+<li><strong>Do:</strong> before pushing a merge, run the check locally against the pre-merge head: clone <code>Morrison-Lab/gha</code>, then run <code>PYTHONPATH=&lt;gha&gt;/check-common MERGE_DROPS_FAIL=true MERGE_DROPS_BASE_REF=&lt;pre-merge head&gt; MERGE_DROPS_HEAD_REF=HEAD python3 &lt;gha&gt;/check-merge-drops/check-merge-drops.py</code>.</li>
+<li><strong>Don’t:</strong> edit lines by hand inside the merge commit, however deliberate the edit.</li>
+</ul>
 </section>
 <section id="a-submodule-pin-conflict-can-be-an-uninitialized-submodule" class="level2">
 <h2 class="anchored" data-anchor-id="a-submodule-pin-conflict-can-be-an-uninitialized-submodule">A submodule-pin conflict can be an uninitialized submodule</h2>

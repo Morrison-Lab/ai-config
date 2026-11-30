@@ -192,8 +192,8 @@ It is worst exactly where it is most likely. A session working *in* the ai-confi
 A second standing grant covers **infra PRs** in any `Morrison-Lab/*` repository. An infra PR is one where every changed path is tooling or agent configuration (user directive, 2026-09-28: “let’s create a standing infra-PR mwc grant in ai-config”). `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py` is the operative list:
 
 - `.github/**`: CI workflows, reusable actions and their scripts, dependabot, and Copilot’s instructions
-- `.claude/**`
-- `CLAUDE.md`, `AGENTS.md` and `GEMINI.md`, at any depth
+- AI instruction files at any depth: `.claude/**`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules` and `.cursor/rules/**`
+- `.gitignore` files at any depth (Ezra, 2026-11-29: “edits to .gitignore files and ai files like claude.md count as infra”)
 - `.lintr`, `.lintr.R`, `lychee.toml`, `_typos.toml` and `inst/WORDLIST`
 - `tools/check_*`, `tools/check-*` and `tools/tests/**`
 - preview and CI helpers under `tools/`, by name (`skip-pdf-in-previews`, `rerun_timed_out`): each changes only what a PR preview or a CI run does, never the published site (ai-config#5293)

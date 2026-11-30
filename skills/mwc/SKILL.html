@@ -620,8 +620,8 @@ cookieconsent.run({
 <p>A second standing grant covers <strong>infra PRs</strong> in any <code>Morrison-Lab/*</code> repository. An infra PR is one where every changed path is tooling or agent configuration (user directive, 2026-09-28: “let’s create a standing infra-PR mwc grant in ai-config”). <code>INFRA_PATH_PATTERNS</code> in <code>hooks/no-unauthorized-merge.py</code> is the operative list:</p>
 <ul>
 <li><code>.github/**</code>: CI workflows, reusable actions and their scripts, dependabot, and Copilot’s instructions</li>
-<li><code>.claude/**</code></li>
-<li><code>CLAUDE.md</code>, <code>AGENTS.md</code> and <code>GEMINI.md</code>, at any depth</li>
+<li>AI instruction files at any depth: <code>.claude/**</code>, <code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>GEMINI.md</code>, <code>.cursorrules</code> and <code>.cursor/rules/**</code></li>
+<li><code>.gitignore</code> files at any depth (Ezra, 2026-11-29: “edits to .gitignore files and ai files like claude.md count as infra”)</li>
 <li><code>.lintr</code>, <code>.lintr.R</code>, <code>lychee.toml</code>, <code>_typos.toml</code> and <code>inst/WORDLIST</code></li>
 <li><code>tools/check_*</code>, <code>tools/check-*</code> and <code>tools/tests/**</code></li>
 <li>preview and CI helpers under <code>tools/</code>, by name (<code>skip-pdf-in-previews</code>, <code>rerun_timed_out</code>): each changes only what a PR preview or a CI run does, never the published site (ai-config#5293)</li>

@@ -2197,7 +2197,8 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
 # by as many added lines, each reading the same as its partner, none indented
 # four spaces or more, and none inside a fenced code block or a `$$` display
 # block of the head file (read with scripts/lib/fences.py). A rewrap, a joined
-# paragraph, an indentation change or a link-shaped edit in code all deny.
+# paragraph, an indentation change or a link-shaped edit in code all deny,
+# except a run that only turns prose into a list or back (list_reformat).
 # Nothing else is normalized: any other edit, a new line, an image change, a
 # binary file or a mode-only change denies. A line that opens or closes a
 # multi-line comment passes only inside a block moved whole: the same lines, in
@@ -2424,6 +2425,53 @@ def xref_renames_consistent(subs: list) -> bool:
     return all((old, new) in labels for old, new in renames.items())
 
 
+# A list-only formatting change is infra (Ezra, 2026-11-29: "list-only
+# formatting should count as infra"; pds#538). Such a run turns lines of prose
+# into bullet or numbered items, or back, and changes nothing a reader reads:
+# with each line's list marker dropped, its indentation stripped, and a colon
+# that only introduces the list dropped, the run's deleted and added lines
+# join to the same text. At least one side must hold a list item, so a plain
+# rewrap, which stays content, still denies.
+_LIST_MARKER = re.compile(r"(?:[-*+]|\d{1,9}[.)])(?:\s+|$)")
+
+
+def _list_item(line: str) -> bool:
+    return bool(_LIST_MARKER.match(line.strip()))
+
+
+def _list_joined(lines: list) -> str:
+    """The visible texts of `lines` joined by single spaces, with list markers
+    and blank lines dropped, and a trailing colon dropped where the next
+    non-blank line is a list item."""
+    rows = [visible_text(t).strip() for t in lines]
+    nonblank = [r for r in rows if r]
+    out = []
+    for i, row in enumerate(nonblank):
+        m = _LIST_MARKER.match(row)
+        if m:
+            row = row[m.end():]
+        if row.endswith(":") and i + 1 < len(nonblank) and _LIST_MARKER.match(nonblank[i + 1]):
+            row = row[:-1].rstrip()
+        if row:
+            out.append(row)
+    return " ".join(out)
+
+
+def list_reformat(minus: list, plus: list) -> bool:
+    """True when one changed run only turns prose into a Markdown list, or a
+    list into prose, keeping every word, link text, code span and math span
+    (pds#538). A line indented four spaces or a tab denies, since it can make
+    an indented code block or a nested list."""
+    added = [t for _, t in plus]
+    if not minus or not added:
+        return False
+    if any(t.startswith(("    ", "\t")) for t in minus + added):
+        return False
+    if sum(map(_list_item, minus)) == sum(map(_list_item, added)):
+        return False
+    return _list_joined(minus) == _list_joined(added)
+
+
 def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, list, list] | None:
     """Split a file's changed runs into in-place edits and the rest.
 
@@ -2440,6 +2488,11 @@ def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, lis
     changes are appended to `xref_subs` for xref_renames_consistent."""
     numbers, added, deleted = [], [], []
     for minus, plus in runs:
+        # A list-only formatting change keeps every word; its added lines
+        # still go through the caller's code and math check (pds#538).
+        if list_reformat(minus, plus):
+            numbers.extend(no for no, _ in plus)
+            continue
         pending = {}
         for old in minus:
             pending.setdefault(visible_text(old), []).append(old)

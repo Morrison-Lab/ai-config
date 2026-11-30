@@ -2259,6 +2259,35 @@ _link_case("a link change whose head file cannot be read denies", "BLOCK",
 _link_case("a link change that rewraps the lines is not infra", "BLOCK",
            ["Report the mean squared error of the fit", "on the test set."],
            ["Report the [mean squared error](#def-mse) of the fit on the", "[test set](#def-test-set)."])
+
+
+# List-only formatting is infra (Ezra, 2026-11-29: "list-only formatting should
+# count as infra"). Shaped on pds#538, which turned a "where" clause into bullets.
+_WHERE_OLD = ["where $\\Lambda$ is the [inverse](#def-inverse) of $\\Sigma$,",
+              "$\\tau = 2\\pi$ is the number tau,",
+              "and $M(x)$ is the Mahalanobis distance."]
+_WHERE_NEW = ["where:", "", "- $\\Lambda$ is the [inverse](#def-inverse)", "  of $\\Sigma$,",
+              "- $\\tau = 2\\pi$ is the number tau, and",
+              "- $M(x)$ is the Mahalanobis distance."]
+_link_case("a clause turned into a bullet list is infra", "allow", _WHERE_OLD, _WHERE_NEW)
+_link_case("a bullet list turned back into a clause is infra", "allow", _WHERE_NEW, _WHERE_OLD)
+_link_case("a numbered list made from inline steps is infra", "allow",
+           ["Fit the model, then score it."], ["1. Fit the model, then", "2. score it."])
+_link_case("a list change that also rewords an item is not infra", "BLOCK", _WHERE_OLD,
+           _WHERE_NEW[:-1] + ["- $M(x)$ is the Mahalanobis length."])
+_link_case("a list change that edits math is not infra", "BLOCK", _WHERE_OLD,
+           _WHERE_NEW[:4] + ["- $\\tau = \\pi$ is the number tau, and", _WHERE_NEW[-1]])
+_link_case("a lead-in colon added before the list is infra", "allow",
+           ["The two steps are fit and score."], ["The two steps are:", "", "- fit and score."])
+_link_case("a list change that adds a colon mid-sentence is not infra", "BLOCK",
+           ["Fit it.", "Then score."], ["Fit: it.", "", "- Then score."])
+_link_case("a list nested four spaces deep is not infra", "BLOCK",
+           ["Fit the model, then score it."], ["- Fit the model,", "    - then score it."])
+_link_case("a plain rewrap with no list item is still not infra", "BLOCK",
+           ["Report the error of the fit", "on the test set."],
+           ["Report the error", "of the fit on the test set."])
+_link_case("a list made inside a fenced code block is not infra", "BLOCK",
+           ["x"], ["- x"], file_text=_CODE, start=5)
 _link_case("an indentation-only change is not infra", "BLOCK",
            ["    x = 1"], ["x = 1"])
 _link_case("joining two paragraphs is not infra", "BLOCK",

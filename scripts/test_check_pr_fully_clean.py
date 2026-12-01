@@ -8066,6 +8066,118 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         == "",
     )
 
+    # ai-config#6275: Copilot's newer marker-first ccr-overview-v2 body has
+    # no `## Copilot review overview` heading, states its count as
+    # `**No open issues**`, and its effort as `<sub>Review effort: X</sub>`.
+    # Verbatim body of Morrison-Lab/ai-config#6266's review 6130026925
+    # (commit 6283b942), fetched 2026-12-01 with
+    # `gh api repos/Morrison-Lab/ai-config/pulls/6266/reviews --jq '.[].body'`.
+    copilot_marker_first_empty_balanced = (
+        "<!-- ccr-overview-v2 -->\n\n"
+        "### \U0001f535 Needs a closer look\n\n"
+        "Human assessment is needed to weigh unpublished findings about "
+        "helper organization and issue-link conventions before approval.\n\n"
+        "**No open issues** \U0001f389\n\n"
+        "<sub>Review effort: Balanced</sub>"
+    )
+    _resolved_details = (
+        "<details>\n<summary><strong>1 resolved since last review</strong>"
+        "</summary>\n\n- x\n</details>"
+    )
+    check(
+        "copilot_verdict: marker-first empty Balanced 'Needs a closer look' "
+        "states no verdict (ai-config#6275)",
+        checker.copilot_verdict(copilot_marker_first_empty_balanced) == ""
+        and checker.is_copilot_empty_balanced_closer_look(
+            copilot_marker_first_empty_balanced
+        ),
+    )
+    check(
+        "copilot_verdict: marker-first empty Balanced with a resolved-since-"
+        "last-review list still states no verdict",
+        checker.copilot_verdict(
+            copilot_marker_first_empty_balanced.replace(
+                "\n\n<sub>", "\n\n" + _resolved_details + "\n\n<sub>"
+            )
+        ) == "",
+    )
+    for _label, _body in (
+        ("Lite effort", copilot_marker_first_empty_balanced.replace(
+            "Balanced</sub>", "Lite</sub>")),
+        ("no effort line", copilot_marker_first_empty_balanced.replace(
+            "\n\n<sub>Review effort: Balanced</sub>", "")),
+        ("mixed effort lines", copilot_marker_first_empty_balanced
+            + "\n\n<sub>Review effort: Lite</sub>"),
+        ("effort line only inside a comment", copilot_marker_first_empty_balanced.replace(
+            "<sub>Review effort: Balanced</sub>",
+            "<!--\n<sub>Review effort: Balanced</sub>\n-->")),
+        ("effort line only inside details", copilot_marker_first_empty_balanced.replace(
+            "<sub>Review effort: Balanced</sub>",
+            "<details>\n<summary>x</summary>\n\n"
+            "<sub>Review effort: Balanced</sub>\n</details>")),
+        ("a Lite effort line hidden in a comment", copilot_marker_first_empty_balanced
+            + "\n\n<!--\n<sub>Review effort: Lite</sub>\n-->"),
+        ("a Lite effort line hidden in details", copilot_marker_first_empty_balanced
+            + "\n\n<details>\n<summary>x</summary>\n\n"
+            "<sub>Review effort: Lite</sub>\n</details>"),
+        ("its only effort line in a code fence", copilot_marker_first_empty_balanced.replace(
+            "<sub>Review effort: Balanced</sub>",
+            "```\n<sub>Review effort: Balanced</sub>\n```")),
+        ("a nonzero count hidden in a comment", copilot_marker_first_empty_balanced
+            + "\n\n<!-- <strong>2 open issues</strong> -->"),
+        ("a nonzero count in details", copilot_marker_first_empty_balanced
+            + "\n\n<details>\n<summary><strong>2 open issues</strong></summary>"
+            "\n\nx\n</details>"),
+        ("a bare '### Open (1)' heading", copilot_marker_first_empty_balanced
+            + "\n\n### Open (1)\n\n- x"),
+        ("comments suppressed due to low confidence", copilot_marker_first_empty_balanced
+            + "\n\n<details>\n<summary>Comments suppressed due to low confidence (1)"
+            "</summary>\n\nx\n</details>"),
+        ("one open issue", copilot_marker_first_empty_balanced.replace(
+            "**No open issues** \U0001f389",
+            "<details open>\n<summary><strong>1 open issue</strong></summary>"
+            "\n\n- x\n</details>")),
+        ("no-open-issues line only inside details",
+            copilot_marker_first_empty_balanced.replace(
+                "**No open issues** \U0001f389",
+                "<details>\n<summary>x</summary>\n\n**No open issues**\n</details>")),
+        ("previously missed issues", copilot_marker_first_empty_balanced.replace(
+            "\n\n<sub>",
+            "\n\n<details>\n<summary><strong>2 previously missed issues</strong>"
+            "</summary>\n\nx\n</details>\n\n<sub>")),
+        ("a Findings line beside it", copilot_marker_first_empty_balanced.replace(
+            "\n\n<sub>", "\n\n**Findings:** None\n\n<sub>")),
+        ("a live 'Comments generated: 2'", copilot_marker_first_empty_balanced
+            + "\n\n- **Comments generated:** 2"),
+        ("a live 'Comments generated: 0'", copilot_marker_first_empty_balanced
+            + "\n\n- **Comments generated:** 0"),
+        ("a malformed 'Comments generated' count", copilot_marker_first_empty_balanced
+            + "\n\nComments generated: 2x"),
+        ("a 'Comments generated' count hidden in a comment",
+            copilot_marker_first_empty_balanced
+            + "\n\n<!-- - **Comments generated:** 2 -->"),
+        ("suppressed comments in the prose", copilot_marker_first_empty_balanced.replace(
+            "Human assessment is needed", "Suppressed comments: one finding remains. Human")),
+        ("a suffixed heading", copilot_marker_first_empty_balanced.replace(
+            "Needs a closer look\n", "Needs a closer look: 1 unresolved issue\n")),
+        ("a Lite effort inline in a comment", copilot_marker_first_empty_balanced.replace(
+            "Human assessment is needed",
+            "<!-- <sub>Review effort: Lite</sub> --> Human assessment is needed")),
+        ("a Lite effort field mid-line", copilot_marker_first_empty_balanced.replace(
+            "Human assessment is needed", "Note **Review effort:** Lite. Human assessment is needed")),
+        ("text after 'No open issues'", copilot_marker_first_empty_balanced.replace(
+            "**No open issues** \U0001f389", "**No open issues** except 1 open issue")),
+        ("marker not first", "Intro.\n\n" + copilot_marker_first_empty_balanced),
+        ("marker cited", copilot_marker_first_empty_balanced.replace(
+            "<!-- ccr-overview-v2 -->", "``<!-- ccr-overview-v2 -->``")),
+    ):
+        check(
+            f"copilot_verdict: marker-first 'Needs a closer look' with "
+            f"{_label} is not clean (ai-config#6275)",
+            checker.copilot_verdict(_body) == "not-clean"
+            and not checker.is_copilot_empty_balanced_closer_look(_body),
+        )
+
     check(
         "classify_verdict: Copilot affirmative review classifies clean",
         checker.classify_verdict(copilot_clean_body, "COMMENTED", "copilot") == "clean",

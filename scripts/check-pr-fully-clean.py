@@ -82,6 +82,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from copilot_overview import (  # noqa: E402
     COPILOT_FINDINGS_LINE,
+    COPILOT_REVIEW_EFFORT_LINE,
     _copilot_overview_block_spans,
     _copilot_v2_findings_count,
     _find_details_regions,
@@ -102,6 +103,9 @@ from copilot_overview import (  # noqa: E402
 # so this line still shows in a bare pyflakes run, same as this file's
 # pre-existing `# noqa: E402` markers do.
 from copilot_overview import _copilot_v2_line_findings_count  # noqa: E402,F401
+from copilot_marker_first import (  # noqa: E402
+    copilot_is_empty_balanced_closer_look_marker_first,
+)
 from fences import (  # noqa: E402
     CODE_SPAN_RE,
     find_fence_spans,
@@ -3173,6 +3177,12 @@ def _copilot_is_empty_balanced_closer_look(
     rather than not-clean: Copilot flagging a large or ambiguous diff for
     final human judgment, with no finding of its own behind it.
 
+    A body with no marker+heading block at all is Copilot's newer
+    marker-first shape, which
+    `copilot_is_empty_balanced_closer_look_marker_first`
+    (scripts/lib/copilot_marker_first.py) reads instead
+    ([ai-config#6275](https://github.com/Morrison-Lab/ai-config/issues/6275)).
+
     All four of these must hold, exactly as the issue states them:
 
     - the heading sits inside a genuine `ccr-overview-v2` block (the marker
@@ -3223,7 +3233,18 @@ def _copilot_is_empty_balanced_closer_look(
     """
     blocks = _copilot_overview_block_spans(scan, cited, match_is_cited)
     if not blocks:
-        return False
+        return copilot_is_empty_balanced_closer_look_marker_first(
+            scan, cited, closer_look_match,
+            is_cited=match_is_cited,
+            open_issue_counts=_copilot_open_issue_counts,
+            marker_first=COPILOT_V2_MARKER_FIRST,
+            open_issues_count=COPILOT_OPEN_ISSUES_COUNT,
+            guards=(
+                COPILOT_PREVIOUSLY_MISSED,
+                COPILOT_OPEN_ITEMS_HEADING,
+                COPILOT_SUPPRESSED_BLOCK,
+            ),
+        )
     heading_pos = match_content_start(closer_look_match)
     if not any(start <= heading_pos < end for start, end in blocks):
         return False

@@ -1705,6 +1705,112 @@ _split_case("an include-in-header that also injects text is not infra", "BLOCK",
             src_fm=[f'    include-in-header: {{text: "<style>main{{display:none}}</style>", file: ../{_STUB}}}'])
 _split_case("a bare key added to the old page's front matter is not infra", "BLOCK",
             src_fm=[f"    include-in-header: ../{_STUB}", "    toc:"])
+# A page split that moves include lines and names what it moved in its own
+# words (Ezra, 2026-12-01: "page splits should count as infra"). Shaped on
+# mds#936: calc.qmd loaded a wrapper, _sec_calc.qmd, that loads the
+# antiderivative and FTC subfiles; the FTC moves to a new page, calc.qmd loads
+# its subfile directly under a new heading, the old page gets a new title, and
+# the index page's overview is reworded.
+_M = "morrison-lab/mds"
+_RS_ANTI = ["An **antiderivative** of a function $f$ is a function $F$ whose derivative is $f$.",
+            "Every continuous function on an interval has one."]
+_RS_FTC = ["The integral of a continuous function $f$ over $[a, b]$ equals $F(b) - F(a)$",
+           "for any antiderivative $F$ of $f$; this is the Fundamental Theorem of Calculus."]
+_RS_WRAPPER = ["## Antiderivatives", "", "{{< include mds/_subfiles/_anti.qmd >}}", "",
+               "## Fundamental Theorem of Calculus", "", "{{< include mds/_subfiles/_ftc.qmd >}}"]
+_RS_MACROS = "{{< include latex-macros/macros.qmd >}}"
+_RS_OLD_HEAD = ["---", 'title: "Antiderivatives and Integrability"', "format:", "  html: default",
+                "---", "", _RS_MACROS, ""]
+_RS_OLD_BODY = ["# Antiderivatives {#sec-antiderivatives}", "", "{{< include mds/_subfiles/_anti.qmd >}}"]
+_RS_NEW_PAGE = ["---", 'title: "The Fundamental Theorem of Calculus"', "format:", "  html: default",
+                "---", "", _RS_MACROS, "", "# The Fundamental Theorem of Calculus {#sec-ftc}", "",
+                "{{< include mds/_subfiles/_ftc.qmd >}}"]
+_RS_INDEX_OLD = ["- [Integrals and the Fundamental Theorem of Calculus](calc.qmd):",
+                 "  antiderivatives and the Fundamental Theorem of Calculus."]
+_RS_INDEX_NEW = ["- The [Antiderivatives and Integrability](calc.qmd) page:", "  antiderivatives.",
+                 "- The [Fundamental Theorem of Calculus](calc-ftc.qmd) page:", "  the theorem itself."]
+_RS_YML = ["      - calc-ftc.qmd", "  # The FTC moved off calc.qmd, so old links go on.",
+           "  - index: calc.qmd", "    pages:", "      - calc-ftc.qmd"]
+
+
+def _rsplit_case(desc, want, new_page=None, old_body=None, index_new=None, yml=None,
+                 named=None):
+    global checks, wrong
+    new_page = _RS_NEW_PAGE if new_page is None else new_page
+    old_body = _RS_OLD_BODY if old_body is None else old_body
+    index_new = _RS_INDEX_NEW if index_new is None else index_new
+    yml = _RS_YML if yml is None else yml
+    old_head = _RS_OLD_HEAD + old_body
+    index_head = ["---", 'title: "Calculus"', "---", "", "The calculus notes are split across these pages:",
+                  ""] + index_new
+    diff = _hunks("calc.qmd", [(2, 2, ['title: "Integrals and the Fundamental Theorem of Calculus"'],
+                                [_RS_OLD_HEAD[1]]),
+                               (9, 9, ["{{< include mds/_subfiles/_sec_calc.qmd >}}"], old_body)])
+    diff += _add_b(new_page, "calc-ftc.qmd")
+    diff += _hunks("calculus.qmd", [(7, 7, _RS_INDEX_OLD, index_new)])
+    diff += _hunks("_quarto.yml", [(10, 10, [], yml)])
+    heads = {"calc.qmd": old_head, "calc-ftc.qmd": new_page, "calculus.qmd": index_head,
+             "_subfiles/_sec_calc.qmd": _RS_WRAPPER, "_subfiles/_anti.qmd": _RS_ANTI,
+             "_subfiles/_ftc.qmd": _RS_FTC,
+             "_quarto.yml": ["page-xrefs:"] + [f"  - index: p{i}.qmd" for i in range(8)] + yml}
+    paths = ["calc.qmd", "calc-ftc.qmd", "calculus.qmd", "_quarto.yml"]
+
+    def fake_text(target, n, kind, deadline):
+        return diff if kind == "diff" and target == _M else None
+
+    def fake_file(target, path, at, deadline):
+        if path == "mds":
+            return "."
+        lines = heads.get(path)
+        return None if lines is None else "\n".join(lines)
+
+    _guard.fetch_pr_changed_paths = lambda target, n: (paths, TEST_HEAD_SHA)
+    _guard.fetch_pr_text = fake_text
+    _guard.fetch_file_text = fake_file
+    real_search = _guard.search_includers
+    _guard.search_includers = lambda *a, **k: None
+    saved = os.environ.pop(_disable, None)
+    try:
+        hit = _guard.check_mcp_merge({"tool_name": _MCP, "tool_input": {
+            "owner": "Morrison-Lab", "repo": "mds", "pullNumber": 15,
+            "expectedHeadSha": TEST_HEAD_SHA}})
+    finally:
+        _guard.fetch_pr_changed_paths = _real_fetch
+        _guard.fetch_pr_text = _real_fetch_text
+        _guard.fetch_file_text = _real_fetch_file
+        _guard.search_includers = real_search
+        if saved is not None:
+            os.environ[_disable] = saved
+    got = "allow" if hit is None else "BLOCK"
+    checks += 1
+    ok = got == want
+    wrong += not ok
+    print(f"  {got if ok else 'WRONG':<6} {desc}")
+
+
+_rsplit_case("an include split with a new title, headings and a reworded overview is infra", "allow")
+_rsplit_case("an include split whose new page adds a sentence of new words is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE + ["", "Students often confuse the bounds on midterm exams."])
+_rsplit_case("an include split whose new prose states a number is not infra", "BLOCK",
+             index_new=_RS_INDEX_NEW[:3] + ["  the theorem itself, worth 10 points."])
+_rsplit_case("an include split whose new prose brings new math is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE[:8] + ["# The rule $F(b) = 0$ {#sec-ftc}"] + _RS_NEW_PAGE[9:])
+_rsplit_case("an include split that stops loading a subfile is not infra", "BLOCK",
+             old_body=["# Antiderivatives {#sec-antiderivatives}", "", "Antiderivatives come next."])
+_rsplit_case("an include split whose new page loads no moved content is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE[:9], old_body=_RS_OLD_BODY + ["", "{{< include mds/_subfiles/_ftc.qmd >}}"])
+_rsplit_case("an include split with a code chunk on its new page is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE + ["", "```{r}", "integrate(dnorm, -1, 1)", "```"])
+_rsplit_case("an include split whose new page loads a file no one can read is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE + ["", "{{< include mds/_subfiles/_answers.qmd >}}"])
+_rsplit_case("an include split that lists the new page under resources is not infra", "BLOCK",
+             yml=["  resources:", "    - calc-ftc.qmd"])
+_rsplit_case("an include split whose new page no config names is not infra", "BLOCK",
+             yml=["  # The FTC moved off calc.qmd."])
+_rsplit_case("an include split whose new page adds an abstract is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE[:2] + ['abstract: "The theorem."'] + _RS_NEW_PAGE[2:])
+_rsplit_case("an include split whose new page adds a theorem div is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE + ["", "::: {#thm-ftc-extra}", "The integral of $f$ is the theorem.", ":::"])
 # A subfile split (ai-config#6202), shaped on mds#895: a multi-div subfile
 # keeps its first div, its later divs move to subfiles of their own, and the
 # section that includes it loads them right after it.

@@ -184,8 +184,34 @@ A pair passes when every heading inside its section, on the base page and on the
 A section may change its parent, as when a lone subsection is promoted or a section is demoted into the one before it.
 A heading whose words change (including a trailing `#` written with no space before it, which Pandoc shows as a word), a `#` line in a file that is not a page (an R script's comment), and a line that reads as a heading on one side only (a code comment moved out of its fence) are content.
 Everything else must still be a move: a rewrite of moved code (a lint fix, a changed chunk option) is an edit, so put it in a stacked PR of its own.
+
+Page splits count as infrastructure even when they do not move lines verbatim (Ezra, 2026-12-01: "cai: page splits should count as infra").
+He said so right after merging [mds#933](https://github.com/Morrison-Lab/mds/pull/933), [mds#934](https://github.com/Morrison-Lab/mds/pull/934) and [mds#936](https://github.com/Morrison-Lab/mds/pull/936) by hand, which the move check above denied.
+mds pages are include lines, so such a split moves `{{< include >}}` lines between pages and wrapper subfiles,
+loads from the new page a subfile that an unchanged wrapper used to load,
+and names the new pages in new headings, a new title for the old page, a reworded overview on the index page and `page-xrefs` entries in `_quarto.yml`.
+When the move check denies a PR that adds a page, `hooks/no-unauthorized-merge.py` compares what the pages show instead (`reworded_split_applies`).
+It replaces every include line on either side of the diff with the text of the file it loads, recursively, at head for an added line and at the base for a deleted one.
+A file loaded on both sides moved whole.
+A line that reads the same on both sides moved.
+What is left passes only in this shape:
+
+- a new line sits outside fenced code and `$$` math, holds no shortcode, raw HTML, image or div opener, and repeats each `$` math span it holds from the base side;
+- its words are words the base side shows (the moved content, so a heading or a summary names what moved in that content's own words), or words that say where content went, with at most 5 other words per new page and none of those a number;
+- the words that new lines add beyond the words that left are at most 60 per new page, and the words that left beyond those added are at most 40;
+- no line of a file the PR leaves unchanged, other than a heading, is gained or lost by a page, so a split cannot stop loading a definition however short it is;
+- each new page shows a moved line or loads a moved file;
+- in `_quarto*.yml`, an added line is a comment, a `pages:` key, a `- index: <page>.qmd` entry, an entry naming a new page or a `text:` equal to its title, and a deleted line is a comment, so every new page is named there and none is listed under another key such as `resources:`;
+- a new page's front matter holds only output keys and a title, and an old page's front matter changes only its title;
+- only `.qmd` and `_quarto*.yml` files change: a split with a redirect stub or a setup chunk passes only through the move check above.
+
+An include the guard cannot read, such as `latex-macros/macros.qmd` in a submodule, passes only as a line that already stands in an old file the PR changes.
+The caps are word counts because whether reworded words say the same thing cannot be decided by a script;
+the fully-clean review on the head still binds, and it is what judges that.
+The caps came from the three PRs that prompted the rule: their new words beyond the words that left were 18, 40 and 42, and the words that left beyond those added were at most 9.
+
 A PR qualifies only when every changed line is one of these or other infrastructure;
-a changed word of prose, code or a caption, or any change to the math a reader sees, makes it content.
+apart from a page split's renamed headings and reworded overview, a changed word of prose, code or a caption, or any change to the math a reader sees, makes it content.
 
 - **Classify before asking.**
   Before telling the user a PR waits on `mwc`, list its changed paths.

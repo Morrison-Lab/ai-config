@@ -59,6 +59,10 @@ The first thread's fix was dropped.
   An owner still working locally leaves no trace on the remote, so a quiet branch does not prove the PR is yours.
 - **Don't:** treat every PR named in a relayed message as yours to fix.
 
+2nd occurrence, 2026-11-30: a thread asked to "finish" mlg#464 re-ran a review job and subscribed to the PR while its opening thread was still driving it, and the coordinator had to flag the overlap.
+The PR body's project-thread link already named the owner thread.
+- **Do:** before any write to a PR you did not open, including a re-run, a `/review` or a subscription, read the PR body's thread link and message that thread first.
+
 ## An idle-thread sweep pages every state and skips threads with an open PR
 
 Ezra, 2026-11-17: "all 37 are in this project", and the coordinator resolved "Add psw rule for choosing result div types" while its PR (lds#2623) was still open ([ai-config#5806](https://github.com/Morrison-Lab/ai-config/issues/5806)).

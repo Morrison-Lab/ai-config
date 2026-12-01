@@ -3294,7 +3294,9 @@ def _copilot_is_empty_balanced_closer_look_marker_first(
       every count is zero, and no uncited `**Findings:**` line or live
       `Comments generated:` count appears, since this shape carries neither
       and a mix of formats is not a shape this function can vouch for;
-    - none of the three guard phrases appears anywhere in the body. A real
+    - none of the guard phrases appears anywhere in the body: the three the
+      block-scoped shape uses, plus a bare `Open (N)` and the "Comments
+      suppressed due to low confidence" wording, as the merge hook has. A real
       body with a `<strong>N previously missed issues</strong>` section is
       therefore still not-clean, as it should be.
     """
@@ -3356,9 +3358,25 @@ def _copilot_is_empty_balanced_closer_look_marker_first(
         COPILOT_PREVIOUSLY_MISSED.search(scan)
         or COPILOT_OPEN_ITEMS_HEADING.search(scan)
         or COPILOT_SUPPRESSED_BLOCK.search(scan)
+        or COPILOT_BARE_OPEN_COUNT.search(scan)
+        or COPILOT_LOW_CONFIDENCE_SUPPRESSED.search(scan)
     ):
         return False
     return True
+
+
+# Two more guards for the marker-first reader, matching the merge hook's own
+# (`COPILOT_OPEN_COUNT` and the second spelling in its `COPILOT_SUPPRESSED_
+# BLOCK`, hooks/enforce-mwc-review-gate.py): an `Open (N)` with no `<strong>`
+# markup, and Copilot's "Comments suppressed due to low confidence" wording
+# (ai-config#6282 Copilot review). Like the guards above, neither checks
+# citedness, since an over-cautious not-clean is the safe direction.
+COPILOT_BARE_OPEN_COUNT = re.compile(
+    r"\bOpen[ \t]*\([ \t]*[0-9]+[ \t]*\)", re.IGNORECASE
+)
+COPILOT_LOW_CONFIDENCE_SUPPRESSED = re.compile(
+    r"\bComments\s+suppressed\s+due\s+to\s+low\s+confidence\b", re.IGNORECASE
+)
 
 
 def is_copilot_empty_balanced_closer_look(

@@ -8128,6 +8128,11 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         ("a nonzero count in details", copilot_marker_first_empty_balanced
             + "\n\n<details>\n<summary><strong>2 open issues</strong></summary>"
             "\n\nx\n</details>"),
+        ("a bare '### Open (1)' heading", copilot_marker_first_empty_balanced
+            + "\n\n### Open (1)\n\n- x"),
+        ("comments suppressed due to low confidence", copilot_marker_first_empty_balanced
+            + "\n\n<details>\n<summary>Comments suppressed due to low confidence (1)"
+            "</summary>\n\nx\n</details>"),
         ("one open issue", copilot_marker_first_empty_balanced.replace(
             "**No open issues** \U0001f389",
             "<details open>\n<summary><strong>1 open issue</strong></summary>"

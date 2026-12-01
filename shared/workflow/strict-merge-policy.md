@@ -224,7 +224,8 @@ The macros file defines math macros and shows no text, so a page that loads it r
 `hooks/no-unauthorized-merge.py` passes a PR (`macros_include_applies`) whose every changed file outside infrastructure is a `.qmd`, `.md` or `.Rmd` page that only gains lines in this shape:
 
 - an added line is `{{< include latex-macros/macros.qmd >}}`, written exactly so, with the path leading to that file from the page's own folder, or a blank line beside such an include;
-- each include has a blank line, or the start or end of the file, on both sides, so it cannot join a paragraph, a list or a table;
+- each include comes before any of the page's text, with only front matter, blank lines and other added lines above it, so it cannot split a paragraph, a list or a table;
+- each include has a blank line, or the start or end of the file, on both sides, so it cannot join the paragraph below it;
 - no include sits in fenced code or `$$` math;
 - no line is deleted, and no file is renamed, created, deleted, made binary or given a new mode.
 

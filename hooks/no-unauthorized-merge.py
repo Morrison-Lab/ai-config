@@ -2200,8 +2200,10 @@ def macros_added_only(text: str, head_text) -> bool:
     page changed in place by added lines alone, each an include of the shared
     macros file or a blank line beside one, with blank lines on both sides of
     each include, outside fenced code and `$$` math in the head file that
-    `head_text(path)` reads (None when unreadable). A blank line elsewhere
-    could split a paragraph or a table, and so is denied."""
+    `head_text(path)` reads (None when unreadable). Each include comes before
+    any of the page's text: only front matter, blank lines and other added
+    lines precede it. A blank line elsewhere, or an include further down,
+    could split a paragraph, a list or a table, and so is denied."""
     if not text or _OTHER_BREAK.search(text):
         return False
     cur, found = None, False
@@ -2248,11 +2250,25 @@ def macros_added_only(text: str, head_text) -> bool:
             m = _MACROS_INCLUDE.fullmatch(lines[i]) if i in added else None
             return m is not None and _names_macros(m.group(1), path)
 
+        # The page body starts after its front matter. An include must come
+        # before any of the body's text, so it cannot split a table, a list
+        # or a paragraph, even with blank lines around it (round-2 review).
+        body = 0
+        if lines and lines[0] == "---":
+            ends = [j for j in range(1, len(lines)) if lines[j] in ("---", "...")]
+            if not ends:
+                return False
+            body = ends[0] + 1
+
+        def leads(i):
+            return i >= body and all(lines[j] == "" or j in added for j in range(body, i))
+
         for i in added:
             if lines[i] == "":
                 if not (include(i - 1) or include(i + 1)):
                     return False
-            elif not include(i) or i in blocked or not (blank(i - 1) and blank(i + 1)):
+            elif (not include(i) or i in blocked or not leads(i)
+                  or not (blank(i - 1) and blank(i + 1))):
                 return False
             else:
                 found = True

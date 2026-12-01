@@ -1618,7 +1618,17 @@ _mac_case("a blank line added away from the include is not infra", "BLOCK",
                              " The notes are split across these pages.", "+",
                              " More of the same paragraph."], old_count=3),
           head=_MAC_HEAD[:7] + ["", "More of the same paragraph.", ""])
-_mac_case("a macros include inside a code fence is not infra", "BLOCK",
+_mac_case("a macros include between two table rows, with blank lines around it, is not infra", "BLOCK",
+          _mac_diff(_MAC_P, [" | a | b |", "+", "+{{< include latex-macros/macros.qmd >}}", "+",
+                             " | 1 | 2 |"], old_count=2),
+          head=["---", "title: x", "---", "| a | b |", "", "{{< include latex-macros/macros.qmd >}}",
+                "", "| 1 | 2 |", ""])
+_mac_case("a macros include below the page's first paragraph is not infra", "BLOCK",
+          _mac_diff(_MAC_P, [" First paragraph.", "+", "+{{< include latex-macros/macros.qmd >}}", " ",
+                             " Second paragraph."], start=5, old_count=3),
+          head=["---", "title: x", "---", "", "First paragraph.", "",
+                "{{< include latex-macros/macros.qmd >}}", "", "Second paragraph.", ""])
+_mac_case("a macros include after a code fence opens is not infra", "BLOCK",
           _mac_diff(_MAC_P, [" ```", "+", "+{{< include latex-macros/macros.qmd >}}", "+",
                              " ```"], old_count=2),
           head=["---", "title: x", "---", "```", "", "{{< include latex-macros/macros.qmd >}}", "", "```", ""])

@@ -41,17 +41,22 @@
           },
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/register-github-mcp-cloud.py\"'",
-            "timeout": 120,
-            "script": "register-github-mcp-cloud.py",
-            "why": "ai-config#6276 -- the built-in GitHub MCP tools left cloud sessions on 2026-11-30, and #6266's install-github-mcp.sh needs something to run it in each new container; the R-with-ai-config Setup script is a pasted 400-line copy the 100-line field cannot extend, and the environments service rejected swapping it for setup-stub.sh on 2026-12-01. In CLAUDE_CODE_REMOTE sessions whose user-scope MCP config has no github entry, runs the installer and reports that the mcp__github__* tools load at the next start or resume. Opt out with AI_CONFIG_NO_GITHUB_MCP=1."
-          },
-          {
-            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/sync-auto-mode-approvals.py\"'",
             "timeout": 10,
             "script": "sync-auto-mode-approvals.py",
             "why": "ai-config#5853 -- Ezra's standing autoMode approvals (#5623, #5682, #5752) reached a local machine only when bootstrap.sh ran, so a lab machine lacked the verdict-post rule and its classifier denied a cross-model verdict post on gha#2115 until Ezra typed the approval. On a local (non-remote) machine, applies wire-user-config.py's three autoMode steps in write mode (add-only, the exact approved text) and reports any write, which takes effect next session. Ezra chose this on 2026-11-19. Opt out with AI_CONFIG_NO_APPROVAL_SYNC=1."
+          }
+        ]
+      },
+      {
+        "matcher": "startup|clear|compact|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/register-github-mcp-cloud.py\"'",
+            "timeout": 120,
+            "script": "register-github-mcp-cloud.py",
+            "why": "ai-config#6276 -- the built-in GitHub MCP tools left cloud sessions on 2026-11-30, and #6266's install-github-mcp.sh needs something to run it in each new container; the R-with-ai-config Setup script is a pasted 400-line copy the 100-line field cannot extend, and the environments service rejected swapping it for setup-stub.sh on 2026-12-01. In CLAUDE_CODE_REMOTE sessions whose user-scope MCP config has no github entry, runs the installer and reports that the mcp__github__* tools load at the next start or resume. Its group adds resume, because a resumed cloud thread can land in a fresh container with no registration. Opt out with AI_CONFIG_NO_GITHUB_MCP=1."
           }
         ]
       },

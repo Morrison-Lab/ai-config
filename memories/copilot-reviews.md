@@ -209,7 +209,7 @@ ai-config#2969 (ai-config#694 pattern) to keep both files well under the
   `Changes recommended` stays unconditionally blocking regardless of effort or Findings count.
   Only `Needs a closer look` gets the carve-out.
   By 2026-12-01 Copilot posts a marker-first body instead: no `## Copilot review overview` heading, `**No open issues**` for the count, and `<sub>Review effort: Balanced</sub>` for the effort ([ai-config#6275](https://github.com/Morrison-Lab/ai-config/issues/6275), seen on every empty round of [ai-config#6266](https://github.com/Morrison-Lab/ai-config/pull/6266) and [ai-config#6277](https://github.com/Morrison-Lab/ai-config/pull/6277)).
-  The checker reads that shape in `_copilot_is_empty_balanced_closer_look_marker_first()`, and the merge hook matches it with a second whole-body template, `COPILOT_EMPTY_BALANCED_MARKER_FIRST_TEMPLATE`.
+  The checker reads that shape in `copilot_is_empty_balanced_closer_look_marker_first()` (`scripts/lib/copilot_marker_first.py`), and the merge hook matches it with a second whole-body template, `COPILOT_EMPTY_BALANCED_MARKER_FIRST_TEMPLATE`.
   A marker-first round carrying a `previously missed issues` section stays not-clean in both.
   - **Do:** when Copilot changes its overview format, run the checker over the real bodies on the PR it blocked, and add a carve-out for the new field spellings.
   - **Don't:** loosen the old template to accept a missing field.

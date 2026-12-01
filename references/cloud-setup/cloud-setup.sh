@@ -484,3 +484,18 @@ if command -v claude >/dev/null 2>&1; then
 else
   echo "claude: not on PATH at build time; skipping the ai-config plugin."
 fi
+
+# [ai-config#6265] Register GitHub's official MCP server at user scope as
+# `github`, so sessions get mcp__github__* tools again after the built-in
+# server was retired (2026-11-30). The script ships in the plugin installed
+# just above; its newest cached copy is used. The binary runs locally over
+# stdio and calls api.github.com through the agent proxy, which supplies the
+# credential. Best-effort, like the plugin step.
+echo "==> Registering the github MCP server"
+gh_mcp_install="$(ls -td "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/plugins/cache/Morrison-Lab/ai-config/*/scripts/install-github-mcp.sh 2>/dev/null | head -1 || true)"
+if command -v claude >/dev/null 2>&1 && [ -n "$gh_mcp_install" ]; then
+  bash "$gh_mcp_install" \
+    || echo "WARNING: could not register the github MCP server." >&2
+else
+  echo "WARNING: claude or the ai-config plugin's install-github-mcp.sh is missing; skipping the github MCP server." >&2
+fi

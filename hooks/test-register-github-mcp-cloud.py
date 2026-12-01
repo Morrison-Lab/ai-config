@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Tests for hooks/register-github-mcp-cloud.py.
+
+A fake installer stands in for scripts/install-github-mcp.sh: it appends to a log,
+and fails when FAKE_FAIL is set.
+  1. Remote, no MCP config file: runs the installer, reports additionalContext.
+  2. Remote, config holds other servers only: runs the installer.
+  3. Remote, `github` already registered: silent, installer not run.
+  4. Remote, `github` registered under CLAUDE_CONFIG_DIR only: silent, installer not run.
+  5. Remote, config is not JSON: silent, installer not run.
+  6. Not remote: silent, installer not run.
+  7. AI_CONFIG_NO_GITHUB_MCP=1: silent, installer not run.
+  8. Installer fails: exit 0, nothing on stdout, stderr says so.
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HOOK = Path(sys.argv[1] if len(sys.argv) > 1 else
+            os.path.join(os.path.dirname(__file__), "register-github-mcp-cloud.py"))
+failures = []
+
+FAKE = """#!/bin/sh
+echo ran >> "$FAKE_LOG"
+[ -n "$FAKE_FAIL" ] && { echo boom >&2; exit 1; }
+exit 0
+"""
+
+
+def check(name, cond, detail=""):
+    print(("PASS " if cond else "FAIL ") + name + ("" if cond else " " + detail))
+    if not cond:
+        failures.append(name)
+
+
+def scenario(remote=True, home_config=None, dir_config=None, extra=None):
+    d = Path(tempfile.mkdtemp())
+    home = d / "home"
+    home.mkdir()
+    fake = d / "install.sh"
+    fake.write_text(FAKE)
+    log = d / "calls.log"
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("CLAUDE_CODE_REMOTE", "CLAUDE_CONFIG_DIR", "AI_CONFIG_NO_GITHUB_MCP")}
+    env.update({"HOME": str(home), "AI_CONFIG_GITHUB_MCP_INSTALLER": str(fake),
+                "FAKE_LOG": str(log)})
+    if remote:
+        env["CLAUDE_CODE_REMOTE"] = "true"
+    if home_config is not None:
+        (home / ".claude.json").write_text(home_config)
+    if dir_config is not None:
+        cfg = d / "cfg"
+        cfg.mkdir()
+        (cfg / ".claude.json").write_text(dir_config)
+        env["CLAUDE_CONFIG_DIR"] = str(cfg)
+    env.update(extra or {})
+    out = subprocess.run([sys.executable, str(HOOK)], capture_output=True, text=True, env=env)
+    ran = log.exists()
+    return out, ran
+
+
+def silent(name, out, ran):
+    check(f"{name}: exit 0", out.returncode == 0, out.stderr)
+    check(f"{name}: installer not run", not ran)
+    check(f"{name}: no stdout", out.stdout == "", out.stdout)
+
+
+GITHUB = json.dumps({"mcpServers": {"github": {"type": "stdio", "command": "x"}}})
+OTHER = json.dumps({"mcpServers": {"other": {"type": "stdio", "command": "y"}}})
+
+out, ran = scenario()
+check("1 no config: exit 0", out.returncode == 0, out.stderr)
+check("1 no config: installer run", ran)
+try:
+    ctx = json.loads(out.stdout)["hookSpecificOutput"]
+    check("1 no config: SessionStart event", ctx.get("hookEventName") == "SessionStart")
+    check("1 no config: names the next start", "next" in ctx.get("additionalContext", ""))
+except (ValueError, KeyError) as err:
+    check("1 no config: stdout is hook JSON", False, f"{err}: {out.stdout!r}")
+
+out, ran = scenario(home_config=OTHER)
+check("2 other servers: installer run", ran)
+check("2 other servers: reports", "additionalContext" in out.stdout, out.stdout)
+
+silent("3 registered", *scenario(home_config=GITHUB))
+silent("4 registered under CLAUDE_CONFIG_DIR", *scenario(home_config=OTHER, dir_config=GITHUB))
+silent("5 config not JSON", *scenario(home_config="{not json"))
+silent("6 not remote", *scenario(remote=False))
+silent("7 opted out", *scenario(extra={"AI_CONFIG_NO_GITHUB_MCP": "1"}))
+
+out, ran = scenario(extra={"FAKE_FAIL": "1"})
+check("8 installer fails: exit 0", out.returncode == 0, out.stderr)
+check("8 installer fails: installer run", ran)
+check("8 installer fails: no stdout", out.stdout == "", out.stdout)
+check("8 installer fails: stderr says so", "failed" in out.stderr, out.stderr)
+
+if failures:
+    print(f"{len(failures)} failure(s)")
+    sys.exit(1)
+print("all passed")

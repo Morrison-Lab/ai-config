@@ -14,9 +14,10 @@ CC Safety Net's `git.push-delete` rule refuses every agent
   command's sha256 (`approval_key`), so one changed byte is another key.
   "Typed" is the merge hooks' `_typed_text`: reminders, coordinator notes,
   non-principal messages and card taps (whose label the agent wrote) are
-  removed. A line typed in a project thread arrives inside a principal
-  `<message>` element, which is opened after that stripping
-  (ai-config#6177).
+  removed. Only a typed CLI record or a human-origin SDK wake counts
+  (`record_source`). A line typed in a project thread arrives inside a
+  principal `<message>` element of such a wake, which is opened after
+  that stripping (ai-config#6177).
 
 The approval is not consumed: a push that failed on the network can be
 retried within the window, and one that ran fails at GitHub, its leased
@@ -191,6 +192,26 @@ def _when(rec) -> float | None:
     return moment.timestamp()
 
 
+def record_source(rec) -> str | None:
+    """Which kind of user record may carry the approval: "typed", "sdk", or None.
+
+    The allowlist `hooks/no-unauthorized-merge.py`'s `_mwr_grant_source`
+    uses. "typed" is a typed CLI prompt, with no `promptSource` and no
+    `origin`. "sdk" is a project-thread wake, `promptSource == "sdk"` with
+    an `origin` whose `kind` is "human"; only it has a message opened. Any
+    other record, such as a `promptSource` "system" notification, is None.
+    """
+    has_source = "promptSource" in rec
+    has_origin = "origin" in rec
+    if not has_source and not has_origin:
+        return "typed"
+    origin = rec.get("origin")
+    if (rec.get("promptSource") == "sdk" and isinstance(origin, dict)
+            and origin.get("kind") == "human"):
+        return "sdk"
+    return None
+
+
 def typed_approval(records, blocks, typed_text, key: str, now: float) -> bool:
     """Whether a user record from the last WINDOW seconds types the approval.
 
@@ -201,6 +222,9 @@ def typed_approval(records, blocks, typed_text, key: str, now: float) -> bool:
     for rec in records:
         if rec.get("isSidechain"):
             continue
+        source = record_source(rec)
+        if source is None:
+            continue
         role = rec.get("type") or (rec.get("message") or {}).get("role")
         if role not in ("user", "USER_INPUT"):
             continue
@@ -210,8 +234,13 @@ def typed_approval(records, blocks, typed_text, key: str, now: float) -> bool:
         for block in blocks(rec):
             if block.get("type") != "text":
                 continue
-            text = typed_text(block.get("text") or "")
-            text = open_principal_messages(text)
+            raw = block.get("text") or ""
+            text = typed_text(raw)
+            if source == "sdk":
+                # Only a wake's own principal message is the user's line.
+                if not raw.lstrip().startswith("<wake"):
+                    continue
+                text = open_principal_messages(text)
             if any(m.group(1).lower() == key for m in RX_APPROVAL.finditer(text)):
                 return True
     return False

@@ -139,7 +139,7 @@ failure naming the fix, which is the same shape as the empty-token check below.
 `scripts/install-github-mcp.sh` registers GitHub's official server at user scope under the name `github`,
 launched by `scripts/github-mcp-server.sh`, the wrapper below made concrete:
 it finds the binary on `PATH` or downloads a pinned release and checks its sha256,
-and reads the token at launch (ai-config#6265).
+and reads the token at launch ([ai-config#6265](https://github.com/Morrison-Lab/ai-config/issues/6265)).
 To move to a newer release, set `GITHUB_MCP_SERVER_VERSION` and `GITHUB_MCP_SERVER_SHA256` (that release's archive checksum), or update the pin in the script.
 The cloud setup script, `references/cloud-setup/cloud-setup.sh`, runs it after installing the plugin;
 locally, run it once by hand.

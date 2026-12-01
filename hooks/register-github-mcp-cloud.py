@@ -30,11 +30,13 @@ installer's whole process group is killed, so no download is left running.
 Opt out with AI_CONFIG_NO_GITHUB_MCP=1. It never blocks and always exits 0; any
 failure, an unexpected one included, goes to stderr.
 `AI_CONFIG_GITHUB_MCP_INSTALLER` overrides the installer path and
-`AI_CONFIG_GITHUB_MCP_TIMEOUT` its timeout in seconds (default 100).
+`AI_CONFIG_GITHUB_MCP_TIMEOUT` its timeout in seconds (default and maximum 100; a
+value that is not a finite positive number falls back to the default).
 """
 from __future__ import annotations
 
 import json
+import math
 import os
 import signal
 import subprocess
@@ -46,10 +48,19 @@ DEFAULT_TIMEOUT = 100
 
 
 def timeout() -> float:
+    """The installer's timeout: a finite, positive value no longer than the default.
+
+    The default leaves room, inside the hook's 120-second budget in hooks.json, for the
+    5-second drain after a kill; a longer value would let the host kill this hook first
+    and leave the installer's process group running.
+    """
     try:
-        return float(os.environ.get("AI_CONFIG_GITHUB_MCP_TIMEOUT", DEFAULT_TIMEOUT))
+        value = float(os.environ.get("AI_CONFIG_GITHUB_MCP_TIMEOUT", DEFAULT_TIMEOUT))
     except ValueError:
         return DEFAULT_TIMEOUT
+    if not math.isfinite(value) or value <= 0:
+        return DEFAULT_TIMEOUT
+    return min(value, DEFAULT_TIMEOUT)
 
 
 def config_path() -> Path:

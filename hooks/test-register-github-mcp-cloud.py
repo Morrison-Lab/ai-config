@@ -19,9 +19,11 @@ and fails when FAKE_FAIL is set.
  11. Installer outlives AI_CONFIG_GITHUB_MCP_TIMEOUT: exit 0, nothing on stdout, stderr
      says so, and a child the installer started is stopped too. A child that left
      the process group and holds the pipes open does not keep the hook waiting.
+     The timeout setting keeps only a finite, positive value up to the default.
  12. Another copy of the hook holds the lock: silent, installer not run.
 On a non-POSIX machine the hook does nothing, so only that is checked (case 0).
 """
+import importlib.util
 import json
 import os
 import subprocess
@@ -174,6 +176,18 @@ out, ran = scenario(extra={"FAKE_SLEEP": "5", "AI_CONFIG_GITHUB_MCP_TIMEOUT": "1
 elapsed = time.monotonic() - started
 check("11b escaped child holds the pipes: exit 0", out.returncode == 0, out.stderr)
 check("11b escaped child holds the pipes: hook returns promptly", elapsed < 15, f"{elapsed:.1f} s")
+
+# 11c. timeout() keeps only a finite, positive value no longer than the default.
+spec = importlib.util.spec_from_file_location("register_hook", HOOK)
+hook = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hook)
+for raw, want in (("1", 1.0), ("180", hook.DEFAULT_TIMEOUT), ("nan", hook.DEFAULT_TIMEOUT),
+                  ("inf", hook.DEFAULT_TIMEOUT), ("0", hook.DEFAULT_TIMEOUT),
+                  ("-5", hook.DEFAULT_TIMEOUT), ("abc", hook.DEFAULT_TIMEOUT)):
+    os.environ["AI_CONFIG_GITHUB_MCP_TIMEOUT"] = raw
+    got = hook.timeout()
+    check(f"11c timeout {raw!r} -> {want}", got == want, f"got {got}")
+os.environ.pop("AI_CONFIG_GITHUB_MCP_TIMEOUT", None)
 
 # 12. Another copy holds the lock: this one does nothing.
 d12 = Path(tempfile.mkdtemp())

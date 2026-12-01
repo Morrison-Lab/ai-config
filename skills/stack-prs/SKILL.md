@@ -345,6 +345,26 @@ Update the PR body to drop the `Stacked on #<base-N>` note --- and the
 both describe a constraint that no longer exists, and a stale alert trains
 readers to ignore the next real one.
 
+When a human merges the stack, you cannot retarget the dependent in time,
+so prevent a merge into the stale base mechanically.
+Convert the dependent PR to a draft until the base merges
+(`gh api -X POST repos/O/R/pulls/N/ccr/convert_to_draft` in a cloud session),
+then retarget it to `main` and mark it ready.
+Alternatively, ask the maintainer to merge only the bottom PR.
+A message saying "merge the base first, then I will retarget" is not a guard:
+nothing stops the maintainer from merging both.
+On 2026-11-30 an agent handed over
+[mds#926](https://github.com/Morrison-Lab/mds/pull/926) (base `main`) and
+[mds#928](https://github.com/Morrison-Lab/mds/pull/928)
+(base `claude/norm-axiom-definitions-v2`, the branch of mds#926), with that message.
+The maintainer merged both within 13 seconds.
+mds#928 merged into the already-merged base branch, which was not deleted,
+so its commits never reached `main`,
+and [mds#929](https://github.com/Morrison-Lab/mds/pull/929) had to carry them.
+
+- **Do:** hand over a stack with the dependent PR in draft, and retarget it to `main` and mark it ready once the base merges.
+- **Don't:** rely on a "merge this one first" message to keep a dependent PR out of a stale base branch.
+
 ### 5. If the base PR is abandoned or closed unmerged
 
 Re-target the dependent branch onto `main` directly and drop the base PR's

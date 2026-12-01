@@ -103,6 +103,9 @@ from copilot_overview import (  # noqa: E402
 # so this line still shows in a bare pyflakes run, same as this file's
 # pre-existing `# noqa: E402` markers do.
 from copilot_overview import _copilot_v2_line_findings_count  # noqa: E402,F401
+from copilot_marker_first import (  # noqa: E402
+    copilot_is_empty_balanced_closer_look_marker_first,
+)
 from fences import (  # noqa: E402
     CODE_SPAN_RE,
     find_fence_spans,
@@ -3053,16 +3056,6 @@ COPILOT_OPEN_ISSUES_COUNT = re.compile(
 # The body's own first line. This shape has no `## Copilot review overview`
 # heading, so `_copilot_overview_block_spans` finds no block in it.
 COPILOT_V2_MARKER_FIRST = re.compile(r"\A\s*<!--[ \t]*ccr-overview-v2[ \t]*-->")
-# The same marker-first shape states its effort level as a line of its own,
-# `<sub>Review effort: Balanced</sub>`, in place of the older
-# `**Review effort:**` field (ai-config#6275; ai-config#6266 reviews of
-# 2026-12-01). Anchored and bounded like `COPILOT_REVIEW_EFFORT_LINE`: up to
-# three spaces of indent, and nothing but whitespace after `</sub>`.
-COPILOT_SUB_REVIEW_EFFORT_LINE = re.compile(
-    r"(?:^|\n)[ ]{0,3}<sub>[ \t]*Review[ \t]+effort:[ \t]*(?P<rest>[^<\r\n]*)"
-    r"</sub>[ \t]*(?=\r?\n|$)",
-    re.IGNORECASE,
-)
 
 
 def _copilot_open_issue_counts(
@@ -3186,7 +3179,8 @@ def _copilot_is_empty_balanced_closer_look(
 
     A body with no marker+heading block at all is Copilot's newer
     marker-first shape, which
-    `_copilot_is_empty_balanced_closer_look_marker_first` reads instead
+    `copilot_is_empty_balanced_closer_look_marker_first`
+    (scripts/lib/copilot_marker_first.py) reads instead
     ([ai-config#6275](https://github.com/Morrison-Lab/ai-config/issues/6275)).
 
     All four of these must hold, exactly as the issue states them:
@@ -3239,8 +3233,17 @@ def _copilot_is_empty_balanced_closer_look(
     """
     blocks = _copilot_overview_block_spans(scan, cited, match_is_cited)
     if not blocks:
-        return _copilot_is_empty_balanced_closer_look_marker_first(
-            scan, cited, closer_look_match
+        return copilot_is_empty_balanced_closer_look_marker_first(
+            scan, cited, closer_look_match,
+            is_cited=match_is_cited,
+            open_issue_counts=_copilot_open_issue_counts,
+            marker_first=COPILOT_V2_MARKER_FIRST,
+            open_issues_count=COPILOT_OPEN_ISSUES_COUNT,
+            guards=(
+                COPILOT_PREVIOUSLY_MISSED,
+                COPILOT_OPEN_ITEMS_HEADING,
+                COPILOT_SUPPRESSED_BLOCK,
+            ),
         )
     heading_pos = match_content_start(closer_look_match)
     if not any(start <= heading_pos < end for start, end in blocks):
@@ -3257,131 +3260,6 @@ def _copilot_is_empty_balanced_closer_look(
     ):
         return False
     return True
-
-
-def _copilot_is_empty_balanced_closer_look_marker_first(
-    scan: str, cited: bytearray, closer_look_match: "re.Match[str]"
-) -> bool:
-    """The empty-Balanced carve-out for Copilot's marker-first overview
-    ([ai-config#6275](https://github.com/Morrison-Lab/ai-config/issues/6275)).
-
-    Copilot's current `ccr-overview-v2` body has no `## Copilot review
-    overview` heading, `**Review effort:**` line or `**Findings:**` line, so
-    `_copilot_is_empty_balanced_closer_look`'s block-scoped checks find
-    nothing in it. It opens with the marker, states its count as
-    `**No open issues**` (or a `<strong>N open issue(s)</strong>` summary),
-    and closes with `<sub>Review effort: Balanced</sub>`:
-
-        <!-- ccr-overview-v2 -->
-
-        ### Needs a closer look
-
-        Human assessment is needed ...
-
-        **No open issues**
-
-        <sub>Review effort: Balanced</sub>
-
-    The same four conditions as the block-scoped shape, read from this
-    shape's own fields, and all must hold:
-
-    - the body's first line is the marker, uncited, and the heading comes
-      after it;
-    - every uncited effort line, in either spelling and hidden or not, reads
-      `Balanced`, and at least one live line does;
-    - `_copilot_open_issue_counts` (the same reader `copilot_verdict`'s
-      affirmative path uses for this shape) finds at least one count and
-      every count is zero, and no uncited `**Findings:**` line or live
-      `Comments generated:` count appears, since this shape carries neither
-      and a mix of formats is not a shape this function can vouch for;
-    - none of the guard phrases appears anywhere in the body: the three the
-      block-scoped shape uses, plus a bare `Open (N)` and the "Comments
-      suppressed due to low confidence" wording, as the merge hook has. A real
-      body with a `<strong>N previously missed issues</strong>` section is
-      therefore still not-clean, as it should be.
-    """
-    marker = COPILOT_V2_MARKER_FIRST.match(scan)
-    if marker is None or match_is_cited(cited, marker.start(), marker.end()):
-        return False
-    if match_content_start(closer_look_match) < marker.end():
-        return False
-    comment_spans = _find_html_comment_spans(scan, cited, match_is_cited)
-    comment_span_starts = [s for s, _ in comment_spans]
-    details_spans = _find_details_regions(
-        scan, comment_spans, comment_span_starts, cited, match_is_cited
-    )
-    details_span_starts = [s for s, _ in details_spans]
-    # Every uncited effort line must read Balanced, hidden ones included, so a
-    # Lite line inside a comment or <details> still fails closed; and at least
-    # one must be live, so a Balanced line that only a comment or <details>
-    # holds cannot stand in for the body's own (ai-config#6282 review).
-    efforts = set()
-    saw_live_effort = False
-    for pattern in (COPILOT_SUB_REVIEW_EFFORT_LINE, COPILOT_REVIEW_EFFORT_LINE):
-        for m in pattern.finditer(scan):
-            pos = match_content_start(m)
-            if match_is_cited(cited, pos, m.end()):
-                continue
-            efforts.add((m.group("rest") or "").strip().lower())
-            if not (
-                _position_in_spans(pos, comment_span_starts, comment_spans)
-                or _position_in_spans(pos, details_span_starts, details_spans)
-            ):
-                saw_live_effort = True
-    if efforts != {"balanced"} or not saw_live_effort:
-        return False
-    for m in COPILOT_FINDINGS_LINE.finditer(scan):
-        if not match_is_cited(cited, match_content_start(m), m.end()):
-            return False
-    # A legacy `Comments generated:` count is another format this shape never
-    # carries, so an uncited one fails closed whatever its value, hidden in an
-    # HTML comment or not, as the merge hook rejects any (ai-config#6282
-    # Copilot and iceman reviews).
-    # Matched anywhere on a line, not only at its start, so a label inside
-    # an HTML comment such as `<!-- Comments generated: 2 -->` counts too.
-    for m in COPILOT_COMMENTS_GENERATED_ANYWHERE.finditer(scan):
-        if not match_is_cited(cited, m.start(), m.end()):
-            return False
-    counts = _copilot_open_issue_counts(
-        scan, cited, comment_spans, comment_span_starts,
-        details_spans, details_span_starts,
-    )
-    if not counts or any(c != 0 for c in counts):
-        return False
-    # `_copilot_open_issue_counts` skips a count inside an HTML comment. Here a
-    # nonzero count fails closed wherever it sits, as a hidden Lite effort
-    # line does above (ai-config#6282 review).
-    for m in COPILOT_OPEN_ISSUES_COUNT.finditer(scan):
-        if int(m.group(1)) != 0 and not match_is_cited(cited, m.start(), m.end()):
-            return False
-    if (
-        COPILOT_PREVIOUSLY_MISSED.search(scan)
-        or COPILOT_OPEN_ITEMS_HEADING.search(scan)
-        or COPILOT_SUPPRESSED_BLOCK.search(scan)
-        or COPILOT_BARE_OPEN_COUNT.search(scan)
-        or COPILOT_LOW_CONFIDENCE_SUPPRESSED.search(scan)
-    ):
-        return False
-    return True
-
-
-# Two more guards for the marker-first reader, matching the merge hook's own
-# (`COPILOT_OPEN_COUNT` and the second spelling in its `COPILOT_SUPPRESSED_
-# BLOCK`, hooks/enforce-mwc-review-gate.py): an `Open (N)` with no `<strong>`
-# markup, and Copilot's "Comments suppressed due to low confidence" wording
-# (ai-config#6282 Copilot review). Like the guards above, neither checks
-# citedness, since an over-cautious not-clean is the safe direction.
-COPILOT_BARE_OPEN_COUNT = re.compile(
-    r"\bOpen[ \t]*\([ \t]*[0-9]+[ \t]*\)", re.IGNORECASE
-)
-COPILOT_LOW_CONFIDENCE_SUPPRESSED = re.compile(
-    r"\bComments\s+suppressed\s+due\s+to\s+low\s+confidence\b", re.IGNORECASE
-)
-# The merge hook's `COPILOT_COMMENTS_GENERATED_LABEL`: a `Comments generated:`
-# label anywhere, not only at a line start.
-COPILOT_COMMENTS_GENERATED_ANYWHERE = re.compile(
-    r"\bComments\s+generated\s*:", re.IGNORECASE
-)
 
 
 def is_copilot_empty_balanced_closer_look(

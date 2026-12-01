@@ -253,7 +253,8 @@ See [`browser-last-resort`](shared/workflow/browser-last-resort.md) and [`gh-pag
 
 In a cloud session, do GitHub work and any other step an MCP tool covers with that tool, not with a Bash command (Ezra, 2026-11-13: "cloud sessions should use mcp tools rather than bash commands wherever possible").
 A cloud Bash call can prompt for approval, and an MCP call does not.
-`hooks/prefer-mcp-over-bash-in-cloud.py` denies `gh pr|issue|run|workflow|release` there; `gh api` and `curl` to api.github.com pass, since the built-in GitHub MCP server was retired on 2026-11-30.
+`hooks/prefer-mcp-over-bash-in-cloud.py` denies `gh pr|issue|run|workflow|release` there.
+`gh api` and `curl` to api.github.com pass, since the built-in GitHub MCP server was retired on 2026-11-30.
 [`tool-mappings.md`](tool-mappings.md) maps each command.
 Beyond GitHub no hook can tell which Bash steps an MCP tool covers, so check the tool list before reaching for Bash.
 The reviewer's checklist item is in [`adversarial-reviewer`](.claude/agents/adversarial-reviewer.md#bash-where-a-cloud-mcp-tool-exists).

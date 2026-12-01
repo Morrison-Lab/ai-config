@@ -732,7 +732,9 @@ When the user gives an MWC grant (e.g. `/mwc` or "merge when confident"):
      In a cloud session, merge with the MCP `merge_pull_request` tool, passing `owner`, `repo`, `pullNumber`, `merge_method: squash` and `expectedHeadSha: <pinned-sha>` ([`AGENTS.md`](../../AGENTS.md)'s "Cloud sessions use MCP tools").
      `gh pr merge` goes through GraphQL, which the cloud proxy refuses with HTTP 403 before anything merges (measured on Morrison-Lab/lbt#18, 2026-10-05, [#4304](https://github.com/Morrison-Lab/ai-config/issues/4304)).
      If the tool is deferred, load it with `ToolSearch` (`select:mcp__github__merge_pull_request`).
-     If no MCP merge tool is available at all, stop and report rather than fall back to `gh api`: the REST merge endpoint worked on lbt#18, but until 2026-11-30 `hooks/prefer-mcp-over-bash-in-cloud.py` denied `gh api` in a cloud session on every path but `search/` and `graphql`; it passes `gh api` now that the built-in GitHub MCP server is retired.
+     If no MCP merge tool is available at all, stop and report rather than fall back to `gh api`: the REST merge endpoint worked on lbt#18.
+     Until 2026-11-30 `hooks/prefer-mcp-over-bash-in-cloud.py` denied `gh api` in a cloud session on every path but `search/` and `graphql`.
+     It passes `gh api` now that the built-in GitHub MCP server is retired.
      A cloud session cannot delete the merged head branch at all: on lbt#18 the REST ref delete returned HTTP 403 ("Write access to this GitHub API path is not permitted through this proxy"), and `git push origin --delete` failed with an HTTP 403 RPC error ([#4304](https://github.com/Morrison-Lab/ai-config/issues/4304)).
      Leave the branch, say so in the wrap-up, and do not retry;
      repository auto-delete of head branches, where it is on, removes it.

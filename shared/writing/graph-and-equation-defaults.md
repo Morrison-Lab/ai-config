@@ -11,5 +11,11 @@ Include a visual wherever one helps a reader, in new work and in existing conten
 Give every `#exm-` div a figure, or a `<!-- no-figure: reason -->` comment, unasked ([details](visuals-everywhere.md)).
 Label every display equation so it receives an equation number and a stable URL.
 Write all LaTeX math, in any repo or format, with the shared semantic macros: [`use-math-macros`](../../skills/use-math-macros/SKILL.md).
+An interactive figure keeps the reader's view when a slider or other control moves:
+never reset its camera, rotation, zoom or pan on a redraw, in any figure or library
+(Ezra, 2026-11-30, on the lds RSS bowls of [lds#3481](https://github.com/Morrison-Lab/lds/pull/3481)).
+In plotly, set `uirevision` and read the live camera back before each redraw, or update the traces without re-creating the scene.
+lds enforces its plotly 3D case with `tools/check_plotly_camera.py` ([lds#3487](https://github.com/Morrison-Lab/lds/issues/3487), [lds#3490](https://github.com/Morrison-Lab/lds/pull/3490));
+other repos have no check, because a text check can see a fixed camera but not a view a library resets on its own.
 
 These rules moved verbatim from `AGENTS.md`'s section of the same name (ai-config#5310), which keeps a one-sentence summary and links here.

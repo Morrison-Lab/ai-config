@@ -1171,3 +1171,12 @@ Hit on [wai#128](https://github.com/Morrison-Lab/wai/issues/128) (byok ITPM/budg
   Placing a horizontal rule (`---`) or a format-conditional `{{< slidebreak >}}` shortcode
   immediately after the level-1 heading
   separates the section title slide from the body content on subsequent slides.
+
+## `ggplotly()` ignores `show.legend = FALSE` on a ribbon
+
+`plotly::ggplotly()` ignores `show.legend = FALSE` and `guide = "none"` on a `geom_ribbon`,
+so each band gets a legend entry such as "(cubic spline,1)" (lds splines figure, 2026-11-20).
+Build the widget with `plotly::plotly_build()`, find the traces whose `fill` is `"toself"`
+(`purrr::map_lgl(built$x$data, \(layer) identical(layer$fill, "toself"))`),
+and hide them with `plotly::style(built, showlegend = FALSE, traces = which(...))`.
+The worked code is in [lds#3024](https://github.com/Morrison-Lab/lds/pull/3024)'s `_exm-natural-spline-band-wage.qmd`.

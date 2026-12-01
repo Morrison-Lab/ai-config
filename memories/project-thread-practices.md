@@ -87,3 +87,13 @@ An idle thread is any unresolved thread, not only one in `review_ready` or `bloc
 - **Don't:** write a disposition with a free-word label, such as "**Blocking, line breaks**", or an explained "fixed" or "kept";
   the checker keeps that line in its verdict scan and reads the reply as not-clean ([ai-config#5819](https://github.com/Morrison-Lab/ai-config/issues/5819)).
 - **Don't:** pass `delaySeconds` to `send_later`, `pr_number` to `subscribe_pr_activity`, or `assignees` to `update_pull_request`; each errors on the first call.
+
+## Check whether another thread owns a PR before driving it
+
+On 2026-11-30 a "Finish mlg PR 464" thread re-ran a quota-hit review job and subscribed to mlg#464 while the thread that opened it was still driving it.
+Both acted within the same minute, and the coordinator had to flag the overlap.
+Subscribing moves the PR's events to the new session, away from the owner.
+
+- **Do:** before acting on a PR, call `list_threads` and read the PR's body, whose project-thread link names the owner thread;
+  if that thread is live, message it and work only on what it hands over.
+- **Don't:** subscribe to the PR, re-run its jobs or dispatch a review before that check.

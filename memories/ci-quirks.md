@@ -76,3 +76,12 @@ When the gha `Claude Code Review` run hits a 429 quota, the `claude-review` job 
   **Do:** when you write the generator, have it skip every path listed in `.gitmodules`.
   **Do:** before you push, test it against a populated submodule, by putting a file inside the empty submodule folder and running `--check`.
   **Don't:** treat a green local `--check` as proof the committed output matches CI's tree.
+- gha's `check-links` uses a caller's `lychee-config` in place of its bundled default, never merged with it,
+  so an exclusion added in gha reaches no repo that has its own `lychee.toml` (pds#546, mds#930, 2026-12-01).
+  **Do:** put a flaky external link (YouTube HTTP/2 errors, a site that answers 403) in each affected repo's own `lychee.toml`.
+  **Don't:** fix a flaky link for every repo by editing gha's default config.
+  A re-run of the failed check replays the PR's old merge commit, so merge `main` into the PR after the config fix lands ([`sync-with-main`](../shared/workflow/sync-with-main.md)).
+- A `#` line inside a YAML block scalar such as `r-packages: |` is not a comment: it reaches pak as a package ref and fails with "Cannot parse packages" (sds#649, 2026-11-21).
+  Put the comment above the key.
+- A PR preview comment lands about two minutes before GitHub Pages serves the new page (2026-11-23).
+  Before checking a preview, confirm the page's `last-modified` header is newer than the push, or wait for the page to return 200.

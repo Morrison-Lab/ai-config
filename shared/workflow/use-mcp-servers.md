@@ -134,6 +134,32 @@ failure naming the fix, which is the same shape as the empty-token check below.
 - **Don't:** hardcode a package manager's install path as a wrapper's default
   --- it silently sends every other platform to a file that doesn't exist.
 
+## GitHub's server in this lab: one script, registered as `github`
+
+`scripts/install-github-mcp.sh` registers GitHub's official server at user scope under the name `github`,
+launched by `scripts/github-mcp-server.sh`, the wrapper below made concrete:
+it finds the binary on `PATH` or downloads a pinned release and checks its sha256,
+and reads the token at launch ([ai-config#6265](https://github.com/Morrison-Lab/ai-config/issues/6265)).
+To move to a newer release, set `GITHUB_MCP_SERVER_VERSION` and `GITHUB_MCP_SERVER_SHA256` (that release's archive checksum), or update the pin in the script.
+The cloud setup script, `references/cloud-setup/cloud-setup.sh`, runs it after installing the plugin;
+locally, run it once by hand.
+
+The name is the point.
+The hooks that gate merges, comments and PR writes match `mcp__github__*` tool names.
+A server declared in the plugin would be named `plugin:ai-config:github`,
+and its tools `mcp__plugin_ai-config_github__*`, which none of those hooks match,
+so a merge through it would skip every merge gate.
+
+In a cloud container the remote endpoint, `api.githubcopilot.com/mcp`, is refused by the agent proxy,
+and the Docker daemon is not running,
+so the local binary is the route that works.
+It calls `api.github.com` through the proxy with the container's placeholder `GH_TOKEN`,
+and the proxy supplies the session's credential and keeps its repository scope:
+a repository the session has not attached gets a 403 (measured 2026-12-01, server v2.3.0).
+
+- **Do:** register GitHub's server with `scripts/install-github-mcp.sh`, so its tools carry the `mcp__github__` names the hooks gate.
+- **Don't:** declare a GitHub server in the plugin's own MCP config, whose tool names no merge or comment hook matches.
+
 ## 400 and 401 mean different things
 
 A plugin config may hardcode a credential placeholder:

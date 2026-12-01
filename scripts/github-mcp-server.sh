@@ -80,14 +80,17 @@ download() (
   fi
   url="https://github.com/github/github-mcp-server/releases/download/v${VERSION}/github-mcp-server_${plat}.tar.gz"
   tmp="$(mktemp -d)" || die "could not make a temporary directory"
-  trap 'rm -rf "$tmp"' EXIT
+  trap 'rm -rf "$tmp" "$CACHE_DIR/.github-mcp-server.$$"' EXIT
   curl -fsSL -o "$tmp/server.tar.gz" "$url" || die "download failed: $url"
   if [ "$(sha256_of "$tmp/server.tar.gz")" != "$want" ]; then
     die "checksum mismatch for $url; refusing to run it"
   fi
   tar -xzf "$tmp/server.tar.gz" -C "$tmp" github-mcp-server || die "could not extract github-mcp-server from $url"
   mkdir -p "$CACHE_DIR" || die "could not create $CACHE_DIR"
-  install -m 0755 "$tmp/github-mcp-server" "$CACHE_DIR/github-mcp-server" || die "could not install into $CACHE_DIR"
+  # Install under a temporary name and rename it into place, so a session that
+  # starts while another is installing runs either no cached binary or a whole one.
+  install -m 0755 "$tmp/github-mcp-server" "$CACHE_DIR/.github-mcp-server.$$" || die "could not install into $CACHE_DIR"
+  mv -f "$CACHE_DIR/.github-mcp-server.$$" "$CACHE_DIR/github-mcp-server" || die "could not install into $CACHE_DIR"
 )
 
 resolve_binary() {

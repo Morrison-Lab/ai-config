@@ -15,9 +15,9 @@ CC Safety Net's `git.push-delete` rule refuses every agent
   "Typed" is the merge hooks' `_typed_text`: reminders, coordinator notes,
   non-principal messages and card taps (whose label the agent wrote) are
   removed. Only a typed CLI record or a human-origin SDK wake counts
-  (`record_source`). A line typed in a project thread arrives inside a
-  principal `<message>` element of such a wake, which is opened after
-  that stripping (ai-config#6177).
+  (`record_source`). A line typed in a project thread arrives inside the
+  wake's triggering principal `<message>` element, whose body alone is
+  read (`principal_wake_bodies`, ai-config#6177).
 
 The approval is not consumed: a push that failed on the network can be
 retried within the window, and one that ran fails at GitHub, its leased
@@ -48,68 +48,69 @@ RX_BRANCH = re.compile(r"\A[A-Za-z0-9._/-]+\Z")
 RX_REMOTE = re.compile(
     r"\Ahttps://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+?(?:\.git)?\Z")
 RX_UNSAFE = re.compile(r"[;&|`$<>(){}\\\n\r\v\f'\"*?!~#]")
-# A project-thread wake wraps the user's message in one element on one line
-# (`<message ... from="human" trust="principal" ...>approve-push-delete
-# <key></message>`), so the line-anchored match needs the element's body on
-# a line of its own (ai-config#6177). Only an element whose parsed attributes
-# say exactly `from="human"` and `trust="principal"` is opened; any other
-# stays wrapped and cannot match. The harness escapes `<` in a body, so
-# neither a body holding one nor an element nested inside a message or a
-# relay container is opened: a tag there could not be the user's. The
-# nesting check does not lean on `_typed_text` having removed the
-# containers first.
-CLOSE_MESSAGE = r"</message\s*>"
-RX_MESSAGE = re.compile(rf"<message(\s[^<>]*)?>([^<]*){CLOSE_MESSAGE}", re.IGNORECASE)
-RX_ATTR = re.compile(r"\s+([\w-]+)=\"([^\"]*)\"")
-CONTAINERS = ("message", "note", "cited", "relay", "coordinator-relay", "system-reminder")
-RX_OPENS = {tag: re.compile(rf"<{tag}(?=[\s>/])", re.IGNORECASE) for tag in CONTAINERS}
-RX_CLOSES = {tag: re.compile(rf"\A</{tag}\s*>\Z", re.IGNORECASE) for tag in CONTAINERS}
+# A project-thread wake holds the user's message as one element on one line
+# (`<message trigger="true" from="human" trust="principal" ...>approve-push-
+# delete <key></message>`), so the line-anchored match needs that element's
+# body by itself (ai-config#6177). The wake is parsed positively, from the
+# raw record text: a body is taken only from a message element whose
+# ancestors are wake, project and thread alone (`WAKE_PATH`), whose
+# attributes name exactly one `trigger="true"`, `from="human"` and
+# `trust="principal"`, and whose body holds no tag. Anything else, such as
+# an element inside an event, a relay, a note or a citation, or an earlier
+# message the wake repeats as history, gives nothing. The harness escapes
+# `<` in every body, so markup that does not parse as well-formed tags
+# means the record is not a plain wake, and it gives nothing.
+WAKE_PATH = ("wake", "project", "thread")
 # A whole tag, quoted attribute values included, so a close tag written
-# inside a value is part of its tag and closes nothing.
+# inside a value is part of its tag.
 RX_TAG = re.compile(r"<[^<>\"]*(?:\"[^\"]*\"[^<>\"]*)*>")
-
-
-def _inside_container(text: str, tags: list, start: int) -> bool:
-    """Whether the element at `start` sits inside another tag or container.
-
-    `tags` are `text`'s whole tags. The harness escapes `<` in a body, so in
-    a real record every `<` up to the element begins a whole tag; one that
-    does not (a close tag inside a quoted value, an unterminated value)
-    means the markup cannot be trusted, and the element stays wrapped.
-    Opens are counted wherever the text appears, so a doubtful one counts;
-    closes only as whole tags ending before `start`.
-    """
-    starts = {m.start() for m in tags}
-    if any(i not in starts for i, c in enumerate(text[:start + 1]) if c == "<"):
-        return True
-    before = text[:start]
-    closes = [m.group(0) for m in tags if m.end() <= start]
-    return any(len(RX_OPENS[tag].findall(before))
-               > sum(1 for t in closes if RX_CLOSES[tag].match(t))
-               for tag in CONTAINERS)
+RX_TAG_PARTS = re.compile(r"\A<(/?)([\w-]+)((?:\s+[\w-]+=\"[^\"]*\")*)\s*(/?)>\Z")
+RX_ATTR = re.compile(r"\s+([\w-]+)=\"([^\"]*)\"")
+PRINCIPAL = {"trigger": "true", "from": "human", "trust": "principal"}
 
 
 def _principal_attrs(attrs: str) -> bool:
-    """Whether `attrs` parse wholly as attributes naming the human principal."""
-    pairs = RX_ATTR.findall(attrs)
-    if RX_ATTR.sub("", attrs).strip():
+    """Whether `attrs` name the triggering human principal, each exactly once."""
+    pairs = [(name.lower(), value) for name, value in RX_ATTR.findall(attrs)]
+    names = [name for name, _ in pairs]
+    if any(names.count(name) != 1 for name in PRINCIPAL):
         return False
-    names = [name.lower() for name, _ in pairs]
-    if names.count("from") != 1 or names.count("trust") != 1:
-        return False
-    values = {name.lower(): value for name, value in pairs}
-    return values["from"] == "human" and values["trust"] == "principal"
+    values = dict(pairs)
+    return all(values[name] == want for name, want in PRINCIPAL.items())
 
 
-def open_principal_messages(text: str) -> str:
-    """`text` with each top-level principal message's body on its own line."""
-    tags = list(RX_TAG.finditer(text))
+def principal_wake_bodies(raw: str) -> list[str]:
+    """The bodies of the triggering principal messages of the wake in `raw`.
 
-    def opened(m):
-        if _inside_container(text, tags, m.start()) or not _principal_attrs(m.group(1) or ""):
-            return m.group(0)
-        return f"\n{m.group(2)}\n"
-    return RX_MESSAGE.sub(opened, text)
+    Empty unless every `<` in `raw` begins a well-formed tag and every tag
+    closes in order, so malformed or forged markup gives nothing.
+    """
+    tags = list(RX_TAG.finditer(raw))
+    starts = {m.start() for m in tags}
+    if any(c == "<" and i not in starts for i, c in enumerate(raw)):
+        return []
+    stack, bodies = [], []
+    for k, m in enumerate(tags):
+        parts = RX_TAG_PARTS.match(m.group(0))
+        if parts is None:
+            return []
+        closing, name, attrs, self_closing = parts.groups()
+        name = name.lower()
+        if closing:
+            if not stack or stack[-1] != name or attrs:
+                return []
+            stack.pop()
+            continue
+        if self_closing:
+            continue
+        nxt = tags[k + 1] if k + 1 < len(tags) else None
+        if (name == "message" and stack[:1] == ["wake"]
+                and all(tag in WAKE_PATH for tag in stack)
+                and _principal_attrs(attrs)
+                and nxt is not None and nxt.group(0).lower().startswith("</message")):
+            bodies.append(raw[m.end():nxt.start()])
+        stack.append(name)
+    return [] if stack else bodies
 
 
 RX_RULE = re.compile(r"\bRule:\s*([A-Za-z0-9._-]+)")
@@ -235,12 +236,12 @@ def typed_approval(records, blocks, typed_text, key: str, now: float) -> bool:
             if block.get("type") != "text":
                 continue
             raw = block.get("text") or ""
-            text = typed_text(raw)
             if source == "sdk":
-                # Only a wake's own principal message is the user's line.
-                if not raw.lstrip().startswith("<wake"):
-                    continue
-                text = open_principal_messages(text)
+                # Only the wake's own triggering principal message is the
+                # user's; `typed_text` still drops a card tap's body.
+                text = "\n".join(typed_text(body) for body in principal_wake_bodies(raw))
+            else:
+                text = typed_text(raw)
             if any(m.group(1).lower() == key for m in RX_APPROVAL.finditer(text)):
                 return True
     return False

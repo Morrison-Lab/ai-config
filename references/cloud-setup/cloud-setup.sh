@@ -492,7 +492,7 @@ fi
 # stdio and calls api.github.com through the agent proxy, which supplies the
 # credential. Best-effort, like the plugin step.
 echo "==> Registering the github MCP server"
-gh_mcp_install="$(ls -td "$HOME"/.claude/plugins/cache/Morrison-Lab/ai-config/*/scripts/install-github-mcp.sh 2>/dev/null | head -1 || true)"
+gh_mcp_install="$(ls -td "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/plugins/cache/Morrison-Lab/ai-config/*/scripts/install-github-mcp.sh 2>/dev/null | head -1 || true)"
 if command -v claude >/dev/null 2>&1 && [ -n "$gh_mcp_install" ]; then
   bash "$gh_mcp_install" \
     || echo "WARNING: could not register the github MCP server." >&2

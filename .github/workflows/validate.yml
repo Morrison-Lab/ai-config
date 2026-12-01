@@ -79,6 +79,9 @@ jobs:
       - name: Run github-mcp-server wrapper tests
         # ai-config#6265: the launch wrapper refuses a bad checksum and an empty token.
         run: python3 scripts/test_github_mcp_server.py
+      - name: Run github-mcp-server installer tests
+        # ai-config#6265: the installer replaces an earlier entry and restores it when the new add fails.
+        run: python3 scripts/test_install_github_mcp.py
       - name: Run tracked-sources-digest tests
         run: python3 scripts/test_tracked_sources_digest.py
       - name: Run check-stop-hook-shapes tests

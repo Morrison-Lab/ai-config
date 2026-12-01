@@ -2242,6 +2242,9 @@ def macros_added_only(text: str, head_text) -> bool:
             return i < 0 or i >= len(lines) or lines[i] == ""
 
         def include(i):
+            # `added` holds only indices inside `lines` (each was checked
+            # against the head above), so testing it first keeps `lines[i]`
+            # from reading past either end.
             m = _MACROS_INCLUDE.fullmatch(lines[i]) if i in added else None
             return m is not None and _names_macros(m.group(1), path)
 

@@ -1591,7 +1591,9 @@ _M = "morrison-lab/mds"
 
 
 def _mac_case(desc, want, diff, head=_MAC_HEAD, paths=(_MAC_P,)):
-    texts = {(_M, 15, "diff"): diff, (_M, _MAC_P, TEST_HEAD_SHA): "\n".join(head)}
+    # The head file is stored under the first path, so a case about another
+    # page reads that page's head, not linear-algebra.qmd's.
+    texts = {(_M, 15, "diff"): diff, (_M, paths[0], TEST_HEAD_SHA): "\n".join(head)}
     _move_case(desc, want, list(paths), texts, repo="mds")
 
 

@@ -217,6 +217,9 @@ it was blocked in an earlier cloud session, and reachable through the agent prox
 Check first with `curl -sS -o /dev/null -w '%{http_code}' https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js`.
 Anything but 200 means blocked:
 a policy block prints `000` with `CONNECT tunnel failed, response 403`, not a 403 status.
+`en.wiktionary.org` was blocked this way on 2026-12-01, and WebFetch could not resolve it either.
+To confirm a Wiktionary entry exists before linking it, as psw's defining-terms chapter requires,
+run WebSearch with `allowed_domains: ["en.wiktionary.org"]` and look for the entry's own page in the results.
 Only when it is blocked, install `mathjax@4` and `@mathjax/mathjax-newcm-font` from npm into the scratchpad, and have Playwright `route()` every `https://cdn.jsdelivr.net/npm/<pkg>@<ver>/<path>` request to the matching `node_modules/<pkg>/<path>`.
 In a cloud (CCR) container, Chromium does not trust the agent proxy's CA by default:
 `/root/.ccr/README.md` says the browser NSS store is set up, but on 2026-10-05 `~/.pki/nssdb` held no certificates and remote assets failed with `net::ERR_CERT_AUTHORITY_INVALID`.

@@ -41,6 +41,17 @@ On 2026-11-05, in a run of Morrison-Lab/mds page moves (Morrison-Lab/mcs#60), a 
 - **Do:** run `git fetch origin main` after every merge of a PR you drove, then branch from `origin/main`, then check `git log --oneline -1 origin/main` names the merge.
 - **Don't:** reuse the `origin/main` that an earlier fetch in the same session left behind.
 
+## In a single-branch clone, `git fetch origin main` updates no `origin/main`
+
+A `git clone --depth 1 -b <branch>` clone fetches only that branch's refspec.
+A later `git fetch origin main` writes `FETCH_HEAD` but no `origin/main`,
+so `git merge origin/main` fails with "not something we can merge"
+(Morrison-Lab/rme#1515, 2026-12-01).
+
+- **Do:** fetch with an explicit refspec, `git fetch --depth=50 origin +refs/heads/main:refs/remotes/origin/main`, then merge in a separate command with the `MERGE_MAIN_FOR` prefix [`sync-with-main`](../shared/workflow/sync-with-main.md) requires.
+- **Don't:** chain the fetch and the merge in one command,
+  because the merge guard refuses it.
+
 ## A merge in a partial clone can fail partway and delete tracked files
 
 Measured 2026-11-20 in a cloud lds clone made with `--filter=blob:none`.

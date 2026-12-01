@@ -15,7 +15,7 @@ to any environment.
 
 WHAT IT DOES
 ------------
-Only when CLAUDE_CODE_REMOTE=true, and only when the user-scope MCP config
+Only when CLAUDE_CODE_REMOTE=true on a POSIX system, and only when the user-scope MCP config
 (`$CLAUDE_CONFIG_DIR/.claude.json`, else `~/.claude.json`) has no `github` entry:
 runs `install-github-mcp.sh` from this checkout and reports the result as
 additionalContext. Claude Code reads MCP config before SessionStart hooks run, so
@@ -23,6 +23,9 @@ the tools load at the next start or resume of the session, not this one.
 
 A config that cannot be read, or is not the shape Claude Code writes, counts as
 registered: it is not evidence the server is missing, so the hook leaves it alone.
+A lock file beside the config (`.claude.json.github-mcp.lock`) lets only one copy of
+the hook install at a time; a copy that finds it held does nothing. On timeout the
+installer's whole process group is killed, so no download is left running.
 
 Opt out with AI_CONFIG_NO_GITHUB_MCP=1. It never blocks and always exits 0; any
 failure, an unexpected one included, goes to stderr.
@@ -33,6 +36,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -63,10 +67,10 @@ def registered() -> bool:
         return True
     if not isinstance(config, dict):
         return True  # Not the shape Claude Code writes; leave it alone, as above.
-    servers = config.get("mcpServers")
-    if servers is None:
+    if "mcpServers" not in config:
         return False
-    # A non-object mcpServers is malformed too, so it also counts as registered.
+    servers = config["mcpServers"]
+    # A non-object mcpServers, null included, is malformed too, so it counts as registered.
     return not isinstance(servers, dict) or "github" in servers
 
 
@@ -77,24 +81,69 @@ def installer() -> Path:
     return Path(__file__).resolve().parent.parent / "scripts" / "install-github-mcp.sh"
 
 
+def run_installer(script: Path) -> tuple[int, str] | None:
+    """Run the installer in its own process group; on timeout, kill the whole group.
+
+    Killing only the shell would leave its download wrapper and curl running.
+    Returns (returncode, output) or None when it failed to start or timed out.
+    """
+    try:
+        proc = subprocess.Popen(["bash", str(script)], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                text=True, errors="replace", start_new_session=True)
+    except OSError as err:
+        print(f"register-github-mcp-cloud: {script}: {err}", file=sys.stderr)
+        return None
+    try:
+        out, err = proc.communicate(timeout=timeout())
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.communicate()
+        print(f"register-github-mcp-cloud: {script} timed out after {timeout():g} s; "
+              "stopped it and its children", file=sys.stderr)
+        return None
+    return proc.returncode, (err or out).strip()
+
+
 def main() -> int:
     if os.environ.get("CLAUDE_CODE_REMOTE") != "true" or os.environ.get("AI_CONFIG_NO_GITHUB_MCP"):
         return 0
+    if os.name != "posix":
+        return 0  # cloud containers are Linux; the lock and process group need POSIX
     if registered():
         return 0
     script = installer()
     if not script.is_file():
         print(f"register-github-mcp-cloud: {script} not found", file=sys.stderr)
         return 0
+    # Two copies of this plugin (the marketplace one and the claude.ai-synced one) can
+    # run this hook at once. The installer removes a registration whose re-add fails,
+    # so one copy's failure could undo the other's success. Hold one lock per config
+    # across the check and the install; a copy that finds it held leaves the work to
+    # the holder.
+    import fcntl  # POSIX only; imported here so a local Windows session never loads it
+    lock_path = config_path().with_name(config_path().name + ".github-mcp.lock")
     try:
-        out = subprocess.run(["bash", str(script)], capture_output=True, text=True, errors="replace",
-                             timeout=timeout(), stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.TimeoutExpired) as err:
-        print(f"register-github-mcp-cloud: {script}: {err}", file=sys.stderr)
+        lock = open(lock_path, "a", encoding="utf-8")
+    except OSError as err:
+        print(f"register-github-mcp-cloud: cannot open {lock_path}: {err}", file=sys.stderr)
         return 0
-    if out.returncode != 0:
-        print(f"register-github-mcp-cloud: {script} failed: "
-              f"{(out.stderr or out.stdout).strip()}", file=sys.stderr)
+    with lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0
+        if registered():
+            return 0
+        result = run_installer(script)
+    if result is None:
+        return 0
+    code, output = result
+    if code != 0:
+        print(f"register-github-mcp-cloud: {script} failed: {output}", file=sys.stderr)
         return 0
     json.dump({"hookSpecificOutput": {
         "hookEventName": "SessionStart",

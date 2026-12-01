@@ -4212,11 +4212,17 @@ def _has_live_inline_bot_item(review_comments, login, head_oid):
             c_norm = "Copilot"
         if c_norm != target_norm:
             continue
-        if (
-            (commit_id and len(commit_id) >= 7 and head_oid.startswith(commit_id[:7]))
-            or (original_commit_id and len(original_commit_id) >= 7 and head_oid.startswith(original_commit_id[:7]))
-            or commit_id == head_oid
-            or original_commit_id == head_oid
+        # REST moves `commit_id` forward to every later head on which the
+        # commented line still exists, so a resolved comment from an earlier
+        # round reads as posted on HEAD and blocks the clear forever
+        # (ai-config#6283). `original_commit_id` is the commit the comment was
+        # made on: use it when present, and `commit_id` only when it is not.
+        # An unresolved older thread is still caught by the thread check.
+        posted_on = original_commit_id or commit_id
+        if not posted_on:
+            continue
+        if posted_on == head_oid or (
+            len(posted_on) >= 7 and head_oid.startswith(posted_on[:7])
         ):
             return True
     return False

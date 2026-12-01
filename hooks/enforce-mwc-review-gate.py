@@ -790,12 +790,14 @@ def _has_live_inline_bot_item(review_comments, login, head_oid):
     REST `pulls/{n}/comments` shape) has one authored by `login` and tied to
     the current head commit.
 
-    Ties to the current head via EITHER `commit_id` (the commit the comment
-    is displayed against today) or `original_commit_id` (the commit it was
-    originally posted against) matching `head_oid` -- a comment can outlive
-    the commit it was made on without becoming stale to the reviewer's own
-    standing verdict, and either field is how GitHub's REST API records
-    that lineage. `head_oid` missing or empty fails this closed to True (an
+    Ties to the current head via `original_commit_id` (the commit the comment
+    was posted against), falling back to `commit_id` only when that field is
+    absent. REST moves `commit_id` forward to every later head on which the
+    commented line still exists, so matching it made a resolved comment from
+    an earlier round read as posted on HEAD, and the empty-Balanced clear
+    could never fire on a PR that had one (ai-config#6283). An unresolved
+    older comment is still caught by `unresolved_review_threads`.
+    `head_oid` missing or empty fails this closed to True (an
     item MIGHT exist that this function cannot rule out), rather than to
     False (treating the absence of a comparison as proof of absence) --
     the same asymmetry `_copilot_is_empty_balanced_closer_look`'s own
@@ -811,13 +813,12 @@ def _has_live_inline_bot_item(review_comments, login, head_oid):
         c_login = (c.get("author") or c.get("user") or {}).get("login", "")
         if _normalize_bot_login_for_inline(c_login) != target_norm:
             continue
-        commit_id = c.get("commit_id") or ""
-        original_commit_id = c.get("original_commit_id") or ""
-        if (
-            commit_id == head_oid
-            or original_commit_id == head_oid
-            or (commit_id and len(commit_id) >= ABBREV_SHA_LEN and head_oid.startswith(commit_id[:ABBREV_SHA_LEN]))
-            or (original_commit_id and len(original_commit_id) >= ABBREV_SHA_LEN and head_oid.startswith(original_commit_id[:ABBREV_SHA_LEN]))
+        posted_on = c.get("original_commit_id") or c.get("commit_id") or ""
+        if not posted_on:
+            continue
+        if posted_on == head_oid or (
+            len(posted_on) >= ABBREV_SHA_LEN
+            and head_oid.startswith(posted_on[:ABBREV_SHA_LEN])
         ):
             return True
     return False

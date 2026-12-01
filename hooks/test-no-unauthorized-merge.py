@@ -1857,6 +1857,8 @@ _rsplit_case("an include split that moves inline R code out of a fence is not in
 _rsplit_case("an include split that gives a link a title is not infra", "BLOCK",
              index_new=['- The [Antiderivatives and Integrability](calc.qmd "Integrability") page:']
              + _RS_INDEX_NEW[1:])
+_rsplit_case("an include split that adds a titled link definition in angle brackets is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE + ["", '[ftc]: <calc page.qmd> "Integrability"'])
 _rsplit_case("an include split that titles a link whose path holds parentheses is not infra", "BLOCK",
              index_new=['- The [Antiderivatives and Integrability](calc(1).qmd "Integrability") page:']
              + _RS_INDEX_NEW[1:])
@@ -4352,7 +4354,10 @@ for _label, _line, _want in [
 for _line, _want in [
     ('[a](p.qmd "t")', True), ('[a](p(1).qmd "t")', True),
     ('[a](p(1)(2).qmd "t")', True), ('[a](a(1)b(2).qmd \'t\')', True),
-    ('[a](p.qmd (t))', True), ('[a](p.qmd) "a quote"', False),
+    ('[a](p.qmd (t))', True), ('[a]( p.qmd "t")', True),
+    ('[a](<my page.qmd> "t")', True), ('[a](p.qmd\t"t")', True),
+    ('[a](p.qmd "t"', True), ('[a]( p.qmd )', False),
+    ('[a](p.qmd) "a quote"', False),
     ('[a](p.qmd) (aside)', False), ('[a](p(1).qmd) and [b](q.qmd)', False),
 ]:
     _check(f"_inline_link_title reads {_line} as {_want}",

@@ -3920,18 +3920,21 @@ def _base_front_matter_deletions(text: str, path: str, head: list) -> list | Non
 
 
 def _inline_link_title(s: str) -> bool:
-    """True when an inline link in `s` carries a title, as in
-    `[text](page.qmd "title")`. The destination is read up to its first
-    whitespace with parentheses counted, so any number of pairs in a path
-    (`page(1)(2).qmd`) cannot hide the title; a scan rather than a regex,
+    """True when an inline link in `s` may carry a title, as in
+    `[text](page.qmd "title")`. The link's parentheses are read to their
+    matching close, with nested pairs counted, and any whitespace left inside
+    once the ends are trimmed counts as a title: a destination can hold a
+    space only in angle brackets (`<my page.qmd>`), which a page split has no
+    need for, so the check fails closed on it. A scan rather than a regex,
     since a repeated group would risk catastrophic backtracking."""
     start = s.find("](")
     while start != -1:
         i, depth = start + 2, 1
-        while i < len(s) and depth and not s[i].isspace():
+        while i < len(s) and depth:
             depth += {"(": 1, ")": -1}.get(s[i], 0)
             i += 1
-        if depth and i < len(s) and s[i:].lstrip()[:1] in ("\"", "'", "("):
+        inner = s[start + 2:i - 1 if not depth else i].strip()
+        if any(c.isspace() for c in inner):
             return True
         start = s.find("](", start + 2)
     return False
@@ -4263,7 +4266,10 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
         # on hover while the link text reads the same.
         if _inline_link_title(s):
             return False
-        if re.match(r"\s*\[[^\]]+\]:\s*\S+\s+[\"'(]", s):
+        # A link definition whose destination is followed by anything, or
+        # holds a space (`<my page.qmd>`), fails closed the same way.
+        ref = re.match(r"\s*\[[^\]]+\]:", s)
+        if ref and any(c.isspace() for c in s[ref.end():].strip()):
             return False
     for i, (t, _path, _no, _root, _via) in enumerate(sides["A"]):
         v = visible_text(t).strip()

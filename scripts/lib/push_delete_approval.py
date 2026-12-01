@@ -14,7 +14,10 @@ CC Safety Net's `git.push-delete` rule refuses every agent
   command's sha256 (`approval_key`), so one changed byte is another key.
   "Typed" is the merge hooks' `_typed_text`: reminders, coordinator notes,
   non-principal messages and card taps (whose label the agent wrote) are
-  removed.
+  removed. Only a typed CLI record or a human-origin SDK wake counts
+  (`record_source`). A line typed in a project thread arrives inside the
+  wake's triggering principal `<message>` element, whose body alone is
+  read (`principal_wake_bodies`, ai-config#6177).
 
 The approval is not consumed: a push that failed on the network can be
 retried within the window, and one that ran fails at GitHub, its leased
@@ -45,6 +48,85 @@ RX_BRANCH = re.compile(r"\A[A-Za-z0-9._/-]+\Z")
 RX_REMOTE = re.compile(
     r"\Ahttps://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+?(?:\.git)?\Z")
 RX_UNSAFE = re.compile(r"[;&|`$<>(){}\\\n\r\v\f'\"*?!~#]")
+# A project-thread wake holds the user's message as one element on one line
+# (`<message trigger="true" from="human" trust="principal" ...>approve-push-
+# delete <key></message>`), so the line-anchored match needs that element's
+# body by itself (ai-config#6177). The wake is parsed positively, from the
+# raw record text: a body is taken only from the one message element that
+# triggered the wake, whose ancestors are exactly wake, project and thread,
+# in that order (`WAKE_PATH`), whose
+# attributes name exactly one `trigger="true"`, `from="human"` and
+# `trust="principal"`, and whose body holds no tag. Anything else, such as
+# an element inside an event, a relay, a note or a citation, or an earlier
+# message the wake repeats as history, gives nothing. The harness escapes
+# `<` in every body, so markup that does not parse as well-formed tags
+# means the record is not a plain wake, and it gives nothing.
+WAKE_PATH = ("wake", "project", "thread")
+# A whole tag, quoted attribute values included, so a close tag written
+# inside a value is part of its tag.
+RX_TAG = re.compile(r"<[^<>\"]*(?:\"[^\"]*\"[^<>\"]*)*>")
+RX_TAG_PARTS = re.compile(r"\A<(/?)([\w-]+)((?:\s+[\w-]+=\"[^\"]*\")*)\s*(/?)>\Z")
+RX_ATTR = re.compile(r"\s+([\w-]+)=\"([^\"]*)\"")
+PRINCIPAL = {"trigger": "true", "from": "human", "trust": "principal"}
+
+
+def _principal_attrs(attrs: str) -> bool:
+    """Whether `attrs` name the triggering human principal, each exactly once."""
+    pairs = [(name.lower(), value) for name, value in RX_ATTR.findall(attrs)]
+    names = [name for name, _ in pairs]
+    if any(names.count(name) != 1 for name in PRINCIPAL):
+        return False
+    values = dict(pairs)
+    return all(values[name] == want for name, want in PRINCIPAL.items())
+
+
+def principal_wake_bodies(raw: str) -> list[str]:
+    """The bodies of the triggering principal messages of the wake in `raw`.
+
+    Empty unless every `<` in `raw` begins a well-formed tag, every tag
+    closes in order, and exactly one element says `trigger="true"`, so
+    malformed or forged markup, or a second trigger, gives nothing.
+    """
+    raw = raw.strip()
+    tags = list(RX_TAG.finditer(raw))
+    # One wake is the whole record: it opens at the first character and
+    # closes at the last, so prose, a fence or a sibling root gives nothing.
+    if (not tags or tags[0].start() != 0 or tags[-1].end() != len(raw)
+            or not re.match(r"<wake[\s>]", tags[0].group(0), re.IGNORECASE)):
+        return []
+    starts = {m.start() for m in tags}
+    if any(c == "<" and i not in starts for i, c in enumerate(raw)):
+        return []
+    stack, bodies, triggers = [], [], 0
+    for k, m in enumerate(tags):
+        parts = RX_TAG_PARTS.match(m.group(0))
+        if parts is None:
+            return []
+        closing, name, attrs, self_closing = parts.groups()
+        name = name.lower()
+        if closing:
+            if not stack or stack[-1] != name or attrs:
+                return []
+            stack.pop()
+            if not stack and k != len(tags) - 1:
+                return []
+            continue
+        # Any element whose parsed attributes say trigger="true" counts, a
+        # self-closing one included, so a second trigger anywhere refuses.
+        if any(key.lower() == "trigger" and value.lower() == "true"
+               for key, value in RX_ATTR.findall(attrs)):
+            triggers += 1
+        if self_closing:
+            continue
+        nxt = tags[k + 1] if k + 1 < len(tags) else None
+        if (name == "message" and tuple(stack) == WAKE_PATH
+                and _principal_attrs(attrs)
+                and nxt is not None and nxt.group(0).lower().startswith("</message")):
+            bodies.append(raw[m.end():nxt.start()])
+        stack.append(name)
+    return bodies if not stack and triggers == 1 and len(bodies) == 1 else []
+
+
 RX_RULE = re.compile(r"\bRule:\s*([A-Za-z0-9._-]+)")
 RX_REASON = re.compile(r"\bReason:")
 LIFTED_RULE = "git.push-delete"
@@ -125,6 +207,26 @@ def _when(rec) -> float | None:
     return moment.timestamp()
 
 
+def record_source(rec) -> str | None:
+    """Which kind of user record may carry the approval: "typed", "sdk", or None.
+
+    The allowlist `hooks/no-unauthorized-merge.py`'s `_mwr_grant_source`
+    uses. "typed" is a typed CLI prompt, with no `promptSource` and no
+    `origin`. "sdk" is a project-thread wake, `promptSource == "sdk"` with
+    an `origin` whose `kind` is "human"; only it has a message opened. Any
+    other record, such as a `promptSource` "system" notification, is None.
+    """
+    has_source = "promptSource" in rec
+    has_origin = "origin" in rec
+    if not has_source and not has_origin:
+        return "typed"
+    origin = rec.get("origin")
+    if (rec.get("promptSource") == "sdk" and isinstance(origin, dict)
+            and origin.get("kind") == "human"):
+        return "sdk"
+    return None
+
+
 def typed_approval(records, blocks, typed_text, key: str, now: float) -> bool:
     """Whether a user record from the last WINDOW seconds types the approval.
 
@@ -133,7 +235,15 @@ def typed_approval(records, blocks, typed_text, key: str, now: float) -> bool:
     keeps one copy of the "typed" rule rather than its own.
     """
     for rec in records:
-        if rec.get("isSidechain"):
+        # The exclusions `hooks/no-unauthorized-merge.py`'s `_prompt_text`
+        # applies: none of these records is a prompt the user typed.
+        if (rec.get("isSidechain") or rec.get("isMeta") or rec.get("isCompactSummary")
+                or "toolUseResult" in rec):
+            continue
+        if any(block.get("type") == "tool_result" for block in blocks(rec)):
+            continue
+        source = record_source(rec)
+        if source is None:
             continue
         role = rec.get("type") or (rec.get("message") or {}).get("role")
         if role not in ("user", "USER_INPUT"):
@@ -144,7 +254,13 @@ def typed_approval(records, blocks, typed_text, key: str, now: float) -> bool:
         for block in blocks(rec):
             if block.get("type") != "text":
                 continue
-            text = typed_text(block.get("text") or "")
+            raw = block.get("text") or ""
+            if source == "sdk":
+                # Only the wake's own triggering principal message is the
+                # user's; `typed_text` still drops a card tap's body.
+                text = "\n".join(typed_text(body) for body in principal_wake_bodies(raw))
+            else:
+                text = typed_text(raw)
             if any(m.group(1).lower() == key for m in RX_APPROVAL.finditer(text)):
                 return True
     return False

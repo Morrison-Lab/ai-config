@@ -51,9 +51,12 @@ if [ -n "$old_entry" ]; then
   claude mcp remove github --scope user
 fi
 if ! claude mcp add github --scope user -- "$WRAPPER"; then
-  if [ -n "$old_entry" ]; then
-    claude mcp add-json github "$old_entry" --scope user
+  if [ -z "$old_entry" ]; then
+    echo "install-github-mcp.sh: registering the github MCP server failed" >&2
+  elif claude mcp add-json github "$old_entry" --scope user; then
     echo "install-github-mcp.sh: the new registration failed; restored the earlier one" >&2
+  else
+    echo "install-github-mcp.sh: the new registration failed, and restoring the earlier one failed too; the github MCP server is now unregistered; re-run this script" >&2
   fi
   exit 1
 fi

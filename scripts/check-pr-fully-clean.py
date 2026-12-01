@@ -3291,9 +3291,9 @@ def _copilot_is_empty_balanced_closer_look_marker_first(
       least one does;
     - `_copilot_open_issue_counts` (the same reader `copilot_verdict`'s
       affirmative path uses for this shape) finds at least one count and
-      every count is zero, and no uncited `**Findings:**` line appears,
-      since this shape never carries one and a mix of formats is not a
-      shape this function can vouch for;
+      every count is zero, and no uncited `**Findings:**` line or live
+      `Comments generated:` count appears, since this shape carries neither
+      and a mix of formats is not a shape this function can vouch for;
     - none of the three guard phrases appears anywhere in the body. A real
       body with a `<strong>N previously missed issues</strong>` section is
       therefore still not-clean, as it should be.
@@ -3325,6 +3325,15 @@ def _copilot_is_empty_balanced_closer_look_marker_first(
     for m in COPILOT_FINDINGS_LINE.finditer(scan):
         if not match_is_cited(cited, match_content_start(m), m.end()):
             return False
+    # A legacy `Comments generated:` count is another format this shape never
+    # carries, so a live one fails closed whatever its value (ai-config#6282
+    # Copilot review).
+    for m in COPILOT_COMMENT_GENERATED.finditer(scan):
+        if match_is_cited(cited, m.start("label"), m.end("label")):
+            continue
+        if _position_in_spans(m.start("label"), comment_span_starts, comment_spans):
+            continue
+        return False
     counts = _copilot_open_issue_counts(
         scan, cited, comment_spans, comment_span_starts,
         details_spans, details_span_starts,

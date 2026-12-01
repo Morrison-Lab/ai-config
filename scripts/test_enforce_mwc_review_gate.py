@@ -448,7 +448,8 @@ class TestEvaluate(unittest.TestCase):
     def test_copilot_marker_first_variants_still_deny(self):
         """Every deviation from the marker-first template still blocks: Lite
         effort, an open-issue count, a previously-missed section, a trailing
-        details block, or a second prose paragraph (ai-config#6275)."""
+        details block, a second prose paragraph, or a suppressed-comments
+        mention in the prose (ai-config#6275, ai-config#6282)."""
         base = self.COPILOT_MARKER_FIRST_EMPTY_BALANCED_BODY
         variants = {
             "lite": base.replace("Balanced</sub>", "Lite</sub>"),
@@ -468,6 +469,10 @@ class TestEvaluate(unittest.TestCase):
             ),
             "words after the emoji": base.replace(
                 "\U0001f389", "\U0001f389 but see below"
+            ),
+            "suppressed comments in the prose": base.replace(
+                "Human assessment is needed",
+                "Suppressed comments: one finding remains. Human assessment is needed",
             ),
         }
         for label, body in variants.items():

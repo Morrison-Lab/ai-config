@@ -749,7 +749,14 @@ def copilot_is_empty_balanced_closer_look(raw_body):
     `<strong>`-wrapped markup the `<`-exclusion above already rejects on
     its own.
     """
-    if COPILOT_PREVIOUSLY_MISSED.search(raw_body) or COPILOT_OPEN_COUNT.search(raw_body):
+    # A suppressed-comments mention is a finding however it is worded, and the
+    # template's prose paragraph could otherwise carry one (ai-config#6282
+    # Copilot review).
+    if (
+        COPILOT_PREVIOUSLY_MISSED.search(raw_body)
+        or COPILOT_OPEN_COUNT.search(raw_body)
+        or COPILOT_SUPPRESSED_BLOCK.search(raw_body)
+    ):
         return False
     normalized = "\n".join(
         line.rstrip()

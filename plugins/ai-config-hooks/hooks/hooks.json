@@ -49,6 +49,18 @@
         ]
       },
       {
+        "matcher": "startup|clear|compact|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/register-github-mcp-cloud.py\"'",
+            "timeout": 120,
+            "script": "register-github-mcp-cloud.py",
+            "why": "ai-config#6276 -- the built-in GitHub MCP tools left cloud sessions on 2026-11-30, and #6266's install-github-mcp.sh needs something to run it in each new container; the R-with-ai-config Setup script is a pasted 400-line copy the 100-line field cannot extend, and the environments service rejected swapping it for setup-stub.sh on 2026-12-01. In CLAUDE_CODE_REMOTE sessions whose user-scope MCP config has no github entry, runs the installer and reports that the mcp__github__* tools load at the next start or resume. Its group adds resume, because a resumed cloud thread can land in a fresh container with no registration. Opt out with AI_CONFIG_NO_GITHUB_MCP=1."
+          }
+        ]
+      },
+      {
         "matcher": "compact",
         "hooks": [
           {

@@ -79,7 +79,6 @@ An A/B restore confirmed it keeps rjags 4-17
 
 - **Do:** when CI installs a version the lockfile doesn't name, check the setup-renv log for a "repaired" list and the project's renv version, and move to renv 1.3.1 or later.
 - **Don't:** assume a lockfile pin protects a renv repo from an upstream release.
-  An earlier note made that claim for rme and was wrong.
 
 ## renv.lock — adding a package that's only referenced via another package's Suggests
 

@@ -230,6 +230,13 @@ Do not use the pay-as-you-go path `/zen/v1`, which has no funds and returns 402 
   - **Do:** post the model, the head sha and the verdict line as a PR comment when another session will merge the PR.
     The merge gate credits only a read made in the merging session, and the merge runner on [#5898](https://github.com/Morrison-Lab/ai-config/pull/5898) found no read on the PR and ran its own.
 
+  On 2026-12-01 the old merge runner thread reported that `beam-free`, sent a long security diff without `"reasoning_effort": "low"`, spent its whole 30,000-token output on reasoning and gave no verdict (relayed by the project chat, not recorded on a PR).
+  The same day, with `"reasoning_effort": "low"`, `"max_tokens": 60000` and streaming, `beam-free` gave a reasoned `VERDICT: CLEAN` on a 43-line diff ([mds#931](https://github.com/Morrison-Lab/mds/pull/931#issuecomment-7306863757)).
+
+  - **Do:** send `"reasoning_effort": "low"` on every `beam-free` review, and on any free reasoning id given a long diff.
+  - **Do:** say in the relayed verdict that it ran at low effort, as in "`beam-free`, reasoning_effort low", so the merge record shows how much reasoning stood behind it.
+  - **Don't:** send a long diff to `beam-free` at its default effort and read the empty answer as anything but no verdict.
+
   Check `/models` for the current free ids and try them before relying on this route.
 - **Make the request with `curl` itself if it is to satisfy the merge gate.**
   `hooks/warn-merge-without-cross-harness-review.py` counts a Bash command whose command word is `curl`, with a data flag (`-d`, `--data-binary`, `--json` and the like) and a literal `https://opencode.ai/zen/go/v1/chat/completions` URL, that exits without error after the last push.

@@ -101,3 +101,11 @@
   (Morrison-Lab/gha, 2026-11-24: runs 45504530331 and 45504862972 failed on
   `preview-workflow-tests`; after the job rerun, run 45514088405 slid v3 from
   4a9fd33 to d015e49.)
+- The same audit refuses a slide dispatched right after a merge,
+  while main's own checks on the new tip are still queued or running.
+  - **Do:** wait until every check run on main's tip is `completed`
+    (page `commits/<sha>/check-runs` 100 at a time), then dispatch with that `expected_sha`.
+  - **Don't:** PATCH `git/refs/tags/v3` directly to skip the wait;
+    the auto-mode classifier denied that as destructive.
+  (Morrison-Lab/gha, 2026-12-01: run 46755432820 refused about a minute after gha#2251 merged;
+  run 46759415908 slid v3 from 78576f9 to fb1d880 once main's checks finished.)

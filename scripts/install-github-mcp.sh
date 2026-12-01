@@ -35,10 +35,13 @@ install -m 0755 "$HERE/github-mcp-server.sh" "$WRAPPER"
 
 # `claude mcp add` refuses a name that exists, so replace any earlier user-scope
 # entry. Keep a copy of it first, and put it back if the new add fails, so a
-# failed re-install never leaves the server unregistered.
+# failed re-install never leaves the server unregistered. Under `set -e` an
+# unreadable config file stops the script at the assignment, and a failed
+# `remove` stops it before anything was removed.
 old_entry="$(python3 -I -c '
 import json, os, sys
-path = os.path.expanduser("~/.claude.json")
+config_dir = os.environ.get("CLAUDE_CONFIG_DIR")
+path = os.path.join(config_dir, ".claude.json") if config_dir else os.path.expanduser("~/.claude.json")
 try:
     with open(path, encoding="utf-8") as fh:
         servers = json.load(fh).get("mcpServers", {})

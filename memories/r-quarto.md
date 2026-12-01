@@ -64,7 +64,7 @@ Resolving would not prove a repository public in any case, since GitHub redirect
   this comes from and the broader rule (do not accept a tool as broken on one
   invocation); this entry is the operational half.
 
-## renv 1.2.x — `restore()` can install a version renv.lock does not name
+## renv 1.2.x: `restore()` can install a version renv.lock does not name
 
 renv 1.2.x's graph installer describes an archived locked package
 with the current CRAN entry's dependency fields, overriding only the version.

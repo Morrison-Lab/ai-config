@@ -8153,6 +8153,9 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
             + "\n\n- **Comments generated:** 0"),
         ("a malformed 'Comments generated' count", copilot_marker_first_empty_balanced
             + "\n\nComments generated: 2x"),
+        ("a 'Comments generated' count hidden in a comment",
+            copilot_marker_first_empty_balanced
+            + "\n\n<!-- - **Comments generated:** 2 -->"),
         ("suppressed comments in the prose", copilot_marker_first_empty_balanced.replace(
             "Human assessment is needed", "Suppressed comments: one finding remains. Human")),
         ("marker not first", "Intro.\n\n" + copilot_marker_first_empty_balanced),

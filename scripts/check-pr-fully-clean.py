@@ -3334,14 +3334,14 @@ def _copilot_is_empty_balanced_closer_look_marker_first(
         if not match_is_cited(cited, match_content_start(m), m.end()):
             return False
     # A legacy `Comments generated:` count is another format this shape never
-    # carries, so a live one fails closed whatever its value (ai-config#6282
-    # Copilot review).
-    for m in COPILOT_COMMENT_GENERATED.finditer(scan):
-        if match_is_cited(cited, m.start("label"), m.end("label")):
-            continue
-        if _position_in_spans(m.start("label"), comment_span_starts, comment_spans):
-            continue
-        return False
+    # carries, so an uncited one fails closed whatever its value, hidden in an
+    # HTML comment or not, as the merge hook rejects any (ai-config#6282
+    # Copilot and iceman reviews).
+    # Matched anywhere on a line, not only at its start, so a label inside
+    # an HTML comment such as `<!-- Comments generated: 2 -->` counts too.
+    for m in COPILOT_COMMENTS_GENERATED_ANYWHERE.finditer(scan):
+        if not match_is_cited(cited, m.start(), m.end()):
+            return False
     counts = _copilot_open_issue_counts(
         scan, cited, comment_spans, comment_span_starts,
         details_spans, details_span_starts,
@@ -3376,6 +3376,11 @@ COPILOT_BARE_OPEN_COUNT = re.compile(
 )
 COPILOT_LOW_CONFIDENCE_SUPPRESSED = re.compile(
     r"\bComments\s+suppressed\s+due\s+to\s+low\s+confidence\b", re.IGNORECASE
+)
+# The merge hook's `COPILOT_COMMENTS_GENERATED_LABEL`: a `Comments generated:`
+# label anywhere, not only at a line start.
+COPILOT_COMMENTS_GENERATED_ANYWHERE = re.compile(
+    r"\bComments\s+generated\s*:", re.IGNORECASE
 )
 
 

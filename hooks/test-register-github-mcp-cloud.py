@@ -4,13 +4,14 @@
 A fake installer stands in for scripts/install-github-mcp.sh: it appends to a log,
 and fails when FAKE_FAIL is set.
   1. Remote, no MCP config file: runs the installer, reports additionalContext.
-  2. Remote, config holds other servers only: runs the installer.
+  2. Remote, config holds other servers only, or an empty mcpServers: runs the installer.
   3. Remote, `github` already registered: silent, installer not run.
   4. Remote, `github` registered under CLAUDE_CONFIG_DIR only: silent, installer not run.
   5. Remote, config is not JSON: silent, installer not run.
   6. Not remote: silent, installer not run.
   7. AI_CONFIG_NO_GITHUB_MCP=1: silent, installer not run.
-  8. Installer fails: exit 0, nothing on stdout, stderr says so.
+  8. Installer fails: exit 0, nothing on stdout, stderr says so, even when its
+     output is not UTF-8.
   9. Config is JSON but not an object (null, a list), or mcpServers is not an object:
      silent, installer not run.
  10. Installer path missing: exit 0, nothing on stdout, stderr names it.
@@ -30,6 +31,7 @@ failures = []
 FAKE = """#!/bin/sh
 echo ran >> "$FAKE_LOG"
 [ -n "$FAKE_SLEEP" ] && sleep "$FAKE_SLEEP"
+[ -n "$FAKE_BYTES" ] && printf 'bad \\377 byte\\n' >&2
 [ -n "$FAKE_FAIL" ] && { echo boom >&2; exit 1; }
 exit 0
 """
@@ -101,6 +103,13 @@ check("8 installer fails: exit 0", out.returncode == 0, out.stderr)
 check("8 installer fails: installer run", ran)
 check("8 installer fails: no stdout", out.stdout == "", out.stdout)
 check("8 installer fails: stderr says so", "failed" in out.stderr, out.stderr)
+
+out, ran = scenario(home_config=json.dumps({"mcpServers": {}}))
+check("2b empty mcpServers: installer run", ran)
+
+out, ran = scenario(extra={"FAKE_FAIL": "1", "FAKE_BYTES": "1"})
+check("8b non-UTF-8 installer output: exit 0", out.returncode == 0, out.stderr)
+check("8b non-UTF-8 installer output: reported as a failure", "failed" in out.stderr, out.stderr)
 
 silent("9a config is null", *scenario(home_config="null"))
 silent("9b config is a list", *scenario(home_config="[]"))

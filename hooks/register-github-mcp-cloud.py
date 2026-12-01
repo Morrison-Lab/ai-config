@@ -87,7 +87,7 @@ def main() -> int:
         print(f"register-github-mcp-cloud: {script} not found", file=sys.stderr)
         return 0
     try:
-        out = subprocess.run(["bash", str(script)], capture_output=True, text=True,
+        out = subprocess.run(["bash", str(script)], capture_output=True, text=True, errors="replace",
                              timeout=timeout(), stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as err:
         print(f"register-github-mcp-cloud: {script}: {err}", file=sys.stderr)

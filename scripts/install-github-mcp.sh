@@ -27,11 +27,15 @@ command -v claude >/dev/null 2>&1 || {
 }
 
 mkdir -p "$DEST_DIR"
-install -m 0755 "$HERE/github-mcp-server.sh" "$WRAPPER"
-
-# Fetch and verify the binary now, so the first session start does not wait
-# on a download.
-"$WRAPPER" --fetch >/dev/null
+# Stage the new wrapper beside the old one, fetch and verify its binary, and
+# only then rename it into place, so a failed download leaves the wrapper a
+# working registration already points at untouched. Fetching now also means the
+# first session start does not wait on a download.
+staged="$DEST_DIR/.github-mcp-server.sh.$$"
+trap 'rm -f "$staged"' EXIT
+install -m 0755 "$HERE/github-mcp-server.sh" "$staged"
+"$staged" --fetch >/dev/null
+mv -f "$staged" "$WRAPPER"
 
 # `claude mcp add` refuses a name that exists, so replace any earlier user-scope
 # entry. Keep a copy of it first, and put it back if the new add fails, so a

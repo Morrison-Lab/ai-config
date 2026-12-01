@@ -94,17 +94,20 @@ def main():
         old = {"command": "/old/github-mcp-server.sh"}
         case_no = [0]
 
-        def run(old_entry, **knobs):
+        def run(old_entry, path=None, old_wrapper=None, **knobs):
             case_no[0] += 1
             root = os.path.join(tmp, f"case{case_no[0]}")
             config = os.path.join(root, "config")
             data_home = os.path.join(root, "data")
             os.makedirs(config)
+            if old_wrapper is not None:
+                os.makedirs(os.path.join(data_home, "ai-config"))
+                write_exe(os.path.join(data_home, "ai-config", "github-mcp-server.sh"), old_wrapper)
             if old_entry is not None:
                 with open(os.path.join(config, ".claude.json"), "w", encoding="utf-8") as fh:
                     json.dump({"mcpServers": {"github": old_entry}}, fh)
             log = os.path.join(root, "claude.log")
-            env = {"HOME": os.path.join(root, "home"), "PATH": f"{bindir}:/usr/bin:/bin",
+            env = {"HOME": os.path.join(root, "home"), "PATH": f"{path or bindir}:/usr/bin:/bin",
                    "CLAUDE_CONFIG_DIR": config, "XDG_DATA_HOME": data_home,
                    "FAKE_LOG": log}
             env.update({k: "1" for k in knobs})
@@ -164,12 +167,31 @@ def main():
         check("stuck no restore", "add-json" not in calls, calls)
         check("stuck entry left", entry == {"partial": True}, str(entry))
 
+        # 8. A failed binary download leaves the installed wrapper and the
+        # registration untouched, and calls claude for nothing.
+        nofetch = os.path.join(tmp, "nofetch")
+        os.makedirs(nofetch)
+        write_exe(os.path.join(nofetch, "claude"), FAKE_CLAUDE.format(python=sys.executable))
+        write_exe(os.path.join(nofetch, "curl"), "#!/bin/sh\nexit 22\n")
+        r, entry, calls, wrapper = run(old, path=nofetch, old_wrapper="#!/bin/sh\necho old\n")
+        check("fetch fail exit", r.returncode != 0, r.stdout)
+        # A platform with no pinned checksum fails the fetch before the download.
+        check("fetch fail message",
+              "download failed" in r.stderr or "no pinned checksum" in r.stderr, r.stderr)
+        with open(wrapper, encoding="utf-8") as fh:
+            check("fetch fail wrapper kept", fh.read() == "#!/bin/sh\necho old\n", wrapper)
+        check("fetch fail no staged file",
+              os.listdir(os.path.dirname(wrapper)) == ["github-mcp-server.sh"],
+              str(os.listdir(os.path.dirname(wrapper))))
+        check("fetch fail entry kept", entry == old, str(entry))
+        check("fetch fail no claude calls", calls == "", calls)
+
     if failures:
         print("FAIL")
         for f in failures:
             print("  " + f)
         return 1
-    print("ok: 7 cases")
+    print("ok: 8 cases")
     return 0
 
 

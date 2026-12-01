@@ -210,7 +210,7 @@ An include the guard cannot read, such as `latex-macros/macros.qmd` in a submodu
 an include that could load either of two files denies.
 The caps are word counts because whether reworded words say the same thing cannot be decided by a script:
 a few known words on a page or in a new subfile can still turn a claim around (adding "not", say).
-The fully-clean review on the head still binds, and it is what judges that.
+The fully-clean review on the head still binds, and it is what judges that (Ezra, 2026-12-01, asked whether a page split with a few reworded words counts as infra: "Yes, review judges meaning").
 The caps came from the three PRs that prompted the rule: their new words beyond the words that left were 18, 40 and 42, and the words that left beyond those added were at most 9.
 
 A PR qualifies only when every changed line is one of these or other infrastructure;

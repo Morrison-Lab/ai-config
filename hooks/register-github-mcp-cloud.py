@@ -127,6 +127,8 @@ def main() -> int:
     import fcntl  # POSIX only; imported here so a local Windows session never loads it
     lock_path = config_path().with_name(config_path().name + ".github-mcp.lock")
     try:
+        # A fresh container's CLAUDE_CONFIG_DIR may not exist yet; the installer makes it.
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
         lock = open(lock_path, "a", encoding="utf-8")
     except OSError as err:
         print(f"register-github-mcp-cloud: cannot open {lock_path}: {err}", file=sys.stderr)

@@ -4,7 +4,8 @@
 A fake installer stands in for scripts/install-github-mcp.sh: it appends to a log,
 and fails when FAKE_FAIL is set.
   1. Remote, no MCP config file: runs the installer, reports additionalContext.
-  2. Remote, config holds other servers only, or an empty mcpServers: runs the installer.
+  2. Remote, config holds other servers only, or an empty mcpServers, or
+     CLAUDE_CONFIG_DIR does not exist yet: runs the installer.
   3. Remote, `github` already registered: silent, installer not run.
   4. Remote, `github` registered under CLAUDE_CONFIG_DIR only: silent, installer not run.
   5. Remote, config is not JSON: silent, installer not run.
@@ -106,6 +107,9 @@ except (ValueError, KeyError) as err:
 out, ran = scenario(home_config=OTHER)
 check("2 other servers: installer run", ran)
 check("2 other servers: reports", "additionalContext" in out.stdout, out.stdout)
+
+out, ran = scenario(extra={"CLAUDE_CONFIG_DIR": str(Path(tempfile.mkdtemp()) / "not" / "yet")})
+check("2c CLAUDE_CONFIG_DIR not created yet: installer run", ran, out.stderr)
 
 silent("3 registered", *scenario(home_config=GITHUB))
 silent("4 registered under CLAUDE_CONFIG_DIR", *scenario(home_config=OTHER, dir_config=GITHUB))

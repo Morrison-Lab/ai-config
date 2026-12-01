@@ -200,14 +200,17 @@ What is left passes only in this shape:
 - its words are words the base side shows (the moved content, so a heading or a summary names what moved in that content's own words), or words that say where content went, with at most 5 other words per new page and none of those a number;
 - the words that new lines add beyond the words that left are at most 60 per new page, and the words that left beyond those added are at most 40;
 - no line of a file the PR leaves unchanged, other than a heading, is gained or lost by a page, so a split cannot stop loading a definition however short it is;
+- a subfile the PR changes gains only include lines, headings, slide breaks and lines that read as a line it lost in the same place, so its prose keeps its words and only its links may change;
 - each new page shows a moved line or loads a moved file;
-- in `_quarto*.yml`, an added line is a comment, a `pages:` key, a `- index: <page>.qmd` entry, an entry naming a new page or a `text:` equal to its title, and a deleted line is a comment, so every new page is named there and none is listed under another key such as `resources:`;
-- a new page's front matter holds only output keys and a title, and an old page's front matter changes only its title;
+- in `_quarto*.yml`, an added line is a comment, a `pages:` key, a `- index: <page>.qmd` entry, an entry naming a new page or a `text:` equal to its title, and a deleted line is a comment, so every new page is named there and no new key such as `resources:` appears;
+- a new page's front matter holds only output keys, a title and resources inside the repo (no `..`), and an old page's front matter gains or loses only its title;
 - only `.qmd` and `_quarto*.yml` files change: a split with a redirect stub or a setup chunk passes only through the move check above.
 
-An include the guard cannot read, such as `latex-macros/macros.qmd` in a submodule, passes only as a line that already stands in an old file the PR changes.
-The caps are word counts because whether reworded words say the same thing cannot be decided by a script;
-the fully-clean review on the head still binds, and it is what judges that.
+An include the guard cannot read, such as `latex-macros/macros.qmd` in a submodule, passes only as a line that already stood in the base of an old file the PR changes;
+an include that could load either of two files denies.
+The caps are word counts because whether reworded words say the same thing cannot be decided by a script:
+a few known words on a page or in a new subfile can still turn a claim around (adding "not", say).
+The fully-clean review on the head still binds, and it is what judges that.
 The caps came from the three PRs that prompted the rule: their new words beyond the words that left were 18, 40 and 42, and the words that left beyond those added were at most 9.
 
 A PR qualifies only when every changed line is one of these or other infrastructure;

@@ -1734,26 +1734,39 @@ _RS_YML = ["      - calc-ftc.qmd", "  # The FTC moved off calc.qmd, so old links
 
 
 def _rsplit_case(desc, want, new_page=None, old_body=None, index_new=None, yml=None,
-                 named=None):
+                 named=None, fm_gone=(), ftc_added=(), wrapper=None, anti_new=None,
+                 extra_heads=None):
     global checks, wrong
     new_page = _RS_NEW_PAGE if new_page is None else new_page
     old_body = _RS_OLD_BODY if old_body is None else old_body
     index_new = _RS_INDEX_NEW if index_new is None else index_new
     yml = _RS_YML if yml is None else yml
+    wrapper = _RS_WRAPPER if wrapper is None else wrapper
     old_head = _RS_OLD_HEAD + old_body
     index_head = ["---", 'title: "Calculus"', "---", "", "The calculus notes are split across these pages:",
                   ""] + index_new
-    diff = _hunks("calc.qmd", [(2, 2, ['title: "Integrals and the Fundamental Theorem of Calculus"'],
-                                [_RS_OLD_HEAD[1]]),
-                               (9, 9, ["{{< include mds/_subfiles/_sec_calc.qmd >}}"], old_body)])
+    diff = _hunks("calc.qmd", [(2, 2, ['title: "Integrals and the Fundamental Theorem of Calculus"']
+                                + list(fm_gone), [_RS_OLD_HEAD[1]]),
+                               (9 + len(fm_gone), 9, ["{{< include mds/_subfiles/_sec_calc.qmd >}}"],
+                                old_body)])
     diff += _add_b(new_page, "calc-ftc.qmd")
     diff += _hunks("calculus.qmd", [(7, 7, _RS_INDEX_OLD, index_new)])
     diff += _hunks("_quarto.yml", [(10, 10, [], yml)])
-    heads = {"calc.qmd": old_head, "calc-ftc.qmd": new_page, "calculus.qmd": index_head,
-             "_subfiles/_sec_calc.qmd": _RS_WRAPPER, "_subfiles/_anti.qmd": _RS_ANTI,
-             "_subfiles/_ftc.qmd": _RS_FTC,
-             "_quarto.yml": ["page-xrefs:"] + [f"  - index: p{i}.qmd" for i in range(8)] + yml}
+    ftc = _RS_FTC + list(ftc_added)
     paths = ["calc.qmd", "calc-ftc.qmd", "calculus.qmd", "_quarto.yml"]
+    if ftc_added:
+        diff += _hunks("_subfiles/_ftc.qmd", [(3, 3, [], list(ftc_added))])
+        paths.append("_subfiles/_ftc.qmd")
+    anti = _RS_ANTI
+    if anti_new is not None:
+        anti = _RS_ANTI[:1] + [anti_new]
+        diff += _hunks("_subfiles/_anti.qmd", [(2, 2, _RS_ANTI[1:], [anti_new])])
+        paths.append("_subfiles/_anti.qmd")
+    heads = {"calc.qmd": old_head, "calc-ftc.qmd": new_page, "calculus.qmd": index_head,
+             "_subfiles/_sec_calc.qmd": wrapper, "_subfiles/_anti.qmd": anti,
+             "_subfiles/_ftc.qmd": ftc,
+             "_quarto.yml": ["page-xrefs:"] + [f"  - index: p{i}.qmd" for i in range(8)] + yml}
+    heads.update(extra_heads or {})
 
     def fake_text(target, n, kind, deadline):
         return diff if kind == "diff" and target == _M else None
@@ -1811,6 +1824,21 @@ _rsplit_case("an include split whose new page adds an abstract is not infra", "B
              new_page=_RS_NEW_PAGE[:2] + ['abstract: "The theorem."'] + _RS_NEW_PAGE[2:])
 _rsplit_case("an include split whose new page adds a theorem div is not infra", "BLOCK",
              new_page=_RS_NEW_PAGE + ["", "::: {#thm-ftc-extra}", "The integral of $f$ is the theorem.", ":::"])
+_rsplit_case("an include split whose moved subfile gains a line of its own words is not infra", "BLOCK",
+             ftc_added=["Its proof uses $\\int_a^b f = F(b)$ twice, as students lose marks here."])
+_rsplit_case("an include split that drops a subtitle from the old page is not infra", "BLOCK",
+             fm_gone=['subtitle: "Two theorems"'])
+_rsplit_case("an include split whose old page adds an include no one can read is not infra", "BLOCK",
+             old_body=_RS_OLD_BODY + ["", "{{< include mds/_subfiles/_answers.qmd >}}"])
+_rsplit_case("an include split that rewords a line of an existing subfile is not infra", "BLOCK",
+             anti_new="No continuous function on an interval has one.")
+_rsplit_case("an include split that repoints a link in an existing subfile is infra", "allow",
+             anti_new="Every continuous function on an [interval](sets.qmd#def-interval) has one.")
+_rsplit_case("an include split whose new page lists a file above the repo under resources is not infra",
+             "BLOCK", new_page=_RS_NEW_PAGE[:4] + ["resources:", "  - ../.claude/project-memory.md"]
+             + _RS_NEW_PAGE[4:])
+_rsplit_case("an include split whose include could load either of two files is not infra", "BLOCK",
+             extra_heads={"mds/_subfiles/_sec_calc.qmd": ["Answer to HW3 Q2: $C = 10$."]})
 # A subfile split (ai-config#6202), shaped on mds#895: a multi-div subfile
 # keeps its first div, its later divs move to subfiles of their own, and the
 # section that includes it loads them right after it.

@@ -3234,7 +3234,9 @@ _FM_ALLOWED = tuple(re.compile(p) for p in (
     r"\s+shift-heading-level-by: -?\d",
     r"engine: (?:knitr|jupyter)",
     r"resources:",
-    r"\s+- [\w./-]+",
+    # A listed file stays inside the repo: no `..` segment, so a page cannot
+    # publish a private file from above its own directory.
+    r"\s+- (?!.*\.\.)[\w./-]+",
 ))
 TITLE_MAX_WORDS = 8
 _TITLE = re.compile(r"title: (?:\"([^\"|>{}\[\]]+)\"|'([^'|>{}\[\]]+)'|([^\"'|>{}\[\]#][^|>{}\[\]#]*))")
@@ -3906,6 +3908,41 @@ def _include_target(frm: str, ref: str, self_link: str | None, exists) -> str | 
     return hits.pop() if len(hits) == 1 else None
 
 
+def _base_front_matter_deletions(text: str, path: str, head: list) -> list | None:
+    """The lines of `path`'s base front matter that the diff deletes, rebuilt
+    from its head lines and its hunks, or None when the diff cannot be read."""
+    base, deleted, at, cur, in_hunk = [], set(), 0, None, False
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            m = _DIFF_HEADER.fullmatch(line)
+            cur, in_hunk = (m.group(2) if m else None), False
+            continue
+        if cur != path:
+            continue
+        if line.startswith("@@"):
+            h = _HUNK_HEADER.match(line)
+            if not h:
+                return None
+            start = max(int(h.group(1)) - 1, 0)
+            if start < at:
+                return None
+            base += head[at:start]
+            at, in_hunk = start, True
+        elif not in_hunk:
+            continue
+        elif line.startswith("-"):
+            deleted.add(len(base))
+            base.append(line[1:])
+        elif line.startswith("+"):
+            at += 1
+        elif line.startswith(" ") or line == "":
+            base.append(line[1:])
+            at += 1
+    base += head[at:]
+    fm = front_matter_len(base)
+    return [base[i] for i in sorted(deleted) if i < fm]
+
+
 def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
         read_many=None) -> bool:
     """True when the PR is a page split whose new words only name what moved
@@ -3944,7 +3981,19 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
                 return False
     if named != set(pages):
         return False
-
+    # An existing subfile holds content: a split moves its include lines,
+    # adds headings and slide breaks, and repoints its links, but a line of
+    # its prose that reads differently is new content, however few its words.
+    for p in files:
+        if (status[p] == "changed" and p.endswith(".qmd")
+                and os.path.basename(p).startswith("_")):
+            for minus, plus in runs.get(p, []):
+                was = {visible_text(t).strip() for t in minus}
+                for _, t in plus:
+                    v = t.strip()
+                    if (v and _include_ref(t) is None and not v.startswith("#")
+                            and v != "{{< slidebreak >}}" and visible_text(t).strip() not in was):
+                        return False
     cache = {}
 
     def exists(path):
@@ -4010,17 +4059,23 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
                         return False
                     continue
                 sides["A"].append((t, p, no, p, ()))
+        # An old page's front matter loses only its title, as it gains only one.
+        fm_gone = _base_front_matter_deletions(text, p, head)
+        if fm_gone is None or any(not _FM_TITLE.fullmatch(t) for t in fm_gone
+                                  if t.strip() not in ("---", "...")):
+            return False
         for minus, _ in runs.get(p, []):
             for t in minus:
                 m = _FM_TITLE.fullmatch(t)
                 sides["D"].append((m.group(1).strip("\"'") if m else t, p, None, p, ()))
     # A file the guard cannot read, such as the macros in a submodule, passes
-    # as an include line that already stands in an old file the PR changes,
-    # as boilerplate every page carries.
+    # as an include line that already stood in the base of an old file the PR
+    # changes, as boilerplate every page carries; a line the PR adds cannot
+    # vouch for itself.
     boiler = set()
     for p in files:
         if status[p] == "changed" and p.endswith(".qmd"):
-            boiler |= {t.strip() for t in head_lines(p) or [] if _include_ref(t)}
+            boiler |= {t.strip() for t in base_lines(p) or [] if _include_ref(t)}
     read, moved_files = set(), set()
     seen = {"A": set(), "D": set()}
     for _ in range(SPLIT_EXPAND_ROUNDS):
@@ -4033,6 +4088,9 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
                                for frm, ref in todo.values())))
         targets = {}
         for (side, i), (frm, ref) in todo.items():
+            # Two files an include could load: the guard cannot tell which.
+            if sum(map(exists, _include_candidates(frm, ref, self_link))) > 1:
+                return False
             target = _include_target(frm, ref, self_link, exists)
             if target is None and sides[side][i][0].strip() not in boiler:
                 return False
@@ -4057,7 +4115,9 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
         if changed["A"] or changed["D"]:
             expand = {(side, t) for side, ts in changed.items() for t in ts}
         else:
-            side = "D" if len(open_["D"]) <= len(open_["A"]) else "A"
+            # A side with nothing left to open cannot stall the other.
+            side = ("D" if open_["D"] and (len(open_["D"]) <= len(open_["A"]) or not open_["A"])
+                    else "A")
             expand = {(side, t) for t in open_[side]}
         for side in sides:
             out = []
@@ -4086,9 +4146,11 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
             sides[side] = out
     else:
         return False
+    # A moved file's base text, not its head: a line the PR adds to it is
+    # checked below like any other, so it cannot vouch for its own words.
     moved_text = []
     for f in sorted(moved_files):
-        lines = head_lines(f)
+        lines = base_lines(f)
         if lines is None:
             return False
         moved_text += [visible_text(t) for t in lines if _include_ref(t) is None]

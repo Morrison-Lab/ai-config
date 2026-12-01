@@ -1134,6 +1134,19 @@ class TestEvaluate(unittest.TestCase):
         decision = gate.evaluate(MERGE_CMD, state)
         self.assertEqual(decision["decision"], "allow")
 
+    def test_live_inline_item_falls_back_to_commit_id(self):
+        """With no `original_commit_id` (absent or empty), liveness falls back
+        to `commit_id`, so a comment on HEAD still counts (ai-config#6283)."""
+        login = "copilot-pull-request-reviewer"
+        absent = {"author": {"login": login}, "commit_id": HEAD}
+        empty = {"author": {"login": login}, "commit_id": HEAD,
+                 "original_commit_id": ""}
+        older = {"author": {"login": login},
+                 "commit_id": "1111111111111111111111111111111111111111"}
+        self.assertTrue(gate._has_live_inline_bot_item([absent], login, HEAD))
+        self.assertTrue(gate._has_live_inline_bot_item([empty], login, HEAD))
+        self.assertFalse(gate._has_live_inline_bot_item([older], login, HEAD))
+
     def test_copilot_unavailable_notice_clears_older_not_clean(self):
         """An unavailable/quota-exhausted review notice from Copilot clears an
         older not-clean verdict when there are no live inline comments on HEAD (ai-config#4329)."""

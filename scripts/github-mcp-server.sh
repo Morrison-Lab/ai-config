@@ -61,6 +61,9 @@ sha256_of() {
 
 # The body runs in a subshell, so its EXIT trap removes the temporary
 # directory on every exit path, a failed tar or install included.
+# Every step that can fail carries its own `|| die`: a normal launch calls this
+# inside `$(resolve_binary)`, where bash clears errexit, so `set -e` alone would
+# let a failed extraction go on to install and run what it left behind.
 download() (
   local plat want tmp url
   plat="$(platform)"
@@ -76,15 +79,15 @@ download() (
     die "GITHUB_MCP_SERVER_VERSION=$VERSION has no pinned checksum here; set GITHUB_MCP_SERVER_SHA256 to its archive's sha256, or GITHUB_MCP_SERVER_BIN to a binary you installed"
   fi
   url="https://github.com/github/github-mcp-server/releases/download/v${VERSION}/github-mcp-server_${plat}.tar.gz"
-  tmp="$(mktemp -d)"
+  tmp="$(mktemp -d)" || die "could not make a temporary directory"
   trap 'rm -rf "$tmp"' EXIT
   curl -fsSL -o "$tmp/server.tar.gz" "$url" || die "download failed: $url"
   if [ "$(sha256_of "$tmp/server.tar.gz")" != "$want" ]; then
     die "checksum mismatch for $url; refusing to run it"
   fi
-  tar -xzf "$tmp/server.tar.gz" -C "$tmp" github-mcp-server
-  mkdir -p "$CACHE_DIR"
-  install -m 0755 "$tmp/github-mcp-server" "$CACHE_DIR/github-mcp-server"
+  tar -xzf "$tmp/server.tar.gz" -C "$tmp" github-mcp-server || die "could not extract github-mcp-server from $url"
+  mkdir -p "$CACHE_DIR" || die "could not create $CACHE_DIR"
+  install -m 0755 "$tmp/github-mcp-server" "$CACHE_DIR/github-mcp-server" || die "could not install into $CACHE_DIR"
 )
 
 resolve_binary() {
@@ -100,7 +103,7 @@ resolve_binary() {
     return
   fi
   if [ ! -x "$CACHE_DIR/github-mcp-server" ]; then
-    download
+    download || exit 1
   fi
   printf '%s\n' "$CACHE_DIR/github-mcp-server"
 }

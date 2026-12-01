@@ -132,12 +132,37 @@ def main():
         check("cache reuse no curl", "curl-called" not in r.stderr, r.stderr)
         check("cache reuse launch", "args=stdio" in r.stdout, r.stdout)
 
+        # 8. On a normal launch (no --fetch), a checksum-matching archive that
+        # tar cannot extract from stops the wrapper: nothing is installed or run.
+        # The launch path calls download inside $(...), where bash clears errexit.
+        stage_bad = os.path.join(tmp, "stage-bad")
+        os.makedirs(stage_bad)
+        write_exe(os.path.join(stage_bad, "github-mcp-server"), "#!/bin/sh\necho args=$*\n")
+        bad_archive = os.path.join(tmp, "bad.tar.gz")
+        with tarfile.open(bad_archive, "w:gz") as tf:
+            tf.add(os.path.join(stage_bad, "github-mcp-server"), arcname="something-else")
+        with open(bad_archive, "rb") as fh:
+            bad_sha = hashlib.sha256(fh.read()).hexdigest()
+        badbin = os.path.join(tmp, "badbin")
+        os.makedirs(badbin)
+        write_exe(os.path.join(badbin, "curl"), "#!/bin/sh\n"
+                  'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then cp "' + bad_archive + '" "$2"; fi; shift; done\n')
+        r = run([], {"HOME": home, "GITHUB_MCP_SERVER_VERSION": "0.0.0-bad",
+                     "GITHUB_MCP_SERVER_SHA256": bad_sha, "GH_TOKEN": "tok8"},
+                path_dirs=[badbin])
+        check("extract fail exit", r.returncode != 0, r.stdout)
+        check("extract fail message", "could not extract" in r.stderr, r.stderr)
+        check("extract fail not run", "args=" not in r.stdout, r.stdout)
+        bad_cached = os.path.join(home, ".cache", "ai-config", "github-mcp-server",
+                                  "0.0.0-bad", "github-mcp-server")
+        check("extract fail not cached", not os.path.exists(bad_cached), bad_cached)
+
     if failures:
         print("FAIL")
         for f in failures:
             print("  " + f)
         return 1
-    print("ok: 7 cases")
+    print("ok: 8 cases")
     return 0
 
 

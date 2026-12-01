@@ -21,8 +21,13 @@ runs `install-github-mcp.sh` from this checkout and reports the result as
 additionalContext. Claude Code reads MCP config before SessionStart hooks run, so
 the tools load at the next start or resume of the session, not this one.
 
-Opt out with AI_CONFIG_NO_GITHUB_MCP=1. It never blocks and always exits 0.
-`AI_CONFIG_GITHUB_MCP_INSTALLER` overrides the installer path, for tests.
+A config that cannot be read, or is not the shape Claude Code writes, counts as
+registered: it is not evidence the server is missing, so the hook leaves it alone.
+
+Opt out with AI_CONFIG_NO_GITHUB_MCP=1. It never blocks and always exits 0; any
+failure, an unexpected one included, goes to stderr.
+`AI_CONFIG_GITHUB_MCP_INSTALLER` overrides the installer path and
+`AI_CONFIG_GITHUB_MCP_TIMEOUT` its timeout in seconds (default 100).
 """
 from __future__ import annotations
 
@@ -33,7 +38,14 @@ import sys
 from pathlib import Path
 
 # The installer downloads a ~10 MB release; it must fit the hook's 120-second budget.
-TIMEOUT = 100
+DEFAULT_TIMEOUT = 100
+
+
+def timeout() -> float:
+    try:
+        return float(os.environ.get("AI_CONFIG_GITHUB_MCP_TIMEOUT", DEFAULT_TIMEOUT))
+    except ValueError:
+        return DEFAULT_TIMEOUT
 
 
 def config_path() -> Path:
@@ -49,8 +61,13 @@ def registered() -> bool:
     except (OSError, ValueError):
         # An unreadable config is not evidence the server is missing; leave it alone.
         return True
-    servers = config.get("mcpServers") if isinstance(config, dict) else None
-    return isinstance(servers, dict) and "github" in servers
+    if not isinstance(config, dict):
+        return True  # Not the shape Claude Code writes; leave it alone, as above.
+    servers = config.get("mcpServers")
+    if servers is None:
+        return False
+    # A non-object mcpServers is malformed too, so it also counts as registered.
+    return not isinstance(servers, dict) or "github" in servers
 
 
 def installer() -> Path:
@@ -71,7 +88,7 @@ def main() -> int:
         return 0
     try:
         out = subprocess.run(["bash", str(script)], capture_output=True, text=True,
-                             timeout=TIMEOUT, stdin=subprocess.DEVNULL)
+                             timeout=timeout(), stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as err:
         print(f"register-github-mcp-cloud: {script}: {err}", file=sys.stderr)
         return 0
@@ -90,4 +107,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception as err:  # noqa: BLE001 -- a setup hook must not fail session start
+        print(f"register-github-mcp-cloud: unexpected error: {err!r}", file=sys.stderr)
+        sys.exit(0)

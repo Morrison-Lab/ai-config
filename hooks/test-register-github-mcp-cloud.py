@@ -11,6 +11,10 @@ and fails when FAKE_FAIL is set.
   6. Not remote: silent, installer not run.
   7. AI_CONFIG_NO_GITHUB_MCP=1: silent, installer not run.
   8. Installer fails: exit 0, nothing on stdout, stderr says so.
+  9. Config is JSON but not an object (null, a list), or mcpServers is not an object:
+     silent, installer not run.
+ 10. Installer path missing: exit 0, nothing on stdout, stderr names it.
+ 11. Installer outlives AI_CONFIG_GITHUB_MCP_TIMEOUT: exit 0, nothing on stdout, stderr says so.
 """
 import json
 import os
@@ -25,6 +29,7 @@ failures = []
 
 FAKE = """#!/bin/sh
 echo ran >> "$FAKE_LOG"
+[ -n "$FAKE_SLEEP" ] && sleep "$FAKE_SLEEP"
 [ -n "$FAKE_FAIL" ] && { echo boom >&2; exit 1; }
 exit 0
 """
@@ -96,6 +101,21 @@ check("8 installer fails: exit 0", out.returncode == 0, out.stderr)
 check("8 installer fails: installer run", ran)
 check("8 installer fails: no stdout", out.stdout == "", out.stdout)
 check("8 installer fails: stderr says so", "failed" in out.stderr, out.stderr)
+
+silent("9a config is null", *scenario(home_config="null"))
+silent("9b config is a list", *scenario(home_config="[]"))
+silent("9c mcpServers is a list", *scenario(home_config=json.dumps({"mcpServers": []})))
+
+out, ran = scenario(extra={"AI_CONFIG_GITHUB_MCP_INSTALLER": "/nonexistent/install.sh"})
+check("10 installer missing: exit 0", out.returncode == 0, out.stderr)
+check("10 installer missing: no stdout", out.stdout == "", out.stdout)
+check("10 installer missing: stderr names it", "not found" in out.stderr, out.stderr)
+
+out, ran = scenario(extra={"FAKE_SLEEP": "5", "AI_CONFIG_GITHUB_MCP_TIMEOUT": "1"})
+check("11 installer times out: exit 0", out.returncode == 0, out.stderr)
+check("11 installer times out: installer run", ran)
+check("11 installer times out: no stdout", out.stdout == "", out.stdout)
+check("11 installer times out: stderr says so", "timed out" in out.stderr, out.stderr)
 
 if failures:
     print(f"{len(failures)} failure(s)")

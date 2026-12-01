@@ -22,6 +22,7 @@ import bisect
 import json
 import os
 import platform
+import posixpath
 import re
 import shutil
 import subprocess
@@ -2165,9 +2166,134 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
     # A crash or a timeout in the hook does not deny, so the pure-move check
     # fails closed on any error inside it.
     try:
+        if macros_include_applies(target.lower(), number, set(paths), head_sha):
+            return True
         return pure_move_applies(target.lower(), number, set(paths), head_sha)
     except Exception:
         return False
+
+
+# --- Loading the shared math macros counts as infra (ai-config#6287) --------
+#
+# Ezra, 2026-12-01, on mds#948: "this should count as infra". A page that adds
+# an include of the lab's shared macros file, the `latex-macros` submodule of
+# Morrison-Lab/macros, changes no text a reader sees: the file defines math
+# macros, and a page loading it renders the macros its math already uses.
+
+MACROS_INCLUDE_TARGET = "latex-macros/macros.qmd"
+MACROS_FETCH_BUDGET_S = 6.0
+_MACROS_INCLUDE = re.compile(r"\{\{< include (\S+) >\}\}")
+
+
+def _names_macros(inc: str, page: str) -> bool:
+    """True when include path `inc`, written in file `page`, loads the shared
+    macros file, read from `page`'s folder (for a page at the repository root,
+    that is the path from the root)."""
+    # Repository paths use `/` on every platform, hence posixpath. The names
+    # differ from the module's `path` and `target`, which the hook-path check
+    # reads as bound to `__file__`.
+    return posixpath.normpath(posixpath.join(posixpath.dirname(page), inc)) == MACROS_INCLUDE_TARGET
+
+
+def macros_added_only(text: str, head_text) -> bool:
+    """True when every non-infra file of diff `text` is a Quarto (`.qmd`)
+    page changed in place by added lines alone, each an include of the shared
+    macros file or a blank line beside one, with blank lines on both sides of
+    each include, outside fenced code and `$$` math in the head file that
+    `head_text(path)` reads (None when unreadable). Each include comes before
+    any of the page's text: only front matter, blank lines and other added
+    lines precede it. A blank line elsewhere, or an include further down,
+    could split a paragraph, a list or a table, and so is denied."""
+    if not text or _OTHER_BREAK.search(text):
+        return False
+    cur, found = None, False
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            m = _DIFF_HEADER.fullmatch(line)
+            if not m:
+                return False
+            cur = None if is_infra_path(m.group(1)) and is_infra_path(m.group(2)) else m.group(2)
+            if cur is not None and m.group(1) != m.group(2):
+                return False
+        elif cur is not None and line.startswith(
+                ("old mode", "new mode", "new file mode", "deleted file mode",
+                 "similarity index", "Binary files ", "GIT binary patch")):
+            return False
+    for path, (status, hunks) in _file_hunks(text).items():
+        if is_infra_path(path):
+            continue
+        # Only a Quarto page: R Markdown rendered by rmarkdown, or Markdown
+        # outside a Quarto project, would show the shortcode as text.
+        if status != "changed" or not hunks or not path.endswith(".qmd"):
+            return False
+        head = head_text(path)
+        if head is None:
+            return False
+        lines = head.split("\n")
+        blocked = code_or_math_lines(head)
+        if blocked is None:
+            return False
+        added = set()
+        for start, count, old, new in hunks:
+            if any(changed for _, changed in old):
+                return False
+            s = start if count == 0 else start - 1
+            if [x for x, _ in new] != lines[s:s + len(new)]:
+                return False
+            added |= {s + k for k, (_, changed) in enumerate(new) if changed}
+
+        def blank(i):
+            return i < 0 or i >= len(lines) or lines[i] == ""
+
+        def include(i):
+            # `added` holds only indices inside `lines` (each was checked
+            # against the head above), so testing it first keeps `lines[i]`
+            # from reading past either end.
+            m = _MACROS_INCLUDE.fullmatch(lines[i]) if i in added else None
+            return m is not None and _names_macros(m.group(1), path)
+
+        # The page body starts after its front matter. An include must come
+        # before any of the body's text, so it cannot split a table, a list
+        # or a paragraph, even with blank lines around it (round-2 review).
+        body = 0
+        if lines and lines[0] == "---":
+            ends = [j for j in range(1, len(lines)) if lines[j] in ("---", "...")]
+            if not ends:
+                return False
+            body = ends[0] + 1
+
+        def leads(i):
+            return i >= body and all(lines[j] == "" or j in added for j in range(body, i))
+
+        for i in added:
+            if lines[i] == "":
+                if not (include(i - 1) or include(i + 1)):
+                    return False
+            elif (not include(i) or i in blocked or not leads(i)
+                  or not (blank(i - 1) and blank(i + 1))):
+                return False
+            else:
+                found = True
+    return found
+
+
+def macros_include_applies(target: str, number: int, paths: set, head_sha: str) -> bool:
+    """True when PR `number` in `target` changes nothing outside infra paths
+    but lines that load the shared macros file (`macros_added_only`)."""
+    if not all(is_infra_path(p) or p.endswith(".qmd") for p in paths):
+        return False
+    deadline = time.monotonic() + MACROS_FETCH_BUDGET_S
+    text = fetch_pr_text(target, number, "diff", deadline)
+    if not text:
+        return False
+    seen = set()
+    for line in text.splitlines():
+        m = _DIFF_HEADER.fullmatch(line) if line.startswith("diff --git ") else None
+        if m:
+            seen |= {m.group(1), m.group(2)}
+    if not paths <= seen:
+        return False
+    return macros_added_only(text, lambda p: fetch_file_text(target, p, head_sha, deadline))
 
 
 # --- Pure-move PRs count as infra (ai-config#6189) ------------------------

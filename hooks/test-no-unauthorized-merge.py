@@ -1571,6 +1571,88 @@ _move_case("a companion that does not name the PR back cannot lend its lines", "
             (_D, 15, "body"): "Moved from Morrison-Lab/lds#16.",
             (_L, 16, "body"): "Unrelated cleanup.",
             (_L, 16, "diff"): _DEL_A}, repo="dds")
+
+# Loading the shared macros on a page counts as infra (ai-config#6287).
+_MAC_HEAD = ["---", "title: Linear algebra", "---", "",
+             "{{< include latex-macros/macros.qmd >}}", "",
+             "The notes are split across these pages.", ""]
+
+
+def _mac_diff(path, body, start=4, old_count=3):
+    hdr = (f"diff --git a/{path} b/{path}\nindex 1111111..2222222 100644\n"
+           f"--- a/{path}\n+++ b/{path}\n")
+    new_count = sum(1 for x in body if not x.startswith("-"))
+    return hdr + f"@@ -{start},{old_count} +{start},{new_count} @@\n" + "\n".join(body) + "\n"
+
+
+_MAC_BODY = [" ", "+{{< include latex-macros/macros.qmd >}}", "+", " The notes are split across these pages."]
+_MAC_P = "linear-algebra.qmd"
+_M = "morrison-lab/mds"
+
+
+def _mac_case(desc, want, diff, head=_MAC_HEAD, paths=(_MAC_P,)):
+    # The head file is stored under the first path, so a case about another
+    # page reads that page's head, not linear-algebra.qmd's.
+    texts = {(_M, 15, "diff"): diff, (_M, paths[0], TEST_HEAD_SHA): "\n".join(head)}
+    _move_case(desc, want, list(paths), texts, repo="mds")
+
+
+_mac_case("adding the shared macros include to a page is infra", "allow",
+          _mac_diff(_MAC_P, _MAC_BODY, old_count=2))
+_mac_case("a macros include plus a new sentence is not infra", "BLOCK",
+          _mac_diff(_MAC_P, _MAC_BODY + ["+A new sentence."], old_count=2),
+          head=_MAC_HEAD[:7] + ["A new sentence.", ""])
+_mac_case("an include of another file is not infra", "BLOCK",
+          _mac_diff(_MAC_P, [" ", "+{{< include _secret.qmd >}}", "+",
+                             " The notes are split across these pages."], old_count=2),
+          head=_MAC_HEAD[:4] + ["{{< include _secret.qmd >}}"] + _MAC_HEAD[5:])
+_mac_case("a macros include that also deletes a line is not infra", "BLOCK",
+          _mac_diff(_MAC_P, _MAC_BODY + ["-Old text."], old_count=3))
+_mac_case("a macros include inside a paragraph is not infra", "BLOCK",
+          _mac_diff(_MAC_P, [" Line one of a paragraph.", "+{{< include latex-macros/macros.qmd >}}",
+                             " The notes are split across these pages."], old_count=2),
+          head=["---", "title: x", "---", "Line one of a paragraph.",
+                "{{< include latex-macros/macros.qmd >}}", "The notes are split across these pages.", ""])
+_mac_case("a blank line added away from the include is not infra", "BLOCK",
+          _mac_diff(_MAC_P, [" ", "+{{< include latex-macros/macros.qmd >}}", "+",
+                             " The notes are split across these pages.", "+",
+                             " More of the same paragraph."], old_count=3),
+          head=_MAC_HEAD[:7] + ["", "More of the same paragraph.", ""])
+_mac_case("a macros include between two table rows, with blank lines around it, is not infra", "BLOCK",
+          _mac_diff(_MAC_P, [" | a | b |", "+", "+{{< include latex-macros/macros.qmd >}}", "+",
+                             " | 1 | 2 |"], old_count=2),
+          head=["---", "title: x", "---", "| a | b |", "", "{{< include latex-macros/macros.qmd >}}",
+                "", "| 1 | 2 |", ""])
+_mac_case("a macros include below the page's first paragraph is not infra", "BLOCK",
+          _mac_diff(_MAC_P, [" First paragraph.", "+", "+{{< include latex-macros/macros.qmd >}}", " ",
+                             " Second paragraph."], start=5, old_count=3),
+          head=["---", "title: x", "---", "", "First paragraph.", "",
+                "{{< include latex-macros/macros.qmd >}}", "", "Second paragraph.", ""])
+_mac_case("a macros include after a code fence opens is not infra", "BLOCK",
+          _mac_diff(_MAC_P, [" ```", "+", "+{{< include latex-macros/macros.qmd >}}", "+",
+                             " ```"], old_count=2),
+          head=["---", "title: x", "---", "```", "", "{{< include latex-macros/macros.qmd >}}", "", "```", ""])
+_move_case("a macros include in a page whose head cannot be read is not infra", "BLOCK", [_MAC_P],
+           {(_M, 15, "diff"): _mac_diff(_MAC_P, _MAC_BODY, old_count=2),
+            (_M, _MAC_P, TEST_HEAD_SHA): None}, repo="mds")
+_mac_case("a macros include beside a renamed page is not infra", "BLOCK",
+          _mac_diff(_MAC_P, _MAC_BODY, old_count=2)
+          + "diff --git a/old.qmd b/new.qmd\nsimilarity index 100%\nrename from old.qmd\nrename to new.qmd\n",
+          paths=(_MAC_P, "old.qmd", "new.qmd"))
+_mac_case("a macros include added to an R Markdown page is not infra", "BLOCK",
+          _mac_diff("page.Rmd", _MAC_BODY, old_count=2), paths=("page.Rmd",))
+_mac_case("a file the diff omits denies a macros include", "BLOCK",
+          _mac_diff(_MAC_P, _MAC_BODY, old_count=2), paths=(_MAC_P, "other.qmd"))
+_mac_case("a macros include written from a subfolder that misses the file is not infra", "BLOCK",
+          _mac_diff("sub/page.qmd", _MAC_BODY, old_count=2), paths=("sub/page.qmd",))
+_move_case("a macros include written from a subfolder through ../ is infra", "allow", ["sub/page.qmd"],
+           {(_M, 15, "diff"): _mac_diff("sub/page.qmd", [" ", "+{{< include ../latex-macros/macros.qmd >}}",
+                                                         "+", " The notes are split across these pages."],
+                                        old_count=2),
+            (_M, "sub/page.qmd", TEST_HEAD_SHA): "\n".join(
+                _MAC_HEAD[:4] + ["{{< include ../latex-macros/macros.qmd >}}"] + _MAC_HEAD[5:])},
+           repo="mds")
+
 _move_case("a companion outside Morrison-Lab is ignored", "BLOCK",
            ["chapters/b.qmd"],
            {(_D, 15, "diff"): _add_b(_MOVED),

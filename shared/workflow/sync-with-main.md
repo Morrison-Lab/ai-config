@@ -6,6 +6,7 @@ The branch takes `main` in exactly four cases:
 - **(a) Conflict:** the branch conflicts with `main`.
 - **(b) A named fix:** the branch needs a specific commit or PR on `main`, such as the fix for a check it fails.
   Name it on the merge command: `MERGE_MAIN_FOR=<sha> git merge origin/main` or `MERGE_MAIN_FOR='#<PR>' git merge origin/main`.
+  A re-run of the failed check does not stand in for this merge: it replays the PR's old merge commit, so a fix to a check's config on `main`, such as a link-checker exclusion, never reaches it ([mds#929](https://github.com/Morrison-Lab/mds/pull/929) after [mds#930](https://github.com/Morrison-Lab/mds/pull/930), 2026-11-30).
 - **(c) Stale:** `main` changed `.github/workflows/` since the merge base, so a check may never have run on the head.
   This is `check-pr-fully-clean.py`'s base-drift refusal, and the runner's checker refuses such a head.
   When base drift is the head's only blocker, the checker prints `CLEAN EXCEPT BASE DRIFT` and still exits 1.

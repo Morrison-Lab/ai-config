@@ -1735,7 +1735,7 @@ _RS_YML = ["      - calc-ftc.qmd", "  # The FTC moved off calc.qmd, so old links
 
 def _rsplit_case(desc, want, new_page=None, old_body=None, index_new=None, yml=None,
                  named=None, fm_gone=(), ftc_added=(), wrapper=None, anti_new=None,
-                 extra_heads=None, macros=None):
+                 extra_heads=None, macros=None, old_gone=()):
     global checks, wrong
     new_page = _RS_NEW_PAGE if new_page is None else new_page
     old_body = _RS_OLD_BODY if old_body is None else old_body
@@ -1750,8 +1750,8 @@ def _rsplit_case(desc, want, new_page=None, old_body=None, index_new=None, yml=N
                   ""] + index_new
     diff = _hunks("calc.qmd", [(2, 2, ['title: "Integrals and the Fundamental Theorem of Calculus"']
                                 + list(fm_gone), [_RS_OLD_HEAD[1]]),
-                               (9 + len(fm_gone), 9, ["{{< include mds/_subfiles/_sec_calc.qmd >}}"],
-                                old_body)])
+                               (9 + len(fm_gone), 9, ["{{< include mds/_subfiles/_sec_calc.qmd >}}"]
+                                + list(old_gone), old_body)])
     diff += _add_b(new_page, "calc-ftc.qmd")
     diff += _hunks("calculus.qmd", [(7, 7, _RS_INDEX_OLD, index_new)])
     diff += _hunks("_quarto.yml", [(10, 10, [], yml)])
@@ -1848,6 +1848,28 @@ _rsplit_case("an include split whose new page adds math in other delimiters is n
              new_page=_RS_NEW_PAGE + ["", "The theorem \\(F(a) - F(b)\\)."])
 _rsplit_case("an include split whose new page hides words in an attribute is not infra", "BLOCK",
              new_page=_RS_NEW_PAGE + ["", '[The theorem]{.x title="no continuous function has one"}'])
+# Inline code that a fence held on the old page runs once a split moves it
+# out, though the same raw line stood in the base; the move check's
+# revealed-text test denies it before the page-split check runs.
+_rsplit_case("an include split that moves inline R code out of a fence is not infra", "BLOCK",
+             old_gone=["", "```", "x <- 1", "The theorem `r f(b)` holds.", "```"],
+             new_page=_RS_NEW_PAGE + ["", "```", "x <- 1", "```", "", "The theorem `r f(b)` holds."])
+_rsplit_case("an include split whose new line poses as a moved-file marker is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE + ["", "\x00moved:The answer to HW3 is C = 10."])
+# Visible text keeps an image, a shortcode, raw HTML and a div opener, so
+# the new-line check sees each of them.
+_rsplit_case("an include split whose new page adds an image is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE + ["", "![The theorem](answers.png)"])
+_rsplit_case("an include split whose new page adds a linked image is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE + ["", "[![The theorem](answers.png)](calc.qmd)"])
+_rsplit_case("an include split whose new page adds a shortcode in a comment is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE + ["", "The theorem. <!-- x --> {{< video https://example.com/a.mp4 >}}"])
+_rsplit_case("an include split whose new page adds a video shortcode is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE + ["", "{{< video https://example.com/answers.mp4 >}}"])
+_rsplit_case("an include split whose new page adds raw HTML is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE + ["", '<iframe src="answers.html"></iframe>'])
+_rsplit_case("an include split whose new page adds a callout is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE + ["", "::: {.callout-note}", "The theorem.", ":::"])
 # The macros line stands in the old page's base, so it would pass as
 # boilerplate; written through the `mds` link, it could load either copy.
 _rsplit_case("an include split whose include could load either of two files is not infra", "BLOCK",

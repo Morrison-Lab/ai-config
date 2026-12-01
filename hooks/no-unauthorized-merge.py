@@ -4076,6 +4076,11 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
             m = _FM_TITLE.fullmatch(base[i])
             sides["D"].append((m.group(1).strip("\"'"), p, None, p, ()) if m
                               else (base[i], p, i + 1, p, ()))
+    # A NUL byte could pass a changed line off as the marker for a moved file,
+    # below, which no check reads; no page needs one. A file read through an
+    # include holds only what its base held or what its own diff, here, adds.
+    if any("\x00" in r[0] for recs in sides.values() for r in recs):
+        return False
     # A file the guard cannot read, such as the macros in a submodule, passes
     # as an include line that already stood in the base of an old file the PR
     # changes, as boilerplate every page carries; a line the PR adds cannot

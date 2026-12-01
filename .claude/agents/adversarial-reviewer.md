@@ -168,6 +168,15 @@ Flag a link to deployed notes content as `github.com/Morrison-Lab/<notes repo>/b
 Read the diff; do not report a script's output as your finding.
 See [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md#read-the-psw-chapters-before-editing-a-page).
 
+## Code and figures against psc and vds
+
+On a diff that adds or edits R, Python or Julia code, check it against psc's `coding-style` and `coding-practices` chapters,
+and on a diff that draws a figure, check it against vds's `colors` and `interactive-figures` chapters,
+even when `hooks/require-guide-rules.py`, which requires reading them, is absent.
+For an interactive figure, flag controls placed above or below a figure whose panels fill more than one row,
+and layers or groups the reader cannot hide where the library allows it (a plotly figure with `showlegend: false`).
+See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md).
+
 ## Filed issues with no owner
 
 On a diff that adds or changes a rule about who works filed issues, check that no condition lets an unowned P1 or owed follow-up issue wait because some other agent is busy.

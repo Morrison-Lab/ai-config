@@ -59,6 +59,10 @@ The rest are prose because no condition in the transcript can decide them.
   The coordinator does the restart, with the blocked thread's state in the new brief.
   Collect every typed ask that is still unavoidable (a classifier line, an `mwc` line) into one post, in one fenced block, rather than one post per thread.
   Prose only: no hook can see whether another session's hooks are stale.
+
+  - **Do:** hand the blocked work to a fresh session, which loads the fixed hook (the "Merge clean infra PRs (fresh)" runner replaced the old one on 2026-12-01 after [ai-config#6261](https://github.com/Morrison-Lab/ai-config/pull/6261) merged).
+  - **Don't:** set the hook's override variable, such as `ALLOW_BASH_OVER_MCP`, to get past the old hook in the stale session.
+
 - Any approval ask is one line that covers the entire remaining job.
 - One approval ask per message.
   A bare "yes" covers only the primary ask, and any use of a credential or key (ssh key, token, secret) is its own single-question ask (Ezra, 2026-11-02, ai-config#4875).

@@ -8669,6 +8669,40 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         (not eb_inline_bot_ok) and any("NOT clean" in i for i in eb_inline_bot_issues),
     )
 
+    # REST moves a comment's `commit_id` forward to each later head on which its
+    # line still exists; `original_commit_id` keeps the commit it was made on.
+    # Shape measured on ai-config#6282 at head d4560b60 (ai-config#6283).
+    eb_drift_ok, eb_drift_issues = checker.check_latest_verdict(
+        [copilot_prior_not_clean_review, copilot_empty_balanced_review_item],
+        head_oid="b36fe3bb",
+        review_comments=[{
+            "user": {"login": "Copilot"},
+            "commit_id": "b36fe3bb",
+            "original_commit_id": "priorsha0",
+        }],
+    )
+    check(
+        "check_latest_verdict: an earlier-round Copilot comment whose REST "
+        "commit_id drifted to HEAD does not block the empty Balanced clear "
+        "(ai-config#6283)",
+        eb_drift_ok and not any("NOT clean" in i for i in eb_drift_issues),
+    )
+
+    eb_orig_ok, eb_orig_issues = checker.check_latest_verdict(
+        [copilot_prior_not_clean_review, copilot_empty_balanced_review_item],
+        head_oid="b36fe3bb",
+        review_comments=[{
+            "user": {"login": "Copilot"},
+            "commit_id": "b36fe3bb",
+            "original_commit_id": "b36fe3bb",
+        }],
+    )
+    check(
+        "check_latest_verdict: a Copilot comment made on HEAD still blocks the "
+        "empty Balanced clear (ai-config#6283)",
+        (not eb_orig_ok) and any("NOT clean" in i for i in eb_orig_issues),
+    )
+
     eb_diff_ok, eb_diff_issues = checker.check_latest_verdict(
         [copilot_prior_not_clean_review, copilot_empty_balanced_review_item],
         head_oid="differentsha",

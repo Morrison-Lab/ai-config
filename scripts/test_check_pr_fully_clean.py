@@ -8158,6 +8158,15 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
             + "\n\n<!-- - **Comments generated:** 2 -->"),
         ("suppressed comments in the prose", copilot_marker_first_empty_balanced.replace(
             "Human assessment is needed", "Suppressed comments: one finding remains. Human")),
+        ("a suffixed heading", copilot_marker_first_empty_balanced.replace(
+            "Needs a closer look\n", "Needs a closer look: 1 unresolved issue\n")),
+        ("a Lite effort inline in a comment", copilot_marker_first_empty_balanced.replace(
+            "Human assessment is needed",
+            "<!-- <sub>Review effort: Lite</sub> --> Human assessment is needed")),
+        ("a Lite effort field mid-line", copilot_marker_first_empty_balanced.replace(
+            "Human assessment is needed", "Note **Review effort:** Lite. Human assessment is needed")),
+        ("text after 'No open issues'", copilot_marker_first_empty_balanced.replace(
+            "**No open issues** \U0001f389", "**No open issues** except 1 open issue")),
         ("marker not first", "Intro.\n\n" + copilot_marker_first_empty_balanced),
         ("marker cited", copilot_marker_first_empty_balanced.replace(
             "<!-- ccr-overview-v2 -->", "``<!-- ccr-overview-v2 -->``")),

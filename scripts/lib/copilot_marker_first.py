@@ -67,6 +67,23 @@ COPILOT_LOW_CONFIDENCE_SUPPRESSED = re.compile(
 COPILOT_COMMENTS_GENERATED_ANYWHERE = re.compile(
     r"\bComments\s+generated\s*:", re.IGNORECASE
 )
+# An effort field anywhere on a line, in either spelling
+# (`<sub>Review effort: X</sub>` or `**Review effort:** X`), with its first
+# word as the value. An empty value reads as "", which is not Balanced.
+COPILOT_EFFORT_ANYWHERE = re.compile(
+    r"\bReview[ \t]+effort[ \t]*:[ \t]*(?:\*\*)?[ \t]*(?P<value>[A-Za-z]*)",
+    re.IGNORECASE,
+)
+# The zero-count phrase anywhere on a line.
+COPILOT_NO_OPEN_ISSUES_ANYWHERE = re.compile(
+    r"\*\*No\s+open\s+issues\*\*", re.IGNORECASE
+)
+
+
+def _rest_of_line(text: str, pos: int) -> str:
+    """The text from `pos` to the end of its line."""
+    end = text.find("\n", pos)
+    return text[pos:] if end == -1 else text[pos:end]
 
 
 def copilot_is_empty_balanced_closer_look_marker_first(
@@ -123,6 +140,11 @@ def copilot_is_empty_balanced_closer_look_marker_first(
         return False
     if match_content_start(closer_look_match) < marker.end():
         return False
+    # Only whitespace may follow the heading phrase on its line, as the merge
+    # hook's template requires, so `### Needs a closer look: 1 unresolved
+    # issue` fails closed (ai-config#6282 Copilot review).
+    if _rest_of_line(scan, closer_look_match.end()).strip():
+        return False
     comment_spans = _find_html_comment_spans(scan, cited, is_cited)
     comment_span_starts = [s for s, _ in comment_spans]
     details_spans = _find_details_regions(
@@ -148,6 +170,15 @@ def copilot_is_empty_balanced_closer_look_marker_first(
                 saw_live_effort = True
     if efforts != {"balanced"} or not saw_live_effort:
         return False
+    # The line patterns above need a line start, so an effort field elsewhere
+    # on a line, such as `<!-- <sub>Review effort: Lite</sub> -->`, is read
+    # here too: any uncited one that does not say Balanced fails closed
+    # (ai-config#6282 Copilot review).
+    for m in COPILOT_EFFORT_ANYWHERE.finditer(scan):
+        if is_cited(cited, m.start(), m.end()):
+            continue
+        if m.group("value").lower() != "balanced":
+            return False
     for m in COPILOT_FINDINGS_LINE.finditer(scan):
         if not is_cited(cited, match_content_start(m), m.end()):
             return False
@@ -166,6 +197,14 @@ def copilot_is_empty_balanced_closer_look_marker_first(
     )
     if not counts or any(c != 0 for c in counts):
         return False
+    # Nothing but an emoji or whitespace may follow `**No open issues**` on
+    # its line, so `**No open issues** except 1 open issue` fails closed
+    # (ai-config#6282 Copilot review).
+    for m in COPILOT_NO_OPEN_ISSUES_ANYWHERE.finditer(scan):
+        if is_cited(cited, m.start(), m.end()):
+            continue
+        if re.search(r"\w", _rest_of_line(scan, m.end())):
+            return False
     # `open_issue_counts` skips a count inside an HTML comment. Here a nonzero
     # count fails closed wherever it sits, as a hidden Lite effort line does
     # above (ai-config#6282 review).

@@ -3909,8 +3909,20 @@ def _include_target(frm: str, ref: str, self_link: str | None, exists) -> str | 
 
 
 def _base_front_matter_deletions(text: str, path: str, head: list) -> list | None:
-    """The lines of `path`'s base front matter that the diff deletes, rebuilt
-    from its head lines and its hunks, or None when the diff cannot be read."""
+    """The lines of `path`'s base front matter that the diff deletes, or None
+    when the diff cannot be read."""
+    rebuilt = _base_ordered(text, path, head)
+    if rebuilt is None:
+        return None
+    base, deleted = rebuilt
+    fm = front_matter_len(base)
+    return [base[i] for i in deleted if i < fm]
+
+
+def _base_ordered(text: str, path: str, head: list) -> tuple | None:
+    """`path`'s base lines in order, rebuilt from its head lines and its
+    hunks, and the 0-based indices of the lines the diff deletes; or None
+    when the diff cannot be read."""
     base, deleted, at, cur, in_hunk = [], set(), 0, None, False
     for line in text.splitlines():
         if line.startswith("diff --git "):
@@ -3939,8 +3951,7 @@ def _base_front_matter_deletions(text: str, path: str, head: list) -> list | Non
             base.append(line[1:])
             at += 1
     base += head[at:]
-    fm = front_matter_len(base)
-    return [base[i] for i in sorted(deleted) if i < fm]
+    return base, sorted(deleted)
 
 
 def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
@@ -4006,28 +4017,22 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
             cache[path] = head_text(path)
         return None if cache[path] is None else cache[path].split("\n")
 
-    added = {p: Counter(visible_text(t) for _, plus in runs.get(p, []) for _, t in plus)
-             for p in status}
-    deleted = {p: [t for minus, _ in runs.get(p, []) for t in minus] for p in status}
+    rebuilt = {}
+
+    def base_of(path):
+        # (base lines in order, indices the diff deletes) for a file the PR
+        # touches, rebuilt from its head and its hunks; None if unreadable.
+        if path not in rebuilt:
+            head = [] if status[path] == "deleted" else head_lines(path)
+            rebuilt[path] = None if head is None else _base_ordered(text, path, head)
+        return rebuilt[path]
 
     def base_lines(path):
-        # The base text, as a set of lines: the head's lines less those the PR
-        # added, plus those it deleted. A deleted file is its deleted lines.
-        if status.get(path) == "deleted":
-            return deleted[path]
-        lines = head_lines(path)
-        if lines is None:
-            return None
+        # The base text, in order: a file the PR leaves alone is its head.
         if path not in status:
-            return lines
-        left = Counter(added[path])
-        keep = []
-        for t in lines:
-            if left[visible_text(t)] > 0:
-                left[visible_text(t)] -= 1
-                continue
-            keep.append(t)
-        return keep + deleted[path]
+            return head_lines(path)
+        got = base_of(path)
+        return None if got is None else got[0]
 
     def prefetch(paths):
         want = sorted(p for p in paths if p not in cache and status.get(p) != "deleted")
@@ -4064,10 +4069,13 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
         if fm_gone is None or any(not _FM_TITLE.fullmatch(t) for t in fm_gone
                                   if t.strip() not in ("---", "...")):
             return False
-        for minus, _ in runs.get(p, []):
-            for t in minus:
-                m = _FM_TITLE.fullmatch(t)
-                sides["D"].append((m.group(1).strip("\"'") if m else t, p, None, p, ()))
+        if base_of(p) is None:
+            return False
+        base, gone_at = base_of(p)
+        for i in gone_at:
+            m = _FM_TITLE.fullmatch(base[i])
+            sides["D"].append((m.group(1).strip("\"'"), p, None, p, ()) if m
+                              else (base[i], p, i + 1, p, ()))
     # A file the guard cannot read, such as the macros in a submodule, passes
     # as an include line that already stood in the base of an old file the PR
     # changes, as boilerplate every page carries; a line the PR adds cannot
@@ -4076,6 +4084,23 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
     for p in files:
         if status[p] == "changed" and p.endswith(".qmd"):
             boiler |= {t.strip() for t in base_lines(p) or [] if _include_ref(t)}
+    # The fenced code and `$$` math lines of a file, on one side.
+    fenced = {}
+
+    def in_code(side, path, no):
+        if no is None:
+            return False
+        if (side, path) not in fenced:
+            lines = head_lines(path) if side == "A" else base_lines(path)
+            fenced[(side, path)] = None if lines is None else code_or_math_lines("\n".join(lines))
+        if fenced[(side, path)] is None:
+            raise ValueError(f"cannot read the code and math blocks of {path}")
+        return no - 1 in fenced[(side, path)]
+
+    # Whether an include chain, keyed by side and the files it passed
+    # through, loads its file inside fenced code or `$$` math; and, for each
+    # file loaded, whether each side loads it inside one.
+    enclosed, loaded_in = {}, {}
     read, moved_files = set(), set()
     seen = {"A": set(), "D": set()}
     for _ in range(SPLIT_EXPAND_ROUNDS):
@@ -4131,6 +4156,11 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
                 target = targets[(side, i)]
                 if target is None:
                     continue
+                try:
+                    inside = enclosed.get((side, via), False) or in_code(side, frm, no)
+                except ValueError:
+                    return False
+                loaded_in.setdefault(target, set()).add((side, inside))
                 if target in moved_files:
                     out.append((_MOVED_MARK + target, target, None, root, via))
                     continue
@@ -4141,11 +4171,18 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
                 lines = head_lines(target) if side == "A" else base_lines(target)
                 if lines is None or len(read) > SPLIT_EXPAND_MAX_FILES:
                     return False
-                out += [(x, target, k + 1 if side == "A" else None, root, via + (target,))
+                enclosed[(side, via + (target,))] = inside
+                out += [(x, target, k + 1, root, via + (target,))
                         for k, x in enumerate(lines)]
             sides[side] = out
     else:
         return False
+    # A moved file whose include moved into fenced code, or out of it, shows
+    # its text as code on one side and as prose on the other.
+    for f in moved_files:
+        marks = loaded_in.get(f, set())
+        if {inside for s, inside in marks if s == "A"} != {inside for s, inside in marks if s == "D"}:
+            return False
     # A moved file's base text, not its head: a line the PR adds to it is
     # checked below like any other, so it cannot vouch for its own words.
     moved_text = []
@@ -4160,9 +4197,24 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
         return (bool(v) and not _is_separator(v) and not re.fullmatch(r":{3,}", v)
                 and not t.startswith(_MOVED_MARK))
 
-    a_set = {visible_text(t).strip() for t, _, _, _, _ in sides["A"] if keep(t)}
-    d_set = {visible_text(t).strip() for t, _, _, _, _ in sides["D"] if keep(t)}
-    new_lines, gone = a_set - d_set, d_set - a_set
+    def coded(side, rec):
+        # In fenced code or `$$` math where it lands: in its own file, or
+        # through an include line that sits in one.
+        _t, path, no, _root, via = rec
+        return in_code(side, path, no) or enclosed.get((side, via), False)
+
+    # A line that moves into a fence, or out of one, reads differently, so it
+    # counts as new on the side it reaches.
+    try:
+        a_keys = {(visible_text(r[0]).strip(), coded("A", r)) for r in sides["A"] if keep(r[0])}
+        d_keys = {(visible_text(r[0]).strip(), coded("D", r)) for r in sides["D"] if keep(r[0])}
+        a_coded = [coded("A", r) for r in sides["A"]]
+    except ValueError:
+        return False
+    a_set = {v for v, _ in a_keys}
+    d_set = {v for v, _ in d_keys}
+    new_lines = {v for v, _ in a_keys - d_keys}
+    gone = {v for v, _ in d_keys - a_keys}
     # What the base side shows: the lines that left or stayed, and the files
     # that moved whole.
     d_text = "\n".join(sorted(d_set) + moved_text)
@@ -4180,8 +4232,7 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
         # an attribute with a value, which can show words the caps never count.
         if re.search(r"\$\$|\\[(\[]|\\begin\{", s) or re.search(r"\{[^{}]*=[^{}]*\}", s):
             return False
-    blocked = {}
-    for t, path, no, _root, _via in sides["A"]:
+    for i, (t, _path, _no, _root, _via) in enumerate(sides["A"]):
         v = visible_text(t).strip()
         if v not in new_lines:
             continue
@@ -4190,12 +4241,8 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
             return False
         if any(span not in d_math for span in _MATH_SPAN.findall(v)):
             return False
-        if no is not None:
-            if path not in blocked:
-                lines = head_lines(path)
-                blocked[path] = None if lines is None else code_or_math_lines("\n".join(lines))
-            if blocked[path] is None or no - 1 in blocked[path]:
-                return False
+        if a_coded[i]:
+            return False
     # A line of a file the PR leaves alone, read through an include, that only
     # one side shows is that file's content gained or lost by a page, not a
     # renamed heading or a reworded overview: it denies however few its words.

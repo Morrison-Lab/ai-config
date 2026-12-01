@@ -1854,8 +1854,18 @@ _rsplit_case("an include split whose include could load either of two files is n
              macros="{{< include mds/latex-macros/macros.qmd >}}",
              extra_heads={"latex-macros/macros.qmd": ["\\def\\x{1}"],
                           "mds/latex-macros/macros.qmd": ["Answer to HW3 Q2: $C = 10$."]})
-_rsplit_case("an include split whose boilerplate include loads one readable file is infra", "allow",
-             macros="{{< include mds/latex-macros/macros.qmd >}}")
+# No file answers the macros path, so the include passes only as boilerplate
+# that already stood in the base of the old page.
+_rsplit_case("an include split whose unreadable boilerplate include goes through the mds link is infra",
+             "allow", macros="{{< include mds/latex-macros/macros.qmd >}}")
+# The wrapper's code block leaves the base; its fence lines then wrap the
+# moved FTC subfile on the new page, so prose that read as text shows as code.
+_rsplit_case("an include split that wraps moved prose in moved fence lines is not infra", "BLOCK",
+             wrapper=_RS_WRAPPER + ["", "```", "x <- 1", "```"],
+             new_page=_RS_NEW_PAGE[:10] + ["```", "x <- 1", "{{< include mds/_subfiles/_ftc.qmd >}}", "```"])
+_rsplit_case("an include split that moves a line of prose into moved fence lines is not infra", "BLOCK",
+             wrapper=_RS_WRAPPER + ["", "Both rules hold.", "", "```", "x <- 1", "```"],
+             new_page=_RS_NEW_PAGE + ["", "```", "x <- 1", "Both rules hold.", "```"])
 # A subfile split (ai-config#6202), shaped on mds#895: a multi-div subfile
 # keeps its first div, its later divs move to subfiles of their own, and the
 # section that includes it loads them right after it.

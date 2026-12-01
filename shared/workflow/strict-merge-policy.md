@@ -193,7 +193,9 @@ and names the new pages in new headings, a new title for the old page, a reworde
 When the move check denies a PR that adds a page, `hooks/no-unauthorized-merge.py` compares what the pages show instead (`reworded_split_applies`).
 It replaces every include line on either side of the diff with the text of the file it loads, recursively, at head for an added line and at the base for a deleted one.
 A file loaded on both sides moved whole.
-A line that reads the same on both sides moved.
+A line that reads the same on both sides, and sits in fenced code or `$$` math on both or neither, moved.
+A line counts as in fenced code when its own file puts it there or when an include line that loads it sits in a fence,
+and a moved file whose include line moves into a fence, or out of one, denies.
 What is left passes only in this shape:
 
 - a new line sits outside fenced code and `$$` math, holds no shortcode, raw HTML, image or div opener, and repeats each `$` math span it holds from the base side;

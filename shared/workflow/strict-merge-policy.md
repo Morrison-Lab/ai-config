@@ -221,7 +221,7 @@ The caps came from the three PRs that prompted the rule: their new words beyond 
 Loading the shared math macros on a page counts as infrastructure too (Ezra, 2026-12-01, on [mds#948](https://github.com/Morrison-Lab/mds/pull/948): "this should count as infra";
 [ai-config#6287](https://github.com/Morrison-Lab/ai-config/issues/6287)).
 The macros file defines math macros and shows no text, so a page that loads it renders the macros its math already uses.
-`hooks/no-unauthorized-merge.py` passes a PR (`macros_include_applies`) whose every changed file outside infrastructure is a `.qmd`, `.md` or `.Rmd` page that only gains lines in this shape:
+`hooks/no-unauthorized-merge.py` passes a PR (`macros_include_applies`) whose every changed file outside infrastructure is a Quarto `.qmd` page that only gains lines in this shape (an `.md` or `.Rmd` file is left out, since outside Quarto it would show the shortcode as text):
 
 - an added line is `{{< include latex-macros/macros.qmd >}}`, written exactly so, with the path leading to that file from the page's own folder, or a blank line beside such an include;
 - each include comes before any of the page's text, with only front matter, blank lines and other added lines above it, so it cannot split a paragraph, a list or a table;

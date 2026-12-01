@@ -1639,6 +1639,8 @@ _mac_case("a macros include beside a renamed page is not infra", "BLOCK",
           _mac_diff(_MAC_P, _MAC_BODY, old_count=2)
           + "diff --git a/old.qmd b/new.qmd\nsimilarity index 100%\nrename from old.qmd\nrename to new.qmd\n",
           paths=(_MAC_P, "old.qmd", "new.qmd"))
+_mac_case("a macros include added to an R Markdown page is not infra", "BLOCK",
+          _mac_diff("page.Rmd", _MAC_BODY, old_count=2), paths=("page.Rmd",))
 _mac_case("a file the diff omits denies a macros include", "BLOCK",
           _mac_diff(_MAC_P, _MAC_BODY, old_count=2), paths=(_MAC_P, "other.qmd"))
 _mac_case("a macros include written from a subfolder that misses the file is not infra", "BLOCK",

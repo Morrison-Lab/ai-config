@@ -2196,7 +2196,7 @@ def _names_macros(inc: str, page: str) -> bool:
 
 
 def macros_added_only(text: str, head_text) -> bool:
-    """True when every non-infra file of diff `text` is a Markdown or Quarto
+    """True when every non-infra file of diff `text` is a Quarto (`.qmd`)
     page changed in place by added lines alone, each an include of the shared
     macros file or a blank line beside one, with blank lines on both sides of
     each include, outside fenced code and `$$` math in the head file that
@@ -2222,7 +2222,9 @@ def macros_added_only(text: str, head_text) -> bool:
     for path, (status, hunks) in _file_hunks(text).items():
         if is_infra_path(path):
             continue
-        if status != "changed" or not hunks or not path.endswith((".qmd", ".md", ".Rmd")):
+        # Only a Quarto page: R Markdown rendered by rmarkdown, or Markdown
+        # outside a Quarto project, would show the shortcode as text.
+        if status != "changed" or not hunks or not path.endswith(".qmd"):
             return False
         head = head_text(path)
         if head is None:
@@ -2278,7 +2280,7 @@ def macros_added_only(text: str, head_text) -> bool:
 def macros_include_applies(target: str, number: int, paths: set, head_sha: str) -> bool:
     """True when PR `number` in `target` changes nothing outside infra paths
     but lines that load the shared macros file (`macros_added_only`)."""
-    if not all(is_infra_path(p) or p.endswith((".qmd", ".md", ".Rmd")) for p in paths):
+    if not all(is_infra_path(p) or p.endswith(".qmd") for p in paths):
         return False
     deadline = time.monotonic() + MACROS_FETCH_BUDGET_S
     text = fetch_pr_text(target, number, "diff", deadline)

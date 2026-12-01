@@ -4237,10 +4237,11 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
         # an attribute with a value, which can show words the caps never count.
         if re.search(r"\$\$|\\[(\[]|\\begin\{", s) or re.search(r"\{[^{}]*=[^{}]*\}", s):
             return False
-        # A link title, which shows its words on hover while the unwrapped
-        # link text reads the same. (A link definition's title stays in the
-        # visible text, so the word checks below count it.)
+        # A link title, inline or on a link definition, which shows its words
+        # on hover while the link text reads the same.
         if re.search(r"\]\([^()\s]*\s+[\"'(]", s):
+            return False
+        if re.match(r"\s*\[[^\]]+\]:\s*\S+\s+[\"'(]", s):
             return False
     for i, (t, _path, _no, _root, _via) in enumerate(sides["A"]):
         v = visible_text(t).strip()

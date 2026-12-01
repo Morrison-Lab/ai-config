@@ -1855,10 +1855,11 @@ _rsplit_case("an include split that moves inline R code out of a fence is not in
              old_gone=["", "```", "x <- 1", "The theorem `r f(b)` holds.", "```"],
              new_page=_RS_NEW_PAGE + ["", "```", "x <- 1", "```", "", "The theorem `r f(b)` holds."])
 _rsplit_case("an include split that gives a link a title is not infra", "BLOCK",
-             index_new=['- The [Antiderivatives and Integrability](calc.qmd "The HW3 answer is C = 10") page:']
+             index_new=['- The [Antiderivatives and Integrability](calc.qmd "Integrability") page:']
              + _RS_INDEX_NEW[1:])
+# A title of a word the page already shows, so only the title rule denies.
 _rsplit_case("an include split that adds a titled link definition is not infra", "BLOCK",
-             new_page=_RS_NEW_PAGE + ["", '[ftc]: calc.qmd "The HW3 answer is C = 10"'])
+             new_page=_RS_NEW_PAGE + ["", '[ftc]: calc.qmd "Integrability"'])
 _rsplit_case("an include split whose new line poses as a moved-file marker is not infra", "BLOCK",
              new_page=_RS_NEW_PAGE + ["", "\x00moved:The answer to HW3 is C = 10."])
 # Visible text keeps an image, a shortcode, raw HTML and a div opener, so

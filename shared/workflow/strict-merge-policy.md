@@ -200,7 +200,7 @@ What is left passes only in this shape:
 
 - a new line sits outside fenced code and `$$` math, holds no shortcode, raw HTML, image or div opener, and repeats each `$` math span it holds from the base side;
 - no changed line holds a NUL byte;
-- no line the base side lacks holds a link with no text, inline code (`` `r ``), math in any delimiter but a single `$` (`$$`, `\(`, `\[`, `\begin{`), an attribute with a value (`{title="..."}`), or a link title (`[text](page.qmd "title")`), even one that renders as no words;
+- no line the base side lacks holds a link with no text, inline code (`` `r ``), math in any delimiter but a single `$` (`$$`, `\(`, `\[`, `\begin{`), an attribute with a value (`{title="..."}`), or a link title, inline (`[text](page.qmd "title")`) or on a link definition (`[ref]: page.qmd "title"`), even one that renders as no words;
 - its words are words the base side shows (the moved content, so a heading or a summary names what moved in that content's own words), or words that say where content went, with at most 5 other words per new page and none of those a number;
 - the words that new lines add beyond the words that left are at most 60 per new page, and the words that left beyond those added are at most 40;
 - no line of a file the PR leaves unchanged, other than a heading, is gained or lost by a page, so a split cannot stop loading a definition however short it is;

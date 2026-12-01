@@ -64,6 +64,23 @@ Resolving would not prove a repository public in any case, since GitHub redirect
   this comes from and the broader rule (do not accept a tool as broken on one
   invocation); this entry is the operational half.
 
+## renv 1.2.x — `restore()` can install a version renv.lock does not name
+
+renv 1.2.x's graph installer describes an archived locked package
+with the current CRAN entry's dependency fields, overriding only the version.
+When the current release of a locked package requires a newer version of another locked package,
+`renv::restore()` replaces that package with the latest release and lists it under "The dependency tree was repaired".
+rme's lockfile pinned rjags 4-17, but current runjags imports `rjags (>= 5-5)`,
+so every restore built rjags 5-5 and failed against the runners' JAGS 4.3.2
+([rme run 45303028668](https://github.com/Morrison-Lab/rme/actions/runs/45303028668)).
+renv 1.3.1 reads the archived version's own DESCRIPTION.
+An A/B restore confirmed it keeps rjags 4-17
+([rme#1516](https://github.com/Morrison-Lab/rme/pull/1516), 2026-11-30).
+
+- **Do:** when CI installs a version the lockfile doesn't name, check the setup-renv log for a "repaired" list and the project's renv version, and move to renv 1.3.1 or later.
+- **Don't:** assume a lockfile pin protects a renv repo from an upstream release.
+  An earlier note made that claim for rme and was wrong.
+
 ## renv.lock — adding a package that's only referenced via another package's Suggests
 
 Using a function that requires an **optional** dependency of an already-locked

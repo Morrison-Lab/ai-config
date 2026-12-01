@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""PreToolUse DENY: a code or figure edit before the psc or vds rules were read.
+
+The lab keeps three guide sites: psw for prose, psc for code, and vds for
+figures. `require-psw-rules.py` gates prose. This hook gates the other two,
+the same way (Ezra, 2026-12-01, Machine Learning course project: "does cai
+include instructions to follow vds?" and "what about psc?"). The rules to
+follow psc and vds were prose only, and prose was already shown to be missed
+for psw (ai-config#5166). Whether the session read the guide is decidable
+from the transcript, so this DENIES rather than reminds.
+
+WHAT IS DENIED
+--------------
+* psc: a Write, Edit or MultiEdit on an R, Python or Julia source file
+  (`.R`, `.r`, `.py`, `.jl`), or on a `.qmd`, `.Rmd` or `.md` file whose
+  written text opens an executable R, Python or Julia chunk, while the
+  transcript holds no read of each chapter in `GUIDES["psc"]`.
+* vds: a Write, Edit or MultiEdit on a `.qmd`, `.Rmd`, `.R` or `.py` file whose
+  name has a `fig` part (`_fig-x.qmd`, `x_fig.qmd`) or whose written text
+  draws a figure (a `#fig-` div, an `{ojs}` chunk, plotly, ggplot2,
+  Observable Plot or matplotlib), while the transcript holds no read of each
+  chapter in `GUIDES["vds"]`.
+
+An edit can need both guides.
+
+DISCHARGE
+---------
+A read-shaped call naming the chapter under a `psc` or `vds` directory,
+`morrison-lab.github.io/<guide>` or `Morrison-Lab/<guide>`: a Read, a WebFetch,
+a GitHub file-contents call, or a Bash command using a read command (cat,
+head, sed, grep, curl and the like). An Edit, a Write, or a Bash `ls` that
+merely names the path does not count. The deny reason lists the paths and
+URLs, so the next call can read them and retry.
+
+Exempt: files under `memories/`, `shared/` and `outtakes/`, which hold no
+running code or figures, and test files of hooks (`hooks/test-*.py`), whose
+payloads quote chunk and figure markers as data.
+
+Fails OPEN and SILENT on any payload, transcript or parse trouble: a wedged
+session is worse than a missed gate.
+"""
+import json
+import os
+import re
+import sys
+
+GUIDES = {
+    "psc": {
+        "title": "Principles of Scientific Computing",
+        "chapters": {
+            "coding-style.qmd": "chapters/coding-style.qmd",
+            "coding-practices.qmd": "chapters/coding-practices.qmd",
+        },
+    },
+    "vds": {
+        "title": "Visualization for Data Science",
+        "chapters": {
+            "colors.qmd": "chapters/colors.qmd",
+            "interactive-figures.qmd": "chapters/interactive-figures.qmd",
+        },
+    },
+}
+EDIT_TOOLS = {"Write", "Edit", "MultiEdit"}
+READ_TOOLS = {"Read", "WebFetch", "mcp__github__get_file_contents"}
+READ_CMD_RE = re.compile(
+    r"(?:^|[;&|(\s])(?:cat|bat|head|tail|less|more|sed|awk|grep|rg|nl|view|curl|wget)\s")
+EXEMPT_RE = re.compile(r"(?:^|/)(?:memories|shared|outtakes)/|(?:^|/)hooks/test-[^/]*\.py$")
+CODE_EXT_RE = re.compile(r"\.(?:R|r|py|jl)$")
+DOC_EXT_RE = re.compile(r"\.(?:qmd|Rmd|rmd|md)$")
+CHUNK_RE = re.compile(r"^\s*```+\s*\{\s*(?:r|python|julia)\b", re.M)
+FIG_EXT_RE = re.compile(r"\.(?:qmd|Rmd|rmd|R|r|py)$")
+FIG_NAME_RE = re.compile(r"(?:^|/)_?(?:[^/]*[_-])?fig(?:[_-][^/]*)?\.[A-Za-z]+$")
+FIG_TEXT_RE = re.compile(
+    r"\{\s*#fig-|```+\s*\{\s*ojs\b|\bplotly\b|\bggplot\s*\(|\bPlot\.plot\s*\("
+    r"|\bmatplotlib\b|\bplt\.(?:plot|subplots|figure|scatter)\s*\(")
+
+REASON = (
+    "[hook: require-guide-rules] This edit changes {kind} (`{page}`), "
+    "and this session has not read every chapter of the lab's guide for it: "
+    "{missing}.\n\n"
+    "Ezra, 2026-12-01: follow psc (Principles of Scientific Computing) for code "
+    "and vds (Visualization for Data Science) for figures, as psw is followed "
+    "for prose. Read each missing chapter, from a checkout or from the "
+    "published site, then retry:\n\n{sources}"
+)
+
+
+def tool_uses(transcript_path):
+    with open(transcript_path, encoding="utf-8", errors="ignore") as fh:
+        for line in fh:
+            try:
+                rec = json.loads(line)
+            except Exception:
+                continue
+            if not isinstance(rec, dict) or rec.get("isSidechain"):
+                continue
+            msg = rec.get("message") if isinstance(rec.get("message"), dict) else rec
+            blocks = msg.get("content")
+            if not isinstance(blocks, list):
+                continue
+            for block in blocks:
+                if isinstance(block, dict) and block.get("type") == "tool_use":
+                    yield block
+
+
+def source_re(guide):
+    return re.compile(
+        r"(?:morrison-lab\.github\.io/{0}|Morrison-Lab/{0}|(?:^|/){0}/)".format(guide), re.I)
+
+
+def chapters_read(transcript_path, guides):
+    seen = set()
+    sources = {g: source_re(g) for g in guides}
+    for block in tool_uses(transcript_path):
+        inp = block.get("input") if isinstance(block.get("input"), dict) else {}
+        tool = block.get("name") or ""
+        text = " ".join(
+            str(inp.get(k) or "") for k in ("file_path", "path", "command", "url"))
+        if tool == "Bash":
+            if not READ_CMD_RE.search(text):
+                continue
+        elif tool not in READ_TOOLS:
+            continue
+        for guide in guides:
+            if not sources[guide].search(text):
+                continue
+            for name in GUIDES[guide]["chapters"]:
+                stem = name[:-4]
+                if re.search(r"(?<![\w-])" + re.escape(stem) + r"(?:\.qmd|\.html)?(?![\w-])", text):
+                    seen.add((guide, name))
+    return seen
+
+
+def written_text(inp):
+    parts = [inp.get("content"), inp.get("new_string")]
+    for edit in inp.get("edits") or []:
+        if isinstance(edit, dict):
+            parts.append(edit.get("new_string"))
+    return "\n".join(str(x) for x in parts if x)
+
+
+def gated(payload):
+    """Return (path, [(guide, kind), ...]) for a gated edit, else None."""
+    if payload.get("tool_name") not in EDIT_TOOLS:
+        return None
+    inp = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
+    path = str(inp.get("file_path") or inp.get("path") or "").replace("\\", "/")
+    if not path or EXEMPT_RE.search(path):
+        return None
+    text = written_text(inp)
+    needs = []
+    if CODE_EXT_RE.search(path) or (DOC_EXT_RE.search(path) and CHUNK_RE.search(text)):
+        needs.append(("psc", "code"))
+    if FIG_EXT_RE.search(path) and (FIG_NAME_RE.search(path) or FIG_TEXT_RE.search(text)):
+        needs.append(("vds", "a figure"))
+    return (path, needs) if needs else None
+
+
+def main() -> int:
+    try:
+        payload = json.load(sys.stdin)
+        hit = gated(payload) if isinstance(payload, dict) else None
+        if not hit:
+            return 0
+        page, needs = hit
+        transcript = payload.get("transcript_path")
+        if not isinstance(transcript, str) or not os.path.isfile(transcript):
+            return 0
+        guides = [g for g, _ in needs]
+        read = chapters_read(transcript, guides)
+        missing = [(g, n) for g in guides for n in GUIDES[g]["chapters"] if (g, n) not in read]
+        if not missing:
+            return 0
+    except Exception:
+        return 0
+    kinds = " and ".join(k for g, k in needs if any(m[0] == g for m in missing))
+    sources = "\n".join(
+        f"- {g}/{GUIDES[g]['chapters'][n]} "
+        f"(https://morrison-lab.github.io/{g}/{GUIDES[g]['chapters'][n][:-4]}.html)"
+        for g, n in missing)
+    reason = REASON.format(
+        kind=kinds, page=os.path.basename(page),
+        missing=", ".join(f"{g}/{n}" for g, n in missing), sources=sources)
+    print(json.dumps({
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": reason,
+            "additionalContext": reason,
+        },
+        "systemMessage": "Blocked: read the psc or vds guide chapters before editing code or a figure.",
+    }))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

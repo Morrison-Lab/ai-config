@@ -1457,6 +1457,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/require-guide-rules.py\"'",
+            "timeout": 10,
+            "script": "require-guide-rules.py",
+            "why": "Ezra, 2026-12-01 (Machine Learning course project): \"does cai include instructions to follow vds?\" and \"what about psc?\". The companion of require-psw-rules for the lab's other two guides. DENIES a Write, Edit or MultiEdit on R, Python or Julia code (a source file, or a .qmd/.Rmd/.md edit that opens an executable chunk) until the transcript holds a read of psc's coding-style and coding-practices chapters, and on a figure (a fig-named file, or an edit adding a #fig- div, an ojs chunk, plotly, ggplot2, Observable Plot or matplotlib) until it holds a read of vds's colors and interactive-figures chapters. Exempts memories/, shared/, outtakes/ and hooks/test-*.py. No override variable. Fails open and silent on any parse or transcript trouble."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-unexplained-analysis-choice.py\"'",
             "timeout": 10,
             "script": "no-unexplained-analysis-choice.py",

@@ -33,9 +33,28 @@ install -m 0755 "$HERE/github-mcp-server.sh" "$WRAPPER"
 # on a download.
 "$WRAPPER" --fetch >/dev/null
 
-# `claude mcp add` refuses a name that exists; replace any earlier entry.
-if claude mcp get github >/dev/null 2>&1; then
+# `claude mcp add` refuses a name that exists, so replace any earlier user-scope
+# entry. Keep a copy of it first, and put it back if the new add fails, so a
+# failed re-install never leaves the server unregistered.
+old_entry="$(python3 -I -c '
+import json, os, sys
+path = os.path.expanduser("~/.claude.json")
+try:
+    with open(path, encoding="utf-8") as fh:
+        servers = json.load(fh).get("mcpServers", {})
+except FileNotFoundError:
+    sys.exit(0)
+if "github" in servers:
+    print(json.dumps(servers["github"]))
+')"
+if [ -n "$old_entry" ]; then
   claude mcp remove github --scope user
 fi
-claude mcp add github --scope user -- "$WRAPPER"
+if ! claude mcp add github --scope user -- "$WRAPPER"; then
+  if [ -n "$old_entry" ]; then
+    claude mcp add-json github "$old_entry" --scope user
+    echo "install-github-mcp.sh: the new registration failed; restored the earlier one" >&2
+  fi
+  exit 1
+fi
 echo "Registered the github MCP server: $WRAPPER"

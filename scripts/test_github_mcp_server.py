@@ -64,7 +64,11 @@ def main():
         check("toolsets override", "toolsets=repos" in r.stdout, r.stdout)
 
         # 3. No token anywhere fails loudly instead of sending a bare "Bearer ".
-        r = run([], {"HOME": home, "GITHUB_MCP_SERVER_BIN": fake})
+        # A fake `gh` that prints no token shadows any real, logged-in one.
+        nogh = os.path.join(tmp, "nogh")
+        os.makedirs(nogh)
+        write_exe(os.path.join(nogh, "gh"), "#!/bin/sh\nexit 1\n")
+        r = run([], {"HOME": home, "GITHUB_MCP_SERVER_BIN": fake}, path_dirs=[nogh])
         check("no token exit", r.returncode != 0, r.stdout)
         check("no token message", "no GitHub token" in r.stderr, r.stderr)
         check("no token server not run", "args=" not in r.stdout, r.stdout)
@@ -77,8 +81,11 @@ def main():
         # 5. A download whose checksum does not match is refused and not installed.
         write_exe(os.path.join(bindir, "curl"), "#!/bin/sh\n"
                   'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then echo junk > "$2"; fi; shift; done\n')
-        r = run(["--fetch"], {"HOME": home}, path_dirs=[bindir])
+        scratch = os.path.join(tmp, "scratch")
+        os.makedirs(scratch)
+        r = run(["--fetch"], {"HOME": home, "TMPDIR": scratch}, path_dirs=[bindir])
         check("mismatch exit", r.returncode != 0, r.stdout)
+        check("mismatch temp removed", os.listdir(scratch) == [], str(os.listdir(scratch)))
         check("mismatch message", "checksum mismatch" in r.stderr, r.stderr)
         cached = os.path.join(home, ".cache", "ai-config", "github-mcp-server", "2.3.0",
                               "github-mcp-server")

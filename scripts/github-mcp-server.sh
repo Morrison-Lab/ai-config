@@ -57,7 +57,9 @@ sha256_of() {
   fi
 }
 
-download() {
+# The body runs in a subshell, so its EXIT trap removes the temporary
+# directory on every exit path, a failed tar or install included.
+download() (
   local plat want tmp url
   if [ "$VERSION" != "2.3.0" ]; then
     die "GITHUB_MCP_SERVER_VERSION=$VERSION has no pinned checksum here; set GITHUB_MCP_SERVER_BIN to a binary you installed"
@@ -69,19 +71,15 @@ download() {
   fi
   url="https://github.com/github/github-mcp-server/releases/download/v${VERSION}/github-mcp-server_${plat}.tar.gz"
   tmp="$(mktemp -d)"
-  curl -fsSL -o "$tmp/server.tar.gz" "$url" || {
-    rm -rf "$tmp"
-    die "download failed: $url"
-  }
+  trap 'rm -rf "$tmp"' EXIT
+  curl -fsSL -o "$tmp/server.tar.gz" "$url" || die "download failed: $url"
   if [ "$(sha256_of "$tmp/server.tar.gz")" != "$want" ]; then
-    rm -rf "$tmp"
     die "checksum mismatch for $url; refusing to run it"
   fi
   tar -xzf "$tmp/server.tar.gz" -C "$tmp" github-mcp-server
   mkdir -p "$CACHE_DIR"
   install -m 0755 "$tmp/github-mcp-server" "$CACHE_DIR/github-mcp-server"
-  rm -rf "$tmp"
-}
+)
 
 resolve_binary() {
   if [ -n "${GITHUB_MCP_SERVER_BIN:-}" ]; then

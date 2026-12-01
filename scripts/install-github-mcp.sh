@@ -55,8 +55,9 @@ if [ -n "$old_entry" ]; then
 fi
 if ! claude mcp add github --scope user -- "$WRAPPER"; then
   # Clear whatever a partly failed add may have left, so the restore can add.
-  if claude mcp get github >/dev/null 2>&1; then
-    claude mcp remove github --scope user
+  if claude mcp get github >/dev/null 2>&1 && ! claude mcp remove github --scope user; then
+    echo "install-github-mcp.sh: the new registration failed and left an entry that could not be removed; run 'claude mcp list' and re-run this script" >&2
+    exit 1
   fi
   if [ -z "$old_entry" ]; then
     echo "install-github-mcp.sh: registering the github MCP server failed" >&2

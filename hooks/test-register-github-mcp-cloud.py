@@ -41,7 +41,7 @@ def scenario(remote=True, home_config=None, dir_config=None, extra=None):
     home = d / "home"
     home.mkdir()
     fake = d / "install.sh"
-    fake.write_text(FAKE)
+    fake.write_text(FAKE, encoding="utf-8")
     log = d / "calls.log"
     env = {k: v for k, v in os.environ.items()
            if k not in ("CLAUDE_CODE_REMOTE", "CLAUDE_CONFIG_DIR", "AI_CONFIG_NO_GITHUB_MCP")}
@@ -50,11 +50,11 @@ def scenario(remote=True, home_config=None, dir_config=None, extra=None):
     if remote:
         env["CLAUDE_CODE_REMOTE"] = "true"
     if home_config is not None:
-        (home / ".claude.json").write_text(home_config)
+        (home / ".claude.json").write_text(home_config, encoding="utf-8")
     if dir_config is not None:
         cfg = d / "cfg"
         cfg.mkdir()
-        (cfg / ".claude.json").write_text(dir_config)
+        (cfg / ".claude.json").write_text(dir_config, encoding="utf-8")
         env["CLAUDE_CONFIG_DIR"] = str(cfg)
     env.update(extra or {})
     out = subprocess.run([sys.executable, str(HOOK)], capture_output=True, text=True, env=env)

@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Tests for scripts/github-mcp-server.sh (ai-config#6265).
+
+No network: the download path is exercised with a fake `curl` on PATH, and the
+launch path with a fake server binary that prints what it was given.
+
+Run: python3 scripts/test_github_mcp_server.py
+"""
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+WRAPPER = os.path.join(HERE, "github-mcp-server.sh")
+
+
+def write_exe(path, body):
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(body)
+    os.chmod(path, os.stat(path).st_mode | stat.S_IEXEC)
+
+
+def run(args, env_extra, path_dirs=()):
+    env = {
+        "HOME": env_extra.pop("HOME"),
+        "PATH": os.pathsep.join(list(path_dirs) + ["/usr/bin", "/bin"]),
+    }
+    env.update(env_extra)
+    return subprocess.run(["bash", WRAPPER, *args], env=env, capture_output=True,
+                          text=True, timeout=60, check=False)
+
+
+def main():
+    failures = []
+
+    def check(name, cond, detail=""):
+        if not cond:
+            failures.append(f"{name}: {detail}")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        home = os.path.join(tmp, "home")
+        os.makedirs(home)
+        bindir = os.path.join(tmp, "bin")
+        os.makedirs(bindir)
+
+        # 1. A fake server binary receives the token and the default toolsets.
+        fake = os.path.join(tmp, "fake-server")
+        write_exe(fake, "#!/bin/sh\n"
+                        'echo "args=$*"\n'
+                        'echo "token=$GITHUB_PERSONAL_ACCESS_TOKEN"\n'
+                        'echo "toolsets=$GITHUB_TOOLSETS"\n')
+        r = run([], {"HOME": home, "GITHUB_MCP_SERVER_BIN": fake, "GH_TOKEN": "tok123"})
+        check("launch exit", r.returncode == 0, r.stderr)
+        check("launch stdio", "args=stdio" in r.stdout, r.stdout)
+        check("launch token", "token=tok123" in r.stdout, r.stdout)
+        check("launch toolsets", "toolsets=default,actions" in r.stdout, r.stdout)
+
+        # 2. GITHUB_PERSONAL_ACCESS_TOKEN wins over GH_TOKEN; GITHUB_TOOLSETS is kept.
+        r = run([], {"HOME": home, "GITHUB_MCP_SERVER_BIN": fake, "GH_TOKEN": "tok123",
+                     "GITHUB_PERSONAL_ACCESS_TOKEN": "pat9", "GITHUB_TOOLSETS": "repos"})
+        check("token precedence", "token=pat9" in r.stdout, r.stdout)
+        check("toolsets override", "toolsets=repos" in r.stdout, r.stdout)
+
+        # 3. No token anywhere fails loudly instead of sending a bare "Bearer ".
+        r = run([], {"HOME": home, "GITHUB_MCP_SERVER_BIN": fake})
+        check("no token exit", r.returncode != 0, r.stdout)
+        check("no token message", "no GitHub token" in r.stderr, r.stderr)
+        check("no token server not run", "args=" not in r.stdout, r.stdout)
+
+        # 4. A non-executable override fails loudly.
+        r = run([], {"HOME": home, "GITHUB_MCP_SERVER_BIN": os.path.join(tmp, "missing"),
+                     "GH_TOKEN": "t"})
+        check("bad override", r.returncode != 0 and "not executable" in r.stderr, r.stderr)
+
+        # 5. A download whose checksum does not match is refused and not installed.
+        write_exe(os.path.join(bindir, "curl"), "#!/bin/sh\n"
+                  'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then echo junk > "$2"; fi; shift; done\n')
+        r = run(["--fetch"], {"HOME": home}, path_dirs=[bindir])
+        check("mismatch exit", r.returncode != 0, r.stdout)
+        check("mismatch message", "checksum mismatch" in r.stderr, r.stderr)
+        cached = os.path.join(home, ".cache", "ai-config", "github-mcp-server", "2.3.0",
+                              "github-mcp-server")
+        check("mismatch not cached", not os.path.exists(cached), cached)
+
+        # 6. An unpinned version is refused before any download.
+        r = run(["--fetch"], {"HOME": home, "GITHUB_MCP_SERVER_VERSION": "9.9.9"},
+                path_dirs=[bindir])
+        check("unpinned version", r.returncode != 0 and "no pinned checksum" in r.stderr,
+              r.stderr)
+
+    if failures:
+        print("FAIL")
+        for f in failures:
+            print("  " + f)
+        return 1
+    print("ok: 6 cases")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

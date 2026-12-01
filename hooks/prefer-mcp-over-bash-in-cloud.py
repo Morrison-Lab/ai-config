@@ -16,6 +16,11 @@ then name `gh api` (REST) as the only route to GitHub, so the matching MCP tool
 no longer exists to be preferred (Ezra, 2026-11-30: "daytb" on the question of
 passing `gh api`). The porcelain subcommands stay denied, since the harness
 refuses them too, and the denial now points at `gh api`.
+
+Since ai-config#6265, scripts/install-github-mcp.sh registers GitHub's official
+github-mcp-server at user scope as `github`, so a container built from
+references/cloud-setup/cloud-setup.sh has `mcp__github__*` tools again, served
+by a local binary through the agent proxy. The denial names both routes.
 """
 import json
 import os
@@ -121,9 +126,10 @@ def main() -> int:
         f"[hook: prefer-mcp-over-bash-in-cloud] This is a cloud session, and `{what}` has an MCP "
         f"equivalent: {tools}. Use the MCP tool instead; it needs no approval prompt "
         "(Ezra, 2026-11-13: cloud sessions use MCP tools rather than Bash wherever possible). "
-        "tool-mappings.md maps each gh command. If the session has no mcp__github__ tools "
-        "(the built-in GitHub MCP server was retired 2026-11-30), use `gh api` (REST) "
-        f"instead. Only if neither can do this, prefix `{OVERRIDE}` and say why."
+        "tool-mappings.md maps each gh command. The mcp__github__ tools come from the "
+        "official github-mcp-server, registered by scripts/install-github-mcp.sh "
+        "(ai-config#6265); if this session has none, use `gh api` (REST) instead. "
+        f"Only if neither can do this, prefix `{OVERRIDE}` and say why."
     )
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",

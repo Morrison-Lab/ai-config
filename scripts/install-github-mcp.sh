@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Register GitHub's official MCP server for Claude Code at user scope, under
+# the name `github`, so its tools are named mcp__github__* (ai-config#6265).
+#
+# The name is load-bearing. The hooks in hooks/ that gate merges, comments and
+# PR writes match mcp__github__* tool names. A plugin-declared server would
+# be named plugin:ai-config:github, and its tools mcp__plugin_ai-config_github__*,
+# which none of those hooks match.
+#
+# The plugin cache path changes with every plugin update, so the launch
+# wrapper is copied to a stable path first and registered from there.
+# Re-running this script refreshes that copy and the registration.
+#
+# Usage: bash scripts/install-github-mcp.sh
+# Run by references/cloud-setup/cloud-setup.sh at environment build time.
+# The server connects at session start, so a session that runs this gets the
+# tools in its next session, not this one.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEST_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/ai-config"
+WRAPPER="$DEST_DIR/github-mcp-server.sh"
+
+command -v claude >/dev/null 2>&1 || {
+  echo "install-github-mcp.sh: claude is not on PATH" >&2
+  exit 1
+}
+
+mkdir -p "$DEST_DIR"
+install -m 0755 "$HERE/github-mcp-server.sh" "$WRAPPER"
+
+# Fetch and verify the binary now, so the first session start does not wait
+# on a download.
+"$WRAPPER" --fetch >/dev/null
+
+# `claude mcp add` refuses a name that exists; replace any earlier entry.
+if claude mcp get github >/dev/null 2>&1; then
+  claude mcp remove github --scope user
+fi
+claude mcp add github --scope user -- "$WRAPPER"
+echo "Registered the github MCP server: $WRAPPER"

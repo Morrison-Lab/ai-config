@@ -289,7 +289,9 @@ def parse_run_check_lines(text: str) -> list[dict]:
 
         def placeholder(expr: re.Match) -> str:
             body = expr.group(0)
-            if "'pull_request'" in body:
+            # lds#3490 shortened the base ref to github.event.pull_request && 'HEAD^1' to fit
+            # GitHub's 21,000-character expression cap; both forms stand for the base.
+            if "'pull_request'" in body or "github.event.pull_request && 'HEAD^1'" in body:
                 return BASE_PLACEHOLDER
             if "'workflow_dispatch'" in body:
                 return "false"  # a local run stands in for a pull request, never a manual run

@@ -334,6 +334,11 @@ expect("T57 an annotation gate makes a bundled warn-only check blocking", env_ca
 expect("T60 the lds line form parses: name, ref, command",
        [(c["name"], c["ref"], c["command"][-1]) for c in hook.parse_run_check_lines(BUNDLED)],
        [(n, "v3", f".gha/{n}/{n}.py") for n in ("check-avoided-words", "check-new-line-breaks")])
+SHORT = BUNDLED.replace("github.event_name == 'pull_request' && 'HEAD^1'", "github.event.pull_request && 'HEAD^1'")
+expect("T89 the short base-ref form (lds#3490) parses like the long one",
+       [c["unhandled"] for c in hook.parse_run_check_lines(SHORT)],
+       [c["unhandled"] for c in hook.parse_run_check_lines(BUNDLED)])
+expect("T89 the fixture holds the short form", SHORT != BUNDLED, True)
 for case, before, after in (
         ("T58 an unknown expression", "CAW_WHOLE_TREE='${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}'",
          "CAW_WHOLE_TREE='${{ inputs.whole }}'"),

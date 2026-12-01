@@ -82,6 +82,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from copilot_overview import (  # noqa: E402
     COPILOT_FINDINGS_LINE,
+    COPILOT_REVIEW_EFFORT_LINE,
     _copilot_overview_block_spans,
     _copilot_v2_findings_count,
     _find_details_regions,
@@ -3052,6 +3053,16 @@ COPILOT_OPEN_ISSUES_COUNT = re.compile(
 # The body's own first line. This shape has no `## Copilot review overview`
 # heading, so `_copilot_overview_block_spans` finds no block in it.
 COPILOT_V2_MARKER_FIRST = re.compile(r"\A\s*<!--[ \t]*ccr-overview-v2[ \t]*-->")
+# The same marker-first shape states its effort level as a line of its own,
+# `<sub>Review effort: Balanced</sub>`, in place of the older
+# `**Review effort:**` field (ai-config#6275; ai-config#6266 reviews of
+# 2026-12-01). Anchored and bounded like `COPILOT_REVIEW_EFFORT_LINE`: up to
+# three spaces of indent, and nothing but whitespace after `</sub>`.
+COPILOT_SUB_REVIEW_EFFORT_LINE = re.compile(
+    r"(?:^|\n)[ ]{0,3}<sub>[ \t]*Review[ \t]+effort:[ \t]*(?P<rest>[^<\r\n]*)"
+    r"</sub>[ \t]*(?=\r?\n|$)",
+    re.IGNORECASE,
+)
 
 
 def _copilot_open_issue_counts(
@@ -3173,6 +3184,11 @@ def _copilot_is_empty_balanced_closer_look(
     rather than not-clean: Copilot flagging a large or ambiguous diff for
     final human judgment, with no finding of its own behind it.
 
+    A body with no marker+heading block at all is Copilot's newer
+    marker-first shape, which
+    `_copilot_is_empty_balanced_closer_look_marker_first` reads instead
+    ([ai-config#6275](https://github.com/Morrison-Lab/ai-config/issues/6275)).
+
     All four of these must hold, exactly as the issue states them:
 
     - the heading sits inside a genuine `ccr-overview-v2` block (the marker
@@ -3223,7 +3239,9 @@ def _copilot_is_empty_balanced_closer_look(
     """
     blocks = _copilot_overview_block_spans(scan, cited, match_is_cited)
     if not blocks:
-        return False
+        return _copilot_is_empty_balanced_closer_look_marker_first(
+            scan, cited, closer_look_match
+        )
     heading_pos = match_content_start(closer_look_match)
     if not any(start <= heading_pos < end for start, end in blocks):
         return False
@@ -3231,6 +3249,87 @@ def _copilot_is_empty_balanced_closer_look(
     if efforts != {"balanced"}:
         return False
     if _copilot_v2_findings_count(scan, cited, match_is_cited) != 0:
+        return False
+    if (
+        COPILOT_PREVIOUSLY_MISSED.search(scan)
+        or COPILOT_OPEN_ITEMS_HEADING.search(scan)
+        or COPILOT_SUPPRESSED_BLOCK.search(scan)
+    ):
+        return False
+    return True
+
+
+def _copilot_is_empty_balanced_closer_look_marker_first(
+    scan: str, cited: bytearray, closer_look_match: "re.Match[str]"
+) -> bool:
+    """The empty-Balanced carve-out for Copilot's marker-first overview
+    ([ai-config#6275](https://github.com/Morrison-Lab/ai-config/issues/6275)).
+
+    Copilot's current `ccr-overview-v2` body has no `## Copilot review
+    overview` heading, `**Review effort:**` line or `**Findings:**` line, so
+    `_copilot_is_empty_balanced_closer_look`'s block-scoped checks find
+    nothing in it. It opens with the marker, states its count as
+    `**No open issues**` (or a `<strong>N open issue(s)</strong>` summary),
+    and closes with `<sub>Review effort: Balanced</sub>`:
+
+        <!-- ccr-overview-v2 -->
+
+        ### Needs a closer look
+
+        Human assessment is needed ...
+
+        **No open issues**
+
+        <sub>Review effort: Balanced</sub>
+
+    The same four conditions as the block-scoped shape, read from this
+    shape's own fields, and all must hold:
+
+    - the body's first line is the marker, uncited, and the heading comes
+      after it;
+    - every live effort line, in either spelling, reads `Balanced`, and at
+      least one does;
+    - `_copilot_open_issue_counts` (the same reader `copilot_verdict`'s
+      affirmative path uses for this shape) finds at least one count and
+      every count is zero, and no uncited `**Findings:**` line appears,
+      since this shape never carries one and a mix of formats is not a
+      shape this function can vouch for;
+    - none of the three guard phrases appears anywhere in the body. A real
+      body with a `<strong>N previously missed issues</strong>` section is
+      therefore still not-clean, as it should be.
+    """
+    marker = COPILOT_V2_MARKER_FIRST.match(scan)
+    if marker is None or match_is_cited(cited, marker.start(), marker.end()):
+        return False
+    if match_content_start(closer_look_match) < marker.end():
+        return False
+    comment_spans = _find_html_comment_spans(scan, cited, match_is_cited)
+    comment_span_starts = [s for s, _ in comment_spans]
+    details_spans = _find_details_regions(
+        scan, comment_spans, comment_span_starts, cited, match_is_cited
+    )
+    details_span_starts = [s for s, _ in details_spans]
+    efforts = set()
+    for pattern in (COPILOT_SUB_REVIEW_EFFORT_LINE, COPILOT_REVIEW_EFFORT_LINE):
+        for m in pattern.finditer(scan):
+            pos = match_content_start(m)
+            if match_is_cited(cited, pos, m.end()):
+                continue
+            if _position_in_spans(pos, comment_span_starts, comment_spans):
+                continue
+            if _position_in_spans(pos, details_span_starts, details_spans):
+                continue
+            efforts.add((m.group("rest") or "").strip().lower())
+    if efforts != {"balanced"}:
+        return False
+    for m in COPILOT_FINDINGS_LINE.finditer(scan):
+        if not match_is_cited(cited, match_content_start(m), m.end()):
+            return False
+    counts = _copilot_open_issue_counts(
+        scan, cited, comment_spans, comment_span_starts,
+        details_spans, details_span_starts,
+    )
+    if not counts or any(c != 0 for c in counts):
         return False
     if (
         COPILOT_PREVIOUSLY_MISSED.search(scan)

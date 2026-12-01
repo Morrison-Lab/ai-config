@@ -208,6 +208,12 @@ ai-config#2969 (ai-config#694 pattern) to keep both files well under the
   Fixed in [ai-config#4004](https://github.com/Morrison-Lab/ai-config/issues/4004): the carve-out reads the body as NO VERDICT (`""`), never as `clean` --- it must not count toward a clean-review quorum, and it must not supersede an earlier not-clean Copilot verdict from an earlier round.
   `Changes recommended` stays unconditionally blocking regardless of effort or Findings count.
   Only `Needs a closer look` gets the carve-out.
+  By 2026-12-01 Copilot posts a marker-first body instead: no `## Copilot review overview` heading, `**No open issues**` for the count, and `<sub>Review effort: Balanced</sub>` for the effort ([ai-config#6275](https://github.com/Morrison-Lab/ai-config/issues/6275), seen on every empty round of [ai-config#6266](https://github.com/Morrison-Lab/ai-config/pull/6266) and [ai-config#6277](https://github.com/Morrison-Lab/ai-config/pull/6277)).
+  The checker reads that shape in `_copilot_is_empty_balanced_closer_look_marker_first()`, and the merge hook matches it with a second whole-body template, `COPILOT_EMPTY_BALANCED_MARKER_FIRST_TEMPLATE`.
+  A marker-first round carrying a `previously missed issues` section stays not-clean in both.
+  - **Do:** when Copilot changes its overview format, run the checker over the real bodies on the PR it blocked, and add a carve-out for the new field spellings.
+  - **Don't:** loosen the old template to accept a missing field.
+    Add the new shape beside it.
   A `Lite` review carrying the identical `Findings: None` still blocks: `Needs a closer look` at Lite effort is Copilot declining to do a Balanced pass on a diff it judged too large, and it still needs a Balanced re-request before it says anything about the diff's actual content.
   A live re-check on the same merged PR after the fix landed: with an EARLIER `Needs a closer look` review (2026-09-25T09:44:20Z, same PR) that DOES carry a genuine `Previously missed (1)` item, `check-pr-fully-clean.py` correctly reports THAT round as the latest not-clean Copilot verdict, and the later empty-Balanced round at 10:42:37Z is silently skipped rather than reported at all --- confirming the carve-out discriminates a real finding from an empty flag-for-review even between two rounds of the same reviewer on the same PR.
   Applies to EVERY agent's merge gate, not just `check-pr-fully-clean.py` (AGENTS.md's "Generalize instructions to every AI agent by default").

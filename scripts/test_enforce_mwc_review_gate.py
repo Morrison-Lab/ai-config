@@ -411,6 +411,78 @@ class TestEvaluate(unittest.TestCase):
         )
         self.assertEqual(gate.evaluate(MERGE_CMD, state)["decision"], "allow")
 
+    # ai-config#6275: Copilot's newer marker-first body. Verbatim body of
+    # Morrison-Lab/ai-config#6277's review 6139885637 (COMMENTED, commit
+    # 5730e105), fetched 2026-12-01 with:
+    #   gh api repos/Morrison-Lab/ai-config/pulls/6277/reviews --jq '.[].body'
+    COPILOT_MARKER_FIRST_EMPTY_BALANCED_BODY = (
+        "<!-- ccr-overview-v2 -->\n\n"
+        "### \U0001f535 Needs a closer look\n\n"
+        "Human assessment is needed to judge the significance of the hook "
+        "and test structure diverging from the repository\u2019s "
+        "one-function-per-file rule.\n\n"
+        "**No open issues** \U0001f389\n\n"
+        "<sub>Review effort: Balanced</sub>"
+    )
+
+    def test_copilot_marker_first_empty_balanced_allows(self):
+        """The marker-first empty Balanced shape states no verdict, as the
+        older shape does (ai-config#6275)."""
+        body = self.COPILOT_MARKER_FIRST_EMPTY_BALANCED_BODY
+        self.assertTrue(gate.copilot_is_empty_balanced_closer_look(body))
+        state = pr(
+            reviews=[review(
+                "copilot-pull-request-reviewer",
+                "COMMENTED",
+                body=body,
+                commit=HEAD,
+            )],
+            comments=[CLEAN_VERDICT],
+        )
+        bot_states = gate.latest_bot_review_states(
+            state["reviews"], state["headRefOid"]
+        )
+        self.assertNotIn("copilot-pull-request-reviewer", bot_states)
+        self.assertEqual(gate.evaluate(MERGE_CMD, state)["decision"], "allow")
+
+    def test_copilot_marker_first_variants_still_deny(self):
+        """Every deviation from the marker-first template still blocks: Lite
+        effort, an open-issue count, a previously-missed section, a trailing
+        details block, or a second prose paragraph (ai-config#6275)."""
+        base = self.COPILOT_MARKER_FIRST_EMPTY_BALANCED_BODY
+        variants = {
+            "lite": base.replace("Balanced</sub>", "Lite</sub>"),
+            "one open issue": base.replace(
+                "**No open issues** \U0001f389",
+                "<details open>\n<summary><strong>1 open issue</strong>"
+                "</summary>\n\n- x\n</details>",
+            ),
+            "previously missed": base.replace(
+                "\n\n<sub>",
+                "\n\n<details>\n<summary><strong>1 previously missed issue"
+                "</strong></summary>\n\nx\n</details>\n\n<sub>",
+            ),
+            "trailing details": base + "\n\n<details>\n<summary>x</summary>\ny\n</details>",
+            "second paragraph": base.replace(
+                "\n\n**No open issues**", "\n\nAnother paragraph.\n\n**No open issues**"
+            ),
+            "words after the emoji": base.replace(
+                "\U0001f389", "\U0001f389 but see below"
+            ),
+        }
+        for label, body in variants.items():
+            self.assertFalse(gate.copilot_is_empty_balanced_closer_look(body), label)
+            state = pr(
+                reviews=[review(
+                    "copilot-pull-request-reviewer",
+                    "COMMENTED",
+                    body=body,
+                    commit=HEAD,
+                )],
+                comments=[CLEAN_VERDICT],
+            )
+            self.assertEqual(gate.evaluate(MERGE_CMD, state)["decision"], "deny", label)
+
     def test_copilot_empty_lite_closer_look_still_denies(self):
         """The identical empty review at Lite effort still blocks -- an
         empty Lite review still needs a Balanced re-request before it says

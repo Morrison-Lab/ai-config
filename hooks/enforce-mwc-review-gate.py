@@ -620,6 +620,23 @@ COPILOT_EMPTY_BALANCED_TEMPLATE = re.compile(
     r"\n*",
     re.IGNORECASE,
 )
+# Copilot's newer marker-first overview ([ai-config#6275](https://github.com/Morrison-Lab/ai-config/issues/6275)), seen on every
+# empty-Balanced review of ai-config#6266 and #6277 on 2026-12-01: no
+# `## Copilot review overview` heading, `**No open issues**` (with an emoji
+# after it) in place of `**Findings:** None`, and the effort level as a
+# closing `<sub>Review effort: Balanced</sub>` line. Same line-by-line rules
+# as the template above; the emoji run excludes letters, digits, `<`, `*`
+# and backticks, so nothing but decoration can follow the bold phrase.
+COPILOT_EMPTY_BALANCED_MARKER_FIRST_TEMPLATE = re.compile(
+    r"\n*"
+    r"<!--[ \t]*ccr-overview-v2[ \t]*-->\n+"
+    r"###[ \t]+" + _COPILOT_TEMPLATE_HEADING_PREFIX + r"Needs a closer look\n+"
+    r"(?:" + _COPILOT_TEMPLATE_PROSE_LINE + r"\n)*" + _COPILOT_TEMPLATE_PROSE_LINE + r"\n+"
+    r"\*\*No open issues\*\*(?:[ \t]*[^\w\s<>*`~#]{1,8})?\n+"
+    r"<sub>Review effort:[ \t]*Balanced</sub>"
+    r"\n*",
+    re.IGNORECASE,
+)
 # Two raw-body guards checked ALONGSIDE the fullmatch, not inside it
 # ([ai-config#4004](https://github.com/Morrison-Lab/ai-config/issues/4004) review finding): the fullmatch alone only rejects a STRUCTURAL
 # deviation from the template's own line shapes, so plain prose that
@@ -696,6 +713,13 @@ def copilot_is_empty_balanced_closer_look(raw_body):
       line permitted) followed by the exact line `**Findings:** None`;
     - optional trailing blank lines, and NOTHING else.
 
+    Copilot's newer marker-first body is a second template,
+    `COPILOT_EMPTY_BALANCED_MARKER_FIRST_TEMPLATE`
+    ([ai-config#6275](https://github.com/Morrison-Lab/ai-config/issues/6275)): the marker, the heading line, the one prose
+    paragraph, a `**No open issues**` line (an emoji may follow), and the
+    exact line `<sub>Review effort: Balanced</sub>`, with only blank lines
+    between them and nothing else. Either template matching is enough.
+
     Any structural deviation returns False: a details block anywhere
     (INCLUDING a harmless "Resolved since last review" list with no live
     finding in it), a code fence or inline code span anywhere, a second
@@ -731,7 +755,13 @@ def copilot_is_empty_balanced_closer_look(raw_body):
         line.rstrip()
         for line in raw_body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     )
-    return COPILOT_EMPTY_BALANCED_TEMPLATE.fullmatch(normalized) is not None
+    return any(
+        template.fullmatch(normalized) is not None
+        for template in (
+            COPILOT_EMPTY_BALANCED_TEMPLATE,
+            COPILOT_EMPTY_BALANCED_MARKER_FIRST_TEMPLATE,
+        )
+    )
 
 
 def _normalize_bot_login_for_inline(login):

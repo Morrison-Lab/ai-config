@@ -474,6 +474,10 @@ class TestEvaluate(unittest.TestCase):
                 "Human assessment is needed",
                 "Suppressed comments: one finding remains. Human assessment is needed",
             ),
+            "comments generated count in the prose": base.replace(
+                "Human assessment is needed",
+                "Comments generated: 2\nHuman assessment is needed",
+            ),
         }
         for label, body in variants.items():
             self.assertFalse(gate.copilot_is_empty_balanced_closer_look(body), label)

@@ -222,6 +222,12 @@ COPILOT_SUPPRESSED_BLOCK = re.compile(
     r"\b(?:Suppressed\s+comments|Comments\s+suppressed\s+due\s+to\s+low\s+confidence)\b",
     re.IGNORECASE,
 )
+# A legacy `Comments generated: N` label states a finding count of its own, so
+# the empty-Balanced templates' prose paragraph must not carry one, whatever
+# the number (ai-config#6282 Copilot review of d4560b60).
+COPILOT_COMMENTS_GENERATED_LABEL = re.compile(
+    r"\bComments\s+generated\s*:", re.IGNORECASE
+)
 REVIEWER_UNAVAILABLE_MARKERS = (
     "unable to review this pull request because the user who requested the "
     "review has reached their quota limit",
@@ -749,13 +755,14 @@ def copilot_is_empty_balanced_closer_look(raw_body):
     `<strong>`-wrapped markup the `<`-exclusion above already rejects on
     its own.
     """
-    # A suppressed-comments mention is a finding however it is worded, and the
-    # template's prose paragraph could otherwise carry one (ai-config#6282
-    # Copilot review).
+    # A suppressed-comments mention or a legacy `Comments generated:` count is
+    # a finding signal however it is worded, and the template's prose
+    # paragraph could otherwise carry one (ai-config#6282 Copilot reviews).
     if (
         COPILOT_PREVIOUSLY_MISSED.search(raw_body)
         or COPILOT_OPEN_COUNT.search(raw_body)
         or COPILOT_SUPPRESSED_BLOCK.search(raw_body)
+        or COPILOT_COMMENTS_GENERATED_LABEL.search(raw_body)
     ):
         return False
     normalized = "\n".join(

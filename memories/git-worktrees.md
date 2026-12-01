@@ -37,6 +37,16 @@ there.
   Measured 2026-11-25 on a clean, merged lds worktree.
   - **Do:** leave the worktree in place in an ephemeral container, and say so.
   - **Don't:** retry the blocked forms, or route around the guard.
+- Plain `git worktree remove <path>` (no `--force`) passes Safety Net on a clean worktree.
+  When that worktree is the session's primary working directory, every later Bash call fails closed
+  with rule `cwd.session-unusable` until the session restarts from an existing directory.
+  Safety Net also denies `git branch -D` (`git.branch-force-delete`),
+  `find ... -exec rm -rf` (`find.exec-rm-recursive-force`),
+  and `xargs rm -rf` over a list file (`xargs.rm-recursive-force-dynamic`).
+  Measured 2026-11-30 on a Linux desktop whose home is on NFS.
+  - **Do:** leave the session's own worktree in place, or remove it as the last Bash call of the session.
+  - **Do:** for a bulk delete outside the working tree, give the user the one-line command to run.
+  - **Don't:** remove the worktree the session started in while more shell work is due.
 - The branch can't be deleted while the worktree still references it
   (`error: cannot delete branch '…' used by worktree at '…'`), so remove the
   worktree **first**, then `git branch -D <branch>`.

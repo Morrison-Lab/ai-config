@@ -68,8 +68,14 @@ The key is the start of the command's sha256, so it covers that exact command an
 The approval is not used up: the same command may be retried within the window, and once it has run its leases name branches that are gone, so GitHub refuses it.
 
 - **Do:** compose the one-line, lease-pinned push from tips read in a complete clone, quote it to Ezra with the key the deny names, and run the identical command again once he has typed the approval.
+- **Do:** run the push from inside a clone of the repository, even though it names the remote by URL.
+  Run from a folder that is not a clone, it passed Safety Net and then failed with `fatal: not a git repository`, spending one run of the 30-minute window (lds, 2026-12-01).
+- **Do:** start a fresh session after `claude plugin update` before running the push, since a running session keeps the hooks it started with ([`keep-checkouts-fresh`](keep-checkouts-fresh.md)).
+  For a Remote Control session, stop it and start it again.
 - **Don't:** type the approval yourself, put it on a decision card, relay it through another session, or change a byte of the command after he approves it.
   A card tap, a relayed note and your own words never count, and a changed command needs a new key.
+  When Ezra asks, you may quote his own earlier approval message back to him so he can resend it (Ezra, 2026-12-01: "you can quote me").
+  Only the message he sends counts.
 
 [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#a-lifted-safety-net-deny) checks for these.
 

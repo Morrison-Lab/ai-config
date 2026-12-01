@@ -4176,6 +4176,10 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
             continue
         if re.search(r"\[\s*\]\(", s) or re.search(r"`\{?(?:r|python|julia|ojs)[\s}]", s):
             return False
+        # Math in any delimiter but a single `$`, which is compared below, and
+        # an attribute with a value, which can show words the caps never count.
+        if re.search(r"\$\$|\\[(\[]|\\begin\{", s) or re.search(r"\{[^{}]*=[^{}]*\}", s):
+            return False
     blocked = {}
     for t, path, no, _root, _via in sides["A"]:
         v = visible_text(t).strip()

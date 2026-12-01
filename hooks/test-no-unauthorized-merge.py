@@ -1844,6 +1844,10 @@ _rsplit_case("an include split whose new page adds a link with no text is not in
              new_page=_RS_NEW_PAGE + ["", "[](answers.pdf)"])
 _rsplit_case("an include split whose new page adds inline R code is not infra", "BLOCK",
              new_page=_RS_NEW_PAGE + ["", "The theorem `r f(b)` holds."])
+_rsplit_case("an include split whose new page adds math in other delimiters is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE + ["", "The theorem \\(F(a) - F(b)\\)."])
+_rsplit_case("an include split whose new page hides words in an attribute is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE + ["", '[The theorem]{.x title="no continuous function has one"}'])
 # The macros line stands in the old page's base, so it would pass as
 # boilerplate; written through the `mds` link, it could load either copy.
 _rsplit_case("an include split whose include could load either of two files is not infra", "BLOCK",

@@ -109,6 +109,14 @@ Recorded from the Machine Learning course project (2026-10-12 to 2026-10-16, wit
   It sat on a home network with no VPN and resolved no internal WWU CS name,
   so a rebuild of `lds-ci.sif` (Morrison-Lab/gha#1645) could not run from it.
   If no device on the WWU network is serving, say so and offer the routes, rather than brief a device that cannot reach the host.
+  The auto-mode check treats a relayed approval the same way for other writes.
+  On 2026-11-30 it refused `git push`, `condor_rm` and a bulk `rm` after the coordinator relayed Ezra's "do it now" from the project chat.
+  Ask for the typed reply in the thread, or give the user the one-line command, rather than retrying.
+- **Check other threads and open PRs before writing a fix.**
+  Before implementing in a thread, run `list_threads` and list the target repository's open PRs touching the same files.
+  On 2026-11-30 a thread committed a `condor-batch` cleanup fix locally while another thread's PR with the same fix
+  (Morrison-Lab/gha#2246) was open, and it merged before the first thread could push.
+  This is a case of [`dont-reinvent-wheel`](../shared/principles/dont-reinvent-wheel.md): our own in-flight work counts as an existing solution.
 - **Transfer GitHub issues from a device session.**
   GitHub has no REST endpoint for an issue transfer: it needs the GraphQL `transferIssue` mutation,
   and cloud sessions are refused GraphQL.

@@ -3,8 +3,10 @@
 
 No network and no real `claude`: a fake `claude` on PATH keeps the user-scope
 `mcpServers` map in $CLAUDE_CONFIG_DIR/.claude.json, the file the installer
-reads, and a fake `github-mcp-server` on PATH lets the wrapper's `--fetch`
-succeed without a download. Environment knobs make the fake fail an `add`,
+reads. It stores a simplified entry and accepts only the exact command forms
+the installer uses, so it tests the installer's control flow, not the real
+CLI's entry schema. A fake `github-mcp-server` on PATH lets the wrapper's
+`--fetch` succeed without a download. Environment knobs make the fake fail an `add`,
 leave a partial entry behind, or fail the restore, so each rollback branch runs.
 
 Run: python3 scripts/test_install_github_mcp.py
@@ -34,6 +36,16 @@ def save():
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(data, fh)
 args = sys.argv[1:]
+# Accept only the exact forms install-github-mcp.sh uses, so a change to how it
+# calls claude fails these tests instead of being misread by this fake.
+expected = (
+    ["mcp", "remove", "github", "--scope", "user"],
+    ["mcp", "get", "github"],
+)
+if not (args in expected
+        or args[:3] == ["mcp", "add", "github"] and args[3:6] == ["--scope", "user", "--"] and len(args) == 7
+        or args[:3] == ["mcp", "add-json", "github"] and args[4:] == ["--scope", "user"]):
+    sys.exit(2)
 if args[:2] == ["mcp", "remove"]:
     if os.environ.get("FAKE_REMOVE_FAIL") or args[2] not in servers:
         sys.exit(1)
@@ -150,6 +162,7 @@ def main():
         check("stuck exit", r.returncode != 0, r.stdout)
         check("stuck message", "could not be removed" in r.stderr, r.stderr)
         check("stuck no restore", "add-json" not in calls, calls)
+        check("stuck entry left", entry == {"partial": True}, str(entry))
 
     if failures:
         print("FAIL")

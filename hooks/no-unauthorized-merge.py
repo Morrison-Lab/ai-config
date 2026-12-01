@@ -4201,6 +4201,9 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
                 lines = head_lines(target) if side == "A" else base_lines(target)
                 if lines is None or len(read) > SPLIT_EXPAND_MAX_FILES:
                     return False
+                # An included file's line could pose as a moved-file marker too.
+                if any("\x00" in x for x in lines):
+                    return False
                 enclosed[(side, via + (target,))] = inside
                 out += [(x, target, k + 1, root, via + (target,))
                         for k, x in enumerate(lines)]
@@ -4245,6 +4248,10 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
     d_set = {v for v, _ in d_keys}
     new_lines = {v for v, _ in a_keys - d_keys}
     gone = {v for v, _ in d_keys - a_keys}
+    # A line whose text the base shows only on the other side of a fence
+    # changed how it renders (code turned into prose, or prose into code).
+    if any(v in d_set for v in new_lines):
+        return False
     # What the base side shows: the lines that left or stayed, and the files
     # that moved whole.
     d_text = "\n".join(sorted(d_set) + moved_text)

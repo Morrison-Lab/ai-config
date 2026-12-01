@@ -1896,6 +1896,12 @@ _rsplit_case("an include split whose unreadable boilerplate include goes through
 _rsplit_case("an include split that wraps moved prose in moved fence lines is not infra", "BLOCK",
              wrapper=_RS_WRAPPER + ["", "```", "x <- 1", "```"],
              new_page=_RS_NEW_PAGE[:10] + ["```", "x <- 1", "{{< include mds/_subfiles/_ftc.qmd >}}", "```"])
+_rsplit_case("an include split that moves a line of code out of moved fence lines into prose is not infra", "BLOCK",
+             wrapper=_RS_WRAPPER + ["", "```", "x <- 1", "Both rules hold.", "```"],
+             new_page=_RS_NEW_PAGE + ["", "Both rules hold.", "", "```", "x <- 1", "```"])
+_rsplit_case("an include split whose included file holds a line posing as a moved-file marker is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE + ["", "{{< include mds/_subfiles/_extra.qmd >}}"],
+             extra_heads={"_subfiles/_extra.qmd": ["\x00moved:The answer to HW3 is C = 10."]})
 _rsplit_case("an include split that moves a line of prose into moved fence lines is not infra", "BLOCK",
              wrapper=_RS_WRAPPER + ["", "Both rules hold.", "", "```", "x <- 1", "```"],
              new_page=_RS_NEW_PAGE + ["", "```", "x <- 1", "Both rules hold.", "```"])

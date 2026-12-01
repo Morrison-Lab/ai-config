@@ -165,6 +165,15 @@ try:
         except ProcessLookupError:
             child_alive = False
             break
+        # A container whose PID 1 never reaps leaves the killed child a zombie, which
+        # os.kill still finds; a zombie has stopped running, so it counts as stopped.
+        try:
+            stat = Path(f"/proc/{child_pid}/stat").read_text(encoding="utf-8")
+            if stat.rsplit(")", 1)[1].split()[0] == "Z":
+                child_alive = False
+                break
+        except (OSError, IndexError):
+            pass
         time.sleep(0.1)
 except (OSError, ValueError) as err:
     check("11 installer times out: child pid recorded", False, str(err))

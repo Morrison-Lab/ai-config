@@ -14,7 +14,7 @@ PRs targeting a repo in STANDING_MERGE_GRANT_REPOS, and a STANDING infra-PR
 grant for PRs in an INFRA_GRANT_OWNERS repo whose every changed path matches
 INFRA_PATH_PATTERNS, or whose every other changed line is a pure move, within
 the PR or pooled with a cross-repo companion PR (pure_move_applies,
-ai-config#6189).
+ai-config#6189), or that is a page split (reworded_split_applies).
 """
 from __future__ import annotations
 
@@ -3234,7 +3234,9 @@ _FM_ALLOWED = tuple(re.compile(p) for p in (
     r"\s+shift-heading-level-by: -?\d",
     r"engine: (?:knitr|jupyter)",
     r"resources:",
-    r"\s+- [\w./-]+",
+    # A listed file stays inside the repo: no `..` segment, so a page cannot
+    # publish a private file from above its own directory.
+    r"\s+- (?!.*\.\.)[\w./-]+",
 ))
 TITLE_MAX_WORDS = 8
 _TITLE = re.compile(r"title: (?:\"([^\"|>{}\[\]]+)\"|'([^'|>{}\[\]]+)'|([^\"'|>{}\[\]#][^|>{}\[\]#]*))")
@@ -3823,6 +3825,498 @@ def drop_split_scaffolding(text: str, files: dict, head_text, self_link=None,
     return {p: v for p, v in out.items() if v[0] or v[1]}
 
 
+# --- A page split that moves include lines and renames what it splits ------
+#
+# Ezra, 2026-12-01 01:12 PST, after merging the mds page splits mds#933,
+# mds#934 and mds#936 by hand: "cai: page splits should count as infra". The
+# check above passes a split whose moved lines arrive verbatim. Those three did
+# not: mds pages are include lines, so a split moves `{{< include >}}` lines
+# between pages and wrapper subfiles, loads a subfile straight from the new
+# page that an unchanged wrapper used to load, and names the new pages in new
+# headings, a new title for the old page, a rewrapped and reworded overview
+# line on the index page, and `page-xrefs` entries in `_quarto.yml`.
+#
+# This check compares what the pages show rather than the lines the diff
+# moves. Every include line on either side of the diff is replaced by the text
+# of the file it loads, recursively: at head for an added line, and for a
+# deleted line at the PR's base, rebuilt from the head text and the diff. A
+# file loaded on both sides moved whole and is read only for its words. Then:
+#   - a line that reads the same on both sides moved, and passes;
+#   - a line only the head side shows (new) must sit outside fenced code and
+#     `$$` math, hold no shortcode, raw HTML, image or div opener, repeat
+#     every `$` math span it holds verbatim from the base side, and use words
+#     that the base side shows (the moved content, so a heading or a summary
+#     can name what moved, in its own words) or _POINTER_VOCAB, with at most
+#     SPLIT_UNKNOWN_WORDS_PER_PAGE others per new page and no number;
+#   - the words new lines add beyond the words that left are at most
+#     SPLIT_NEW_WORDS_PER_PAGE per new page, and the words that left beyond
+#     the words new lines add are at most SPLIT_DROPPED_WORDS;
+#   - a non-heading line of a file the PR leaves unchanged that only one side
+#     shows denies, so a split cannot stop loading a definition, or load an
+#     old subfile on a new page, however short it is;
+#   - each new page must show a moved line or load a moved file;
+#   - in `_quarto*.yml`, an added line is a comment, a `pages:` key, a
+#     `- index: <page>.qmd` entry, an entry naming a new page or a `text:`
+#     equal to its title, and a deleted line is a comment;
+#   - a new page's front matter holds only _FM_ALLOWED lines and a title,
+#     and an old page's front matter changes only its title; each title is
+#     checked as a new line;
+#   - only `.qmd` and `_quarto*.yml` files change (a redirect stub or a
+#     setup chunk passes only through drop_split_scaffolding).
+# A word count is the deny-capable form here: whether reworded words say the
+# same thing is not decidable, and the fully-clean review gate still binds.
+# The caps came from mds#933, mds#934 and mds#936: 42, 40 and 18 new words
+# beyond those that left, at most 9 words that left, and 4 other words.
+# Everything fails closed, including an include the guard cannot resolve (but
+# for one that already stands in an old file, such as the macros include) and
+# more than SPLIT_EXPAND_MAX_FILES files to read.
+SPLIT_NEW_WORDS_PER_PAGE = 60
+SPLIT_UNKNOWN_WORDS_PER_PAGE = 5
+SPLIT_DROPPED_WORDS = 40
+SPLIT_EXPAND_MAX_FILES = 60
+SPLIT_EXPAND_ROUNDS = 12
+# Marks an include of a file loaded on both sides, which moved whole.
+_MOVED_MARK = "\x00moved:"
+_ATTR_BLOCK = re.compile(r"\{[#.][^{}]*\}")
+
+
+def _split_words(line: str) -> list:
+    """The words a reader sees on `line`: its visible text without heading
+    and span attribute blocks such as `{#sec-x}`."""
+    return _tokens(_ATTR_BLOCK.sub(" ", visible_text(line)))
+_YAML_SKIP = re.compile(r"\s*(?:#.*)?")
+_XREF_INDEX = re.compile(r"\s*-\s+index:\s+[\w./-]+\.qmd\s*")
+_PAGES_KEY = re.compile(r"\s*pages:\s*")
+_FM_TITLE = re.compile(r"title:\s*(.*)")
+_MATH_SPAN = re.compile(r"(?<!\\)\$[^$\n]+?(?<!\\)\$")
+
+
+def _include_candidates(frm: str, ref: str, self_link: str | None) -> set:
+    """The repo paths an include of `ref` in `frm` may load. Quarto resolves
+    from the rendered page, which the guard cannot know, so the repo root and
+    `frm`'s directory are both tried, with `self_link` read as the root."""
+    refs = [ref]
+    if self_link and ref.startswith(self_link + "/"):
+        refs.append(ref[len(self_link) + 1:])
+    return {c for r in refs for c in (_repo_join("x", r), _repo_join(frm, r)) if c}
+
+
+def _include_target(frm: str, ref: str, self_link: str | None, exists) -> str | None:
+    """The one existing path an include of `ref` in `frm` loads, or None when
+    none exists or two do."""
+    hits = {c for c in _include_candidates(frm, ref, self_link) if exists(c)}
+    return hits.pop() if len(hits) == 1 else None
+
+
+def _base_front_matter_deletions(text: str, path: str, head: list) -> list | None:
+    """The lines of `path`'s base front matter that the diff deletes, or None
+    when the diff cannot be read."""
+    rebuilt = _base_ordered(text, path, head)
+    if rebuilt is None:
+        return None
+    base, deleted = rebuilt
+    fm = front_matter_len(base)
+    return [base[i] for i in deleted if i < fm]
+
+
+def _inline_link_title(s: str) -> bool:
+    """True when an inline link in `s` may carry a title, as in
+    `[text](page.qmd "title")`. The link's parentheses are read to their
+    matching close, with nested pairs counted, and any whitespace left inside
+    once the ends are trimmed counts as a title: a destination can hold a
+    space only in angle brackets (`<my page.qmd>`), which a page split has no
+    need for, so the check fails closed on it. A scan rather than a regex,
+    since a repeated group would risk catastrophic backtracking."""
+    start = s.find("](")
+    while start != -1:
+        i, depth = start + 2, 1
+        while i < len(s) and depth:
+            depth += {"(": 1, ")": -1}.get(s[i], 0)
+            i += 1
+        inner = s[start + 2:i - 1 if not depth else i].strip()
+        if any(c.isspace() for c in inner):
+            return True
+        start = s.find("](", start + 2)
+    return False
+
+
+def _base_ordered(text: str, path: str, head: list) -> tuple | None:
+    """`path`'s base lines in order, rebuilt from its head lines and its
+    hunks, and the 0-based indices of the lines the diff deletes; or None
+    when the diff cannot be read."""
+    base, deleted, at, cur, in_hunk = [], set(), 0, None, False
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            m = _DIFF_HEADER.fullmatch(line)
+            cur, in_hunk = (m.group(2) if m else None), False
+            continue
+        if cur != path:
+            continue
+        if line.startswith("@@"):
+            h = _HUNK_HEADER.match(line)
+            if not h:
+                return None
+            start = max(int(h.group(1)) - 1, 0)
+            # A hunk that goes backwards, or starts past the head file's
+            # end, does not describe this head: deny rather than guess.
+            if start < at or start > len(head):
+                return None
+            base += head[at:start]
+            at, in_hunk = start, True
+        elif not in_hunk:
+            continue
+        elif line.startswith("-"):
+            deleted.add(len(base))
+            base.append(line[1:])
+        elif line.startswith("+"):
+            at += 1
+        elif line.startswith(" ") or line == "":
+            base.append(line[1:])
+            at += 1
+    if at > len(head):
+        return None
+    base += head[at:]
+    return base, sorted(deleted)
+
+
+def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
+        read_many=None) -> bool:
+    """True when the PR is a page split whose new words only name what moved
+    (Ezra, 2026-12-01); see the comment above SPLIT_NEW_WORDS_PER_PAGE.
+    `files` is diff_lines output, `head_text(path)` a file's head text or
+    None, and `read_many(paths)` reads several head files at once."""
+    status = {p: s for p, (s, _h) in _file_hunks(text).items()}
+    pages = sorted(p for p, s in status.items() if s == "new" and p.endswith(".qmd")
+                   and not os.path.basename(p).startswith("_"))
+    if not pages:
+        return False
+    runs = change_runs(text)
+    configs = [p for p in files if _QUARTO_CONFIG.fullmatch(p)]
+    if any(not (p.endswith(".qmd") or p in configs) for p in files):
+        return False
+    titles = {}
+    for p in pages:
+        head = head_text(p)
+        if head is None:
+            return False
+        titles[p] = front_matter_title(head.split("\n"))
+    named = set()
+    for p in configs:
+        for minus, plus in runs.get(p, []):
+            if any(not _YAML_SKIP.fullmatch(t) for t in minus):
+                return False
+            for _, t in plus:
+                m = _NAV_ENTRY.fullmatch(t.strip())
+                if _YAML_SKIP.fullmatch(t) or _PAGES_KEY.fullmatch(t) or _XREF_INDEX.fullmatch(t):
+                    continue
+                if m and m.group(1) == "text" and m.group(3) in titles.values():
+                    continue
+                if m and m.group(1) != "text" and m.group(3) in pages:
+                    named.add(m.group(3))
+                    continue
+                return False
+    if named != set(pages):
+        return False
+    # An existing subfile holds content: a split moves its include lines,
+    # adds headings and slide breaks, and repoints its links, but a line of
+    # its prose that reads differently is new content, however few its words.
+    for p in files:
+        if (status[p] == "changed" and p.endswith(".qmd")
+                and os.path.basename(p).startswith("_")):
+            for minus, plus in runs.get(p, []):
+                was = {visible_text(t).strip() for t in minus}
+                for _, t in plus:
+                    v = t.strip()
+                    if (v and _include_ref(t) is None and not v.startswith("#")
+                            and v != "{{< slidebreak >}}" and visible_text(t).strip() not in was):
+                        return False
+    cache = {}
+
+    def exists(path):
+        if path in status:
+            return True
+        return cache.get(path) is not None
+
+    def head_lines(path):
+        if path not in cache:
+            cache[path] = head_text(path)
+        return None if cache[path] is None else cache[path].split("\n")
+
+    rebuilt = {}
+
+    def base_of(path):
+        # (base lines in order, indices the diff deletes) for a file the PR
+        # touches, rebuilt from its head and its hunks; None if unreadable.
+        if path not in rebuilt:
+            head = [] if status[path] == "deleted" else head_lines(path)
+            rebuilt[path] = None if head is None else _base_ordered(text, path, head)
+        return rebuilt[path]
+
+    def base_lines(path):
+        # The base text, in order: a file the PR leaves alone is its head.
+        if path not in status:
+            return head_lines(path)
+        got = base_of(path)
+        return None if got is None else got[0]
+
+    def prefetch(paths):
+        want = sorted(p for p in paths if p not in cache and status.get(p) != "deleted")
+        if not want:
+            return
+        if read_many is not None:
+            cache.update(read_many(want))
+        else:
+            cache.update({p: head_text(p) for p in want})
+
+    # side: [(text, path, 1-based head line or None, page it renders on,
+    # the files whose includes loaded it)], with includes replaced, below,
+    # by the text they load.
+    sides = {"A": [], "D": []}
+    for p in files:
+        if not p.endswith(".qmd"):
+            continue
+        head = head_lines(p) if status[p] != "deleted" else []
+        if head is None:
+            return False
+        fm = front_matter_len(head)
+        for _, plus in runs.get(p, []):
+            for no, t in plus:
+                if no <= fm:
+                    m = _FM_TITLE.fullmatch(t)
+                    if m:
+                        sides["A"].append((m.group(1).strip("\"'"), p, None, p, ()))
+                    elif not (status[p] == "new" and any(r.fullmatch(t.rstrip()) for r in _FM_ALLOWED)):
+                        return False
+                    continue
+                sides["A"].append((t, p, no, p, ()))
+        # An old page's front matter loses only its title, as it gains only one.
+        fm_gone = _base_front_matter_deletions(text, p, head)
+        if fm_gone is None or any(not _FM_TITLE.fullmatch(t) for t in fm_gone
+                                  if t.strip() not in ("---", "...")):
+            return False
+        if base_of(p) is None:
+            return False
+        base, gone_at = base_of(p)
+        for i in gone_at:
+            m = _FM_TITLE.fullmatch(base[i])
+            sides["D"].append((m.group(1).strip("\"'"), p, None, p, ()) if m
+                              else (base[i], p, i + 1, p, ()))
+    # A NUL byte could pass a changed line off as the marker for a moved file,
+    # below, which no check reads; no page needs one. A file read through an
+    # include holds only what its base held or what its own diff, here, adds.
+    if any("\x00" in r[0] for recs in sides.values() for r in recs):
+        return False
+    # A file the guard cannot read, such as the macros in a submodule, passes
+    # as an include line that already stood in the base of an old file the PR
+    # changes, as boilerplate every page carries; a line the PR adds cannot
+    # vouch for itself.
+    boiler = set()
+    for p in files:
+        if status[p] == "changed" and p.endswith(".qmd"):
+            boiler |= {t.strip() for t in base_lines(p) or [] if _include_ref(t)}
+    # The fenced code and `$$` math lines of a file, on one side.
+    fenced = {}
+
+    def in_code(side, path, no):
+        if no is None:
+            return False
+        if (side, path) not in fenced:
+            lines = head_lines(path) if side == "A" else base_lines(path)
+            fenced[(side, path)] = None if lines is None else code_or_math_lines("\n".join(lines))
+        if fenced[(side, path)] is None:
+            raise ValueError(f"cannot read the code and math blocks of {path}")
+        return no - 1 in fenced[(side, path)]
+
+    # Whether an include chain, keyed by side and the files it passed
+    # through, loads its file inside fenced code or `$$` math; and, for each
+    # file loaded, whether each side loads it inside one.
+    enclosed, loaded_in = {}, {}
+    read, moved_files = set(), set()
+    seen = {"A": set(), "D": set()}
+    for _ in range(SPLIT_EXPAND_ROUNDS):
+        todo = {(side, i): (frm, ref) for side, recs in sides.items()
+                for i, (t, frm, _no, _root, _via) in enumerate(recs)
+                for ref in [_include_ref(t)] if ref is not None}
+        if not todo:
+            break
+        prefetch(set().union(*(_include_candidates(frm, ref, self_link)
+                               for frm, ref in todo.values())))
+        targets = {}
+        for (side, i), (frm, ref) in todo.items():
+            # Two files an include could load: the guard cannot tell which.
+            if sum(map(exists, _include_candidates(frm, ref, self_link))) > 1:
+                return False
+            target = _include_target(frm, ref, self_link, exists)
+            if target is None and sides[side][i][0].strip() not in boiler:
+                return False
+            if target is not None and not target.endswith(".qmd"):
+                return False
+            targets[(side, i)] = target
+            if target is not None:
+                seen[side].add(target)
+        # A file loaded on both sides moved, wherever its include went: it
+        # shows the same text, or its own diff carries the change. It is not
+        # expanded, and what an earlier round expanded from it is dropped.
+        moved_files |= seen["A"] & seen["D"]
+        if any(status.get(t) == "deleted" for t in moved_files):
+            return False
+        # Expand as little as can still match: the files the PR changes first,
+        # else every unmatched include on the side with fewer of them, since
+        # the other side may reach the same files deeper down.
+        open_ = {side: {t for (s, _), t in targets.items()
+                        if s == side and t is not None and t not in moved_files}
+                 for side in sides}
+        changed = {side: {t for t in ts if t in status} for side, ts in open_.items()}
+        if changed["A"] or changed["D"]:
+            expand = {(side, t) for side, ts in changed.items() for t in ts}
+        else:
+            # A side with nothing left to open cannot stall the other.
+            side = ("D" if open_["D"] and (len(open_["D"]) <= len(open_["A"]) or not open_["A"])
+                    else "A")
+            expand = {(side, t) for t in open_[side]}
+        for side in sides:
+            out = []
+            for i, rec in enumerate(sides[side]):
+                t, frm, no, root, via = rec
+                if moved_files & set(via):
+                    continue
+                if (side, i) not in targets:
+                    out.append(rec)
+                    continue
+                target = targets[(side, i)]
+                if target is None:
+                    continue
+                try:
+                    inside = enclosed.get((side, via), False) or in_code(side, frm, no)
+                except ValueError:
+                    return False
+                loaded_in.setdefault(target, set()).add((side, inside))
+                if target in moved_files:
+                    out.append((_MOVED_MARK + target, target, None, root, via))
+                    continue
+                if (side, target) not in expand:
+                    out.append(rec)
+                    continue
+                read.add(target)
+                lines = head_lines(target) if side == "A" else base_lines(target)
+                if lines is None or len(read) > SPLIT_EXPAND_MAX_FILES:
+                    return False
+                # An included file's line could pose as a moved-file marker too.
+                if any("\x00" in x for x in lines):
+                    return False
+                enclosed[(side, via + (target,))] = inside
+                out += [(x, target, k + 1, root, via + (target,))
+                        for k, x in enumerate(lines)]
+            sides[side] = out
+    else:
+        return False
+    # A moved file whose include moved into fenced code, or out of it, shows
+    # its text as code on one side and as prose on the other.
+    for f in moved_files:
+        marks = loaded_in.get(f, set())
+        if {inside for s, inside in marks if s == "A"} != {inside for s, inside in marks if s == "D"}:
+            return False
+    # A moved file's base text, not its head: a line the PR adds to it is
+    # checked below like any other, so it cannot vouch for its own words.
+    moved_text = []
+    for f in sorted(moved_files):
+        lines = base_lines(f)
+        if lines is None:
+            return False
+        moved_text += [visible_text(t) for t in lines if _include_ref(t) is None]
+
+    def keep(t):
+        v = visible_text(t).strip()
+        return (bool(v) and not _is_separator(v) and not re.fullmatch(r":{3,}", v)
+                and not t.startswith(_MOVED_MARK))
+
+    def coded(side, rec):
+        # In fenced code or `$$` math where it lands: in its own file, or
+        # through an include line that sits in one.
+        _t, path, no, _root, via = rec
+        return in_code(side, path, no) or enclosed.get((side, via), False)
+
+    # A line that moves into a fence, or out of one, reads differently, so it
+    # counts as new on the side it reaches.
+    try:
+        a_keys = {(visible_text(r[0]).strip(), coded("A", r)) for r in sides["A"] if keep(r[0])}
+        d_keys = {(visible_text(r[0]).strip(), coded("D", r)) for r in sides["D"] if keep(r[0])}
+        a_coded = [coded("A", r) for r in sides["A"]]
+    except ValueError:
+        return False
+    a_set = {v for v, _ in a_keys}
+    d_set = {v for v, _ in d_keys}
+    new_lines = {v for v, _ in a_keys - d_keys}
+    gone = {v for v, _ in d_keys - a_keys}
+    # A line whose text the base shows only on the other side of a fence
+    # changed how it renders (code turned into prose, or prose into code).
+    if any(v in d_set for v in new_lines):
+        return False
+    # What the base side shows: the lines that left or stayed, and the files
+    # that moved whole.
+    d_text = "\n".join(sorted(d_set) + moved_text)
+    d_math = {span for line in d_text.split("\n") for span in _MATH_SPAN.findall(line)}
+    # A raw line the base side does not hold, even one that renders as no
+    # words: an empty-text link still points somewhere, and inline code runs.
+    raw_d = {t.strip() for t, _, _, _, _ in sides["D"]}
+    for t, _path, _no, _root, _via in sides["A"]:
+        s = t.strip()
+        if s in raw_d or t.startswith(_MOVED_MARK):
+            continue
+        if re.search(r"\[\s*\]\(", s) or re.search(r"`\{?(?:r|python|julia|ojs)[\s}]", s):
+            return False
+        # Math in any delimiter but a single `$`, which is compared below, and
+        # an attribute with a value, which can show words the caps never count.
+        if re.search(r"\$\$|\\[(\[]|\\begin\{", s) or re.search(r"\{[^{}]*=[^{}]*\}", s):
+            return False
+        # A link title, inline or on a link definition, which shows its words
+        # on hover while the link text reads the same.
+        if _inline_link_title(s):
+            return False
+        # A link definition whose destination is followed by anything, or
+        # holds a space (`<my page.qmd>`), fails closed the same way.
+        ref = re.match(r"\s*\[[^\]]+\]:", s)
+        if ref and any(c.isspace() for c in s[ref.end():].strip()):
+            return False
+    for i, (t, _path, _no, _root, _via) in enumerate(sides["A"]):
+        v = visible_text(t).strip()
+        if v not in new_lines:
+            continue
+        if ("{{" in v or "![" in v or re.search(r"<[A-Za-z/!?]", v)
+                or re.match(r":{3,}", v)):
+            return False
+        if any(span not in d_math for span in _MATH_SPAN.findall(v)):
+            return False
+        if a_coded[i]:
+            return False
+    # A line of a file the PR leaves alone, read through an include, that only
+    # one side shows is that file's content gained or lost by a page, not a
+    # renamed heading or a reworded overview: it denies however few its words.
+    for side, diff_set in (("A", new_lines), ("D", gone)):
+        for t, path, _no, _root, via in sides[side]:
+            v = visible_text(t).strip()
+            if via and path not in status and v in diff_set and not v.startswith("#"):
+                return False
+    vocab = set(_split_words(d_text)) | _POINTER_VOCAB
+    tok_new = Counter(w for v in new_lines for w in _split_words(v))
+    tok_gone = Counter(w for v in gone for w in _split_words(v))
+    unknown = [w for w in tok_new if not _known(w, vocab)]
+    if (any(re.search(r"\d", w) for w in unknown)
+            or sum(tok_new[w] for w in unknown) > SPLIT_UNKNOWN_WORDS_PER_PAGE * len(pages)):
+        return False
+    if (sum((tok_new - tok_gone).values()) > SPLIT_NEW_WORDS_PER_PAGE * len(pages)
+            or sum((tok_gone - tok_new).values()) > SPLIT_DROPPED_WORDS):
+        return False
+    # Each new page shows a moved line or loads a moved file.
+    moved = a_set & d_set
+    for p in pages:
+        shown = [t for t, _, _, root, _ in sides["A"] if root == p]
+        if not any(t.startswith(_MOVED_MARK) or (len(v) >= 8 and re.search(r"\w", v) and v in moved)
+                   for t in shown for v in [visible_text(t).strip()]):
+            return False
+    return True
+
+
 def _load_move_detector():
     """The PR-size cap hook, loaded as a module for its move detector."""
     import importlib.util
@@ -4248,7 +4742,9 @@ def _outline(lines: list) -> tuple | None:
     start = front_matter_len(lines)
 
     def hidden(i):
-        return i in blocked or bool(mask[i])
+        # Past the last line nothing is hidden: a file with no final newline
+        # asked for the line after its last one and crashed the check.
+        return i in blocked or (i < len(mask) and bool(mask[i]))
 
     may_start, sure_lines = {}, set()
 
@@ -4511,6 +5007,18 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
 
     split = drop_split_scaffolding(own_text, own, own_head, self_link, find_includers)
     if split is not None and all_moved(split):
+        return True
+
+    def read_many(paths):
+        late = deadline + SPLIT_INCLUDER_EXTRA_S
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=min(PREFETCH_WORKERS, len(paths))) as pool:
+            texts = list(pool.map(lambda p: fetch_file_text(target, p, head_sha, late), paths))
+        return dict(zip(paths, texts))
+
+    # A page split that moves include lines and names what it moved in its
+    # own words (Ezra, 2026-12-01: "page splits should count as infra").
+    if reworded_split_applies(own_text, own, own_head, self_link, read_many):
         return True
     body = fetch_pr_text(target, number, "body", deadline)
     refs = companions(body or "", target, number)

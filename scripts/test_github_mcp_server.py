@@ -97,12 +97,47 @@ def main():
         check("unpinned version", r.returncode != 0 and "no pinned checksum" in r.stderr,
               r.stderr)
 
+        # 7. A valid archive downloads, installs into the cache, and launches with
+        # the token and `stdio`; a second launch reuses the cache without curl.
+        import hashlib
+        import tarfile
+        stage = os.path.join(tmp, "stage")
+        os.makedirs(stage)
+        write_exe(os.path.join(stage, "github-mcp-server"), "#!/bin/sh\n"
+                  'echo "args=$*"\n'
+                  'echo "token=$GITHUB_PERSONAL_ACCESS_TOKEN"\n')
+        archive = os.path.join(tmp, "good.tar.gz")
+        with tarfile.open(archive, "w:gz") as tf:
+            tf.add(os.path.join(stage, "github-mcp-server"), arcname="github-mcp-server")
+        with open(archive, "rb") as fh:
+            good_sha = hashlib.sha256(fh.read()).hexdigest()
+        goodbin = os.path.join(tmp, "goodbin")
+        os.makedirs(goodbin)
+        write_exe(os.path.join(goodbin, "curl"), "#!/bin/sh\n"
+                  'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then cp "' + archive + '" "$2"; fi; shift; done\n')
+        good_env = {"GITHUB_MCP_SERVER_VERSION": "0.0.0-test",
+                    "GITHUB_MCP_SERVER_SHA256": good_sha, "GH_TOKEN": "tok7"}
+        r = run([], {"HOME": home, **good_env}, path_dirs=[goodbin])
+        check("success exit", r.returncode == 0, r.stderr)
+        check("success stdio", "args=stdio" in r.stdout, r.stdout)
+        check("success token", "token=tok7" in r.stdout, r.stdout)
+        good_cached = os.path.join(home, ".cache", "ai-config", "github-mcp-server",
+                                   "0.0.0-test", "github-mcp-server")
+        check("success cached", os.access(good_cached, os.X_OK), good_cached)
+        failbin = os.path.join(tmp, "failbin")
+        os.makedirs(failbin)
+        write_exe(os.path.join(failbin, "curl"), "#!/bin/sh\necho curl-called >&2\nexit 7\n")
+        r = run([], {"HOME": home, **good_env}, path_dirs=[failbin])
+        check("cache reuse exit", r.returncode == 0, r.stderr)
+        check("cache reuse no curl", "curl-called" not in r.stderr, r.stderr)
+        check("cache reuse launch", "args=stdio" in r.stdout, r.stdout)
+
     if failures:
         print("FAIL")
         for f in failures:
             print("  " + f)
         return 1
-    print("ok: 6 cases")
+    print("ok: 7 cases")
     return 0
 
 

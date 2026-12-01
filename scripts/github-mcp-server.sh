@@ -7,7 +7,9 @@
 #
 # The binary: $GITHUB_MCP_SERVER_BIN, else `github-mcp-server` on PATH, else
 # the pinned release below, downloaded once into the cache and checked against
-# its sha256 before it is ever run.
+# its sha256 before it is ever run. To use another release, set
+# GITHUB_MCP_SERVER_VERSION and GITHUB_MCP_SERVER_SHA256 (that release's
+# archive checksum for this platform, from its checksums file).
 #
 # The token is read at launch, never stored: $GITHUB_PERSONAL_ACCESS_TOKEN,
 # else $GH_TOKEN, else $GITHUB_TOKEN, else `gh auth token`. In a Claude Code
@@ -61,13 +63,17 @@ sha256_of() {
 # directory on every exit path, a failed tar or install included.
 download() (
   local plat want tmp url
-  if [ "$VERSION" != "2.3.0" ]; then
-    die "GITHUB_MCP_SERVER_VERSION=$VERSION has no pinned checksum here; set GITHUB_MCP_SERVER_BIN to a binary you installed"
-  fi
   plat="$(platform)"
-  want="$(pinned_sha256 "$plat")"
-  if [ -z "$want" ]; then
-    die "no pinned checksum for platform '$plat'; install github-mcp-server and put it on PATH, or set GITHUB_MCP_SERVER_BIN"
+  if [ -n "${GITHUB_MCP_SERVER_SHA256:-}" ]; then
+    # Another version, with the checksum the caller read from its release.
+    want="$GITHUB_MCP_SERVER_SHA256"
+  elif [ "$VERSION" = "2.3.0" ]; then
+    want="$(pinned_sha256 "$plat")"
+    if [ -z "$want" ]; then
+      die "no pinned checksum for platform '$plat'; install github-mcp-server and put it on PATH, or set GITHUB_MCP_SERVER_BIN"
+    fi
+  else
+    die "GITHUB_MCP_SERVER_VERSION=$VERSION has no pinned checksum here; set GITHUB_MCP_SERVER_SHA256 to its archive's sha256, or GITHUB_MCP_SERVER_BIN to a binary you installed"
   fi
   url="https://github.com/github/github-mcp-server/releases/download/v${VERSION}/github-mcp-server_${plat}.tar.gz"
   tmp="$(mktemp -d)"

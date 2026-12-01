@@ -1837,6 +1837,10 @@ _rsplit_case("an include split that repoints a link in an existing subfile is in
 _rsplit_case("an include split whose new page lists a file above the repo under resources is not infra",
              "BLOCK", new_page=_RS_NEW_PAGE[:4] + ["resources:", "  - ../.claude/project-memory.md"]
              + _RS_NEW_PAGE[4:])
+_rsplit_case("an include split whose new page adds a link with no text is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE + ["", "[](answers.pdf)"])
+_rsplit_case("an include split whose new page adds inline R code is not infra", "BLOCK",
+             new_page=_RS_NEW_PAGE + ["", "The theorem `r f(b)` holds."])
 _rsplit_case("an include split whose include could load either of two files is not infra", "BLOCK",
              extra_heads={"mds/_subfiles/_sec_calc.qmd": ["Answer to HW3 Q2: $C = 10$."]})
 # A subfile split (ai-config#6202), shaped on mds#895: a multi-div subfile

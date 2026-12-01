@@ -4167,6 +4167,15 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
     # that moved whole.
     d_text = "\n".join(sorted(d_set) + moved_text)
     d_math = {span for line in d_text.split("\n") for span in _MATH_SPAN.findall(line)}
+    # A raw line the base side does not hold, even one that renders as no
+    # words: an empty-text link still points somewhere, and inline code runs.
+    raw_d = {t.strip() for t, _, _, _, _ in sides["D"]}
+    for t, _path, _no, _root, _via in sides["A"]:
+        s = t.strip()
+        if s in raw_d or t.startswith(_MOVED_MARK):
+            continue
+        if re.search(r"\[\s*\]\(", s) or re.search(r"`\{?(?:r|python|julia|ojs)[\s}]", s):
+            return False
     blocked = {}
     for t, path, no, _root, _via in sides["A"]:
         v = visible_text(t).strip()

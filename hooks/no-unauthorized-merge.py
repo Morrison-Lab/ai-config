@@ -3936,7 +3936,9 @@ def _base_ordered(text: str, path: str, head: list) -> tuple | None:
             if not h:
                 return None
             start = max(int(h.group(1)) - 1, 0)
-            if start < at:
+            # A hunk that goes backwards, or starts past the head file's
+            # end, does not describe this head: deny rather than guess.
+            if start < at or start > len(head):
                 return None
             base += head[at:start]
             at, in_hunk = start, True
@@ -3950,6 +3952,8 @@ def _base_ordered(text: str, path: str, head: list) -> tuple | None:
         elif line.startswith(" ") or line == "":
             base.append(line[1:])
             at += 1
+    if at > len(head):
+        return None
     base += head[at:]
     return base, sorted(deleted)
 
@@ -4239,7 +4243,8 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
             return False
         # A link title, inline or on a link definition, which shows its words
         # on hover while the link text reads the same.
-        if re.search(r"\]\([^()\s]*\s+[\"'(]", s):
+        # (A URL may hold one level of parentheses, as `page(1).qmd`.)
+        if re.search(r"\]\((?:[^()\s]|\([^()\s]*\))*\s+[\"'(]", s):
             return False
         if re.match(r"\s*\[[^\]]+\]:\s*\S+\s+[\"'(]", s):
             return False

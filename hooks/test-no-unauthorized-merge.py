@@ -1857,6 +1857,9 @@ _rsplit_case("an include split that moves inline R code out of a fence is not in
 _rsplit_case("an include split that gives a link a title is not infra", "BLOCK",
              index_new=['- The [Antiderivatives and Integrability](calc.qmd "Integrability") page:']
              + _RS_INDEX_NEW[1:])
+_rsplit_case("an include split that titles a link whose path holds parentheses is not infra", "BLOCK",
+             index_new=['- The [Antiderivatives and Integrability](calc(1).qmd "Integrability") page:']
+             + _RS_INDEX_NEW[1:])
 # A title of a word the page already shows, so only the title rule denies.
 _rsplit_case("an include split that adds a titled link definition is not infra", "BLOCK",
              new_page=_RS_NEW_PAGE + ["", '[ftc]: calc.qmd "Integrability"'])
@@ -4344,6 +4347,17 @@ for _label, _line, _want in [
 ]:
     _check(f"_may_include reads {_label} as {_want}",
            bool(_guard._may_include(_line, {"_exm-a.qmd"})) is _want)
+
+# _base_ordered refuses hunks that do not fit the head file.
+_BO_DIFF = "diff --git a/p.qmd b/p.qmd\n--- a/p.qmd\n+++ b/p.qmd\n{}\n-old\n+new\n"
+for _label, _hunk, _head, _ok in [
+    ("a hunk inside the head file", "@@ -2 +2 @@", ["a", "new", "c"], True),
+    ("a hunk starting past the head file's end", "@@ -9 +9 @@", ["a", "new"], False),
+    ("a hunk running past the head file's end", "@@ -2 +2 @@", ["a"], False),
+]:
+    _got = _guard._base_ordered(_BO_DIFF.format(_hunk), "p.qmd", _head)
+    _check(f"_base_ordered reads {_label} as {'a base' if _ok else 'None'}",
+           (_got is not None) is _ok)
 
 total = checks
 print(f"\n{total - wrong}/{total} correct" + ("" if wrong == 0 else f"  ({wrong} WRONG)"))

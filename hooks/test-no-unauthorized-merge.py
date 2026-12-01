@@ -1735,7 +1735,7 @@ _RS_YML = ["      - calc-ftc.qmd", "  # The FTC moved off calc.qmd, so old links
 
 def _rsplit_case(desc, want, new_page=None, old_body=None, index_new=None, yml=None,
                  named=None, fm_gone=(), ftc_added=(), wrapper=None, anti_new=None,
-                 extra_heads=None):
+                 extra_heads=None, macros=None):
     global checks, wrong
     new_page = _RS_NEW_PAGE if new_page is None else new_page
     old_body = _RS_OLD_BODY if old_body is None else old_body
@@ -1743,6 +1743,9 @@ def _rsplit_case(desc, want, new_page=None, old_body=None, index_new=None, yml=N
     yml = _RS_YML if yml is None else yml
     wrapper = _RS_WRAPPER if wrapper is None else wrapper
     old_head = _RS_OLD_HEAD + old_body
+    if macros is not None:
+        new_page = [macros if t == _RS_MACROS else t for t in new_page]
+        old_head = [macros if t == _RS_MACROS else t for t in old_head]
     index_head = ["---", 'title: "Calculus"', "---", "", "The calculus notes are split across these pages:",
                   ""] + index_new
     diff = _hunks("calc.qmd", [(2, 2, ['title: "Integrals and the Fundamental Theorem of Calculus"']
@@ -1841,8 +1844,14 @@ _rsplit_case("an include split whose new page adds a link with no text is not in
              new_page=_RS_NEW_PAGE + ["", "[](answers.pdf)"])
 _rsplit_case("an include split whose new page adds inline R code is not infra", "BLOCK",
              new_page=_RS_NEW_PAGE + ["", "The theorem `r f(b)` holds."])
+# The macros line stands in the old page's base, so it would pass as
+# boilerplate; written through the `mds` link, it could load either copy.
 _rsplit_case("an include split whose include could load either of two files is not infra", "BLOCK",
-             extra_heads={"mds/_subfiles/_sec_calc.qmd": ["Answer to HW3 Q2: $C = 10$."]})
+             macros="{{< include mds/latex-macros/macros.qmd >}}",
+             extra_heads={"latex-macros/macros.qmd": ["\\def\\x{1}"],
+                          "mds/latex-macros/macros.qmd": ["Answer to HW3 Q2: $C = 10$."]})
+_rsplit_case("an include split whose boilerplate include loads one readable file is infra", "allow",
+             macros="{{< include mds/latex-macros/macros.qmd >}}")
 # A subfile split (ai-config#6202), shaped on mds#895: a multi-div subfile
 # keeps its first div, its later divs move to subfiles of their own, and the
 # section that includes it loads them right after it.

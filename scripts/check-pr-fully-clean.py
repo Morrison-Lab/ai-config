@@ -3287,8 +3287,8 @@ def _copilot_is_empty_balanced_closer_look_marker_first(
 
     - the body's first line is the marker, uncited, and the heading comes
       after it;
-    - every live effort line, in either spelling, reads `Balanced`, and at
-      least one does;
+    - every uncited effort line, in either spelling and hidden or not, reads
+      `Balanced`, and at least one live line does;
     - `_copilot_open_issue_counts` (the same reader `copilot_verdict`'s
       affirmative path uses for this shape) finds at least one count and
       every count is zero, and no uncited `**Findings:**` line or live
@@ -3309,18 +3309,24 @@ def _copilot_is_empty_balanced_closer_look_marker_first(
         scan, comment_spans, comment_span_starts, cited, match_is_cited
     )
     details_span_starts = [s for s, _ in details_spans]
+    # Every uncited effort line must read Balanced, hidden ones included, so a
+    # Lite line inside a comment or <details> still fails closed; and at least
+    # one must be live, so a Balanced line that only a comment or <details>
+    # holds cannot stand in for the body's own (ai-config#6282 review).
     efforts = set()
+    saw_live_effort = False
     for pattern in (COPILOT_SUB_REVIEW_EFFORT_LINE, COPILOT_REVIEW_EFFORT_LINE):
         for m in pattern.finditer(scan):
             pos = match_content_start(m)
             if match_is_cited(cited, pos, m.end()):
                 continue
-            if _position_in_spans(pos, comment_span_starts, comment_spans):
-                continue
-            if _position_in_spans(pos, details_span_starts, details_spans):
-                continue
             efforts.add((m.group("rest") or "").strip().lower())
-    if efforts != {"balanced"}:
+            if not (
+                _position_in_spans(pos, comment_span_starts, comment_spans)
+                or _position_in_spans(pos, details_span_starts, details_spans)
+            ):
+                saw_live_effort = True
+    if efforts != {"balanced"} or not saw_live_effort:
         return False
     for m in COPILOT_FINDINGS_LINE.finditer(scan):
         if not match_is_cited(cited, match_content_start(m), m.end()):

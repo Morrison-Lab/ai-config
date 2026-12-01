@@ -537,6 +537,9 @@ class TypedApprovalLiftsOnePushDelete(unittest.TestCase):
                 typed, record={"promptSource": "sdk", "origin": {"kind": "peer"}}),
             "a wake in an SDK record with no origin": self.wake(
                 typed, record={"promptSource": "sdk"}),
+            **{f"a wake in an SDK record from a {kind}": self.wake(
+                typed, record={"promptSource": "sdk", "origin": {"kind": kind}})
+               for kind in ("bot", "relay", "system")},
             "a wake typed at the CLI": self.wake(typed, record={}),
             "a wake nested in webhook activity": self.user(
                 f'<github-webhook-activity>\n<wake>{element}</wake>\n'
@@ -593,6 +596,9 @@ class TypedApprovalLiftsOnePushDelete(unittest.TestCase):
                                   "</thread></project></project></wake>",
             "a second triggering message": wake(element + element),
             "a second trigger outside the path": wake(element) + f"<wake>{element}</wake>",
+            "a self-closing trigger alone": wake(f"<message {self.PRINCIPAL}/>"),
+            "a self-closing trigger beside the line": wake(f"<message {self.PRINCIPAL} />{element}"),
+            "a trigger on another element": wake(f'<note trigger="true">x</note>{element}'),
             "outside a wake": element,
             "prose before the wake": "see: " + wake(element),
             "prose after the wake": wake(element) + " ok",

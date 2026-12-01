@@ -68,7 +68,6 @@ RX_TAG = re.compile(r"<[^<>\"]*(?:\"[^\"]*\"[^<>\"]*)*>")
 RX_TAG_PARTS = re.compile(r"\A<(/?)([\w-]+)((?:\s+[\w-]+=\"[^\"]*\")*)\s*(/?)>\Z")
 RX_ATTR = re.compile(r"\s+([\w-]+)=\"([^\"]*)\"")
 PRINCIPAL = {"trigger": "true", "from": "human", "trust": "principal"}
-RX_TRIGGER = re.compile(r"\strigger=\"true\"", re.IGNORECASE)
 
 
 def _principal_attrs(attrs: str) -> bool:
@@ -85,7 +84,7 @@ def principal_wake_bodies(raw: str) -> list[str]:
     """The bodies of the triggering principal messages of the wake in `raw`.
 
     Empty unless every `<` in `raw` begins a well-formed tag, every tag
-    closes in order, and exactly one message says `trigger="true"`, so
+    closes in order, and exactly one element says `trigger="true"`, so
     malformed or forged markup, or a second trigger, gives nothing.
     """
     raw = raw.strip()
@@ -112,11 +111,14 @@ def principal_wake_bodies(raw: str) -> list[str]:
             if not stack and k != len(tags) - 1:
                 return []
             continue
+        # Any element whose parsed attributes say trigger="true" counts, a
+        # self-closing one included, so a second trigger anywhere refuses.
+        if any(key.lower() == "trigger" and value.lower() == "true"
+               for key, value in RX_ATTR.findall(attrs)):
+            triggers += 1
         if self_closing:
             continue
         nxt = tags[k + 1] if k + 1 < len(tags) else None
-        if name == "message" and RX_TRIGGER.search(attrs):
-            triggers += 1
         if (name == "message" and tuple(stack) == WAKE_PATH
                 and _principal_attrs(attrs)
                 and nxt is not None and nxt.group(0).lower().startswith("</message")):

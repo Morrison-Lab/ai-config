@@ -3346,6 +3346,12 @@ def _copilot_is_empty_balanced_closer_look_marker_first(
     )
     if not counts or any(c != 0 for c in counts):
         return False
+    # `_copilot_open_issue_counts` skips a count inside an HTML comment. Here a
+    # nonzero count fails closed wherever it sits, as a hidden Lite effort
+    # line does above (ai-config#6282 review).
+    for m in COPILOT_OPEN_ISSUES_COUNT.finditer(scan):
+        if int(m.group(1)) != 0 and not match_is_cited(cited, m.start(), m.end()):
+            return False
     if (
         COPILOT_PREVIOUSLY_MISSED.search(scan)
         or COPILOT_OPEN_ITEMS_HEADING.search(scan)

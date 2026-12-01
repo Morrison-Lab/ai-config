@@ -8120,6 +8120,14 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         ("a Lite effort line hidden in details", copilot_marker_first_empty_balanced
             + "\n\n<details>\n<summary>x</summary>\n\n"
             "<sub>Review effort: Lite</sub>\n</details>"),
+        ("its only effort line in a code fence", copilot_marker_first_empty_balanced.replace(
+            "<sub>Review effort: Balanced</sub>",
+            "```\n<sub>Review effort: Balanced</sub>\n```")),
+        ("a nonzero count hidden in a comment", copilot_marker_first_empty_balanced
+            + "\n\n<!-- <strong>2 open issues</strong> -->"),
+        ("a nonzero count in details", copilot_marker_first_empty_balanced
+            + "\n\n<details>\n<summary><strong>2 open issues</strong></summary>"
+            "\n\nx\n</details>"),
         ("one open issue", copilot_marker_first_empty_balanced.replace(
             "**No open issues** \U0001f389",
             "<details open>\n<summary><strong>1 open issue</strong></summary>"

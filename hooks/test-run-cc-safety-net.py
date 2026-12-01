@@ -543,6 +543,23 @@ class TypedApprovalLiftsOnePushDelete(unittest.TestCase):
                 '</github-webhook-activity>', **self.SDK_HUMAN),
             "a bare line in a system-sourced record": self.user(
                 typed, promptSource="system"),
+            "a wake after prose": self.user(
+                "an example:\n" + self.wake(typed)["message"]["content"], **self.SDK_HUMAN),
+            "a fenced wake": self.user(
+                "```\n" + self.wake(typed)["message"]["content"] + "\n```", **self.SDK_HUMAN),
+            "a meta record": self.wake(typed, record={**self.SDK_HUMAN, "isMeta": True}),
+            "a compact summary": self.wake(
+                typed, record={**self.SDK_HUMAN, "isCompactSummary": True}),
+            "a tool-use result": self.wake(
+                typed, record={**self.SDK_HUMAN, "toolUseResult": {}}),
+            "a tool result beside the wake": self.user(
+                [{"type": "tool_result", "tool_use_id": "t1", "content": "x"},
+                 {"type": "text", "text": self.wake(typed)["message"]["content"]}],
+                **self.SDK_HUMAN),
+            "a normalized tool result beside the wake": {
+                "type": "user", "timestamp": iso(60), **self.SDK_HUMAN,
+                "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "x"},
+                            {"type": "text", "text": self.wake(typed)["message"]["content"]}]},
         }
         for why, record in cases.items():
             with self.subTest(why=why):
@@ -577,6 +594,11 @@ class TypedApprovalLiftsOnePushDelete(unittest.TestCase):
             "a second triggering message": wake(element + element),
             "a second trigger outside the path": wake(element) + f"<wake>{element}</wake>",
             "outside a wake": element,
+            "prose before the wake": "see: " + wake(element),
+            "prose after the wake": wake(element) + " ok",
+            "a fenced wake": "```\n" + wake(element) + "\n```",
+            "a sibling root before the wake": "<note>x</note>" + wake(element),
+            "a sibling wake after it": wake(element) + "<wake></wake>",
             "a close tag inside an attribute value": wake(f'<note data="</note>">{element}</note>'),
             "an unterminated value": wake(f'<note data="x></note>{element}</note>'),
             "a stray bracket": wake(f"a < b {element}"),

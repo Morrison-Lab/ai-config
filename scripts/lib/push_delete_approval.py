@@ -88,7 +88,13 @@ def principal_wake_bodies(raw: str) -> list[str]:
     closes in order, and exactly one message says `trigger="true"`, so
     malformed or forged markup, or a second trigger, gives nothing.
     """
+    raw = raw.strip()
     tags = list(RX_TAG.finditer(raw))
+    # One wake is the whole record: it opens at the first character and
+    # closes at the last, so prose, a fence or a sibling root gives nothing.
+    if (not tags or tags[0].start() != 0 or tags[-1].end() != len(raw)
+            or not re.match(r"<wake[\s>]", tags[0].group(0), re.IGNORECASE)):
+        return []
     starts = {m.start() for m in tags}
     if any(c == "<" and i not in starts for i, c in enumerate(raw)):
         return []
@@ -103,6 +109,8 @@ def principal_wake_bodies(raw: str) -> list[str]:
             if not stack or stack[-1] != name or attrs:
                 return []
             stack.pop()
+            if not stack and k != len(tags) - 1:
+                return []
             continue
         if self_closing:
             continue
@@ -225,7 +233,12 @@ def typed_approval(records, blocks, typed_text, key: str, now: float) -> bool:
     keeps one copy of the "typed" rule rather than its own.
     """
     for rec in records:
-        if rec.get("isSidechain"):
+        # The exclusions `hooks/no-unauthorized-merge.py`'s `_prompt_text`
+        # applies: none of these records is a prompt the user typed.
+        if (rec.get("isSidechain") or rec.get("isMeta") or rec.get("isCompactSummary")
+                or "toolUseResult" in rec):
+            continue
+        if any(block.get("type") == "tool_result" for block in blocks(rec)):
             continue
         source = record_source(rec)
         if source is None:

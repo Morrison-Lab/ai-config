@@ -4243,8 +4243,11 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
             return False
         # A link title, inline or on a link definition, which shows its words
         # on hover while the link text reads the same.
-        # (A URL may hold one level of parentheses, as `page(1).qmd`.)
-        if re.search(r"\]\((?:[^()\s]|\([^()\s]*\))*\s+[\"'(]", s):
+        # (A URL may hold a pair of parentheses, as `page(1).qmd`; two flat
+        # patterns, since a repeated group would risk catastrophic backtracking.)
+        if re.search(r"\]\([^()\s]*\s+[\"'(]", s):
+            return False
+        if re.search(r"\]\([^()\s]*\([^()\s]*\)[^()\s]*\s+[\"'(]", s):
             return False
         if re.match(r"\s*\[[^\]]+\]:\s*\S+\s+[\"'(]", s):
             return False

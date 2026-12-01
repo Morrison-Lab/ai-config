@@ -15,7 +15,8 @@ CC Safety Net's `git.push-delete` rule refuses every agent
   "Typed" is the merge hooks' `_typed_text`: reminders, coordinator notes,
   non-principal messages and card taps (whose label the agent wrote) are
   removed. A line typed in a project thread arrives inside a principal
-  `<message>` element, which is opened first (ai-config#6177).
+  `<message>` element, which is opened after that stripping
+  (ai-config#6177).
 
 The approval is not consumed: a push that failed on the network can be
 retried within the window, and one that ran fails at GitHub, its leased
@@ -52,12 +53,22 @@ RX_UNSAFE = re.compile(r"[;&|`$<>(){}\\\n\r\v\f'\"*?!~#]")
 # a line of its own (ai-config#6177). Only an element whose parsed attributes
 # say exactly `from="human"` and `trust="principal"` is opened; any other
 # stays wrapped and cannot match. The harness escapes `<` in a body, so
-# neither a body holding one nor an element nested inside another message
-# is opened: a tag there could not be the user's.
-RX_MESSAGE = re.compile(r"<message(\s[^<>]*)?>([^<]*)</message>", re.IGNORECASE)
+# neither a body holding one nor an element nested inside a message or a
+# relay container is opened: a tag there could not be the user's. The
+# nesting check does not lean on `_typed_text` having removed the
+# containers first.
+CLOSE_MESSAGE = r"</message\s*>"
+RX_MESSAGE = re.compile(rf"<message(\s[^<>]*)?>([^<]*){CLOSE_MESSAGE}", re.IGNORECASE)
 RX_ATTR = re.compile(r"\s+([\w-]+)=\"([^\"]*)\"")
-RX_MESSAGE_OPEN = re.compile(r"<message\b", re.IGNORECASE)
-RX_MESSAGE_CLOSE = re.compile(r"</message\s*>", re.IGNORECASE)
+CONTAINERS = ("message", "note", "cited", "relay", "coordinator-relay", "system-reminder")
+RX_OPENS = {tag: re.compile(rf"<{tag}(?=[\s>/])", re.IGNORECASE) for tag in CONTAINERS}
+RX_CLOSES = {tag: re.compile(rf"</{tag}\s*>", re.IGNORECASE) for tag in CONTAINERS}
+
+
+def _inside_container(before: str) -> bool:
+    """Whether `before` leaves any container element open."""
+    return any(len(RX_OPENS[tag].findall(before)) > len(RX_CLOSES[tag].findall(before))
+               for tag in CONTAINERS)
 
 
 def _principal_attrs(attrs: str) -> bool:
@@ -75,9 +86,7 @@ def _principal_attrs(attrs: str) -> bool:
 def open_principal_messages(text: str) -> str:
     """`text` with each top-level principal message's body on its own line."""
     def opened(m):
-        before = text[:m.start()]
-        nested = len(RX_MESSAGE_OPEN.findall(before)) > len(RX_MESSAGE_CLOSE.findall(before))
-        if nested or not _principal_attrs(m.group(1) or ""):
+        if _inside_container(text[:m.start()]) or not _principal_attrs(m.group(1) or ""):
             return m.group(0)
         return f"\n{m.group(2)}\n"
     return RX_MESSAGE.sub(opened, text)

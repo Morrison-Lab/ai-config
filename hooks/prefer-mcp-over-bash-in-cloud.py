@@ -4,16 +4,21 @@
 ai-config#5613 (Ezra, 2026-11-13): a cloud Bash call can prompt for approval,
 and an MCP call does not. Only when CLAUDE_CODE_REMOTE=true, DENIES at a
 command position (also inside `bash -c`): a `gh pr|issue|run|workflow|release`
-subcommand in `MCP_SUBCOMMANDS`; `gh api` on any path but `search/`, `graphql`
-or check-run `annotations`, which have no MCP tool; and `curl`/`wget` to
-api.github.com under the same exceptions. git, `gh auth|search|secret|label`
-and quoted mentions pass. A deny, not a warning, since a warning gets read
-past (ai-config#4741). With no MCP tool for the job, prefix the command with
-the assignment `ALLOW_BASH_OVER_MCP=1` and say why. Fails open; silent locally.
+subcommand in `MCP_SUBCOMMANDS`. git, `gh api`, `gh auth|search|secret|label`,
+`curl`/`wget` and quoted mentions pass. A deny, not a warning, since a warning
+gets read past (ai-config#4741). With no MCP tool for the job, prefix the
+command with the assignment `ALLOW_BASH_OVER_MCP=1` and say why. Fails open;
+silent locally.
+
+`gh api` and `curl` to api.github.com pass since 2026-11-30, when the built-in
+GitHub MCP server was retired for the organization: the session instructions
+then name `gh api` (REST) as the only route to GitHub, so the matching MCP tool
+no longer exists to be preferred (Ezra, 2026-11-30: "daytb" on the question of
+passing `gh api`). The porcelain subcommands stay denied, since the harness
+refuses them too, and the denial now points at `gh api`.
 """
 import json
 import os
-import re
 import sys
 
 _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
@@ -37,8 +42,6 @@ GH_MCP = {
     "run": "mcp__github__actions_list / actions_get / get_job_logs / actions_run_trigger",
     "workflow": "mcp__github__actions_list / actions_run_trigger",
     "release": "mcp__github__list_releases / get_latest_release / get_release_by_tag",
-    "api": "the matching mcp__github__* tool (get_file_contents, pull_request_read, "
-           "issue_read, actions_get, get_commit, ...)",
 }
 # The subcommands those tools cover; any other (`pr checkout`, `run watch`,
 # `release create`) passes.
@@ -50,21 +53,9 @@ MCP_SUBCOMMANDS = {
     "workflow": {"run", "list", "view"},
     "release": {"view", "list"},
 }
-GH_API_HOST = re.compile(r"^(?:https?://)?api\.github\.com(?:/|$)", re.I)
-# Endpoints the MCP server has no tool for. `..` is refused so
-# `search/../repos/...` cannot pass as a search.
-NO_MCP_PATH = re.compile(
-    r"^(?:https?://api\.github\.com)?/?(?:search/|graphql(?:$|[/?])"
-    r"|repos/[^/?]+/[^/?]+/check-runs/\d+/annotations(?:$|[/?]))",
-    re.I,
-)
 # gh's global flags that take a value and may precede the subcommand.
 GH_VALUE_FLAGS = {"-R", "--repo", "--hostname"}
 SHELLS = {"bash", "sh", "zsh", "dash"}
-# `gh api` flags that take a separate value, which must not be read as the endpoint.
-GH_API_VALUE_FLAGS = {"-X", "--method", "-H", "--header", "-f", "--raw-field", "-F", "--field",
-                      "-q", "--jq", "-t", "--template", "--input", "--hostname", "--cache",
-                      "-p", "--preview"}
 
 
 def _gh_hit(rest):
@@ -81,37 +72,10 @@ def _gh_hit(rest):
     if not args or args[0] not in GH_MCP:
         return None
     sub = args[0]
-    if sub != "api":
-        verb = args[1] if len(args) > 1 else ""
-        if verb not in MCP_SUBCOMMANDS[sub]:
-            return None
-    else:
-        path, it = "", iter(args[1:])
-        for arg in it:
-            if arg in GH_API_VALUE_FLAGS:
-                next(it, None)  # `-X GET`: GET is the flag's value, not the endpoint
-            elif not arg.startswith("-"):
-                path = arg
-                break
-        if _no_mcp_path(path):
-            return None
+    verb = args[1] if len(args) > 1 else ""
+    if verb not in MCP_SUBCOMMANDS[sub]:
+        return None
     return f"gh {sub}", GH_MCP[sub]
-
-
-def _no_mcp_path(path):
-    """Whether `path` is an endpoint the MCP server lacks (search, graphql, annotations)."""
-    return ".." not in path and bool(NO_MCP_PATH.match(path))
-
-
-def _http_hit(rest):
-    """The MCP replacement for a curl/wget to api.github.com, or None."""
-    for arg in rest[1:]:
-        if GH_API_HOST.match(arg):
-            path = re.sub(r"^(?:https?://)?api\.github\.com", "", arg, flags=re.I)
-            if _no_mcp_path(path):
-                return None
-            return f"{rest[0]} api.github.com", GH_MCP["api"]
-    return None
 
 
 def offending(command):
@@ -126,8 +90,6 @@ def offending(command):
             hit = offending(rest[rest.index("-c", 1) + 1])
         elif prog == "gh":
             hit = _gh_hit(rest)
-        elif prog in ("curl", "wget"):
-            hit = _http_hit(rest)
         if hit:
             return hit
     return None
@@ -159,8 +121,9 @@ def main() -> int:
         f"[hook: prefer-mcp-over-bash-in-cloud] This is a cloud session, and `{what}` has an MCP "
         f"equivalent: {tools}. Use the MCP tool instead; it needs no approval prompt "
         "(Ezra, 2026-11-13: cloud sessions use MCP tools rather than Bash wherever possible). "
-        "tool-mappings.md maps each gh command. GitHub search is the exception (`gh api "
-        f"search/...` passes). Only if no MCP tool can do this, prefix `{OVERRIDE}` and say why."
+        "tool-mappings.md maps each gh command. If the session has no mcp__github__ tools "
+        "(the built-in GitHub MCP server was retired 2026-11-30), use `gh api` (REST) "
+        f"instead. Only if neither can do this, prefix `{OVERRIDE}` and say why."
     )
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",

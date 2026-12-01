@@ -139,7 +139,7 @@ On a later follow-up (2026-11-25), the same classifier denied turning `no-unrequ
 - **Don't:** reword the denied edit or split it across tools.
   Each new shape is the same action.
 - **Do:** in a cloud ai-config checkout, read and search files with Read, Grep and Edit (`replace_all` for a bulk rename);
-  `prefer-dedicated-tools-over-bash` denies `sed`, `grep`, `tail` and `cat` on files, and `prefer-mcp-over-bash-in-cloud` denies `gh api repos/...` (only `gh api search/...` passes).
+  `prefer-dedicated-tools-over-bash` denies `sed`, `grep`, `tail` and `cat` on files, and `prefer-mcp-over-bash-in-cloud` denied `gh api repos/...` until 2026-11-30 (only `gh api search/...` passed), when the built-in GitHub MCP server was retired and `gh api` began to pass.
 - **Don't:** retry a refused GitHub read unchanged: the refused attempt still counts for `no-tight-github-polling`, so the retry needs `ALLOW_REPEAT_GITHUB_READ=1`.
 - **Do:** make a second branch with `git worktree add`.
   Switching the main checkout's branch is refused.

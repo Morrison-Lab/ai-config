@@ -227,7 +227,7 @@ Other notes from that day:
   Its header already pages by hand around one proxy 403 (gha#1432), and which call still gets the 403 was not read.
   Until that issue is fixed, run `python3 scripts/batch-read-annotations.py --repo <owner>/<repo> --sha <head>`, which read 5 runs in under a minute on ai-config#6229 (2026-11-29).
   - **Do:** pass its last stdout line to the checker's `--annotations-read`.
-  - **Don't:** read `check-runs/<id>/annotations` with a bare `gh api` in a cloud session: `prefer-mcp-over-bash-in-cloud` denies it, and no MCP tool reads annotations.
+  - **Don't:** read `check-runs/<id>/annotations` with a bare `gh api` in a cloud session before 2026-11-30: `prefer-mcp-over-bash-in-cloud` denied it then, and no MCP tool reads annotations. The hook has passed `gh api` since the GitHub MCP server was retired.
 
 ## Wording the annotation disposition comment
 

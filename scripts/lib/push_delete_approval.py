@@ -52,8 +52,9 @@ RX_UNSAFE = re.compile(r"[;&|`$<>(){}\\\n\r\v\f'\"*?!~#]")
 # (`<message trigger="true" from="human" trust="principal" ...>approve-push-
 # delete <key></message>`), so the line-anchored match needs that element's
 # body by itself (ai-config#6177). The wake is parsed positively, from the
-# raw record text: a body is taken only from a message element whose
-# ancestors are wake, project and thread alone (`WAKE_PATH`), whose
+# raw record text: a body is taken only from the one message element that
+# triggered the wake, whose ancestors are exactly wake, project and thread,
+# in that order (`WAKE_PATH`), whose
 # attributes name exactly one `trigger="true"`, `from="human"` and
 # `trust="principal"`, and whose body holds no tag. Anything else, such as
 # an element inside an event, a relay, a note or a citation, or an earlier
@@ -67,6 +68,7 @@ RX_TAG = re.compile(r"<[^<>\"]*(?:\"[^\"]*\"[^<>\"]*)*>")
 RX_TAG_PARTS = re.compile(r"\A<(/?)([\w-]+)((?:\s+[\w-]+=\"[^\"]*\")*)\s*(/?)>\Z")
 RX_ATTR = re.compile(r"\s+([\w-]+)=\"([^\"]*)\"")
 PRINCIPAL = {"trigger": "true", "from": "human", "trust": "principal"}
+RX_TRIGGER = re.compile(r"\strigger=\"true\"", re.IGNORECASE)
 
 
 def _principal_attrs(attrs: str) -> bool:
@@ -82,14 +84,15 @@ def _principal_attrs(attrs: str) -> bool:
 def principal_wake_bodies(raw: str) -> list[str]:
     """The bodies of the triggering principal messages of the wake in `raw`.
 
-    Empty unless every `<` in `raw` begins a well-formed tag and every tag
-    closes in order, so malformed or forged markup gives nothing.
+    Empty unless every `<` in `raw` begins a well-formed tag, every tag
+    closes in order, and exactly one message says `trigger="true"`, so
+    malformed or forged markup, or a second trigger, gives nothing.
     """
     tags = list(RX_TAG.finditer(raw))
     starts = {m.start() for m in tags}
     if any(c == "<" and i not in starts for i, c in enumerate(raw)):
         return []
-    stack, bodies = [], []
+    stack, bodies, triggers = [], [], 0
     for k, m in enumerate(tags):
         parts = RX_TAG_PARTS.match(m.group(0))
         if parts is None:
@@ -104,13 +107,14 @@ def principal_wake_bodies(raw: str) -> list[str]:
         if self_closing:
             continue
         nxt = tags[k + 1] if k + 1 < len(tags) else None
-        if (name == "message" and stack[:1] == ["wake"]
-                and all(tag in WAKE_PATH for tag in stack)
+        if name == "message" and RX_TRIGGER.search(attrs):
+            triggers += 1
+        if (name == "message" and tuple(stack) == WAKE_PATH
                 and _principal_attrs(attrs)
                 and nxt is not None and nxt.group(0).lower().startswith("</message")):
             bodies.append(raw[m.end():nxt.start()])
         stack.append(name)
-    return [] if stack else bodies
+    return bodies if not stack and triggers == 1 and len(bodies) == 1 else []
 
 
 RX_RULE = re.compile(r"\bRule:\s*([A-Za-z0-9._-]+)")

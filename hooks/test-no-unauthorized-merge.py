@@ -4348,6 +4348,16 @@ for _label, _line, _want in [
     _check(f"_may_include reads {_label} as {_want}",
            bool(_guard._may_include(_line, {"_exm-a.qmd"})) is _want)
 
+# _inline_link_title finds a title however many parenthesis pairs the path holds.
+for _line, _want in [
+    ('[a](p.qmd "t")', True), ('[a](p(1).qmd "t")', True),
+    ('[a](p(1)(2).qmd "t")', True), ('[a](a(1)b(2).qmd \'t\')', True),
+    ('[a](p.qmd (t))', True), ('[a](p.qmd) "a quote"', False),
+    ('[a](p.qmd) (aside)', False), ('[a](p(1).qmd) and [b](q.qmd)', False),
+]:
+    _check(f"_inline_link_title reads {_line} as {_want}",
+           _guard._inline_link_title(_line) is _want)
+
 # _base_ordered refuses hunks that do not fit the head file.
 _BO_DIFF = "diff --git a/p.qmd b/p.qmd\n--- a/p.qmd\n+++ b/p.qmd\n{}\n-old\n+new\n"
 for _label, _hunk, _head, _ok in [

@@ -3919,6 +3919,24 @@ def _base_front_matter_deletions(text: str, path: str, head: list) -> list | Non
     return [base[i] for i in deleted if i < fm]
 
 
+def _inline_link_title(s: str) -> bool:
+    """True when an inline link in `s` carries a title, as in
+    `[text](page.qmd "title")`. The destination is read up to its first
+    whitespace with parentheses counted, so any number of pairs in a path
+    (`page(1)(2).qmd`) cannot hide the title; a scan rather than a regex,
+    since a repeated group would risk catastrophic backtracking."""
+    start = s.find("](")
+    while start != -1:
+        i, depth = start + 2, 1
+        while i < len(s) and depth and not s[i].isspace():
+            depth += {"(": 1, ")": -1}.get(s[i], 0)
+            i += 1
+        if depth and i < len(s) and s[i:].lstrip()[:1] in ("\"", "'", "("):
+            return True
+        start = s.find("](", start + 2)
+    return False
+
+
 def _base_ordered(text: str, path: str, head: list) -> tuple | None:
     """`path`'s base lines in order, rebuilt from its head lines and its
     hunks, and the 0-based indices of the lines the diff deletes; or None
@@ -4243,11 +4261,7 @@ def reworded_split_applies(text: str, files: dict, head_text, self_link=None,
             return False
         # A link title, inline or on a link definition, which shows its words
         # on hover while the link text reads the same.
-        # (A URL may hold a pair of parentheses, as `page(1).qmd`; two flat
-        # patterns, since a repeated group would risk catastrophic backtracking.)
-        if re.search(r"\]\([^()\s]*\s+[\"'(]", s):
-            return False
-        if re.search(r"\]\([^()\s]*\([^()\s]*\)[^()\s]*\s+[\"'(]", s):
+        if _inline_link_title(s):
             return False
         if re.match(r"\s*\[[^\]]+\]:\s*\S+\s+[\"'(]", s):
             return False

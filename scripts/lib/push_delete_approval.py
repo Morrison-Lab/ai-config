@@ -62,12 +62,29 @@ RX_MESSAGE = re.compile(rf"<message(\s[^<>]*)?>([^<]*){CLOSE_MESSAGE}", re.IGNOR
 RX_ATTR = re.compile(r"\s+([\w-]+)=\"([^\"]*)\"")
 CONTAINERS = ("message", "note", "cited", "relay", "coordinator-relay", "system-reminder")
 RX_OPENS = {tag: re.compile(rf"<{tag}(?=[\s>/])", re.IGNORECASE) for tag in CONTAINERS}
-RX_CLOSES = {tag: re.compile(rf"</{tag}\s*>", re.IGNORECASE) for tag in CONTAINERS}
+RX_CLOSES = {tag: re.compile(rf"\A</{tag}\s*>\Z", re.IGNORECASE) for tag in CONTAINERS}
+# A whole tag, quoted attribute values included, so a close tag written
+# inside a value is part of its tag and closes nothing.
+RX_TAG = re.compile(r"<[^<>\"]*(?:\"[^\"]*\"[^<>\"]*)*>")
 
 
-def _inside_container(before: str) -> bool:
-    """Whether `before` leaves any container element open."""
-    return any(len(RX_OPENS[tag].findall(before)) > len(RX_CLOSES[tag].findall(before))
+def _inside_container(text: str, tags: list, start: int) -> bool:
+    """Whether the element at `start` sits inside another tag or container.
+
+    `tags` are `text`'s whole tags. The harness escapes `<` in a body, so in
+    a real record every `<` up to the element begins a whole tag; one that
+    does not (a close tag inside a quoted value, an unterminated value)
+    means the markup cannot be trusted, and the element stays wrapped.
+    Opens are counted wherever the text appears, so a doubtful one counts;
+    closes only as whole tags ending before `start`.
+    """
+    starts = {m.start() for m in tags}
+    if any(i not in starts for i, c in enumerate(text[:start + 1]) if c == "<"):
+        return True
+    before = text[:start]
+    closes = [m.group(0) for m in tags if m.end() <= start]
+    return any(len(RX_OPENS[tag].findall(before))
+               > sum(1 for t in closes if RX_CLOSES[tag].match(t))
                for tag in CONTAINERS)
 
 
@@ -85,8 +102,10 @@ def _principal_attrs(attrs: str) -> bool:
 
 def open_principal_messages(text: str) -> str:
     """`text` with each top-level principal message's body on its own line."""
+    tags = list(RX_TAG.finditer(text))
+
     def opened(m):
-        if _inside_container(text[:m.start()]) or not _principal_attrs(m.group(1) or ""):
+        if _inside_container(text, tags, m.start()) or not _principal_attrs(m.group(1) or ""):
             return m.group(0)
         return f"\n{m.group(2)}\n"
     return RX_MESSAGE.sub(opened, text)

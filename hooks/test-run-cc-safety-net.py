@@ -529,6 +529,12 @@ class TypedApprovalLiftsOnePushDelete(unittest.TestCase):
                 self.assertEqual(lib.open_principal_messages(text), f"\n{line}\n")
         after = f'<note>x</note >{element}'
         self.assertEqual(lib.open_principal_messages(after), f"<note>x</note >\n{line}\n")
+        for why, text in {
+            "a close tag inside an attribute value": f'<note data="</note>">{element}</note>',
+            "an unterminated value": f'<note data="x></note>{element}</note>',
+        }.items():
+            with self.subTest(why=why):
+                self.assertEqual(lib.open_principal_messages(text), text)
 
     def test_a_replay_inside_the_window_is_allowed_again(self):
         # Not consumed, by design: a push that failed on the network can be

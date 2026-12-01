@@ -101,7 +101,11 @@ def run_installer(script: Path) -> tuple[int, str] | None:
             os.killpg(proc.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
-        proc.communicate()
+        try:
+            # A descendant that left the group could hold the pipes open; do not wait on it.
+            proc.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
         print(f"register-github-mcp-cloud: {script} timed out after {timeout():g} s; "
               "stopped it and its children", file=sys.stderr)
         return None

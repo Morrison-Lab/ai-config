@@ -17,7 +17,8 @@ and fails when FAKE_FAIL is set.
      (a list, null): silent, installer not run.
  10. Installer path missing: exit 0, nothing on stdout, stderr names it.
  11. Installer outlives AI_CONFIG_GITHUB_MCP_TIMEOUT: exit 0, nothing on stdout, stderr
-     says so, and a child the installer started is stopped too.
+     says so, and a child the installer started is stopped too. A child that left
+     the process group and holds the pipes open does not keep the hook waiting.
  12. Another copy of the hook holds the lock: silent, installer not run.
 On a non-POSIX machine the hook does nothing, so only that is checked (case 0).
 """
@@ -36,6 +37,7 @@ failures = []
 FAKE = """#!/bin/sh
 echo ran >> "$FAKE_LOG"
 if [ -n "$FAKE_CHILD" ]; then sleep 30 & echo $! > "$FAKE_CHILD"; fi
+[ -n "$FAKE_ESCAPE" ] && { setsid sleep 30 & }
 [ -n "$FAKE_SLEEP" ] && sleep "$FAKE_SLEEP"
 [ -n "$FAKE_BYTES" ] && printf 'bad \\377 byte\\n' >&2
 [ -n "$FAKE_FAIL" ] && { echo boom >&2; exit 1; }
@@ -165,6 +167,13 @@ try:
 except (OSError, ValueError) as err:
     check("11 installer times out: child pid recorded", False, str(err))
 check("11 installer times out: installer's child stopped", not child_alive)
+
+# 11b. A child that left the process group keeps the pipes open: the hook still returns.
+started = time.monotonic()
+out, ran = scenario(extra={"FAKE_SLEEP": "5", "AI_CONFIG_GITHUB_MCP_TIMEOUT": "1", "FAKE_ESCAPE": "1"})
+elapsed = time.monotonic() - started
+check("11b escaped child holds the pipes: exit 0", out.returncode == 0, out.stderr)
+check("11b escaped child holds the pipes: hook returns promptly", elapsed < 15, f"{elapsed:.1f} s")
 
 # 12. Another copy holds the lock: this one does nothing.
 d12 = Path(tempfile.mkdtemp())

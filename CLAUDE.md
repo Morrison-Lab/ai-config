@@ -937,6 +937,16 @@ The `use-preferred-style` skill (alias `style`) spells out the procedure, the PS
 Lecture notes pair each exercise with its solution, keep one unit per subfile, and state notation with its alternatives.
 The fragment also covers where media links go and the plain, literal prose that all lecture text uses.
 
+## Exams: room to write sized to the key
+
+[`shared/writing/exam-answer-space.md`](shared/writing/exam-answer-space.md)
+
+Each exam question starts on a page of its own by default.
+Smaller room is at least 2in and at least 1.5 times the key's answer.
+Writers never set a fixed answer-space length as an exam's default,
+and give one only on a short-answer question's div.
+Reviewers judge room from the rendered student PDF through gha's `check-answer-space`, never from the source.
+
 ## Writing style: name the referent, so no pronoun is ambiguous
 
 A specific case of the plain-prose rule above, and the one self-review is worst at catching.

@@ -1059,6 +1059,13 @@ def routine_retry_cases():
             ("a hyphen-split 'Consented'", "- Con-sented."),
             ("a dotted 'Yes'", "- Y.e.s."),
             ("a hyphen-split 'Maintainer'", "- Main-tainer said so."),
+            # Adversarial review of 3b5d57c9: non-empty links and math.
+            ("words split by non-empty links",
+             "- [Ez](a)ra said [y](b)es, [m](a)erge it."),
+            ("a name split by a reference link", "- [Ez][1]ra replied.\n\n[1]: a"),
+            ("a name spelled in one-letter links", "- [E](a)[z](b)[r](c)[a](d) replied."),
+            ("inline math", "- $\\text{Ez}\\text{ra}$ said $\\text{y}\\text{es}$."),
+            ("a math fence", "```math\n\\text{y}\\text{es}\n```"),
             # Claude review of 915e86c3: bare merge imperatives.
             ("'Go merge.'", "- Go merge."),
             ("'Merge is fine now.'", "- Merge is fine now."),
@@ -1079,6 +1086,8 @@ def routine_retry_cases():
             ("'decided'", "- decided to track it separately."),
             ("an intraword underscore", "- code_owners lint: not this diff."),
             ("a code span", "- `check-typos` warning: fixed."),
+            ("a lone dollar sign", "- `${{ secrets.TOKEN }}` was unused: removed."),
+            ("a linked issue", "- tracked in [gha#1](https://github.com/Morrison-Lab/gha/issues/1)."),
             ("'Morrison-Lab' in a repo name", "- same notice on Morrison-Lab/gha."),
             ("'merge' inside a sentence", "- the merge-tree check: noise from merging main."),
             ("'merge conflict'", "- resolved the merge conflict in the hook."),

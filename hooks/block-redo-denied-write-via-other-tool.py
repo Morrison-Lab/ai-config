@@ -1291,43 +1291,33 @@ _ACTS_WORDS = "|".join((
     r"go (?:merge|land|ship)|(?:merg|land|shipp)ing is (?:fine|ok|okay|good|safe)",
     r"(?:merge|land|ship) is (?:fine|ok|okay|good|safe)",
     r"on (?:\w+'?s? )?behalf|agreed|maintainers?|lab head",
-    # The owner as a role in any phrasing ("the owner replied", "the repo
-    # owner accepted"); only "owner token", a credential, passes
-    # (adversarial review of d2309c7f).
+    # The owner as a role; only "owner token", a credential, passes.
     r"owners?(?! tokens?\b)",
-    # Assent in any phrasing ("the professor said yes", "Instructor allowed
-    # this", "OK by the boss", "Dr. M"), from the adversarial review of
-    # d5518568.
+    # Assent ("the professor said yes", "OK by the boss", "OK to proceed"),
+    # and speakers that stand for the maintainer ("the user confirmed").
     r"yes|allow(?:s|ed|ing)?|(?:ok|okay|fine|good) (?:by|with)|boss",
-    # "OK to proceed" (adversarial review of 631e9be9).
     r"proceed(?:s|ed|ing)?",
-    # More assent, and speakers that name the maintainer in agent text ("the
-    # user confirmed", "the human said") (adversarial review of 7765b036).
     r"accept(?:s|ed|ing)?|sanction\w*|ack|sure|cleared by|go for it|push it through",
     # Not inside a compound or a path ("user-facing", "wire-user-config").
     r"(?<![-./])(?:users?|humans?|requesters?)(?![-./])",
 ))
 # A title ("Dr. M"), outside the word group because "." ends no word; a
 # GitHub emoji shortcode (":shipit:", ":+1:"), any of which can carry a
-# grant; and a squash, which is a merge (adversarial review of 7765b036).
+# grant; and a squash, which is a merge.
 _ACTS_TITLE_EMOJI = (r"\b(?:dr|prof)\.|:[a-z][a-z0-9_+-]*:|:\+1:"
                      r"|\bsquash(?:es|ed|ing)?\b")
 # Any merge, land or ship verb, whatever surrounds it ("Merge after CI",
 # "You may merge", "Merge-ready"), except in a compound that names a thing
 # rather than asks for an act ("merging main", "merge-tree", "merge
-# conflict"). A list of imperative phrasings was always one phrasing short
-# (adversarial review of d5518568), so the verb itself refuses, and a record
-# that needs it ("fixed in the merge after #12") falls back to the typed
-# go-ahead.
+# conflict"); any other use falls back to the typed go-ahead.
 RX_MERGE_COMPOUND = re.compile(
     r"\bmerg\w*[ -](?:main|master|base|tree|commits?|conflicts?|queue)\b", re.IGNORECASE)
 _ACTS_MERGE = (r"\b(?:merg(?:e|ed|es|ing)|land(?:s|ed|ing)?|ship(?:s|ped|ping)?)\b"
                r"(?![ -](?:main|master|base|tree|commits?|conflicts?|queue)\b)")
 # Grant words matched with every separator removed, over the whole record,
 # so a spaced or dotted spelling ("Ap-proved", "L.G.T.M.", "m-w-c") or one
-# split over a soft line break is still found (adversarial review of
-# d5518568). "merge" is matched this way after the compounds above are read
-# out, so a word that holds it ("emergency") refuses too.
+# split over a soft line break is still found. "merge" is matched after the
+# compounds are read out, so "emergency" refuses too.
 JOINED_GRANT_WORDS = ("approv", "lgtm", "mwc", "mwrs", "daytb", "difm", "waiv", "merge")
 # A PI, in capitals only: "pi" in lower case is the number.
 _ACTS_PI = r"(?-i:\bPIs?\b)"
@@ -1342,17 +1332,16 @@ RX_ACTS_FOR_SOMEONE = re.compile("|".join((
     r"\+1|\{(?:owner|repo|branch)\}|:(?:owner|repo|branch)\b",
     r"!\[", _ACTS_SLASH, _ACTS_BARE_MERGE)), re.IGNORECASE)
 # Raw HTML, an HTML entity (either can hide or spell any of the above) and a
-# mention, matched everywhere, code spans included. Exempting code spans
-# needed the hook to find them as CommonMark does, and every regex for that
-# was beaten: a span crossing a line, a backtick run, and a backtick inside
-# an autolink or a link destination, which opens no span (adversarial
-# review of 631e9be9). So `List<String>` or `@param` in backticks refuses
-# too, and the record falls back to the typed go-ahead.
+# mention, matched everywhere, code spans included: no regex finds code
+# spans as CommonMark does, so `@param` in backticks refuses too.
 RX_ACTS_HTML = re.compile(r"<(?!https?://)[A-Za-z/!?]|&(?:#|[A-Za-z]\w*;)|@")
-# Markdown emphasis marks. An underscore between two word characters is not
-# emphasis (CommonMark), so `code_owners` stays one word.
 RX_EMPTY_LINK = re.compile(r"\[\](?:\([^)\n]*\)|\[[^\]\n]*\])?")
 RX_NON_WORD = re.compile(r"[^A-Za-z0-9\s]")
+RX_LINK_TARGET = re.compile(r"\](?:\([^)\n]*\)|\[[^\]\n]*\])")
+RX_MATH = re.compile(r"\$(?:[^\n]|\n(?![ \t>]*\n))*\$|^[ \t>]*(?:`{3,}|~{3,})[ \t]*math\b",
+                     re.IGNORECASE | re.MULTILINE)
+# Markdown emphasis marks. An underscore between two word characters is not
+# emphasis (CommonMark), so `code_owners` stays one word.
 RX_EMPHASIS = re.compile(r"[*~]|(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])")
 # A verdict line of a free-model read in the cross-harness envelope, which
 # quotes the model's own verdict ("### Verdict: Ready for merge"); it is a
@@ -1534,47 +1523,48 @@ def routine_gate_body(body):
     if not tail:
         return False
     head = body[:tail.start()]
-    # `@claude` wakes the agent wherever it appears
-    # (.github/workflows/claude-review.yml), even where `_strip_pins` would
-    # read it as an action ref (`x/y@claude`), so it refuses first
-    # (adversarial review of d5518568).
+    # `@claude` wakes the agent wherever it appears, even as an action ref
+    # (`x/y@claude`), so it refuses first.
     if "@claude" in head.lower():
         return False
     if RX_ACTS_HTML.search(_strip_pins(head)):
         return False
+    # Math renders its commands invisibly ("$\text{Ez}\text{ra}$" shows
+    # "Ezra"), so two `$` in one paragraph or a math fence refuses.
+    if RX_MATH.search(head):
+        return False
     scanned = head
     if head.startswith("## Cross-harness review"):
         scanned = RX_ENVELOPE_VERDICT.sub("", head)
-    # The word tests read the text with its action refs left in: a ref is
-    # stripped only for the mention test, so `review/gate@approved` still
-    # shows its word (adversarial review of d2309c7f).
-    stripped = scanned
-    # Emphasis read as a space ("_mwc_") and as nothing ("ap*prov*ed",
-    # which renders as one word): both readings are checked (OpenCode
-    # iceman-contributor-free read of 94fa37ae).
-    # A third reading drops every empty link (`[]()`, `[](#)`, `[][x]`),
-    # which renders as nothing, and then every character but letters,
-    # digits and whitespace, so a word split by any zero-width Markdown
-    # ("y[]()es", "y`e`s") or by punctuation ("Gr-anted", "Y.e.s") is read
-    # whole (adversarial review of 4e5b2ffd).
-    bare = RX_NON_WORD.sub("", RX_EMPTY_LINK.sub("", stripped))
-    for text in (RX_EMPHASIS.sub(" ", stripped), RX_EMPHASIS.sub("", stripped), bare):
+    # The word test keeps action refs (`review/gate@approved` shows its
+    # word) and reads emphasis as a space ("_mwc_") and as nothing
+    # ("ap*prov*ed"); a third reading drops link destinations, empty links
+    # and all punctuation ("[y](b)es", "y`e`s", "Gr-anted").
+    bare = RX_NON_WORD.sub("", _rendered(scanned))
+    for text in (RX_EMPHASIS.sub(" ", scanned), RX_EMPHASIS.sub("", scanned), bare):
         if RX_ACTS_FOR_SOMEONE.search(text):
             return False
-    if _names_in(RX_MERGE_COMPOUND.sub(" ", stripped), JOINED_GRANT_WORDS):
+    if _names_in(RX_MERGE_COMPOUND.sub(" ", scanned), JOINED_GRANT_WORDS):
         return False
     refused = _maintainer_words()
     if refused is None:
         return False
-    # Names and logins are matched before the action refs are stripped, so
-    # `x/y@<login>` cannot hide one. The org name is read out first, so a
-    # lab repository link passes; a link under a maintainer's own account
-    # ("github.com/d-morrison/rme") refuses, since reading that account out
-    # let "github.com/d-morrison/ wants this" through (adversarial review of
-    # d2309c7f).
+    # Names and logins are matched with action refs left in, so `x/y@<login>`
+    # hides none. Only the org name is read out, so a link under a
+    # maintainer's own account ("github.com/d-morrison/rme") refuses.
     unowned = re.sub(LAB_OWNER, " ", head, flags=re.IGNORECASE)
     return not any(_names_in(text, refused)
-                   for text in (RX_EMPHASIS.sub("", unowned), RX_EMPHASIS.sub(" ", unowned)))
+                   for text in (RX_EMPHASIS.sub("", unowned), RX_EMPHASIS.sub(" ", unowned),
+                                _rendered(unowned)))
+
+
+def _rendered(text):
+    """*text* with what a link hides read out: every link's destination or
+    reference label, and empty links, so "[Ez](a)ra"
+    and "[Ez][1]ra" read "Ezra", as GitHub shows them (adversarial review of
+    3b5d57c9)."""
+    text = RX_EMPTY_LINK.sub("", text)
+    return RX_LINK_TARGET.sub("]", text)
 
 
 def _names_in(text, refused):

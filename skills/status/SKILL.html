@@ -392,6 +392,7 @@ cookieconsent.run({
   <li><a href="#inspect-the-transcript-for-stalls-and-dropped-balls" id="toc-inspect-the-transcript-for-stalls-and-dropped-balls" class="nav-link" data-scroll-target="#inspect-the-transcript-for-stalls-and-dropped-balls">1. Inspect the transcript for stalls and dropped balls</a></li>
   <li><a href="#inspect-live-workspace-and-git-state" id="toc-inspect-live-workspace-and-git-state" class="nav-link" data-scroll-target="#inspect-live-workspace-and-git-state">2. Inspect live workspace and git state</a></li>
   <li><a href="#inspect-live-forge-and-ci-state" id="toc-inspect-live-forge-and-ci-state" class="nav-link" data-scroll-target="#inspect-live-forge-and-ci-state">3. Inspect live forge and CI state</a></li>
+  <li><a href="#a.-audit-thread-model-choices-coordinators" id="toc-a.-audit-thread-model-choices-coordinators" class="nav-link" data-scroll-target="#a.-audit-thread-model-choices-coordinators">3a. Audit thread model choices (coordinators)</a></li>
   <li><a href="#advance-work-and-arm-a-wake-mechanism-if-waiting" id="toc-advance-work-and-arm-a-wake-mechanism-if-waiting" class="nav-link" data-scroll-target="#advance-work-and-arm-a-wake-mechanism-if-waiting">4. Advance work and arm a wake mechanism if waiting</a></li>
   <li><a href="#report-concise-dated-status" id="toc-report-concise-dated-status" class="nav-link" data-scroll-target="#report-concise-dated-status">5. Report concise, dated status</a></li>
   </ul></li>
@@ -443,6 +444,12 @@ cookieconsent.run({
 <ul>
 <li>Parse the latest review comments on HEAD to ensure no unresolved findings remain.</li>
 </ul>
+</section>
+<section id="a.-audit-thread-model-choices-coordinators" class="level3">
+<h3 class="anchored" data-anchor-id="a.-audit-thread-model-choices-coordinators">3a. Audit thread model choices (coordinators)</h3>
+<p>In a session that starts threads, check that each launch chose its model deliberately (Ezra, 2026-12-02: “what can ensure you actually choose explicitly and consciously each time?”; ai-config#6328). This is the review layer behind <code>hooks/require-model-choice.py</code> and <code>hooks/check-thread-launch-model.py</code>, and it does not depend on either hook having run.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/audit-thread-model-choice.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>It exits 1 on a launch with no <code>model</code>, an incomplete <code>Model-fit:</code> line, or a reason another launch shares word for word, and 2 when it found no launch to examine. In a project, also read the root message of each thread started since the last audit (<code>list_threads</code>, then <code>read_thread</code>) for the same line, since a launch from another session is not in this transcript. Report each problem, and fix the launch side (the brief template, the skill or the hook) rather than the one thread.</p>
 </section>
 <section id="advance-work-and-arm-a-wake-mechanism-if-waiting" class="level3">
 <h3 class="anchored" data-anchor-id="advance-work-and-arm-a-wake-mechanism-if-waiting">4. Advance work and arm a wake mechanism if waiting</h3>

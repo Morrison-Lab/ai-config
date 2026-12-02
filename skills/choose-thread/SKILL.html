@@ -377,7 +377,7 @@ cookieconsent.run({
 <li><strong>Model mismatch.</strong> Does the new work need a different tier from the thread’s model, by <a href="../../skills/select-model/SKILL.html"><code>select-model</code></a>? Yes: start a new thread on the right model. Examples: a bounded edit sent to an Opus thread, or a large content pass sent to a Sonnet thread.</li>
 <li><strong>Decide and record.</strong>
 <ul>
-<li>New thread: start it with <code>model</code> set (or a <code>Model-fit: &lt;model&gt; -- &lt;why&gt;; Fable: &lt;asked | not the best fit because ...&gt;</code> line).</li>
+<li>New thread: start it with <code>model</code> set and a <code>Model-fit: &lt;model&gt; -- &lt;why&gt;; Alternative: &lt;model&gt; -- &lt;why not&gt;; Default-fit: &lt;default picks only&gt;; Fable: &lt;asked, yes given | not the best fit because ...&gt;</code> line, every reason written for this task (<a href="../../skills/select-model/SKILL.html"><code>select-model</code></a>).</li>
 <li>Existing thread: add <code>Why-not-new-thread: &lt;the criterion that decided it&gt;</code> to the message.</li>
 <li>A message that assigns no new work (relaying an answer, pinning a sha, routing a head): add <code>No-new-work: &lt;what it carries&gt;</code>.</li>
 </ul></li>

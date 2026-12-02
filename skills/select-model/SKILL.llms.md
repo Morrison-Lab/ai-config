@@ -50,12 +50,21 @@ When orchestrating complex or multi-step work: 1. **Conductor (Tier 1):** Breaks
 
 ### Choosing a model when you start a thread, session or subagent
 
-Starting is the only moment the choice can be made: a message to a running thread cannot change its model. `hooks/require-model-choice.py` denies a launch that records no choice (`model`, or a `Model-fit: <model> -- <why>; Fable: <asked | not the best fit because ...>` line on a thread or session start).
+Starting is the only moment the choice can be made: a message to a running thread cannot change its model. Choose explicitly and consciously each time (Ezra, 2026-12-02: “what can ensure you actually choose explicitly and consciously each time?”).
 
 1.  Name the task’s category in the mapping table above.
 2.  Take the lowest tier that does the job: Haiku for lookups and scans, Sonnet for bounded edits and implementation from a clear spec, Opus for large content passes, hard reasoning and adversarial review.
-3.  Consider Fable every time. When it would be the best fit (hard reasoning, a large content pass, adversarial review), ask Ezra on a decision card whether to use it, and launch on it only after his explicit yes for that launch (Ezra, 2026-11-18).
-4.  Pass `model`, and say why in the brief when the choice is not obvious.
+3.  Name the strongest alternative and why it loses for this task.
+4.  When the pick is the project default, say what about this task makes the default right; “it is the default” is not a reason.
+5.  Consider Fable every time. When it would be the best fit (hard reasoning, a large content pass, adversarial review), ask Ezra on a decision card whether to use it, and launch on it only after his explicit yes for that launch (Ezra, 2026-11-18).
+6.  Pass `model`, and for a thread put this line in the instructions, with reasons written for this task: `Model-fit: <model> -- <why>; Alternative: <model> -- <why not>; Default-fit: <default picks only>; Fable: <asked, yes given | not the best fit because ...>`.
+
+Four layers enforce this, each without the others ([psc, Defense in Depth](https://morrison-lab.github.io/psc/chapters/coding-practices.html#sec-defense-in-depth); ai-config#6328):
+
+- **Prevention:** `hooks/require-model-choice.py` denies a thread start that lacks `model`, a `Model-fit:` line naming the same model, an `Alternative:` with a reason, a `Default-fit:` for a default pick, or a `Fable:` field, or that reuses an earlier launch’s reason word for word.
+- **Detection:** `hooks/check-thread-launch-model.py` runs inside each spawned thread and tells it to flag a missing or incomplete note, or a running model that differs from the note.
+- **Review:** the [`status`](../../skills/status/SKILL.llms.md) skill’s model-choice audit lists threads whose launch notes are missing, incomplete or copied.
+- **Policy:** this text and AGENTS.md’s “Consider Fable for every model choice” section, which hold when the hooks are off.
 
 To decide whether the work belongs in a new thread at all, see [`choose-thread`](../../skills/choose-thread/SKILL.llms.md).
 

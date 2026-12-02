@@ -443,6 +443,12 @@ jobs:
         # `batch-merge-and-resolve.md` warns about, and it is what the
         # hand-run prototype this script replaces actually had.
         run: python3 scripts/test_pr_overlap.py
+      - name: Run unstarted-unblocked-asks tests
+        # find-unstarted-unblocked-asks.py reads issues through `gh`, so only
+        # its pure parsing and verdict run here, with `scan` fed by stubs.
+        # The negative control asserts that an issue a PR already references
+        # is not reported, so a script that reports everything fails.
+        run: python3 scripts/test_find_unstarted_unblocked_asks.py
       - name: Run mwc-batch tests
         # Same reasoning as pr-sweep above: mwc-batch.py queries the GitHub
         # API via `gh` and runs the fully-clean checker, so only its pure

@@ -453,6 +453,58 @@ def main():
         check(f"a bare reply picking by repo or small number does not "
               f"release: {text!r}",
               run(*merge_6260, [dm1, dm2, ask_both, wake(text)])[0])
+    # Second review: free text leaked, so both sides are closed forms.
+    check("a tap of an option naming one PR does not release the other",
+          run(*merge_465, [dm1, dm2, card(
+              "Merge ai-config#6260 and mlg#465?",
+              [{"label": "Merge ai-config#6260", "consequence": "x"},
+               {"label": "Hold", "consequence": "Nothing."}]),
+              tap("Merge ai-config#6260",
+                  "Merge ai-config#6260 and mlg#465?")])[0])
+    check("a tap whose consequence (not label) says proceed does not release",
+          run(*merge_6260, [dm1, card(
+              "Merge ai-config#6260?",
+              [{"label": "Escalate",
+                "consequence": "A human decides whether to proceed."},
+               {"label": "Hold", "consequence": "Nothing."}]),
+              tap("Escalate", "Merge ai-config#6260?")])[0])
+    for ask in ("Should I go ahead and comment on #6260 with the denial?",
+                "Do you want to merge #6260 yourself?",
+                "Should I hold off and not merge #6260?",
+                "Should I file an issue about the denied merge of #6260?"):
+        check(f"'yes' to a non-canonical ask does not release: {ask[:40]!r}",
+              run(*merge_6260, [dm1, thread_post(ask), wake("yes")])[0])
+    for text in ("go ahead with the former", "go ahead with the other one",
+                 "yes, the ai-config one"):
+        check(f"a reply with words beyond a go-ahead does not release: "
+              f"{text!r}",
+              run(*merge_465, [dm1, dm2, ask_both, wake(text)])[0])
+    de = denied("Bash", {"command": "gh api -X PATCH "
+                         "repos/Morrison-Lab/ai-config/pulls/6260 "
+                         "-f body=x"})
+    check("'Change of plans, leave it' does not release a denied edit",
+          run("mcp__github__update_pull_request",
+              {"owner": "Morrison-Lab", "repo": "ai-config",
+               "pullNumber": 6260, "body": "x"},
+              [de, thread_post("Edit the body of #6260?"),
+               wake("Change of plans, leave it")])[0])
+    check("a wake message without trust=principal does not count",
+          run(*merge_6260, [dm1, thread_post("Merge #6260?"), user(
+              '<wake reason="mention"><message trigger="true" from="human" '
+              'trust="member">go ahead</message></wake>')])[0])
+    check("a non-triggering earlier message in a wake does not count",
+          run(*merge_6260, [dm1, thread_post("Merge #6260?"), user(
+              '<wake reason="mention"><message trigger="false" from="human" '
+              'trust="principal">go ahead</message>'
+              '<message trigger="true" from="human" trust="principal">'
+              'what about the tests?</message></wake>')])[0])
+    for ask in (chr(0x201C) + "Merge #6260?" + chr(0x201D),
+                "Merge [#6260](https://github.com/Morrison-Lab/ai-config/"
+                "pull/6260)?",
+                "Why I can't: denied twice.\n\n**Finish ai-config PR 6260?**"):
+        check(f"a canonical ask in quotes, a link or bold releases: "
+              f"{ask[:30]!r}",
+              not run(*merge_6260, [dm1, thread_post(ask), wake("yes")])[0])
     check("a card with non-list options does not crash the guard open",
           run(*merge_6260, [dm1, thread_post(
               "", tool="mcp__hearthbot__request_decision",

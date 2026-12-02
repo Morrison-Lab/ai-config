@@ -73,7 +73,7 @@ WAIT_RX = re.compile(
 # negation, with at most one of these adverbs between, cancels the phrase.
 # "not just waiting on CI" still waits, so the adverbs are listed.
 NEGATED_RX = re.compile(
-    r"(?:\bnot|n't|\bno longer|\bnever)\s+"
+    r"(?:\bnot|n't|\bno longer|\bno|\bnever)\s+"
     r"(?:(?:currently|still|actually|really|even|yet|now|presently)\s+)?$",
     re.IGNORECASE)
 NEGATION_WINDOW = 40
@@ -97,7 +97,7 @@ RUNNERS = {"python", "python3", "Rscript", "R", "bash", "sh", "quarto", "pytest"
            "typos", "make", "npm", "julia"}
 RUNNER_PATHS = ("./", "tools/", "scripts/", "hooks/")
 PYTHON_RX = re.compile(r"^python\d(?:\.\d+)?$")
-WRAPPERS = {"env", "nice", "command", "time", "sudo", "uvx", "("}
+WRAPPERS = {"env", "nice", "command", "time", "sudo", "uvx", "(", "{"}
 # `uv run pytest`, `poetry run pytest`: the program follows `run` and its options.
 RUN_WRAPPERS = {"uv", "poetry", "pipenv", "pdm", "hatch"}
 CD_OPTIONS = {"-L", "-P", "-e", "-@", "-Pe", "-eP"}

@@ -141,6 +141,8 @@ On a later follow-up (2026-11-25), the same classifier denied turning `no-unrequ
 - **Do:** in a cloud ai-config checkout, read and search files with Read, Grep and Edit (`replace_all` for a bulk rename);
   `prefer-dedicated-tools-over-bash` denies `sed`, `grep`, `tail` and `cat` on files, and `prefer-mcp-over-bash-in-cloud` denied `gh api repos/...` until 2026-11-30 (only `gh api search/...` passed), when the built-in GitHub MCP server was retired and `gh api` began to pass.
 - **Don't:** retry a refused GitHub read unchanged: the refused attempt still counts for `no-tight-github-polling`, so the retry needs `ALLOW_REPEAT_GITHUB_READ=1`.
+  A read that failed with a 403 because the repository was not yet attached counts too (macros#462, 2026-12-02),
+  and the prefix covers only the command it starts, so put each retried read in its own call with its own prefix.
 - **Do:** make a second branch with `git worktree add`.
   Switching the main checkout's branch is refused.
 

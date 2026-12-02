@@ -2396,10 +2396,22 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/require-model-choice.py\"",
             "timeout": 10,
             "script": "require-model-choice.py",
-            "why": "Denies a subagent, thread or session launch that records no deliberate model choice, and a message to an existing thread that does not say why a new thread would not be better. Ezra 2026-11-16 (daytb): coordinators pick the best-fit model per task with select-model/recm; a running thread's model cannot be changed, so the choice must be made at launch.",
+            "why": "Denies a subagent, thread or session launch that records no deliberate model choice, and a message to an existing thread that does not say why a new thread would not be better. Ezra 2026-11-16 (daytb): coordinators pick the best-fit model per task with select-model/recm; a running thread's model cannot be changed, so the choice must be made at launch. Tightened 2026-12-02 (ai-config#6328) after copied Model-fit lines passed it.",
             "_note_blocks": [
-              "Emits `permissionDecision: deny` only when `model` (or a `Model-fit:` line with a `Fable:` field for thread/session starts, or `Why-not-new-thread:` / `No-new-work:` for message_thread) is missing. Never emits `allow`."
+              "Emits `permissionDecision: deny` when a subagent launch has no `model`; when a thread start lacks `model`, or a `Model-fit:` line naming that model with an `Alternative:`, a `Default-fit:` (default picks only) and a `Fable:` field, or reuses an earlier launch's reason verbatim; and when message_thread has no `Why-not-new-thread:` / `No-new-work:` line. Never emits `allow`."
             ]
+          }
+        ]
+      },
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/check-thread-launch-model.py\"",
+            "timeout": 10,
+            "script": "check-thread-launch-model.py",
+            "why": "ai-config#6328 (Ezra, 2026-12-02: \"are you practicing defense in depth?\"). The in-thread detection layer behind require-model-choice.py: once per session, a spawned thread compares the model it runs on with its launch note's Model-fit line and is told to flag a missing line, a mismatch or a missing alternative. Warns only."
           }
         ]
       },

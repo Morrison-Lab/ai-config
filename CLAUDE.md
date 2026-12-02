@@ -498,7 +498,12 @@ Detail, rationale, and cases: [`shared/workflow/no-fable-subagents.md`](shared/w
 
 When you start a subagent, thread or session, pick the best-fit model with `select-model` and `recm` (Sonnet or Haiku for bounded edits and lookups, Opus for large content passes and hard reasoning).
 A message cannot change a running thread's model, so before giving new work to an existing thread, decide whether a new thread would fit better (Ezra, 2026-11-16).
-`hooks/require-model-choice.py` denies a launch with no `model` (or a `Model-fit:` line naming Fable) and a `message_thread` with neither a `Why-not-new-thread:` line (new work) nor a `No-new-work:` line (a relay or a sha).
+`hooks/require-model-choice.py` denies a subagent launch with no `model`, and a thread start without `model` and a matching `Model-fit:` line that names a rejected `Alternative:`, a `Default-fit:` reason for a default pick, and `Fable:` (Ezra, 2026-12-02, ai-config#6328).
+It also denies a `message_thread` with neither a `Why-not-new-thread:` line (new work) nor a `No-new-work:` line (a relay or a sha).
+`hooks/check-thread-launch-model.py` is the in-thread layer: a spawned thread whose running model or launch note does not match is told to flag it.
+
+- **Do:** write `Model-fit: sonnet -- one-file typo fix; Alternative: opus -- deep reasoning is wasted on a one-word edit; Fable: not the best fit because ...` with reasons about this task.
+- **Don't:** pass the default with a reason copied from the last launch, or write the alternative as prose ("rejected Sonnet because ...") outside the `Alternative:` field.
 
 ## Derive a set of work items; never hand over an enumeration of it
 

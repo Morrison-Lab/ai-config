@@ -20,4 +20,7 @@ The decision most at risk is a deletion, because the clone's error points the sa
 
 - **The check:** `hooks/no-history-compare-in-shallow-clone.py` refuses, in a shallow repository, each read whose walk reaches a cut-off commit, and every push that can delete a remote ref.
   `ALLOW_SHALLOW_HISTORY=1` overrides one command.
+  The hook judges a Bash call before any of it runs, so a call that deepens the clone and then diffs is refused for the diff.
+  - **Do:** run `git fetch --depth=100000 origin ...` in its own call, then the history read in the next one.
+  - **Don't:** chain the fetch and the read with `&&`, as the merge runner did twice on 2026-12-02 (ai-config and lds diffs for free reads).
 - **The reviewer:** [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#history-read-from-a-shallow-clone) looks for a deletion or a history claim that rests on a clone never confirmed complete.

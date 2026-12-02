@@ -59,12 +59,15 @@ STALLED = (
 )
 LINK = r"(?:\s+(?:is|are|has been|have been|seems?|appears?|remains?|still|still is|is still|are still))?"
 WAIT_RX = re.compile(
-    r"(?<!not )(?<!n't )(?<!no longer )(?<!never )"
     r"\b(?:waiting|wait|waits|blocked|stuck|holding|held|parked)\s+(?:on|for)\s+"
     r"(?:the\s+|its\s+|their\s+|a\s+)?"
     r"(?:(?:pending|stalled|queued|required|review|status|remaining)\s+)?"
     + CI + r"\b",
     re.IGNORECASE)
+# "not waiting on CI" and "not currently waiting on CI" report no wait: a
+# negation up to one word before the phrase cancels it.
+NEGATED_RX = re.compile(r"(?:\bnot|n't|\bno longer|\bnever)\s+(?:\w+\s+)?$", re.IGNORECASE)
+NEGATION_WINDOW = 40
 STALL_RX = re.compile(r"\b" + CI + r"\b" + LINK + r"\s+" + STALLED + r"\b", re.IGNORECASE)
 PRAGMA_RX = re.compile(r"<!--\s*no-local-checks:([^>]*)-->", re.IGNORECASE)
 PRAGMA_MIN_WORDS = 4
@@ -82,7 +85,10 @@ QUOTED_RX = re.compile(r"'[^']*'|\"[^\"]*\"")
 RUNNERS = {"python", "python3", "Rscript", "R", "bash", "sh", "quarto", "pytest",
            "typos", "make", "npm", "julia"}
 RUNNER_PATHS = ("./", "tools/", "scripts/", "hooks/")
-WRAPPERS = {"env", "nice", "command", "time", "("}
+WRAPPERS = {"env", "nice", "command", "time", "sudo", "uvx", "("}
+# `uv run pytest`, `poetry run pytest`: the program follows `run` and its options.
+RUN_WRAPPERS = {"uv", "poetry", "pipenv", "pdm", "hatch"}
+CD_OPTIONS = {"-L", "-P", "-e", "-@", "-Pe", "-eP"}
 ASSIGN_RX = re.compile(r"^[A-Za-z_]\w*=")
 LOCAL_CHECK_RX = re.compile(
     r"run_local_checks|run-local-validation|run-check\.sh|tools/tests/|hooks/test-"
@@ -99,9 +105,12 @@ NOT_LOCAL_RX = re.compile(r"check-pr-fully-clean")
 SHELLS = {"bash", "sh"}
 SHELL_C_FLAGS = {"-c", "-lc", "-ec", "-xc"}
 PLACEHOLDER_RX = re.compile(r"^__Q(\d+)__$")
-GIT_VALUE_OPTIONS = {"-C", "-c"}
-# Wrapper options that take a value (timeout -s KILL, env -u VAR).
-WRAPPER_VALUE_OPTIONS = {"-s", "--signal", "-k", "--kill-after", "-u", "--unset"}
+GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
+# Wrapper options that take a value (timeout -s KILL, env -u VAR, sudo -u USER,
+# uv run --with PKG).
+WRAPPER_VALUE_OPTIONS = {"-s", "--signal", "-k", "--kill-after", "-u", "--unset", "-g",
+                         "--user", "--group", "--with", "--python", "-p", "--project",
+                         "--directory", "--from"}
 BASH_TOOLS = {"Bash", "mcp__remote-devices__device_bash"}
 
 FENCE_RX = re.compile(r"```.*?(?:```|\Z)", re.DOTALL)
@@ -128,9 +137,10 @@ def stalled_phrase(text):
     """The first stalled-CI phrase in the message's prose, or None."""
     body = prose(text)
     for rx in (WAIT_RX, STALL_RX):
-        match = rx.search(body)
-        if match:
-            return match.group(0)
+        for match in rx.finditer(body):
+            before = body[max(0, match.start() - NEGATION_WINDOW):match.start()]
+            if not NEGATED_RX.search(before):
+                return match.group(0)
     return None
 
 
@@ -176,7 +186,12 @@ def program_tokens(toks):
     while i < len(toks):
         tok = toks[i]
         if tok == "cd":
-            i += 2
+            i += 1
+            while i < len(toks) and toks[i] in CD_OPTIONS:
+                i += 1
+            i += 1  # the directory
+        elif tok in RUN_WRAPPERS and i + 1 < len(toks) and toks[i + 1] == "run":
+            i = skip_options(toks, i + 2)
         elif tok == "timeout":
             i = skip_options(toks, i + 1) + 1  # the options, then the duration
         elif tok in WRAPPERS:

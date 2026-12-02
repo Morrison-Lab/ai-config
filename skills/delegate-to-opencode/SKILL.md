@@ -237,6 +237,14 @@ Do not use the pay-as-you-go path `/zen/v1`, which has no funds and returns 402 
   - **Do:** say in the relayed verdict that it ran at low effort, as in "`beam-free`, reasoning_effort low", so the merge record shows how much reasoning stood behind it.
   - **Don't:** send a long diff to `beam-free` at its default effort and read the empty answer as anything but no verdict.
 
+  On 2026-12-01 `beam-contributor`, sent the 37 KB diff of [gha#2257](https://github.com/Morrison-Lab/gha/pull/2257), streamed 266 reasoning tokens that planned to "list files" with tools it does not have, then stopped with `finish_reason: stop` and no `content` at all.
+  `parse-sse.py` printed nothing, which reads like a hung call rather than a missing verdict.
+  The same request with "You have no tools and cannot read the repository;
+  judge from the diff alone and answer now" in the prompt returned `VERDICT: CLEAN` ([gha#2257 relay](https://github.com/Morrison-Lab/gha/pull/2257#issuecomment-7330697734)).
+
+  - **Do:** tell a free reviewer in the prompt that it has no tools and must judge from the diff, and print `reasoning_content` when `content` comes back empty, to see why.
+  - **Don't:** read an empty `parse-sse.py` output as a timeout and retry the same prompt unchanged.
+
   Check `/models` for the current free ids and try them before relying on this route.
 - **Make the request with `curl` itself if it is to satisfy the merge gate.**
   `hooks/warn-merge-without-cross-harness-review.py` counts a Bash command whose command word is `curl`, with a data flag (`-d`, `--data-binary`, `--json` and the like) and a literal `https://opencode.ai/zen/go/v1/chat/completions` URL, that exits without error after the last push.

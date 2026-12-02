@@ -529,6 +529,17 @@ Read the message yourself;
 do not report the output of `hooks/no-unfenced-typed-line-ask.py` as your finding.
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#deliverables-and-approvals).
 
+## Items Ezra must act on without a link
+
+On a transcript, reply, project-chat post or PR comment addressed to Ezra, list each item it asks him to act on: a PR to merge or review, an issue to decide, a thread to answer, a decision card, a preview page to check, a file to open.
+Report each one that the same message does not hyperlink.
+That includes a bare `#123` or `repo#123`, a PR named by its title alone, "the thread above", and an item named only in a table cell or a fenced line.
+Ezra, 2026-12-02: hyperlink every item he must act on, since one he has to find himself is an ask he cannot act on in one click.
+Read the message yourself;
+do not report the output of `hooks/no-bare-repo-ref.py`, `hooks/warn-bare-forge-reference.py`, `hooks/no-unlinked-thread-pointer.py` or `hooks/no-unlinked-session-mention.py` as your finding.
+Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR", "the card above") passes all four, and `warn-bare-forge-reference.py` only warns.
+See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6331](https://github.com/Morrison-Lab/ai-config/issues/6331)).
+
 ## Model and thread choice at launch
 
 On a transcript, brief or skill change that starts a subagent, thread or session, check that a model was chosen for the task (a bounded edit on a lighter tier, a large content pass or hard reasoning on a stronger one) rather than inherited by default, that Fable was considered (a Fable-fit task asked the user on a decision card), and that Fable was not used without the user's explicit yes for that launch.

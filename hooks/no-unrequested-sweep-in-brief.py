@@ -15,9 +15,12 @@ widening in a clause (split at , ; :) that is not a question, holds no offer
 ("offer", "follow-up", "ask the user", "file an issue") and has no negation
 before the phrase:
   - "sweep" (kind "sweep");
-  - "all|every|each ... repo(s)", "everywhere" or "existing content|pages|
-    chapters|notes|equations|figures" in a clause with a content-edit verb
-    and no PR, CI, merge, hook or branch word (kind "scope");
+  - "all|every|each ... repo(s)", "everywhere", "existing content|pages|
+    chapters|notes|equations|figures", "every occurrence|instance|use",
+    "every bare", "across the notes|repos|sites", "throughout the notes" or
+    "repo-wide" in a clause with a content-edit verb and no PR, CI, merge,
+    hook or branch word (kind "scope"; the phrases after "everywhere" came
+    from the 2026-12-02 \\mid sweep, "did i say to sweep mid");
   - three or more notes repos named in one sentence with an edit verb and no
     offer, negation or infra word (kind "scope").
 unless the user's own words since their latest message ask for that kind: a
@@ -46,7 +49,11 @@ BRIEF_TOOLS = re.compile(
 BROAD = re.compile(r"\bsweep(?:s|ing)?\b", re.I)
 SCOPE = re.compile(
     r"\b(?:all|every|each)\b[^.;:?!\n]{0,80}?\b(?:repos?|repositories)\b|\beverywhere\b"
-    r"|\bexisting\s(?:content|pages|chapters|notes|equations|figures)\b", re.I)
+    r"|\bexisting\s(?:content|pages|chapters|notes|equations|figures)\b"
+    # The 2026-12-02 \mid sweep's wording: "replace every bare \mid", "across the notes".
+    r"|\b(?:all|every|each)\s+(?:existing\s+|bare\s+|remaining\s+)?(?:occurrences?|instances?|uses?)\b"
+    r"|\b(?:all|every)\s+bare\b|\bacross\s+(?:the\s+|all\s+)?(?:notes|repos?|repositories|sites)\b"
+    r"|\bthroughout\s+the\s+(?:notes|repos?|sites)\b|\brepo-?wide\b", re.I)
 NOTES_REPO = re.compile(r"\b(?:lds|mds|pds|sds|rme|mcs|psw|psc|win|cie|ids|cds|wai)\b", re.I)
 EDIT_VERB = re.compile(
     r"\b(?:label|relabel|fix|convert|update|rewrite|apply|backfill|migrate|rename|replace"

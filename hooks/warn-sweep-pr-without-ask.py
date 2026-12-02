@@ -5,13 +5,23 @@ Rule: `shared/workflow/no-sweeps-by-default.md` (Ezra, 2026-10-29, ai-config#482
 Opening a PR titled or labelled "sweep" is the visible moment an agent turns
 a new rule into a pass over existing content.
 
-It fires on `gh pr create` (title, `--label`) and
-`mcp__github__create_pull_request` (title), and stays silent when the body or
+It fires on `gh pr create` (title, `--label`), on
+`gh api .../pulls` with `-f title=` and `-f body=` or `-F body=@file` (the
+only way a cloud session can open a PR, since `gh pr` is refused there), and
+on `mcp__github__create_pull_request`, and stays silent when the body or
 command holds a `Sweep authorized:` marker quoting or linking Ezra's ask.
-It warns, never blocks: a title can say "sweep" for honest reasons.
+On `gh api` and MCP creates it also reads the body: the Fall 2026 `\\mid`
+PRs (lds#3569 to lds#3572, sds#669 to sds#672, mds#955; 2026-12-02) were
+titled "Replace bare \\mid ..." with "Mechanical sweep" in the body, and were
+opened through `gh api`, so the title-only `gh pr create` check never saw
+them (Ezra: "did i say to sweep mid").
+It warns, never blocks: a title can say "sweep" for honest reasons, and
+Ezra, 2026-11-29, made opening a PR never need his approval (ai-config#6148).
 
 Deliberate limits:
-  - A sweep PR titled without the word is not seen.
+  - A sweep PR whose title and body never use the word is not seen.
+  - A `gh pr create` body is read only for the marker, not for the word,
+    as before.
   - `gh pr edit` (a later retitle or relabel) and labels on an MCP create
     call are not seen.
   - The marker must be followed by at least nine characters (a message id or
@@ -27,6 +37,7 @@ import sys
 SWEEP = re.compile(r"\bsweep(?:s|ing|ed)?\b", re.I)
 AUTHORIZED = re.compile(r"\bSweep authorized:\s*\S.{8,}", re.I)
 CREATE = re.compile(r"\bgh\s+pr\s+create\b")
+API_PULLS = re.compile(r"\bgh\s+api\b[^\n|;&]*?\brepos/[^/\s]+/[^/\s]+/pulls(?:[\s'\"]|$)")
 
 NOTE = (
     "This PR is titled or labelled as a sweep, and nothing in it cites an explicit "
@@ -95,19 +106,58 @@ def bash_fields(command):
     return title, labels, text
 
 
+def api_fields(command):
+    """Return (title, body) of a `gh api .../pulls` create command, or None.
+
+    A `-F body=@path` field is read from the file, as gh does.
+    """
+    if not API_PULLS.search(command):
+        return None
+    try:
+        words = shlex.split(command, comments=False)
+    except ValueError:
+        words = command.split()
+    if any(w in ("-X", "--method") and i + 1 < len(words) and words[i + 1].upper() != "POST"
+           for i, w in enumerate(words)):
+        return None
+    title, body = "", ""
+    for i, w in enumerate(words[:-1]):
+        if w not in ("-f", "-F", "--field", "--raw-field"):
+            continue
+        key, _, value = words[i + 1].partition("=")
+        if w in ("-F", "--field") and value.startswith("@"):
+            value = read_file(value[1:])
+        if key == "title":
+            title = value
+        elif key == "body":
+            body = value
+    if not title:
+        return None
+    return title, body
+
+
 def decide(payload):
     name = payload.get("tool_name") or ""
     inp = payload.get("tool_input") or {}
+    body = ""
     if name == "Bash":
-        fields = bash_fields(inp.get("command") or "")
-        if fields is None:
-            return None
-        title, labels, text = fields
+        command = inp.get("command") or ""
+        api = api_fields(command)
+        if api is not None:
+            title, body = api
+            labels, text = [], command + "\n" + body
+        else:
+            fields = bash_fields(command)
+            if fields is None:
+                return None
+            title, labels, text = fields
     elif name.endswith("create_pull_request"):
         title, labels, text = inp.get("title") or "", [], inp.get("body") or ""
+        body = text
     else:
         return None
-    if not (SWEEP.search(title) or any(SWEEP.search(label) for label in labels)):
+    if not (SWEEP.search(title) or SWEEP.search(body)
+            or any(SWEEP.search(label) for label in labels)):
         return None
     if AUTHORIZED.search(text):
         return None

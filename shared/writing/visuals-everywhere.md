@@ -4,7 +4,7 @@ Include a visual (graph, diagram, figure) wherever one helps a reader, in new wo
 
 Where a visual helps:
 
-- a definition that describes a shape or a relationship (a loss function, a decision boundary, a distribution);
+- the example after a definition that describes a shape or a relationship (a loss function, a decision boundary, a distribution);
 - a worked example that fits a model to data (plot the data and the fit);
 - a result whose statement a picture makes obvious (a bound, a convergence rate, a bias-variance tradeoff);
 - a procedure with steps or a structure (a flowchart or a network diagram).
@@ -31,6 +31,17 @@ Put the figure in the div or in a `_fig` subfile it includes.
 When there is nothing to plot, such as a single number, put `<!-- no-figure: reason -->` in the div.
 Each notes repo enforces this by calling the gha `check-exm-figures` workflow (warn-only, diff-scoped),
 so an example without a figure is flagged at review once that repo's caller has merged.
+
+Every definition is followed by an example with a figure (Ezra, 2026-12-01, [psw rule](https://morrison-lab.github.io/psw/chapters/defining-terms.html)): put the figure in the first `#exm-` div after each `#def-` div, drawing that example's specific case, and keep the definition itself general.
+A figure has to plot something specific, so a figure inside a definition narrows it to one case or is a vague schematic.
+For a function of one or two inputs, the example graphs one specific function, in 2D or 3D.
+A schematic of the general idea (a tangent line on a generic curve) may stay in a definition, but it is optional and never replaces the example's figure;
+when nothing can be drawn, put `<!-- no-figure: reason -->` in the definition.
+It replaces the 2026-11-10 rule to graph a function of one or two inputs inside its definition.
+[Morrison-Lab/gha#2257](https://github.com/Morrison-Lab/gha/pull/2257) (in `v3` since 2026-12-01) adds the enforcement: a `definitions: all` input for `check-geometric-figures`, and an example-graph requirement in `check-function-graphs` for function definitions.
+
+- **Do:** write the definition in general terms, then an example whose figure shows one instance.
+- **Don't:** put a graph of one particular instance inside the definition, such as plotting $e^x$ in the definition of a Taylor polynomial.
 
 Backfilling existing content (an explicit ask, so an exception to [`no-sweeps-by-default`](../workflow/no-sweeps-by-default.md);
 other rules are not backfilled unless Ezra says to):

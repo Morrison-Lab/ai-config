@@ -295,6 +295,9 @@ A `\u` escape is the exception measured so far.
 Measured 2026-11-24, in a Linux remote Claude Code container, on [ai-config#6121](https://github.com/Morrison-Lab/ai-config/pull/6121): Edit calls whose new text held a regex with a typed backslash-u escape for a right single quotation mark (U+2019) and an em dash (U+2014) wrote the glyphs themselves into `hooks/flag-tool-gap-handling.py`.
 The `re` module reads the escape and the glyph the same way, so every test passed.
 Only `scripts/check-ascii-punctuation.py`, run by `validate` and `new-line-breaks` in CI, caught the five glyphs.
+It recurred on 2026-12-01 with the Write tool as well as Edit, on [gha#2260](https://github.com/Morrison-Lab/gha/pull/2260) and [ai-config#6297](https://github.com/Morrison-Lab/ai-config/pull/6297): a typed `ℕ` landed as the double-struck N glyph.
+So neither file tool is exempt.
+Check for non-ASCII bytes (`grep -nP '[^\x00-\x7F]'`) after writing any escape.
 
 - **Do:** after an Edit that types a `\u` escape, run `python3 scripts/check-ascii-punctuation.py` before pushing.
 - **Do:** write such an escape with a script that builds it from `chr(92)`, as above, when the file must hold the escape and not the glyph.

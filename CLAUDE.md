@@ -193,6 +193,7 @@ Detail, rationale, and cases: [`shared/workflow/recheck-review-findings.md`](sha
 ## Post in-chat feedback to the PR
 
 Paraphrase the user's in-chat feedback about an in-scope PR as a one-to-three-sentence PR comment that carries the agent-authorship marker.
+Feedback linked from a PR preview is sorted first: items the PR changed are in scope, the rest go to their own issue, thread and PR.
 Detail, rationale, and cases: [`shared/workflow/post-feedback-to-pr.md`](shared/workflow/post-feedback-to-pr.md).
 
 ## Subscribe to PR updates automatically
@@ -937,6 +938,16 @@ The `use-preferred-style` skill (alias `style`) spells out the procedure, the PS
 Lecture notes pair each exercise with its solution, keep one unit per subfile, and state notation with its alternatives.
 The fragment also covers where media links go and the plain, literal prose that all lecture text uses.
 
+## Exams: room to write sized to the key
+
+[`shared/writing/exam-answer-space.md`](shared/writing/exam-answer-space.md)
+
+Each exam question starts on a page of its own by default.
+Smaller room is at least 2in and at least 1.5 times the key's answer.
+Writers never set a fixed answer-space length as an exam's default,
+and give one only on a short-answer question's div.
+Reviewers judge room from the rendered student PDF through gha's `check-answer-space`, never from the source.
+
 ## Writing style: name the referent, so no pronoun is ambiguous
 
 A specific case of the plain-prose rule above, and the one self-review is worst at catching.
@@ -1118,6 +1129,9 @@ property) --- for that, grep the render for the diff's added/removed text.
 (Directive from the user, 2026-09-07: "for repos that render websites and
 books, always check the renders".)
 
+A notes-repo PR's description links each changed section of its preview (`pr-preview/pr-<N>/<page>.html#<anchor>`), not only the preview's root;
+`python3 scripts/check-pr-section-links.py <N> -R <owner>/<repo> --print` writes the list, and `check-pr-fully-clean.py` blocks a PR missing one ([ai-config#6291](https://github.com/Morrison-Lab/ai-config/issues/6291)).
+
 ## Fact-check prose and internal reasoning in review
 
 [`shared/writing/fact-check-prose.md`](shared/writing/fact-check-prose.md)
@@ -1163,6 +1177,8 @@ gha's `check-precedence-parens` enforces it on added lines.
 Write observation i's outcome as `\outvari`, not `\outvar_{(i)}`.
 Write its prediction as `\hat{y}_i`, not `\hat{y}(i)` (Ezra, 2026-11-29);
 gha's `check-index-parens` enforces it on added lines.
+Write `\nonnegints` (ℤ≥0) or `\posints` (ℤ>0), never ℕ in any form or ℤ⁺, since sources disagree about whether those hold 0 (Ezra, 2026-12-01);
+gha's `check-number-sets` enforces it on added lines.
 
 When running `code-review` or the `ard`/`ardi` loop on a diff that touches
 math, apply this in addition to the fact-check above.

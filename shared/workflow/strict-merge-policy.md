@@ -78,6 +78,9 @@ The exact path list the merge guard accepts is `INFRA_PATH_PATTERNS` in `hooks/n
 Agent configuration is infra in every repo, content repos included (Ezra, 2026-11-11: "the infra grant should cover agent-config files").
 So are `.gitignore` files and AI instruction files such as `CLAUDE.md`, at any depth (Ezra, 2026-11-29: "edits to .gitignore files and ai files like claude.md count as infra";
 ai-config#6227).
+So is a bump of the root `latex-macros` submodule pin, the lab's shared macros (Ezra, 2026-12-01: "count a macros pin bump as infra";
+ai-config#6315), since every PR in the macros repo is infra already.
+Adding, moving or removing that submodule changes `.gitmodules` and is not.
 Of the rest of `tools/`, only preview and CI helpers named in the list count: each one changes only what a PR preview or a CI run does, never what the published site shows, such as `tools/skip-pdf-in-previews.py` (Ezra, 2026-11-11, of lds#2319: "the infra grant should cover this").
 Figure, data and content generators stay out, and so do build steps that shape the published site, such as `build_math_macros.py`.
 Every other rule in this section still binds, including the clean automated review on the current head,
@@ -184,12 +187,68 @@ A pair passes when every heading inside its section, on the base page and on the
 A section may change its parent, as when a lone subsection is promoted or a section is demoted into the one before it.
 A heading whose words change (including a trailing `#` written with no space before it, which Pandoc shows as a word), a `#` line in a file that is not a page (an R script's comment), and a line that reads as a heading on one side only (a code comment moved out of its fence) are content.
 Everything else must still be a move: a rewrite of moved code (a lint fix, a changed chunk option) is an edit, so put it in a stacked PR of its own.
+
+Page splits count as infrastructure even when they do not move lines verbatim (Ezra, 2026-12-01: "cai: page splits should count as infra").
+He said so right after merging [mds#933](https://github.com/Morrison-Lab/mds/pull/933), [mds#934](https://github.com/Morrison-Lab/mds/pull/934) and [mds#936](https://github.com/Morrison-Lab/mds/pull/936) by hand, which the move check above denied.
+mds pages are include lines, so such a split moves `{{< include >}}` lines between pages and wrapper subfiles,
+loads from the new page a subfile that an unchanged wrapper used to load,
+and names the new pages in new headings, a new title for the old page, a reworded overview on the index page and `page-xrefs` entries in `_quarto.yml`.
+When the move check denies a PR that adds a page, `hooks/no-unauthorized-merge.py` compares what the pages show instead (`reworded_split_applies`).
+It replaces every include line on either side of the diff with the text of the file it loads, recursively, at head for an added line and at the base for a deleted one.
+A file loaded on both sides moved whole.
+A line that reads the same on both sides, and sits in fenced code or `$$` math on both or neither, moved.
+A line counts as in fenced code when its own file puts it there or when an include line that loads it sits in a fence,
+and a moved file whose include line moves into a fence, or out of one, denies.
+What is left passes only in this shape:
+
+- a new line sits outside fenced code and `$$` math, holds no shortcode, raw HTML, image or div opener, and repeats each `$` math span it holds from the base side;
+- no line's text sits in code or `$$` math on one side and outside it on the other, either way;
+- no changed line, and no line of a file an include loads, holds a NUL byte;
+- no line the base side lacks holds a link with no text, inline code (`` `r ``), math in any delimiter but a single `$` (`$$`, `\(`, `\[`, `\begin{`), an attribute with a value (`{title="..."}`), or a link title, inline (`[text](page.qmd "title")`) or on a link definition (`[ref]: page.qmd "title"`), even one that renders as no words;
+- its words are words the base side shows (the moved content, so a heading or a summary names what moved in that content's own words), or words that say where content went, with at most 5 other words per new page and none of those a number;
+- the words that new lines add beyond the words that left are at most 60 per new page, and the words that left beyond those added are at most 40;
+- no line of a file the PR leaves unchanged, other than a heading, is gained or lost by a page, so a split cannot stop loading a definition however short it is;
+- a subfile the PR changes gains only include lines, headings, slide breaks and lines that read as a line it lost in the same place, so its prose keeps its words and only its links may change;
+- each new page shows a moved line or loads a moved file;
+- in `_quarto*.yml`, an added line is a comment, a `pages:` key, a `- index: <page>.qmd` entry, an entry naming a new page or a `text:` equal to its title, and a deleted line is a comment, so every new page is named there and no new key such as `resources:` appears;
+- a new page's front matter holds only output keys, a title and resources inside the repo (no `..`), and an old page's front matter gains or loses only its title;
+- only `.qmd` and `_quarto*.yml` files change: a split with a redirect stub or a setup chunk passes only through the move check above.
+
+An include the guard cannot read, such as `latex-macros/macros.qmd` in a submodule, passes only as a line that already stood in the base of an old file the PR changes;
+an include that could load either of two files denies.
+The caps are word counts because whether reworded words say the same thing cannot be decided by a script:
+a few known words on a page or in a new subfile can still turn a claim around (adding "not", say).
+The fully-clean review on the head still binds, and it is what judges that (Ezra, 2026-12-01, asked whether a page split with a few reworded words counts as infra: "Yes, review judges meaning").
+The caps came from the three PRs that prompted the rule: their new words beyond the words that left were 18, 40 and 42, and the words that left beyond those added were at most 9.
+
+A file reorganization counts as infrastructure too (Ezra, 2026-11-28, on lds#3355: "this kind of reorg counts as infra";
+and "pure moves count as infra, even between repos";
+[ai-config#6274](https://github.com/Morrison-Lab/ai-config/issues/6274)).
+[mds#932](https://github.com/Morrison-Lab/mds/pull/932) is the model: it moved 110 subfiles into topic folders, and the include lines and file tables naming them followed.
+`hooks/no-unauthorized-merge.py` reads the files a PR moves as git's renames,
+plus each deleted file paired with a new file of the same name whose lines equal the deleted file's once the paths they name are repointed through the moves (`_reorg_renames`).
+A path is repointed only when it leads from the repository root: written in a file at the root, after a leading `/`, through the repository's link to its own root (`mds/` in mds), or after `../` steps back up to the root.
+A glob in a file table (`_sec-*.qmd`) is repointed when the moved files it matches all sat in its folder and all moved to one folder.
+The base side of every deleted line is then read with its paths repointed, and the PR passes when every changed line is a moved line (`pure_move_applies`), with the labels and subfiles each section holds unchanged (`revealed_text`).
+A moved file whose words changed, an include repointed at a file the PR did not move there, or any added prose still denies.
+
+Loading the shared math macros on a page counts as infrastructure too (Ezra, 2026-12-01, on [mds#948](https://github.com/Morrison-Lab/mds/pull/948): "this should count as infra";
+[ai-config#6287](https://github.com/Morrison-Lab/ai-config/issues/6287)).
+The macros file defines math macros and shows no text, so a page that loads it renders the macros its math already uses.
+`hooks/no-unauthorized-merge.py` passes a PR (`macros_include_applies`) whose every changed file outside infrastructure is a Quarto `.qmd` page that only gains lines in this shape (an `.md` or `.Rmd` file is left out, since outside Quarto it would show the shortcode as text):
+
+- an added line is `{{< include latex-macros/macros.qmd >}}`, written exactly so, with the path leading to that file from the page's own folder, or a blank line beside such an include;
+- each include comes before any of the page's text, with only front matter, blank lines and other added lines above it, so it cannot split a paragraph, a list or a table;
+- each include has a blank line, or the start or end of the file, on both sides, so it cannot join the paragraph below it;
+- no include sits in fenced code or `$$` math;
+- no line is deleted, and no file is renamed, created, deleted, made binary or given a new mode.
+
 A PR qualifies only when every changed line is one of these or other infrastructure;
-a changed word of prose, code or a caption, or any change to the math a reader sees, makes it content.
+apart from a page split's renamed headings and reworded overview, a changed word of prose, code or a caption, or any change to the math a reader sees, makes it content.
 
 - **Classify before asking.**
   Before telling the user a PR waits on `mwc`, list its changed paths.
-  If every path matches `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py` (`.github/`, AI instruction files such as `.claude/` and `CLAUDE.md`/`AGENTS.md`, `.gitignore` files, lint, spell and link-check configuration) or the repo is gha, macros or ai-config, report it as merging under the infra grant, not as waiting on the user (Ezra, 2026-11-07, about lds#2009: "it's infra and shouldn't need my word").
+  If every path matches `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py` (`.github/`, AI instruction files such as `.claude/` and `CLAUDE.md`/`AGENTS.md`, `.gitignore` files, lint, spell and link-check configuration, the `latex-macros` submodule pin) or the repo is gha, macros or ai-config, report it as merging under the infra grant, not as waiting on the user (Ezra, 2026-11-07, about lds#2009: "it's infra and shouldn't need my word").
   A PR in a content file whose every changed line is a hyperlink, id, render-identical LaTeX or list-only formatting change, as defined above, is infra too;
   `hooks/no-unauthorized-merge.py` decides the hyperlink case itself ([ai-config#6063](https://github.com/Morrison-Lab/ai-config/issues/6063)): a line swapped in place for one that reads the same, once each inline link `[text](target)` with a link-shaped target (`#id`, a URL, a page path) is unwrapped to its text and one-line HTML comments are dropped, is a hyperlink change.
   The comparison is line for line, and it keeps indentation: a rewrap, a joined paragraph or an indentation change is content to the guard.

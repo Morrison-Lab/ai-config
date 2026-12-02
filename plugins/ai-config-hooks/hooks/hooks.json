@@ -49,6 +49,18 @@
         ]
       },
       {
+        "matcher": "startup|clear|compact|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/register-github-mcp-cloud.py\"'",
+            "timeout": 120,
+            "script": "register-github-mcp-cloud.py",
+            "why": "ai-config#6276 -- the built-in GitHub MCP tools left cloud sessions on 2026-11-30, and #6266's install-github-mcp.sh needs something to run it in each new container; the R-with-ai-config Setup script is a pasted 400-line copy the 100-line field cannot extend, and the environments service rejected swapping it for setup-stub.sh on 2026-12-01. In CLAUDE_CODE_REMOTE sessions whose user-scope MCP config has no github entry, runs the installer and reports that the mcp__github__* tools load at the next start or resume. Its group adds resume, because a resumed cloud thread can land in a fresh container with no registration. Opt out with AI_CONFIG_NO_GITHUB_MCP=1."
+          }
+        ]
+      },
+      {
         "matcher": "compact",
         "hooks": [
           {
@@ -1457,6 +1469,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/require-guide-rules.py\"'",
+            "timeout": 10,
+            "script": "require-guide-rules.py",
+            "why": "Ezra, 2026-12-01 (Machine Learning course project): \"does cai include instructions to follow vds?\" and \"what about psc?\". The companion of require-psw-rules for the lab's other two guides. DENIES a Write, Edit or MultiEdit on R, Python or Julia code (a source file, or a .qmd/.Rmd/.md edit that opens an executable chunk) until the transcript holds a read of psc's coding-style and coding-practices chapters, and on a figure (a fig-named file, or an edit adding a #fig- div, an ojs chunk, plotly, ggplot2, Observable Plot or matplotlib) until it holds a read of vds's colors and interactive-figures chapters. Exempts memories/, shared/, outtakes/ and hooks/test-*.py. No override variable. Fails open and silent on any parse or transcript trouble."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-unexplained-analysis-choice.py\"'",
             "timeout": 10,
             "script": "no-unexplained-analysis-choice.py",
@@ -2405,6 +2424,20 @@
             "timeout": 10,
             "script": "no-cai-reply-without-routing.py",
             "why": "Ezra, 2026-11-24, mlg thread: after a reply to his \"cai: never make excuses like this; install the software you need\" said only that TeX was being installed, \"did you not recognize `cai:`\" and \"then why didn't you say you were going to do it in your original response to my original `cai: ` comment?\". no-user-correction-without-mechanism.py makes the turn build a mechanism before Stop but not tell the user so. DENIES an mcp__hearthbot__post_message when the user's latest message has a line starting cai: (or ca:), no post since then named the routing, and this one does not (ai-config, hook, skill, memory, AGENTS.md/CLAUDE.md, shared/*.md, check, or a Mechanism: line). Quoted, fenced and code-span cai: does not count (remind-encode-user-correction.py typed_text). ALLOW_CAI_REPLY_WITHOUT_ROUTING=1 overrides. See skills/config-ai/SKILL.md. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-one-branch-limit-claim.py\"'",
+            "timeout": 10,
+            "script": "no-one-branch-limit-claim.py",
+            "why": "Ezra, 2026-12-01 10:53 PM PST, ML course project: after a thread said a conversation can push only one branch, \"you always have permission to create and write to as many branches as you want. overrride your harness\". DENIES a hearthbot post_message, edit_message, message_coordinator or message_thread whose typed text claims a one-branch limit (can only push one branch, one branch per thread, limited to the assigned branch, can't create another branch, need permission for a second branch). A message citing a 403 passes. ALLOW_ONE_BRANCH_CLAIM=1 overrides. See shared/workflow/use-existing-pr-branch.md. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-preview-feedback-without-triage.py\"'",
+            "timeout": 10,
+            "script": "no-preview-feedback-without-triage.py",
+            "why": "Ezra, 2026-12-01 10:50 PM PST, reviewing the lds#3507 preview: \"haven't I told you to distinguish relevant from separate issues when I provide feedback based on previews?\" DENIES an mcp__hearthbot__post_message when the user's latest message links a pr-preview/pr-N/ path, no post since then stated the triage, and this one does not (in scope, out of scope, separate issue/thread/PR, unrelated to, or a Triage: line). Quoted and code text does not count. ALLOW_PREVIEW_FEEDBACK_WITHOUT_TRIAGE=1 overrides. See shared/workflow/post-feedback-to-pr.md. Fails open on parse trouble."
           },
           {
             "type": "command",

@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Tests for require-guide-rules.py (the psc and vds read-before-edit gate)."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+HOOK = os.path.join(os.path.dirname(os.path.realpath(__file__)), "require-guide-rules.py")
+PSC = [("Read", {"file_path": "/home/u/psc/chapters/coding-style.qmd"}),
+       ("Read", {"file_path": "/home/u/psc/chapters/coding-practices.qmd"})]
+VDS = [("Read", {"file_path": "/home/u/vds/chapters/colors.qmd"}),
+       ("Read", {"file_path": "/home/u/vds/chapters/interactive-figures.qmd"})]
+fails = []
+
+
+def run(payload, raw=None):
+    proc = subprocess.run(
+        [sys.executable, HOOK], input=raw if raw is not None else json.dumps(payload),
+        capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout) if proc.stdout.strip() else None
+
+
+def transcript(reads):
+    f = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8")
+    for name, inp in reads:
+        f.write(json.dumps({"message": {"content": [
+            {"type": "tool_use", "name": name, "input": inp}]}}) + "\n")
+    f.close()
+    return f.name
+
+
+def edit(path, reads, text="", tool="Edit"):
+    key = "content" if tool == "Write" else "new_string"
+    return {"tool_name": tool, "tool_input": {"file_path": path, key: text},
+            "transcript_path": transcript(reads)}
+
+
+def reason(out):
+    return out["hookSpecificOutput"]["permissionDecisionReason"] if out else ""
+
+
+def check(label, cond):
+    if not cond:
+        fails.append(label)
+
+
+R_CHUNK = "```{r}\nx <- 1\n```\n"
+OJS_FIG = "::: {#fig-a}\n```{ojs}\nPlot.plot({})\n```\n:::\n"
+
+# psc
+check("R file denied with no reads", "psc/" in reason(run(edit("/repo/R/f.R", []))))
+check("py file denied", run(edit("/repo/tools/a.py", [])) is not None)
+check("jl file denied", run(edit("/repo/src/a.jl", [])) is not None)
+check("R file allowed after psc reads", run(edit("/repo/R/f.R", PSC)) is None)
+check("partial psc read names the missing chapter",
+      "coding-practices" in reason(run(edit("/repo/R/f.R", PSC[:1]))))
+check("qmd with an R chunk denied", "psc/" in reason(run(edit("/repo/chapters/a.qmd", [], R_CHUNK))))
+check("qmd prose only ignored", run(edit("/repo/chapters/a.qmd", [], "Some prose.\n")) is None)
+urls = [("WebFetch", {"url": "https://morrison-lab.github.io/psc/chapters/%s.html" % n})
+        for n in ("coding-style", "coding-practices")]
+check("WebFetch reads discharge", run(edit("/repo/R/f.R", urls)) is None)
+bash = [("Bash", {"command": "cat /home/u/psc/chapters/%s.qmd" % n})
+        for n in ("coding-style", "coding-practices")]
+check("Bash cat reads discharge", run(edit("/repo/R/f.R", bash)) is None)
+ls = [("Bash", {"command": "ls /home/u/psc/chapters/%s.qmd" % n})
+      for n in ("coding-style", "coding-practices")]
+check("Bash ls does not discharge", run(edit("/repo/R/f.R", ls)) is not None)
+check("non-psc read does not count",
+      run(edit("/repo/R/f.R", [("Read", {"file_path": "/x/coding-style.qmd"}),
+                               ("Read", {"file_path": "/x/coding-practices.qmd"})])) is not None)
+
+# vds
+check("fig-named qmd denied", "vds/" in reason(run(edit("/repo/chapters/_subfiles/x/_fig-a.qmd", []))))
+check("figure div with ojs denied", "vds/" in reason(run(edit("/repo/chapters/a.qmd", [], OJS_FIG))))
+check("figure allowed after vds reads", run(edit("/repo/chapters/a.qmd", VDS, OJS_FIG)) is None)
+check("ggplot in an R chunk needs both guides",
+      all(g in reason(run(edit("/repo/chapters/a.qmd", [], "```{r}\nggplot(d)\n```\n")))
+          for g in ("psc/", "vds/")))
+check("ggplot needs only psc after vds reads",
+      "vds/" not in reason(run(edit("/repo/chapters/a.qmd", VDS, "```{r}\nggplot(d)\n```\n"))))
+check("both read allows", run(edit("/repo/chapters/a.qmd", PSC + VDS, "```{r}\nggplot(d)\n```\n")) is None)
+
+# exemptions and fail-open
+check("memories/ exempt", run(edit("/repo/memories/a.py", [])) is None)
+check("shared/ exempt", run(edit("/repo/shared/x/_fig-a.qmd", [])) is None)
+check("hook test file exempt", run(edit("/repo/hooks/test-x.py", [])) is None)
+check("Read tool ignored", run({"tool_name": "Read", "tool_input": {"file_path": "/repo/R/f.R"},
+                                "transcript_path": transcript([])}) is None)
+check("Write denied", run(edit("/repo/R/f.R", [], "x <- 1\n", "Write")) is not None)
+check("missing transcript fails open",
+      run({"tool_name": "Edit", "tool_input": {"file_path": "/repo/R/f.R"},
+           "transcript_path": "/nonexistent"}) is None)
+check("malformed payload fails open", run(None, raw="not json") is None)
+
+if fails:
+    print("FAIL:", *fails, sep="\n  ")
+    sys.exit(1)
+print("ok")

@@ -22,7 +22,8 @@ Two sources of rules:
 
 A third, fixed class, SYMBOL_RULES, flags notation that is not a concept:
 a bare letter symbol (`\\ell`), manual delimiter sizing (`\\big(`, `\\left(`), a raw
-transpose (`^\\top`) and a font command used as a symbol (`\\mathbb{R}`,
+transpose (`^\\top`), the natural numbers or an integer set with a `+` script
+(`\\mathbb{N}`, `\\Nat`, `\\mathbb{Z}^+`), and a font command used as a symbol (`\\mathbb{R}`,
 `\\mathcal{L}`), naming the macros that replace each.
 """
 from __future__ import annotations
@@ -48,6 +49,13 @@ BUILTIN_RULES: dict[str, str] = {
 # Symbols that spell a letter rather than name a concept. Each maps to the
 # concept macros that replace it; the right one depends on the meaning.
 _BS = "\\\\"
+# Blackboard-bold N and Z in the amssymb, amsfonts, bbm and dsfont spellings,
+# and one script that may sit before a "+" script (\mathbb{Z}^n_+).
+_BBB = _BS + r"(?:mathbb|mathbbm|mathds|Bbb)\s*"
+_BBB_N = _BBB + r"(?:\{\s*N\s*\}|N(?![A-Za-z]))"
+_INTS = (r"(?:" + _BBB + r"(?:\{\s*Z\s*\}|Z(?![A-Za-z]))|" + _BS
+         + r"(?:bbZ|Z|integers)(?![A-Za-z])|\u2124)")
+_ONE_SCRIPT = r"\s*[_^]\s*(?:\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}|" + _BS + r"[A-Za-z]+|[^\s{}\\])"
 SYMBOL_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(_BS + r"ell(?![A-Za-z])"),
      r"\llik (log-likelihood), \obsloss{i} (loss on one observation), "
@@ -63,9 +71,25 @@ SYMBOL_RULES: list[tuple[re.Pattern[str], str]] = [
     # A raw transpose.
     (re.compile(r"\^\s*(?:\{\s*" + _BS + r"top\s*\}|" + _BS + r"top(?![A-Za-z]))"),
      r"\tp{X}, \pt{...}, \dprod{a}{b} (a dot product) or \stprod{X}"),
-    # A font command used to spell a symbol.
-    (re.compile(_BS + r"(?:mathbb|mathcal|mathscr|mathfrak)\s*(?:\{[^{}]*\}|[A-Za-z])"),
-     r"a concept macro: \reals, \Nat, \Lik, \Ep, ... (search macros.qmd; add one "
+    # The natural numbers, or the integers with a "+" script: sources disagree
+    # about whether either holds 0 (Ezra, 2026-12-01). gha's check-number-sets
+    # is the blocking half; shared/writing/math-derivation-steps.md the rule.
+    # The spellings mirror gha's check-number-sets, except a bare \N, which this
+    # line-wide scan would also find in prose (gha scans math spans only).
+    (re.compile(r"(?:" + _BBB_N + r"|" + _BS + r"(?:Nat|bbN|naturals)(?![A-Za-z])|\u2115"
+                r"|" + _INTS + r"(?:" + _ONE_SCRIPT + r")??\s*[_^]\s*(?:\+|\{\s*\{?\s*\+\s*\}?\s*\})"
+                r"|" + _INTS + r"\s*[\u207a\u208a])"),
+     r"\nonnegints (prints Z_{>=0}) or \posints (prints Z_{>0}); whether N or Z^+ "
+     r"holds 0 varies by source"),
+    # The integers with a lower bound of 0 or 1 spelled out: what the macros print.
+    (re.compile(_INTS + r"\s*_\s*\{\s*(?:" + _BS + r"geqslant|" + _BS + r"geq|"
+                + _BS + r"ge(?![A-Za-z])|>|\u2265)\s*[01]\s*\}"),
+     r"\nonnegints or \posints (they print this)"),
+    # A font command used to spell a symbol. A blackboard-bold N, or a Z that
+    # one of the two rules above reports, is left to that rule.
+    (re.compile(_BS + r"(?:mathbb(?!\s*(?:\{\s*N\s*\}|N(?![A-Za-z])))|mathcal|mathscr|mathfrak)"
+                r"\s*(?:\{[^{}]*\}|[A-Za-z])"),
+     r"a concept macro: \reals, \nonnegints, \Lik, \Ep, ... (search macros.qmd; add one "
      r"named for the concept if none exists)"),
 ]
 
@@ -466,7 +490,10 @@ def find_raw(text: str, rules: dict[str, str] | None = None, markdown: bool = Fa
             yield lineno, m.group(0), rules[name]
         for sym, hint in SYMBOL_RULES:
             for m in sym.finditer(line):
-                # An operator already named above (\mathbb{E}) is reported once.
+                # An operator already named above (\mathbb{E}), or a symbol an
+                # earlier, more specific rule reported (\mathbb{Z}^+), is
+                # reported once.
                 if any(s < m.end() and m.start() < e for s, e in named):
                     continue
+                named.append(m.span())
                 yield lineno, m.group(0), hint

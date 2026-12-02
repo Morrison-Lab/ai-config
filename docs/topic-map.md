@@ -174,6 +174,7 @@ its description does not use (ai-config#949).
 | `skills/prompt-me-all/SKILL.md` | List all open questions. Aliases: pma. |  |
 | `skills/prune/SKILL.md` | -> clean-branches. |  |
 | `skills/prune-dead-code/SKILL.md` | Detect and remove dead code, orphaned configs, stale docs. Aliases: pdc. |  |
+| `skills/psc/SKILL.md` | -> send-notes. |  |
 | `skills/psw/SKILL.md` | -> send-notes. |  |
 | `skills/purge-hallucinations/SKILL.md` | Verify and purge fake citations. Aliases: ph. |  |
 | `skills/push/SKILL.md` | Pre-push check for active sessions. |  |
@@ -213,7 +214,7 @@ its description does not use (ai-config#949).
 | `skills/scout-peers/SKILL.md` | Survey peer repos for patterns. |  |
 | `skills/sds/SKILL.md` | -> send-notes. |  |
 | `skills/select-model/SKILL.md` | Select Claude model for task. |  |
-| `skills/send-notes/SKILL.md` | Send content to Morrison-Lab notes repos. Aliases: lds, mds, pds, psw, rme, sds, wai. |  |
+| `skills/send-notes/SKILL.md` | Send content to Morrison-Lab notes repos. Aliases: lds, mds, pds, psw, rme, sds, wai, psc, vds. |  |
 | `skills/send-upstream/SKILL.md` | -> sup. |  |
 | `skills/session-lock/SKILL.md` | Prevent session collisions. |  |
 | `skills/simplify/SKILL.md` | Prune dead code paths and logic. |  |
@@ -244,6 +245,7 @@ its description does not use (ai-config#949).
 | `skills/update-memories-and-skills/SKILL.md` | -> ums. |  |
 | `skills/use-math-macros/SKILL.md` | Use shared semantic math macros in all lab math. Aliases: macroize. |  |
 | `skills/use-preferred-style/SKILL.md` | Apply preferred writing style. Aliases: style. |  |
+| `skills/vds/SKILL.md` | -> send-notes. |  |
 | `skills/wai/SKILL.md` | -> send-notes. |  |
 | `skills/wait-for-results/SKILL.md` | Wait for pipeline/CI results. |  |
 | `skills/whats-next/SKILL.md` | Recommend concrete next step or action. Aliases: wn. |  |
@@ -459,6 +461,7 @@ its description does not use (ai-config#949).
 | `shared/writing/course-sequence.md` | The Morrison-Lab course sites form a prerequisite sequence. Place content, and direct links, according to it. |  |
 | `shared/writing/definition-crossrefs.md` | When reviewing prose that defines technical terms or named results via formal cross-reference divs --- Quarto's theorem-like div syntax (`::: {#def-...}`, `{... |  |
 | `shared/writing/dont-hedge-gratuitously.md` | Ezra, 2026-11-10: "cai: don't hedge gratuitously" (ai-config#5263). |  |
+| `shared/writing/exam-answer-space.md` | Every exam question gets room to write that is sized to its answer in the key (Ezra, 2026-12-01, approving the proposal in the course project chat). By defau... |  |
 | `shared/writing/examples-are-scanned.md` | An illustrative example sits inside the document, so a mechanical check that scans the document may scan the example too. When the document's subject *is* a... |  |
 | `shared/writing/explain-analysis-choices.md` | Ezra's rule (2026-11-03, ai-config#4905): every time you make an arbitrary analysis choice, explain the decision in detail in the prose next to it. |  |
 | `shared/writing/fact-check-prose.md` | When reviewing prose in a PR/MR --- documentation, lecture notes, a README, any non-code narrative content --- assess it for **accuracy and clarity**, not ju... |  |

@@ -10,6 +10,8 @@ Verifies that:
 3. All review comments evaluating the HEAD commit SHA contain zero findings, and no active CHANGES_REQUESTED or REJECTED state exists on the PR.
 4. Every reviewer's latest verdict-bearing statement is clean.
 5. All inline review threads are resolved.
+6. On a notes repo, the description links each changed section of the PR
+   preview (scripts/lib/section_links.py, ai-config#6291).
 
 Criterion 4 is deliberately scoped wider than criteria 2 and 3, which look only
 at items evaluating the current HEAD SHA. An explicit "Needs more work" posted
@@ -82,6 +84,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from copilot_overview import (  # noqa: E402
     COPILOT_FINDINGS_LINE,
+    COPILOT_REVIEW_EFFORT_LINE,
     _copilot_overview_block_spans,
     _copilot_v2_findings_count,
     _find_details_regions,
@@ -102,6 +105,9 @@ from copilot_overview import (  # noqa: E402
 # so this line still shows in a bare pyflakes run, same as this file's
 # pre-existing `# noqa: E402` markers do.
 from copilot_overview import _copilot_v2_line_findings_count  # noqa: E402,F401
+from copilot_marker_first import (  # noqa: E402
+    copilot_is_empty_balanced_closer_look_marker_first,
+)
 from fences import (  # noqa: E402
     CODE_SPAN_RE,
     find_fence_spans,
@@ -110,6 +116,7 @@ from fences import (  # noqa: E402
 from payload_fetcher import PayloadError, PayloadFetcher  # noqa: E402
 from maintainer_feedback import unread_maintainer_feedback  # noqa: E402
 from pull_request import extract_request_names  # noqa: E402
+import section_links  # noqa: E402
 from review_payload import (  # noqa: E402
     extract_structured_review,
     payload_findings,
@@ -1405,6 +1412,40 @@ def check_maintainer_feedback(pr) -> Tuple[bool, List[str]]:
         print(f"✓ No maintainer feedback is unanswered by an agent reply{inline_note}.")
         return True, []
     return False, [f"Maintainer feedback no agent reply has answered: {item}" for item in unread]
+
+
+def check_section_links(pr) -> Tuple[bool, List[str]]:
+    """Fail a notes-repo PR whose description does not link every changed
+    section of its preview (Ezra, 2026-12-01, ai-config#6291).
+
+    The links are derived from the diff and the head's source by
+    scripts/lib/section_links.py, which reads the PR through REST on its own:
+    a --from-json payload carries neither the patches nor the source tree.
+    A failure to derive them blocks rather than passes, since a merge gate
+    that cannot read its input has not checked it (fail-fast.md).
+    """
+    repo = getattr(pr, "repo", "") or ""
+    if not section_links.is_notes_repo(repo):
+        return True, []
+    number = str(getattr(pr, "pr_num", "") or "")
+    try:
+        reqs, gaps, _notes, site, exempt = section_links.check_pr(repo, number)
+    except section_links.SectionLinksError as exc:
+        return False, [
+            f"Preview section links could not be derived ({exc}); run "
+            f"`python3 scripts/check-pr-section-links.py {number} -R {repo}` "
+            "(ai-config#6291)"]
+    if not gaps:
+        print(f"✓ {len(reqs)} changed preview section(s) linked in the description.")
+        return True, []
+    if exempt:
+        print(f"✓ {len(gaps)} of {len(reqs)} changed preview section(s) unlinked; "
+              f"not blocking, since {exempt}.")
+        return True, []
+    urls = sorted({section_links.preview_url(site, number, r.suggested) for r in gaps})
+    return False, [
+        f"The description does not link {len(gaps)} of {len(reqs)} changed preview "
+        f"section(s) (check-the-renders.md, ai-config#6291); add: {', '.join(urls)}"]
 
 
 def check_review_threads(pr) -> Tuple[bool, List[str]]:
@@ -3173,6 +3214,12 @@ def _copilot_is_empty_balanced_closer_look(
     rather than not-clean: Copilot flagging a large or ambiguous diff for
     final human judgment, with no finding of its own behind it.
 
+    A body with no marker+heading block at all is Copilot's newer
+    marker-first shape, which
+    `copilot_is_empty_balanced_closer_look_marker_first`
+    (scripts/lib/copilot_marker_first.py) reads instead
+    ([ai-config#6275](https://github.com/Morrison-Lab/ai-config/issues/6275)).
+
     All four of these must hold, exactly as the issue states them:
 
     - the heading sits inside a genuine `ccr-overview-v2` block (the marker
@@ -3223,7 +3270,18 @@ def _copilot_is_empty_balanced_closer_look(
     """
     blocks = _copilot_overview_block_spans(scan, cited, match_is_cited)
     if not blocks:
-        return False
+        return copilot_is_empty_balanced_closer_look_marker_first(
+            scan, cited, closer_look_match,
+            is_cited=match_is_cited,
+            open_issue_counts=_copilot_open_issue_counts,
+            marker_first=COPILOT_V2_MARKER_FIRST,
+            open_issues_count=COPILOT_OPEN_ISSUES_COUNT,
+            guards=(
+                COPILOT_PREVIOUSLY_MISSED,
+                COPILOT_OPEN_ITEMS_HEADING,
+                COPILOT_SUPPRESSED_BLOCK,
+            ),
+        )
     heading_pos = match_content_start(closer_look_match)
     if not any(start <= heading_pos < end for start, end in blocks):
         return False
@@ -4074,11 +4132,17 @@ def _has_live_inline_bot_item(review_comments, login, head_oid):
             c_norm = "Copilot"
         if c_norm != target_norm:
             continue
-        if (
-            (commit_id and len(commit_id) >= 7 and head_oid.startswith(commit_id[:7]))
-            or (original_commit_id and len(original_commit_id) >= 7 and head_oid.startswith(original_commit_id[:7]))
-            or commit_id == head_oid
-            or original_commit_id == head_oid
+        # REST moves `commit_id` forward to every later head on which the
+        # commented line still exists, so a resolved comment from an earlier
+        # round reads as posted on HEAD and blocks the clear forever
+        # (ai-config#6283). `original_commit_id` is the commit the comment was
+        # made on: use it when present, and `commit_id` only when it is not.
+        # An unresolved older thread is still caught by the thread check.
+        posted_on = original_commit_id or commit_id
+        if not posted_on:
+            continue
+        if posted_on == head_oid or (
+            len(posted_on) >= 7 and head_oid.startswith(posted_on[:7])
         ):
             return True
     return False
@@ -5524,9 +5588,12 @@ def main():
             "a pass under --mwr authorizes a merge only under an mwr or mwrs grant")
     drift_ok, drift_issues = check_base_drift(pr)
     required_ok, required_issues = check_required_checks(pr)
+    # Kept under --mwr too: the links are for whoever reads the PR, not a
+    # review verdict that an mwr grant skips.
+    _, section_issues = check_section_links(pr)
 
     all_issues = (ci_issues + thread_issues + feedback_issues + review_issues
-                  + mwr_issues + drift_issues + required_issues)
+                  + mwr_issues + drift_issues + required_issues + section_issues)
 
     # Inside a CI job whose own check run is on this head, some review items
     # describe the PR BEFORE that job posts anything: no review on this head

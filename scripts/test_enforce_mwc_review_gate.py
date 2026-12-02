@@ -411,6 +411,87 @@ class TestEvaluate(unittest.TestCase):
         )
         self.assertEqual(gate.evaluate(MERGE_CMD, state)["decision"], "allow")
 
+    # ai-config#6275: Copilot's newer marker-first body. Verbatim body of
+    # Morrison-Lab/ai-config#6277's review 6139885637 (COMMENTED, commit
+    # 5730e105), fetched 2026-12-01 with:
+    #   gh api repos/Morrison-Lab/ai-config/pulls/6277/reviews --jq '.[].body'
+    COPILOT_MARKER_FIRST_EMPTY_BALANCED_BODY = (
+        "<!-- ccr-overview-v2 -->\n\n"
+        "### \U0001f535 Needs a closer look\n\n"
+        "Human assessment is needed to judge the significance of the hook "
+        "and test structure diverging from the repository\u2019s "
+        "one-function-per-file rule.\n\n"
+        "**No open issues** \U0001f389\n\n"
+        "<sub>Review effort: Balanced</sub>"
+    )
+
+    def test_copilot_marker_first_empty_balanced_allows(self):
+        """The marker-first empty Balanced shape states no verdict, as the
+        older shape does (ai-config#6275)."""
+        body = self.COPILOT_MARKER_FIRST_EMPTY_BALANCED_BODY
+        self.assertTrue(gate.copilot_is_empty_balanced_closer_look(body))
+        state = pr(
+            reviews=[review(
+                "copilot-pull-request-reviewer",
+                "COMMENTED",
+                body=body,
+                commit=HEAD,
+            )],
+            comments=[CLEAN_VERDICT],
+        )
+        bot_states = gate.latest_bot_review_states(
+            state["reviews"], state["headRefOid"]
+        )
+        self.assertNotIn("copilot-pull-request-reviewer", bot_states)
+        self.assertEqual(gate.evaluate(MERGE_CMD, state)["decision"], "allow")
+
+    def test_copilot_marker_first_variants_still_deny(self):
+        """Every deviation from the marker-first template still blocks: Lite
+        effort, an open-issue count, a previously-missed section, a trailing
+        details block, a second prose paragraph, or a suppressed-comments
+        mention in the prose (ai-config#6275, ai-config#6282)."""
+        base = self.COPILOT_MARKER_FIRST_EMPTY_BALANCED_BODY
+        variants = {
+            "lite": base.replace("Balanced</sub>", "Lite</sub>"),
+            "one open issue": base.replace(
+                "**No open issues** \U0001f389",
+                "<details open>\n<summary><strong>1 open issue</strong>"
+                "</summary>\n\n- x\n</details>",
+            ),
+            "previously missed": base.replace(
+                "\n\n<sub>",
+                "\n\n<details>\n<summary><strong>1 previously missed issue"
+                "</strong></summary>\n\nx\n</details>\n\n<sub>",
+            ),
+            "trailing details": base + "\n\n<details>\n<summary>x</summary>\ny\n</details>",
+            "second paragraph": base.replace(
+                "\n\n**No open issues**", "\n\nAnother paragraph.\n\n**No open issues**"
+            ),
+            "words after the emoji": base.replace(
+                "\U0001f389", "\U0001f389 but see below"
+            ),
+            "suppressed comments in the prose": base.replace(
+                "Human assessment is needed",
+                "Suppressed comments: one finding remains. Human assessment is needed",
+            ),
+            "comments generated count in the prose": base.replace(
+                "Human assessment is needed",
+                "Comments generated: 2\nHuman assessment is needed",
+            ),
+        }
+        for label, body in variants.items():
+            self.assertFalse(gate.copilot_is_empty_balanced_closer_look(body), label)
+            state = pr(
+                reviews=[review(
+                    "copilot-pull-request-reviewer",
+                    "COMMENTED",
+                    body=body,
+                    commit=HEAD,
+                )],
+                comments=[CLEAN_VERDICT],
+            )
+            self.assertEqual(gate.evaluate(MERGE_CMD, state)["decision"], "deny", label)
+
     def test_copilot_empty_lite_closer_look_still_denies(self):
         """The identical empty review at Lite effort still blocks -- an
         empty Lite review still needs a Balanced re-request before it says
@@ -1088,7 +1169,7 @@ class TestEvaluate(unittest.TestCase):
             review_comments=[inline_comment(
                 "copilot-pull-request-reviewer",
                 commit_id=HEAD,
-                original_commit_id=older_sha,
+                original_commit_id=HEAD,
             )],
         )
         bot_states = gate.latest_bot_review_states(
@@ -1098,6 +1179,54 @@ class TestEvaluate(unittest.TestCase):
         decision = gate.evaluate(MERGE_CMD, state)
         self.assertEqual(decision["decision"], "deny")
         self.assertIn("copilot-pull-request-reviewer", decision["reason"])
+
+    def test_copilot_empty_balanced_on_head_clears_despite_drifted_old_comment(self):
+        """REST moves an earlier round's comment's `commit_id` forward to HEAD
+        while its line still exists; `original_commit_id` keeps the commit it
+        was made on. Such a comment is not live on HEAD, so the empty Balanced
+        clear still applies (ai-config#6283, measured on ai-config#6282)."""
+        older_sha = "1111111111111111111111111111111111111111"
+        state = pr(
+            reviews=[
+                review(
+                    "copilot-pull-request-reviewer",
+                    "COMMENTED",
+                    body="### Changes recommended\n\nFound a race condition.",
+                    commit=older_sha,
+                ),
+                review(
+                    "copilot-pull-request-reviewer",
+                    "COMMENTED",
+                    body=self.COPILOT_EMPTY_BALANCED_CLOSER_LOOK_BODY,
+                    commit=HEAD,
+                ),
+            ],
+            comments=[CLEAN_VERDICT],
+            review_comments=[inline_comment(
+                "copilot-pull-request-reviewer",
+                commit_id=HEAD,
+                original_commit_id=older_sha,
+            )],
+        )
+        bot_states = gate.latest_bot_review_states(
+            state["reviews"], state["headRefOid"], state["reviewComments"]
+        )
+        self.assertNotIn("copilot-pull-request-reviewer", bot_states)
+        decision = gate.evaluate(MERGE_CMD, state)
+        self.assertEqual(decision["decision"], "allow")
+
+    def test_live_inline_item_falls_back_to_commit_id(self):
+        """With no `original_commit_id` (absent or empty), liveness falls back
+        to `commit_id`, so a comment on HEAD still counts (ai-config#6283)."""
+        login = "copilot-pull-request-reviewer"
+        absent = {"author": {"login": login}, "commit_id": HEAD}
+        empty = {"author": {"login": login}, "commit_id": HEAD,
+                 "original_commit_id": ""}
+        older = {"author": {"login": login},
+                 "commit_id": "1111111111111111111111111111111111111111"}
+        self.assertTrue(gate._has_live_inline_bot_item([absent], login, HEAD))
+        self.assertTrue(gate._has_live_inline_bot_item([empty], login, HEAD))
+        self.assertFalse(gate._has_live_inline_bot_item([older], login, HEAD))
 
     def test_copilot_unavailable_notice_clears_older_not_clean(self):
         """An unavailable/quota-exhausted review notice from Copilot clears an
@@ -1190,7 +1319,7 @@ class TestEvaluate(unittest.TestCase):
             review_comments=[inline_comment(
                 "copilot-pull-request-reviewer",
                 commit_id=HEAD,
-                original_commit_id=older_sha,
+                original_commit_id=HEAD,
             )],
         )
         bot_states = gate.latest_bot_review_states(

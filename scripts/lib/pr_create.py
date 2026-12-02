@@ -241,8 +241,11 @@ def _xargs_runs(argv, test):
     if not xargs:
         return None
     inner = _xargs_command(xargs[1:])
-    flag = next((j for j, t in enumerate(inner[1:-1], start=1) if SHELL_C_FLAG.match(t)), None)
-    if inner and os.path.basename(inner[0]) in SHELLS and flag:
+    # Peel wrappers (`timeout 60`, `env X=1`, `nice`) before the shell.
+    sh = next((p for name in sorted(SHELLS) if (p := _program(inner, name))), None)
+    flag = sh and next((j for j, t in enumerate(sh[1:-1], start=1) if SHELL_C_FLAG.match(t)), None)
+    if flag:
+        inner = sh
         # Which operand is the command string depends on the options
         # (`-o pipefail` takes a value), so try every one; over-detecting
         # is the safe side, as shellcmd.nested_shell_commands decided.

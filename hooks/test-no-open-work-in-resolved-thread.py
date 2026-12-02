@@ -212,6 +212,12 @@ CASES = [
      [WAKE, *resolve(True)], True),
     ("xargs sh -c gh pr create denies", bash("printf x | xargs sh -c 'gh pr create -t a -b b'"),
      [WAKE, *resolve(True)], True),
+    ("xargs timeout sh -c git push denies", bash("xargs -I{} timeout 120 sh -c 'git push origin {}'"),
+     [WAKE, *resolve(True)], True),
+    ("xargs env bash -c gh pr create denies", bash("ls | xargs env X=1 bash -c 'gh pr create -t a -b b'"),
+     [WAKE, *resolve(True)], True),
+    ("xargs nohup sh -c git push denies", bash("xargs -P2 -n1 nohup sh -c 'git push'"),
+     [WAKE, *resolve(True)], True),
     ("xargs echo git push is not a push", bash("echo x | xargs echo git push"),
      [WAKE, *resolve(True)], False),
     # git push shapes.

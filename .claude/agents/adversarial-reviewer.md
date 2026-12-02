@@ -554,6 +554,7 @@ On a diff that adds or edits a displayed derivation, in any notes repository, Wo
 The justification may not say so: look for `t - t` or `-t + t` in one sum on the right-hand side, also hidden inside a square or an expectation, as in `(Y - fbar + fbar - fhat)^2`, or split across parentheses, as in `Y = mu + (Y - mu)`.
 The fix is to run the derivation the other way, from the expression that a definition expands toward the target, or to solve a definition for the wanted term.
 A step that expands two definitions sharing a term, such as an error minus a bias, does not count.
+Nor does multiplying out a product, as in `(a - b)(a + b) = a^2 + ab - ba - b^2`, whose cross terms cancel without anything being added.
 Neither does `mu + (Y - mu)` when the line before already holds `mu`, as in the sanctioned route that expands `mu + eps` by the definition of `eps`.
 Read the displays yourself;
 do not report the output of gha's `check-derivations` or `check-avoided-words` as your finding, since they read only sidecar-named displays and the phrase.

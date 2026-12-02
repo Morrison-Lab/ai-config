@@ -113,6 +113,15 @@ check("a yes 'without conditions' is still a yes",
       verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable").replace(
           "Fable: not the best fit because nothing here needs long careful reading",
           "Fable: asked, yes given without conditions at 00:40"), "model": "fable"}), None)
+check("a yes beside an unrelated 'not' is still a yes",
+      verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable").replace(
+          "Fable: not the best fit because nothing here needs long careful reading",
+          "Fable: asked, yes given, not a default choice here"), "model": "fable"}), None)
+check("the template pasted with its placeholders denied",
+      verdict(ST, {"prompt": "x\nModel-fit: sonnet -- <why it fits this task, in words>; "
+                             "Alternative: opus -- <why it was rejected for this task>; "
+                             "Fable: <asked, yes given | not the best fit because ...>",
+                   "model": "sonnet"}), "deny")
 check("a two-word Fable field denied",
       verdict(ST, {"prompt": GOOD_SONNET.replace(
           "Fable: not the best fit because nothing here needs long careful reading", "Fable: not needed"),

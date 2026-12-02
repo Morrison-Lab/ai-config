@@ -416,6 +416,16 @@ INPUT_CASES = [
     ("denial stated before an em dash", POST,
      {"text": "The adversarial check was denied twice \N{EM DASH} I could not refute that lds#12 needs "
               "your mwc."}, denied_entries(), False),
+    # Antigravity review round 3 on ai-config#6373.
+    ("relay: peer claim, then Ezra's in one sentence", THREAD,
+     {"thread_id": "cmsg_x", "text": "Waiting on you to rebase #11, and #12 is waiting on Ezra."}, None, True),
+    ("relay: peer review, then Ezra's sign-off", THREAD,
+     {"thread_id": "cmsg_x", "text": "PR #11 needs your review, while #12 needs Ezra's sign-off."},
+     None, True),
+    ("adversarial review of a PR found CI blocked", POST,
+     {"text": "lds#12 needs your mwc. Adversarial review of #12 found CI was blocked."}, denied_entries(), True),
+    ("denial stated in May", POST,
+     {"text": "lds#12 needs your mwc. In May the adversarial check was denied twice."}, denied_entries(), False),
     ("no inside the brief's description", POST,
      {"text": "lds#12 needs your mwc. The adversarial check for a route with no Ezra step was denied twice."},
      denied_entries(), False),

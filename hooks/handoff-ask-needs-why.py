@@ -183,7 +183,8 @@ HUMAN_WORDS = re.compile(
 # blocked" is not a statement.
 CHECK_NOUN = r"\badversarial\s+(?:check|review|refutation|subagent|agent)s?\b"
 CHECK_DENIED_STATED = re.compile(
-    CHECK_NOUN + r"(?:\s+(?:for|of|on|about|to|with|against|into)\s+[^.,;:\n]{1,50}?)?"
+    CHECK_NOUN + r"(?:\s+(?:for|of|on|about|to|with|against|into)\s+"
+    r"(?:(?!\b(?:found|finds|show(?:s|ed)?|sa(?:y|ys|id)|saw|sees|reported|noted|hit)\b)[^.,;:\n]){1,50}?)?"
     r"\s+(?:(?:might|may|could|would|will|must)\s+)?"
     r"(?:was|were|got|is|(?:has|have|had)\s+been|been)\b(?:\s+\w+){0,2}?\s+(?P<verb>denied|refused|blocked)\b"
     r"|\b(?:classifier|auto[- ]mode)\b[^.,;:\n]{0,40}?\b(?P<verb2>denied|refused|blocked)\b"
@@ -194,10 +195,10 @@ CHECK_DENIED_STATED = re.compile(
 # "I'll say"). "with no ..." qualifies a noun and is ignored. A question is
 # never a statement.
 STATED_CLAUSE_BREAK = re.compile(
-    r"[,;:]|\s-{1,3}\s|[\N{EM DASH}\N{EN DASH}]|\b(?:so|but|because|since|and|which)\b", re.I)
+    r"[,;:()]|\s-{1,3}\s|[\N{EM DASH}\N{EN DASH}]|\b(?:so|but|because|since|and|which)\b", re.I)
 STATED_UNASSERTED = re.compile(
     r"\b(?:not|never|no|none|neither|nor|nothing|nobody|zero|false|untrue|"
-    r"if|unless|whether|would|will|maybe|perhaps|might|may|could|doubt|supposedly|"
+    r"if|unless|whether|would|will|maybe|perhaps|might|(?-i:may)|could|doubt|supposedly|"
     r"allegedly|pretend|say|says)\b|n't\b|'ll\b", re.I)
 # A relay sentence that addresses the user ("Tell Ezra", "For Ezra -", a leading
 # "Ezra," or "Ezra:"), rather than naming them as the source of a grant ("Per
@@ -532,16 +533,18 @@ def input_claim(text: str, tool: str) -> str:
     """The first sentence claiming the user's input is needed, or ""; a card is one by construction."""
     relay = bool(RELAY_TOOL.search(tool))
     for sentence in SPLIT.split(own_words(text)):
-        match = NEEDS_INPUT.search(sentence)
-        # A negation anywhere in the clause before the claim cancels it.
-        clause = re.split(r"[,;:]", sentence[:match.start()])[-1] if match else ""
-        if not match or NOT_NEEDED.search(clause + match.group(0)):
-            continue
-        # In a relay, "waiting on you" means the peer Claude unless the user is named.
-        if relay and not (NAMED_IN_CLAIM.search(match.group(0)) or NAMES_USER.search(sentence)
-                          or USER_ONLY_INPUT.search(sentence)):
-            continue
-        return " ".join(sentence.split())
+        # Every claim in the sentence counts, not only the first ("Waiting on you to
+        # rebase #11, and #12 is waiting on Ezra").
+        for match in NEEDS_INPUT.finditer(sentence):
+            # A negation anywhere in the clause before the claim cancels it.
+            clause = re.split(r"[,;:]", sentence[:match.start()])[-1]
+            if NOT_NEEDED.search(clause + match.group(0)):
+                continue
+            # In a relay, "waiting on you" means the peer Claude unless the user is named.
+            if relay and not (NAMED_IN_CLAIM.search(match.group(0)) or NAMES_USER.search(sentence)
+                              or USER_ONLY_INPUT.search(sentence)):
+                continue
+            return " ".join(sentence.split())
     if tool.endswith("request_decision"):
         return " ".join(text.split())
     if not relay:

@@ -33,7 +33,8 @@ a message, so the choice only exists at launch. A reminder would be read past
       4. when `model` is the project default (`AI_CONFIG_DEFAULT_THREAD_MODEL`,
          else `claude-opus-5-5`), a `Default-fit: <why the default suits this task>`
          field is present and differs from the Model-fit reason;
-      5. every reason has at least MIN_REASON_WORDS words, and none was used
+      5. every reason (the Model-fit why, the Alternative's why, Default-fit and
+         Fable) has at least MIN_REASON_WORDS words, appears once in the line, and none was used
          verbatim by an earlier, different launch (a copied reason is not a
          choice). Reasons are remembered in a small JSON file
          (`AI_CONFIG_MODEL_FIT_HISTORY`, else
@@ -229,23 +230,24 @@ def check_fable(fields, chosen):
     if not fable:
         return ["no `Fable: <asked, yes given | not the best fit because ...>` field"]
     said_yes = re.search(r"\b(yes|approved|permission)\b", fable, re.I)
-    negated = re.search(r"\b(not|no|denied|declined|without|pending)\b", fable, re.I)
+    negated = re.search(r"\b(not|denied|declined|pending)\b|\bno\s+(yes|permission|approval)\b",
+                        fable, re.I)
     if model_key(chosen)[0] == "fable" and (not said_yes or negated):
         return ["the pick is Fable, which launches only with the user's explicit yes for this "
                 "launch; record it in the Fable field (`Fable: asked, yes given <when>`)"]
     return []
 
 
+def launch_reasons(fields):
+    """Every free-text reason in a Model-fit line: why, Default-fit, the Alternative's why, Fable."""
+    return [fields.get("why", ""), fields.get("default-fit", ""),
+            fields.get("alternative", "").partition("--")[2], fields.get("fable", "")]
+
+
 def reason_problems(fields, history, launch_id):
-    reasons = [fields.get(k, "") for k in ("why", "default-fit")]
-    reasons.append(fields.get("alternative", "").partition("--")[2])
     out = []
     seen = set()
-    fable = fields.get("fable", "").strip()
-    if fable and _words(fable) < MIN_REASON_WORDS:
-        out.append(f"the Fable field `{fable}` is too short to show Fable was weighed "
-                   f"(at least {MIN_REASON_WORDS} words)")
-    for r in (r.strip() for r in reasons):
+    for r in (r.strip() for r in launch_reasons(fields)):
         if not r:
             continue
         if _norm(r) in seen:
@@ -286,9 +288,7 @@ def check_launch(inp, text, need_model, record):
     launch_id = hashlib.sha256(json.dumps(inp, sort_keys=True).encode("utf-8")).hexdigest()[:16]
     problems += reason_problems(fields, history, launch_id)
     if record and not problems:
-        keep = [fields.get("why", ""), fields.get("default-fit", ""),
-                fields.get("alternative", "").partition("--")[2]]
-        save_history(history, [k for k in keep if k.strip()], launch_id)
+        save_history(history, [k for k in launch_reasons(fields) if k.strip()], launch_id)
     return problems
 
 

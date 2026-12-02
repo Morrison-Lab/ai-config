@@ -54,6 +54,10 @@ code, out = run(transcript("dupe.jsonl", [(ST, {"instructions": "a\n" + GOOD, "m
 check("two launches sharing a reason exit 1", code, 1)
 check("and the shared reason is named", "reason shared with 1 other launch" in out, True)
 
+code, out = run(transcript("retry.jsonl", [(ST, {"instructions": "a\n" + GOOD, "model": "sonnet"}),
+                                           (ST, {"instructions": "a\n" + GOOD, "model": "sonnet"})]))
+check("an identical retry is one launch, not a shared reason", code, 0)
+
 odd = transcript("odd.jsonl", [(ST, {"instructions": "do x\n" + GOOD, "model": "sonnet"})])
 with open(odd, "a", encoding="utf-8") as fh:
     fh.write(json.dumps({"type": "assistant", "message": "a bare string"}) + "\n")

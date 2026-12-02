@@ -3,6 +3,7 @@
 
 Run:  python3 hooks/test-check-thread-launch-model.py hooks/check-thread-launch-model.py
 """
+import hashlib
 import json
 import os
 import subprocess
@@ -44,7 +45,8 @@ def run(path, session=None, state=None):
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout) if r.stdout.strip() else {}
     ctx = (out.get("hookSpecificOutput") or {}).get("additionalContext")
-    return ctx, os.path.exists(os.path.join(state, session))
+    marker = os.path.join(state, hashlib.sha256(session.encode("utf-8")).hexdigest()[:32])
+    return ctx, os.path.exists(marker)
 
 
 def check(name, got, want):
@@ -89,6 +91,12 @@ with open(later, "w", encoding="utf-8") as fh:
     fh.write(json.dumps({"type": "user", "message": {"content": "<relay reason=\"spawn\">no line</relay>"}}) + "\n")
 ctx, _ = run(later)
 check("only the opening records count as the launch note", ctx, None)
+
+jail = os.path.join(TMP, "jail")
+escape = os.path.join(TMP, "escaped-marker")
+run(transcript(FULL), session="../escaped-marker", state=jail)
+check("a session id holding '..' cannot write outside the marker directory", os.path.exists(escape), False)
+check("and its marker lands inside it", len(os.listdir(jail)), 1)
 
 odd = os.path.join(TMP, "odd.jsonl")
 with open(odd, "w", encoding="utf-8") as fh:

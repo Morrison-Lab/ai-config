@@ -27,6 +27,7 @@ It runs once per session (a marker under `AI_CONFIG_THREAD_MODEL_STATE`, else
 `~/.cache/ai-config/thread-launch-model/`), so later tool calls cost one stat.
 Run with `--dry-run '<payload json>'` to see the output without the marker.
 """
+import hashlib
 import importlib.util
 import json
 import os
@@ -93,7 +94,8 @@ def read_transcript(path):
 def marker_path(session_id):
     base = os.environ.get("AI_CONFIG_THREAD_MODEL_STATE")
     root = Path(base) if base else Path.home() / ".cache" / "ai-config" / "thread-launch-model"
-    return root / session_id
+    # A hash, so no session id (absolute, or holding "..") can name a path outside root.
+    return root / hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:32]
 
 
 def problems_for(opening, running, launch):

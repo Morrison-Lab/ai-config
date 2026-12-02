@@ -109,6 +109,10 @@ check("Fable pick whose Fable field negates the yes denied",
           "Fable: not the best fit because nothing here needs long careful reading",
           "Fable: permission not given yet"), "model": "fable"}), "deny")
 
+check("a yes 'without conditions' is still a yes",
+      verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable").replace(
+          "Fable: not the best fit because nothing here needs long careful reading",
+          "Fable: asked, yes given without conditions at 00:40"), "model": "fable"}), None)
 check("a two-word Fable field denied",
       verdict(ST, {"prompt": GOOD_SONNET.replace(
           "Fable: not the best fit because nothing here needs long careful reading", "Fable: not needed"),
@@ -139,6 +143,12 @@ check("copy that differs only in case and punctuation denied",
       verdict(ST, {"prompt": GOOD_SONNET.replace("do x", "do w").replace(
           "one-file typo fix in the syllabus page", "One-file typo fix, in the syllabus page."),
           "model": "sonnet"}, history=shared), "deny")
+fable_hist = os.path.join(TMP, "fable.json")
+verdict(ST, {"prompt": GOOD_SONNET, "model": "sonnet"}, history=fable_hist)
+check("a Fable reason copied from an earlier launch denied",
+      verdict(ST, {"prompt": GOOD_OPUS.split("; Fable:")[0]
+                   + "; Fable: not the best fit because nothing here needs long careful reading",
+                   "model": "claude-opus-5-5"}, history=fable_hist), "deny")
 denied_hist = os.path.join(TMP, "denied.json")
 verdict(ST, {"prompt": GOOD_SONNET}, history=denied_hist)
 check("a denied launch records nothing",

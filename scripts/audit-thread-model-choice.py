@@ -72,21 +72,23 @@ def audit(paths):
     """(report lines, number examined, number with problems)."""
     hook = load_hook()
     found = []
+    seen = set()
     for path in paths:
         for name, inp in launches(path, hook):
-            found.append((path, name, inp))
+            # An identical retry of a refused or failed call is one launch, as in the hook.
+            key = json.dumps([name, inp], sort_keys=True)
+            if key not in seen:
+                seen.add(key)
+                found.append((path, name, inp))
     by_reason = defaultdict(list)
     results = []
     for i, (path, name, inp) in enumerate(found):
         text = "\n".join(hook._strings(inp))
         problems = hook.check_launch(inp, text, need_model=name.endswith(hook.THREAD_SUFFIX), record=False)
         fields = hook.parse_model_fit(text) or {}
-        for key in ("why", "default-fit"):
-            if fields.get(key):
-                by_reason[hook._norm(fields[key])].append(i)
-        alt_why = fields.get("alternative", "").partition("--")[2]
-        if alt_why.strip():
-            by_reason[hook._norm(alt_why)].append(i)
+        for reason in hook.launch_reasons(fields):
+            if reason.strip():
+                by_reason[hook._norm(reason)].append(i)
         results.append([path, inp.get("model") or "(none)", problems])
     for reason, idx in by_reason.items():
         if len(set(idx)) > 1:

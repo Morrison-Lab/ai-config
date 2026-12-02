@@ -171,11 +171,13 @@ Two layers now carry it:
   The retry must be the same tool with the same input, after exactly one earlier attempt, which the classifier refused.
   It must be a new comment on a named `Morrison-Lab` repository in one of the exact shapes its docstring lists, with the body inline (never `--body-file`, whose file can change after the check).
   The body's first line must be one of the three headers, and it must end with exactly the disclosure marker (the harness footer may follow).
-  Nothing in it, with Markdown emphasis read as plain text, may be a word of approval, waiver, grant or merge grant, or a merge, land or ship imperative ("please merge", "ready to land").
-  Nor may it report someone's word ("Ezra says", "per ezra", "according to") or name a role (maintainer, owner, PI).
-  A maintainer's login, a mention, a slash command, a placeholder, raw HTML, an HTML entity and an image are refused too.
-  Ordinary disposition wording passes, including action refs such as `checkout@v4` and `actions/checkout@main`, "the log says" and "lintr wants".
-  The hook does not check a name that has no reporting verb.
+  Nothing in it, with Markdown emphasis read as plain text, may be a word of approval, waiver, grant, blessing or merge grant, or a merge, land or ship imperative ("please merge", "ready to land", "proceed with the merge").
+  Nor may it name a maintainer by first name or login, in any case and any phrasing ("Ezra wrote: yes", "fine by ezra"), or name a role (maintainer, owner, PI).
+  The names come from `MAINTAINER_NAMES` (default "ezra"), and the logins from the maintainer config.
+  A mention, a slash command, a placeholder and an image are refused too, and so are raw HTML and an HTML entity outside a code span.
+  Ordinary disposition wording passes, including action refs such as `checkout@v4` and `actions/checkout@main`, "Lintr wants", "the log said", "CI confirmed", "according to the docs", "permissions" and "code_owners".
+  In the cross-harness envelope, the model's own verdict line ("Verdict: Ready for merge") is not read for these words, but a model's "LGTM" anywhere else in it still refuses.
+  The hook does not check another person's name.
   The classifier still judges the retry.
   A second refusal of the same comment, by the classifier, a permission rule or the user, is final until the user types a go-ahead, and so is any body the hook refuses, so keep gate records to the findings and leave out anything about who agreed to what.
 

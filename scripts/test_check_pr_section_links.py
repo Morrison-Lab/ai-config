@@ -42,10 +42,10 @@ QUARTO_YML = """project:
     - index.qmd
     - chapters/*.qmd
 website:
-  site-url: https://example.github.io/notes/
+  site-url: https://stale.example.org/notes/
 """
 
-SITE = "https://example.github.io/notes/"
+SITE = "https://org.github.io/notes/"
 
 PAGE = """---
 title: "Bias and Variance"
@@ -224,10 +224,23 @@ class Requirements(unittest.TestCase):
         reqs, _ = self.reqs("index.qmd", "Home text.")
         self.assertEqual(reqs[0].page_html, "home.html")
 
-    def test_site_url_comes_from_the_project(self):
-        self.assertEqual(sl.site_url(self.root, "notes"), "https://example.github.io/notes/")
-        (self.root / "_quarto.yml").write_text("project:\n  type: website\n")
-        self.assertEqual(sl.site_url(self.root, "lds"), "https://morrison-lab.github.io/lds/")
+    def test_site_is_the_repos_own_pages_not_the_configured_site_url(self):
+        self.assertEqual(sl.site_url("Org/notes"), "https://org.github.io/notes/")
+        self.assertEqual(sl.site_url("Morrison-Lab/lds"), "https://morrison-lab.github.io/lds/")
+
+    def test_include_through_a_symlinked_root_maps_to_the_real_file(self):
+        # mds: `mds -> .`, and includes read `mds/_subfiles/...`.
+        (self.root / "chapters/notes").symlink_to(".")
+        page = self.root / "chapters/bias-variance.qmd"
+        page.write_text(page.read_text().replace(
+            "_subfiles/bv/_defs.qmd", "notes/_subfiles/bv/_defs.qmd"))
+        reqs, _ = self.reqs("chapters/_subfiles/bv/_defs.qmd", "Bias text.")
+        self.assertEqual([r.suggested.anchor for r in reqs], ["def-bias"])
+
+    def test_auto_id_skips_an_id_already_used(self):
+        make_project(self.root, {"chapters/bias-variance.qmd": "---\ntitle: B\n---\n\n::: {#variance}\nx\n:::\n\n# Variance\n\nBody.\n"})
+        reqs, _ = self.reqs("chapters/bias-variance.qmd", "Body.")
+        self.assertEqual(reqs[0].allowed, ("variance-1",))
 
 
 class BodyCheck(unittest.TestCase):
@@ -246,21 +259,21 @@ class BodyCheck(unittest.TestCase):
         self.assertEqual(len(sl.missing(self.reqs, "", "12", SITE)), 1)
 
     def test_div_link_covers(self):
-        body = "See https://Example.github.io/notes/pr-preview/pr-12/chapters/bias-variance.html#def-bias."
+        body = "See https://Org.github.io/notes/pr-preview/pr-12/chapters/bias-variance.html#def-bias."
         self.assertEqual(sl.missing(self.reqs, body, "12", SITE), [])
 
     def test_section_link_covers_in_markdown(self):
-        body = "[here](https://example.github.io/notes/pr-preview/pr-12/chapters/bias-variance.html#studentteacher-training)"
+        body = "[here](https://org.github.io/notes/pr-preview/pr-12/chapters/bias-variance.html#studentteacher-training)"
         self.assertEqual(sl.missing(self.reqs, body, "12", SITE), [])
 
     def test_link_to_another_pr_or_the_live_site_does_not_cover(self):
-        for body in ("https://example.github.io/notes/pr-preview/pr-123/chapters/bias-variance.html#def-bias",
-                     "https://example.github.io/notes/chapters/bias-variance.html#def-bias"):
+        for body in ("https://org.github.io/notes/pr-preview/pr-123/chapters/bias-variance.html#def-bias",
+                     "https://org.github.io/notes/chapters/bias-variance.html#def-bias"):
             with self.subTest(body=body):
                 self.assertEqual(len(sl.missing(self.reqs, body, "12", SITE)), 1)
 
     def test_another_sites_preview_or_a_comment_or_fence_does_not_cover(self):
-        url = "https://example.github.io/notes/pr-preview/pr-12/chapters/bias-variance.html#def-bias"
+        url = "https://org.github.io/notes/pr-preview/pr-12/chapters/bias-variance.html#def-bias"
         for body in (url.replace("/notes/", "/other/"), f"<!-- {url} -->", f"```\n{url}\n```\n"):
             with self.subTest(body=body):
                 self.assertEqual(len(sl.missing(self.reqs, body, "12", SITE)), 1)
@@ -311,7 +324,7 @@ class FetchPr(unittest.TestCase):
     def test_missing_then_linked(self):
         reqs, gaps, notes, site, exempt = sl.check_pr("Org/notes", "12", fetch=self.fetch)
         self.assertEqual((len(reqs), len(gaps), exempt), (1, 1, False))
-        self.assertEqual(site, "https://example.github.io/notes/")
+        self.assertEqual(site, "https://org.github.io/notes/")
         self.body = sl.markdown_list(reqs, site, "12")
         _, gaps, _, _, _ = sl.check_pr("Org/notes", "12", fetch=self.fetch)
         self.assertEqual(gaps, [])

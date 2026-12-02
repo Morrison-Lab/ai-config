@@ -48,7 +48,7 @@ def _local(args) -> int:
     changed = {path: sl.changed_new_lines(patch)
                for path, patch in sl.split_git_diff(proc.stdout).items()}
     reqs, notes = sl.requirements(root, changed)
-    site = sl.site_url(root, args.repo.split("/")[-1] if args.repo else root.name)
+    site = sl.site_url(args.repo or f"Morrison-Lab/{root.name}")
     number = args.pr or "<N>"
     for note in notes:
         print(f"NOTE: {note}", file=sys.stderr)

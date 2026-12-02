@@ -226,13 +226,15 @@ def _project_configs(root: Path) -> List[dict]:
     return configs
 
 
-def site_url(root: Path, repo_name: str) -> str:
-    for cfg in _project_configs(root):
-        for key in ("website", "book"):
-            url = (cfg.get(key) or {}).get("site-url") if isinstance(cfg.get(key), dict) else None
-            if isinstance(url, str) and url.strip():
-                return url.strip().rstrip("/") + "/"
-    return f"https://morrison-lab.github.io/{repo_name}/"
+def site_url(repo: str) -> str:
+    """The repository's own Pages site, where its PR previews deploy.
+
+    Not the project's `site-url`: that can name another host (win's still
+    says ucdavis.github.io) or another repository (ccds's says /cds/), while
+    the preview action always deploys to the repository's own Pages.
+    """
+    owner, _, name = repo.rpartition("/")
+    return f"https://{(owner or 'Morrison-Lab').lower()}.github.io/{name}/"
 
 
 def render_list(root: Path) -> Optional[List[str]]:
@@ -254,7 +256,12 @@ def rendered_pages(root: Path) -> List[str]:
     """Project-relative paths of the .qmd pages the site renders."""
     pages = []
     listed = render_list(root)
-    for path in sorted(root.rglob("*.qmd")):
+    found = []
+    # os.walk does not follow a symlinked directory, so `mds -> .` adds no copies.
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if not (Path(dirpath) / d).is_symlink()]
+        found.extend(Path(dirpath) / f for f in filenames if f.endswith(".qmd"))
+    for path in sorted(found):
         rel = path.relative_to(root).as_posix()
         if _is_hidden(rel) or rel.startswith(("renv/", "node_modules/")):
             continue
@@ -310,9 +317,15 @@ def _resolve_include(root: Path, target: str, including: str, page: str) -> Opti
         candidates.append(os.path.normpath(os.path.join(os.path.dirname(including), target)))
         candidates.append(os.path.normpath(os.path.join(os.path.dirname(page), target)))
         candidates.append(os.path.normpath(target))
+    real_root = os.path.realpath(root)
     for cand in candidates:
         if (root / cand).is_file():
-            return Path(cand).as_posix()
+            # Through a symlinked directory, name the file by its real path,
+            # which is the name the diff uses.
+            real = os.path.relpath(os.path.realpath(root / cand), real_root)
+            if real.startswith(".."):
+                return None
+            return Path(real).as_posix()
     return None
 
 
@@ -370,7 +383,7 @@ def places(lines: List[Line]) -> List[Place]:
     result: List[Place] = []
     section, section_label = "", "top of page"
     div_stack: List[Tuple[Optional[str], frozenset]] = []  # (id, classes)
-    seen: Dict[str, int] = {}
+    used: Set[str] = set()
     fence: Optional[str] = None
     in_front = bool(lines) and lines[0].text.strip() == "---" and not lines[0].marker
     just_opened_div = False
@@ -408,6 +421,8 @@ def places(lines: List[Line]) -> List[Place]:
                 else:
                     idm, classes = None, frozenset({attrs.split()[0]})
                 div_stack.append((idm.group(1) if idm else None, classes))
+                if idm:
+                    used.add(idm.group(1))
                 result.append(Place(section, section_label, containing()))
                 just_opened_div = True
                 continue
@@ -417,19 +432,24 @@ def places(lines: List[Line]) -> List[Place]:
                 just_opened_div = False
                 continue
         hm = HEADING_RE.match(text)
-        in_tabset = any(classes & TAB_CLASSES for _, classes in div_stack)
-        if hm and not just_opened_div and not in_tabset:
-            attrs = hm.group(3) or ""
-            idm = ID_RE.search(attrs)
+        if hm:
+            # Every heading takes an id, a tab's or a div title's included, and
+            # an automatic id skips any id already used above it: Pandoc gives
+            # the second "Variance components" `variance-components-1` (rme).
+            idm = ID_RE.search(hm.group(3) or "")
             title = hm.group(2)
             if idm:
                 anchor = idm.group(1)
             else:
                 base = auto_id(title)
-                n = seen.get(base, 0)
-                anchor = base if n == 0 else f"{base}-{n}"
-                seen[base] = n + 1
-            section, section_label = anchor, title.strip()
+                anchor, n = base, 0
+                while anchor in used:
+                    n += 1
+                    anchor = f"{base}-{n}"
+            used.add(anchor)
+            in_tabset = any(classes & TAB_CLASSES for _, classes in div_stack)
+            if not just_opened_div and not in_tabset:
+                section, section_label = anchor, title.strip()
         if text.strip():
             just_opened_div = False
         result.append(Place(section, section_label, containing()))
@@ -584,15 +604,29 @@ def fetch_pr(repo: str, pr_number: str, workdir: Path, fetch: Fetch = gh_api) ->
         if lines == {-1} and (root / path).is_file():
             count = len(text_lines((root / path).read_text(encoding="utf-8", errors="replace")))
             changed[path] = set(range(1, count + 1))
-    return PrState(pr.get("body") or "", head, changed, root, site_url(root, repo.split("/")[-1]))
+    return PrState(pr.get("body") or "", head, changed, root, site_url(repo))
+
+
+def _symlink_stays_inside(name: str, target: str) -> bool:
+    """True for a relative link whose target stays under the archive's top directory."""
+    if os.path.isabs(target):
+        return False
+    resolved = os.path.normpath(os.path.join(os.path.dirname(name), target))
+    top = Path(name).parts[0]
+    return resolved == top or resolved.startswith(top + "/")
 
 
 def extract_tarball(data: bytes, workdir: Path) -> Path:
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
-        members = [m for m in tar.getmembers() if m.isfile() or m.isdir()]
-        for m in members:
+        members = []
+        for m in tar.getmembers():
             if m.name.startswith("/") or ".." in Path(m.name).parts:
                 raise SectionLinksError(f"unsafe path in tarball: {m.name}")
+            if m.isfile() or m.isdir():
+                members.append(m)
+            elif m.issym() and _symlink_stays_inside(m.name, m.linkname):
+                # mds includes `mds/_subfiles/...` through `mds -> .`.
+                members.append(m)
         if hasattr(tarfile, "data_filter"):
             tar.extractall(workdir, members=members, filter="data")
         else:  # Python before 3.11.4; the path check above stands in

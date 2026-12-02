@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Send content to Morrison-Lab notes repos. Aliases: lds, mds, pds, psw, rme, sds, wai.">
+<meta name="description" content="Send content to Morrison-Lab notes repos. Aliases: lds, mds, pds, psw, rme, sds, wai, psc, vds.">
 
 <title>skill – ai-config</title>
 <style>
@@ -413,13 +413,13 @@ cookieconsent.run({
 
 <section id="send-notes-route-and-send-content-to-morrison-lab-notes-repositories" class="level1">
 <h1>send-notes — Route and send content to Morrison-Lab notes repositories</h1>
-<p>Persist notes, principles, definitions, examples, derivations, or writing rules to the appropriate Morrison-Lab notes repository (<code>psw</code>, <code>rme</code>, <code>mds</code>, <code>lds</code>, <code>pds</code>, <code>sds</code>, <code>wai</code>, etc.) from any working session or repository.</p>
+<p>Persist notes, principles, definitions, examples, derivations, or writing rules to the appropriate Morrison-Lab notes repository (<code>psw</code>, <code>psc</code>, <code>vds</code>, <code>rme</code>, <code>mds</code>, <code>lds</code>, <code>pds</code>, <code>sds</code>, <code>wai</code>, etc.) from any working session or repository.</p>
 <section id="when-this-fires" class="level2">
 <h2 class="anchored" data-anchor-id="when-this-fires">When this fires</h2>
 <ul>
 <li>User says “send this to psw”, “psw: …”, “/psw”, “add this writing principle to psw”</li>
 <li>User says “send this to rme”, “rme: …”, “/rme”, “add this regression note to rme”</li>
-<li>User says “send this to mds”, “/mds”, “send this to lds”, “/lds”, “send this to pds”, “/pds”, “send this to sds”, “/sds”, “send this to wai”, “/wai”</li>
+<li>User says “send this to mds”, “/mds”, “send this to lds”, “/lds”, “send this to pds”, “/pds”, “send this to sds”, “/sds”, “send this to wai”, “/wai”, “send this to psc”, “/psc”, “send this to vds”, “/vds”</li>
 <li>A session generates an insight, teaching example, mathematical derivation, or style rule whose natural home is one of the Morrison-Lab notes or lecture books rather than the current working repo.</li>
 </ul>
 </section>
@@ -496,8 +496,51 @@ cookieconsent.run({
 <td>Applied Regression Analysis</td>
 <td>Lecture notes based on Kleinbaum et al., Applied Regression Analysis and Other Multivariable Methods</td>
 </tr>
+<tr class="even">
+<td><code>psc</code></td>
+<td><code>Morrison-Lab/psc</code></td>
+<td>Principles of Scientific Computing</td>
+<td>Coding style (R and Python), coding practices, version control and GitHub, continuous integration, reproducible environments, Quarto, Unix, code publication</td>
+</tr>
+<tr class="odd">
+<td><code>vds</code></td>
+<td><code>Morrison-Lab/vds</code></td>
+<td>Visualization for Data Science</td>
+<td>Figure rules: colors, interactive figures (sliders, fixed axes, control placement, layer toggles), plots for binary outcomes</td>
+</tr>
+<tr class="even">
+<td><code>mcs</code></td>
+<td><code>Morrison-Lab/mcs</code></td>
+<td>Math for Computer Science</td>
+<td>Logic and proof writing, sets, functions, number systems, relations, induction, growth rates, algorithms, notation</td>
+</tr>
+<tr class="odd">
+<td><code>ids</code></td>
+<td><code>Morrison-Lab/ids</code></td>
+<td>Information Theory for Data Science</td>
+<td>Entropy, cross-entropy, Kullback–Leibler divergence, mutual information</td>
+</tr>
+<tr class="even">
+<td><code>ccds</code></td>
+<td><code>Morrison-Lab/ccds</code></td>
+<td>Computational Complexity for Data Science</td>
+<td>Running time, big-O growth rates, the cost of fitting and prediction algorithms</td>
+</tr>
+<tr class="odd">
+<td><code>dds</code></td>
+<td><code>Morrison-Lab/dds</code></td>
+<td>Deep Learning</td>
+<td>Neural networks, backpropagation, training deep models</td>
+</tr>
+<tr class="even">
+<td><code>cie</code></td>
+<td><code>Morrison-Lab/cie</code></td>
+<td>Causal Inference in Epidemiology</td>
+<td>Causal inference for epidemiology, the complement of <code>win</code></td>
+</tr>
 </tbody>
 </table>
+<p>Three of these repos are <strong>guides</strong>, whose rules every repo follows, not only places to send content: <code>psw</code> for prose, <code>psc</code> for code, and <code>vds</code> for figures. <code>hooks/require-psw-rules.py</code> and <code>hooks/require-guide-rules.py</code> deny an edit of that kind until the session has read the guide’s core pages. The rest hold course content.</p>
 <p><em>(Note: <code>cai</code> / <code>config-ai</code> routes AI configuration and agent policies to <code>ai-config</code>.)</em></p>
 </section>
 <section id="procedure" class="level2">

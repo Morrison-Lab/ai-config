@@ -178,10 +178,12 @@ Two layers now carry it:
   So a record that needs the verb ("fixed in the merge after #12") falls back to the typed go-ahead.
   Nor may it name a maintainer by name or login, in any case and any phrasing, a split spelling or a longer token included ("Ezra wrote: yes", "fine by ezra", "Dr. Morrison replied", "E-z-r-a", "xezra"), or a role ("maintainer", "PI", "the owner said", "Dr.", "boss").
   The names come from `MAINTAINER_NAMES` (default "ezra,morrison,douglas,doug"), and the logins from the maintainer config.
-  The org name `Morrison-Lab` and the account in a `github.com/<account>/` link are read out first, so a repository link passes.
+  The org name `Morrison-Lab` is read out first, so a lab repository link passes, while a link under a maintainer's own account refuses.
+  The owner refuses as a role in any phrasing, except in "owner token".
   A word that happens to hold a name ("Douglas-fir") refuses.
   A slash command, a placeholder and an image are refused too, and so are a mention, raw HTML and an HTML entity outside a code span.
-  An escaped backtick, which opens no code span, refuses, and so does `@claude` anywhere, since it wakes the agent even inside a code span.
+  An escaped backtick, which opens no code span, refuses, and so does a run of two or more backticks, whose span the check does not parse, and `@claude` anywhere, since it wakes the agent even inside a code span.
+  The word tests read action refs as written, so a word after an `@` ("review/gate@approved") still counts.
   The command itself may hold nothing outside its quotes but plain words, so a redirection, glob or brace expansion glued into the quoted body refuses.
   Ordinary disposition wording passes, including action refs such as `checkout@v4` and `actions/checkout@main`, "Lintr wants", "the log said", "CI confirmed", "according to the docs", "write permission", "Unauthorized", "owner token", "pi", "instructor notes", `@param` in a code span, and "code_owners".
   In the cross-harness envelope, the model's own verdict line ("Verdict: Ready for merge") is not read for these words, but a model's "LGTM" anywhere else in it still refuses.

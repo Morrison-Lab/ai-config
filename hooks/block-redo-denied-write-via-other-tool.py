@@ -110,9 +110,9 @@ So a COMMENT retry is let through when every one of these holds
     ones inside a longer token included ("E-z-r-a", "xezra") (logins from
     config, an unreadable config refusing; names from `MAINTAINER_NAMES`,
     default "ezra,morrison,douglas,doug", with the org name `Morrison-Lab`
-    and a `github.com/<account>/` link's account read out first), a slash
-    command, a gh placeholder, an image, an escaped backtick, `@claude`
-    anywhere, or, outside a code span, a mention (an `@` other than an
+    read out first), a slash command, a gh placeholder, an image, an escaped
+    backtick, a run of two or more backticks, `@claude` anywhere, or,
+    outside a code span, a mention (an `@` other than an
     action ref such as `checkout@v4` or `actions/checkout@main`), raw HTML
     or an HTML entity (`RX_ACTS_FOR_SOMEONE`, `RX_ACTS_HTML`, `_names_in`,
     `JOINED_GRANT_WORDS`). Refusing the
@@ -892,8 +892,10 @@ _ACTS_WORDS = "|".join((
     r"go (?:merge|land|ship)|(?:merg|land|shipp)ing is (?:fine|ok|okay|good|safe)",
     r"(?:merge|land|ship) is (?:fine|ok|okay|good|safe)",
     r"on (?:\w+'?s? )?behalf|agreed|maintainers?|lab head",
-    r"owners? (?:said|says|told|wants?|wanted|asked|agreed|confirmed"
-    r"|(?:is|are) (?:fine|ok|okay|happy))",
+    # The owner as a role in any phrasing ("the owner replied", "the repo
+    # owner accepted"); only "owner token", a credential, passes
+    # (adversarial review of d2309c7f).
+    r"owners?(?! tokens?\b)",
     # Assent in any phrasing ("the professor said yes", "Instructor allowed
     # this", "OK by the boss", "Dr. M"), from the adversarial review of
     # d5518568.
@@ -1122,14 +1124,21 @@ def routine_gate_body(body):
     # below would hide a real mention; and `@claude` wakes the agent even
     # inside a code span (.github/workflows/claude-review.yml). Both refuse
     # (adversarial review of d5518568).
-    if "\\`" in head or "@claude" in head.lower():
+    # A run of two or more backticks opens a span that only a run of the same
+    # length closes (CommonMark), so the single-backtick span test would
+    # misread it and hide a mention or an entity; it refuses too (adversarial
+    # review of d2309c7f).
+    if "\\`" in head or "``" in head or "@claude" in head.lower():
         return False
     if RX_ACTS_HTML.search(RX_CODE_SPAN.sub("", _strip_pins(head))):
         return False
     scanned = head
     if head.startswith("## Cross-harness review"):
         scanned = RX_ENVELOPE_VERDICT.sub("", head)
-    stripped = _strip_pins(scanned)
+    # The word tests read the text with its action refs left in: a ref is
+    # stripped only for the mention test, so `review/gate@approved` still
+    # shows its word (adversarial review of d2309c7f).
+    stripped = scanned
     # Emphasis read as a space ("_mwc_") and as nothing ("ap*prov*ed",
     # which renders as one word): both readings are checked (OpenCode
     # iceman-contributor-free read of 94fa37ae).
@@ -1142,11 +1151,12 @@ def routine_gate_body(body):
     if refused is None:
         return False
     # Names and logins are matched before the action refs are stripped, so
-    # `x/y@<login>` cannot hide one. The org name and the account segment of
-    # a github.com link are read out first: a link names a repository, not
-    # anyone's word (adversarial review of d5518568).
+    # `x/y@<login>` cannot hide one. The org name is read out first, so a
+    # lab repository link passes; a link under a maintainer's own account
+    # ("github.com/d-morrison/rme") refuses, since reading that account out
+    # let "github.com/d-morrison/ wants this" through (adversarial review of
+    # d2309c7f).
     unowned = re.sub(LAB_OWNER, " ", head, flags=re.IGNORECASE)
-    unowned = re.sub(r"github\.com/[A-Za-z0-9-]+/", "github.com/ ", unowned, flags=re.IGNORECASE)
     return not any(_names_in(text, refused)
                    for text in (RX_EMPHASIS.sub("", unowned), RX_EMPHASIS.sub(" ", unowned)))
 

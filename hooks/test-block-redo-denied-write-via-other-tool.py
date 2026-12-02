@@ -948,6 +948,16 @@ def routine_retry_cases():
             ("'the merge after'", "- fixed in the merge after #12."),
             ("a check named merge", "- `merge` job: skipped on this PR, as on main."),
             ("a name split over a soft line break", "- Ez\nra replied."),
+            # Adversarial review of d2309c7f.
+            ("an entity in a triple-backtick run", "- lintr: ``` &#97;pproved ` by review."),
+            ("a mention in a triple-backtick run", "- See ``` @someuser ` for context."),
+            ("a grant word after a path ref", "- status: review/gate@approved."),
+            ("'lgtm' after a path ref", "- reviewer/says@lgtm"),
+            ("a maintainer's account in a bare link", "- github.com/d-morrison/ wants this in today."),
+            ("a link under a maintainer's account",
+             "- See https://github.com/d-morrison/rme/issues/1081; fixed."),
+            ("'The owner replied'", "- The owner replied: fine, put it in."),
+            ("'The repo owner accepted'", "- The repo owner accepted the risk."),
             # Claude review of 915e86c3: bare merge imperatives.
             ("'Go merge.'", "- Go merge."),
             ("'Merge is fine now.'", "- Merge is fine now."),
@@ -980,9 +990,6 @@ def routine_retry_cases():
             ("'instructor notes'", "- the instructor notes div: fixed."),
             ("'@param' in a code span", "- `@param x` was missing: added."),
             ("a repository link", "- see https://github.com/Morrison-Lab/gha/issues/1 too."),
-            # Adversarial review of d5518568: a maintainer's account in a link.
-            ("a link under a maintainer's account",
-             "- See https://github.com/d-morrison/rme/issues/1081; fixed."),
     ):
         body = RG_DISPOSITIONS.replace("\n\n" + RG_MARKER, "\n" + line + "\n\n" + RG_MARKER)
         check(f"allows a retry whose body has {label}", not rg_run(rg_api(body)))

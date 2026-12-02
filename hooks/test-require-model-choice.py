@@ -188,6 +188,12 @@ check("preview link with Preview-scope silent",
 check("preview link with No-new-work silent",
       verdict("mcp__hearthbot__message_thread",
               {"text": "sha for pr-preview/pr-3589\nNo-new-work: sha"}), None)
+check("empty Preview-scope before other text denied",
+      verdict("mcp__hearthbot__message_thread",
+              {"text": PREV + "\nPreview-scope:\nsome other text"}), "deny")
+check("empty No-new-work before other text does not exempt a preview message",
+      verdict("mcp__hearthbot__message_thread",
+              {"text": "pr-preview/pr-3589\nWhy-not-new-thread: x y\nNo-new-work:\nmore text"}), "deny")
 check("Bash ignored", verdict("Bash", {"command": "ls"}), None)
 check("non-dict input silent", verdict("Agent", "oops"), None)
 r = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, encoding="utf-8")

@@ -73,10 +73,10 @@ MIN_REASON_WORDS = 4
 FAMILIES = ("fable", "opus", "sonnet", "haiku")
 MODEL_FIT_LINE = re.compile(r"^[ \t]*Model-fit:(.*)$", re.M | re.I)
 FIELD = re.compile(r";\s*(Alternative|Default-fit|Fable):", re.I)
-WHY_NOT_NEW = re.compile(r"^\s*(Why-not-new-thread|No-new-work):\s*\S.*\S", re.M | re.I)
-NO_NEW_WORK = re.compile(r"^\s*No-new-work:\s*\S.*\S", re.M | re.I)
+WHY_NOT_NEW = re.compile(r"^[ \t]*(Why-not-new-thread|No-new-work):[ \t]*\S.*\S", re.M | re.I)
+NO_NEW_WORK = re.compile(r"^[ \t]*No-new-work:[ \t]*\S.*\S", re.M | re.I)
 PREVIEW_LINK = re.compile(r"pr-preview/pr-\d+", re.I)
-PREVIEW_SCOPE = re.compile(r"^\s*Preview-scope:\s*\S.*\S", re.M | re.I)
+PREVIEW_SCOPE = re.compile(r"^[ \t]*Preview-scope:[ \t]*\S.*\S", re.M | re.I)
 TEMPLATE = ("`Model-fit: <model> -- <why it fits this task>; Alternative: <another model> -- "
             "<why it was rejected for this task>; Default-fit: <only when the pick is the "
             "default: why the default suits this task>; Fable: <asked, yes given | not the "

@@ -127,6 +127,57 @@ check("closing_refs: a closing keyword inside a fence is skipped",
 check("closing_refs: 'see #5' is not a closing reference",
       mb.closing_refs("see #5", REPO) == [])
 
+check("closing_refs: a linked ref after a closing keyword counts",
+      mb.closing_refs("closes [#3](https://github.com/o/r/issues/3)", REPO) == [("o/r", 3)])
+
+
+# --- which refs an alert makes prerequisites (the adversarial probes) ---
+def prereqs(*lines):
+    """The prerequisites the alerts in a body built from *lines* name."""
+    return [r for a in mb._alert_texts("\n".join(lines)) for r in mb.alert_prerequisites(a, REPO)]
+
+
+PDS = "https://github.com/Morrison-Lab/pds/pull/565"
+check("alert: a linked ref, whose URL holds dots, is a prerequisite",
+      prereqs("> [!IMPORTANT]", f"> Merge [#565]({PDS}) first.") == [("Morrison-Lab/pds", 565)])
+check("alert: a bare URL is a prerequisite",
+      prereqs("> [!IMPORTANT]", "> Merge https://github.com/a/b/pull/5 first.") == [("a/b", 5)])
+check("alert: a repo name with a dot is a prerequisite",
+      prereqs("> [!IMPORTANT]", "> Merge o/r.js#5 first.") == [("o/r.js", 5)])
+check("alert: a lazy continuation line is read",
+      prereqs("> [!IMPORTANT]", "> Merge this only after", "o/x#5 merges.") == [("o/x", 5)])
+check("alert: a nested quote is read",
+      prereqs("> > [!IMPORTANT]", "> > Merge #5 first.") == [(REPO, 5)])
+check("alert: an alert inside a list item is read",
+      prereqs("- > [!IMPORTANT]", "  > Merge #5 first.") == [(REPO, 5)])
+for wording in ("Requires #5 to be merged.", "Needs #5 merged.",
+                "Wait for #5 to merge.", "Prerequisite: #5"):
+    check(f"alert: {wording!r} names #5", prereqs("> [!IMPORTANT]", f"> {wording}") == [(REPO, 5)])
+check("alert: a ref this PR supersedes is not a prerequisite",
+      prereqs("> [!IMPORTANT]", "> Merge this first; it supersedes #5.") == [])
+check("alert: a ref to close after merging is not a prerequisite",
+      prereqs("> [!IMPORTANT]", "> After this merges, close #5.") == [])
+check("alert: a dependent after 'before' is not a prerequisite",
+      prereqs("> [!IMPORTANT]", "> Merge this before #7, which is stacked on it.") == [])
+check("alert: a ref before 'before' is a prerequisite",
+      prereqs("> [!IMPORTANT]", "> Merge #5 before this PR.") == [(REPO, 5)])
+check("alert: a ref cited in another sentence is not a prerequisite",
+      prereqs("> [!IMPORTANT]", "> Merge this first. See #9 for context.") == [])
+check("alert: an alert inside an HTML comment is skipped",
+      prereqs("<!--", "> [!IMPORTANT]", "> Merge #5 first.", "-->") == [])
+check("alert: an alert in an indented code block is skipped",
+      prereqs("Text.", "", "    > [!IMPORTANT]", "    > Merge #5 first.") == [])
+check("alert: an indented alert inside a list item is still read",
+      prereqs("1. Step", "", "    > [!IMPORTANT]", "    > Merge #5 first.") == [(REPO, 5)])
+check("alert: a shorter fence does not close a longer one",
+      prereqs("````", "```", "> [!IMPORTANT]", "> Merge #5 first.", "````") == [])
+check("alert: an alert after a long fence closes is read",
+      prereqs("````", "```", "````", "> [!IMPORTANT]", "> Merge #5 first.") == [(REPO, 5)])
+check("alert: a fence line with trailing text does not close",
+      prereqs("```", "``` x", "> [!IMPORTANT]", "> Merge #5 first.", "```") == [])
+check("alert: a heading after an alert does not continue it",
+      prereqs("> [!IMPORTANT]", "> This renames ids.", "## Merge #9 first") == [])
+
 # --- blocking_reason ---
 check("blocking_reason: open blocks", mb.blocking_reason(issue_item(1, "open")) == "is open")
 check("blocking_reason: a merged PR clears",
@@ -202,9 +253,10 @@ def gate(payload=None, live=None):
 
 ok, issues = gate()
 check("gate: live reads find the open prerequisites and block", not ok and len(issues) == 2)
-ok, issues = gate(live=routes_getter(failing))
-check("gate: a failed live read blocks and says merge order is unchecked",
-      not ok and "unchecked" in issues[0])
+with contextlib.redirect_stderr(io.StringIO()) as err:
+    exited = raises(SystemExit, gate, None, routes_getter(failing))
+check("gate: a failed live read exits 2 like a payload failure, not 1",
+      exited and "unchecked" in err.getvalue())
 ok, issues = gate(payload={"merge_blockers": []})
 check("gate: an empty payload list is clear", ok and issues == [])
 ok, issues = gate(payload={"merge_blockers": ["Prerequisite PR x is open"]})
@@ -213,12 +265,19 @@ check("gate: a payload recording a failed read is refused (exit 2 path)",
       raises(PayloadError, gate, {"merge_blockers": {"error": "HTTP 403"}}))
 check("gate: a malformed payload value is refused",
       raises(PayloadError, gate, {"merge_blockers": "none"}))
-ok, issues = gate(payload={"pr": {}})
-check("gate: a payload without the key falls back to live reads", not ok and len(issues) == 2)
+check("gate: a payload built before the check is refused, not read live",
+      raises(PayloadError, gate, {"pr": {}}))
+with patch.object(checker, "run_cmd", side_effect=['[[{"a": 1}], [{"a": 2}]]']) as run:
+    pages = checker._gh_api_json("repos/o/r/issues/1/dependencies/blocked_by?per_page=100")
+check("gate: a list read is paginated and its pages flattened",
+      pages == [{"a": 1}, {"a": 2}] and "--paginate" in run.call_args[0][0])
 
 
 # --- build-pr-payload ---
 def fake_rest_get(path, token, envelope=None):
+    # rest_get appends per_page itself, so the builder must strip the query.
+    if "?" in path:
+        raise AssertionError(f"query string passed to rest_get: {path}")
     return routes_getter({"/" + k: v for k, v in routes.items()})(path)
 
 

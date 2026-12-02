@@ -1535,19 +1535,32 @@ def check_section_links(pr) -> Tuple[bool, List[str]]:
 
 
 def _gh_api_json(path: str) -> Any:
-    """Parsed JSON of a live `gh api` read; read errors propagate."""
-    return json.loads(run_cmd(["gh", "api", path]))
+    """Parsed JSON of a live `gh api` read; read errors propagate.
+
+    A list endpoint (its path carries `per_page`) is read every page, so a
+    PR with more than 100 blockers is not cut off silently.
+    """
+    if "per_page=" not in path:
+        return json.loads(run_cmd(["gh", "api", path]))
+    pages = json.loads(run_cmd(["gh", "api", "--paginate", "--slurp", path]))
+    if not isinstance(pages, list) or not all(isinstance(p, list) for p in pages):
+        raise MergeBlockersError(f"the paginated read of {path} is not a list of pages")
+    return [item for page in pages for item in page]
 
 
 def _payload_merge_blockers() -> Optional[List[str]]:
-    """The merge blockers a --from-json payload carries, or None when it has none.
+    """The merge blockers a --from-json payload carries, or None outside payload mode.
 
     build-pr-payload.py records them under `merge_blockers` (a list of
-    messages, or `{"error": ...}` when its reads failed). An absent key means
-    the payload predates the check, so the caller reads them live.
+    messages, or `{"error": ...}` when its reads failed). A payload without
+    the key was built before the check existed; it is refused rather than
+    read live, since payload mode may have no `gh` at all.
     """
-    if _FETCHER is None or "merge_blockers" not in _FETCHER.payload:
+    if _FETCHER is None:
         return None
+    if "merge_blockers" not in _FETCHER.payload:
+        raise PayloadError("payload has no 'merge_blockers' key; rebuild it with the "
+                           "current scripts/build-pr-payload.py (ai-config#6398)")
     value = _FETCHER.payload["merge_blockers"]
     if isinstance(value, dict) and "error" in value:
         raise PayloadError(f"payload 'merge_blockers' records a failed read: {value['error']}")
@@ -1561,9 +1574,10 @@ def check_merge_blockers(pr) -> Tuple[bool, List[str]]:
 
     A prerequisite is a "blocked by" relationship of the PR or of an issue it
     closes, or a PR or issue that a merge-order `> [!IMPORTANT]` alert in its
-    body names (scripts/lib/merge_blockers.py). A read that fails blocks
-    rather than passes, since a gate that cannot read its input has not
-    checked it (fail-fast.md).
+    body names (scripts/lib/merge_blockers.py). A read that fails exits 2,
+    as a payload failure does, since a gate that cannot read its input has
+    not checked it, and that is an environment failure rather than a verdict
+    on the PR (fail-fast.md, ai-config#2441).
     """
     repo = getattr(pr, "repo", "") or ""
     number = str(getattr(pr, "pr_num", "") or "")
@@ -1572,8 +1586,8 @@ def check_merge_blockers(pr) -> Tuple[bool, List[str]]:
         try:
             issues = find_open_blockers(repo, int(number), _gh_api_json)
         except MergeBlockersError as exc:
-            return False, [f"Merge prerequisites could not be read ({exc}), so merge "
-                           "order is unchecked (ai-config#6398)"]
+            die(f"Merge prerequisites could not be read ({exc}), so merge "
+                "order is unchecked (ai-config#6398)")
     if not issues:
         print("✓ No open prerequisite (blocked-by relationship or merge-first alert).")
         return True, []

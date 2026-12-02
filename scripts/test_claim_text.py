@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Tests for scripts/lib/claim_text.py, the deconflict hook's text half (#6386).
 
-The hook's own suite (hooks/test-no-claim-over-other-dev.py) keeps one
-end-to-end case per kind; the wording cases live here, called directly.
+The wording cases live here, called directly; the hook (a follow-up PR)
+keeps one end-to-end case per kind in its own suite.
 The negatives carry the weight: the hook DENIES on a claim, and a claim
 comment is a routine step of `claim-pr`, `gi` and `st`.
 
@@ -117,7 +117,12 @@ for text in ("I will drop this.", "I will unassign myself.",
              "I'm no longer working on this one.",
              "I'm no longer working on this PR.",
              "I'm no longer working on it so feel free to grab it.",
-             "I couldn't fix it.I'm releasing this."):
+             "I couldn't fix it.I'm releasing this.",
+             "I'm releasing this issue.", "I'm releasing this PR.",
+             "I'm dropping this one.", "Unclaiming this.",
+             "Hold-off released.", "Feel free to take this over.",
+             "It's all yours!", "It is all yours.",
+             "The PR is free to take."):
     check(f"release: {text}", not holds(CLAIMED, text))
 check("a quote of the claim after a release holds nothing",
       not holds(CLAIMED, "Releasing this, no longer working on it",
@@ -134,7 +139,9 @@ for text in ("Can't get to this today, will finish it tomorrow.",
              "Let's drop it.", "Bob, please unassign it.",
              "Releasing it tomorrow after review.",
              "Bob, feel free to take a look at my draft.",
-             "To be clear, I'm not unclaiming this."):
+             "To be clear, I'm not unclaiming this.",
+             "The PR is free to merge once CI passes.",
+             "I'm releasing this branch's cache first."):
     check(f"not a release: {text[:40]}", holds(CLAIMED, text))
 
 # The agent's own comment: the claim wording each emitting skill posts.
@@ -151,8 +158,13 @@ for text in ("Claude Code is working on this --- please hold off.",
              "Claude Opus 5.5 (cloud session) is working on this --- "
              "please hold off until I'm done.",
              "Claude Code CLI (local session v2.1) is working on this. "
-             "Please hold off."):
+             "Please hold off.",
+             "Paws off until I'm done."):
     check(f"own claim: {text[:40]}", own_claim(text))
+
+# Missing text reads as no claim and no release, not an error.
+check("None is no claim", not is_claim_text(None) and not is_person_claim(None))
+check("None is no release", not is_release(None) and own_words(None) == "")
 
 # The agent's own comment that coordinates or quotes rather than claims.
 for text in ("Thanks, looks good.", "Can we hold off on this until v2?",

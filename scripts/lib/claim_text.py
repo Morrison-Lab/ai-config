@@ -1,11 +1,16 @@
 """Read a forge comment for a claim on an issue or pull request.
 
-The text half of `hooks/no-claim-over-other-dev.py` (ai-config#6386): whether
-a comment claims the item, for the agent's own comment (`claim-pr`'s
-working-on clause plus a hold-off request) and for another developer's
-(a first-person "I'll take this", or another agent's claim), and whether a
-later comment releases it. The hook's docstring states the rules; the cases
-are in `scripts/test_claim_text.py`.
+The text half of the deconflict deny hook (ai-config#6386), which lands in
+a follow-up PR as `hooks/no-claim-over-other-dev.py`. It decides:
+
+- whether the agent's own comment claims the item: `claim-pr`'s working-on
+  clause plus a hold-off request;
+- whether another developer's comment does: a first-person "I'll take
+  this", or another agent's claim that names its session;
+- whether a later comment releases a claim.
+
+The comments above each pattern state its rules; the cases are in
+`scripts/test_claim_text.py`.
 """
 from __future__ import annotations
 
@@ -84,9 +89,9 @@ RELEASE = re.compile(
     r"\bunclaim(?:ed|ing)?\b"
     r"|(?:\bI(?:'|\u2019)?(?:m|ll|ve)?|\bI (?:am|will|have)|^\s*)\s*"
     r"(?:releas(?:e|ed|ing)|drop(?:ped|ping)?|unassign(?:ed|ing)?)"
-    r" (?:my claim|this|it|myself)"
+    r" (?:my claim|myself|(?:this|it)(?: (?:one|issue|pr|task))?)"
     r"(?=\s*[.!]*\s*$)"
-    r"|(?:hold|paws|back) off released"
+    r"|(?:hold|paws|back)[ -]off released"
     # "no longer working on this alone" shares the work; any other
     # continuation ("this issue", "it so feel free to grab it") releases.
     r"|\bno longer (?:working on|taking) (?:this|it)\b"
@@ -95,7 +100,9 @@ RELEASE = re.compile(
     r"|\b(?:can(?:'|\u2019)?t|won(?:'|\u2019)?t|cannot) get to (?:this|it)"
     r"(?=\s*[.!]*\s*$)"
     r"|\bfree to take (?:this|it)(?: over| on)?(?=\s*[.!]*\s*$)"
-    r"|\b(?:it['\u2019]?s|this is) all yours\b|\bpr is free\b", re.I)
+    r"|\b(?:it['\u2019]?s|it is|this is) all yours\b"
+    # Anchored, so "The PR is free to merge once CI passes" releases nothing.
+    r"|\bpr is free(?: to take| for anyone)?(?=\s*[.!]*\s*$)", re.I)
 
 
 def claiming_sentences(body, pattern):
@@ -149,7 +156,7 @@ def own_words(body):
     A quote reply of someone's claim is not the replier's claim.
     """
     kept, fence = [], None
-    for line in body.splitlines():
+    for line in (body or "").splitlines():
         stripped = line.lstrip()
         marker = re.match(r"(`{3,}|~{3,})", stripped)
         if fence:
@@ -173,4 +180,5 @@ def is_release(body):
     before ("I couldn't fix it.I'm releasing this.").
     """
     return (claiming_sentences(body, RELEASE)
-            or claiming_sentences(SPACE_AFTER_DOT.sub(". ", body), RELEASE))
+            or claiming_sentences(SPACE_AFTER_DOT.sub(". ", body or ""),
+                                  RELEASE))

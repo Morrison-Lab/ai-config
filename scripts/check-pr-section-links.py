@@ -50,12 +50,12 @@ def _local(args) -> int:
     changed = {path: sl.changed_new_lines(patch)
                for path, patch in sl.split_git_diff(proc.stdout).items()}
     names = subprocess.run(
-        ["git", "-C", str(root), "diff", "--diff-filter=A", "--name-only", f"{args.base}...HEAD"],
+        ["git", "-C", str(root), "diff", "--diff-filter=A", "--name-only", "-z", f"{args.base}...HEAD"],
         capture_output=True, text=True)
     if names.returncode != 0:
         print(f"git diff --name-only failed: {names.stderr.strip()}", file=sys.stderr)
         return USAGE_EXIT
-    added = set(names.stdout.split())
+    added = {name for name in names.stdout.split("\0") if name}
     reqs, notes = sl.requirements(root, changed, added)
     site = sl.site_url(args.repo or f"Morrison-Lab/{root.name}")
     number = args.pr or "<N>"

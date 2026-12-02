@@ -38,6 +38,27 @@ When Ezra asked for work and its issue waits on a blocker (another PR, a freeze)
 This section is prose because no hook can see from a transcript that a blocker cleared.
 Your own wake or watcher on the blocker is the mechanism, per "No empty promises" in `AGENTS.md`.
 
+`scripts/find-unstarted-unblocked-asks.py` is the audit that catches a miss after the fact (ai-config#6333).
+It lists each open issue whose body says Ezra asked for it, whose blockers have all closed, and which no PR in its own repository has started.
+A PR has started the work if it cross-references the issue and is open, or merged after the last blocker closed;
+a PR merged earlier only mentions the issue, as the blocker PR or the PR it was filed after does.
+It also lists an issue whose blocker it cannot read, or whose blocker PR closed without merging, so neither is ever treated as cleared.
+The `status` skill runs it.
+A finding is a lead, not proof that the work is missing, since work can land without naming its issue.
+On its first run it reported lds#2313, whose dataset div was already on main from a PR that never named the issue (2026-12-02).
+So it marks an issue "verify" when other PRs or commits mention its number, and either way you check main for the work before starting it.
+
+- **Do:** search main for the change the issue describes, then start the work or close the issue as already done, with the commit that did it.
+- **Don't:** relay a finding as unstarted work without that check.
+
+It can see only a blocker that is written down, so file such an issue with both:
+
+- a line saying Ezra asked for it, such as "Ezra asked for this on 2026-12-02";
+- the blocker in GitHub's relationships field, or after "Blocked by" in the body when the blocker is a PR, which the field does not accept.
+
+A plan held for Ezra's word is never listed when its body says "Nothing here starts work" or "Don't execute the plan", the phrases the script recognizes (`--hold-rx` replaces them, so a custom pattern must include them).
+So write one of them in such a plan, since other wording, such as "nothing here moves content until Ezra picks a phase", is read as an ask.
+
 ## Why the filing rule is prose
 
 This is prose because no hook can see an issue that was not filed.

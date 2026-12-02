@@ -172,7 +172,8 @@ See [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md#rea
 
 On a diff that adds or edits a displayed derivation, find each step whose first move expands a quantity by its definition (a variance, an expectation, a risk, a loss).
 Flag a step whose justification describes the quantity instead of saying "definition of <term>", and one that links a page-local equation where the term's canonical `#def-` div exists ([`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#label-a-step-that-applies-a-definition-and-link-the-definition)).
-Quote the justification you flag.
+Also flag a step that applies a definition or result in a rewritten form, such as an expanded squared difference where the notes define variance through the squared-deviation glyph.
+Quote the justification or line you flag.
 Do not flag an existing step the diff does not touch: the rule carries no sweep.
 
 ## Code and figures against psc and vds

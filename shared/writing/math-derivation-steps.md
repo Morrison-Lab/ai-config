@@ -719,8 +719,23 @@ and may take it for a derived fact (Ezra, 2026-12-02, lds#3538,
 - **Don't:** label it with a description of the quantity ("variance of a prediction"),
   or link a page-local display equation as if that were the definition.
 
+Apply the definition or result in the form the notes state it, too
+(Ezra, 2026-12-02, lds#3538).
+A variance is defined through the squared deviation, written with its glyph,
+so the step writes the squared-deviation glyph around the deviation
+and lets a later step expand it,
+rather than jumping straight to a squared difference.
+The same goes for any definition or result with a named form:
+state it as given, then manipulate it.
+
+- **Do:** write the first step of a variance derivation with the squared-deviation glyph
+  that the definition of variance uses.
+- **Don't:** write the expanded squared difference in that step,
+  which is the definition's form rewritten rather than the definition applied.
+
 The check is the derivation checker in [lds#3581](https://github.com/Morrison-Lab/lds/issues/3581),
-which fails a step whose matched rule expands a definition but whose label lacks "definition".
+which fails a step whose matched rule expands a definition but whose label lacks "definition",
+and one whose line does not contain the definition's glyph.
 Per the no-sweeps rule, existing steps change only when they are edited anyway or when Ezra says "sweep".
 
 ## Prose about a formula: a function versus its value

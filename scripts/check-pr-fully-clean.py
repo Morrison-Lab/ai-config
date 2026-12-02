@@ -4741,21 +4741,35 @@ _REVIEW_DATA_COMMIT_RE = re.compile(
     r"<!--\s*review-data:.*?\"commit_sha\"\s*:\s*\"([0-9a-f]{7,40})\"",
     re.IGNORECASE | re.DOTALL,
 )
+# The opening line of an agent-posted review or read that names its head,
+# such as "### Free-model read (OpenCode `x`), head `27b98a09`" or
+# "### Self-review round 4 (...), head `4621bed6`: NOT CLEAN" (ai-config#6366).
+# The line must say "review" or "read" and then ", head <sha>", so a status
+# line such as "Annotation dispositions for head 27b98a0:" or "Status of
+# every review finding on this PR, as of head bdb97ca." names no reviewed
+# head: a status is not a review (ai-config#5283 keeps those apart).
+_REVIEW_TITLE_HEAD_RE = re.compile(
+    r"\A\s*(?:#{1,6}\s*)?[^\n]*?\b(?:review|read)\b[^\n]*?"
+    r",\s*head\s+`?([0-9a-f]{7,40})`?(?![0-9a-z])",
+    re.IGNORECASE,
+)
 
 
 def _named_review_head(body: str) -> Optional[str]:
     """The head sha a review comment says it reviewed, or None.
 
-    Two surfaces name it: the opening line `Independent review of head <sha>`
-    that agents post under the maintainer's login, and the `commit_sha` of a
-    `<!-- review-data: ... -->` payload. A comment naming no head is not tied
-    to one, so it cannot stand in for a review of the current head.
+    Three surfaces name it: the opening line `Independent review of head <sha>`
+    that agents post under the maintainer's login, an opening review or read
+    title ending in `head <sha>` (a free-model read or a self-review round,
+    ai-config#6366), and the `commit_sha` of a `<!-- review-data: ... -->`
+    payload. A comment naming no head is not tied to one, so it cannot stand
+    in for a review of the current head.
     """
-    m = _INDEPENDENT_REVIEW_HEAD_RE.search(body or "")
-    if m:
-        return m.group(1).lower()
-    m = _REVIEW_DATA_COMMIT_RE.search(body or "")
-    return m.group(1).lower() if m else None
+    for rx in (_INDEPENDENT_REVIEW_HEAD_RE, _REVIEW_TITLE_HEAD_RE, _REVIEW_DATA_COMMIT_RE):
+        m = rx.search(body or "")
+        if m:
+            return m.group(1).lower()
+    return None
 
 
 # The Claude Code disclosure footer, anchored at the END of the body (with
@@ -5195,6 +5209,26 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
             all_items.append(("comment", c["createdAt"], body, "", "COMMENT", author_login, False))
         elif is_bot_author:
             all_items.append(("comment", c["createdAt"], body, "", "COMMENT", author_login, True))
+        elif (
+            verdict == "clean"
+            and _named_review_head(body)
+            and (sha or "").lower().startswith(_named_review_head(body))
+            and _reviewer_identity(body, author_login) == author_login
+        ):
+            # An agent that posts through the maintainer's login writes
+            # `Independent review of head <sha>`, a review or read title
+            # ending in `head <sha>`, or a review-data payload with a
+            # commit_sha, and carries no report headings, so the
+            # structured-body test below drops it. Left dropped, an earlier
+            # not-clean from that login stood forever and blocked the PR
+            # (epi202#4, 2026-11-02). A clean that names the CURRENT head
+            # supersedes that login's earlier verdicts; it never counts
+            # toward quorum, and a clean naming an older head is not
+            # admitted. It is tested before the disclosed-reply skip: an
+            # agent-posted free-model read of the head ends in the agent
+            # footer, so that skip dropped its CLEAN while the same model's
+            # earlier NOT CLEAN, which the skip keeps, stood (ai-config#6366).
+            all_items.append(("comment", c["createdAt"], body, "", "COMMENT", author_login, False))
         elif idx in superseded_replies or _is_agent_disclosed_reply(body):
             # An agent's reply under the maintainer's login (an ARD
             # disposition, a rebuttal) is not the maintainer's verdict, even
@@ -5220,22 +5254,6 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
             # _reviewer_identity over body text. Marker-free bodies
             # resolve to the poster's own login, so a non-bot clean can
             # clear only that same account's earlier verdicts.
-            all_items.append(("comment", c["createdAt"], body, "", "COMMENT", author_login, False))
-        elif (
-            verdict == "clean"
-            and _named_review_head(body)
-            and (sha or "").lower().startswith(_named_review_head(body))
-            and _reviewer_identity(body, author_login) == author_login
-        ):
-            # An agent that posts through the maintainer's login writes
-            # `Independent review of head <sha>` (or a review-data payload
-            # with a commit_sha) and carries no report headings, so the
-            # structured-body test above drops it. Left dropped, an earlier
-            # not-clean from that login stood forever and blocked the PR
-            # (epi202#4, 2026-11-02). A clean that names the CURRENT head
-            # supersedes that login's earlier verdicts; as above it never
-            # counts toward quorum, and a clean naming an older head is not
-            # admitted.
             all_items.append(("comment", c["createdAt"], body, "", "COMMENT", author_login, False))
 
     for r in reviews:

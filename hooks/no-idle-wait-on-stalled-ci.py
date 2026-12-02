@@ -59,6 +59,7 @@ STALLED = (
 )
 LINK = r"(?:\s+(?:is|are|has been|have been|seems?|appears?|remains?|still|still is|is still|are still))?"
 WAIT_RX = re.compile(
+    r"(?<!not )(?<!n't )(?<!no longer )(?<!never )"
     r"\b(?:waiting|wait|waits|blocked|stuck|holding|held|parked)\s+(?:on|for)\s+"
     r"(?:the\s+|its\s+|their\s+|a\s+)?"
     r"(?:(?:pending|stalled|queued|required|review|status|remaining)\s+)?"
@@ -180,7 +181,7 @@ def program_tokens(toks):
             i = skip_options(toks, i + 1) + 1  # the options, then the duration
         elif tok in WRAPPERS:
             i = skip_options(toks, i + 1)
-        elif ASSIGN_RX.match(tok):
+        elif ASSIGN_RX.match(tok) or tok == "--":
             i += 1
         else:
             break
@@ -239,6 +240,9 @@ def classify(command, depth=0):
     kinds = []
     for segment in SEGMENT_SPLIT_RX.split(masked):
         toks = segment.split()
+        # A shell comment runs nothing, so a check name in one does not count.
+        comment = next((n for n, tok in enumerate(toks) if tok.startswith("#")), None)
+        toks = toks[:comment]
         script = shell_script(toks, quoted)
         if script is not None and depth < 3:
             kinds.extend(classify(script, depth + 1))

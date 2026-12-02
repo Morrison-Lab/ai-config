@@ -2262,6 +2262,18 @@
         ]
       },
       {
+        "matcher": "Bash|mcp__github__add_issue_comment",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-claim-over-other-dev.py\"'",
+            "timeout": 25,
+            "script": "no-claim-over-other-dev.py",
+            "why": "ai-config#6386. Ezra, 2026-12-02: \"always make sure to deconflict with other devs on prs and issues\". claim-pr and gi step 4 read agent hold-off claims only, and the commit-time claim guard was unregistered with the other push guards (#4177), so nothing read an issue's assignees or a person's plain 'I'll take this'. Denies a claim comment (gh issue/pr comment or mcp add_issue_comment with claim wording) on an item assigned to someone else, a PR another person opened, an issue that an open PR of theirs closes, or one carrying another person's unreleased claim from the last 14 days. Override ALLOW_CLAIM_OVER_OTHER_DEV=1. Fails open visibly."
+          }
+        ]
+      },
+      {
         "matcher": "mcp__github__add_issue_comment|mcp__github__update_issue_comment|mcp__github__add_reply_to_pull_request_comment|mcp__github__add_comment_to_pending_review|mcp__github__pull_request_review_write|Bash",
         "hooks": [
           {

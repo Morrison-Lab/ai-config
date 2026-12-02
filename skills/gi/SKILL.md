@@ -97,10 +97,8 @@ Investigation or triage alone is preparatory work, not an active implementation.
 
 ### 4. Check the issue isn't already in-flight
 
-Before claiming or branching, confirm no other session is already on this
-issue. Two signals must **both** be clear (`gh issue list` in step 1 returns
-titles, labels, and assignees but neither comment text nor linked PRs, so
-check both explicitly here).
+Before claiming or branching, confirm no other session is already on this issue or holding it.
+Three signals must **all** be clear (`gh issue list` in step 1 returns titles, labels, and assignees but neither comment text nor linked PRs, so check each explicitly here).
 
 **(1) No live "Working on this" claim on the issue:**
 
@@ -158,6 +156,19 @@ If an open PR already exists for the issue:
 - A stalled PR that fails that test is not yours to take over: skip the
   issue, leave the PR untouched, and report it so the user can assign or
   name it.
+
+**(3) No other developer holds the issue.**
+Steps (1) and (2) find agent sessions.
+A person signals with an assignment or a plain "I'll take this" comment instead ([#6386](https://github.com/Morrison-Lab/ai-config/issues/6386)).
+Skip the issue when it has assignees and the user is not among them, or when a person's comment from the last 14 days says they are taking it (a first-person statement, not a question) and no later comment of theirs releases it.
+Bots do not count as assignees or commenters here:
+
+```bash
+gh api repos/<owner>/<repo>/issues/<N> --jq '[.assignees[].login] | join(",")'   # VIEW_ISSUE -- assignees
+```
+
+Report the skipped issue and who holds it, per [`claim-pr`](../../shared/workflow/claim-pr.md)'s "Deconflict with every other developer".
+`hooks/no-claim-over-other-dev.py` denies the claim comment in these cases.
 
 ### 5. Check history, peers, and research DRW
 

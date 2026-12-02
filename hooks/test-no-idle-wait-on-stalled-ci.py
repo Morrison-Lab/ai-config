@@ -78,6 +78,12 @@ CASES = [
      [PUSH, PUSH, bash("gh pr view 1 && python3 tools/run_local_checks.py")], False, {}),
     ("git -C push is a push", WAITS,
      [bash("git -C /r -c push.negotiate=true push -u origin b"), PUSH], True, {}),
+    ("a check under env counts", WAITS,
+     [bash("env FOO=1 python3 tools/run_local_checks.py")], False, {}),
+    ("a check inside bash -c counts", WAITS,
+     [bash("bash -c 'python3 tools/run_local_checks.py'")], False, {}),
+    ("a gh call in a check's arguments does not discount it", WAITS,
+     [bash("python3 tools/run_local_checks.py --base $(gh api repos/o/r --jq .x)")], False, {}),
     ("a device_bash check counts", WAITS, [[
         {"message": {"content": [{"type": "tool_use", "id": "d1",
                                   "name": "mcp__remote-devices__device_bash",

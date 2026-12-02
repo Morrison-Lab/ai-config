@@ -22,8 +22,11 @@ one either. Checks a Remote Control session or a subagent ran are invisible
 here; the pragma below covers them.
 
 DENIES an mcp__hearthbot__ post_message, reply, update_message, edit_message,
-message_coordinator or message_thread whose text matches the stalled-CI
-phrasing while no such run exists. Fenced and inline code and blockquotes are
+message_coordinator or message_thread whose text says it waits on CI, or that
+CI is stalled, while no such run exists. A wait on CI that is running normally
+matches too, on purpose: checks that ran before the push count, so the deny
+then fires only on a head that no local check covers, which the
+verify-before-push rule forbids anyway. Fenced and inline code and blockquotes are
 not read. The deny is fixed by running the checks, so it is not capped.
 
 A thread with nothing to check locally (no repository, or a check that needs a
@@ -75,9 +78,11 @@ def has_pragma(text):
 # message do not), and only for what is outside quotes.
 SEGMENT_SPLIT_RX = re.compile(r"&&|\|\||[;|\n]")
 QUOTED_RX = re.compile(r"'[^']*'|\"[^\"]*\"")
-RUNNER_RX = re.compile(
-    r"^\s*(?:\(\s*)?(?:cd\s+\S+\s*)?(?:\w+=\S*\s+)*(?:timeout\s+\d+\s+)?"
-    r"(?:python3?|Rscript|R|bash|sh|quarto|pytest|typos|make|npm|julia|\./|tools/|scripts/|hooks/)")
+RUNNERS = {"python", "python3", "Rscript", "R", "bash", "sh", "quarto", "pytest",
+           "typos", "make", "npm", "julia"}
+RUNNER_PATHS = ("./", "tools/", "scripts/", "hooks/")
+WRAPPERS = {"env", "nice", "command", "time", "("}
+ASSIGN_RX = re.compile(r"^[A-Za-z_]\w*=")
 LOCAL_CHECK_RX = re.compile(
     r"run_local_checks|run-local-validation|run-check\.sh|tools/tests/|hooks/test-"
     r"|check[-_][\w-]+\.(?:py|sh|R)\b|test[-_][\w-]+\.py\b|test_\w+\.py\b"
@@ -85,9 +90,13 @@ LOCAL_CHECK_RX = re.compile(
     r"|devtools::(?:check|test)|testthat::|lintr::lint|\btypos\b"
     r"|\bnpm\s+(?:test|run)\b|\bmake\s+(?:check|test)\b"
 )
-# A segment that only reads CI or the forge does not run a check.
-NOT_LOCAL_RX = re.compile(r"check-pr-fully-clean|\bgh\s")
-PUSH_RX = re.compile(r"^\s*(?:\w+=\S*\s+)*git\b(?:\s+-\S+(?:\s+\S+)?)*?\s+push\b")
+# A segment that only reads CI does not run a check. A segment that starts
+# with gh never passes RUNNER_RX, so a gh call inside a check's own
+# arguments does not discount the check.
+NOT_LOCAL_RX = re.compile(r"check-pr-fully-clean")
+# The script inside `bash -c '...'` is classified as a command of its own.
+SHELL_C_RX = re.compile(r"\b(?:bash|sh)\s+-l?c\s+(?:'([^']*)'|\"([^\"]*)\")")
+GIT_VALUE_OPTIONS = {"-C", "-c"}
 BASH_TOOLS = {"Bash", "mcp__remote-devices__device_bash"}
 
 FENCE_RX = re.compile(r"```.*?(?:```|\Z)", re.DOTALL)
@@ -146,20 +155,57 @@ def refused(block):
     return bool(REFUSAL_RX.match(result_text(block).lstrip()))
 
 
+def program_tokens(segment):
+    """A segment's tokens from its program on, past cd, env, assignments and wrappers.
+
+    Tokens are split on whitespace after quoted strings are blanked; a token
+    parser rather than one regex, so no input can make the match backtrack.
+    """
+    toks = QUOTED_RX.sub(" ", segment).split()
+    i = 0
+    while i < len(toks):
+        tok = toks[i]
+        if tok == "cd":
+            i += 2
+        elif tok == "timeout":
+            i += 2
+        elif tok in WRAPPERS or ASSIGN_RX.match(tok):
+            i += 1
+        else:
+            break
+    return toks[i:]
+
+
+def is_push(segment):
+    toks = program_tokens(segment)
+    if not toks or toks[0] != "git":
+        return False
+    i = 1
+    while i < len(toks) and toks[i].startswith("-"):
+        i += 2 if toks[i] in GIT_VALUE_OPTIONS else 1
+    return i < len(toks) and toks[i] == "push"
+
+
 def is_check(segment):
-    bare = QUOTED_RX.sub(" ", segment)
-    return (bool(RUNNER_RX.match(bare)) and bool(LOCAL_CHECK_RX.search(bare))
-            and not NOT_LOCAL_RX.search(bare))
+    toks = program_tokens(segment)
+    if not toks:
+        return False
+    program = toks[0]
+    runs = program.rsplit("/", 1)[-1] in RUNNERS or program.startswith(RUNNER_PATHS)
+    bare = " ".join(toks)
+    return runs and bool(LOCAL_CHECK_RX.search(bare)) and not NOT_LOCAL_RX.search(bare)
 
 
 def classify(command):
     """The kinds, in order, of the push and check segments of one Bash command."""
     kinds = []
     for segment in SEGMENT_SPLIT_RX.split(command):
-        if PUSH_RX.match(QUOTED_RX.sub(" ", segment)):
+        if is_push(segment):
             kinds.append("push")
         elif is_check(segment):
             kinds.append("check")
+    for match in SHELL_C_RX.finditer(command):
+        kinds.extend(classify(match.group(1) or match.group(2) or ""))
     return kinds
 
 

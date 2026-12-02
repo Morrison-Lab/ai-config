@@ -597,6 +597,7 @@ See [`layer-every-correction`](../../shared/workflow/layer-every-correction.md).
 
 On a transcript or reply that says work waits on CI that is stalled, queued, backlogged, offline or never started, check that the session ran the same checks locally on its latest pushed head (the repository's local runner, the gha check scripts, a render, the tests), fixed what they found, and kept working on what the missing CI does not block.
 Flag a turn that ended, or a report that named the missing CI as a blocker, with no local run since the push.
+Flag a `<!-- no-local-checks: ... -->` pragma whose reason the transcript contradicts, such as a repository checked out with a local runner the session never tried.
 Flag too the opposite miss: a PR called fully clean or listed for merge on local results while its required CI had not run on the head, since local results unblock iteration only.
 Ezra, 2026-12-02: "when CI is offline or backlogged, run the checks yourself to continue making progress".
 Read the transcript yourself;

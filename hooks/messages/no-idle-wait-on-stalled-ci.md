@@ -1,4 +1,4 @@
-[hook: no-idle-wait-on-stalled-ci] This message says the work waits on CI that is stalled, queued or not running ("{phrase}"), and this session has run no local check since {since}.
+[hook: no-idle-wait-on-stalled-ci] This message says the work waits on CI ("{phrase}"), and this session has run no local check since {since}.
 Ezra, 2026-12-02: "when CI is offline or backlogged, run the checks yourself to continue making progress".
 Run the same checks locally now: the repo's local runner (tools/run_local_checks.py, scripts/run-local-validation.py), the gha check scripts, a render, the tests.
 Fix what they find, push, keep working, and report the local results.

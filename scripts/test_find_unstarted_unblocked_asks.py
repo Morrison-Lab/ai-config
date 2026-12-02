@@ -71,6 +71,19 @@ check("a 'Depends on' heading followed by a list",
       mod.body_blocker_refs(
           "## Depends on\n\n- #2831 Phases 1 to 3\n- The Resampling work (#2825).\n\n## Plan\n- #9",
           O, R) == {(O, R, 2831), (O, R, 2825)})
+check("'Blocked by:' with a colon",
+      mod.body_blocker_refs("Blocked by: #3507", O, R) == {(O, R, 3507)})
+check("bold '**Blocked by**' (lds#2944's form)",
+      mod.body_blocker_refs(
+          "**Blocked by** [lds#2939](https://github.com/Morrison-Lab/lds/issues/2939)", O, R)
+      == {(O, "lds", 2939)})
+check("'once #N has merged', 'after #N goes in' and 'once #N is in main'",
+      mod.body_blocker_refs(
+          "Start once #1 has merged. Then after #2 goes in, and once #3 is in main.", O, R)
+      == {(O, R, 1), (O, R, 2), (O, R, 3)})
+check("a 'Dependencies' heading of packages names no blocker",
+      mod.body_blocker_refs("## Dependencies\n\n- R package `x` (see #123 for the bump)", O, R)
+      == set())
 
 # --- is_asked ------------------------------------------------------------------
 rx = mod.DEFAULT_ASKED_RX
@@ -121,6 +134,8 @@ check("a blocker still open -> blocked",
       mod.classify(asked, {ref: merged_pr, (O, R, 1): open_pr}, []) == "blocked")
 check("a blocker PR closed without merging does not clear it",
       mod.classify(asked, {ref: abandoned_pr}, []) == "abandoned")
+check("an open PR after an abandoned blocker PR was replaced -> started",
+      mod.classify(asked, {ref: abandoned_pr}, [pr("open")]) == "started")
 check("an unreadable blocker is never treated as closed",
       mod.classify(asked, {ref: None}, []) == "unreadable")
 check("no blocker -> no-blocker",

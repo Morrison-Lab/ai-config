@@ -14,8 +14,9 @@ For each open issue (not PR) in each repository named, the script decides:
                "Ezra requested", "Ezra wants", "Ezra said yes", "Ezra
                approved", or "requested by Ezra" (--asked-rx overrides the
                pattern), in a match holding no negation ("Ezra never
-               asked"), and the body does not say it starts no work
-               (--hold-rx). An agent files issues under Ezra's own login,
+               asked"), and the body holds none of the phrases that mark a
+               plan that starts no work ("nothing here starts work", "don't
+               execute the plan"; --hold-rx overrides the pattern). An agent files issues under Ezra's own login,
                so the author is no evidence either way.
   blockers  -- the issues GitHub's dependencies API lists as blocking it,
                plus each PR or issue its body names after "blocked by",
@@ -26,7 +27,8 @@ For each open issue (not PR) in each repository named, the script decides:
   cleared   -- it has at least one blocker, every blocker is closed, and
                no blocker PR closed without merging.
   started   -- a PR in its own repository cross-references it and is open,
-               or merged after the last blocker closed. A PR merged earlier
+               or merged after the last blocker closed. An open PR counts
+               even when a blocker PR was abandoned and replaced. A PR merged earlier
                only mentions it: the blocker PR, or the PR it was filed
                after (lds#3455).
 
@@ -46,8 +48,8 @@ work before starting it.
     python3 scripts/find-unstarted-unblocked-asks.py -R Morrison-Lab/lds
     python3 scripts/find-unstarted-unblocked-asks.py -R Morrison-Lab/lds -R Morrison-Lab/mlg --json
 
-Exits 1 when it lists an issue, 2 when reading a repository's issues fails or
-on a usage error, and 0 when
+Exits 1 when it lists an issue, 2 when a GitHub read fails (the issue list, a
+dependencies listing or a timeline) or on a usage error, and 0 when
 it examined every open issue and found none. Every run prints how many issues
 it examined, so a zero is not a run that read nothing.
 """
@@ -74,22 +76,25 @@ DEFAULT_HOLD_RX = (
 _REF = r"(?:\[[^\]]*\]\([^)]*\)|[\w./-]*#\d+|https://github\.com/\S+)"
 _REFS = rf"({_REF}(?:\s*(?:,|and|or)\s*{_REF})*)"
 BLOCKER_PHRASE_RX = re.compile(
-    rf"\b(?:blocked by|waits? (?:on|for)|waiting (?:on|for)|depends on)\s+{_REFS}"
+    # "Blocked by #3507", "Blocked by: #3507" and "**Blocked by** #3507".
+    rf"\b(?:blocked by|waits? (?:on|for)|waiting (?:on|for)|depends on)[\s*_:]+{_REFS}"
     # "after" and "once" name a blocker only before a verb saying it has yet
     # to land: "after #3507 merges". "Filed after #6324 merged" and "after
     # #2825 it holds" are narrative.
-    rf"|\b(?:after|once)\s+{_REFS}\s+(?:merges|lands|closes|ships|is (?:merged|closed|done))\b",
+    rf"|\b(?:after|once)\s+{_REFS}\s+(?:merges|lands|closes|ships|goes in"
+    r"|is (?:merged|closed|done|in)|has (?:merged|landed|closed))\b",
     re.I,
 )
 # A "## Depends on" (or "Blocked by", "Waits on") heading followed by a list.
 BLOCKER_HEADING_RX = re.compile(
-    r"^#{1,6}\s*(?:blocked by|waits? on|waiting on|depends on|dependencies)\s*:?\s*$"
+    # Not "## Dependencies", which also heads lists of software packages.
+    r"^#{1,6}\s*(?:blocked by|waits? on|waiting on|depends on)\s*:?\s*$"
     r"((?:\n[ \t]*(?:$|[-*+]\s.*|\d+\.\s.*))*)",
     re.I | re.M,
 )
 MD_LINK_RX = re.compile(r"\[[^\]]*\]\(([^)]*)\)")
 VERDICT_TEXT = {
-    "unstarted": "blocker cleared, no PR or commit names it",
+    "unstarted": "blocker cleared, no PR or commit in this repository names it",
     "verify": "blocker cleared, no linked PR, but PRs or commits mention it",
     "unsearched": "blocker cleared, no linked PR, and the search for mentions failed",
     "unreadable": "a blocker is unreadable",
@@ -150,6 +155,10 @@ def classify(issue, blocker_states, linked_prs, asked_rx=DEFAULT_ASKED_RX,
         return "unreadable"
     if any(s["state"] != "closed" for s in states):
         return "blocked"
+    # An open PR for the issue means its work started, even when a blocker PR
+    # was closed unmerged and replaced.
+    if any(pr["state"] == "open" for pr in linked_prs):
+        return "started"
     if any(s["merged"] is False for s in states):
         return "abandoned"
     # A PR started the work only if it is open, or merged after the last

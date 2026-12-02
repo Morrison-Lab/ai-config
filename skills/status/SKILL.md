@@ -83,7 +83,7 @@ python3 scripts/find-unstarted-unblocked-asks.py -R <owner>/<repo>
 ```
 
 Pass `-R` once for each repository the session works in.
-It exits 1 when it lists an issue, 2 when reading the repository's issues failed, and 0 otherwise.
+It exits 1 when it lists an issue, 2 when a GitHub read failed (the issue list, a dependencies listing or a timeline), and 0 otherwise.
 It also lists an issue whose blocker it could not read ("unreadable"), whose blocker PR closed without merging ("abandoned"), or whose search for mentions failed ("unsearched").
 For each issue it lists, first search main for the change the issue describes, since work can land without naming its issue.
 Then start the work in this turn, under step 4, or close the issue as done with the commit that did it, and report either in the past tense.

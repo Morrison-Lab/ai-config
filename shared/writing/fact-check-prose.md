@@ -1138,6 +1138,13 @@ The measurement was appended to step 3 of [`delegate-to-opencode`](../../skills/
 Reviewers found these across several review rounds, and later commits on the PR fixed both (the PR's [round-history comment](https://github.com/Morrison-Lab/ai-config/pull/4690#issuecomment-6354793764) lists them).
 So the read this section prescribes also covers a new measurement: search the file for older advice the measurement qualifies or contradicts, and update it in the same edit.)
 
+(Third case, 2026-12-01, in [Morrison-Lab/mcs#216](https://github.com/Morrison-Lab/mcs/pull/216).
+A changed definition is an insertion into every page that uses the term, so the read reaches past the file.
+The PR added $0$ to the natural numbers and listed statements "left alone because they stay true with 0 included".
+Two of them were false at $0$: the digit-count theorem, since $d(0) = 1$ but $10^{0} > 0$, and the big-O definitions, whose functions on all naturals could no longer include $\log_2 n$.
+Review caught both.
+When a definition gains or loses an element, evaluate every statement that uses the term at that element, including the domains of functions defined on the set, before writing "still true".)
+
 ## A number in a commit message is an assertion nobody re-derives
 
 The section on your own PR descriptions above names the commit message as a

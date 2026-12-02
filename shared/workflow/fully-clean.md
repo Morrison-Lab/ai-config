@@ -1709,6 +1709,14 @@ It also exits 1 when the list reaches 300 files, the cap [GitHub's compare endpo
 Drift that touches no workflow file is a NOTE, and a `--from-json` payload built before this check (no `base_compare` key) passes with a NOTE saying the check did not run.
 That would have caught #2965, but no path diff can prove the base gained no check through a script or a reusable workflow.
 
+**A workflow that fails to start posts no check run, so its checks are missing rather than red.**
+GitHub gives a workflow file it cannot run (a parse error, an expression over its size cap) a run that ends `failure` or `startup_failure` with no jobs, named by its path instead of its `name:`.
+`check-pr-fully-clean.py` exited 0 on [lds#3536](https://github.com/Morrison-Lab/lds/pull/3536) at 2026-12-02 10:08 UTC with Cluster checks never run, since [run 46851411112](https://github.com/Morrison-Lab/lds/actions/runs/46851411112) was such a run and the ruleset did not require its context ([lds#3558](https://github.com/Morrison-Lab/lds/issues/3558)).
+The checker now reads the head's workflow runs and exits 1 on one that failed with no jobs, unless a later run of the same file and event passed ([ai-config#6325](https://github.com/Morrison-Lab/ai-config/issues/6325)).
+
+- **Do:** fix the workflow file and push, since a re-run of a run that never started cannot help.
+- **Don't:** read a missing check as a skipped one, or a head with no red check as a head whose checks ran.
+
 **A base that moved only by other PRs' content is not a reason to update the branch before merging** (Ezra, 2026-11-14 23:22 PT, on a decision card in the CSCI 201 merge thread;
 [#5675](https://github.com/Morrison-Lab/ai-config/issues/5675)).
 Each update moved the head, voided the review on it and re-ran CI, about 25 minutes a PR, for a currency that the next merge expired again.

@@ -10820,6 +10820,52 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     ok, issues = required(gate_rule, "blocked", ["lint"], pr_state="MERGED")
     check("check_required_checks: a merged PR is skipped (#5143)", ok and issues == [])
 
+    # A workflow that failed to start posts no check run (ai-config#6325):
+    # lds#3536's Cluster checks run was named by its path, failed, no jobs.
+    def unstarted(runs, jobs_total=0):
+        def fake_fetch(cmd):
+            path = cmd[2]
+            if "/rules/branches/" in path:
+                return json.dumps([])
+            if path.endswith("/pulls/7"):
+                return json.dumps({"mergeable_state": "clean"})
+            if "/actions/runs?head_sha=" in path:
+                return json.dumps({"workflow_runs": runs})
+            if path.endswith("/jobs?per_page=1"):
+                return json.dumps({"total_count": jobs_total})
+            return json.dumps({"statuses": []})
+
+        pr = SimpleNamespace(state="OPEN", base_ref="main", head_sha="sha123",
+                             repo=TEST_REPO, pr_num="7", get_check_runs=lambda: [])
+        with patch.object(checker, "fetch", side_effect=fake_fetch):
+            return checker.check_required_checks(pr)
+
+    wf = ".github/workflows/cluster-checks.yml"
+    path_named = {"id": 1, "status": "completed", "conclusion": "failure", "event": "push",
+                  "name": wf, "path": wf, "created_at": "2026-12-02T10:00:00Z"}
+    ok, issues = unstarted([path_named])
+    check("unstarted workflow: a failed run named by its path blocks (#6325)",
+          not ok and wf in issues[0] and "failed to start" in issues[0])
+    named_no_jobs = dict(path_named, name="Cluster checks")
+    ok, issues = unstarted([named_no_jobs], jobs_total=0)
+    check("unstarted workflow: a failed run with zero jobs blocks (#6325)",
+          not ok and "failed to start" in issues[0])
+    ok, issues = unstarted([named_no_jobs], jobs_total=3)
+    check("unstarted workflow: a failed run that ran jobs is left to check_ci_runs (#6325)",
+          ok and issues == [])
+    ok, issues = unstarted([dict(path_named, conclusion="startup_failure", name="Cluster checks")])
+    check("unstarted workflow: startup_failure blocks (#6325)", not ok)
+    later_pass = dict(path_named, id=2, conclusion="success", name="Cluster checks",
+                      created_at="2026-12-02T10:05:00Z")
+    ok, issues = unstarted([path_named, later_pass])
+    check("unstarted workflow: a later success of the same file and event excuses it (#6325)",
+          ok and issues == [])
+    earlier_pass = dict(later_pass, created_at="2026-12-02T09:55:00Z")
+    ok, issues = unstarted([path_named, earlier_pass])
+    check("unstarted workflow: an earlier success does not excuse it (#6325)", not ok)
+    ok, issues = unstarted([dict(path_named, conclusion="success", name="Cluster checks")])
+    check("unstarted workflow: a successful run is clean (#6325)", ok and issues == [])
+
     # check_base_drift (ai-config#2982): a head the base gained a workflow
     # change behind is not clean, since a check added there never ran on it.
     from types import SimpleNamespace

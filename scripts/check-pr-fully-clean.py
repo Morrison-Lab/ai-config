@@ -1392,7 +1392,58 @@ def check_required_checks(pr) -> Tuple[bool, List[str]]:
             f"rule or a head behind {base} (ai-config#5143)")
     elif state in ("behind", "dirty"):
         issues.append(f"GitHub reports mergeable_state {state!r} (ai-config#5143)")
+    issues.extend(_unstarted_workflow_runs(pr.repo, sha))
     return not issues, issues
+
+
+def _unstarted_workflow_runs(repo: str, sha: str) -> List[str]:
+    """Name each workflow run on *sha* that failed before any job started.
+
+    A workflow whose file GitHub cannot run (a parse error, an expression over
+    its size cap) gets a run that ends `failure` or `startup_failure` with no
+    jobs, named by its file path instead of its `name:`. It posts no check
+    run, so check_ci_runs never sees it, and a ruleset that does not require
+    its context lets the PR read clean: lds#3536 head 816cf0b5 passed at
+    2026-12-02 10:08 UTC with Cluster checks never run (lds#3558,
+    ai-config#6325). A later successful run of the same file and event on the
+    same head excuses an earlier one.
+    """
+    try:
+        data = json.loads(fetch(["gh", "api",
+                                 f"repos/{repo}/actions/runs?head_sha={sha}&per_page=100"]))
+    except (RuntimeError, ValueError) as exc:
+        # Exit 2, not a NOTE: a NOTE would pass the PR on a gate that never ran.
+        die(f"Could not read the workflow runs on {sha[:8]} in {repo}: {exc}")
+    runs = data.get("workflow_runs") if isinstance(data, dict) else None
+    if not isinstance(runs, list):
+        return []
+    runs = [r for r in runs if isinstance(r, dict)]
+    passed = {(r.get("path"), r.get("event"), r.get("created_at") or "")
+              for r in runs if r.get("conclusion") == "success"}
+    issues = []
+    for run in runs:
+        if (run.get("status") != "completed"
+                or run.get("conclusion") not in ("failure", "startup_failure")):
+            continue
+        path, event = run.get("path") or "", run.get("event")
+        if any(p == path and e == event and created > (run.get("created_at") or "")
+               for p, e, created in passed):
+            continue
+        unstarted = run.get("conclusion") == "startup_failure" or (path and run.get("name") == path)
+        if not unstarted:
+            try:
+                jobs = json.loads(fetch(["gh", "api",
+                                         f"repos/{repo}/actions/runs/{run.get('id')}/jobs?per_page=1"]))
+            except (RuntimeError, ValueError) as exc:
+                die(f"Could not read the jobs of workflow run {run.get('id')} in {repo}: {exc}")
+            unstarted = isinstance(jobs, dict) and jobs.get("total_count") == 0
+        if unstarted:
+            issues.append(
+                f"Workflow {path or run.get('name')} failed to start on this head "
+                f"({run.get('event')} run {run.get('html_url') or run.get('id')}, "
+                f"conclusion {run.get('conclusion')}, no jobs), so none of its "
+                "checks ran: fix the workflow file and push again (ai-config#6325)")
+    return issues
 
 
 def check_maintainer_feedback(pr) -> Tuple[bool, List[str]]:

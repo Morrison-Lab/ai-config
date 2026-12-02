@@ -133,6 +133,10 @@ def main():
     # Denials: each signal of another developer.
     run("assigned to another dev", gh_claim(), "deny",
         issue=item(assignees=["alice"]), needle="assigned to alice")
+    # Only the text in hooks/messages/ carries "Do instead"; the short
+    # fallback does not, so a missing or broken message file turns this red.
+    run("refusal text is read from hooks/messages", gh_claim(), "deny",
+        issue=item(assignees=["alice"]), needle="Do instead")
     run("PR another dev opened", gh_claim(kind="pr"), "deny",
         issue=item(author="alice", pr=True), needle="pull request alice opened")
     run("open linked PR by another dev", gh_claim(), "deny",

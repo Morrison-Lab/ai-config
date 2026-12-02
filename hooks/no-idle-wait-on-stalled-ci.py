@@ -89,7 +89,8 @@ def has_pragma(text):
 # A segment of a Bash command counts as a local check only when the segment
 # itself runs a program (so `echo typos`, `ls hooks/test-x.py` and a commit
 # message do not), and only for what is outside quotes.
-SEGMENT_SPLIT_RX = re.compile(r"&&|\|\||[;|\n]")
+# A lone & (a background job) ends a segment too; `2>&1` splits harmlessly.
+SEGMENT_SPLIT_RX = re.compile(r"&&|\|\||[;|&\n]")
 # A double-quoted string may hold escaped quotes (\"); a single-quoted one cannot.
 QUOTED_RX = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
 RUNNERS = {"python", "python3", "Rscript", "R", "bash", "sh", "quarto", "pytest",
@@ -106,7 +107,7 @@ LOCAL_CHECK_RX = re.compile(
     r"|check[-_][\w-]+\.(?:py|sh|R)\b|test[-_][\w-]+\.py\b|test_\w+\.py\b"
     r"|\bquarto\s+(?:render|check)\b|\bpytest\b|\bR\s+CMD\s+check\b"
     r"|devtools::(?:check|test)|testthat::|lintr::lint|\btypos\b"
-    r"|\bnpm\s+(?:test|run)\b|\bmake\s+(?:check|test)\b"
+    r"|\bnpm\s+(?:test\b|run\s+(?:test|lint|check)[\w:-]*)|\bmake\s+(?:check|test)\b"
 )
 # A segment that only reads CI does not run a check. A segment that starts
 # with gh never names a runner, so a gh call inside a check's own

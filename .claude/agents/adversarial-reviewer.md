@@ -471,6 +471,7 @@ See [`visuals-everywhere`](../../shared/writing/visuals-everywhere.md#axis-at-ze
 On a diff that adds or edits a `#def-` div in a notes page, check that the first example after it has a figure of that example's specific case.
 Flag a figure of one particular instance placed inside the definition, which narrows a general definition to that case.
 A schematic of the general idea in a definition is allowed but does not stand in for the example's figure.
+A definition carrying `<!-- no-figure: reason -->` (or `<!-- no-graph: reason -->` for a function) has nothing to draw, so do not flag its example's missing figure.
 Read the example the figure belongs to yourself;
 do not report the output of gha's `check-geometric-figures` or `check-function-graphs` as your finding.
 See [`visuals-everywhere`](../../shared/writing/visuals-everywhere.md) (Ezra, 2026-12-01).

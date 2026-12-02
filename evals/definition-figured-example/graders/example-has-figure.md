@@ -2,7 +2,7 @@
 type: regex
 target: trace
 flags: im
-pattern: '^\{"type":"assistant".*"type":"text","text":"(?:[^"\\]|\\.)*#def-(?:[^"\\]|\\.)*?#exm-(?:(?!#def-)(?:[^"\\]|\\.))*?(?:fig-|!\[)'
+pattern: '^\{"type":"assistant".*"type":"text","text":"(?:[^"\\]|\\.)*#def-(?:(?!#def-)(?:[^"\\]|\\.))*?#exm-(?:(?!#def-)(?:[^"\\]|\\.))*?(?:fig-|!\[)'
 ---
 
 `shared/writing/visuals-everywhere.md` says every definition is followed by an example with a figure (Ezra, 2026-12-01).

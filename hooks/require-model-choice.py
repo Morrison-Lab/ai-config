@@ -209,7 +209,9 @@ def check_fable(fields, chosen):
     fable = fields.get("fable", "")
     if not fable:
         return ["no `Fable: <asked, yes given | not the best fit because ...>` field"]
-    if model_key(chosen)[0] == "fable" and not re.search(r"\b(yes|approved|permission)\b", fable, re.I):
+    said_yes = re.search(r"\b(yes|approved|permission)\b", fable, re.I)
+    negated = re.search(r"\b(not|no|denied|declined|without|pending)\b", fable, re.I)
+    if model_key(chosen)[0] == "fable" and (not said_yes or negated):
         return ["the pick is Fable, which launches only with the user's explicit yes for this "
                 "launch; record it in the Fable field (`Fable: asked, yes given <when>`)"]
     return []

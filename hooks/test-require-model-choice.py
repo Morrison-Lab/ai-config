@@ -104,6 +104,11 @@ check("Fable pick with a recorded yes silent",
           "Fable: not the best fit because nothing here needs long careful reading",
           "Fable: asked, yes given by Ezra at 00:40"), "model": "fable"}), None)
 
+check("Fable pick whose Fable field negates the yes denied",
+      verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable").replace(
+          "Fable: not the best fit because nothing here needs long careful reading",
+          "Fable: permission not given yet"), "model": "fable"}), "deny")
+
 # A copied reason is refused on a second, different launch; an identical retry is not.
 shared = os.path.join(TMP, "shared.json")
 check("first launch records its reasons", verdict(ST, {"prompt": GOOD_SONNET, "model": "sonnet"}, history=shared), None)

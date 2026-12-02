@@ -9,9 +9,10 @@ main, (b) `MERGE_MAIN_FOR=<sha|#PR>` on the command names a fix on main the
 branch lacks, (c) main changed .github/workflows since the merge base, or
 (d) `MERGE_MAIN_FOR=base:<branch>` names the PR's old stacked base, which is
 gone from the remote and merged into main (ai-config#6001), or (e)
-`MERGE_MAIN_FOR=no-pr-ci` when the open PR's head, committed over 20 minutes
-ago, has no `pull_request` workflow run, which the hook reads from GitHub
-(ai-config#6389). No bare override. Pull or fetch-then-merge of main: always denied. Else fails open.
+`MERGE_MAIN_FOR=no-pr-ci` when the open PR's head, committed and last updated
+over 20 minutes ago, has no `pull_request` workflow run although a workflow
+with no path, branch or type filter should have started one, which the hook
+reads from GitHub and from the workflows at HEAD (ai-config#6389). No bare override. Pull or fetch-then-merge of main: always denied. Else fails open.
 Writer: shared/workflow/sync-with-main.md. Reviewer:
 .claude/agents/adversarial-reviewer.md (Routine merges of main...).
 """
@@ -52,7 +53,7 @@ RULE = ("A PR branch takes main only when (a) it conflicts with main, (b) it nee
         "a fix on main, named by a MERGE_MAIN_FOR=<sha> or MERGE_MAIN_FOR='#<PR>' "
         "prefix on this git command, (c) main changed .github/workflows since "
         "the merge base, or (d) its runs still name a stacked base that merged "
-        "and was deleted, named by MERGE_MAIN_FOR=base:<branch>, or (e) its head, committed over 20 minutes ago, has no pull_request run, named by MERGE_MAIN_FOR=no-pr-ci (the hook checks GitHub itself). Each main merge re-runs CI and voids review (Ezra, "
+        "and was deleted, named by MERGE_MAIN_FOR=base:<branch>, or (e) its head, committed and last updated over 20 minutes ago on an open PR, has no pull_request run although a workflow with no path, branch or type filter should have started one, named by MERGE_MAIN_FOR=no-pr-ci (the hook checks GitHub and the workflows itself). Each main merge re-runs CI and voids review (Ezra, "
         "2026-11-20). Fetch main in its own command first. "
         "Rule: shared/workflow/sync-with-main.md.")
 DENY = "Refused: `{segment}` merges {target} into `{branch}`, and {why}. " + RULE
@@ -254,10 +255,58 @@ def gh_json(*args):
         return None
 
 
+def runs_on_every_push(on, base):
+    """True when the `on:` block of a workflow starts a run for every push to a
+    PR against `base`: `pull_request` with no `paths`, `paths-ignore`, `types`
+    that omit `synchronize`, or `branches` that omit the PR's base."""
+    if isinstance(on, str):
+        on = [on]
+    if isinstance(on, list):
+        return "pull_request" in on
+    if not isinstance(on, dict) or "pull_request" not in on:
+        return False
+    cfg = on["pull_request"] or {}
+    if not isinstance(cfg, dict) or cfg.get("paths") or cfg.get("paths-ignore"):
+        return False
+    if cfg.get("branches-ignore"):
+        return False
+    if cfg.get("branches") and not any(
+            b in ("**", base) for b in cfg["branches"] if isinstance(b, str)):
+        return False
+    return not cfg.get("types") or "synchronize" in cfg["types"]
+
+
+def pr_workflow_must_have_run(cwd, base):
+    """`(ok, detail)`: HEAD holds a workflow that no path, branch or type filter
+    keeps from running on every push to a PR against `base`. Without one, a
+    head with no `pull_request` run is what GitHub does by design."""
+    try:
+        import yaml
+    except ImportError:
+        return False, "PyYAML is missing, so the workflows could not be read"
+    names = git_out(cwd, "ls-tree", "--name-only", "HEAD", ".github/workflows/")
+    for name in (names or "").splitlines():
+        if not name.endswith((".yml", ".yaml")):
+            continue
+        text = git_out(cwd, "show", f"HEAD:{name}")
+        try:
+            doc = yaml.safe_load(text or "")
+        except yaml.YAMLError:
+            continue
+        # PyYAML reads the key `on` as the boolean True.
+        on = doc.get(True, doc.get("on")) if isinstance(doc, dict) else None
+        if runs_on_every_push(on, base):
+            return True, ""
+    return False, ("no workflow at HEAD runs on every push to a PR against "
+                   f"{base}, since each has a path, branch or type filter, so a "
+                   "missing pull_request run proves nothing")
+
+
 def head_never_ran_pr_ci(cwd):
     """`(ok, detail)` for (e): the open PR's head is HEAD, HEAD was committed
-    more than NO_PR_CI_MIN_MINUTES ago, and no `pull_request` workflow run
-    exists for it. GitHub sometimes drops the event (lds#3582, pds#565,
+    and the PR last updated more than NO_PR_CI_MIN_MINUTES ago, HEAD holds a
+    workflow with no path, branch or type filter (so one must have run), and no
+    `pull_request` workflow run exists for it. GitHub sometimes drops the event (lds#3582, pds#565,
     ai-config#6389); a merge of main is then the one real commit that restarts
     CI. The hook reads GitHub itself, so the prefix claims nothing."""
     url = git_out(cwd, "config", "--get", "remote.origin.url") or ""
@@ -288,6 +337,12 @@ def head_never_ran_pr_ci(cwd):
         if (time.time() - updated) / 60 < NO_PR_CI_MIN_MINUTES:
             return False, (f"the PR changed less than {NO_PR_CI_MIN_MINUTES} minutes "
                            "ago, so a push may still be waiting for its CI to start")
+    base_ref = (mine[0].get("base") or {}).get("ref")
+    if not isinstance(base_ref, str) or not base_ref:
+        return False, "the PR's base branch could not be read"
+    ok, detail = pr_workflow_must_have_run(cwd, base_ref)
+    if not ok:
+        return False, detail
     runs = gh_json(f"repos/{owner}/{repo}/actions/runs?head_sha={head}"
                    "&event=pull_request&per_page=1")
     if not isinstance(runs, dict) or not isinstance(runs.get("total_count"), int):

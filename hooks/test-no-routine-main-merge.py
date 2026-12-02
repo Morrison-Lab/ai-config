@@ -245,13 +245,23 @@ with tempfile.TemporaryDirectory() as root:
     git("config", "url." + origin + ".insteadOf", "https://github.com/o/r.git", cwd=repo)
     first = git("rev-list", "--max-parents=0", "origin/main", cwd=repo)
     git("switch", "-q", "-c", "nopr", first, cwd=repo)
-    os.environ["GIT_COMMITTER_DATE"] = "2020-01-01T00:00:00Z"
-    old = commit(repo, "np.txt", "np\n", "stale head")
-    del os.environ["GIT_COMMITTER_DATE"]
+    UNFILTERED = "name: ci\non:\n  pull_request:\n  push:\njobs: {}\n"
+
+    def stale_head(workflow):
+        """Replace the branch's head with an old commit holding `workflow`."""
+        git("reset", "-q", "--hard", first, cwd=repo)
+        os.environ["GIT_COMMITTER_DATE"] = "2020-01-01T00:00:00Z"
+        write(os.path.join(repo, ".github", "workflows", "ci.yml"), workflow)
+        git("add", ".github", cwd=repo)
+        sha = commit(repo, "np.txt", "np\n", "stale head")
+        del os.environ["GIT_COMMITTER_DATE"]
+        return sha
+
+    old = stale_head(UNFILTERED)
 
     def serve(open_pr=True, sha=None, events=(), updated="2020-01-01T00:00:00Z"):
         prs = [{"state": "open" if open_pr else "closed", "head": {"sha": sha or old},
-                "updated_at": updated}]
+                "base": {"ref": "main"}, "updated_at": updated}]
         pr_runs = sum(e == "pull_request" for e in events)
         for name, body in (("pulls", prs), ("runs", {"total_count": pr_runs})):
             write(os.path.join(fake, name + ".json"), json.dumps(body))
@@ -284,6 +294,30 @@ with tempfile.TemporaryDirectory() as root:
     git("config", "remote.origin.url", "http://127.0.0.1:1/git/o/r", cwd=repo)
     check("no-pr-ci: non-github remote", run(E, repo, env_extra=gh_env), "deny")
     git("config", "remote.origin.url", "https://github.com/o/r.git", cwd=repo)
+    # A head with no pull_request run is by design when every workflow filters.
+    for label, wf, want in [
+            ("list form", "on: [pull_request, push]\njobs: {}\n", "allow"),
+            ("synchronize listed", "on:\n  pull_request:\n    types: [opened, synchronize]\n", "allow"),
+            ("branches name the base", "on:\n  pull_request:\n    branches: [main]\n", "allow"),
+            ("paths filter", "on:\n  pull_request:\n    paths: ['src/**']\n", "deny"),
+            ("paths-ignore filter", "on:\n  pull_request:\n    paths-ignore: ['*.md']\n", "deny"),
+            ("types omit synchronize", "on:\n  pull_request:\n    types: [labeled]\n", "deny"),
+            ("other base branch", "on:\n  pull_request:\n    branches: [release]\n", "deny"),
+            ("branches-ignore", "on:\n  pull_request:\n    branches-ignore: [dev]\n", "deny"),
+            ("push only", "on: push\njobs: {}\n", "deny"),
+            ("pull_request_target only", "on:\n  pull_request_target:\n", "deny"),
+            ("broken yaml", "on: [unclosed\n", "deny")]:
+        old = stale_head(wf)
+        serve()
+        check("no-pr-ci workflow " + label, run(E, repo, env_extra=gh_env), want)
+    old = stale_head(UNFILTERED)
+    os.environ["GIT_COMMITTER_DATE"] = "2020-01-01T00:00:00Z"
+    git("rm", "-q", "-r", ".github", cwd=repo)
+    git("commit", "-q", "-m", "no workflows", cwd=repo)
+    del os.environ["GIT_COMMITTER_DATE"]
+    serve(sha=git("rev-parse", "HEAD", cwd=repo))
+    check("no-pr-ci: no workflows", run(E, repo, env_extra=gh_env), "deny")
+    old = stale_head(UNFILTERED)
     commit(repo, "np2.txt", "np2\n", "fresh head")
     serve(sha=git("rev-parse", "HEAD", cwd=repo))
     check("no-pr-ci: fresh head", run(E, repo, env_extra=gh_env), "deny")

@@ -24,7 +24,8 @@ The branch takes `main` in exactly five cases:
 - **(e) A head whose `pull_request` CI never started:** GitHub sometimes drops the event for a push ([lds#3582](https://github.com/Morrison-Lab/lds/pull/3582) and [pds#565](https://github.com/Morrison-Lab/pds/pull/565), 2026-12-02, [ai-config#6389](https://github.com/Morrison-Lab/ai-config/issues/6389)).
   An empty commit and a close-and-reopen are forbidden, so the merge of `main` is the one real commit that restarts CI.
   It qualifies when the head was committed more than 20 minutes ago, is the head of an open PR that GitHub last updated more than 20 minutes ago, and has no workflow run with event `pull_request`.
-  A PR whose changed paths match no `pull_request` workflow's path filter also has no such run, so check that a `pull_request` workflow should have run before you name (e).
+  A head with no `pull_request` run is also what GitHub does by design when every `pull_request` workflow has a `paths`, `paths-ignore`, `branches`, `branches-ignore` or `types` filter that skips the push, so the hook also requires a workflow at HEAD that starts on every push to a PR against its base: `pull_request` with no filter, or one whose `branches` name the base and whose `types` include `synchronize`.
+  A repo whose only CI is `pull_request_target` or `push` never qualifies.
   The hook reads `github.com` remotes only: a proxy remote URL is denied.
   Name it as `MERGE_MAIN_FOR=no-pr-ci git merge origin/main`.
   Dispatching the `workflow_dispatch` workflows by hand does not stand in for it, since build and preview run only on `pull_request`.
@@ -33,7 +34,7 @@ The branch takes `main` in exactly five cases:
 It checks (a) with `git merge-tree`, (c) with a diff of `.github/workflows/`, and (b) by finding the named commit or PR on `main` and missing from the branch.
 It checks (d) with `git ls-remote`, which must find no such branch on the remote, and by finding a `Merge pull request #N from <owner>/<branch>` commit on `main` that the branch lacks, or a stale remote-tracking ref for the base whose tip is on `main`, with `main` ahead of the branch.
 A squash-merged base leaves neither trace, so the hook denies it.
-It checks (e) itself with `gh api`: the head's commit time, an open PR whose head is that commit and whose update time is old enough, and a count of the head's `pull_request` runs.
+It checks (e) itself with `gh api`: the head's commit time, an open PR whose head is that commit and whose update time is old enough, a workflow at HEAD with no filter that could skip the push, and a count of the head's `pull_request` runs.
 It denies when any read fails, and the prefix claims nothing the hook does not verify.
 Merge stacked PRs with a merge commit.
 There is no bare override, so `MERGE_MAIN_FOR` cannot be left on: it passes only when it names a real fix.

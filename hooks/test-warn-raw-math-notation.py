@@ -69,13 +69,24 @@ WARN = [
     ("Write", {"file_path": "a.qmd", "content": "$n \\in \\mathbb{N}$"}, "\\nonnegints"),
     ("Write", {"file_path": "a.qmd", "content": "$n \\in \\Nat_0$"}, "\\posints"),
     ("Write", {"file_path": "a.qmd", "content": "$n \\in \\bbN$"}, "\\nonnegints"),
-    ("Write", {"file_path": "a.qmd", "content": "$n \\in ℕ$"}, "\\nonnegints"),
+    ("Write", {"file_path": "a.qmd", "content": "$n \\in \u2115$"}, "\\nonnegints"),
     ("Write", {"file_path": "a.qmd", "content": "$k \\in \\mathbb{Z}^+$"}, "\\posints"),
     ("Write", {"file_path": "a.qmd", "content": "$k \\in \\bbZ_{+}$"}, "\\posints"),
+    ("Write", {"file_path": "a.qmd", "content": "$n \\in \\Bbb N$"}, "\\posints"),
+    ("Write", {"file_path": "a.qmd", "content": "$n \\in \\naturals$"}, "\\posints"),
+    ("Write", {"file_path": "a.qmd", "content": "$k \\in \\mathbb Z^+$"}, "\\posints"),
+    ("Write", {"file_path": "a.qmd", "content": "$k \\in \\Z_+$"}, "\\posints"),
+    ("Write", {"file_path": "a.qmd", "content": "$k \\in \u2124\u207a$"}, "\\posints"),
+    ("Write", {"file_path": "a.qmd", "content": "$x \\in \\mathbb{Z}^{n}_{+}$"}, "\\posints"),
+    ("Write", {"file_path": "a.qmd", "content": "$k \\in \\mathbb{Z}_{\\geq 0}$"}, "they print this"),
 ]
 for tool, ti, macro in WARN:
     out = hook(tool, ti)
     check(macro in out and "additionalContext" in out, f"warns: {ti}")
+
+# A Z with a "+" script gets the specific hint only, not also the font hint.
+out = hook("Write", {"file_path": "a.qmd", "content": "$k \\in \\mathbb{Z}^+$"})
+check("\\posints" in out and "concept macro" not in out, "Z^+ is reported once")
 
 # --- and stays quiet where it should ----------------------------------------
 QUIET = [
@@ -93,6 +104,8 @@ QUIET = [
     ("Write", {"file_path": "x.qmd", "content": "$\\mathbf{X}$"}, "bold is not flagged"),
     ("Write", {"file_path": "x.qmd", "content": "$n \\in \\posints$, $k \\in \\nonnegints$, $\\bbZ$"}, "the integer-set macros"),
     ("Write", {"file_path": "x.qmd", "content": "$\\Nu \\Nabla$"}, "longer names sharing a prefix"),
+    ("Write", {"file_path": "x.qmd", "content": "the \\N escape in a regex"}, "a bare \\N in prose"),
+    ("Write", {"file_path": "x.qmd", "content": "$\\bbZ_{\\geq 2}$"}, "a bound other than 0 or 1"),
     ("Bash", {"command": "echo '\\mathbb{E}' > a.qmd"}, "not a file-write tool"),
     ("Write", {"file_path": "x.qmd", "content": "$\\mathbf{E}\\mathbf{x}$"}, "a bold matrix named E"),
     ("Write", {"file_path": "x.tex", "content": "$\\mathbf{P}$ and $\\mathsf{P}$"}, "a bold or sans-serif P"),

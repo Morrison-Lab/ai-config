@@ -644,32 +644,21 @@ A genuine order statistic or leave-one-out deletion carries
 
 ## Write the integers that start at 0 or 1, never the natural numbers
 
-Sources disagree about whether the natural numbers include 0:
-ISO 80000-2 includes it, and many analysis and number-theory texts start at 1
-(Ezra, 2026-12-01, approving "always specify" for ℕ and ℤ).
-The convention and the forms other sources use are in the macros repository's `notation-choices.qmd`
-("The nonnegative and positive integers");
+Sources disagree about whether the natural numbers include 0: ISO 80000-2 includes it, and many analysis and number-theory texts start at 1 (Ezra, 2026-12-01, approving "always specify" for ℕ and ℤ).
+The convention and the forms other sources use are in the macros repository's `notation-choices.qmd` ("The nonnegative and positive integers");
 this section is the agent's writer and reviewer instruction for it.
 
-- **Do:** write the nonnegative integers as `\nonnegints` (prints ℤ≥0)
-  and the positive integers as `\posints` (prints ℤ>0).
+- **Do:** write the nonnegative integers as `\nonnegints` (prints ℤ≥0) and the positive integers as `\posints` (prints ℤ>0).
   The integers themselves, `\bbZ`, need no qualifier.
-- **Don't:** write ℕ in any form (`\mathbb{N}`, `\Nat`, `\bbN`, `\N`, `ℕ`),
-  with or without a script such as `\mathbb{N}_0`, `\mathbb{N}_1`, `\mathbb{N}^{*}` or `\mathbb{N}^+`.
+- **Don't:** write ℕ in any form (`\mathbb{N}`, `\Nat`, `\bbN`, `\N`, `ℕ`), with or without a script such as `\mathbb{N}_0`, `\mathbb{N}_1`, `\mathbb{N}^{*}` or `\mathbb{N}^+`.
   Don't write `\mathbb{Z}^+` or `\mathbb{Z}_+` either: sources disagree about whether those hold 0, too.
   Don't spell out `\mathbb{Z}_{\geq 0}` by hand where the macro names it.
-- **Reviewer:** flag each ℕ and each ℤ with a `+` script in a math diff,
-  quoting the expression and its replacement.
-  When the text does not say which set it means, check what its statements need,
-  such as a division by n or a sum starting at 0, and ask if that does not settle it.
+- **Reviewer:** flag each ℕ and each ℤ with a `+` script in a math diff, quoting the expression and its replacement.
+  When the text does not say which set it means, check what its statements need, such as a division by n or a sum starting at 0, and ask if that does not settle it.
 
-The deterministic half is gha's
-[`check-number-sets`](https://github.com/Morrison-Lab/gha/tree/main/check-number-sets),
-which fails a pull request adding any of those forms.
+The deterministic half is gha's [`check-number-sets`](https://github.com/Morrison-Lab/gha/tree/main/check-number-sets), which fails a pull request adding any of those forms.
 Per the no-sweeps rule, existing lines change only when they are edited anyway or when Ezra says "sweep".
-A line that names ℕ on purpose,
-such as a sentence that compares notations,
-carries `<!-- check-number-sets: allow: <reason> -->`.
+A line that names ℕ on purpose, such as a sentence that compares notations, carries `<!-- check-number-sets: allow: <reason> -->`.
 
 ## Teaching material: exercise, solution, theorem, proof
 

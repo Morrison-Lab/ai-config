@@ -326,6 +326,18 @@ Learned over about 90 merges through `merge-infra-pr` and pinned `gh pr merge` i
   A gha PR needs about 800 calls for the annotation read and 100 to 300 for the checker.
   The 5,000 per hour budget therefore supports about four gha merges plus a few content checks, so pace by the reset time.
 
+## A checker fix that just merged is not in the session's plugin copy
+
+Learned on [ai-config#6415](https://github.com/Morrison-Lab/ai-config/pull/6415) and [gha#2291](https://github.com/Morrison-Lab/gha/pull/2291) (2026-12-02).
+The merge hook credits only the plugin-root copy of `check-pr-fully-clean.py`, and a session's copy is the commit it started on.
+The checker fix ai-config#6415 merged was therefore absent for the gha#2291 gate.
+
+- **Do:** after a checker fix merges, run `claude plugin marketplace update Morrison-Lab` and `claude plugin update ai-config@Morrison-Lab`, then run the checker from the new `~/.claude/plugins/cache/Morrison-Lab/ai-config/<sha12>/scripts/` directory (this worked within the session, with no restart).
+- **Don't:** copy the merged script over the cached one, or run it from a checkout, which the hook does not credit.
+- A cloud checker answers every `gh` read from the REST payload, so a new read needs a matching key in `scripts/build-pr-payload.py` and `scripts/lib/payload_fetcher.py`.
+  ai-config#6415 read `actions/jobs/<id>` without one, and the checker exited 2 with "no payload mapping" ([ai-config#6417](https://github.com/Morrison-Lab/ai-config/issues/6417)).
+- **Do:** redirect `batch-read-annotations.py` output to a scratchpad file and search that, because an identical re-read is refused for 1800 s.
+
 ## A 5xx from the merge call can still have merged
 
 On 2026-11-25, `mcp__github__merge_pull_request` on mcs#199 returned HTTP 500, then 502 on a retry, and the PR had merged anyway (`bc02af9` on main).

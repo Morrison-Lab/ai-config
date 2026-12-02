@@ -943,7 +943,9 @@ The fragment also covers where media links go and the plain, literal prose that 
 
 Each exam question starts on a page of its own by default.
 Smaller room is at least 2in and at least 1.5 times the key's answer.
-Writers never set a fixed answer-space length as an exam's default, and reviewers judge room from the rendered student PDF through gha's `check-answer-space`, never from the source.
+Writers never set a fixed answer-space length as an exam's default,
+and give one only on a short-answer question's div.
+Reviewers judge room from the rendered student PDF through gha's `check-answer-space`, never from the source.
 
 ## Writing style: name the referent, so no pronoun is ambiguous
 

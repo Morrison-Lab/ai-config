@@ -12,9 +12,9 @@ The source still read 2in, so no review of the source could see it.
 - Start each exam question on a new page.
   In `Morrison-Lab/mlg`, `Exams/_metadata.yml` sets `answer-space: page` for every exam (Morrison-Lab/mlg#478), so an exam inherits it.
   Elsewhere, set the same default, or put a page break after each question.
-- Give a question less than a page only when its answer is short.
+- Give a question less than a page only when its answer is short, with a length on that question's div (`answer-space="3in"`).
   Its room is then at least 2in and at least 1.5 times the length of its answer in the key.
-- Never override the page default with a fixed length in the exam's front matter or on a question's div (`answer-space="3in"`).
+- Never replace the page default with a fixed length in the exam's front matter.
 
 ## Reviewer instruction
 
@@ -23,7 +23,8 @@ The source still read 2in, so no review of the source could see it.
 - Rely on the `check-answer-space` result from [`Morrison-Lab/gha`](https://github.com/Morrison-Lab/gha) ([gha#2266](https://github.com/Morrison-Lab/gha/issues/2266)).
   It reads the student and key PDFs and fails a question with less than 2in of room or less than 1.5 times its answer's length in the key.
   A repository that renders exams with no such step is a finding: ask for the step.
-- Flag a fixed answer-space length in an exam's front matter or on a question's div.
+- Flag a fixed answer-space length in an exam's front matter.
+- For a length on a question's div, confirm that the question's answer in the key is short and that `check-answer-space` passed it.
 
 ## Do and don't
 

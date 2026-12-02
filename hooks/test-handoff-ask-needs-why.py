@@ -154,7 +154,7 @@ def denied_entries(count=2, brief=CHECK_BRIEF, classifier=True, kind=True, start
 
 def wake(reason, body):
     """A project-session wake record (ai-config#6370)."""
-    return {"type": "user", "message": {"role": "user", "content":
+    return {"type": "user", "promptSource": "sdk", "message": {"role": "user", "content":
             f'<wake reason="{reason}" current-time="2026-12-02T14:40:00Z">\n'
             '  <project id="chan_x" type="project">\n    <thread ts="cmsg_x">\n'
             f"      {body}\n    </thread>\n  </project>\n</wake>"}}
@@ -165,19 +165,35 @@ HUMAN_WAKE = wake("mention", '<message trigger="true" from="human" trust="princi
 STATUS_WAKE = wake("thread-computer-status", "<system-note>status=linked</system-note>")
 THREAD_WAKE = wake("thread-reply", '<message trigger="true" from="assistant" trust="relay" '
                                    'id="cmsg_z">PR is clean at abc1234.</message>')
-RELAY_RECORD = {"type": "user", "message": {"role": "user", "content":
+RELAY_RECORD = {"type": "user", "promptSource": "sdk", "message": {"role": "user", "content":
                 '<coordinator-relay>\n  <relay from="coordinator" session="s">\n'
                 "    <note>Carry on.</note>\n  </relay>\n</coordinator-relay>"}}
-CITED_RELAY = {"type": "user", "message": {"role": "user", "content":
+CITED_RELAY = {"type": "user", "promptSource": "sdk", "message": {"role": "user", "content":
                '<coordinator-relay>\n  <relay from="coordinator" session="s">\n'
                '    <cited author="user" id="cmsg_q">next</cited>\n'
                "    <note>Ezra asked what needs him.</note>\n  </relay>\n</coordinator-relay>"}}
 UNTRIGGERED_WAKE = wake("mention", '<message from="human" trust="principal" id="cmsg_y">next</message>')
 SINGLE_QUOTED_WAKE = wake("mention", "<message trigger='true' from='human' trust='principal'>next</message>")
 ORIGIN_HUMAN = dict(STATUS_WAKE, origin={"kind": "human"})
-PREFIXED_WAKE = {"type": "user", "message": {"role": "user", "content":
+PREFIXED_WAKE = {"type": "user", "promptSource": "sdk", "message": {"role": "user", "content":
                  "A message arrived in the bound thread while you were working:\n"
                  + THREAD_WAKE["message"]["content"]}}
+REPEAT_WAKE = wake("thread-reply",
+                   '<message trigger="false" from="human" trust="principal">next</message>\n'
+                   '      <message trigger="true" from="assistant" trust="relay">done</message>')
+
+
+def typed(text):
+    """A record the person typed in the CLI: no promptSource and no origin."""
+    return {"type": "user", "message": {"role": "user", "content": text}}
+
+
+def plan_post(text):
+    """A post_message call earlier in the turn."""
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "toolu_plan", "name": POST, "input": {"text": text}}]}}
+
+
 DENIED_STATED = ("lds#12 needs your mwc. The adversarial check was denied twice by the auto-mode "
                  "classifier, so I could not refute this claim.")
 THREAD = "mcp__hearthbot__message_thread"
@@ -302,6 +318,32 @@ INPUT_CASES = [
     ("denial by marker text alone", POST, {"text": DENIED_STATED}, denied_entries(kind=False), False),
     ("relay hand-off naming Ezra", COORD, {"text": "Tell Ezra: you'll need to merge #12 yourself."},
      None, True),
+    # Second review round on ai-config#6370.
+    ("check, then a typed message naming a relay tag", POST, {"text": "lds#12 needs your mwc."},
+     check_entries() + [typed("the <relay> path broke again. what needs me now?")], True),
+    ("check, then a typed message pasting a wake", POST, {"text": "lds#12 needs your mwc."},
+     check_entries() + [typed('<wake reason="thread-reply"><message from="assistant">x</message>'
+                              "</wake>\nwhy did this refuse?")], True),
+    ("check, then a wake repeating the person's earlier message", POST, {"text": "lds#12 needs your mwc."},
+     check_entries() + [REPEAT_WAKE], False),
+    ("relay: waiting on you is the peer", THREAD,
+     {"thread_id": "cmsg_x", "text": "The merge is waiting on you to rebase onto main."}, None, False),
+    ("relay: needs your review is the peer", THREAD,
+     {"thread_id": "cmsg_x", "text": "The PR needs your review before I relay it."}, None, False),
+    ("relay naming Ezra as the grantor", THREAD,
+     {"thread_id": "cmsg_x", "text": "You can merge #12 under Ezra's mwc."}, None, False),
+    ("relay: waiting on Ezra", THREAD,
+     {"thread_id": "cmsg_x", "text": "The merge is waiting on Ezra."}, None, True),
+    ("denial statement negated outside the verb", POST,
+     {"text": "lds#12 needs your mwc. It is false that the adversarial check was denied."},
+     denied_entries(), True),
+    ("denial statement as a plan, before the denials", POST, {"text": "lds#12 needs your mwc."},
+     [plan_post("If the adversarial check is denied I will say so.")] + denied_entries(), True),
+    ("denial statement posted before the denials", POST, {"text": "lds#12 needs your mwc."},
+     [plan_post(DENIED_STATED)] + denied_entries(), True),
+    ("no inside the brief's description", POST,
+     {"text": "lds#12 needs your mwc. The adversarial check for a route with no Ezra step was denied twice."},
+     denied_entries(), False),
 ]
 
 

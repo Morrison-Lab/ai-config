@@ -140,6 +140,8 @@ The rest are prose because no condition in the transcript can decide them.
   The same night's false claims were "no other way to commit", when the GitHub API tools could commit, and "waiting on your approval", when the thread was not stuck.
   Enforced by `hooks/handoff-ask-needs-why.py`, which reads the turn for a subagent whose brief asks for that refutation ([ai-config#6075](https://github.com/Morrison-Lab/ai-config/issues/6075)).
   The turn runs from the person's own last message: a wake the person did not trigger, such as a thread's reply or a subagent's handback, does not end it.
+  So in a coordinator one check can cover hours of later claims.
+  Run a fresh check for each new claim, since the hook can only tell that some check ran.
   If the auto-mode classifier denies the check and its one unchanged retry, send the claim saying that the adversarial check was denied ([ai-config#6370](https://github.com/Morrison-Lab/ai-config/issues/6370)).
   In a message to a thread or the coordinator, "you" is that Claude, so a hand-off there is not a claim of Ezra's input.
   The hook also fires on a status line such as "which needs your merge once its preview renders", even for a content PR whose merge is Ezra's by standing rule.

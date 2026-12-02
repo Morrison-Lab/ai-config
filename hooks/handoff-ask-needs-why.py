@@ -162,27 +162,37 @@ ROUTE_BRIEF = re.compile(
     r"\b(?:route|way|path|alternative)s?\b[^.\n]{0,80}\b(?:without|needs?\s+no|not\s+need)\b"
     r"|\bwithout\s+(?:Ezra|the\s+user|the\s+owner|human)\b",
     re.I)
-# A harness event record in a project session (ai-config#6370), possibly after a
-# one-line lead-in ("A message arrived in the bound thread while you were
-# working:"). It keeps the turn open only when it carries none of the person's
-# words: no message from="human" (with or without trigger and trust) and no
-# relayed <cited author="user">. Anything else typed in a user record opens a
-# turn, so a shape this misses errs toward a stricter hook.
+# A harness event record in a project session (ai-config#6370): the harness
+# delivered it (the record carries `promptSource` or `origin`, which a record
+# typed in the CLI lacks), and its text opens with a wake or relay tag, or with
+# the one known lead-in. It keeps the turn open only when it carries none of the
+# person's words: no message from="human" that is not marked trigger="false" (a
+# wake repeating an earlier message as context marks it so), and no relayed
+# <cited author="user">. Anything else opens a turn, so a shape this misses, or
+# a person pasting a wake into their own message, errs toward a stricter hook.
 HARNESS_RECORD = re.compile(
-    r"\A[^<]{0,200}<(?:wake|coordinator-relay|relay|session-context)\b", re.I)
+    r"\A\s*(?:A\s+message\s+arrived\s+in\s+the\s+bound\s+thread[^<\n]{0,80}\n\s*)?"
+    r"<(?:wake|coordinator-relay|relay|session-context)\b", re.I)
 HUMAN_WORDS = re.compile(
-    r"<message\b[^>]*\bfrom\s*=\s*[\"']human[\"']|<cited\b[^>]*\bauthor\s*=\s*[\"']user[\"']", re.I)
+    r"<message\b(?![^>]*\btrigger\s*=\s*[\"']false[\"'])[^>]*\bfrom\s*=\s*[\"']human[\"']"
+    r"|<cited\b[^>]*\bauthor\s*=\s*[\"']user[\"']", re.I)
 # The message owns up to a denied check: "the adversarial check was denied",
-# "the classifier denied both adversarial checks". A negation in the span voids it.
+# "the classifier denied both adversarial checks".
 CHECK_DENIED_STATED = re.compile(
     r"\badversarial\s+(?:check|review|refutation|subagent|agent)s?\b[^.\n]{0,60}?"
-    r"\b(?:was|were|got|been|is)\s+(?:\w+\s+){0,2}?(?:denied|refused|blocked)\b"
-    r"|\b(?:classifier|auto[- ]mode)\b[^.\n]{0,40}?\b(?:denied|refused|blocked)\b[^.\n]{0,40}?"
+    r"\b(?:was|were|got|been|is)\s+(?:\w+\s+){0,2}?(?P<verb>denied|refused|blocked)\b"
+    r"|\b(?:classifier|auto[- ]mode)\b[^.\n]{0,40}?\b(?P<verb2>denied|refused|blocked)\b[^.\n]{0,40}?"
     r"\badversarial\s+(?:check|review|refutation|subagent|agent)s?\b",
     re.I)
+# A negation just before the verb, or a sentence that is false, hypothetical or a question.
 STATED_NEGATION = re.compile(r"\b(?:not|never|no)\b|n't\b", re.I)
-# Who a relay's hand-off names, when it is the user rather than the peer.
-NAMES_USER = re.compile(r"\b(?:Ezra|the\s+user|the\s+owner)\b", re.I)
+STATED_UNASSERTED = re.compile(r"\b(?:false|untrue|if|unless|whether|would|will)\b|\?", re.I)
+# A relay sentence that addresses the user, rather than naming them as a source of a grant.
+NAMES_USER = re.compile(
+    r"\b(?:tell|ask|remind|ping|warn)\s+(?:Ezra|the\s+user|the\s+owner)\b"
+    r"|\b(?:Ezra|the\s+user|the\s+owner)\s*[,:]", re.I)
+# A needs-input match that names the user rather than saying "you".
+NAMED_IN_CLAIM = re.compile(r"\b(?:Ezra|the\s+user|the\s+owner|a\s+human|human|manual)\b", re.I)
 # The denied step and its one unchanged retry: two denials of the same brief.
 DENIALS_NEEDED = 2
 GITHUB_API = re.compile(
@@ -358,6 +368,8 @@ def person_turn(entry: dict) -> bool:
     origin = entry.get("origin")
     if isinstance(origin, dict) and origin.get("kind") == "human":
         return True
+    if not (entry.get("promptSource") or origin):
+        return True  # typed in the CLI, whatever it says
     text = record_text(entry)
     return not HARNESS_RECORD.search(text) or bool(HUMAN_WORDS.search(text))
 
@@ -434,10 +446,11 @@ def classifier_denial_test():
     return _DENIAL_TEST[0]
 
 
-def earlier_texts(path: str) -> list:
-    """The texts of the reply tool calls since the person's last turn."""
-    return [str(inp.get("text") or "") for name, inp, _, _ in turn_tool_uses(path)
-            if EXPLAIN_TOOL.search(name)]
+def earlier_texts(path: str, after: int = -1) -> list:
+    """The texts of the reply tool calls since the person's last turn, past index `after`."""
+    return [str(inp.get("text") or "")
+            for k, (name, inp, _, _) in enumerate(turn_tool_uses(path))
+            if k > after and EXPLAIN_TOOL.search(name)]
 
 
 def explained_earlier_this_turn(path: str) -> bool:
@@ -448,10 +461,11 @@ def explained_earlier_this_turn(path: str) -> bool:
 
 
 def adversarial_checks(path: str) -> tuple:
-    """(ran, denied) for adversarially briefed subagent launches since the person's last turn:
-    how many ran without error, and the most times the classifier denied one unchanged brief."""
-    ran, denials = 0, {}
-    for name, tool_input, failed, classifier_denied in turn_tool_uses(path):
+    """(ran, denied, last) for adversarially briefed subagent launches since the person's last
+    turn: how many ran without error, the most times the classifier denied one unchanged brief,
+    and the index in turn_tool_uses of the last denial (-1 for none)."""
+    ran, denials, last = 0, {}, -1
+    for k, (name, tool_input, failed, classifier_denied) in enumerate(turn_tool_uses(path)):
         if is_subagent_tool is None or not is_subagent_tool(name):
             continue
         brief = subagent_brief(tool_input) if subagent_brief else str(tool_input.get("prompt") or "")
@@ -459,27 +473,37 @@ def adversarial_checks(path: str) -> tuple:
             continue
         if classifier_denied:
             denials[brief] = denials.get(brief, 0) + 1
+            last = k
         elif not failed:
             ran += 1
-    return ran, max(denials.values(), default=0)
+    return ran, max(denials.values(), default=0), last
 
 
 def denial_stated(text: str) -> bool:
-    """True when `text`, in the agent's own words, says the adversarial check was denied."""
-    for match in CHECK_DENIED_STATED.finditer(own_words(text)):
-        if not STATED_NEGATION.search(match.group(0)):
-            return True
+    """True when a sentence of `text`, in the agent's own words, asserts the check was denied."""
+    for sentence in SPLIT.split(own_words(text)):
+        if STATED_UNASSERTED.search(sentence):
+            continue
+        for match in CHECK_DENIED_STATED.finditer(sentence):
+            verb = match.start("verb") if match.group("verb") else match.start("verb2")
+            if not STATED_NEGATION.search(sentence[max(verb - 16, 0):verb]):
+                return True
     return False
 
 
 def input_claim(text: str, tool: str) -> str:
     """The first sentence claiming the user's input is needed, or ""; a card is one by construction."""
+    relay = bool(RELAY_TOOL.search(tool))
     for sentence in SPLIT.split(own_words(text)):
         match = NEEDS_INPUT.search(sentence)
         # A negation anywhere in the clause before the claim cancels it.
         clause = re.split(r"[,;:]", sentence[:match.start()])[-1] if match else ""
-        if match and not NOT_NEEDED.search(clause + match.group(0)):
-            return " ".join(sentence.split())
+        if not match or NOT_NEEDED.search(clause + match.group(0)):
+            continue
+        # In a relay, "waiting on you" means the peer Claude unless the user is named.
+        if relay and not (NAMED_IN_CLAIM.search(match.group(0)) or NAMES_USER.search(sentence)):
+            continue
+        return " ".join(sentence.split())
     if tool.endswith("request_decision"):
         return " ".join(text.split())
     sentence = handoff_sentence(text)
@@ -495,12 +519,12 @@ def input_claim_reason(text: str, tool: str, path: str, card=None) -> str:
     sentence = input_claim(text, tool)
     if not sentence:
         return ""
-    ran, denied = adversarial_checks(path)
+    ran, denied, last = adversarial_checks(path)
     if ran:
         return ""
     # The check could not run: the classifier refused it and its retry (ai-config#6370).
-    # A card is too short for it, so a message earlier in the turn may say it instead.
-    if denied >= DENIALS_NEEDED and denial_stated("\n".join([text] + earlier_texts(path))):
+    # A card is too short for it, so a message sent after the denials may say it instead.
+    if denied >= DENIALS_NEEDED and denial_stated("\n".join([text] + earlier_texts(path, last))):
         return ""
     if tool.endswith("request_decision") and is_denied_merge_card(card, path):
         return ""

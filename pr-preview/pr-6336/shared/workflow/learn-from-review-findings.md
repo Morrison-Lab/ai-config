@@ -587,7 +587,9 @@ His `cai:` prefix means "record this in ai-config"; `hooks/remind-encode-user-co
 `hooks/remind-generalize-maintainer-pr-comment.py` is the mechanism:
 it fires on a GitHub comment or review event authored by a maintainer login
 and injects these four steps, once per event.
-The logins come from `MAINTAINER_LOGINS`, else the `maintainers` list in `~/.config/ai-config/local.json` (or the file `AI_CONFIG_LOCAL` names; see `ai-config.local.example.json`), else `d-morrison`.
+The logins come from `MAINTAINER_LOGINS`, else the `maintainers` list in `~/.config/ai-config/local.json` (or the file `AI_CONFIG_LOCAL` names; see `ai-config.local.example.json`), else `d-morrison`,
+plus in a cloud container the login its token acts as ([ai-config#6321](https://github.com/Morrison-Lab/ai-config/issues/6321)).
+An event whose body carries the agent footer is the agent's own post under that login, and does not fire it.
 It reminds and never blocks.
 Tracked in [#3465](https://github.com/Morrison-Lab/ai-config/issues/3465).
 

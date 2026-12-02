@@ -246,6 +246,9 @@ Learned on [ai-config#6373](https://github.com/Morrison-Lab/ai-config/pull/6373)
   When both are over quota, run agy through Remote Control on cf463-02 (`pre-push-review.py --engine agy --post`).
 - That agy engine is broken on main: `scripts/pre-push-review.py` calls `agy --print -` with the prompt on stdin, and agy reads `-` as the prompt itself, so both runs failed with "Missing required section: Summary Verdict".
   The review on ai-config#6373 ran from a patched scratchpad copy that sends the prompt as stream-json with `--mode plan` and a no-tools preamble.
+- To give a running Remote Control session another task, call `start_remote_control` again with new `instructions`.
+  It delivers them to the running session.
+  `send_message` to that session's id is refused, because a Remote Control session takes only its owner's messages.
 
 ## Wording the annotation disposition comment
 

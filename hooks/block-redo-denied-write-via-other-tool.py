@@ -161,7 +161,7 @@ So a COMMENT retry is let through when every one of these holds
     than an action ref such as `checkout@v4` or `actions/checkout@main`),
     raw HTML or an HTML entity (`RX_ACTS_FOR_SOMEONE`, `RX_ACTS_HTML`, `_names_in`,
     `JOINED_GRANT_WORDS`); nor is it math, a link other than a plain URL
-    with no title, or a reference definition (`RX_MATH`, `RX_OTHER_LINK`,
+    with no title, or any `]:` (`RX_MATH`, `RX_OTHER_LINK`,
     `RX_LINK_REF_DEF`). Refusing the
     maintainer's name in any phrasing is what stops a report of the
     maintainer's word ("Ezra wrote: yes"); another person's name is not
@@ -1339,11 +1339,11 @@ RX_ACTS_FOR_SOMEONE = re.compile("|".join((
 RX_ACTS_HTML = re.compile(r"<(?!https?://)[A-Za-z/!?]|&(?:#|[A-Za-z]\w*;)|@")
 RX_NON_WORD = re.compile(r"[^A-Za-z0-9\s]")
 # The one link allowed: a plain URL with no title. No regex reads every
-# CommonMark destination, so any other `](` refuses, and so does a reference
-# definition, without which no reference link renders.
+# CommonMark destination or definition, so any other `](` refuses, and so
+# does any `]:`, without which no reference link renders.
 RX_LINK_TARGET = re.compile(r"\]\(https?://[^\s()<>'\"\\`]*\)")
 RX_OTHER_LINK = re.compile(r"\]\((?!https?://[^\s()<>'\"\\`]*\))")
-RX_LINK_REF_DEF = re.compile(r"(?m)^[ \t>]*\[[^\]]*\][ \t]*:")
+RX_LINK_REF_DEF = re.compile(r"\]:")
 RX_MATH = re.compile(r"\$(?:[^\n]|\n(?![ \t>]*\n))*\$|^[ \t>]*(?:`{3,}|~{3,})[ \t]*math\b",
                      re.IGNORECASE | re.MULTILINE)
 # Markdown emphasis marks. An underscore between two word characters is not

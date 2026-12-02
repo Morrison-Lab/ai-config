@@ -1075,6 +1075,9 @@ def routine_retry_cases():
             ("collapsed reference links", "- [Gr][][anted][]\n\n[Gr]: https://a\n[anted]: https://b"),
             ("a name split by a plain lab link", "- [Ez](https://github.com/Morrison-Lab/gha)ra did."),
             ("'yes' split by an empty plain link", "- y[](https://x.org/a)es"),
+            ("a reference definition in a list item", "[Ez][q]ra said [ye][q]s.\n\n- [q]: https://a"),
+            ("a reference label with an escaped bracket", "[Ez][a\\]b]ra.\n\n[a\\]b]: https://a"),
+            ("a definition in a quoted list item", "[ye][q]s\n\n> - [q]: https://a"),
             # Claude review of 915e86c3: bare merge imperatives.
             ("'Go merge.'", "- Go merge."),
             ("'Merge is fine now.'", "- Merge is fine now."),

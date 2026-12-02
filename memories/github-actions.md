@@ -591,16 +591,35 @@ Three things to know, in the order they bite.
   a major bump means checking each caller's inputs against the new
   `workflow_call` signature instead of swapping the string blind.
 - **A workflow run that completes as `failure` with ZERO jobs is the signature
-  of an unresolvable reusable-workflow ref**, not a real test failure.
+  of an unresolvable reusable-workflow ref or a rejected workflow file**, not
+  a real test failure.
   `get_job_logs` with `failed_only: true` answers "no failed jobs found"
   because no job was ever created.
   This is the same zero-job shape as the `startup_failure` permission error
-  documented earlier in this file, so the two are told apart by cause rather
-  than by appearance: check the ref's owner and tag before the permission
-  ceilings when a repo has just been renamed.
+  documented earlier in this file, so the three are told apart by cause rather
+  than by appearance: read the run's name first (a rejected file, below), then
+  check the ref's owner and tag before the permission ceilings when a repo has
+  just been renamed.
   The *action*-level case looks different and names itself -- a job that does
   start, then dies in ~3s with
   `##[error]Unable to resolve action. Repository not found: <old-owner>/<repo>`.
+  A rejected workflow file, the cause named in the lead, shows itself in
+  the run's name: the file's path (`.github/workflows/cluster-checks.yml`)
+  instead of its `name:`.
+  Such runs appear on every push, even for a workflow with no `push`
+  trigger ([lds run 46851411112](https://github.com/Morrison-Lab/lds/actions/runs/46851411112):
+  event `push`, conclusion `failure`), and the workflow's own checks never
+  post, so a PR shows nothing red for it.
+  One way in is the expression cap in the section "A string holding `${{ }}`
+  expressions is capped at 21,000 characters" below, which lds Cluster checks
+  hit twice ([lds#3490](https://github.com/Morrison-Lab/lds/pull/3490),
+  [lds#3558](https://github.com/Morrison-Lab/lds/issues/3558)).
+  The structural fix keeps long multi-line inputs free of expressions: fill the
+  placeholders in an earlier step and pass the result as a step output
+  ([lds#3559](https://github.com/Morrison-Lab/lds/pull/3559)).
+  [ai-config#6357](https://github.com/Morrison-Lab/ai-config/pull/6357)
+  (open as of 2026-12-02) makes `check-pr-fully-clean.py` fail a head with
+  such a run ([ai-config#6325](https://github.com/Morrison-Lab/ai-config/issues/6325)).
 - **Sweep by grep, and re-grep after every fix.**
   A partial rename leaves the repo worse off than before, because the workflows
   that do run make it look repaired.
@@ -1154,6 +1173,7 @@ The rejection shows as a push-event run named after the file path, failed with n
 [lds#3491](https://github.com/Morrison-Lab/lds/issues/3491) tracks a guard and a structural fix.
 
 - **Do:** when a workflow file fails with no jobs, estimate its longest expression-bearing string's `format()` length first, and shorten the repeated expressions (lds used `github.event.pull_request && 'HEAD^1' || ''`).
+- **Do:** when the string will keep growing, move its expressions into an earlier step's output instead ([lds#3559](https://github.com/Morrison-Lab/lds/pull/3559)).
 - **Don't:** read a jobless failed run as a GitHub outage or rerun it, because the file itself is invalid.
 
 

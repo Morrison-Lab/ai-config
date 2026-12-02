@@ -1435,9 +1435,12 @@ def check_section_links(pr) -> Tuple[bool, List[str]]:
             f"Preview section links could not be derived ({exc}); run "
             f"`python3 scripts/check-pr-section-links.py {number} -R {repo}` "
             "(ai-config#6291)"]
-    if exempt or not gaps:
-        how = "exempt by its `section-links: exempt` line" if exempt and gaps else "linked"
-        print(f"✓ {len(reqs)} changed preview section(s) {how} in the description.")
+    if not gaps:
+        print(f"✓ {len(reqs)} changed preview section(s) linked in the description.")
+        return True, []
+    if exempt:
+        print(f"✓ {len(gaps)} of {len(reqs)} changed preview section(s) unlinked; "
+              f"not blocking, since {exempt}.")
         return True, []
     urls = sorted({section_links.preview_url(site, number, r.suggested) for r in gaps})
     return False, [

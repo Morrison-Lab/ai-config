@@ -51,6 +51,10 @@ NOTES_REPOS = frozenset({
     "ids", "cds", "ccds", "dds", "vds",
 })
 
+# PRs opened before the rule took effect are reported, not blocked, so the
+# gate does not stop merges already queued for Ezra's word (ai-config#6291).
+RULE_START = "2026-12-02T00:30:00Z"
+
 # A body line that waives the check, with a reason after the dash.
 EXEMPT_RE = re.compile(r"(?im)^\s*section-links:\s*exempt\s*[-:]\s*\S.*$")
 
@@ -598,6 +602,7 @@ class PrState:
     root: Path
     site: str
     added: Set[str] = field(default_factory=set)
+    created_at: str = ""
 
 
 def fetch_pr(repo: str, pr_number: str, workdir: Path, fetch: Fetch = gh_api) -> PrState:
@@ -629,7 +634,8 @@ def fetch_pr(repo: str, pr_number: str, workdir: Path, fetch: Fetch = gh_api) ->
         if lines == {-1} and (root / path).is_file():
             count = len(text_lines((root / path).read_text(encoding="utf-8", errors="replace")))
             changed[path] = set(range(1, count + 1))
-    return PrState(pr.get("body") or "", head, changed, root, site_url(repo), added)
+    return PrState(pr.get("body") or "", head, changed, root, site_url(repo), added,
+                   pr.get("created_at") or "")
 
 
 def _symlink_stays_inside(name: str, target: str) -> bool:
@@ -662,8 +668,10 @@ def extract_tarball(data: bytes, workdir: Path) -> Path:
     return tops[0]
 
 
-def check_pr(repo: str, pr_number: str, fetch: Fetch = gh_api) -> Tuple[List[Requirement], List[Requirement], List[str], str, bool]:
-    """(all requirements, missing ones, notes, site url, exempt) for a PR.
+def check_pr(repo: str, pr_number: str, fetch: Fetch = gh_api) -> Tuple[List[Requirement], List[Requirement], List[str], str, str]:
+    """(all requirements, missing ones, notes, site url, exempt reason) for a PR.
+
+    The exempt reason is "" when the PR owes its links (see exempt_reason).
 
     Any failure to read the PR or its source raises SectionLinksError, so a
     caller can tell "could not check" from "links missing".
@@ -677,7 +685,20 @@ def check_pr(repo: str, pr_number: str, fetch: Fetch = gh_api) -> Tuple[List[Req
     except (OSError, ValueError, KeyError, TypeError, tarfile.TarError) as exc:
         raise SectionLinksError(f"{type(exc).__name__}: {exc}") from exc
     gaps = missing(reqs, state.body, pr_number, state.site)
-    return reqs, gaps, notes, state.site, is_exempt(state.body)
+    return reqs, gaps, notes, state.site, exempt_reason(state.body, state.created_at)
+
+
+def exempt_reason(body: str, created_at: str = "") -> str:
+    """Why a PR owes no section links, or "" when it owes them.
+
+    A PR opened before RULE_START is grandfathered: the gate reports its gaps
+    but does not block it, since it was written before the rule existed.
+    """
+    if is_exempt(body):
+        return "it has a `section-links: exempt` line"
+    if created_at and created_at < RULE_START:
+        return f"it was opened before the rule took effect ({RULE_START})"
+    return ""
 
 
 def is_notes_repo(repo: str) -> bool:

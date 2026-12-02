@@ -323,13 +323,15 @@ class FetchPr(unittest.TestCase):
             {"filename": "tools/x.py", "status": "modified", "patch": "@@ -1 +1 @@\n-a\n+b\n"},
         ]
         self.body = ""
+        self.created_at = "2026-12-03T00:00:00Z"
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def fetch(self, path: str) -> bytes:
         if path == "repos/Org/notes/pulls/12":
-            return json.dumps({"body": self.body, "head": {"sha": "abc123"}}).encode()
+            return json.dumps({"body": self.body, "head": {"sha": "abc123"},
+                               "created_at": self.created_at}).encode()
         if path.startswith("repos/Org/notes/pulls/12/files"):
             return json.dumps(self.files if path.endswith("page=1") else []).encode()
         if path == "repos/Org/notes/tarball/abc123":
@@ -338,11 +340,22 @@ class FetchPr(unittest.TestCase):
 
     def test_missing_then_linked(self):
         reqs, gaps, notes, site, exempt = sl.check_pr("Org/notes", "12", fetch=self.fetch)
-        self.assertEqual((len(reqs), len(gaps), exempt), (1, 1, False))
+        self.assertEqual((len(reqs), len(gaps), exempt), (1, 1, ""))
         self.assertEqual(site, "https://org.github.io/notes/")
         self.body = sl.markdown_list(reqs, site, "12")
         _, gaps, _, _, _ = sl.check_pr("Org/notes", "12", fetch=self.fetch)
         self.assertEqual(gaps, [])
+
+    def test_pr_opened_before_the_rule_is_reported_not_blocked(self):
+        self.created_at = "2026-12-01T12:00:00Z"
+        _, gaps, _, _, exempt = sl.check_pr("Org/notes", "12", fetch=self.fetch)
+        self.assertEqual(len(gaps), 1)
+        self.assertIn("before the rule", exempt)
+
+    def test_pr_opened_after_the_rule_owes_links(self):
+        self.created_at = sl.RULE_START
+        _, _, _, _, exempt = sl.check_pr("Org/notes", "12", fetch=self.fetch)
+        self.assertEqual(exempt, "")
 
     def test_large_diff_without_patch_counts_the_whole_file(self):
         self.files[0].pop("patch")
@@ -381,7 +394,7 @@ class Cli(unittest.TestCase):
 
     def test_gaps_exit_1_and_list_the_links(self):
         req = sl.Requirement("a.html", "A", sl.Target("a.html", "sec-x", "X"), ("sec-x",))
-        with mock.patch.object(sl, "check_pr", return_value=([req], [req], [], "https://s/", False)):
+        with mock.patch.object(sl, "check_pr", return_value=([req], [req], [], "https://s/", "")):
             with redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(cli.main(["9", "-R", "Morrison-Lab/lds"]), 1)
         self.assertIn("https://s/pr-preview/pr-9/a.html#sec-x", out.getvalue())
@@ -399,14 +412,14 @@ class FullyCleanGate(unittest.TestCase):
     def test_notes_repo_with_gaps_blocks(self):
         req = sl.Requirement("a.html", "A", sl.Target("a.html", "sec-x", "X"), ("sec-x",))
         with mock.patch.object(fully_clean.section_links, "check_pr",
-                               return_value=([req], [req], [], "https://s/", False)):
+                               return_value=([req], [req], [], "https://s/", "")):
             ok, issues = fully_clean.check_section_links(self.pr("Morrison-Lab/lds"))
         self.assertFalse(ok)
         self.assertIn("https://s/pr-preview/pr-9/a.html#sec-x", issues[0])
 
     def test_notes_repo_exempt_or_linked_passes(self):
         req = sl.Requirement("a.html", "A", sl.Target("a.html", "sec-x", "X"), ("sec-x",))
-        for result in (([req], [req], [], "https://s/", True), ([req], [], [], "https://s/", False)):
+        for result in (([req], [req], [], "https://s/", "it has a `section-links: exempt` line"), ([req], [], [], "https://s/", "")):
             with self.subTest(result=result), redirect_stdout(io.StringIO()):
                 with mock.patch.object(fully_clean.section_links, "check_pr", return_value=result):
                     self.assertEqual(fully_clean.check_section_links(self.pr("Morrison-Lab/mds")), (True, []))

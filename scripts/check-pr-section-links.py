@@ -19,7 +19,9 @@ Usage:
     python3 scripts/check-pr-section-links.py --repo-dir ../lds --base origin/main --print
 
 A body line `section-links: exempt - <reason>` waives the check, for a PR whose
-preview cannot show its change. A repository outside the notes set passes.
+preview cannot show its change. A PR opened before the rule took effect
+(section_links.RULE_START) is reported but passes. A repository outside the
+notes set passes.
 
 Exit codes: 0 every changed section is linked (or nothing owes a link, or the
 PR is exempt); 1 links are missing; 2 called wrong, or a fetch failed.
@@ -63,18 +65,19 @@ def _local(args) -> int:
         print(sl.markdown_list(reqs, site, number))
         return 0
     body = Path(args.body_file).read_text(encoding="utf-8")
-    return _report(reqs, sl.missing(reqs, body, number, site), site, number, sl.is_exempt(body))
+    return _report(reqs, sl.missing(reqs, body, number, site), site, number, sl.exempt_reason(body))
 
 
 def _report(reqs, gaps, site, number, exempt) -> int:
     if not reqs:
         print("No changed line is on a rendered page, so no section link is owed.")
         return 0
-    if exempt:
-        print(f"Exempt by its `section-links: exempt` line; {len(reqs)} changed section(s) unlinked by choice.")
-        return 0
     if not gaps:
         print(f"All {len(reqs)} changed section(s) are linked in the description.")
+        return 0
+    if exempt:
+        print(f"{len(gaps)} of {len(reqs)} changed section(s) unlinked; not blocking, since {exempt}. Suggested:")
+        print(sl.markdown_list(gaps, site, number))
         return 0
     print(f"The description links {len(reqs) - len(gaps)} of {len(reqs)} changed section(s). Add:")
     print(sl.markdown_list(gaps, site, number))

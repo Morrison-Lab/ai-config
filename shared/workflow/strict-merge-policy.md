@@ -218,6 +218,17 @@ a few known words on a page or in a new subfile can still turn a claim around (a
 The fully-clean review on the head still binds, and it is what judges that (Ezra, 2026-12-01, asked whether a page split with a few reworded words counts as infra: "Yes, review judges meaning").
 The caps came from the three PRs that prompted the rule: their new words beyond the words that left were 18, 40 and 42, and the words that left beyond those added were at most 9.
 
+A file reorganization counts as infrastructure too (Ezra, 2026-11-28, on lds#3355: "this kind of reorg counts as infra";
+and "pure moves count as infra, even between repos";
+[ai-config#6274](https://github.com/Morrison-Lab/ai-config/issues/6274)).
+[mds#932](https://github.com/Morrison-Lab/mds/pull/932) is the model: it moved 110 subfiles into topic folders, and the include lines and file tables naming them followed.
+`hooks/no-unauthorized-merge.py` reads the files a PR moves as git's renames,
+plus each deleted file paired with a new file of the same name whose lines equal the deleted file's once the paths they name are repointed through the moves (`_reorg_renames`).
+A path is repointed only when it leads from the repository root: written in a file at the root, after a leading `/`, through the repository's link to its own root (`mds/` in mds), or after `../` steps back up to the root.
+A glob in a file table (`_sec-*.qmd`) is repointed when the moved files it matches all sat in its folder and all moved to one folder.
+The base side of every deleted line is then read with its paths repointed, and the PR passes when every changed line is a moved line (`pure_move_applies`), with the labels and subfiles each section holds unchanged (`revealed_text`).
+A moved file whose words changed, an include repointed at a file the PR did not move there, or any added prose still denies.
+
 Loading the shared math macros on a page counts as infrastructure too (Ezra, 2026-12-01, on [mds#948](https://github.com/Morrison-Lab/mds/pull/948): "this should count as infra";
 [ai-config#6287](https://github.com/Morrison-Lab/ai-config/issues/6287)).
 The macros file defines math macros and shows no text, so a page that loads it renders the macros its math already uses.

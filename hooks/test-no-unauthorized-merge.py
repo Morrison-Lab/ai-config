@@ -1653,6 +1653,65 @@ _move_case("a macros include written from a subfolder through ../ is infra", "al
                 _MAC_HEAD[:4] + ["{{< include ../latex-macros/macros.qmd >}}"] + _MAC_HEAD[5:])},
            repo="mds")
 
+
+# A file reorganization counts as infra (ai-config#6274): subfiles move into
+# a topic folder, and the include lines naming them follow, written through
+# mds's link to its own root.
+def _rn_diff(old, new):
+    return (f"diff --git a/{old} b/{new}\nsimilarity index 100%\n"
+            f"rename from {old}\nrename to {new}\n")
+
+
+def _gone_diff(path, lines):
+    return (f"diff --git a/{path} b/{path}\ndeleted file mode 100644\nindex 1111111..0000000\n"
+            f"--- a/{path}\n+++ /dev/null\n@@ -1,{len(lines)} +0,0 @@\n"
+            + "".join(f"-{x}\n" for x in lines))
+
+
+def _born_diff(path, lines):
+    return (f"diff --git a/{path} b/{path}\nnew file mode 100644\nindex 0000000..2222222\n"
+            f"--- /dev/null\n+++ b/{path}\n@@ -0,0 +1,{len(lines)} @@\n"
+            + "".join(f"+{x}\n" for x in lines))
+
+
+def _page_diff(path, old, new, extra=()):
+    body = [" ---", f"-{old}", f"+{new}", *extra, " Closing prose."]
+    n_old = sum(1 for x in body if not x.startswith("+"))
+    n_new = sum(1 for x in body if not x.startswith("-"))
+    return (f"diff --git a/{path} b/{path}\nindex 1111111..2222222 100644\n"
+            f"--- a/{path}\n+++ b/{path}\n@@ -3,{n_old} +3,{n_new} @@\n"
+            + "".join(f"{x}\n" for x in body))
+
+
+_RO_SEC = ["## Gradients {#sec-grad}", "", "{{< include mds/_subfiles/_x.qmd >}}"]
+_RO_SEC_NEW = ["## Gradients {#sec-grad}", "", "{{< include mds/_subfiles/calc/_x.qmd >}}"]
+_RO_INC = "{{< include mds/_subfiles/_sec.qmd >}}"
+_RO_INC_NEW = "{{< include mds/_subfiles/calc/_sec.qmd >}}"
+_RO_FILES = ["_subfiles/_x.qmd", "_subfiles/calc/_x.qmd", "_subfiles/_sec.qmd",
+             "_subfiles/calc/_sec.qmd", "calculus.qmd"]
+
+
+def _ro_case(desc, want, sec_new=_RO_SEC_NEW, inc_new=_RO_INC_NEW, extra=(), self_link="."):
+    diff = (_rn_diff("_subfiles/_x.qmd", "_subfiles/calc/_x.qmd")
+            + _gone_diff("_subfiles/_sec.qmd", _RO_SEC)
+            + _born_diff("_subfiles/calc/_sec.qmd", list(sec_new))
+            + _page_diff("calculus.qmd", _RO_INC, inc_new, extra))
+    texts = {(_M, 15, "diff"): diff, (_M, "mds", TEST_HEAD_SHA): self_link}
+    _move_case(desc, want, _RO_FILES, texts, repo="mds")
+
+
+_ro_case("moving subfiles into a folder, with the include lines repointed, is infra", "allow")
+_ro_case("a moved subfile whose content also changed is not infra", "BLOCK",
+         sec_new=["## Gradients and slopes {#sec-grad}", "", "{{< include mds/_subfiles/calc/_x.qmd >}}"])
+_ro_case("an include repointed at a file the PR did not move there is not infra", "BLOCK",
+         inc_new="{{< include mds/_subfiles/calc/_other.qmd >}}")
+_ro_case("a reorganization that also adds a sentence is not infra", "BLOCK",
+         extra=("+A new sentence.",))
+_ro_case("a moved subfile whose include now names another file is not infra", "BLOCK",
+         sec_new=["## Gradients {#sec-grad}", "", "{{< include mds/_subfiles/calc/_y.qmd >}}"])
+_ro_case("an include path through a folder that is no link to the root is not infra", "BLOCK",
+         self_link=None)
+
 _move_case("a companion outside Morrison-Lab is ignored", "BLOCK",
            ["chapters/b.qmd"],
            {(_D, 15, "diff"): _add_b(_MOVED),
@@ -1936,6 +1995,9 @@ _rsplit_case("an include split whose new page hides words in an attribute is not
 _rsplit_case("an include split that moves inline R code out of a fence is not infra", "BLOCK",
              old_gone=["", "```", "x <- 1", "The theorem `r f(b)` holds.", "```"],
              new_page=_RS_NEW_PAGE + ["", "```", "x <- 1", "```", "", "The theorem `r f(b)` holds."])
+_rsplit_case("an include split that drops a fence around inline R code is not infra", "BLOCK",
+             old_gone=["", "```", "The theorem `r f(b)` holds.", "```"],
+             new_page=_RS_NEW_PAGE + ["", "The theorem `r f(b)` holds."])
 _rsplit_case("an include split that gives a link a title is not infra", "BLOCK",
              index_new=['- The [Antiderivatives and Integrability](calc.qmd "Integrability") page:']
              + _RS_INDEX_NEW[1:])

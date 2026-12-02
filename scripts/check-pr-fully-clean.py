@@ -1396,28 +1396,62 @@ def check_required_checks(pr) -> Tuple[bool, List[str]]:
     return not issues, issues
 
 
-def _unstarted_workflow_runs(repo: str, sha: str) -> List[str]:
-    """Name each workflow run on *sha* that failed before any job started.
-
-    A workflow whose file GitHub cannot run (a parse error, an expression over
-    its size cap) gets a run that ends `failure` or `startup_failure` with no
-    jobs, named by its file path instead of its `name:`. It posts no check
-    run, so check_ci_runs never sees it, and a ruleset that does not require
-    its context lets the PR read clean: lds#3536 head 816cf0b5 passed at
-    2026-12-02 10:08 UTC with Cluster checks never run (lds#3558,
-    ai-config#6325). A later successful run of the same file and event on the
-    same head excuses an earlier one.
-    """
+def _json_read(path: str, what: str):
     try:
-        data = json.loads(fetch(["gh", "api",
-                                 f"repos/{repo}/actions/runs?head_sha={sha}&per_page=100"]))
+        return json.loads(fetch(["gh", "api", path]))
     except (RuntimeError, ValueError) as exc:
         # Exit 2, not a NOTE: a NOTE would pass the PR on a gate that never ran.
-        die(f"Could not read the workflow runs on {sha[:8]} in {repo}: {exc}")
-    runs = data.get("workflow_runs") if isinstance(data, dict) else None
-    if not isinstance(runs, list):
-        return []
-    runs = [r for r in runs if isinstance(r, dict)]
+        die(f"Could not read {what}: {exc}")
+
+
+def _head_workflow_runs(repo: str, sha: str) -> List[dict]:
+    """Every workflow run on *sha*, all pages; exits 2 on a malformed listing."""
+    runs: List[dict] = []
+    page = 1
+    while True:
+        data = _json_read(f"repos/{repo}/actions/runs?head_sha={sha}&per_page=100&page={page}",
+                          f"the workflow runs on {sha[:8]} in {repo}")
+        batch = data.get("workflow_runs") if isinstance(data, dict) else None
+        total = data.get("total_count") if isinstance(data, dict) else None
+        if not isinstance(batch, list) or not isinstance(total, int):
+            die(f"The workflow runs listing for {sha[:8]} in {repo} is malformed")
+        runs.extend(r for r in batch if isinstance(r, dict))
+        if not batch or len(runs) >= total:
+            return runs
+        page += 1
+
+
+def _no_job_ran(repo: str, run: dict) -> bool:
+    """True when no job of *run* got a runner or ran a step.
+
+    A count of jobs is not enough: lds run 46851411112 listed no jobs when it
+    failed and, an hour later, one `annotation-gate` job with no runner and no
+    steps, a check run posted into the same suite (ai-config#6325).
+    """
+    data = _json_read(f"repos/{repo}/actions/runs/{run.get('id')}/jobs?per_page=100",
+                      f"the jobs of workflow run {run.get('id')} in {repo}")
+    jobs = data.get("jobs") if isinstance(data, dict) else None
+    if not isinstance(jobs, list):
+        die(f"The jobs listing of workflow run {run.get('id')} in {repo} is malformed")
+    return not any(isinstance(j, dict) and (j.get("runner_name") or j.get("steps"))
+                   for j in jobs)
+
+
+def _unstarted_workflow_runs(repo: str, sha: str) -> List[str]:
+    """Name each workflow run on *sha* that failed with no job run.
+
+    A workflow file GitHub cannot run (a parse error, an expression over its
+    size cap) gets a run that ends `failure` or `startup_failure` in which no
+    job gets a runner or runs a step; GitHub names it by its file path. It
+    posts no check run of its own, so check_ci_runs never sees it, and a
+    ruleset that does not require its context lets the PR read clean:
+    lds#3536 head 816cf0b5 passed at 2026-12-02 10:08 UTC with Cluster checks
+    never run (lds#3558, ai-config#6325). Every failed run's jobs are read,
+    since a workflow with no `name:` is named by its path too. A later
+    successful run of the same file and event on the same head excuses an
+    earlier one.
+    """
+    runs = _head_workflow_runs(repo, sha)
     passed = {(r.get("path"), r.get("event"), r.get("created_at") or "")
               for r in runs if r.get("conclusion") == "success"}
     issues = []
@@ -1429,20 +1463,13 @@ def _unstarted_workflow_runs(repo: str, sha: str) -> List[str]:
         if any(p == path and e == event and created > (run.get("created_at") or "")
                for p, e, created in passed):
             continue
-        unstarted = run.get("conclusion") == "startup_failure" or (path and run.get("name") == path)
-        if not unstarted:
-            try:
-                jobs = json.loads(fetch(["gh", "api",
-                                         f"repos/{repo}/actions/runs/{run.get('id')}/jobs?per_page=1"]))
-            except (RuntimeError, ValueError) as exc:
-                die(f"Could not read the jobs of workflow run {run.get('id')} in {repo}: {exc}")
-            unstarted = isinstance(jobs, dict) and jobs.get("total_count") == 0
-        if unstarted:
+        if run.get("conclusion") == "startup_failure" or _no_job_ran(repo, run):
             issues.append(
                 f"Workflow {path or run.get('name')} failed to start on this head "
-                f"({run.get('event')} run {run.get('html_url') or run.get('id')}, "
-                f"conclusion {run.get('conclusion')}, no jobs), so none of its "
-                "checks ran: fix the workflow file and push again (ai-config#6325)")
+                f"({event} run {run.get('html_url') or run.get('id')}, conclusion "
+                f"{run.get('conclusion')}, no job ran), so none of its checks ran: "
+                "fix the workflow file, or merge the base if the broken file came "
+                "from it, and push again (ai-config#6325)")
     return issues
 
 

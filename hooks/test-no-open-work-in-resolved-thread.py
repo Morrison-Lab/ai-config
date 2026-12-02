@@ -55,14 +55,31 @@ CLEAN_POST = (POST, {"text": CLEAN_TEXT})
 RESOLVE_CALL = (RESOLVE, {"resolved": True})
 
 
-def post(text):
+QUOTE_TEXT = ("The hook denies a post saying 'Not a clean stopping point' "
+              "from a resolved thread.")
+QUOTE_POST = (POST, {"text": QUOTE_TEXT})
+
+
+def post(text, tool=POST):
     _uid[0] += 1
     uid = f"p{_uid[0]}"
     return [
         {"type": "assistant", "message": {"role": "assistant", "content": [
-            {"type": "tool_use", "id": uid, "name": POST, "input": {"text": text}}]}},
+            {"type": "tool_use", "id": uid, "name": tool, "input": {"text": text}}]}},
         {"type": "user", "message": {"role": "user", "content": [
             {"type": "tool_result", "tool_use_id": uid, "content": "{}"}]}},
+    ]
+
+
+def tool_result_with(text):
+    _uid[0] += 1
+    uid = f"e{_uid[0]}"
+    return [
+        {"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "tool_use", "id": uid, "name": "mcp__claude-code-remote__get_event",
+             "input": {}}]}},
+        {"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": uid, "content": text}]}},
     ]
 
 
@@ -121,15 +138,61 @@ CASES = [
      [WAKE, *ums_started(), *resolve(True)], True),
     ("regression fixed: reopened before the lesson PR", API_CREATE,
      [WAKE, *ums_started(), *resolve(True), *resolve(False)], False),
+    # PR creation shapes (scripts/lib/pr_create.py), each after a resolve.
+    ("if-wrapped gh pr create denies", bash("if gh pr create --fill; then echo ok; fi"),
+     [WAKE, *resolve(True)], True),
+    ("timeout-wrapped gh api create denies",
+     bash("timeout 60 gh api repos/o/r/pulls -f title=t -f head=b"), [WAKE, *resolve(True)], True),
+    ("gh api create with one repo variable denies",
+     bash('gh api "repos/$REPO/pulls" -f title=t'), [WAKE, *resolve(True)], True),
+    ("semicolon in a field before the endpoint still denies",
+     bash('gh api -f title=t -f body="x;y" repos/o/r/pulls'), [WAKE, *resolve(True)], True),
+    ("curl POST to pulls denies",
+     bash("curl -X POST https://api.github.com/repos/o/r/pulls -d @b.json"), [WAKE, *resolve(True)], True),
+    ("a pulls path inside a comment body is not a create",
+     bash("gh api repos/o/r/issues/5/comments -f body='see repos/o/r/pulls'"),
+     [WAKE, *resolve(True)], False),
+    ("gh pr create inside a commit message is not a create",
+     bash('git commit -m "docs; gh pr create usage"'), [WAKE, *resolve(True)], False),
+    ("gh pr create in a heredoc body is not a create",
+     bash("cat > f.md <<'EOF'\ngh pr create --fill\nEOF"), [WAKE, *resolve(True)], False),
+    # git push shapes.
+    ("git -c push denies", bash("git -c k=v push"), [WAKE, *resolve(True)], True),
+    ("git -C quoted path push denies", bash('git -C "/a b" push'), [WAKE, *resolve(True)], True),
+    ("timeout-wrapped push denies", bash("timeout 60 git push"), [WAKE, *resolve(True)], True),
+    ("absolute-path git push denies", bash("/usr/bin/git push"), [WAKE, *resolve(True)], True),
+    ("git push named in quoted text is not a push", bash("echo 'then; git push'"),
+     [WAKE, *resolve(True)], False),
+    # Only the Stopping Point status line counts as not clean.
+    ("post quoting the phrase mid-sentence is allowed after a resolve", QUOTE_POST,
+     [WAKE, *resolve(True)], False),
+    ("resolve after a post that only quotes the phrase allows", RESOLVE_CALL,
+     [WAKE, *post(QUOTE_TEXT)], False),
+    ("another MCP post_message is not a thread reply", RESOLVE_CALL,
+     [WAKE, *post(NOT_CLEAN_TEXT, tool="mcp__slack__post_message")], False),
+    # A tool result that quotes another thread's spawn wake does not make it ours.
+    ("spawn wake inside a tool result is not this session's", API_CREATE,
+     [COORD_WAKE, *tool_result_with(WAKE["message"]["content"]), *resolve(True, OWN)], False),
 ]
 
 
-def run(tool, tool_input, entries):
+def _write(path, entries):
+    with open(path, "w", encoding="utf-8") as fh:
+        for e in entries:
+            fh.write(json.dumps(e) + "\n")
+
+
+def run(tool, tool_input, entries, subagent=None):
+    """Run the hook; with `subagent` entries, the call is made inside a subagent
+    whose transcript sits under the session's `<id>/subagents/` directory."""
     with tempfile.TemporaryDirectory() as tmp:
-        path = os.path.join(tmp, "t.jsonl")
-        with open(path, "w", encoding="utf-8") as fh:
-            for e in entries:
-                fh.write(json.dumps(e) + "\n")
+        path = os.path.join(tmp, "session.jsonl")
+        _write(path, entries)
+        if subagent is not None:
+            sub_dir = os.path.join(tmp, "session", "subagents")
+            os.makedirs(sub_dir)
+            path = os.path.join(sub_dir, "agent-abc.jsonl")
+            _write(path, subagent)
         payload = {"tool_name": tool, "tool_input": tool_input, "transcript_path": path}
         out = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
                              capture_output=True, text=True, timeout=30)
@@ -149,13 +212,30 @@ def main() -> int:
             print(f"FAIL {name}: deny={got}, want {want}")
         else:
             print(f"ok   {name}")
+    # A push made inside a subagent after the session resolved is checked
+    # against the session's transcript, not the subagent's own.
+    sub_cases = [
+        ("subagent push after the session resolved denies", bash("git push -u origin claude/ums"),
+         [WAKE, *ums_started(), *resolve(True)], True),
+        ("subagent push in an unresolved session allows", bash("git push -u origin claude/ums"),
+         [WAKE, *ums_started()], False),
+    ]
+    for name, (tool, tool_input), entries, want in sub_cases:
+        got = run(tool, tool_input, entries, subagent=[{"type": "user", "message": {
+            "role": "user", "content": "Record the lesson and open a PR."}}])
+        if got != want:
+            failures += 1
+            print(f"FAIL {name}: deny={got}, want {want}")
+        else:
+            print(f"ok   {name}")
     # A malformed payload fails open.
     out = subprocess.run([sys.executable, HOOK], input="not json",
                          capture_output=True, text=True, timeout=30)
     if out.returncode != 0 or out.stdout.strip():
         failures += 1
         print("FAIL malformed payload should pass silently")
-    print(f"{len(CASES) + 1 - failures}/{len(CASES) + 1} passed")
+    total = len(CASES) + 3
+    print(f"{total - failures}/{total} passed")
     return 1 if failures else 0
 
 

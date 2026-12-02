@@ -18,9 +18,11 @@ set `resolved: true`, it DENIES:
 
   * a PR creation (`scripts/lib/pr_create.py`: the MCP tool, `gh pr create`,
     or a `gh api` call that POSTs to `repos/<owner>/<repo>/pulls`);
-  * a `git push`;
-  * a `post_message` that says "Not a clean stopping point", since a thread
-    that says work remains must not sit resolved.
+  * a `git push` (`pr_create.command_pushes`, which splits the command with
+    `shellcmd`, so a push named in a commit message or heredoc is not one);
+  * a `post_message` whose Stopping Point status line says "Not a clean
+    stopping point", since a thread that says work remains must not sit
+    resolved.
 
 And on the resolve itself it DENIES `set_thread_resolved(true)` on the own
 thread when the thread's newest `post_message` says "Not a clean stopping
@@ -33,8 +35,9 @@ close. A user's later message does not lift it: whether a message reopens a
 resolved thread is not visible in the transcript, and reopening is one call,
 so the hook asks for it rather than guessing.
 
-Only a thread session is checked: its spawn wake says "You are a Thread
-Session" and names its own thread in `<thread ts="cmsg_...">`. Fails open on
+Only a thread session is checked: its spawn wake, a user turn, says "You are
+a Thread Session" and names its own thread in `<thread ts="cmsg_...">`. A
+call made inside a subagent is checked against the session's transcript. Fails open on
 a malformed payload or an unreadable transcript, since then no resolve can be
 shown.
 """
@@ -49,13 +52,12 @@ _LIB = os.path.join(
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
-from pr_create import creates_pr  # noqa: E402
+from pr_create import command_pushes, creates_pr  # noqa: E402
 
 RESOLVE_TOOL = "set_thread_resolved"
-POST_TOOL = "post_message"
-CMD_START = r"(?:^|[;&|\n(`]|\$\()\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*"
-GIT_PUSH = re.compile(CMD_START + r"git\s+(?:-C\s+\S+\s+)?push\b")
-NOT_CLEAN = re.compile(r"not\s+a\s+clean\s+stopping\s+point", re.I)
+POST_TOOL = "mcp__hearthbot__post_message"
+# Only the status line counts, so a reply that quotes the phrase does not.
+NOT_CLEAN = re.compile(r"^\W*Stopping Point\W*:\W*Not a clean stopping point", re.I | re.M)
 THREAD_SESSION_MARK = "You are a Thread Session"
 OWN_THREAD = re.compile(r'<thread ts="(cmsg_[A-Za-z0-9]+)"')
 
@@ -68,9 +70,9 @@ def outward_work(tool, args):
     """Name the work this call starts, or None."""
     if creates_pr(tool, args):
         return "opening a PR"
-    if tool.endswith(POST_TOOL) and NOT_CLEAN.search(str(args.get("text") or "")):
+    if tool == POST_TOOL and NOT_CLEAN.search(str(args.get("text") or "")):
         return "posting a not-clean stopping point"
-    if tool == "Bash" and GIT_PUSH.search(str(args.get("command") or "")):
+    if tool == "Bash" and command_pushes(args.get("command")):
         return "pushing"
     return None
 
@@ -94,9 +96,28 @@ def _text(block):
     return ""
 
 
+def session_transcript(path):
+    """The thread session's own transcript for `path`.
+
+    Inside a subagent, `transcript_path` is the subagent's own
+    `<dir>/<session-id>/subagents/agent-<id>.jsonl`, which holds no spawn wake
+    and no resolve; the session's state is in `<dir>/<session-id>.jsonl`. A
+    UMS pass handed to a subagent after the resolve pushes from there.
+    """
+    if not isinstance(path, str):
+        return path
+    parent = os.path.dirname(path)
+    if os.path.basename(parent) == "subagents":
+        session = os.path.dirname(parent) + ".jsonl"
+        if os.path.isfile(session):
+            return session
+    return path
+
+
 def read_state(path):
     """Return (own thread id or None, own thread resolved?, newest post says not clean?)."""
     own, pending, resolved, not_clean = None, {}, False, False
+    path = session_transcript(path)
     if not isinstance(path, str) or not os.path.isfile(path):
         return own, resolved, not_clean
     with open(path, encoding="utf-8", errors="ignore") as fh:
@@ -116,7 +137,7 @@ def read_state(path):
                     args = block.get("input") if isinstance(block.get("input"), dict) else {}
                     if tool.endswith(RESOLVE_TOOL) and isinstance(args.get("resolved"), bool):
                         pending[block.get("id")] = ("resolve", args.get("thread_id"), args["resolved"])
-                    elif tool.endswith(POST_TOOL):
+                    elif tool == POST_TOOL:
                         pending[block.get("id")] = ("post", None, bool(NOT_CLEAN.search(str(args.get("text") or ""))))
                     continue
                 if kind == "tool_result" and block.get("tool_use_id") in pending:
@@ -128,7 +149,9 @@ def read_state(path):
                     elif own and (not target or target == own):
                         resolved = value
                     continue
-                if own is None:
+                # The spawn wake is a user turn; a tool result that quotes
+                # another thread's wake must not make that thread ours.
+                if own is None and kind == "text" and entry.get("type") == "user":
                     text = _text(block)
                     if THREAD_SESSION_MARK in text:
                         m = OWN_THREAD.search(text)

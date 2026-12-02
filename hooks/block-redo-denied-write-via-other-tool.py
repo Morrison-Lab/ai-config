@@ -99,14 +99,16 @@ So a COMMENT retry is let through when every one of these holds
     exactly the disclosure marker, optionally followed by exactly the harness
     footer;
   * nothing before that tail, with Markdown emphasis read as spaces, is a
-    word of approval, consent, waiver, grant or merge grant, a merge
-    imperative, a report of what someone said or decided ("per <Name>"
-    included), a maintainer or owner, a maintainer's login (from config; an
-    unreadable config refuses), a mention (an `@` other than an action ref
+    word of approval, consent, waiver, grant or merge grant, a merge, land or
+    ship imperative ("please merge", "ready to land", "merge when ..."), a
+    report of someone's word ("<Name> says", "asked", "wants", "confirmed",
+    "accepted", "per <name>", "according to"), a role (maintainer, owner, PI,
+    lab head), a maintainer's login (from config; an unreadable config
+    refuses), a mention (an `@` other than an action ref
     such as `checkout@v4` or `actions/checkout@main`), a slash command, a gh
     placeholder, raw HTML, an HTML entity or an image (`RX_ACTS_FOR_SOMEONE`).
-    A person's first name is not checked: the classifier still judges the
-    retry. A body the list refuses goes back to the typed go-ahead.
+    A name with no reporting verb is not checked: the classifier still
+    judges the retry. A body the list refuses goes back to the typed go-ahead.
 
 The retry still goes to the classifier, which decides it afresh: this lets
 the policy's one sample happen, and allows nothing the classifier refuses.
@@ -848,23 +850,31 @@ RX_GATE_TAIL = re.compile(
 # "merging main", "per the log", "OK", "excessive-permissions"), and the
 # classifier still judges the retry (third adversarial review).
 _ACTS_STEMS = r"approv|consent|authori[sz]|waiv|endors|green[- ]?l(?:it|ight)"
-_ACTS_PERMIT = r"(?<![-\w])permi(?:ssion\w*(?!:)|t(?:s|ted)?\b)"
+_ACTS_PERMIT = r"(?<!excessive-)permi(?:ssions(?![\w:])|ssion\b|t(?:s|ted)?\b)"
 _ACTS_WORDS = "|".join((
     r"grant(?:s|ed|ing)?|ok'?e?d|okay(?:ed)?|cleared|sign(?:s|ed)?[- ]?off",
-    r"lgtm|go[- ]ahead|ship it|mwc|maw|mwrs?|daytb|difm",
+    r"lgtm|go[- ]ahead|ship it|mwc|maw|mwrs?|daytb|difm|thumbsup",
     r"merge[- ]at[- ]will|merge[- ]when[- ](?:confident|ready)",
-    r"(?:ready|safe|good|free|fine|ok) (?:to|for) merg\w*",
-    r"merge (?:it|this|now|away)|can (?:be )?merged?",
+    r"(?:ready|safe|good|free|fine|ok|cleared) (?:to|for) (?:merg\w*|land\w*|ship\w*)",
+    r"(?:merge|land|ship) (?:it|this|now|away|when|once|after)|please (?:merge|land|ship)",
+    r"can (?:be )?(?:merged?|land(?:ed)?|ship(?:ped)?)|according to",
     r"on (?:\w+'?s? )?behalf|said|told|agreed|decided|maintainers?|owners?",
+    r"pi|lab head|instructor|professor",
 ))
 _ACTS_MARKUP = r"@|\+1|\{(?:owner|repo|branch)\}|:(?:owner|repo|branch)\b"
-_ACTS_HTML = r"<[A-Za-z/!?]|&(?:#|[A-Za-z]\w*;)|!\["
-_ACTS_SLASH = r"(?m:^[ \t>]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?/[A-Za-z][\w-]*(?![\w/.-]))"
+_ACTS_HTML = r"<(?!https?://)[A-Za-z/!?]|&(?:#|[A-Za-z]\w*;)|!\["
+_ACTS_SLASH = (r"(?m:^[ \t>]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?(?:\[[ xX]\][ \t]+)?"
+               r"/[A-Za-z][\w-]*(?![\w/-]|\.[\w/]))")
+# A named subject reporting someone's word ("Ezra says go", "Lab head
+# confirmed"), and "per <name>" in any case. Ordinary subjects are lowercase
+# ("the log says", "lintr wants") and pass (fourth adversarial review).
+RX_NAMED_SPEECH = re.compile(
+    r"\b[A-Z]\w*\s+(?:says|said|asks|asked|wants|wanted|confirm\w*|accept\w*)\b"
+    r"|\b[Pp]er (?!the\b|a\b|an\b|this\b|that\b|its?\b|each\b|every\b|file\b"
+    r"|line\b|step\b|job\b|run\b|page\b|commit\b|pr\b|check\b)[A-Za-z]")
 RX_ACTS_FOR_SOMEONE = re.compile("|".join((
     _ACTS_STEMS, _ACTS_PERMIT, r"\b(?:" + _ACTS_WORDS + r")\b",
     _ACTS_MARKUP, _ACTS_HTML, _ACTS_SLASH)), re.IGNORECASE)
-# "Per <Name>" reports someone's word; "per the log" does not.
-RX_PER_PERSON = re.compile(r"\b[Pp]er [A-Z]")
 # Markdown emphasis marks, read as spaces before the word test.
 RX_EMPHASIS = re.compile(r"[_*~]")
 # An action ref is not a mention: `uses: actions/checkout@v4`,
@@ -1011,10 +1021,8 @@ def routine_gate_body(body):
     if not tail:
         return False
     text = _strip_pins(body[:tail.start()])
-    if RX_PER_PERSON.search(text):
-        return False
     text = RX_EMPHASIS.sub(" ", text)
-    if RX_ACTS_FOR_SOMEONE.search(text):
+    if RX_NAMED_SPEECH.search(text) or RX_ACTS_FOR_SOMEONE.search(text):
         return False
     logins = _maintainers()
     if logins is None:

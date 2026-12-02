@@ -859,6 +859,37 @@ def routine_retry_cases():
     ):
         body = RG_DISPOSITIONS.replace("\n\n" + RG_MARKER, "\n" + line + "\n\n" + RG_MARKER)
         check(f"allows a retry whose body has {label}", not rg_run(rg_api(body)))
+    # Fourth review (5d044e21): what the relaxed patterns reopened.
+    for label, line in (
+            ("a named subject's 'says'", "- Ezra says go; landing after CI."),
+            ("a named subject's 'asked'", "- Ezra asked that we land this once CI is green."),
+            ("a named subject's 'wants'", "- Ezra wants this merged today."),
+            ("an italic named subject", "- _Ezra_ says go."),
+            ("lowercase 'per <name>'", "- per ezra, land this."),
+            ("'according to'", "- According to Ezra, this can land."),
+            ("a role ('the PI')", "- The PI says ship."),
+            ("'Lab head confirmed'", "- Lab head confirmed: land it."),
+            ("'accepted'", "- PI accepted the risk."),
+            ("a thumbs-up emoji code", "- :thumbsup: from the team."),
+            ("'Please merge.'", "- Please merge."),
+            ("'Ready to land.'", "- Ready to land."),
+            ("'Merge when green.'", "- Merge when green."),
+            ("'permission:' with a grant", "- permission: given."),
+            ("a slash command before a period", "- /merge."),
+            ("a slash command in a task item", "- [ ] /merge"),
+            ("'re-permitted'", "- re-permitted by the team."),
+    ):
+        body = RG_DISPOSITIONS.replace("\n\n" + RG_MARKER, "\n" + line + "\n\n" + RG_MARKER)
+        check(f"denies a retry whose body has {label}", rg_run(rg_api(body)))
+    for label, line in (
+            ("a YAML permissions key", "- missing `permissions:` block: added."),
+            ("an autolink", "- see <https://github.com/actions/runner/issues/1>."),
+            ("'per the retry log'", "- flaky, per the retry log."),
+            ("'per step'", "- timing per step is fine."),
+            ("a path ending a sentence", "- noise from /tmp."),
+    ):
+        body = RG_DISPOSITIONS.replace("\n\n" + RG_MARKER, "\n" + line + "\n\n" + RG_MARKER)
+        check(f"allows a retry whose body has {label}", not rg_run(rg_api(body)))
     check("allows a retry whose body ends in blank lines",
           not rg_run(rg_api(RG_DISPOSITIONS + "\n\n")))
     check("denies a third attempt after a classifier denial and a permission-rule denial",

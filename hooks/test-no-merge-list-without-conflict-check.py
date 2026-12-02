@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Tests for hooks/no-merge-list-without-conflict-check.py; optional arg: hook path."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "no-merge-list-without-conflict-check.py")
+POST = "mcp__hearthbot__post_message"
+TWO_READY = (
+    "### MERGE ORDER\n\n"
+    "1. [ai-config#6342](https://github.com/Morrison-Lab/ai-config/pull/6342) is ready for merge.\n"
+    "2. [ai-config#6344](https://github.com/Morrison-Lab/ai-config/pull/6344) is ready for merge.\n"
+)
+
+
+def user(text):
+    return {"type": "user", "message": {"role": "user", "content": text}}
+
+
+def call(cid, command):
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": cid, "name": "Bash", "input": {"command": command}}]}}
+
+
+def result(cid, text="ok", error=False):
+    return {"type": "user", "message": {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": cid, "content": text, "is_error": error}]}}
+
+
+def transcript(*records):
+    fh = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8")
+    with fh:
+        for r in records:
+            fh.write(json.dumps(r) + "\n")
+    return fh.name
+
+
+def run(text, records=(), tool=POST, env=None):
+    path = transcript(user("list the merge order"), *records)
+    try:
+        p = subprocess.run([sys.executable, HOOK], input=json.dumps(
+            {"tool_name": tool, "tool_input": {"text": text}, "transcript_path": path}),
+            capture_output=True, text=True, timeout=20, env={**os.environ, **(env or {})})
+    finally:
+        os.unlink(path)
+    assert p.returncode == 0, p.stderr
+    out = json.loads(p.stdout)["hookSpecificOutput"] if p.stdout.strip() else {}
+    return out.get("permissionDecision") == "deny", out.get("permissionDecisionReason", "")
+
+
+OVERLAP = (call("c1", "python3 scripts/pr-overlap.py -R Morrison-Lab/ai-config"), result("c1"))
+CASES = [
+    ("two PRs listed with no comparison deny", TWO_READY, (), True, {}),
+    ("two ready PRs in prose deny",
+     "ai-config#6342 is ready for merge, and ai-config#6344 is ready for merge too.", (), True, {}),
+    ("a merge list heading with two bare refs denies",
+     "Merge list: #6342 then #6344.", (), True, {}),
+    ("message_coordinator is checked", TWO_READY, (), True, {"tool": "mcp__hearthbot__message_coordinator"}),
+    ("an overlap run for the repo passes", TWO_READY, OVERLAP, False, {}),
+    # pr-overlap.py requires -R, so a run without one compared nothing.
+    ("an overlap run with no -R denies", TWO_READY,
+     (call("c1", "python3 scripts/pr-overlap.py"), result("c1")), True, {}),
+    ("a pairwise merge-tree passes", TWO_READY,
+     (call("c1", "git merge-tree --write-tree origin/a origin/b"), result("c1")), False, {}),
+    ("an overlap run for another repo denies", TWO_READY,
+     (call("c1", "python3 scripts/pr-overlap.py -R Morrison-Lab/lds"), result("c1")), True, {}),
+    ("an overlap run that errored denies", TWO_READY,
+     (call("c1", "python3 scripts/pr-overlap.py -R Morrison-Lab/ai-config"), result("c1", "boom", True)),
+     True, {}),
+    ("an overlap run before the user's last message denies", TWO_READY,
+     (*OVERLAP, user("and now?")), True, {}),
+    ("one PR is not a list",
+     "[ai-config#6342](https://github.com/Morrison-Lab/ai-config/pull/6342) is ready for merge.",
+     (), False, {}),
+    ("the same PR named twice is one PR",
+     "ai-config#6342 is ready for merge. Link: [#6342](https://github.com/x/ai-config/pull/6342) is ready for merge.",
+     (), False, {}),
+    ("unverified states pass",
+     "ai-config#6342 and ai-config#6344 are ready for merge, cross-PR conflicts unverified.", (), False, {}),
+    ("two PRs named without merge wording pass", "I opened #6342 and #6344 today.", (), False, {}),
+    ("a negated claim passes", "#6342 and #6344 are not ready for merge yet.", (), False, {}),
+    ("one PR linked under a URL of another repo name is still one PR",
+     "[ai-config#6342](https://github.com/o/r/pull/6342) is ready for merge.", (), False, {}),
+    ("a code span passes", "The hook catches `#6342 is ready for merge, #6344 is ready for merge`.", (), False, {}),
+    ("another tool passes", TWO_READY, (), False, {"tool": "Bash"}),
+    ("the override passes", TWO_READY, (), False,
+     {"env": {"ALLOW_MERGE_LIST_WITHOUT_CONFLICT_CHECK": "1"}}),
+    # Review round 1 of ai-config#6359: the unverified escape under a heading.
+    ("a MERGE ORDER list that says conflicts are unverified passes",
+     "### MERGE ORDER\n\n1. lds#3501\n2. lds#3502\n\nCross-PR conflicts unverified.", (), False, {}),
+    ("a merge order line that says conflicts are unverified passes",
+     "Merge order: lds#3501 then lds#3502, cross-PR conflicts unverified.", (), False, {}),
+    # Refs that are mentioned, not listed.
+    ("a closes-ref beside one ready PR passes",
+     "#3501 is ready for merge (closes #3490).", (), False, {}),
+    ("a closes-ref after a semicolon passes",
+     "lds#3501 is ready for merge; it closes lds#3490.", (), False, {}),
+    ("one list item with a closes-ref is one PR",
+     "### MERGE ORDER\n\n1. [lds#3501](https://github.com/Morrison-Lab/lds/pull/3501), closes lds#3490.",
+     (), False, {}),
+    ("naming the merge-list gate is not a merge list",
+     "I filed ai-config#6330 for the merge-list gate, as ai-config#6324 asked.", (), False, {}),
+    ("the merge queue is not a merge list",
+     "lds#3501 left the merge queue; lds#3502 still needs review.", (), False, {}),
+    # Proxy runs do not count as a comparison.
+    ("reading pr-overlap.py does not count", TWO_READY,
+     (call("c1", "cat scripts/pr-overlap.py"), result("c1")), True, {}),
+    ("mentioning pr-overlap.py does not count", TWO_READY,
+     (call("c1", "echo 'todo: run pr-overlap.py'"), result("c1")), True, {}),
+    ("merge-tree --help does not count", TWO_READY,
+     (call("c1", "git merge-tree --help | head"), result("c1")), True, {}),
+    ("merge-tree without --write-tree and two heads does not count", TWO_READY,
+     (call("c1", "git merge-tree origin/a"), result("c1")), True, {}),
+    # Multi-repo runs and --strict.
+    ("one overlap run with two -R flags covers both repos",
+     "### MERGE ORDER\n\n1. lds#3501\n2. mlg#12\n",
+     (call("c1", "python3 scripts/pr-overlap.py -R Morrison-Lab/lds -R Morrison-Lab/mlg"),
+      result("c1")), False, {}),
+    ("a --strict run that found collisions counts", TWO_READY,
+     (call("c1", "python3 scripts/pr-overlap.py --strict -R Morrison-Lab/ai-config"),
+      result("c1", "Exit code 1\nCollisions: ai-config#6342 x ai-config#6344 share a.md", error=True)),
+     False, {}),
+    # Review round 2 of ai-config#6359.
+    ("a merge-tree that found a conflict counts", TWO_READY,
+     (call("c1", "git merge-tree --write-tree origin/a origin/b"),
+      result("c1", "Exit code 1\nabc123\nCONFLICT (content): Merge conflict in a.md", error=True)),
+     False, {}),
+    ("a --strict run that could not examine the repo does not count", TWO_READY,
+     (call("c1", "python3 scripts/pr-overlap.py --strict -R Morrison-Lab/ai-config"),
+      result("c1", "Exit code 2\npr-overlap: COULD NOT EXAMINE Morrison-Lab/ai-config: HTTP 403", error=True)),
+     True, {}),
+    ("a --strict run whose negative control failed does not count", TWO_READY,
+     (call("c1", "python3 scripts/pr-overlap.py --strict -R Morrison-Lab/ai-config"),
+      result("c1", "Exit code 2\nnegative control FAILED; refusing to report any result", error=True)),
+     True, {}),
+    ("an overlap run under python3 -I counts", TWO_READY,
+     (call("c1", "python3 -I scripts/pr-overlap.py -R Morrison-Lab/ai-config"), result("c1")), False, {}),
+    ("an overlap run executed by path counts", TWO_READY,
+     (call("c1", "./scripts/pr-overlap.py -R Morrison-Lab/ai-config"), result("c1")), False, {}),
+    ("an unverified aside about another PR does not excuse the list",
+     "Merge order:\n1. lds#3501\n2. lds#3502\n\nSeparately, mlg#90 is still in review.\n\n"
+     "(The conflicts for mlg#90 are unverified.)", (), True, {}),
+    ("'as well as' lists both PRs",
+     "lds#3501 as well as lds#3502 are ready for merge.", (), True, {}),
+    ("a loose list under MERGE ORDER denies",
+     "### MERGE ORDER\n\n1. lds#3501\n\n2. lds#3502\n", (), True, {}),
+    ("a table under MERGE ORDER denies",
+     "### MERGE ORDER\n\n| PR | state |\n|---|---|\n| lds#3501 | clean |\n| lds#3502 | clean |\n", (), True, {}),
+    ("a heading then a lead line denies",
+     "### MERGE ORDER\n\nIn order:\n1. lds#3501\n2. lds#3502\n", (), True, {}),
+    ("a stacked item names the stacked PR",
+     "### MERGE ORDER\n\n1. lds#3501\n2. stacked on lds#3501: lds#3502\n", (), True, {}),
+    ("'can merge now' with an unrelated earlier PR passes",
+     "lds#3501 can merge now. Earlier today lds#3480 merged.", (), False, {}),
+    ("'in this order' about other work passes",
+     "I fixed the hooks in this order. Then I filed the notes.\n\nlds#3501 is ready for merge.", (), False, {}),
+    ("bare refs after a run over two repos deny", "Merge list: #6342 then #6344.",
+     (call("c1", "python3 scripts/pr-overlap.py -R Morrison-Lab/lds -R Morrison-Lab/mlg"), result("c1")),
+     True, {}),
+    ("a negated group phrase passes",
+     "lds#3501 and lds#3502 are not both ready yet.", (), False, {}),
+    ("bare refs after a run over one repo pass", "Merge list: #6342 then #6344.", OVERLAP, False, {}),
+    ("a --strict run that hit a usage error does not count", TWO_READY,
+     (call("c1", "python3 scripts/pr-overlap.py --strict -R Morrison-Lab/ai-config"),
+      result("c1", "usage: pr-overlap.py ... error: bad", error=True)), True, {}),
+    # List shapes the first version missed.
+    ("a 'ready for your mwc:' lead with bullets denies",
+     "Ready for your mwc:\n- lds#3501\n- lds#3502\n", (), True, {}),
+    ("'both await your merge word' denies",
+     "lds#3501 is clean. lds#3502 is clean. Both await your merge word.", (), True, {}),
+    ("'can merge now, in that order' denies",
+     "lds#3501 and lds#3502 can merge now, in that order.", (), True, {}),
+    ("two repos' PRs with one number are two PRs",
+     "lds#12 is ready for merge, and mlg#12 is ready for merge.", (), True, {}),
+]
+
+
+def main():
+    failed = 0
+    for name, text, records, want, kw in CASES:
+        got, _ = run(text, records, **kw)
+        if got != want:
+            failed += 1
+            print(f"FAIL: {name}: denied={got}, want {want}")
+    denied, reason = run(TWO_READY)
+    if not (denied and "ai-config#6342" in reason and "pr-overlap.py" in reason and "ai-config#6330" in reason):
+        failed += 1
+        print(f"FAIL: the reason names the PRs and the fix: {reason!r}")
+    p = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, text=True, timeout=20)
+    if p.returncode != 0 or p.stdout.strip():
+        failed += 1
+        print("FAIL: bad input must fail open")
+    total = len(CASES) + 2
+    print(f"{total - failed}/{total} passed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

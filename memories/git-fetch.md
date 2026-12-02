@@ -48,7 +48,11 @@ A later `git fetch origin main` writes `FETCH_HEAD` but no `origin/main`,
 so `git merge origin/main` fails with "not something we can merge"
 (Morrison-Lab/rme#1515, 2026-12-01).
 
-- **Do:** fetch with an explicit refspec, `git fetch --depth=50 origin +refs/heads/main:refs/remotes/origin/main`, then merge in a separate command with the `MERGE_MAIN_FOR` prefix [`sync-with-main`](../shared/workflow/sync-with-main.md) requires.
+- **Do:** run `git fetch --depth=50 origin main`, then merge `FETCH_HEAD` in a separate command,
+  adding the `MERGE_MAIN_FOR` prefix when the merge guard requires it ([`sync-with-main`](../shared/workflow/sync-with-main.md)).
+  `FETCH_HEAD` writes no remote-tracking ref, so it also holds under `fetch.prune=true`,
+  where an explicit `main:refs/remotes/origin/main` refspec was measured to delete the ref on its first run
+  ([`fully-clean`](../shared/workflow/fully-clean.md)).
 - **Don't:** chain the fetch and the merge in one command,
   because the merge guard refuses it.
 

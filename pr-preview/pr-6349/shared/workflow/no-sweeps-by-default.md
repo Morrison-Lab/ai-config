@@ -50,6 +50,20 @@ Whoever writes the brief, a coordinator or an agent launching a subagent, is bou
 - **Do:** brief the step the user asked for, and name the wider work in the brief as a follow-up to offer the user.
 - **Don't:** add a sweep, a rollout to every repo, or edits to existing content to a brief because they seem to follow from the ask.
 
+## A review question is not a sweep ask, and a standing rule is not one either
+
+On 2026-12-02 Ezra asked in a review whether `\mid` should be written with `\condE` and `\given` ([pds#555](https://github.com/Morrison-Lab/pds/pull/555)).
+The thread answered with the rule and about 12 sweep PRs across four repos.
+His reply: "did i say to sweep mid", and then "it DOES get a standing rule, just not a sweep".
+The correction has two halves, and the rule half is not optional:
+
+- A "should we X?" comment gets an answer and a fix of that instance.
+- Once he says it is a rule, record it in all three layers (policy, gate, audit, [`layer-every-correction`](layer-every-correction.md)) and still open no sweep.
+  The gate there is diff-scoped (`check-bare-mid`, [gha#2274](https://github.com/Morrison-Lab/gha/pull/2274)), so old lines trip it only when someone edits them.
+
+- **Do:** ship the rule and its diff-scoped check, and close any sweep PRs already open with a comment that the rule stands.
+- **Don't:** read "should we X?" as "make X a rule and apply it everywhere", or read "make it a rule" as "sweep".
+
 ## The mechanisms
 
 - `hooks/no-unrequested-sweep-in-brief.py` denies a brief (a subagent launch, `SendMessage`, a thread start, a thread or coordinator message, remote-control instructions) that says "sweep", pairs "all/every ... repos", "everywhere" or "existing content" with a content-edit verb, or names three or more notes repos beside an edit verb, unless the user's own words since their latest message ask for that breadth.

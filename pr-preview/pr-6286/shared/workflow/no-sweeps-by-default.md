@@ -31,6 +31,15 @@ A new check reads changed lines, so existing violations do not trip it, and a re
 - **Don't:** clear a new check's existing violations because you expect it to flag them.
 - **Don't:** read a coordinator's note, or your own reading of the ask, as the user saying "sweep".
 
+## A new merge gate grandfathers the PRs already open
+
+A gate on something every PR carries, such as its description, has no changed lines to scope to, so it trips every PR already waiting to merge.
+Rewriting those PRs to satisfy it is a sweep of other threads' work, and auto mode refused it as a bulk edit ([ai-config#6296](https://github.com/Morrison-Lab/ai-config/pull/6296), 2026-12-02: a gate on preview section links would have blocked about 30 open notes PRs).
+Scope the gate in its own code instead: compare the PR's `created_at` with a start time the gate records, and report rather than block a PR opened before it.
+
+- **Do:** give a new PR-level gate a start time, and test both sides of it.
+- **Don't:** edit open PRs you do not own so that a gate you just wrote passes on them.
+
 ## A brief does not widen the ask
 
 On 2026-11-20 Ezra said "do that" to moving the ids equation-label check into gha.

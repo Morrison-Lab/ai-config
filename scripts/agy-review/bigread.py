@@ -39,7 +39,9 @@ TAIL = (
     " Do not write a plan, do not create artifacts, do not ask questions or request approval:"
     " answer in one pass with the review itself. List every finding, wording and style nits"
     " included, each in at most 3 lines with the quoted passage. Keep the answer under 3000"
-    " characters. The last line must be exactly VERDICT: FINDINGS if you list any finding at"
+    " characters. Write in the active voice and name who acts. If an earlier review round left"
+    " findings, mark each one fixed, rebutted, or still open against this head; never report"
+    " a question as unsettled. The last line must be exactly VERDICT: FINDINGS if you list any finding at"
     " all, or exactly VERDICT: CLEAN if there is none (then say only that nothing was found)."
 )
 

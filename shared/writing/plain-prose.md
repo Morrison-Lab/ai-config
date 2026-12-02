@@ -36,6 +36,22 @@ When PSW and this guidance disagree, PSW wins.
   so no check can tell it from a plain word, and that case rests on this rule alone.
 - **Prefer simple declarative sentences and active voice.** Subject, verb,
   point. Name the actor, then the action.
+- **Make the actor the subject, never a clause, and settle each question you raise**
+  (Ezra, 2026-12-02, on a review comment on Morrison-Lab/lds#3507).
+  This holds for every text an agent posts, reviews and review comments included.
+  A sentence whose subject is a clause such as "whether the findings are open"
+  drops the actor and reports a question instead of answering it.
+  Check the answer and state it.
+  When you cannot, say what you did not check, why, and who will.
+  A review that follows an earlier one marks each earlier finding fixed, rebutted, or still open.
+  PSW's rules are
+  [Make the actor the subject, not a clause](https://morrison-lab.github.io/psw/chapters/conciseness.html#make-the-actor-the-subject-not-a-clause)
+  and
+  [Settle each question you raise](https://morrison-lab.github.io/psw/chapters/software-text.html#settle-each-question-you-raise).
+  [`hooks/no-unsettled-question-prose.py`](../../hooks/no-unsettled-question-prose.py) denies the two shapes a tool can see in posted text,
+  and gha's `classify-review-verdict.sh` reads a CLEAN review that leaves earlier findings unsettled as not clean.
+  - **Do:** write "The two earlier findings are fixed: line 12 links its definition, and line 40 names its actor."
+  - **Don't:** write "Whether the earlier findings are still open is not settled by this review."
 - **Make the first reading the right one: no garden-path sentences**
   (Ezra, 2026-11-29, on an mlg exam solution,
   [Morrison-Lab/mlg#462](https://github.com/Morrison-Lab/mlg/pull/462)).

@@ -2133,6 +2133,13 @@
           },
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unsettled-question-prose.py\"",
+            "timeout": 10,
+            "script": "no-unsettled-question-prose.py",
+            "why": "Ezra, 2026-12-02, on the lds#3507 review sentence \"Whether the earlier findings are still open is not settled by this review.\": apply psw's rules to review comments. Blocks (deny) a reply, relay, PR body, review or forge comment holding a sentence that opens with a comma-free Whether clause and calls the question open (is not settled, is unclear, remains open), or a phrase that hands the question to nobody (not settled by this review, remains for the author to settle). Quoted text is skipped. psw: Settle each question you raise; Make the actor the subject, not a clause. See shared/writing/plain-prose.md. Fails open."
+          },
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unfetched-pr-state-claim.py\"",
             "timeout": 10,
             "script": "no-unfetched-pr-state-claim.py",
@@ -2237,6 +2244,13 @@
             "timeout": 10,
             "script": "no-unfixed-preexisting-failure.py",
             "why": "Ezra, 2026-11-24, psw#703: \"why didn't you fix the missing curl package?\" An agent noted a lint failure as pre-existing and stopped while psw#707 had already fixed it on main. Blocks (deny) a reply, relay, PR body or forge comment whose paragraph calls a failure pre-existing, not this PR's, or also failing on main, unless the same paragraph names the fix (a PR or issue reference, or a merge of main). See shared/workflow/persistent-pr-loop.md. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unsettled-question-prose.py\"",
+            "timeout": 10,
+            "script": "no-unsettled-question-prose.py",
+            "why": "Ezra, 2026-12-02, on the lds#3507 review sentence \"Whether the earlier findings are still open is not settled by this review.\": apply psw's rules to review comments. Blocks (deny) a reply, relay, PR body, review or forge comment holding a sentence that opens with a comma-free Whether clause and calls the question open (is not settled, is unclear, remains open), or a phrase that hands the question to nobody (not settled by this review, remains for the author to settle). Quoted text is skipped. psw: Settle each question you raise; Make the actor the subject, not a clause. See shared/writing/plain-prose.md. Fails open."
           }
         ]
       },

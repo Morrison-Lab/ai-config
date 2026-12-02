@@ -10,12 +10,19 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
 # 1. Ensure $HOME/.local/bin is on PATH for non-interactive shells that source
-#    ~/.bashrc via BASH_ENV.
+#    ~/.bashrc via BASH_ENV. The export goes on the FIRST line of ~/.bashrc,
+#    above any interactive-only guard (`case $- in ... esac` returns early in
+#    non-interactive shells), so it runs either way. The user's own lines,
+#    guard included, are left untouched.
 mkdir -p "$HOME/.local/bin"
 touch "$HOME/.bashrc"
-sed -i '/case \$- in/,/esac/d' "$HOME/.bashrc" 2>/dev/null || true
-grep -qxF 'export PATH="$HOME/.local/bin:$PATH"' "$HOME/.bashrc" \
-  || echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
+PATH_LINE='export PATH="$HOME/.local/bin:$PATH"'
+if ! head -1 "$HOME/.bashrc" | grep -qxF "$PATH_LINE"; then
+  BASHRC_TMP="$(mktemp)"
+  { printf '%s\n' "$PATH_LINE"; cat "$HOME/.bashrc"; } > "$BASHRC_TMP"
+  cat "$BASHRC_TMP" > "$HOME/.bashrc"
+  rm -f "$BASHRC_TMP"
+fi
 export PATH="$HOME/.local/bin:$PATH"
 
 # 2. Initialize vendored submodules (shared/sembr-skills).
@@ -33,7 +40,7 @@ PIP_USER_FLAG=()
 if [ -z "${VIRTUAL_ENV:-}" ]; then
   PIP_USER_FLAG=(--user)
 fi
-python3 -m pip install "${PIP_USER_FLAG[@]}" --no-input --quiet --disable-pip-version-check \
+python3 -m pip install ${PIP_USER_FLAG[@]+"${PIP_USER_FLAG[@]}"} --no-input --quiet --disable-pip-version-check \
   "$PYYAML_PIN" "$PYTEST_PIN" "$MARKDOWN_IT_PIN"
 
 # 4. Install markdownlint-cli2 (pinned in .pre-commit-config.yaml) under
@@ -43,10 +50,10 @@ if command -v npm >/dev/null 2>&1; then
   MDLINT_PIN="$(grep -oE 'markdownlint-cli2@[0-9.]+' .pre-commit-config.yaml | head -1 || true)"
   MDLINT_PIN="${MDLINT_PIN:-markdownlint-cli2@0.22.1}"
   MDLINT_VER="${MDLINT_PIN#*@}"
-  npm config set prefix "$HOME/.local"
-  if ! command -v markdownlint-cli2 >/dev/null 2>&1 \
-    || ! markdownlint-cli2 --help 2>/dev/null | head -1 | grep -qF "v${MDLINT_VER}"; then
-    npm install -g --no-audit --no-fund --silent "$MDLINT_PIN"
+  # --prefix per call, not `npm config set prefix`, so the user's ~/.npmrc
+  # and later `npm -g` installs are left alone.
+  if ! npm ls -g --prefix "$HOME/.local" --depth=0 "markdownlint-cli2@${MDLINT_VER}" >/dev/null 2>&1; then
+    npm install -g --prefix "$HOME/.local" --no-audit --no-fund --silent "$MDLINT_PIN"
   fi
 fi
 

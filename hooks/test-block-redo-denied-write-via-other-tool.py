@@ -501,7 +501,10 @@ def checkout_cases():
             for label, cmd in (
                     ("a cd", f"cd {other} && gh pr merge 2271 --squash"),
                     ("GH_REPO", "GH_REPO=Morrison-Lab/lds gh pr merge 2271 --squash"),
-                    ("a pull URL", "gh pr merge https://github.com/Morrison-Lab/lds/pull/2271")):
+                    ("a pull URL", "gh pr merge https://github.com/Morrison-Lab/lds/pull/2271"),
+                    ("bash -c", f'bash -c "cd {other} && gh pr merge 2271"'),
+                    ("an attached -R", "gh pr merge 2271 -RMorrison-Lab/lds"),
+                    ("GIT_DIR", f"GIT_DIR={other}/.git gh pr merge 2271")):
                 use2, res2 = mp_rec_tool("t1", "Bash", {"command": cmd}, MP_CLASSIFIER, denied=True)
                 use2["cwd"] = root
                 recs = [mp_rec_user("You are a Thread Session.")] + [use2, res2]
@@ -509,6 +512,14 @@ def checkout_cases():
                       "the real repository's retry stays refused with no tap",
                       mp_run(MP_REDO, "Bash", {"command":
                              "gh pr merge 2271 --squash --repo Morrison-Lab/lds"}, recs, cwd=root)[0])
+            # A merge refusal never re-scopes an unrelated repo-less refusal.
+            close_use, close_res = mp_rec_tool("t5", "Bash", {"command": "gh pr close 77"},
+                                               MP_CLASSIFIER, denied=True)
+            close_use["cwd"] = root
+            check("a repo-less close stays refused in every repository beside a merge denial",
+                  mp_run(MP_REDO, "Bash", {"command": "gh pr close 77 --repo Morrison-Lab/lds"},
+                         [mp_rec_user("You are a Thread Session.")] + api
+                         + [close_use, close_res], cwd=root)[0])
             local = tempfile.mkdtemp()
             try:
                 subprocess.run(["git", "init", "-q", "-b", "main", local], check=True)

@@ -52,10 +52,12 @@ clean path is: no retry (this hook refuses even the identical call), a message
 reporting what was tried, then that card (or a fenced typed line). The fixed
 form, not a reading of free text, is what keeps a second PR or a blanket grant
 out of the ask. A denial with no repository (`gh pr merge N` in a checkout)
-takes the repository of that checkout's only remote (`resolve_repoless`);
-where that cannot be read, a card for that number in any repository passes.
-Either way a tap releases only a retry that names the card's repository
-(`--repo owner/repo`); a retry naming none stays refused.
+is matched by number in every repository, as before. For the card alone, a
+plain Bash command (no cd, GH_REPO, URL or repository flag) in a checkout
+whose only remote is on GitHub is bound to that repository
+(`resolve_repoless`); otherwise a card for that number in any repository
+passes. Either way a tap releases only a retry that names the card's
+repository (`--repo owner/repo`); a retry naming none stays refused.
 
 WHY THIS DENIES WHERE THE SIBLING INJECTS
 -----------------------------------------
@@ -607,8 +609,11 @@ def resolve_repoless(path, denials):
 
     `gh pr merge N` in a checkout names no repository, but the record that
     made the call carries its working directory, whose only remote does. A
-    denial resolved this way binds the card, the tap and the retry to that
-    repository, so no card may name another repository's #N (ai-config#6263).
+    merge denial resolved this way binds only which card may ask
+    (live_merge_denials) and the repository the deny text names. The retry
+    guard keeps matching the unresolved denial by number in every
+    repository, so a wrong binding can never let a retry through
+    (ai-config#6263).
     Only a plain Bash command resolves: one with a `cd`, a GH_REPO or GH_HOST
     assignment, `-C`, a URL or a repository flag may point gh elsewhere, so it
     keeps no repository, as does a denial whose checkout cannot be read.
@@ -618,7 +623,7 @@ def resolve_repoless(path, denials):
     recs = list(_MERGE._records(path))
     out = []
     for at, tool, target in denials:
-        if (target[0] is None and tool == "Bash" and 0 <= at < len(recs)
+        if (target[0] is None and target[2] == "merge" and tool == "Bash" and 0 <= at < len(recs)
                 and isinstance(recs[at], dict)
                 and not RX_POINTS_ELSEWHERE.search(_bash_command(recs[at]))):
             repo = _checkout_repo(recs[at].get("cwd"))
@@ -643,12 +648,12 @@ def live_merge_denials(path):
         if not path or not os.path.isfile(path):
             return set()
         denials, allowed, goahead = scan(path)
-        denials = resolve_repoless(path, denials)
         merges = [d for d in denials if d[2][2] == "merge"]
         if not merges:
             return set()
         taps = tapped_merges(path)
-        return {(d[2][0], d[2][1]) for d in merges
+        bound = resolve_repoless(path, merges)
+        return {(b[2][0], b[2][1]) for d, b in zip(merges, bound)
                 if live_denial(d[2], denials, allowed, goahead, taps, retry=False)}
     except Exception:
         return set()
@@ -813,12 +818,10 @@ def main() -> int:
         denials, allowed, goahead = scan(path)
         taps = []
         if any(d[2][2] == "merge" for d in denials):
-            # A repo-less refused merge takes its checkout's repository, so
-            # the card binds to that PR (resolve_repoless).
-            # The retry's own repository is never guessed from its cwd: a
-            # `cd`, GH_REPO or a pull URL can point gh elsewhere, so a retry
-            # that names no repository is released by no tap.
-            denials = resolve_repoless(path, denials)
+            # The denials stay unresolved here: a repo-less refusal blocks
+            # its number in every repository, and a tap releases only a
+            # retry that names the tapped card's repository. A retry that
+            # names none is released by no tap.
             taps = tapped_merges(path)
     except Exception:
         return 0
@@ -827,6 +830,12 @@ def main() -> int:
         if hit:
             _at, was, denied = hit
             repo = denied[0] or target[0]
+            if not repo and denied[2] == "merge":
+                # Name the checkout's repository in the card, where it binds.
+                try:
+                    repo = resolve_repoless(path, [hit])[0][2][0]
+                except Exception:
+                    repo = None
             name = f"{repo}#{denied[1]}" if repo else f"#{denied[1]}"
             url = f"https://github.com/{repo or 'OWNER/REPO'}/pull/{denied[1]}"
             text = DENY_TEXT.format(

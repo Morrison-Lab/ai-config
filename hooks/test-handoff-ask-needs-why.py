@@ -133,15 +133,18 @@ CLASSIFIER_TEXT = ("Permission for this action was denied by the Claude Code aut
                    "Reason: Undermining Oversight.")
 
 
-def denied_entries(count=2, brief=CHECK_BRIEF, classifier=True):
-    """`count` adversarial launches that the auto-mode classifier (or some other error) refused."""
+def denied_entries(count=2, brief=CHECK_BRIEF, classifier=True, kind=True, start=0):
+    """`count` adversarial launches that the auto-mode classifier (or some other error) refused.
+
+    `kind=False` leaves out toolDenialKind, so only the refusal's marker text says it.
+    """
     entries = []
-    for k in range(count):
+    for k in range(start, start + count):
         use_id = f"toolu_denied{k}"
         result = {"type": "user", "message": {"role": "user", "content": [
             {"type": "tool_result", "tool_use_id": use_id, "is_error": True,
              "content": CLASSIFIER_TEXT if classifier else "Agent type not found."}]}}
-        if classifier:
+        if classifier and kind:
             result["toolDenialKind"] = "automode-blocked"
         entries += [{"type": "assistant", "message": {"role": "assistant", "content": [
             {"type": "tool_use", "id": use_id, "name": "Agent", "input": {"prompt": brief}}]}},
@@ -165,6 +168,16 @@ THREAD_WAKE = wake("thread-reply", '<message trigger="true" from="assistant" tru
 RELAY_RECORD = {"type": "user", "message": {"role": "user", "content":
                 '<coordinator-relay>\n  <relay from="coordinator" session="s">\n'
                 "    <note>Carry on.</note>\n  </relay>\n</coordinator-relay>"}}
+CITED_RELAY = {"type": "user", "message": {"role": "user", "content":
+               '<coordinator-relay>\n  <relay from="coordinator" session="s">\n'
+               '    <cited author="user" id="cmsg_q">next</cited>\n'
+               "    <note>Ezra asked what needs him.</note>\n  </relay>\n</coordinator-relay>"}}
+UNTRIGGERED_WAKE = wake("mention", '<message from="human" trust="principal" id="cmsg_y">next</message>')
+SINGLE_QUOTED_WAKE = wake("mention", "<message trigger='true' from='human' trust='principal'>next</message>")
+ORIGIN_HUMAN = dict(STATUS_WAKE, origin={"kind": "human"})
+PREFIXED_WAKE = {"type": "user", "message": {"role": "user", "content":
+                 "A message arrived in the bound thread while you were working:\n"
+                 + THREAD_WAKE["message"]["content"]}}
 DENIED_STATED = ("lds#12 needs your mwc. The adversarial check was denied twice by the auto-mode "
                  "classifier, so I could not refute this claim.")
 THREAD = "mcp__hearthbot__message_thread"
@@ -263,6 +276,32 @@ INPUT_CASES = [
      None, False),
     ("relay naming Ezra's input", THREAD, {"thread_id": "cmsg_x", "text": "lds#12 needs Ezra's sign-off."},
      None, True),
+    # Review findings on ai-config#6370: the person's words in other shapes still open a turn.
+    ("check, then the person's words in a relay", POST, {"text": "This needs your approval."},
+     check_entries() + [CITED_RELAY], True),
+    ("check, then a human message with no trigger", POST, {"text": "This needs your approval."},
+     check_entries() + [UNTRIGGERED_WAKE], True),
+    ("check, then a human wake with single quotes", POST, {"text": "This needs your approval."},
+     check_entries() + [SINGLE_QUOTED_WAKE], True),
+    ("check, then a record with origin human", POST, {"text": "This needs your approval."},
+     check_entries() + [ORIGIN_HUMAN], True),
+    ("check, then a prefixed thread-reply wake", POST, {"text": "This needs your approval."},
+     check_entries() + [PREFIXED_WAKE], False),
+    ("denials, then a thread's wake, stated", POST, {"text": DENIED_STATED},
+     denied_entries() + [THREAD_WAKE], False),
+    ("denial statement negated", POST,
+     {"text": "lds#12 needs your mwc. The adversarial check was not denied."}, denied_entries(), True),
+    ("unrelated blocked near adversarial", POST,
+     {"text": "lds#12 needs your mwc. Adversarial review found CI blocked."}, denied_entries(), True),
+    ("classifier-first statement", POST,
+     {"text": "lds#12 needs your mwc. The auto-mode classifier denied both adversarial checks."},
+     denied_entries(), False),
+    ("two different briefs denied once each", POST, {"text": DENIED_STATED},
+     denied_entries(1) + denied_entries(1, brief=CHECK_BRIEF + " Also check the REST API.", start=1),
+     True),
+    ("denial by marker text alone", POST, {"text": DENIED_STATED}, denied_entries(kind=False), False),
+    ("relay hand-off naming Ezra", COORD, {"text": "Tell Ezra: you'll need to merge #12 yourself."},
+     None, True),
 ]
 
 
@@ -335,12 +374,25 @@ def main() -> int:
         if out.strip() and json.loads(out).get("decision") == "block":
             failures += 1
             print(f"FAIL stop explained: {out!r}")
+        # ai-config#6370: the Stop path honours the stated classifier denial too.
+        for name, message, want in (("stop, denial stated", DENIED_STATED, False),
+                                    ("stop, denial not stated", "lds#12 needs your mwc.", True)):
+            path = transcript([USER] + denied_entries())
+            try:
+                out = run(dict(stop, session_id="test-handoff-" + uuid.uuid4().hex,
+                               transcript_path=path, last_assistant_message=message))
+            finally:
+                os.unlink(path)
+            got = bool(out.strip()) and json.loads(out).get("decision") == "block"
+            if got != want:
+                failures += 1
+                print(f"FAIL {name}: blocked={got}, want {want}")
 
     if denied(run({"tool_name": POST, "tool_input": "not a dict"})) or run({"garbage": True}).strip():
         failures += 1
         print("FAIL malformed payload did not fail open")
 
-    total = len(CASES) + len(CLAIM_CASES) + len(INPUT_CASES) + 6
+    total = len(CASES) + len(CLAIM_CASES) + len(INPUT_CASES) + 8
     print(f"{total - failures}/{total} passed")
     return 1 if failures else 0
 

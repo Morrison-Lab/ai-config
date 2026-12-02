@@ -38,7 +38,7 @@ For a function of one or two inputs, the example graphs one specific function, i
 A schematic of the general idea (a tangent line on a generic curve) may stay in a definition, but it is optional and never replaces the example's figure;
 when nothing can be drawn, put `<!-- no-figure: reason -->` in the definition.
 It replaces the 2026-11-10 rule to graph a function of one or two inputs inside its definition.
-In gha, `check-geometric-figures` enforces it with `definitions: all`, and `check-function-graphs` enforces it for function definitions.
+[Morrison-Lab/gha#2257](https://github.com/Morrison-Lab/gha/pull/2257), open as of 2026-12-01, adds the enforcement: a `definitions: all` input for `check-geometric-figures`, and an example-graph requirement in `check-function-graphs` for function definitions.
 
 - **Do:** write the definition in general terms, then an example whose figure shows one instance.
 - **Don't:** put a graph of one particular instance inside the definition, such as plotting $e^x$ in the definition of a Taylor polynomial.

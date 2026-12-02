@@ -109,6 +109,25 @@ check("Fable pick whose Fable field negates the yes denied",
           "Fable: not the best fit because nothing here needs long careful reading",
           "Fable: permission not given yet"), "model": "fable"}), "deny")
 
+check("a two-word Fable field denied",
+      verdict(ST, {"prompt": GOOD_SONNET.replace(
+          "Fable: not the best fit because nothing here needs long careful reading", "Fable: not needed"),
+          "model": "sonnet"}), "deny")
+check("the same reason in Model-fit and Alternative denied",
+      verdict(ST, {"prompt": GOOD_SONNET.replace(
+          "deep reasoning is wasted on a one-word edit", "one-file typo fix in the syllabus page"),
+          "model": "sonnet"}), "deny")
+
+# A corrupt history is set aside visibly, not silently overwritten.
+bad_hist = os.path.join(TMP, "corrupt.json")
+with open(bad_hist, "w", encoding="utf-8") as fh:
+    fh.write("{not json")
+env = dict(os.environ, AI_CONFIG_MODEL_FIT_HISTORY=bad_hist)
+r = subprocess.run([sys.executable, HOOK], input=json.dumps({"tool_name": ST, "tool_input": {
+    "prompt": GOOD_SONNET, "model": "sonnet"}}), capture_output=True, encoding="utf-8", env=env)
+check("a corrupt history is reported on stderr", "was not a JSON object" in r.stderr, True)
+check("and kept beside the new one", os.path.exists(bad_hist + ".corrupt"), True)
+
 # A copied reason is refused on a second, different launch; an identical retry is not.
 shared = os.path.join(TMP, "shared.json")
 check("first launch records its reasons", verdict(ST, {"prompt": GOOD_SONNET, "model": "sonnet"}, history=shared), None)

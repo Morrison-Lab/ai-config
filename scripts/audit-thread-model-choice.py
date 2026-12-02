@@ -54,7 +54,10 @@ def launches(path, hook):
                 rec = json.loads(line)
             except ValueError:
                 continue
-            content = (rec.get("message") or {}).get("content")
+            if not isinstance(rec, dict):
+                continue
+            msg = rec.get("message")
+            content = msg.get("content") if isinstance(msg, dict) else None
             if rec.get("type") != "assistant" or not isinstance(content, list):
                 continue
             for block in content:

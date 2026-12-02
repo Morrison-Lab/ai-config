@@ -54,6 +54,13 @@ code, out = run(transcript("dupe.jsonl", [(ST, {"instructions": "a\n" + GOOD, "m
 check("two launches sharing a reason exit 1", code, 1)
 check("and the shared reason is named", "reason shared with 1 other launch" in out, True)
 
+odd = transcript("odd.jsonl", [(ST, {"instructions": "do x\n" + GOOD, "model": "sonnet"})])
+with open(odd, "a", encoding="utf-8") as fh:
+    fh.write(json.dumps({"type": "assistant", "message": "a bare string"}) + "\n")
+    fh.write(json.dumps([1, 2]) + "\n")
+code, out = run(odd)
+check("malformed records are skipped, not fatal", code, 0)
+
 code, out = run(transcript("none.jsonl", []))
 check("a transcript with no launch exits 2, not 0", code, 2)
 

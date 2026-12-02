@@ -74,8 +74,11 @@ def read_transcript(path):
                     rec = json.loads(line)
                 except ValueError:
                     continue
+                if not isinstance(rec, dict):
+                    continue
                 kind = rec.get("type")
-                msg = rec.get("message") or {}
+                msg = rec.get("message")
+                msg = msg if isinstance(msg, dict) else {}
                 if kind == "assistant":
                     seen_assistant = True
                     if isinstance(msg.get("model"), str) and msg["model"]:

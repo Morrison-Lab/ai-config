@@ -90,6 +90,15 @@ with open(later, "w", encoding="utf-8") as fh:
 ctx, _ = run(later)
 check("only the opening records count as the launch note", ctx, None)
 
+odd = os.path.join(TMP, "odd.jsonl")
+with open(odd, "w", encoding="utf-8") as fh:
+    fh.write(json.dumps({"type": "user", "message": "a bare string"}) + "\n")
+    fh.write(json.dumps(["not", "a", "record"]) + "\n")
+    fh.write(json.dumps({"type": "user", "message": {"content": FULL}}) + "\n")
+    fh.write(json.dumps({"type": "assistant", "message": {"model": "claude-opus-5-5"}}) + "\n")
+ctx, _ = run(odd)
+check("records whose message is not an object are skipped, not fatal", ctx, None)
+
 r = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, encoding="utf-8")
 check("malformed stdin exits 0 quietly", (r.returncode, r.stdout.strip()), (0, ""))
 ctx, _ = run(os.path.join(TMP, "missing.jsonl"))

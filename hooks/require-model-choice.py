@@ -159,11 +159,30 @@ def history_path():
 
 
 def load_history():
+    path = history_path()
     try:
-        data = json.loads(history_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
         return {}
-    return data if isinstance(data, dict) else {}
+    except OSError as exc:
+        print(f"require-model-choice: cannot read {path} ({exc}); copied reasons go unchecked",
+              file=sys.stderr)
+        return {}
+    try:
+        data = json.loads(text) if text.strip() else {}
+    except ValueError:
+        data = None
+    if isinstance(data, dict):
+        return data
+    # Visible, not silent: keep the bad file for inspection and start a new history.
+    aside = path.with_name(path.name + ".corrupt")
+    try:
+        path.replace(aside)
+    except OSError:
+        pass
+    print(f"require-model-choice: {path} was not a JSON object; moved it to {aside.name} and "
+          "started a new history, so reasons used before now go unchecked", file=sys.stderr)
+    return {}
 
 
 def save_history(history, reasons, launch_id):
@@ -221,9 +240,18 @@ def reason_problems(fields, history, launch_id):
     reasons = [fields.get(k, "") for k in ("why", "default-fit")]
     reasons.append(fields.get("alternative", "").partition("--")[2])
     out = []
+    seen = set()
+    fable = fields.get("fable", "").strip()
+    if fable and _words(fable) < MIN_REASON_WORDS:
+        out.append(f"the Fable field `{fable}` is too short to show Fable was weighed "
+                   f"(at least {MIN_REASON_WORDS} words)")
     for r in (r.strip() for r in reasons):
         if not r:
             continue
+        if _norm(r) in seen:
+            out.append(f"the reason `{r}` appears twice in this line; each field needs its own")
+            continue
+        seen.add(_norm(r))
         if _words(r) < MIN_REASON_WORDS:
             out.append(f"the reason `{r}` is too short to say anything about this task "
                        f"(at least {MIN_REASON_WORDS} words)")

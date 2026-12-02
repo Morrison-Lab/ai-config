@@ -66,6 +66,12 @@ WARN = [
     ("Write", {"file_path": "a.qmd", "content": "$X^{\\top}$"}, "\\tp"),
     ("Write", {"file_path": "a.qmd", "content": "$\\mathcal{L}(\\theta)$"}, "concept macro"),
     ("Write", {"file_path": "a.qmd", "content": "$\\mathbb{R}^n$"}, "concept macro"),
+    ("Write", {"file_path": "a.qmd", "content": "$n \\in \\mathbb{N}$"}, "\\nonnegints"),
+    ("Write", {"file_path": "a.qmd", "content": "$n \\in \\Nat_0$"}, "\\posints"),
+    ("Write", {"file_path": "a.qmd", "content": "$n \\in \\bbN$"}, "\\nonnegints"),
+    ("Write", {"file_path": "a.qmd", "content": "$n \\in ℕ$"}, "\\nonnegints"),
+    ("Write", {"file_path": "a.qmd", "content": "$k \\in \\mathbb{Z}^+$"}, "\\posints"),
+    ("Write", {"file_path": "a.qmd", "content": "$k \\in \\bbZ_{+}$"}, "\\posints"),
 ]
 for tool, ti, macro in WARN:
     out = hook(tool, ti)
@@ -85,6 +91,8 @@ QUIET = [
     ("Write", {"file_path": "x.qmd", "content": "$x \\leftarrow y \\rightarrow z$"}, "arrows, not delimiter sizing"),
     ("Write", {"file_path": "x.qmd", "content": "$\\tp{X} \\dprod{a}{b}$"}, "the macros already used"),
     ("Write", {"file_path": "x.qmd", "content": "$\\mathbf{X}$"}, "bold is not flagged"),
+    ("Write", {"file_path": "x.qmd", "content": "$n \\in \\posints$, $k \\in \\nonnegints$, $\\bbZ$"}, "the integer-set macros"),
+    ("Write", {"file_path": "x.qmd", "content": "$\\Nu \\Nabla$"}, "longer names sharing a prefix"),
     ("Bash", {"command": "echo '\\mathbb{E}' > a.qmd"}, "not a file-write tool"),
     ("Write", {"file_path": "x.qmd", "content": "$\\mathbf{E}\\mathbf{x}$"}, "a bold matrix named E"),
     ("Write", {"file_path": "x.tex", "content": "$\\mathbf{P}$ and $\\mathsf{P}$"}, "a bold or sans-serif P"),

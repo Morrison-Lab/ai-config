@@ -1163,6 +1163,8 @@ gha's `check-precedence-parens` enforces it on added lines.
 Write observation i's outcome as `\outvari`, not `\outvar_{(i)}`.
 Write its prediction as `\hat{y}_i`, not `\hat{y}(i)` (Ezra, 2026-11-29);
 gha's `check-index-parens` enforces it on added lines.
+Write `\nonnegints` (ℤ≥0) or `\posints` (ℤ>0), never ℕ in any form or ℤ⁺, since sources disagree about whether those hold 0 (Ezra, 2026-12-01);
+gha's `check-number-sets` enforces it on added lines.
 
 When running `code-review` or the `ard`/`ardi` loop on a diff that touches
 math, apply this in addition to the fact-check above.

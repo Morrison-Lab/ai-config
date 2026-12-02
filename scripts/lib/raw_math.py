@@ -22,7 +22,8 @@ Two sources of rules:
 
 A third, fixed class, SYMBOL_RULES, flags notation that is not a concept:
 a bare letter symbol (`\\ell`), manual delimiter sizing (`\\big(`, `\\left(`), a raw
-transpose (`^\\top`) and a font command used as a symbol (`\\mathbb{R}`,
+transpose (`^\\top`), the natural numbers or an integer set with a `+` script
+(`\\mathbb{N}`, `\\Nat`, `\\mathbb{Z}^+`), and a font command used as a symbol (`\\mathbb{R}`,
 `\\mathcal{L}`), naming the macros that replace each.
 """
 from __future__ import annotations
@@ -63,9 +64,19 @@ SYMBOL_RULES: list[tuple[re.Pattern[str], str]] = [
     # A raw transpose.
     (re.compile(r"\^\s*(?:\{\s*" + _BS + r"top\s*\}|" + _BS + r"top(?![A-Za-z]))"),
      r"\tp{X}, \pt{...}, \dprod{a}{b} (a dot product) or \stprod{X}"),
+    # The natural numbers, or the integers with a "+" script: sources disagree
+    # about whether either holds 0 (Ezra, 2026-12-01). gha's check-number-sets
+    # is the blocking half; shared/writing/math-derivation-steps.md the rule.
+    (re.compile(r"(?:" + _BS + r"(?:mathbb\s*\{\s*N\s*\}|mathbb\s*N(?![A-Za-z])|Nat(?![A-Za-z])"
+                r"|bbN(?![A-Za-z])|N(?![A-Za-z]))|ℕ"
+                r"|(?:" + _BS + r"mathbb\s*\{\s*Z\s*\}|" + _BS + r"bbZ(?![A-Za-z])|ℤ)"
+                r"\s*[_^]\s*(?:\+|\{\s*\+\s*\}))"),
+     r"\nonnegints (prints Z_{>=0}) or \posints (prints Z_{>0}); whether N or Z^+ "
+     r"holds 0 varies by source"),
     # A font command used to spell a symbol.
-    (re.compile(_BS + r"(?:mathbb|mathcal|mathscr|mathfrak)\s*(?:\{[^{}]*\}|[A-Za-z])"),
-     r"a concept macro: \reals, \Nat, \Lik, \Ep, ... (search macros.qmd; add one "
+    (re.compile(_BS + r"(?:mathbb(?!\s*\{\s*N\s*\}|\s*N(?![A-Za-z]))|mathcal|mathscr|mathfrak)"
+                r"\s*(?:\{[^{}]*\}|[A-Za-z])"),
+     r"a concept macro: \reals, \nonnegints, \Lik, \Ep, ... (search macros.qmd; add one "
      r"named for the concept if none exists)"),
 ]
 

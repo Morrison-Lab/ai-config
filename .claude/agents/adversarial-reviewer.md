@@ -475,6 +475,16 @@ Read the plotting code yourself, including limits computed at run time;
 do not report the output of `hooks/no-truncated-bar-axis.py` as your finding.
 See [`visuals-everywhere`](../../shared/writing/visuals-everywhere.md#axis-at-zero-in-every-format).
 
+## Definitions without a figured example
+
+On a diff that adds or edits a `#def-` div in a notes page, check that the first example after it has a figure of that example's specific case.
+Flag a figure of one particular instance placed inside the definition, which narrows a general definition to that case.
+A schematic of the general idea in a definition is allowed but does not stand in for the example's figure.
+A definition carrying `<!-- no-figure: reason -->` (or `<!-- no-graph: reason -->` for a function) has nothing to draw, so do not flag its example's missing figure.
+Read the example the figure belongs to yourself;
+do not report the output of gha's `check-geometric-figures` or `check-function-graphs` as your finding.
+See [`visuals-everywhere`](../../shared/writing/visuals-everywhere.md) (Ezra, 2026-12-01).
+
 ## Typed lines without a copy button
 
 On a transcript, skill, brief or reply that asks the user to type a line verbatim (a merge word with its repository, PR and SHA, an `approve push of ...` or `approve editing ...` line, a `retry` line, or any other exact text), check that the line itself is given alone in a fenced code block, not only in inline code, quotes or a sentence.

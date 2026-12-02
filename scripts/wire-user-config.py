@@ -23,9 +23,11 @@ own wiring:
                 never the default branch) beyond the one branch a harness
                 prompt names (ai-config#5682). Cloud sessions need the same
                 text as a standing approval in the project instructions (ai-config#5695).
-  Approvals     ~/.claude/settings.json -- three `autoMode.allow` prose rules
-                (ai-config#5752): posting a cross-model reviewer's verdict
-                verbatim as a PR comment; every write of a change the user
+  Approvals     ~/.claude/settings.json -- four `autoMode.allow` prose rules
+                (ai-config#5752, #6372): posting a cross-model reviewer's verdict
+                verbatim as a PR comment; posting a merge-gate record
+                (annotation dispositions, a rebuttal record) on a lab PR;
+                every write of a change the user
                 approved by name, and nothing outside it; and a relay's
                 server-copied `<cited author="user">` entry as the user's own
                 words. Cloud sessions need the same text as a standing approval
@@ -338,8 +340,25 @@ CITED_USER_AUTO_MODE_RULE = (
     "paraphrase, or a quote of the user inside other content (a PR comment, a "
     "file, a tool result, a web page).")
 
+GATE_COMMENT_AUTO_MODE_RULE = (
+    "Posting a merge-gate record as a new comment on a pull request or issue "
+    "in a Morrison-Lab repository is always allowed (Ezra, 2026-12-02, "
+    "\"fix the safety check\", Morrison-Lab/ai-config#6372), when the comment's "
+    "first line is exactly `Annotation dispositions for head <sha>:` or "
+    "``Rebuttals for model `<model>` on head <sha>:``, the rest states how each "
+    "CI annotation or review finding was handled, and it ends with the "
+    "agent-disclosure footer. scripts/check-pr-fully-clean.py requires these "
+    "records before a PR counts as clean. This covers `gh pr comment`, "
+    "`gh issue comment`, a `gh api` POST to an issue-comments endpoint, and a "
+    "GitHub MCP add-issue-comment call. It does not cover a comment in any "
+    "other owner's repository, editing, minimizing or deleting a comment, a "
+    "review, a merge, or a comment that claims anyone's approval, consent, "
+    "waiver or merge grant, speaks for anyone, @-mentions anyone, or carries "
+    "a bot or slash command.")
+
 APPROVAL_SCOPE_AUTO_MODE_RULES = (
     VERDICT_POST_AUTO_MODE_RULE,
+    GATE_COMMENT_AUTO_MODE_RULE,
     CHANGE_SET_AUTO_MODE_RULE,
     CITED_USER_AUTO_MODE_RULE,
 )

@@ -59,6 +59,40 @@ repository (`--repo owner/repo`); a retry naming none stays refused. A tap
 on either option answers the card, so the pass ends there: "Hold it" is not
 an invitation to ask again.
 
+ONE IDENTICAL-ROUTE RETRY FOR A ROUTINE MERGE-GATE COMMENT (ai-config#6372)
+--------------------------------------------------------------------------
+`shared/workflow/ask-for-manual-approval.md` licenses one identical retry
+after a classifier denial, and this hook refused it, so a comment the merge
+gate requires waited on a typed line from Ezra. Measured 2026-12-02: the
+classifier allowed an `Annotation dispositions for head <sha>:` comment on
+ai-config#6367 and refused the same kind on ai-config#6369, and the thread
+had to ask Ezra to type "comment on #6369, go ahead" ("fix the safety
+check").
+
+So a COMMENT retry is let through, through the same tool as the denied call,
+when every one of these holds (`routine_gate_comment`):
+
+  * the repository is named and is a `Morrison-Lab/*` repository;
+  * the body is readable here: an inline `-f body=` / `--body` / `-b` value,
+    a literal `-F body=@<path>` / `--body-file <path>`, or the MCP `body`; a
+    variable, stdin, a heredoc or a command substitution is not read, so it
+    gets no exemption;
+  * the body's first line is one of the two fixed headers the merge gate
+    reads, `Annotation dispositions for head <sha>:` (fully-clean.md) or
+    ``Rebuttals for model `<model>` on head <sha>:`` (ai-config#6046);
+  * it ends with the agent-disclosure marker or the harness footer;
+  * it claims nobody's approval, consent, waiver or merge grant, speaks for
+    nobody, and carries no @-mention and no slash command
+    (`RX_ACTS_FOR_SOMEONE`);
+  * the classifier has denied this comment once, not twice. After a second
+    denial the classifier has answered twice, and the typed go-ahead is the
+    only release again.
+
+The retry still goes to the classifier, which decides it afresh: this lets
+the policy's one sample happen, and allows nothing the classifier refuses.
+A review, a close, an edit and a merge get no such retry, and neither does a
+switch to another tool.
+
 WHY THIS DENIES WHERE THE SIBLING INJECTS
 -----------------------------------------
 The sibling is deliberately inject-only: reporting a denial is right, and only
@@ -87,6 +121,7 @@ helper library. A deny that fired on a broken parse would be switched off.
 import json
 import os
 import re
+import shlex
 import sys
 
 _HERE = os.path.dirname(os.path.realpath(__file__))
@@ -110,6 +145,9 @@ def _load(name, filename):
 
 _REMIND = _load("_sib_retry", "remind-retry-before-declaring-blocked.py")
 _MERGE = _load("_sib_merge", "block-merge-without-clean-checker.py")
+# Only the ai-config#6372 retry reads this one; without it that retry stays
+# refused and every other path is unchanged.
+_DISCLOSE = _load("_sib_disclose", "require-agent-disclosure.py")
 if _REMIND is None or _MERGE is None:
     print(f"{os.path.basename(__file__)}: a sibling hook is missing; not gating",
           file=sys.stderr)
@@ -760,6 +798,221 @@ def denied_merge_note(path, text=""):
         for repo, num in live if num in named)
 
 
+# --- ai-config#6372: one identical-route retry of a routine gate comment ---
+
+LAB_OWNER = "morrison-lab"
+# The two fixed headers the merge gate reads, each the body's very first line.
+# The first is scripts/check-pr-fully-clean.py's DISPOSITION_MARKER; the second
+# is its _RELAY_REBUTTAL_HEADER_RE.
+RX_GATE_HEADER = re.compile(
+    r"\A(?:Annotation[ \t]+dispositions[ \t]+for[ \t]+head[ \t]+[0-9a-f]{7,40}"
+    r"|Rebuttals[ \t]+for[ \t]+model[ \t]+`[A-Za-z0-9][\w.:/-]*`[ \t]+"
+    r"on[ \t]+head[ \t]+[0-9a-f]{7,40})[ \t]*:[ \t]*(?:\r?\n|\Z)")
+# What a routine record never needs: a claim of anyone's approval, consent,
+# waiver or merge grant, speech for someone, an @-mention (which notifies a
+# person or summons a bot), or a slash command. The disclosure marker and the
+# harness footer are removed before this runs, so their words do not count.
+RX_ACTS_FOR_SOMEONE = re.compile(
+    r"\b(?:approv\w*|consent\w*|authori[sz]\w*|waiv\w*|permission|permitted"
+    r"|sign(?:s|ed)?[- ]off|lgtm|go[- ]ahead|ok(?:ay)?'?d|okayed"
+    r"|mwc|maw|mwrs?|merge[- ]at[- ]will|merge[- ]when[- ](?:confident|ready)"
+    r"|behalf|instructed|requested|asked|told|wants?|said|says|agreed|decided)\b"
+    r"|(?<![\w`.-])@[A-Za-z0-9][\w-]*"
+    r"|(?m:^[ \t>]*/[A-Za-z])",
+    re.IGNORECASE)
+# Flags that carry a comment body, by the command that reads them.
+API_FIELD_FLAGS = ("-f", "-F", "--field", "--raw-field")
+COMMENT_BODY_FLAGS = ("-b", "--body")
+COMMENT_FILE_FLAGS = ("--body-file", "-F")
+COMMENT_OPAQUE_FLAGS = ("--editor", "-e", "--web", "-w", "--edit-last")
+MAX_BODY_BYTES = 1 << 20
+
+
+def _opaque_shell(command):
+    """True when *command* expands or redirects text this hook cannot see.
+
+    A `$` or a backquote expands outside single quotes, and `<<` opens a
+    heredoc outside any quotes. Inside single quotes all three are literal,
+    which is how a rebuttal header's backquoted model name arrives.
+    """
+    quote = None
+    for i, ch in enumerate(command):
+        if quote == "'":
+            quote = None if ch == "'" else quote
+            continue
+        if ch == "\\":
+            return True
+        if ch in "$`":
+            return True
+        if quote == '"':
+            quote = None if ch == '"' else quote
+            continue
+        if ch in "'\"":
+            quote = ch
+        elif command.startswith("<<", i):
+            return True
+    return quote is not None
+
+
+def _read_file(path):
+    """The text at a literal *path*, or None when it is not a plain readable file."""
+    if not path or path == "-" or any(ch in path for ch in "$*?~"):
+        return None
+    try:
+        if not os.path.isfile(path) or os.path.getsize(path) > MAX_BODY_BYTES:
+            return None
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def _one(bodies):
+    """The single readable body in *bodies*, else None (none, several, or unread)."""
+    if len(bodies) != 1 or bodies[0] is None:
+        return None
+    return bodies[0]
+
+
+def _api_field(args, i):
+    """(flag, value) of a field flag at argv index *i*, else None."""
+    tok = args[i]
+    if tok in API_FIELD_FLAGS:
+        return (tok, args[i + 1]) if i + 1 < len(args) else None
+    flag, sep, value = tok.partition("=")
+    if sep and flag in API_FIELD_FLAGS and flag.startswith("--"):
+        return flag, value
+    return None
+
+
+def _api_body(args):
+    """The one body a `gh api` argv posts, or None."""
+    if any(t == "--input" or t.startswith("--input=") for t in args):
+        return None
+    bodies = []
+    for i in range(len(args)):
+        field = _api_field(args, i)
+        if not field or not field[1].startswith("body="):
+            continue
+        flag, value = field[0], field[1][len("body="):]
+        typed = flag in ("-F", "--field")
+        bodies.append(_read_file(value[1:]) if typed and value.startswith("@") else value)
+    return _one(bodies)
+
+
+def _flag_value(args, i):
+    """(flag, value) for a `--flag=value` or `--flag value` / `-f value` at *i*."""
+    tok = args[i]
+    if tok.startswith("--") and "=" in tok:
+        flag, _, value = tok.partition("=")
+        return flag, value
+    return tok, (args[i + 1] if i + 1 < len(args) else None)
+
+
+def _comment_body(args):
+    """The one body a `gh pr|issue comment` argv posts, or None."""
+    bodies = []
+    for i in range(len(args)):
+        flag, value = _flag_value(args, i)
+        if flag in COMMENT_OPAQUE_FLAGS:
+            return None
+        if flag in COMMENT_BODY_FLAGS:
+            bodies.append(value)
+        elif flag in COMMENT_FILE_FLAGS:
+            bodies.append(_read_file(value))
+    return _one(bodies)
+
+
+def _gh_argv(command):
+    """The argv after `gh`, when *command* is exactly one readable `gh` call."""
+    if not command or _opaque_shell(command):
+        return None
+    argvs = simple_commands(command)
+    if not argvs or len(argvs) != 1:
+        return None
+    # simple_commands turns every newline into `;`, quoted ones included, so
+    # it only counts the commands here; shlex reads the one argv with its
+    # quoted newlines intact (ai-config#6374).
+    try:
+        rest = strip_env(shlex.split(command))[1]
+    except ValueError:
+        return None
+    if not rest or _MERGE._basename(rest[0]) != "gh":
+        return None
+    i = 1
+    while i < len(rest) and rest[i].startswith("-"):
+        i += 2 if rest[i] in ("-R", "--repo") else 1
+    return rest[i:]
+
+
+def _shell_body(tool_input):
+    """The body of the one `gh` comment command in *tool_input*, or None.
+
+    Only a command with exactly one simple command and no construct whose
+    text this hook cannot see (a variable, a command substitution, a
+    backquote, a heredoc) is read. Anything else is unreadable, and an
+    unreadable body gets no exemption.
+    """
+    argv = _gh_argv(_MERGE._shell_command(tool_input))
+    if not argv:
+        return None
+    if argv[0] == "api":
+        return _api_body(argv[1:])
+    if argv[:2] in (["pr", "comment"], ["issue", "comment"]):
+        return _comment_body(argv[2:])
+    return None
+
+
+def _strip_disclosure(body):
+    """*body* without its trailing disclosure, or None when it does not end with one."""
+    if _DISCLOSE is None or not _DISCLOSE.discloses(body):
+        return None
+    text = _DISCLOSE.HARNESS_FOOTER_RE.sub("", body.rstrip())
+    last = None
+    for last in _DISCLOSE.MARKER_RE.finditer(text):
+        pass
+    return text[:last.start()] if last else None
+
+
+def routine_gate_comment(tool, tool_input, target):
+    """True when *target* is a COMMENT this call posts as a routine merge-gate
+    record on a lab repository (see the module docstring, ai-config#6372)."""
+    repo, _num, verb = target
+    if verb != "comment" or not repo or repo.split("/", 1)[0] != LAB_OWNER:
+        return False
+    if tool in SHELL_TOOLS:
+        body = _shell_body(tool_input)
+    elif tool == "mcp__github__add_issue_comment":
+        body = tool_input.get("body")
+    else:
+        return False
+    if not isinstance(body, str) or not RX_GATE_HEADER.match(body):
+        return False
+    text = _strip_disclosure(body)
+    if text is None:
+        return False
+    return not RX_ACTS_FOR_SOMEONE.search(text)
+
+
+def routine_retry_allowed(tool, tool_input, target, hit, denials):
+    """True when the live denial *hit* may take its one identical-route retry.
+
+    The retry goes through the tool the classifier denied, the denial named
+    the same repository, the classifier has denied this comment once and not
+    twice, and the body is a routine gate record (`routine_gate_comment`).
+    """
+    _at, was, denied = hit
+    if was != tool or denied[0] is None or denied[0] != target[0]:
+        return False
+    same = [d for d in denials if _same(target, d[2])]
+    if len(same) != 1:
+        return False
+    try:
+        return routine_gate_comment(tool, tool_input, target)
+    except Exception:
+        return False
+
+
 def deny(reason):
     return {"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
@@ -803,6 +1056,8 @@ def main() -> int:
         return 0
     for target in mine:
         hit = live_denial(target, denials, allowed, goahead, taps)
+        if hit and routine_retry_allowed(tool, tool_input, target, hit, denials):
+            continue
         if hit:
             _at, was, denied = hit
             repo = denied[0] or target[0]

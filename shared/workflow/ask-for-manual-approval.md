@@ -155,6 +155,22 @@ The mwc and fully-clean gates still decide whether the merge may run.
   Only the fixed card gets the pass;
   any other ask is judged as it would be with no refusal.
 
+## Merge-gate comments
+
+The fully-clean gate needs two kinds of comment from the PR's own thread: an `Annotation dispositions for head <sha>:` record ([`fully-clean`](fully-clean.md)) and, for a relayed reviewer's findings, a ``Rebuttals for model `<model>` on head <sha>:`` record.
+These are routine, and Ezra is not asked to release one (Ezra, 2026-12-02, "fix the safety check", [ai-config#6372](https://github.com/Morrison-Lab/ai-config/issues/6372)).
+On 2026-12-02 the classifier let such a comment through on [ai-config#6367](https://github.com/Morrison-Lab/ai-config/pull/6367) and refused one on [ai-config#6369](https://github.com/Morrison-Lab/ai-config/pull/6369), and the redo hook then refused even the identical retry, so the thread had to ask him to type a line.
+
+Two layers now carry it:
+
+- `scripts/wire-user-config.py` writes an `autoMode.allow` rule for these comments (`GATE_COMMENT_AUTO_MODE_RULE`), so the classifier reads it on Ezra's machines.
+  A cloud session reads no user settings, so the same text goes in the project instructions there (ai-config#5695).
+- `hooks/block-redo-denied-write-via-other-tool.py` lets the one identical retry of a refused gate comment through, through the same tool, when it is on a named `Morrison-Lab` repository, its body is readable, its first line is one of the two headers, it ends with the disclosure marker or footer, and it claims nobody's approval, waiver or merge grant, speaks for nobody, @-mentions nobody and carries no bot or slash command.
+  A second refusal of the same comment is final until the user types a go-ahead.
+
+- **Do:** after a refused gate comment, retry the identical command once, then ask only if the classifier refuses it again.
+- **Don't:** ask Ezra to type a line for a gate comment the classifier refused once, or retry it through another tool, or put a claim of his approval or a mention in it.
+
 ## Say when it is over
 
 Once the actions that needed approval are done, end the manual-mode stretch explicitly.

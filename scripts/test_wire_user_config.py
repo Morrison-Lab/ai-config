@@ -244,6 +244,18 @@ class WireUserConfig(unittest.TestCase):
         for word in ("editing", "deleting", "approving", "merging"):
             self.assertIn(word, excluded)
 
+    def test_gate_comment_rule_names_the_headers_and_its_exclusions(self):
+        rule = wire.GATE_COMMENT_AUTO_MODE_RULE
+        self.assertIn("Morrison-Lab repository", rule)
+        self.assertIn("`Annotation dispositions for head <sha>:`", rule)
+        self.assertIn("Rebuttals for model `<model>` on head <sha>:", rule)
+        self.assertIn("agent-disclosure footer", rule)
+        excluded = rule.split("does not cover", 1)[1]
+        for phrase in ("other owner's repository", "editing", "deleting",
+                       "a review", "a merge", "approval", "consent", "waiver",
+                       "speaks for anyone", "@-mentions", "slash command"):
+            self.assertIn(phrase, excluded)
+
     def test_change_set_rule_is_bounded_by_the_users_words(self):
         rule = wire.CHANGE_SET_AUTO_MODE_RULE
         self.assertIn("in their own words", rule)

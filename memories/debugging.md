@@ -666,6 +666,21 @@ classifier anyway.
 (UCD-SERG/serocalculator#618, 2026-07-27: fired on every turn for the rest of
 the session once the PR merged.)
 
+## stop-hook-git-check's "no remote branch" can mean no remote-tracking ref
+A third false positive from the same hook.
+It reads `origin/<branch>` with `git rev-parse`, and when that ref is missing
+it reports "Branch '<branch>' has N unpushed commit(s) and no remote branch".
+A cloud session that fetches a branch by name (`git fetch origin <branch>`)
+gets only `FETCH_HEAD`, so the local `origin/<branch>` ref can be absent even
+though the push succeeded.
+
+- **Do:** check the remote itself with `git ls-remote origin <branch>`, and
+  treat the warning as a false positive when the SHA it prints is `HEAD`'s.
+- **Don't:** push again, amend, or force-push because of this warning alone.
+
+(ai-config#6346, 2026-12-02: the warning repeated on each turn while
+`git ls-remote` showed the branch at the pushed head.)
+
 ## Reproduce heavy-tool project bugs minimally
 The Quarto
 `safeMoveSync`/`renderProject` `rename '<stem>.html' -> No such file` collision

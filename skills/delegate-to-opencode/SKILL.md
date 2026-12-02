@@ -227,6 +227,8 @@ Do not use the pay-as-you-go path `/zen/v1`, which has no funds and returns 402 
 
   - **Do:** ask a free reviewer for a reason per changed line, so a verdict comes with the lines it checked.
   - **Do:** keep the brief's context to what the PR does and how the repo resolves links and includes.
+  - **Do:** when a free reviewer flags something defined outside the diff (an import, a macro, an included page, a package's behaviour), check it in the repo, rebut it on the PR, and name the checked fact in the next brief.
+    On 2026-12-02 four findings were of this kind: a `SimpleNamespace` import above the hunk ([#6326](https://github.com/Morrison-Lab/ai-config/pull/6326)), a subfile id that renders on its parent page ([psw#737](https://github.com/Morrison-Lab/psw/pull/737)), the `\truemean` macro, and ggplot2 4.x taking axis titles from variable labels ([lds#3535](https://github.com/Morrison-Lab/lds/pull/3535)).
   - **Don't:** state an invariant in the brief that you have not checked against the code.
     A free reviewer checks the diff against it and reports a false finding.
     On [lds#3536](https://github.com/Morrison-Lab/lds/pull/3536#issuecomment-7338623327) (2026-12-02) a brief claimed each redirect map lists only ids its old page held.
@@ -451,6 +453,13 @@ _Posted by <Agent Name> (AI agent) --- not written by a human._
 
 This ensures `check-pr-fully-clean.py` admits the review by construction and allows a clean verdict to supersede any earlier standing not-clean comments (#4425).
 The "by construction" claim holds only for a review with no findings section of its own ([ai-config#5802](https://github.com/Morrison-Lab/ai-config/issues/5802)).
+The envelope applies in a cloud thread too, since its comments also post under the user's login.
+
+- **Do:** post every OpenCode read in this envelope, with the head in its heading and a `Reviewed-Commit:` line.
+- **Don't:** invent a title such as "### Free-model read (OpenCode `<model>`), head `<sha>`" over the standard agent footer.
+  On [ai-config#6355](https://github.com/Morrison-Lab/ai-config/pull/6355) (2026-12-02), that form was dropped as an agent reply, so the model's earlier NOT CLEAN stood.
+  [ai-config#6367](https://github.com/Morrison-Lab/ai-config/pull/6367) taught the checker to read that title, but the envelope is the form that `check-pr-fully-clean.py` is built to read.
+
 Post the full envelope from the first relay, and see the Do/Don't pair in [`adversarial-self-review`](../../shared/workflow/adversarial-self-review.md) for the re-review a findings section requires.
 Never use Codex for this routing.
 

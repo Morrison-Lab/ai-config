@@ -20,6 +20,18 @@ UMS already owes that fix without being asked, so give the recommendation and st
 A question mark on a request that is plainly an order ("can you push that?") is still an instruction.
 When one message holds both, the instruction starts now and the question waits.
 
+## "Can we ...?" means "can and should we ...?"
+
+Read "can we do X?" and "could we do X?" as "can and should we do X?".
+The answer has two parts: whether X is feasible, checked rather than assumed, and an honest recommendation on whether we should do it, with the reason.
+Feasibility alone answers half the question, and "yes, we can" with no view on whether to is the miss
+(Ezra, 2026-12-02: "when i ask 'can we do x', always interpret it as 'can and should we do x'").
+The start-or-file ask still follows, so a "can we" gets the same stop before implementing as a "should we".
+
+- **Do:** answer "can we render the decks in CI?" with what makes it possible or impossible, then "I recommend we do/don't, because ...", then start-or-file.
+- **Don't:** answer "can we ...?" with "yes" or "no" and stop, or with a feasibility survey that never says whether to.
+- **Don't:** apply this to "can you ...?", which is a request to act on a thing you can do ("can you push that?" is an instruction).
+
 ## What may run before the answer
 
 Research that forms the recommendation runs at once:

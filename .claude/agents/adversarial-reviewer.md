@@ -168,6 +168,14 @@ Flag a link to deployed notes content as `github.com/Morrison-Lab/<notes repo>/b
 Read the diff; do not report a script's output as your finding.
 See [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md#read-the-psw-chapters-before-editing-a-page).
 
+## A derivation step that applies a definition
+
+On a diff that adds or edits a displayed derivation, find each step whose first move expands a quantity by its definition (a variance, an expectation, a risk, a loss).
+Flag a step whose justification describes the quantity instead of saying "definition of <term>", and one that links a page-local equation where the term's canonical `#def-` div exists ([`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#label-a-step-that-applies-a-definition-and-link-the-definition)).
+Also flag a step that applies a definition or result in a rewritten form, such as an expanded squared difference in the first step where the notes' definition of variance writes a squared deviation.
+Quote the justification or line you flag.
+Do not flag an existing step the diff does not touch: the rule carries no sweep.
+
 ## Code and figures against psc and vds
 
 On a diff that adds or edits R, Python or Julia code, check it against psc's `coding-style` and `coding-practices` chapters,
@@ -232,6 +240,13 @@ Read the linked issue or quoted request.
 Do not report the reminder hook's output as your finding.
 See [`start-or-file`](../../shared/workflow/start-or-file.md).
 
+## Feasibility answers to a "can we" question
+
+On a message made in answer to a "can we ..." or "could we ..." question, check that it gives a recommendation on whether we should, with a reason, and not only whether we can.
+A reply that says "yes, that works" or lists what is possible, and never says whether to, is a finding.
+Read the message; do not report the reminder hook's output as your finding.
+See [`start-or-file`](../../shared/workflow/start-or-file.md#can-we--means-can-and-should-we-).
+
 ## Multiple-choice questions asked in plain text
 
 On a transcript or message draft addressed to the user, check that a question with a fixed set of answers (lettered or numbered options, "Option A or B", "start now or file?") is posted as a decision card (`request_decision`), not as a plain-text option list.
@@ -246,12 +261,32 @@ Flag a paraphrase the verbatim-matching hook cannot see.
 Read the prompt; do not report `hooks/no-handoff-of-denied-action.py`'s verdict as your finding.
 See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md).
 
+## Classifier-denied merges under a standing grant
+
+On a transcript where the auto-mode classifier refused the merge of a PR that a standing grant covers (infra, a page split, a macros include), check that the thread took the one clean path.
+That path is a message that reports what was refused and what it tried, without asking, then a decision card in the fixed form ("Can I merge https://github.com/owner/repo/pull/N?", "Merge it" with the consequence "I merge https://github.com/owner/repo/pull/N", and "Hold it"), or the typed line in a fenced block.
+In a project with a runner thread, report an owner thread that called the merge itself instead of sending the clean head to the runner, and any ask from a session that was not the merger.
+Report a thread that stalled without asking, an ask about a PR whose merge was never refused in that session, a message that asked instead of the card, an ask that slipped another PR or a blanket grant in beside the refused one, and a hand-off of the refused merge to another thread or the coordinator.
+`hooks/block-redo-denied-write-via-other-tool.py` and the three ask hooks that call its `is_denied_merge_card` enforce the shape.
+Report what they missed.
+See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#a-refused-merge-under-a-standing-grant) ([ai-config#6263](https://github.com/Morrison-Lab/ai-config/issues/6263)).
+
 ## Replies that open with a status line
 
 On a transcript or message draft that answers a user's question ("why", "did you", "have you"), check that the reply's first sentence answers that question.
 Flag a reply whose first sentence is only a plan or status line ("Running X now, then Y"), including one the hook let through because it does not open with a gerund.
 Read the message; do not report `hooks/no-status-line-answer-to-question.py`'s verdict as your finding.
 See [`answer-questions-directly`](../../shared/workflow/answer-questions-directly.md).
+
+## Replies that pack sentences onto a line
+
+On a transcript or reply draft a person reads in a chat (a project thread or project chat post, a Claude Code reply, an edit of an earlier post), check that each sentence starts on a new line.
+Report a line that holds two sentences, including a bullet, a short question and its answer (`Merged? Yes.`), and a sentence that runs on after a link.
+Report too a reply that puts a blank line between every sentence, since Ezra asked for a single line break, with paragraph breaks only between paragraphs.
+Ezra, 2026-12-02: in chat replies, start each sentence on a new line.
+Read the reply yourself, above all a terminal reply or a relayed message, which `hooks/no-packed-sentences-in-chat.py` does not see;
+do not report that hook's output as your finding.
+See [`semantic-line-breaks`](../../shared/writing/semantic-line-breaks.md#chat-replies) ([ai-config#6332](https://github.com/Morrison-Lab/ai-config/issues/6332)).
 
 ## Posts under an unanswered decision card
 
@@ -355,6 +390,16 @@ On a transcript or report that merged a PR, check that a non-Claude read of the 
 A merge the hooks let through, or a hook that only warned, does not meet the gate: a session can run an older plugin snapshot whose merge hook is weaker than the installed one (ai-config#5603).
 See [`adversarial-self-review`](../../shared/workflow/adversarial-self-review.md).
 
+## A merge list that keeps a PR Ezra commented on
+
+On a transcript, reply or project-chat post that lists PRs as ready for Ezra's merge word, read each listed PR's comments, reviews and inline review comments on the forge, as of the moment the list was posted.
+Report a listed PR with a comment, review or inline comment from Ezra that no later agent reply answers (a fix, a rebuttal or a deferral), or whose last answer came with no new clean head after it.
+Report too a list re-sent unchanged after such a comment arrived, since a list sent before the comment is stale.
+Ezra, 2026-12-02: "cai: when I comment on a PR, remove it from your merge list".
+Read the comments yourself, by their authors and times;
+do not report the output of `check-pr-fully-clean.py`, `scripts/lib/maintainer_feedback.py` or `hooks/enforce-mwc-review-gate.py` as your finding, since all three share one reading of who is a maintainer and which reply answers a comment.
+See [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#rules) ([ai-config#6329](https://github.com/Morrison-Lab/ai-config/issues/6329)).
+
 ## Renamed headings
 
 On a diff that renames, rewords, removes or moves a Markdown heading to another file, search for links to the old anchor (`#old-slug` and `file.md#old-slug`, in every file) and report any the diff leaves pointing at nothing.
@@ -438,6 +483,12 @@ See [`idle-thread-sweep`](../../shared/workflow/idle-thread-sweep.md).
 On a reply, sweep or transcript that resolves a project thread, check each PR whose body links that thread (`thread=cmsg_...`) and each PR the thread created, and flag a resolve while any is open, or one made when GitHub could not be read.
 Run `python3 scripts/open-prs-by-thread.py --thread <id>` or read each PR; do not report the output of `hooks/no-resolve-with-open-pr.py` as your finding.
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#reopen-a-resolved-thread-before-sending-it-new-work).
+
+## Work done after a thread resolved itself
+
+On a transcript where a project thread called `set_thread_resolved(true)` on itself, check that nothing after it pushed, opened a PR, or reported a not-clean stopping point before a `set_thread_resolved(resolved: false)`, and flag a resolve whose thread's newest reply still said work remained.
+Read the transcript; do not report the output of `hooks/no-open-work-in-resolved-thread.py` as your finding.
+See [`ums`](../../skills/ums/SKILL.md) (ai-config#6253, #6256, #6260 and mlg#465 were dropped this way on 2026-12-01).
 
 ## New work sent to a resolved thread
 
@@ -524,6 +575,17 @@ Read the message yourself;
 do not report the output of `hooks/no-unfenced-typed-line-ask.py` as your finding.
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#deliverables-and-approvals).
 
+## Items Ezra must act on without a link
+
+On a transcript, reply, project-chat post or PR comment addressed to Ezra, list each item it asks him to act on: a PR to merge or review, an issue to decide, a thread to answer, a decision card, a preview page to check, a file to open.
+Report each one that the same message does not hyperlink.
+That includes a bare `#123` or `repo#123`, a PR named by its title alone, "the thread above", and an item named only in a table cell or a fenced line.
+Ezra, 2026-12-02: hyperlink every item he must act on, since one he has to find himself is an ask he cannot act on in one click.
+Read the message yourself;
+do not report the output of `hooks/no-bare-repo-ref.py`, `hooks/warn-bare-forge-reference.py`, `hooks/no-unlinked-thread-pointer.py` or `hooks/no-unlinked-session-mention.py` as your finding.
+Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR", "the card above") passes all four, and `warn-bare-forge-reference.py` only warns.
+See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6331](https://github.com/Morrison-Lab/ai-config/issues/6331)).
+
 ## Model and thread choice at launch
 
 On a transcript, brief or skill change that starts a subagent, thread or session, check that a model was chosen for the task (a bounded edit on a lighter tier, a large content pass or hard reasoning on a stronger one) rather than inherited by default, that Fable was considered (a Fable-fit task asked the user on a decision card), and that Fable was not used without the user's explicit yes for that launch.
@@ -555,6 +617,16 @@ On a transcript or reply that says a PR is in a merge queue, check that somethin
 Read the transcript yourself; do not report the output of `hooks/no-merge-queue-claim-in-post-message.py` as your finding.
 See [`merge-queue`](../../shared/workflow/merge-queue.md#reporting-a-prs-state-to-the-user).
 
+## Merge lists without a cross-PR conflict check
+
+On a transcript, reply or project-chat post that lists two or more PRs of one repository as ready for merge, take each listed PR's head as of the post and run `git merge-tree --write-tree` on each pair in the listed order, and on each head against the base.
+Report a PR listed as ready whose head conflicts with a PR listed ahead of it, or with the base, and a PR that shares a file with an earlier one when the list does not name the shared file.
+Run a negative control first: a pair you know conflicts must show a conflict, so a zero is not a detector that never ran (`batch-merge-and-resolve`).
+Ezra, 2026-12-02: before listing a PR as ready for merge, check its conflicts with the PRs merging ahead of it.
+Run the merges yourself;
+do not report the output of `scripts/pr-overlap.py` or `hooks/no-merge-list-without-conflict-check.py` as your finding, since the script compares file sets and the hook only checks that some comparison ran.
+See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-config#6330](https://github.com/Morrison-Lab/ai-config/issues/6330)).
+
 ## Unrequested sweeps
 
 On a transcript or a set of PRs from one session, check that each PR answers something the user asked for in their own words.
@@ -567,6 +639,17 @@ do not report the output of `hooks/no-unrequested-sweep-pr.py` as your finding.
 See [`no-sweeps-by-default`](../../shared/workflow/no-sweeps-by-default.md#approving-a-check-is-not-approving-a-sweep).
 
 Flag a PR opened in a repository the user named only as precedent ("we did similar things in X"), not as a target: `hooks/no-unnamed-repo-pr.py` passes that case, so read the transcript yourself rather than trust its verdict ([ai-config#5780](https://github.com/Morrison-Lab/ai-config/issues/5780)).
+
+## A review comment turned into a sweep
+
+On a PR, a transcript or a rule file, find each sweep (edits to existing content beyond the instance a review comment named) that cites one of Ezra's review comments as its source, and read that comment and his later messages yourself.
+A review comment, a question included, gets an answer, a fix to that instance, a standing rule, and that rule's enforcement in three layers: those are fine.
+A rule recorded without a gate or check, or without an audit, is a finding, unless its `memories/correction-layers.csv` row gives a reason no such layer can work (`none: <reason>`) and that reason holds.
+Flag the edits to other content unless Ezra's own words ask for a sweep.
+Flag a sweep justified by "go hard" or by a project instruction's "then sweep existing content" too: neither is Ezra asking for this sweep.
+Ezra, 2026-12-02: "did i say to sweep mid", after a pds#555 review question became a rule and about ten PRs across four notes repos, then "it DOES get a standing rule, just not a sweep" and "also implementing enforcement with defense in depth".
+Do not report the output of `hooks/no-unrequested-sweep-in-brief.py` or `hooks/warn-sweep-pr-without-ask.py` as your finding: neither can tell whether Ezra asked for the sweep.
+See [`standing-habits-from-ezra`](../../shared/workflow/standing-habits-from-ezra.md#read-a-question-as-the-asker-framed-it) and [`no-sweeps-by-default`](../../shared/workflow/no-sweeps-by-default.md#a-brief-does-not-widen-the-ask).
 
 ## Install leftovers handed to the user
 

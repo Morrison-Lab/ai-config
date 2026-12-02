@@ -382,6 +382,27 @@ class FetchPr(unittest.TestCase):
                 sl.extract_tarball(_tarball(self.root), Path(out))
             self.assertEqual(list(Path(out).iterdir()), [])
 
+    def test_no_member_is_written_through_a_symlink(self):
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+            for name in ("top", "top/sub"):
+                info = tarfile.TarInfo(name)
+                info.type = tarfile.DIRTYPE
+                tar.addfile(info)
+            link = tarfile.TarInfo("top/link")
+            link.type, link.linkname = tarfile.SYMTYPE, "sub"
+            tar.addfile(link)
+            data = b"through the link"
+            evil = tarfile.TarInfo("top/link/evil.txt")
+            evil.size = len(data)
+            tar.addfile(evil, io.BytesIO(data))
+        with tempfile.TemporaryDirectory() as out:
+            try:
+                sl.extract_tarball(buf.getvalue(), Path(out))
+            except sl.SectionLinksError:
+                pass
+            self.assertFalse((Path(out) / "top/sub/evil.txt").exists())
+
     def test_pure_rename_owes_nothing(self):
         self.files[0] = {"filename": "chapters/_subfiles/bv/_defs.qmd", "status": "renamed", "changes": 0}
         reqs, _, _, _, _ = sl.check_pr("Org/notes", "12", fetch=self.fetch)

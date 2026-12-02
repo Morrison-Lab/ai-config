@@ -661,7 +661,7 @@ def _symlink_stays_inside(name: str, target: str) -> bool:
 
 def extract_tarball(data: bytes, workdir: Path) -> Path:
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
-        members = []
+        members, links = [], []
         for m in tar.getmembers():
             if m.name.startswith("/") or ".." in Path(m.name).parts:
                 raise SectionLinksError(f"unsafe path in tarball: {m.name}")
@@ -669,7 +669,9 @@ def extract_tarball(data: bytes, workdir: Path) -> Path:
                 members.append(m)
             elif m.issym() and _symlink_stays_inside(m.name, m.linkname):
                 # mds includes `mds/_subfiles/...` through `mds -> .`.
-                members.append(m)
+                links.append(m)
+        # Links go last, so no file or directory is ever written through one.
+        members += links
         if not hasattr(tarfile, "data_filter"):
             # The path checks above do not reset modes such as setuid, so an
             # older Python refuses rather than extract the untrusted tarball.

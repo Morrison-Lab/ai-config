@@ -3012,6 +3012,18 @@ _infra_case("a Quarto project's root Lua filter is infra (ai-config#6309)", "all
 _infra_case("a nested or non-Lua filters/ file is not infra", "BLOCK",
             ["filters/sub/x.lua", "filters/x.py", "chapters/filters/x.lua"],
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("a latex-macros submodule pin bump is infra (pds#549)", "allow",
+            ["latex-macros", ".github/workflows/cluster-checks.yml"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("adding or moving the macros submodule (.gitmodules) is not infra", "BLOCK",
+            ["latex-macros", ".gitmodules"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("a nested latex-macros path is not infra", "BLOCK",
+            ["chapters/latex-macros"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("a file inside latex-macros/ is not infra", "BLOCK",
+            ["latex-macros/macros.qmd"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a tools/ figure generator is not infra", "BLOCK",
             ["tools/make_figures.py"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a path only resembling a tools/ checker is not infra", "BLOCK",

@@ -1822,6 +1822,11 @@ INFRA_PATH_PATTERNS = tuple(re.compile(p) for p in (
     # lds#3517: "yes"; ai-config#6309). The filter lists in `_quarto*.yml` that
     # name them count through `quarto_filters_applies`.
     r"filters/[\w.-]+\.lua",
+    # The lab's shared-macros submodule pin, at the root (Ezra, 2026-12-01:
+    # "count a macros pin bump as infra"; ai-config#6315). GitHub lists a submodule
+    # bump as one file named by the submodule's path. `.gitmodules` is not
+    # here, so adding, moving or removing the submodule still denies.
+    r"latex-macros",
 ))
 
 # Setting this only ever DENIES (the infra grant stops firing), so unlike an

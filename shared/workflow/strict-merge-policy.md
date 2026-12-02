@@ -78,6 +78,9 @@ The exact path list the merge guard accepts is `INFRA_PATH_PATTERNS` in `hooks/n
 Agent configuration is infra in every repo, content repos included (Ezra, 2026-11-11: "the infra grant should cover agent-config files").
 So are `.gitignore` files and AI instruction files such as `CLAUDE.md`, at any depth (Ezra, 2026-11-29: "edits to .gitignore files and ai files like claude.md count as infra";
 ai-config#6227).
+So is a bump of the root `latex-macros` submodule pin, the lab's shared macros (Ezra, 2026-12-01: "count a macros pin bump as infra";
+ai-config#6315), since every PR in the macros repo is infra already.
+Adding, moving or removing that submodule changes `.gitmodules` and is not.
 Of the rest of `tools/`, only preview and CI helpers named in the list count: each one changes only what a PR preview or a CI run does, never what the published site shows, such as `tools/skip-pdf-in-previews.py` (Ezra, 2026-11-11, of lds#2319: "the infra grant should cover this").
 Figure, data and content generators stay out, and so do build steps that shape the published site, such as `build_math_macros.py`.
 Every other rule in this section still binds, including the clean automated review on the current head,

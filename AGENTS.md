@@ -231,6 +231,15 @@ when it would be the best fit, ask Ezra on a decision card whether to use it, an
 Name the model on every dispatch, defaulting to cheaper tiers for mechanical work.
 See [`no-fable-subagents`](shared/workflow/no-fable-subagents.md).
 
+Choose each thread's model explicitly and consciously, every time (Ezra, 2026-12-02: "what can ensure you actually choose explicitly and consciously each time?").
+Passing the default with a stock reason is not a choice.
+Start a thread with `model` set and a line in its instructions that names the same model, the alternative you weighed and why it lost for this task, why the default suits this task when you pick the default, and Fable: `Model-fit: <model> -- <why>; Alternative: <model> -- <why not>; Default-fit: <why the default fits this task>; Fable: <...>`.
+Write each reason about the task in front of you;
+never copy one from an earlier launch.
+A thread checks on its first turn that it runs on the model its launch note names, and tells the coordinator if the note is missing, incomplete or names another model.
+The rule is enforced in layers that each work alone (Ezra, 2026-12-02: "are you practicing defense in depth?"): `hooks/require-model-choice.py` at launch, `hooks/check-thread-launch-model.py` inside the thread, the `status` skill's audit, and this text when hooks are off.
+See [`select-model`](skills/select-model/SKILL.md).
+
 ## Work iteratively with editor agents on drafting
 
 Draft iteratively: write substantively-correct first drafts, then hand off to specialized editor agents (prose editor, code editor) for style compliance.

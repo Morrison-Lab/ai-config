@@ -522,7 +522,7 @@ def scan(path):
         # A background task's report is a subagent's words, whatever it
         # quotes: drop the whole prompt rather than strip its tags.
         if not isinstance(prompt, str) \
-                or prompt.lstrip().lower().startswith("<task-notification"):
+                or "<task-notification" in prompt.lower():
             return
         for option, question in _taps(prompt):
             goahead.append((i, "tap", option, question))
@@ -537,7 +537,10 @@ def scan(path):
             continue
         role = rec.get("type") or (rec.get("message") or {}).get("role")
         origin = rec.get("origin") if isinstance(rec.get("origin"), dict) else {}
-        if origin.get("kind") in ("task-notification", "peer"):
+        # A coordinator relay carries the member's cited words, which the
+        # numbered rule reads; any other notification or peer is not theirs.
+        if origin.get("kind") in ("task-notification", "peer") \
+                and origin.get("subkind") != "projects-relay":
             member = _skip_member  # not the member's words; still scan tools
         else:
             member = _member

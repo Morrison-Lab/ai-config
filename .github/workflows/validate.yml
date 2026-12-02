@@ -325,6 +325,10 @@ jobs:
       - name: Run markdown fences library tests
         # ai-config#2540: scripts/lib/fences.py code block and code span parsing.
         run: python3 scripts/test_fences.py
+      - name: Run claim-text classifier tests
+        # ai-config#6386: scripts/lib/claim_text.py, the deconflict hook's
+        # judgment of what claims or releases an issue or PR.
+        run: python3 scripts/test_claim_text.py
       - name: Run transcript-meta library tests
         # ai-config#3860: scripts/lib/transcript_meta.py's is_skill_load_meta()
         # discriminates a loaded skill's body from a scheduled check-in

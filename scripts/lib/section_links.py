@@ -347,7 +347,7 @@ def auto_id(heading: str) -> str:
     # Pandoc's `smart` extension turns these into an ellipsis and dashes,
     # which the rule then drops; left as ASCII, their periods and hyphens
     # would survive into the id ("student--teacher" is "studentteacher").
-    text = text.replace("...", "…").replace("---", "—").replace("--", "–")
+    text = text.replace("...", "").replace("--", "")
     text = unicodedata.normalize("NFC", text).lower()
     kept = "".join(ch for ch in text if ch.isalnum() or ch in "_-. " or ch.isspace())
     kept = re.sub(r"\s+", "-", kept.strip())

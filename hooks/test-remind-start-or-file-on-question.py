@@ -66,5 +66,17 @@ for desc, raw in [("empty stdin", ""), ("non-JSON", "not json"), ("list payload"
     v = run(raw=raw)
     wrong += v != "silent"
     print(f"  {v:<7} fails open and silent: {desc}")
+def output(prompt):
+    return subprocess.run([sys.executable, HOOK], input=json.dumps({"prompt": prompt}),
+                          capture_output=True, text=True).stdout
+
+
+for prompt in ["Can we render the decks in CI?", "could we drop the cache step"]:
+    ok = "can and should we" in output(prompt)
+    wrong += not ok
+    print(f"  {'ok' if ok else 'WRONG':<7} can-we asks feasibility and a recommendation: {prompt}")
+ok = "can and should we" not in output("Should we drop the cache step?")
+wrong += not ok
+print(f"  {'ok' if ok else 'WRONG':<7} should-we keeps the plain reminder")
 print("FAIL" if wrong else "ok")
 sys.exit(1 if wrong else 0)

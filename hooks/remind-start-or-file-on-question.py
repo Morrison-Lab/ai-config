@@ -70,7 +70,16 @@ def main() -> int:
         found = question(prompt) if isinstance(prompt, str) else None
     except Exception:
         return 0
-    if found:
+    if found and re.match(r"(can|could)\s+we$", found, re.I):
+        print(
+            f'Can-we reminder: the prompt asks "{found}". Read it as "can and '
+            'should we": check whether it is feasible, and give an honest '
+            "recommendation on whether we should, with the reason, not "
+            "feasibility alone. Then ask start now or file for later, "
+            "recommending one, and edit nothing until the user answers "
+            "(shared/workflow/start-or-file.md)."
+        )
+    elif found:
         print(
             f'Start-or-file reminder: the prompt asks "{found}".\n'
             "If that is a whether-or-how question rather than a declarative "

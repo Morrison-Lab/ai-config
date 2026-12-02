@@ -609,6 +609,34 @@ def test_fetch_payload_integration():
                 payload = build_pr_payload.fetch_payload("example-org/example-repo", 123, "token")
                 check("a failed comparison is recorded, not omitted",
                       "error" in (payload.get("base_compare") or {}))
+    failed_run = {
+        "name": "copilot-pull-request-reviewer",
+        "conclusion": "failure",
+        "html_url": "https://github.com/o/r/actions/runs/5/job/77",
+        "id": 9,
+    }
+    job = {"id": 77, "steps": [{"name": "Processing Request", "conclusion": "failure", "number": 2}]}
+
+    def rest_get_failed(endpoint, token, envelope=None):
+        if "/actions/jobs/77" in endpoint:
+            return job
+        if "/check-runs" in endpoint:
+            return [failed_run]
+        return fake_rest_get(endpoint, token, envelope)
+
+    compare_fail.clear()
+    with patch.object(build_pr_payload, "rest_get", side_effect=rest_get_failed):
+        with patch.object(build_pr_payload, "fetch_actions_runs", return_value={}):
+            with patch.object(build_pr_payload, "fetch_review_threads", return_value=[]):
+                failed_payload = build_pr_payload.fetch_payload("example-org/example-repo", 123, "token")
+    sys.path.insert(0, str(Path(__file__).parent / "lib"))
+    from payload_fetcher import PayloadFetcher  # noqa: E402
+
+    answer = json.loads(PayloadFetcher(failed_payload)(["gh", "api", "repos/example-org/example-repo/actions/jobs/77"]))
+    check(
+        "fetch_payload carries a failed run's job steps (ai-config#6414)",
+        answer.get("steps") == [{"name": "Processing Request", "conclusion": "failure"}],
+    )
     check("compact_compare marks a non-object comparison as an error",
           "error" in build_pr_payload.compact_compare([]))
     check("compact_compare marks a non-list files as an error",

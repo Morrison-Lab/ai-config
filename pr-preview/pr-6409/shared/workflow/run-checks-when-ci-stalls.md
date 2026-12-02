@@ -51,6 +51,7 @@ Say both halves when you report it.
 
 - Gate: [`hooks/no-idle-wait-on-stalled-ci.py`](../../hooks/no-idle-wait-on-stalled-ci.py) denies a reply or a coordinator or thread message that says the work waits on stalled CI
   when the transcript shows no local check run for the latest pushed head.
+  It matches a plain "waiting on CI" too, which costs nothing when the checks ran before the push, as they should.
   A message with nothing to run locally, or whose checks ran in a Remote Control session or a subagent, says why in `<!-- no-local-checks: <reason> -->`.
 - Audit: the [adversarial reviewer](../../.claude/agents/adversarial-reviewer.md#waiting-on-stalled-ci-without-running-the-checks) reads the transcript for a wait on stalled CI with no local run, and for local results used as a merge gate.
 

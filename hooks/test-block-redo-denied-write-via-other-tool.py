@@ -496,6 +496,33 @@ def checkout_cases():
                       mp_run(MP_REDO, "Bash", {"command": cmd}, two, cwd=root)[0])
             check("...control: the tapped gha retry naming its repository is released",
                   not mp_run(MP_REDO, "Bash", named, two, cwd=other)[0])
+            # A refused call that can point gh away from its cwd keeps no
+            # repository, so a retry naming the real one stays refused (round 9).
+            for label, cmd in (
+                    ("a cd", f"cd {other} && gh pr merge 2271 --squash"),
+                    ("GH_REPO", "GH_REPO=Morrison-Lab/lds gh pr merge 2271 --squash"),
+                    ("a pull URL", "gh pr merge https://github.com/Morrison-Lab/lds/pull/2271")):
+                use2, res2 = mp_rec_tool("t1", "Bash", {"command": cmd}, MP_CLASSIFIER, denied=True)
+                use2["cwd"] = root
+                recs = [mp_rec_user("You are a Thread Session.")] + [use2, res2]
+                check(f"a denial by {label} is not bound to its cwd's repository: "
+                      "the real repository's retry stays refused with no tap",
+                      mp_run(MP_REDO, "Bash", {"command":
+                             "gh pr merge 2271 --squash --repo Morrison-Lab/lds"}, recs, cwd=root)[0])
+            local = tempfile.mkdtemp()
+            try:
+                subprocess.run(["git", "init", "-q", "-b", "main", local], check=True)
+                subprocess.run(["git", "-C", local, "remote", "add", "origin",
+                                "/srv/mirrors/gha"], check=True)
+                probe = importlib.util.module_from_spec(
+                    importlib.util.spec_from_file_location("_mp_redo3", MP_REDO))
+                probe.__spec__.loader.exec_module(probe)
+                check("a checkout whose only remote is not on GitHub resolves to none",
+                      probe._checkout_repo(local) is None)
+                check("...control: a GitHub remote resolves",
+                      probe._checkout_repo(other) == "morrison-lab/lds")
+            finally:
+                shutil.rmtree(local, ignore_errors=True)
             # A checkout with two remotes does not resolve: gh may use either.
             subprocess.run(["git", "-C", root, "remote", "add", "upstream",
                             "https://github.com/Other/gha.git"], check=True)

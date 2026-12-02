@@ -555,7 +555,14 @@ def live_denial(target, denials, allowed, goahead, taps=(), retry=True):
     return None
 
 
-RX_REMOTE_REPO = re.compile(r"[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?\Z")
+# Only a GitHub remote names a repository gh merges in; a local path, a proxy
+# or another forge's URL resolves to none.
+RX_REMOTE_REPO = re.compile(
+    r"\A(?:https?://(?:[^@/]+@)?|ssh://git@|git@)github\.com[:/]"
+    r"([\w.-]+/[\w.-]+?)(?:\.git)?/?\Z", re.IGNORECASE)
+# A shell command that can point gh away from its cwd's checkout.
+RX_POINTS_ELSEWHERE = re.compile(
+    r"(?:\A|[\s;&|(])(?:cd|pushd)\s|\bGH_(?:REPO|HOST)=|\s-C\s|https?://|--repo\b|\s-R\b")
 
 
 _CHECKOUT_REPOS = {}
@@ -585,21 +592,35 @@ def _checkout_repo(cwd):
     return _CHECKOUT_REPOS[cwd]
 
 
+def _bash_command(rec):
+    """The Bash command text of the tool_use blocks in *rec*, joined."""
+    content = (rec.get("message") or {}).get("content")
+    if not isinstance(content, list):
+        return ""
+    return "\n".join(
+        str((b.get("input") or {}).get("command") or "") for b in content
+        if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "Bash")
+
+
 def resolve_repoless(path, denials):
     """*denials* with each repo-less target given its checkout's repository.
 
     `gh pr merge N` in a checkout names no repository, but the record that
-    made the call carries its working directory, whose origin remote does. A
+    made the call carries its working directory, whose only remote does. A
     denial resolved this way binds the card, the tap and the retry to that
     repository, so no card may name another repository's #N (ai-config#6263).
-    A denial whose checkout cannot be read keeps no repository.
+    Only a plain Bash command resolves: one with a `cd`, a GH_REPO or GH_HOST
+    assignment, `-C`, a URL or a repository flag may point gh elsewhere, so it
+    keeps no repository, as does a denial whose checkout cannot be read.
     """
     if all(d[2][0] for d in denials):
         return denials
     recs = list(_MERGE._records(path))
     out = []
     for at, tool, target in denials:
-        if target[0] is None and 0 <= at < len(recs) and isinstance(recs[at], dict):
+        if (target[0] is None and tool == "Bash" and 0 <= at < len(recs)
+                and isinstance(recs[at], dict)
+                and not RX_POINTS_ELSEWHERE.search(_bash_command(recs[at]))):
             repo = _checkout_repo(recs[at].get("cwd"))
             if repo:
                 target = (repo,) + tuple(target[1:])

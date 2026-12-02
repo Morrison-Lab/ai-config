@@ -134,11 +134,12 @@ When that happens, the merger follows one path, which the hooks leave open ([ai-
    "It is fully clean at head f9863d1." is fine.
 4. On the user's tap of "Merge it", or his typed line naming the PR, retry the identical call once.
    If the refused call named no repository, the retry names the card's repository (`gh pr merge N --repo owner/repo`), since a retry that names none stays refused.
-   Where the refused call's checkout has exactly one remote, the hooks take the repository from it, and the card must name that repository.
+   Where the refused call is a plain `gh pr merge N` and its checkout has exactly one remote, on GitHub, the hooks take the repository from it, and the card must name that repository.
+   Otherwise the hooks cannot tell which repository was meant, so they pass the card for that number in whichever repository it names: name the one you tried to merge, and remember that infra PRs are never asked about.
 
 The redo hook spells out the card in its refusal.
 A tap of "Hold it" never releases it.
-While that denial is live, `hooks/no-mwc-ask-for-infra-pr.py`, `hooks/no-merge-ask-in-post-message.py` and the needs-your-input check of `hooks/handoff-ask-needs-why.py` allow that card, and nothing else;
+While that denial is live, `hooks/no-mwc-ask-for-infra-pr.py`, `hooks/no-merge-ask-in-post-message.py` and the needs-your-input check of `hooks/handoff-ask-needs-why.py` give that card a pass, and judge every other card and message as before;
 the refusals of the first two point at the card, instead of saying to merge, when the refused ask names the PR's number.
 The fixed form is what keeps a second PR, a condition and the common shapes of a blanket grant out of the ask: two rounds of review showed that no reading of free text could.
 No word list catches every way to phrase a blanket grant, so the release does not depend on it: a tap releases only a retry that itself names the card's repository and PR (`--repo`, the API path or the MCP owner and repo), and a card naming several PRs releases none.
@@ -151,7 +152,8 @@ The mwc and fully-clean gates still decide whether the merge may run.
 - **Do:** as the merger, report in a message, then ask on the fixed card about the refused PR alone.
 - **Don't:** call the merge from an owner thread and then hand the refused merge to the runner thread or the coordinator, which routes around the denial (see the hand-off bullet below).
 - **Don't:** ask in the message, or vary the card: name another PR, add a condition, or reword the question.
-  The ask hooks refuse any card but the fixed one.
+  Only the fixed card gets the pass;
+  any other ask is judged as it would be with no refusal.
 
 ## Say when it is over
 

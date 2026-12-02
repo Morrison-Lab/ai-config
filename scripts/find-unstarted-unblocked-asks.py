@@ -26,6 +26,14 @@ For each open issue (not PR) in each repository named, the script decides:
 and reports each issue that is asked, cleared and not started. A blocker it
 cannot read is reported as unreadable, never treated as closed.
 
+A finding is a lead, never proof that the work is missing: work can land
+without naming its issue. lds#2313 was reported on the first run, though its
+#dat-synthetic-data div was already on main from a PR that never named it
+(2026-12-02). So for each such issue the script also searches the repository's
+PRs and commits for the issue number. It reports the issue as "verify", with
+the hits, when any turn up, and as "unstarted" when none do; either way, check
+main for the work before starting it.
+
     python3 scripts/find-unstarted-unblocked-asks.py -R Morrison-Lab/lds
     python3 scripts/find-unstarted-unblocked-asks.py -R Morrison-Lab/lds -R Morrison-Lab/mlg --json
 
@@ -51,6 +59,11 @@ BLOCKER_PHRASE_RX = re.compile(
     r"(?:\s*(?:,|and|or)\s*(?:\[[^\]]*\]\([^)]*\)|[\w./-]*#\d+|https://github\.com/\S+))*)",
     re.I,
 )
+VERDICT_TEXT = {
+    "unstarted": "blocker cleared, no PR or commit names it",
+    "verify": "blocker cleared, no linked PR, but PRs or commits mention it",
+    "unreadable": "a blocker is unreadable",
+}
 REF_RX = re.compile(
     r"github\.com/([\w.-]+)/([\w.-]+)/(?:pull|issues)/(\d+)"
     r"|(?:\b([\w.-]+)/)?([\w.-]+)?#(\d+)\b"
@@ -150,6 +163,40 @@ def linked_pr_states(owner, repo, number):
         page += 1
 
 
+def search_items(kind, query):
+    """Items from a GitHub search, or [] when the search fails."""
+    try:
+        proc = subprocess.run(
+            ["gh", "api", "-X", "GET", f"search/{kind}", "-f", f"q={query}",
+             "-f", "per_page=20"],
+            capture_output=True, text=True, timeout=60,
+        )
+    except subprocess.TimeoutExpired:
+        return []
+    if proc.returncode != 0:
+        return []
+    return json.loads(proc.stdout).get("items", [])
+
+
+def traces(owner, repo, number):
+    """PRs and commits in the repository whose text mentions the issue number.
+
+    A hit means the work may already exist without the issue's timeline
+    showing it, as lds#2313's did. Search is full text, so a hit can also be
+    an unrelated use of the number: it is a reason to verify, not a verdict.
+    """
+    found = []
+    for item in search_items("issues", f"repo:{owner}/{repo} is:pr {number}"):
+        if item.get("number") == number:
+            continue
+        found.append(f"PR #{item['number']} ({item.get('state')}): {item.get('title')}")
+    for item in search_items("commits", f"repo:{owner}/{repo} {number}"):
+        sha = (item.get("sha") or "")[:8]
+        subject = ((item.get("commit") or {}).get("message") or "").splitlines()[:1]
+        found.append(f"commit {sha}: {subject[0] if subject else ''}")
+    return found
+
+
 def scan(full_repo, asked_rx):
     owner, repo = full_repo.split("/", 1)
     findings, examined = [], 0
@@ -160,7 +207,12 @@ def scan(full_repo, asked_rx):
         blockers = blockers_of(issue, owner, repo)
         prs = linked_pr_states(owner, repo, issue["number"]) if blockers else []
         verdict = classify(issue, blockers, prs, asked_rx)
-        if verdict in ("unstarted", "unreadable"):
+        hits = []
+        if verdict == "unstarted":
+            hits = traces(owner, repo, issue["number"])
+            if hits:
+                verdict = "verify"
+        if verdict in ("unstarted", "verify", "unreadable"):
             findings.append({
                 "repo": full_repo,
                 "number": issue["number"],
@@ -169,6 +221,7 @@ def scan(full_repo, asked_rx):
                 "verdict": verdict,
                 "blockers": [f"{o}/{r}#{n}: {s or 'unreadable'}"
                              for (o, r, n), s in sorted(blockers.items())],
+                "traces": hits,
             })
     return findings, examined
 
@@ -196,12 +249,17 @@ def main(argv=None):
         print(json.dumps({"examined": examined, "findings": findings}, indent=2))
     else:
         for f in findings:
-            what = "blocker cleared, no PR" if f["verdict"] == "unstarted" else "a blocker is unreadable"
+            what = VERDICT_TEXT[f["verdict"]]
             print(f"{f['repo']}#{f['number']}: {what}: {f['title']} ({f['url']})")
             for b in f["blockers"]:
-                print(f"    {b}")
+                print(f"    blocker {b}")
+            for t in f["traces"]:
+                print(f"    mentioned by {t}")
         print(f"examined {examined} open issue(s) in {len(args.repo)} repo(s); "
-              f"{len(findings)} asked-for issue(s) to start")
+              f"{len(findings)} asked-for issue(s) to check")
+        if findings:
+            print("Each is a lead: check main for the work before starting it, "
+                  "since work can land without naming its issue.")
     return 1 if findings else 0
 
 

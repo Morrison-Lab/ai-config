@@ -41,6 +41,13 @@ Your own wake or watcher on the blocker is the mechanism, per "No empty promises
 `scripts/find-unstarted-unblocked-asks.py` is the audit that catches a miss after the fact (ai-config#6333).
 It lists each open issue whose body says Ezra asked for it, whose blockers have all closed, and which no open or merged PR cross-references.
 The `status` skill runs it.
+A finding is a lead, not proof that the work is missing, since work can land without naming its issue.
+On its first run it reported lds#2313, whose dataset div was already on main from a PR that never named the issue (2026-12-02).
+So it marks an issue "verify" when other PRs or commits mention its number, and either way you check main for the work before starting it.
+
+- **Do:** search main for the change the issue describes, then start the work or close the issue as already done, with the commit that did it.
+- **Don't:** relay a finding as unstarted work without that check.
+
 It can see only a blocker that is written down, so file such an issue with both:
 
 - a line saying Ezra asked for it, such as "Ezra asked for this on 2026-12-02";

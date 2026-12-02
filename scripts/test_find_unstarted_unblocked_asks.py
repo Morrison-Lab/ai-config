@@ -2,7 +2,9 @@
 """Regression tests for find-unstarted-unblocked-asks.py.
 
 The blocker parsing and the verdict are pure functions, so these run offline
-with no `gh` call. `scan` is tested with its fetch functions monkeypatched.
+with no `gh` call. `scan` is tested with its fetch and search functions monkeypatched.
+The lds#2313 fixture is the first run's false positive: work that landed
+without naming its issue, which must come back as "verify", not "unstarted".
 
 The load-bearing fixture is the lds#3523 shape (ai-config#6333): an issue Ezra
 asked for, blocked by a PR that has merged, with no PR of its own. The
@@ -95,12 +97,25 @@ issues = [
 mod.open_issues = lambda owner, repo: issues
 mod.ref_state = lambda owner, repo, number: "closed"
 mod.linked_pr_states = lambda owner, repo, number: ["open"] if number == 3524 else []
+mod.traces = lambda owner, repo, number: []
 found, examined = mod.scan("Morrison-Lab/lds", rx)
 check("scan examines every open issue", examined == 3)
 check("scan reports only the unstarted asked-for issue",
       [f["number"] for f in found] == [3523])
 check("scan names the cleared blocker",
       found and found[0]["blockers"] == ["Morrison-Lab/lds#3507: closed"])
+check("with no trace the verdict is unstarted",
+      found and found[0]["verdict"] == "unstarted")
+
+# lds#2313 shape: the work landed in a PR that never linked the issue.
+mod.traces = lambda owner, repo, number: ["PR #2400 (closed): Move the synthetic data"]
+found, _ = mod.scan("Morrison-Lab/lds", rx)
+check("a PR or commit mentioning the issue turns unstarted into verify",
+      found and found[0]["verdict"] == "verify"
+      and found[0]["traces"] == ["PR #2400 (closed): Move the synthetic data"])
+check("every verdict scan can report has output text",
+      set(mod.VERDICT_TEXT) == {"unstarted", "verify", "unreadable"})
+mod.traces = lambda owner, repo, number: []
 check("main exits 1 when it finds one",
       mod.main(["-R", "Morrison-Lab/lds", "--json"]) == 1)
 issues.pop(0)

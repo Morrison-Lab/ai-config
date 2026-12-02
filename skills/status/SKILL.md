@@ -84,7 +84,8 @@ python3 scripts/find-unstarted-unblocked-asks.py -R <owner>/<repo>
 
 Pass `-R` once for each repository the session works in.
 It exits 1 when it finds such an issue, and 2 when a fetch failed.
-Start each issue it lists in this turn, under step 4, and report it in the past tense.
+For each issue it lists, first search main for the change the issue describes, since work can land without naming its issue.
+Then start the work in this turn, under step 4, or close the issue as done with the commit that did it, and report either in the past tense.
 An issue it marks unreadable gets its blocker read by hand.
 
 ### 4. Advance work and arm a wake mechanism if waiting

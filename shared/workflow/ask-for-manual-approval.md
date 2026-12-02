@@ -169,12 +169,13 @@ Two layers now carry it:
   `VERDICT_POST_AUTO_MODE_RULE` does not name Ollama Cloud, so an Ollama Cloud read has only the hook's retry below.
   A cloud session reads no user settings, so the same text goes in the project instructions there (ai-config#5695).
 - `hooks/block-redo-denied-write-via-other-tool.py` lets the one identical retry of a refused gate comment through.
-  The retry must be the same tool with the same input, after exactly one earlier attempt, which the classifier refused.
+  The retry must be the same tool with the same input (a shell call's description and timeout aside), after exactly one earlier attempt, which the classifier refused.
   It must be a new comment on a named `Morrison-Lab` repository in one of the exact shapes its docstring lists, with the body inline (never `--body-file`, whose file can change after the check).
   The body's first line must be one of the three headers, and it must end with exactly the disclosure marker (the harness footer may follow).
   Nothing in it, with Markdown emphasis read as plain text, may be a word of approval, waiver, grant, blessing, assent ("yes", "allowed", "OK by", "accepted", "ACK", "sure") or merge grant, or a GitHub emoji shortcode (`:shipit:`).
   These words are a closed list in the hook, so a synonym it lacks still passes to the classifier, which judges every retry.
-  Approval and grant words are also matched with every separator removed, so "Ap-proved", "L.G.T.M." and "m-w-c" refuse.
+  Every listed word is also matched with empty links (`[]()`) and all punctuation removed, so "Gr-anted", "Y.e.s", "y[]()es" and "y`e`s" refuse.
+  A few grant words ("approv", "lgtm", "mwc", "merge" and others) are matched with spaces removed too, so "m w c" refuses.
   No merge, land, ship or squash verb may appear in any form ("Merge after CI", "You may merge", "Merge-ready"), except in a compound that names a thing ("merging main", "merge-tree", "merge conflict").
   So a record that needs the verb ("fixed in the merge after #12") falls back to the typed go-ahead.
   Nor may it name a maintainer by name or login, in any case and any phrasing, a split spelling or a longer token included ("Ezra wrote: yes", "fine by ezra", "Dr. Morrison replied", "E-z-r-a", "xezra"), or a role ("maintainer", "PI", "the owner said", "Dr.", "boss", "the user", "the human", "the requester").

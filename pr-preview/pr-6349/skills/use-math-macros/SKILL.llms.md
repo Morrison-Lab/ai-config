@@ -214,9 +214,9 @@ A bare `\mid` spells a bar, not a meaning, so it hides what is conditioned on wh
 - `\given` for a bar that no conditional macro covers, such as `\p(\vx \given \param)`.
 - `\setbuild{element}{condition}` for set-builder notation, not `\set{x \mid ...}`.
 
-Keep `\mid` only where the text discusses the notation itself (a symbol table). When you edit an old line that uses a bare `\mid` for another reason, a macro-only edit counts as an edited line for the diff-scoped checks, so expect old findings on the lines you touch. Do not start a sweep of existing content on the strength of this rule: Ezra asked for the rule and no sweep (2026-12-02), as `no-sweeps-by-default` says. (Directive from Ezra, 2026-12-02, on pds#555: “should we avoid `\mid` in favor of a semantic macro?”) Layers ([`layer-every-correction`](../../shared/workflow/layer-every-correction.md)): this section is the policy; `scripts/check-raw-math.py` and the write-time hook flag a bare `\mid`, and gha’s `check-bare-mid` fails a PR that adds one; the audit is the adversarial reviewer’s “Bare `\mid` in conditioning math” check.
+Keep `\mid` only where the text discusses the notation itself (a symbol table). If you edit a line that already holds a bare `\mid`, convert it in the same edit, because the diff-scoped checks flag every line you touch. Do not start a sweep of existing content on the strength of this rule: Ezra asked for the rule and no sweep (2026-12-02), as `no-sweeps-by-default` says. (Directive from Ezra, 2026-12-02, on pds#555: “should we avoid `\mid` in favor of a semantic macro?”) Layers ([`layer-every-correction`](../../shared/workflow/layer-every-correction.md)): this section is the policy; `scripts/check-raw-math.py` and the write-time hook flag a bare `\mid`, and gha’s `check-bare-mid`, proposed in a separate gha PR and not yet on gha `main` (2026-12-02), will fail a PR that adds one; the audit is the adversarial reviewer’s “Bare `\mid` in conditioning math” check.
 
-- **Do:** write `\condE{Y}{\vx}` and `\Pr[A \given B]`.
+- **Do:** write `\condE{Y}{\vx}`, `\condPr{A}{B}` and `\p(\vx \given \param)`.
 - **Don’t:** write `\E{Y \mid \vx}` or `\set{x \mid x > 0}`.
 
 ### `\ell` is a letter too

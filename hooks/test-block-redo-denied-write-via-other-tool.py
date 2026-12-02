@@ -601,6 +601,29 @@ def main():
               run(*close_6260, [dclose] + mid + [
                   thread_post("Go ahead with ai-config#6260?"),
                   wake("yes")])[0])
+    check("typed words after a denial make 'Go ahead with' need the verb "
+          "(close then comment, comment already allowed)",
+          run(*MCP_CLOSE, [d, dcm5, user("post the comment on 1631"),
+                           call(*MCP_COMMENT),
+                           thread_post("Go ahead with gha#1631?"),
+                           wake("yes")])[0])
+    # Seventh review.
+    check("a bare reply after a decline to the same ask does not release",
+          run(*close_6260, [dclose,
+                            thread_post("Close ai-config PR 6260?"),
+                            wake("no, leave it open"), wake("yes")])[0])
+    check("a background task-notification is not the user's words",
+          not run(*merge_6260, [dm1, user(
+              "<task-notification><summary>retry 6260 now</summary>"
+              "</task-notification>"),
+              assistant("Go ahead with ai-config#6260?"), user("yes")])[0])
+    check("...and cannot release a denial by itself",
+          run(*merge_6260, [dm1, user(
+              "<task-notification><summary>retry 6260 now</summary>"
+              "</task-notification>")])[0])
+    check("the deny text models the act's own verb",
+          '"Merge morrison-lab/ai-config#6260?"' in run(*merge_6260, [dm1])[1][
+              "hookSpecificOutput"]["permissionDecisionReason"])
     check("...but the act's own verb still releases it",
           not run(*close_6260, [dclose, wake("dont close 6260"), dm1,
                                 thread_post("Close ai-config PR 6260?"),

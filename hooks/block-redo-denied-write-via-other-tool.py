@@ -62,8 +62,11 @@ with the former" released both PRs), so both sides are closed forms instead:
     list followed by "Merge both?" is not an ask, by design.
   * The reply is made only of go-ahead words ("yes", "go ahead", "ok, do
     it", "daytb", "merge them", "finish both please"), with nothing else in
-    it, so it cannot narrow, pick or decline. An act verb counts only for
-    its own act ("merge" never releases a close). It must be the member's own
+    it, so it cannot narrow, pick or decline, and it must be the member's
+    first words after the ask ("no, leave it" then "yes" does not release).
+    An act verb counts only for its own act ("merge" never releases a
+    close). A `<task-notification>` in a CLI prompt is a subagent's text,
+    never the member's. It must be the member's own
     typed words: a relayed `<cited>` entry answered whoever relayed it.
   * A tap releases only when its option label is such a reply (the
     consequence is ignored), on a card whose question is a canonical ask. A
@@ -260,8 +263,12 @@ RX_STRIP = re.compile(
     r"<system-reminder>.*?</system-reminder>"
     r"|<note\b[^>]*>.*?</note>"
     r"|<cited\b[^>]*author=\"(?!user\")[^\"]*\"[^>]*>.*?</cited>"
-    r"|<message\b[^>]*trust=\"relay\"[^>]*>.*?</message>",
+    r"|<message\b[^>]*trust=\"relay\"[^>]*>.*?</message>"
+    r"|<task-notification\b[^>]*>.*?</task-notification>",
     re.IGNORECASE | re.DOTALL)
+# The canonical ask that names the act, for the deny text.
+ASK_EXAMPLE = {"merge": "Merge", "close": "Close", "reopen": "Reopen",
+               "comment": "Comment on", "edit": "Edit", "review": "Approve"}
 
 DENY_TEXT = (
     "The auto-mode classifier already denied a `{verb}` of {target} in this "
@@ -276,8 +283,10 @@ DENY_TEXT = (
     "report the gap rather than asking them to type again (ai-config#5852). "
     "A bare go-ahead (\"go ahead\", \"yes\", \"daytb\", \"merge them\", or a "
     "tapped go-ahead on that card) also releases it when your last message to "
-    "the user, sent after the denial, asked a question that is only a verb "
-    "and the targets, such as \"Go ahead with {num}?\" "
+    "the user, sent after the denial, ENDS with a question that is only the "
+    "act and the targets, such as \"{ask} {target}?\", and the go-ahead is "
+    "their first reply to it. \"Go ahead with {target}?\" works too, but "
+    "only when the user has written nothing since the denial "
     "(ai-config#6092). A "
     "relayed description from another agent does not count.")
 
@@ -728,6 +737,10 @@ def released(target, after, goahead, verb=None, asks=()):
         if not prior:
             continue
         ask_at, ask = max(prior, key=lambda a: a[0])
+        # The reply must be the member's first words after the ask: "no,
+        # leave it" then "yes" may be confirming the decline.
+        if any(ask_at < g_at < at for g_at, *_r in goahead):
+            continue
         if ask_at > after and _asks_for(target, verb, ask, quiet(ask_at)):
             return True
     return False
@@ -791,7 +804,8 @@ def main() -> int:
             name = f"{repo}#{denied[1]}" if repo else f"#{denied[1]}"
             print(json.dumps(deny(DENY_TEXT.format(
                 verb=denied[2], target=name, was=f"`{was}`", tool=tool,
-                num=f"#{denied[1]}"))))
+                num=f"#{denied[1]}",
+                ask=ASK_EXAMPLE.get(denied[2], "Go ahead with")))))
             return 0
     return 0
 

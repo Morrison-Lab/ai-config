@@ -1349,6 +1349,7 @@ When *I* iterate a PR, the ARDI loop above is the mechanism — it already addre
 
 Commit feedback that outlives the session to the repo that owns it in the same stride, choosing the form yourself;
 never park it in local or project memory or offer to upstream it instead.
+A correction or new rule from Ezra gets three layers, policy, gate and audit, listed in `memories/correction-layers.csv` ([`layer-every-correction`](shared/workflow/layer-every-correction.md)).
 Detail, rationale, and cases: [`shared/workflow/encode-reusable-feedback.md`](shared/workflow/encode-reusable-feedback.md).
 
 ## PowerShell CLI Command Safety

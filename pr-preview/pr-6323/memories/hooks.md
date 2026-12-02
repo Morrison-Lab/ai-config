@@ -1219,6 +1219,11 @@ A check from an earlier turn does not count, so restating an old blocker ("still
 - **Do:** when the blocker is unchanged, write "unchanged from my last report in this thread" rather than restating it.
 - **Don't:** repeat a waiting-on-user claim without a fresh adversarial check in that turn.
 
+A reason given for not acting trips it too:
+"I did not merge it, since it is content and needs Ezra's word" was denied in a read relay (2026-12-02, lds#3501).
+- **Do:** when the requester said not to act, cite that request ("As you asked, I did not merge it").
+- **Don't:** explain a held merge by naming the user's needed word in a relay that asks nothing of them.
+
 See also `scripts/check-text-encoding.py`, which flags bare `write_text` (give `encoding=`), and `skills/mwc/SKILL.md`, which names the `expectedHeadSha` pin the GitHub MCP `merge_pull_request` takes.
 
 ## `no-unlinked-session-mention` reads "coordinator" and "that thread" as session mentions

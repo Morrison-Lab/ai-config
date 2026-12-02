@@ -1430,7 +1430,7 @@ def check_section_links(pr) -> Tuple[bool, List[str]]:
     number = str(getattr(pr, "pr_num", "") or "")
     try:
         reqs, gaps, _notes, site, exempt = section_links.check_pr(repo, number)
-    except (section_links.SectionLinksError, KeyError, ValueError) as exc:
+    except section_links.SectionLinksError as exc:
         return False, [
             f"Preview section links could not be derived ({exc}); run "
             f"`python3 scripts/check-pr-section-links.py {number} -R {repo}` "

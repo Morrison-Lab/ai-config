@@ -94,27 +94,45 @@ class Requirement:
 # Diff parsing
 
 
-def changed_new_lines(patch: str) -> Set[int]:
-    """New-file line numbers a unified-diff patch adds or changes.
+def text_lines(text: str) -> List[str]:
+    """Lines as git numbers them: split on newline only.
 
-    A hunk that only deletes contributes the line it deletes after (at least
-    line 1), so a pure removal still names a place in the page.
+    `str.splitlines()` also breaks on U+2028, a form feed and other
+    characters git does not count, which would shift every later line number.
+    """
+    if not text:
+        return []
+    lines = text.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    return [line[:-1] if line.endswith("\r") else line for line in lines]
+
+
+def changed_new_lines(patch: str) -> Set[int]:
+    """New-file line numbers a hunk-only patch (no file headers) adds or changes.
+
+    A deleted line contributes the new-file line just before it (at least
+    line 1), so a removal, even at the end of a file, still names a place in
+    the page. A patch here holds no `---`/`+++` file headers (GitHub's
+    `patch` field never does, and `split_git_diff` drops them), so a removed
+    `---` rule is content, not a header.
     """
     lines: Set[int] = set()
     new_no = 0
-    for raw in patch.splitlines():
+    for raw in text_lines(patch):
         m = HUNK_RE.match(raw)
         if m:
             new_no = int(m.group(1))
             count = 1 if m.group(2) is None else int(m.group(2))
             if count == 0:
                 lines.add(max(new_no, 1))
+                new_no += 1
             continue
-        if raw.startswith("+") and not raw.startswith("+++"):
+        if raw.startswith("+"):
             lines.add(new_no)
             new_no += 1
-        elif raw.startswith("-") and not raw.startswith("---"):
-            lines.add(max(new_no, 1))
+        elif raw.startswith("-"):
+            lines.add(max(new_no - 1, 1))
         elif raw.startswith("\\"):
             continue
         else:
@@ -123,22 +141,28 @@ def changed_new_lines(patch: str) -> Set[int]:
 
 
 def split_git_diff(diff: str) -> Dict[str, str]:
-    """Split `git diff` output into {new path: patch}; deleted files are left out."""
+    """Split `git diff` output into {new path: hunks}; deleted files are left out.
+
+    File headers are read only between a `diff --git` line and the file's
+    first hunk, so an added line `++ x` (shown as `+++ x`) stays content.
+    """
     out: Dict[str, str] = {}
     path: Optional[str] = None
     buf: List[str] = []
-    for raw in diff.splitlines():
+    in_header = False
+    for raw in text_lines(diff):
         if raw.startswith("diff --git "):
             if path is not None:
                 out[path] = "\n".join(buf)
-            path, buf = None, []
+            path, buf, in_header = None, [], True
             continue
-        if raw.startswith("+++ "):
-            target = raw[4:].strip()
-            path = None if target == "/dev/null" else target[2:] if target.startswith("b/") else target
-            continue
-        if raw.startswith("--- "):
-            continue
+        if in_header:
+            if raw.startswith("+++ "):
+                target = raw[4:].strip()
+                path = None if target == "/dev/null" else target[2:] if target.startswith("b/") else target
+            if not raw.startswith("@@"):
+                continue
+            in_header = False
         buf.append(raw)
     if path is not None:
         out[path] = "\n".join(buf)
@@ -149,17 +173,31 @@ def split_git_diff(diff: str) -> Dict[str, str]:
 # Quarto project reading
 
 
+if yaml is not None:
+    class _QuartoLoader(yaml.SafeLoader):
+        """SafeLoader that reads Quarto's `!expr` and other tags as plain values."""
+
+    def _tagged(loader, _suffix, node):
+        if isinstance(node, yaml.ScalarNode):
+            return loader.construct_scalar(node)
+        if isinstance(node, yaml.SequenceNode):
+            return loader.construct_sequence(node)
+        return loader.construct_mapping(node)
+
+    _QuartoLoader.add_multi_constructor("!", _tagged)
+
+
 def _load_yaml(text: str):
     if yaml is None:
         return None
     try:
-        return yaml.safe_load(text)
+        return yaml.load(text, Loader=_QuartoLoader)
     except yaml.YAMLError:
         return None
 
 
 def front_matter(text: str) -> dict:
-    lines = text.splitlines()
+    lines = text_lines(text)
     if not lines or lines[0].strip() != "---":
         return {}
     for i in range(1, len(lines)):
@@ -284,7 +322,7 @@ def expand(root: Path, page: str) -> List[Line]:
 
     def walk(rel: str, stack: Tuple[str, ...]) -> None:
         text = (root / rel).read_text(encoding="utf-8", errors="replace")
-        lines = text.splitlines()
+        lines = text_lines(text)
         start = front_matter_end(lines) if rel != page else 0
         for i, raw in enumerate(lines[start:], start=start + 1):
             m = INCLUDE_RE.match(raw)
@@ -434,26 +472,41 @@ def requirements(root: Path, changed: Dict[str, Set[int]]) -> Tuple[List[Require
     return ordered, notes
 
 
-def linked_targets(body: str, pr_number: str) -> Set[Tuple[str, str]]:
-    """(page_html, anchor) pairs the body links in this PR's preview."""
-    marker = f"/pr-preview/pr-{pr_number}/"
+COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+FENCED_RE = re.compile(r"^(`{3,}|~{3,}).*?^\1[ \t]*$", re.S | re.M)
+
+
+def _strip_host(url: str) -> str:
+    return re.sub(r"^https?://", "", url).lower()
+
+
+def linked_targets(body: str, pr_number: str, site: str) -> Set[Tuple[str, str]]:
+    """(page_html, anchor) pairs the body links in this site's preview of this PR.
+
+    A link counts only under `<site>pr-preview/pr-<N>/`, so another repo's
+    preview with the same number does not, and only outside HTML comments
+    and fenced code, so a template comment or a quoted example does not.
+    """
+    prefix = _strip_host(f"{site}pr-preview/pr-{pr_number}/")
+    text = FENCED_RE.sub("", COMMENT_RE.sub("", body or ""))
     found: Set[Tuple[str, str]] = set()
-    for url in URL_RE.findall(body or ""):
-        url = url.rstrip(".,;:!?*_")
-        pos = url.lower().find(marker)
-        if pos < 0:
-            continue
-        rest = url[pos + len(marker):]
-        path, _, frag = rest.partition("#")
-        path = path.split("?", 1)[0]
-        if path == "" or path.endswith("/"):
-            path += "index.html"
-        found.add((path, frag))
+    for raw in URL_RE.findall(text):
+        # Sentence punctuation after a bare URL is not part of it, but `.`
+        # and `_` can end a Pandoc id, so keep both readings.
+        for url in {raw, raw.rstrip(".,;:!?*_")}:
+            bare = _strip_host(url)
+            if not bare.startswith(prefix):
+                continue
+            path, _, frag = url[len(url) - len(bare) + len(prefix):].partition("#")
+            path = path.split("?", 1)[0]
+            if path == "" or path.endswith("/"):
+                path += "index.html"
+            found.add((path, frag))
     return found
 
 
-def missing(reqs: List[Requirement], body: str, pr_number: str) -> List[Requirement]:
-    links = linked_targets(body, pr_number)
+def missing(reqs: List[Requirement], body: str, pr_number: str, site: str) -> List[Requirement]:
+    links = linked_targets(body, pr_number, site)
     return [r for r in reqs if not any((r.page_html, a) in links for a in r.allowed)]
 
 
@@ -487,7 +540,10 @@ Fetch = Callable[[str], bytes]
 
 def gh_api(path: str) -> bytes:
     """`gh api <path>`, raw bytes; raises SectionLinksError on failure."""
-    proc = subprocess.run(["gh", "api", path], capture_output=True)
+    try:
+        proc = subprocess.run(["gh", "api", path], capture_output=True)
+    except OSError as exc:
+        raise SectionLinksError(f"could not run gh: {exc}") from exc
     if proc.returncode != 0:
         raise SectionLinksError(f"gh api {path} failed: {proc.stderr.decode(errors='replace').strip()}")
     return proc.stdout
@@ -514,15 +570,19 @@ def fetch_pr(repo: str, pr_number: str, workdir: Path, fetch: Fetch = gh_api) ->
             if f.get("status") == "removed" or not f["filename"].endswith(".qmd"):
                 continue
             patch = f.get("patch")
-            # GitHub omits the patch of a very large diff: count the whole file.
-            changed[f["filename"]] = changed_new_lines(patch) if patch else {-1}
+            if patch:
+                changed[f["filename"]] = changed_new_lines(patch)
+            elif f.get("changes"):
+                # GitHub omits the patch of a very large diff: count the whole file.
+                changed[f["filename"]] = {-1}
+            # A pure rename (no patch, no changed lines) changes no content.
         if len(files) < 100:
             break
         page += 1
     root = extract_tarball(fetch(f"repos/{repo}/tarball/{head}"), workdir)
     for path, lines in changed.items():
         if lines == {-1} and (root / path).is_file():
-            count = len((root / path).read_text(encoding="utf-8", errors="replace").splitlines())
+            count = len(text_lines((root / path).read_text(encoding="utf-8", errors="replace")))
             changed[path] = set(range(1, count + 1))
     return PrState(pr.get("body") or "", head, changed, root, site_url(root, repo.split("/")[-1]))
 
@@ -544,11 +604,21 @@ def extract_tarball(data: bytes, workdir: Path) -> Path:
 
 
 def check_pr(repo: str, pr_number: str, fetch: Fetch = gh_api) -> Tuple[List[Requirement], List[Requirement], List[str], str, bool]:
-    """(all requirements, missing ones, notes, site url, exempt) for a PR."""
-    with tempfile.TemporaryDirectory(prefix="section-links-") as tmp:
-        state = fetch_pr(repo, pr_number, Path(tmp), fetch)
-        reqs, notes = requirements(state.root, state.changed)
-    return reqs, missing(reqs, state.body, pr_number), notes, state.site, is_exempt(state.body)
+    """(all requirements, missing ones, notes, site url, exempt) for a PR.
+
+    Any failure to read the PR or its source raises SectionLinksError, so a
+    caller can tell "could not check" from "links missing".
+    """
+    try:
+        with tempfile.TemporaryDirectory(prefix="section-links-") as tmp:
+            state = fetch_pr(repo, pr_number, Path(tmp), fetch)
+            reqs, notes = requirements(state.root, state.changed)
+    except SectionLinksError:
+        raise
+    except (OSError, ValueError, KeyError, TypeError, tarfile.TarError) as exc:
+        raise SectionLinksError(f"{type(exc).__name__}: {exc}") from exc
+    gaps = missing(reqs, state.body, pr_number, state.site)
+    return reqs, gaps, notes, state.site, is_exempt(state.body)
 
 
 def is_notes_repo(repo: str) -> bool:

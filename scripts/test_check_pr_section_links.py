@@ -45,6 +45,8 @@ website:
   site-url: https://example.github.io/notes/
 """
 
+SITE = "https://example.github.io/notes/"
+
 PAGE = """---
 title: "Bias and Variance"
 ---
@@ -118,10 +120,26 @@ def line_of(text: str, needle: str) -> int:
 class DiffParsing(unittest.TestCase):
     def test_added_lines_are_counted_in_new_file_numbers(self):
         patch = "@@ -1,3 +1,4 @@\n a\n+b\n c\n-d\n+e\n"
-        self.assertEqual(sl.changed_new_lines(patch), {2, 4})
+        # The removed `d` also names line 3, the line it followed.
+        self.assertEqual(sl.changed_new_lines(patch), {2, 3, 4})
 
     def test_pure_deletion_names_the_line_it_follows(self):
         self.assertEqual(sl.changed_new_lines("@@ -5,2 +4,0 @@\n-x\n-y\n"), {4})
+
+    def test_deleting_the_end_of_a_file_names_its_last_line(self):
+        self.assertEqual(sl.changed_new_lines("@@ -10,3 +10,2 @@\n a\n b\n-c"), {11})
+
+    def test_removed_rule_and_added_double_plus_are_content(self):
+        self.assertEqual(sl.changed_new_lines("@@ -3,3 +3,2 @@\n a\n----\n b"), {3})
+        self.assertEqual(sl.changed_new_lines("@@ -1,1 +1,3 @@\n a\n+++ x\n+y"), {2, 3})
+
+    def test_only_newline_breaks_lines(self):
+        sep = chr(0x2028)
+        self.assertEqual(sl.changed_new_lines(f"@@ -1,2 +1,4 @@\n a\n+x{sep}y\n c\n+d"), {2, 4})
+
+    def test_split_git_diff_keeps_plus_plus_content(self):
+        diff = ("diff --git a/x.qmd b/x.qmd\n--- a/x.qmd\n+++ b/x.qmd\n@@ -1 +1,2 @@\n a\n+++ y\n")
+        self.assertEqual(sl.split_git_diff(diff), {"x.qmd": "@@ -1 +1,2 @@\n a\n+++ y"})
 
     def test_split_git_diff_drops_deleted_files(self):
         diff = ("diff --git a/x.qmd b/x.qmd\n--- a/x.qmd\n+++ b/x.qmd\n@@ -1 +1 @@\n-a\n+b\n"
@@ -201,6 +219,11 @@ class Requirements(unittest.TestCase):
         reqs, _ = self.reqs("index.qmd", "Home text.")
         self.assertEqual(reqs[0].page_html, "home.html")
 
+    def test_expr_tag_does_not_drop_the_front_matter(self):
+        make_project(self.root, {"index.qmd": "---\ntitle: Home\nparams:\n  n: !expr 1 + 1\nformat:\n  html:\n    output-file: home.html\n---\n\nHome text.\n"})
+        reqs, _ = self.reqs("index.qmd", "Home text.")
+        self.assertEqual(reqs[0].page_html, "home.html")
+
     def test_site_url_comes_from_the_project(self):
         self.assertEqual(sl.site_url(self.root, "notes"), "https://example.github.io/notes/")
         (self.root / "_quarto.yml").write_text("project:\n  type: website\n")
@@ -220,21 +243,32 @@ class BodyCheck(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_negative_control_an_empty_body_misses_the_link(self):
-        self.assertEqual(len(sl.missing(self.reqs, "", "12")), 1)
+        self.assertEqual(len(sl.missing(self.reqs, "", "12", SITE)), 1)
 
     def test_div_link_covers(self):
         body = "See https://Example.github.io/notes/pr-preview/pr-12/chapters/bias-variance.html#def-bias."
-        self.assertEqual(sl.missing(self.reqs, body, "12"), [])
+        self.assertEqual(sl.missing(self.reqs, body, "12", SITE), [])
 
     def test_section_link_covers_in_markdown(self):
         body = "[here](https://example.github.io/notes/pr-preview/pr-12/chapters/bias-variance.html#studentteacher-training)"
-        self.assertEqual(sl.missing(self.reqs, body, "12"), [])
+        self.assertEqual(sl.missing(self.reqs, body, "12", SITE), [])
 
     def test_link_to_another_pr_or_the_live_site_does_not_cover(self):
         for body in ("https://example.github.io/notes/pr-preview/pr-123/chapters/bias-variance.html#def-bias",
                      "https://example.github.io/notes/chapters/bias-variance.html#def-bias"):
             with self.subTest(body=body):
-                self.assertEqual(len(sl.missing(self.reqs, body, "12")), 1)
+                self.assertEqual(len(sl.missing(self.reqs, body, "12", SITE)), 1)
+
+    def test_another_sites_preview_or_a_comment_or_fence_does_not_cover(self):
+        url = "https://example.github.io/notes/pr-preview/pr-12/chapters/bias-variance.html#def-bias"
+        for body in (url.replace("/notes/", "/other/"), f"<!-- {url} -->", f"```\n{url}\n```\n"):
+            with self.subTest(body=body):
+                self.assertEqual(len(sl.missing(self.reqs, body, "12", SITE)), 1)
+
+    def test_id_ending_in_a_period_can_be_linked(self):
+        req = sl.Requirement("p.html", "P", sl.Target("p.html", "version-1.", "V"), ("version-1.",))
+        body = f"[v]({SITE}pr-preview/pr-12/p.html#version-1.)"
+        self.assertEqual(sl.missing([req], body, "12", SITE), [])
 
     def test_exempt_line(self):
         self.assertTrue(sl.is_exempt("x\nsection-links: exempt - preview cannot show a filter change\n"))
@@ -284,9 +318,21 @@ class FetchPr(unittest.TestCase):
 
     def test_large_diff_without_patch_counts_the_whole_file(self):
         self.files[0].pop("patch")
+        self.files[0]["changes"] = 5000
         reqs, _, _, _, _ = sl.check_pr("Org/notes", "12", fetch=self.fetch)
         anchors = {r.suggested.anchor for r in reqs}
         self.assertEqual(anchors, {"studentteacher-training", "def-bias"})
+
+    def test_pure_rename_owes_nothing(self):
+        self.files[0] = {"filename": "chapters/_subfiles/bv/_defs.qmd", "status": "renamed", "changes": 0}
+        reqs, _, _, _, _ = sl.check_pr("Org/notes", "12", fetch=self.fetch)
+        self.assertEqual(reqs, [])
+
+    def test_unreadable_tarball_raises_the_module_error(self):
+        def bad(path):
+            return b"not a tarball" if "tarball" in path else self.fetch(path)
+        with self.assertRaises(sl.SectionLinksError):
+            sl.check_pr("Org/notes", "12", fetch=bad)
 
     def test_fetch_failure_raises(self):
         def broken(path):

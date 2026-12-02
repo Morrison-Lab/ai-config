@@ -56,7 +56,7 @@ def _local(args) -> int:
         print(sl.markdown_list(reqs, site, number))
         return 0
     body = Path(args.body_file).read_text(encoding="utf-8")
-    return _report(reqs, sl.missing(reqs, body, number), site, number, sl.is_exempt(body))
+    return _report(reqs, sl.missing(reqs, body, number, site), site, number, sl.is_exempt(body))
 
 
 def _report(reqs, gaps, site, number, exempt) -> int:
@@ -95,7 +95,7 @@ def main(argv=None) -> int:
         return 0
     try:
         reqs, gaps, notes, site, exempt = sl.check_pr(args.repo, args.pr)
-    except (sl.SectionLinksError, KeyError, ValueError) as exc:
+    except sl.SectionLinksError as exc:
         print(f"Could not derive the section links: {exc}", file=sys.stderr)
         return USAGE_EXIT
     for note in notes:

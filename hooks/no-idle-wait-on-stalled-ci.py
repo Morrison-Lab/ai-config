@@ -62,7 +62,13 @@ WAIT_RX = re.compile(
     + CI + r"\b",
     re.IGNORECASE)
 STALL_RX = re.compile(r"\b" + CI + r"\b" + LINK + r"\s+" + STALLED + r"\b", re.IGNORECASE)
-PRAGMA_RX = re.compile(r"<!--\s*no-local-checks:\s*(?:\S+\s+){3,}\S+\s*-->", re.IGNORECASE)
+PRAGMA_RX = re.compile(r"<!--\s*no-local-checks:([^>]*)-->", re.IGNORECASE)
+PRAGMA_MIN_WORDS = 4
+
+
+def has_pragma(text):
+    """True when a no-local-checks pragma gives a reason of four or more words."""
+    return any(len(m.group(1).split()) >= PRAGMA_MIN_WORDS for m in PRAGMA_RX.finditer(text))
 
 # A segment of a Bash command counts as a local check only when the segment
 # itself runs a program (so `echo typos`, `ls hooks/test-x.py` and a commit
@@ -88,17 +94,12 @@ FENCE_RX = re.compile(r"```.*?(?:```|\Z)", re.DOTALL)
 CODE_RX = re.compile(r"`[^`\n]*`")
 QUOTE_LINE_RX = re.compile(r"^\s*>.*$", re.MULTILINE)
 
-REASON = (
-    "[hook: no-idle-wait-on-stalled-ci] This message says the work waits on CI that is "
-    "stalled, queued or not running (\"{phrase}\"), and this session has run no local "
-    "check since {since}. Ezra, 2026-12-02: \"when CI is offline or backlogged, run the "
-    "checks yourself to continue making progress\". Run the same checks locally now "
-    "(the repo's local runner, such as tools/run_local_checks.py or "
-    "scripts/run-local-validation.py, the gha check scripts, a render, the tests), fix "
-    "what they find, push, and keep working; report the local results. Local results "
-    "unblock iteration only and never stand in for CI at merge time. If nothing can run "
-    "locally, say why in the message with <!-- no-local-checks: <reason> -->. "
-    "shared/workflow/run-checks-when-ci-stalls.md; ai-config#6397."
+MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                       "messages", "no-idle-wait-on-stalled-ci.md")
+FALLBACK = (
+    "[hook: no-idle-wait-on-stalled-ci] This message waits on stalled CI (\"{phrase}\") "
+    "with no local check run since {since}. Run the checks locally and keep working. "
+    "ai-config#6397."
 )
 
 
@@ -210,7 +211,7 @@ def denial(payload):
         return None
     inp = payload.get("tool_input")
     text = (inp.get("text") or inp.get("message")) if isinstance(inp, dict) else None
-    if not isinstance(text, str) or not text.strip() or PRAGMA_RX.search(text):
+    if not isinstance(text, str) or not text.strip() or has_pragma(text):
         return None
     phrase = stalled_phrase(text)
     path = payload.get("transcript_path")
@@ -220,7 +221,12 @@ def denial(payload):
     if checked:
         return None
     since = "the push before your last one" if pushed else "the session began"
-    return REASON.replace("{phrase}", phrase.strip()).replace("{since}", since)
+    try:
+        with open(MESSAGE, encoding="utf-8") as fh:
+            template = fh.read().strip()
+    except OSError:
+        template = FALLBACK
+    return template.replace("{phrase}", phrase.strip()).replace("{since}", since)
 
 
 def main():

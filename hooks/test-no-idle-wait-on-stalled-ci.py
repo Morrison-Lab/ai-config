@@ -25,7 +25,7 @@ def bash(command, result="ok", is_error=False, n=[0]):
 
 
 def transcript(*calls):
-    fh = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False)
+    fh = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8")
     for call in calls:
         for line in call:
             fh.write(json.dumps(line) + "\n")

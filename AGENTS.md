@@ -348,8 +348,6 @@ Verify every push first, and carry work worth keeping through to a PR ([#2889](h
 - **Verify changes before pushing:** always run relevant local linters, tests, and formatting checks before pushing commits to a remote branch.
   For `ai-config`, [`verify-changes-before-pushing`](shared/workflow/verify-changes-before-pushing.md) lists the minimum checks and when to run the full suite.
   Parse changed data files: [rule](shared/workflow/parse-data-files.md).
-- **Run the checks yourself when CI stalls:** when CI is offline, backlogged, queued for long or never started, run the same checks locally, fix what they find, and keep working instead of waiting (Ezra, 2026-12-02).
-  Local results unblock iteration only and never stand in for CI in the merge gate ([`run-checks-when-ci-stalls`](shared/workflow/run-checks-when-ci-stalls.md)).
 - **Check the remote immediately before every push:** run `git ls-remote --heads origin <branch>` **immediately** before every `git push`, and reconcile what it shows.
   Never force-push without `--force-with-lease --force-if-includes` ([`check-before-pushing`](shared/workflow/check-before-pushing.md)).
 

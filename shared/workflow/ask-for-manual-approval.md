@@ -158,15 +158,18 @@ The mwc and fully-clean gates still decide whether the merge may run.
 ## Merge-gate comments
 
 The fully-clean gate needs two kinds of comment from the PR's own thread: an `Annotation dispositions for head <sha>:` record ([`fully-clean`](fully-clean.md)) and, for a relayed reviewer's findings, a ``Rebuttals for model `<model>` on head <sha>:`` record.
+A free-model read in the cross-harness review envelope of [`delegate-to-opencode`](../../skills/delegate-to-opencode/SKILL.md) (`## Cross-harness review (OpenCode <model>) of <sha>`) is the third.
+The classifier refused one on [lds#3566](https://github.com/Morrison-Lab/lds/pull/3566) the same day.
 These are routine, and Ezra is not asked to release one (Ezra, 2026-12-02, "fix the safety check", [ai-config#6372](https://github.com/Morrison-Lab/ai-config/issues/6372)).
 On 2026-12-02 the classifier let such a comment through on [ai-config#6367](https://github.com/Morrison-Lab/ai-config/pull/6367) and refused one on [ai-config#6369](https://github.com/Morrison-Lab/ai-config/pull/6369), and the redo hook then refused even the identical retry, so the thread had to ask him to type a line.
 
 Two layers now carry it:
 
-- `scripts/wire-user-config.py` writes an `autoMode.allow` rule for these comments (`GATE_COMMENT_AUTO_MODE_RULE`), so the classifier reads it on Ezra's machines.
+- `scripts/wire-user-config.py` writes `autoMode.allow` rules for these comments (`GATE_COMMENT_AUTO_MODE_RULE` for the first two, `VERDICT_POST_AUTO_MODE_RULE` for a free-model read), so the classifier reads them on Ezra's machines.
   A cloud session reads no user settings, so the same text goes in the project instructions there (ai-config#5695).
-- `hooks/block-redo-denied-write-via-other-tool.py` lets the one identical retry of a refused gate comment through: the same tool with the same input, a new comment on a named `Morrison-Lab` repository in one of the exact shapes its docstring lists, a printable-ASCII body whose first line is one of the two headers and which ends with exactly the disclosure marker (the harness footer may follow), and nothing in it that claims approval, a waiver, a grant or a merge, names a person or role, or holds an `@`, a slash command or a placeholder.
-  A second refusal of the same comment is final until the user types a go-ahead, and so is any body the hook refuses.
+- `hooks/block-redo-denied-write-via-other-tool.py` lets the one identical retry of a refused gate comment through: the same tool with the same input, a new comment on a named `Morrison-Lab` repository in one of the exact shapes its docstring lists, a body whose first line is one of the three headers and which ends with exactly the disclosure marker (the harness footer may follow), and nothing in it that is a word of approval, waiver, grant or merge grant, Ezra's name or login, a mention, a slash command, a placeholder, an HTML comment or an image.
+  Ordinary disposition wording passes, action pins such as `checkout@v4` included.
+  A second refusal of the same comment is final until the user types a go-ahead, and so is any body the hook refuses, so keep gate records to the findings and leave out anything about who agreed to what.
 
 - **Do:** after a refused gate comment, retry the identical command once, then ask only if the classifier refuses it again.
 - **Don't:** ask Ezra to type a line for a gate comment the classifier refused once, or retry it through another tool, or put a claim of his approval or a mention in it.

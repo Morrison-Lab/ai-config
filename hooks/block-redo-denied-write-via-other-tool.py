@@ -48,19 +48,26 @@ with the former" released both PRs), so both sides are closed forms instead:
   * The ask is the agent's most recent DELIVERED message to the user before
     the reply: in a project thread, its last hearthbot `post_message` or
     `request_decision` whose result was not an error (a silent `edit_message`
-    or another server's post never counts); elsewhere, its last text block.
-    It must come after the denial and hold a question that is only a verb and
-    the targets: "Go ahead with ai-config#6260 and mlg#465?", "Merge #6260?",
-    "Finish ai-config PR 6260?". "Go ahead with" covers any denied act on the
-    named targets; a verb covers its own act ("finish" for a merge). A list
-    or a status line followed by "Merge both?" is not one, by design.
+    or another server's post never counts, and a `post_widget` replaces any
+    earlier ask); elsewhere, its last text block. It must come after the
+    denial and END with a question that is only a lead and the targets:
+    "Go ahead with ai-config#6260 and mlg#465?", "Merge #6260?", "Finish
+    ai-config PR 6260?", or a link to the PR as a target. Each target must
+    be a whole ref ("not #6260" or "closing 6260" is not one), and a ref's
+    repository must match the denied target's. "Go ahead with" covers any
+    denied act on the named targets; a verb covers its own act ("finish"
+    for a merge). A question earlier in the message, a quoted one, or a
+    list followed by "Merge both?" is not an ask, by design.
   * The reply is made only of go-ahead words ("yes", "go ahead", "ok, do
     it", "daytb", "merge them", "finish both please"), with nothing else in
-    it, so it cannot narrow, pick or decline. It must be the member's own
+    it, so it cannot narrow, pick or decline. An act verb counts only for
+    its own act ("merge" never releases a close). It must be the member's own
     typed words: a relayed `<cited>` entry answered whoever relayed it.
   * A tap releases only when its option label is such a reply (the
     consequence is ignored), on a card whose question is a canonical ask. A
-    tap answers its own card only, never the latest message.
+    tap answers its own card only, never the latest message. A label that
+    names the number itself ("Retry close of #1631") is read by the
+    numbered rule, as before.
 
 Only the member's own words in a project wake count: the body of a
 `from="human" trust="principal" trigger="true"` message and `<cited
@@ -163,17 +170,28 @@ RX_GO = re.compile(
     r"approved?|allow(?:ed)?|ok(?:ay)?\s+to|yes|daytb|"
     r"do\s+as\s+you\s+think\s+best)\b", re.IGNORECASE)
 # A bare go-ahead: a whole reply made only of these words (ai-config#6092).
-BARE_GO_WORDS = frozenset(
-    "yes yep yeah y ok okay sure please go ahead do it daytb proceed merge "
-    "finish them both all thanks thank you".split())
+BARE_CORE = frozenset(
+    "yes yep yeah y ok okay sure go ahead do daytb proceed".split())
+BARE_FILLER = frozenset("please it them both all thanks thank you".split())
 RX_REPLY_WORD = re.compile(r"[a-z]+")
 # The agent's own user-facing messages in a project thread. An edit is
-# silent and changes an older message, so it is never the ask.
-ASK_TOOLS = re.compile(r"\Amcp__hearthbot__(?:post_message|request_decision)\Z")
-# A canonical ask: a question that is only a verb and the targets.
-RX_REF = (r"(?:\[[^\]\n]{1,80}\]\([^)\s]{1,300}\)"
-          r"|(?:[\w.-]+/)?[\w.-]*\s?(?:PR\s?|pull\s)?#?\d+)")
-RX_REFS = rf"{RX_REF}(?:\s*(?:,|,?\s*and)\s*{RX_REF})*"
+# silent and changes an older message, so it is never the ask; a widget
+# asks its own question, so it replaces any earlier ask.
+ASK_TOOLS = re.compile(
+    r"\Amcp__hearthbot__(?:post_message|request_decision|post_widget)\Z")
+# One target in a canonical ask, matched against a whole piece of the list:
+# "#6260", "ai-config#6260", "Morrison-Lab/ai-config#6260",
+# "ai-config PR 6260", or a link whose text is one of those and whose URL is
+# that pull request or issue.
+RX_REF_TEXT = re.compile(
+    r"(?:(?:(?P<owner>[\w.-]+)/)?(?P<repo>[\w.-]+))?#(?P<num>\d{1,7})"
+    r"|(?P<repo2>[\w.-]+)\s+PR\s+#?(?P<num2>\d{1,7})")
+RX_REF_LINK = re.compile(
+    r"\[(?P<text>[^\]\n]{1,80})\]\(https://github\.com/(?P<owner>[\w.-]+)/"
+    r"(?P<repo>[\w.-]+)/(?:pull|issues)/(?P<num>\d{1,7})\)")
+RX_REF_SPLIT = re.compile(r"\s*(?:,\s*and\s+|,\s*|\s+and\s+)")
+# The final sentence of an ask, after stripping emphasis.
+RX_LAST_LINE_STRIP = re.compile(r"\A[\s*_]+|[\s*_]+\Z")
 ASK_LEADS = {
     None: r"go\s+ahead\s+with",
     "merge": r"merge|finish",
@@ -210,7 +228,7 @@ ACTION_VERBS = {
         "close": r"close",
         "reopen": r"reopen",
         "edit": r"edit|update|change",
-        "merge": r"merge|finish",
+        "merge": r"merge",
         "review": r"review|approve|submit",
     }.items()
 }
@@ -387,6 +405,31 @@ def _text_of(block):
     return content if isinstance(content, str) else ""
 
 
+def _top_level_wakes(text):
+    """The text of each top-level wake, with any wake nested in it removed.
+
+    A wake quoted inside another (a PR comment in an external-event wake) is
+    third-party text, as `scripts/lib/card_answer.py` treats it.
+    """
+    out, depth, start, keep = [], 0, 0, []
+    for m in re.finditer(r"<wake\b|</wake>", text, re.IGNORECASE):
+        opening = not m.group(0).startswith("</")
+        if opening:
+            if depth == 0:
+                start, keep = m.end(), []
+            elif depth == 1:
+                keep.append(text[start:m.start()])
+            depth += 1
+        elif depth:
+            depth -= 1
+            if depth == 0:
+                keep.append(text[start:m.start()])
+                out.append("".join(keep))
+            elif depth == 1:
+                start = m.end()
+    return out
+
+
 def _member_words(prompt):
     """(own, cited): the member's own words in one user prompt, no tap wake.
 
@@ -400,9 +443,11 @@ def _member_words(prompt):
     text = RX_TAP_WAKE.sub(" ", prompt)
     if not RX_WAKE.search(text):
         return RX_STRIP.sub(" ", text), ""
-    own = [m.group(1) for m in RX_PRINCIPAL_BODY.finditer(text)]
-    cited = [m.group(1)
-             for m in RX_CITED_USER.finditer(RX_NOTE.sub(" ", text))]
+    own, cited = [], []
+    for wake in _top_level_wakes(text):
+        own += [m.group(1) for m in RX_PRINCIPAL_BODY.finditer(wake)]
+        cited += [m.group(1)
+                  for m in RX_CITED_USER.finditer(RX_NOTE.sub(" ", wake))]
     return (RX_STRIP.sub(" ", "\n".join(own)),
             RX_STRIP.sub(" ", "\n".join(cited)))
 
@@ -420,11 +465,6 @@ def _ask_text(tool_input):
     if not isinstance(tool_input, dict):
         return ""
     parts = [str(tool_input.get(k) or "") for k in ("text", "question")]
-    options = tool_input.get("options")
-    for opt in options if isinstance(options, list) else []:
-        if isinstance(opt, dict):
-            parts += [str(opt.get("label") or ""),
-                      str(opt.get("consequence") or "")]
     return "\n".join(p for p in parts if p)
 
 
@@ -457,6 +497,9 @@ def scan(path):
     def member(i, prompt):
         for option, question in _taps(prompt):
             goahead.append((i, "tap", option, question))
+            if not card_answer.DECLINE.match(option):
+                both = f"{option} {question}"
+                goahead.append((i, "tapnum", option, both))
         for kind, go, num in _words(*_member_words(prompt)):
             goahead.append((i, kind, go, num))
 
@@ -541,66 +584,123 @@ def _is_go(text, verb):
     return bool(verb) and _imperative(text, verb)
 
 
-def _asks_for(num, verb, text):
-    """True when *text* holds a canonical ask naming *num* (see module doc).
+def _parse_ref(piece):
+    """(repo or None, number) for one whole target piece, else None."""
+    m = RX_REF_LINK.fullmatch(piece)
+    if m:
+        inner = _parse_ref(m.group("text"))
+        num = int(m.group("num"))
+        if inner is None or inner[1] != num \
+                or (inner[0] and inner[0] != m.group("repo").lower()):
+            return None
+        return m.group("repo").lower(), num
+    m = RX_REF_TEXT.fullmatch(piece)
+    if not m:
+        return None
+    if m.group("num"):
+        repo = m.group("repo")
+        return (repo.lower() if repo else None), int(m.group("num"))
+    return m.group("repo2").lower(), int(m.group("num2"))
 
-    A canonical ask is a question that is only a lead ("Go ahead with", or
-    the denied act's own verb) and a list of targets, such as "Go ahead with
-    ai-config#6260 and mlg#465?" or "Merge [#6260](https://...)?".
+
+def _last_sentence(text):
+    """The final sentence of *text*: its last non-blank line, past any
+    earlier sentence on that line, with emphasis stripped."""
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    if not lines:
+        return ""
+    line = lines[-1]
+    if line.lstrip().startswith(">"):
+        return ""
+    parts = re.split(r"(?<=[.!?:])\s+", line.strip())
+    return RX_LAST_LINE_STRIP.sub("", parts[-1])
+
+
+def _asks_for(target, verb, text):
+    """True when *text* ends with a canonical ask naming *target*.
+
+    The ask is the last sentence of the message (a card's question): only a
+    lead ("Go ahead with", or the denied act's verb from ASK_LEADS) and a
+    list of targets, each a whole ref such as "ai-config#6260", "#6260",
+    "ai-config PR 6260" or a link to that PR, then "?". A question earlier
+    in the message is not what a reply answers, so it never counts. The
+    target's repository must match the ref's when both are known.
     """
+    repo, num = target[0], target[1]
+    short = repo.split("/")[-1] if repo else None
     leads = ASK_LEADS[None]
     if ASK_LEADS.get(verb):
         leads = rf"{leads}|{ASK_LEADS[verb]}"
-    rx = re.compile(
-        rf"(?:^|[.!?:]\s+)[\s>*_\"'{LQUOTE}(]*(?:{leads})\s+({RX_REFS})"
-        rf"\s*(?:now\s*)?\?",
-        re.IGNORECASE | re.MULTILINE)
-    for m in rx.finditer(text):
-        if _names(num, m.group(1)):
-            return True
-    return False
+    sentence = _last_sentence(text).strip("\"'" + LQUOTE + chr(0x201D))
+    m = re.fullmatch(rf"(?:{leads})\s+(.{{1,600}}?)(?:\s+now)?\s*\?", sentence,
+                     re.IGNORECASE)
+    if not m:
+        return False
+    refs = []
+    for piece in RX_REF_SPLIT.split(m.group(1).strip()):
+        ref = _parse_ref(piece.strip())
+        if ref is None:
+            return False
+        refs.append(ref)
+    return any(n == num and (r is None or short is None or r == short)
+               for r, n in refs)
 
 
-def _bare_go(text):
-    """True when *text* is made only of go-ahead words ("yes, go ahead")."""
+def _bare_go(text, verb=None):
+    """True when *text* is made only of go-ahead words ("yes, go ahead").
+
+    The act's own verb counts ("merge them" for a merge), another act's
+    never does, and a core go-ahead word or the act's verb must be present.
+    """
     lowered = text.lower()
     if re.search(r"[^a-z\s,.!']", lowered):
         return False
+    acts = {"merge": {"merge", "finish"}}.get(verb, {verb} if verb else set())
     words = RX_REPLY_WORD.findall(lowered)
-    return bool(words) and all(w in BARE_GO_WORDS for w in words) \
-        and any(w not in ("please", "thanks", "thank", "you") for w in words)
+    if not words or not all(w in BARE_CORE or w in BARE_FILLER or w in acts
+                            for w in words):
+        return False
+    return any(w in BARE_CORE or w in acts for w in words) \
+        and words != ["do"]
 
 
-def released(num, after, goahead, verb=None, asks=()):
-    """True when the member, after index *after*, went ahead with *num*.
+def released(target, after, goahead, verb=None, asks=()):
+    """True when the member, after index *after*, went ahead with *target*.
 
-    * typed or relayed words name *num* with a go-ahead (a go-ahead word in
-      an unnegated clause, or a clause that opens with the denied action's
-      own verb, see ``_imperative``);
+    * typed or relayed words name its number with a go-ahead (a go-ahead
+      word in an unnegated clause, or a clause that opens with the denied
+      action's own verb, see ``_imperative``); a tapped option that does not
+      decline is read the same way when its label names the number;
     * a tapped option whose label is a bare go-ahead, on a card whose
-      question is a canonical ask naming *num*;
+      question is a canonical ask naming *target*;
     * typed words that are a bare go-ahead, when the agent's latest
-      delivered message before them came after the denial and holds a
-      canonical ask naming *num* (ai-config#6092).
+      delivered message before them came after the denial and ends with a
+      canonical ask naming *target* (ai-config#6092).
     """
+    num = target[1]
     for at, kind, go_text, num_text in goahead:
         if at <= after:
             continue
         if kind == "tap":
-            if _bare_go(go_text) and _asks_for(num, verb, num_text):
+            if _bare_go(go_text, verb) and _asks_for(target, verb, num_text):
+                return True
+            continue
+        if kind == "tapnum":
+            # The label carries its own scope: "Retry close of #1631".
+            if _names(num, go_text) and _is_go(go_text, verb):
                 return True
             continue
         if _names(num, go_text):
             if _is_go(go_text, verb):
                 return True
             continue
-        if kind != "typed" or not _bare_go(go_text):
+        if kind != "typed" or not _bare_go(go_text, verb):
             continue
         prior = [(i, t) for i, t in asks if i < at]
         if not prior:
             continue
         ask_at, ask = max(prior, key=lambda a: a[0])
-        if ask_at > after and _asks_for(num, verb, ask):
+        if ask_at > after and _asks_for(target, verb, ask):
             return True
     return False
 
@@ -612,7 +712,7 @@ def live_denial(target, denials, allowed, goahead, asks=()):
             continue
         if any(i > at and _same(target, t) for i, t in allowed):
             continue
-        if released(denied[1], at, goahead, denied[2], asks):
+        if released(denied, at, goahead, denied[2], asks):
             continue
         return at, tool, denied
     return None

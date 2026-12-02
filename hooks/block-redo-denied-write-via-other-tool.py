@@ -40,7 +40,8 @@ A denial is live until one of two things:
 A denied MERGE is also released by a verified decision-card tap
 (ai-config#6263), on the terms `tapped_merges` lists: the card was posted in
 this transcript, the tapped label is "Merge it" (or just "Merge"), its
-consequence is exactly "I merge <owner/repo#N>", and another option declines.
+consequence is exactly "I merge <PR>" (its pull URL or owner/repo#N), and
+another option declines.
 Before this, a thread whose fully clean infra merge the classifier refused had
 no permitted way to get the typed go-ahead: the infra-ask hooks refused the
 card and the message that would ask for it. Those hooks now call
@@ -191,10 +192,14 @@ MERGE_PATH_FALLBACK = ("For a merge, ask on a \"Merge it\" card whose consequenc
                        "is \"I merge {target}\" (ai-config#6263).")
 
 
-def merge_path_text(target):
-    """The merge-specific tail of the deny text, read from hooks/messages/."""
+REPOLESS_MESSAGE = os.path.join(_HERE, "messages", "block-redo-denied-merge-repoless.md")
+NEAR_MISS_MESSAGE = os.path.join(_HERE, "messages", "block-redo-denied-merge-near-miss.md")
+
+
+def merge_path_text(target, message=MERGE_PATH_MESSAGE):
+    """A merge-specific tail of the deny text, read from hooks/messages/."""
     try:
-        with open(MERGE_PATH_MESSAGE, encoding="utf-8") as fh:
+        with open(message, encoding="utf-8") as fh:
             return " " + " ".join(fh.read().split()).format(target=target)
     except (OSError, KeyError, ValueError, IndexError):
         return " " + MERGE_PATH_FALLBACK.format(target=target)
@@ -479,7 +484,8 @@ def tapped_merges(path):
     * this transcript holds the `request_decision` call that posted the card,
       and the tapped label is that card's option at the tapped index;
     * the label is "Merge it" or "Merge" and nothing else;
-    * its consequence is exactly "I merge <owner/repo#N>" (more refs joined
+    * its consequence is exactly "I merge <PR>", PR being its pull URL or
+      owner/repo#N (more refs joined
       by a comma or "and"), the waiver's fixed form, so no condition hides in it;
     * another option declines ("Hold it", "No", "Not now"), so he had a way
       to say no.
@@ -505,12 +511,25 @@ def tapped_merges(path):
     return found
 
 
-def _tap_matches(tap, denied):
-    """True when a tapped (repo, number, verb) is the *denied* target."""
-    return tap[1:] == denied[1:] and denied[0] in (None, tap[0])
+def _tap_matches(tap, denied, target, retry=True):
+    """True when a tapped (repo, number, verb) releases *denied* for *target*.
+
+    A denial with no repository (`gh pr merge N` in a checkout) is released
+    only for a retry that names the tapped card's repository (`--repo`), so
+    the merge that runs is the one the user approved, never whatever #N is in
+    the checkout. For the ask hooks (*retry* False) any tap on a card for that
+    number answered the ask.
+    """
+    if tap[1:] != denied[1:]:
+        return False
+    if denied[0] is not None:
+        return tap[0] == denied[0]
+    if not retry:
+        return True
+    return target[0] is not None and tap[0] == target[0]
 
 
-def live_denial(target, denials, allowed, goahead, taps=()):
+def live_denial(target, denials, allowed, goahead, taps=(), retry=True):
     """The (index, tool, target) denial that still blocks *target*, else None."""
     for at, tool, denied in sorted(denials, key=lambda d: d[0]):
         if not _same(target, denied):
@@ -519,10 +538,9 @@ def live_denial(target, denials, allowed, goahead, taps=()):
             continue
         if released(denied[1], at, goahead, denied[2]):
             continue
-        # A tap after the denial on a card for the same PR releases it. A
-        # denial with no repository (`gh pr merge N` in a checkout) matches by
-        # number, since the card names the repository the denial could not.
-        if any(i > at and _tap_matches(t, denied) for i, t in taps):
+        # A tap after the denial on a card for the same PR releases it; for a
+        # denial with no repository, only a retry naming the card's repository.
+        if any(i > at and _tap_matches(t, denied, target, retry) for i, t in taps):
             continue
         return at, tool, denied
     return None
@@ -548,7 +566,7 @@ def live_merge_denials(path):
             return set()
         taps = tapped_merges(path)
         return {(d[2][0], d[2][1]) for d in merges
-                if live_denial(d[2], denials, allowed, goahead, taps)}
+                if live_denial(d[2], denials, allowed, goahead, taps, retry=False)}
     except Exception:
         return set()
 
@@ -565,13 +583,21 @@ RX_ASK_QUESTION = re.compile(
     r"\A\s*(?:Can|May) I merge " + _ASK_PR + r"\s*\?\s*\Z", re.IGNORECASE)
 RX_ASK_CONSEQUENCE = re.compile(
     r"\A\s*I merge " + _ASK_PR + r"\s*\.?\s*\Z", re.IGNORECASE)
-# Other card fields (reason, context) may explain, but hold no number, no PR
-# word and no merge verb, so they cannot name a second PR, ask for several, or
-# grant a blanket merge. "It is fully clean at head f9863d1." is fine: the
-# digits of a short SHA sit inside a word.
+# The card may carry only these keys, and each option only a label and a
+# consequence, so nothing rides in a field no check reads.
+CARD_KEYS = frozenset({"question", "options", "recommended", "reason", "context"})
+OPTION_KEYS = frozenset({"label", "consequence"})
+# The reason and context, and the declining option, may explain, but hold no
+# number, no PR word, no merge or landing verb and no word of scope, so they
+# cannot name a second PR, ask for several, or grant a blanket or standing
+# merge. "It is fully clean at head f9863d1." is fine: the digits of a short
+# SHA sit inside a word. The tap releases only the named PR whatever the text
+# says, so this keeps the card honest rather than guarding the merge.
 RX_NAMES_A_PR = re.compile(
     r"#\d|/pull/\d|/issues/\d|[\w.-]+/[\w.-]+#\d|\b\d+\b"
-    r"|\b(?:PRs?|pull requests?|merg(?:e|es|ed|ing))\b"
+    r"|\b(?:PRs?|pull requests?|merg(?:e|es|ed|ing)|land(?:s|ed|ing)?|ships?|shipping"
+    r"|push(?:es|ed|ing)?|squash(?:es|ed|ing)?"
+    r"|always|every\w*|all|any\w*|rest|remaining|future|others?|also|too)\b"
     r"|\b(?:mwc|maw|mwrs?|merge[- ]at[- ]will|merge[- ]when[- ](?:confident|ready))\b",
     re.IGNORECASE)
 
@@ -597,7 +623,13 @@ def card_ref(card):
     opts = card.get("options")
     if not q or not isinstance(opts, list) or len(opts) != 2:
         return None
-    if not all(isinstance(o, dict) for o in opts):
+    if not set(card) <= CARD_KEYS:
+        return None
+    if not all(isinstance(o, dict) and set(o) <= OPTION_KEYS for o in opts):
+        return None
+    if not isinstance(card.get("recommended", 0), int):
+        return None
+    if not all(isinstance(card.get(k) or "", str) for k in ("reason", "context")):
         return None
     ref = _ask_ref(q)
     merge = [o for o in opts if RX_MERGE_LABEL.match(str(o.get("label") or ""))]
@@ -641,6 +673,25 @@ def is_denied_merge_card(card, path):
         return bool(ref) and _ref_is_denied(ref, live_merge_denials(path))
     except Exception:
         return False
+
+
+def denied_merge_note(path):
+    """Text an ask hook appends to its refusal while a merge denial is live.
+
+    A card that misses the fixed form by one token is refused by the ask
+    hooks, whose own text says to merge under the grant, which the retry
+    guard refuses: the deadlock again (ai-config#6263). This note points at
+    the fixed card instead. Empty when no merge denial is live.
+    """
+    try:
+        live = sorted(live_merge_denials(path), key=str)
+    except Exception:
+        return ""
+    if not live:
+        return ""
+    repo, num = live[0]
+    return merge_path_text(f"https://github.com/{repo or 'OWNER/REPO'}/pull/{num}",
+                           NEAR_MISS_MESSAGE)
 
 
 def deny(reason):
@@ -691,6 +742,8 @@ def main() -> int:
                 num=f"#{denied[1]}")
             if denied[2] == "merge":
                 text += merge_path_text(url)
+                if not denied[0]:
+                    text += merge_path_text(url, REPOLESS_MESSAGE)
             print(json.dumps(deny(text)))
             return 0
     return 0

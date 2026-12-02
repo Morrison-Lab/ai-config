@@ -111,21 +111,38 @@ def denial(payload: dict):
         return None
     if is_denied_merge_card(tool_input, payload.get("transcript_path")):
         return None
-    return REASON.format(phrase=phrase)
+    return REASON.format(phrase=phrase) + denied_merge_note(payload.get("transcript_path"))
 
 
-def is_denied_merge_card(card, path) -> bool:
-    """True when `card` is the fixed-form ask about a refused merge (ai-config#6263)."""
+def _redo():
+    """The sibling classifier-denial guard, or None."""
     lib = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
                        "scripts", "lib")
     if lib not in sys.path:
         sys.path.insert(0, lib)
     try:
         from sibling import load_sibling
-        redo = load_sibling(__file__, "block-redo-denied-write-via-other-tool.py", "_sib_redo")
+        return load_sibling(__file__, "block-redo-denied-write-via-other-tool.py", "_sib_redo")
+    except Exception:
+        return None
+
+
+def is_denied_merge_card(card, path) -> bool:
+    """True when `card` is the fixed-form ask about a refused merge (ai-config#6263)."""
+    redo = _redo()
+    try:
         return bool(redo and redo.is_denied_merge_card(card, str(path or "")))
     except Exception:
         return False
+
+
+def denied_merge_note(path) -> str:
+    """The pointer to the fixed card while a merge denial is live (ai-config#6263)."""
+    redo = _redo()
+    try:
+        return redo.denied_merge_note(str(path or "")) if redo else ""
+    except Exception:
+        return ""
 
 
 def main() -> int:

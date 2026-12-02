@@ -324,6 +324,14 @@ def merge_path_cases():
         "a reason with a merge verb": mp_card(reason="Then merge the remaining ones."),
         "a repo-less question": mp_card(question="Can I merge #2271?",
                                         consequence="I merge #2271."),
+        "a blanket grant with a landing verb": mp_card(
+            reason="Tapping also lets me land the other open infra changes."),
+        "a blanket grant with a scope word": mp_card(reason="Yes ships everything clean."),
+        "a standing grant in the decline": mp_card(decline="Not now, and always ask"),
+        "an unknown key": mp_card(note="Merge the macros one as well."),
+        "an extra key in an option": {"question": MP_CARD["question"], "options": [
+            dict(MP_CARD["options"][0], note="and the rest"), MP_CARD["options"][1]]},
+        "a list-valued context": mp_card(context=["merge everything"]),
         "a third option": {"question": "Can I merge Morrison-Lab/gha#2271?",
                            "options": MP_CARD["options"] + [
                                {"label": "Merge all", "consequence": "I merge every PR."}]},
@@ -339,6 +347,15 @@ def merge_path_cases():
           mp_run(MP_INFRA, MP_DECIDE, mp_card(
               question="Can I merge Morrison-Lab/macros#2271?",
               consequence="I merge Morrison-Lab/macros#2271."), mp_base())[0])
+    hit, why = mp_run(MP_INFRA, MP_DECIDE, variants["a different PR"], mp_base())
+    check("a near-miss card's refusal points at the fixed card, not at merging",
+          hit and "not the fixed card" in why and "Can I merge https://github.com/" in why)
+    hit, why = mp_run(MP_THREAD_ASK, MP_POST, {"text": MP_ASK_TEXT}, mp_base())
+    check("an asking message's refusal points at the fixed card while the denial is live",
+          hit and "not the fixed card" in why)
+    hit, why = mp_run(MP_INFRA, MP_DECIDE, variants["a different PR"], mp_base(denied=False))
+    check("...control: no pointer with no denial",
+          hit and "not the fixed card" not in why)
     check("denies the fixed card once a typed go-ahead released the denial",
           mp_run(MP_INFRA, MP_DECIDE, MP_CARD, mp_base() + [mp_rec_user("merge gha 2271")])[0])
 
@@ -383,9 +400,23 @@ def merge_path_cases():
           hit and '"Can I merge https://github.com/OWNER/REPO/pull/2271?"' in why)
     check("allows the fixed card naming a repository for a repo-less denial",
           not mp_run(MP_INFRA, MP_DECIDE, MP_CARD, bare_base)[0])
-    check("a tap on that card releases the repo-less retry",
-          not mp_run(MP_REDO, "Bash", {"command": bare}, bare_base + mp_posted_card(MP_CARD)
-                     + [mp_tap("Merge it", MP_CARD["question"], 0)])[0])
+    check("...and says the retry must name the card's repository",
+          "`--repo`" in why)
+    tapped = bare_base + mp_posted_card(MP_CARD) + [mp_tap("Merge it", MP_CARD["question"], 0)]
+    named = {"command": bare + " -R Morrison-Lab/gha"}
+    check("a tap on that card releases a retry naming the card's repository",
+          not mp_run(MP_REDO, "Bash", named, tapped)[0])
+    check("...but not a retry that names no repository",
+          mp_run(MP_REDO, "Bash", {"command": bare}, tapped)[0])
+    check("...nor a retry naming another repository",
+          mp_run(MP_REDO, "Bash", {"command": bare + " -R Morrison-Lab/lds"}, tapped)[0])
+    lds_card = mp_card(question="Can I merge https://github.com/Morrison-Lab/lds/pull/2271?",
+                       consequence="I merge https://github.com/Morrison-Lab/lds/pull/2271.")
+    check("a tap on a card for another repository does not release the gha retry",
+          mp_run(MP_REDO, "Bash", named, bare_base + mp_posted_card(lds_card)
+                 + [mp_tap("Merge it", lds_card["question"], 0)])[0])
+    check("the tap answers the ask: no second card passes after it",
+          not mp_passes(MP_CARD, tapped))
     check("...control: the repo-less retry stays refused with no tap",
           mp_run(MP_REDO, "Bash", {"command": bare}, bare_base + mp_posted_card(MP_CARD))[0])
     other_num = mp_card(question="Can I merge https://github.com/Morrison-Lab/gha/pull/2272?",

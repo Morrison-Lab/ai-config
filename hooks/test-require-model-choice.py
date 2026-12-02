@@ -185,6 +185,9 @@ check("preview link without Preview-scope denied",
 check("preview link with Preview-scope silent",
       verdict("mcp__hearthbot__message_thread",
               {"text": PREV + "\nPreview-scope: the PR added this table"}), None)
+check("preview link to the owner of a separate item silent",
+      verdict("mcp__hearthbot__message_thread",
+              {"text": PREV + "\nPreview-scope: this thread already owns separate issue lds#3600"}), None)
 check("preview link with No-new-work silent",
       verdict("mcp__hearthbot__message_thread",
               {"text": "sha for pr-preview/pr-3589\nNo-new-work: sha"}), None)

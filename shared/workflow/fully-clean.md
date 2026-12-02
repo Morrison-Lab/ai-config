@@ -2159,7 +2159,8 @@ and GitHub can leave a job record at `in_progress` after its workflow run comple
 
 `scripts/check-pr-fully-clean.py` fails while a prerequisite of the PR has not landed ([ai-config#6398](https://github.com/Morrison-Lab/ai-config/issues/6398)).
 It reads three sources: the PR's own "blocked by" relationships, a merge-order `> [!IMPORTANT]` alert in its body ([`surface-merge-order.md`](surface-merge-order.md)), and the "blocked by" relationships of each issue it closes.
-A prerequisite that is open, or a PR closed without merging, blocks; a read that fails blocks too.
+A prerequisite that is open, or a PR closed without merging, blocks.
+A read that fails blocks too.
 On 2026-12-02, Morrison-Lab/pds#565 had to merge before Morrison-Lab/lds#3538, and the order lived only in chat.
 
 - **Do:** merge the prerequisite first, or remove the relationship or alert once it no longer holds.

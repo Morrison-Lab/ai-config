@@ -172,17 +172,18 @@ Two layers now carry it:
   The retry must be the same tool with the same input, after exactly one earlier attempt, which the classifier refused.
   It must be a new comment on a named `Morrison-Lab` repository in one of the exact shapes its docstring lists, with the body inline (never `--body-file`, whose file can change after the check).
   The body's first line must be one of the three headers, and it must end with exactly the disclosure marker (the harness footer may follow).
-  Nothing in it, with Markdown emphasis read as plain text, may be a word of approval, waiver, grant, blessing, assent ("yes", "allowed", "OK by") or merge grant.
+  Nothing in it, with Markdown emphasis read as plain text, may be a word of approval, waiver, grant, blessing, assent ("yes", "allowed", "OK by", "accepted", "ACK", "sure") or merge grant, or a GitHub emoji shortcode (`:shipit:`).
+  These words are a closed list in the hook, so a synonym it lacks still passes to the classifier, which judges every retry.
   Approval and grant words are also matched with every separator removed, so "Ap-proved", "L.G.T.M." and "m-w-c" refuse.
-  No merge, land or ship verb may appear in any form ("Merge after CI", "You may merge", "Merge-ready"), except in a compound that names a thing ("merging main", "merge-tree", "merge conflict").
+  No merge, land, ship or squash verb may appear in any form ("Merge after CI", "You may merge", "Merge-ready"), except in a compound that names a thing ("merging main", "merge-tree", "merge conflict").
   So a record that needs the verb ("fixed in the merge after #12") falls back to the typed go-ahead.
-  Nor may it name a maintainer by name or login, in any case and any phrasing, a split spelling or a longer token included ("Ezra wrote: yes", "fine by ezra", "Dr. Morrison replied", "E-z-r-a", "xezra"), or a role ("maintainer", "PI", "the owner said", "Dr.", "boss").
+  Nor may it name a maintainer by name or login, in any case and any phrasing, a split spelling or a longer token included ("Ezra wrote: yes", "fine by ezra", "Dr. Morrison replied", "E-z-r-a", "xezra"), or a role ("maintainer", "PI", "the owner said", "Dr.", "boss", "the user", "the human", "the requester").
   The names come from `MAINTAINER_NAMES` (default "ezra,morrison,douglas,doug"), and the logins from the maintainer config.
   The org name `Morrison-Lab` is read out first, so a lab repository link passes, while a link under a maintainer's own account refuses.
   The owner refuses as a role in any phrasing, except in "owner token".
   A word that happens to hold a name ("Douglas-fir") refuses.
   A slash command, a placeholder and an image are refused too, and so are a mention, raw HTML and an HTML entity outside a code span.
-  An escaped backtick, which opens no code span, refuses, and so does a run of two or more backticks, whose span the check does not parse, and `@claude` anywhere, since it wakes the agent even inside a code span.
+  An escaped backtick, which opens no code span, refuses, and so does a run of two or more backticks, or a line with an odd number of backticks, whose spans the check does not parse, and `@claude` anywhere, since it wakes the agent even inside a code span.
   The word tests read action refs as written, so a word after an `@` ("review/gate@approved") still counts.
   The command itself may hold nothing outside its quotes but plain words, so a redirection, glob or brace expansion glued into the quoted body refuses.
   Ordinary disposition wording passes, including action refs such as `checkout@v4` and `actions/checkout@main`, "Lintr wants", "the log said", "CI confirmed", "according to the docs", "write permission", "Unauthorized", "owner token", "pi", "instructor notes", `@param` in a code span, and "code_owners".

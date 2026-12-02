@@ -227,6 +227,8 @@ Do not use the pay-as-you-go path `/zen/v1`, which has no funds and returns 402 
 
   - **Do:** ask a free reviewer for a reason per changed line, so a verdict comes with the lines it checked.
   - **Do:** keep the brief's context to what the PR does and how the repo resolves links and includes.
+  - **Do:** when a free reviewer flags something defined outside the diff (an import, a macro, an included page, a package's behaviour), check it in the repo, rebut it on the PR, and name the checked fact in the next brief.
+    On 2026-12-02 four findings were of this kind: a `SimpleNamespace` import above the hunk ([#6326](https://github.com/Morrison-Lab/ai-config/pull/6326)), a subfile id that renders on its parent page ([psw#737](https://github.com/Morrison-Lab/psw/pull/737)), the `\truemean` macro, and ggplot2 4.x taking axis titles from variable labels ([lds#3535](https://github.com/Morrison-Lab/lds/pull/3535)).
   - **Don't:** state an invariant in the brief that you have not checked against the code.
     A free reviewer checks the diff against it and reports a false finding.
     On [lds#3536](https://github.com/Morrison-Lab/lds/pull/3536#issuecomment-7338623327) (2026-12-02) a brief claimed each redirect map lists only ids its old page held.

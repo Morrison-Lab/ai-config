@@ -225,11 +225,11 @@ Follow [`file-formatting-and-links`](shared/writing/file-formatting-and-links.md
 
 ## Consider Fable for every model choice, and launch on it only with explicit, specific permission
 
-Workers without an explicit model inherit the conductor's, so name the model on every dispatch.
-Always consider Fable when choosing;
-when it would be the best fit, ask Ezra on a decision card whether to use it, and dispatch on Fable only after his explicit, specific yes for that launch (Ezra, 2026-11-18: "you can and should ask me whether to use Fable when it would be the best fit for a task" and "you should always consider using it").
-Name the model on every dispatch, defaulting to cheaper tiers for mechanical work.
-See [`no-fable-subagents`](shared/workflow/no-fable-subagents.md).
+Name the model on every dispatch, cheaper tiers for mechanical work.
+Always consider Fable;
+when it would be the best fit, ask Ezra on a decision card, and dispatch on it only after his explicit yes for that launch (Ezra, 2026-11-18: "you can and should ask me whether to use Fable when it would be the best fit for a task").
+Choose each thread's model with reasons for its task (Ezra, 2026-12-02: "what can ensure you actually choose explicitly and consciously each time?").
+See [`no-fable-subagents`](shared/workflow/no-fable-subagents.md) and [`select-model`](skills/select-model/SKILL.md).
 
 ## Work iteratively with editor agents on drafting
 

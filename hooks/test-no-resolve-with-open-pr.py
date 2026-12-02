@@ -8,6 +8,7 @@ Run: python3 hooks/test-no-resolve-with-open-pr.py [hooks/no-resolve-with-open-p
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -57,8 +58,11 @@ COORD_WAKE = {"type": "user", "message": {"role": "user", "content":
               f'<wake reason="mention"><thread ts="{OWN}"></thread></wake>'}}
 
 
-def created(n, uid="c1", extra="", via_bash=False):
-    use = ({"type": "tool_use", "id": uid, "name": "Bash", "input": {"command": "gh pr create --fill"}}
+GH_API_CREATE = "gh api repos/Morrison-Lab/ai-config/pulls -f title=t -f head=b -f base=main"
+
+
+def created(n, uid="c1", extra="", via_bash=False, command="gh pr create --fill"):
+    use = ({"type": "tool_use", "id": uid, "name": "Bash", "input": {"command": command}}
            if via_bash else
            {"type": "tool_use", "id": uid, "name": "mcp__github__create_pull_request", "input": {}})
     return [
@@ -66,6 +70,16 @@ def created(n, uid="c1", extra="", via_bash=False):
         {"type": "user", "message": {"role": "user", "content": [
             {"type": "tool_result", "tool_use_id": uid,
              "content": f'{{"url":"https://github.com/Morrison-Lab/ai-config/pull/{n}"{extra}}}'}]}},
+    ]
+
+
+def created_bare(n, uid="c9", command=None):
+    use = {"type": "tool_use", "id": uid, "name": "Bash",
+           "input": {"command": command or GH_API_CREATE + " --jq .number"}}
+    return [
+        {"type": "assistant", "message": {"role": "assistant", "content": [use]}},
+        {"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": uid, "content": f"{n}\n"}]}},
     ]
 
 
@@ -110,6 +124,20 @@ CASES = [
      {**EMPTY, "pulls": {PULL + "77": "merged", PULL + "5": "open"}}, False),
     ("PR created with gh pr create in Bash and open denies", {"resolved": True},
      [WAKE, *created(78, via_bash=True)], {**EMPTY, "pulls": {PULL + "78": "open"}}, True),
+    # ai-config#6256 and #6260 were opened this way, with no attribution block.
+    ("PR created with gh api in Bash and open denies", {"resolved": True},
+     [WAKE, *created(79, via_bash=True, command=GH_API_CREATE)],
+     {**EMPTY, "pulls": {PULL + "79": "open"}}, True),
+    ("gh api create filtered to a bare number and open denies", {"resolved": True},
+     [WAKE, *created_bare(80)], {**EMPTY, "pulls": {PULL + "80": "open"}}, True),
+    # A UMS subagent opened the PR before the resolve; only its own
+    # transcript, under t/subagents/, shows the create.
+    ("PR created inside a subagent and open denies", {"resolved": True},
+     [WAKE, {"__subagent__": created(81, uid="s1", via_bash=True, command=GH_API_CREATE)}],
+     {**EMPTY, "pulls": {PULL + "81": "open"}}, True),
+    ("gh placeholder repo is not recorded", {"resolved": True},
+     [WAKE, *created_bare(82, command="gh api repos/{owner}/{repo}/pulls -f title=t --jq .number")],
+     {**EMPTY, "pulls": {"repos/{owner}/{repo}/pulls/82": "open"}}, False),
     ("non-numeric total_count denies", {"resolved": True}, [WAKE],
      {"search": [{"total_count": "lots", "incomplete_results": False, "items": []}]}, True),
     ("string message entry does not crash the read", {"resolved": True},
@@ -124,9 +152,18 @@ def run(tool_input, entries, fixture, tmp):
     with open(fx, "w", encoding="utf-8") as fh:
         json.dump(fixture, fh)
     tpath = os.path.join(tmp, "t.jsonl")
+    sub_dir = os.path.join(tmp, "t", "subagents")
+    shutil.rmtree(os.path.join(tmp, "t"), ignore_errors=True)
+    main_entries = [e for e in entries if "__subagent__" not in e]
     with open(tpath, "w", encoding="utf-8") as fh:
-        for e in entries:
+        for e in main_entries:
             fh.write(json.dumps(e) + "\n")
+    for e in entries:
+        if "__subagent__" in e:
+            os.makedirs(sub_dir, exist_ok=True)
+            with open(os.path.join(sub_dir, "agent-x.jsonl"), "w", encoding="utf-8") as fh:
+                for sub in e["__subagent__"]:
+                    fh.write(json.dumps(sub) + "\n")
     name = RESOLVE if tool_input is not None else "mcp__hearthbot__post_message"
     payload = {"tool_name": name, "tool_input": tool_input or {"text": "hi"}, "transcript_path": tpath}
     env = {**os.environ, "PATH": f"{tmp}{os.pathsep}{os.environ.get('PATH', '')}",

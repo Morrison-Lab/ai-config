@@ -1,0 +1,335 @@
+"""Recognize a tool call that opens a pull request, or a shell command that pushes.
+
+Shared by hooks/no-resolve-with-open-pr.py and
+hooks/no-open-work-in-resolved-thread.py. Cloud sessions cannot run
+`gh pr create` (GraphQL is refused there), so they open PRs with
+`gh api repos/<owner>/<repo>/pulls -f title=... -f head=...`; a detector that
+knows only `gh pr create` and the MCP tool misses every PR a cloud thread
+opens (ai-config#6253 and #6260, 2026-12-01, carried no attribution block
+either, so only this detector could have tied them to their thread).
+
+Commands are split into argv lists by `shellcmd.simple_commands`, so a
+`gh pr create` or `git push` quoted inside a commit message or written in a
+heredoc body is not a command, and a `;` inside a quoted field does not end
+one. Wrappers and keywords (`timeout 60`, `env`, `if`, `!`, `{`, `xargs`) are
+peeled off before the program word. Command lines inside `sh -c` / `bash -c`
+(`shellcmd.shell_c_expansions`) and inside backtick or `$(...)` substitutions
+are examined too. When the split fails, both tests fall back to an
+unquoted-text regex, since `no-resolve-with-open-pr.py` fails closed and a
+missed creation lets a resolve through.
+"""
+import os
+import re
+
+from shellcmd import (
+    COMMAND_WRAPPERS,
+    ENV_ASSIGNMENT,
+    SHELL_KEYWORDS,
+    WRAPPER_ARG_WINDOW,
+    git_subcommand,
+    shell_c_expansions,
+    simple_commands,
+)
+
+try:  # the splitter's own pre-pass; private, so a rename must not crash callers
+    from shellcmd import _heredoc_free
+except ImportError:  # pragma: no cover
+    def _heredoc_free(command):
+        return command
+
+CREATE_PR_TOOL = re.compile(r"^mcp__github__create_pull_request(?:_with_copilot)?$")
+# MCP tools that write commits to a branch, the push route cloud sessions use.
+PUSH_TOOL = re.compile(r"^mcp__github__(?:push_files|create_or_update_file|delete_file)$")
+GH_PR_CREATE_WORDS = ("create", "new")  # `gh pr new` is a documented alias.
+WRAPPERS = COMMAND_WRAPPERS | {"xargs"}
+# gh api options that take a value, so their value is not the endpoint.
+GH_API_VALUE_OPTS = frozenset({
+    "-X", "--method", "-f", "--raw-field", "-F", "--field", "--input",
+    "-H", "--header", "-q", "--jq", "-t", "--template", "--hostname",
+    "--cache", "-p", "--preview",
+})
+GH_API_FIELD_OPTS = frozenset({"-f", "--raw-field", "-F", "--field", "--input"})
+# repos/<owner>/<repo>/pulls, or repos/$REPO/pulls with one variable for both.
+REPO_PART = r"(?:(?P<owner>[^/?\s$]+)/(?P<repo>[^/?\s]+)|\$\{?\w+\}?|[^/?\s]+/[^/?\s]+)"
+PULLS_ENDPOINT = re.compile(
+    r"^/?(?:https://api\.github\.com/)?repos/" + REPO_PART + r"/pulls/?(?:\?.*)?$"
+)
+CURL_PULLS_URL = re.compile(r"^https://api\.github\.com/repos/" + REPO_PART + r"/pulls/?(?:\?.*)?$")
+SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
+# xargs options that take a separate value (`-i`, `-e`, `-l` take only an attached one).
+XARGS_VALUE_OPTS = frozenset({"-I", "-n", "-L", "-P", "-d", "-E", "-s", "-a", "-J", "-R", "-S",
+                              "--max-args", "--max-procs", "--max-chars", "--delimiter",
+                              "--arg-file", "--process-slot-var"})
+# Same shape as shellcmd's DASH_C_FLAG: `-c`, `-lc`, `-ce`.
+SHELL_C_FLAG = re.compile(r"\A[-+][A-Za-z]*c[A-Za-z]*\Z")
+# Fallbacks for a command shlex cannot split (an unbalanced quote).
+FALLBACK_PR_CREATE = re.compile(r"\bgh\s+pr\s+(?:create|new)\b")
+FALLBACK_API_CREATE = re.compile(r"\bgh\s+api\b[^\n]*\brepos/\S+/pulls\b(?!/)[^\n]*\s-[fF]")
+FALLBACK_PUSH = re.compile(r"\bgit\b[^\n;&|]*\spush\b")
+
+
+def _program(argv, name):
+    """argv from the `name` program word on, past env, wrappers and keywords; else None."""
+    rest, after_wrapper = list(argv), False
+    while rest:
+        tok = rest[0]
+        if ENV_ASSIGNMENT.match(tok):
+            rest, after_wrapper = rest[1:], False
+            continue
+        if os.path.basename(tok) == name:
+            return [name] + rest[1:]
+        if os.path.basename(tok) in WRAPPERS:  # `/usr/bin/timeout` too
+            rest, after_wrapper = rest[1:], True
+            continue
+        if tok in SHELL_KEYWORDS:
+            rest, after_wrapper = rest[1:], False
+            continue
+        if after_wrapper:
+            window = rest[1:1 + WRAPPER_ARG_WINDOW]
+            hit = next((i for i, t in enumerate(window, start=1)
+                        if os.path.basename(t) == name), None)
+            if hit is not None:
+                return [name] + rest[hit + 1:]
+        return None
+    return None
+
+
+def _command_lines(command):
+    """`command`, the lines inside its `sh -c` arguments, and its substitutions."""
+    seen, queue, out = set(), list(shell_c_expansions(command) or [command]), []
+    while queue and len(out) < 20:
+        line = queue.pop(0)
+        if line in seen:
+            continue
+        seen.add(line)
+        out.append(line)
+        # Heredoc bodies and single-quoted text are literal, so a backticked
+        # `git push` in a commit message or heredoc is not a substitution.
+        for inner in _substitutions(_heredoc_free(line)):
+            if inner.strip():
+                queue.extend(shell_c_expansions(inner) or [inner])
+    return out
+
+
+def _substitutions(text):
+    """Bodies of the backtick and `$(...)` substitutions bash would run in `text`.
+
+    Tracks quoting: nothing inside single quotes, and an escaped backtick or
+    `$` is literal; inside double quotes both forms still run. A regex that
+    paired apostrophes could not tell `"don't"` from a quoted string and hid
+    the substitution beside it."""
+    out, i, n, quote = [], 0, len(text), None
+    while i < n:
+        ch = text[i]
+        if quote == "'":
+            if ch == "'":
+                quote = None
+            i += 1
+            continue
+        if ch == "\\":
+            i += 2
+            continue
+        # Not after `)`: `$(git rev-parse HEAD)#L10` is one word in bash, and
+        # reading that `#` as a comment hid every substitution after it.
+        if ch == "#" and quote is None and (i == 0 or text[i - 1] in " \t\n;&|("):
+            # An unquoted comment runs to the newline. Backtick and $(...)
+            # bodies are consumed whole below, so a `#` inside one never
+            # reaches here and cannot hide what follows it.
+            end = text.find("\n", i)
+            i = n if end < 0 else end + 1
+            continue
+        if ch == "'" and quote is None:
+            quote = "'"
+        elif ch == '"':
+            quote = None if quote == '"' else '"'
+        elif ch == "`":
+            end = i + 1
+            while end < n and text[end] != "`":
+                end += 2 if text[end] == "\\" else 1
+            out.append(text[i + 1:end])
+            i = end + 1
+            continue
+        elif ch == "$" and text[i + 1:i + 2] == "(" and text[i + 2:i + 3] != "(":
+            depth, end, inner_quote = 1, i + 2, None
+            while end < n and depth:
+                c = text[end]
+                if inner_quote:
+                    if c == inner_quote:
+                        inner_quote = None
+                    elif c == "\\" and inner_quote == '"':
+                        end += 1
+                elif c in "'\"":
+                    inner_quote = c
+                elif c == "\\":
+                    end += 1
+                else:
+                    depth += {"(": 1, ")": -1}.get(c, 0)
+                end += 1
+            out.append(text[i + 2:end - 1] if depth == 0 else text[i + 2:])
+            i = end
+            continue
+        i += 1
+    return out
+
+
+def _gh_api_endpoint(args):
+    """(endpoint, method, has_field) for `gh api <args>`."""
+    endpoint, method, has_field, i = None, None, False, 0
+    while i < len(args):
+        tok = args[i]
+        if tok.startswith("--method="):
+            method = tok.split("=", 1)[1]
+        elif tok.startswith("-X") and len(tok) > 2:
+            method = tok[2:]
+        elif tok in GH_API_VALUE_OPTS:
+            if tok in ("-X", "--method") and i + 1 < len(args):
+                method = args[i + 1]
+            has_field = has_field or tok in GH_API_FIELD_OPTS
+            i += 2
+            continue
+        elif tok.split("=", 1)[0] in GH_API_FIELD_OPTS and "=" in tok:
+            has_field = True
+        elif len(tok) > 2 and tok[:2] in ("-f", "-F"):
+            has_field = True  # an attached value, `-ftitle=x`
+        elif not tok.startswith("-") and endpoint is None:
+            endpoint = tok
+        i += 1
+    return endpoint, method, has_field
+
+
+def _gh_api_creates_pr(args):
+    """True when `gh api <args>` POSTs to a repository's pulls endpoint."""
+    endpoint, method, has_field = _gh_api_endpoint(args)
+    if endpoint is None or not PULLS_ENDPOINT.match(endpoint):
+        return False
+    # gh api sends POST when it has fields and no explicit method.
+    return method.upper() == "POST" if method else has_field
+
+
+def _curl_creates_pr(args):
+    """True when `curl <args>` POSTs to api.github.com's pulls endpoint."""
+    if not any(CURL_PULLS_URL.match(a) for a in args):
+        return False
+    for i, tok in enumerate(args):
+        if tok in ("-X", "--request") and i + 1 < len(args) and args[i + 1].upper() == "POST":
+            return True
+        if tok in ("-XPOST", "--request=POST"):
+            return True
+        if tok in ("-d", "--data", "--data-raw", "--data-binary", "--json") or tok.startswith("--data"):
+            return True
+    return False
+
+
+def _argvs(command, fallback):
+    """Each simple command's argv across `_command_lines`; None when a line cannot split
+    and `fallback` matches its text."""
+    out = []
+    for line in _command_lines(str(command or "")):
+        cmds = simple_commands(line)
+        if cmds is None:
+            if fallback(line):
+                return None
+            continue
+        out.extend(cmds)
+    return out
+
+
+def _xargs_runs(argv, test):
+    """None when `argv` is not an xargs call; else whether the command xargs
+    runs passes `test` (an argv test), descending into `xargs sh -c '...'`."""
+    xargs = _program(argv, "xargs")
+    if not xargs:
+        return None
+    inner = _xargs_command(xargs[1:])
+    # Peel wrappers (`timeout 60`, `env X=1`, `nice`) before the shell.
+    # The earliest shell word wins (the longest tail): in `timeout 60 sh -c
+    # 'git push' bash`, the trailing `bash` is $0, not the shell.
+    sh = max((p for name in SHELLS if (p := _program(inner, name))), key=len, default=None)
+    flag = sh and next((j for j, t in enumerate(sh[1:-1], start=1) if SHELL_C_FLAG.match(t)), None)
+    if flag:
+        inner = sh
+        # Which operand is the command string depends on the options
+        # (`-o pipefail` takes a value), so try every one; over-detecting
+        # is the safe side, as shellcmd.nested_shell_commands decided.
+        return any(test(a) for t in inner[flag + 1:] if t[:1] not in "-+"
+                   for a in _argvs(t, lambda _t: False) or [])
+    return test(inner)
+
+
+def _creates_pr_argv(argv):
+    via_xargs = _xargs_runs(argv, _creates_pr_argv)
+    if via_xargs is not None:
+        return via_xargs
+    gh = _program(argv, "gh")
+    if gh and len(gh) > 2 and gh[1] == "pr" and gh[2] in GH_PR_CREATE_WORDS:
+        return True
+    if gh and len(gh) > 1 and gh[1] == "api" and _gh_api_creates_pr(gh[2:]):
+        return True
+    curl = _program(argv, "curl")
+    return bool(curl and _curl_creates_pr(curl[1:]))
+
+
+def command_creates_pr(command):
+    """True when a shell command opens a PR (gh pr create/new, gh api POST .../pulls, curl POST)."""
+    argvs = _argvs(command, lambda t: FALLBACK_PR_CREATE.search(t) or FALLBACK_API_CREATE.search(t))
+    return argvs is None or any(_creates_pr_argv(a) for a in argvs)
+
+
+def created_pr_repo(command):
+    """(owner, repo) of the first `gh api` PR creation in `command` that names both; else None.
+
+    Lets a caller record a PR whose create was filtered to a bare number
+    (`--jq .number`), so the result carries no pull URL. A `$REPO` or
+    `{owner}/{repo}` endpoint names no repository here, so such a create is
+    left to the caller's attribution search."""
+    for argv in _argvs(command, lambda t: False) or []:
+        gh = _program(argv, "gh")
+        if not (gh and len(gh) > 1 and gh[1] == "api" and _gh_api_creates_pr(gh[2:])):
+            continue
+        m = PULLS_ENDPOINT.match(_gh_api_endpoint(gh[2:])[0])
+        # `{owner}/{repo}` is gh's placeholder, filled from the cwd the PR was
+        # made in, which the hook cannot see; recording it would read some
+        # other repository's PR with that number.
+        if m and m.group("owner") and not m.group("owner").startswith("{"):
+            return m.group("owner"), m.group("repo")
+    return None
+
+
+def command_pushes(command):
+    """True when a shell command runs `git push` (any global options, wrappers or path)."""
+    argvs = _argvs(command, FALLBACK_PUSH.search)
+    if argvs is None:
+        return True
+    return any(_pushes_argv(argv) for argv in argvs)
+
+
+def _pushes_argv(argv):
+    via_xargs = _xargs_runs(argv, _pushes_argv)
+    if via_xargs is not None:
+        return via_xargs
+    sub = git_subcommand(argv)
+    return bool(sub and sub[0] == "push")
+
+
+def _xargs_command(args):
+    """The command `xargs <args>` runs: its options (`-n1`, `-I {}`) skipped."""
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        i += 2 if args[i] in XARGS_VALUE_OPTS else 1
+    return args[i:]
+
+
+def pushes(tool, args):
+    """True when the tool call (name, input dict) writes commits to a remote branch."""
+    if PUSH_TOOL.match(str(tool or "")):
+        return True
+    return tool == "Bash" and isinstance(args, dict) and command_pushes(args.get("command"))
+
+
+def creates_pr(tool, args):
+    """True when the tool call (name, input dict) opens a PR."""
+    if CREATE_PR_TOOL.match(str(tool or "")):
+        return True
+    if tool == "Bash" and isinstance(args, dict):
+        return command_creates_pr(args.get("command"))
+    return False

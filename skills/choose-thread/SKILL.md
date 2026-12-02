@@ -34,7 +34,7 @@ Answer each criterion from live state (the thread's latest message, its open PRs
    Yes: start a new thread on the right model.
    Examples: a bounded edit sent to an Opus thread, or a large content pass sent to a Sonnet thread.
 5. **Decide and record.**
-   - New thread: start it with `model` set (or a `Model-fit: <model> -- <why>; Fable: <asked | not the best fit because ...>` line).
+   - New thread: start it with `model` set and a `Model-fit: <model> -- <why>; Alternative: <model> -- <why not>; Default-fit: <default picks only>; Fable: <asked, yes given | not the best fit because ...>` line, every reason written for this task ([`select-model`](../select-model/SKILL.md)).
    - Existing thread: add `Why-not-new-thread: <the criterion that decided it>` to the message.
    - A message that assigns no new work (relaying an answer, pinning a sha, routing a head): add `No-new-work: <what it carries>`.
 

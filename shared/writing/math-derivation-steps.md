@@ -721,21 +721,25 @@ and may take it for a derived fact (Ezra, 2026-12-02, lds#3538,
 
 Apply the definition or result in the form the notes state it, too
 (Ezra, 2026-12-02, lds#3538).
-A variance is defined through the squared deviation, written with its glyph,
-so the step writes the squared-deviation glyph around the deviation
-and lets a later step expand it,
-rather than jumping straight to a squared difference.
-The same goes for any definition or result with a named form:
+Read the form from the canonical definition's own display equation,
+and copy its notation and macros.
+The variance's definition writes a squared deviation inside an expectation,
+so the first step writes that squared deviation as the definition does
+and leaves its expansion to a later step,
+rather than jumping straight to an expanded squared difference.
+The same goes for any definition or result with a stated form:
 state it as given, then manipulate it.
 
-- **Do:** write the first step of a variance derivation with the squared-deviation glyph
-  that the definition of variance uses.
-- **Don't:** write the expanded squared difference in that step,
+- **Do:** write the first step of a variance derivation with the squared deviation
+  written as the definition of variance writes it,
+  then expand it in the next step.
+- **Don't:** write the expanded squared difference in the first step,
   which is the definition's form rewritten rather than the definition applied.
 
-The check is the derivation checker in [lds#3581](https://github.com/Morrison-Lab/lds/issues/3581),
-which fails a step whose matched rule expands a definition but whose label lacks "definition",
-and one whose line does not contain the definition's glyph.
+The check is filed as [lds#3581](https://github.com/Morrison-Lab/lds/issues/3581), and no checker enforces the rule until it merges.
+It extends the derivation checker, built on gha's `check-derivations`,
+to fail a step whose matched rule expands a definition but whose label lacks "definition",
+and one whose line lacks the notation the definition's display equation uses.
 Per the no-sweeps rule, existing steps change only when they are edited anyway or when Ezra says "sweep".
 
 ## Prose about a formula: a function versus its value

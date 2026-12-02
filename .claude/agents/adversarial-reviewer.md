@@ -365,6 +365,16 @@ On a transcript or report that merged a PR, check that a non-Claude read of the 
 A merge the hooks let through, or a hook that only warned, does not meet the gate: a session can run an older plugin snapshot whose merge hook is weaker than the installed one (ai-config#5603).
 See [`adversarial-self-review`](../../shared/workflow/adversarial-self-review.md).
 
+## A merge list that keeps a PR Ezra commented on
+
+On a transcript, reply or project-chat post that lists PRs as ready for Ezra's merge word, read each listed PR's comments, reviews and inline review comments on the forge, as of the moment the list was posted.
+Report a listed PR with a comment, review or inline comment from Ezra that no later agent reply answers (a fix, a rebuttal or a deferral), or whose last answer came with no new clean head after it.
+Report too a list re-sent unchanged after such a comment arrived, since a list sent before the comment is stale.
+Ezra, 2026-12-02: "cai: when I comment on a PR, remove it from your merge list".
+Read the comments yourself, by their authors and times;
+do not report the output of `check-pr-fully-clean.py`, `scripts/lib/maintainer_feedback.py` or `hooks/enforce-mwc-review-gate.py` as your finding, since all three share one reading of who is a maintainer and which reply answers a comment.
+See [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#rules) ([ai-config#6329](https://github.com/Morrison-Lab/ai-config/issues/6329)).
+
 ## Renamed headings
 
 On a diff that renames, rewords, removes or moves a Markdown heading to another file, search for links to the old anchor (`#old-slug` and `file.md#old-slug`, in every file) and report any the diff leaves pointing at nothing.
@@ -437,6 +447,12 @@ See [`idle-thread-sweep`](../../shared/workflow/idle-thread-sweep.md).
 On a reply, sweep or transcript that resolves a project thread, check each PR whose body links that thread (`thread=cmsg_...`) and each PR the thread created, and flag a resolve while any is open, or one made when GitHub could not be read.
 Run `python3 scripts/open-prs-by-thread.py --thread <id>` or read each PR; do not report the output of `hooks/no-resolve-with-open-pr.py` as your finding.
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#reopen-a-resolved-thread-before-sending-it-new-work).
+
+## Work done after a thread resolved itself
+
+On a transcript where a project thread called `set_thread_resolved(true)` on itself, check that nothing after it pushed, opened a PR, or reported a not-clean stopping point before a `set_thread_resolved(resolved: false)`, and flag a resolve whose thread's newest reply still said work remained.
+Read the transcript; do not report the output of `hooks/no-open-work-in-resolved-thread.py` as your finding.
+See [`ums`](../../skills/ums/SKILL.md) (ai-config#6253, #6256, #6260 and mlg#465 were dropped this way on 2026-12-01).
 
 ## New work sent to a resolved thread
 
@@ -523,11 +539,25 @@ Read the message yourself;
 do not report the output of `hooks/no-unfenced-typed-line-ask.py` as your finding.
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#deliverables-and-approvals).
 
+## Items Ezra must act on without a link
+
+On a transcript, reply, project-chat post or PR comment addressed to Ezra, list each item it asks him to act on: a PR to merge or review, an issue to decide, a thread to answer, a decision card, a preview page to check, a file to open.
+Report each one that the same message does not hyperlink.
+That includes a bare `#123` or `repo#123`, a PR named by its title alone, "the thread above", and an item named only in a table cell or a fenced line.
+Ezra, 2026-12-02: hyperlink every item he must act on, since one he has to find himself is an ask he cannot act on in one click.
+Read the message yourself;
+do not report the output of `hooks/no-bare-repo-ref.py`, `hooks/warn-bare-forge-reference.py`, `hooks/no-unlinked-thread-pointer.py` or `hooks/no-unlinked-session-mention.py` as your finding.
+Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR", "the card above") passes all four, and `warn-bare-forge-reference.py` only warns.
+See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6331](https://github.com/Morrison-Lab/ai-config/issues/6331)).
+
 ## Model and thread choice at launch
 
 On a transcript, brief or skill change that starts a subagent, thread or session, check that a model was chosen for the task (a bounded edit on a lighter tier, a large content pass or hard reasoning on a stronger one) rather than inherited by default, that Fable was considered (a Fable-fit task asked the user on a decision card), and that Fable was not used without the user's explicit yes for that launch.
 On a message that hands new work to an existing thread, check that the transcript shows a reason a new thread would not do (the topic, the files or the context is already there), not a reflex to reuse the nearest thread.
-Read the transcript yourself; do not report the output of `hooks/require-model-choice.py` as your finding.
+On a thread start, check that the reasons in its `Model-fit:` line are about that task: the rejected alternative and, for a default pick, why the default suits this task, not a reason that would fit any task or that an earlier launch used.
+On a spawned thread's transcript, check that the model it ran on is the one its launch note names, and that a thread whose note was missing, incomplete or named another model said so to the coordinator.
+Read the transcript yourself;
+do not report the output of `hooks/require-model-choice.py`, `hooks/check-thread-launch-model.py` or `scripts/audit-thread-model-choice.py` as your finding.
 See [`choose-thread`](../../skills/choose-thread/SKILL.md) and [`select-model`](../../skills/select-model/SKILL.md).
 
 ## Three layers for a correction

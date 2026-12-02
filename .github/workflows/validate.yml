@@ -383,6 +383,9 @@ jobs:
       - name: Run clean-git-execute tests
         # ai-config#4170: the executor that carries out a confirmed plan.
         run: python3 scripts/test_clean_git_execute.py
+      - name: Run thread model-choice audit tests
+        # ai-config#6328: the review layer behind require-model-choice.py.
+        run: python3 scripts/test_audit_thread_model_choice.py
       - name: Check that all scripts/test_*.py test suites are gated
         # ai-config#2540: verify every test suite in scripts/ is gated in CI.
         run: python3 scripts/check-test-suites-covered.py

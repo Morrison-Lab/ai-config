@@ -4,17 +4,29 @@
 Run:  python3 hooks/test-require-model-choice.py hooks/require-model-choice.py
 """
 import json
+import os
 import subprocess
 import sys
+import tempfile
 
 HOOK = sys.argv[1]
+TMP = tempfile.mkdtemp(prefix="model-fit-test-")
 fails = 0
+case_no = 0
 
 
-def verdict(tool, inp):
+def verdict(tool, inp, history=None, default=None):
+    """The hook's decision, with a fresh reason history unless one is named."""
+    global case_no
+    case_no += 1
+    env = dict(os.environ)
+    env["AI_CONFIG_MODEL_FIT_HISTORY"] = history or os.path.join(TMP, f"h{case_no}.json")
+    env.pop("AI_CONFIG_DEFAULT_THREAD_MODEL", None)
+    if default:
+        env["AI_CONFIG_DEFAULT_THREAD_MODEL"] = default
     r = subprocess.run([sys.executable, HOOK], input=json.dumps({"tool_name": tool, "tool_input": inp}),
-                       capture_output=True, encoding="utf-8")
-    assert r.returncode == 0
+                       capture_output=True, encoding="utf-8", env=env)
+    assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout) if r.stdout.strip() else {}
     return (out.get("hookSpecificOutput") or {}).get("permissionDecision")
 
@@ -26,20 +38,140 @@ def check(name, got, want):
     print(("PASS: " if ok else "FAIL: ") + name)
 
 
+ST = "mcp__hearthbot__start_thread"
+GOOD_SONNET = ("do x\nModel-fit: sonnet -- one-file typo fix in the syllabus page; "
+               "Alternative: opus -- deep reasoning is wasted on a one-word edit; "
+               "Fable: not the best fit because nothing here needs long careful reading")
+GOOD_OPUS = ("do y\nModel-fit: claude-opus-5-5 -- hook parsing must handle the coordinator payload first try; "
+             "Alternative: sonnet -- it missed edge cases in the last two hook rewrites here; "
+             "Default-fit: the default suits this because the regex and history logic need careful review; "
+             "Fable: not the best fit because the reasoning is bounded to one script")
+
 check("Agent without model denied", verdict("Agent", {"prompt": "x"}), "deny")
 check("Agent blank model denied", verdict("Agent", {"prompt": "x", "model": " "}), "deny")
 check("Task without model denied", verdict("Task", {"prompt": "x"}), "deny")
 check("Agent with sonnet silent", verdict("Agent", {"prompt": "x", "model": "sonnet"}), None)
-check("start_thread without model denied", verdict("mcp__hearthbot__start_thread", {"prompt": "x"}), "deny")
-check("start_thread with model silent", verdict("mcp__hearthbot__start_thread", {"prompt": "x", "model": "opus"}), None)
-check("start_thread with Model-fit line silent",
-      verdict("mcp__hearthbot__start_thread", {"prompt": "do x\nModel-fit: sonnet -- bounded edit; Fable: not the best fit, bounded work"}), None)
-check("start_thread with Model-fit line not naming Fable denied",
-      verdict("mcp__hearthbot__start_thread", {"prompt": "do x\nModel-fit: sonnet -- bounded edit"}), "deny")
-check("start_thread with a casual Fable mention but no Fable field denied",
-      verdict("mcp__hearthbot__start_thread", {"prompt": "do x\nModel-fit: opus -- hard task, Fable too expensive"}), "deny")
+
+# Thread starts: every requirement, each on its own.
+check("start_thread, model and full line, silent", verdict(ST, {"prompt": GOOD_SONNET, "model": "sonnet"}), None)
+check("start_thread on the default with Default-fit silent",
+      verdict(ST, {"prompt": GOOD_OPUS, "model": "claude-opus-5-5"}), None)
+check("start_thread without model denied even with a full line", verdict(ST, {"prompt": GOOD_SONNET}), "deny")
+check("start_thread with model but no line denied", verdict(ST, {"prompt": "x", "model": "opus"}), "deny")
+check("start_thread whose line names another model denied",
+      verdict(ST, {"prompt": GOOD_SONNET, "model": "claude-haiku-5-5"}), "deny")
+check("version mismatch denied",
+      verdict(ST, {"prompt": GOOD_OPUS.replace("claude-opus-5-5 --", "opus 5.0 --"), "model": "claude-opus-5-5"}),
+      "deny")
+check("Opus 5.5 spelled out matches claude-opus-5-5[1m]",
+      verdict(ST, {"prompt": GOOD_OPUS.replace("claude-opus-5-5 --", "Opus 5.5 --"),
+                   "model": "claude-opus-5-5[1m]"}), None)
+check("no Alternative denied",
+      verdict(ST, {"prompt": "x\nModel-fit: sonnet -- one-file typo fix in the syllabus page; "
+                             "Fable: not the best fit because nothing needs careful reading",
+                   "model": "sonnet"}), "deny")
+check("Alternative that is the pick denied",
+      verdict(ST, {"prompt": GOOD_SONNET.replace("Alternative: opus", "Alternative: Sonnet 5.5"),
+                   "model": "sonnet"}), "deny")
+check("Alternative with no reason denied",
+      verdict(ST, {"prompt": GOOD_SONNET.replace(" -- deep reasoning is wasted on a one-word edit", ""),
+                   "model": "sonnet"}), "deny")
+check("default pick without Default-fit denied",
+      verdict(ST, {"prompt": GOOD_OPUS.replace(
+          "Default-fit: the default suits this because the regex and history logic need careful review; ", ""),
+          "model": "claude-opus-5-5"}), "deny")
+check("Default-fit repeating the Model-fit reason denied",
+      verdict(ST, {"prompt": GOOD_OPUS.replace(
+          "the default suits this because the regex and history logic need careful review",
+          "hook parsing must handle the coordinator payload first try"),
+          "model": "claude-opus-5-5"}), "deny")
+check("bare family `opus` counts as the default",
+      verdict(ST, {"prompt": GOOD_OPUS.replace(
+          "Default-fit: the default suits this because the regex and history logic need careful review; ", "")
+          .replace("claude-opus-5-5 --", "opus --"), "model": "opus"}), "deny")
+check("configured default is honored (sonnet default needs Default-fit)",
+      verdict(ST, {"prompt": GOOD_SONNET, "model": "sonnet"}, default="claude-sonnet-5-5"), "deny")
+check("short reason denied",
+      verdict(ST, {"prompt": GOOD_SONNET.replace("one-file typo fix in the syllabus page", "routine"),
+                   "model": "sonnet"}), "deny")
+check("no Fable field denied",
+      verdict(ST, {"prompt": GOOD_SONNET.split("; Fable:")[0], "model": "sonnet"}), "deny")
+check("Fable pick without a recorded yes denied",
+      verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable"), "model": "fable"}),
+      "deny")
+check("Fable pick with a recorded yes silent",
+      verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable").replace(
+          "Fable: not the best fit because nothing here needs long careful reading",
+          "Fable: asked, yes given by Ezra at 00:40"), "model": "fable"}), None)
+
+check("Fable pick whose Fable field negates the yes denied",
+      verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable").replace(
+          "Fable: not the best fit because nothing here needs long careful reading",
+          "Fable: permission not given yet"), "model": "fable"}), "deny")
+
+check("a yes 'without conditions' is still a yes",
+      verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable").replace(
+          "Fable: not the best fit because nothing here needs long careful reading",
+          "Fable: asked, yes given without conditions at 00:40"), "model": "fable"}), None)
+check("a yes beside an unrelated 'not' is still a yes",
+      verdict(ST, {"prompt": GOOD_SONNET.replace("Model-fit: sonnet", "Model-fit: fable").replace(
+          "Fable: not the best fit because nothing here needs long careful reading",
+          "Fable: asked, yes given, not a default choice here"), "model": "fable"}), None)
+check("the template pasted with its placeholders denied",
+      verdict(ST, {"prompt": "x\nModel-fit: sonnet -- <why it fits this task, in words>; "
+                             "Alternative: opus -- <why it was rejected for this task>; "
+                             "Fable: <asked, yes given | not the best fit because ...>",
+                   "model": "sonnet"}), "deny")
+check("a real reason that mentions <model> in its own words is allowed",
+      verdict(ST, {"prompt": GOOD_SONNET.replace(
+          "one-file typo fix in the syllabus page", "fix parsing of <model> tags in the prompt template"),
+          "model": "sonnet"}), None)
+check("a two-word Fable field denied",
+      verdict(ST, {"prompt": GOOD_SONNET.replace(
+          "Fable: not the best fit because nothing here needs long careful reading", "Fable: not needed"),
+          "model": "sonnet"}), "deny")
+check("the same reason in Model-fit and Alternative denied",
+      verdict(ST, {"prompt": GOOD_SONNET.replace(
+          "deep reasoning is wasted on a one-word edit", "one-file typo fix in the syllabus page"),
+          "model": "sonnet"}), "deny")
+
+# A corrupt history is set aside visibly, not silently overwritten.
+bad_hist = os.path.join(TMP, "corrupt.json")
+with open(bad_hist, "w", encoding="utf-8") as fh:
+    fh.write("{not json")
+env = dict(os.environ, AI_CONFIG_MODEL_FIT_HISTORY=bad_hist)
+r = subprocess.run([sys.executable, HOOK], input=json.dumps({"tool_name": ST, "tool_input": {
+    "prompt": GOOD_SONNET, "model": "sonnet"}}), capture_output=True, encoding="utf-8", env=env)
+check("a corrupt history is reported on stderr", "was not a JSON object" in r.stderr, True)
+check("and kept beside the new one", os.path.exists(bad_hist + ".corrupt"), True)
+
+# A copied reason is refused on a second, different launch; an identical retry is not.
+shared = os.path.join(TMP, "shared.json")
+check("first launch records its reasons", verdict(ST, {"prompt": GOOD_SONNET, "model": "sonnet"}, history=shared), None)
+check("identical retry of the same launch silent",
+      verdict(ST, {"prompt": GOOD_SONNET, "model": "sonnet"}, history=shared), None)
+check("another launch copying the reason denied",
+      verdict(ST, {"prompt": GOOD_SONNET.replace("do x", "do z"), "model": "sonnet"}, history=shared), "deny")
+check("copy that differs only in case and punctuation denied",
+      verdict(ST, {"prompt": GOOD_SONNET.replace("do x", "do w").replace(
+          "one-file typo fix in the syllabus page", "One-file typo fix, in the syllabus page."),
+          "model": "sonnet"}, history=shared), "deny")
+fable_hist = os.path.join(TMP, "fable.json")
+verdict(ST, {"prompt": GOOD_SONNET, "model": "sonnet"}, history=fable_hist)
+check("a Fable reason copied from an earlier launch denied",
+      verdict(ST, {"prompt": GOOD_OPUS.split("; Fable:")[0]
+                   + "; Fable: not the best fit because nothing here needs long careful reading",
+                   "model": "claude-opus-5-5"}, history=fable_hist), "deny")
+denied_hist = os.path.join(TMP, "denied.json")
+verdict(ST, {"prompt": GOOD_SONNET}, history=denied_hist)
+check("a denied launch records nothing",
+      verdict(ST, {"prompt": GOOD_SONNET.replace("do x", "do v"), "model": "sonnet"}, history=denied_hist), None)
+
+check("create_session without model or line denied",
+      verdict("mcp__claude-code-remote__create_session", {"prompt": "x"}), "deny")
+check("create_session with a full line and no model silent",
+      verdict("mcp__claude-code-remote__create_session", {"prompt": GOOD_SONNET}), None)
 check("create_thread is not a start tool", verdict("mcp__hearthbot__create_thread", {"prompt": "x"}), None)
-check("create_session without model denied", verdict("mcp__claude-code-remote__create_session", {"prompt": "x"}), "deny")
 check("message_thread without reason denied", verdict("mcp__hearthbot__message_thread", {"text": "do more"}), "deny")
 check("message_thread with reason silent",
       verdict("mcp__hearthbot__message_thread", {"text": "do more\nWhy-not-new-thread: same PR, context needed"}), None)

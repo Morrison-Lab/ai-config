@@ -59,6 +59,20 @@ gh pr checks <N>
 ```
 - Parse the latest review comments on HEAD to ensure no unresolved findings remain.
 
+### 3a. Audit thread model choices (coordinators)
+
+In a session that starts threads, check that each launch chose its model deliberately (Ezra, 2026-12-02: "what can ensure you actually choose explicitly and consciously each time?";
+ai-config#6328).
+This is the review layer behind `hooks/require-model-choice.py` and `hooks/check-thread-launch-model.py`, and it does not depend on either hook having run.
+
+```bash
+python3 scripts/audit-thread-model-choice.py
+```
+
+It exits 1 on a launch with no `model`, an incomplete `Model-fit:` line, or a reason another launch shares word for word, and 2 when it found no launch to examine.
+In a project, also read the root message of each thread started since the last audit (`list_threads`, then `read_thread`) for the same line, since a launch from another session is not in this transcript.
+Report each problem, and fix the launch side (the brief template, the skill or the hook) rather than the one thread.
+
 ### 4. Advance work and arm a wake mechanism if waiting
 
 - If concrete actions are ready (tests to run, review findings to fix, branch to push, PR to merge), execute them in the same turn.

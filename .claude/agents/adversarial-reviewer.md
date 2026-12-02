@@ -355,6 +355,16 @@ On a transcript or report that merged a PR, check that a non-Claude read of the 
 A merge the hooks let through, or a hook that only warned, does not meet the gate: a session can run an older plugin snapshot whose merge hook is weaker than the installed one (ai-config#5603).
 See [`adversarial-self-review`](../../shared/workflow/adversarial-self-review.md).
 
+## A merge list that keeps a PR Ezra commented on
+
+On a transcript, reply or project-chat post that lists PRs as ready for Ezra's merge word, read each listed PR's comments, reviews and inline review comments on the forge, as of the moment the list was posted.
+Report a listed PR with a comment, review or inline comment from Ezra that no later agent reply answers (a fix, a rebuttal or a deferral), or whose last answer came with no new clean head after it.
+Report too a list re-sent unchanged after such a comment arrived, since a list sent before the comment is stale.
+Ezra, 2026-12-02: "cai: when I comment on a PR, remove it from your merge list".
+Read the comments yourself, by their authors and times;
+do not report the output of `check-pr-fully-clean.py`, `scripts/lib/maintainer_feedback.py` or `hooks/enforce-mwc-review-gate.py` as your finding, since all three share one reading of who is a maintainer and which reply answers a comment.
+See [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#rules) ([ai-config#6329](https://github.com/Morrison-Lab/ai-config/issues/6329)).
+
 ## Renamed headings
 
 On a diff that renames, rewords, removes or moves a Markdown heading to another file, search for links to the old anchor (`#old-slug` and `file.md#old-slug`, in every file) and report any the diff leaves pointing at nothing.

@@ -226,6 +226,11 @@ Do not use the pay-as-you-go path `/zen/v1`, which has no funds and returns 402 
   Those requests were streamed, with a system message saying the reviewer has no tools, `"reasoning_effort": "low"`, `"max_tokens": 60000`, and a brief asking for one line of reasoning per changed line before the verdict.
 
   - **Do:** ask a free reviewer for a reason per changed line, so a verdict comes with the lines it checked.
+  - **Do:** keep the brief's context to what the PR does and how the repo resolves links and includes.
+  - **Don't:** state an invariant in the brief that you have not checked against the code.
+    A free reviewer checks the diff against it and reports a false finding.
+    On [lds#3536](https://github.com/Morrison-Lab/lds/pull/3536#issuecomment-7338623327) (2026-12-02) a brief claimed each redirect map lists only ids its old page held.
+    `beam-contributor` then flagged ids an earlier split had already mapped, and the same model read CLEAN once the claim was dropped.
   - **Don't:** turn on the Go plan's "Extra Usage" when the weekly limit hits: it is pay-as-you-go.
   - **Do:** post the model, the head sha and the verdict line as a PR comment when another session will merge the PR.
     The merge gate credits only a read made in the merging session, and the merge runner on [#5898](https://github.com/Morrison-Lab/ai-config/pull/5898) found no read on the PR and ran its own.

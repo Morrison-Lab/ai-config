@@ -78,7 +78,7 @@ def _program(argv, name):
             continue
         if os.path.basename(tok) == name:
             return [name] + rest[1:]
-        if tok in WRAPPERS:
+        if os.path.basename(tok) in WRAPPERS:  # `/usr/bin/timeout` too
             rest, after_wrapper = rest[1:], True
             continue
         if tok in SHELL_KEYWORDS:
@@ -242,7 +242,9 @@ def _xargs_runs(argv, test):
         return None
     inner = _xargs_command(xargs[1:])
     # Peel wrappers (`timeout 60`, `env X=1`, `nice`) before the shell.
-    sh = next((p for name in sorted(SHELLS) if (p := _program(inner, name))), None)
+    # The earliest shell word wins (the longest tail): in `timeout 60 sh -c
+    # 'git push' bash`, the trailing `bash` is $0, not the shell.
+    sh = max((p for name in SHELLS if (p := _program(inner, name))), key=len, default=None)
     flag = sh and next((j for j, t in enumerate(sh[1:-1], start=1) if SHELL_C_FLAG.match(t)), None)
     if flag:
         inner = sh

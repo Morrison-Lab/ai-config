@@ -256,11 +256,15 @@ def gh_json(*args):
 
 
 def branch_glob(pattern):
-    """The regex of a workflow `branches` pattern: `**` matches anything,
-    `*` anything but `/`, `?` one character but `/`."""
+    """The regex of a workflow `branches` pattern, or None when it uses a
+    character this does not model: `**` matches anything and `*` anything but
+    `/`. GitHub gives `?`, `+`, `[` and `]` their own meanings, so a pattern
+    holding one is read as matching nothing (the hook then denies)."""
+    if re.search(r"[?+\[\]]", pattern):
+        return None
     out = []
-    for part in re.split(r"(\*\*|\*|\?)", pattern):
-        out.append({"**": ".*", "*": "[^/]*", "?": "[^/]"}.get(part, re.escape(part)))
+    for part in re.split(r"(\*\*|\*)", pattern):
+        out.append({"**": ".*", "*": "[^/]*"}.get(part, re.escape(part)))
     return re.compile("".join(out))
 
 
@@ -281,10 +285,13 @@ def runs_on_every_push(on, base):
         return False
     branches = cfg.get("branches")
     if branches:
+        if not isinstance(branches, list):
+            return False  # a bare string is one pattern: not decided here
         pats = [b for b in branches if isinstance(b, str)]
         if len(pats) != len(branches) or any(b.startswith("!") for b in pats):
             return False  # a negated pattern excludes in order: not decided here
-        if not any(branch_glob(b).fullmatch(base) for b in pats):
+        regexes = [branch_glob(b) for b in pats]
+        if not any(r and r.fullmatch(base) for r in regexes):
             return False
     return not cfg.get("types") or "synchronize" in cfg["types"]
 

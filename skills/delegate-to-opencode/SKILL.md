@@ -264,6 +264,18 @@ Do not use the pay-as-you-go path `/zen/v1`, which has no funds and returns 402 
   - **Do:** tell a free reviewer in the prompt that it has no tools and must judge from the diff, and print `reasoning_content` when `content` comes back empty, to see why.
   - **Don't:** read an empty `parse-sse.py` output as a timeout and retry the same prompt unchanged.
 
+  On 2026-12-02, in a cloud session reviewing [ai-config#6375](https://github.com/Morrison-Lab/ai-config/pull/6375), every paid Go model returned `GoUsageLimitError` with `limitName` `monthly` ("resets in 6d 3h").
+  `/models` listed `iceman-contributor-free` and `beam-contributor` as free ids.
+  `iceman-contributor-free`, streamed with `"reasoning_effort": "low"`, `"max_tokens": 60000`, a no-tools system message and a 21 KB hook diff, returned a per-function reasoned review in a few minutes.
+  On head 94fa37ae it found two real regex bypasses that four rounds of Claude-subagent review had missed.
+  One was Markdown emphasis inside a word: `ap*prov*ed` renders as "approved", but the filter read it as "ap prov ed".
+  The other was a maintainer login hidden as an `owner/repo@<login>` action ref.
+  On the next head it raised one finding that was a documented trade-off.
+  A re-run with a rebuttal naming the checked docstring and policy text returned `VERDICT: CLEAN` ([read](https://github.com/Morrison-Lab/ai-config/pull/6375#issuecomment-7353114124)).
+
+  - **Do:** run a different-family free read on a security filter even after several clean Claude reviews, since it found what they missed.
+  - **Don't:** skip the free read because Claude reviewers already passed the head.
+
   Check `/models` for the current free ids and try them before relying on this route.
 - **Make the request with `curl` itself if it is to satisfy the merge gate.**
   `hooks/warn-merge-without-cross-harness-review.py` counts a Bash command whose command word is `curl`, with a data flag (`-d`, `--data-binary`, `--json` and the like) and a literal `https://opencode.ai/zen/go/v1/chat/completions` URL, that exits without error after the last push.

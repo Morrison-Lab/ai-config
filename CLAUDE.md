@@ -193,6 +193,7 @@ Detail, rationale, and cases: [`shared/workflow/recheck-review-findings.md`](sha
 ## Post in-chat feedback to the PR
 
 Paraphrase the user's in-chat feedback about an in-scope PR as a one-to-three-sentence PR comment that carries the agent-authorship marker.
+Feedback linked from a PR preview is sorted first: items the PR changed are in scope, the rest go to their own issue, thread and PR.
 Detail, rationale, and cases: [`shared/workflow/post-feedback-to-pr.md`](shared/workflow/post-feedback-to-pr.md).
 
 ## Subscribe to PR updates automatically

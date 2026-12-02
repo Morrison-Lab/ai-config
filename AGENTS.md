@@ -345,7 +345,6 @@ Verify every push first, and carry work worth keeping through to a PR ([#2889](h
   when porting a source, also inventory it item by item, port every item, and report a coverage map plus a review of whether the source suggests a better structure for the destination.
 - **Deliver completed implementation work:** when asked to implement or write up changes on a feature branch, complete the full delivery cycle: tracking issue, scoped commits, adversarial self-review to a clean verdict, push, open or update the PR, request AI review, and drive to clean.
   This grants no merge authority: the Strict Merge Control Policy still applies.
-- **Give each independent edit its own thread, issue and PR, even when the feedback comes from a PR preview:** never push one onto the previewed PR or queue it on that PR's owner, and put each argument of a multi-argument call on its own line ([`post-feedback-to-pr`](shared/workflow/post-feedback-to-pr.md), Ezra, 2026-12-02).
 - **Verify changes before pushing:** always run relevant local linters, tests, and formatting checks before pushing commits to a remote branch.
   For `ai-config`, [`verify-changes-before-pushing`](shared/workflow/verify-changes-before-pushing.md) lists the minimum checks and when to run the full suite.
   Parse changed data files: [rule](shared/workflow/parse-data-files.md).

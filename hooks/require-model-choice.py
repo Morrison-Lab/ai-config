@@ -255,7 +255,10 @@ def reason_problems(fields, history, launch_id):
             out.append(f"the reason `{r}` appears twice in this line; each field needs its own")
             continue
         seen.add(_norm(r))
-        if "<" in r and ">" in r:
+        # A reason that is mostly `<...>` slots is the template pasted unfilled; one that
+        # merely mentions `<model>` among its own words is a real reason.
+        unslotted = re.sub(r"<[^<>]*>", " ", r)
+        if unslotted != r and _words(unslotted) < MIN_REASON_WORDS:
             out.append(f"the reason `{r}` still holds a template placeholder; write the reason")
         elif _words(r) < MIN_REASON_WORDS:
             out.append(f"the reason `{r}` is too short to say anything about this task "

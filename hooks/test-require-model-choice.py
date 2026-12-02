@@ -122,6 +122,10 @@ check("the template pasted with its placeholders denied",
                              "Alternative: opus -- <why it was rejected for this task>; "
                              "Fable: <asked, yes given | not the best fit because ...>",
                    "model": "sonnet"}), "deny")
+check("a real reason that mentions <model> in its own words is allowed",
+      verdict(ST, {"prompt": GOOD_SONNET.replace(
+          "one-file typo fix in the syllabus page", "fix parsing of <model> tags in the prompt template"),
+          "model": "sonnet"}), None)
 check("a two-word Fable field denied",
       verdict(ST, {"prompt": GOOD_SONNET.replace(
           "Fable: not the best fit because nothing here needs long careful reading", "Fable: not needed"),

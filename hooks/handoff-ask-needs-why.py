@@ -364,7 +364,7 @@ def input_claim_reason(text: str, tool: str, path: str) -> str:
 
 
 def names_denied_merge(text: str, path: str) -> bool:
-    """True when `text` names a PR whose merge has a live classifier denial (ai-config#6263)."""
+    """True when `text` asks only about PRs with a live classifier merge denial (ai-config#6263)."""
     try:
         from sibling import load_sibling
         redo = load_sibling(__file__, "block-redo-denied-write-via-other-tool.py", "_sib_redo")

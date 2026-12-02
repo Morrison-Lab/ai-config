@@ -19,8 +19,11 @@ ask usually sits in a code span. A past-tense report ("the coordinator has it
 on the merge line") is allowed. `ALLOW_MERGE_ASK=1` overrides. Fails open on
 any parse trouble.
 
-A message that names a PR whose merge the auto-mode classifier refused in this
-session, with no release since, is allowed (ai-config#6263). A standing grant
+A message that asks only about PRs whose merge the auto-mode classifier refused
+in this session, with no release since, is allowed (ai-config#6263), on the
+terms of that hook's `only_denied_named`: every PR it names is refused, it
+holds no blanket grant word, and no other number sits in a sentence that asks.
+A standing grant
 does not clear that denial, and block-redo-denied-write-via-other-tool.py
 refuses the retry until the user names the PR, so the ask is the one permitted
 way forward. The denials are read through that hook's `names_denied_merge`.
@@ -113,7 +116,7 @@ def denial(payload: dict):
 
 
 def names_denied_merge(text, path) -> bool:
-    """True when `text` names a PR whose merge has a live classifier denial (ai-config#6263)."""
+    """True when `text` asks only about PRs with a live classifier merge denial (ai-config#6263)."""
     lib = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
                        "scripts", "lib")
     if lib not in sys.path:

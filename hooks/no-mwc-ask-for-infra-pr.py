@@ -16,11 +16,14 @@ whose changed paths all match no-unauthorized-merge.py's INFRA_PATH_PATTERNS
 (the single source of truth for "infra path"). A message that says the PR merges
 under the infra grant is allowed. Fails open on any parse or lookup trouble.
 
-A PR whose merge the auto-mode classifier refused in this session, with no
-release since, is exempt (ai-config#6263). A standing grant does not clear a
-classifier denial, and block-redo-denied-write-via-other-tool.py then refuses
-the retry until the user names the PR, so the ask this hook would otherwise
-deny is the only way forward. Denials are read through that hook's
+An ask that names only PRs whose merge the auto-mode classifier refused in
+this session, with no release since, is allowed (ai-config#6263), on the terms
+of block-redo-denied-write-via-other-tool.py's `only_denied_named`: every PR it
+names is refused, it holds no blanket grant word, and no other number sits in
+a sentence that asks. A standing grant does not clear a classifier denial, and
+that hook then refuses the retry until the user names the PR, so this ask is
+the only way forward. Anything riding beside the refused PR is judged as usual,
+the refused PR included. Denials are read through that hook's
 `live_merge_denials`, so both hooks agree on what is live.
 """
 import json
@@ -216,10 +219,10 @@ def user_text(tool_input):
     return "\n".join(p for p in parts if isinstance(p, str))
 
 
-def first_infra_ref(found, exempt, deadline):
+def first_infra_ref(found, deadline):
     """(ref, why) for the first provably infra PR among `found`, else None."""
-    for checked, (position, (owner, repo, number)) in enumerate(found, 1):
-        if position in exempt or checked > MAX_REFS:
+    for checked, (_, (owner, repo, number)) in enumerate(found, 1):
+        if checked > MAX_REFS:
             continue
         why = classify(owner, repo, number, deadline)
         if why:
@@ -248,10 +251,9 @@ def main() -> int:
         if not text:
             return 0
         path = str(payload.get("transcript_path") or "")
-        # An ask naming only PRs whose merge the classifier refused, with no grant
-        # word and no other number, is the ask the classifier-denial guard requires
-        # (ai-config#6263). Anything riding beside it is judged as usual, the
-        # refused PR included.
+        # An ask naming only PRs whose merge the classifier refused is the ask the
+        # classifier-denial guard requires (ai-config#6263), on only_denied_named's
+        # terms. Anything riding beside it is judged as usual, the refused PR included.
         denied = denied_merges(path)
         if denied and _REDO_HOOK is not None and _REDO_HOOK.only_denied_named(text, denied):
             return 0
@@ -262,8 +264,7 @@ def main() -> int:
             if INFRA_WORD.search(text) and not GRANT_STATED.search(text):
                 deny(REASON.format(ref="these PRs", why="the card calls them infrastructure"))
                 return 0
-            why_ref = first_infra_ref(found, set(),
-                                      time.monotonic() + TOTAL_BUDGET_S)
+            why_ref = first_infra_ref(found, time.monotonic() + TOTAL_BUDGET_S)
             if why_ref:
                 deny(REASON.format(ref=why_ref[0], why=why_ref[1]))
             return 0

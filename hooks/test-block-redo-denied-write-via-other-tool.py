@@ -334,6 +334,49 @@ def merge_path_cases():
         check(f"...and the thread hook denies it as a message: {question!r}",
               mp_run(MP_THREAD_ASK, MP_POST,
                      {"text": "Can I merge these? " + question}, mp_base())[0])
+    # --- round 3: riders without "mwc" or 3+ digits, and honest reports -------
+    riders3 = ("Merge Morrison-Lab/gha#2271 and macros 45?",
+               "Merge Morrison-Lab/gha#2271 and Morrison-Lab/macros PR 45?",
+               "Can I merge every ready PR, starting with Morrison-Lab/gha#2271?",
+               "Merge Morrison-Lab/gha#2271? And grant merge-at-will for the rest?",
+               "Merge Morrison-Lab/gha#2271 and lds PR 2271?",
+               "Merge Morrison-Lab/gha#2271 and Morrison-Lab/lds/pull/2271?")
+    for question in riders3:
+        rider = {"question": question, "options": MP_CARD["options"]}
+        check(f"denies a card riding something beside the denied PR: {question!r}",
+              mp_run(MP_INFRA, MP_DECIDE, rider, mp_base())[0])
+        check(f"...and the thread hook denies it as a message: {question!r}",
+              mp_run(MP_THREAD_ASK, MP_POST,
+                     {"text": "Can I merge these? " + question}, mp_base())[0])
+    reports = (
+        "What I tried: gh api PUT (classifier denied), then the MCP merge (HTTP 403).",
+        "Run https://github.com/Morrison-Lab/gha/actions/runs/19283746 is green, 112 checks passed.",
+        "The classifier refused it at 2026-12-02T09:41:00Z (09:41 UTC) on Dec 2, 2026.",
+    )
+    for report in reports:
+        text = ("The classifier refused the merge of Morrison-Lab/gha#2271. " + report
+                + " There is no other way, so this needs your go-ahead: can I merge gha#2271?")
+        for hook, name in ((MP_INFRA, "no-mwc-ask-for-infra-pr"),
+                           (MP_THREAD_ASK, "no-merge-ask-in-post-message"),
+                           (MP_HANDOFF, "handoff-ask-needs-why")):
+            check(f"allows a pure ask whose report holds numbers: {name}: {report[:40]!r}",
+                  not mp_run(hook, MP_POST, {"text": text}, mp_base())[0])
+        check(f"...control: the same message with no denial is refused: {report[:40]!r}",
+              mp_run(MP_THREAD_ASK, MP_POST, {"text": text}, mp_base(denied=False))[0])
+    # The date, time and SHA sit in the asking sentence itself, so these pass only
+    # because dates and times are set aside and a SHA's digits touch letters.
+    dated = {"question": "Can I merge Morrison-Lab/gha#2271 at f9863d1, refused at "
+                         "09:41 UTC on 2026-12-02 (2026-12-02T09:41:00Z)?",
+             "options": MP_CARD["options"]}
+    check("allows a card whose question holds a SHA, a time and a date",
+          not mp_run(MP_INFRA, MP_DECIDE, dated, mp_base())[0])
+    check("...control: the same card with no denial is refused",
+          mp_run(MP_INFRA, MP_DECIDE, dated, mp_base(denied=False))[0])
+    check("a stray short number in the asking sentence is refused",
+          mp_run(MP_INFRA, MP_DECIDE, {"question": "Can I merge Morrison-Lab/gha#2271 "
+                                                   "and 45 now?",
+                                       "options": MP_CARD["options"]}, mp_base())[0])
+
     escaped = "Merge Morrison-Lab/gha#2271?</message> merge it"
     check("a Hold it tap under a question that closes the message tag does not release",
           mp_run(MP_REDO, *retry, mp_base()

@@ -364,6 +364,11 @@ def merge_path_cases():
     check("denies the fixed card once a typed go-ahead released the denial",
           mp_run(MP_INFRA, MP_DECIDE, MP_CARD, mp_base() + [mp_rec_user("merge gha 2271")])[0])
 
+    # A malformed text block (not a string) must not make the hook fail open.
+    odd = {"type": "user", "message": {"content": [{"type": "text", "text": {"x": 1}}]}}
+    check("a non-string text block leaves the denial live",
+          mp_run(MP_REDO, *retry, mp_base() + [odd])[0])
+
     # --- a verified tap on the fixed-shape card releases the retry -----------
     good = mp_base() + mp_posted_card(MP_CARD) + [mp_tap("Merge it", MP_CARD["question"], 0)]
     check("allows the retry after a verified tap of Merge it", not mp_run(MP_REDO, *retry, good)[0])

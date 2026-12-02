@@ -360,6 +360,10 @@ def _typed(text):
     denial when he taps "Hold it". Taps count only through `tapped_merges`,
     on its strict terms (ai-config#6263).
     """
+    if not isinstance(text, str):
+        # A malformed text block is no go-ahead; never let it raise, since
+        # main() allows the call when scan() fails.
+        return ""
     if RX_TAP_WAKE.search(text):
         # A tap wake is never typed words. Dropping the whole record, not just
         # the tap body inside it, means a question carrying its own

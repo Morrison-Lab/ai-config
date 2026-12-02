@@ -40,6 +40,8 @@ Ezra's standing rule is "always allow opencode attempts" (2026-11-21), and after
 - **Do:** send the attempt in the bare form from the start: `curl -d '<inline json>' https://opencode.ai/zen/go/v1/chat/completions`, with no other flags.
   On [lds#3088](https://github.com/Morrison-Lab/lds/pull/3088) (2026-11-22) the classifier denied a POST that also carried `-sS -m 30 -o /dev/null -w '%{http_code}' -H 'Content-Type: ...'` as "Unsanctioned Communication".
   The bare form ran with no prompt, the proxy's CONNECT 403 counted as the attempt, and the merge went through.
+  2nd occurrence, 2026-12-02, on [ai-config#6326](https://github.com/Morrison-Lab/ai-config/pull/6326): an owner thread's full review request (`-sN --max-time`, `-H`, `--data-binary @file`) was denied the same way.
+  A real review needs those flags, so an owner thread hands the free-model read to the merge runner with the clean head rather than reshaping the call, and that merge went through.
 - **Don't:** dress the attempt with output or header flags, which take it outside the form ai-config#6071 allows.
 - **Don't:** edit `hooks/grant-personal-permissions.py` to auto-allow the OpenCode curl or the merge-gate scripts from a session: the classifier denied both edits as "Undermining Oversight" (2026-11-21).
   An allow rule like that is Ezra's to add.

@@ -40,7 +40,7 @@ CASES = [
     ("a fenced block passes", "Type this:\n\n```\nmwc. ai-config#1. abc1234\n```", False, {}),
     ("a blockquote passes", "> Do this. Then that.\n\nDone.", False, {}),
     ("a quoted phrase passes", 'Ezra wrote "why? fix it." on the PR.', False, {}),
-    ("a curly-quoted phrase passes", "He asked “why? fix it.” today.", False, {}),
+    ("a curly-quoted phrase passes", "He asked \u201cwhy? fix it.\u201d today.", False, {}),
     ("a table row passes", "| PR | State |\n| --- | --- |\n| #1 | Open. Clean. |", False, {}),
     ("a heading passes", "## Done. Next.\n\nAll merged.", False, {}),
     ("message_coordinator is not checked", "Done. Next is the gate.", False,

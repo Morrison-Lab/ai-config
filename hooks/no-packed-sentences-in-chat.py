@@ -38,7 +38,7 @@ TOOL_RX = re.compile(r"^mcp__hearthbot__(reply|post_message|update_message|edit_
 BLOCKQUOTE_RX = re.compile(r"^\s*>")
 # A quotation inside a line is someone else's words; replace it with one word
 # so the sentence around it still reads as one sentence.
-QUOTED_RX = re.compile(r'"[^"\n]*"|“[^”\n]*”')
+QUOTED_RX = re.compile(r'"[^"\n]*"|\u201c[^\u201d\n]*\u201d')
 MESSAGE = os.path.join(HERE, "messages", "no-packed-sentences-in-chat.md")
 FALLBACK = (
     "[hook: no-packed-sentences-in-chat] Line {line} holds {count} sentences: "

@@ -86,9 +86,11 @@ So a COMMENT retry is let through when every one of these holds
     `--body`; never `--body-file`, whose file can change between the denied
     call and the retry, or after this hook reads it), both through the Bash
     tool only, or the MCP add-issue-comment call with only owner, repo, an
-    int issue_number and body, its owner/repo a plain repo name. A variable,
-    stdin, a heredoc, a command substitution, a backslash, a second command,
-    another flag or field, or an environment prefix gets no exemption;
+    int issue_number and body, its owner/repo a plain repo name. Outside its
+    quotes the command holds only plain words (`RX_PLAIN_SHELL`), so a
+    variable, stdin, a heredoc, a redirection, a glob, a brace expansion, a
+    command substitution, a backslash or a second command gets no exemption,
+    and neither does another flag or field or an environment prefix;
   * the body is printable ASCII (plus dashes, curly quotes, an ellipsis and
     a right arrow; CRLF is read as LF), its first line is one of the three
     fixed headers the merge gate reads, `Annotation dispositions for head
@@ -101,15 +103,18 @@ So a COMMENT retry is let through when every one of these holds
   * nothing before that tail, with Markdown emphasis read as spaces and as
     nothing, is a word of approval, consent, waiver, grant, blessing or merge
     grant, a merge, land or ship imperative ("please merge", "ready to land",
-    "merge when ...", "proceed with the merge"), a role (maintainer, owner,
-    PI, lab head), a maintainer's login or first name in any case (logins
-    from config, an unreadable config refusing; names from
-    `MAINTAINER_NAMES`, default "ezra"), a mention (an `@` other than an
-    action ref such as `checkout@v4` or `actions/checkout@main`), a slash
-    command, a gh placeholder, an image, or, outside a code span, raw HTML or
-    an HTML entity (`RX_ACTS_FOR_SOMEONE`, `RX_ACTS_HTML`). Refusing the
-    maintainer's name in any phrasing is what stops a report of the maintainer's word
-    ("Ezra wrote: yes"); another person's name is not checked, and the
+    "merge when ...", "proceed with the merge"), a role ("maintainer", "PI",
+    "lab head", "the owner said"), a maintainer's login or name in any case
+    and any spelling, split ones included ("E-z-r-a") (logins from config,
+    an unreadable config refusing; names from `MAINTAINER_NAMES`, default
+    "ezra,morrison,douglas,doug", with the org name `Morrison-Lab` read out
+    first), a slash command, a gh placeholder, an image, or, outside a code
+    span, a mention (an `@` other than an action ref such as `checkout@v4`
+    or `actions/checkout@main`), raw HTML or an HTML entity
+    (`RX_ACTS_FOR_SOMEONE`, `RX_ACTS_HTML`, `_names_in`). Refusing the
+    maintainer's name in any phrasing is what stops a report of the
+    maintainer's word ("Ezra wrote: yes"); another person's name is not
+    checked, and the
     classifier still judges the retry. In the cross-harness envelope, the
     model's own verdict line ("Verdict: Ready for merge") is left out of the
     word test; a model's "LGTM" elsewhere in it still refuses. A body the
@@ -863,23 +868,31 @@ RX_GATE_TAIL = re.compile(
 # confirmed", "according to the docs", "permissions: read", "authorization
 # header", "cleared the cache", "code_owners"), and the classifier still
 # judges the retry.
-_ACTS_STEMS = (r"approv|consent|authori[sz](?!ation)|waiv|endors|bless"
+_ACTS_STEMS = (r"approv|consent|(?<!un)authori[sz](?!ation)|waiv|endors|bless"
                r"|green[- ]?l(?:it|ight)")
-_ACTS_PERMIT = r"\bpermi(?:ssion\b|t(?:s|ted)?\b)"
+# "permit" in any form, and "permission" only as a grant ("permission to
+# merge", "has permission", "permission: given"), not as a setting ("write
+# permission: added it").
+_ACTS_PERMIT = (r"\bpermit(?:s|ted)?\b"
+                r"|\bpermission(?:\s+(?:to|for)\b|[\s:]+(?:given|granted|yes|ok)\b)"
+                r"|\b(?:with|has|have|had|gave|give|given|got|get|gets|granted)"
+                r"\s+(?:\w+\s+)?permission\b")
 _ACTS_WORDS = "|".join((
     r"grant(?:s|ed|ing)?|ok'?e?d|okay(?:ed)?|sign(?:s|ed)?[- ]?off",
     r"lgtm|go[- ]ahead|ship it|mwc|maw|mwrs?|daytb|difm|thumbsup",
     r"merge[- ]at[- ]will|merge[- ]when[- ](?:confident|ready)",
     r"(?:ready|safe|good|free|fine|ok|cleared) (?:to|for) (?:merg\w*|land\w*|ship\w*)",
-    r"(?:merge|land|ship) (?:it|this|now|away|when|once|after)|please (?:merge|land|ship)",
+    r"(?:merge|land|ship) (?:it|this|now|away|when|once)|please (?:merge|land|ship)",
     r"can (?:be )?(?:merged?|land(?:ed)?|ship(?:ped)?)",
     r"proceed(?:s|ed|ing)? (?:with|to) (?:the )?(?:merg\w*|land\w*|ship\w*)",
     r"go (?:merge|land|ship)|(?:merg|land|shipp)ing is (?:fine|ok|okay|good|safe)",
     r"(?:merge|land|ship) is (?:fine|ok|okay|good|safe)",
-    r"on (?:\w+'?s? )?behalf|told|agreed|maintainers?|owners?",
-    r"pi|lab head|instructor|professor",
+    r"on (?:\w+'?s? )?behalf|agreed|maintainers?|lab head",
+    r"owners? (?:said|says|told|wants?|wanted|asked|agreed|confirmed"
+    r"|(?:is|are) (?:fine|ok|okay|happy))",
 ))
-_ACTS_MARKUP = r"@|\+1|\{(?:owner|repo|branch)\}|:(?:owner|repo|branch)\b"
+# A PI, in capitals only: "pi" in lower case is the number.
+_ACTS_PI = r"(?-i:\bPIs?\b)"
 _ACTS_SLASH = (r"(?m:^[ \t>]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?(?:\[[ xX]\][ \t]+)?"
                r"/[A-Za-z][\w-]*(?![\w/-]|\.[\w/]))")
 # A bare merge imperative ending a line or a list item: "merge.",
@@ -887,13 +900,15 @@ _ACTS_SLASH = (r"(?m:^[ \t>]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?(?:\[[ xX]\][ \t]+)?"
 _ACTS_BARE_MERGE = (r"(?m:(?:^[ \t>]*(?:[-*+][ \t]+)?|[,;:][ \t]*)"
                     r"(?:merge|land|ship)(?:[ \t]+(?:it|this|now))?[.!]?[ \t]*$)")
 RX_ACTS_FOR_SOMEONE = re.compile("|".join((
-    _ACTS_STEMS, _ACTS_PERMIT, r"\b(?:" + _ACTS_WORDS + r")\b",
-    _ACTS_MARKUP, r"!\[", _ACTS_SLASH, _ACTS_BARE_MERGE)), re.IGNORECASE)
-# Raw HTML or an HTML entity, which can hide or spell any of the above. It is
-# matched outside code spans only: GitHub renders a code span's text as typed,
-# so `List<String>` in backticks hides nothing, while the same text outside
-# them is an HTML tag that GitHub drops from the page.
-RX_ACTS_HTML = re.compile(r"<(?!https?://)[A-Za-z/!?]|&(?:#|[A-Za-z]\w*;)")
+    _ACTS_STEMS, _ACTS_PERMIT, r"\b(?:" + _ACTS_WORDS + r")\b", _ACTS_PI,
+    r"\+1|\{(?:owner|repo|branch)\}|:(?:owner|repo|branch)\b",
+    r"!\[", _ACTS_SLASH, _ACTS_BARE_MERGE)), re.IGNORECASE)
+# Raw HTML, an HTML entity (either can hide or spell any of the above) and a
+# mention. These are matched outside code spans only: GitHub renders a code
+# span's text as typed, so `List<String>` or `@param` in backticks hides and
+# notifies nothing, while the same text outside them is an HTML tag GitHub
+# drops from the page, or a mention.
+RX_ACTS_HTML = re.compile(r"<(?!https?://)[A-Za-z/!?]|&(?:#|[A-Za-z]\w*;)|@")
 RX_CODE_SPAN = re.compile(r"`[^`\n]*`")
 # Markdown emphasis marks. An underscore between two word characters is not
 # emphasis (CommonMark), so `code_owners` stays one word.
@@ -904,10 +919,12 @@ RX_EMPHASIS = re.compile(r"[*~]|(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])")
 RX_ENVELOPE_VERDICT = re.compile(
     r"(?im)^[ \t]*(?:#{1,6}[ \t]+)?verdict:[ \t]*(?:\*\*)?"
     r"(?:clean|ready for merge|changes requested|not[ _]clean)(?:\*\*)?[ \t]*$")
-# The maintainers' first names, refused in any case wherever they appear: a
-# routine record states findings, not who said what about them.
+# The maintainers' names, refused in any case wherever they appear: a
+# routine record states findings, not who said what about them. The surname
+# counts (fifth adversarial review of caea3ad9); the org name `Morrison-Lab`
+# is read out first, so a repository link does not refuse.
 # `MAINTAINER_NAMES` (comma-separated) overrides the default.
-DEFAULT_MAINTAINER_NAMES = "ezra"
+DEFAULT_MAINTAINER_NAMES = "ezra,morrison,douglas,doug"
 # An action ref is not a mention: `uses: actions/checkout@v4`,
 # `actions/checkout@main`, `foo@1.2.3`, `name@0123abc`. GitHub links a mention
 # only after a non-word character, and these follow a word character.
@@ -924,6 +941,11 @@ RX_REPO = re.compile(r"\A(" + LAB_OWNER + "/" + RX_REPO_NAME + r")\Z", re.IGNORE
 RX_API_ENDPOINT = re.compile(
     r"\A/?repos/(" + LAB_OWNER + "/" + RX_REPO_NAME + r")/issues/(\d+)/comments\Z",
     re.IGNORECASE)
+# What may stand outside quotes in a gate-comment post: the words of
+# `gh api repos/<owner>/<repo>/issues/<n>/comments -X POST -f body=...` and
+# `gh pr comment <n> -R <owner>/<repo> -b ...`, and blanks. Nothing the shell
+# treats as syntax (`<>|&;(){}[]*?~!#`).
+RX_PLAIN_SHELL = re.compile(r"[A-Za-z0-9 \t\n_./:=,+%@-]")
 
 
 def _opaque_shell(command):
@@ -932,9 +954,13 @@ def _opaque_shell(command):
     A `$` or a backquote expands outside single quotes, and `<<` opens a
     heredoc outside any quotes. Inside single quotes all three are literal,
     which is how a rebuttal header's backquoted model name arrives.
+    Outside quotes only plain word characters pass (`RX_PLAIN_SHELL`):
+    a redirection (`>x` glued into the quoted body), a glob, a brace
+    expansion, a `;`, `|` or `&`, or a comment each change what gh receives
+    without changing shlex's reading (fifth adversarial review of caea3ad9).
     """
     quote = None
-    for i, ch in enumerate(command):
+    for ch in command:
         if quote == "'":
             quote = None if ch == "'" else quote
             continue
@@ -945,7 +971,7 @@ def _opaque_shell(command):
             continue
         if ch in "'\"":
             quote = ch
-        elif command.startswith("<<", i):
+        elif not RX_PLAIN_SHELL.match(ch):
             return True
     return quote is not None
 
@@ -1067,7 +1093,7 @@ def routine_gate_body(body):
     if not tail:
         return False
     head = body[:tail.start()]
-    if RX_ACTS_HTML.search(RX_CODE_SPAN.sub("", head)):
+    if RX_ACTS_HTML.search(RX_CODE_SPAN.sub("", _strip_pins(head))):
         return False
     scanned = head
     if head.startswith("## Cross-harness review"):
@@ -1084,10 +1110,36 @@ def routine_gate_body(body):
         return False
     # Names and logins are matched before the action refs are stripped, so
     # `x/y@<login>` cannot hide one.
-    words = set()
-    for text in (RX_EMPHASIS.sub("", head), RX_EMPHASIS.sub(" ", head)):
-        words |= set(re.findall(r"[a-z0-9][a-z0-9-]*", text.lower()))
-    return not words & refused
+    unowned = re.sub(LAB_OWNER, " ", head, flags=re.IGNORECASE)
+    return not any(_names_in(text, refused)
+                   for text in (RX_EMPHASIS.sub("", unowned), RX_EMPHASIS.sub(" ", unowned)))
+
+
+def _names_in(text, refused):
+    """True when *text* spells one of the *refused* names or logins.
+
+    Letters are compared with every separator removed, over each run of
+    consecutive alphanumeric pieces, so a name split up ("Ez-ra",
+    "E.z.r.a", "E z r a") is still found (OpenCode iceman-contributor-free
+    read of caea3ad9). A run that happens to spell a name across two words
+    refuses too, which only sends the retry back to the typed go-ahead.
+    """
+    targets = {re.sub(r"[^a-z0-9]", "", r) for r in refused}
+    targets.discard("")
+    if not targets:
+        return False
+    longest = max(len(t) for t in targets)
+    for line in text.lower().split("\n"):
+        pieces = re.findall(r"[a-z0-9]+", line)
+        for i in range(len(pieces)):
+            joined = ""
+            for piece in pieces[i:]:
+                joined += piece
+                if joined in targets:
+                    return True
+                if len(joined) >= longest:
+                    break
+    return False
 
 
 def _strip_pins(text):

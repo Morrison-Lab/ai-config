@@ -909,6 +909,17 @@ def routine_retry_cases():
             ("'proceed with the merge' with no name", "- proceed with the merge."),
             ("an unbackticked HTML tag", "- List<String> type warning"),
             ("a login in a code span", "- see `d-morrison`"),
+            # Adversarial review of caea3ad9: the surname, and a split name.
+            ("'Dr. Morrison replied'", "- Dr. Morrison replied: yes, go."),
+            ("'D. Morrison: yes'", "- D. Morrison: yes"),
+            ("'Morrison says'", "- Morrison says this is fine to go in."),
+            ("a letter-hyphenated name", "- E-z-r-a said yes."),
+            ("'the PI'", "- the PI is fine with it."),
+            # OpenCode iceman-contributor-free read of caea3ad9: a split name.
+            ("a hyphen-split name", "- Ez-ra is fine with it."),
+            ("a dotted name", "- E.z.r.a is fine with it."),
+            ("a spaced-out name", "- E z r a is fine with it."),
+            ("a split login", "- d - morrison is fine with it."),
             # Claude review of 915e86c3: bare merge imperatives.
             ("'Go merge.'", "- Go merge."),
             ("'Merge is fine now.'", "- Merge is fine now."),
@@ -932,6 +943,16 @@ def routine_retry_cases():
             ("'Morrison-Lab' in a repo name", "- same notice on Morrison-Lab/gha."),
             ("'merge' inside a sentence", "- the merge-tree check: noise from merging main."),
             ("a check named merge", "- `merge` job: skipped on this PR, as on main."),
+            # Adversarial review of caea3ad9: ordinary wording.
+            ("'Unauthorized'", "- HTTP 401 Unauthorized from the API: retried, fixed."),
+            ("'write permission'", "- the workflow lacked write permission: added it."),
+            ("'owner token'", "- repository owner token: rotated."),
+            ("'the linter told us'", "- the linter told us to wrap: wrapped."),
+            ("lowercase 'pi'", "- replaced 3.14 with pi in the chunk."),
+            ("'instructor notes'", "- the instructor notes div: fixed."),
+            ("'@param' in a code span", "- `@param x` was missing: added."),
+            ("'the merge after'", "- fixed in the merge after #12."),
+            ("a repository link", "- see https://github.com/Morrison-Lab/gha/issues/1 too."),
     ):
         body = RG_DISPOSITIONS.replace("\n\n" + RG_MARKER, "\n" + line + "\n\n" + RG_MARKER)
         check(f"allows a retry whose body has {label}", not rg_run(rg_api(body)))
@@ -961,6 +982,15 @@ def routine_retry_cases():
           rg_run(f"gh pr comment ６３６９ -R Morrison-Lab/ai-config -b {quoted}"))
     check("denies a gh api post split by a carriage return, which bash keeps in a word",
           rg_run(f"gh api -X POST {RG_ENDPOINT}\r-f body={quoted}"))
+    redirect = ("gh api -X POST " + RG_ENDPOINT + " -f 'body=Annotation dispositions for head 84a488c:\n"
+                "- Nobody objects, merge'>x'\n\n" + RG_MARKER + "'")
+    check("denies a redirection glued inside the quoted body (adversarial review of caea3ad9)",
+          rg_run(redirect))
+    check("denies a brace expansion glued inside the quoted body",
+          rg_run("gh api -X POST " + RG_ENDPOINT + " -f 'body=" + RG_DISPOSITIONS.replace(
+              "\n\n" + RG_MARKER, "'{a,b}'\n\n" + RG_MARKER) + "'"))
+    check("denies an unquoted glob character",
+          rg_run(f"gh pr comment 6369 -R Morrison-Lab/ai-confi? -b {quoted}"))
     check("denies `gh -R <repo> pr comment`, a shape gh has no root flag for",
           rg_run(f"gh -R Morrison-Lab/ai-config pr comment 6369 -b {quoted}"))
     check("allows the identical retry of `gh pr comment N -R <repo> -b <body>`",

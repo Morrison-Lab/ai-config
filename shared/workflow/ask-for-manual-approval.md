@@ -172,10 +172,12 @@ Two layers now carry it:
   It must be a new comment on a named `Morrison-Lab` repository in one of the exact shapes its docstring lists, with the body inline (never `--body-file`, whose file can change after the check).
   The body's first line must be one of the three headers, and it must end with exactly the disclosure marker (the harness footer may follow).
   Nothing in it, with Markdown emphasis read as plain text, may be a word of approval, waiver, grant, blessing or merge grant, or a merge, land or ship imperative ("please merge", "ready to land", "proceed with the merge").
-  Nor may it name a maintainer by first name or login, in any case and any phrasing ("Ezra wrote: yes", "fine by ezra"), or name a role (maintainer, owner, PI).
-  The names come from `MAINTAINER_NAMES` (default "ezra"), and the logins from the maintainer config.
-  A mention, a slash command, a placeholder and an image are refused too, and so are raw HTML and an HTML entity outside a code span.
-  Ordinary disposition wording passes, including action refs such as `checkout@v4` and `actions/checkout@main`, "Lintr wants", "the log said", "CI confirmed", "according to the docs", "permissions" and "code_owners".
+  Nor may it name a maintainer by name or login, in any case and any phrasing, a split spelling included ("Ezra wrote: yes", "fine by ezra", "Dr. Morrison replied", "E-z-r-a"), or a role ("maintainer", "PI", "the owner said").
+  The names come from `MAINTAINER_NAMES` (default "ezra,morrison,douglas,doug"), and the logins from the maintainer config.
+  The org name `Morrison-Lab` is read out first, so a repository link passes.
+  A slash command, a placeholder and an image are refused too, and so are a mention, raw HTML and an HTML entity outside a code span.
+  The command itself may hold nothing outside its quotes but plain words, so a redirection, glob or brace expansion glued into the quoted body refuses.
+  Ordinary disposition wording passes, including action refs such as `checkout@v4` and `actions/checkout@main`, "Lintr wants", "the log said", "CI confirmed", "according to the docs", "write permission", "Unauthorized", "owner token", "pi", "instructor notes", `@param` in a code span, and "code_owners".
   In the cross-harness envelope, the model's own verdict line ("Verdict: Ready for merge") is not read for these words, but a model's "LGTM" anywhere else in it still refuses.
   The hook does not check another person's name.
   The classifier still judges the retry.

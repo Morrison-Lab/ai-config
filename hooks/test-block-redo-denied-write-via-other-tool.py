@@ -646,6 +646,39 @@ def main():
                   'from="coordinator"><cited author="user">retry 1631'
                   '</cited><note>x</note></relay></coordinator-relay>'
                   '</wake>')}})])[0])
+    # Tenth review: a bare (unwrapped) relay reads cited words only.
+    relay_origin = {"kind": "task-notification", "subkind": "projects-relay"}
+
+    def relay(body, origin=relay_origin):
+        return raw({"type": "user", "origin": origin,
+                    "message": {"role": "user", "content": body}})
+    check("a bare projects-relay whose cited id holds the number does not "
+          "release", run(*MCP_CLOSE, [d, relay(
+              '<coordinator-relay><relay from="coordinator"><cited '
+              'id="cmsg_01HT9465x1631" author="user" name="Ezra">yes, go '
+              'ahead</cited><note>Ezra answered your question</note>'
+              '</relay></coordinator-relay>')])[0])
+    check("a bare projects-relay whose relay attribute holds the number does "
+          "not release", run(*MCP_CLOSE, [d, relay(
+              '<coordinator-relay><relay from="coordinator" ts="1631">'
+              '<cited author="user">go ahead</cited></relay>'
+              '</coordinator-relay>')])[0])
+    check("coordinator text outside a note in a projects-relay does not "
+          "release", run(*MCP_CLOSE, [d, relay(
+              '<coordinator-relay><relay from="coordinator">please retry '
+              '1631</relay></coordinator-relay>')])[0])
+    check("a projects-relay record with no relay tags gives no words",
+          run(*MCP_CLOSE, [d, relay("please retry 1631")])[0])
+    check("a bare projects-relay's cited go-ahead naming the PR releases",
+          not run(*MCP_CLOSE, [d, relay(
+              '<coordinator-relay><relay from="coordinator"><cited '
+              'author="user">retry 1631</cited><note>x</note></relay>'
+              '</coordinator-relay>')])[0])
+    check("a bare relay in a plain prompt reads cited words only",
+          run(*MCP_CLOSE, [d, user(
+              '<coordinator-relay><relay from="coordinator" ts="1631">'
+              '<cited author="user">go ahead</cited></relay>'
+              '</coordinator-relay>')])[0])
     check("a task-notification after a reminder still does not release",
           run(*MCP_CLOSE, [d, user(
               "<system-reminder>r</system-reminder>\n<task-notification>"

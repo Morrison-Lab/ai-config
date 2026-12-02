@@ -451,7 +451,7 @@ def _top_level_wakes(text):
     return out
 
 
-def _member_words(prompt):
+def _member_words(prompt, relay=False):
     """(own, cited): the member's own words in one user prompt, no tap wake.
 
     A project wake's attributes and system notes carry ids and timestamps
@@ -459,9 +459,14 @@ def _member_words(prompt):
     the `<cited author="user">` entries of relays are *cited*: the member's
     words, but an answer to whoever relayed them, not to this thread's ask.
     Plain prompts (the CLI) are kept whole as *own*, minus reminders and
-    relayed agent text.
+    relayed agent text. A coordinator relay, wrapped in a wake or not, and
+    any record whose origin is a relay (`relay=True`), give only *cited*:
+    its tag attributes and the coordinator's own text are not the member's.
     """
     text = RX_TAP_WAKE.sub(" ", prompt)
+    if relay or "<coordinator-relay" in text.lower():
+        cited = RX_CITED_USER.findall(RX_NOTE.sub(" ", text))
+        return "", RX_STRIP.sub(" ", "\n".join(cited))
     if not RX_WAKE.search(text):
         return RX_STRIP.sub(" ", text), ""
     own, cited = [], []
@@ -518,7 +523,7 @@ def scan(path):
     def _skip_member(i, prompt):
         return
 
-    def _member(i, prompt):
+    def _member(i, prompt, relay=False):
         # A background task's report is a subagent's words, whatever it
         # quotes: drop the whole prompt rather than strip its tags.
         if not isinstance(prompt, str) \
@@ -529,7 +534,7 @@ def scan(path):
             if not card_answer.DECLINE.match(option):
                 both = f"{option} {question}"
                 goahead.append((i, "tapnum", option, both))
-        for kind, go, num in _words(*_member_words(prompt)):
+        for kind, go, num in _words(*_member_words(prompt, relay)):
             goahead.append((i, kind, go, num))
 
     for i, rec in enumerate(_MERGE._records(path)):
@@ -542,6 +547,9 @@ def scan(path):
         if origin.get("kind") in ("task-notification", "peer") \
                 and origin.get("subkind") != "projects-relay":
             member = _skip_member  # not the member's words; still scan tools
+        elif origin.get("subkind") == "projects-relay":
+            def member(i, prompt):  # only its cited words count
+                _member(i, prompt, relay=True)
         else:
             member = _member
         if role == "attachment" and card_answer is not None:

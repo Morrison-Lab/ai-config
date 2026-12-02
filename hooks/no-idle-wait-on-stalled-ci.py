@@ -13,8 +13,8 @@ the transcript shows no local check run for the latest pushed head: none
 since the push before the latest one (checks usually run just before a push),
 or none at all when the session never pushed twice. A local check run is a
 segment of a Bash (or device_bash) command that starts by running a program
-(python3, Rscript, quarto, a script path ...) and, outside quoted strings,
-runs a repository's local check runner, a check or test script, a render, a
+(python3, Rscript, quarto, a script path ...) and, outside quoted strings
+(a quoted plain path such as "tools/run_local_checks.py" is read), runs a repository's local check runner, a check or test script, a render, a
 test suite, a linter or the spell checker, in a call no hook or permission
 prompt refused. A segment that only reads CI or the forge (any gh command,
 check-pr-fully-clean) is not one, and `echo typos` or a commit message is not
@@ -111,7 +111,9 @@ NOT_LOCAL_RX = re.compile(r"check-pr-fully-clean")
 # The script inside `bash -c '...'` is classified as a command of its own.
 SHELLS = {"bash", "sh"}
 SHELL_C_FLAGS = {"-c", "-lc", "-ec", "-xc"}
+SHELL_VALUE_OPTIONS = {"-o", "-O", "--rcfile", "--init-file"}
 PLACEHOLDER_RX = re.compile(r"^__Q(\d+)__$")
+PLAIN_PATH_RX = re.compile(r"^[\w./-]+$")
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 # Wrapper options that take a value (timeout -s KILL, env -u VAR, sudo -u USER,
 # uv run --with PKG).
@@ -244,20 +246,37 @@ def is_check(toks):
     # A versioned interpreter (python3.12) runs like python3, and a check
     # script run by any path (/abs/tools/run_local_checks.py) runs itself.
     runs = (base in RUNNERS or bool(PYTHON_RX.match(base)) or program.startswith(RUNNER_PATHS)
-            or ("/" in program and bool(LOCAL_CHECK_RX.search(program))))
+            or ("/" in program and bool(LOCAL_CHECK_RX.search(base))))
     bare = " ".join(toks)
     return runs and bool(LOCAL_CHECK_RX.search(bare)) and not NOT_LOCAL_RX.search(bare)
 
 
 def shell_script(toks, quoted):
-    """The script of a `bash -c '<script>'` segment, or None."""
+    """The script of a `bash [options] -c '<script>'` segment, or None."""
     toks = program_tokens(toks)
     if len(toks) < 3 or toks[0].rsplit("/", 1)[-1] not in SHELLS:
         return None
-    if toks[1] not in SHELL_C_FLAGS:
+    i = 1
+    while i < len(toks) and toks[i] not in SHELL_C_FLAGS and toks[i].startswith("-"):
+        i += 2 if toks[i] in SHELL_VALUE_OPTIONS else 1
+    if i + 1 >= len(toks) or toks[i] not in SHELL_C_FLAGS:
         return None
-    match = PLACEHOLDER_RX.match(toks[2])
+    match = PLACEHOLDER_RX.match(toks[i + 1])
     return quoted[int(match.group(1))] if match else None
+
+
+def unquote_paths(toks, quoted):
+    """The tokens with each quoted plain path or word put back, unquoted.
+
+    `python3 "tools/run_local_checks.py"` runs the check; a quoted string with
+    spaces or code in it (a commit message, a `-c` script) stays masked.
+    """
+    out = []
+    for tok in toks:
+        match = PLACEHOLDER_RX.match(tok)
+        text = quoted[int(match.group(1))] if match else None
+        out.append(text if text is not None and PLAIN_PATH_RX.match(text) else tok)
+    return out
 
 
 def classify(command, depth=0):
@@ -274,7 +293,7 @@ def classify(command, depth=0):
             kinds.extend(classify(script, depth + 1))
         elif is_push(toks):
             kinds.append("push")
-        elif is_check(toks):
+        elif is_check(unquote_paths(toks, quoted)):
             kinds.append("check")
     return kinds
 

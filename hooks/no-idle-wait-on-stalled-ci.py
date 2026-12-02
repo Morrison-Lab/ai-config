@@ -54,15 +54,17 @@ CI = (r"(?:CI|checks?|runners?|workflows?|workflow runs?|GitHub Actions|Actions"
 # "checks are down to one", "all green, nothing queued" and "were stuck
 # earlier" do not match.
 STALLED = (
-    r"(?:backlogged|backed up|stalled|offline|down(?!\s+to\b)|queued|jammed|saturated|stuck"
+    r"(?:backlogged|backed up|stalled|offline|down(?!\s+to\b)|queued|pending|jammed|saturated"
+    r"|stuck"
     r"|(?:has|have)(?:n't| not) (?:yet )?(?:started|run)(?!\s+\w+ing\b)"
     r"|never (?:started|ran)(?!\s+\w+ing\b)"
     r"|not (?:yet )?(?:started|running)(?!\s+\w+ing\b)"
     r"|did(?:n't| not) (?:start|run|trigger|fire)(?!\s+\w+ing\b))"
 )
-LINK = r"(?:\s+(?:is|are|has been|have been|seems?|appears?|remains?|still|still is|is still|are still))?"
+LINK = (r"(?:\s+(?:is|are|has been|have been|(?:seems?|appears?) to be|seems?|appears?"
+        r"|remains?|still|still is|is still|are still))?")
 WAIT_RX = re.compile(
-    r"\b(?:waiting|wait|waits|blocked|stuck|holding|held|parked)\s+(?:on|for)\s+"
+    r"\b(?:waiting|wait|waits|blocked|stuck|holding|held|parked)\s+(?:on|for|by)\s+"
     r"(?:the\s+|its\s+|their\s+|a\s+)?"
     r"(?:(?:pending|stalled|queued|required|review|status|remaining)\s+)?"
     + CI + r"\b",

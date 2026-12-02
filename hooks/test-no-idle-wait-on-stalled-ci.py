@@ -77,6 +77,9 @@ CASES = [
     ("a three-word pragma does not pass", WAITS + "\n<!-- no-local-checks: no repo here -->",
      [], True, {}),
     ("waiting on required checks denies", "Waiting on required checks for #12.", [], True, {}),
+    ("blocked by CI denies", "The PR is blocked by CI.", [], True, {}),
+    ("CI is pending denies", "CI is pending on the head.", [], True, {}),
+    ("CI appears to be queued denies", "CI appears to be queued.", [], True, {}),
     ("checks not running denies", "The checks are still not running on the head.", [], True, {}),
     # Passes.
     ("a check before the only push passes", WAITS, [LOCAL, PUSH], False, {}),

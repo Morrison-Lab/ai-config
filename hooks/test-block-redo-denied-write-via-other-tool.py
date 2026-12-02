@@ -127,6 +127,7 @@ MP_REDO = os.path.join(MP_HERE, "block-redo-denied-write-via-other-tool.py")
 MP_INFRA = os.path.join(MP_HERE, "no-mwc-ask-for-infra-pr.py")
 MP_THREAD_ASK = os.path.join(MP_HERE, "no-merge-ask-in-post-message.py")
 MP_HANDOFF = os.path.join(MP_HERE, "handoff-ask-needs-why.py")
+MP_BARE = os.path.join(MP_HERE, "no-bare-repo-ref.py")
 
 MP_POST = "mcp__hearthbot__post_message"
 MP_DECIDE = "mcp__hearthbot__request_decision"
@@ -136,14 +137,15 @@ MP_MERGE_CMD = (f"gh api -X PUT repos/Morrison-Lab/gha/pulls/2271/merge "
 MP_CLASSIFIER = ("Permission for this action was denied by the Claude Code auto "
               "mode classifier. Reason: Destructive or Unwanted Actions.")
 
-MP_CARD = {"question": "Can I merge Morrison-Lab/gha#2271?",
-           "options": [{"label": "Merge it", "consequence": "I merge Morrison-Lab/gha#2271."},
+MP_URL = "https://github.com/Morrison-Lab/gha/pull/2271"
+MP_CARD = {"question": f"Can I merge {MP_URL}?",
+           "options": [{"label": "Merge it", "consequence": f"I merge {MP_URL}."},
                        {"label": "Hold it", "consequence": "Nothing changes."}]}
-MP_OTHER_CARD = {"question": "Can I merge Morrison-Lab/gha#2272?",
-                 "options": [{"label": "Merge it", "consequence": "I merge Morrison-Lab/gha#2272."},
+MP_OTHER_CARD = {"question": "Can I merge https://github.com/Morrison-Lab/gha/pull/2272?",
+                 "options": [{"label": "Merge it", "consequence": "I merge https://github.com/Morrison-Lab/gha/pull/2272."},
                              {"label": "Hold it", "consequence": "Nothing changes."}]}
 # What the policy says to post first: a report, with no ask in it.
-MP_REPORT = ("The classifier refused my merge of Morrison-Lab/gha#2271. "
+MP_REPORT = (f"The classifier refused my merge of [gha#2271]({MP_URL}). "
              "What I tried: gh api PUT (refused), then the MCP merge (HTTP 403). "
              "The card below asks for your go-ahead.")
 # A message that asks, which gets no pass whatever PR it names.
@@ -220,8 +222,8 @@ def mp_posted_card(card, tid="t2", message_id="cmsg_card1"):
     return mp_rec_tool(tid, MP_DECIDE, card, json.dumps({"message_id": message_id}))
 
 
-def mp_card(question="Can I merge Morrison-Lab/gha#2271?",
-            consequence="I merge Morrison-Lab/gha#2271.", decline="Hold it", **extra):
+def mp_card(question="Can I merge https://github.com/Morrison-Lab/gha/pull/2271?",
+            consequence="I merge https://github.com/Morrison-Lab/gha/pull/2271.", decline="Hold it", **extra):
     """A decision card in the fixed form, or a variant of it."""
     card = {"question": question,
             "options": [{"label": "Merge it", "consequence": consequence},
@@ -255,8 +257,9 @@ def merge_path_cases():
     hit, why = mp_run(MP_REDO, *retry, mp_base())
     check("denies the identical retry after the classifier denial", hit)
     check("...and the refusal names the card's question and consequence",
-          '"Can I merge morrison-lab/gha#2271?"' in why
-          and "I merge morrison-lab/gha#2271" in why and '"Hold it"' in why)
+          '"Can I merge https://github.com/morrison-lab/gha/pull/2271?"' in why
+          and "I merge https://github.com/morrison-lab/gha/pull/2271" in why
+          and '"Hold it"' in why)
 
     # --- the fixed card passes every ask hook while the denial is live -------
     for hook, name in ASK_HOOKS:
@@ -266,9 +269,25 @@ def merge_path_cases():
               mp_run(hook, MP_DECIDE, MP_CARD, mp_base(denied=False))[0])
     check("allows the card with 'May I' and a reason that names no PR",
           not mp_run(MP_INFRA, MP_DECIDE, mp_card(
-              question="May I merge Morrison-Lab/gha#2271?",
+              question=f"May I merge {MP_URL}?",
               reason="The classifier refused it, and a standing grant does not clear that."),
               mp_base())[0])
+    clean = "It is fully clean, and CI is green at head f9863d1."
+    for hook, name in ASK_HOOKS:
+        check(f"allows the card with a reason giving the clean head: {name}",
+              not mp_run(hook, MP_DECIDE, mp_card(reason=clean), mp_base())[0])
+    owner_form = mp_card(question="Can I merge Morrison-Lab/gha#2271?",
+                         consequence="I merge Morrison-Lab/gha#2271.")
+    check("the owner/repo#N form of the card also gets the pass",
+          mp_passes(owner_form, mp_base()))
+    # no-bare-repo-ref runs on every card and message: the prescribed card and
+    # report pass it, which is why they use the pull URL (round 5 of review).
+    check("no-bare-repo-ref allows the prescribed card",
+          not mp_run(MP_BARE, MP_DECIDE, MP_CARD, mp_base())[0])
+    check("no-bare-repo-ref allows the report message",
+          not mp_run(MP_BARE, MP_POST, {"text": MP_REPORT}, mp_base())[0])
+    check("...control: no-bare-repo-ref denies the owner/repo#N card",
+          mp_run(MP_BARE, MP_DECIDE, owner_form, mp_base())[0])
 
     # --- a report message passes; a message that asks gets no pass ----------
     for hook, name in ASK_HOOKS:
@@ -301,6 +320,8 @@ def merge_path_cases():
         "no declining option": mp_card(decline="Merge later"),
         "a reason naming another PR": mp_card(reason="Also merge macros 45."),
         "a reason saying PRs": mp_card(reason="And the other PRs."),
+        "a reason naming a PR without a number": mp_card(reason="And the macros PR too."),
+        "a reason with a merge verb": mp_card(reason="Then merge the remaining ones."),
         "a repo-less question": mp_card(question="Can I merge #2271?",
                                         consequence="I merge #2271."),
         "a third option": {"question": "Can I merge Morrison-Lab/gha#2271?",
@@ -359,7 +380,7 @@ def merge_path_cases():
                  + mp_rec_tool("t1", "Bash", {"command": bare}, MP_CLASSIFIER, denied=True))
     hit, why = mp_run(MP_REDO, "Bash", {"command": bare}, bare_base)
     check("a repo-less denial's refusal asks for the repository in the card",
-          hit and '"Can I merge OWNER/REPO#2271?"' in why)
+          hit and '"Can I merge https://github.com/OWNER/REPO/pull/2271?"' in why)
     check("allows the fixed card naming a repository for a repo-less denial",
           not mp_run(MP_INFRA, MP_DECIDE, MP_CARD, bare_base)[0])
     check("a tap on that card releases the repo-less retry",
@@ -367,8 +388,8 @@ def merge_path_cases():
                      + [mp_tap("Merge it", MP_CARD["question"], 0)])[0])
     check("...control: the repo-less retry stays refused with no tap",
           mp_run(MP_REDO, "Bash", {"command": bare}, bare_base + mp_posted_card(MP_CARD))[0])
-    other_num = mp_card(question="Can I merge Morrison-Lab/gha#2272?",
-                        consequence="I merge Morrison-Lab/gha#2272.")
+    other_num = mp_card(question="Can I merge https://github.com/Morrison-Lab/gha/pull/2272?",
+                        consequence="I merge https://github.com/Morrison-Lab/gha/pull/2272.")
     check("a tap on a card for another number does not release the repo-less retry",
           mp_run(MP_REDO, "Bash", {"command": bare}, bare_base + mp_posted_card(other_num)
                  + [mp_tap("Merge it", other_num["question"], 0)])[0])

@@ -45,8 +45,8 @@ Before this, a thread whose fully clean infra merge the classifier refused had
 no permitted way to get the typed go-ahead: the infra-ask hooks refused the
 card and the message that would ask for it. Those hooks now call
 `is_denied_merge_card` and allow one card, in the fixed form `card_ref` reads
-("Can I merge owner/repo#N?", "Merge it" with "I merge owner/repo#N", and a
-declining option), about a PR whose merge this session was refused. So the one
+("Can I merge PR?", "Merge it" with "I merge PR", and a declining option,
+where PR is the pull URL or owner/repo#N), about a PR whose merge this session was refused. So the one
 clean path is: no retry (this hook refuses even the identical call), a message
 reporting what was tried, then that card (or a fenced typed line). The fixed
 form, not a reading of free text, is what keeps a second PR or a blanket grant
@@ -186,7 +186,6 @@ DENY_TEXT = (
     "already typed such a message, it should have released this deny: "
     "report the gap rather than asking them to type again (ai-config#5852). "
     "A relayed description from another agent does not count.")
-# realpath, not abspath: the plugin registers hooks through a symlinked path.
 MERGE_PATH_MESSAGE = os.path.join(_HERE, "messages", "block-redo-denied-merge-path.md")
 MERGE_PATH_FALLBACK = ("For a merge, ask on a \"Merge it\" card whose consequence "
                        "is \"I merge {target}\" (ai-config#6263).")
@@ -199,6 +198,8 @@ def merge_path_text(target):
             return " " + " ".join(fh.read().split()).format(target=target)
     except (OSError, KeyError, ValueError, IndexError):
         return " " + MERGE_PATH_FALLBACK.format(target=target)
+
+
 RX_TAP_WAKE = re.compile(r"<wake\b[^>]*\breason\s*=\s*[\"']?decision-chosen", re.IGNORECASE)
 RX_MERGE_LABEL = re.compile(r"\A\s*merge(?:\s+it)?[\s.]*\Z", re.IGNORECASE)
 
@@ -556,21 +557,39 @@ def live_merge_denials(path):
 # exactly this question and exactly two options, "Merge it" with the fixed
 # consequence and one that declines. Free text is not read for riders: a fixed
 # shape cannot carry a second PR, a blanket grant or a condition.
+# The PR is named by its pull URL, which no-bare-repo-ref accepts on a card, or
+# as owner/repo#N.
+_ASK_PR = (r"(?:(?:https?://)?github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)"
+           r"|([\w.-]+/[\w.-]+)#(\d+))")
 RX_ASK_QUESTION = re.compile(
-    r"\A\s*(?:Can|May) I merge ([\w.-]+/[\w.-]+)#(\d+)\?\s*\Z", re.IGNORECASE)
+    r"\A\s*(?:Can|May) I merge " + _ASK_PR + r"\s*\?\s*\Z", re.IGNORECASE)
 RX_ASK_CONSEQUENCE = re.compile(
-    r"\A\s*I merge ([\w.-]+/[\w.-]+)#(\d+)\.?\s*\Z", re.IGNORECASE)
-# Other card fields (reason, context) may explain, but may name no PR.
-RX_NAMES_A_PR = re.compile(r"\d|\bPRs?\b|\bpull requests?\b", re.IGNORECASE)
+    r"\A\s*I merge " + _ASK_PR + r"\s*\.?\s*\Z", re.IGNORECASE)
+# Other card fields (reason, context) may explain, but hold no number, no PR
+# word and no merge verb, so they cannot name a second PR, ask for several, or
+# grant a blanket merge. "It is fully clean at head f9863d1." is fine: the
+# digits of a short SHA sit inside a word.
+RX_NAMES_A_PR = re.compile(
+    r"#\d|/pull/\d|/issues/\d|[\w.-]+/[\w.-]+#\d|\b\d+\b"
+    r"|\b(?:PRs?|pull requests?|merg(?:e|es|ed|ing))\b"
+    r"|\b(?:mwc|maw|mwrs?|merge[- ]at[- ]will|merge[- ]when[- ](?:confident|ready))\b",
+    re.IGNORECASE)
+
+
+def _ask_ref(match):
+    """(owner/repo, number) from an RX_ASK_QUESTION or RX_ASK_CONSEQUENCE match."""
+    repo = match.group(1) or match.group(3)
+    return repo.lower(), int(match.group(2) or match.group(4))
 
 
 def card_ref(card):
     """(owner/repo, number) a card asks to merge in the fixed form, else None.
 
-    The question is exactly "Can I merge owner/repo#N?" (or "May I"); the
+    The question is exactly "Can I merge PR?" (or "May I"), where PR is the
+    pull URL https://github.com/owner/repo/pull/N or owner/repo#N; the
     options are exactly two: "Merge it" (or "Merge") with the consequence
-    "I merge owner/repo#N" for the same PR, and one that declines; and no
-    other text field names a PR or holds a digit.
+    "I merge PR" for the same PR, and one that declines; and no other text
+    field holds a number, a PR word or a merge verb (RX_NAMES_A_PR).
     """
     if not isinstance(card, dict):
         return None
@@ -580,12 +599,12 @@ def card_ref(card):
         return None
     if not all(isinstance(o, dict) for o in opts):
         return None
-    ref = (q.group(1).lower(), int(q.group(2)))
+    ref = _ask_ref(q)
     merge = [o for o in opts if RX_MERGE_LABEL.match(str(o.get("label") or ""))]
     if len(merge) != 1:
         return None
     c = RX_ASK_CONSEQUENCE.match(str(merge[0].get("consequence") or ""))
-    if not c or (c.group(1).lower(), int(c.group(2))) != ref:
+    if not c or _ask_ref(c) != ref:
         return None
     other = opts[1] if merge[0] is opts[0] else opts[0]
     if not _MERGE._declines(other) or RX_NAMES_A_PR.search(
@@ -666,11 +685,12 @@ def main() -> int:
             _at, was, denied = hit
             repo = denied[0] or target[0]
             name = f"{repo}#{denied[1]}" if repo else f"#{denied[1]}"
+            url = f"https://github.com/{repo or 'OWNER/REPO'}/pull/{denied[1]}"
             text = DENY_TEXT.format(
                 verb=denied[2], target=name, was=f"`{was}`", tool=tool,
                 num=f"#{denied[1]}")
             if denied[2] == "merge":
-                text += merge_path_text(name if repo else f"OWNER/REPO#{denied[1]}")
+                text += merge_path_text(url)
             print(json.dumps(deny(text)))
             return 0
     return 0

@@ -128,9 +128,10 @@ When that happens, the merger follows one path, which the hooks leave open ([ai-
    `hooks/block-redo-denied-write-via-other-tool.py` refuses even the identical call until the user answers, so the one retry the section above allows is already spent on that refusal.
 2. Post a message that reports the refused call, its stated reason, and what you tried.
    The message reports and does not ask: the ask hooks give a message no pass, whatever PR it names.
-3. Post a decision card, last in the turn, in exactly this form: the question "Can I merge owner/repo#N?", and two options, "Merge it" with the consequence "I merge owner/repo#N" and "Hold it" with the consequence "Nothing changes."
-   Name the repository as owner/repo even when the refused call named none (`gh pr merge N` in a checkout).
-   No other field of the card may name a PR or hold a digit.
+3. Post a decision card, last in the turn, in exactly this form: the question "Can I merge https://github.com/owner/repo/pull/N?", and two options, "Merge it" with the consequence "I merge https://github.com/owner/repo/pull/N" and "Hold it" with the consequence "Nothing changes."
+   Name the PR by its full pull URL, since `hooks/no-bare-repo-ref.py` refuses a bare owner/repo#N on a card, and name the repository even when the refused call named none (`gh pr merge N` in a checkout).
+   No other field of the card may hold a number, the word PR, or a merge verb;
+   "It is fully clean at head f9863d1." is fine.
 4. On the user's tap of "Merge it", or his typed line naming the PR, retry the identical call once.
 
 The redo hook spells out the card in its refusal.

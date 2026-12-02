@@ -19,8 +19,8 @@ under the infra grant is allowed. Fails open on any parse or lookup trouble.
 The fixed-form card asking to merge a PR whose merge the auto-mode classifier
 refused in this session, with no release since, is allowed (ai-config#6263;
 block-redo-denied-write-via-other-tool.py's `card_ref` gives the form: "Can I
-merge owner/repo#N?", "Merge it" with "I merge owner/repo#N", and a declining
-option). A standing grant does not clear a classifier denial, and that hook
+merge PR?", "Merge it" with "I merge PR", and a declining option, where PR is
+the pull URL or owner/repo#N). A standing grant does not clear a classifier denial, and that hook
 refuses the retry until the user taps the card or names the PR, so this card is
 the only way forward. Any other card or message is judged as usual. The check
 is that hook's `is_denied_merge_card`, so both hooks agree on what is live.

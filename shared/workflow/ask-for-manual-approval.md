@@ -174,7 +174,7 @@ Two layers now carry it:
   The body's first line must be one of the three headers, and it must end with exactly the disclosure marker (the harness footer may follow).
   Nothing in it, with Markdown emphasis read as plain text, may be a word of approval, waiver, grant, blessing, assent ("yes", "allowed", "OK by", "accepted", "ACK", "sure") or merge grant, or a GitHub emoji shortcode (`:shipit:`).
   These words are a closed list in the hook, so a synonym it lacks still passes to the classifier, which judges every retry.
-  Every listed word is also matched with empty links (`[]()`) and all punctuation removed, so "Gr-anted", "Y.e.s", "y[]()es" and "y`e`s" refuse.
+  Every listed word is also matched with empty links (`[]()`) and all punctuation removed, so "Gr-anted", "Y.e.s", `y[]()es` and ``y`e`s`` refuse.
   A few grant words ("approv", "lgtm", "mwc", "merge" and others) are matched with spaces removed too, so "m w c" refuses.
   No merge, land, ship or squash verb may appear in any form ("Merge after CI", "You may merge", "Merge-ready"), except in a compound that names a thing ("merging main", "merge-tree", "merge conflict").
   So a record that needs the verb ("fixed in the merge after #12") falls back to the typed go-ahead.

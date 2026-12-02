@@ -14,7 +14,9 @@ PRs targeting a repo in STANDING_MERGE_GRANT_REPOS, and a STANDING infra-PR
 grant for PRs in an INFRA_GRANT_OWNERS repo whose every changed path matches
 INFRA_PATH_PATTERNS, or whose every other changed line is a pure move, within
 the PR or pooled with a cross-repo companion PR (pure_move_applies,
-ai-config#6189), or that is a page split (reworded_split_applies).
+ai-config#6189), or that is a page split (reworded_split_applies), or that
+changes only Quarto filter lists besides (quarto_filters_applies,
+ai-config#6309).
 """
 from __future__ import annotations
 
@@ -1787,6 +1789,8 @@ INFRA_GRANT_OWNERS = frozenset({"morrison-lab"})
 #     `install-extensions`, `provision-python`, `set-mtimes-from-git`) stay
 #     out, like the figure and content generators: add a helper here by name
 #     only after checking that the published site cannot change with it.
+#   - a Quarto project's root `filters/*.lua` (ai-config#6309), unlike the
+#     build steps above: Ezra granted it by name for lds#3517.
 # A top-level `scripts/` is deliberately absent: in a content repository it
 # can hold analysis code, not tooling.
 INFRA_PATH_PATTERNS = tuple(re.compile(p) for p in (
@@ -1814,6 +1818,10 @@ INFRA_PATH_PATTERNS = tuple(re.compile(p) for p in (
     r"tools/[a-z0-9_]+_known\.txt",
     r"tools/skip(?:-pdf-in-previews|_pdf_in_previews)\.py",
     r"tools/rerun(?:-timed-out|_timed_out)\.py",
+    # A Quarto project's own Lua filters, at the root (Ezra, 2026-12-01, of
+    # lds#3517: "yes"; ai-config#6309). The filter lists in `_quarto*.yml` that
+    # name them count through `quarto_filters_applies`.
+    r"filters/[\w.-]+\.lua",
 ))
 
 # Setting this only ever DENIES (the infra grant stops firing), so unlike an
@@ -2169,6 +2177,8 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
     try:
         if macros_include_applies(target.lower(), number, set(paths), head_sha):
             return True
+        if quarto_filters_applies(target.lower(), number, set(paths), head_sha):
+            return True
         return pure_move_applies(target.lower(), number, set(paths), head_sha)
     except Exception:
         return False
@@ -2196,18 +2206,13 @@ def _names_macros(inc: str, page: str) -> bool:
     return posixpath.normpath(posixpath.join(posixpath.dirname(page), inc)) == MACROS_INCLUDE_TARGET
 
 
-def macros_added_only(text: str, head_text) -> bool:
-    """True when every non-infra file of diff `text` is a Quarto (`.qmd`)
-    page changed in place by added lines alone, each an include of the shared
-    macros file or a blank line beside one, with blank lines on both sides of
-    each include, outside fenced code and `$$` math in the head file that
-    `head_text(path)` reads (None when unreadable). Each include comes before
-    any of the page's text: only front matter, blank lines and other added
-    lines precede it. A blank line elsewhere, or an include further down,
-    could split a paragraph, a list or a table, and so is denied."""
+def _in_place_text_diff(text: str) -> bool:
+    """True when diff `text` is non-empty, holds no line break other than
+    `\\n`, and changes every file outside the infra paths in place: no rename,
+    mode change, new or deleted file, or binary patch."""
     if not text or _OTHER_BREAK.search(text):
         return False
-    cur, found = None, False
+    cur = None
     for line in text.splitlines():
         if line.startswith("diff --git "):
             m = _DIFF_HEADER.fullmatch(line)
@@ -2220,6 +2225,21 @@ def macros_added_only(text: str, head_text) -> bool:
                 ("old mode", "new mode", "new file mode", "deleted file mode",
                  "similarity index", "Binary files ", "GIT binary patch")):
             return False
+    return True
+
+
+def macros_added_only(text: str, head_text) -> bool:
+    """True when every non-infra file of diff `text` is a Quarto (`.qmd`)
+    page changed in place by added lines alone, each an include of the shared
+    macros file or a blank line beside one, with blank lines on both sides of
+    each include, outside fenced code and `$$` math in the head file that
+    `head_text(path)` reads (None when unreadable). Each include comes before
+    any of the page's text: only front matter, blank lines and other added
+    lines precede it. A blank line elsewhere, or an include further down,
+    could split a paragraph, a list or a table, and so is denied."""
+    if not _in_place_text_diff(text):
+        return False
+    found = False
     for path, (status, hunks) in _file_hunks(text).items():
         if is_infra_path(path):
             continue
@@ -2278,6 +2298,17 @@ def macros_added_only(text: str, head_text) -> bool:
     return found
 
 
+def _diff_names_all(text: str, paths: set) -> bool:
+    """True when diff `text` has a `diff --git` header for each of `paths`,
+    so no changed file escapes the check that reads the diff."""
+    seen = set()
+    for line in text.splitlines():
+        m = _DIFF_HEADER.fullmatch(line) if line.startswith("diff --git ") else None
+        if m:
+            seen |= {m.group(1), m.group(2)}
+    return paths <= seen
+
+
 def macros_include_applies(target: str, number: int, paths: set, head_sha: str) -> bool:
     """True when PR `number` in `target` changes nothing outside infra paths
     but lines that load the shared macros file (`macros_added_only`)."""
@@ -2285,16 +2316,153 @@ def macros_include_applies(target: str, number: int, paths: set, head_sha: str) 
         return False
     deadline = time.monotonic() + MACROS_FETCH_BUDGET_S
     text = fetch_pr_text(target, number, "diff", deadline)
-    if not text:
-        return False
-    seen = set()
-    for line in text.splitlines():
-        m = _DIFF_HEADER.fullmatch(line) if line.startswith("diff --git ") else None
-        if m:
-            seen |= {m.group(1), m.group(2)}
-    if not paths <= seen:
+    if not text or not _diff_names_all(text, paths):
         return False
     return macros_added_only(text, lambda p: fetch_file_text(target, p, head_sha, deadline))
+
+
+# --- Quarto filter lists count as infra (ai-config#6309) --------------------
+#
+# Ezra, 2026-12-01, of lds#3517 (a new Lua filter and one line naming it in a
+# format's filter list), asked whether to widen the grant "so changes like this
+# merge under the standing grant": "yes". A root `filters/*.lua` file is in
+# INFRA_PATH_PATTERNS. A Quarto config file holds the render list, the navbar
+# and format settings too, which change what readers see, so a change to one
+# counts only when every changed line is an entry of a block `filters:` list
+# (a Lua path or `quarto`) or a comment beside one. The YAML is read line by
+# line, not parsed: any shape the reading below does not know denies.
+
+QUARTO_FILTERS_FETCH_BUDGET_S = 6.0
+_ROOT_QUARTO_CONFIG = re.compile(r"_quarto(?:-[\w.-]+)?\.ya?ml")
+_YAML_END = r"(?:[ \t]+#.*|[ \t]*)"
+_YAML_LUA = r"(?:[\w./-]+\.lua|\"[\w./-]+\.lua\"|'[\w./-]+\.lua')"
+_YAML_COMMENT = re.compile(r" *#.*")
+_YAML_BARE_KEY = re.compile(r"( *)[A-Za-z0-9_.-]+:" + _YAML_END)
+_YAML_FILTERS_KEY = re.compile(r"( *)filters:" + _YAML_END)
+# An entry is a Lua path, `quarto` (Quarto's own filters), or an extension's
+# `owner/name`, which has no dot, so `- filters/x.py` is none of them.
+_YAML_FILTER_ENTRY = re.compile(r"( *)- (?:quarto|[\w-]+/[\w-]+|" + _YAML_LUA + ")" + _YAML_END)
+# A filter given as a mapping (`- path: x.lua` then `at: post-render`), which
+# an added entry may sit beside but which is never itself a changed line.
+_YAML_FILTER_MAP_ITEM = re.compile(r"( *)- (?:path|at|type): [\w./-]+" + _YAML_END)
+_YAML_FILTER_MAP_KEY = re.compile(r"( *)(?:path|at|type): [\w./-]+" + _YAML_END)
+
+
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip(" "))
+
+
+def _skippable(line: str) -> bool:
+    return line.strip() == "" or _YAML_COMMENT.fullmatch(line) is not None
+
+
+def _plain_key_chain(lines: list, j: int) -> bool:
+    """True when every line that holds line `j` of YAML `lines` (each line
+    above it indented less than the last one found) is a key with no value
+    on its line, up to one at the left margin."""
+    t = _indent(lines[j])
+    for k in range(j - 1, -1, -1):
+        if t == 0:
+            break
+        if _skippable(lines[k]) or _indent(lines[k]) >= t:
+            continue
+        if not _YAML_BARE_KEY.fullmatch(lines[k]):
+            return False
+        t = _indent(lines[k])
+    return t == 0
+
+
+def _filter_entry_in_list(lines: list, i: int) -> bool:
+    """True when line `i` of YAML `lines` is a filter entry (`- x.lua` or
+    `- quarto`) of a block list under a `filters:` key, each line between them
+    is a sibling entry or a key of a mapping entry, and the key's holders are
+    plain keys (`_plain_key_chain`). A line in a block scalar or a multi-line
+    quoted value meets a line of another shape on the way up, and denies."""
+    m = _YAML_FILTER_ENTRY.fullmatch(lines[i])
+    if not m:
+        return False
+    k = len(m.group(1))
+    for j in range(i - 1, -1, -1):
+        s = lines[j]
+        if _skippable(s):
+            continue
+        ind = _indent(s)
+        key = _YAML_FILTERS_KEY.fullmatch(s)
+        if key and ind <= k:
+            return _plain_key_chain(lines, j)
+        if ind == k and (_YAML_FILTER_ENTRY.fullmatch(s) or _YAML_FILTER_MAP_ITEM.fullmatch(s)):
+            continue
+        if ind > k and _YAML_FILTER_MAP_KEY.fullmatch(s):
+            continue
+        return False
+    return False
+
+
+def _filter_list_line(lines: list, i: int) -> bool:
+    """True when line `i` is a filter entry in a filter list, or a comment
+    whose nearest line of YAML above or below is one."""
+    if _YAML_FILTER_ENTRY.fullmatch(lines[i]):
+        return _filter_entry_in_list(lines, i)
+    if not _YAML_COMMENT.fullmatch(lines[i]):
+        return False
+    for step in (1, -1):
+        j = i + step
+        while 0 <= j < len(lines) and _skippable(lines[j]):
+            j += step
+        if 0 <= j < len(lines) and _filter_entry_in_list(lines, j):
+            return True
+    return False
+
+
+def quarto_filters_only(text: str, head_text) -> bool:
+    """True when every non-infra file of diff `text` is a root Quarto config
+    file (`_quarto.yml`, `_quarto-<profile>.yml`) changed in place, and each
+    line the diff adds is a filter-list line (`_filter_list_line`) of the head
+    file that `head_text(path)` reads (None when unreadable), and each line it
+    removes is one of the base file, rebuilt from the head and the diff."""
+    if not _in_place_text_diff(text):
+        return False
+    found = False
+    for path, (status, hunks) in _file_hunks(text).items():
+        if is_infra_path(path):
+            continue
+        if not _ROOT_QUARTO_CONFIG.fullmatch(path) or status != "changed" or not hunks:
+            return False
+        head = head_text(path)
+        if head is None:
+            return False
+        lines = head.split("\n")
+        added, end = [], 0
+        for start, count, old, new in hunks:
+            s = start if count == 0 else start - 1
+            if s < end or [x for x, _ in new] != lines[s:s + len(new)]:
+                return False
+            end = s + len(new)
+            added += [s + n for n, (_, changed) in enumerate(new) if changed]
+        rebuilt = _base_ordered(text, path, lines)
+        if rebuilt is None:
+            return False
+        base, removed = rebuilt
+        if not added and not removed:
+            return False
+        if not all(_filter_list_line(lines, i) for i in added):
+            return False
+        if not all(_filter_list_line(base, i) for i in removed):
+            return False
+        found = True
+    return found
+
+
+def quarto_filters_applies(target: str, number: int, paths: set, head_sha: str) -> bool:
+    """True when PR `number` in `target` changes nothing outside infra paths
+    but Quarto filter lists (`quarto_filters_only`)."""
+    if not all(is_infra_path(p) or _ROOT_QUARTO_CONFIG.fullmatch(p) for p in paths):
+        return False
+    deadline = time.monotonic() + QUARTO_FILTERS_FETCH_BUDGET_S
+    text = fetch_pr_text(target, number, "diff", deadline)
+    if not text or not _diff_names_all(text, paths):
+        return False
+    return quarto_filters_only(text, lambda p: fetch_file_text(target, p, head_sha, deadline))
 
 
 # --- Pure-move PRs count as infra (ai-config#6189) ------------------------

@@ -1654,6 +1654,82 @@ _move_case("a macros include written from a subfolder through ../ is infra", "al
            repo="mds")
 
 
+# A Quarto filter and the filter-list lines naming it count as infra
+# (ai-config#6309; the shape of lds#3517).
+_QF_HEAD = ["project:", "  render:", "    - index.qmd",
+            "format:", "  pdf:", "    filters:",
+            "      - filters/unlink-pages.lua",
+            "      # Escapes `#` in a math link (#3515).",
+            "      - filters/escape-math-href.lua",
+            "      - filters/rule-table-rows.lua",
+            "      - path: filters/breakable-code-figures.lua",
+            "        at: post-render",
+            "  html:", "    toc: true", ""]
+_QF_P = "_quarto-website.yml"
+_QF_LUA = "filters/escape-math-href.lua"
+
+
+def _qf_diff(body, start=6, path=_QF_P):
+    old_count = sum(1 for x in body if not x.startswith("+"))
+    new_count = sum(1 for x in body if not x.startswith("-"))
+    return (f"diff --git a/{path} b/{path}\nindex 1111111..2222222 100644\n"
+            f"--- a/{path}\n+++ b/{path}\n"
+            f"@@ -{start},{old_count} +{start},{new_count} @@\n" + "\n".join(body) + "\n")
+
+
+_QF_LUA_DIFF = (f"diff --git a/{_QF_LUA} b/{_QF_LUA}\nnew file mode 100644\n"
+                f"index 0000000..3333333\n--- /dev/null\n+++ b/{_QF_LUA}\n"
+                "@@ -0,0 +1 @@\n+return {}\n")
+_QF_ADD = ["     filters:", "       - filters/unlink-pages.lua",
+           "+      # Escapes `#` in a math link (#3515).", "+      - filters/escape-math-href.lua",
+           "       - filters/rule-table-rows.lua"]
+
+
+def _qf_case(desc, want, diff, head=_QF_HEAD, paths=(_QF_P, _QF_LUA)):
+    texts = {(_L, 15, "diff"): diff, (_L, paths[0], TEST_HEAD_SHA): None if head is None else "\n".join(head)}
+    _move_case(desc, want, list(paths), texts)
+
+
+_qf_case("a new filter and its filter-list entry are infra", "allow", _qf_diff(_QF_ADD) + _QF_LUA_DIFF)
+_qf_case("a filter-list entry removed with its comment is infra", "allow",
+         _qf_diff([x[0].replace("+", "-") + x[1:] if x.startswith("+") else x for x in _QF_ADD]),
+         head=_QF_HEAD[:7] + _QF_HEAD[9:], paths=(_QF_P,))
+_qf_case("a filter entry added after a mapping entry is infra", "allow",
+         _qf_diff(["       - path: filters/breakable-code-figures.lua", "         at: post-render",
+                   "+      - quarto", "   html:"], start=11),
+         head=_QF_HEAD[:12] + ["      - quarto"] + _QF_HEAD[12:], paths=(_QF_P,))
+_qf_case("an extension added to a filter list is infra", "allow",
+         _qf_diff(["       - filters/unlink-pages.lua", "+      - Morrison-Lab/callouty-theorem",
+                   "       # Escapes `#` in a math link (#3515)."], start=7),
+         head=_QF_HEAD[:7] + ["      - Morrison-Lab/callouty-theorem"] + _QF_HEAD[7:], paths=(_QF_P,))
+_qf_case("a render-list entry is not infra", "BLOCK",
+         _qf_diff(["   render:", "     - index.qmd", "+    - secret.qmd", " format:"], start=2),
+         head=_QF_HEAD[:3] + ["    - secret.qmd"] + _QF_HEAD[3:], paths=(_QF_P,))
+_qf_case("a filter entry plus a format setting is not infra", "BLOCK",
+         _qf_diff(_QF_ADD) + "@@ -11,2 +13,2 @@\n   html:\n-    toc: false\n+    toc: true\n" + _QF_LUA_DIFF)
+_qf_case("a comment added outside a filter list is not infra", "BLOCK",
+         _qf_diff(["   render:", "+    # Rendered first.", "     - index.qmd"], start=2),
+         head=_QF_HEAD[:2] + ["    # Rendered first."] + _QF_HEAD[2:], paths=(_QF_P,))
+_qf_case("a blank line added to a filter list is not infra", "BLOCK",
+         _qf_diff(["       - filters/unlink-pages.lua", "+", "       # Escapes `#` in a math link (#3515)."], start=7),
+         head=_QF_HEAD[:7] + [""] + _QF_HEAD[7:], paths=(_QF_P,))
+_QF_SCALAR = ["format:", "  pdf:", "    include-in-header:", "      text: |", "        filters:",
+              "          - a.lua", "          - b.lua", ""]
+_qf_case("an entry in a block scalar that reads like a filter list is not infra", "BLOCK",
+         _qf_diff(["         filters:", "           - a.lua", "+          - b.lua", ""], start=5),
+         head=_QF_SCALAR, paths=(_QF_P,))
+_qf_case("a filter-list entry naming a non-Lua file is not infra", "BLOCK",
+         _qf_diff(["       - filters/unlink-pages.lua", "+      - filters/x.py", "       # Escapes `#` in a math link (#3515)."],
+                  start=7),
+         head=_QF_HEAD[:7] + ["      - filters/x.py"] + _QF_HEAD[7:], paths=(_QF_P,))
+_qf_case("a filter list in a nested _quarto.yml is not infra", "BLOCK",
+         _qf_diff(_QF_ADD, path="sub/_quarto.yml"), paths=("sub/_quarto.yml",))
+_qf_case("a filter list whose head cannot be read is not infra", "BLOCK",
+         _qf_diff(_QF_ADD) + _QF_LUA_DIFF, head=None)
+_qf_case("a diff that omits a changed file denies a filter list", "BLOCK",
+         _qf_diff(_QF_ADD), paths=(_QF_P, _QF_LUA))
+
+
 # A file reorganization counts as infra (ai-config#6274): subfiles move into
 # a topic folder, and the include lines naming them follow, written through
 # mds's link to its own root.
@@ -2931,6 +3007,11 @@ _infra_case("a mixed-separator or nested helper name is not infra", "BLOCK",
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("agent notes under .claude/ are infra", "allow",
             [".claude/ci-workflows.md"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("a Quarto project's root Lua filter is infra (ai-config#6309)", "allow",
+            ["filters/escape-math-href.lua"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("a nested or non-Lua filters/ file is not infra", "BLOCK",
+            ["filters/sub/x.lua", "filters/x.py", "chapters/filters/x.lua"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a tools/ figure generator is not infra", "BLOCK",
             ["tools/make_figures.py"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a path only resembling a tools/ checker is not infra", "BLOCK",
@@ -4523,6 +4604,28 @@ for _label, _hunk, _head, _ok in [
     _got = _guard._base_ordered(_BO_DIFF.format(_hunk), "p.qmd", _head)
     _check(f"_base_ordered reads {_label} as {'a base' if _ok else 'None'}",
            (_got is not None) is _ok)
+
+# No module-level name is bound twice in the hook: a second binding replaces
+# the first for every function, wherever it sits. A `_QUARTO_CONFIG` added for
+# the filter-list check (ai-config#6309) was replaced by an older one further
+# down, so the new check accepted a nested config file until a test caught it.
+import ast  # noqa: E402
+import collections  # noqa: E402
+
+_bound = collections.defaultdict(list)
+for _node in ast.parse(Path(HOOK).read_text(encoding="utf-8")).body:
+    if isinstance(_node, ast.Assign):
+        _names = [t.id for t in _node.targets if isinstance(t, ast.Name)]
+    elif isinstance(_node, ast.AnnAssign) and isinstance(_node.target, ast.Name):
+        _names = [_node.target.id]
+    elif isinstance(_node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        _names = [_node.name]
+    else:
+        _names = []
+    for _name in _names:
+        _bound[_name].append(_node.lineno)
+_twice = {n: ls for n, ls in _bound.items() if len(ls) > 1}
+_check(f"no module-level name is bound twice in the hook {_twice or ''}", not _twice)
 
 total = checks
 print(f"\n{total - wrong}/{total} correct" + ("" if wrong == 0 else f"  ({wrong} WRONG)"))

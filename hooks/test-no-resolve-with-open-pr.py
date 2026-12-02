@@ -57,8 +57,11 @@ COORD_WAKE = {"type": "user", "message": {"role": "user", "content":
               f'<wake reason="mention"><thread ts="{OWN}"></thread></wake>'}}
 
 
-def created(n, uid="c1", extra="", via_bash=False):
-    use = ({"type": "tool_use", "id": uid, "name": "Bash", "input": {"command": "gh pr create --fill"}}
+GH_API_CREATE = "gh api repos/Morrison-Lab/ai-config/pulls -f title=t -f head=b -f base=main"
+
+
+def created(n, uid="c1", extra="", via_bash=False, command="gh pr create --fill"):
+    use = ({"type": "tool_use", "id": uid, "name": "Bash", "input": {"command": command}}
            if via_bash else
            {"type": "tool_use", "id": uid, "name": "mcp__github__create_pull_request", "input": {}})
     return [
@@ -110,6 +113,10 @@ CASES = [
      {**EMPTY, "pulls": {PULL + "77": "merged", PULL + "5": "open"}}, False),
     ("PR created with gh pr create in Bash and open denies", {"resolved": True},
      [WAKE, *created(78, via_bash=True)], {**EMPTY, "pulls": {PULL + "78": "open"}}, True),
+    # ai-config#6256 and #6260 were opened this way, with no attribution block.
+    ("PR created with gh api in Bash and open denies", {"resolved": True},
+     [WAKE, *created(79, via_bash=True, command=GH_API_CREATE)],
+     {**EMPTY, "pulls": {PULL + "79": "open"}}, True),
     ("non-numeric total_count denies", {"resolved": True}, [WAKE],
      {"search": [{"total_count": "lots", "incomplete_results": False, "items": []}]}, True),
     ("string message entry does not crash the read", {"resolved": True},

@@ -75,6 +75,13 @@ An idle thread is any unresolved thread, not only one in `review_ready` or `bloc
 - **Don't:** take a `list_prs` listing that does not name the thread's PRs as evidence that none is open.
 - **Mechanism:** `hooks/no-resolve-with-open-pr.py` denies `set_thread_resolved(true)` when a live GitHub read finds an open PR whose attribution block links the thread, or one this session created that is still open, and it denies when that read fails ([ai-config#6224](https://github.com/Morrison-Lab/ai-config/issues/6224)).
   Ezra's message of 2026-11-29 at 17:07 PST read "don't let this happen again", after mlg#336 sat open in a resolved thread for twelve days.
+- **Do:** finish UMS, including merging any PR it opens, before resolving your own thread;
+  if work turns up after a resolve, reopen with `set_thread_resolved(resolved: false)` before pushing or opening a PR.
+- **Don't:** resolve as soon as the main PR merges and let UMS push and open its lesson PR afterward: a resolved thread gets no wake, so the PR sits open (ai-config#6253, #6256, #6260 and mlg#465, 2026-12-01;
+  Ezra, 2026-12-02, "how did those PRs get dropped?").
+  `require-ums-before-resolve.py` sees only that UMS started, and `no-resolve-with-open-pr.py` checks only at resolve time.
+- **Mechanism:** `hooks/no-open-work-in-resolved-thread.py` denies a PR creation, a `git push`, or a "Not a clean stopping point" post from a thread that resolved itself and has not reopened, and denies a resolve while the thread's newest reply says it is not a clean stopping point.
+  `scripts/lib/pr_create.py` makes both hooks count a `gh api .../pulls` creation, the only way a cloud thread opens a PR.
 - **Do:** reopen a resolved thread with `set_thread_resolved` (`thread_id`, `resolved: false`) in the same turn you send it new work (Ezra, 2026-11-29, after lds#3241 stalled in a resolved thread).
 - **Don't:** send work to a resolved thread and leave it resolved, where the hourly backlog check cannot see it.
 - **Mechanism:** `hooks/require-reopen-before-resuming-thread.py`; see [`keep-agent-on-backlog`](../shared/workflow/keep-agent-on-backlog.md#reopen-a-resolved-thread-before-sending-it-new-work).

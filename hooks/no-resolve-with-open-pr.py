@@ -20,7 +20,8 @@ Rule, on `mcp__hearthbot__set_thread_resolved` with `resolved: true`:
      `claude-projects-attribution` block links `thread=<target>`
      (`scripts/lib/thread_prs.py`, one GitHub search).
   3. For an own-thread resolve, also DENY when a PR this session created
-     (a `create_pull_request` or `gh pr create` result in the transcript) is
+     (`scripts/lib/pr_create.py`: the MCP tool, `gh pr create`, or a `gh api`
+     POST to `repos/<o>/<r>/pulls`, ai-config#6256 and #6260) is
      open by a live read, which covers search-index lag and a PR with no
      attribution block.
   4. DENY when any of that is unknown: no target thread, `gh` missing or
@@ -46,6 +47,7 @@ _LIB = os.path.join(
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
+from pr_create import creates_pr  # noqa: E402
 from thread_prs import (  # noqa: E402
     ThreadPrsUnknown,
     gh_fetcher,
@@ -54,9 +56,6 @@ from thread_prs import (  # noqa: E402
 )
 
 RESOLVE_TOOL = "set_thread_resolved"
-CREATE_PR_TOOL = re.compile(r"^mcp__github__create_pull_request$")
-BASH_TOOL = "Bash"
-GH_PR_CREATE = re.compile(r"\bgh\s+pr\s+create\b")
 # Only a thread session's spawn wake names its own thread; a coordinator's
 # transcript shows many threads, so its first thread tag is not its own (the
 # same marker no-self-thread-link.py trusts).
@@ -117,9 +116,7 @@ def read_transcript(path):
                 if block.get("type") == "tool_use":
                     tool = str(block.get("name") or "")
                     args = block.get("input") if isinstance(block.get("input"), dict) else {}
-                    if CREATE_PR_TOOL.match(tool) or (
-                        tool == BASH_TOOL and GH_PR_CREATE.search(str(args.get("command") or ""))
-                    ):
+                    if creates_pr(tool, args):
                         created_ids.add(block.get("id"))
                     continue
                 text = _text(block)

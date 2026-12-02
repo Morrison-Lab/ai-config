@@ -54,8 +54,10 @@ CI = (r"(?:CI|checks?|runners?|workflows?|workflow runs?|GitHub Actions|Actions"
 # earlier" do not match.
 STALLED = (
     r"(?:backlogged|backed up|stalled|offline|down(?!\s+to\b)|queued|jammed|saturated|stuck"
-    r"|(?:has|have)(?:n't| not) (?:yet )?(?:started|run)|never (?:started|ran)"
-    r"|not (?:yet )?(?:started|running)|did(?:n't| not) (?:start|run|trigger|fire))"
+    r"|(?:has|have)(?:n't| not) (?:yet )?(?:started|run)(?!\s+\w+ing\b)"
+    r"|never (?:started|ran)(?!\s+\w+ing\b)"
+    r"|not (?:yet )?(?:started|running)(?!\s+\w+ing\b)"
+    r"|did(?:n't| not) (?:start|run|trigger|fire)(?!\s+\w+ing\b))"
 )
 LINK = r"(?:\s+(?:is|are|has been|have been|seems?|appears?|remains?|still|still is|is still|are still))?"
 WAIT_RX = re.compile(
@@ -65,8 +67,12 @@ WAIT_RX = re.compile(
     + CI + r"\b",
     re.IGNORECASE)
 # "not waiting on CI" and "not currently waiting on CI" report no wait: a
-# negation up to one word before the phrase cancels it.
-NEGATED_RX = re.compile(r"(?:\bnot|n't|\bno longer|\bnever)\s+(?:\w+\s+)?$", re.IGNORECASE)
+# negation, with at most one of these adverbs between, cancels the phrase.
+# "not just waiting on CI" still waits, so the adverbs are listed.
+NEGATED_RX = re.compile(
+    r"(?:\bnot|n't|\bno longer|\bnever)\s+"
+    r"(?:(?:currently|still|actually|really|even|yet|now|presently)\s+)?$",
+    re.IGNORECASE)
 NEGATION_WINDOW = 40
 STALL_RX = re.compile(r"\b" + CI + r"\b" + LINK + r"\s+" + STALLED + r"\b", re.IGNORECASE)
 PRAGMA_RX = re.compile(r"<!--\s*no-local-checks:([^>]*)-->", re.IGNORECASE)
@@ -85,6 +91,7 @@ QUOTED_RX = re.compile(r"'[^']*'|\"[^\"]*\"")
 RUNNERS = {"python", "python3", "Rscript", "R", "bash", "sh", "quarto", "pytest",
            "typos", "make", "npm", "julia"}
 RUNNER_PATHS = ("./", "tools/", "scripts/", "hooks/")
+PYTHON_RX = re.compile(r"^python\d(?:\.\d+)?$")
 WRAPPERS = {"env", "nice", "command", "time", "sudo", "uvx", "("}
 # `uv run pytest`, `poetry run pytest`: the program follows `run` and its options.
 RUN_WRAPPERS = {"uv", "poetry", "pipenv", "pdm", "hatch"}
@@ -233,7 +240,11 @@ def is_check(toks):
     if not toks:
         return False
     program = toks[0]
-    runs = program.rsplit("/", 1)[-1] in RUNNERS or program.startswith(RUNNER_PATHS)
+    base = program.rsplit("/", 1)[-1]
+    # A versioned interpreter (python3.12) runs like python3, and a check
+    # script run by any path (/abs/tools/run_local_checks.py) runs itself.
+    runs = (base in RUNNERS or bool(PYTHON_RX.match(base)) or program.startswith(RUNNER_PATHS)
+            or ("/" in program and bool(LOCAL_CHECK_RX.search(program))))
     bare = " ".join(toks)
     return runs and bool(LOCAL_CHECK_RX.search(bare)) and not NOT_LOCAL_RX.search(bare)
 

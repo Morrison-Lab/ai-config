@@ -18,6 +18,14 @@ give `mwc`, or for permission to merge. Inline code is NOT ignored, since the
 ask usually sits in a code span. A past-tense report ("the coordinator has it
 on the merge line") is allowed. `ALLOW_MERGE_ASK=1` overrides. Fails open on
 any parse trouble.
+
+The fixed-form card asking to merge a PR whose merge the auto-mode classifier
+refused in this session, with no release since, is allowed (ai-config#6263;
+block-redo-denied-write-via-other-tool.py's `card_ref` gives the form). A
+standing grant does not clear that denial, and that hook refuses the retry
+until the user taps the card or names the PR, so the card is the one permitted
+way forward. A message gets no such pass: it reports, and the card asks. The
+check is that hook's `is_denied_merge_card`.
 """
 import json
 import os
@@ -97,10 +105,44 @@ def denial(payload: dict):
     tool_input = payload.get("tool_input")
     if not isinstance(tool_input, dict):
         return None
-    phrase = merge_ask(user_text(tool_input))
+    text = user_text(tool_input)
+    phrase = merge_ask(text)
     if not phrase or not is_thread_session(payload.get("transcript_path")):
         return None
-    return REASON.format(phrase=phrase)
+    if is_denied_merge_card(tool_input, payload.get("transcript_path")):
+        return None
+    return REASON.format(phrase=phrase) + denied_merge_note(payload.get("transcript_path"), text)
+
+
+def _redo():
+    """The sibling classifier-denial guard, or None."""
+    lib = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
+                       "scripts", "lib")
+    if lib not in sys.path:
+        sys.path.insert(0, lib)
+    try:
+        from sibling import load_sibling
+        return load_sibling(__file__, "block-redo-denied-write-via-other-tool.py", "_sib_redo")
+    except Exception:
+        return None
+
+
+def is_denied_merge_card(card, path) -> bool:
+    """True when `card` is the fixed-form ask about a refused merge (ai-config#6263)."""
+    redo = _redo()
+    try:
+        return bool(redo and redo.is_denied_merge_card(card, str(path or "")))
+    except Exception:
+        return False
+
+
+def denied_merge_note(path, text) -> str:
+    """The pointer to the fixed card for each refused PR *text* names (ai-config#6263)."""
+    redo = _redo()
+    try:
+        return redo.denied_merge_note(str(path or ""), text) if redo else ""
+    except Exception:
+        return ""
 
 
 def main() -> int:

@@ -15,6 +15,15 @@ infrastructure: every PR in gha, macros or ai-config, or any Morrison-Lab PR
 whose changed paths all match no-unauthorized-merge.py's INFRA_PATH_PATTERNS
 (the single source of truth for "infra path"). A message that says the PR merges
 under the infra grant is allowed. Fails open on any parse or lookup trouble.
+
+The fixed-form card asking to merge a PR whose merge the auto-mode classifier
+refused in this session, with no release since, is allowed (ai-config#6263;
+block-redo-denied-write-via-other-tool.py's `card_ref` gives the form: "Can I
+merge PR?", "Merge it" with "I merge PR", and a declining option, where PR is
+the pull URL or owner/repo#N). A standing grant does not clear a classifier denial, and that hook
+refuses the retry until the user taps the card or names the PR, so this card is
+the only way forward. Any other card or message is judged as usual. The check
+is that hook's `is_denied_merge_card`, so both hooks agree on what is live.
 """
 import json
 import os
@@ -105,6 +114,20 @@ def load_merge_hook():
     return _MERGE_HOOK
 
 
+_REDO_HOOK = None
+
+
+def is_denied_merge_card(card, path):
+    """True when *card* is the fixed-form ask about a refused merge (ai-config#6263)."""
+    global _REDO_HOOK
+    if not path or load_sibling is None:
+        return False
+    if _REDO_HOOK is None:
+        _REDO_HOOK = load_sibling(__file__, "block-redo-denied-write-via-other-tool.py",
+                                  "_sib_redo")
+    return bool(_REDO_HOOK and _REDO_HOOK.is_denied_merge_card(card, path))
+
+
 def refs(sentence):
     """Return (position, (owner, repo, number)) for each PR reference, in order."""
     found = {}
@@ -193,10 +216,10 @@ def user_text(tool_input):
     return "\n".join(p for p in parts if isinstance(p, str))
 
 
-def first_infra_ref(found, exempt, deadline):
+def first_infra_ref(found, deadline):
     """(ref, why) for the first provably infra PR among `found`, else None."""
-    for checked, (position, (owner, repo, number)) in enumerate(found, 1):
-        if position in exempt or checked > MAX_REFS:
+    for checked, (_, (owner, repo, number)) in enumerate(found, 1):
+        if checked > MAX_REFS:
             continue
         why = classify(owner, repo, number, deadline)
         if why:
@@ -204,7 +227,17 @@ def first_infra_ref(found, exempt, deadline):
     return None
 
 
+_TRANSCRIPT = ""
+_TEXT = ""
+
+
 def deny(reason):
+    if _TRANSCRIPT:
+        is_denied_merge_card(None, _TRANSCRIPT)  # loads the sibling
+        if _REDO_HOOK is not None:
+            # While a merge denial is live, point at the fixed card rather than
+            # "merge it yourself", which the retry guard refuses (ai-config#6263).
+            reason += _REDO_HOOK.denied_merge_note(_TRANSCRIPT, _TEXT)
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
@@ -224,13 +257,21 @@ def main() -> int:
         is_card = bool(CARD_TOOL.search(payload["tool_name"]))
         if not text:
             return 0
+        path = str(payload.get("transcript_path") or "")
+        global _TRANSCRIPT, _TEXT
+        _TRANSCRIPT, _TEXT = path, text
+        # The fixed-form card about a PR whose merge the classifier refused is the
+        # ask the classifier-denial guard requires (ai-config#6263).
+        if is_card and is_denied_merge_card(tool_input, path):
+            return 0
+
         if is_card and MERGE_WORD.search(text):
             # A merge question on a card is the ask; judge the whole card.
-            sentence = " ".join(text.split())
+            found = refs(text)
             if INFRA_WORD.search(text) and not GRANT_STATED.search(text):
                 deny(REASON.format(ref="these PRs", why="the card calls them infrastructure"))
                 return 0
-            why_ref = first_infra_ref(refs(text), set(), time.monotonic() + TOTAL_BUDGET_S)
+            why_ref = first_infra_ref(found, time.monotonic() + TOTAL_BUDGET_S)
             if why_ref:
                 deny(REASON.format(ref=why_ref[0], why=why_ref[1]))
             return 0

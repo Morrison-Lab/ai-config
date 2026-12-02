@@ -601,6 +601,28 @@ Three things to know, in the order they bite.
   The *action*-level case looks different and names itself -- a job that does
   start, then dies in ~3s with
   `##[error]Unable to resolve action. Repository not found: <old-owner>/<repo>`.
+  A third cause is a workflow file GitHub rejects outright, and its tell is
+  the run's name: the file's path (`.github/workflows/cluster-checks.yml`)
+  instead of its `name:`.
+  Such runs appear on every push, even for a workflow with no `push`
+  trigger ([lds run 46851411112](https://github.com/Morrison-Lab/lds/actions/runs/46851411112):
+  event `push`, conclusion `failure`), and the workflow's own checks never
+  post, so a PR shows nothing red for it.
+  One way in: a string holding a `${{ }}` expression longer than 21,000
+  characters, counted after GitHub turns it into `format()`.
+  lds Cluster checks hit this twice, through its long multi-line `steps`
+  input ([lds#3490](https://github.com/Morrison-Lab/lds/pull/3490),
+  [lds#3558](https://github.com/Morrison-Lab/lds/issues/3558)).
+  The fix keeps long multi-line inputs free of expressions: fill the
+  placeholders in an earlier step and pass the result as a step output
+  ([lds#3559](https://github.com/Morrison-Lab/lds/pull/3559)).
+  [ai-config#6357](https://github.com/Morrison-Lab/ai-config/pull/6357)
+  (open as of 2026-12-02) makes `check-pr-fully-clean.py` fail a head with
+  such a run ([ai-config#6325](https://github.com/Morrison-Lab/ai-config/issues/6325)).
+  **Do:** read the run's name and event first; a path-named run is a
+  rejected file, so fix the file.
+  **Don't:** blame the runners or the cluster quota for checks that never
+  started before reading the run's name.
 - **Sweep by grep, and re-grep after every fix.**
   A partial rename leaves the repo worse off than before, because the workflows
   that do run make it look repaired.

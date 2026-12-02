@@ -385,6 +385,26 @@ This is the target state rather than a blocker on current work: write new math t
 (Directive from the user, 2026-10-08: "eventually, we want to remove even non-semantic decorators like \hat in favor of semantic macros like `\est`".
 Prose rule: [psw `chapters/notation/shared-macros.qmd`](https://github.com/Morrison-Lab/psw/blob/main/chapters/notation/shared-macros.qmd); sweep and detection: [`Morrison-Lab/ai-config#4438`](https://github.com/Morrison-Lab/ai-config/issues/4438).)
 
+### Conditioning has macros: `\condE`, `\condVar`, `\given`, never a bare `\mid`
+
+A bare `\mid` spells a bar, not a meaning, so it hides what is conditioned on what and cannot be searched or restyled.
+Write the conditional form of the operator, or `\given` for any other conditioning bar (`\given` expands to `\mid`, so nothing changes on the page):
+
+- `\condE{A}{B}` for `\E{A \mid B}`, and `\condVar{A}{B}`, `\condCov{A}{B}{C}` and `\condPr{A}{B}` for the variance, covariance and probability.
+- `\condpmf{A}{B}`, `\condpdf{A}{B}` and `\condcdf{A}{B}` for a conditional mass function, density and distribution function.
+- `\given` for a bar that no conditional macro covers, such as `\p(\vx \given \param)`.
+- `\setbuild{element}{condition}` for set-builder notation, not `\set{x \mid ...}`.
+
+Keep `\mid` only where the text discusses the notation itself (a symbol table).
+Moving old uses took one script per repository ([pds#556](https://github.com/Morrison-Lab/pds/issues/556)), because a macro-only edit counts as an edited line for the diff-scoped checks, so sweep in batches under the file cap and expect old findings on the lines you touch.
+(Directive from Ezra, 2026-12-02, on pds#555: "should we avoid `\mid` in favor of a semantic macro?")
+Layers ([`layer-every-correction`](../../shared/workflow/layer-every-correction.md)): this section is the policy;
+`scripts/check-raw-math.py` and the write-time hook flag a bare `\mid`, and gha's `check-bare-mid` fails a PR that adds one;
+the audit is the adversarial reviewer's "Bare `\mid` in conditioning math" check.
+
+- **Do:** write `\condE{Y}{\vx}` and `\Pr[A \given B]`.
+- **Don't:** write `\E{Y \mid \vx}` or `\set{x \mid x > 0}`.
+
 ### `\ell` is a letter too
 
 A bare `\ell` spells a letter, so it is no more semantic than a Greek letter.

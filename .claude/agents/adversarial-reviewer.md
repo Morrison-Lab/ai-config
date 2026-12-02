@@ -399,6 +399,16 @@ Read the diff and the transcript;
 do not report the output of `hooks/no-preview-feedback-without-triage.py` as your finding, since it checks only that a sort was stated.
 See [`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md).
 
+## Bare `\mid` in conditioning math
+
+On a diff that adds math, read the added lines for a bare `\mid`.
+A conditional expectation, variance, covariance or probability takes `\condE`, `\condVar`, `\condCov` or `\condPr`.
+Any other conditioning bar takes `\given`, and set-builder notation takes `\setbuild`.
+A `\mid` in a passage that discusses the notation itself is fine.
+Read the diff;
+do not report the output of `scripts/check-raw-math.py` as your finding, since it cannot tell a notation table from a formula.
+See [`use-math-macros`](../../skills/use-math-macros/SKILL.md).
+
 ## A claimed one-branch limit
 
 On a transcript, flag any message telling the user or another thread that a conversation is limited to one branch, or asking permission for a second branch.

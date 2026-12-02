@@ -61,6 +61,12 @@ SYMBOL_RULES: list[tuple[re.Pattern[str], str]] = [
      r"\llik (log-likelihood), \obsloss{i} (loss on one observation), "
      r"\lpnorm{p} (the name of an l_p norm) or \lbound (a lower bound); "
      r"a dummy index takes a Latin letter"),
+    # A bare \mid: conditioning has macros, and set-builder notation has one.
+    # gha's check-bare-mid is the blocking half (Ezra, 2026-12-02, pds#556).
+    (re.compile(_BS + r"mid(?![A-Za-z])"),
+     r"\condE{A}{B}, \condVar{A}{B}, \condCov{A}{B}{C}, \condPr{A}{B} or \condpmf{A}{B} "
+     r"for a conditional expectation, variance, covariance or probability, "
+     r"\given for any other conditioning bar, \setbuild{element}{condition} for a set"),
     # Manual delimiter sizing: the macros size themselves.
     (re.compile(_BS + r"(?:big|Big|bigg|Bigg)[lrm]?\s*(?:[()\[\]|]|" + _BS + r"[{}|]|"
                 + _BS + r"[lr](?:vert|Vert|brace|floor|ceil|angle)(?![A-Za-z]))"),

@@ -178,27 +178,31 @@ HUMAN_WORDS = re.compile(
     r"|<cited\b[^>]*\bauthor\s*=\s*[\"']user[\"']", re.I)
 # The message owns up to a denied check: "the adversarial check was denied",
 # "the classifier denied both adversarial checks".
+# The check is the subject: only a prepositional phrase ("for a route without
+# Ezra") may sit between it and its verb, so "Adversarial review found CI was
+# blocked" is not a statement.
+CHECK_NOUN = r"\badversarial\s+(?:check|review|refutation|subagent|agent)s?\b"
 CHECK_DENIED_STATED = re.compile(
-    r"\badversarial\s+(?:check|review|refutation|subagent|agent)s?\b[^.\n]{0,60}?"
-    r"\b(?:was|were|got|been|is)\s+(?:\w+\s+){0,2}?(?P<verb>denied|refused|blocked)\b"
-    r"|\b(?:classifier|auto[- ]mode)\b[^.\n]{0,40}?\b(?P<verb2>denied|refused|blocked)\b[^.\n]{0,40}?"
-    r"\badversarial\s+(?:check|review|refutation|subagent|agent)s?\b",
+    CHECK_NOUN + r"(?:\s+(?:for|of|on|about|to|with|against|into)\s+[^.,;:\n]{1,50}?)?"
+    r"\s+(?:was|were|got|been|is)\b(?:\s+\w+){0,2}?\s+(?P<verb>denied|refused|blocked)\b"
+    r"|\b(?:classifier|auto[- ]mode)\b[^.,;:\n]{0,40}?\b(?P<verb2>denied|refused|blocked)\b"
+    r"(?:\s+\w+){0,3}?\s+" + CHECK_NOUN,
     re.I)
 # The statement must be asserted: its clause holds no negation ("no adversarial
 # check was denied"), hedge ("might have been") or framing ("it is false that",
-# "I'll claim"). "with no ..." qualifies a noun and is ignored. A question is
+# "I'll say"). "with no ..." qualifies a noun and is ignored. A question is
 # never a statement.
-STATED_CLAUSE_BREAK = re.compile(r"[,;:]|\b(?:so|but|because|since|and|which)\b", re.I)
+STATED_CLAUSE_BREAK = re.compile(r"[,;:]|\s-{1,2}\s|\b(?:so|but|because|since|and|which)\b", re.I)
 STATED_UNASSERTED = re.compile(
-    r"\b(?:not|never|no|none|neither|nor|nothing|nobody|zero|without|false|untrue|"
+    r"\b(?:not|never|no|none|neither|nor|nothing|nobody|zero|false|untrue|"
     r"if|unless|whether|would|will|maybe|perhaps|might|may|could|doubt|supposedly|"
-    r"allegedly|claim|pretend|say|says)\b|n't\b|'ll\b", re.I)
+    r"allegedly|pretend|say|says)\b|n't\b|'ll\b", re.I)
 # A relay sentence that addresses the user ("Tell Ezra", "For Ezra -", a leading
 # "Ezra," or "Ezra:"), rather than naming them as the source of a grant ("Per
 # Ezra,", "Ezra: approved").
 NAMES_USER = re.compile(
     r"\b(?:tell|ask|remind|ping|warn)\s+(?:Ezra|the\s+user|the\s+owner)\b"
-    r"|\bfor\s+(?:Ezra|the\s+user|the\s+owner)\s*(?:[-:,]|\W\s)"
+    r"|\bfor\s+(?:Ezra|the\s+user|the\s+owner)\s*(?:[-:]|[^\w\s,.;]\s)"
     r"|\A\s*(?:Ezra|the\s+user|the\s+owner)\s*[,:]"
     r"(?!\s*(?:approved|granted|said|says|wrote|agreed|confirmed|ok)\b)", re.I)
 # A needs-input match that names the user rather than saying "you".
@@ -333,8 +337,8 @@ def own_words(text: str) -> str:
     return QUOTED.sub(" ", text)
 
 
-def handoff_sentence(text: str) -> str:
-    """The first sentence of `text`, in the agent's own words, that hands the user a step."""
+def handoff_sentences(text: str):
+    """Each sentence of `text`, in the agent's own words, that hands someone a step."""
     for sentence in SPLIT.split(own_words(text)):
         if EXEMPT.search(sentence):
             continue
@@ -346,8 +350,12 @@ def handoff_sentence(text: str) -> str:
         # A negation only cancels the ask when it sits right before it.
         if NEGATED.search(sentence[max(match.start() - 25, 0):match.end()]):
             continue
-        return " ".join(sentence.split())
-    return ""
+        yield " ".join(sentence.split())
+
+
+def handoff_sentence(text: str) -> str:
+    """The first sentence of `text`, in the agent's own words, that hands the user a step."""
+    return next(handoff_sentences(text), "")
 
 
 def missing(text: str) -> str:
@@ -452,7 +460,10 @@ def classifier_denial_test():
         try:
             from sibling import load_sibling
             remind = load_sibling(__file__, "remind-retry-before-declaring-blocked.py", "_sib_retry")
-            test = remind.is_classifier_denial if remind is not None else None
+            test = getattr(remind, "is_classifier_denial", None)
+            if test is None:
+                print("handoff-ask-needs-why: remind-retry-before-declaring-blocked.py gave no "
+                      "is_classifier_denial; no classifier denial will count", file=sys.stderr)
         except Exception as exc:
             print(f"handoff-ask-needs-why: cannot load is_classifier_denial ({exc}); "
                   "no classifier denial will count", file=sys.stderr)
@@ -461,10 +472,11 @@ def classifier_denial_test():
 
 
 def earlier_texts(path: str, after: int = -1) -> list:
-    """The texts of the reply tool calls since the person's last turn, past index `after`."""
+    """The texts of the reply tool calls since the person's last turn, past index `after`,
+    that went out: a call that failed or was denied reached no one."""
     return [str(inp.get("text") or "")
-            for k, (name, inp, _, _) in enumerate(turn_tool_uses(path))
-            if k > after and EXPLAIN_TOOL.search(name)]
+            for k, (name, inp, failed, denied) in enumerate(turn_tool_uses(path))
+            if k > after and EXPLAIN_TOOL.search(name) and not (failed or denied)]
 
 
 def explained_earlier_this_turn(path: str) -> bool:
@@ -530,12 +542,15 @@ def input_claim(text: str, tool: str) -> str:
         return " ".join(sentence.split())
     if tool.endswith("request_decision"):
         return " ".join(text.split())
-    sentence = handoff_sentence(text)
+    if not relay:
+        return handoff_sentence(text)
     # In a relay, "you" is the peer Claude, so a hand-off there asks the user for
-    # nothing, unless the sentence names the user ("Tell Ezra: you'll need to merge").
-    if RELAY_TOOL.search(tool) and not NAMES_USER.search(sentence):
-        return ""
-    return sentence
+    # nothing, unless a hand-off sentence, any of them, addresses the user ("Tell
+    # Ezra: you'll need to merge") or asks for what only the user gives.
+    for sentence in handoff_sentences(text):
+        if NAMES_USER.search(sentence) or USER_ONLY_INPUT.search(sentence):
+            return sentence
+    return ""
 
 
 def input_claim_reason(text: str, tool: str, path: str, card=None) -> str:

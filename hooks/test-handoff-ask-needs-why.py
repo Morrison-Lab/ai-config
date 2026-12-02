@@ -194,6 +194,17 @@ def plan_post(text):
         {"type": "tool_use", "id": "toolu_plan", "name": POST, "input": {"text": text}}]}}
 
 
+def refused_post(text):
+    """A post_message call that a hook denied, so it reached no one."""
+    return [
+        {"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "tool_use", "id": "toolu_refused", "name": POST, "input": {"text": text}}]}},
+        {"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "toolu_refused", "is_error": True,
+             "content": "PreToolUse:mcp__hearthbot__post_message hook error: denied"}]}},
+    ]
+
+
 DENIED_STATED = ("lds#12 needs your mwc. The adversarial check was denied twice by the auto-mode "
                  "classifier, so I could not refute this claim.")
 THREAD = "mcp__hearthbot__message_thread"
@@ -374,6 +385,23 @@ INPUT_CASES = [
      check_entries() + [dict(STATUS_WAKE, promptSource="system")], False),
     ("real shapes: check, then the person's sdk wake", POST, {"text": "This needs your approval."},
      check_entries() + [dict(UNTRIGGERED_WAKE, origin={"kind": "human"})], True),
+    # Antigravity review on ai-config#6373.
+    ("relay: second hand-off sentence addresses Ezra", COORD,
+     {"text": "You can merge #11 under the standing grant. Tell Ezra: you'll need to merge #12 yourself."},
+     None, True),
+    ("denial stated only in a post that was refused", POST, {"text": "lds#12 needs your mwc."},
+     denied_entries() + refused_post(DENIED_STATED), True),
+    ("denial stated in a post that went out", POST, {"text": "lds#12 needs your mwc."},
+     denied_entries() + [plan_post(DENIED_STATED)], False),
+    ("denial stated with a route without Ezra", POST,
+     {"text": "lds#12 needs your mwc. The adversarial check for a route without Ezra was denied twice "
+              "by the auto-mode classifier."}, denied_entries(), False),
+    ("denial stated around a dash", POST,
+     {"text": "lds#12 needs your mwc - the adversarial check was denied twice."}, denied_entries(), False),
+    ("adversarial review found CI blocked", POST,
+     {"text": "lds#12 needs your mwc. Adversarial review found CI was blocked."}, denied_entries(), True),
+    ("relay: I ran this for Ezra, a peer hand-off", THREAD,
+     {"thread_id": "cmsg_x", "text": "I ran this for Ezra, so you can merge #12 now."}, None, False),
     ("no inside the brief's description", POST,
      {"text": "lds#12 needs your mwc. The adversarial check for a route with no Ezra step was denied twice."},
      denied_entries(), False),

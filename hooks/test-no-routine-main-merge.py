@@ -225,6 +225,57 @@ with tempfile.TemporaryDirectory() as root:
     git("branch", "-q", "-D", "sqx", cwd=origin)
     check("squash-merged base", run("MERGE_MAIN_FOR=base:sqx" + M, repo), "deny")
 
+    # (e): a head whose pull_request CI never started (ai-config#6389). A stub
+    # `gh` answers from JSON files, so the hook's own GitHub reads are tested.
+    stub = os.path.join(root, "stub")
+    os.makedirs(stub)
+    write(os.path.join(stub, "gh"), "#!/usr/bin/env python3\n"
+          "import os, sys\n"
+          "a = ' '.join(sys.argv[1:])\n"
+          "n = 'pulls' if '/commits/' in a else 'runs'\n"
+          "p = os.path.join(os.environ['FAKE_GH'], n + '.json')\n"
+          "if not os.path.exists(p):\n    sys.exit(1)\n"
+          "print(open(p, encoding='utf-8').read())\n")
+    os.chmod(os.path.join(stub, "gh"), 0o755)
+    fake = os.path.join(root, "fake")
+    os.makedirs(fake)
+    gh_env = {"PATH": stub + os.pathsep + os.environ["PATH"], "FAKE_GH": fake}
+    git("config", "remote.origin.url", "https://github.com/o/r.git", cwd=repo)
+    git("config", "url." + origin + ".insteadOf", "https://github.com/o/r.git", cwd=repo)
+    first = git("rev-list", "--max-parents=0", "origin/main", cwd=repo)
+    git("switch", "-q", "-c", "nopr", first, cwd=repo)
+    os.environ["GIT_COMMITTER_DATE"] = "2020-01-01T00:00:00Z"
+    old = commit(repo, "np.txt", "np\n", "stale head")
+    del os.environ["GIT_COMMITTER_DATE"]
+
+    def serve(open_pr=True, sha=None, events=()):
+        prs = [{"state": "open" if open_pr else "closed", "head": {"sha": sha or old}}]
+        for name, body in (("pulls", prs),
+                           ("runs", {"workflow_runs": [{"event": e} for e in events]})):
+            write(os.path.join(fake, name + ".json"), json.dumps(body))
+
+    E = "MERGE_MAIN_FOR=no-pr-ci" + M
+    serve()
+    check("no-pr-ci: stale head, no pull_request run", run(E, repo, env_extra=gh_env), "allow")
+    serve(events=["push", "dynamic"])
+    check("no-pr-ci: other events only", run(E, repo, env_extra=gh_env), "allow")
+    serve(events=["pull_request"])
+    check("no-pr-ci: pull_request run exists", run(E, repo, env_extra=gh_env), "deny")
+    serve(sha="0" * 40)
+    check("no-pr-ci: PR head is another commit", run(E, repo, env_extra=gh_env), "deny")
+    serve(open_pr=False)
+    check("no-pr-ci: PR closed", run(E, repo, env_extra=gh_env), "deny")
+    serve()
+    check("no-pr-ci: no prefix", run(M[1:], repo, env_extra=gh_env), "deny")
+    check("no-pr-ci: prefix with another token", run("MERGE_MAIN_FOR=no-pr-ci,#99" + M, repo,
+                                                      env_extra=gh_env), "deny")
+    os.remove(os.path.join(fake, "runs.json"))
+    check("no-pr-ci: runs unreadable", run(E, repo, env_extra=gh_env), "deny")
+    serve()
+    commit(repo, "np2.txt", "np2\n", "fresh head")
+    serve(sha=git("rev-parse", "HEAD", cwd=repo))
+    check("no-pr-ci: fresh head", run(E, repo, env_extra=gh_env), "deny")
+
 if FAILS:
     print("\n".join(FAILS))
     sys.exit(1)

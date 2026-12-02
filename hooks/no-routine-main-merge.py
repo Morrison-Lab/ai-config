@@ -8,7 +8,10 @@ every server-side update-branch call, unless (a) the branch conflicts with
 main, (b) `MERGE_MAIN_FOR=<sha|#PR>` on the command names a fix on main the
 branch lacks, (c) main changed .github/workflows since the merge base, or
 (d) `MERGE_MAIN_FOR=base:<branch>` names the PR's old stacked base, which is
-gone from the remote and merged into main (ai-config#6001). No bare override. Pull or fetch-then-merge of main: always denied. Else fails open.
+gone from the remote and merged into main (ai-config#6001), or (e)
+`MERGE_MAIN_FOR=no-pr-ci` when the open PR's head, committed over 20 minutes
+ago, has no `pull_request` workflow run, which the hook reads from GitHub
+(ai-config#6389). No bare override. Pull or fetch-then-merge of main: always denied. Else fails open.
 Writer: shared/workflow/sync-with-main.md. Reviewer:
 .claude/agents/adversarial-reviewer.md (Routine merges of main...).
 """
@@ -18,6 +21,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 _HERE = os.path.dirname(os.path.realpath(__file__))
 try:
@@ -32,6 +36,7 @@ except Exception as _exc:  # broken install: degrade, never block
 
 SHELL_TOOLS = {"Bash", "bash", "run_command", "execute_command", "terminal", "shell"}
 REASON_VAR = "MERGE_MAIN_FOR"
+NO_PR_CI_MIN_MINUTES = 20
 MAIN_NAMES = {"main", "master"}
 PR_TOKEN = re.compile(r"(?:[\w.-]+/[\w.-]+)?#?(\d{1,7})")
 SHA_TOKEN = re.compile(r"[0-9a-fA-F]{7,40}")
@@ -46,7 +51,7 @@ RULE = ("A PR branch takes main only when (a) it conflicts with main, (b) it nee
         "a fix on main, named by a MERGE_MAIN_FOR=<sha> or MERGE_MAIN_FOR='#<PR>' "
         "prefix on this git command, (c) main changed .github/workflows since "
         "the merge base, or (d) its runs still name a stacked base that merged "
-        "and was deleted, named by MERGE_MAIN_FOR=base:<branch>. Each main merge re-runs CI and voids review (Ezra, "
+        "and was deleted, named by MERGE_MAIN_FOR=base:<branch>, or (e) its head, committed over 20 minutes ago, has no pull_request run, named by MERGE_MAIN_FOR=no-pr-ci (the hook checks GitHub itself). Each main merge re-runs CI and voids review (Ezra, "
         "2026-11-20). Fetch main in its own command first. "
         "Rule: shared/workflow/sync-with-main.md.")
 DENY = "Refused: `{segment}` merges {target} into `{branch}`, and {why}. " + RULE
@@ -211,6 +216,11 @@ def named_fix_present(cwd, ref, value):
         return False, "the commits main has and the branch lacks could not be read"
     subjects = log.splitlines()
     for tok in tokens:
+        if tok == "no-pr-ci":
+            ok, detail = head_never_ran_pr_ci(cwd)
+            if not ok:
+                return False, detail
+            continue
         if tok.startswith("base:"):
             ok, detail = deleted_base_merged(cwd, ref, tok[len("base:"):], subjects)
             if not ok:
@@ -230,6 +240,46 @@ def named_fix_present(cwd, ref, value):
         pat = re.compile(rf"\(#{m.group(1)}\)|Merge pull request #{m.group(1)}\b")
         if not any(pat.search(s) for s in subjects):
             return False, f"no commit on main that the branch lacks names PR #{m.group(1)}"
+    return True, ""
+
+
+def gh_json(*args):
+    """Parsed JSON of `gh api args`, or None on any failure (fail closed)."""
+    try:
+        p = subprocess.run(["gh", "api", *args], capture_output=True, text=True,
+                           timeout=30, encoding="utf-8")
+        return json.loads(p.stdout) if p.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def head_never_ran_pr_ci(cwd):
+    """`(ok, detail)` for (e): the open PR's head is HEAD, HEAD was committed
+    more than NO_PR_CI_MIN_MINUTES ago, and no `pull_request` workflow run
+    exists for it. GitHub sometimes drops the event (lds#3582, pds#565,
+    ai-config#6389); a merge of main is then the one real commit that restarts
+    CI. The hook reads GitHub itself, so the prefix claims nothing."""
+    url = git_out(cwd, "config", "--get", "remote.origin.url") or ""
+    m = re.search(r"github\.com[:/]([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url)
+    head = git_out(cwd, "rev-parse", "HEAD")
+    stamp = git_out(cwd, "show", "-s", "--format=%ct", "HEAD")
+    if not (m and head and stamp and stamp.isdigit()):
+        return False, "the repository, head or commit time could not be read"
+    owner, repo = m.groups()
+    age = (time.time() - int(stamp)) / 60
+    if age < NO_PR_CI_MIN_MINUTES:
+        return False, (f"head {head[:7]} is {age:.0f} minutes old, under the "
+                       f"{NO_PR_CI_MIN_MINUTES} that GitHub's event delay needs")
+    prs = gh_json(f"repos/{owner}/{repo}/commits/{head}/pulls")
+    if not isinstance(prs, list) or not any(
+            p.get("state") == "open" and (p.get("head") or {}).get("sha") == head
+            for p in prs):
+        return False, f"no open PR has head {head[:7]}, so it is unpushed or not a PR head"
+    runs = gh_json(f"repos/{owner}/{repo}/actions/runs?head_sha={head}&per_page=100")
+    if not isinstance(runs, dict) or not isinstance(runs.get("workflow_runs"), list):
+        return False, "the head's workflow runs could not be read"
+    if any(r.get("event") == "pull_request" for r in runs["workflow_runs"]):
+        return False, f"head {head[:7]} has a pull_request run, so its CI started"
     return True, ""
 
 

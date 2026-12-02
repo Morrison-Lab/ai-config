@@ -1404,21 +1404,29 @@ def _json_read(path: str, what: str):
         die(f"Could not read {what}: {exc}")
 
 
-def _head_workflow_runs(repo: str, sha: str) -> List[dict]:
-    """Every workflow run on *sha*, all pages; exits 2 on a malformed listing."""
-    runs: List[dict] = []
+def _paged_listing(path: str, key: str, what: str) -> List[dict]:
+    """Every entry under *key* across all pages of *path*; exits 2 on a malformed page.
+
+    *path* already holds a query string; each page adds per_page and page.
+    """
+    items: List[dict] = []
     page = 1
     while True:
-        data = _json_read(f"repos/{repo}/actions/runs?head_sha={sha}&per_page=100&page={page}",
-                          f"the workflow runs on {sha[:8]} in {repo}")
-        batch = data.get("workflow_runs") if isinstance(data, dict) else None
+        data = _json_read(f"{path}&per_page=100&page={page}", what)
+        batch = data.get(key) if isinstance(data, dict) else None
         total = data.get("total_count") if isinstance(data, dict) else None
         if not isinstance(batch, list) or not isinstance(total, int):
-            die(f"The workflow runs listing for {sha[:8]} in {repo} is malformed")
-        runs.extend(r for r in batch if isinstance(r, dict))
-        if not batch or len(runs) >= total:
-            return runs
+            die(f"The listing of {what} is malformed")
+        items.extend(x for x in batch if isinstance(x, dict))
+        if not batch or len(items) >= total:
+            return items
         page += 1
+
+
+def _head_workflow_runs(repo: str, sha: str) -> List[dict]:
+    """Every workflow run on *sha*, all pages; exits 2 on a malformed listing."""
+    return _paged_listing(f"repos/{repo}/actions/runs?head_sha={sha}", "workflow_runs",
+                          f"the workflow runs on {sha[:8]} in {repo}")
 
 
 def _no_job_ran(repo: str, run: dict) -> bool:
@@ -1428,13 +1436,9 @@ def _no_job_ran(repo: str, run: dict) -> bool:
     failed and, an hour later, one `annotation-gate` job with no runner and no
     steps, a check run posted into the same suite (ai-config#6325).
     """
-    data = _json_read(f"repos/{repo}/actions/runs/{run.get('id')}/jobs?per_page=100",
-                      f"the jobs of workflow run {run.get('id')} in {repo}")
-    jobs = data.get("jobs") if isinstance(data, dict) else None
-    if not isinstance(jobs, list):
-        die(f"The jobs listing of workflow run {run.get('id')} in {repo} is malformed")
-    return not any(isinstance(j, dict) and (j.get("runner_name") or j.get("steps"))
-                   for j in jobs)
+    jobs = _paged_listing(f"repos/{repo}/actions/runs/{run.get('id')}/jobs?filter=latest", "jobs",
+                          f"the jobs of workflow run {run.get('id')} in {repo}")
+    return not any(j.get("runner_name") or j.get("steps") for j in jobs)
 
 
 def _unstarted_workflow_runs(repo: str, sha: str) -> List[str]:

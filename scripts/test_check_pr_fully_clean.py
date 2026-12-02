@@ -10823,7 +10823,8 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     check("check_required_checks: a merged PR is skipped (#5143)", ok and issues == [])
 
     # A workflow that failed to start posts no check run (ai-config#6325):
-    # lds#3536's Cluster checks run was named by its path, failed, no jobs.
+    # lds#3536's Cluster checks run was named by its path and failed with no
+    # job listed; an hour later it listed one job with no runner and no steps.
     def unstarted(runs, jobs=()):
         jobs = list(jobs)
         def fake_fetch(cmd):
@@ -10834,7 +10835,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
                 return json.dumps({"mergeable_state": "clean"})
             if "/actions/runs?head_sha=" in path:
                 return json.dumps({"total_count": len(runs), "workflow_runs": runs})
-            if path.endswith("/jobs?per_page=100"):
+            if "/jobs?filter=latest&per_page=100&page=1" in path:
                 return json.dumps({"total_count": len(jobs), "jobs": jobs})
             return json.dumps({"statuses": []})
 
@@ -10904,6 +10905,29 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     except SystemExit as exc:
         exited = exc.code
     check("unstarted workflow: a malformed runs listing exits 2, not a pass (#6325)", exited == 2)
+
+    # A job that ran on the second page of the jobs listing means the run started.
+    skipped = {"name": "skip", "runner_name": None, "steps": [], "conclusion": "skipped"}
+
+    def jobs_listing(job_pages):
+        def fake_fetch(cmd):
+            path = cmd[2]
+            if "/actions/runs?head_sha=" in path:
+                return json.dumps({"total_count": 1, "workflow_runs": [named]})
+            page = int(path.rsplit("page=", 1)[1])
+            return json.dumps(job_pages[page - 1])
+        return fake_fetch
+
+    with patch.object(checker, "fetch", side_effect=jobs_listing([
+            {"total_count": 101, "jobs": [skipped] * 100},
+            {"total_count": 101, "jobs": [ran]}])):
+        found = checker._unstarted_workflow_runs(TEST_REPO, "sha123")
+    check("unstarted workflow: a job that ran on the second jobs page counts (#6325)", found == [])
+    with patch.object(checker, "fetch", side_effect=jobs_listing([
+            {"total_count": 1, "jobs": [skipped]}])):
+        found = checker._unstarted_workflow_runs(TEST_REPO, "sha123")
+    check("unstarted workflow: negative control, one page of skipped jobs blocks (#6325)",
+          len(found) == 1)
 
     # check_base_drift (ai-config#2982): a head the base gained a workflow
     # change behind is not clean, since a check added there never ran on it.

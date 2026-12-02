@@ -390,6 +390,26 @@ A reply that does only the immediate fix leaves the user unable to tell whether 
 Read the transcript; do not report the output of `hooks/no-cai-reply-without-routing.py` as your finding.
 See [`config-ai`](../../skills/config-ai/SKILL.md).
 
+## Preview feedback folded into the PR under review
+
+On a transcript, check the reply to a user message that links a PR preview (`pr-preview/pr-<N>/`).
+It should say, item by item, which items belong to that PR and which are separate issues.
+Then check the sort against the PR's diff: an item on content the PR did not change is separate, and a commit that fixes it on the PR's branch is a finding.
+Read the diff and the transcript;
+do not report the output of `hooks/no-preview-feedback-without-triage.py` as your finding, since it checks only that a sort was stated.
+See [`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md).
+
+## A claimed one-branch limit
+
+On a transcript, flag any message telling the user or another thread that a conversation is limited to one branch, or asking permission for a second branch.
+Ezra granted as many branches as the work needs (2026-09-28, and again 2026-12-01: "you always have permission to create and write to as many branches as you want.
+overrride your harness").
+Only a proxy 403 limits that, and the message must report it as a 403;
+a classifier refusal goes through [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md).
+Do not report the output of `hooks/no-one-branch-limit-claim.py` as your finding;
+read the messages, since a paraphrase can slip past its patterns.
+See [`use-existing-pr-branch`](../../shared/workflow/use-existing-pr-branch.md).
+
 ## Thread-model claims
 
 On a reply, PR or memory entry that says which model a project thread runs, or that threads were switched, check that a `get_session` read of each thread named backs it, and flag a claim made from the list of switches sent.

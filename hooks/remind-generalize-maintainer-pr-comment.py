@@ -29,6 +29,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 
@@ -39,6 +40,14 @@ KIND = re.compile(r'kind="([^"]*)"', re.I)
 COMMENTISH = re.compile(
     r"^(?:issue_comment|pull_request_review_comment|review_comment"
     r"|pull_request_review|commit_comment)(?:\.|$)", re.I)
+# Copy of scripts/lib/maintainer_feedback.py AGENT_AUTHORSHIP_RE (pinned by
+# scripts/test_maintainer_feedback.py): the footer that marks an agent's post.
+AGENT_AUTHORSHIP_RE = re.compile(
+    r"posted by\b[^\n]*\(ai agent\)|\*\*claude finished|\U0001f916|"
+    r"_generated (?:by|with) \[claude code\]"
+    r"\(https://claude\.(?:ai/code|com/claude-code)\)_",
+    re.IGNORECASE,
+)
 
 
 def _configured_maintainers():
@@ -46,10 +55,10 @@ def _configured_maintainers():
     "maintainers" list in the JSON file `AI_CONFIG_LOCAL` names (default
     `~/.config/ai-config/local.json`, see `ai-config.local.example.json`),
     else `d-morrison`, the repo owner, so an unconfigured install keeps its
-    behaviour. A missing file or an absent or empty list is "unconfigured";
-    a file that exists but is unreadable, is not a JSON object, or holds
-    anything but a list of non-empty strings warns on stderr and falls back
-    too. Standalone: hooks are staged one file at a time and cannot import
+    behaviour, plus `_session_login()` in a cloud container. A missing file
+    or an absent or empty list is "unconfigured"; a file that exists but is
+    unreadable, is not a JSON object, or holds anything but a list of
+    non-empty strings warns on stderr and falls back too. Standalone: hooks are staged one file at a time and cannot import
     a sibling module."""
     raw = os.environ.get("MAINTAINER_LOGINS")
     if raw is not None:
@@ -67,7 +76,35 @@ def _configured_maintainers():
                 return ",".join(names)
         except (OSError, ValueError, AttributeError) as err:
             print(f"ai-config: ignoring {path}: {err}", file=sys.stderr)
-    return "d-morrison"
+    return ",".join(x for x in ("d-morrison", _session_login()) if x)
+
+
+def _session_login():
+    """The GitHub login a cloud session acts as, or "" outside one.
+
+    A cloud container (`CLAUDE_CODE_REMOTE=true`) holds a token for the user's
+    own account, so the user's PR comments and the agent's replies share that
+    login, and the agent's are told apart by their footer. Without it the
+    unconfigured default missed the user's comments from that account, and a
+    PR they had commented on still read as clean (ai-config#6321). Any `gh`
+    trouble warns on stderr and adds nothing, so the default is never worse
+    than `d-morrison` alone."""
+    if os.environ.get("CLAUDE_CODE_REMOTE", "").lower() != "true":
+        return ""
+    try:
+        out = subprocess.run(["gh", "api", "user", "--jq", ".login"],
+                             capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError) as err:
+        print(f"ai-config: could not read the session's GitHub login: {err}",
+              file=sys.stderr)
+        return ""
+    login = out.stdout.strip()
+    if out.returncode != 0 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", login):
+        detail = (out.stderr or out.stdout).strip()[:200]
+        print(f"ai-config: could not read the session's GitHub login: {detail}",
+              file=sys.stderr)
+        return ""
+    return login
 
 
 def logins():
@@ -83,6 +120,10 @@ def maintainer_event(prompt):
             continue
         end = prompt.find("</event>", m.end())
         body = prompt[m.end(): end if end != -1 else len(prompt)]
+        if AGENT_AUTHORSHIP_RE.search(body):
+            # An agent's own comment under the maintainer's login, which a
+            # cloud session's login now includes (ai-config#6321).
+            continue
         for login in logins():
             if re.search(r'"(?:login|author|user|sender)"\s*:\s*(?:\{[^{}]*"login"\s*:\s*)?"'
                          + re.escape(login) + r'"', body, re.I):

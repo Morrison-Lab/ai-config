@@ -104,6 +104,16 @@ GET3251_PARTS = [call("g1", name="mcp__github__pull_request_read", method="get",
                  result("g1", [{"type": "text", "text": '{"mergeable_state": "dirty"}'}])]
 VIEW3251_CONFLICT = [call("b1", command="gh pr view 3251 -R Morrison-Lab/lds --json mergeable"),
                      result("b1", '{"mergeable":"CONFLICTING"}')]
+# ai-config#6321: Ezra's comment at 23:48 PST had no agent reply.
+CHECK3532_FEEDBACK = [
+    call("c1", command="python3 scripts/check-pr-fully-clean.py 3532 -R Morrison-Lab/lds"),
+    result("c1", "❌ PR is NOT fully clean:\n  - Maintainer feedback no agent reply has "
+                 "answered: comment by carol at 2026-12-02T07:48:54Z")]
+CHECK3532_CLEAN = [
+    call("c1", command="python3 scripts/check-pr-fully-clean.py 3532 -R Morrison-Lab/lds"),
+    result("c1", "✓ No maintainer feedback is unanswered by an agent reply.\n"
+                 "✅ PR #3532 is FULLY CLEAN")]
+LDS3532 = "lds#3532 is ready for your merge."
 
 CASES = [
     ([USER], LDS3251, True, "the lds#3251 incident blocks with no read"),
@@ -114,6 +124,9 @@ CASES = [
     ([USER] + VIEW3251_CONFLICT, LDS3251, True, "gh pr view showing CONFLICTING does not cover"),
     ([USER] + GET3251_DIRTY, "lds#3251 has merge conflicts.", False,
      "reporting the conflicts passes"),
+    ([USER] + CHECK3532_FEEDBACK, LDS3532, True,
+     "a checker run showing unanswered user feedback does not cover ready"),
+    ([USER] + CHECK3532_CLEAN, LDS3532, False, "a clean checker run covers ready"),
     # The incidents
     ([USER], INCIDENT, True, "the mcsg#52 incident blocks with no fetch"),
     ([USER], "It's waiting on your merge.", True, "unnumbered merge claim blocks"),

@@ -23,7 +23,8 @@ Answer each criterion from live state (the thread's latest message, its open PRs
    Yes: continue there, because a second thread on the same item collides with the first.
 2. **File overlap with in-flight work.**
    Do the files the new work touches overlap a thread's open branch or PR?
-   Yes: continue in that thread, or stack on its branch after it finishes.
+   Yes, and the new work is part of that PR's own task: continue in that thread.
+   Yes, but the new work is an independent edit, such as separate preview feedback: start a new thread, and stack its PR per [`stack-prs`](../stack-prs/SKILL.md) when the passage-overlap test says to ([`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md)).
    No overlap: a new thread can run in parallel.
 3. **Context size.**
    Is the existing thread's context large, stale or mostly irrelevant to the new work?

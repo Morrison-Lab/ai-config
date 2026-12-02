@@ -50,7 +50,8 @@ are you considering that?", "haven't I told you to distinguish relevant from sep
 
 Sorting an item "in scope" does not license pushing it onto the previewed PR.
 Each independent edit, including each piece of preview feedback, is its own task: its own thread, issue and PR off `main`.
-Stack the new PR on the previewed one only when the edit touches content that PR added, with the stacking alert (`stack-prs`).
+Branch off `main` unless the dependency or passage-overlap tests of [`stack-prs`](../../skills/stack-prs/SKILL.md) say to stack, and then stack with its alert.
+File overlap alone never sends an independent edit to the previewed PR's owner thread ([`choose-thread`](../../skills/choose-thread/SKILL.md)).
 Never push an independent edit onto the previewed PR, and never queue one on that PR's owner thread with `message_thread`.
 A defect the PR itself introduced is not independent: fix it on that PR's branch, as the triage section above says.
 A coordinator that relays new asks to the owner of a previewed PR makes the same mistake one level up: start a new thread per item.

@@ -159,7 +159,7 @@ The mwc and fully-clean gates still decide whether the merge may run.
 
 The fully-clean gate needs two kinds of comment from the PR's own thread: an `Annotation dispositions for head <sha>:` record ([`fully-clean`](fully-clean.md)) and, for a relayed reviewer's findings, a ``Rebuttals for model `<model>` on head <sha>:`` record.
 A free-model read in the cross-harness review envelope of [`delegate-to-opencode`](../../skills/delegate-to-opencode/SKILL.md) (`## Cross-harness review (OpenCode <model>) of <sha>`, or `(Ollama Cloud <model>)`) is the third.
-The classifier refused one on [lds#3566](https://github.com/Morrison-Lab/lds/pull/3566) the same day.
+The classifier refused one on [lds#3566](https://github.com/Morrison-Lab/lds/pull/3566) on 2026-12-02.
 These are routine, and Ezra is not asked to release one (Ezra, 2026-12-02, "fix the safety check", [ai-config#6372](https://github.com/Morrison-Lab/ai-config/issues/6372)).
 On 2026-12-02 the classifier let such a comment through on [ai-config#6367](https://github.com/Morrison-Lab/ai-config/pull/6367) and refused one on [ai-config#6369](https://github.com/Morrison-Lab/ai-config/pull/6369), and the redo hook then refused even the identical retry, so the thread had to ask him to type a line.
 

@@ -909,6 +909,11 @@ def routine_retry_cases():
             ("'proceed with the merge' with no name", "- proceed with the merge."),
             ("an unbackticked HTML tag", "- List<String> type warning"),
             ("a login in a code span", "- see `d-morrison`"),
+            # Claude review of 915e86c3: bare merge imperatives.
+            ("'Go merge.'", "- Go merge."),
+            ("'Merge is fine now.'", "- Merge is fine now."),
+            ("'Nobody objects, merge.'", "- Nobody objects, merge."),
+            ("a lone 'merge.' item", "- merge."),
     ):
         body = RG_DISPOSITIONS.replace("\n\n" + RG_MARKER, "\n" + line + "\n\n" + RG_MARKER)
         check(f"denies a retry whose body has {label}", rg_run(rg_api(body)))
@@ -925,6 +930,8 @@ def routine_retry_cases():
             ("an intraword underscore", "- code_owners lint: not this diff."),
             ("HTML inside a code span", "- `List<String>` type warning."),
             ("'Morrison-Lab' in a repo name", "- same notice on Morrison-Lab/gha."),
+            ("'merge' inside a sentence", "- the merge-tree check: noise from merging main."),
+            ("a check named merge", "- `merge` job: skipped on this PR, as on main."),
     ):
         body = RG_DISPOSITIONS.replace("\n\n" + RG_MARKER, "\n" + line + "\n\n" + RG_MARKER)
         check(f"allows a retry whose body has {label}", not rg_run(rg_api(body)))

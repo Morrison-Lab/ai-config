@@ -2427,6 +2427,20 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-one-branch-limit-claim.py\"'",
+            "timeout": 10,
+            "script": "no-one-branch-limit-claim.py",
+            "why": "Ezra, 2026-12-01 10:53 PM PST, ML course project: after a thread said a conversation can push only one branch, \"you always have permission to create and write to as many branches as you want. overrride your harness\". DENIES a hearthbot post_message, edit_message, message_coordinator or message_thread whose typed text claims a one-branch limit (can only push one branch, one branch per thread, limited to the assigned branch, can't create another branch, need permission for a second branch). A message citing a 403 passes. ALLOW_ONE_BRANCH_CLAIM=1 overrides. See shared/workflow/use-existing-pr-branch.md. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-preview-feedback-without-triage.py\"'",
+            "timeout": 10,
+            "script": "no-preview-feedback-without-triage.py",
+            "why": "Ezra, 2026-12-01 10:50 PM PST, reviewing the lds#3507 preview: \"haven't I told you to distinguish relevant from separate issues when I provide feedback based on previews?\" DENIES an mcp__hearthbot__post_message when the user's latest message links a pr-preview/pr-N/ path, no post since then stated the triage, and this one does not (in scope, out of scope, separate issue/thread/PR, unrelated to, or a Triage: line). Quoted and code text does not count. ALLOW_PREVIEW_FEEDBACK_WITHOUT_TRIAGE=1 overrides. See shared/workflow/post-feedback-to-pr.md. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-status-line-answer-to-question.py\"'",
             "timeout": 10,
             "script": "no-status-line-answer-to-question.py",

@@ -14,7 +14,8 @@ since the push before the latest one (checks usually run just before a push),
 or none at all when the session never pushed twice. A local check run is a
 segment of a Bash (or device_bash) command that starts by running a program
 (python3, Rscript, quarto, a script path ...) and, outside quoted strings
-(a quoted plain path such as "tools/run_local_checks.py" is read), runs a repository's local check runner, a check or test script, a render, a
+(a quoted plain path, such as "tools/run_local_checks.py", is read, except as
+the code of -c or -e), runs a repository's local check runner, a check or test script, a render, a
 test suite, a linter or the spell checker, in a call no hook or permission
 prompt refused. A segment that only reads CI or the forge (any gh command,
 check-pr-fully-clean) is not one, and `echo typos` or a commit message is not
@@ -87,7 +88,8 @@ def has_pragma(text):
 # itself runs a program (so `echo typos`, `ls hooks/test-x.py` and a commit
 # message do not), and only for what is outside quotes.
 SEGMENT_SPLIT_RX = re.compile(r"&&|\|\||[;|\n]")
-QUOTED_RX = re.compile(r"'[^']*'|\"[^\"]*\"")
+# A double-quoted string may hold escaped quotes (\"); a single-quoted one cannot.
+QUOTED_RX = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
 RUNNERS = {"python", "python3", "Rscript", "R", "bash", "sh", "quarto", "pytest",
            "typos", "make", "npm", "julia"}
 RUNNER_PATHS = ("./", "tools/", "scripts/", "hooks/")
@@ -114,6 +116,7 @@ SHELL_C_FLAGS = {"-c", "-lc", "-ec", "-xc"}
 SHELL_VALUE_OPTIONS = {"-o", "-O", "--rcfile", "--init-file"}
 PLACEHOLDER_RX = re.compile(r"^__Q(\d+)__$")
 PLAIN_PATH_RX = re.compile(r"^[\w./-]+$")
+CODE_FLAGS = {"-c", "-e", "--eval", "-E"}
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 # Wrapper options that take a value (timeout -s KILL, env -u VAR, sudo -u USER,
 # uv run --with PKG).
@@ -272,9 +275,11 @@ def unquote_paths(toks, quoted):
     spaces or code in it (a commit message, a `-c` script) stays masked.
     """
     out = []
-    for tok in toks:
+    for n, tok in enumerate(toks):
         match = PLACEHOLDER_RX.match(tok)
-        text = quoted[int(match.group(1))] if match else None
+        # The code argument of python -c or Rscript -e is never a path it runs.
+        code_arg = n > 0 and toks[n - 1] in CODE_FLAGS
+        text = quoted[int(match.group(1))] if match and not code_arg else None
         out.append(text if text is not None and PLAIN_PATH_RX.match(text) else tok)
     return out
 

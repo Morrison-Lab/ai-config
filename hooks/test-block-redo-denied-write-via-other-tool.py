@@ -444,7 +444,7 @@ def checkout_cases():
     """A repo-less denial takes its checkout's repository (ai-config#6263)."""
     root = tempfile.mkdtemp()
     try:
-        subprocess.run(["git", "init", "-q", root], check=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", root], check=True)
         subprocess.run(["git", "-C", root, "remote", "add", "origin",
                         "https://github.com/Morrison-Lab/gha.git"], check=True)
         bare = "gh pr merge 2271 --squash"

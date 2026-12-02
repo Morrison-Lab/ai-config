@@ -588,6 +588,16 @@ On a transcript or reply that says a PR is in a merge queue, check that somethin
 Read the transcript yourself; do not report the output of `hooks/no-merge-queue-claim-in-post-message.py` as your finding.
 See [`merge-queue`](../../shared/workflow/merge-queue.md#reporting-a-prs-state-to-the-user).
 
+## Merge lists without a cross-PR conflict check
+
+On a transcript, reply or project-chat post that lists two or more PRs of one repository as ready for merge, take each listed PR's head as of the post and run `git merge-tree --write-tree` on each pair in the listed order, and on each head against the base.
+Report a PR listed as ready whose head conflicts with a PR listed ahead of it, or with the base, and a PR that shares a file with an earlier one when the list does not name the shared file.
+Run a negative control first: a pair you know conflicts must show a conflict, so a zero is not a detector that never ran (`batch-merge-and-resolve`).
+Ezra, 2026-12-02: before listing a PR as ready for merge, check its conflicts with the PRs merging ahead of it.
+Run the merges yourself;
+do not report the output of `scripts/pr-overlap.py` or `hooks/no-merge-list-without-conflict-check.py` as your finding, since the script compares file sets and the hook only checks that some comparison ran.
+See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-config#6330](https://github.com/Morrison-Lab/ai-config/issues/6330)).
+
 ## Unrequested sweeps
 
 On a transcript or a set of PRs from one session, check that each PR answers something the user asked for in their own words.

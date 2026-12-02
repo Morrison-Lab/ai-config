@@ -224,9 +224,18 @@ RX_PRINCIPAL_BODY = re.compile(
     r'<message\b(?=[^>]*\bfrom="human")(?=[^>]*\btrust="principal")'
     r'(?=[^>]*\btrigger="true")[^>]*>(.*?)</message>',
     re.IGNORECASE | re.DOTALL)
-RX_CITED_USER = re.compile(
-    r'<cited\b(?=[^>]*\bauthor="user")[^>]*>(.*?)</cited>',
+# An innermost <cited> element (no <cited> tag inside it): its attributes
+# and body. Unrolled, so it scans linearly.
+RX_CITED_INNER = re.compile(
+    r"<cited\b([^>]*)>([^<]*(?:<(?!/?cited\b)[^<]*)*)</cited>", re.IGNORECASE)
+MAX_CITED_DEPTH = 8  # a real relay nests <cited> at most once or twice
+RX_AUTHOR_USER = re.compile(r'\sauthor="user"', re.IGNORECASE)
+# A coordinator relay: the only place a member's cited words come from.
+RX_RELAY_BLOCK = re.compile(
+    r"<coordinator-relay\b[^>]*>.*?</coordinator-relay>",
     re.IGNORECASE | re.DOTALL)
+# A wake's external event (a PR comment, CI output): third-party text.
+RX_EVENT = re.compile(r"<event\b[^>]*>.*?</event>", re.IGNORECASE | re.DOTALL)
 RX_NOTE = re.compile(r"<note\b[^>]*>.*?</note>", re.IGNORECASE | re.DOTALL)
 RX_TAP_WAKE = re.compile(
     r'<wake\b[^>]*\breason="decision-chosen"[^>]*>.*?</wake>',
@@ -459,23 +468,50 @@ def _member_words(prompt, relay=False):
     the `<cited author="user">` entries of relays are *cited*: the member's
     words, but an answer to whoever relayed them, not to this thread's ask.
     Plain prompts (the CLI) are kept whole as *own*, minus reminders and
-    relayed agent text. A coordinator relay, wrapped in a wake or not, and
-    any record whose origin is a relay (`relay=True`), give only *cited*:
-    its tag attributes and the coordinator's own text are not the member's.
+    relayed agent text. A `<coordinator-relay>` element, in a wake or not,
+    gives only *cited*: its tag attributes and the coordinator's own text are
+    not the member's. A record whose origin is a relay (`relay=True`) gives
+    nothing but those cited words. An external event and a nested wake are
+    third-party text and give nothing.
     """
     text = RX_TAP_WAKE.sub(" ", prompt)
-    if relay or "<coordinator-relay" in text.lower():
-        cited = RX_CITED_USER.findall(RX_NOTE.sub(" ", text))
-        return "", RX_STRIP.sub(" ", "\n".join(cited))
-    if not RX_WAKE.search(text):
-        return RX_STRIP.sub(" ", text), ""
+    has_wake = bool(RX_WAKE.search(text))
+    parts = _top_level_wakes(text) if has_wake else [text]
     own, cited = [], []
-    for wake in _top_level_wakes(text):
-        own += [m.group(1) for m in RX_PRINCIPAL_BODY.finditer(wake)]
-        cited += [m.group(1)
-                  for m in RX_CITED_USER.finditer(RX_NOTE.sub(" ", wake))]
+    for part in parts:
+        if has_wake:
+            part = RX_EVENT.sub(" ", part)
+        cited += [_relay_cited(m.group(0))
+                  for m in RX_RELAY_BLOCK.finditer(part)]
+        if relay:
+            continue
+        rest = RX_RELAY_BLOCK.sub(" ", part)
+        if has_wake:
+            own += [m.group(1) for m in RX_PRINCIPAL_BODY.finditer(rest)]
+        else:
+            own.append(rest)
     return (RX_STRIP.sub(" ", "\n".join(own)),
             RX_STRIP.sub(" ", "\n".join(cited)))
+
+
+def _relay_cited(block):
+    """The `<cited author="user">` bodies of one relay, as one string.
+
+    Innermost elements resolve first, so another author's `<cited>` nested in
+    the user's is dropped rather than read as the user's words.
+    """
+    found = []
+
+    def _resolve(m):
+        if RX_AUTHOR_USER.search(m.group(1)):
+            found.append(m.group(2))
+        return " "
+    block = RX_NOTE.sub(" ", block)
+    for _ in range(MAX_CITED_DEPTH):
+        block, n = RX_CITED_INNER.subn(_resolve, block)
+        if not n:
+            return "\n".join(found)
+    return ""  # nested past any real relay: read none of it
 
 
 def _taps(prompt):

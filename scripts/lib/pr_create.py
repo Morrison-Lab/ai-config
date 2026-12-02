@@ -21,7 +21,8 @@ missed creation lets a resolve through.
 import os
 import re
 
-from shellcmd import (
+from shellcmd import (  # noqa: I001 -- _heredoc_free is the splitter's own pre-pass
+    _heredoc_free,
     COMMAND_WRAPPERS,
     ENV_ASSIGNMENT,
     SHELL_KEYWORDS,
@@ -50,6 +51,8 @@ PULLS_ENDPOINT = re.compile(
 )
 CURL_PULLS_URL = re.compile(r"^https://api\.github\.com/repos/" + REPO_PART + r"/pulls/?(?:\?.*)?$")
 SUBSTITUTION = re.compile(r"`([^`]*)`|\$\(([^()]*)\)")
+# Bash substitutes nothing inside single quotes, so their text is blanked first.
+SINGLE_QUOTED = re.compile(r"'[^']*'")
 # Fallbacks for a command shlex cannot split (an unbalanced quote).
 FALLBACK_PR_CREATE = re.compile(r"\bgh\s+pr\s+(?:create|new)\b")
 FALLBACK_API_CREATE = re.compile(r"\bgh\s+api\b[^\n]*\brepos/\S+/pulls\b(?!/)[^\n]*\s-[fF]")
@@ -91,7 +94,9 @@ def _command_lines(command):
             continue
         seen.add(line)
         out.append(line)
-        for m in SUBSTITUTION.finditer(line):
+        # Heredoc bodies and single-quoted text are literal, so a backticked
+        # `git push` in a commit message or heredoc is not a substitution.
+        for m in SUBSTITUTION.finditer(SINGLE_QUOTED.sub("''", _heredoc_free(line))):
             inner = m.group(1) if m.group(1) is not None else m.group(2)
             if inner.strip():
                 queue.extend(shell_c_expansions(inner) or [inner])
@@ -180,13 +185,18 @@ def created_pr_repo(command):
     """(owner, repo) of the first `gh api` PR creation in `command` that names both; else None.
 
     Lets a caller record a PR whose create was filtered to a bare number
-    (`--jq .number`), so the result carries no pull URL."""
+    (`--jq .number`), so the result carries no pull URL. A `$REPO` or
+    `{owner}/{repo}` endpoint names no repository here, so such a create is
+    left to the caller's attribution search."""
     for argv in _argvs(command, lambda t: False) or []:
         gh = _program(argv, "gh")
         if not (gh and len(gh) > 1 and gh[1] == "api" and _gh_api_creates_pr(gh[2:])):
             continue
         m = PULLS_ENDPOINT.match(_gh_api_endpoint(gh[2:])[0])
-        if m and m.group("owner"):
+        # `{owner}/{repo}` is gh's placeholder, filled from the cwd the PR was
+        # made in, which the hook cannot see; recording it would read some
+        # other repository's PR with that number.
+        if m and m.group("owner") and not m.group("owner").startswith("{"):
             return m.group("owner"), m.group("repo")
     return None
 
@@ -198,7 +208,10 @@ def command_pushes(command):
         return True
     for argv in argvs:
         if argv and argv[0] == "xargs":
-            argv = argv[1:]
+            # Skip xargs's own options (`-n1`, `-I{}`) up to the git word.
+            hit = next((i for i, t in enumerate(argv[1:1 + WRAPPER_ARG_WINDOW], start=1)
+                        if os.path.basename(t) == "git"), None)
+            argv = argv[hit:] if hit else argv[1:]
         sub = git_subcommand(argv)
         if sub and sub[0] == "push":
             return True

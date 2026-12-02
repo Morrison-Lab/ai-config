@@ -166,6 +166,12 @@ CASES = [
      [WAKE, *resolve(True)], True),
     ("attached -f field value denies", bash("gh api repos/o/r/pulls -ftitle=x -fhead=b"),
      [WAKE, *resolve(True)], True),
+    ("backticked push in a single-quoted commit message is not a push",
+     bash("git commit -m 'msg `git push` x'"), [WAKE, *resolve(True)], False),
+    ("backticked gh pr create in a heredoc body is not a create",
+     bash("gh pr comment 5 --body-file - <<'EOF'\nrun `gh pr create`\nEOF"), [WAKE, *resolve(True)], False),
+    ("xargs with options before git push denies", bash("echo a | xargs -n1 git push"),
+     [WAKE, *resolve(True)], True),
     # git push shapes.
     ("git push inside sh -c denies", bash('sh -c "git push origin b"'), [WAKE, *resolve(True)], True),
     ("xargs git push denies", bash("echo a | xargs git push"), [WAKE, *resolve(True)], True),

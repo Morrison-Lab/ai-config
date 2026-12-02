@@ -196,7 +196,7 @@ def main() -> int:
         if not_clean and (not target or target == own):
             deny("This thread's newest reply says it is not a clean stopping point, so "
                  "work remains and a resolved thread gets no wake to finish it "
-                 f"({DROPPED}). Finish the work first (merge any UMS or lesson PR), "
+                 f"({DROPPED}). Finish the work first (wait until any UMS or lesson PR merges or closes), "
                  "post a clean stopping point, then resolve.")
         return 0
     if resolved:

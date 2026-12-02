@@ -73,9 +73,9 @@ def created(n, uid="c1", extra="", via_bash=False, command="gh pr create --fill"
     ]
 
 
-def created_bare(n, uid="c9"):
+def created_bare(n, uid="c9", command=None):
     use = {"type": "tool_use", "id": uid, "name": "Bash",
-           "input": {"command": GH_API_CREATE + " --jq .number"}}
+           "input": {"command": command or GH_API_CREATE + " --jq .number"}}
     return [
         {"type": "assistant", "message": {"role": "assistant", "content": [use]}},
         {"type": "user", "message": {"role": "user", "content": [
@@ -135,6 +135,9 @@ CASES = [
     ("PR created inside a subagent and open denies", {"resolved": True},
      [WAKE, {"__subagent__": created(81, uid="s1", via_bash=True, command=GH_API_CREATE)}],
      {**EMPTY, "pulls": {PULL + "81": "open"}}, True),
+    ("gh placeholder repo is not recorded", {"resolved": True},
+     [WAKE, *created_bare(82, command="gh api repos/{owner}/{repo}/pulls -f title=t --jq .number")],
+     {**EMPTY, "pulls": {"repos/{owner}/{repo}/pulls/82": "open"}}, False),
     ("non-numeric total_count denies", {"resolved": True}, [WAKE],
      {"search": [{"total_count": "lots", "incomplete_results": False, "items": []}]}, True),
     ("string message entry does not crash the read", {"resolved": True},

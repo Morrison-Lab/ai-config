@@ -184,7 +184,8 @@ HUMAN_WORDS = re.compile(
 CHECK_NOUN = r"\badversarial\s+(?:check|review|refutation|subagent|agent)s?\b"
 CHECK_DENIED_STATED = re.compile(
     CHECK_NOUN + r"(?:\s+(?:for|of|on|about|to|with|against|into)\s+[^.,;:\n]{1,50}?)?"
-    r"\s+(?:was|were|got|been|is)\b(?:\s+\w+){0,2}?\s+(?P<verb>denied|refused|blocked)\b"
+    r"\s+(?:(?:might|may|could|would|will|must)\s+)?"
+    r"(?:was|were|got|is|(?:has|have|had)\s+been|been)\b(?:\s+\w+){0,2}?\s+(?P<verb>denied|refused|blocked)\b"
     r"|\b(?:classifier|auto[- ]mode)\b[^.,;:\n]{0,40}?\b(?P<verb2>denied|refused|blocked)\b"
     r"(?:\s+\w+){0,3}?\s+" + CHECK_NOUN,
     re.I)
@@ -192,7 +193,8 @@ CHECK_DENIED_STATED = re.compile(
 # check was denied"), hedge ("might have been") or framing ("it is false that",
 # "I'll say"). "with no ..." qualifies a noun and is ignored. A question is
 # never a statement.
-STATED_CLAUSE_BREAK = re.compile(r"[,;:]|\s-{1,2}\s|\b(?:so|but|because|since|and|which)\b", re.I)
+STATED_CLAUSE_BREAK = re.compile(
+    r"[,;:]|\s-{1,3}\s|[\N{EM DASH}\N{EN DASH}]|\b(?:so|but|because|since|and|which)\b", re.I)
 STATED_UNASSERTED = re.compile(
     r"\b(?:not|never|no|none|neither|nor|nothing|nobody|zero|false|untrue|"
     r"if|unless|whether|would|will|maybe|perhaps|might|may|could|doubt|supposedly|"
@@ -563,7 +565,7 @@ def input_claim_reason(text: str, tool: str, path: str, card=None) -> str:
         return ""
     # The check could not run: the classifier refused it and its retry (ai-config#6370).
     # A card is too short for it, so a message sent after the denials may say it instead.
-    if denied >= DENIALS_NEEDED and denial_stated("\n".join([text] + earlier_texts(path, last))):
+    if denied >= DENIALS_NEEDED and any(denial_stated(t) for t in [text] + earlier_texts(path, last)):
         return ""
     if tool.endswith("request_decision") and is_denied_merge_card(card, path):
         return ""

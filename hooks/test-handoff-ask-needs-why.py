@@ -402,6 +402,20 @@ INPUT_CASES = [
      {"text": "lds#12 needs your mwc. Adversarial review found CI was blocked."}, denied_entries(), True),
     ("relay: I ran this for Ezra, a peer hand-off", THREAD,
      {"thread_id": "cmsg_x", "text": "I ran this for Ezra, so you can merge #12 now."}, None, False),
+    # Antigravity review round 2 on ai-config#6373.
+    ("denial stated in the present perfect", POST,
+     {"text": "lds#12 needs your mwc. The adversarial check has been denied twice by the auto-mode "
+              "classifier."}, denied_entries(), False),
+    ("denial stated in the past perfect", POST,
+     {"text": "lds#12 needs your mwc. Both adversarial checks had been refused."}, denied_entries(), False),
+    ("denial hedged with might have been", POST,
+     {"text": "lds#12 needs your mwc. The adversarial check might have been denied."}, denied_entries(), True),
+    ("denial stated before a triple dash", POST,
+     {"text": "The adversarial check was denied twice --- I could not refute that lds#12 needs your mwc."},
+     denied_entries(), False),
+    ("denial stated before an em dash", POST,
+     {"text": "The adversarial check was denied twice \N{EM DASH} I could not refute that lds#12 needs "
+              "your mwc."}, denied_entries(), False),
     ("no inside the brief's description", POST,
      {"text": "lds#12 needs your mwc. The adversarial check for a route with no Ezra step was denied twice."},
      denied_entries(), False),

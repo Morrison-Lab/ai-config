@@ -56,10 +56,12 @@ launched since the person's last turn, without error, was briefed to refute the
 claim adversarially by finding a route without the user ("adversarially ...
 a route without Ezra"). The brief is matched by words, so the hook proves that
 a check was asked for, not that it was done well.
-A message naming a PR whose merge the auto-mode classifier refused in this
-session, with no release since, skips that third check (ai-config#6263): the
-retry guard already proves the user's word is the only route, since a standing
-grant does not clear a classifier denial. The why-and-tries check still runs.
+The fixed-form card asking to merge a PR whose merge the auto-mode classifier
+refused in this session, with no release since, skips that third check
+(ai-config#6263; block-redo-denied-write-via-other-tool.py's `card_ref` gives
+the form): the retry guard already proves the user's word is the only route,
+since a standing grant does not clear a classifier denial. A message gets no
+such pass. The why-and-tries check still runs.
 ALLOW_HANDOFF_WITHOUT_WHY=1 overrides. Fails open on parse trouble.
 """
 import json
@@ -355,20 +357,22 @@ def input_claim(text: str, tool: str) -> str:
     return handoff_sentence(text)
 
 
-def input_claim_reason(text: str, tool: str, path: str) -> str:
+def input_claim_reason(text: str, tool: str, path: str, card=None) -> str:
     """The denial for a needs-your-input claim with no adversarial check behind it, or ""."""
     sentence = input_claim(text, tool)
-    if not sentence or adversarial_check_ran(path) or names_denied_merge(text, path):
+    if not sentence or adversarial_check_ran(path):
+        return ""
+    if tool.endswith("request_decision") and is_denied_merge_card(card, path):
         return ""
     return INPUT_REASON.format(sentence=sentence[:160])
 
 
-def names_denied_merge(text: str, path: str) -> bool:
-    """True when `text` asks only about PRs with a live classifier merge denial (ai-config#6263)."""
+def is_denied_merge_card(card, path: str) -> bool:
+    """True when `card` is the fixed-form ask about a refused merge (ai-config#6263)."""
     try:
         from sibling import load_sibling
         redo = load_sibling(__file__, "block-redo-denied-write-via-other-tool.py", "_sib_redo")
-        return bool(redo and redo.names_denied_merge(text, path))
+        return bool(redo and redo.is_denied_merge_card(card, path))
     except Exception:
         return False
 
@@ -438,7 +442,8 @@ def main() -> int:
     if not reason and not tool.endswith("request_decision"):
         reason = claim_reason(text)
     if not reason:
-        reason = input_claim_reason(text, tool, str(payload.get("transcript_path") or ""))
+        reason = input_claim_reason(text, tool, str(payload.get("transcript_path") or ""),
+                                    tool_input)
     if reason:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",

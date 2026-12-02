@@ -44,12 +44,14 @@ consequence is exactly "I merge <owner/repo#N>", and another option declines.
 Before this, a thread whose fully clean infra merge the classifier refused had
 no permitted way to get the typed go-ahead: the infra-ask hooks refused the
 card and the message that would ask for it. Those hooks now call
-`live_merge_denials` and allow an ask about a PR whose merge this session was
-refused, so the one clean path is: no retry (this hook refuses even the
-identical call), a message saying what was tried, then that card (or a fenced
-typed line). `only_denied_named` sets the terms: every PR the ask names has a
-live denial, it holds no blanket grant word, and no other number sits in a
-sentence that asks.
+`is_denied_merge_card` and allow one card, in the fixed form `card_ref` reads
+("Can I merge owner/repo#N?", "Merge it" with "I merge owner/repo#N", and a
+declining option), about a PR whose merge this session was refused. So the one
+clean path is: no retry (this hook refuses even the identical call), a message
+reporting what was tried, then that card (or a fenced typed line). The fixed
+form, not a reading of free text, is what keeps a second PR or a blanket grant
+out of the ask. A denial with no repository (`gh pr merge N` in a checkout) is
+released by a tap on the card for that number in any repository the card names.
 
 WHY THIS DENIES WHERE THE SIBLING INJECTS
 -----------------------------------------
@@ -502,6 +504,11 @@ def tapped_merges(path):
     return found
 
 
+def _tap_matches(tap, denied):
+    """True when a tapped (repo, number, verb) is the *denied* target."""
+    return tap[1:] == denied[1:] and denied[0] in (None, tap[0])
+
+
 def live_denial(target, denials, allowed, goahead, taps=()):
     """The (index, tool, target) denial that still blocks *target*, else None."""
     for at, tool, denied in sorted(denials, key=lambda d: d[0]):
@@ -511,10 +518,10 @@ def live_denial(target, denials, allowed, goahead, taps=()):
             continue
         if released(denied[1], at, goahead, denied[2]):
             continue
-        # A tap names owner/repo#N, so it releases only a denial whose
-        # repository is known and equal: a repo-less `gh pr merge N` denial
-        # cannot say the tapped PR is the one refused.
-        if denied[0] is not None and any(i > at and t == denied for i, t in taps):
+        # A tap after the denial on a card for the same PR releases it. A
+        # denial with no repository (`gh pr merge N` in a checkout) matches by
+        # number, since the card names the repository the denial could not.
+        if any(i > at and _tap_matches(t, denied) for i, t in taps):
             continue
         return at, tool, denied
     return None
@@ -545,125 +552,76 @@ def live_merge_denials(path):
         return set()
 
 
-RX_PR_REF = re.compile(
-    r"(?<![\w.-])(?:https?://)?(?:github\.com/)?([\w.-]+)/([\w.-]+)/(?:pull|pulls|issues)/(\d+)"
-    r"|(?<![\w/.#-])(?:([\w.-]+)/)?([A-Za-z][\w.-]*)#(\d+)\b"
-    r"|(?<![\w/.#-])(?:([\w.-]+)/)?([A-Za-z][\w.-]*)\s+(?:PR|pull request|issue)\s*#?(\d+)\b"
-    r"|(?<![\w/.#-])(?:PR|pull request|issue)\s*#?(\d+)\b"
-    r"|(?<![\w#/])#(\d+)\b", re.IGNORECASE)
-# Words that can stand before "PR N" without naming a repository ("merge PR 45").
-REPO_STOPWORDS = frozenset(
-    "a an and another any merge my of on or other our that the this to your".split())
+# The one ask a refused merge may make (ai-config#6263): a decision card with
+# exactly this question and exactly two options, "Merge it" with the fixed
+# consequence and one that declines. Free text is not read for riders: a fixed
+# shape cannot carry a second PR, a blanket grant or a condition.
+RX_ASK_QUESTION = re.compile(
+    r"\A\s*(?:Can|May) I merge ([\w.-]+/[\w.-]+)#(\d+)\?\s*\Z", re.IGNORECASE)
+RX_ASK_CONSEQUENCE = re.compile(
+    r"\A\s*I merge ([\w.-]+/[\w.-]+)#(\d+)\.?\s*\Z", re.IGNORECASE)
+# Other card fields (reason, context) may explain, but may name no PR.
+RX_NAMES_A_PR = re.compile(r"\d|\bPRs?\b|\bpull requests?\b", re.IGNORECASE)
 
 
-def _pr_ref_matches(text):
-    """[(match, (owner or None, repo or None, number))] for each PR reference."""
-    found = []
-    for m in RX_PR_REF.finditer(text):
-        g = m.groups()
-        if g[2]:
-            ref = (g[0].lower(), g[1].lower(), int(g[2]))
-        elif g[5]:
-            ref = (g[3].lower() if g[3] else None, g[4].lower(), int(g[5]))
-        elif g[8]:
-            repo = g[7].lower()
-            if repo in REPO_STOPWORDS:
-                ref = (None, None, int(g[8]))
-            else:
-                ref = (g[6].lower() if g[6] else None, repo, int(g[8]))
-        else:
-            ref = (None, None, int(g[9] or g[10]))
-        found.append((m, ref))
-    return found
+def card_ref(card):
+    """(owner/repo, number) a card asks to merge in the fixed form, else None.
 
-
-def pr_refs(text):
-    """[(owner or None, repo or None, number)] for each PR reference in *text*.
-
-    Forms: a pull or issues URL (with or without github.com), `owner/repo#N`,
-    `repo#N`, `repo PR N`, and a bare `#N` or `PR N` (owner and repo None).
+    The question is exactly "Can I merge owner/repo#N?" (or "May I"); the
+    options are exactly two: "Merge it" (or "Merge") with the consequence
+    "I merge owner/repo#N" for the same PR, and one that declines; and no
+    other text field names a PR or holds a digit.
     """
-    return [ref for _, ref in _pr_ref_matches(text)]
+    if not isinstance(card, dict):
+        return None
+    q = RX_ASK_QUESTION.match(str(card.get("question") or ""))
+    opts = card.get("options")
+    if not q or not isinstance(opts, list) or len(opts) != 2:
+        return None
+    if not all(isinstance(o, dict) for o in opts):
+        return None
+    ref = (q.group(1).lower(), int(q.group(2)))
+    merge = [o for o in opts if RX_MERGE_LABEL.match(str(o.get("label") or ""))]
+    if len(merge) != 1:
+        return None
+    c = RX_ASK_CONSEQUENCE.match(str(merge[0].get("consequence") or ""))
+    if not c or (c.group(1).lower(), int(c.group(2))) != ref:
+        return None
+    other = opts[1] if merge[0] is opts[0] else opts[0]
+    if not _MERGE._declines(other) or RX_NAMES_A_PR.search(
+            " ".join(str(other.get(k) or "") for k in ("label", "consequence"))):
+        return None
+    for key, value in card.items():
+        if key in ("question", "options"):
+            continue
+        if isinstance(value, str) and RX_NAMES_A_PR.search(value):
+            return None
+    return ref
 
 
-def _ref_denied(ref, denied):
-    """True when *ref* is one of the *denied* (repo or None, number) merges.
+def _ref_is_denied(ref, denied):
+    """True when *ref* (owner/repo, number) has a live denial in *denied*.
 
-    A known repository must match by owner (when the ref names one) and short
-    name. A denial with no repository (`gh pr merge 2271` with no -R) matches
-    only a bare `#N`, since it cannot say which repository was refused.
+    A denial with no repository (`gh pr merge N` in a checkout) matches by
+    number, since the card names the repository the denial could not.
     """
-    owner, repo, num = ref
-    for drepo, dnum in denied:
-        if dnum != num:
-            continue
-        if drepo is None:
-            if repo is None:
-                return True
-            continue
-        downer, dname = drepo.split("/", 1)
-        if repo is None:
-            continue
-        if repo == dname and owner in (None, downer):
-            return True
-    return False
+    return ref in denied or (None, ref[1]) in denied
 
 
-# A blanket merge grant or a merge of more than the named PRs.
-RX_BLANKET = re.compile(
-    r"\b(?:mwc|maw|mwrs?|merge[- ]at[- ]will|merge[- ]when[- ](?:confident|ready))\b"
-    r"|\b(?:every|all|the rest|remaining|other|ready)\b(?:\s+[\w-]+){0,2}?\s+"
-    r"(?:prs?|pull requests?)\b"
-    r"|\b(?:the rest|everything|all of them)\b", re.IGNORECASE)
-RX_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
-# A sentence that asks for something, as opposed to one reporting what was tried.
-RX_ASK_SENTENCE = re.compile(
-    r"\?\s*$|\b(?:go-?ahead|go ahead|can i|may i|ok(?:ay)? to|approve|permission"
-    r"|please|let me|want me|shall i|should i|merge it)\b", re.IGNORECASE)
-# Dates and clock times are numbers that name no PR.
-RX_NOT_A_PR_NUMBER = re.compile(
-    r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?Z?)?|\b\d{1,2}:\d{2}\b")
-# A standalone number of any length, which could name a PR in a form pr_refs
-# does not parse ("macros 45"). A number touching a letter, as in a version
-# (v3) or a hex SHA (f9863d1), is not matched.
-RX_NUMBER = re.compile(r"(?<![\w.])\d+(?![\w])")
+def is_denied_merge_card(card, path):
+    """True when *card* is the fixed-form ask about a PR whose merge has a live
+    classifier denial in the transcript at *path*.
 
-
-def only_denied_named(text, denied):
-    """True when *text* asks about the *denied* merges and nothing else.
-
-    It must name at least one PR, every PR it names (in any form pr_refs
-    reads) must be denied, by repository and number, and it must hold no
-    blanket grant word ("mwc", "merge-at-will", "every ready PR"). In each
-    sentence that asks (a question, or "go-ahead", "please", "can I" and the
-    like), every other number must also be a denied PR's number, once dates
-    and times are set aside, so a PR in a form the parser misses
-    cannot ride along (ai-config#6263). Sentences that report what was tried
-    may hold any number: an HTTP status, a run id, a count.
+    no-mwc-ask-for-infra-pr, no-merge-ask-in-post-message and
+    handoff-ask-needs-why allow exactly this card (ai-config#6263). A message
+    gets no such exemption: it reports what was refused and what was tried,
+    and the card asks.
     """
-    if not denied or not isinstance(text, str) or RX_BLANKET.search(text):
+    try:
+        ref = card_ref(card)
+        return bool(ref) and _ref_is_denied(ref, live_merge_denials(path))
+    except Exception:
         return False
-    refs = pr_refs(text)
-    if not refs or not all(_ref_denied(r, denied) for r in refs):
-        return False
-    numbers = {n for _, n in denied}
-    for sentence in RX_SENTENCE_SPLIT.split(text):
-        if not RX_ASK_SENTENCE.search(sentence):
-            continue
-        rest = sentence
-        for m, _ in reversed(_pr_ref_matches(sentence)):
-            rest = rest[:m.start()] + " " + rest[m.end():]
-        rest = RX_NOT_A_PR_NUMBER.sub(" ", rest)
-        if not all(int(m.group(0)) in numbers for m in RX_NUMBER.finditer(rest)):
-            return False
-    return True
-
-
-def names_denied_merge(text, path):
-    """True when *text* asks only about PRs with a live classifier merge denial."""
-    if not isinstance(text, str) or not text:
-        return False
-    return only_denied_named(text, live_merge_denials(path))
 
 
 def deny(reason):
@@ -712,7 +670,7 @@ def main() -> int:
                 verb=denied[2], target=name, was=f"`{was}`", tool=tool,
                 num=f"#{denied[1]}")
             if denied[2] == "merge":
-                text += merge_path_text(name)
+                text += merge_path_text(name if repo else f"OWNER/REPO#{denied[1]}")
             print(json.dumps(deny(text)))
             return 0
     return 0

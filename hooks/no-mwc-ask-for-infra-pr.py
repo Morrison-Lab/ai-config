@@ -16,15 +16,14 @@ whose changed paths all match no-unauthorized-merge.py's INFRA_PATH_PATTERNS
 (the single source of truth for "infra path"). A message that says the PR merges
 under the infra grant is allowed. Fails open on any parse or lookup trouble.
 
-An ask that names only PRs whose merge the auto-mode classifier refused in
-this session, with no release since, is allowed (ai-config#6263), on the terms
-of block-redo-denied-write-via-other-tool.py's `only_denied_named`: every PR it
-names is refused, it holds no blanket grant word, and no other number sits in
-a sentence that asks. A standing grant does not clear a classifier denial, and
-that hook then refuses the retry until the user names the PR, so this ask is
-the only way forward. Anything riding beside the refused PR is judged as usual,
-the refused PR included. Denials are read through that hook's
-`live_merge_denials`, so both hooks agree on what is live.
+The fixed-form card asking to merge a PR whose merge the auto-mode classifier
+refused in this session, with no release since, is allowed (ai-config#6263;
+block-redo-denied-write-via-other-tool.py's `card_ref` gives the form: "Can I
+merge owner/repo#N?", "Merge it" with "I merge owner/repo#N", and a declining
+option). A standing grant does not clear a classifier denial, and that hook
+refuses the retry until the user taps the card or names the PR, so this card is
+the only way forward. Any other card or message is judged as usual. The check
+is that hook's `is_denied_merge_card`, so both hooks agree on what is live.
 """
 import json
 import os
@@ -118,17 +117,15 @@ def load_merge_hook():
 _REDO_HOOK = None
 
 
-def denied_merges(path):
-    """{(repo or None, number)} with a live classifier merge denial in *path*."""
+def is_denied_merge_card(card, path):
+    """True when *card* is the fixed-form ask about a refused merge (ai-config#6263)."""
     global _REDO_HOOK
     if not path or load_sibling is None:
-        return set()
+        return False
     if _REDO_HOOK is None:
         _REDO_HOOK = load_sibling(__file__, "block-redo-denied-write-via-other-tool.py",
                                   "_sib_redo")
-    if _REDO_HOOK is None:
-        return set()
-    return _REDO_HOOK.live_merge_denials(path)
+    return bool(_REDO_HOOK and _REDO_HOOK.is_denied_merge_card(card, path))
 
 
 def refs(sentence):
@@ -251,11 +248,9 @@ def main() -> int:
         if not text:
             return 0
         path = str(payload.get("transcript_path") or "")
-        # An ask naming only PRs whose merge the classifier refused is the ask the
-        # classifier-denial guard requires (ai-config#6263), on only_denied_named's
-        # terms. Anything riding beside it is judged as usual, the refused PR included.
-        denied = denied_merges(path)
-        if denied and _REDO_HOOK is not None and _REDO_HOOK.only_denied_named(text, denied):
+        # The fixed-form card about a PR whose merge the classifier refused is the
+        # ask the classifier-denial guard requires (ai-config#6263).
+        if is_card and is_denied_merge_card(tool_input, path):
             return 0
 
         if is_card and MERGE_WORD.search(text):

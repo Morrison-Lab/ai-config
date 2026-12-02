@@ -19,14 +19,13 @@ ask usually sits in a code span. A past-tense report ("the coordinator has it
 on the merge line") is allowed. `ALLOW_MERGE_ASK=1` overrides. Fails open on
 any parse trouble.
 
-A message that asks only about PRs whose merge the auto-mode classifier refused
-in this session, with no release since, is allowed (ai-config#6263), on the
-terms of that hook's `only_denied_named`: every PR it names is refused, it
-holds no blanket grant word, and no other number sits in a sentence that asks.
-A standing grant
-does not clear that denial, and block-redo-denied-write-via-other-tool.py
-refuses the retry until the user names the PR, so the ask is the one permitted
-way forward. The denials are read through that hook's `names_denied_merge`.
+The fixed-form card asking to merge a PR whose merge the auto-mode classifier
+refused in this session, with no release since, is allowed (ai-config#6263;
+block-redo-denied-write-via-other-tool.py's `card_ref` gives the form). A
+standing grant does not clear that denial, and that hook refuses the retry
+until the user taps the card or names the PR, so the card is the one permitted
+way forward. A message gets no such pass: it reports, and the card asks. The
+check is that hook's `is_denied_merge_card`.
 """
 import json
 import os
@@ -110,13 +109,13 @@ def denial(payload: dict):
     phrase = merge_ask(text)
     if not phrase or not is_thread_session(payload.get("transcript_path")):
         return None
-    if names_denied_merge(text, payload.get("transcript_path")):
+    if is_denied_merge_card(tool_input, payload.get("transcript_path")):
         return None
     return REASON.format(phrase=phrase)
 
 
-def names_denied_merge(text, path) -> bool:
-    """True when `text` asks only about PRs with a live classifier merge denial (ai-config#6263)."""
+def is_denied_merge_card(card, path) -> bool:
+    """True when `card` is the fixed-form ask about a refused merge (ai-config#6263)."""
     lib = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
                        "scripts", "lib")
     if lib not in sys.path:
@@ -124,7 +123,7 @@ def names_denied_merge(text, path) -> bool:
     try:
         from sibling import load_sibling
         redo = load_sibling(__file__, "block-redo-denied-write-via-other-tool.py", "_sib_redo")
-        return bool(redo and redo.names_denied_merge(text, str(path or "")))
+        return bool(redo and redo.is_denied_merge_card(card, str(path or "")))
     except Exception:
         return False
 

@@ -24,5 +24,21 @@ A freeze is when findings pile up fastest, because nobody is clearing them.
   An issue someone else filed stays unclaimed until he says otherwise.
 - **Don't:** treat filing as permission to start anything else: [`/defer-issue`](../../skills/defer-issue/SKILL.md) is the shape, file and stop.
 
+## Start the filed work when its blocker clears
+
+A filed issue is not the work Ezra asked for, and a blocker is a reason to wait, not to stop.
+Ezra, 2026-12-02: after lds#3523 waited on lds#3507, the coordinator asked "Want me to start it now?" once #3507 merged, and he replied "why haven't you already?".
+When Ezra asked for work and its issue waits on a blocker (another PR, a freeze), start the work the moment the blocker clears.
+
+- **Do:** re-check the blocker each time you act or wake, and start the work in that turn.
+- **Do:** report it in the past tense: "lds#3507 merged, so I started lds#3523".
+- **Don't:** leave his ask filed-only after the blocker is gone.
+- **Don't:** ask "want me to start?", which [`no-cop-out-offers`](no-cop-out-offers.md) and "Default to action without asking" in `AGENTS.md` already rule out.
+
+This section is prose because no hook can see from a transcript that a blocker cleared.
+Your own wake or watcher on the blocker is the mechanism, per "No empty promises" in `AGENTS.md`.
+
+## Why the filing rule is prose
+
 This is prose because no hook can see an issue that was not filed.
 The failure is an absent tool call, and nothing in a transcript marks which findings deserved one.

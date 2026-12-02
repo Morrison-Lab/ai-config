@@ -3015,6 +3015,9 @@ _infra_case("a nested or non-Lua filters/ file is not infra", "BLOCK",
 _infra_case("a latex-macros submodule pin bump is infra (pds#549)", "allow",
             ["latex-macros", ".github/workflows/cluster-checks.yml"],
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("a PR that only bumps the latex-macros pin is infra", "allow",
+            ["latex-macros"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("adding or moving the macros submodule (.gitmodules) is not infra", "BLOCK",
             ["latex-macros", ".gitmodules"],
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")

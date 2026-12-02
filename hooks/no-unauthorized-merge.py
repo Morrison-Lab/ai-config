@@ -1791,6 +1791,8 @@ INFRA_GRANT_OWNERS = frozenset({"morrison-lab"})
 #     only after checking that the published site cannot change with it.
 #   - a Quarto project's root `filters/*.lua` (ai-config#6309), unlike the
 #     build steps above: Ezra granted it by name for lds#3517.
+#   - the root `latex-macros` submodule pin, the lab's shared macros
+#     (ai-config#6315): every PR in the macros repo is infra already.
 # A top-level `scripts/` is deliberately absent: in a content repository it
 # can hold analysis code, not tooling.
 INFRA_PATH_PATTERNS = tuple(re.compile(p) for p in (

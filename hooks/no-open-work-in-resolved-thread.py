@@ -18,8 +18,10 @@ set `resolved: true`, it DENIES:
 
   * a PR creation (`scripts/lib/pr_create.py`: the MCP tool, `gh pr create`,
     or a `gh api` call that POSTs to `repos/<owner>/<repo>/pulls`);
-  * a `git push` (`pr_create.command_pushes`, which splits the command with
-    `shellcmd`, so a push named in a commit message or heredoc is not one);
+  * a push: a `git push` (`pr_create.command_pushes`, which splits the
+    command with `shellcmd`, so a push named in a commit message or heredoc
+    is not one), or an MCP `push_files` / `create_or_update_file` /
+    `delete_file` call, the push route cloud sessions use;
   * a `post_message` whose Stopping Point status line says "Not a clean
     stopping point", since a thread that says work remains must not sit
     resolved.
@@ -52,7 +54,7 @@ _LIB = os.path.join(
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
-from pr_create import command_pushes, creates_pr  # noqa: E402
+from pr_create import creates_pr, pushes  # noqa: E402
 
 RESOLVE_TOOL = "set_thread_resolved"
 POST_TOOL = "mcp__hearthbot__post_message"
@@ -72,7 +74,7 @@ def outward_work(tool, args):
         return "opening a PR"
     if tool == POST_TOOL and NOT_CLEAN.search(str(args.get("text") or "")):
         return "posting a not-clean stopping point"
-    if tool == "Bash" and command_pushes(args.get("command")):
+    if pushes(tool, args):
         return "pushing"
     return None
 

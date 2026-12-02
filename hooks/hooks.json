@@ -2291,14 +2291,14 @@
         ]
       },
       {
-        "matcher": "mcp__hearthbot__set_thread_resolved|mcp__hearthbot__post_message|mcp__github__create_pull_request|mcp__github__create_pull_request_with_copilot|Bash",
+        "matcher": "mcp__hearthbot__set_thread_resolved|mcp__hearthbot__post_message|mcp__github__create_pull_request|mcp__github__create_pull_request_with_copilot|mcp__github__push_files|mcp__github__create_or_update_file|mcp__github__delete_file|Bash",
         "hooks": [
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-open-work-in-resolved-thread.py\"",
             "timeout": 10,
             "script": "no-open-work-in-resolved-thread.py",
-            "why": "Ezra, 2026-12-02: 'how did those PRs get dropped?' ai-config#6253, #6256, #6260 and mlg#465 were opened by threads that had already resolved themselves: UMS started (enough for require-ums-before-resolve.py), the thread resolved, then UMS pushed and opened its lesson PR, and a resolved thread gets no wake. no-resolve-with-open-pr.py checks only at resolve time. In a thread session whose last own set_thread_resolved set resolved: true, denies a PR creation, a git push, and a post_message saying 'Not a clean stopping point' until set_thread_resolved(false) reopens it; also denies an own resolve while the newest post_message says 'Not a clean stopping point'. Fails open on an unreadable transcript."
+            "why": "Ezra, 2026-12-02: 'how did those PRs get dropped?' ai-config#6253, #6256, #6260 and mlg#465 were opened by threads that had already resolved themselves: UMS started (enough for require-ums-before-resolve.py), the thread resolved, then UMS pushed and opened its lesson PR, and a resolved thread gets no wake. no-resolve-with-open-pr.py checks only at resolve time. In a thread session whose last own set_thread_resolved set resolved: true, denies a PR creation, a git push or MCP push_files/create_or_update_file/delete_file, and a post_message saying 'Not a clean stopping point' until set_thread_resolved(false) reopens it; also denies an own resolve while the newest post_message says 'Not a clean stopping point'. Fails open on an unreadable transcript."
           }
         ]
       },

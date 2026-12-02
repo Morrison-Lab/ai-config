@@ -12,9 +12,11 @@ Commands are split into argv lists by `shellcmd.simple_commands`, so a
 `gh pr create` or `git push` quoted inside a commit message or written in a
 heredoc body is not a command, and a `;` inside a quoted field does not end
 one. Wrappers and keywords (`timeout 60`, `env`, `if`, `!`, `{`, `xargs`) are
-peeled off before the program word. When the split fails, the PR test falls
-back to an unquoted-text regex, since `no-resolve-with-open-pr.py` fails
-closed and a missed creation lets a resolve through.
+peeled off before the program word. Command lines inside `sh -c` / `bash -c`
+(`shellcmd.shell_c_expansions`) and inside backtick or `$(...)` substitutions
+are examined too. When the split fails, both tests fall back to an
+unquoted-text regex, since `no-resolve-with-open-pr.py` fails closed and a
+missed creation lets a resolve through.
 """
 import os
 import re
@@ -25,10 +27,14 @@ from shellcmd import (
     SHELL_KEYWORDS,
     WRAPPER_ARG_WINDOW,
     git_subcommand,
+    shell_c_expansions,
     simple_commands,
 )
 
 CREATE_PR_TOOL = re.compile(r"^mcp__github__create_pull_request(?:_with_copilot)?$")
+# MCP tools that write commits to a branch, the push route cloud sessions use.
+PUSH_TOOL = re.compile(r"^mcp__github__(?:push_files|create_or_update_file|delete_file)$")
+GH_PR_CREATE_WORDS = ("create", "new")  # `gh pr new` is a documented alias.
 WRAPPERS = COMMAND_WRAPPERS | {"xargs"}
 # gh api options that take a value, so their value is not the endpoint.
 GH_API_VALUE_OPTS = frozenset({
@@ -38,13 +44,16 @@ GH_API_VALUE_OPTS = frozenset({
 })
 GH_API_FIELD_OPTS = frozenset({"-f", "--raw-field", "-F", "--field", "--input"})
 # repos/<owner>/<repo>/pulls, or repos/$REPO/pulls with one variable for both.
+REPO_PART = r"(?:(?P<owner>[^/?\s$]+)/(?P<repo>[^/?\s]+)|\$\{?\w+\}?|[^/?\s]+/[^/?\s]+)"
 PULLS_ENDPOINT = re.compile(
-    r"^/?(?:https://api\.github\.com/)?repos/(?:[^/?\s]+/[^/?\s]+|\$\{?\w+\}?)/pulls/?(?:\?.*)?$"
+    r"^/?(?:https://api\.github\.com/)?repos/" + REPO_PART + r"/pulls/?(?:\?.*)?$"
 )
-CURL_PULLS_URL = re.compile(r"^https://api\.github\.com/repos/[^/?\s]+/[^/?\s]+/pulls/?(?:\?.*)?$")
+CURL_PULLS_URL = re.compile(r"^https://api\.github\.com/repos/" + REPO_PART + r"/pulls/?(?:\?.*)?$")
+SUBSTITUTION = re.compile(r"`([^`]*)`|\$\(([^()]*)\)")
 # Fallbacks for a command shlex cannot split (an unbalanced quote).
-FALLBACK_PR_CREATE = re.compile(r"\bgh\s+pr\s+create\b")
-FALLBACK_API_CREATE = re.compile(r"\bgh\s+api\b[^\n]*\brepos/\S+/pulls\b(?!/)[^\n]*\s-[fF]\s")
+FALLBACK_PR_CREATE = re.compile(r"\bgh\s+pr\s+(?:create|new)\b")
+FALLBACK_API_CREATE = re.compile(r"\bgh\s+api\b[^\n]*\brepos/\S+/pulls\b(?!/)[^\n]*\s-[fF]")
+FALLBACK_PUSH = re.compile(r"\bgit\b[^\n;&|]*\spush\b")
 
 
 def _program(argv, name):
@@ -73,8 +82,24 @@ def _program(argv, name):
     return None
 
 
-def _gh_api_creates_pr(args):
-    """True when `gh api <args>` POSTs to a repository's pulls endpoint."""
+def _command_lines(command):
+    """`command`, the lines inside its `sh -c` arguments, and its substitutions."""
+    seen, queue, out = set(), list(shell_c_expansions(command) or [command]), []
+    while queue and len(out) < 20:
+        line = queue.pop(0)
+        if line in seen:
+            continue
+        seen.add(line)
+        out.append(line)
+        for m in SUBSTITUTION.finditer(line):
+            inner = m.group(1) if m.group(1) is not None else m.group(2)
+            if inner.strip():
+                queue.extend(shell_c_expansions(inner) or [inner])
+    return out
+
+
+def _gh_api_endpoint(args):
+    """(endpoint, method, has_field) for `gh api <args>`."""
     endpoint, method, has_field, i = None, None, False, 0
     while i < len(args):
         tok = args[i]
@@ -90,9 +115,17 @@ def _gh_api_creates_pr(args):
             continue
         elif tok.split("=", 1)[0] in GH_API_FIELD_OPTS and "=" in tok:
             has_field = True
+        elif len(tok) > 2 and tok[:2] in ("-f", "-F"):
+            has_field = True  # an attached value, `-ftitle=x`
         elif not tok.startswith("-") and endpoint is None:
             endpoint = tok
         i += 1
+    return endpoint, method, has_field
+
+
+def _gh_api_creates_pr(args):
+    """True when `gh api <args>` POSTs to a repository's pulls endpoint."""
+    endpoint, method, has_field = _gh_api_endpoint(args)
     if endpoint is None or not PULLS_ENDPOINT.match(endpoint):
         return False
     # gh api sends POST when it has fields and no explicit method.
@@ -113,31 +146,70 @@ def _curl_creates_pr(args):
     return False
 
 
+def _argvs(command, fallback):
+    """Each simple command's argv across `_command_lines`; None when a line cannot split
+    and `fallback` matches its text."""
+    out = []
+    for line in _command_lines(str(command or "")):
+        cmds = simple_commands(line)
+        if cmds is None:
+            if fallback(line):
+                return None
+            continue
+        out.extend(cmds)
+    return out
+
+
+def _creates_pr_argv(argv):
+    gh = _program(argv, "gh")
+    if gh and len(gh) > 2 and gh[1] == "pr" and gh[2] in GH_PR_CREATE_WORDS:
+        return True
+    if gh and len(gh) > 1 and gh[1] == "api" and _gh_api_creates_pr(gh[2:]):
+        return True
+    curl = _program(argv, "curl")
+    return bool(curl and _curl_creates_pr(curl[1:]))
+
+
 def command_creates_pr(command):
-    """True when a shell command opens a PR (gh pr create, gh api POST .../pulls, curl POST)."""
-    command = str(command or "")
-    cmds = simple_commands(command)
-    if cmds is None:
-        return bool(FALLBACK_PR_CREATE.search(command) or FALLBACK_API_CREATE.search(command))
-    for argv in cmds:
+    """True when a shell command opens a PR (gh pr create/new, gh api POST .../pulls, curl POST)."""
+    argvs = _argvs(command, lambda t: FALLBACK_PR_CREATE.search(t) or FALLBACK_API_CREATE.search(t))
+    return argvs is None or any(_creates_pr_argv(a) for a in argvs)
+
+
+def created_pr_repo(command):
+    """(owner, repo) of the first `gh api` PR creation in `command` that names both; else None.
+
+    Lets a caller record a PR whose create was filtered to a bare number
+    (`--jq .number`), so the result carries no pull URL."""
+    for argv in _argvs(command, lambda t: False) or []:
         gh = _program(argv, "gh")
-        if gh and gh[1:3] == ["pr", "create"]:
-            return True
-        if gh and len(gh) > 1 and gh[1] == "api" and _gh_api_creates_pr(gh[2:]):
-            return True
-        curl = _program(argv, "curl")
-        if curl and _curl_creates_pr(curl[1:]):
-            return True
-    return False
+        if not (gh and len(gh) > 1 and gh[1] == "api" and _gh_api_creates_pr(gh[2:])):
+            continue
+        m = PULLS_ENDPOINT.match(_gh_api_endpoint(gh[2:])[0])
+        if m and m.group("owner"):
+            return m.group("owner"), m.group("repo")
+    return None
 
 
 def command_pushes(command):
     """True when a shell command runs `git push` (any global options, wrappers or path)."""
-    for argv in simple_commands(str(command or "")) or []:
+    argvs = _argvs(command, FALLBACK_PUSH.search)
+    if argvs is None:
+        return True
+    for argv in argvs:
+        if argv and argv[0] == "xargs":
+            argv = argv[1:]
         sub = git_subcommand(argv)
         if sub and sub[0] == "push":
             return True
     return False
+
+
+def pushes(tool, args):
+    """True when the tool call (name, input dict) writes commits to a remote branch."""
+    if PUSH_TOOL.match(str(tool or "")):
+        return True
+    return tool == "Bash" and isinstance(args, dict) and command_pushes(args.get("command"))
 
 
 def creates_pr(tool, args):

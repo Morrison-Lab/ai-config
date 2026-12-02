@@ -8,6 +8,7 @@ Run: python3 hooks/test-no-resolve-with-open-pr.py [hooks/no-resolve-with-open-p
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -72,6 +73,16 @@ def created(n, uid="c1", extra="", via_bash=False, command="gh pr create --fill"
     ]
 
 
+def created_bare(n, uid="c9"):
+    use = {"type": "tool_use", "id": uid, "name": "Bash",
+           "input": {"command": GH_API_CREATE + " --jq .number"}}
+    return [
+        {"type": "assistant", "message": {"role": "assistant", "content": [use]}},
+        {"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": uid, "content": f"{n}\n"}]}},
+    ]
+
+
 STACKED = ',"body":"Stacked on https://github.com/Morrison-Lab/ai-config/pull/5"'
 PULL = "repos/Morrison-Lab/ai-config/pulls/"
 
@@ -117,6 +128,13 @@ CASES = [
     ("PR created with gh api in Bash and open denies", {"resolved": True},
      [WAKE, *created(79, via_bash=True, command=GH_API_CREATE)],
      {**EMPTY, "pulls": {PULL + "79": "open"}}, True),
+    ("gh api create filtered to a bare number and open denies", {"resolved": True},
+     [WAKE, *created_bare(80)], {**EMPTY, "pulls": {PULL + "80": "open"}}, True),
+    # A UMS subagent opened the PR before the resolve; only its own
+    # transcript, under t/subagents/, shows the create.
+    ("PR created inside a subagent and open denies", {"resolved": True},
+     [WAKE, {"__subagent__": created(81, uid="s1", via_bash=True, command=GH_API_CREATE)}],
+     {**EMPTY, "pulls": {PULL + "81": "open"}}, True),
     ("non-numeric total_count denies", {"resolved": True}, [WAKE],
      {"search": [{"total_count": "lots", "incomplete_results": False, "items": []}]}, True),
     ("string message entry does not crash the read", {"resolved": True},
@@ -131,9 +149,18 @@ def run(tool_input, entries, fixture, tmp):
     with open(fx, "w", encoding="utf-8") as fh:
         json.dump(fixture, fh)
     tpath = os.path.join(tmp, "t.jsonl")
+    sub_dir = os.path.join(tmp, "t", "subagents")
+    shutil.rmtree(os.path.join(tmp, "t"), ignore_errors=True)
+    main_entries = [e for e in entries if "__subagent__" not in e]
     with open(tpath, "w", encoding="utf-8") as fh:
-        for e in entries:
+        for e in main_entries:
             fh.write(json.dumps(e) + "\n")
+    for e in entries:
+        if "__subagent__" in e:
+            os.makedirs(sub_dir, exist_ok=True)
+            with open(os.path.join(sub_dir, "agent-x.jsonl"), "w", encoding="utf-8") as fh:
+                for sub in e["__subagent__"]:
+                    fh.write(json.dumps(sub) + "\n")
     name = RESOLVE if tool_input is not None else "mcp__hearthbot__post_message"
     payload = {"tool_name": name, "tool_input": tool_input or {"text": "hi"}, "transcript_path": tpath}
     env = {**os.environ, "PATH": f"{tmp}{os.pathsep}{os.environ.get('PATH', '')}",

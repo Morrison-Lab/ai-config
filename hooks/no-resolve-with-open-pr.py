@@ -36,6 +36,7 @@ resolves that thread by `thread_id`.
 
 Fails open only on a malformed hook payload (not a resolve call it can read).
 """
+import glob
 import json
 import os
 import re
@@ -47,7 +48,7 @@ _LIB = os.path.join(
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
-from pr_create import creates_pr  # noqa: E402
+from pr_create import created_pr_repo, creates_pr  # noqa: E402
 from thread_prs import (  # noqa: E402
     ThreadPrsUnknown,
     gh_fetcher,
@@ -61,6 +62,7 @@ RESOLVE_TOOL = "set_thread_resolved"
 # same marker no-self-thread-link.py trusts).
 THREAD_SESSION_MARK = "You are a Thread Session"
 OWN_THREAD = re.compile(r'<thread ts="(cmsg_[A-Za-z0-9]+)"')
+BARE_NUMBER = re.compile(r"\A\s*(\d+)\s*\Z")
 PR_URL = re.compile(r"https://github\.com/([^/\s\"]+)/([^/\s\"]+)/pull/(\d+)")
 FETCH_TIMEOUT = 8
 # hooks.json gives this hook 30 s; a hook killed by its timeout lets the call
@@ -97,11 +99,29 @@ def _text(block):
     return ""
 
 
+def _session_files(path):
+    """The session transcript and its subagents' transcripts.
+
+    A UMS pass handed to a subagent opens its PR from
+    `<dir>/<session-id>/subagents/agent-<id>.jsonl`, which the session's own
+    transcript never shows, so a PR with no attribution block opened there
+    was invisible to this hook."""
+    stem = path[:-len(".jsonl")] if path.endswith(".jsonl") else path
+    return [path] + sorted(glob.glob(os.path.join(stem, "subagents", "*.jsonl")))
+
+
 def read_transcript(path):
     """Return (own thread id or None, set of (owner, repo, number) created here)."""
-    own, created_ids, created = None, set(), set()
+    own, created_ids, created = None, {}, set()
     if not isinstance(path, str) or not os.path.isfile(path):
         return own, created
+    for file_path in _session_files(path):
+        own = _read_one(file_path, own, created_ids, created)
+    return own, created
+
+
+def _read_one(path, own, created_ids, created):
+    """Scan one transcript file, adding to `created_ids` and `created`; return `own`."""
     with open(path, encoding="utf-8", errors="ignore") as fh:
         for line in fh:
             try:
@@ -117,7 +137,7 @@ def read_transcript(path):
                     tool = str(block.get("name") or "")
                     args = block.get("input") if isinstance(block.get("input"), dict) else {}
                     if creates_pr(tool, args):
-                        created_ids.add(block.get("id"))
+                        created_ids[block.get("id")] = created_pr_repo(args.get("command"))
                     continue
                 text = _text(block)
                 if own is None and THREAD_SESSION_MARK in text:
@@ -128,9 +148,14 @@ def read_transcript(path):
                     # The new PR's own URL comes first; a body echoed after it
                     # may link other PRs ("Stacked on .../pull/5").
                     m = PR_URL.search(text)
+                    repo = created_ids.get(block.get("tool_use_id"))
+                    bare = BARE_NUMBER.match(text)
                     if m:
                         created.add((m.group(1), m.group(2), int(m.group(3))))
-    return own, created
+                    elif repo and bare:
+                        # `gh api .../pulls -f ... --jq .number` prints only the number.
+                        created.add((repo[0], repo[1], int(bare.group(1))))
+    return own
 
 
 def main() -> int:

@@ -81,7 +81,7 @@ def run(name, payload, expect, *, issue=None, timeline=(), comments=(),
     COUNT[0] += 1
     with tempfile.TemporaryDirectory() as tmp:
         if origin:
-            subprocess.run(["git", "init", "-q", tmp], check=True)
+            subprocess.run(["git", "init", "-q", "-b", "main", tmp], check=True)
             subprocess.run(["git", "-C", tmp, "remote", "add", "origin",
                             origin], check=True)
         for rel, content in (files or {}).items():

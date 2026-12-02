@@ -57,7 +57,7 @@ PULLS_ENDPOINT = re.compile(
 CURL_PULLS_URL = re.compile(r"^https://api\.github\.com/repos/" + REPO_PART + r"/pulls/?(?:\?.*)?$")
 SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
 # xargs options that take a separate value (`-i`, `-e`, `-l` take only an attached one).
-XARGS_VALUE_OPTS = frozenset({"-I", "-n", "-L", "-P", "-d", "-E", "-s", "-a", "-J", "-R",
+XARGS_VALUE_OPTS = frozenset({"-I", "-n", "-L", "-P", "-d", "-E", "-s", "-a", "-J", "-R", "-S",
                               "--max-args", "--max-procs", "--max-chars", "--delimiter",
                               "--arg-file", "--process-slot-var"})
 # Same shape as shellcmd's DASH_C_FLAG: `-c`, `-lc`, `-ce`.
@@ -129,7 +129,9 @@ def _substitutions(text):
         if ch == "\\":
             i += 2
             continue
-        if ch == "#" and quote is None and (i == 0 or text[i - 1] in " \t\n;&|()"):
+        # Not after `)`: `$(git rev-parse HEAD)#L10` is one word in bash, and
+        # reading that `#` as a comment hid every substitution after it.
+        if ch == "#" and quote is None and (i == 0 or text[i - 1] in " \t\n;&|("):
             # An unquoted comment runs to the newline. Backtick and $(...)
             # bodies are consumed whole below, so a `#` inside one never
             # reaches here and cannot hide what follows it.
@@ -232,7 +234,27 @@ def _argvs(command, fallback):
     return out
 
 
+def _xargs_runs(argv, test):
+    """None when `argv` is not an xargs call; else whether the command xargs
+    runs passes `test` (an argv test), descending into `xargs sh -c '...'`."""
+    xargs = _program(argv, "xargs")
+    if not xargs:
+        return None
+    inner = _xargs_command(xargs[1:])
+    flag = next((j for j, t in enumerate(inner[1:-1], start=1) if SHELL_C_FLAG.match(t)), None)
+    if inner and os.path.basename(inner[0]) in SHELLS and flag:
+        # Which operand is the command string depends on the options
+        # (`-o pipefail` takes a value), so try every one; over-detecting
+        # is the safe side, as shellcmd.nested_shell_commands decided.
+        return any(test(a) for t in inner[flag + 1:] if t[:1] not in "-+"
+                   for a in _argvs(t, lambda _t: False) or [])
+    return test(inner)
+
+
 def _creates_pr_argv(argv):
+    via_xargs = _xargs_runs(argv, _creates_pr_argv)
+    if via_xargs is not None:
+        return via_xargs
     gh = _program(argv, "gh")
     if gh and len(gh) > 2 and gh[1] == "pr" and gh[2] in GH_PR_CREATE_WORDS:
         return True
@@ -273,22 +295,15 @@ def command_pushes(command):
     argvs = _argvs(command, FALLBACK_PUSH.search)
     if argvs is None:
         return True
-    for argv in argvs:
-        xargs = _program(argv, "xargs")
-        if xargs:
-            argv = _xargs_command(xargs[1:])
-            # `xargs sh -c 'git push ...'`: the shell's -c line is a command too.
-            flag = next((j for j, t in enumerate(argv[1:-1], start=1) if SHELL_C_FLAG.match(t)), None)
-            if argv and os.path.basename(argv[0]) in SHELLS and flag:
-                # The command string is the first operand after the options.
-                line = next((t for t in argv[flag + 1:] if not t[:1] in "-+"), "")
-                if command_pushes(line):
-                    return True
-                continue
-        sub = git_subcommand(argv)
-        if sub and sub[0] == "push":
-            return True
-    return False
+    return any(_pushes_argv(argv) for argv in argvs)
+
+
+def _pushes_argv(argv):
+    via_xargs = _xargs_runs(argv, _pushes_argv)
+    if via_xargs is not None:
+        return via_xargs
+    sub = git_subcommand(argv)
+    return bool(sub and sub[0] == "push")
 
 
 def _xargs_command(args):

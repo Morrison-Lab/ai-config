@@ -91,12 +91,16 @@ LOCAL_CHECK_RX = re.compile(
     r"|\bnpm\s+(?:test|run)\b|\bmake\s+(?:check|test)\b"
 )
 # A segment that only reads CI does not run a check. A segment that starts
-# with gh never passes RUNNER_RX, so a gh call inside a check's own
+# with gh never names a runner, so a gh call inside a check's own
 # arguments does not discount the check.
 NOT_LOCAL_RX = re.compile(r"check-pr-fully-clean")
 # The script inside `bash -c '...'` is classified as a command of its own.
-SHELL_C_RX = re.compile(r"\b(?:bash|sh)\s+-l?c\s+(?:'([^']*)'|\"([^\"]*)\")")
+SHELLS = {"bash", "sh"}
+SHELL_C_FLAGS = {"-c", "-lc", "-ec", "-xc"}
+PLACEHOLDER_RX = re.compile(r"^__Q(\d+)__$")
 GIT_VALUE_OPTIONS = {"-C", "-c"}
+# Wrapper options that take a value (timeout -s KILL, env -u VAR).
+WRAPPER_VALUE_OPTIONS = {"-s", "--signal", "-k", "--kill-after", "-u", "--unset"}
 BASH_TOOLS = {"Bash", "mcp__remote-devices__device_bash"}
 
 FENCE_RX = re.compile(r"```.*?(?:```|\Z)", re.DOTALL)
@@ -155,29 +159,51 @@ def refused(block):
     return bool(REFUSAL_RX.match(result_text(block).lstrip()))
 
 
-def program_tokens(segment):
-    """A segment's tokens from its program on, past cd, env, assignments and wrappers.
+def skip_options(toks, i):
+    """The index past a wrapper's options, and past their values where they take one."""
+    while i < len(toks) and toks[i].startswith("-"):
+        i += 2 if toks[i] in WRAPPER_VALUE_OPTIONS else 1
+    return i
 
-    Tokens are split on whitespace after quoted strings are blanked; a token
-    parser rather than one regex, so no input can make the match backtrack.
+
+def program_tokens(toks):
+    """The tokens from a segment's program on, past cd, env, assignments and wrappers.
+
+    A token parser rather than one regex, so no input can make the match backtrack.
     """
-    toks = QUOTED_RX.sub(" ", segment).split()
     i = 0
     while i < len(toks):
         tok = toks[i]
         if tok == "cd":
             i += 2
         elif tok == "timeout":
-            i += 2
-        elif tok in WRAPPERS or ASSIGN_RX.match(tok):
+            i = skip_options(toks, i + 1) + 1  # the options, then the duration
+        elif tok in WRAPPERS:
+            i = skip_options(toks, i + 1)
+        elif ASSIGN_RX.match(tok):
             i += 1
         else:
             break
     return toks[i:]
 
 
-def is_push(segment):
-    toks = program_tokens(segment)
+def mask_quotes(command):
+    """The command with each quoted string replaced by a placeholder token, and the strings.
+
+    Operators and program names inside quotes then cannot split a segment or
+    count as a run; only a `bash -c` script is looked inside.
+    """
+    quoted = []
+
+    def keep(match):
+        quoted.append(match.group(0)[1:-1])
+        return f" __Q{len(quoted) - 1}__ "
+
+    return QUOTED_RX.sub(keep, command), quoted
+
+
+def is_push(toks):
+    toks = program_tokens(toks)
     if not toks or toks[0] != "git":
         return False
     i = 1
@@ -186,8 +212,8 @@ def is_push(segment):
     return i < len(toks) and toks[i] == "push"
 
 
-def is_check(segment):
-    toks = program_tokens(segment)
+def is_check(toks):
+    toks = program_tokens(toks)
     if not toks:
         return False
     program = toks[0]
@@ -196,16 +222,30 @@ def is_check(segment):
     return runs and bool(LOCAL_CHECK_RX.search(bare)) and not NOT_LOCAL_RX.search(bare)
 
 
-def classify(command):
+def shell_script(toks, quoted):
+    """The script of a `bash -c '<script>'` segment, or None."""
+    toks = program_tokens(toks)
+    if len(toks) < 3 or toks[0].rsplit("/", 1)[-1] not in SHELLS:
+        return None
+    if toks[1] not in SHELL_C_FLAGS:
+        return None
+    match = PLACEHOLDER_RX.match(toks[2])
+    return quoted[int(match.group(1))] if match else None
+
+
+def classify(command, depth=0):
     """The kinds, in order, of the push and check segments of one Bash command."""
+    masked, quoted = mask_quotes(command)
     kinds = []
-    for segment in SEGMENT_SPLIT_RX.split(command):
-        if is_push(segment):
+    for segment in SEGMENT_SPLIT_RX.split(masked):
+        toks = segment.split()
+        script = shell_script(toks, quoted)
+        if script is not None and depth < 3:
+            kinds.extend(classify(script, depth + 1))
+        elif is_push(toks):
             kinds.append("push")
-        elif is_check(segment):
+        elif is_check(toks):
             kinds.append("check")
-    for match in SHELL_C_RX.finditer(command):
-        kinds.extend(classify(match.group(1) or match.group(2) or ""))
     return kinds
 
 
@@ -257,7 +297,7 @@ def denial(payload):
         return None
     inp = payload.get("tool_input")
     text = (inp.get("text") or inp.get("message")) if isinstance(inp, dict) else None
-    if not isinstance(text, str) or not text.strip() or has_pragma(text):
+    if not isinstance(text, str) or not text.strip() or has_pragma(prose(text)):
         return None
     phrase = stalled_phrase(text)
     path = payload.get("transcript_path")

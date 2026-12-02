@@ -25,7 +25,9 @@ The branch takes `main` in exactly five cases:
   An empty commit and a close-and-reopen are forbidden, so the merge of `main` is the one real commit that restarts CI.
   It qualifies when the head was committed more than 20 minutes ago, is the head of an open PR that GitHub last updated more than 20 minutes ago, and has no workflow run with event `pull_request`.
   A head with no `pull_request` run is also what GitHub does by design when every `pull_request` workflow has a `paths`, `paths-ignore`, `branches`, `branches-ignore` or `types` filter that skips the push, so the hook also requires a workflow at HEAD that starts on every push to a PR against its base: `pull_request` with no filter, or one whose `branches` name the base and whose `types` include `synchronize`.
+  A `branches` pattern counts when it matches the base (`**`, `*` and `?` are read as GitHub does), and a list with a negated `!` pattern never qualifies.
   A repo whose only CI is `pull_request_target` or `push` never qualifies.
+  The hook reads the workflow files, not whether GitHub has them enabled: confirm that the workflow is active before you name (e).
   The hook reads `github.com` remotes only: a proxy remote URL is denied.
   Name it as `MERGE_MAIN_FOR=no-pr-ci git merge origin/main`.
   Dispatching the `workflow_dispatch` workflows by hand does not stand in for it, since build and preview run only on `pull_request`.

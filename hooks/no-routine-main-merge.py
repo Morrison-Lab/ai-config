@@ -11,7 +11,7 @@ branch lacks, (c) main changed .github/workflows since the merge base, or
 gone from the remote and merged into main (ai-config#6001), or (e)
 `MERGE_MAIN_FOR=no-pr-ci` when the open PR's head, committed and last updated
 over 20 minutes ago, has no `pull_request` workflow run although a workflow
-with no path, branch or type filter should have started one, which the hook
+that no paths, branches or types filter skips should have started one, which the hook
 reads from GitHub and from the workflows at HEAD (ai-config#6389). No bare override. Pull or fetch-then-merge of main: always denied. Else fails open.
 Writer: shared/workflow/sync-with-main.md. Reviewer:
 .claude/agents/adversarial-reviewer.md (Routine merges of main...).
@@ -53,7 +53,7 @@ RULE = ("A PR branch takes main only when (a) it conflicts with main, (b) it nee
         "a fix on main, named by a MERGE_MAIN_FOR=<sha> or MERGE_MAIN_FOR='#<PR>' "
         "prefix on this git command, (c) main changed .github/workflows since "
         "the merge base, or (d) its runs still name a stacked base that merged "
-        "and was deleted, named by MERGE_MAIN_FOR=base:<branch>, or (e) its head, committed and last updated over 20 minutes ago on an open PR, has no pull_request run although a workflow with no path, branch or type filter should have started one, named by MERGE_MAIN_FOR=no-pr-ci (the hook checks GitHub and the workflows itself). Each main merge re-runs CI and voids review (Ezra, "
+        "and was deleted, named by MERGE_MAIN_FOR=base:<branch>, or (e) its head, committed and last updated over 20 minutes ago on an open PR, has no pull_request run although a pull_request workflow that no paths, branches or types filter skips should have started one, named by MERGE_MAIN_FOR=no-pr-ci (the hook checks GitHub and the workflows itself). Each main merge re-runs CI and voids review (Ezra, "
         "2026-11-20). Fetch main in its own command first. "
         "Rule: shared/workflow/sync-with-main.md.")
 DENY = "Refused: `{segment}` merges {target} into `{branch}`, and {why}. " + RULE
@@ -255,6 +255,15 @@ def gh_json(*args):
         return None
 
 
+def branch_glob(pattern):
+    """The regex of a workflow `branches` pattern: `**` matches anything,
+    `*` anything but `/`, `?` one character but `/`."""
+    out = []
+    for part in re.split(r"(\*\*|\*|\?)", pattern):
+        out.append({"**": ".*", "*": "[^/]*", "?": "[^/]"}.get(part, re.escape(part)))
+    return re.compile("".join(out))
+
+
 def runs_on_every_push(on, base):
     """True when the `on:` block of a workflow starts a run for every push to a
     PR against `base`: `pull_request` with no `paths`, `paths-ignore`, `types`
@@ -270,9 +279,13 @@ def runs_on_every_push(on, base):
         return False
     if cfg.get("branches-ignore"):
         return False
-    if cfg.get("branches") and not any(
-            b in ("**", base) for b in cfg["branches"] if isinstance(b, str)):
-        return False
+    branches = cfg.get("branches")
+    if branches:
+        pats = [b for b in branches if isinstance(b, str)]
+        if len(pats) != len(branches) or any(b.startswith("!") for b in pats):
+            return False  # a negated pattern excludes in order: not decided here
+        if not any(branch_glob(b).fullmatch(base) for b in pats):
+            return False
     return not cfg.get("types") or "synchronize" in cfg["types"]
 
 
@@ -305,7 +318,8 @@ def pr_workflow_must_have_run(cwd, base):
 def head_never_ran_pr_ci(cwd):
     """`(ok, detail)` for (e): the open PR's head is HEAD, HEAD was committed
     and the PR last updated more than NO_PR_CI_MIN_MINUTES ago, HEAD holds a
-    workflow with no path, branch or type filter (so one must have run), and no
+    `pull_request` workflow no filter skips for a push to a PR against the base
+    (no paths or negated branches, base matched, `synchronize` a type), and no
     `pull_request` workflow run exists for it. GitHub sometimes drops the event (lds#3582, pds#565,
     ai-config#6389); a merge of main is then the one real commit that restarts
     CI. The hook reads GitHub itself, so the prefix claims nothing."""

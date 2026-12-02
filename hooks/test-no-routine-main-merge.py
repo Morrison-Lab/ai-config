@@ -9,6 +9,7 @@ import tempfile
 
 HOOK = sys.argv[1]
 FAILS = []
+LAST = [""]  # the deny reason of the latest run, shown when a case fails
 
 
 def git(*args, cwd):
@@ -26,12 +27,15 @@ def run(command, cwd, tool="Bash", env_extra=None):
                           capture_output=True, text=True, env=env, encoding="utf-8")
     if proc.returncode != 0 or not proc.stdout.strip():
         return "allow" if proc.returncode == 0 else "error:" + proc.stderr
-    return json.loads(proc.stdout)["hookSpecificOutput"]["permissionDecision"]
+    out = json.loads(proc.stdout)["hookSpecificOutput"]
+    LAST[0] = out.get("permissionDecisionReason", "")
+    return out["permissionDecision"]
 
 
 def check(name, got, want):
     if got != want:
-        FAILS.append(f"{name}: got {got!r}, want {want!r}")
+        FAILS.append(f"{name}: got {got!r}, want {want!r} ({LAST[0][:300]})")
+    LAST[0] = ""
 
 
 def write(path, text="x\n"):
@@ -281,6 +285,17 @@ with tempfile.TemporaryDirectory() as root:
     check("no-pr-ci: no prefix", run(M[1:], repo, env_extra=gh_env), "deny")
     check("no-pr-ci: prefix with another token", run("MERGE_MAIN_FOR=no-pr-ci,#99" + M, repo,
                                                       env_extra=gh_env), "deny")
+    # no-pr-ci is one token among AND-ed ones: a real named fix beside it passes,
+    # and a good fix does not rescue a bad no-pr-ci.
+    git("switch", "-q", "main", cwd=origin)
+    commit(origin, "w.txt", "w\n", "Fix the gadget (#77)")
+    git("fetch", "-q", "origin", cwd=repo)
+    check("no-pr-ci with a real fix", run("MERGE_MAIN_FOR='no-pr-ci,#77'" + M, repo,
+                                          env_extra=gh_env), "allow")
+    serve(events=["pull_request"])
+    check("no-pr-ci bad, fix good", run("MERGE_MAIN_FOR='no-pr-ci,#77'" + M, repo,
+                                        env_extra=gh_env), "deny")
+    serve()
     os.remove(os.path.join(fake, "runs.json"))
     check("no-pr-ci: runs unreadable", run(E, repo, env_extra=gh_env), "deny")
     serve()
@@ -299,7 +314,12 @@ with tempfile.TemporaryDirectory() as root:
             ("list form", "on: [pull_request, push]\njobs: {}\n", "allow"),
             ("synchronize listed", "on:\n  pull_request:\n    types: [opened, synchronize]\n", "allow"),
             ("branches name the base", "on:\n  pull_request:\n    branches: [main]\n", "allow"),
-            ("paths filter", "on:\n  pull_request:\n    paths: ['src/**']\n", "deny"),
+            ("branch glob ma*", "on:\n  pull_request:\n    branches: ['ma*']\n", "allow"),
+            ("branch glob **", "on:\n  pull_request:\n    branches: ['**']\n", "allow"),
+            ("branch glob * ", "on:\n  pull_request:\n    branches: ['*']\n", "allow"),
+            ("negated branch", "on:\n  pull_request:\n    branches: ['**', '!main']\n", "deny"),
+            ("branch glob mai", "on:\n  pull_request:\n    branches: ['mai']\n", "deny"),
+            ("paths filter","on:\n  pull_request:\n    paths: ['src/**']\n", "deny"),
             ("paths-ignore filter", "on:\n  pull_request:\n    paths-ignore: ['*.md']\n", "deny"),
             ("types omit synchronize", "on:\n  pull_request:\n    types: [labeled]\n", "deny"),
             ("other base branch", "on:\n  pull_request:\n    branches: [release]\n", "deny"),

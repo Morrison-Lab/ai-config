@@ -31,13 +31,10 @@ from shellcmd import (
     simple_commands,
 )
 
-try:  # the splitter's own pre-passes; private, so a rename must not crash callers
-    from shellcmd import _comment_free, _heredoc_free
+try:  # the splitter's own pre-pass; private, so a rename must not crash callers
+    from shellcmd import _heredoc_free
 except ImportError:  # pragma: no cover
     def _heredoc_free(command):
-        return command
-
-    def _comment_free(command):
         return command
 
 CREATE_PR_TOOL = re.compile(r"^mcp__github__create_pull_request(?:_with_copilot)?$")
@@ -60,10 +57,11 @@ PULLS_ENDPOINT = re.compile(
 CURL_PULLS_URL = re.compile(r"^https://api\.github\.com/repos/" + REPO_PART + r"/pulls/?(?:\?.*)?$")
 SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
 # xargs options that take a separate value (`-i`, `-e`, `-l` take only an attached one).
-XARGS_VALUE_OPTS = frozenset({"-I", "-n", "-L", "-P", "-d", "-E", "-s", "-a",
+XARGS_VALUE_OPTS = frozenset({"-I", "-n", "-L", "-P", "-d", "-E", "-s", "-a", "-J", "-R",
                               "--max-args", "--max-procs", "--max-chars", "--delimiter",
                               "--arg-file", "--process-slot-var"})
-SHELL_C_FLAG = re.compile(r"^-[A-Za-z]*c$")
+# Same shape as shellcmd's DASH_C_FLAG: `-c`, `-lc`, `-ce`.
+SHELL_C_FLAG = re.compile(r"\A[-+][A-Za-z]*c[A-Za-z]*\Z")
 # Fallbacks for a command shlex cannot split (an unbalanced quote).
 FALLBACK_PR_CREATE = re.compile(r"\bgh\s+pr\s+(?:create|new)\b")
 FALLBACK_API_CREATE = re.compile(r"\bgh\s+api\b[^\n]*\brepos/\S+/pulls\b(?!/)[^\n]*\s-[fF]")
@@ -107,7 +105,7 @@ def _command_lines(command):
         out.append(line)
         # Heredoc bodies and single-quoted text are literal, so a backticked
         # `git push` in a commit message or heredoc is not a substitution.
-        for inner in _substitutions(_comment_free(_heredoc_free(line))):
+        for inner in _substitutions(_heredoc_free(line)):
             if inner.strip():
                 queue.extend(shell_c_expansions(inner) or [inner])
     return out
@@ -130,6 +128,13 @@ def _substitutions(text):
             continue
         if ch == "\\":
             i += 2
+            continue
+        if ch == "#" and quote is None and (i == 0 or text[i - 1] in " \t\n;&|()"):
+            # An unquoted comment runs to the newline. Backtick and $(...)
+            # bodies are consumed whole below, so a `#` inside one never
+            # reaches here and cannot hide what follows it.
+            end = text.find("\n", i)
+            i = n if end < 0 else end + 1
             continue
         if ch == "'" and quote is None:
             quote = "'"
@@ -275,7 +280,9 @@ def command_pushes(command):
             # `xargs sh -c 'git push ...'`: the shell's -c line is a command too.
             flag = next((j for j, t in enumerate(argv[1:-1], start=1) if SHELL_C_FLAG.match(t)), None)
             if argv and os.path.basename(argv[0]) in SHELLS and flag:
-                if command_pushes(argv[flag + 1]):
+                # The command string is the first operand after the options.
+                line = next((t for t in argv[flag + 1:] if not t[:1] in "-+"), "")
+                if command_pushes(line):
                     return True
                 continue
         sub = git_subcommand(argv)

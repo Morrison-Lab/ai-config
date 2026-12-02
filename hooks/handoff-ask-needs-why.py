@@ -184,15 +184,29 @@ CHECK_DENIED_STATED = re.compile(
     r"|\b(?:classifier|auto[- ]mode)\b[^.\n]{0,40}?\b(?P<verb2>denied|refused|blocked)\b[^.\n]{0,40}?"
     r"\badversarial\s+(?:check|review|refutation|subagent|agent)s?\b",
     re.I)
-# A negation just before the verb, or a sentence that is false, hypothetical or a question.
-STATED_NEGATION = re.compile(r"\b(?:not|never|no)\b|n't\b", re.I)
-STATED_UNASSERTED = re.compile(r"\b(?:false|untrue|if|unless|whether|would|will)\b|\?", re.I)
-# A relay sentence that addresses the user, rather than naming them as a source of a grant.
+# The statement must be asserted: its clause holds no negation ("no adversarial
+# check was denied"), hedge ("might have been") or framing ("it is false that",
+# "I'll claim"). "with no ..." qualifies a noun and is ignored. A question is
+# never a statement.
+STATED_CLAUSE_BREAK = re.compile(r"[,;:]|\b(?:so|but|because|since|and|which)\b", re.I)
+STATED_UNASSERTED = re.compile(
+    r"\b(?:not|never|no|none|neither|nor|nothing|nobody|zero|without|false|untrue|"
+    r"if|unless|whether|would|will|maybe|perhaps|might|may|could|doubt|supposedly|"
+    r"allegedly|claim|pretend|say|says)\b|n't\b|'ll\b", re.I)
+# A relay sentence that addresses the user ("Tell Ezra", "For Ezra -", a leading
+# "Ezra," or "Ezra:"), rather than naming them as the source of a grant ("Per
+# Ezra,", "Ezra: approved").
 NAMES_USER = re.compile(
     r"\b(?:tell|ask|remind|ping|warn)\s+(?:Ezra|the\s+user|the\s+owner)\b"
-    r"|\b(?:Ezra|the\s+user|the\s+owner)\s*[,:]", re.I)
+    r"|\bfor\s+(?:Ezra|the\s+user|the\s+owner)\s*(?:[-:,]|\W\s)"
+    r"|\A\s*(?:Ezra|the\s+user|the\s+owner)\s*[,:]"
+    r"(?!\s*(?:approved|granted|said|says|wrote|agreed|confirmed|ok)\b)", re.I)
 # A needs-input match that names the user rather than saying "you".
 NAMED_IN_CLAIM = re.compile(r"\b(?:Ezra|the\s+user|the\s+owner|a\s+human|human|manual)\b", re.I)
+# What only the user gives, so "your mwc" means the user even when sent to a peer.
+USER_ONLY_INPUT = re.compile(
+    r"\b(?:your|you)\s+(?:mwc|merge\s+words?|approval|approve|sign[- ]?off|go-?ahead|"
+    r"grant|word|yes|ok|okay|decision|decide|call|permission|consent)\b", re.I)
 # The denied step and its one unchanged retry: two denials of the same brief.
 DENIALS_NEEDED = 2
 GITHUB_API = re.compile(
@@ -482,13 +496,22 @@ def adversarial_checks(path: str) -> tuple:
 def denial_stated(text: str) -> bool:
     """True when a sentence of `text`, in the agent's own words, asserts the check was denied."""
     for sentence in SPLIT.split(own_words(text)):
-        if STATED_UNASSERTED.search(sentence):
+        if "?" in sentence:
             continue
         for match in CHECK_DENIED_STATED.finditer(sentence):
-            verb = match.start("verb") if match.group("verb") else match.start("verb2")
-            if not STATED_NEGATION.search(sentence[max(verb - 16, 0):verb]):
+            if not STATED_UNASSERTED.search(statement_clause(sentence, match)):
                 return True
     return False
+
+
+def statement_clause(sentence: str, match) -> str:
+    """The clause of `sentence` that holds `match`, with "with no" qualifiers removed."""
+    start = 0
+    for brk in STATED_CLAUSE_BREAK.finditer(sentence[:match.start()]):
+        start = brk.end()
+    tail = STATED_CLAUSE_BREAK.search(sentence, match.end())
+    clause = sentence[start:tail.start() if tail else len(sentence)]
+    return re.sub(r"\bwith\s+no\b", " ", clause, flags=re.I)
 
 
 def input_claim(text: str, tool: str) -> str:
@@ -501,7 +524,8 @@ def input_claim(text: str, tool: str) -> str:
         if not match or NOT_NEEDED.search(clause + match.group(0)):
             continue
         # In a relay, "waiting on you" means the peer Claude unless the user is named.
-        if relay and not (NAMED_IN_CLAIM.search(match.group(0)) or NAMES_USER.search(sentence)):
+        if relay and not (NAMED_IN_CLAIM.search(match.group(0)) or NAMES_USER.search(sentence)
+                          or USER_ONLY_INPUT.search(sentence)):
             continue
         return " ".join(sentence.split())
     if tool.endswith("request_decision"):

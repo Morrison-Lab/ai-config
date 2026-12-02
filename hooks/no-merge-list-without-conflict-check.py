@@ -12,17 +12,32 @@ comparison of the PRs with one another shows it (batch-merge-and-resolve.md).
 
 The miss is decidable from the transcript:
 
-    the message calls two or more distinct PRs ready, waiting on a merge, or
-        lists them under a merge order or merge list
+    the message calls two or more distinct PRs ready or waiting on a merge,
+        lists them under a "Merge order" line or a ready/mwc lead ending in a
+        colon, or ties them together ("in that order", "both ready")
     AND no tool call since the last user turn compared PRs with each other:
-        a `scripts/pr-overlap.py` run (its -R repo naming each repo the
-        message names, or no -R), or a `git merge-tree` run
+        a `python3 scripts/pr-overlap.py` run whose -R flags name each repo
+        the message names (the script requires -R), or a
+        `git merge-tree --write-tree` of two heads
 
 DENIES an mcp__hearthbot__ reply, post_message, update_message, edit_message,
 message_coordinator or message_thread in that case. One PR alone is not a
-list, and a sentence that calls the state unverified passes, as in the
-sibling hook. Text in code spans, fences, quotes and blockquotes is a
-quotation, not a claim. A call whose result is an error does not count.
+list. A ref after "closes", "fixes", "see" and the like is a mention, not a
+listed PR, and in a list item only the first ref is the listed PR. Saying the
+cross-PR conflicts are unverified passes, as does a sentence calling the state
+unverified, as in the sibling hook. Text in code spans, fences, quotes and
+blockquotes is a quotation, not a claim. A call whose result is an error does
+not count, except a pr-overlap.py --strict run that exited on collisions.
+
+Limits, by design or not yet covered:
+- Reading or mentioning pr-overlap.py does not count, and nor does a
+  merge-tree run that names no two heads; a merge-tree run is not tied to
+  the listed PRs, so the adversarial-reviewer section re-merges the pairs.
+- A comparison a subagent ran is not in this transcript. Say the conflicts
+  are unverified, or run the comparison here.
+- Only the hearthbot tools are gated. A merge order posted in a PR body or
+  comment is not.
+- A list phrased in none of the shapes above passes; the audit catches it.
 
 ALLOW_MERGE_LIST_WITHOUT_CONFLICT_CHECK=1 overrides. Fails open on parse
 trouble or when the sibling module cannot load.
@@ -42,9 +57,38 @@ TOOL_RX = re.compile(
     r"^mcp__hearthbot__(reply|post_message|update_message|edit_message"
     r"|message_coordinator|message_thread)$"
 )
-LIST_RX = re.compile(r"\bmerge[ -](order|list|queue|sequence)\b", re.I)
-OVERLAP_RX = re.compile(r"\bpr-overlap\.py\b([^|;&\n]*)")
-MERGE_TREE_RX = re.compile(r"\bgit\b[^|;&\n]*\bmerge-tree\b")
+# A line that opens a merge list: a "Merge order" heading or lead-in, or a
+# line about merging or readiness that ends in a colon before its list.
+LIST_LEAD_RX = re.compile(
+    r"^[ \t]*(?:#{1,6}[ \t]*)?\W*[ \t]*merge[ -](?:order|list|sequence)\b"
+    r"|\b(?:ready|mwc|merge word|to merge|for merge|mergeable)\b[^\n]*:[ \t]*$",
+    re.I | re.M,
+)
+LIST_ITEM_RX = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\S")
+# Wording that ties several PRs named anywhere in the message to merging.
+GROUP_RX = re.compile(
+    r"\bin (?:that|this) order\b|\bboth (?:are )?(?:ready|clean|mergeable)\b"
+    r"|\bawait(?:s|ing)? (?:your|his|ezra's) merge word\b|\bcan (?:both )?merge now\b",
+    re.I,
+)
+# A ref after one of these words is mentioned, not listed: "closes #3490".
+SIDE_REF_RX = re.compile(
+    r"\b(?:closes|closed|fixes|fixed|resolves|resolved|see|per|as|filed|from)\s+"
+    r"(?:\[[^\]]*\]\([^)]*\)|(?:[\w.-]+/)?[\w.-]*#\d+|https://\S+)",
+    re.I,
+)
+# Saying the comparison was not made passes, as in the sibling hook.
+CONFLICTS_UNVERIFIED_RX = re.compile(
+    r"\bconflicts?\b[^.\n]{0,40}\b(?:unverified|not (?:yet )?(?:checked|verified|compared))\b"
+    r"|\bunverified\b[^.\n]{0,40}\bconflicts?\b",
+    re.I,
+)
+# A pr-overlap.py run, not a read or a mention of the file.
+OVERLAP_RX = re.compile(r"\bpython3?\s+(?:\S*/)?pr-overlap\.py\b([^|;&\n]*)")
+# A pairwise comparison: merge-tree --write-tree with two operands.
+MERGE_TREE_RX = re.compile(
+    r"\bgit\b[^|;&\n]*\bmerge-tree\s+(?:--\S+\s+)*--write-tree\s+(?:--\S+\s+)*[^\s-]\S*\s+[^\s-]\S*"
+)
 REPO_FLAG_RX = re.compile(r"(?:-R|--repo)[ =]['\"]?[\w.-]+/([\w.-]+)")
 MESSAGE = os.path.join(HERE, "messages", "no-merge-list-without-conflict-check.md")
 FALLBACK = (
@@ -61,9 +105,27 @@ def _sibling():
                         "no_unfetched_pr_state_claim", required=True)
 
 
+def _list_block(prose, start):
+    """The lead line holding `start`, plus the list items that follow it."""
+    lines = prose[start:].split("\n")
+    head = prose[prose.rfind("\n", 0, start) + 1:start] + lines[0]
+    items = []
+    for line in lines[1:]:
+        if LIST_ITEM_RX.match(line):
+            items.append(line)
+        elif line.strip() or items:
+            break
+    return head, items
+
+
 def listed_prs(text, sib):
     """{(repo or None, number)} the message lists for merge."""
     prose = sib.QUOTED_RX.sub(" ", sib.strip_code(text))
+    if CONFLICTS_UNVERIFIED_RX.search(prose):
+        return set()
+    prose = SIDE_REF_RX.sub(" ", prose)
+    # A link's URL names its PR; the label would add a second ref to the same one.
+    prose = re.sub(r"\[[^\]]*\]\((https://[^)\s]*)\)", r" \1 ", prose)
     refs = set()
     hits = list(sib.MERGE_READY_RX.finditer(prose)) + list(sib.READY_CONTEXT_RX.finditer(prose))
     for m in hits:
@@ -73,7 +135,15 @@ def listed_prs(text, sib):
         if sib.UNVERIFIED_RX.search(sentence):
             continue
         refs |= sib.claim_refs(sentence)
-    if LIST_RX.search(prose):
+    for m in LIST_LEAD_RX.finditer(prose):
+        head, items = _list_block(prose, m.start())
+        refs |= sib.claim_refs(head)
+        for item in items:
+            # An item names one PR; later refs on its line are notes about it.
+            first = sib.REF_RX.search(item)
+            if first:
+                refs |= sib.claim_refs(item[first.start():first.end()])
+    if GROUP_RX.search(prose):
         refs |= sib.claim_refs(prose)
     return refs
 
@@ -86,7 +156,7 @@ def _distinct(refs):
 
 def turn_checks(path, sib):
     """(repos an overlap run covered, any_repo) since the last user turn."""
-    calls, errored = {}, set()
+    calls, errored = {}, {}
     try:
         with open(path, encoding="utf-8", errors="ignore") as fh:
             for line in fh:
@@ -97,7 +167,7 @@ def turn_checks(path, sib):
                 if not isinstance(m, dict):
                     continue
                 if sib._is_user_turn(m):
-                    calls, errored = {}, set()
+                    calls, errored = {}, {}
                 for b in sib._blocks(m):
                     if not isinstance(b, dict):
                         continue
@@ -107,22 +177,34 @@ def turn_checks(path, sib):
                         if isinstance(cmd, str):
                             calls[b.get("id")] = cmd
                     elif b.get("type") == "tool_result" and b.get("is_error"):
-                        errored.add(b.get("tool_use_id"))
+                        errored[b.get("tool_use_id")] = _result_text(b.get("content"))
     except Exception:
         pass
     repos, any_repo = set(), False
     for cid, cmd in calls.items():
-        if cid in errored:
+        if cid in errored and not _strict_found_collisions(cmd, errored[cid]):
             continue
         if MERGE_TREE_RX.search(cmd):
             any_repo = True
         for run in OVERLAP_RX.finditer(cmd):
-            flag = REPO_FLAG_RX.search(run.group(1))
-            if flag:
-                repos.add(flag.group(1).lower())
-            else:
-                any_repo = True
+            # pr-overlap.py requires -R and takes it more than once.
+            repos.update(f.lower() for f in REPO_FLAG_RX.findall(run.group(1)))
     return repos, any_repo
+
+
+def _result_text(content):
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return " ".join(c.get("text", "") for c in content if isinstance(c, dict))
+    return ""
+
+
+def _strict_found_collisions(cmd, result):
+    """pr-overlap.py --strict exits 1 when it finds collisions: that run did
+    compare the PRs. A usage error or a traceback did not."""
+    return ("--strict" in cmd and OVERLAP_RX.search(cmd) is not None
+            and not re.search(r"usage:|Traceback|error:", result))
 
 
 def unchecked(refs, repos, any_repo):
@@ -155,9 +237,9 @@ def denial(payload):
         return None
     sib = _sibling()
     refs = _distinct(listed_prs(text, sib))
-    # A list is two or more PR numbers; a link whose URL names the repo
-    # differently from its text is still one PR.
-    if len({n for _, n in refs}) < 2:
+    # A list is two or more PRs; _distinct already folded a bare #N into the
+    # repo-qualified ref with its number, so lds#12 and mlg#12 count as two.
+    if len(refs) < 2:
         return None
     repos, any_repo = turn_checks(payload.get("transcript_path") or "", sib)
     missing = unchecked(refs, repos, any_repo)

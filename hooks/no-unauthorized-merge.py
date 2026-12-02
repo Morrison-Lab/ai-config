@@ -19,6 +19,7 @@ ai-config#6189), or that is a page split (reworded_split_applies).
 from __future__ import annotations
 
 import bisect
+import fnmatch
 import json
 import os
 import platform
@@ -2880,6 +2881,92 @@ def _file_hunks(text: str) -> dict:
     return {p: (s, h) for p, (s, h) in out.items()}
 
 
+# A path a line names: an include target, or an entry in a table of files.
+_PATH_TOKEN = re.compile(r"[\w./*-]+\.(?:qmd|Rmd|md)")
+
+
+def _root_prefix(pre: str, page: str, self_link) -> bool:
+    """True when `pre`, written in file `page` in front of a path from the
+    repository root, leads to that root: nothing (in a file at the root), a
+    leading `/`, the repository's link to its own root (`mds/` in mds), or
+    `../` steps back up to the root."""
+    if pre == "":
+        return "/" not in page
+    if pre == "/":
+        return True
+    if self_link and pre == f"{self_link}/" * (len(pre) // (len(self_link) + 1)):
+        return True
+    if not re.fullmatch(r"(?:\.\./)+", pre):
+        return False
+    # Repository paths use `/` on every platform, hence posixpath.
+    return posixpath.normpath(posixpath.join(posixpath.dirname(page), pre)) == "."
+
+
+def _repoint(line: str, path: str, renames: dict, self_link=None) -> str:
+    """`line`, from file `path`, with each path it names that leads to a
+    renamed file (a key of `renames`) rewritten to name that file's new path,
+    written from the same root prefix. A glob (`_sec-*.qmd`) is rewritten when
+    the renamed files it matches all sit in its own directory and all moved to
+    one directory (ai-config#6274)."""
+    if not renames:
+        return line
+
+    def sub(m):
+        tok = m.group(0)
+        for cut in [0] + [i + 1 for i, c in enumerate(tok) if c == "/"]:
+            pre, rest = tok[:cut], tok[cut:]
+            if not _root_prefix(pre, path, self_link):
+                continue
+            if "*" not in rest:
+                if rest in renames:
+                    return pre + renames[rest]
+                continue
+            folder = os.path.dirname(rest)
+            if "*" in folder or "?" in rest or "[" in rest:
+                continue
+            hits = [o for o in renames if os.path.dirname(o) == folder
+                    and fnmatch.fnmatchcase(os.path.basename(o), os.path.basename(rest))]
+            dirs = {os.path.dirname(renames[o]) for o in hits}
+            if hits and len(dirs) == 1:
+                d = dirs.pop()
+                return pre + (d + "/" if d else "") + os.path.basename(rest)
+        return tok
+    return _PATH_TOKEN.sub(sub, line)
+
+
+def _reorg_renames(text: str, self_link=None) -> dict:
+    """{old path: new path} for the files a diff moves: git's renames, and each
+    deleted file paired with a new file of the same name whose lines equal the
+    deleted file's lines with the paths they name repointed through the moves
+    found so far (a file whose include lines name moved files is no 100%
+    rename to git) (ai-config#6274)."""
+    renames = {}
+    for line in text.splitlines():
+        m = _DIFF_HEADER.fullmatch(line) if line.startswith("diff --git ") else None
+        if m and m.group(1) != m.group(2):
+            renames[m.group(1)] = m.group(2)
+    hunks = _file_hunks(text)
+    gone = {p: [b for h in hs for b, _ in h[2]] for p, (s, hs) in hunks.items() if s == "deleted"}
+    born = {p: [b for h in hs for b, _ in h[3]] for p, (s, hs) in hunks.items() if s == "new"}
+    changed = True
+    while changed:
+        changed = False
+        taken = set(renames.values())
+        for old in sorted(gone):
+            if old in renames:
+                continue
+            for new in sorted(born):
+                if new in taken or os.path.basename(new) != os.path.basename(old):
+                    continue
+                renames[old] = new
+                if [_repoint(x, old, renames, self_link) for x in gone[old]] == born[new]:
+                    changed = True
+                    taken.add(new)
+                    break
+                del renames[old]
+    return renames
+
+
 def _sides(status: str, hunks: list, head: list) -> tuple | None:
     """(base lines, changed base indices, changed head indices) for one file,
     the base rebuilt from its head and its hunks; None when they disagree."""
@@ -3168,7 +3255,7 @@ def _has_cycle(succ: dict) -> bool:
     return False
 
 
-def revealed_text(*diffs) -> bool:
+def revealed_text(*diffs, self_link=None) -> bool:
     """True when a Markdown or Quarto line that was hidden or code at base (in
     a comment, a code fence, a hiding div or a raw `<div>`) reads as prose at
     head, counted over all the files of every (diff text, head_text) pair in
@@ -3178,7 +3265,9 @@ def revealed_text(*diffs) -> bool:
     followed by a different line than it was, read by content: a label moved
     or swapped alone, or renamed (by the in-place pairing of
     xref_renames_consistent) onto another div, changes which content a
-    reference cites (ai-config#6197)."""
+    reference cites (ai-config#6197). The base side is read with the paths its
+    lines name repointed through the files the diff moves, so a label whose
+    include line now names the moved file cites what it did (ai-config#6274)."""
     seen = {"base_vis": Counter(), "base_hid": Counter(), "head_vis": Counter()}
     after = ({}, {})
     # The containers (labels, subfiles) on each side, and for each changed
@@ -3194,9 +3283,13 @@ def revealed_text(*diffs) -> bool:
         for runs in change_runs(text).values():
             split_in_place(runs, subs)
         renames.update({old: new for (sig, old), (_, new) in subs if sig == "#"})
-    files = [(path, entry, head_text) for text, head_text in diffs
-             for path, entry in _file_hunks(text).items()]
-    for path, (status, hunks), head_text in files:
+    files = []
+    for text, head_text in diffs:
+        moves = _reorg_renames(text, self_link)
+        olds = {new: old for old, new in moves.items()}
+        files += [(path, entry, head_text, moves, olds.get(path, path))
+                  for path, entry in _file_hunks(text).items()]
+    for path, (status, hunks), head_text, moves, old_path in files:
         if is_infra_path(path) or not path.endswith((".qmd", ".md", ".Rmd")):
             continue
         head = _text_of(path, status, head_text)
@@ -3206,6 +3299,7 @@ def revealed_text(*diffs) -> bool:
         if sides is None:
             return True
         base, gone, came = sides
+        base = [_repoint(x, old_path, moves, self_link) for x in base]
         for side, (lines, vis, hid, changed) in enumerate(
                 ((base, "base_vis", "base_hid", gone), (head, "head_vis", None, came))):
             state = _open_after(lines)
@@ -3226,8 +3320,10 @@ def revealed_text(*diffs) -> bool:
                     spans.append((label, *_label_span(lines, i, mask)))
             if Path(path).name.startswith("_"):
                 # An included subfile holds what its parent's label cites.
-                present[side].add(("file", path))
-                spans.append((("file", path), 0, max(len(lines) - 1, 0)))
+                # A moved file is the same container at its new path.
+                key = ("file", moves.get(path, path) if side == 0 else path)
+                present[side].add(key)
+                spans.append((key, 0, max(len(lines) - 1, 0)))
             keys = Counter()
             for i in changed:
                 # Ids kept: lines that differ only in the ids they cite are
@@ -5076,6 +5172,11 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
 
     if own_links and not links_outside_code(target, own_links, head_sha, deadline, own_head):
         return False
+    # A repo such as mds holds a link to its own root, named after the repo,
+    # that its include paths are written through; GitHub reads it as ".".
+    name = target.split("/")[-1]
+    link = own_head(name)
+    self_link = name if link is not None and link.strip() in (".", "./") else None
 
     # Text moved out from between comment delimiters that stay in place was
     # hidden, and may be visible where it lands (ai-config#6195).
@@ -5084,7 +5185,7 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
     # A delimiter moved past the text it hid reveals that text with no text
     # line changed, and a config line moved to another list changes what it
     # does (ai-config#6195, ai-config#6198).
-    if (revealed_text((own_text, own_head))
+    if (revealed_text((own_text, own_head), self_link=self_link)
             or not yaml_moves_keep_parents(own_text, own_head)):
         return False
     # An empty `own` is a pass: every non-infra file was a hyperlink change or
@@ -5098,13 +5199,20 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
 
     if all_moved(dict(own)):
         return True
+    # A file reorganization: files moved, and the lines naming them repointed
+    # at their new paths (Ezra, 2026-11-28, lds#3355: "this kind of reorg
+    # counts as infra"). Each deleted line is read with the paths it names
+    # repointed through the moves, and must then be a moved line like any
+    # other (ai-config#6274).
+    moves = _reorg_renames(own_text, self_link)
+    if moves:
+        olds = {new: old for old, new in moves.items()}
+        repointed = {p: (added, [_repoint(x, olds.get(p, p), moves, self_link) for x in deleted])
+                     for p, (added, deleted) in own.items()}
+        if all_moved(repointed):
+            return True
     # A page split within this repo: its scaffolding counts as part of the
     # move (ai-config#6195). A cross-repo pair below is pooled without it.
-    # A repo such as mds holds a link to its own root, named after the repo,
-    # that its include paths are written through; GitHub reads it as ".".
-    name = target.split("/")[-1]
-    link = own_head(name)
-    self_link = name if link is not None and link.strip() in (".", "./") else None
 
     def find_includers(subfiles):
         # Reading every file that may include a split subfile takes longer

@@ -376,6 +376,7 @@ def _test_own_actions_job():
                              return_value=(not review_issues, review_issues)), \
                 patch.object(checker, "check_base_drift",
                              return_value=(not drift, list(drift or []))), \
+                patch.object(checker, "check_merge_blockers", return_value=(True, [])), \
                 contextlib.redirect_stdout(out):
             try:
                 checker.main()
@@ -11339,6 +11340,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
                 patch.object(checker, "check_base_drift", return_value=(True, [])), \
                 patch.object(checker, "check_required_checks", return_value=(True, [])), \
                 patch.object(checker, "check_mwr_ci_edits", return_value=list(ci_edits)), \
+                patch.object(checker, "check_merge_blockers", return_value=(True, [])), \
                 contextlib.redirect_stdout(out):
             try:
                 checker.main()

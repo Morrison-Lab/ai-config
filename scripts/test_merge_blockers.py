@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Tests for scripts/lib/merge_blockers.py and the gate that reads it.
+
+ai-config#6398: the fully-clean checker read no merge-order dependency, so a
+PR could pass while its prerequisite was still open. The cases that matter
+most are the negative ones, because this gate fails in the quiet direction: a
+reference it misses, or a read it swallows, reads as "no prerequisite".
+So each read failure asserts an error, not an empty list.
+"""
+import importlib.util
+import io
+import contextlib
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE / "lib"))
+import merge_blockers as mb  # noqa: E402
+from payload_fetcher import PayloadError, PayloadFetcher  # noqa: E402
+
+
+def _load(name, filename):
+    spec = importlib.util.spec_from_file_location(name, HERE / filename)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+checker = _load("checker_mb", "check-pr-fully-clean.py")
+builder = _load("builder_mb", "build-pr-payload.py")
+
+REPO = "Morrison-Lab/lds"
+passes = 0
+failures = 0
+
+
+def check(name, cond):
+    global passes, failures
+    if cond:
+        passes += 1
+        print(f"PASS: {name}")
+    else:
+        failures += 1
+        print(f"FAIL: {name}")
+
+
+def raises(exc_type, fn, *args):
+    try:
+        fn(*args)
+    except exc_type:
+        return True
+    return False
+
+
+def pr_item(number, state, merged=False, repo=REPO):
+    return {"state": state,
+            "html_url": f"https://github.com/{repo}/pull/{number}",
+            "pull_request": {"merged_at": "2026-12-01T00:00:00Z" if merged else None}}
+
+
+def issue_item(number, state, repo=REPO):
+    return {"state": state, "html_url": f"https://github.com/{repo}/issues/{number}"}
+
+
+def routes_getter(routes):
+    """A get_json that answers *routes* and raises on any other path."""
+    def get_json(path):
+        key = path.split("?", 1)[0]
+        if key not in routes:
+            raise RuntimeError(f"unexpected read {path}")
+        value = routes[key]
+        if isinstance(value, Exception):
+            raise value
+        return value
+    return get_json
+
+
+def blocked_path(repo, number):
+    return f"repos/{repo}/issues/{number}/dependencies/blocked_by"
+
+
+# --- reference parsing ---
+refs = mb.refs_in("see #12, Morrison-Lab/pds#565 and "
+                  "[#3](https://github.com/Morrison-Lab/mds/pull/3); #12 again", REPO)
+check("refs_in: bare, full and URL refs in order, without repeats",
+      refs == [(REPO, 12), ("Morrison-Lab/pds", 565), ("Morrison-Lab/mds", 3)])
+check("refs_in: an HTML entity &#39; is not a ref", mb.refs_in("it&#39;s", REPO) == [])
+check("refs_in: a path segment a/b#4 inside a URL fragment is not doubled",
+      mb.refs_in("https://github.com/o/r/issues/4", REPO) == [("o/r", 4)])
+
+# --- alerts ---
+body = "\n".join([
+    "Intro.",
+    "> [!IMPORTANT]",
+    "> Merge #12 first.",
+    "",
+    "> [!IMPORTANT]",
+    "> This renames every id.",
+    "",
+    "> [!NOTE]",
+    "> Merge #13 first.",
+    "",
+    "```",
+    "> [!IMPORTANT]",
+    "> Merge #14 first.",
+    "```",
+    "> [!IMPORTANT]",
+    "> Lands after Morrison-Lab/pds#565.",
+])
+alerts = mb.merge_first_alerts(body)
+check("alerts: a merge-order IMPORTANT alert is read", "Merge #12 first." in alerts)
+check("alerts: an IMPORTANT alert with no merge order is skipped",
+      not any("renames" in a for a in alerts))
+check("alerts: a NOTE alert is skipped", not any("#13" in a for a in alerts))
+check("alerts: an alert inside a code fence is skipped", not any("#14" in a for a in alerts))
+check("alerts: 'lands after' wording counts", any("pds#565" in a for a in alerts))
+check("alerts: exactly the two merge-order alerts", len(alerts) == 2)
+
+# --- closing keywords ---
+check("closing_refs: Closes, fixes: and a URL",
+      mb.closing_refs("Closes #6398. fixes: Morrison-Lab/gha#2293\n"
+                      "Resolves https://github.com/o/r/issues/9", REPO)
+      == [(REPO, 6398), ("Morrison-Lab/gha", 2293), ("o/r", 9)])
+check("closing_refs: a closing keyword inside a fence is skipped",
+      mb.closing_refs("```\nCloses #5\n```", REPO) == [])
+check("closing_refs: 'see #5' is not a closing reference",
+      mb.closing_refs("see #5", REPO) == [])
+
+# --- blocking_reason ---
+check("blocking_reason: open blocks", mb.blocking_reason(issue_item(1, "open")) == "is open")
+check("blocking_reason: a merged PR clears",
+      mb.blocking_reason(pr_item(1, "closed", merged=True)) is None)
+check("blocking_reason: a PR closed unmerged blocks",
+      "never landed" in (mb.blocking_reason(pr_item(1, "closed")) or ""))
+check("blocking_reason: a closed issue clears", mb.blocking_reason(issue_item(1, "closed")) is None)
+check("blocking_reason: no state raises",
+      raises(mb.MergeBlockersError, mb.blocking_reason, {"html_url": "x"}))
+
+# --- find_open_blockers ---
+pr_body = "\n".join([
+    "Closes #9.",
+    "",
+    "> [!IMPORTANT]",
+    "> Merge #5 and Morrison-Lab/pds#7 first; this PR is #100.",
+])
+routes = {
+    f"repos/{REPO}/pulls/100": {"body": pr_body},
+    blocked_path(REPO, 100): [issue_item(9, "open")],
+    blocked_path(REPO, 9): [issue_item(10, "open"), pr_item(11, "closed", merged=True)],
+    f"repos/{REPO}/issues/5": pr_item(5, "open"),
+    "repos/Morrison-Lab/pds/issues/7": pr_item(7, "closed", merged=True, repo="Morrison-Lab/pds"),
+}
+found = mb.find_open_blockers(REPO, 100, routes_getter(routes))
+check("find: an open PR named in the alert blocks", any("#5 " in m and "is open" in m for m in found))
+check("find: a merged PR named in the alert clears", not any("pds#7" in m for m in found))
+check("find: the PR's own number in its alert is skipped", not any("#100 " in m for m in found))
+check("find: a blocked-by issue this PR closes is skipped", not any(f"{REPO}#9 " in m for m in found))
+check("find: an open blocker of a closed issue blocks",
+      any(f"{REPO}#10 " in m and "which this PR closes" in m for m in found))
+check("find: exactly the two open prerequisites", len(found) == 2)
+check("find: a message says how to clear it", all("merge it first" in m for m in found))
+
+clean_routes = {f"repos/{REPO}/pulls/1": {"body": None}, blocked_path(REPO, 1): []}
+check("find: a PR with no body and no relationships is clear",
+      mb.find_open_blockers(REPO, 1, routes_getter(clean_routes)) == [])
+
+failing = dict(clean_routes)
+failing[blocked_path(REPO, 1)] = RuntimeError("HTTP 404")
+check("find: a failed blocked-by read raises, not passes",
+      raises(mb.MergeBlockersError, mb.find_open_blockers, REPO, 1, routes_getter(failing)))
+bad_shape = dict(clean_routes)
+bad_shape[blocked_path(REPO, 1)] = {"message": "Not Found"}
+check("find: a blocked-by read that is not a list raises",
+      raises(mb.MergeBlockersError, mb.find_open_blockers, REPO, 1, routes_getter(bad_shape)))
+no_url = dict(clean_routes)
+no_url[blocked_path(REPO, 1)] = [{"state": "open"}]
+check("find: a blocked-by entry with no html_url raises",
+      raises(mb.MergeBlockersError, mb.find_open_blockers, REPO, 1, routes_getter(no_url)))
+alert_fail = {f"repos/{REPO}/pulls/2": {"body": "> [!IMPORTANT]\n> Merge #3 first."},
+              blocked_path(REPO, 2): [],
+              f"repos/{REPO}/issues/3": RuntimeError("HTTP 500")}
+check("find: a failed read of an alert's ref raises",
+      raises(mb.MergeBlockersError, mb.find_open_blockers, REPO, 2, routes_getter(alert_fail)))
+
+
+# --- the checker's gate ---
+class FakePR:
+    repo = REPO
+    pr_num = "100"
+
+
+def gate(payload=None, live=None):
+    checker._FETCHER = PayloadFetcher(payload) if payload is not None else None
+    try:
+        with patch.object(checker, "_gh_api_json", side_effect=live or routes_getter(routes)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            return checker.check_merge_blockers(FakePR())
+    finally:
+        checker._FETCHER = None
+
+
+ok, issues = gate()
+check("gate: live reads find the open prerequisites and block", not ok and len(issues) == 2)
+ok, issues = gate(live=routes_getter(failing))
+check("gate: a failed live read blocks and says merge order is unchecked",
+      not ok and "unchecked" in issues[0])
+ok, issues = gate(payload={"merge_blockers": []})
+check("gate: an empty payload list is clear", ok and issues == [])
+ok, issues = gate(payload={"merge_blockers": ["Prerequisite PR x is open"]})
+check("gate: a payload message blocks", not ok and issues == ["Prerequisite PR x is open"])
+check("gate: a payload recording a failed read is refused (exit 2 path)",
+      raises(PayloadError, gate, {"merge_blockers": {"error": "HTTP 403"}}))
+check("gate: a malformed payload value is refused",
+      raises(PayloadError, gate, {"merge_blockers": "none"}))
+ok, issues = gate(payload={"pr": {}})
+check("gate: a payload without the key falls back to live reads", not ok and len(issues) == 2)
+
+
+# --- build-pr-payload ---
+def fake_rest_get(path, token, envelope=None):
+    return routes_getter({"/" + k: v for k, v in routes.items()})(path)
+
+
+with patch.object(builder, "rest_get", side_effect=fake_rest_get):
+    recorded = builder.fetch_merge_blockers(REPO, 100, "t")
+check("builder: records the open prerequisites, with the query string stripped",
+      isinstance(recorded, list) and len(recorded) == 2)
+with patch.object(builder, "rest_get", side_effect=RuntimeError("HTTP 502")):
+    recorded = builder.fetch_merge_blockers(REPO, 100, "t")
+check("builder: a failed read is recorded as an error, not as no prerequisites",
+      isinstance(recorded, dict) and "HTTP 502" in recorded.get("error", ""))
+
+print(f"\n{passes} passed, {failures} failed")
+sys.exit(1 if failures else 0)

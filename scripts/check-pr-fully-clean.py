@@ -1167,7 +1167,7 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
                 f"Check run '{name}'{where} completed with conclusion "
                 f"'{conclusion}'")
 
-    unread =sum("annotation(s) not yet read" in i for i in issues)
+    unread = sum("annotation(s) not yet read" in i for i in issues)
     if unread > UNREAD_RUNS_BUDGET_THRESHOLD:
         issues.append(_core_budget_note(unread, repo, sha))
     marked_read = [

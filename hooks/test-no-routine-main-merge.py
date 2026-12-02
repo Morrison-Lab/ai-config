@@ -263,9 +263,9 @@ with tempfile.TemporaryDirectory() as root:
 
     old = stale_head(UNFILTERED)
 
-    def serve(open_pr=True, sha=None, events=(), updated="2020-01-01T00:00:00Z"):
+    def serve(open_pr=True, sha=None, events=(), updated="2020-01-01T00:00:00Z", base="main"):
         prs = [{"state": "open" if open_pr else "closed", "head": {"sha": sha or old},
-                "base": {"ref": "main"}, "updated_at": updated}]
+                "base": {"ref": base}, "updated_at": updated}]
         pr_runs = sum(e == "pull_request" for e in events)
         for name, body in (("pulls", prs), ("runs", {"total_count": pr_runs})):
             write(os.path.join(fake, name + ".json"), json.dumps(body))
@@ -318,7 +318,9 @@ with tempfile.TemporaryDirectory() as root:
             ("branch glob **", "on:\n  pull_request:\n    branches: ['**']\n", "allow"),
             ("branch glob * ", "on:\n  pull_request:\n    branches: ['*']\n", "allow"),
             ("branch glob ?", "on:\n  pull_request:\n    branches: ['mai?']\n", "deny"),
-            ("branch glob ? inside", "on:\n  pull_request:\n    branches: ['mai?n']\n", "deny"),
+            ("branch glob +", "on:\n  pull_request:\n    branches: ['mai+']\n", "deny"),
+            ("branch glob [ ]", "on:\n  pull_request:\n    branches: ['ma[i]n']\n", "deny"),
+            ("branch glob ? inside","on:\n  pull_request:\n    branches: ['mai?n']\n", "deny"),
             ("branches bare string", "on:\n  pull_request:\n    branches: 'release/*'\n", "deny"),
             ("negated branch","on:\n  pull_request:\n    branches: ['**', '!main']\n", "deny"),
             ("branch glob mai", "on:\n  pull_request:\n    branches: ['mai']\n", "deny"),
@@ -333,6 +335,11 @@ with tempfile.TemporaryDirectory() as root:
         old = stale_head(wf)
         serve()
         check("no-pr-ci workflow " + label, run(E, repo, env_extra=gh_env), want)
+    # `*` does not cross `/`: a PR against release/x needs release/* or **.
+    for pat, want in [("'*'", "deny"), ("'release/*'", "allow"), ("'**'", "allow")]:
+        old = stale_head(f"on:\n  pull_request:\n    branches: [{pat}]\n")
+        serve(base="release/x")
+        check(f"no-pr-ci: base release/x, branches {pat}", run(E, repo, env_extra=gh_env), want)
     old = stale_head(UNFILTERED)
     os.environ["GIT_COMMITTER_DATE"] = "2020-01-01T00:00:00Z"
     git("rm", "-q", "-r", ".github", cwd=repo)

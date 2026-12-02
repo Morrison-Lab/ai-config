@@ -405,5 +405,16 @@ hits = list(find_raw(big, markdown=True))
 check(len(hits) == 1 and time.monotonic() - t0 < 5,
       "a line with 40,000 unmatched backticks scans in under 5 s")
 
+# --- every list of conditioning macros names the same set -------------------
+ROOT = os.path.dirname(HERE)
+COND_MACROS = ["\\condE", "\\condVar", "\\condCov", "\\condPr",
+               "\\condpmf", "\\condpdf", "\\condcdf", "\\given", "\\setbuild"]
+for rel in ("skills/use-math-macros/SKILL.md", "scripts/lib/raw_math.py",
+            ".claude/agents/adversarial-reviewer.md"):
+    with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+        text = fh.read()
+    missing = [m for m in COND_MACROS if m not in text]
+    check(not missing, f"{rel} names every conditioning macro {missing}")
+
 print(f"\n{len(FAILURES)} failure(s)")
 sys.exit(1 if FAILURES else 0)

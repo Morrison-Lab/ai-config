@@ -16,8 +16,9 @@ For each open issue (not PR) in each repository named, the script decides:
                pattern), in a match holding no negation ("Ezra never
                asked"), and the body holds none of the phrases that mark a
                plan that starts no work ("nothing here starts work", "don't
-               execute the plan"; --hold-rx overrides the pattern). An agent files issues under Ezra's own login,
-               so the author is no evidence either way.
+               execute the plan"; --hold-rx replaces the pattern). An
+               agent files issues under Ezra's own login, so the author is
+               no evidence either way.
   blockers  -- the issues GitHub's dependencies API lists as blocking it,
                plus each PR or issue its body names after "blocked by",
                "waits on", "waiting on" or "depends on", after "after" or

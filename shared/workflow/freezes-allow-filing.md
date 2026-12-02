@@ -56,7 +56,7 @@ It can see only a blocker that is written down, so file such an issue with both:
 - a line saying Ezra asked for it, such as "Ezra asked for this on 2026-12-02";
 - the blocker in GitHub's relationships field, or after "Blocked by" in the body when the blocker is a PR, which the field does not accept.
 
-A plan held for Ezra's word is never listed when its body says "Nothing here starts work" or "Don't execute the plan", the phrases the script recognizes (`--hold-rx` adds others).
+A plan held for Ezra's word is never listed when its body says "Nothing here starts work" or "Don't execute the plan", the phrases the script recognizes (`--hold-rx` replaces them, so a custom pattern must include them).
 So write one of them in such a plan, since other wording, such as "nothing here moves content until Ezra picks a phase", is read as an ask.
 
 ## Why the filing rule is prose

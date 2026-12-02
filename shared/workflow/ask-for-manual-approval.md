@@ -173,8 +173,9 @@ Two layers now carry it:
   It must be a new comment on a named `Morrison-Lab` repository in one of the exact shapes its docstring lists, with the body inline (never `--body-file`, whose file can change after the check).
   The body's first line must be one of the three headers, and it must end with exactly the disclosure marker (the harness footer may follow).
   Nothing in it, with Markdown emphasis read as plain text, may be a word of approval, waiver, grant, blessing, assent ("yes", "allowed", "OK by", "accepted", "ACK", "sure") or merge grant, or a GitHub emoji shortcode (`:shipit:`).
-  These words are a closed list in the hook, so a synonym it lacks still passes to the classifier, which judges every retry.
-  Every listed word is also matched with link destinations and all punctuation removed, so "Gr-anted", "Y.e.s", `y[]()es`, `[y](b)es` and ``y`e`s`` refuse.
+  These words are a closed list in the hook, so a synonym it lacks, or free-form assent that names no grantor ("No objection."), still passes to the classifier, which judges every retry.
+  The only link allowed is a plain URL with no title (`[text](https://...)`), and a reference definition refuses, since no regex reads every CommonMark destination.
+  Every listed word is also matched with link destinations and all punctuation removed, so "Gr-anted", "Y.e.s", `y[](https://x)es` and ``y`e`s`` refuse.
   Maintainer names are read the same way.
   Math (two `$` in one paragraph, or a `math` fence) refuses, since it can spell a word the text does not show.
   A few grant words ("approv", "lgtm", "mwc", "merge" and others) are matched with spaces removed too, so "m w c" refuses.

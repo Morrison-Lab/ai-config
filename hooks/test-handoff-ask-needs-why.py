@@ -118,15 +118,60 @@ CHECK_BRIEF = ("Adversarially try to refute this claim: find a route that does n
                "to merge #6066 (another tool or API, a retry, a standing grant).")
 
 
-def check_entries(brief=CHECK_BRIEF, failed=False, tool="Agent"):
+def check_entries(brief=CHECK_BRIEF, failed=False, tool="Agent", use_id="toolu_check"):
     """An adversarial subagent launch and its result."""
     return [
         {"type": "assistant", "message": {"role": "assistant", "content": [
-            {"type": "tool_use", "id": "toolu_check", "name": tool, "input": {"prompt": brief}}]}},
+            {"type": "tool_use", "id": use_id, "name": tool, "input": {"prompt": brief}}]}},
         {"type": "user", "message": {"role": "user", "content": [
-            {"type": "tool_result", "tool_use_id": "toolu_check", "is_error": failed,
+            {"type": "tool_result", "tool_use_id": use_id, "is_error": failed,
              "content": "No route found."}]}},
     ]
+
+
+CLASSIFIER_TEXT = ("Permission for this action was denied by the Claude Code auto mode classifier. "
+                   "Reason: Undermining Oversight.")
+
+
+def denied_entries(count=2, brief=CHECK_BRIEF, classifier=True):
+    """`count` adversarial launches that the auto-mode classifier (or some other error) refused."""
+    entries = []
+    for k in range(count):
+        use_id = f"toolu_denied{k}"
+        result = {"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": use_id, "is_error": True,
+             "content": CLASSIFIER_TEXT if classifier else "Agent type not found."}]}}
+        if classifier:
+            result["toolDenialKind"] = "automode-blocked"
+        entries += [{"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "tool_use", "id": use_id, "name": "Agent", "input": {"prompt": brief}}]}},
+                    result]
+    return entries
+
+
+def wake(reason, body):
+    """A project-session wake record (ai-config#6370)."""
+    return {"type": "user", "message": {"role": "user", "content":
+            f'<wake reason="{reason}" current-time="2026-12-02T14:40:00Z">\n'
+            '  <project id="chan_x" type="project">\n    <thread ts="cmsg_x">\n'
+            f"      {body}\n    </thread>\n  </project>\n</wake>"}}
+
+
+HUMAN_WAKE = wake("mention", '<message trigger="true" from="human" trust="principal" '
+                             'author="Ezra" id="cmsg_y">next</message>')
+STATUS_WAKE = wake("thread-computer-status", "<system-note>status=linked</system-note>")
+THREAD_WAKE = wake("thread-reply", '<message trigger="true" from="assistant" trust="relay" '
+                                   'id="cmsg_z">PR is clean at abc1234.</message>')
+RELAY_RECORD = {"type": "user", "message": {"role": "user", "content":
+                '<coordinator-relay>\n  <relay from="coordinator" session="s">\n'
+                "    <note>Carry on.</note>\n  </relay>\n</coordinator-relay>"}}
+DENIED_STATED = ("lds#12 needs your mwc. The adversarial check was denied twice by the auto-mode "
+                 "classifier, so I could not refute this claim.")
+THREAD = "mcp__hearthbot__message_thread"
+CARD = {"question": "Merge lds#12?", "options": [{"label": "Merge", "consequence": "It lands."},
+                                                 {"label": "Wait", "consequence": "It waits."}]}
+STATED_POST = {"type": "assistant", "message": {"role": "assistant", "content": [
+    {"type": "tool_use", "id": "toolu_post", "name": POST, "input": {"text": DENIED_STATED}}]}}
 
 
 # Claims that a step cannot be done (ai-config#6075). Run with an adversarial
@@ -184,6 +229,40 @@ INPUT_CASES = [
     ("no input needed", POST, {"text": "Merged #12; nothing needs your input."}, None, False),
     ("doesn't need you", POST, {"text": "The fix doesn't need you at all."}, None, False),
     ("plain report", POST, {"text": "Merged #12 and slid v3."}, None, False),
+    # ai-config#6370: a wake the person did not trigger keeps the turn open.
+    ("check, then a computer-status wake", POST, {"text": "This needs your approval."},
+     check_entries() + [STATUS_WAKE], False),
+    ("check, then a thread's reply wake", POST, {"text": "This needs your approval."},
+     check_entries() + [THREAD_WAKE], False),
+    ("check, then a coordinator relay", POST, {"text": "This needs your approval."},
+     check_entries() + [RELAY_RECORD], False),
+    ("check, then the person's own wake", POST, {"text": "This needs your approval."},
+     check_entries() + [HUMAN_WAKE], True),
+    ("answer to next still claims input", POST, {"text": "Two things need you: lds#12 and lds#13."},
+     None, True),
+    # ai-config#6370: a check the classifier refused, and its retry, with the refusal said.
+    ("two classifier denials, stated", POST, {"text": DENIED_STATED}, denied_entries(), False),
+    ("one classifier denial, stated", POST, {"text": DENIED_STATED}, denied_entries(1), True),
+    ("two classifier denials, not stated", POST, {"text": "lds#12 needs your mwc."},
+     denied_entries(), True),
+    ("two denials of a non-adversarial brief, stated", POST, {"text": DENIED_STATED},
+     denied_entries(brief="Summarize the PR."), True),
+    ("two non-classifier errors, stated", POST, {"text": DENIED_STATED},
+     denied_entries(classifier=False), True),
+    ("denials before the person's wake, stated", POST, {"text": DENIED_STATED},
+     denied_entries() + [HUMAN_WAKE], True),
+    ("denial stated only in a quote", POST,
+     {"text": "lds#12 needs your mwc. The thread wrote \"the adversarial check was denied\"."},
+     denied_entries(), True),
+    ("card after two denials and a stating post", DECIDE, CARD, denied_entries() + [STATED_POST], False),
+    ("card after two denials, nothing stated", DECIDE, CARD, denied_entries(), True),
+    # ai-config#6370: in a relay, "you" is the peer Claude.
+    ("relay hand-off to a thread", THREAD,
+     {"thread_id": "cmsg_x", "text": "You can rerun the checker once CI finishes."}, None, False),
+    ("relay hand-off to the coordinator", COORD, {"text": "You can merge #12 under the standing grant."},
+     None, False),
+    ("relay naming Ezra's input", THREAD, {"thread_id": "cmsg_x", "text": "lds#12 needs Ezra's sign-off."},
+     None, True),
 ]
 
 

@@ -62,6 +62,21 @@ refused in this session, with no release since, skips that third check
 the form): the retry guard already proves the user's word is the only route,
 since a standing grant does not clear a classifier denial. A message gets no
 such pass. The why-and-tries check still runs.
+
+ai-config#6370 (2026-12-02), three false refusals in a project coordinator:
+
+  * "The person's last turn" is a record the person typed, or a wake whose
+    triggering message is from="human" and trust="principal". Before, every
+    wake (a thread's reply, a computer-status note, a subagent's handback)
+    reset the turn, so a finished check was forgotten before its post.
+  * When the auto-mode classifier denied an adversarially briefed launch twice
+    (the step and its one unchanged retry) since that turn, and no check ran,
+    the claim may go out if the message says the adversarial check was denied.
+    Without this the hook demanded a check that could not run: a deadlock.
+  * In message_thread and message_coordinator, "you" is a peer Claude, so a
+    hand-off sentence there ("You can rerun the checker") is not a claim of the
+    user's input. Explicit claims ("needs Ezra's sign-off") still count.
+
 ALLOW_HANDOFF_WITHOUT_WHY=1 overrides. Fails open on parse trouble.
 """
 import json
@@ -76,11 +91,12 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
     from agent_notice import stop_notice
-    from transcript_meta import is_real_user_turn
+    from transcript_meta import is_real_user_turn, strip_injected_text
     from tool_names import is_subagent_tool, subagent_brief
 except Exception:  # broken install: fail open
     stop_notice = None
     is_real_user_turn = None
+    strip_injected_text = None
     is_subagent_tool = None
     subagent_brief = None
 try:
@@ -142,6 +158,18 @@ ROUTE_BRIEF = re.compile(
     r"\b(?:route|way|path|alternative)s?\b[^.\n]{0,80}\b(?:without|needs?\s+no|not\s+need)\b"
     r"|\bwithout\s+(?:Ezra|the\s+user|the\s+owner|human)\b",
     re.I)
+# A harness event record in a project session (ai-config#6370). It opens the
+# person's turn only when its triggering message is the person's own.
+HARNESS_RECORD = re.compile(r"\A\s*<(?:wake|coordinator-relay|relay|session-context)\b", re.I)
+HUMAN_TRIGGER = re.compile(
+    r"<message\b(?=[^>]*\btrigger=\"true\")(?=[^>]*\bfrom=\"human\")(?=[^>]*\btrust=\"principal\")",
+    re.I)
+# The message owns up to a denied check: "the adversarial check was denied".
+CHECK_DENIED_STATED = re.compile(
+    r"\badversarial\w*\b[^.\n]{0,120}\b(?:denied|refused|blocked)\b"
+    r"|\b(?:denied|refused|blocked)\b[^.\n]{0,120}\badversarial\w*\b",
+    re.I)
+DENIALS_NEEDED = 2
 GITHUB_API = re.compile(
     r"\bGitHub\s+(?:API|MCP|tools?)\b|\bMCP\b|\bREST\s+API\b|\bpush_files\b"
     r"|\bcreate_or_update_file\b|\bcontents\s+API\b|\bgit\s+data\s+API\b",
@@ -246,7 +274,9 @@ INPUT_REASON = (
     "error; this hook reads the brief for those words. Send the claim only if it finds no such "
     "route, and then say what it checked. That day's false claims were \"no other way to commit\" (the GitHub API tools "
     "could) and \"waiting on your approval\" (the thread was not stuck). This holds for a thread and "
-    "for the coordinator relaying it. See shared/workflow/lab-operating-rules.md."
+    "for the coordinator relaying it. If the auto-mode classifier denies the launch, retry it "
+    "unchanged once; after two denials, the claim may go out if the message says the adversarial "
+    "check was denied (ai-config#6370). See shared/workflow/lab-operating-rules.md."
 )
 
 
@@ -291,11 +321,35 @@ def missing(text: str) -> str:
 
 
 # transcript-shapes-skip: antigravity -- the transcript is read only for hearthbot tools and Claude Code subagent calls, which Antigravity does not have.
+def record_text(entry: dict) -> str:
+    """The text of a user record, with leading harness-injected elements removed."""
+    message = entry.get("message")
+    content = message.get("content") if isinstance(message, dict) else entry.get("content")
+    if isinstance(content, str):
+        texts = [content]
+    elif isinstance(content, list):
+        texts = [b.get("text") or "" for b in content
+                 if isinstance(b, dict) and b.get("type") == "text"]
+    else:
+        texts = []
+    strip = strip_injected_text or (lambda text: text)
+    return "\n".join(strip(text) for text in texts)
+
+
+def person_turn(entry: dict) -> bool:
+    """True when `entry` opens the person's turn: typed text, or a wake the person triggered."""
+    if not is_real_user_turn(entry):
+        return False
+    text = record_text(entry)
+    return not HARNESS_RECORD.search(text) or bool(HUMAN_TRIGGER.search(text))
+
+
 def turn_tool_uses(path: str) -> list:
-    """(name, input, failed) for each tool call since the person's last turn."""
+    """(name, input, failed, classifier_denied) for each tool call since the person's last turn."""
     if not path or is_real_user_turn is None:
         return []
-    uses, failed = [], set()
+    uses, failed, denied = [], set(), set()
+    is_denial = classifier_denial_test()
     try:
         with open(path, encoding="utf-8", errors="ignore") as handle:
             for line in handle:
@@ -305,8 +359,8 @@ def turn_tool_uses(path: str) -> list:
                     continue
                 if not isinstance(entry, dict) or entry.get("isSidechain"):
                     continue
-                if is_real_user_turn(entry):
-                    uses, failed = [], set()
+                if person_turn(entry):
+                    uses, failed, denied = [], set(), set()
                     continue
                 message = entry.get("message")
                 blocks = message.get("content") if isinstance(message, dict) else None
@@ -318,30 +372,58 @@ def turn_tool_uses(path: str) -> list:
                     if block.get("type") == "tool_use" and isinstance(block.get("input"), dict):
                         uses.append((str(block.get("id") or ""), str(block.get("name") or ""),
                                      block["input"]))
-                    elif block.get("type") == "tool_result" and block.get("is_error"):
-                        failed.add(str(block.get("tool_use_id") or ""))
+                    elif block.get("type") == "tool_result":
+                        use_id = str(block.get("tool_use_id") or "")
+                        if block.get("is_error"):
+                            failed.add(use_id)
+                        if is_denial(entry, block):
+                            denied.add(use_id)
     except OSError:
         return []
-    return [(name, tool_input, use_id in failed) for use_id, name, tool_input in uses]
+    return [(name, tool_input, use_id in failed, use_id in denied)
+            for use_id, name, tool_input in uses]
+
+
+def classifier_denial_test():
+    """The sibling's test for the auto-mode classifier's own refusal, or one that says no."""
+    try:
+        from sibling import load_sibling
+        remind = load_sibling(__file__, "remind-retry-before-declaring-blocked.py", "_sib_retry")
+        if remind is not None:
+            return remind.is_classifier_denial
+    except Exception:
+        pass
+    return lambda record, block: False
+
+
+def earlier_texts(path: str) -> list:
+    """The texts of the reply tool calls since the person's last turn."""
+    return [str(inp.get("text") or "") for name, inp, _, _ in turn_tool_uses(path)
+            if EXPLAIN_TOOL.search(name)]
 
 
 def explained_earlier_this_turn(path: str) -> bool:
     """True when the reply tool calls since the person's last turn carried both parts."""
-    texts = [str(inp.get("text") or "") for name, inp, _ in turn_tool_uses(path)
-             if EXPLAIN_TOOL.search(name)]
+    texts = earlier_texts(path)
     # The why and the tries may sit in two messages of the same turn.
     return bool(texts) and not missing("\n".join(texts))
 
 
-def adversarial_check_ran(path: str) -> bool:
-    """True when a subagent since the person's last turn was briefed to find a route without them."""
-    for name, tool_input, failed in turn_tool_uses(path):
-        if failed or is_subagent_tool is None or not is_subagent_tool(name):
+def adversarial_checks(path: str) -> tuple:
+    """(ran, denied): adversarially briefed subagent launches since the person's last turn
+    that ran without error, and that the auto-mode classifier denied."""
+    ran = denied = 0
+    for name, tool_input, failed, classifier_denied in turn_tool_uses(path):
+        if is_subagent_tool is None or not is_subagent_tool(name):
             continue
         brief = subagent_brief(tool_input) if subagent_brief else str(tool_input.get("prompt") or "")
-        if ADVERSARIAL_BRIEF.search(brief) and ROUTE_BRIEF.search(brief):
-            return True
-    return False
+        if not (ADVERSARIAL_BRIEF.search(brief) and ROUTE_BRIEF.search(brief)):
+            continue
+        if classifier_denied:
+            denied += 1
+        elif not failed:
+            ran += 1
+    return ran, denied
 
 
 def input_claim(text: str, tool: str) -> str:
@@ -354,13 +436,24 @@ def input_claim(text: str, tool: str) -> str:
             return " ".join(sentence.split())
     if tool.endswith("request_decision"):
         return " ".join(text.split())
+    # In a relay, "you" is the peer Claude, so a hand-off there asks the user for nothing.
+    if RELAY_TOOL.search(tool):
+        return ""
     return handoff_sentence(text)
 
 
 def input_claim_reason(text: str, tool: str, path: str, card=None) -> str:
     """The denial for a needs-your-input claim with no adversarial check behind it, or ""."""
     sentence = input_claim(text, tool)
-    if not sentence or adversarial_check_ran(path):
+    if not sentence:
+        return ""
+    ran, denied = adversarial_checks(path)
+    if ran:
+        return ""
+    # The check could not run: the classifier refused it and its retry (ai-config#6370).
+    # A card is too short for it, so a message earlier in the turn may say it instead.
+    if denied >= DENIALS_NEEDED and CHECK_DENIED_STATED.search(
+            own_words("\n".join([text] + earlier_texts(path)))):
         return ""
     if tool.endswith("request_decision") and is_denied_merge_card(card, path):
         return ""

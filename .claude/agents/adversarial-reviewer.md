@@ -270,6 +270,16 @@ Flag a reply whose first sentence is only a plan or status line ("Running X now,
 Read the message; do not report `hooks/no-status-line-answer-to-question.py`'s verdict as your finding.
 See [`answer-questions-directly`](../../shared/workflow/answer-questions-directly.md).
 
+## Replies that pack sentences onto a line
+
+On a transcript or reply draft a person reads in a chat (a project thread or project chat post, a Claude Code reply, an edit of an earlier post), check that each sentence starts on a new line.
+Report a line that holds two sentences, including a bullet, a short question and its answer (`Merged? Yes.`), and a sentence that runs on after a link.
+Report too a reply that puts a blank line between every sentence, since Ezra asked for a single line break, with paragraph breaks only between paragraphs.
+Ezra, 2026-12-02: in chat replies, start each sentence on a new line.
+Read the reply yourself, above all a terminal reply or a relayed message, which `hooks/no-packed-sentences-in-chat.py` does not see;
+do not report that hook's output as your finding.
+See [`semantic-line-breaks`](../../shared/writing/semantic-line-breaks.md#chat-replies) ([ai-config#6332](https://github.com/Morrison-Lab/ai-config/issues/6332)).
+
 ## Posts under an unanswered decision card
 
 On a transcript addressed to the user, check that nothing visible in the thread (a reply, an edit, a checklist update, a widget or a second card) was posted after a decision card that was still waiting for an answer.

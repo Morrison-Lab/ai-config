@@ -1325,3 +1325,20 @@ This regex counts every added line rather than only prose lines, and the gate's 
 - **Don't:** cite the `new-line-breaks` gate or markdownlint as evidence that breaks landed at clause boundaries --- between two hand-broken layouts of the same sentences, both are silent.
 - **Don't:** read a green gate on the reflowed tree as discriminating.
   Confirm the gate goes red on the **unreflowed** tree first, and drop the citation when it does not.
+
+## Chat replies
+
+Ezra, 2026-12-02: in chat replies, start each sentence on a new line.
+A single line break is enough, and paragraph breaks between paragraphs are still fine.
+The rule covers every reply a person reads in a chat: a project thread or project chat post, a Claude Code reply, and an edit of an earlier post.
+It is the same one-sentence-per-line rule CI holds files to, without the clause rule, so a reply reads the way a diff of it would.
+
+- **Do:** put each sentence on its own line, and continue a bullet's second sentence on the next line, indented under the bullet.
+- **Do:** keep blank lines between paragraphs where the topic changes.
+- **Don't:** pack two sentences onto one line, such as `Opened #6342. It adds the audit.`, even when both are short.
+- **Don't:** turn every sentence into its own paragraph with blank lines between them.
+  The break Ezra asked for is a single one.
+
+`hooks/no-packed-sentences-in-chat.py` denies a project-thread or project-chat post that packs two sentences onto a line, using the same splitter as CI.
+Code, headings, tables, blockquotes, link targets and quoted text are not checked.
+The [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#replies-that-pack-sentences-onto-a-line) audits replies the hook does not see, such as a Claude Code reply in a terminal and a relayed message ([ai-config#6332](https://github.com/Morrison-Lab/ai-config/issues/6332)).

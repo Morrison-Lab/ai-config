@@ -84,6 +84,12 @@ CASES = [
     ("gh api: a chained comment's body is not the PR body", bash(
         "gh api repos/O/R/pulls -f title='Fix def' -f head=b -f base=main -f body=x "
         "&& gh api repos/O/R/issues/3/comments -f body='mechanical sweep notes'"), False),
+    ("gh api: an env prefix is still read", bash(
+        "GH_REPO=O/R gh api repos/O/R/pulls -f title='Sweep defs' -f head=b -f base=main"), True),
+    ("gh api: a timeout prefix is still read", bash(
+        "timeout 30 gh api repos/O/R/pulls -f title='Sweep defs' -f head=b -f base=main"), True),
+    ("gh api: a full API URL is read", bash(
+        "gh api https://api.github.com/repos/O/R/pulls -f title='Sweep defs' -f head=b"), True),
     ("gh api: a chained PATCH does not hide the create", bash(
         "gh api repos/O/R/pulls -f title='Sweep defs' -f head=b -f base=main -f body=x "
         "&& gh api -X PATCH repos/O/R/issues/3 -f state=open"), True),

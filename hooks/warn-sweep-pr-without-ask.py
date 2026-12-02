@@ -30,6 +30,9 @@ Deliberate limits:
   - A `gh api` create sent with `--input FILE` or through `gh api graphql`
     is not seen, and a relative `body=@path` is read against the hook's
     working directory, not the shell's after a `cd`.
+  - Two `gh api` calls on separate lines of one command are read as one,
+    since shlex drops the newline, so the later call's body is read as the
+    PR's; a body sent from a heredoc (`-F body=@-`) is read as empty.
   - A body that says "sweep" only after a negation ("not a sweep", "no
     sweep") does not count; the title and labels are read as before.
   - Fails open on any parse trouble.
@@ -43,7 +46,7 @@ SWEEP = re.compile(r"\bsweep(?:s|ing|ed)?\b", re.I)
 AUTHORIZED = re.compile(r"\bSweep authorized:\s*\S.{8,}", re.I)
 CREATE = re.compile(r"\bgh\s+pr\s+create\b")
 API_PULLS = re.compile(r"\bgh\s+api\b[^\n|;&]*?\brepos/[^/\s]+/[^/\s]+/pulls(?:[\s'\"]|$)")
-PULLS_PATH = re.compile(r"^/?repos/[^/\s]+/[^/\s]+/pulls$")
+PULLS_PATH = re.compile(r"^(?:https://api\.github\.com)?/?repos/[^/\s]+/[^/\s]+/pulls$")
 NEGATED_BEFORE = re.compile(r"\b(?:not|no|never|isn'?t|without)\s+(?:an?\s+)?$", re.I)
 OPERATORS = ("&&", "||", ";", "|")
 
@@ -115,14 +118,22 @@ def bash_fields(command):
 
 
 def api_pulls_words(words):
-    """The words of the `gh api` call whose path is `repos/O/R/pulls`, cut at operators, or None."""
+    """The words of the `gh api` call whose path is `repos/O/R/pulls`, cut at operators, or None.
+
+    The call may follow a prefix in its segment (`GH_REPO=O/R gh api ...`,
+    `timeout 30 gh api ...`); the words from `gh api` on are returned.
+    """
     segment = []
     for w in list(words) + [";"]:
         if w not in OPERATORS:
             segment.append(w)
             continue
-        if segment[:2] == ["gh", "api"] and any(PULLS_PATH.match(x) for x in segment):
-            return segment
+        for i in range(len(segment) - 1):
+            if segment[i:i + 2] == ["gh", "api"]:
+                call = segment[i:]
+                if any(PULLS_PATH.match(x) for x in call):
+                    return call
+                break
         segment = []
     return None
 

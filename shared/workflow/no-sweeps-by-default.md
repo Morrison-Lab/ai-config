@@ -72,7 +72,7 @@ The no-sweep default above still holds for it: the gate or check reads changed l
 ## The mechanisms
 
 - `hooks/no-unrequested-sweep-in-brief.py` denies a brief (a subagent launch, `SendMessage`, a thread start, a thread or coordinator message, remote-control instructions) that says "sweep", pairs "all/every ... repos", "everywhere", "existing content", "across the notes/repos/sites", "throughout the notes" or "repo-wide" with a content-edit verb, or names three or more notes repos beside an edit verb, unless the user's own words since their latest message ask for that breadth.
-  The phrase is read clause by clause (split at commas, semicolons and colons): a clause that is a question, offers the work ("offer it as a follow-up"), recounts past work ("summarize the incident") or negates the phrase passes, as does a phrase inside a path or hyphenated name, and an all-repos or named-repos phrase in a clause about PRs, CI, merges, hooks or branches passes too (the word "sweep" does not).
+  The phrase is read clause by clause (split at commas, semicolons and colons): a clause that is a question, offers the work ("offer it as a follow-up"), recounts past work (a word such as "summarize" with every edit verb in the past tense, never for "sweep") or negates the phrase passes, as does a phrase inside a path or file name, and an all-repos or named-repos phrase in a clause about PRs, CI, merges, hooks or branches passes too (the word "sweep" does not).
   A typed `gia`, `gii`, `gip`, `gmd` or `ardia` grants it, as for the PR guard.
   It catches the widening when the work is handed over, before `no-unrequested-sweep-pr.py` can see any PR.
 

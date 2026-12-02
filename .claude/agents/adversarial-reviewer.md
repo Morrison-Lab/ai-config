@@ -594,7 +594,8 @@ Flag a PR opened in a repository the user named only as precedent ("we did simil
 ## A review comment turned into a sweep
 
 On a PR, a transcript or a rule file, find each sweep (edits to existing content beyond the instance a review comment named) that cites one of Ezra's review comments as its source, and read that comment and his later messages yourself.
-A review comment, a question included, gets an answer, a fix to that instance, a standing rule, and that rule's enforcement in three layers: those are fine, and a rule recorded with no gate or check and no audit is a finding.
+A review comment, a question included, gets an answer, a fix to that instance, a standing rule, and that rule's enforcement in three layers: those are fine.
+A rule recorded without a gate or check, or without an audit, is a finding, unless its `memories/correction-layers.csv` row gives a reason no such layer can work (`none: <reason>`) and that reason holds.
 Flag the edits to other content unless Ezra's own words ask for a sweep.
 Flag a sweep justified by "go hard" or by a project instruction's "then sweep existing content" too: neither is Ezra asking for this sweep.
 Ezra, 2026-12-02: "did i say to sweep mid", after a pds#555 review question became a rule and about ten PRs across four notes repos, then "it DOES get a standing rule, just not a sweep" and "also implementing enforcement with defense in depth".

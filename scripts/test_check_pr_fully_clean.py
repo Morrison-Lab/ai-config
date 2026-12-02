@@ -10798,6 +10798,8 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
                 return json.dumps(rules)
             if path.endswith("/pulls/7"):
                 return json.dumps({"mergeable_state": state})
+            if "/actions/runs?head_sha=" in path:
+                return json.dumps({"total_count": 0, "workflow_runs": []})
             return json.dumps({"statuses": status or []})
 
         with patch.object(checker, "fetch", side_effect=fake_fetch):
@@ -10819,6 +10821,113 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
           not ok and "'blocked'" in issues[0])
     ok, issues = required(gate_rule, "blocked", ["lint"], pr_state="MERGED")
     check("check_required_checks: a merged PR is skipped (#5143)", ok and issues == [])
+
+    # A workflow that failed to start posts no check run (ai-config#6325):
+    # lds#3536's Cluster checks run was named by its path and failed with no
+    # job listed; an hour later it listed one job with no runner and no steps.
+    def unstarted(runs, jobs=()):
+        jobs = list(jobs)
+        def fake_fetch(cmd):
+            path = cmd[2]
+            if "/rules/branches/" in path:
+                return json.dumps([])
+            if path.endswith("/pulls/7"):
+                return json.dumps({"mergeable_state": "clean"})
+            if "/actions/runs?head_sha=" in path:
+                return json.dumps({"total_count": len(runs), "workflow_runs": runs})
+            if "/jobs?filter=latest&per_page=100&page=1" in path:
+                return json.dumps({"total_count": len(jobs), "jobs": jobs})
+            return json.dumps({"statuses": []})
+
+        pr = SimpleNamespace(state="OPEN", base_ref="main", head_sha="sha123",
+                             repo=TEST_REPO, pr_num="7", get_check_runs=lambda: [])
+        with patch.object(checker, "fetch", side_effect=fake_fetch):
+            return checker.check_required_checks(pr)
+
+    wf = ".github/workflows/cluster-checks.yml"
+    path_named = {"id": 1, "status": "completed", "conclusion": "failure", "event": "push",
+                  "name": wf, "path": wf, "created_at": "2026-12-02T10:00:00Z"}
+    ok, issues = unstarted([path_named])
+    check("unstarted workflow: a failed run named by its path with no jobs blocks (#6325)",
+          not ok and wf in issues[0] and "failed to start" in issues[0])
+    # lds run 46851411112 later listed one job with no runner and no steps.
+    posted_later = {"name": "annotation-gate", "runner_name": None, "steps": [],
+                    "conclusion": "success"}
+    ok, issues = unstarted([path_named], jobs=[posted_later])
+    check("unstarted workflow: a job with no runner and no steps did not run (#6325)",
+          not ok and "no job ran" in issues[0])
+    named = dict(path_named, name="Cluster checks")
+    ran = {"name": "lint", "runner_name": "cf463-01", "steps": [{"name": "Run"}],
+           "conclusion": "failure"}
+    ok, issues = unstarted([named], jobs=[ran])
+    check("unstarted workflow: a failed run that ran jobs is left to check_ci_runs (#6325)",
+          ok and issues == [])
+    ok, issues = unstarted([path_named], jobs=[ran])
+    check("unstarted workflow: a path-named run that ran jobs (no name:) is left alone (#6325)",
+          ok and issues == [])
+    ok, issues = unstarted([dict(path_named, conclusion="startup_failure", name="Cluster checks")])
+    check("unstarted workflow: startup_failure blocks (#6325)", not ok)
+    later_pass = dict(path_named, id=2, conclusion="success", name="Cluster checks",
+                      created_at="2026-12-02T10:05:00Z")
+    ok, issues = unstarted([path_named, later_pass])
+    check("unstarted workflow: a later success of the same file and event excuses it (#6325)",
+          ok and issues == [])
+    earlier_pass = dict(later_pass, created_at="2026-12-02T09:55:00Z")
+    ok, issues = unstarted([path_named, earlier_pass])
+    check("unstarted workflow: an earlier success does not excuse it (#6325)", not ok)
+    ok, issues = unstarted([dict(path_named, conclusion="success", name="Cluster checks")])
+    check("unstarted workflow: a successful run is clean (#6325)", ok and issues == [])
+
+    def runs_listing(pages):
+        """Fetch answering page N of the runs listing with pages[N-1]."""
+        def fake_fetch(cmd):
+            path = cmd[2]
+            if "/actions/runs?head_sha=" in path:
+                page = int(path.rsplit("page=", 1)[1])
+                return json.dumps(pages[page - 1])
+            return json.dumps({"total_count": 0, "jobs": []})
+        return fake_fetch
+
+    second = dict(path_named, id=101)
+    with patch.object(checker, "fetch", side_effect=runs_listing([
+            {"total_count": 101, "workflow_runs": [dict(path_named, conclusion="success",
+                                                        id=n, created_at="2026-12-02T08:00:00Z")
+                                                   for n in range(100)]},
+            {"total_count": 101, "workflow_runs": [dict(second, path=".github/workflows/other.yml",
+                                                        name=".github/workflows/other.yml")]}])):
+        found = checker._unstarted_workflow_runs(TEST_REPO, "sha123")
+    check("unstarted workflow: a run on the second page of the listing is read (#6325)",
+          len(found) == 1 and "other.yml" in found[0])
+    try:
+        with patch.object(checker, "fetch", side_effect=runs_listing([{"oops": 1}])):
+            checker._unstarted_workflow_runs(TEST_REPO, "sha123")
+        exited = None
+    except SystemExit as exc:
+        exited = exc.code
+    check("unstarted workflow: a malformed runs listing exits 2, not a pass (#6325)", exited == 2)
+
+    # A job that ran on the second page of the jobs listing means the run started.
+    skipped = {"name": "skip", "runner_name": None, "steps": [], "conclusion": "skipped"}
+
+    def jobs_listing(job_pages):
+        def fake_fetch(cmd):
+            path = cmd[2]
+            if "/actions/runs?head_sha=" in path:
+                return json.dumps({"total_count": 1, "workflow_runs": [named]})
+            page = int(path.rsplit("page=", 1)[1])
+            return json.dumps(job_pages[page - 1])
+        return fake_fetch
+
+    with patch.object(checker, "fetch", side_effect=jobs_listing([
+            {"total_count": 101, "jobs": [skipped] * 100},
+            {"total_count": 101, "jobs": [ran]}])):
+        found = checker._unstarted_workflow_runs(TEST_REPO, "sha123")
+    check("unstarted workflow: a job that ran on the second jobs page counts (#6325)", found == [])
+    with patch.object(checker, "fetch", side_effect=jobs_listing([
+            {"total_count": 1, "jobs": [skipped]}])):
+        found = checker._unstarted_workflow_runs(TEST_REPO, "sha123")
+    check("unstarted workflow: negative control, one page of skipped jobs blocks (#6325)",
+          len(found) == 1)
 
     # check_base_drift (ai-config#2982): a head the base gained a workflow
     # change behind is not clean, since a check added there never ran on it.

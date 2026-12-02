@@ -118,8 +118,8 @@ for text in ("I will drop this.", "I will unassign myself.",
              "I'm no longer working on this PR.",
              "I'm no longer working on it so feel free to grab it.",
              "I couldn't fix it.I'm releasing this.",
-             "I'm releasing this issue.", "I'm releasing this PR.",
-             "I'm dropping this one.", "Unclaiming this.",
+             "I'm releasing this issue.", "I'm dropping this one.",
+             "Dropped this PR.", "Unclaiming this.", "It's all yours now.",
              "Hold-off released.", "Feel free to take this over.",
              "It's all yours!", "It is all yours.",
              "The PR is free to take."):
@@ -141,6 +141,10 @@ for text in ("Can't get to this today, will finish it tomorrow.",
              "Bob, feel free to take a look at my draft.",
              "To be clear, I'm not unclaiming this.",
              "The PR is free to merge once CI passes.",
+             "Merged, so I'll release this one.", "I'll release this task.",
+             "I will release this PR.", "Bob, drop this one.",
+             "Bob, release this PR.", "Release it.",
+             "It's all yours to review first.",
              "I'm releasing this branch's cache first."):
     check(f"not a release: {text[:40]}", holds(CLAIMED, text))
 

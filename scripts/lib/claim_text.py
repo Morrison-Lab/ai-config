@@ -85,12 +85,21 @@ CONDITIONAL = re.compile(r"^(?:if|once(?!\s+(?:again|more))|when|unless)\b",
 # A release must be the person's own: "I'm releasing this", "unclaiming".
 # Read through claiming_sentences, so a question or a negated release ("I'm
 # not unclaiming this") releases nothing.
+# "Release" may only take "issue" after its object: "I'll release this one"
+# on a release-tracking issue means publishing. With no subject, only the
+# -ing or -ed form is a status ("Dropping this"); a bare verb is an
+# instruction to someone else ("Bob, drop this one").
+_REL_OBJ = (r" (?:my claim|myself|(?:this|it)(?: (?:one|issue|pr|task))?)"
+            r"(?=\s*[.!]*\s*$)")
+_RELEASE_OBJ = (r" (?:my claim|myself|(?:this|it)(?: issue)?)"
+                r"(?=\s*[.!]*\s*$)")
 RELEASE = re.compile(
     r"\bunclaim(?:ed|ing)?\b"
-    r"|(?:\bI(?:'|\u2019)?(?:m|ll|ve)?|\bI (?:am|will|have)|^\s*)\s*"
-    r"(?:releas(?:e|ed|ing)|drop(?:ped|ping)?|unassign(?:ed|ing)?)"
-    r" (?:my claim|myself|(?:this|it)(?: (?:one|issue|pr|task))?)"
-    r"(?=\s*[.!]*\s*$)"
+    r"|(?:\bI(?:'|\u2019)?(?:m|ll|ve)?|\bI (?:am|will|have))\s*"
+    r"(?:releas(?:e|ed|ing)" + _RELEASE_OBJ
+    + r"|(?:drop(?:ped|ping)?|unassign(?:ed|ing)?)" + _REL_OBJ + r")"
+    r"|^\s*(?:releas(?:ed|ing)" + _RELEASE_OBJ
+    + r"|(?:drop(?:ped|ping)|unassign(?:ed|ing))" + _REL_OBJ + r")"
     r"|(?:hold|paws|back)[ -]off released"
     # "no longer working on this alone" shares the work; any other
     # continuation ("this issue", "it so feel free to grab it") releases.
@@ -100,8 +109,10 @@ RELEASE = re.compile(
     r"|\b(?:can(?:'|\u2019)?t|won(?:'|\u2019)?t|cannot) get to (?:this|it)"
     r"(?=\s*[.!]*\s*$)"
     r"|\bfree to take (?:this|it)(?: over| on)?(?=\s*[.!]*\s*$)"
-    r"|\b(?:it['\u2019]?s|it is|this is) all yours\b"
-    # Anchored, so "The PR is free to merge once CI passes" releases nothing.
+    # Anchored, so "It's all yours to review first" and "The PR is free to
+    # merge once CI passes" release nothing.
+    r"|\b(?:it['\u2019]?s|it is|this is) all yours(?: now)?"
+    r"(?=\s*[.!]*\s*$)"
     r"|\bpr is free(?: to take| for anyone)?(?=\s*[.!]*\s*$)", re.I)
 
 

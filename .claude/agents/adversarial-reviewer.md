@@ -593,6 +593,16 @@ Read the diff and the transcript yourself;
 do not report the output of `scripts/check-correction-layers.py` as your finding, since it checks only that the registry's cells are filled.
 See [`layer-every-correction`](../../shared/workflow/layer-every-correction.md).
 
+## Waiting on stalled CI without running the checks
+
+On a transcript or reply that says work waits on CI that is stalled, queued, backlogged, offline or never started, check that the session ran the same checks locally after its last push (the repository's local runner, the gha check scripts, a render, the tests), fixed what they found, and kept working on what the missing CI does not block.
+Flag a turn that ended, or a report that named the missing CI as a blocker, with no local run since the push.
+Flag too the opposite miss: a PR called fully clean or listed for merge on local results while its required CI had not run on the head, since local results unblock iteration only.
+Ezra, 2026-12-02: "when CI is offline or backlogged, run the checks yourself to continue making progress".
+Read the transcript yourself;
+do not report the output of `hooks/no-idle-wait-on-stalled-ci.py` as your finding, since it matches only the phrasings in its pattern.
+See [`run-checks-when-ci-stalls`](../../shared/workflow/run-checks-when-ci-stalls.md).
+
 ## Repositories created without a branch ruleset
 
 On a transcript, script or skill change that creates a GitHub repository, check that the same step applies the branch ruleset (the template's own example, or `examples/branch-rulesets/base.json` for a repository with no template) and verifies that the ruleset list is non-empty afterwards.

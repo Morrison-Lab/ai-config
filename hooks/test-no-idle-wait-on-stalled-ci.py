@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Tests for hooks/no-idle-wait-on-stalled-ci.py; optional arg: hook path."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "no-idle-wait-on-stalled-ci.py")
+POST = "mcp__hearthbot__post_message"
+WAITS = "PR #12 is waiting on CI, which has been queued for two hours."
+REFUSAL = "PreToolUse:Bash hook error: [hook: some-hook] refused"
+
+
+def bash(command, result="ok", is_error=False, n=[0]):
+    """Two transcript lines: a Bash tool_use and its tool_result."""
+    n[0] += 1
+    tid = f"t{n[0]}"
+    use = {"message": {"content": [
+        {"type": "tool_use", "id": tid, "name": "Bash", "input": {"command": command}}]}}
+    res = {"message": {"content": [
+        {"type": "tool_result", "tool_use_id": tid, "content": result, "is_error": is_error}]}}
+    return [use, res]
+
+
+def transcript(*calls):
+    fh = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False)
+    for call in calls:
+        for line in call:
+            fh.write(json.dumps(line) + "\n")
+    fh.close()
+    return fh.name
+
+
+def run(text, calls=(), tool=POST, field="text", path=None):
+    tpath = path if path is not None else transcript(*calls)
+    payload = {"tool_name": tool, "tool_input": {field: text}, "transcript_path": tpath}
+    p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
+                       capture_output=True, text=True, timeout=20)
+    assert p.returncode == 0, p.stderr
+    out = json.loads(p.stdout)["hookSpecificOutput"] if p.stdout.strip() else {}
+    return out.get("permissionDecision") == "deny", out.get("permissionDecisionReason", "")
+
+
+PUSH = bash("git push -u origin claude/x")
+LOCAL = bash("python3 tools/run_local_checks.py")
+
+CASES = [
+    # The founding shape (2026-12-02): waiting on stalled CI with nothing run locally.
+    ("wait on queued CI with no run denies", WAITS, [], True, {}),
+    ("blocked on checks denies", "Blocked on checks for lds#3582.", [], True, {}),
+    ("CI never started denies", "The pull_request CI never started on 336709a.", [], True, {}),
+    ("runners backlogged denies", "The runners are backlogged, so I'll wait.", [], True, {}),
+    ("message_coordinator is checked", WAITS, [], True,
+     {"tool": "mcp__hearthbot__message_coordinator"}),
+    ("a check before the last push does not count", WAITS, [LOCAL, PUSH], True, {}),
+    ("a refused check does not count", WAITS,
+     [bash("python3 tools/run_local_checks.py", REFUSAL, True)], True, {}),
+    ("a CI read is not a local check", WAITS,
+     [bash("python3 scripts/check-pr-fully-clean.py 12 -R o/r")], True, {}),
+    ("gh api with a check name is not a local check", WAITS,
+     [bash("gh api repos/o/r/actions/workflows/check-typos.yml/runs")], True, {}),
+    ("a three-word pragma does not pass", WAITS + "\n<!-- no-local-checks: no repo here -->",
+     [], True, {}),
+    # Passes.
+    ("a local check after the push passes", WAITS, [PUSH, LOCAL], False, {}),
+    ("a failing local check still counts", WAITS,
+     [bash("python3 scripts/run-local-validation.py --changed", "1 failed", True)], False, {}),
+    ("a gha check script counts", WAITS,
+     [bash("python3 ../gha/check-term-links/check-term-links.py")], False, {}),
+    ("a render counts", WAITS, [bash("quarto render chapters/a.qmd --to html")], False, {}),
+    ("a hook test counts", WAITS, [bash("python3 hooks/test-foo.py")], False, {}),
+    ("the four-word pragma passes",
+     WAITS + "\n<!-- no-local-checks: the check needs a CI secret -->", [], False, {}),
+    ("CI that passed is not a stall", "CI passed on the head.", [], False, {}),
+    ("CI that is running is not a stall", "CI is running on the new head.", [], False, {}),
+    ("a fenced quote is not read", "Log:\n\n```\nwaiting on CI\n```", [], False, {}),
+    ("a blockquote is not read", "> waiting on CI\n\nDone.", [], False, {}),
+    ("a code span is not read", "The hook matches `waiting on CI`.", [], False, {}),
+    ("another tool is not checked", WAITS, [], False, {"tool": "Bash"}),
+    ("a missing transcript fails open", WAITS, [], False, {"path": "/nonexistent.jsonl"}),
+]
+
+
+def main():
+    failed = 0
+    for name, text, calls, want, kw in CASES:
+        got, reason = run(text, calls, **kw)
+        if got != want:
+            failed += 1
+            print(f"FAIL: {name}: denied={got}, want {want} {reason[:120]!r}")
+    denied, reason = run(WAITS, [PUSH])
+    if not (denied and "since your last git push" in reason and "ai-config#6397" in reason
+            and "waiting on CI" in reason):
+        failed += 1
+        print(f"FAIL: the reason names the phrase, the push and the issue: {reason!r}")
+    p = subprocess.run([sys.executable, HOOK], input="not json",
+                       capture_output=True, text=True, timeout=20)
+    if p.returncode != 0 or p.stdout.strip():
+        failed += 1
+        print("FAIL: bad input must fail open")
+    total = len(CASES) + 2
+    print(f"{total - failed}/{total} passed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

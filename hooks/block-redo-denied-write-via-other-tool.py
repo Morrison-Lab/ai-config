@@ -82,6 +82,7 @@ helper library. A deny that fired on a broken parse would be switched off.
 import json
 import os
 import re
+import subprocess
 import sys
 
 _HERE = os.path.dirname(os.path.realpath(__file__))
@@ -470,8 +471,10 @@ def _tap_targets(opts, idx, option):
     named = str(opts[idx].get("consequence") or "")
     if not _MERGE.RX_WAIVE_CONSEQUENCE.match(named):
         return []
-    return [((m.group(1) or m.group(3)).lower(), int(m.group(2) or m.group(4)), "merge")
-            for m in _MERGE.RX_CARD_PR.finditer(named)]
+    found = [((m.group(1) or m.group(3)).lower(), int(m.group(2) or m.group(4)), "merge")
+             for m in _MERGE.RX_CARD_PR.finditer(named)]
+    # One PR per tap: a consequence naming several releases none of them.
+    return found if len(found) == 1 else []
 
 
 def tapped_merges(path):
@@ -485,8 +488,8 @@ def tapped_merges(path):
       and the tapped label is that card's option at the tapped index;
     * the label is "Merge it" or "Merge" and nothing else;
     * its consequence is exactly "I merge <PR>", PR being its pull URL or
-      owner/repo#N (more refs joined
-      by a comma or "and"), the waiver's fixed form, so no condition hides in it;
+      owner/repo#N, the waiver's fixed form naming one PR, so no condition
+      and no second PR hides in it;
     * another option declines ("Hold it", "No", "Not now"), so he had a way
       to say no.
 
@@ -514,16 +517,18 @@ def tapped_merges(path):
 def _tap_matches(tap, denied, target, retry=True):
     """True when a tapped (repo, number, verb) releases *denied* for *target*.
 
-    A denial with no repository (`gh pr merge N` in a checkout) is released
-    only for a retry that names the tapped card's repository (`--repo`), so
-    the merge that runs is the one the user approved, never whatever #N is in
-    the checkout. For the ask hooks (*retry* False) any tap on a card for that
-    number answered the ask.
+    A retry is released only when it names the tapped card's repository, so
+    the merge that runs is the one the user approved, never whatever #N a
+    checkout, GH_REPO or an unparsed URL resolves to. A denial with no
+    repository (`gh pr merge N` in a checkout whose remote is unknown) is
+    released by a tap on a card for that number, for a retry naming the
+    card's repository (`--repo`). For the ask hooks (*retry* False) a tap
+    on the card answered the ask.
     """
     if tap[1:] != denied[1:]:
         return False
-    if denied[0] is not None:
-        return tap[0] == denied[0]
+    if denied[0] is not None and tap[0] != denied[0]:
+        return False
     if not retry:
         return True
     return target[0] is not None and tap[0] == target[0]
@@ -546,6 +551,45 @@ def live_denial(target, denials, allowed, goahead, taps=(), retry=True):
     return None
 
 
+RX_REMOTE_REPO = re.compile(r"[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?\Z")
+
+
+def _checkout_repo(cwd):
+    """owner/repo of the origin remote of the git checkout at *cwd*, lowercased, else None."""
+    if not isinstance(cwd, str) or not cwd or not os.path.isdir(cwd):
+        return None
+    try:
+        out = subprocess.run(
+            ["git", "-C", cwd, "config", "--get", "remote.origin.url"],
+            capture_output=True, text=True, timeout=2).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = RX_REMOTE_REPO.search(out)
+    return m.group(1).lower() if m else None
+
+
+def resolve_repoless(path, denials):
+    """*denials* with each repo-less target given its checkout's repository.
+
+    `gh pr merge N` in a checkout names no repository, but the record that
+    made the call carries its working directory, whose origin remote does. A
+    denial resolved this way binds the card, the tap and the retry to that
+    repository, so no card may name another repository's #N (ai-config#6263).
+    A denial whose checkout cannot be read keeps no repository.
+    """
+    if all(d[2][0] for d in denials):
+        return denials
+    recs = list(_MERGE._records(path))
+    out = []
+    for at, tool, target in denials:
+        if target[0] is None and 0 <= at < len(recs) and isinstance(recs[at], dict):
+            repo = _checkout_repo(recs[at].get("cwd"))
+            if repo:
+                target = (repo,) + tuple(target[1:])
+        out.append((at, tool, target))
+    return out
+
+
 def live_merge_denials(path):
     """{(repo or None, number)} of PR merges the classifier refused in this
     transcript that nothing has released yet.
@@ -561,6 +605,7 @@ def live_merge_denials(path):
         if not path or not os.path.isfile(path):
             return set()
         denials, allowed, goahead = scan(path)
+        denials = resolve_repoless(path, denials)
         merges = [d for d in denials if d[2][2] == "merge"]
         if not merges:
             return set()
@@ -675,23 +720,25 @@ def is_denied_merge_card(card, path):
         return False
 
 
-def denied_merge_note(path):
-    """Text an ask hook appends to its refusal while a merge denial is live.
+def denied_merge_note(path, text=""):
+    """Text an ask hook appends to its refusal of *text* while a merge denial
+    of a PR that *text* names is live.
 
     A card that misses the fixed form by one token is refused by the ask
     hooks, whose own text says to merge under the grant, which the retry
     guard refuses: the deadlock again (ai-config#6263). This note points at
-    the fixed card instead. Empty when no merge denial is live.
+    the fixed card for each refused PR the text names by number. Empty when
+    the text names none.
     """
     try:
         live = sorted(live_merge_denials(path), key=str)
     except Exception:
         return ""
-    if not live:
-        return ""
-    repo, num = live[0]
-    return merge_path_text(f"https://github.com/{repo or 'OWNER/REPO'}/pull/{num}",
-                           NEAR_MISS_MESSAGE)
+    named = {int(n) for n in re.findall(r"\d+", str(text or ""))}
+    return "".join(
+        merge_path_text(f"https://github.com/{repo or 'OWNER/REPO'}/pull/{num}",
+                        NEAR_MISS_MESSAGE)
+        for repo, num in live if num in named)
 
 
 def deny(reason):
@@ -726,8 +773,16 @@ def main() -> int:
         return 0
     try:
         denials, allowed, goahead = scan(path)
-        taps = tapped_merges(path) if any(
-            d[2][2] == "merge" for d in denials) else []
+        taps = []
+        if any(d[2][2] == "merge" for d in denials):
+            # A repo-less merge, refused or retried, takes its checkout's
+            # repository, so the tap binds to the PR the card named.
+            denials = resolve_repoless(path, denials)
+            taps = tapped_merges(path)
+            here = _checkout_repo(payload.get("cwd"))
+            if here:
+                mine = [(here,) + tuple(t[1:]) if t[0] is None and t[2] == "merge" else t
+                        for t in mine]
     except Exception:
         return 0
     for target in mine:

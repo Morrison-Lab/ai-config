@@ -9,6 +9,7 @@ cannot pass as "silent". Denials are asserted by parsing the JSON and checking
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -195,7 +196,7 @@ def mp_base(denied=True):
     return recs
 
 
-def mp_run(hook, tool, inp, records):
+def mp_run(hook, tool, inp, records, cwd=None):
     path = mp_write(records)
     try:
         env = dict(os.environ, NO_MWC_INFRA_HOOK_DISABLE_FETCH="1")
@@ -204,7 +205,7 @@ def mp_run(hook, tool, inp, records):
         proc = subprocess.run(
             [sys.executable, hook],
             input=json.dumps({"tool_name": tool, "tool_input": inp,
-                              "transcript_path": path}),
+                              "transcript_path": path, "cwd": cwd}),
             capture_output=True, text=True, env=env)
         if proc.returncode != 0:
             raise AssertionError(f"{hook} exited {proc.returncode}: {proc.stderr}")
@@ -347,9 +348,13 @@ def merge_path_cases():
           mp_run(MP_INFRA, MP_DECIDE, mp_card(
               question="Can I merge Morrison-Lab/macros#2271?",
               consequence="I merge Morrison-Lab/macros#2271."), mp_base())[0])
-    hit, why = mp_run(MP_INFRA, MP_DECIDE, variants["a different PR"], mp_base())
+    hit, why = mp_run(MP_INFRA, MP_DECIDE, variants["a second PR in the question"], mp_base())
     check("a near-miss card's refusal points at the fixed card, not at merging",
-          hit and "not the fixed card" in why and "Can I merge https://github.com/" in why)
+          hit and "not the fixed card" in why
+          and "Can I merge https://github.com/morrison-lab/gha/pull/2271?" in why)
+    hit, why = mp_run(MP_INFRA, MP_DECIDE, variants["a different PR"], mp_base())
+    check("...but not on a refusal about a PR whose merge was not refused",
+          hit and "not the fixed card" not in why)
     hit, why = mp_run(MP_THREAD_ASK, MP_POST, {"text": MP_ASK_TEXT}, mp_base())
     check("an asking message's refusal points at the fixed card while the denial is live",
           hit and "not the fixed card" in why)
@@ -375,6 +380,15 @@ def merge_path_cases():
         check(f"a tap on a card with {label} does not release",
               mp_run(MP_REDO, *retry, mp_base() + mp_posted_card(card)
                      + [mp_tap("Merge it", card["question"], 0)])[0])
+    check("a tap releases no retry that names no repository",
+          mp_run(MP_REDO, "Bash", {"command": "gh pr merge 2271 --squash"}, good)[0])
+    check("...nor one naming the PR by another repository's URL",
+          mp_run(MP_REDO, "Bash", {"command":
+                 "gh pr merge https://github.com/Morrison-Lab/lds/pull/2271"}, good)[0])
+    two = mp_card(consequence=f"I merge {MP_URL} and Morrison-Lab/gha#2280.")
+    check("a tap on a card naming two PRs releases neither",
+          mp_run(MP_REDO, *retry, mp_base() + mp_posted_card(two)
+                 + [mp_tap("Merge it", two["question"], 0)])[0])
     check("a tap with no posted card in the transcript does not release",
           mp_run(MP_REDO, *retry, mp_base() + [mp_tap("Merge it", MP_CARD["question"], 0)])[0])
     check("a tap BEFORE the denial does not release",
@@ -424,6 +438,37 @@ def merge_path_cases():
     check("a tap on a card for another number does not release the repo-less retry",
           mp_run(MP_REDO, "Bash", {"command": bare}, bare_base + mp_posted_card(other_num)
                  + [mp_tap("Merge it", other_num["question"], 0)])[0])
+
+
+def checkout_cases():
+    """A repo-less denial takes its checkout's repository (ai-config#6263)."""
+    root = tempfile.mkdtemp()
+    try:
+        subprocess.run(["git", "init", "-q", root], check=True)
+        subprocess.run(["git", "-C", root, "remote", "add", "origin",
+                        "https://github.com/Morrison-Lab/gha.git"], check=True)
+        bare = "gh pr merge 2271 --squash"
+        use, res = mp_rec_tool("t1", "Bash", {"command": bare}, MP_CLASSIFIER, denied=True)
+        use["cwd"] = root
+        base = [mp_rec_user("You are a Thread Session created by this project's channel session."),
+                use, res]
+        hit, why = mp_run(MP_REDO, "Bash", {"command": bare}, base, cwd=root)
+        check("a checkout's repo-less denial names its repository in the card",
+              hit and "Can I merge https://github.com/morrison-lab/gha/pull/2271?" in why)
+        lds = mp_card(question="Can I merge https://github.com/Morrison-Lab/lds/pull/2271?",
+                      consequence="I merge https://github.com/Morrison-Lab/lds/pull/2271.")
+        check("a card naming another repository's #N gets no pass", not mp_passes(lds, base))
+        check("the card naming the checkout's repository gets the pass",
+              mp_passes(MP_CARD, base))
+        tapped = base + mp_posted_card(MP_CARD) + [mp_tap("Merge it", MP_CARD["question"], 0)]
+        check("after the tap, the identical retry in that checkout is released",
+              not mp_run(MP_REDO, "Bash", {"command": bare}, tapped, cwd=root)[0])
+        check("...control: not before the tap",
+              mp_run(MP_REDO, "Bash", {"command": bare}, base, cwd=root)[0])
+        check("...nor from a cwd whose repository is unknown",
+              mp_run(MP_REDO, "Bash", {"command": bare}, tapped)[0])
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
 
 
 def main():
@@ -592,6 +637,7 @@ def main():
           not run("Bash", {"command": "gh issue close"}, [d])[0])
 
     merge_path_cases()
+    checkout_cases()
 
     check("negative control: both outcomes were exercised",
           any(lbl.startswith("denies") for lbl in PASSED)

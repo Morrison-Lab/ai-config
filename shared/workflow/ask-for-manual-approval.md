@@ -130,17 +130,18 @@ When that happens, the merger follows one path, which the hooks leave open ([ai-
    The message reports and does not ask: the ask hooks give a message no pass, whatever PR it names.
 3. Post a decision card, last in the turn, in exactly this form: the question "Can I merge https://github.com/owner/repo/pull/N?", and two options, "Merge it" with the consequence "I merge https://github.com/owner/repo/pull/N" and "Hold it" with the consequence "Nothing changes."
    Name the PR by its full pull URL, since `hooks/no-bare-repo-ref.py` refuses a bare owner/repo#N on a card, and name the repository even when the refused call named none (`gh pr merge N` in a checkout).
-   The card may have a reason but no other field, and the reason may hold no number, no PR word, no merge or landing verb and no word of scope such as "every" or "always";
+   Besides the required `recommended` index the card may have a reason, and the reason may hold no number, no PR word, no merge, push, squash, ship or land verb, and no word of scope such as "all", "every", "also" or "always";
    "It is fully clean at head f9863d1." is fine.
 4. On the user's tap of "Merge it", or his typed line naming the PR, retry the identical call once.
    If the refused call named no repository, the retry names the card's repository (`gh pr merge N --repo owner/repo`), since a retry that names none stays refused.
+   Where the refused call's checkout has a readable origin remote, the hooks take the repository from it, and the card must name that repository.
 
 The redo hook spells out the card in its refusal.
 A tap of "Hold it" never releases it.
 While that denial is live, `hooks/no-mwc-ask-for-infra-pr.py`, `hooks/no-merge-ask-in-post-message.py` and the needs-your-input check of `hooks/handoff-ask-needs-why.py` allow that card, and nothing else;
 their refusal of any other ask points at the card instead of saying to merge.
 The fixed form is what keeps a second PR, a condition and the common shapes of a blanket grant out of the ask: two rounds of review showed that no reading of free text could.
-No word list catches every way to phrase a blanket grant, so the release does not depend on it: a tap releases the retry of the one PR the card names, and nothing else.
+No word list catches every way to phrase a blanket grant, so the release does not depend on it: a tap releases only a retry that names the one PR the card names, in that repository, and a card naming several PRs releases none.
 Before 2026-12-02 the hooks refused every ask, so a thread could neither merge nor ask (gha#2271, ai-config#6337).
 The tap releases only the retry guard.
 The mwc and fully-clean gates still decide whether the merge may run.

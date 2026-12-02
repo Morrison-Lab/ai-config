@@ -111,7 +111,7 @@ def denial(payload: dict):
         return None
     if is_denied_merge_card(tool_input, payload.get("transcript_path")):
         return None
-    return REASON.format(phrase=phrase) + denied_merge_note(payload.get("transcript_path"))
+    return REASON.format(phrase=phrase) + denied_merge_note(payload.get("transcript_path"), text)
 
 
 def _redo():
@@ -136,11 +136,11 @@ def is_denied_merge_card(card, path) -> bool:
         return False
 
 
-def denied_merge_note(path) -> str:
-    """The pointer to the fixed card while a merge denial is live (ai-config#6263)."""
+def denied_merge_note(path, text) -> str:
+    """The pointer to the fixed card for each refused PR *text* names (ai-config#6263)."""
     redo = _redo()
     try:
-        return redo.denied_merge_note(str(path or "")) if redo else ""
+        return redo.denied_merge_note(str(path or ""), text) if redo else ""
     except Exception:
         return ""
 

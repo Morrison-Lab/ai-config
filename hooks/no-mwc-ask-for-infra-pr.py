@@ -228,6 +228,7 @@ def first_infra_ref(found, deadline):
 
 
 _TRANSCRIPT = ""
+_TEXT = ""
 
 
 def deny(reason):
@@ -236,7 +237,7 @@ def deny(reason):
         if _REDO_HOOK is not None:
             # While a merge denial is live, point at the fixed card rather than
             # "merge it yourself", which the retry guard refuses (ai-config#6263).
-            reason += _REDO_HOOK.denied_merge_note(_TRANSCRIPT)
+            reason += _REDO_HOOK.denied_merge_note(_TRANSCRIPT, _TEXT)
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
@@ -257,8 +258,8 @@ def main() -> int:
         if not text:
             return 0
         path = str(payload.get("transcript_path") or "")
-        global _TRANSCRIPT
-        _TRANSCRIPT = path
+        global _TRANSCRIPT, _TEXT
+        _TRANSCRIPT, _TEXT = path, text
         # The fixed-form card about a PR whose merge the classifier refused is the
         # ask the classifier-denial guard requires (ai-config#6263).
         if is_card and is_denied_merge_card(tool_input, path):

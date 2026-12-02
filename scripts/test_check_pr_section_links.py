@@ -152,6 +152,7 @@ class AutoId(unittest.TestCase):
         cases = {
             "Fitting a model": "fitting-a-model",
             "Student--teacher training": "studentteacher-training",
+            "Bias --- variance": "bias-variance",
             "To check your understanding, you should be able to...": "to-check-your-understanding-you-should-be-able-to",
             "The [lasso](x.qmd) and *ridge*": "the-lasso-and-ridge",
             "2.1 Overview": "overview",
@@ -363,6 +364,18 @@ class FetchPr(unittest.TestCase):
         reqs, _, _, _, _ = sl.check_pr("Org/notes", "12", fetch=self.fetch)
         anchors = {r.suggested.anchor for r in reqs}
         self.assertEqual(anchors, {"studentteacher-training", "def-bias"})
+
+    def test_large_diff_missing_from_the_tarball_fails_closed(self):
+        self.files[0] = {"filename": "chapters/_subfiles/bv/_gone.qmd", "status": "modified", "changes": 5000}
+        with self.assertRaises(sl.SectionLinksError):
+            sl.check_pr("Org/notes", "12", fetch=self.fetch)
+
+    def test_python_without_the_data_filter_refuses_to_extract(self):
+        old_tarfile = SimpleNamespace(open=tarfile.open, TarError=tarfile.TarError)
+        with mock.patch.object(sl, "tarfile", old_tarfile), tempfile.TemporaryDirectory() as out:
+            with self.assertRaises(sl.SectionLinksError):
+                sl.extract_tarball(_tarball(self.root), Path(out))
+            self.assertEqual(list(Path(out).iterdir()), [])
 
     def test_pure_rename_owes_nothing(self):
         self.files[0] = {"filename": "chapters/_subfiles/bv/_defs.qmd", "status": "renamed", "changes": 0}

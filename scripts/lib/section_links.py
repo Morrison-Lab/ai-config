@@ -364,7 +364,8 @@ def auto_id(heading: str) -> str:
     # Pandoc's `smart` extension turns these into an ellipsis and dashes,
     # which the rule then drops; left as ASCII, their periods and hyphens
     # would survive into the id ("student--teacher" is "studentteacher").
-    text = text.replace("...", "").replace("--", "")
+    # `---` goes first, or `--` would leave one of its hyphens behind.
+    text = text.replace("...", "").replace("---", "").replace("--", "")
     text = unicodedata.normalize("NFC", text).lower()
     kept = "".join(ch for ch in text if ch.isalnum() or ch in "_-. " or ch.isspace())
     kept = re.sub(r"\s+", "-", kept.strip())
@@ -631,9 +632,13 @@ def fetch_pr(repo: str, pr_number: str, workdir: Path, fetch: Fetch = gh_api) ->
         page += 1
     root = extract_tarball(fetch(f"repos/{repo}/tarball/{head}"), workdir)
     for path, lines in changed.items():
-        if lines == {-1} and (root / path).is_file():
-            count = len(text_lines((root / path).read_text(encoding="utf-8", errors="replace")))
-            changed[path] = set(range(1, count + 1))
+        if lines != {-1}:
+            continue
+        if not (root / path).is_file():
+            # Fail closed: an unread file would otherwise owe no link.
+            raise SectionLinksError(f"{path} has no patch and is not in the head tarball")
+        count = len(text_lines((root / path).read_text(encoding="utf-8", errors="replace")))
+        changed[path] = set(range(1, count + 1))
     return PrState(pr.get("body") or "", head, changed, root, site_url(repo), added,
                    pr.get("created_at") or "")
 
@@ -658,10 +663,11 @@ def extract_tarball(data: bytes, workdir: Path) -> Path:
             elif m.issym() and _symlink_stays_inside(m.name, m.linkname):
                 # mds includes `mds/_subfiles/...` through `mds -> .`.
                 members.append(m)
-        if hasattr(tarfile, "data_filter"):
-            tar.extractall(workdir, members=members, filter="data")
-        else:  # Python before 3.11.4; the path check above stands in
-            tar.extractall(workdir, members=members)
+        if not hasattr(tarfile, "data_filter"):
+            # The path checks above do not reset modes such as setuid, so an
+            # older Python refuses rather than extract the untrusted tarball.
+            raise SectionLinksError("this Python lacks tarfile's data filter (3.11.4 or later)")
+        tar.extractall(workdir, members=members, filter="data")
     tops = [p for p in workdir.iterdir() if p.is_dir()]
     if len(tops) != 1:
         raise SectionLinksError("tarball did not hold one top-level directory")

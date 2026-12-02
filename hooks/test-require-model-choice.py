@@ -179,6 +179,15 @@ check("No-new-work line silent",
       verdict("mcp__hearthbot__message_thread", {"text": "pin sha abc\nNo-new-work: head for the runner"}), None)
 check("empty Why-not-new-thread denied",
       verdict("mcp__hearthbot__message_thread", {"text": "Why-not-new-thread:"}), "deny")
+PREV = "fix https://x.github.io/lds/pr-preview/pr-3589/a.html\nWhy-not-new-thread: same PR"
+check("preview link without Preview-scope denied",
+      verdict("mcp__hearthbot__message_thread", {"text": PREV}), "deny")
+check("preview link with Preview-scope silent",
+      verdict("mcp__hearthbot__message_thread",
+              {"text": PREV + "\nPreview-scope: the PR added this table"}), None)
+check("preview link with No-new-work silent",
+      verdict("mcp__hearthbot__message_thread",
+              {"text": "sha for pr-preview/pr-3589\nNo-new-work: sha"}), None)
 check("Bash ignored", verdict("Bash", {"command": "ls"}), None)
 check("non-dict input silent", verdict("Agent", "oops"), None)
 r = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, encoding="utf-8")

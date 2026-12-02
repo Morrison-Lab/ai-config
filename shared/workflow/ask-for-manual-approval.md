@@ -109,22 +109,38 @@ If the user is away (an `away` session, or a CI or `@claude` run), nobody can an
 ## A refused merge under a standing grant
 
 A standing grant (an infra PR, a page split, a macros include) lets a thread merge without asking, but it does not clear a classifier denial.
-When the classifier refuses such a merge, the thread follows one path, and the hooks are built so that path is always open ([ai-config#6263](https://github.com/Morrison-Lab/ai-config/issues/6263)):
 
-1. Retry the identical merge call once.
+Who calls the merge comes first.
+In a project with a runner thread, an owner thread never calls the merge: it sends the clean head to the runner, which merges ([`strict-merge-policy`](strict-merge-policy.md), ai-config#5111;
+Ezra, 2026-11-07: "only the runner thread merges").
+So the runner's call is the first and only attempt, and no refused merge is ever handed on.
+An owner thread that merges anyway and is refused has already broken that rule.
+Handing its refused merge to the runner afterwards is then the hand-off the bullet below forbids.
+On 2026-12-02 [gha#2271](https://github.com/Morrison-Lab/gha/pull/2271) and [ai-config#6337](https://github.com/Morrison-Lab/ai-config/pull/6337) went that way.
+In a project with no runner thread, the owner thread is the merger.
+
+Asking the user is the last resort, for the merger alone.
+Ezra's standing rule is never to ask him about infra merges (Ezra, 2026-11-20: "always handle infra PRs yourself;
+never ask me"), so the card below is only for the session that is the merger and whose own call the classifier refused.
+When that happens, the merger follows one path, and the hooks are built so that path is always open ([ai-config#6263](https://github.com/Morrison-Lab/ai-config/issues/6263)):
+
+1. Do not retry.
+   `hooks/block-redo-denied-write-via-other-tool.py` refuses even the identical call until the user names the PR, so the one retry the section above allows is already spent on that refusal.
 2. Post a message that names the refused call and its stated reason, and says what you tried.
 3. Post a decision card, last in the turn, with an option labelled "Merge it" whose consequence is exactly "I merge owner/repo#N", and an option "Hold it" whose consequence names no merge.
    A typed line in a fenced block works too.
-4. On the user's tap of "Merge it", or his typed line naming the PR, retry the identical call once more.
+4. On the user's tap of "Merge it", or his typed line naming the PR, retry the identical call once.
 
-`hooks/block-redo-denied-write-via-other-tool.py` refuses the retry until step 4 and names the card in its refusal.
+The redo hook names the card in its refusal.
+A tap of "Hold it" never releases it, however the card's question is worded.
 While that denial is live, `hooks/no-mwc-ask-for-infra-pr.py`, `hooks/no-merge-ask-in-post-message.py` and the needs-your-input check of `hooks/handoff-ask-needs-why.py` allow an ask about that PR, and only that PR.
 Before 2026-12-02 they refused it, so a thread could neither merge nor ask (gha#2271, ai-config#6337).
 The tap releases only the retry guard.
 The mwc and fully-clean gates still decide whether the merge may run.
 
-- **Do:** ask about the refused PR alone, on the card shape above.
-- **Don't:** hand the refused merge to the merge runner thread or the coordinator, which routes around the denial (see the hand-off bullet below).
+- **Do:** in a project with a runner thread, send a clean infra head to the runner without calling the merge yourself.
+- **Do:** as the merger, ask about the refused PR alone, on the card shape above.
+- **Don't:** call the merge from an owner thread and then hand the refused merge to the runner thread or the coordinator, which routes around the denial (see the hand-off bullet below).
 - **Don't:** name another PR on the same card.
   The ask hooks refuse it, since no denial covers it.
 

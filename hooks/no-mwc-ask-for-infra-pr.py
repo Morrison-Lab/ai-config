@@ -129,9 +129,13 @@ def denied_merges(path):
 
 
 def is_denied(owner, repo, number, denied):
-    """True when (owner/repo, number) matches a live denial; a None repo matches any."""
+    """True when (owner/repo, number) matches a live denial.
+
+    A denial with no repository (`gh pr merge N` with no -R) matches nothing
+    here, since every reference this hook reads names a repository.
+    """
     full = f"{owner}/{repo}"
-    return any(n == number and (r is None or r == full) for r, n in denied)
+    return any(n == number and r == full for r, n in denied)
 
 
 def refs(sentence):

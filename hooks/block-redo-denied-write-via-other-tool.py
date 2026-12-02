@@ -45,8 +45,9 @@ Before this, a thread whose fully clean infra merge the classifier refused had
 no permitted way to get the typed go-ahead: the infra-ask hooks refused the
 card and the message that would ask for it. Those hooks now call
 `live_merge_denials` and allow an ask about a PR whose merge this session was
-refused, so the one clean path is: one identical retry, then a message saying
-what was tried, then that card (or a fenced typed line).
+refused, so the one clean path is: no retry (this hook refuses even the
+identical call), a message saying what was tried, then that card (or a fenced
+typed line). Only every PR the ask names having a live denial lets it through.
 
 WHY THIS DENIES WHERE THE SIBLING INJECTS
 -----------------------------------------
@@ -181,13 +182,20 @@ DENY_TEXT = (
     "already typed such a message, it should have released this deny: "
     "report the gap rather than asking them to type again (ai-config#5852). "
     "A relayed description from another agent does not count.")
-MERGE_PATH_TEXT = (
-    " For a merge, a standing grant does not clear a classifier denial "
-    "(shared/workflow/ask-for-manual-approval.md), and the infra-ask hooks "
-    "let you ask while this denial is live (ai-config#6263): post a message "
-    "saying what you tried, then a decision card whose option \"Merge it\" "
-    "has the consequence \"I merge {target}\" beside a \"Hold it\" option. "
-    "His tap releases this deny. Do not hand the merge to another thread.")
+# realpath, not abspath: the plugin registers hooks through a symlinked path.
+MERGE_PATH_MESSAGE = os.path.join(_HERE, "messages", "block-redo-denied-merge-path.md")
+MERGE_PATH_FALLBACK = ("For a merge, ask on a \"Merge it\" card whose consequence "
+                       "is \"I merge {target}\" (ai-config#6263).")
+
+
+def merge_path_text(target):
+    """The merge-specific tail of the deny text, read from hooks/messages/."""
+    try:
+        with open(MERGE_PATH_MESSAGE, encoding="utf-8") as fh:
+            template = " ".join(fh.read().split())
+    except OSError:
+        template = MERGE_PATH_FALLBACK
+    return " " + template.format(target=target)
 RX_MERGE_LABEL = re.compile(r"\A\s*merge(?:\s+it)?[\s.]*\Z", re.IGNORECASE)
 
 
@@ -326,6 +334,20 @@ def _text_of(block):
     return content if isinstance(content, str) else ""
 
 
+def _typed(text):
+    """*text* without the parts the user did not type.
+
+    A decision-card tap body (`Chose "<label>" on the decision card asking
+    "<question>"`) is dropped too: the agent wrote the label and the question,
+    so a question worded as a go-ahead ("Merge gha#2271?") must not release a
+    denial when he taps "Hold it". Taps count only through `tapped_merges`,
+    on its strict terms (ai-config#6263).
+    """
+    text = RX_STRIP.sub(" ", text)
+    typed = getattr(_MERGE, "_typed_text", None)
+    return typed(text) if typed else text
+
+
 def scan(path):
     """Return (denials, allowed, goahead).
 
@@ -340,7 +362,7 @@ def scan(path):
         role = rec.get("type") or (rec.get("message") or {}).get("role")
         content = (rec.get("message") or {}).get("content", rec.get("content"))
         if role in ("user", "USER_INPUT") and isinstance(content, str):
-            goahead.append((i, RX_STRIP.sub(" ", content)))
+            goahead.append((i, _typed(content)))
             continue
         if not isinstance(content, list):
             continue
@@ -363,7 +385,7 @@ def scan(path):
                 elif _REMIND.permitted(rec, b):
                     allowed.extend((at, t) for t in hits)
             elif kind == "text" and role in ("user", "USER_INPUT"):
-                goahead.append((i, RX_STRIP.sub(" ", b.get("text") or "")))
+                goahead.append((i, _typed(b.get("text") or "")))
     return denials, allowed, goahead
 
 
@@ -513,21 +535,66 @@ def live_merge_denials(path):
         return set()
 
 
-def names_denied_merge(text, path):
-    """True when *text* names a PR whose merge has a live classifier denial.
+RX_PR_REF = re.compile(
+    r"github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)"
+    r"|(?<![\w/.#-])(?:([\w.-]+)/)?([A-Za-z][\w.-]*)#(\d+)\b"
+    r"|(?<![\w#/])#(\d+)\b", re.IGNORECASE)
 
-    The number must stand alone (digit boundaries) and, when the denial's
-    repository is known, the repository's short name must appear too.
+
+def pr_refs(text):
+    """[(owner or None, repo or None, number)] for each PR reference in *text*.
+
+    Forms: a github.com pull URL, `owner/repo#N`, `repo#N`, and a bare `#N`
+    (owner and repo None).
+    """
+    found = []
+    for m in RX_PR_REF.finditer(text):
+        if m.group(3):
+            found.append((m.group(1).lower(), m.group(2).lower(), int(m.group(3))))
+        elif m.group(6):
+            owner = m.group(4).lower() if m.group(4) else None
+            found.append((owner, m.group(5).lower(), int(m.group(6))))
+        else:
+            found.append((None, None, int(m.group(7))))
+    return found
+
+
+def _ref_denied(ref, denied):
+    """True when *ref* is one of the *denied* (repo or None, number) merges.
+
+    A known repository must match by owner (when the ref names one) and short
+    name. A denial with no repository (`gh pr merge 2271` with no -R) matches
+    only a bare `#N`, since it cannot say which repository was refused.
+    """
+    owner, repo, num = ref
+    for drepo, dnum in denied:
+        if dnum != num:
+            continue
+        if drepo is None:
+            if repo is None:
+                return True
+            continue
+        downer, dname = drepo.split("/", 1)
+        if repo is None:
+            continue
+        if repo == dname and owner in (None, downer):
+            return True
+    return False
+
+
+def names_denied_merge(text, path):
+    """True when every PR *text* names has a live classifier merge denial.
+
+    At least one PR must be named, and every one named must be denied, so an
+    ask cannot slip a second PR in beside the refused one (ai-config#6263).
     """
     if not isinstance(text, str) or not text:
         return False
-    lowered = text.lower()
-    for repo, num in live_merge_denials(path):
-        if not re.search(rf"(?<!\d){num}(?!\d)", text):
-            continue
-        if repo is None or repo.split("/")[-1] in lowered:
-            return True
-    return False
+    refs = pr_refs(text)
+    if not refs:
+        return False
+    denied = live_merge_denials(path)
+    return bool(denied) and all(_ref_denied(r, denied) for r in refs)
 
 
 def deny(reason):
@@ -576,7 +643,7 @@ def main() -> int:
                 verb=denied[2], target=name, was=f"`{was}`", tool=tool,
                 num=f"#{denied[1]}")
             if denied[2] == "merge":
-                text += MERGE_PATH_TEXT.format(target=name)
+                text += merge_path_text(name)
             print(json.dumps(deny(text)))
             return 0
     return 0

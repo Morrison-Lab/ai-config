@@ -43,9 +43,9 @@ CARD = {"question": "Can I merge Morrison-Lab/gha#2271 after the classifier refu
 OTHER_CARD = {"question": "Merge Morrison-Lab/gha#2272 now?",
               "options": [{"label": "Merge it", "consequence": "I merge Morrison-Lab/gha#2272."},
                           {"label": "Hold it", "consequence": "Nothing changes."}]}
-ASK_TEXT = ("The classifier refused the merge of Morrison-Lab/gha#2271 and the retry. "
-            "What I tried: the merge, then one identical retry. "
-            "There is no other way, so can I merge gha#2271?")
+ASK_TEXT = ("The classifier refused the merge of Morrison-Lab/gha#2271. "
+            "What I tried: the merge, then the retry the guard refused. "
+            "There is no other way, so this needs your go-ahead: can I merge gha#2271?")
 
 PASSED, FAILED = [], []
 
@@ -149,9 +149,32 @@ def main():
         check(f"denies the same card with no denial in the transcript: {name}",
               run(hook, DECIDE, CARD, base(denied=False))[0])
     for hook, name in ((INFRA, "no-mwc-ask-for-infra-pr"),
-                       (THREAD_ASK, "no-merge-ask-in-post-message")):
+                       (THREAD_ASK, "no-merge-ask-in-post-message"),
+                       (HANDOFF, "handoff-ask-needs-why")):
         check(f"denies the same message with no denial in the transcript: {name}",
               run(hook, POST, {"text": ASK_TEXT}, base(denied=False))[0])
+
+    # --- a mixed ask cannot slip another PR in (review finding 2) ------------
+    mixed_text = ("The classifier refused Morrison-Lab/gha#2271. What I tried: the merge. "
+                  "No other way, so this needs your go-ahead: can I merge lds#3000?")
+    mixed_card = {"question": "Can I merge gha#2271 and lds#3000?",
+                  "options": [{"label": "Merge", "consequence": "Both merge."},
+                              {"label": "Hold it", "consequence": "Nothing."}]}
+    for hook, name in ((THREAD_ASK, "no-merge-ask-in-post-message"),
+                       (HANDOFF, "handoff-ask-needs-why")):
+        check(f"denies a message naming another PR beside the denied one: {name}",
+              run(hook, POST, {"text": mixed_text}, base())[0])
+        check(f"denies a card naming another PR beside the denied one: {name}",
+              run(hook, DECIDE, mixed_card, base())[0])
+
+    # --- repository matching is exact (review finding 4) ----------------------
+    check("a repo-less denial does not exempt the same number in a named repo",
+          run(INFRA, DECIDE, CARD, [rec_user("You are a Thread Session.")]
+              + rec_tool("t1", "Bash", {"command": "gh pr merge 2271 --squash"},
+                         CLASSIFIER, denied=True))[0])
+    check("a repo name inside another word does not match the denied repo",
+          run(THREAD_ASK, POST, {"text": "Can I merge lds#2271? (the gha checks are green)"},
+              base())[0])
     check("denies a card for a DIFFERENT infra PR beside the denial (infra hook)",
           run(INFRA, DECIDE, OTHER_CARD, base())[0])
     check("denies a message for a DIFFERENT PR beside the denial (thread hook)",
@@ -170,6 +193,14 @@ def main():
     check("a tap of Hold it does not release",
           run(REDO, *retry, base() + posted_card(CARD)
               + [tap("Hold it", CARD["question"], 1)])[0])
+    for question in ("The classifier refused it. Merge Morrison-Lab/gha#2271?",
+                     "Is it ok to merge Morrison-Lab/gha#2271?"):
+        worded = {"question": question, "options": CARD["options"]}
+        check(f"a Hold it tap does not release under a go-ahead question: {question!r}",
+              run(REDO, *retry, base() + posted_card(worded)
+                  + [tap("Hold it", question, 1)])[0])
+        check(f"...nor with no card posted: {question!r}",
+              run(REDO, *retry, base() + [tap("Hold it", question, 1)])[0])
     check("a tap on a card for another PR does not release",
           run(REDO, *retry, base() + posted_card(OTHER_CARD)
               + [tap("Merge it", OTHER_CARD["question"], 0)])[0])

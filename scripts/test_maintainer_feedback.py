@@ -32,6 +32,20 @@ def load(name, path):
 hook = load("gate_copy", ROOT / "hooks" / "enforce-mwc-review-gate.py")
 checker = load("checker_copy", ROOT / "scripts" / "check-pr-fully-clean.py")
 
+_ENV = patch.dict(os.environ)
+
+
+def setUpModule():
+    """Run as outside a cloud container, so no copy asks `gh` for the session's
+    login; TestSessionLogin sets it back for that path (ai-config#6321)."""
+    _ENV.start()
+    os.environ.pop("CLAUDE_CODE_REMOTE", None)
+
+
+def tearDownModule():
+    _ENV.stop()
+
+
 PUSHED = "2026-10-17T06:00:00Z"
 LATER = "2026-10-17T06:30:00Z"
 EARLIER = "2026-10-17T05:30:00Z"
@@ -378,6 +392,108 @@ class TestConfiguredMaintainers(unittest.TestCase):
             for one in got:
                 self.assertEqual(one, {"d-morrison"}, text)
             self.assertEqual(err, "", text)
+
+
+class FakeRun:
+    """Stands in for `subprocess.run`, recording each call."""
+
+    def __init__(self, stdout="", returncode=0, stderr="", raises=None):
+        self.result = SimpleNamespace(stdout=stdout, returncode=returncode, stderr=stderr)
+        self.raises = raises
+        self.calls = []
+
+    def __call__(self, cmd, **_kwargs):
+        self.calls.append(cmd)
+        if self.raises:
+            raise self.raises
+        return self.result
+
+
+class TestSessionLogin(unittest.TestCase):
+    """A cloud session adds its own GitHub login to the default (ai-config#6321)."""
+
+    copies = (lib, hook, TestConfiguredMaintainers.reminder)
+
+    def resolve(self, remote, run):
+        """Each copy's logins with no env list and no config file."""
+        import tempfile
+        got = []
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {"AI_CONFIG_LOCAL": str(Path(tmp) / "absent.json")}
+            if remote is not None:
+                env["CLAUDE_CODE_REMOTE"] = remote
+            with patch.dict(os.environ, env):
+                os.environ.pop("MAINTAINER_LOGINS", None)
+                if remote is None:
+                    os.environ.pop("CLAUDE_CODE_REMOTE", None)
+                err = io.StringIO()
+                for module in self.copies:
+                    with patch.object(module.subprocess, "run", run), \
+                            contextlib.redirect_stderr(err):
+                        got.append({x.strip().lower() for x in
+                                    module._configured_maintainers().split(",")})
+        return got, err.getvalue()
+
+    def test_cloud_adds_the_session_login(self):
+        run = FakeRun(stdout="Second-Account\n")
+        got, err = self.resolve("true", run)
+        for one in got:
+            self.assertEqual(one, {"d-morrison", "second-account"})
+        self.assertEqual(err, "")
+        self.assertEqual(run.calls[0], ["gh", "api", "user", "--jq", ".login"])
+
+    def test_outside_the_cloud_asks_nothing(self):
+        for remote in (None, "", "false"):
+            run = FakeRun(stdout="second-account\n")
+            got, _ = self.resolve(remote, run)
+            for one in got:
+                self.assertEqual(one, {"d-morrison"}, remote)
+            self.assertEqual(run.calls, [], remote)
+
+    def test_gh_trouble_warns_and_keeps_the_default(self):
+        cases = (FakeRun(returncode=1, stderr="HTTP 401"),
+                 FakeRun(stdout="not a login\n"),
+                 FakeRun(stdout=""),
+                 FakeRun(raises=OSError("gh not found")))
+        for run in cases:
+            got, err = self.resolve("true", run)
+            for one in got:
+                self.assertEqual(one, {"d-morrison"})
+            self.assertEqual(err.count("could not read the session's GitHub login"), 3)
+
+    def test_session_login_feedback_blocks_and_agent_reply_answers(self):
+        run = FakeRun(stdout="second-account\n")
+        with patch.dict(os.environ, {"CLAUDE_CODE_REMOTE": "true"}):
+            os.environ.pop("MAINTAINER_LOGINS", None)
+            with patch.object(lib.subprocess, "run", run):
+                asked = lib.unread_maintainer_feedback(pr_data(
+                    [comment("should we use pi here?", login="second-account")]))
+                answered = lib.unread_maintainer_feedback(pr_data([
+                    comment("should we use pi here?", login="second-account", when=EARLIER),
+                    comment(REPLY, login="second-account")]))
+        self.assertEqual(asked, [f"comment by second-account at {LATER}"])
+        self.assertEqual(answered, [])
+
+
+class TestReminderSkipsAgentPosts(unittest.TestCase):
+    """The reminder ignores an agent's own post under the maintainer's login."""
+
+    reminder = TestConfiguredMaintainers.reminder
+
+    def event(self, body):
+        return ('<event source="github" kind="issue_comment.created">'
+                '{"user": {"login": "carol"}, "body": "' + body + '"}</event>')
+
+    def test_user_comment_fires_and_agent_comment_does_not(self):
+        with patch.dict(os.environ, {"MAINTAINER_LOGINS": "carol"}):
+            self.assertEqual(self.reminder.maintainer_event(self.event("Use pi.")), "carol")
+            agent = self.event("Done in abc123.\\n\\n---\\n"
+                               "_Generated by [Claude Code](https://claude.ai/code)_")
+            self.assertIsNone(self.reminder.maintainer_event(agent))
+
+    def test_marker_pattern_matches_the_library(self):
+        self.assertEqual(self.reminder.AGENT_AUTHORSHIP_RE.pattern,
+                         lib.AGENT_AUTHORSHIP_RE.pattern)
 
 
 if __name__ == "__main__":

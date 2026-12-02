@@ -104,11 +104,15 @@ READY_TOOL_RX = re.compile(
     r"^mcp__hearthbot__(reply|post_message|update_message|edit_message"
     r"|message_coordinator|message_thread)$"
 )
-# A result showing the PR cannot merge cleanly (ai-config#6157).
+# A result showing the PR cannot merge cleanly (ai-config#6157), or the
+# checker's line for a user comment no agent reply has answered: a PR the user
+# has commented on is off the merge list until the owner thread answers it
+# and reports a new clean head (Ezra, 2026-12-01, ai-config#6321).
 CONFLICT_RX = re.compile(
     r"[\"']?mergeable[\"']?\s*[:=]\s*[\"']?(false|CONFLICTING)\b"
     r"|mergeable_?state[\"']?\s*[:=]\s*[\"']?dirty\b"
-    r"|merge_?state_?status[\"']?\s*[:=]\s*[\"']?dirty\b",
+    r"|merge_?state_?status[\"']?\s*[:=]\s*[\"']?dirty\b"
+    r"|Maintainer feedback no agent reply has answered",
     re.I,
 )
 

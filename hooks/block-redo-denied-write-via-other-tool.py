@@ -54,9 +54,10 @@ with the former" released both PRs), so both sides are closed forms instead:
     "Go ahead with ai-config#6260 and mlg#465?", "Merge #6260?", "Finish
     ai-config PR 6260?", or a link to the PR as a target. Each target must
     be a whole ref ("not #6260" or "closing 6260" is not one), and a ref's
-    repository must match the denied target's. "Go ahead with" covers any
-    denied act on the named targets; a verb covers its own act ("finish"
-    for a merge). A question earlier in the message, a quoted one, or a
+    repository must match the denied target's. "Go ahead with" covers the
+    newest denied act on each named number (an older one the user may have
+    declined needs its own verb); a verb covers its own act ("finish" for a
+    merge). A box rule or Stopping Point line after the question is skipped. A question earlier in the message, a quoted one, or a
     list followed by "Merge both?" is not an ask, by design.
   * The reply is made only of go-ahead words ("yes", "go ahead", "ok, do
     it", "daytb", "merge them", "finish both please"), with nothing else in
@@ -171,8 +172,15 @@ RX_GO = re.compile(
     r"do\s+as\s+you\s+think\s+best)\b", re.IGNORECASE)
 # A bare go-ahead: a whole reply made only of these words (ai-config#6092).
 BARE_CORE = frozenset(
-    "yes yep yeah y ok okay sure go ahead do daytb proceed".split())
-BARE_FILLER = frozenset("please it them both all thanks thank you".split())
+    "yes yep yeah y ok okay sure go do daytb proceed retry try redo approve "
+    "approved allow allowed".split())
+# Words that may join a core word but never stand for one ("ok, thanks" is
+# an acknowledgement, so thanks is neither).
+BARE_FILLER = frozenset("please it them both all ahead again".split())
+# Trailing lines that follow a question but are not part of it: a box rule
+# and the Stopping Point line.
+RX_TRAILER = re.compile(r"\s*(?:[=\-_*]{3,}\s*$|\**Stopping Point\b)",
+                        re.IGNORECASE)
 RX_REPLY_WORD = re.compile(r"[a-z]+")
 # The agent's own user-facing messages in a project thread. An edit is
 # silent and changes an older message, so it is never the ask; a widget
@@ -197,7 +205,7 @@ ASK_LEADS = {
     "merge": r"merge|finish",
     "close": r"close",
     "reopen": r"reopen",
-    "comment": r"post\s+(?:it|that|the\s+comment)\s+on",
+    "comment": r"post\s+(?:it|that|the\s+comment)\s+on|comment\s+on",
     "edit": r"edit|update",
     "review": r"approve|review",
 }
@@ -246,7 +254,7 @@ def _is_imperative_lead(lead):
     return all(w in IMPERATIVE_LEAD_WORDS for w in words)
 RX_STRIP = re.compile(
     r"<system-reminder>.*?</system-reminder>"
-    r"|<note>.*?</note>"
+    r"|<note\b[^>]*>.*?</note>"
     r"|<cited\b[^>]*author=\"(?!user\")[^\"]*\"[^>]*>.*?</cited>"
     r"|<message\b[^>]*trust=\"relay\"[^>]*>.*?</message>",
     re.IGNORECASE | re.DOTALL)
@@ -265,7 +273,7 @@ DENY_TEXT = (
     "A bare go-ahead (\"go ahead\", \"yes\", \"daytb\", \"merge them\", or a "
     "tapped go-ahead on that card) also releases it when your last message to "
     "the user, sent after the denial, asked a question that is only a verb "
-    "and the targets, such as \"Go ahead with {num}?\" or \"{verb} {num}?\" "
+    "and the targets, such as \"Go ahead with {num}?\" "
     "(ai-config#6092). A "
     "relayed description from another agent does not count.")
 
@@ -542,7 +550,7 @@ def scan(path):
             elif kind == "text" and role in ("user", "USER_INPUT"):
                 member(i, b.get("text") or "")
             elif kind == "text" and role == "assistant":
-                text_asks.append((i, b.get("text") or ""))
+                text_asks.append((i, str(b.get("text") or "")))
     return denials, allowed, goahead, (thread_asks or text_asks)
 
 
@@ -606,7 +614,8 @@ def _parse_ref(piece):
 def _last_sentence(text):
     """The final sentence of *text*: its last non-blank line, past any
     earlier sentence on that line, with emphasis stripped."""
-    lines = [ln for ln in text.splitlines() if ln.strip()]
+    lines = [ln for ln in str(text).splitlines() if ln.strip()
+             and not RX_TRAILER.match(ln)]
     if not lines:
         return ""
     line = lines[-1]
@@ -616,7 +625,7 @@ def _last_sentence(text):
     return RX_LAST_LINE_STRIP.sub("", parts[-1])
 
 
-def _asks_for(target, verb, text):
+def _asks_for(target, verb, text, generic=True):
     """True when *text* ends with a canonical ask naming *target*.
 
     The ask is the last sentence of the message (a card's question): only a
@@ -624,13 +633,17 @@ def _asks_for(target, verb, text):
     list of targets, each a whole ref such as "ai-config#6260", "#6260",
     "ai-config PR 6260" or a link to that PR, then "?". A question earlier
     in the message is not what a reply answers, so it never counts. The
-    target's repository must match the ref's when both are known.
+    target's repository must match the ref's when both are known. With
+    *generic* False, only the act's own verb is a lead: "Go ahead with"
+    names no act, so it answers only the newest denial on the number.
     """
     repo, num = target[0], target[1]
     short = repo.split("/")[-1] if repo else None
-    leads = ASK_LEADS[None]
-    if ASK_LEADS.get(verb):
-        leads = rf"{leads}|{ASK_LEADS[verb]}"
+    options = ([ASK_LEADS[None]] if generic else []) + (
+        [ASK_LEADS[verb]] if ASK_LEADS.get(verb) else [])
+    if not options:
+        return False
+    leads = "|".join(options)
     sentence = _last_sentence(text).strip("\"'" + LQUOTE + chr(0x201D))
     m = re.fullmatch(rf"(?:{leads})\s+(.{{1,600}}?)(?:\s+now)?\s*\?", sentence,
                      re.IGNORECASE)
@@ -664,7 +677,7 @@ def _bare_go(text, verb=None):
         and words != ["do"]
 
 
-def released(target, after, goahead, verb=None, asks=()):
+def released(target, after, goahead, verb=None, asks=(), newest=True):
     """True when the member, after index *after*, went ahead with *target*.
 
     * typed or relayed words name its number with a go-ahead (a go-ahead
@@ -682,7 +695,8 @@ def released(target, after, goahead, verb=None, asks=()):
         if at <= after:
             continue
         if kind == "tap":
-            if _bare_go(go_text, verb) and _asks_for(target, verb, num_text):
+            if _bare_go(go_text, verb) \
+                    and _asks_for(target, verb, num_text, newest):
                 return True
             continue
         if kind == "tapnum":
@@ -700,7 +714,7 @@ def released(target, after, goahead, verb=None, asks=()):
         if not prior:
             continue
         ask_at, ask = max(prior, key=lambda a: a[0])
-        if ask_at > after and _asks_for(target, verb, ask):
+        if ask_at > after and _asks_for(target, verb, ask, newest):
             return True
     return False
 
@@ -712,7 +726,11 @@ def live_denial(target, denials, allowed, goahead, asks=()):
             continue
         if any(i > at and _same(target, t) for i, t in allowed):
             continue
-        if released(denied, at, goahead, denied[2], asks):
+        newest = not any(
+            d_at > at and d[1] == denied[1]
+            and (d[0] is None or denied[0] is None or d[0] == denied[0])
+            for d_at, _t, d in denials)
+        if released(denied, at, goahead, denied[2], asks, newest):
             continue
         return at, tool, denied
     return None
@@ -753,7 +771,10 @@ def main() -> int:
     except Exception:
         return 0
     for target in mine:
-        hit = live_denial(target, denials, allowed, goahead, asks)
+        try:
+            hit = live_denial(target, denials, allowed, goahead, asks)
+        except Exception:
+            return 0
         if hit:
             _at, was, denied = hit
             repo = denied[0] or target[0]

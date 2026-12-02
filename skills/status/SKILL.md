@@ -59,6 +59,36 @@ gh pr checks <N>
 ```
 - Parse the latest review comments on HEAD to ensure no unresolved findings remain.
 
+### 3a. Audit thread model choices (coordinators)
+
+In a session that starts threads, check that each launch chose its model deliberately (Ezra, 2026-12-02: "what can ensure you actually choose explicitly and consciously each time?";
+ai-config#6328).
+This is the review layer behind `hooks/require-model-choice.py` and `hooks/check-thread-launch-model.py`, and it does not depend on either hook having run.
+
+```bash
+python3 scripts/audit-thread-model-choice.py
+```
+
+It exits 1 on a launch with no `model`, an incomplete `Model-fit:` line, or a reason another launch shares word for word, and 2 when it found no launch to examine.
+In a project, also read the root message of each thread started since the last audit (`list_threads`, then `read_thread`) for the same line, since a launch from another session is not in this transcript.
+Report each problem, and fix the launch side (the brief template, the skill or the hook) rather than the one thread.
+
+### 3b. Find asked-for work whose blocker cleared
+
+List each issue Ezra asked for whose blockers have all closed
+but which no PR has started ([`freezes-allow-filing`](../../shared/workflow/freezes-allow-filing.md#start-the-filed-work-when-its-blocker-clears); ai-config#6333).
+
+```bash
+python3 scripts/find-unstarted-unblocked-asks.py -R <owner>/<repo>
+```
+
+Pass `-R` once for each repository the session works in.
+It exits 1 when it lists an issue, including one marked "unsearched" because its mention search failed, 2 when another GitHub read failed (the issue list, a dependencies listing or a timeline), and 0 otherwise.
+It also lists an issue whose blocker it could not read ("unreadable"), whose blocker PR closed without merging ("abandoned"), or whose search for mentions failed ("unsearched").
+For each issue it lists, first search main for the change the issue describes, since work can land without naming its issue.
+Then start the work in this turn, under step 4, or close the issue as done with the commit that did it, and report either in the past tense.
+An unreadable or abandoned blocker gets read by hand, and an unsearched issue gets the search by hand.
+
 ### 4. Advance work and arm a wake mechanism if waiting
 
 - If concrete actions are ready (tests to run, review findings to fix, branch to push, PR to merge), execute them in the same turn.

@@ -383,6 +383,9 @@ jobs:
       - name: Run clean-git-execute tests
         # ai-config#4170: the executor that carries out a confirmed plan.
         run: python3 scripts/test_clean_git_execute.py
+      - name: Run thread model-choice audit tests
+        # ai-config#6328: the review layer behind require-model-choice.py.
+        run: python3 scripts/test_audit_thread_model_choice.py
       - name: Check that all scripts/test_*.py test suites are gated
         # ai-config#2540: verify every test suite in scripts/ is gated in CI.
         run: python3 scripts/check-test-suites-covered.py
@@ -440,6 +443,12 @@ jobs:
         # `batch-merge-and-resolve.md` warns about, and it is what the
         # hand-run prototype this script replaces actually had.
         run: python3 scripts/test_pr_overlap.py
+      - name: Run unstarted-unblocked-asks tests
+        # find-unstarted-unblocked-asks.py reads issues through `gh`, so only
+        # its pure parsing and verdict run here, with `scan` fed by stubs.
+        # The negative control asserts that an issue a PR already references
+        # is not reported, so a script that reports everything fails.
+        run: python3 scripts/test_find_unstarted_unblocked_asks.py
       - name: Run mwc-batch tests
         # Same reasoning as pr-sweep above: mwc-batch.py queries the GitHub
         # API via `gh` and runs the fully-clean checker, so only its pure
@@ -990,6 +999,14 @@ jobs:
         run: |
           python3 scripts/check-check-has-instructions.py --self-test
           python3 scripts/check-check-has-instructions.py --base "${{ github.event.pull_request.base.sha }}"
+      - name: Check every correction in the registry names three layers
+        # Ezra, 2026-12-02: "why aren't you practicing defense in depth
+        # consistently?" (shared/workflow/layer-every-correction.md). Whole-file
+        # check; exit 2 (registry unreadable) and an empty registry fail the
+        # job, so the gate cannot pass without having looked.
+        run: |
+          python3 scripts/check-correction-layers.py --self-test
+          python3 scripts/check-correction-layers.py
       - name: Check added prose for unverifiable citations (advisory)
         # ai-config#3660. Rides this job for its full-history checkout and its
         # pull_request gate. Non-blocking: main() returns 0 whatever it finds,

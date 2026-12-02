@@ -298,9 +298,14 @@ def parse_run_check_lines(text: str) -> list[dict]:
             unhandled.append(body)
             return "''"
 
+        # lds#3559 writes '@BASE_REF@' and '@WHOLE_TREE@', which the workflow's plan step fills in;
+        # a local run stands in for a pull request. The ${{ }} form above stays for older workflows.
+        rest = m.group("rest")
+        rest = rest.replace("@BASE_REF@", BASE_PLACEHOLDER)
+        rest = rest.replace("@WHOLE_TREE@", "false")
         try:
             # comments=True drops a trailing shell comment, but also cuts at a mid-word '#' (#5955).
-            argv = shlex.split(EXPR.sub(placeholder, m.group("rest")), comments=True)
+            argv = shlex.split(EXPR.sub(placeholder, rest), comments=True)
         except ValueError as exc:  # an unclosed quote: note a diff-scoped line (#5955)
             if "_BASE_REF=" in m.group("rest"):  # RUN_CHECK makes rest start with a word
                 calls.append({"name": m.group("rest").split()[0], "ref": ref, "kind": "bundled", "inputs": {},

@@ -24,6 +24,9 @@ gates read typed words only, by design. `hooks/block-merge-without-clean-checker
 taps through `answers_in_prompt`, `prompt_text` and `track_cards` for one other purpose, a
 waiver of the fully-clean check, on its own stricter terms (ai-config#5892). That waiver
 stands in for the checker's pass and leaves the merge grant as it was.
+`hooks/block-redo-denied-write-via-other-tool.py` reads a "Merge it" tap on the same strict
+terms to release its retry guard after a classifier-denied merge (ai-config#6263); that too
+leaves the merge grant as it was.
 """
 import html
 import re

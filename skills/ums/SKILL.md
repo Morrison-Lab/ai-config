@@ -98,6 +98,12 @@ committed pass.
   `hooks/require-ums-before-resolve.py` denies the thread's own resolve without a UMS run,
   and a resolve by thread id unless the thread's newest reply carries that line
   ([ai-config#6027](https://github.com/Morrison-Lab/ai-config/issues/6027)).
+  Finish the pass first, and keep the thread open until any PR it opens merges or closes:
+  a thread that resolves and then pushes a lesson PR gets no wake to drive it
+  (ai-config#6253, #6256, #6260 and mlg#465, 2026-12-01).
+  If work turns up after a resolve, reopen with `set_thread_resolved(resolved: false)` before pushing.
+  `hooks/no-open-work-in-resolved-thread.py` denies a push, a new PR or a "Not a clean stopping point" post from a thread that resolved itself,
+  and a resolve while its newest reply says it is not a clean stopping point.
 
 ## Procedure
 
@@ -134,6 +140,9 @@ committed pass.
      and carry the sentence into step 3's search and step 5's report.
      Step 3 searches for the principle, not only for the subject
      ([ai-config#3157](https://github.com/Morrison-Lab/ai-config/issues/3157)).
+   - **Is it a correction or new rule from Ezra?**
+     Then step 3 gives it three independent layers, a written policy, a gate and an audit, builds each or files an issue for it, and adds its row to `memories/correction-layers.csv`;
+     step 5's report names the three layers and any that are only filed ([`layer-every-correction`](../../shared/workflow/layer-every-correction.md)).
 
 3. **Apply updates.** For each item:
    - Read the target file first (skill or memory) to understand current state

@@ -1392,7 +1392,89 @@ def check_required_checks(pr) -> Tuple[bool, List[str]]:
             f"rule or a head behind {base} (ai-config#5143)")
     elif state in ("behind", "dirty"):
         issues.append(f"GitHub reports mergeable_state {state!r} (ai-config#5143)")
+    issues.extend(_unstarted_workflow_runs(pr.repo, sha))
     return not issues, issues
+
+
+def _json_read(path: str, what: str):
+    try:
+        return json.loads(fetch(["gh", "api", path]))
+    except (RuntimeError, ValueError) as exc:
+        # Exit 2, not a NOTE: a NOTE would pass the PR on a gate that never ran.
+        die(f"Could not read {what}: {exc}")
+
+
+def _paged_listing(path: str, key: str, what: str) -> List[dict]:
+    """Every entry under *key* across all pages of *path*; exits 2 on a malformed page.
+
+    *path* already holds a query string; each page adds per_page and page.
+    """
+    items: List[dict] = []
+    page = 1
+    while True:
+        data = _json_read(f"{path}&per_page=100&page={page}", what)
+        batch = data.get(key) if isinstance(data, dict) else None
+        total = data.get("total_count") if isinstance(data, dict) else None
+        if not isinstance(batch, list) or not isinstance(total, int):
+            die(f"The listing of {what} is malformed")
+        items.extend(x for x in batch if isinstance(x, dict))
+        if not batch or len(items) >= total:
+            return items
+        page += 1
+
+
+def _head_workflow_runs(repo: str, sha: str) -> List[dict]:
+    """Every workflow run on *sha*, all pages; exits 2 on a malformed listing."""
+    return _paged_listing(f"repos/{repo}/actions/runs?head_sha={sha}", "workflow_runs",
+                          f"the workflow runs on {sha[:8]} in {repo}")
+
+
+def _no_job_ran(repo: str, run: dict) -> bool:
+    """True when no job of *run* got a runner or ran a step.
+
+    A count of jobs is not enough: lds run 46851411112 listed no jobs when it
+    failed and, an hour later, one `annotation-gate` job with no runner and no
+    steps, a check run posted into the same suite (ai-config#6325).
+    """
+    jobs = _paged_listing(f"repos/{repo}/actions/runs/{run.get('id')}/jobs?filter=latest", "jobs",
+                          f"the jobs of workflow run {run.get('id')} in {repo}")
+    return not any(j.get("runner_name") or j.get("steps") for j in jobs)
+
+
+def _unstarted_workflow_runs(repo: str, sha: str) -> List[str]:
+    """Name each workflow run on *sha* that failed with no job run.
+
+    A workflow file GitHub cannot run (a parse error, an expression over its
+    size cap) gets a run that ends `failure` or `startup_failure` in which no
+    job gets a runner or runs a step; GitHub names it by its file path. It
+    posts no check run of its own, so check_ci_runs never sees it, and a
+    ruleset that does not require its context lets the PR read clean:
+    lds#3536 head 816cf0b5 passed at 2026-12-02 10:08 UTC with Cluster checks
+    never run (lds#3558, ai-config#6325). Every failed run's jobs are read,
+    since a workflow with no `name:` is named by its path too. A later
+    successful run of the same file and event on the same head excuses an
+    earlier one.
+    """
+    runs = _head_workflow_runs(repo, sha)
+    passed = {(r.get("path"), r.get("event"), r.get("created_at") or "")
+              for r in runs if r.get("conclusion") == "success"}
+    issues = []
+    for run in runs:
+        if (run.get("status") != "completed"
+                or run.get("conclusion") not in ("failure", "startup_failure")):
+            continue
+        path, event = run.get("path") or "", run.get("event")
+        if any(p == path and e == event and created > (run.get("created_at") or "")
+               for p, e, created in passed):
+            continue
+        if run.get("conclusion") == "startup_failure" or _no_job_ran(repo, run):
+            issues.append(
+                f"Workflow {path or run.get('name')} failed to start on this head "
+                f"({event} run {run.get('html_url') or run.get('id')}, conclusion "
+                f"{run.get('conclusion')}, no job ran), so none of its checks ran: "
+                "fix the workflow file, or merge the base if the broken file came "
+                "from it, and push again (ai-config#6325)")
+    return issues
 
 
 def check_maintainer_feedback(pr) -> Tuple[bool, List[str]]:
@@ -4659,21 +4741,35 @@ _REVIEW_DATA_COMMIT_RE = re.compile(
     r"<!--\s*review-data:.*?\"commit_sha\"\s*:\s*\"([0-9a-f]{7,40})\"",
     re.IGNORECASE | re.DOTALL,
 )
+# The opening line of an agent-posted review or read that names its head,
+# such as "### Free-model read (OpenCode `x`), head `27b98a09`" or
+# "### Self-review round 4 (...), head `4621bed6`: NOT CLEAN" (ai-config#6366).
+# The line must say "review" or "read" and then ", head <sha>", so a status
+# line such as "Annotation dispositions for head 27b98a0:" or "Status of
+# every review finding on this PR, as of head bdb97ca." names no reviewed
+# head: a status is not a review (ai-config#5283 keeps those apart).
+_REVIEW_TITLE_HEAD_RE = re.compile(
+    r"\A\s*(?:#{1,6}\s*)?[^\n]*?\b(?:review|read)\b[^\n]*?"
+    r",\s*head\s+`?([0-9a-f]{7,40})`?(?![0-9a-z])",
+    re.IGNORECASE,
+)
 
 
 def _named_review_head(body: str) -> Optional[str]:
     """The head sha a review comment says it reviewed, or None.
 
-    Two surfaces name it: the opening line `Independent review of head <sha>`
-    that agents post under the maintainer's login, and the `commit_sha` of a
-    `<!-- review-data: ... -->` payload. A comment naming no head is not tied
-    to one, so it cannot stand in for a review of the current head.
+    Three surfaces name it: the opening line `Independent review of head <sha>`
+    that agents post under the maintainer's login, an opening review or read
+    title ending in `head <sha>` (a free-model read or a self-review round,
+    ai-config#6366), and the `commit_sha` of a `<!-- review-data: ... -->`
+    payload. A comment naming no head is not tied to one, so it cannot stand
+    in for a review of the current head.
     """
-    m = _INDEPENDENT_REVIEW_HEAD_RE.search(body or "")
-    if m:
-        return m.group(1).lower()
-    m = _REVIEW_DATA_COMMIT_RE.search(body or "")
-    return m.group(1).lower() if m else None
+    for rx in (_INDEPENDENT_REVIEW_HEAD_RE, _REVIEW_TITLE_HEAD_RE, _REVIEW_DATA_COMMIT_RE):
+        m = rx.search(body or "")
+        if m:
+            return m.group(1).lower()
+    return None
 
 
 # The Claude Code disclosure footer, anchored at the END of the body (with
@@ -5113,6 +5209,26 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
             all_items.append(("comment", c["createdAt"], body, "", "COMMENT", author_login, False))
         elif is_bot_author:
             all_items.append(("comment", c["createdAt"], body, "", "COMMENT", author_login, True))
+        elif (
+            verdict == "clean"
+            and _named_review_head(body)
+            and (sha or "").lower().startswith(_named_review_head(body))
+            and _reviewer_identity(body, author_login) == author_login
+        ):
+            # An agent that posts through the maintainer's login writes
+            # `Independent review of head <sha>`, a review or read title
+            # ending in `head <sha>`, or a review-data payload with a
+            # commit_sha, and carries no report headings, so the
+            # structured-body test below drops it. Left dropped, an earlier
+            # not-clean from that login stood forever and blocked the PR
+            # (epi202#4, 2026-11-02). A clean that names the CURRENT head
+            # supersedes that login's earlier verdicts; it never counts
+            # toward quorum, and a clean naming an older head is not
+            # admitted. It is tested before the disclosed-reply skip: an
+            # agent-posted free-model read of the head ends in the agent
+            # footer, so that skip dropped its CLEAN while the same model's
+            # earlier NOT CLEAN, which the skip keeps, stood (ai-config#6366).
+            all_items.append(("comment", c["createdAt"], body, "", "COMMENT", author_login, False))
         elif idx in superseded_replies or _is_agent_disclosed_reply(body):
             # An agent's reply under the maintainer's login (an ARD
             # disposition, a rebuttal) is not the maintainer's verdict, even
@@ -5138,22 +5254,6 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
             # _reviewer_identity over body text. Marker-free bodies
             # resolve to the poster's own login, so a non-bot clean can
             # clear only that same account's earlier verdicts.
-            all_items.append(("comment", c["createdAt"], body, "", "COMMENT", author_login, False))
-        elif (
-            verdict == "clean"
-            and _named_review_head(body)
-            and (sha or "").lower().startswith(_named_review_head(body))
-            and _reviewer_identity(body, author_login) == author_login
-        ):
-            # An agent that posts through the maintainer's login writes
-            # `Independent review of head <sha>` (or a review-data payload
-            # with a commit_sha) and carries no report headings, so the
-            # structured-body test above drops it. Left dropped, an earlier
-            # not-clean from that login stood forever and blocked the PR
-            # (epi202#4, 2026-11-02). A clean that names the CURRENT head
-            # supersedes that login's earlier verdicts; as above it never
-            # counts toward quorum, and a clean naming an older head is not
-            # admitted.
             all_items.append(("comment", c["createdAt"], body, "", "COMMENT", author_login, False))
 
     for r in reviews:

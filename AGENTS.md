@@ -79,7 +79,7 @@ Meet the rule behind a finding at the mechanism that produced it, pair each algo
 - **Prefer optionality over removing functionality:** when you change a default, fix an issue or refactor, keep a capability that served a legitimate purpose behind a documented opt-in instead of deleting it ([`prefer-optionality-over-removal`](shared/principles/prefer-optionality-over-removal.md)).
 - **Prefer systemic solutions over one-off fixes:** fix the mechanism that let a defect happen, guard against its whole class, and repair the other instances in the same turn ([`prefer-systemic-solutions-over-one-off-fixes`](shared/principles/prefer-systemic-solutions-over-one-off-fixes.md)).
 - **No cheap fixes:** a fix is done when the rule behind the finding is met, not when the finding stops matching ([`no-cheap-fixes`](shared/principles/no-cheap-fixes.md)).
-- **Give every algorithmic check a writer and a reviewer instruction:** an algorithmic check (a hook, script or `gha` workflow) ships with a writer instruction that prevents its defect and a reviewer instruction that looks for it ([`checks-need-writer-and-reviewer-instructions`](shared/workflow/checks-need-writer-and-reviewer-instructions.md), Ezra, 2026-11-09).
+- **Give every algorithmic check a writer and a reviewer instruction:** a hook, script or `gha` check ships with a writer instruction that prevents its defect and a reviewer instruction that looks for it ([`checks-need-writer-and-reviewer-instructions`](shared/workflow/checks-need-writer-and-reviewer-instructions.md), Ezra, 2026-11-09).
 - **Don't copy, decompose:** when a second place needs something another place already has, factor the shared part into one reusable component (a `gha` workflow, a package function, a canonical file) and have every user call it, the original included.
   `hooks/no-cross-repo-copy.py` denies the copies a hook can see ([`dont-copy-decompose`](shared/principles/dont-copy-decompose.md), Ezra, 2026-11-16).
 - **Research existing solutions before implementing (DRW):** before writing custom code, search our repos, standard libraries and trusted upstream ecosystems for an existing solution, and record what you searched and found ([`dont-reinvent-wheel`](shared/principles/dont-reinvent-wheel.md), [`prefer-upstream`](skills/prefer-upstream/SKILL.md)).
@@ -131,7 +131,7 @@ See [`improve-your-subagents`](shared/workflow/improve-your-subagents.md).
 
 ## Treat user profanity and frustration as urgent defect signals
 
-Treat profanity, frustration, a correction, a repeat request, or a "why didn't you" as an urgent defect: diagnose it forensically, fix it now, and that turn commit the rule to its repo (ai-config if it spans repos), not project memory (`hooks/remind-encode-user-correction.py`).
+Treat profanity, frustration, a correction, a repeat request, or a "why didn't you" as an urgent defect: diagnose it forensically, fix it now, and that turn commit the rule to its repo (ai-config if it spans repos) in [three layers](shared/workflow/layer-every-correction.md), not project memory.
 See [`user-profanity-signal`](shared/workflow/user-profanity-signal.md).
 
 ## Status and diagnostic requests do not make issues report-only
@@ -225,11 +225,11 @@ Follow [`file-formatting-and-links`](shared/writing/file-formatting-and-links.md
 
 ## Consider Fable for every model choice, and launch on it only with explicit, specific permission
 
-Workers without an explicit model inherit the conductor's, so name the model on every dispatch.
-Always consider Fable when choosing;
-when it would be the best fit, ask Ezra on a decision card whether to use it, and dispatch on Fable only after his explicit, specific yes for that launch (Ezra, 2026-11-18: "you can and should ask me whether to use Fable when it would be the best fit for a task" and "you should always consider using it").
-Name the model on every dispatch, defaulting to cheaper tiers for mechanical work.
-See [`no-fable-subagents`](shared/workflow/no-fable-subagents.md).
+Name the model on every dispatch, cheaper tiers for mechanical work.
+Always consider Fable;
+when it would be the best fit, ask Ezra on a decision card, and dispatch on it only after his explicit yes for that launch (Ezra, 2026-11-18: "you can and should ask me whether to use Fable when it would be the best fit for a task").
+Choose each thread's model with reasons for its task (Ezra, 2026-12-02: "what can ensure you actually choose explicitly and consciously each time?").
+See [`no-fable-subagents`](shared/workflow/no-fable-subagents.md) and [`select-model`](skills/select-model/SKILL.md).
 
 ## Work iteratively with editor agents on drafting
 

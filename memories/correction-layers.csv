@@ -5,5 +5,5 @@ date,correction,policy,gate,audit
 2026-12-02,Choose a model for every subagent and thread launch and weigh a new thread before messaging an old one,CLAUDE.md#choose-each-launchs-model-deliberately-and-weigh-a-new-thread-before-messaging-an-old-one,hooks/require-model-choice.py,.claude/agents/adversarial-reviewer.md#model-and-thread-choice-at-launch
 2026-12-02,Before listing a PR as ready check its conflicts with the PRs merging ahead of it,ai-config#6324,ai-config#6330,ai-config#6330
 2026-12-02,Hyperlink every item Ezra must act on,shared/writing/link-forge-artifacts.md,hooks/no-unlinked-thread-pointer.py,ai-config#6331
-2026-12-02,"In chat replies, start each sentence on a new line",ai-config#6332,ai-config#6332,ai-config#6332
+2026-12-02,"In chat replies, start each sentence on a new line",shared/writing/semantic-line-breaks.md#chat-replies,hooks/no-packed-sentences-in-chat.py,.claude/agents/adversarial-reviewer.md#replies-that-pack-sentences-onto-a-line
 2026-12-02,"Start Ezra-requested work the moment its blocker clears (""why haven't you already?"")",ai-config#6324,none: no hook can see from a transcript that a blocker cleared,ai-config#6333

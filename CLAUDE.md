@@ -986,6 +986,8 @@ and a read-through inspects sentences, not the sequence.
 
 [`shared/writing/semantic-line-breaks.md`](shared/writing/semantic-line-breaks.md)
 
+Chat replies follow it too: start each sentence on a new line, with a single line break (Ezra, 2026-12-02; `hooks/no-packed-sentences-in-chat.py`).
+
 ## Quarto: div syntax for figure/table labels and captions
 
 [`shared/writing/quarto-figure-captions.md`](shared/writing/quarto-figure-captions.md)

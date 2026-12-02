@@ -694,7 +694,7 @@ so that a later step can cite only the result it uses.
 
 When a derivation would add and subtract a term to turn one side into the other,
 start from the other side and simplify it instead
-(psw's ["Start from the side that simplifies"](https://morrison-lab.github.io/psw/chapters/defining-terms/derivation-format.html#start-from-the-side-that-simplifies);
+(psw's ["Start from the side that simplifies"](https://morrison-lab.github.io/psw/chapters/defining-terms.html#start-from-the-side-that-simplifies);
 Ezra, 2026-12-02: "avoid steps that add and subtract the same term, which comes out of nowhere").
 To show $Y_i = \mu_i + \varepsilon_i$ with $\varepsilon_i := Y_i - \mu_i$,
 expand $\mu_i + \varepsilon_i$ to $\mu_i + (Y_i - \mu_i)$ and cancel,

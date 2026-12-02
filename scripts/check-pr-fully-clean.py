@@ -477,6 +477,9 @@ REVIEWER_UNAVAILABLE_MARKERS = (
     "review has reached their quota limit",
     "unable to review this pull request because the user has reached their "
     "quota limit",
+    # Copilot's wording as of 2026-12-02 (psw#726 to psw#729).
+    "unable to review this pull request because the user who requested the "
+    "review has insufficient remaining quota",
 )
 
 

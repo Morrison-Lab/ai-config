@@ -1042,6 +1042,27 @@ def main() -> int:
         ),
     )
 
+    # Copilot's out-of-quota wording as of 2026-12-02 (psw#726 to psw#729):
+    # the same outage, so it must release a stale not-clean the same way.
+    QUOTA_NOTICE_REMAINING = (
+        "Copilot was unable to review this pull request because the user who "
+        "requested the review has insufficient remaining quota. Try requesting "
+        "a review at a lower effort level."
+    )
+    items_outage_remaining = [
+        _review("2026-12-02T05:00:00Z", COPILOT_BLOCKS, "copilot-pull-request-reviewer"),
+        _review("2026-12-02T06:00:00Z", QUOTA_NOTICE_REMAINING, "copilot-pull-request-reviewer"),
+        _review("2026-12-02T07:00:00Z", CLAUDE_CLEAR, "github-actions"),
+    ]
+    or_ok, or_issues = checker.check_latest_verdict(items_outage_remaining)
+    check(
+        "check_latest_verdict: Copilot's 'insufficient remaining quota' notice "
+        "is an outage that releases a stale not-clean",
+        checker.is_reviewer_unavailable_notice(QUOTA_NOTICE_REMAINING)
+        and or_ok
+        and any(i.startswith("NOTE: ") and "UNAVAILABLE" in i for i in or_issues),
+    )
+
     # ai-config#5064: a reviewer out of quota cannot refresh a stale not-clean,
     # so a clean substitute on the live head fills its slot; a not-clean on the
     # live head itself, or no substitute, still vetoes.

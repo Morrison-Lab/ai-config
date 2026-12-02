@@ -3650,6 +3650,7 @@ class UnavailableNoticeParityTests(unittest.TestCase):
         "Copilot was unable to review this pull request because the user who requested the review has reached their quota limit.",
         "Copilot was unable to review this pull request because the user has reached their quota limit.",
         "Unable to review this pull request because the user who requested the review has reached their quota limit.",
+        "Copilot was unable to review this pull request because the user who requested the review has insufficient remaining quota. Try requesting a review at a lower effort level.",
         # Outage notice quoted in review with review markers (should NOT be classified as unavailable)
         "Copilot was unable to review this pull request because the user who requested the review has reached their quota limit.\n\n### Changes recommended\n\nFound a race condition.",
         "Copilot was unable to review this pull request because the user who requested the review has reached their quota limit.\n\n### Verdict: clean\n\nAll good.",

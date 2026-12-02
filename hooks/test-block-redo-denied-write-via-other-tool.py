@@ -396,6 +396,18 @@ def merge_path_cases():
     check("...nor one naming the PR by another repository's URL",
           mp_run(MP_REDO, "Bash", {"command":
                  "gh pr merge https://github.com/Morrison-Lab/lds/pull/2271"}, good)[0])
+    # Once he has answered, the ask hooks refuse a second card, so the
+    # refusal stops prescribing one (round 12 of review).
+    hit, why = mp_run(MP_REDO, "Bash", {"command": "gh pr merge 2271 --squash"}, good)
+    check("after a Merge it tap, a refused retry says he answered and names --repo",
+          hit and "already answered" in why and "--repo owner/repo" in why
+          and "Then post a decision card" not in why)
+    hit, why = mp_run(MP_REDO, *retry, held)
+    check("after a Hold it tap, the refusal says he answered, not to post the card",
+          hit and "already answered" in why and "Then post a decision card" not in why)
+    hit, why = mp_run(MP_REDO, *retry, mp_base() + mp_posted_card(MP_CARD))
+    check("...control: before any tap the refusal still prescribes the card",
+          hit and "already answered" not in why and "Then post a decision card" in why)
     two = mp_card(consequence=f"I merge {MP_URL} and Morrison-Lab/gha#2280.")
     check("a tap on a card naming two PRs releases neither",
           mp_run(MP_REDO, *retry, mp_base() + mp_posted_card(two)
@@ -481,6 +493,12 @@ def checkout_cases():
                           [mp_rec_user("You are a Thread Session.")] + api, cwd=root)
         check("a refusal that named its repository gets no repo-less sentence",
               hit and "named no repository" not in why)
+        url_cmd = f"gh pr merge {MP_URL} --squash"
+        url_denied = mp_rec_tool("t1", "Bash", {"command": url_cmd}, MP_CLASSIFIER, denied=True)
+        hit, why = mp_run(MP_REDO, "Bash", {"command": url_cmd},
+                          [mp_rec_user("You are a Thread Session.")] + url_denied, cwd=root)
+        check("a refused pull-URL merge is told the hook cannot read a pull URL's repository",
+              hit and "pull URL" in why and "named no repository this hook can read" in why)
         for label, cmd in (
                 ("a cd into the denied PR's checkout", f"cd {root} && gh pr merge 2271 --squash"),
                 ("GH_REPO", "GH_REPO=Morrison-Lab/gha gh pr merge 2271 --squash"),

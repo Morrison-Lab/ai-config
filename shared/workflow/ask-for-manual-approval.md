@@ -133,7 +133,7 @@ When that happens, the merger follows one path, which the hooks leave open ([ai-
    Besides the required `recommended` index the card may have a reason, and the reason may hold no number, no PR word, no merge, push, squash, ship or land verb, and no word of scope such as "all", "every", "also" or "always";
    "It is fully clean at head f9863d1." is fine.
 4. On the user's tap of "Merge it", or his typed line naming the PR, retry the identical call once.
-   If the refused call named no repository, the retry names the card's repository (`gh pr merge N --repo owner/repo`), since a retry that names none stays refused.
+   If the refused call named no repository the hook can read (a bare `gh pr merge N`, or a pull URL), the retry names the card's repository (`gh pr merge N --repo owner/repo`), since a retry that names none stays refused.
    The hooks cannot tell which repository such a call meant, so they pass the card for that number in whichever repository it names.
    Name the one you tried to merge, and remember that infra PRs are never asked about.
 

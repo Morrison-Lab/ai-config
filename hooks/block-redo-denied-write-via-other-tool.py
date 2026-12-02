@@ -198,6 +198,7 @@ MERGE_PATH_FALLBACK = ("For a merge, ask on a \"Merge it\" card whose consequenc
 
 
 REPOLESS_MESSAGE = os.path.join(_HERE, "messages", "block-redo-denied-merge-repoless.md")
+ANSWERED_MESSAGE = os.path.join(_HERE, "messages", "block-redo-denied-merge-answered.md")
 NEAR_MISS_MESSAGE = os.path.join(_HERE, "messages", "block-redo-denied-merge-near-miss.md")
 
 
@@ -792,7 +793,15 @@ def main() -> int:
                 verb=denied[2], target=name, was=f"`{was}`", tool=tool,
                 num=f"#{denied[1]}")
             if denied[2] == "merge":
-                text += merge_path_text(url)
+                try:
+                    answered = any(i > _at and ref[1] == denied[1]
+                                   and denied[0] in (None, ref[0])
+                                   for i, ref in answered_cards(path))
+                except Exception:
+                    answered = False
+                # Once he has answered the card, the ask hooks refuse a second
+                # one, so the refusal says so instead of prescribing it again.
+                text += merge_path_text(url, ANSWERED_MESSAGE if answered else MERGE_PATH_MESSAGE)
                 if not denied[0]:
                     text += merge_path_text(url, REPOLESS_MESSAGE)
             print(json.dumps(deny(text)))

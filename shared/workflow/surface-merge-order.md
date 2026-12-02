@@ -53,8 +53,10 @@ A PR that conflicts, or shares files with an earlier one, is listed with the con
 **A clean or trivially resolved textual merge is not a compatible pair.**
 When two PRs edit the same module and its tests, run the combined test suite on the trial merge before listing them.
 One PR can rewrite a fixture that the other PR's tests anchor on by exact text or step number, so the combination fails with no conflict marker anywhere near the cause.
-Measured on Morrison-Lab/gha#2282 against #2280 (2026-12-02): the only marker was in the imports, and one #2280 test still failed until its anchor line and expected step number were updated.
+Measured on [Morrison-Lab/gha#2282](https://github.com/Morrison-Lab/gha/pull/2282) against [#2280](https://github.com/Morrison-Lab/gha/pull/2280) (2026-12-02): the only marker was in the imports, and one #2280 test still failed until its anchor line and expected step number were updated.
 Name the needed edits beside the PR that merges second.
+No hook can decide which tests a pair shares or whether a run covered them, so this step has no gate of its own.
+`no-merge-list-without-conflict-check.py` forces the trial merge it builds on, and the adversarial reviewer's merge-list check is the audit.
 
 - **Do:** after `git merge-tree` or a trial merge, run the tests both PRs touch on the merged tree.
 - **Don't:** report a pair as "conflict in the imports, keep both sides" from the markers alone.

@@ -103,6 +103,11 @@ CASES = [
      "Edit the line in docs/repo-wide-settings.md that sets the timeout.", False, {}),
     ("repo-wide in a directory passes", [DO_THAT], "Fix the typo in skills/repo-wide/SKILL.md.", False, {}),
     ("sweep in a branch name passes", [DO_THAT], "Fix the label in the file on claude/sweep-fix.", False, {}),
+    ("sweep in a one-slash path passes", [DO_THAT], "Fix the typo in docs/sweep.", False, {}),
+    ("a slashed scope phrase still denies", [DO_THAT],
+     "Replace the macro across the notes/repos/sites.", True, {}),
+    ("a summary naming the changes passes", [DO_THAT],
+     "Summarize the changes across the notes.", False, {}),
     ("sweep at a sentence end still denies", [DO_THAT], "Then fix them all in one sweep.", True, {}),
     # A describing word does not excuse an order to edit.
     ("an order with summarize still denies", [DO_THAT],

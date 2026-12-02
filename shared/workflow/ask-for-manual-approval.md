@@ -134,11 +134,11 @@ When that happens, the merger follows one path, which the hooks leave open ([ai-
    "It is fully clean at head f9863d1." is fine.
 4. On the user's tap of "Merge it", or his typed line naming the PR, retry the identical call once.
    If the refused call named no repository, the retry names the card's repository (`gh pr merge N --repo owner/repo`), since a retry that names none stays refused.
-   Where the refused call is a plain `gh pr merge N` and its checkout has exactly one remote, on GitHub, the hooks take the repository from it, and the card must name that repository.
-   Otherwise the hooks cannot tell which repository was meant, so they pass the card for that number in whichever repository it names: name the one you tried to merge, and remember that infra PRs are never asked about.
+   The hooks cannot tell which repository such a call meant, so they pass the card for that number in whichever repository it names.
+   Name the one you tried to merge, and remember that infra PRs are never asked about.
 
 The redo hook spells out the card in its refusal.
-A tap of "Hold it" never releases it.
+A tap of "Hold it" never releases it, and it answers the card: the hooks give no second card a pass, so do not ask again.
 While that denial is live, `hooks/no-mwc-ask-for-infra-pr.py`, `hooks/no-merge-ask-in-post-message.py` and the needs-your-input check of `hooks/handoff-ask-needs-why.py` give that card a pass, and judge every other card and message as before;
 the refusals of the first two point at the card, instead of saying to merge, when the refused ask names the PR's number.
 The fixed form is what keeps a second PR, a condition and the common shapes of a blanket grant out of the ask: two rounds of review showed that no reading of free text could.

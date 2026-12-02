@@ -370,6 +370,17 @@ def merge_path_cases():
     check("a tap of Hold it does not release",
           mp_run(MP_REDO, *retry, mp_base() + mp_posted_card(MP_CARD)
                  + [mp_tap("Hold it", MP_CARD["question"], 1)])[0])
+    held = mp_base() + mp_posted_card(MP_CARD) + [mp_tap("Hold it", MP_CARD["question"], 1)]
+    check("after a Hold it tap the card gets no second pass", not mp_passes(MP_CARD, held))
+    check("...control: before any tap it does", mp_passes(MP_CARD, mp_base() + mp_posted_card(MP_CARD)))
+    other_q = mp_card(question="Can I merge https://github.com/Morrison-Lab/lds/pull/5?")
+    check("a tap on a card whose question names another PR does not release",
+          mp_run(MP_REDO, *retry, mp_base() + mp_posted_card(other_q)
+                 + [mp_tap("Merge it", other_q["question"], 0)])[0])
+    blanket = mp_card(question="Merge every ready infra PR?")
+    check("a tap on a card with a blanket question does not release",
+          mp_run(MP_REDO, *retry, mp_base() + mp_posted_card(blanket)
+                 + [mp_tap("Merge it", blanket["question"], 0)])[0])
     check("a Hold it tap does not release with no card posted",
           mp_run(MP_REDO, *retry, mp_base() + [mp_tap("Hold it", MP_CARD["question"], 1)])[0])
     check("a tap on a card for another PR does not release",
@@ -441,25 +452,21 @@ def merge_path_cases():
 
 
 def checkout_cases():
-    """A repo-less denial takes its checkout's repository (ai-config#6263)."""
-    root = tempfile.mkdtemp()
+    """Retries from a checkout: the cwd never picks the repository (ai-config#6263)."""
+    root, other = tempfile.mkdtemp(), tempfile.mkdtemp()
     try:
-        subprocess.run(["git", "init", "-q", "-b", "main", root], check=True)
-        subprocess.run(["git", "-C", root, "remote", "add", "origin",
-                        "https://github.com/Morrison-Lab/gha.git"], check=True)
+        for path, repo in ((root, "gha"), (other, "lds")):
+            subprocess.run(["git", "init", "-q", "-b", "main", path], check=True)
+            subprocess.run(["git", "-C", path, "remote", "add", "origin",
+                            f"https://github.com/Morrison-Lab/{repo}.git"], check=True)
         bare = "gh pr merge 2271 --squash"
         use, res = mp_rec_tool("t1", "Bash", {"command": bare}, MP_CLASSIFIER, denied=True)
         use["cwd"] = root
         base = [mp_rec_user("You are a Thread Session created by this project's channel session."),
                 use, res]
         hit, why = mp_run(MP_REDO, "Bash", {"command": bare}, base, cwd=root)
-        check("a checkout's repo-less denial names its repository in the card",
-              hit and "Can I merge https://github.com/morrison-lab/gha/pull/2271?" in why)
-        lds = mp_card(question="Can I merge https://github.com/Morrison-Lab/lds/pull/2271?",
-                      consequence="I merge https://github.com/Morrison-Lab/lds/pull/2271.")
-        check("a card naming another repository's #N gets no pass", not mp_passes(lds, base))
-        check("the card naming the checkout's repository gets the pass",
-              mp_passes(MP_CARD, base))
+        check("a repo-less denial in a checkout asks for the repository, never guesses it",
+              hit and "Can I merge https://github.com/OWNER/REPO/pull/2271?" in why)
         tapped = base + mp_posted_card(MP_CARD) + [mp_tap("Merge it", MP_CARD["question"], 0)]
         named = {"command": bare + " --repo Morrison-Lab/gha"}
         check("after the tap, the retry naming the card's repository is released",
@@ -469,83 +476,43 @@ def checkout_cases():
         hit, why = mp_run(MP_REDO, "Bash", {"command": bare}, tapped, cwd=root)
         check("the bare retry stays refused even in that checkout, and says to name --repo",
               hit and "`--repo`" in why)
-        # The retry's repository is never taken from its cwd: a cd, GH_REPO or
-        # a pull URL can point gh at another repository's #N (round 8).
-        other = tempfile.mkdtemp()
-        try:
-            subprocess.run(["git", "init", "-q", "-b", "main", other], check=True)
-            subprocess.run(["git", "-C", other, "remote", "add", "origin",
-                            "https://github.com/Morrison-Lab/lds.git"], check=True)
-            api = mp_rec_tool("t1", "Bash", {"command": MP_MERGE_CMD}, MP_CLASSIFIER, denied=True)
-            for label, cmd in (
-                    ("a cd into the denied PR's checkout", f"cd {root} && gh pr merge 2271 --squash"),
-                    ("GH_REPO", "GH_REPO=Morrison-Lab/gha gh pr merge 2271 --squash"),
-                    ("a pull URL", f"gh pr merge {MP_URL} --squash")):
-                check(f"no tap: a retry by {label} from another checkout stays refused",
-                      mp_run(MP_REDO, "Bash", {"command": cmd},
-                             [mp_rec_user("You are a Thread Session.")] + api, cwd=other)[0])
-            lds_api = mp_rec_tool("t3", "Bash", {"command": MP_MERGE_CMD.replace("gha", "lds")},
-                                  MP_CLASSIFIER, denied=True)
-            two = ([mp_rec_user("You are a Thread Session.")] + api + lds_api
-                   + mp_posted_card(MP_CARD) + [mp_tap("Merge it", MP_CARD["question"], 0)])
-            for label, cmd in (
-                    ("a cd", f"cd {other} && gh pr merge 2271 --squash"),
-                    ("GH_REPO", "GH_REPO=Morrison-Lab/lds gh pr merge 2271 --squash"),
-                    ("a pull URL", "gh pr merge https://github.com/Morrison-Lab/lds/pull/2271")):
-                check(f"a tap on gha#2271 releases no retry of lds#2271 by {label}",
-                      mp_run(MP_REDO, "Bash", {"command": cmd}, two, cwd=root)[0])
-            check("...control: the tapped gha retry naming its repository is released",
-                  not mp_run(MP_REDO, "Bash", named, two, cwd=other)[0])
-            # A refused call that can point gh away from its cwd keeps no
-            # repository, so a retry naming the real one stays refused (round 9).
-            for label, cmd in (
-                    ("a cd", f"cd {other} && gh pr merge 2271 --squash"),
-                    ("GH_REPO", "GH_REPO=Morrison-Lab/lds gh pr merge 2271 --squash"),
-                    ("a pull URL", "gh pr merge https://github.com/Morrison-Lab/lds/pull/2271"),
-                    ("bash -c", f'bash -c "cd {other} && gh pr merge 2271"'),
-                    ("an attached -R", "gh pr merge 2271 -RMorrison-Lab/lds"),
-                    ("GIT_DIR", f"GIT_DIR={other}/.git gh pr merge 2271")):
-                use2, res2 = mp_rec_tool("t1", "Bash", {"command": cmd}, MP_CLASSIFIER, denied=True)
-                use2["cwd"] = root
-                recs = [mp_rec_user("You are a Thread Session.")] + [use2, res2]
-                check(f"a denial by {label} is not bound to its cwd's repository: "
-                      "the real repository's retry stays refused with no tap",
-                      mp_run(MP_REDO, "Bash", {"command":
-                             "gh pr merge 2271 --squash --repo Morrison-Lab/lds"}, recs, cwd=root)[0])
-            # A merge refusal never re-scopes an unrelated repo-less refusal.
-            close_use, close_res = mp_rec_tool("t5", "Bash", {"command": "gh pr close 77"},
-                                               MP_CLASSIFIER, denied=True)
-            close_use["cwd"] = root
-            check("a repo-less close stays refused in every repository beside a merge denial",
-                  mp_run(MP_REDO, "Bash", {"command": "gh pr close 77 --repo Morrison-Lab/lds"},
-                         [mp_rec_user("You are a Thread Session.")] + api
-                         + [close_use, close_res], cwd=root)[0])
-            local = tempfile.mkdtemp()
-            try:
-                subprocess.run(["git", "init", "-q", "-b", "main", local], check=True)
-                subprocess.run(["git", "-C", local, "remote", "add", "origin",
-                                "/srv/mirrors/gha"], check=True)
-                probe = importlib.util.module_from_spec(
-                    importlib.util.spec_from_file_location("_mp_redo3", MP_REDO))
-                probe.__spec__.loader.exec_module(probe)
-                check("a checkout whose only remote is not on GitHub resolves to none",
-                      probe._checkout_repo(local) is None)
-                check("...control: a GitHub remote resolves",
-                      probe._checkout_repo(other) == "morrison-lab/lds")
-            finally:
-                shutil.rmtree(local, ignore_errors=True)
-            # A checkout with two remotes does not resolve: gh may use either.
-            subprocess.run(["git", "-C", root, "remote", "add", "upstream",
-                            "https://github.com/Other/gha.git"], check=True)
-            mod = importlib.util.module_from_spec(
-                importlib.util.spec_from_file_location("_mp_redo2", MP_REDO))
-            mod.__spec__.loader.exec_module(mod)
-            check("a checkout with two remotes resolves to no repository",
-                  mod._checkout_repo(root) is None)
-        finally:
-            shutil.rmtree(other, ignore_errors=True)
+        api = mp_rec_tool("t1", "Bash", {"command": MP_MERGE_CMD}, MP_CLASSIFIER, denied=True)
+        hit, why = mp_run(MP_REDO, "Bash", {"command": bare},
+                          [mp_rec_user("You are a Thread Session.")] + api, cwd=root)
+        check("a refusal that named its repository gets no repo-less sentence",
+              hit and "named no repository" not in why)
+        for label, cmd in (
+                ("a cd into the denied PR's checkout", f"cd {root} && gh pr merge 2271 --squash"),
+                ("GH_REPO", "GH_REPO=Morrison-Lab/gha gh pr merge 2271 --squash"),
+                ("a pull URL", f"gh pr merge {MP_URL} --squash")):
+            check(f"no tap: a retry by {label} from another checkout stays refused",
+                  mp_run(MP_REDO, "Bash", {"command": cmd},
+                         [mp_rec_user("You are a Thread Session.")] + api, cwd=other)[0])
+        lds_api = mp_rec_tool("t3", "Bash", {"command": MP_MERGE_CMD.replace("gha", "lds")},
+                              MP_CLASSIFIER, denied=True)
+        two = ([mp_rec_user("You are a Thread Session.")] + api + lds_api
+               + mp_posted_card(MP_CARD) + [mp_tap("Merge it", MP_CARD["question"], 0)])
+        for label, cmd in (
+                ("a cd", f"cd {other} && gh pr merge 2271 --squash"),
+                ("GH_REPO", "GH_REPO=Morrison-Lab/lds gh pr merge 2271 --squash"),
+                ("a pull URL", "gh pr merge https://github.com/Morrison-Lab/lds/pull/2271"),
+                ("bash -c", f'bash -c "cd {other} && gh pr merge 2271"'),
+                ("an attached -R", "gh pr merge 2271 -RMorrison-Lab/lds"),
+                ("GIT_DIR", f"GIT_DIR={other}/.git gh pr merge 2271")):
+            check(f"a tap on gha#2271 releases no retry of lds#2271 by {label}",
+                  mp_run(MP_REDO, "Bash", {"command": cmd}, two, cwd=root)[0])
+        check("...control: the tapped gha retry naming its repository is released",
+              not mp_run(MP_REDO, "Bash", named, two, cwd=other)[0])
+        close_use, close_res = mp_rec_tool("t5", "Bash", {"command": "gh pr close 77"},
+                                           MP_CLASSIFIER, denied=True)
+        close_use["cwd"] = root
+        check("a repo-less close stays refused in every repository beside a merge denial",
+              mp_run(MP_REDO, "Bash", {"command": "gh pr close 77 --repo Morrison-Lab/lds"},
+                     [mp_rec_user("You are a Thread Session.")] + api
+                     + [close_use, close_res], cwd=root)[0])
     finally:
         shutil.rmtree(root, ignore_errors=True)
+        shutil.rmtree(other, ignore_errors=True)
 
 
 def main():

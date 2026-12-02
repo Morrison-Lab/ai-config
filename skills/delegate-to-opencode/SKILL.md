@@ -231,6 +231,10 @@ Do not use the pay-as-you-go path `/zen/v1`, which has no funds and returns 402 
     A free reviewer checks the diff against it and reports a false finding.
     On [lds#3536](https://github.com/Morrison-Lab/lds/pull/3536#issuecomment-7338623327) (2026-12-02) a brief claimed each redirect map lists only ids its old page held.
     `beam-contributor` then flagged ids an earlier split had already mapped, and the same model read CLEAN once the claim was dropped.
+  - **Do:** make a prose diff with wider context, such as `git diff -U10`, so a hunk does not end partway through a sentence that the file finishes.
+  - **Don't:** send a plain three-line-context diff of prose.
+    On [#6286](https://github.com/Morrison-Lab/ai-config/pull/6286) (2026-12-02) a hunk's last context line was the first line of a two-line sentence,
+    and `iceman-contributor-free` reported the sentence as cut off in the file.
   - **Don't:** turn on the Go plan's "Extra Usage" when the weekly limit hits: it is pay-as-you-go.
   - **Do:** post the model, the head sha and the verdict line as a PR comment when another session will merge the PR.
     The merge gate credits only a read made in the merging session, and the merge runner on [#5898](https://github.com/Morrison-Lab/ai-config/pull/5898) found no read on the PR and ran its own.

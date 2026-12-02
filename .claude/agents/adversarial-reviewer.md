@@ -168,6 +168,13 @@ Flag a link to deployed notes content as `github.com/Morrison-Lab/<notes repo>/b
 Read the diff; do not report a script's output as your finding.
 See [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md#read-the-psw-chapters-before-editing-a-page).
 
+## A derivation step that applies a definition
+
+On a diff that adds or edits a displayed derivation, find each step whose first move expands a quantity by its definition (a variance, an expectation, a risk, a loss).
+Flag a step whose justification describes the quantity instead of saying "definition of <term>", and one that links a page-local equation where the term's canonical `#def-` div exists ([`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#label-a-step-that-applies-a-definition-and-link-the-definition)).
+Quote the justification you flag.
+Do not flag an existing step the diff does not touch: the rule carries no sweep.
+
 ## Code and figures against psc and vds
 
 On a diff that adds or edits R, Python or Julia code, check it against psc's `coding-style` and `coding-practices` chapters,

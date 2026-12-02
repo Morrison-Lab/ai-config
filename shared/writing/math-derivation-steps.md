@@ -702,6 +702,27 @@ and none asks the reader to accept a term whose purpose shows only later.
 - **Don't:** add and subtract a term to reach an expression
   that starting from the other side would reach by simplifying.
 
+## Label a step that applies a definition, and link the definition
+
+When a step replaces a quantity by what its definition says it is,
+its justification reads "definition of <term>" and links the canonical definition of the term.
+Link the definition in the notes repository that owns the term
+(pds for a general probability term such as variance),
+not an equation of the page you are editing:
+a reader who sees "variance of a prediction" beside a page-local equation
+cannot tell that the step is the definition of variance,
+and may take it for a derived fact (Ezra, 2026-12-02, lds#3538,
+"shouldn't the first step ... apply the definition of variance?").
+
+- **Do:** label the first step of a variance derivation "definition of variance",
+  and link it to the term's `#def-` div in pds.
+- **Don't:** label it with a description of the quantity ("variance of a prediction"),
+  or link a page-local display equation as if that were the definition.
+
+The check is the derivation checker in [lds#3581](https://github.com/Morrison-Lab/lds/issues/3581),
+which fails a step whose matched rule expands a definition but whose label lacks "definition".
+Per the no-sweeps rule, existing steps change only when they are edited anyway or when Ezra says "sweep".
+
 ## Prose about a formula: a function versus its value
 
 A function and its value at a point are different objects:

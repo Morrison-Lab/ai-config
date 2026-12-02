@@ -581,15 +581,30 @@ def main():
                                     wake(text)])[0])
     # Fifth review: two denials the user never answered separately.
     dcm5 = denied("Bash", {"command": GH_COMMENT})
-    for label, steps in (
-            ("comment then close", [dcm5, d]),
-            ("close then comment, comment already allowed",
-             [d, dcm5, user("post the comment on 1631"), call(*MCP_COMMENT)])):
-        check(f"'Go ahead with' releases both unanswered denials: {label}",
-              not run(*MCP_CLOSE, steps + [
-                  thread_post("Go ahead with gha#1631?"), wake("yes")])[0]
-              and not run(*MCP_COMMENT, steps[:2] + [
-                  thread_post("Go ahead with gha#1631?"), wake("yes")])[0])
+    check("'Go ahead with' releases both unanswered denials",
+          not run(*MCP_CLOSE, [dcm5, d, thread_post("Go ahead with gha#1631?"),
+                               wake("yes")])[0]
+          and not run(*MCP_COMMENT, [dcm5, d,
+                                     thread_post("Go ahead with gha#1631?"),
+                                     wake("yes")])[0])
+    # Sixth review: any words from the user between a denial and the ask
+    # may have declined it, so 'Go ahead with' no longer covers it.
+    for label, mid in (
+            ("answer after the later denial",
+             [thread_post("Leave #6260 open?", tid="toolu_q"), dm1,
+              wake("yes leave it")]),
+            ("unprompted decline", [wake("dont close 6260, leave it open"),
+                                    dm1]),
+            ("decline after both denials", [dm1, wake("leave the close")])):
+        check(f"'Go ahead with' does not release a possibly declined close: "
+              f"{label}",
+              run(*close_6260, [dclose] + mid + [
+                  thread_post("Go ahead with ai-config#6260?"),
+                  wake("yes")])[0])
+    check("...but the act's own verb still releases it",
+          not run(*close_6260, [dclose, wake("dont close 6260"), dm1,
+                                thread_post("Close ai-config PR 6260?"),
+                                wake("yes")])[0])
     for text in ("ok, thanks", "thank you", "ahead"):
         check(f"an acknowledgement is not a go-ahead: {text!r}",
               run(*merge_6260, [dm1, thread_post("Go ahead with #6260?"),

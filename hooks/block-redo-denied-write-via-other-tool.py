@@ -54,10 +54,10 @@ with the former" released both PRs), so both sides are closed forms instead:
     "Go ahead with ai-config#6260 and mlg#465?", "Merge #6260?", "Finish
     ai-config PR 6260?", or a link to the PR as a target. Each target must
     be a whole ref ("not #6260" or "closing 6260" is not one), and a ref's
-    repository must match the denied target's. "Go ahead with" covers every
-    denied act on each named number, except an older one the user was asked
-    about and answered before a later denial (they may have declined it, so
-    it needs its own verb); a verb covers its own act ("finish" for a
+    repository must match the denied target's. "Go ahead with" covers a
+    denied act on each named number only when the user wrote nothing
+    between that denial and the ask (anything they wrote may have declined
+    it, so it then needs its own verb); a verb covers its own act ("finish" for a
     merge). A box rule or Stopping Point line after the question is skipped. A question earlier in the message, a quoted one, or a
     list followed by "Merge both?" is not an ask, by design.
   * The reply is made only of go-ahead words ("yes", "go ahead", "ok, do
@@ -638,8 +638,7 @@ def _asks_for(target, verb, text, generic=True):
     "ai-config PR 6260" or a link to that PR, then "?". A question earlier
     in the message is not what a reply answers, so it never counts. The
     target's repository must match the ref's when both are known. With
-    *generic* False, only the act's own verb is a lead: "Go ahead with"
-    names no act, so it answers only the newest denial on the number.
+    *generic* False, only the act's own verb is a lead (see ``released``).
     """
     repo, num = target[0], target[1]
     short = repo.split("/")[-1] if repo else None
@@ -683,7 +682,7 @@ def _bare_go(text, verb=None):
     return bool(strong) and words != ["do"]
 
 
-def released(target, after, goahead, verb=None, asks=(), newest=True):
+def released(target, after, goahead, verb=None, asks=()):
     """True when the member, after index *after*, went ahead with *target*.
 
     * typed or relayed words name its number with a go-ahead (a go-ahead
@@ -695,14 +694,23 @@ def released(target, after, goahead, verb=None, asks=(), newest=True):
     * typed words that are a bare go-ahead, when the agent's latest
       delivered message before them came after the denial and ends with a
       canonical ask naming *target* (ai-config#6092).
+
+    "Go ahead with" names no act, so it counts only when the member said
+    nothing at all between the denial and the ask (or the tap): words in
+    between may have declined this act, and then only the act's own verb
+    ("Close ai-config PR 6260?") releases it.
     """
     num = target[1]
+
+    def quiet(hi):
+        return not any(after < g_at < hi for g_at, *_r in goahead)
+
     for at, kind, go_text, num_text in goahead:
         if at <= after:
             continue
         if kind == "tap":
             if _bare_go(go_text, verb) \
-                    and _asks_for(target, verb, num_text, newest):
+                    and _asks_for(target, verb, num_text, quiet(at)):
                 return True
             continue
         if kind == "tapnum":
@@ -720,7 +728,7 @@ def released(target, after, goahead, verb=None, asks=(), newest=True):
         if not prior:
             continue
         ask_at, ask = max(prior, key=lambda a: a[0])
-        if ask_at > after and _asks_for(target, verb, ask, newest):
+        if ask_at > after and _asks_for(target, verb, ask, quiet(ask_at)):
             return True
     return False
 
@@ -732,17 +740,7 @@ def live_denial(target, denials, allowed, goahead, asks=()):
             continue
         if any(i > at and _same(target, t) for i, t in allowed):
             continue
-        # "Go ahead with" names no act. It covers an older denial on the
-        # number unless the user was asked and answered between that denial
-        # and a later one, and so may have declined it.
-        later = [d_at for d_at, _t, d in denials
-                 if d_at > at and d[1] == denied[1]
-                 and (d[0] is None or denied[0] is None or d[0] == denied[0])]
-        newest = not any(
-            at < a_at < g_at < l_at
-            for l_at in later for a_at, _a in asks
-            for g_at, *_rest in goahead)
-        if released(denied, at, goahead, denied[2], asks, newest):
+        if released(denied, at, goahead, denied[2], asks):
             continue
         return at, tool, denied
     return None

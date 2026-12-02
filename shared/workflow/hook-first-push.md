@@ -7,6 +7,7 @@
 - **Do:** run `python3 scripts/check-ascii-punctuation.py <hook>` too.
   Write a curly quote in a regex as the escape `\u201c`, which `re` reads inside a raw string.
   [#5686](https://github.com/Morrison-Lab/ai-config/pull/5686) went red on its first push because the glyph itself landed in the file (2026-11-15).
+  2nd occurrence: [#6319](https://github.com/Morrison-Lab/ai-config/pull/6319), U+2019 in a regex and its test (2026-12-01).
 - **Don't:** trust that an escape typed in an edit reached the file as an escape.
   A Write or Edit call can turn it into the glyph, so print the line back with `cat -A`.
 - **Do:** run each checker on its own and read its exit status before any `| tail`.
@@ -30,6 +31,8 @@ Four more misses sent [#5615](https://github.com/Morrison-Lab/ai-config/pull/561
 - **Don't:** ship the writer rule alone.
 - **Do:** change a `shared/**/*.md` fragment, `AGENTS.md`, `CLAUDE.md` or `skills/*/SKILL.md` as the writer rule, and a `.claude/agents/*.md` file as the reviewer rule, since `check-check-has-instructions.py` counts only those paths.
   [#5807](https://github.com/Morrison-Lab/ai-config/pull/5807) failed `new-line-breaks` once for lacking both (2026-11-18).
+  3rd occurrence: [#6319](https://github.com/Morrison-Lab/ai-config/pull/6319) added two hooks with no reviewer section (2026-12-01).
+  A rule missed three times needs a gate: [#6320](https://github.com/Morrison-Lab/ai-config/issues/6320) proposes denying the first push of a new hook until `scripts/run-local-validation.py --changed` has run.
 - **Do:** after adding any file under `shared/`, run `python3 scripts/gen-topic-map.py` and commit `docs/topic-map.md`, which `validate` checks with `--check`.
 - **Don't:** leave the regenerated topic map for CI to demand (#5807 failed `validate` on it).
 - **Do:** run `python3 scripts/check_regex_patterns.py` on a new regex and flatten any nested quantifier (a repeat inside a repeat).

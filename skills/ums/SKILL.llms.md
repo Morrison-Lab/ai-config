@@ -36,6 +36,7 @@ Actively review recent session context and update all relevant memory files and 
 - Is it already recorded? (grep before writing – avoid duplicates)
 - Is it **cross-project or project-specific**? (`memories/preferences.md`’s “Memory and skill storage” rule: cross-project lessons commit to `Morrison-Lab/ai-config`; a convention/gotcha tied to one repo we own commits to *that* repo’s own agent docs instead — see the checklist item below for where. This changes step 4’s target, not just the content.)
 - **What general principle is it a case of?** Answer for a correction, a preference or a missing workflow step. A plain fact, such as a tool quirk, needs none. Write the principle as one sentence in your working list for this pass, not yet in any file, at the scope [`read-instructions-fully`](../../shared/workflow/read-instructions-fully.md)’s “Record a rule at the scope of the user’s words” sets, and carry the sentence into step 3’s search and step 5’s report. Step 3 searches for the principle, not only for the subject ([ai-config#3157](https://github.com/Morrison-Lab/ai-config/issues/3157)).
+- **Is it a correction or new rule from Ezra?** Then step 3 gives it three independent layers, a written policy, a gate and an audit, builds each or files an issue for it, and adds its row to `memories/correction-layers.csv`; step 5’s report names the three layers and any that are only filed ([`layer-every-correction`](../../shared/workflow/layer-every-correction.md)).
 
 **Apply updates.** For each item:
 

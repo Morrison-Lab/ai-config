@@ -51,8 +51,11 @@ where PR is the pull URL or owner/repo#N), about a PR whose merge this session w
 clean path is: no retry (this hook refuses even the identical call), a message
 reporting what was tried, then that card (or a fenced typed line). The fixed
 form, not a reading of free text, is what keeps a second PR or a blanket grant
-out of the ask. A denial with no repository (`gh pr merge N` in a checkout) is
-released by a tap on the card for that number in any repository the card names.
+out of the ask. A denial with no repository (`gh pr merge N` in a checkout)
+takes the repository of that checkout's only remote (`resolve_repoless`);
+where that cannot be read, a card for that number in any repository passes.
+Either way a tap releases only a retry that names the card's repository
+(`--repo owner/repo`); a retry naming none stays refused.
 
 WHY THIS DENIES WHERE THE SIBLING INJECTS
 -----------------------------------------
@@ -517,13 +520,14 @@ def tapped_merges(path):
 def _tap_matches(tap, denied, target, retry=True):
     """True when a tapped (repo, number, verb) releases *denied* for *target*.
 
-    A retry is released only when it names the tapped card's repository, so
-    the merge that runs is the one the user approved, never whatever #N a
-    checkout, GH_REPO or an unparsed URL resolves to. A denial with no
-    repository (`gh pr merge N` in a checkout whose remote is unknown) is
-    released by a tap on a card for that number, for a retry naming the
-    card's repository (`--repo`). For the ask hooks (*retry* False) a tap
-    on the card answered the ask.
+    A retry is released only when it names the tapped card's repository
+    itself (`--repo`, the API path, the MCP owner and repo). A retry that
+    names none (a bare `gh pr merge N`, a `cd`, GH_REPO, or a pull URL this
+    hook does not parse) has no repository to compare, and no tap releases
+    it, since gh could resolve it to any repository's #N. A denial whose
+    repository is unknown is released by a tap on a card for that number,
+    for a retry naming the card's repository. For the ask hooks (*retry*
+    False) a tap on the card answered the ask.
     """
     if tap[1:] != denied[1:]:
         return False
@@ -554,18 +558,31 @@ def live_denial(target, denials, allowed, goahead, taps=(), retry=True):
 RX_REMOTE_REPO = re.compile(r"[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?\Z")
 
 
+_CHECKOUT_REPOS = {}
+
+
 def _checkout_repo(cwd):
-    """owner/repo of the origin remote of the git checkout at *cwd*, lowercased, else None."""
+    """owner/repo of the git checkout at *cwd*, lowercased, else None.
+
+    Only a checkout with exactly one remote resolves: with a fork's
+    `upstream`, or `gh repo set-default`, gh may merge in a repository other
+    than origin, so a checkout with several remotes stays unresolved.
+    Memoised per cwd, so one hook run spawns git at most once per checkout.
+    """
     if not isinstance(cwd, str) or not cwd or not os.path.isdir(cwd):
         return None
-    try:
-        out = subprocess.run(
-            ["git", "-C", cwd, "config", "--get", "remote.origin.url"],
-            capture_output=True, text=True, timeout=2).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return None
-    m = RX_REMOTE_REPO.search(out)
-    return m.group(1).lower() if m else None
+    if cwd not in _CHECKOUT_REPOS:
+        _CHECKOUT_REPOS[cwd] = None
+        try:
+            out = subprocess.run(
+                ["git", "-C", cwd, "config", "--get-regexp", r"^remote\..*\.url$"],
+                capture_output=True, text=True, timeout=2).stdout.split("\n")
+        except (OSError, subprocess.SubprocessError):
+            out = []
+        urls = [line.split(None, 1)[1] for line in out if len(line.split(None, 1)) == 2]
+        m = RX_REMOTE_REPO.search(urls[0].strip()) if len(urls) == 1 else None
+        _CHECKOUT_REPOS[cwd] = m.group(1).lower() if m else None
+    return _CHECKOUT_REPOS[cwd]
 
 
 def resolve_repoless(path, denials):
@@ -775,14 +792,13 @@ def main() -> int:
         denials, allowed, goahead = scan(path)
         taps = []
         if any(d[2][2] == "merge" for d in denials):
-            # A repo-less merge, refused or retried, takes its checkout's
-            # repository, so the tap binds to the PR the card named.
+            # A repo-less refused merge takes its checkout's repository, so
+            # the card binds to that PR (resolve_repoless).
+            # The retry's own repository is never guessed from its cwd: a
+            # `cd`, GH_REPO or a pull URL can point gh elsewhere, so a retry
+            # that names no repository is released by no tap.
             denials = resolve_repoless(path, denials)
             taps = tapped_merges(path)
-            here = _checkout_repo(payload.get("cwd"))
-            if here:
-                mine = [(here,) + tuple(t[1:]) if t[0] is None and t[2] == "merge" else t
-                        for t in mine]
     except Exception:
         return 0
     for target in mine:
@@ -797,7 +813,7 @@ def main() -> int:
                 num=f"#{denied[1]}")
             if denied[2] == "merge":
                 text += merge_path_text(url)
-                if not denied[0]:
+                if not target[0]:
                     text += merge_path_text(url, REPOLESS_MESSAGE)
             print(json.dumps(deny(text)))
             return 0

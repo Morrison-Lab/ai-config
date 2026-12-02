@@ -134,14 +134,15 @@ When that happens, the merger follows one path, which the hooks leave open ([ai-
    "It is fully clean at head f9863d1." is fine.
 4. On the user's tap of "Merge it", or his typed line naming the PR, retry the identical call once.
    If the refused call named no repository, the retry names the card's repository (`gh pr merge N --repo owner/repo`), since a retry that names none stays refused.
-   Where the refused call's checkout has a readable origin remote, the hooks take the repository from it, and the card must name that repository.
+   Where the refused call's checkout has exactly one remote, the hooks take the repository from it, and the card must name that repository.
 
 The redo hook spells out the card in its refusal.
 A tap of "Hold it" never releases it.
 While that denial is live, `hooks/no-mwc-ask-for-infra-pr.py`, `hooks/no-merge-ask-in-post-message.py` and the needs-your-input check of `hooks/handoff-ask-needs-why.py` allow that card, and nothing else;
-their refusal of any other ask points at the card instead of saying to merge.
+the refusals of the first two point at the card, instead of saying to merge, when the refused ask names the PR's number.
 The fixed form is what keeps a second PR, a condition and the common shapes of a blanket grant out of the ask: two rounds of review showed that no reading of free text could.
-No word list catches every way to phrase a blanket grant, so the release does not depend on it: a tap releases only a retry that names the one PR the card names, in that repository, and a card naming several PRs releases none.
+No word list catches every way to phrase a blanket grant, so the release does not depend on it: a tap releases only a retry that itself names the card's repository and PR (`--repo`, the API path or the MCP owner and repo), and a card naming several PRs releases none.
+A retry that names no repository, such as a bare `gh pr merge N`, a `cd` into another checkout, `GH_REPO` or a pull URL, stays refused, since gh could resolve it to another repository's PR.
 Before 2026-12-02 the hooks refused every ask, so a thread could neither merge nor ask (gha#2271, ai-config#6337).
 The tap releases only the retry guard.
 The mwc and fully-clean gates still decide whether the merge may run.

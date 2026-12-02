@@ -8,16 +8,22 @@ every server-side update-branch call, unless (a) the branch conflicts with
 main, (b) `MERGE_MAIN_FOR=<sha|#PR>` on the command names a fix on main the
 branch lacks, (c) main changed .github/workflows since the merge base, or
 (d) `MERGE_MAIN_FOR=base:<branch>` names the PR's old stacked base, which is
-gone from the remote and merged into main (ai-config#6001). No bare override. Pull or fetch-then-merge of main: always denied. Else fails open.
+gone from the remote and merged into main (ai-config#6001), or (e)
+`MERGE_MAIN_FOR=no-pr-ci` when the open PR's head, committed and last updated
+over 20 minutes ago, has no `pull_request` workflow run although a workflow
+that no paths, branches or types filter skips should have started one, which the hook
+reads from GitHub and from the workflows at HEAD (ai-config#6389). No bare override. Pull or fetch-then-merge of main: always denied. Else fails open.
 Writer: shared/workflow/sync-with-main.md. Reviewer:
 .claude/agents/adversarial-reviewer.md (Routine merges of main...).
 """
 
+import datetime
 import json
 import os
 import re
 import subprocess
 import sys
+import time
 
 _HERE = os.path.dirname(os.path.realpath(__file__))
 try:
@@ -32,6 +38,7 @@ except Exception as _exc:  # broken install: degrade, never block
 
 SHELL_TOOLS = {"Bash", "bash", "run_command", "execute_command", "terminal", "shell"}
 REASON_VAR = "MERGE_MAIN_FOR"
+NO_PR_CI_MIN_MINUTES = 20
 MAIN_NAMES = {"main", "master"}
 PR_TOKEN = re.compile(r"(?:[\w.-]+/[\w.-]+)?#?(\d{1,7})")
 SHA_TOKEN = re.compile(r"[0-9a-fA-F]{7,40}")
@@ -46,7 +53,7 @@ RULE = ("A PR branch takes main only when (a) it conflicts with main, (b) it nee
         "a fix on main, named by a MERGE_MAIN_FOR=<sha> or MERGE_MAIN_FOR='#<PR>' "
         "prefix on this git command, (c) main changed .github/workflows since "
         "the merge base, or (d) its runs still name a stacked base that merged "
-        "and was deleted, named by MERGE_MAIN_FOR=base:<branch>. Each main merge re-runs CI and voids review (Ezra, "
+        "and was deleted, named by MERGE_MAIN_FOR=base:<branch>, or (e) its head, committed and last updated over 20 minutes ago on an open PR, has no pull_request run although a pull_request workflow that no paths, branches or types filter skips should have started one, named by MERGE_MAIN_FOR=no-pr-ci (the hook checks GitHub and the workflows itself). Each main merge re-runs CI and voids review (Ezra, "
         "2026-11-20). Fetch main in its own command first. "
         "Rule: shared/workflow/sync-with-main.md.")
 DENY = "Refused: `{segment}` merges {target} into `{branch}`, and {why}. " + RULE
@@ -211,6 +218,11 @@ def named_fix_present(cwd, ref, value):
         return False, "the commits main has and the branch lacks could not be read"
     subjects = log.splitlines()
     for tok in tokens:
+        if tok == "no-pr-ci":
+            ok, detail = head_never_ran_pr_ci(cwd)
+            if not ok:
+                return False, detail
+            continue
         if tok.startswith("base:"):
             ok, detail = deleted_base_merged(cwd, ref, tok[len("base:"):], subjects)
             if not ok:
@@ -230,6 +242,134 @@ def named_fix_present(cwd, ref, value):
         pat = re.compile(rf"\(#{m.group(1)}\)|Merge pull request #{m.group(1)}\b")
         if not any(pat.search(s) for s in subjects):
             return False, f"no commit on main that the branch lacks names PR #{m.group(1)}"
+    return True, ""
+
+
+def gh_json(*args):
+    """Parsed JSON of `gh api args`, or None on any failure (fail closed)."""
+    try:
+        p = subprocess.run(["gh", "api", *args], capture_output=True, text=True,
+                           timeout=30, encoding="utf-8")
+        return json.loads(p.stdout) if p.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def branch_glob(pattern):
+    """The regex of a workflow `branches` pattern, or None when it uses a
+    character this does not model: `**` matches anything and `*` anything but
+    `/`. GitHub gives `?`, `+`, `[` and `]` their own meanings, so a pattern
+    holding one is read as matching nothing (the hook then denies)."""
+    if re.search(r"[?+\[\]]", pattern):
+        return None
+    out = []
+    for part in re.split(r"(\*\*|\*)", pattern):
+        out.append({"**": ".*", "*": "[^/]*"}.get(part, re.escape(part)))
+    return re.compile("".join(out))
+
+
+def runs_on_every_push(on, base):
+    """True when the `on:` block of a workflow starts a run for every push to a
+    PR against `base`: `pull_request` with no `paths`, `paths-ignore`, `types`
+    that omit `synchronize`, or `branches` that omit the PR's base."""
+    if isinstance(on, str):
+        on = [on]
+    if isinstance(on, list):
+        return "pull_request" in on
+    if not isinstance(on, dict) or "pull_request" not in on:
+        return False
+    cfg = on["pull_request"] or {}
+    if not isinstance(cfg, dict) or cfg.get("paths") or cfg.get("paths-ignore"):
+        return False
+    if cfg.get("branches-ignore"):
+        return False
+    branches = cfg.get("branches")
+    if branches:
+        if not isinstance(branches, list):
+            return False  # a bare string is one pattern: not decided here
+        pats = [b for b in branches if isinstance(b, str)]
+        if len(pats) != len(branches) or any(b.startswith("!") for b in pats):
+            return False  # a negated pattern excludes in order: not decided here
+        regexes = [branch_glob(b) for b in pats]
+        if not any(r and r.fullmatch(base) for r in regexes):
+            return False
+    return not cfg.get("types") or "synchronize" in cfg["types"]
+
+
+def pr_workflow_must_have_run(cwd, base):
+    """`(ok, detail)`: HEAD holds a workflow that no path, branch or type filter
+    keeps from running on every push to a PR against `base`. Without one, a
+    head with no `pull_request` run is what GitHub does by design."""
+    try:
+        import yaml
+    except ImportError:
+        return False, "PyYAML is missing, so the workflows could not be read"
+    names = git_out(cwd, "ls-tree", "--name-only", "HEAD", ".github/workflows/")
+    for name in (names or "").splitlines():
+        if not name.endswith((".yml", ".yaml")):
+            continue
+        text = git_out(cwd, "show", f"HEAD:{name}")
+        try:
+            doc = yaml.safe_load(text or "")
+        except yaml.YAMLError:
+            continue
+        # PyYAML reads the key `on` as the boolean True.
+        on = doc.get(True, doc.get("on")) if isinstance(doc, dict) else None
+        if runs_on_every_push(on, base):
+            return True, ""
+    return False, ("no workflow at HEAD runs on every push to a PR against "
+                   f"{base}, since each has a path, branch or type filter, so a "
+                   "missing pull_request run proves nothing")
+
+
+def head_never_ran_pr_ci(cwd):
+    """`(ok, detail)` for (e): the open PR's head is HEAD, HEAD was committed
+    and the PR last updated more than NO_PR_CI_MIN_MINUTES ago, HEAD holds a
+    `pull_request` workflow no filter skips for a push to a PR against the base
+    (no paths or negated branches, base matched, `synchronize` a type), and no
+    `pull_request` workflow run exists for it. GitHub sometimes drops the event (lds#3582, pds#565,
+    ai-config#6389); a merge of main is then the one real commit that restarts
+    CI. The hook reads GitHub itself, so the prefix claims nothing."""
+    url = git_out(cwd, "config", "--get", "remote.origin.url") or ""
+    m = re.search(r"github\.com[:/]([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url)
+    head = git_out(cwd, "rev-parse", "HEAD")
+    stamp = git_out(cwd, "show", "-s", "--format=%ct", "HEAD")
+    if not (m and head and stamp and stamp.isdigit()):
+        return False, "the repository, head or commit time could not be read"
+    owner, repo = m.groups()
+    age = (time.time() - int(stamp)) / 60
+    if age < NO_PR_CI_MIN_MINUTES:
+        return False, (f"head {head[:7]} is {age:.0f} minutes old, under the "
+                       f"{NO_PR_CI_MIN_MINUTES} that GitHub's event delay needs")
+    prs = gh_json(f"repos/{owner}/{repo}/commits/{head}/pulls")
+    mine = [p for p in prs if isinstance(p, dict) and p.get("state") == "open"
+            and (p.get("head") or {}).get("sha") == head] if isinstance(prs, list) else []
+    if not mine:
+        return False, f"no open PR has head {head[:7]}, so it is unpushed or not a PR head"
+    # The commit time is no push time: an old commit pushed seconds ago keeps its
+    # date. GitHub's own PR update time is the push-time bound, and any PR activity
+    # moves it later, which only makes the hook stricter.
+    for p in mine:
+        try:
+            updated = datetime.datetime.fromisoformat(
+                str(p.get("updated_at")).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return False, "the PR's update time could not be read"
+        if (time.time() - updated) / 60 < NO_PR_CI_MIN_MINUTES:
+            return False, (f"the PR changed less than {NO_PR_CI_MIN_MINUTES} minutes "
+                           "ago, so a push may still be waiting for its CI to start")
+    base_ref = (mine[0].get("base") or {}).get("ref")
+    if not isinstance(base_ref, str) or not base_ref:
+        return False, "the PR's base branch could not be read"
+    ok, detail = pr_workflow_must_have_run(cwd, base_ref)
+    if not ok:
+        return False, detail
+    runs = gh_json(f"repos/{owner}/{repo}/actions/runs?head_sha={head}"
+                   "&event=pull_request&per_page=1")
+    if not isinstance(runs, dict) or not isinstance(runs.get("total_count"), int):
+        return False, "the head's workflow runs could not be read"
+    if runs["total_count"] > 0:
+        return False, f"head {head[:7]} has a pull_request run, so its CI started"
     return True, ""
 
 

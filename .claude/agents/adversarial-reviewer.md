@@ -444,6 +444,15 @@ Read the diff and the transcript;
 do not report the output of `hooks/no-preview-feedback-without-triage.py` as your finding, since it checks only that a sort was stated.
 See [`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md).
 
+## Independent edits sharing a thread or PR
+
+On a transcript, check each new ask the session relays to a thread or pushes to a PR.
+An ask independent of that thread's or PR's own content, including one that came from a preview, belongs in its own thread and PR off `main`.
+A `message_thread` that queues one on a previewed PR's owner, or a commit that adds one to that PR, is a finding.
+Read the diff and the transcript;
+do not report `hooks/require-model-choice.py` output as your finding, since it checks only that a `Preview-scope:` line exists.
+See [`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md#independent-edits-get-their-own-thread-and-their-own-pr-even-from-a-preview).
+
 ## A claimed one-branch limit
 
 On a transcript, flag any message telling the user or another thread that a conversation is limited to one branch, or asking permission for a second branch.
@@ -692,7 +701,7 @@ See [`mwc`](../../skills/mwc/SKILL.md#an-mwc-carries-to-a-new-head-only-for-a-na
 ## Routine merges of main into a PR branch
 
 On a PR, transcript or report, find each commit that merges `main` into the PR branch, including a server-side branch update.
-Report one where the branch did not conflict with `main`, needed no named fix on `main`, was not missing a `.github/workflows/` change from `main`, and had no runs naming a stacked base that merged and was deleted.
+Report one where the branch did not conflict with `main`, needed no named fix on `main`, was not missing a `.github/workflows/` change from `main`, had no runs naming a stacked base that merged and was deleted, and was not a head more than 20 minutes old whose open PR has no `pull_request` run (`MERGE_MAIN_FOR=no-pr-ci`).
 Moving the head re-runs the PR's CI and voids its review, so "main moved" or "freshen before review" is not a reason.
 Read the merge's parents yourself (`git merge-tree --write-tree` for a conflict, `git diff --name-only <base> <main> -- .github/workflows` for staleness);
 do not report the output of `hooks/no-routine-main-merge.py` as your finding.

@@ -45,6 +45,11 @@ a message, so the choice only exists at launch. A reminder would be read past
     (the tool may not expose it); the Model-fit line then records the choice.
   - `message_thread` with neither a `Why-not-new-thread: <reason>` line nor a
     `No-new-work: <what it carries>` line -> DENY.
+  - `message_thread` that links a PR preview (`pr-preview/pr-N`), assigns new
+    work, and has no `Preview-scope: <content the PR itself added>` line -> DENY:
+    preview feedback is independent edits, one thread and one PR each
+    (Ezra, 2026-12-02). Whether the item really edits the PR's own content is a
+    judgment no hook can make, so the line forces the claim to be written.
   - Everything else -> silent. Never emits `allow`.
 
 The thread tool names are matched by suffix so the hearthbot and
@@ -68,7 +73,12 @@ MIN_REASON_WORDS = 4
 FAMILIES = ("fable", "opus", "sonnet", "haiku")
 MODEL_FIT_LINE = re.compile(r"^[ \t]*Model-fit:(.*)$", re.M | re.I)
 FIELD = re.compile(r";\s*(Alternative|Default-fit|Fable):", re.I)
-WHY_NOT_NEW = re.compile(r"^\s*(Why-not-new-thread|No-new-work):\s*\S.*\S", re.M | re.I)
+WHY_NOT_NEW = re.compile(r"^[ \t]*(Why-not-new-thread|No-new-work):[ \t]*\S.*\S", re.M | re.I)
+NO_NEW_WORK = re.compile(r"^[ \t]*No-new-work:[ \t]*\S.*\S", re.M | re.I)
+PREVIEW_SCOPE_MESSAGE = (Path(__file__).resolve().parent / "messages"
+                         / "require-model-choice-preview-scope.md")
+PREVIEW_LINK =re.compile(r"pr-preview/pr-\d+", re.I)
+PREVIEW_SCOPE = re.compile(r"^[ \t]*Preview-scope:[ \t]*\S.*\S", re.M | re.I)
 TEMPLATE = ("`Model-fit: <model> -- <why it fits this task>; Alternative: <another model> -- "
             "<why it was rejected for this task>; Default-fit: <only when the pick is the "
             "default: why the default suits this task>; Fable: <asked, yes given | not the "
@@ -327,6 +337,9 @@ def decide(payload, record=True):
                 "line in the instructions:\n\n" + TEMPLATE + "\n\nProblems:\n- "
                 + "\n- ".join(problems))
     if tool.endswith(MESSAGE_SUFFIX):
+        if PREVIEW_LINK.search(text) and not NO_NEW_WORK.search(text):
+            if not PREVIEW_SCOPE.search(text):
+                return PREVIEW_SCOPE_MESSAGE.read_text(encoding="utf-8").strip()
         if WHY_NOT_NEW.search(text):
             return None
         return ("Before giving work to an existing thread, decide whether a "

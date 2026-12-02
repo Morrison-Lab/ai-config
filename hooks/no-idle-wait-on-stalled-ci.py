@@ -9,12 +9,17 @@ would have made could run in their own containers.
 
 The miss is visible in two places a hook can read: the message says the work
 waits on CI that is stalled, queued, backlogged, offline or never started, and
-the transcript shows no local check run since the session's last `git push`
-(or since it began, when it never pushed). A local check run is a Bash call
-whose command runs a repository's local check runner, a check or test script,
-a render, a test suite, a linter or the spell checker, and that a hook did not
-refuse. A command that only reads CI or the forge (gh api, gh run,
-check-pr-fully-clean) is not one.
+the transcript shows no local check run for the latest pushed head: none
+since the push before the latest one (checks usually run just before a push),
+or none at all when the session never pushed twice. A local check run is a
+segment of a Bash (or device_bash) command that starts by running a program
+(python3, Rscript, quarto, a script path ...) and, outside quoted strings,
+runs a repository's local check runner, a check or test script, a render, a
+test suite, a linter or the spell checker, in a call no hook or permission
+prompt refused. A segment that only reads CI or the forge (any gh command,
+check-pr-fully-clean) is not one, and `echo typos` or a commit message is not
+one either. Checks a Remote Control session or a subagent ran are invisible
+here; the pragma below covers them.
 
 DENIES an mcp__hearthbot__ post_message, reply, update_message, edit_message,
 message_coordinator or message_thread whose text matches the stalled-CI
@@ -41,29 +46,43 @@ TOOL_RX = re.compile(
 
 CI = (r"(?:CI|checks?|runners?|workflows?|workflow runs?|GitHub Actions|Actions"
       r"|builds?|pipelines?)")
+# The stall word sits right after the CI noun and a present-tense link, so
+# "checks are down to one", "all green, nothing queued" and "were stuck
+# earlier" do not match.
 STALLED = (
-    r"(?:backlogged|backed up|stalled|offline|down|queued|jammed|saturated|stuck"
-    r"|(?:has|have)(?:n't| not) (?:started|run)|never (?:started|ran)"
-    r"|not (?:yet )?started|did(?:n't| not) (?:start|run|trigger|fire))"
+    r"(?:backlogged|backed up|stalled|offline|down(?!\s+to\b)|queued|jammed|saturated|stuck"
+    r"|(?:has|have)(?:n't| not) (?:yet )?(?:started|run)|never (?:started|ran)"
+    r"|not (?:yet )?(?:started|running)|did(?:n't| not) (?:start|run|trigger|fire))"
 )
+LINK = r"(?:\s+(?:is|are|has been|have been|seems?|appears?|remains?|still|still is|is still|are still))?"
 WAIT_RX = re.compile(
     r"\b(?:waiting|wait|waits|blocked|stuck|holding|held|parked)\s+(?:on|for)\s+"
-    r"(?:the\s+|its\s+|their\s+|a\s+)?(?:pending\s+|stalled\s+|queued\s+)?"
+    r"(?:the\s+|its\s+|their\s+|a\s+)?"
+    r"(?:(?:pending|stalled|queued|required|review|status|remaining)\s+)?"
     + CI + r"\b",
     re.IGNORECASE)
-STALL_RX = re.compile(r"\b" + CI + r"\b[^.\n]{0,60}?\b" + STALLED + r"\b", re.IGNORECASE)
+STALL_RX = re.compile(r"\b" + CI + r"\b" + LINK + r"\s+" + STALLED + r"\b", re.IGNORECASE)
 PRAGMA_RX = re.compile(r"<!--\s*no-local-checks:\s*(?:\S+\s+){3,}\S+\s*-->", re.IGNORECASE)
 
+# A segment of a Bash command counts as a local check only when the segment
+# itself runs a program (so `echo typos`, `ls hooks/test-x.py` and a commit
+# message do not), and only for what is outside quotes.
+SEGMENT_SPLIT_RX = re.compile(r"&&|\|\||[;|\n]")
+QUOTED_RX = re.compile(r"'[^']*'|\"[^\"]*\"")
+RUNNER_RX = re.compile(
+    r"^\s*(?:\(\s*)?(?:cd\s+\S+\s*)?(?:\w+=\S*\s+)*(?:timeout\s+\d+\s+)?"
+    r"(?:python3?|Rscript|R|bash|sh|quarto|pytest|typos|make|npm|julia|\./|tools/|scripts/|hooks/)")
 LOCAL_CHECK_RX = re.compile(
     r"run_local_checks|run-local-validation|run-check\.sh|tools/tests/|hooks/test-"
-    r"|check[-_][\w-]+\.(?:py|sh|R)\b|test[-_][\w-]+\.py\b"
+    r"|check[-_][\w-]+\.(?:py|sh|R)\b|test[-_][\w-]+\.py\b|test_\w+\.py\b"
     r"|\bquarto\s+(?:render|check)\b|\bpytest\b|\bR\s+CMD\s+check\b"
     r"|devtools::(?:check|test)|testthat::|lintr::lint|\btypos\b"
     r"|\bnpm\s+(?:test|run)\b|\bmake\s+(?:check|test)\b"
 )
-# A command that only reads CI or the forge does not run a check.
-NOT_LOCAL_RX = re.compile(r"check-pr-fully-clean|\bgh\s+(?:api|run|pr)\b")
-PUSH_RX = re.compile(r"\bgit\b[^\n;&|]*\bpush\b")
+# A segment that only reads CI or the forge does not run a check.
+NOT_LOCAL_RX = re.compile(r"check-pr-fully-clean|\bgh\s")
+PUSH_RX = re.compile(r"^\s*(?:\w+=\S*\s+)*git\b(?:\s+-\S+(?:\s+\S+)?)*?\s+push\b")
+BASH_TOOLS = {"Bash", "mcp__remote-devices__device_bash"}
 
 FENCE_RX = re.compile(r"```.*?(?:```|\Z)", re.DOTALL)
 CODE_RX = re.compile(r"`[^`\n]*`")
@@ -109,29 +128,42 @@ def result_text(block):
     return ""
 
 
+REFUSAL_RX = re.compile(
+    r"^(?:PreToolUse:\S+ hook error|Permission to use \S+ (?:has been|was) denied"
+    r"|The user doesn't want to proceed|Hook PreToolUse:\S+ denied)",
+    re.IGNORECASE)
+
+
 def refused(block):
-    """True when a tool_result is a hook or permission refusal, not a run."""
+    """True when a tool_result is a hook or permission refusal, not a run.
+
+    A check that ran and failed with "Permission denied" in its output still ran,
+    so only a refusal's own opening counts.
+    """
     if not block.get("is_error"):
         return False
-    text = result_text(block).lower()
-    return "hook error" in text or "denied" in text or "permission" in text
+    return bool(REFUSAL_RX.match(result_text(block).lstrip()))
+
+
+def is_check(segment):
+    bare = QUOTED_RX.sub(" ", segment)
+    return (bool(RUNNER_RX.match(bare)) and bool(LOCAL_CHECK_RX.search(bare))
+            and not NOT_LOCAL_RX.search(bare))
 
 
 def classify(command):
-    """'push', 'check', 'both' or None for one Bash command."""
-    push = bool(PUSH_RX.search(command))
-    check = bool(LOCAL_CHECK_RX.search(command)) and not NOT_LOCAL_RX.search(command)
-    if push and check:
-        return "both"
-    if push:
-        return "push"
-    if check:
-        return "check"
-    return None
+    """The kinds, in order, of the push and check segments of one Bash command."""
+    kinds = []
+    for segment in SEGMENT_SPLIT_RX.split(command):
+        if PUSH_RX.match(QUOTED_RX.sub(" ", segment)):
+            kinds.append("push")
+        elif is_check(segment):
+            kinds.append("check")
+    return kinds
 
 
 def transcript_events(path):
-    """[[kind, ran]] for each push or check Bash call, in order."""
+    """[[kinds, ran]] for each Bash call with a push or check segment, in order."""
     pending = {}
     events = []
     with open(path, encoding="utf-8") as fh:
@@ -145,11 +177,11 @@ def transcript_events(path):
             for block in blocks if isinstance(blocks, list) else []:
                 if not isinstance(block, dict):
                     continue
-                if block.get("type") == "tool_use" and block.get("name") == "Bash":
-                    kind = classify(str((block.get("input") or {}).get("command") or ""))
-                    if kind:
+                if block.get("type") == "tool_use" and block.get("name") in BASH_TOOLS:
+                    kinds = classify(str((block.get("input") or {}).get("command") or ""))
+                    if kinds:
                         pending[block.get("id")] = len(events)
-                        events.append([kind, True])
+                        events.append([kinds, True])
                 elif block.get("type") == "tool_result":
                     idx = pending.pop(block.get("tool_use_id"), None)
                     if idx is not None and refused(block):
@@ -157,18 +189,18 @@ def transcript_events(path):
     return events
 
 
-def checked_since_push(events):
-    """(checked, pushed): a local check ran after the last push; any push ran."""
-    checked = pushed = False
-    for kind, ran in events:
-        if not ran:
-            continue
-        if kind in ("push", "both"):
-            pushed = True
-            checked = kind == "both"
-        else:
-            checked = True
-    return checked, pushed
+def checked_for_last_push(events):
+    """(checked, pushed): whether a local check covers the latest pushed head.
+
+    The usual order is check, then push, so a check counts when it ran after the
+    push before the latest one (before the latest push or after it). With no
+    push yet, any check counts.
+    """
+    flat = [kind for kinds, ran in events if ran for kind in kinds]
+    pushes = [i for i, kind in enumerate(flat) if kind == "push"]
+    start = pushes[-2] + 1 if len(pushes) > 1 else 0
+    checked = any(kind == "check" for kind in flat[start:])
+    return checked, bool(pushes)
 
 
 def denial(payload):
@@ -184,10 +216,10 @@ def denial(payload):
     path = payload.get("transcript_path")
     if not phrase or not path or not os.path.isfile(path):
         return None
-    checked, pushed = checked_since_push(transcript_events(path))
+    checked, pushed = checked_for_last_push(transcript_events(path))
     if checked:
         return None
-    since = "your last git push" if pushed else "the session began"
+    since = "the push before your last one" if pushed else "the session began"
     return REASON.replace("{phrase}", phrase.strip()).replace("{since}", since)
 
 

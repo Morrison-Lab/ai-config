@@ -67,7 +67,7 @@ When the wait is on CI that is offline, backlogged, queued for long or never sta
 don't just wait: run the same checks locally now, fix what they find,
 and keep working on what the missing CI does not block
 ([`run-checks-when-ci-stalls`](../../shared/workflow/run-checks-when-ci-stalls.md)).
-`hooks/no-idle-wait-on-stalled-ci.py` denies a "waiting on CI" report with no local run since the last push.
+`hooks/no-idle-wait-on-stalled-ci.py` denies a "waiting on CI" report with no local run for the latest pushed head.
 Local results unblock iteration only,
 and the merge gate still needs the CI itself.
 

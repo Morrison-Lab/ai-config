@@ -54,19 +54,44 @@ CASES = [
     ("runners backlogged denies", "The runners are backlogged, so I'll wait.", [], True, {}),
     ("message_coordinator is checked", WAITS, [], True,
      {"tool": "mcp__hearthbot__message_coordinator"}),
-    ("a check before the last push does not count", WAITS, [LOCAL, PUSH], True, {}),
+    ("a check two pushes back does not count", WAITS, [LOCAL, PUSH, PUSH], True, {}),
+    ("two pushes with no check deny", WAITS, [PUSH, PUSH], True, {}),
     ("a refused check does not count", WAITS,
      [bash("python3 tools/run_local_checks.py", REFUSAL, True)], True, {}),
     ("a CI read is not a local check", WAITS,
      [bash("python3 scripts/check-pr-fully-clean.py 12 -R o/r")], True, {}),
     ("gh api with a check name is not a local check", WAITS,
      [bash("gh api repos/o/r/actions/workflows/check-typos.yml/runs")], True, {}),
+    ("echo of a check name is not a check", WAITS, [bash("echo typos")], True, {}),
+    ("ls of a test file is not a check", WAITS, [bash("ls hooks/test-x.py")], True, {}),
+    ("a commit message is not a check", WAITS,
+     [bash("git commit -m 'fix typos' && git push")], True, {}),
     ("a three-word pragma does not pass", WAITS + "\n<!-- no-local-checks: no repo here -->",
      [], True, {}),
+    ("waiting on required checks denies", "Waiting on required checks for #12.", [], True, {}),
+    ("checks not running denies", "The checks are still not running on the head.", [], True, {}),
     # Passes.
-    ("a local check after the push passes", WAITS, [PUSH, LOCAL], False, {}),
+    ("a check before the only push passes", WAITS, [LOCAL, PUSH], False, {}),
+    ("a check between the last two pushes passes", WAITS, [PUSH, LOCAL, PUSH], False, {}),
+    ("a local check after the push passes", WAITS, [PUSH, PUSH, LOCAL], False, {}),
+    ("a check chained after gh passes", WAITS,
+     [PUSH, PUSH, bash("gh pr view 1 && python3 tools/run_local_checks.py")], False, {}),
+    ("git -C push is a push", WAITS,
+     [bash("git -C /r -c push.negotiate=true push -u origin b"), PUSH], True, {}),
+    ("a device_bash check counts", WAITS, [[
+        {"message": {"content": [{"type": "tool_use", "id": "d1",
+                                  "name": "mcp__remote-devices__device_bash",
+                                  "input": {"command": "python3 tools/run_local_checks.py"}}]}},
+        {"message": {"content": [{"type": "tool_result", "tool_use_id": "d1",
+                                  "content": "ok"}]}}]], False, {}),
     ("a failing local check still counts", WAITS,
      [bash("python3 scripts/run-local-validation.py --changed", "1 failed", True)], False, {}),
+    ("a check failing with Permission denied still counts", WAITS,
+     [bash("python3 tools/run_local_checks.py", "open: Permission denied", True)], False, {}),
+    ("checks down to one pass", "The failing checks are down to one.", [], False, {}),
+    ("all green with nothing queued passes", "All checks are green, nothing queued.", [],
+     False, {}),
+    ("a past stall passes", "The pipelines were stuck earlier but now pass.", [], False, {}),
     ("a gha check script counts", WAITS,
      [bash("python3 ../gha/check-term-links/check-term-links.py")], False, {}),
     ("a render counts", WAITS, [bash("quarto render chapters/a.qmd --to html")], False, {}),
@@ -90,8 +115,9 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL: {name}: denied={got}, want {want} {reason[:120]!r}")
-    denied, reason = run(WAITS, [PUSH])
-    if not (denied and "since your last git push" in reason and "ai-config#6397" in reason
+    denied, reason = run(WAITS, [PUSH, PUSH])
+    if not (denied and "since the push before your last one" in reason
+            and "ai-config#6397" in reason
             and "waiting on CI" in reason):
         failed += 1
         print(f"FAIL: the reason names the phrase, the push and the issue: {reason!r}")

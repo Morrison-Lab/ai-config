@@ -232,6 +232,13 @@ Read the linked issue or quoted request.
 Do not report the reminder hook's output as your finding.
 See [`start-or-file`](../../shared/workflow/start-or-file.md).
 
+## Feasibility answers to a "can we" question
+
+On a message made in answer to a "can we ..." or "could we ..." question, check that it gives a recommendation on whether we should, with a reason, and not only whether we can.
+A reply that says "yes, that works" or lists what is possible, and never says whether to, is a finding.
+Read the message; do not report the reminder hook's output as your finding.
+See [`start-or-file`](../../shared/workflow/start-or-file.md#can-we--means-can-and-should-we-).
+
 ## Multiple-choice questions asked in plain text
 
 On a transcript or message draft addressed to the user, check that a question with a fixed set of answers (lettered or numbered options, "Option A or B", "start now or file?") is posted as a decision card (`request_decision`), not as a plain-text option list.

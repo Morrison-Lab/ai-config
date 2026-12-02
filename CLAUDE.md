@@ -1118,6 +1118,12 @@ property) --- for that, grep the render for the diff's added/removed text.
 (Directive from the user, 2026-09-07: "for repos that render websites and
 books, always check the renders".)
 
+A notes-repo PR's description links each changed section of its preview
+(`pr-preview/pr-<N>/<page>.html#<anchor>`), not only the preview's root;
+`python3 scripts/check-pr-section-links.py <N> -R <owner>/<repo> --print`
+writes the list, and `check-pr-fully-clean.py` blocks a PR missing one
+([ai-config#6291](https://github.com/Morrison-Lab/ai-config/issues/6291)).
+
 ## Fact-check prose and internal reasoning in review
 
 [`shared/writing/fact-check-prose.md`](shared/writing/fact-check-prose.md)

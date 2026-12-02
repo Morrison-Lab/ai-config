@@ -64,6 +64,9 @@ jobs:
       - name: Run run-advisor tests
         # ai-config#884: the advisor skill's read-only call, between two seat checks.
         run: python3 scripts/test_run_advisor.py
+      - name: Run check-pr-section-links tests
+        # ai-config#6291: a notes-repo PR description links each changed preview section.
+        run: python3 scripts/test_check_pr_section_links.py
       - name: Run check-dynamic-note-expiry tests
         # ai-config#5018: a memory note stating a changing condition carries `expires YYYY-MM-DD`.
         run: python3 scripts/test_check_dynamic_note_expiry.py

@@ -10,6 +10,8 @@ Verifies that:
 3. All review comments evaluating the HEAD commit SHA contain zero findings, and no active CHANGES_REQUESTED or REJECTED state exists on the PR.
 4. Every reviewer's latest verdict-bearing statement is clean.
 5. All inline review threads are resolved.
+6. On a notes repo, the description links each changed section of the PR
+   preview (scripts/lib/section_links.py, ai-config#6291).
 
 Criterion 4 is deliberately scoped wider than criteria 2 and 3, which look only
 at items evaluating the current HEAD SHA. An explicit "Needs more work" posted
@@ -114,6 +116,7 @@ from fences import (  # noqa: E402
 from payload_fetcher import PayloadError, PayloadFetcher  # noqa: E402
 from maintainer_feedback import unread_maintainer_feedback  # noqa: E402
 from pull_request import extract_request_names  # noqa: E402
+import section_links  # noqa: E402
 from review_payload import (  # noqa: E402
     extract_structured_review,
     payload_findings,
@@ -1409,6 +1412,37 @@ def check_maintainer_feedback(pr) -> Tuple[bool, List[str]]:
         print(f"✓ No maintainer feedback is unanswered by an agent reply{inline_note}.")
         return True, []
     return False, [f"Maintainer feedback no agent reply has answered: {item}" for item in unread]
+
+
+def check_section_links(pr) -> Tuple[bool, List[str]]:
+    """Fail a notes-repo PR whose description does not link every changed
+    section of its preview (Ezra, 2026-12-01, ai-config#6291).
+
+    The links are derived from the diff and the head's source by
+    scripts/lib/section_links.py, which reads the PR through REST on its own:
+    a --from-json payload carries neither the patches nor the source tree.
+    A failure to derive them blocks rather than passes, since a merge gate
+    that cannot read its input has not checked it (fail-fast.md).
+    """
+    repo = getattr(pr, "repo", "") or ""
+    if not section_links.is_notes_repo(repo):
+        return True, []
+    number = str(getattr(pr, "pr_num", "") or "")
+    try:
+        reqs, gaps, _notes, site, exempt = section_links.check_pr(repo, number)
+    except (section_links.SectionLinksError, KeyError, ValueError) as exc:
+        return False, [
+            f"Preview section links could not be derived ({exc}); run "
+            f"`python3 scripts/check-pr-section-links.py {number} -R {repo}` "
+            "(ai-config#6291)"]
+    if exempt or not gaps:
+        how = "exempt by its `section-links: exempt` line" if exempt and gaps else "linked"
+        print(f"✓ {len(reqs)} changed preview section(s) {how} in the description.")
+        return True, []
+    urls = sorted({section_links.preview_url(site, number, r.suggested) for r in gaps})
+    return False, [
+        f"The description does not link {len(gaps)} of {len(reqs)} changed preview "
+        f"section(s) (check-the-renders.md, ai-config#6291); add: {', '.join(urls)}"]
 
 
 def check_review_threads(pr) -> Tuple[bool, List[str]]:
@@ -5551,9 +5585,12 @@ def main():
             "a pass under --mwr authorizes a merge only under an mwr or mwrs grant")
     drift_ok, drift_issues = check_base_drift(pr)
     required_ok, required_issues = check_required_checks(pr)
+    # Kept under --mwr too: the links are for whoever reads the PR, not a
+    # review verdict that an mwr grant skips.
+    _, section_issues = check_section_links(pr)
 
     all_issues = (ci_issues + thread_issues + feedback_issues + review_issues
-                  + mwr_issues + drift_issues + required_issues)
+                  + mwr_issues + drift_issues + required_issues + section_issues)
 
     # Inside a CI job whose own check run is on this head, some review items
     # describe the PR BEFORE that job posts anything: no review on this head

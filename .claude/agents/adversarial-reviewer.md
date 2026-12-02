@@ -593,6 +593,15 @@ Report a ready claim made while the preview deploy was queued or running, or mad
 `hooks/no-ready-before-preview.py` catches the common wordings; report the ones it missed.
 See [`check-the-renders`](../../shared/workflow/check-the-renders.md).
 
+## Notes-repo PR descriptions without section links
+
+On a PR in a notes repo (a Quarto course site: every repo in `NOTES_REPOS` in `scripts/lib/section_links.py`) whose diff changes page content, check that the description links each changed section of the PR's own preview, at `pr-preview/pr-<N>/<page>.html#<anchor>`: the nearest heading above the change, or a div that contains it, on the page that includes the changed subfile.
+Report a description that links only the preview's root, the published site, another PR's preview, or a page with no anchor for a change made below a heading.
+Open two of the links and check that each lands on the change.
+Read the diff and the description yourself;
+do not report the output of `scripts/check-pr-section-links.py` or the matching item of `check-pr-fully-clean.py` as your finding.
+See [`check-the-renders`](../../shared/workflow/check-the-renders.md#link-each-changed-section-in-the-pr-description) ([ai-config#6291](https://github.com/Morrison-Lab/ai-config/issues/6291)).
+
 ## Long prose built inline in code
 
 On a diff that adds or edits a hook or script, check that a message or prompt longer than a few lines lives in a `.md` or `.txt` file the code reads, not in a triple-quoted string or a run of concatenated literals.

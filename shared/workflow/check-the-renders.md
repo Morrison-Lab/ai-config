@@ -42,6 +42,28 @@ That is a positive and a negative control on the one page that matters, and it i
 
 When a CI render fails and a local render of the same page passes, see [`reproduce-ci-failures-locally`](reproduce-ci-failures-locally.md) before pushing again.
 
+## Link each changed section in the PR description
+
+A PR in a notes repo (a Quarto course site: every repo in `NOTES_REPOS` in `scripts/lib/section_links.py`, such as lds, mds, pds and sds) links, in its description, the start of every section of its own preview that the diff changes (Ezra, 2026-12-01, [ai-config#6291](https://github.com/Morrison-Lab/ai-config/issues/6291)).
+A link to the preview's root leaves the reviewer hunting for each change;
+a link per section makes the review one click per change.
+
+- The link is `<site-url>pr-preview/pr-<N>/<page>.html#<anchor>`.
+  The anchor is the nearest heading above the change, or the id of a div that contains it (`#def-bias`, `#exr-...`, `#fig-...`).
+  A change above the page's first heading links the page with no anchor.
+- A change in a subfile links the page that includes it, once for each page that does.
+- `python3 scripts/check-pr-section-links.py <N> -R <owner>/<repo> --print` writes the list to paste, once the PR has a number.
+  Before it does, `--repo-dir <checkout> --base origin/main --print` writes it with `<N>` for the number.
+  Run it after each push that changes pages, since a new change can sit in a new section.
+- A PR whose preview cannot show the change (a filter, a format setting) puts `section-links: exempt - <reason>` in its description instead.
+
+The check is `scripts/check-pr-section-links.py`, and `check-pr-fully-clean.py` runs it on every notes-repo PR, so a PR missing a link is not merge-ready.
+A PR opened before the rule took effect (2026-12-02 00:30 UTC, `RULE_START` in `scripts/lib/section_links.py`) has its missing links reported, not blocked.
+The reviewer layer is the "Notes-repo PR descriptions without section links" item of [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md).
+
+- **Do:** paste the script's list into the description, and open two of its links to see that each lands on the change.
+- **Don't:** link only `pr-preview/pr-<N>/`, or a page with no anchor for a change made below one of its headings.
+
 ## What already existed
 
 Two pieces of this were already in the corpus, and this fragment adds to them rather than replacing them.

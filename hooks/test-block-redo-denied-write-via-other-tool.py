@@ -878,6 +878,10 @@ def routine_retry_cases():
             ("a slash command before a period", "- /merge."),
             ("a slash command in a task item", "- [ ] /merge"),
             ("'re-permitted'", "- re-permitted by the team."),
+            # OpenCode iceman-contributor-free read of 94fa37ae.
+            ("emphasis inside a word", "- ap*prov*ed for landing."),
+            ("emphasis splitting lgtm", "- l*g*t*m"),
+            ("a login as an action ref", "- see foo/bar@d-morrison"),
     ):
         body = RG_DISPOSITIONS.replace("\n\n" + RG_MARKER, "\n" + line + "\n\n" + RG_MARKER)
         check(f"denies a retry whose body has {label}", rg_run(rg_api(body)))

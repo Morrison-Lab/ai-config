@@ -1020,14 +1020,22 @@ def routine_gate_body(body):
     tail = RX_GATE_TAIL.search(body)
     if not tail:
         return False
-    text = _strip_pins(body[:tail.start()])
-    text = RX_EMPHASIS.sub(" ", text)
-    if RX_NAMED_SPEECH.search(text) or RX_ACTS_FOR_SOMEONE.search(text):
-        return False
+    head = body[:tail.start()]
+    stripped = _strip_pins(head)
+    # Emphasis read as a space ("_mwc_") and as nothing ("ap*prov*ed",
+    # which renders as one word): both readings are checked (OpenCode
+    # iceman-contributor-free read of 94fa37ae).
+    for text in (RX_EMPHASIS.sub(" ", stripped), RX_EMPHASIS.sub("", stripped)):
+        if RX_NAMED_SPEECH.search(text) or RX_ACTS_FOR_SOMEONE.search(text):
+            return False
     logins = _maintainers()
     if logins is None:
         return False
-    words = set(re.findall(r"[a-z0-9][a-z0-9-]*", text.lower()))
+    # Logins are matched before the action refs are stripped, so
+    # `x/y@<login>` cannot hide one.
+    unmarked = RX_EMPHASIS.sub("", head).lower()
+    words = set(re.findall(r"[a-z0-9][a-z0-9-]*", unmarked))
+    words |= set(re.findall(r"[a-z0-9][a-z0-9-]*", RX_EMPHASIS.sub(" ", head).lower()))
     return not words & logins
 
 

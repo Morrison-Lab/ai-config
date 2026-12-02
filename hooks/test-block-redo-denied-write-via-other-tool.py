@@ -666,6 +666,10 @@ def routine_retry_cases():
     check("allows a retry that changes only the description",
           not run("Bash", {"command": allowed_cmd, "description": "retry"},
                   [denied("Bash", {"command": allowed_cmd, "description": "post"})])[0])
+    two = raw({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": f"toolu_p{i}", "name": "Bash", "input": {"command": allowed_cmd}}
+        for i in (1, 2)]}})
+    check("denies two identical retries in one message", rg_run(allowed_cmd, extra=(two,)))
     check("allows the retry through gh pr comment --body",
           not rg_run("gh pr comment 6369 -R Morrison-Lab/ai-config --body '"
                      + RG_DISPOSITIONS + "'"))
@@ -1078,6 +1082,9 @@ def routine_retry_cases():
             ("a reference definition in a list item", "[Ez][q]ra said [ye][q]s.\n\n- [q]: https://a"),
             ("a reference label with an escaped bracket", "[Ez][a\\]b]ra.\n\n[a\\]b]: https://a"),
             ("a definition in a quoted list item", "[ye][q]s\n\n> - [q]: https://a"),
+            ("a math fence opening a list item", "- ```math\n  \\text{Ez}\\text{ra}\n  ```"),
+            ("a tilde math fence in a numbered item", "1. ~~~math\n   \\text{y}\\text{es}\n   ~~~"),
+            ("a mermaid fence", "```mermaid\ngraph LR\n  A[\"#69;zra says #121;es\"]\n```"),
             # Claude review of 915e86c3: bare merge imperatives.
             ("'Go merge.'", "- Go merge."),
             ("'Merge is fine now.'", "- Merge is fine now."),
@@ -1098,6 +1105,8 @@ def routine_retry_cases():
             ("'decided'", "- decided to track it separately."),
             ("an intraword underscore", "- code_owners lint: not this diff."),
             ("a code span", "- `check-typos` warning: fixed."),
+            ("a plain code fence", "```\nlog line 3: timeout\n```"),
+            ("a python fence", "```python\nx = 1\n```"),
             ("a lone dollar sign", "- `${{ secrets.TOKEN }}` was unused: removed."),
             ("a linked issue", "- tracked in [gha#1](https://github.com/Morrison-Lab/gha/issues/1)."),
             ("'Morrison-Lab' in a repo name", "- same notice on Morrison-Lab/gha."),

@@ -169,7 +169,7 @@ Two layers now carry it:
   `VERDICT_POST_AUTO_MODE_RULE` does not name Ollama Cloud, so an Ollama Cloud read has only the hook's retry below.
   A cloud session reads no user settings, so the same text goes in the project instructions there (ai-config#5695).
 - `hooks/block-redo-denied-write-via-other-tool.py` lets the one identical retry of a refused gate comment through.
-  The retry must be the same tool with the same input (a shell call's description and timeout aside), after exactly one earlier attempt, which the classifier refused.
+  The retry must be the same tool with the same input (a shell call's description and timeout aside), after exactly one earlier attempt, which the classifier refused, with no second identical call in flight.
   It must be a new comment on a named `Morrison-Lab` repository in one of the exact shapes its docstring lists, with the body inline (never `--body-file`, whose file can change after the check).
   The body's first line must be one of the three headers, and it must end with exactly the disclosure marker (the harness footer may follow).
   Nothing in it, with Markdown emphasis read as plain text, may be a word of approval, waiver, grant, blessing, assent ("yes", "allowed", "OK by", "accepted", "ACK", "sure") or merge grant, or a GitHub emoji shortcode (`:shipit:`).
@@ -177,7 +177,7 @@ Two layers now carry it:
   The only link allowed is a plain URL with no title (`[text](https://...)`), and any `]:` refuses, so no reference definition, and so no reference link, can appear, since no regex reads every CommonMark destination or definition.
   Every listed word is also matched with link destinations and all punctuation removed, so "Gr-anted", "Y.e.s", `y[](https://x)es` and ``y`e`s`` refuse.
   Maintainer names are read the same way.
-  Math (two `$` in one paragraph, or a `math` fence) refuses, since it can spell a word the text does not show.
+  Math (two `$` in one paragraph) refuses, and so does a fenced block tagged with anything but a plain code language (`math`, `mermaid`), since either can spell a word the text does not show.
   A few grant words ("approv", "lgtm", "mwc", "merge" and others) are matched with spaces removed too, so "m w c" refuses.
   No merge, land, ship or squash verb may appear in any form ("Merge after CI", "You may merge", "Merge-ready"), except in a compound that names a thing ("merging main", "merge-tree", "merge conflict").
   So a record that needs the verb ("fixed in the merge after #12") falls back to the typed go-ahead.

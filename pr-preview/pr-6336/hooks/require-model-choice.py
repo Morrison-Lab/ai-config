@@ -230,7 +230,8 @@ def check_fable(fields, chosen):
     if not fable:
         return ["no `Fable: <asked, yes given | not the best fit because ...>` field"]
     said_yes = re.search(r"\b(yes|approved|permission)\b", fable, re.I)
-    negated = re.search(r"\b(not|denied|declined|pending)\b|\bno\s+(yes|permission|approval)\b",
+    negated = re.search(r"\b(not|never)\s+(yet\s+)?(given|granted|approved|asked)\b"
+                        r"|\b(denied|declined|pending)\b|\bno\s+(yes|permission|approval)\b",
                         fable, re.I)
     if model_key(chosen)[0] == "fable" and (not said_yes or negated):
         return ["the pick is Fable, which launches only with the user's explicit yes for this "
@@ -254,7 +255,12 @@ def reason_problems(fields, history, launch_id):
             out.append(f"the reason `{r}` appears twice in this line; each field needs its own")
             continue
         seen.add(_norm(r))
-        if _words(r) < MIN_REASON_WORDS:
+        # A reason that is mostly `<...>` slots is the template pasted unfilled; one that
+        # merely mentions `<model>` among its own words is a real reason.
+        unslotted = re.sub(r"<[^<>]*>", " ", r)
+        if unslotted != r and _words(unslotted) < MIN_REASON_WORDS:
+            out.append(f"the reason `{r}` still holds a template placeholder; write the reason")
+        elif _words(r) < MIN_REASON_WORDS:
             out.append(f"the reason `{r}` is too short to say anything about this task "
                        f"(at least {MIN_REASON_WORDS} words)")
         elif history.get(_norm(r)) not in (None, launch_id):

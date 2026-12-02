@@ -53,13 +53,69 @@ CASES = [
     ("not a pr create", bash('echo "sweep"'), False),
     ("other tool", {"tool_name": "Read", "tool_input": {"file_path": "/sweep"}}, False),
     ("unbalanced quote falls back, no crash", bash("gh pr create --title 'Sweep it --body x"), True),
+    # gh api creates, how a cloud session opens a PR from Bash (the 2026-12-02 \mid PRs).
+    ("gh api: sweep in the -f body", bash(
+        "gh api repos/O/R/pulls -f title='Replace bare mid' -f head=b -f base=main "
+        "-f body='Mechanical sweep of bare mid'"), True),
+    ("gh api: sweep in the -F body file", bash(
+        "gh api repos/O/R/pulls -f title='Replace bare mid' -f head=b -f base=main -F body=@" + "BODYFILE"),
+     True),
+    ("gh api: sweep in the title", bash(
+        "gh api repos/O/R/pulls -f 'title=Sweep defs' -f head=b -f base=main -f body=x"), True),
+    ("gh api: body file with the marker", bash(
+        "gh api repos/O/R/pulls -f title='Sweep defs' -f head=b -f base=main -F body=@" + "AUTHFILE"),
+     False),
+    ("gh api: plain create", bash(
+        "gh api repos/O/R/pulls -f title='Fix bias def' -f head=b -f base=main -f body='One fix.'"), False),
+    ("gh api: a PATCH of a body is not a create", bash(
+        "gh api -X PATCH repos/O/R/pulls/5 -f body='sweep notes'"), False),
+    ("gh api: a GET of pulls is not a create", bash(
+        "gh api 'repos/O/R/pulls?state=open' --jq '.[].title'"), False),
+    ("mcp: sweep in the body only", mcp("Replace bare mid", "Mechanical sweep of bare mid"), True),
+    ("gh api: an explicit -X POST is a create", bash(
+        "gh api -X POST repos/O/R/pulls -f title='Fix def' -f head=b -f base=main "
+        "-f body='Mechanical sweep'"), True),
+    ("gh api: the --raw-field= spelling is read", bash(
+        "gh api repos/O/R/pulls --raw-field=title='Fix def' -f head=b -f base=main "
+        "--raw-field=body='Mechanical sweep'"), True),
+    ("gh api: a body that says it is not a sweep passes", bash(
+        "gh api repos/O/R/pulls -f title='Fix def' -f head=b -f base=main "
+        "-f body='Not a sweep: only the line I edited.'"), False),
+    ("gh api: a chained comment's body is not the PR body", bash(
+        "gh api repos/O/R/pulls -f title='Fix def' -f head=b -f base=main -f body=x "
+        "&& gh api repos/O/R/issues/3/comments -f body='mechanical sweep notes'"), False),
+    ("gh api: an env prefix is still read", bash(
+        "GH_REPO=O/R gh api repos/O/R/pulls -f title='Sweep defs' -f head=b -f base=main"), True),
+    ("gh api: a timeout prefix is still read", bash(
+        "timeout 30 gh api repos/O/R/pulls -f title='Sweep defs' -f head=b -f base=main"), True),
+    ("gh api: a full API URL is read", bash(
+        "gh api https://api.github.com/repos/O/R/pulls -f title='Sweep defs' -f head=b"), True),
+    ("gh api: a chained PATCH does not hide the create", bash(
+        "gh api repos/O/R/pulls -f title='Sweep defs' -f head=b -f base=main -f body=x "
+        "&& gh api -X PATCH repos/O/R/issues/3 -f state=open"), True),
 ]
 
 
+def with_files(payload, tmp):
+    """Point the BODYFILE and AUTHFILE placeholders at real body files."""
+    if payload.get("tool_name") != "Bash":
+        return payload
+    cmd = payload["tool_input"]["command"]
+    cmd = cmd.replace("BODYFILE", os.path.join(tmp, "body.md"))
+    cmd = cmd.replace("AUTHFILE", os.path.join(tmp, "auth.md"))
+    return bash(cmd)
+
+
 def main():
+    import tempfile
+    tmp = tempfile.mkdtemp()
+    with open(os.path.join(tmp, "body.md"), "w", encoding="utf-8") as f:
+        f.write("Part of #3567.\n\nMechanical sweep of bare mid in the sources.\n")
+    with open(os.path.join(tmp, "auth.md"), "w", encoding="utf-8") as f:
+        f.write("Sweep defs.\n\nSweep authorized: cmsg_0123456789, 'sweep lds'\n")
     bad = 0
     for name, payload, expect in CASES:
-        got = run(payload)
+        got = run(with_files(payload, tmp))
         ok = (got is not None) == expect
         print(("ok  " if ok else "FAIL"), name)
         bad += not ok

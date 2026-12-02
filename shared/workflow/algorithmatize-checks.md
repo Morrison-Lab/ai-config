@@ -3069,6 +3069,18 @@ What closed it was a positional rule: a conditional exempts only when it opens t
 - **Do:** state where an exempting word must sit, and write the test for the same word sitting one position away.
 - **Don't:** shrink a search window and call the exemption fixed.
 
+The reverse move needs the same care.
+A nit that only makes a deny hook deny too much costs a reworded input.
+Widening an exemption to clear it can let through the very case the hook exists for.
+On ai-config#6355, two widenings cleared over-deny nits and let real orders through.
+One read the plural "changes" as a noun, which passed "Make the changes across the notes and summarize them".
+The other read any slashed word in the matched span as a path, which passed "Convert every TODO/FIXME comment in all the notes repos".
+Both were backed out, and the nits stayed as stated limits.
+
+- **Do:** before pushing a widened exemption, write deny cases for inputs that use the new exemption's surface form, and push only if they still deny.
+- **Don't:** clear an over-deny nit by widening an exemption with only pass-direction tests behind it.
+  State the nit as a limit instead when no narrow fix exists.
+
 ## An exit code that means "found" must not be the default failure code
 
 A checker whose exit 1 means "violations found" shares that code with Python's uncaught-exception exit.

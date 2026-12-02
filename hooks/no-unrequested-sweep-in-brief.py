@@ -12,12 +12,23 @@ this guard fires on the brief itself.
 DENIES a brief (an Agent/Task launch, SendMessage, thread start, thread or
 coordinator message, remote-control instructions, a scheduled send) holding a
 widening in a clause (split at , ; :) that is not a question, holds no offer
-("offer", "follow-up", "ask the user", "file an issue") and has no negation
-before the phrase:
+("offer", "follow-up", "ask the user", "file an issue"), does not recount
+past work (a word such as "summarize" or "incident" with every edit verb in
+the past tense; never for "sweep"), and has no negation before the phrase,
+which must not sit inside a path or file name ("claude/sweep-fix",
+"repo-wide-settings.md"; "notes/repos" and "full-sweep" still count).
+Both exemptions err toward denying: a plural noun such as "changes" counts as
+a present-tense edit verb, and a one-slash path such as "docs/sweep" counts
+as the phrase. Widening either one let real orders through (ai-config#6355,
+fourth review round), so a wrongly denied brief is reworded instead:
   - "sweep" (kind "sweep");
-  - "all|every|each ... repo(s)", "everywhere" or "existing content|pages|
-    chapters|notes|equations|figures" in a clause with a content-edit verb
-    and no PR, CI, merge, hook or branch word (kind "scope");
+  - "all|every|each ... repo(s)", "everywhere", "existing content|pages|
+    chapters|notes|equations|figures", "across the notes|repos|sites",
+    "throughout the notes|repos|sites" or "repo-wide" in a clause with a
+    content-edit verb and no PR, CI, merge, hook or branch word (kind
+    "scope"; the last three came from the 2026-12-02 \\mid sweep, "did i say
+    to sweep mid"; a count such as "every bare" or "each instance" is not
+    breadth, since a one-file brief says it too);
   - three or more notes repos named in one sentence with an edit verb and no
     offer, negation or infra word (kind "scope").
 unless the user's own words since their latest message ask for that kind: a
@@ -46,7 +57,11 @@ BRIEF_TOOLS = re.compile(
 BROAD = re.compile(r"\bsweep(?:s|ing)?\b", re.I)
 SCOPE = re.compile(
     r"\b(?:all|every|each)\b[^.;:?!\n]{0,80}?\b(?:repos?|repositories)\b|\beverywhere\b"
-    r"|\bexisting\s(?:content|pages|chapters|notes|equations|figures)\b", re.I)
+    r"|\bexisting\s(?:content|pages|chapters|notes|equations|figures)\b"
+    # The 2026-12-02 \mid sweep's breadth: "across the notes". A count alone
+    # ("every bare", "each instance") is not breadth: a one-file brief says it too.
+    r"|\bacross\s+(?:the\s+|all\s+)?(?:notes|repos?|repositories|sites)\b"
+    r"|\bthroughout\s+the\s+(?:notes|repos?|sites)\b|\brepo-?wide\b", re.I)
 NOTES_REPO = re.compile(r"\b(?:lds|mds|pds|sds|rme|mcs|psw|psc|win|cie|ids|cds|wai)\b", re.I)
 EDIT_VERB = re.compile(
     r"\b(?:label|relabel|fix|convert|update|rewrite|apply|backfill|migrate|rename|replace"
@@ -54,6 +69,12 @@ EDIT_VERB = re.compile(
 # A clause about PRs, CI or hooks is driving infrastructure, not editing content.
 INFRA = re.compile(r"\bPRs?\b|\bCI\b|\bpull\s+requests?\b|\bmerg\w*|\bhooks?\b|\bbranch(?:es)?\b", re.I)
 NEGATED = re.compile(r"\b(?:don'?t|do\s+not|never|no|not|stop|without|isn'?t|must\s+not)\b", re.I)
+# A clause that recounts past work ("summarize how a thread replaced ...") describes
+# it rather than ordering it; see recounts().
+DESCRIBE = re.compile(r"\b(?:incident|what\s+happened|summari[sz]\w*|describ\w*|recount\w*)\b", re.I)
+# A token that is a path or file name: "claude/sweep-fix", "repo-wide-settings.md",
+# "skills/repo-wide/SKILL.md". "notes/repos" and "full-sweep" are not.
+PATH_TOKEN = re.compile(r"\.\w|_|/.*/|/.*-|-.*/")
 OFFER = re.compile(
     r"\b(?:offer|follow[- ]?up|suggest|propose|ask\s+(?:the\s+user|ezra|him|them)|file\s+an?\s+issue)\w*",
     re.I)
@@ -93,8 +114,29 @@ def strings(value):
             yield from strings(v)
 
 
+def token_at(text, start, end):
+    """The whitespace-delimited token around text[start:end], trailing punctuation dropped."""
+    left = text.rfind(" ", 0, start) + 1
+    right = text.find(" ", end)
+    token = text[left:] if right < 0 else text[left:right]
+    return token.rstrip(".,;:!?)\"'`")
+
+
 def live(clause, match):
-    return bool(match) and not NEGATED.search(clause[:match.start()])
+    """A phrase match that is not negated and not inside a path or file name."""
+    if not match or NEGATED.search(clause[:match.start()]):
+        return False
+    return not PATH_TOKEN.search(token_at(clause, match.start(), match.end()))
+
+
+def recounts(text):
+    """True when *text* describes past work: a describing word, and every edit verb past tense.
+
+    "Summarize how a thread replaced the macro across the notes" recounts;
+    "Replace the macro across the notes and summarize what you changed" orders.
+    """
+    verbs = [m.group(0) for m in EDIT_VERB.finditer(text)]
+    return bool(DESCRIBE.search(text)) and all(v.lower().endswith("ed") for v in verbs)
 
 
 def named_repos(sentence):
@@ -114,12 +156,15 @@ def widening(text):
             hit = BROAD.search(clause)
             if live(clause, hit):
                 return "sweep", hit.group(0)
+            if recounts(clause):
+                continue
             hit = SCOPE.search(clause)
             if live(clause, hit) and EDIT_VERB.search(clause) and not INFRA.search(clause):
                 return "scope", hit.group(0)
         names = named_repos(sentence)
         if names and EDIT_VERB.search(sentence) and not (
-                OFFER.search(sentence) or NEGATED.search(sentence) or INFRA.search(sentence)):
+                OFFER.search(sentence) or recounts(sentence)
+                or NEGATED.search(sentence) or INFRA.search(sentence)):
             return "scope", names
     return None
 

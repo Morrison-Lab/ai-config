@@ -621,6 +621,17 @@ See [`no-sweeps-by-default`](../../shared/workflow/no-sweeps-by-default.md#appro
 
 Flag a PR opened in a repository the user named only as precedent ("we did similar things in X"), not as a target: `hooks/no-unnamed-repo-pr.py` passes that case, so read the transcript yourself rather than trust its verdict ([ai-config#5780](https://github.com/Morrison-Lab/ai-config/issues/5780)).
 
+## A review comment turned into a sweep
+
+On a PR, a transcript or a rule file, find each sweep (edits to existing content beyond the instance a review comment named) that cites one of Ezra's review comments as its source, and read that comment and his later messages yourself.
+A review comment, a question included, gets an answer, a fix to that instance, a standing rule, and that rule's enforcement in three layers: those are fine.
+A rule recorded without a gate or check, or without an audit, is a finding, unless its `memories/correction-layers.csv` row gives a reason no such layer can work (`none: <reason>`) and that reason holds.
+Flag the edits to other content unless Ezra's own words ask for a sweep.
+Flag a sweep justified by "go hard" or by a project instruction's "then sweep existing content" too: neither is Ezra asking for this sweep.
+Ezra, 2026-12-02: "did i say to sweep mid", after a pds#555 review question became a rule and about ten PRs across four notes repos, then "it DOES get a standing rule, just not a sweep" and "also implementing enforcement with defense in depth".
+Do not report the output of `hooks/no-unrequested-sweep-in-brief.py` or `hooks/warn-sweep-pr-without-ask.py` as your finding: neither can tell whether Ezra asked for the sweep.
+See [`standing-habits-from-ezra`](../../shared/workflow/standing-habits-from-ezra.md#read-a-question-as-the-asker-framed-it) and [`no-sweeps-by-default`](../../shared/workflow/no-sweeps-by-default.md#a-brief-does-not-widen-the-ask).
+
 ## Install leftovers handed to the user
 
 On a transcript or reply, check that nothing downloaded, extracted or built for an install or setup (an installer, an AppImage, an archive, a scratch directory) is still on the machine, and flag a reply that tells the user they can delete one.

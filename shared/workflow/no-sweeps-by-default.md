@@ -50,10 +50,29 @@ Whoever writes the brief, a coordinator or an agent launching a subagent, is bou
 - **Do:** brief the step the user asked for, and name the wider work in the brief as a follow-up to offer the user.
 - **Don't:** add a sweep, a rollout to every repo, or edits to existing content to a brief because they seem to follow from the ask.
 
+It happened again on 2026-12-02.
+A pds#555 review asked whether to avoid `\mid` in favour of a semantic macro, and a thread recorded the rule and opened about ten PRs replacing every bare `\mid` in pds, lds, sds and mds.
+Ezra: "did i say to sweep mid".
+Three things were read as a sweep ask, and none of them is one:
+
+- a review comment, a question included, which gets an answer, a fix to that instance, a standing rule and its enforcement, never a sweep ([`standing-habits-from-ezra`](standing-habits-from-ezra.md#read-a-question-as-the-asker-framed-it));
+- "go hard", which sets effort on the asked step, not its breadth;
+- a project instruction such as "fix the instance and record it as a standing rule, then sweep existing content", which predates the ask and is not Ezra's words about it.
+
+So a brief or PR that sweeps needs Ezra's own words for that sweep:
+
+- **Do:** quote Ezra's own words for this ask in a brief or PR that sweeps, on a `Sweep authorized:` line.
+- **Don't:** brief or open a sweep on "go hard", a project instruction, or a coordinator's reading of a question.
+
+The project instructions for the course project said "then sweep existing content" after a review-comment preference.
+Ezra settled that on 2026-12-02: "it DOES get a standing rule, just not a sweep", and "also implementing enforcement with defense in depth".
+So a review comment gets the fix, a standing rule, and that rule's enforcement in three layers, policy, gate or check, and audit ([`layer-every-correction`](layer-every-correction.md)).
+The no-sweep default above still holds for it: the gate or check reads changed lines, and existing content is fixed when someone next edits it.
+
 ## The mechanisms
 
-- `hooks/no-unrequested-sweep-in-brief.py` denies a brief (a subagent launch, `SendMessage`, a thread start, a thread or coordinator message, remote-control instructions) that says "sweep", pairs "all/every ... repos", "everywhere" or "existing content" with a content-edit verb, or names three or more notes repos beside an edit verb, unless the user's own words since their latest message ask for that breadth.
-  The phrase is read clause by clause (split at commas, semicolons and colons): a clause that is a question, offers the work ("offer it as a follow-up") or negates the phrase passes, and an all-repos or named-repos phrase in a clause about PRs, CI, merges, hooks or branches passes too (the word "sweep" does not).
+- `hooks/no-unrequested-sweep-in-brief.py` denies a brief (a subagent launch, `SendMessage`, a thread start, a thread or coordinator message, remote-control instructions) that says "sweep", pairs "all/every ... repos", "everywhere", "existing content", "across the notes/repos/sites", "throughout the notes/repos/sites" or "repo-wide" with a content-edit verb, or names three or more notes repos beside an edit verb, unless the user's own words since their latest message ask for that breadth.
+  The phrase is read clause by clause (split at commas, semicolons and colons): a clause that is a question, offers the work ("offer it as a follow-up"), recounts past work (a word such as "summarize" with every edit verb in the past tense, never for "sweep") or negates the phrase passes, as does a phrase inside a path or file name, and an all-repos or named-repos phrase in a clause about PRs, CI, merges, hooks or branches passes too (the word "sweep" does not).
   A typed `gia`, `gii`, `gip`, `gmd` or `ardia` grants it, as for the PR guard.
   It catches the widening when the work is handed over, before `no-unrequested-sweep-pr.py` can see any PR.
 
@@ -68,8 +87,10 @@ Whoever writes the brief, a coordinator or an agent launching a subagent, is bou
 - `hooks/no-unnamed-repo-pr.py` denies a PR in a repository the user never named this session, other than the session's own checkout, though a repository named only as precedent still passes ([ai-config#5780](https://github.com/Morrison-Lab/ai-config/issues/5780)).
   A GitHub repository owned by Morrison-Lab passes unnamed: Ezra, 2026-11-20 09:16 PST, "i shouldn't need to approve opening PRs" ([ai-config#6072](https://github.com/Morrison-Lab/ai-config/issues/6072)).
   Merging stays gated as before.
-- `hooks/warn-sweep-pr-without-ask.py` warns when `gh pr create` or `mcp__github__create_pull_request` has "sweep" in the title (or, for `gh pr create` only, a `sweep` label) and no `Sweep authorized:` marker (followed by a message id or link).
+- `hooks/warn-sweep-pr-without-ask.py` warns when `gh pr create`, `gh api .../pulls` or `mcp__github__create_pull_request` has "sweep" in the title (or, for `gh pr create` only, a `sweep` label), or for the last two in the body, and no `Sweep authorized:` marker (followed by a message id or link).
+  The `gh api` path is how a cloud session opens a PR, and the 2026-12-02 `\mid` PRs went through it with "Mechanical sweep" in the body, unseen.
   It warns rather than blocks because a title containing the word is not always a sweep, and a hook cannot read Ezra's intent.
+- The reviewer layer for a sweep built on a review comment is "A review comment turned into a sweep" in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#a-review-comment-turned-into-a-sweep).
 - gha's content checks (`check-new-line-breaks`, `check-def-commentary`, `check-exm-figures`, `check-one-div-per-subfile`, `check-tree-lists`, `check-visualization-figures`, `check-typos` and others) are diff-scoped by default (checked 2026-10-29), reflagging nothing already merged.
   Where a whole-tree mode exists (a `whole-tree` input, which most of the checks above carry except `check-new-line-breaks` and `check-typos`), it is opt-in, so keep it off by default.
 - `hooks/no-oversized-pr-push.py` already caps any PR at 40 files and 1200 lines ([`small-prs`](small-prs.md)), so an unrequested sweep that slips past the title check still cannot ship as one large PR.

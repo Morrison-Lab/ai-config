@@ -14,6 +14,10 @@ The check exists to be green, so the defect it found is the work.
   Pick the root-cause fix, say which, and keep going.
 - **Don't:** treat the missing merge grant as a reason to wait on the fix.
   Merging still needs the user's permission (`mwc`, or an explicit instruction for that PR) where the repository has no standing grant, but opening the fix PR does not.
+- **Do:** before merging the fix, fetch `main` and read what landed since the branch, since another session may have fixed the same failure.
+  If it did, close your PR as a duplicate and close the issue against the passing run.
+  On 2026-12-02, gha#2286 landed the same check-derivations fix while gha#2288 was finishing CI, and the merge call returned a conflict.
+- **Don't:** resolve that conflict by merging `main` into a fix that `main` already carries.
 
 Example: the new equation-render check found 80 "Double subscripts" errors on sds `main` ([sds#249](https://github.com/Morrison-Lab/sds/issues/249)).
 The cause was one macro, `\vecf`, whose `\underset` output took the subscript.

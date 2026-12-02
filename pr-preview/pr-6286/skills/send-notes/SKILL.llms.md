@@ -1,12 +1,12 @@
 # send-notes — Route and send content to Morrison-Lab notes repositories
 
-Persist notes, principles, definitions, examples, derivations, or writing rules to the appropriate Morrison-Lab notes repository (`psw`, `rme`, `mds`, `lds`, `pds`, `sds`, `wai`, etc.) from any working session or repository.
+Persist notes, principles, definitions, examples, derivations, or writing rules to the appropriate Morrison-Lab notes repository (`psw`, `psc`, `vds`, `rme`, `mds`, `lds`, `pds`, `sds`, `wai`, etc.) from any working session or repository.
 
 ## When this fires
 
 - User says “send this to psw”, “psw: …”, “/psw”, “add this writing principle to psw”
 - User says “send this to rme”, “rme: …”, “/rme”, “add this regression note to rme”
-- User says “send this to mds”, “/mds”, “send this to lds”, “/lds”, “send this to pds”, “/pds”, “send this to sds”, “/sds”, “send this to wai”, “/wai”
+- User says “send this to mds”, “/mds”, “send this to lds”, “/lds”, “send this to pds”, “/pds”, “send this to sds”, “/sds”, “send this to wai”, “/wai”, “send this to psc”, “/psc”, “send this to vds”, “/vds”
 - A session generates an insight, teaching example, mathematical derivation, or style rule whose natural home is one of the Morrison-Lab notes or lecture books rather than the current working repo.
 
 ## Notes Repository Registry
@@ -24,6 +24,15 @@ Morrison-Lab maintains focused notes repositories, each with a standardized 3-le
 | `wai` | `Morrison-Lab/wai` | Working with AI | Agentic workflows, prompting, LLM capabilities and failure modes, harness integration, AI-assisted development |
 | `win` | `Morrison-Lab/win` | What If Notes | Causal inference, counterfactuals, DAGs, propensity scores, g-methods, target trials |
 | `araomm` | `Morrison-Lab/araomm` (private) | Applied Regression Analysis | Lecture notes based on Kleinbaum et al., Applied Regression Analysis and Other Multivariable Methods |
+| `psc` | `Morrison-Lab/psc` | Principles of Scientific Computing | Coding style (R and Python), coding practices, version control and GitHub, continuous integration, reproducible environments, Quarto, Unix, code publication |
+| `vds` | `Morrison-Lab/vds` | Visualization for Data Science | Figure rules: colors, interactive figures (sliders, fixed axes, control placement, layer toggles), plots for binary outcomes |
+| `mcs` | `Morrison-Lab/mcs` | Math for Computer Science | Logic and proof writing, sets, functions, number systems, relations, induction, growth rates, algorithms, notation |
+| `ids` | `Morrison-Lab/ids` | Information Theory for Data Science | Entropy, cross-entropy, Kullback–Leibler divergence, mutual information |
+| `ccds` | `Morrison-Lab/ccds` | Computational Complexity for Data Science | Running time, big-O growth rates, the cost of fitting and prediction algorithms |
+| `dds` | `Morrison-Lab/dds` | Deep Learning | Neural networks, backpropagation, training deep models |
+| `cie` | `Morrison-Lab/cie` | Causal Inference in Epidemiology | Causal inference for epidemiology, the complement of `win` |
+
+Three of these repos are **guides**, whose rules every repo follows, not only places to send content: `psw` for prose, `psc` for code, and `vds` for figures. `hooks/require-psw-rules.py` and `hooks/require-guide-rules.py` deny an edit of that kind until the session has read the guide’s core pages. The rest hold course content.
 
 *(Note: `cai` / `config-ai` routes AI configuration and agent policies to `ai-config`.)*
 

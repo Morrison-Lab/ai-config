@@ -460,9 +460,18 @@ def places(lines: List[Line]) -> List[Place]:
 # Requirements and the description check
 
 
-def requirements(root: Path, changed: Dict[str, Set[int]]) -> Tuple[List[Requirement], List[str]]:
-    """Each changed section's acceptable links, and notes about unmapped files."""
-    reqs: Dict[Tuple[str, Tuple[str, ...]], Requirement] = {}
+def requirements(
+    root: Path, changed: Dict[str, Set[int]], added: Iterable[str] = (),
+) -> Tuple[List[Requirement], List[str]]:
+    """Each changed section's acceptable links, and notes about unmapped files.
+
+    A file the PR adds owes one link per page it lands on, not one per
+    section: a new page links its top (or any anchor on it), and a new
+    subfile links any anchor its lines sit under. A page split otherwise
+    asked for 238 links (mds#943).
+    """
+    added = set(added)
+    reqs: Dict[tuple, Requirement] = {}
     mapped: Set[str] = set()
     wanted = {path for path, lines in changed.items() if path.endswith(".qmd") and lines}
     if not wanted:
@@ -482,6 +491,18 @@ def requirements(root: Path, changed: Dict[str, Set[int]]) -> Tuple[List[Require
                 anchor, label = place.ids[-1]
             else:
                 anchor, label = place.section, place.section_label
+            if line.src in added:
+                key = (html, "added", line.src)
+                req = reqs.get(key)
+                if req is None:
+                    if line.src == page:
+                        target, first = Target(html, "", "new page"), ("",)
+                    else:
+                        target, first = Target(html, anchor, label), ()
+                    req = reqs[key] = Requirement(html, title, target, first)
+                req.allowed = req.allowed + tuple(a for a in allowed if a not in req.allowed)
+                req.sources.add((line.src, line.lineno))
+                continue
             key = (html, allowed)
             req = reqs.get(key)
             if req is None:
@@ -576,6 +597,7 @@ class PrState:
     changed: Dict[str, Set[int]]
     root: Path
     site: str
+    added: Set[str] = field(default_factory=set)
 
 
 def fetch_pr(repo: str, pr_number: str, workdir: Path, fetch: Fetch = gh_api) -> PrState:
@@ -583,12 +605,15 @@ def fetch_pr(repo: str, pr_number: str, workdir: Path, fetch: Fetch = gh_api) ->
     pr = json.loads(fetch(f"repos/{repo}/pulls/{pr_number}"))
     head = pr["head"]["sha"]
     changed: Dict[str, Set[int]] = {}
+    added: Set[str] = set()
     page = 1
     while True:
         files = json.loads(fetch(f"repos/{repo}/pulls/{pr_number}/files?per_page=100&page={page}"))
         for f in files:
             if f.get("status") == "removed" or not f["filename"].endswith(".qmd"):
                 continue
+            if f.get("status") == "added":
+                added.add(f["filename"])
             patch = f.get("patch")
             if patch:
                 changed[f["filename"]] = changed_new_lines(patch)
@@ -604,7 +629,7 @@ def fetch_pr(repo: str, pr_number: str, workdir: Path, fetch: Fetch = gh_api) ->
         if lines == {-1} and (root / path).is_file():
             count = len(text_lines((root / path).read_text(encoding="utf-8", errors="replace")))
             changed[path] = set(range(1, count + 1))
-    return PrState(pr.get("body") or "", head, changed, root, site_url(repo))
+    return PrState(pr.get("body") or "", head, changed, root, site_url(repo), added)
 
 
 def _symlink_stays_inside(name: str, target: str) -> bool:
@@ -646,7 +671,7 @@ def check_pr(repo: str, pr_number: str, fetch: Fetch = gh_api) -> Tuple[List[Req
     try:
         with tempfile.TemporaryDirectory(prefix="section-links-") as tmp:
             state = fetch_pr(repo, pr_number, Path(tmp), fetch)
-            reqs, notes = requirements(state.root, state.changed)
+            reqs, notes = requirements(state.root, state.changed, state.added)
     except SectionLinksError:
         raise
     except (OSError, ValueError, KeyError, TypeError, tarfile.TarError) as exc:

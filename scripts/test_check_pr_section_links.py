@@ -172,7 +172,7 @@ class Requirements(unittest.TestCase):
         self.tmp.cleanup()
 
     def reqs(self, path: str, needle: str):
-        text = (self.root / path).read_text()
+        text = (self.root / path).read_text(encoding="utf-8")
         reqs, notes = sl.requirements(self.root, {path: {line_of(text, needle)}})
         return reqs, notes
 
@@ -232,10 +232,25 @@ class Requirements(unittest.TestCase):
         # mds: `mds -> .`, and includes read `mds/_subfiles/...`.
         (self.root / "chapters/notes").symlink_to(".")
         page = self.root / "chapters/bias-variance.qmd"
-        page.write_text(page.read_text().replace(
-            "_subfiles/bv/_defs.qmd", "notes/_subfiles/bv/_defs.qmd"))
+        text = page.read_text(encoding="utf-8")
+        page.write_text(text.replace("_subfiles/bv/_defs.qmd", "notes/_subfiles/bv/_defs.qmd"),
+                        encoding="utf-8")
         reqs, _ = self.reqs("chapters/_subfiles/bv/_defs.qmd", "Bias text.")
         self.assertEqual([r.suggested.anchor for r in reqs], ["def-bias"])
+
+    def test_added_files_owe_one_link_per_page(self):
+        sub = "chapters/_subfiles/bv/_defs.qmd"
+        page = "chapters/bias-variance.qmd"
+        changed = {p: set(range(1, 40)) for p in (sub, page)}
+        reqs, _ = sl.requirements(self.root, changed, added={sub, page})
+        self.assertEqual(len(reqs), 2)
+        by_target = {r.suggested.anchor: r for r in reqs}
+        self.assertIn("", by_target)  # the new page links its top
+        self.assertIn("fitting-a-model-1", by_target[""].allowed)
+        sub_req = next(r for r in reqs if r.suggested.anchor)
+        self.assertEqual(set(sub_req.allowed), {"studentteacher-training", "def-bias"})
+        # Without `added`, the same lines owe a link per section.
+        self.assertGreater(len(sl.requirements(self.root, changed)[0]), 2)
 
     def test_auto_id_skips_an_id_already_used(self):
         make_project(self.root, {"chapters/bias-variance.qmd": "---\ntitle: B\n---\n\n::: {#variance}\nx\n:::\n\n# Variance\n\nBody.\n"})
@@ -248,7 +263,7 @@ class BodyCheck(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         make_project(self.root)
-        text = (self.root / "chapters/_subfiles/bv/_defs.qmd").read_text()
+        text = (self.root / "chapters/_subfiles/bv/_defs.qmd").read_text(encoding="utf-8")
         self.reqs, _ = sl.requirements(
             self.root, {"chapters/_subfiles/bv/_defs.qmd": {line_of(text, "Bias text.")}})
 
@@ -300,7 +315,7 @@ class FetchPr(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name) / "src"
         make_project(self.root)
-        text = (self.root / "chapters/_subfiles/bv/_defs.qmd").read_text()
+        text = (self.root / "chapters/_subfiles/bv/_defs.qmd").read_text(encoding="utf-8")
         n = line_of(text, "Bias text.")
         self.files = [
             {"filename": "chapters/_subfiles/bv/_defs.qmd", "status": "modified",

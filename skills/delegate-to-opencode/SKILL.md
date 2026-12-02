@@ -453,6 +453,13 @@ _Posted by <Agent Name> (AI agent) --- not written by a human._
 
 This ensures `check-pr-fully-clean.py` admits the review by construction and allows a clean verdict to supersede any earlier standing not-clean comments (#4425).
 The "by construction" claim holds only for a review with no findings section of its own ([ai-config#5802](https://github.com/Morrison-Lab/ai-config/issues/5802)).
+The envelope applies in a cloud thread too, since its comments also post under the user's login.
+
+- **Do:** post every OpenCode read in this envelope, with the head in its heading and a `Reviewed-Commit:` line.
+- **Don't:** invent a title such as "### Free-model read (OpenCode `<model>`), head `<sha>`" over the standard agent footer.
+  On [ai-config#6355](https://github.com/Morrison-Lab/ai-config/pull/6355) (2026-12-02), that form was dropped as an agent reply, so the model's earlier NOT CLEAN stood.
+  [ai-config#6367](https://github.com/Morrison-Lab/ai-config/pull/6367) taught the checker to read that title, but the envelope is the form that `check-pr-fully-clean.py` is built to read.
+
 Post the full envelope from the first relay, and see the Do/Don't pair in [`adversarial-self-review`](../../shared/workflow/adversarial-self-review.md) for the re-review a findings section requires.
 Never use Codex for this routing.
 

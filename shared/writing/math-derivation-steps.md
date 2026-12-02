@@ -707,6 +707,7 @@ and none asks the reader to accept a term whose purpose shows only later.
   that starting from the other side would reach by simplifying.
 - **Reviewer:** flag a step whose right-hand side holds `t - t` in one sum for a term `t` the line before lacks,
   whatever the justification calls it, including inside a square or expectation and across parentheses (`Y = mu + (Y - mu)`).
+  The route above does not count, since its line before already holds $\mu_i$.
   Multiplying out a product whose cross terms cancel adds nothing, so it does not count,
   and neither does expanding two definitions that share a term, such as an error minus a bias.
 

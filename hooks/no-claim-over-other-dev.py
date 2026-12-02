@@ -180,25 +180,22 @@ RX_ANY_COMMENT = re.compile(r"\bgh\s+(?:issue|pr)\s+comment\b")
 RX_ORIGIN = re.compile(
     r"github\.com[\w.-]*[:/]([^/\s]+)/([^/\s]+?)(?:\.git)?/?$")
 
-DENY = """\
-Refused: this posts a claim on {kind} {repo}#{number}, which another \
-developer holds.
+# The refusal text lives in hooks/messages/ (shared/coding/prose-in-files.md).
+DENY_MESSAGE = os.path.join(HERE, "messages", "no-claim-over-other-dev.md")
+DENY_FALLBACK = ("Refused: this posts a claim on {kind} {repo}#{number}, "
+                 "which another developer holds.\n\n{signals}\n\n"
+                 "{override}=1 clears this refusal (ai-config#6386).")
 
-{signals}
 
-Ezra, 2026-12-02: "always make sure to deconflict with other devs on prs and \
-issues" (ai-config#6386). Claiming over someone else's assignment, PR or \
-stated claim duplicates their work or overwrites it.
-
-Do instead:
-  * leave it, pick other work, and tell the user who holds it; or
-  * ask the user whether to coordinate with that person (a comment to an \
-outside person is outward-facing, so it needs the user's go-ahead).
-
-{override}=1 clears this refusal (env prefix, leading `export`, or the \
-process environment) when the user named this item for you or the other \
-developer handed it over. Say which in the claim.
-"""
+def deny_text(**fields):
+    """The refusal, read from DENY_MESSAGE; DENY_FALLBACK if it is missing."""
+    try:
+        with open(DENY_MESSAGE, encoding="utf-8") as fh:
+            return fh.read().format(**fields)
+    except (OSError, KeyError, ValueError, IndexError) as exc:
+        print(f"no-claim-over-other-dev: cannot read {DENY_MESSAGE} ({exc}); "
+              f"using the short refusal", file=sys.stderr)
+        return DENY_FALLBACK.format(**fields)
 
 
 def emit(decision=None, reason=None, context=None):
@@ -620,8 +617,8 @@ def judge(target, number, body, me_cache):
         return "error", f"{owner}/{repo}#{number}: {type(exc).__name__}: {exc}"
     if not signals:
         return None, ""
-    text = DENY.format(kind=kind, repo=f"{owner}/{repo}", number=number,
-                       signals="\n".join(signals), override=OVERRIDE)
+    text = deny_text(kind=kind, repo=f"{owner}/{repo}", number=number,
+                     signals="\n".join(signals), override=OVERRIDE)
     return ("deny" if body is not None else "warn"), text
 
 

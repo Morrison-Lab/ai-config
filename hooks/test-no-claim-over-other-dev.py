@@ -140,9 +140,11 @@ def main():
     run("recent claim comment by another dev", gh_claim(), "deny",
         comments=[comment("alice", "I'll take this one")],
         needle="alice said they are taking it")
+    # Both is_person_claim and is_release fire on this body, so swapping the
+    # two checks in live_claim turns this case red.
     run("a claim outranks release words in one comment", gh_claim(), "deny",
-        comments=[comment("alice", "Bob said it's all yours earlier. "
-                          "I'll take it.")])
+        comments=[comment("alice", "Unclaiming the old task. "
+                          "I'll take this.")])
     run("MCP comment tool", {"tool_name": "mcp__github__add_issue_comment",
                              "tool_input": {"owner": "Morrison-Lab",
                                             "repo": "test-repo",

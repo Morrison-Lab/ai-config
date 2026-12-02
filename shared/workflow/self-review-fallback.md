@@ -32,6 +32,18 @@ a thread scheduled the re-review for the stated Nov 27 reset;
 the user answered "why waiting so long?" and "claude's quota reset already",
 and the re-run passed the same morning.)
 
+Re-run the whole review workflow run, not only its failed jobs.
+On a 429, gha's `claude-review` job ends green with no verdict,
+and only `require-clean-verdict` goes red,
+so `rerun-failed-jobs` repeats just the gate,
+which reads the same missing verdict and fails again.
+
+- **Do:** `gh api -X POST repos/<owner>/<repo>/actions/runs/<run_id>/rerun`, or dispatch the review workflow for the PR.
+- **Don't:** use `rerun-failed-jobs` to retry a quota-skipped review.
+
+(2026-12-02, Morrison-Lab/lds#3532: `rerun-failed-jobs` re-ran only the gate, which failed again;
+the full `rerun` produced a clean review on the same head.)
+
 **Provider quotas reset independently, and each has to be checked on its own, not inferred from another provider's state.**
 [`memories/copilot-reviews.md`](../../memories/copilot-reviews.md) already records that Copilot and `claude-review` **fail** independently (one quota-dead does not mean the other is);
 the same independence applies to **resetting**.

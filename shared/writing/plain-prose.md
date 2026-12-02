@@ -49,7 +49,8 @@ When PSW and this guidance disagree, PSW wins.
   and
   [Settle each question you raise](https://morrison-lab.github.io/psw/chapters/software-text.html#settle-each-question-you-raise).
   [`hooks/no-unsettled-question-prose.py`](../../hooks/no-unsettled-question-prose.py) denies the two shapes a tool can see in posted text,
-  and gha's `classify-review-verdict.sh` reads a CLEAN review that leaves earlier findings unsettled as not clean.
+  and [gha#2271](https://github.com/Morrison-Lab/gha/pull/2271) makes gha's `classify-review-verdict.sh` read a CLEAN review that leaves earlier findings unsettled as not clean.
+  The adversarial reviewer's checklist names the same defect, under "Questions raised and left unsettled".
   - **Do:** write "The two earlier findings are fixed: line 12 links its definition, and line 40 names its actor."
   - **Don't:** write "Whether the earlier findings are still open is not settled by this review."
 - **Make the first reading the right one: no garden-path sentences**

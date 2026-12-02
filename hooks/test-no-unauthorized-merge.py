@@ -1437,6 +1437,29 @@ _infra_case("a file merely named like .gitignore is not infra", "BLOCK",
             ["CLAUDE.md", "chapters/gitignore.qmd"],
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 
+# Derivation-checker inputs and the Lean pilot are infra (ai-config#6380).
+_MERGE15 = f"gh pr merge 15 -R Morrison-Lab/lds --match-head-commit {TEST_HEAD_SHA}"
+_infra_case("derivation sidecars, data files, simulator and Lean pilot are infra", "allow",
+            ["chapters/_subfiles/big-ideas/_thm-bias.derivations.yml",
+             "a.derivations.yaml", "tools/derivations/notation.yml",
+             "tools/derivations/rules.yml", "tools/simulate_derivations.py",
+             "tools/lean/CheckAxioms.lean", "tools/lean/LdsProofs/BiasVariance.lean",
+             "tools/lean/lake-manifest.json", "tools/lean/README.md"],
+            _MERGE15)
+_infra_case("a .qmd beside a derivation sidecar is content", "BLOCK",
+            ["chapters/_subfiles/big-ideas/_thm-bias.derivations.yml",
+             "chapters/_subfiles/big-ideas/_thm-bias.qmd"], _MERGE15)
+_infra_case("a lookalike of the derivation tools is content", "BLOCK",
+            ["tools/derivations-figure.py"], _MERGE15)
+_infra_case("a sidecar-named file that is not .yml is content", "BLOCK",
+            ["chapters/x.derivations.qmd"], _MERGE15)
+_infra_case("a chapter under a lean directory is content", "BLOCK",
+            ["chapters/tools/lean/x.qmd"], _MERGE15)
+_infra_case("tools/lean-like siblings are content", "BLOCK",
+            ["tools/leaning.py"], _MERGE15)
+_infra_case("a figure generator beside the Lean pilot is content", "BLOCK",
+            ["tools/lean/README.md", "tools/make_figures.py"], _MERGE15)
+
 # Pure-move PRs count as infra (Ezra, 2026-11-28: "pure moves count as
 # infra, even between repos"; ai-config#6189). The diffs are stubbed.
 _DEL_A = (

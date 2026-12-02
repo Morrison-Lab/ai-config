@@ -1,5 +1,6 @@
 """Test no-routine-main-merge on real throwaway repos, so git answers.
 Run: python3 hooks/test-no-routine-main-merge.py hooks/no-routine-main-merge.py"""
+import datetime
 import json
 import os
 import subprocess
@@ -8,6 +9,7 @@ import tempfile
 
 HOOK = sys.argv[1]
 FAILS = []
+LAST = [""]  # the deny reason of the latest run, shown when a case fails
 
 
 def git(*args, cwd):
@@ -25,12 +27,15 @@ def run(command, cwd, tool="Bash", env_extra=None):
                           capture_output=True, text=True, env=env, encoding="utf-8")
     if proc.returncode != 0 or not proc.stdout.strip():
         return "allow" if proc.returncode == 0 else "error:" + proc.stderr
-    return json.loads(proc.stdout)["hookSpecificOutput"]["permissionDecision"]
+    out = json.loads(proc.stdout)["hookSpecificOutput"]
+    LAST[0] = out.get("permissionDecisionReason", "")
+    return out["permissionDecision"]
 
 
 def check(name, got, want):
     if got != want:
-        FAILS.append(f"{name}: got {got!r}, want {want!r}")
+        FAILS.append(f"{name}: got {got!r}, want {want!r} ({LAST[0][:300]})")
+    LAST[0] = ""
 
 
 def write(path, text="x\n"):
@@ -224,6 +229,128 @@ with tempfile.TemporaryDirectory() as root:
     git("fetch", "-q", "origin", cwd=repo)
     git("branch", "-q", "-D", "sqx", cwd=origin)
     check("squash-merged base", run("MERGE_MAIN_FOR=base:sqx" + M, repo), "deny")
+
+    # (e): a head whose pull_request CI never started (ai-config#6389). A stub
+    # `gh` answers from JSON files, so the hook's own GitHub reads are tested.
+    stub = os.path.join(root, "stub")
+    os.makedirs(stub)
+    write(os.path.join(stub, "gh"), "#!/usr/bin/env python3\n"
+          "import os, sys\n"
+          "a = ' '.join(sys.argv[1:])\n"
+          "n = 'pulls' if '/commits/' in a else 'runs'\n"
+          "p = os.path.join(os.environ['FAKE_GH'], n + '.json')\n"
+          "if not os.path.exists(p):\n    sys.exit(1)\n"
+          "print(open(p, encoding='utf-8').read())\n")
+    os.chmod(os.path.join(stub, "gh"), 0o755)
+    fake = os.path.join(root, "fake")
+    os.makedirs(fake)
+    gh_env = {"PATH": stub + os.pathsep + os.environ["PATH"], "FAKE_GH": fake}
+    git("config", "remote.origin.url", "https://github.com/o/r.git", cwd=repo)
+    git("config", "url." + origin + ".insteadOf", "https://github.com/o/r.git", cwd=repo)
+    first = git("rev-list", "--max-parents=0", "origin/main", cwd=repo)
+    git("switch", "-q", "-c", "nopr", first, cwd=repo)
+    UNFILTERED = "name: ci\non:\n  pull_request:\n  push:\njobs: {}\n"
+
+    def stale_head(workflow):
+        """Replace the branch's head with an old commit holding `workflow`."""
+        git("reset", "-q", "--hard", first, cwd=repo)
+        os.environ["GIT_COMMITTER_DATE"] = "2020-01-01T00:00:00Z"
+        write(os.path.join(repo, ".github", "workflows", "ci.yml"), workflow)
+        git("add", ".github", cwd=repo)
+        sha = commit(repo, "np.txt", "np\n", "stale head")
+        del os.environ["GIT_COMMITTER_DATE"]
+        return sha
+
+    old = stale_head(UNFILTERED)
+
+    def serve(open_pr=True, sha=None, events=(), updated="2020-01-01T00:00:00Z", base="main"):
+        prs = [{"state": "open" if open_pr else "closed", "head": {"sha": sha or old},
+                "base": {"ref": base}, "updated_at": updated}]
+        pr_runs = sum(e == "pull_request" for e in events)
+        for name, body in (("pulls", prs), ("runs", {"total_count": pr_runs})):
+            write(os.path.join(fake, name + ".json"), json.dumps(body))
+
+    E = "MERGE_MAIN_FOR=no-pr-ci" + M
+    serve()
+    check("no-pr-ci: stale head, no pull_request run", run(E, repo, env_extra=gh_env), "allow")
+    serve(events=["push", "dynamic"])
+    check("no-pr-ci: other events only", run(E, repo, env_extra=gh_env), "allow")
+    serve(events=["pull_request"])
+    check("no-pr-ci: pull_request run exists", run(E, repo, env_extra=gh_env), "deny")
+    serve(sha="0" * 40)
+    check("no-pr-ci: PR head is another commit", run(E, repo, env_extra=gh_env), "deny")
+    serve(open_pr=False)
+    check("no-pr-ci: PR closed", run(E, repo, env_extra=gh_env), "deny")
+    serve()
+    check("no-pr-ci: no prefix", run(M[1:], repo, env_extra=gh_env), "deny")
+    check("no-pr-ci: prefix with another token", run("MERGE_MAIN_FOR=no-pr-ci,#99" + M, repo,
+                                                      env_extra=gh_env), "deny")
+    # no-pr-ci is one token among AND-ed ones: a real named fix beside it passes,
+    # and a good fix does not rescue a bad no-pr-ci.
+    git("switch", "-q", "main", cwd=origin)
+    commit(origin, "w.txt", "w\n", "Fix the gadget (#77)")
+    git("fetch", "-q", "origin", cwd=repo)
+    check("no-pr-ci with a real fix", run("MERGE_MAIN_FOR='no-pr-ci,#77'" + M, repo,
+                                          env_extra=gh_env), "allow")
+    serve(events=["pull_request"])
+    check("no-pr-ci bad, fix good", run("MERGE_MAIN_FOR='no-pr-ci,#77'" + M, repo,
+                                        env_extra=gh_env), "deny")
+    serve()
+    os.remove(os.path.join(fake, "runs.json"))
+    check("no-pr-ci: runs unreadable", run(E, repo, env_extra=gh_env), "deny")
+    serve()
+    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    serve(updated=now)
+    check("no-pr-ci: old commit pushed just now", run(E, repo, env_extra=gh_env), "deny")
+    serve()
+    os.remove(os.path.join(fake, "pulls.json"))
+    check("no-pr-ci: PR lookup unreadable", run(E, repo, env_extra=gh_env), "deny")
+    serve()
+    git("config", "remote.origin.url", "http://127.0.0.1:1/git/o/r", cwd=repo)
+    check("no-pr-ci: non-github remote", run(E, repo, env_extra=gh_env), "deny")
+    git("config", "remote.origin.url", "https://github.com/o/r.git", cwd=repo)
+    # A head with no pull_request run is by design when every workflow filters.
+    for label, wf, want in [
+            ("list form", "on: [pull_request, push]\njobs: {}\n", "allow"),
+            ("synchronize listed", "on:\n  pull_request:\n    types: [opened, synchronize]\n", "allow"),
+            ("branches name the base", "on:\n  pull_request:\n    branches: [main]\n", "allow"),
+            ("branch glob ma*", "on:\n  pull_request:\n    branches: ['ma*']\n", "allow"),
+            ("branch glob **", "on:\n  pull_request:\n    branches: ['**']\n", "allow"),
+            ("branch glob * ", "on:\n  pull_request:\n    branches: ['*']\n", "allow"),
+            ("branch glob ?", "on:\n  pull_request:\n    branches: ['mai?']\n", "deny"),
+            ("branch glob +", "on:\n  pull_request:\n    branches: ['mai+']\n", "deny"),
+            ("branch glob [ ]", "on:\n  pull_request:\n    branches: ['ma[i]n']\n", "deny"),
+            ("branch glob ? inside","on:\n  pull_request:\n    branches: ['mai?n']\n", "deny"),
+            ("branches bare string", "on:\n  pull_request:\n    branches: 'release/*'\n", "deny"),
+            ("negated branch","on:\n  pull_request:\n    branches: ['**', '!main']\n", "deny"),
+            ("branch glob mai", "on:\n  pull_request:\n    branches: ['mai']\n", "deny"),
+            ("paths filter","on:\n  pull_request:\n    paths: ['src/**']\n", "deny"),
+            ("paths-ignore filter", "on:\n  pull_request:\n    paths-ignore: ['*.md']\n", "deny"),
+            ("types omit synchronize", "on:\n  pull_request:\n    types: [labeled]\n", "deny"),
+            ("other base branch", "on:\n  pull_request:\n    branches: [release]\n", "deny"),
+            ("branches-ignore", "on:\n  pull_request:\n    branches-ignore: [dev]\n", "deny"),
+            ("push only", "on: push\njobs: {}\n", "deny"),
+            ("pull_request_target only", "on:\n  pull_request_target:\n", "deny"),
+            ("broken yaml", "on: [unclosed\n", "deny")]:
+        old = stale_head(wf)
+        serve()
+        check("no-pr-ci workflow " + label, run(E, repo, env_extra=gh_env), want)
+    # `*` does not cross `/`: a PR against release/x needs release/* or **.
+    for pat, want in [("'*'", "deny"), ("'release/*'", "allow"), ("'**'", "allow")]:
+        old = stale_head(f"on:\n  pull_request:\n    branches: [{pat}]\n")
+        serve(base="release/x")
+        check(f"no-pr-ci: base release/x, branches {pat}", run(E, repo, env_extra=gh_env), want)
+    old = stale_head(UNFILTERED)
+    os.environ["GIT_COMMITTER_DATE"] = "2020-01-01T00:00:00Z"
+    git("rm", "-q", "-r", ".github", cwd=repo)
+    git("commit", "-q", "-m", "no workflows", cwd=repo)
+    del os.environ["GIT_COMMITTER_DATE"]
+    serve(sha=git("rev-parse", "HEAD", cwd=repo))
+    check("no-pr-ci: no workflows", run(E, repo, env_extra=gh_env), "deny")
+    old = stale_head(UNFILTERED)
+    commit(repo, "np2.txt", "np2\n", "fresh head")
+    serve(sha=git("rev-parse", "HEAD", cwd=repo))
+    check("no-pr-ci: fresh head", run(E, repo, env_extra=gh_env), "deny")
 
 if FAILS:
     print("\n".join(FAILS))

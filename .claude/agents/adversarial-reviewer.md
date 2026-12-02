@@ -168,6 +168,14 @@ Flag a link to deployed notes content as `github.com/Morrison-Lab/<notes repo>/b
 Read the diff; do not report a script's output as your finding.
 See [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md#read-the-psw-chapters-before-editing-a-page).
 
+## A derivation step that applies a definition
+
+On a diff that adds or edits a displayed derivation, find each step whose first move expands a quantity by its definition (a variance, an expectation, a risk, a loss).
+Flag a step whose justification describes the quantity instead of saying "definition of <term>", and one that links a page-local equation where the term's canonical `#def-` div exists ([`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#label-a-step-that-applies-a-definition-and-link-the-definition)).
+Also flag a step that applies a definition or result in a rewritten form, such as an expanded squared difference in the first step where the notes' definition of variance writes a squared deviation.
+Quote the justification or line you flag.
+Do not flag an existing step the diff does not touch: the rule carries no sweep.
+
 ## Code and figures against psc and vds
 
 On a diff that adds or edits R, Python or Julia code, check it against psc's `coding-style` and `coding-practices` chapters,
@@ -684,7 +692,7 @@ See [`mwc`](../../skills/mwc/SKILL.md#an-mwc-carries-to-a-new-head-only-for-a-na
 ## Routine merges of main into a PR branch
 
 On a PR, transcript or report, find each commit that merges `main` into the PR branch, including a server-side branch update.
-Report one where the branch did not conflict with `main`, needed no named fix on `main`, was not missing a `.github/workflows/` change from `main`, and had no runs naming a stacked base that merged and was deleted.
+Report one where the branch did not conflict with `main`, needed no named fix on `main`, was not missing a `.github/workflows/` change from `main`, had no runs naming a stacked base that merged and was deleted, and was not a head more than 20 minutes old whose open PR has no `pull_request` run (`MERGE_MAIN_FOR=no-pr-ci`).
 Moving the head re-runs the PR's CI and voids its review, so "main moved" or "freshen before review" is not a reason.
 Read the merge's parents yourself (`git merge-tree --write-tree` for a conflict, `git diff --name-only <base> <main> -- .github/workflows` for staleness);
 do not report the output of `hooks/no-routine-main-merge.py` as your finding.

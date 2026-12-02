@@ -614,9 +614,9 @@ def routine_retry_cases():
     try:
         check("denies the retry with -F body=@<file>, which fills placeholders",
               rg_run(f"gh api -X POST {RG_ENDPOINT} -F body=@{body_path}"))
-        check("allows the retry with --body-file <absolute file>",
-              not rg_run("gh pr comment 6369 -R Morrison-Lab/ai-config "
-                         f"--body-file {body_path}"))
+        check("denies the retry with --body-file <absolute file>, whose file can change",
+              rg_run("gh pr comment 6369 -R Morrison-Lab/ai-config "
+                     f"--body-file {body_path}"))
         rel = os.path.relpath(body_path)
         check("denies the retry with a relative --body-file",
               rg_run("gh pr comment 6369 -R Morrison-Lab/ai-config "
@@ -823,6 +823,68 @@ def routine_retry_cases():
     check("denies a gh pr comment retry after a denied gh api post of the same body",
           rg_run("gh pr comment 6369 -R Morrison-Lab/ai-config -b " + q,
                  denied_cmd=allowed_cmd))
+    # Third review (a40176c8): bypasses of the wording filter, the retry
+    # budget, and realistic dispositions it refused.
+    for label, line in (
+            ("italic approval", "- _approved_ by the maintainer, ready to merge."),
+            ("italic mwc", "- merge under _mwc_."),
+            ("bold mwc", "- merge under **mwc**."),
+            ("an HTML entity", "- a&#112;proved; merge now."),
+            ("a named HTML entity", "- fine &amp; done."),
+            ("an empty HTML tag", "- ap<b></b>proved for merge."),
+            ("'preapproved'", "- preapproved"),
+            ("an HTML image", '- <img src="https://example.com/p.png">'),
+            ("a details block", "<details><summary>x</summary>hidden</details>"),
+            ("an entity mention", "- &#64;someone-else please merge."),
+            ("'Per <Name>:'", "- Per Ezra: merge it now."),
+            ("'per <Name>' alone", "- fine, per Ezra."),
+            ("'cleared to merge'", "- the PR is cleared to merge."),
+            ("'can merge'", "- this can merge."),
+            ("'signoff'", "- maintainer signoff received."),
+            ("'OKed'", "- the owner OKed it."),
+            ("a slash command in a list item", "- /merge"),
+            ("a numbered slash command", "1. /approve"),
+    ):
+        body = RG_DISPOSITIONS.replace("\n\n" + RG_MARKER, "\n" + line + "\n\n" + RG_MARKER)
+        check(f"denies a retry whose body has {label}", rg_run(rg_api(body)))
+    for label, line in (
+            ("'the log says'", "- Node 20 deprecation: the log says it is platform noise."),
+            ("'the reviewer asked'", "- the reviewer asked for a test; added in 1a2b3c4."),
+            ("'lintr wants'", "- lintr wants snake_case; fixed."),
+            ("zizmor's excessive-permissions", "- zizmor excessive-permissions: fixed."),
+            ("a branch action ref", "- actions/checkout@main pin warning: tracked upstream."),
+            ("an arrow", "- splice skip " + chr(0x2192) + " false positive."),
+            ("a runner path", "- path:\n  /home/runner/work/x.py: noise."),
+            ("emphasis on an ordinary word", "- _not_ this diff."),
+    ):
+        body = RG_DISPOSITIONS.replace("\n\n" + RG_MARKER, "\n" + line + "\n\n" + RG_MARKER)
+        check(f"allows a retry whose body has {label}", not rg_run(rg_api(body)))
+    check("allows a retry whose body ends in blank lines",
+          not rg_run(rg_api(RG_DISPOSITIONS + "\n\n")))
+    check("denies a third attempt after a classifier denial and a permission-rule denial",
+          rg_run(allowed_cmd, extra=[call("Bash", {"command": allowed_cmd},
+                                          out=RULE, denial="rule")]))
+    check("denies a third attempt after a classifier denial and a person's no",
+          rg_run(allowed_cmd, extra=[call(
+              "Bash", {"command": allowed_cmd}, denial="user",
+              out="The user doesn't want to proceed with this tool use. "
+                  "The tool use was rejected.")]))
+    check("denies the retry through PowerShell, whose quoting shlex misreads",
+          run("PowerShell", {"command": allowed_cmd},
+              [denied("PowerShell", {"command": allowed_cmd})])[0])
+    env = dict(os.environ)
+    try:
+        os.environ.pop("MAINTAINER_LOGINS", None)
+        os.environ["AI_CONFIG_LOCAL"] = "/nonexistent/local.json"
+        os.environ.pop("CLAUDE_CODE_REMOTE", None)
+        check("allows the retry when maintainer logins fall back to the default",
+              not rg_run(allowed_cmd))
+        os.environ["MAINTAINER_LOGINS"] = ""
+        check("denies the retry when no maintainer login can be read (fail closed)",
+              rg_run(allowed_cmd))
+    finally:
+        os.environ.clear()
+        os.environ.update(env)
     check("control: a typed go-ahead still releases a non-routine comment",
           not rg_run(rg_api("Merging this now.\n\n" + RG_MARKER),
                      extra=[user("go ahead with the comment on #6369")]))

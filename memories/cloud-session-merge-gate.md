@@ -229,6 +229,17 @@ Other notes from that day:
   `glm-5.3` returned that on three diffs in a row while `kimi-k3` answered, so list first the model that last answered.
 - `scripts/summarize-pr-annotations.sh` did not finish in a cloud session: it printed an HTTP 403 line about 1,500 times in five minutes ([ai-config#5377](https://github.com/Morrison-Lab/ai-config/issues/5377)).
   Its header already pages by hand around one proxy 403 (gha#1432), and which call still gets the 403 was not read.
+
+Learned on [ai-config#6373](https://github.com/Morrison-Lab/ai-config/pull/6373) (2026-12-02):
+
+- `npm i -g opencode-ai` installs the `opencode` CLI in a cloud container in about 15 s, so "no `opencode` CLI" above is no longer true.
+- **Don't:** run `scripts/pre-push-review.py --engine opencode` without `--model`.
+  It picked a Claude model through Bedrock and failed on an invalid security token, and a Claude model is no non-Claude read anyway.
+- With `--model opencode/iceman-free` or `opencode/deepseek-v4.1-flash-free`, its agent mode hit the hard-coded 360 s timeout twice.
+- The free tier has its own quota: `/zen/v1/chat/completions` answered `FreeUsageLimitError` (HTTP 429) on a one-line prompt, while `/zen/go/v1/...` answered `GoUsageLimitError` (monthly).
+  "Extra Usage" is pay-as-you-go, so never turn it on.
+- **Do:** probe both endpoints with a one-line "Say OK." curl before spending a review run.
+  When both are over quota, run agy through Remote Control on cf463-02 (`pre-push-review.py --engine agy --post`).
   Until that issue is fixed, run `python3 scripts/batch-read-annotations.py --repo <owner>/<repo> --sha <head>`, which read 5 runs in under a minute on ai-config#6229 (2026-11-29).
   - **Do:** pass its last stdout line to the checker's `--annotations-read`.
   - **Don't:** read `check-runs/<id>/annotations` with a bare `gh api` in a cloud session before 2026-11-30: `prefer-mcp-over-bash-in-cloud` denied it then, and no MCP tool reads annotations.

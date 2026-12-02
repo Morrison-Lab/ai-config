@@ -21,8 +21,7 @@ missed creation lets a resolve through.
 import os
 import re
 
-from shellcmd import (  # noqa: I001 -- _heredoc_free is the splitter's own pre-pass
-    _heredoc_free,
+from shellcmd import (
     COMMAND_WRAPPERS,
     ENV_ASSIGNMENT,
     SHELL_KEYWORDS,
@@ -31,6 +30,12 @@ from shellcmd import (  # noqa: I001 -- _heredoc_free is the splitter's own pre-
     shell_c_expansions,
     simple_commands,
 )
+
+try:  # the splitter's own heredoc pre-pass; private, so a rename must not crash callers
+    from shellcmd import _heredoc_free
+except ImportError:  # pragma: no cover
+    def _heredoc_free(command):
+        return command
 
 CREATE_PR_TOOL = re.compile(r"^mcp__github__create_pull_request(?:_with_copilot)?$")
 # MCP tools that write commits to a branch, the push route cloud sessions use.
@@ -50,9 +55,8 @@ PULLS_ENDPOINT = re.compile(
     r"^/?(?:https://api\.github\.com/)?repos/" + REPO_PART + r"/pulls/?(?:\?.*)?$"
 )
 CURL_PULLS_URL = re.compile(r"^https://api\.github\.com/repos/" + REPO_PART + r"/pulls/?(?:\?.*)?$")
-SUBSTITUTION = re.compile(r"`([^`]*)`|\$\(([^()]*)\)")
-# Bash substitutes nothing inside single quotes, so their text is blanked first.
-SINGLE_QUOTED = re.compile(r"'[^']*'")
+SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
+XARGS_VALUE_OPTS = frozenset({"-I", "-i", "-n", "-L", "-l", "-P", "-d", "-E", "-e", "-s", "-a"})
 # Fallbacks for a command shlex cannot split (an unbalanced quote).
 FALLBACK_PR_CREATE = re.compile(r"\bgh\s+pr\s+(?:create|new)\b")
 FALLBACK_API_CREATE = re.compile(r"\bgh\s+api\b[^\n]*\brepos/\S+/pulls\b(?!/)[^\n]*\s-[fF]")
@@ -96,10 +100,50 @@ def _command_lines(command):
         out.append(line)
         # Heredoc bodies and single-quoted text are literal, so a backticked
         # `git push` in a commit message or heredoc is not a substitution.
-        for m in SUBSTITUTION.finditer(SINGLE_QUOTED.sub("''", _heredoc_free(line))):
-            inner = m.group(1) if m.group(1) is not None else m.group(2)
+        for inner in _substitutions(_heredoc_free(line)):
             if inner.strip():
                 queue.extend(shell_c_expansions(inner) or [inner])
+    return out
+
+
+def _substitutions(text):
+    """Bodies of the backtick and `$(...)` substitutions bash would run in `text`.
+
+    Tracks quoting: nothing inside single quotes, and an escaped backtick or
+    `$` is literal; inside double quotes both forms still run. A regex that
+    paired apostrophes could not tell `"don't"` from a quoted string and hid
+    the substitution beside it."""
+    out, i, n, quote = [], 0, len(text), None
+    while i < n:
+        ch = text[i]
+        if quote == "'":
+            if ch == "'":
+                quote = None
+            i += 1
+            continue
+        if ch == "\\":
+            i += 2
+            continue
+        if ch == "'" and quote is None:
+            quote = "'"
+        elif ch == '"':
+            quote = None if quote == '"' else '"'
+        elif ch == "`":
+            end = i + 1
+            while end < n and text[end] != "`":
+                end += 2 if text[end] == "\\" else 1
+            out.append(text[i + 1:end])
+            i = end + 1
+            continue
+        elif ch == "$" and text[i + 1:i + 2] == "(" and text[i + 2:i + 3] != "(":
+            depth, end = 1, i + 2
+            while end < n and depth:
+                depth += {"(": 1, ")": -1}.get(text[end], 0)
+                end += 1
+            out.append(text[i + 2:end - 1] if depth == 0 else text[i + 2:])
+            i = end
+            continue
+        i += 1
     return out
 
 
@@ -207,15 +251,26 @@ def command_pushes(command):
     if argvs is None:
         return True
     for argv in argvs:
-        if argv and argv[0] == "xargs":
-            # Skip xargs's own options (`-n1`, `-I{}`) up to the git word.
-            hit = next((i for i, t in enumerate(argv[1:1 + WRAPPER_ARG_WINDOW], start=1)
-                        if os.path.basename(t) == "git"), None)
-            argv = argv[hit:] if hit else argv[1:]
+        xargs = _program(argv, "xargs")
+        if xargs:
+            argv = _xargs_command(xargs[1:])
+            # `xargs sh -c 'git push ...'`: the shell's -c line is a command too.
+            if argv and os.path.basename(argv[0]) in SHELLS and "-c" in argv[1:-1]:
+                if command_pushes(argv[argv.index("-c", 1) + 1]):
+                    return True
+                continue
         sub = git_subcommand(argv)
         if sub and sub[0] == "push":
             return True
     return False
+
+
+def _xargs_command(args):
+    """The command `xargs <args>` runs: its options (`-n1`, `-I {}`) skipped."""
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        i += 2 if args[i] in XARGS_VALUE_OPTS else 1
+    return args[i:]
 
 
 def pushes(tool, args):

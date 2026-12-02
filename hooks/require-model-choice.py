@@ -75,7 +75,9 @@ MODEL_FIT_LINE = re.compile(r"^[ \t]*Model-fit:(.*)$", re.M | re.I)
 FIELD = re.compile(r";\s*(Alternative|Default-fit|Fable):", re.I)
 WHY_NOT_NEW = re.compile(r"^[ \t]*(Why-not-new-thread|No-new-work):[ \t]*\S.*\S", re.M | re.I)
 NO_NEW_WORK = re.compile(r"^[ \t]*No-new-work:[ \t]*\S.*\S", re.M | re.I)
-PREVIEW_LINK = re.compile(r"pr-preview/pr-\d+", re.I)
+PREVIEW_SCOPE_MESSAGE = (Path(__file__).resolve().parent / "messages"
+                         / "require-model-choice-preview-scope.md")
+PREVIEW_LINK =re.compile(r"pr-preview/pr-\d+", re.I)
 PREVIEW_SCOPE = re.compile(r"^[ \t]*Preview-scope:[ \t]*\S.*\S", re.M | re.I)
 TEMPLATE = ("`Model-fit: <model> -- <why it fits this task>; Alternative: <another model> -- "
             "<why it was rejected for this task>; Default-fit: <only when the pick is the "
@@ -337,17 +339,7 @@ def decide(payload, record=True):
     if tool.endswith(MESSAGE_SUFFIX):
         if PREVIEW_LINK.search(text) and not NO_NEW_WORK.search(text):
             if not PREVIEW_SCOPE.search(text):
-                return ("This message gives new work to a thread and links a PR "
-                        "preview. Preview feedback is a set of independent edits, "
-                        "and each independent edit gets its own thread and its own "
-                        "PR off main (Ezra, 2026-12-02: \"are you giving each "
-                        "independent task its own thread?\"). Queueing it on the "
-                        "previewed PR's owner pushes it onto that PR. Start a new "
-                        "thread per item. Only an item that edits content the "
-                        "previewed PR itself added may go to its owner, and then "
-                        "the message needs a line `Preview-scope: <the content "
-                        "the PR itself added that this item edits>` as well as "
-                        "`Why-not-new-thread:`.")
+                return PREVIEW_SCOPE_MESSAGE.read_text(encoding="utf-8").strip()
         if WHY_NOT_NEW.search(text):
             return None
         return ("Before giving work to an existing thread, decide whether a "

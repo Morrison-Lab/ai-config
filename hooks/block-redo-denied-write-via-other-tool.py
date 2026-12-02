@@ -192,10 +192,10 @@ def merge_path_text(target):
     """The merge-specific tail of the deny text, read from hooks/messages/."""
     try:
         with open(MERGE_PATH_MESSAGE, encoding="utf-8") as fh:
-            template = " ".join(fh.read().split())
-    except OSError:
-        template = MERGE_PATH_FALLBACK
-    return " " + template.format(target=target)
+            return " " + " ".join(fh.read().split()).format(target=target)
+    except (OSError, KeyError, ValueError, IndexError):
+        return " " + MERGE_PATH_FALLBACK.format(target=target)
+RX_TAP_WAKE = re.compile(r"<wake\b[^>]*\breason\s*=\s*[\"']?decision-chosen", re.IGNORECASE)
 RX_MERGE_LABEL = re.compile(r"\A\s*merge(?:\s+it)?[\s.]*\Z", re.IGNORECASE)
 
 
@@ -343,6 +343,11 @@ def _typed(text):
     denial when he taps "Hold it". Taps count only through `tapped_merges`,
     on its strict terms (ai-config#6263).
     """
+    if RX_TAP_WAKE.search(text):
+        # A tap wake is never typed words. Dropping the whole record, not just
+        # the tap body inside it, means a question carrying its own
+        # `</message>` cannot leak its tail into the typed text.
+        return ""
     text = RX_STRIP.sub(" ", text)
     typed = getattr(_MERGE, "_typed_text", None)
     return typed(text) if typed else text
@@ -504,7 +509,10 @@ def live_denial(target, denials, allowed, goahead, taps=()):
             continue
         if released(denied[1], at, goahead, denied[2]):
             continue
-        if any(i > at and _same(denied, t) for i, t in taps):
+        # A tap names owner/repo#N, so it releases only a denial whose
+        # repository is known and equal: a repo-less `gh pr merge N` denial
+        # cannot say the tapped PR is the one refused.
+        if denied[0] is not None and any(i > at and t == denied for i, t in taps):
             continue
         return at, tool, denied
     return None
@@ -582,19 +590,39 @@ def _ref_denied(ref, denied):
     return False
 
 
-def names_denied_merge(text, path):
-    """True when every PR *text* names has a live classifier merge denial.
+RX_MWC = re.compile(r"\bmwc\b", re.IGNORECASE)
+# Dates and clock times are numbers that name no PR.
+RX_DATE_TIME = re.compile(
+    r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?Z?)?|\b\d{1,2}:\d{2}\b")
+# A standalone number of three or more digits, which could name a PR in a form
+# pr_refs does not parse ("lds PR 3000", ".../issues/3000"). Hex SHAs are not
+# matched, since a letter touches their digits.
+RX_NUMBER = re.compile(r"(?<![\w.])\d{3,}(?!\w)")
 
-    At least one PR must be named, and every one named must be denied, so an
-    ask cannot slip a second PR in beside the refused one (ai-config#6263).
+
+def only_denied_named(text, denied):
+    """True when *text* asks about the *denied* merges and nothing else.
+
+    It must name at least one PR, every PR it names must be denied, every
+    other number of three or more digits must be a denied PR's number, and it
+    must not say `mwc`, so neither a second PR in a form the parser misses
+    nor a blanket ask rides along (ai-config#6263).
     """
-    if not isinstance(text, str) or not text:
+    if not denied or not isinstance(text, str) or RX_MWC.search(text):
         return False
     refs = pr_refs(text)
-    if not refs:
+    if not refs or not all(_ref_denied(r, denied) for r in refs):
         return False
-    denied = live_merge_denials(path)
-    return bool(denied) and all(_ref_denied(r, denied) for r in refs)
+    numbers = {n for _, n in denied}
+    return all(int(m.group(0)) in numbers
+               for m in RX_NUMBER.finditer(RX_DATE_TIME.sub(" ", text)))
+
+
+def names_denied_merge(text, path):
+    """True when *text* asks only about PRs with a live classifier merge denial."""
+    if not isinstance(text, str) or not text:
+        return False
+    return only_denied_named(text, live_merge_denials(path))
 
 
 def deny(reason):

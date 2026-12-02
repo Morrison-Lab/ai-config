@@ -128,16 +128,6 @@ def denied_merges(path):
     return _REDO_HOOK.live_merge_denials(path)
 
 
-def is_denied(owner, repo, number, denied):
-    """True when (owner/repo, number) matches a live denial.
-
-    A denial with no repository (`gh pr merge N` with no -R) matches nothing
-    here, since every reference this hook reads names a repository.
-    """
-    full = f"{owner}/{repo}"
-    return any(n == number and r == full for r, n in denied)
-
-
 def refs(sentence):
     """Return (position, (owner, repo, number)) for each PR reference, in order."""
     found = {}
@@ -258,36 +248,27 @@ def main() -> int:
         if not text:
             return 0
         path = str(payload.get("transcript_path") or "")
-        cache = []
-
-        def denied_positions(found):
-            """Positions in `found` whose PR has a live classifier merge denial."""
-            if not found:
-                return set()
-            if not cache:
-                cache.append(denied_merges(path))
-            return {pos for pos, (o, r, n) in found if is_denied(o, r, n, cache[0])}
-
-        def all_denied(found):
-            return bool(found) and denied_positions(found) == {pos for pos, _ in found}
+        # An ask naming only PRs whose merge the classifier refused, with no grant
+        # word and no other number, is the ask the classifier-denial guard requires
+        # (ai-config#6263). Anything riding beside it is judged as usual, the
+        # refused PR included.
+        denied = denied_merges(path)
+        if denied and _REDO_HOOK is not None and _REDO_HOOK.only_denied_named(text, denied):
+            return 0
 
         if is_card and MERGE_WORD.search(text):
             # A merge question on a card is the ask; judge the whole card.
             found = refs(text)
-            if all_denied(found):
-                return 0  # the ask the classifier-denial guard requires (ai-config#6263)
             if INFRA_WORD.search(text) and not GRANT_STATED.search(text):
                 deny(REASON.format(ref="these PRs", why="the card calls them infrastructure"))
                 return 0
-            why_ref = first_infra_ref(found, denied_positions(found),
+            why_ref = first_infra_ref(found, set(),
                                       time.monotonic() + TOTAL_BUDGET_S)
             if why_ref:
                 deny(REASON.format(ref=why_ref[0], why=why_ref[1]))
             return 0
         for sentence in SENTENCE_SPLIT.split(text):
             if MERGE_ASK.search(sentence) and INFRA_WORD.search(sentence) and not GRANT_STATED.search(sentence):
-                if all_denied(refs(sentence)):
-                    continue
                 deny(REASON.format(ref="the PRs it names", why="the message calls them infrastructure"))
                 return 0
         if not (MWC.search(text) or MERGE_LINE.search(text) or MERGE_ASK.search(text)):
@@ -304,7 +285,7 @@ def main() -> int:
                 # Only the PRs a merge line names are asked about.
                 spans = [line.span(1) for line in MERGE_LINE.finditer(sentence)]
                 found = [f for f in found if any(a <= f[0] < b for a, b in spans)]
-            exempt = exempt_refs(sentence, found) | denied_positions(found)
+            exempt = exempt_refs(sentence, found)
             for position, (owner, repo, number) in found:
                 if position in exempt:
                     continue

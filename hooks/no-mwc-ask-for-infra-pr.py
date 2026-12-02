@@ -15,6 +15,13 @@ infrastructure: every PR in gha, macros or ai-config, or any Morrison-Lab PR
 whose changed paths all match no-unauthorized-merge.py's INFRA_PATH_PATTERNS
 (the single source of truth for "infra path"). A message that says the PR merges
 under the infra grant is allowed. Fails open on any parse or lookup trouble.
+
+A PR whose merge the auto-mode classifier refused in this session, with no
+release since, is exempt (ai-config#6263). A standing grant does not clear a
+classifier denial, and block-redo-denied-write-via-other-tool.py then refuses
+the retry until the user names the PR, so the ask this hook would otherwise
+deny is the only way forward. Denials are read through that hook's
+`live_merge_denials`, so both hooks agree on what is live.
 """
 import json
 import os
@@ -103,6 +110,28 @@ def load_merge_hook():
         _MERGE_HOOK = load_sibling(__file__, "no-unauthorized-merge.py",
                                    "no_unauthorized_merge", required=True)
     return _MERGE_HOOK
+
+
+_REDO_HOOK = None
+
+
+def denied_merges(path):
+    """{(repo or None, number)} with a live classifier merge denial in *path*."""
+    global _REDO_HOOK
+    if not path or load_sibling is None:
+        return set()
+    if _REDO_HOOK is None:
+        _REDO_HOOK = load_sibling(__file__, "block-redo-denied-write-via-other-tool.py",
+                                  "_sib_redo")
+    if _REDO_HOOK is None:
+        return set()
+    return _REDO_HOOK.live_merge_denials(path)
+
+
+def is_denied(owner, repo, number, denied):
+    """True when (owner/repo, number) matches a live denial; a None repo matches any."""
+    full = f"{owner}/{repo}"
+    return any(n == number and (r is None or r == full) for r, n in denied)
 
 
 def refs(sentence):
@@ -224,18 +253,37 @@ def main() -> int:
         is_card = bool(CARD_TOOL.search(payload["tool_name"]))
         if not text:
             return 0
+        path = str(payload.get("transcript_path") or "")
+        cache = []
+
+        def denied_positions(found):
+            """Positions in `found` whose PR has a live classifier merge denial."""
+            if not found:
+                return set()
+            if not cache:
+                cache.append(denied_merges(path))
+            return {pos for pos, (o, r, n) in found if is_denied(o, r, n, cache[0])}
+
+        def all_denied(found):
+            return bool(found) and denied_positions(found) == {pos for pos, _ in found}
+
         if is_card and MERGE_WORD.search(text):
             # A merge question on a card is the ask; judge the whole card.
-            sentence = " ".join(text.split())
+            found = refs(text)
+            if all_denied(found):
+                return 0  # the ask the classifier-denial guard requires (ai-config#6263)
             if INFRA_WORD.search(text) and not GRANT_STATED.search(text):
                 deny(REASON.format(ref="these PRs", why="the card calls them infrastructure"))
                 return 0
-            why_ref = first_infra_ref(refs(text), set(), time.monotonic() + TOTAL_BUDGET_S)
+            why_ref = first_infra_ref(found, denied_positions(found),
+                                      time.monotonic() + TOTAL_BUDGET_S)
             if why_ref:
                 deny(REASON.format(ref=why_ref[0], why=why_ref[1]))
             return 0
         for sentence in SENTENCE_SPLIT.split(text):
             if MERGE_ASK.search(sentence) and INFRA_WORD.search(sentence) and not GRANT_STATED.search(sentence):
+                if all_denied(refs(sentence)):
+                    continue
                 deny(REASON.format(ref="the PRs it names", why="the message calls them infrastructure"))
                 return 0
         if not (MWC.search(text) or MERGE_LINE.search(text) or MERGE_ASK.search(text)):
@@ -252,7 +300,7 @@ def main() -> int:
                 # Only the PRs a merge line names are asked about.
                 spans = [line.span(1) for line in MERGE_LINE.finditer(sentence)]
                 found = [f for f in found if any(a <= f[0] < b for a, b in spans)]
-            exempt = exempt_refs(sentence, found)
+            exempt = exempt_refs(sentence, found) | denied_positions(found)
             for position, (owner, repo, number) in found:
                 if position in exempt:
                     continue

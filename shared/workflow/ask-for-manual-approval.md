@@ -106,6 +106,28 @@ enforced by `hooks/no-unfenced-typed-line-ask.py`).
 When you asked the user to switch, then until the session leaves auto mode, continue with any work the denial does not block, and arm a wake to resume the denied step.
 If the user is away (an `away` session, or a CI or `@claude` run), nobody can answer a prompt: do not switch or ask, record the denied action as a pending decision, do not poll for a switch, and continue other work.
 
+## A refused merge under a standing grant
+
+A standing grant (an infra PR, a page split, a macros include) lets a thread merge without asking, but it does not clear a classifier denial.
+When the classifier refuses such a merge, the thread follows one path, and the hooks are built so that path is always open ([ai-config#6263](https://github.com/Morrison-Lab/ai-config/issues/6263)):
+
+1. Retry the identical merge call once.
+2. Post a message that names the refused call and its stated reason, and says what you tried.
+3. Post a decision card, last in the turn, with an option labelled "Merge it" whose consequence is exactly "I merge owner/repo#N", and an option "Hold it" whose consequence names no merge.
+   A typed line in a fenced block works too.
+4. On the user's tap of "Merge it", or his typed line naming the PR, retry the identical call once more.
+
+`hooks/block-redo-denied-write-via-other-tool.py` refuses the retry until step 4 and names the card in its refusal.
+While that denial is live, `hooks/no-mwc-ask-for-infra-pr.py`, `hooks/no-merge-ask-in-post-message.py` and the needs-your-input check of `hooks/handoff-ask-needs-why.py` allow an ask about that PR, and only that PR.
+Before 2026-12-02 they refused it, so a thread could neither merge nor ask (gha#2271, ai-config#6337).
+The tap releases only the retry guard.
+The mwc and fully-clean gates still decide whether the merge may run.
+
+- **Do:** ask about the refused PR alone, on the card shape above.
+- **Don't:** hand the refused merge to the merge runner thread or the coordinator, which routes around the denial (see the hand-off bullet below).
+- **Don't:** name another PR on the same card.
+  The ask hooks refuse it, since no denial covers it.
+
 ## Say when it is over
 
 Once the actions that needed approval are done, end the manual-mode stretch explicitly.

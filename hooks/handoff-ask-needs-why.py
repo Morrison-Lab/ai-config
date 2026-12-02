@@ -56,6 +56,10 @@ launched since the person's last turn, without error, was briefed to refute the
 claim adversarially by finding a route without the user ("adversarially ...
 a route without Ezra"). The brief is matched by words, so the hook proves that
 a check was asked for, not that it was done well.
+A message naming a PR whose merge the auto-mode classifier refused in this
+session, with no release since, skips that third check (ai-config#6263): the
+retry guard already proves the user's word is the only route, since a standing
+grant does not clear a classifier denial. The why-and-tries check still runs.
 ALLOW_HANDOFF_WITHOUT_WHY=1 overrides. Fails open on parse trouble.
 """
 import json
@@ -354,9 +358,19 @@ def input_claim(text: str, tool: str) -> str:
 def input_claim_reason(text: str, tool: str, path: str) -> str:
     """The denial for a needs-your-input claim with no adversarial check behind it, or ""."""
     sentence = input_claim(text, tool)
-    if not sentence or adversarial_check_ran(path):
+    if not sentence or adversarial_check_ran(path) or names_denied_merge(text, path):
         return ""
     return INPUT_REASON.format(sentence=sentence[:160])
+
+
+def names_denied_merge(text: str, path: str) -> bool:
+    """True when `text` names a PR whose merge has a live classifier denial (ai-config#6263)."""
+    try:
+        from sibling import load_sibling
+        redo = load_sibling(__file__, "block-redo-denied-write-via-other-tool.py", "_sib_redo")
+        return bool(redo and redo.names_denied_merge(text, path))
+    except Exception:
+        return False
 
 
 def handoff_reason(text: str) -> str:

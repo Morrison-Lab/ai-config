@@ -37,6 +37,17 @@ A denial is live until one of two things:
     relayed message from another agent. A `<cited author="user">` entry in a
     relay counts, because the server copies the user's words into it.
 
+A denied MERGE is also released by a verified decision-card tap
+(ai-config#6263), on the terms `tapped_merges` lists: the card was posted in
+this transcript, the tapped label is "Merge it" (or just "Merge"), its
+consequence is exactly "I merge <owner/repo#N>", and another option declines.
+Before this, a thread whose fully clean infra merge the classifier refused had
+no permitted way to get the typed go-ahead: the infra-ask hooks refused the
+card and the message that would ask for it. Those hooks now call
+`live_merge_denials` and allow an ask about a PR whose merge this session was
+refused, so the one clean path is: one identical retry, then a message saying
+what was tried, then that card (or a fenced typed line).
+
 WHY THIS DENIES WHERE THE SIBLING INJECTS
 -----------------------------------------
 The sibling is deliberately inject-only: reporting a denial is right, and only
@@ -170,6 +181,14 @@ DENY_TEXT = (
     "already typed such a message, it should have released this deny: "
     "report the gap rather than asking them to type again (ai-config#5852). "
     "A relayed description from another agent does not count.")
+MERGE_PATH_TEXT = (
+    " For a merge, a standing grant does not clear a classifier denial "
+    "(shared/workflow/ask-for-manual-approval.md), and the infra-ask hooks "
+    "let you ask while this denial is live (ai-config#6263): post a message "
+    "saying what you tried, then a decision card whose option \"Merge it\" "
+    "has the consequence \"I merge {target}\" beside a \"Hold it\" option. "
+    "His tap releases this deny. Do not hand the merge to another thread.")
+RX_MERGE_LABEL = re.compile(r"\A\s*merge(?:\s+it)?[\s.]*\Z", re.IGNORECASE)
 
 
 def _num(value):
@@ -392,7 +411,69 @@ def released(num, after, goahead, verb=None):
     return False
 
 
-def live_denial(target, denials, allowed, goahead):
+def _card_options(cards, did, idx, option):
+    """The tapped card's options when the tap matches its option at *idx*, else None."""
+    card = cards.get(did) if did else None
+    opts = card.get("options") if isinstance(card, dict) else None
+    if not isinstance(opts, list) or idx is None or idx >= len(opts):
+        return None
+    if not all(isinstance(o, dict) for o in opts):
+        return None
+    if str(opts[idx].get("label") or "").strip() != option:
+        return None
+    return opts
+
+
+def _tap_targets(opts, idx, option):
+    """[(repo, number, "merge")] a tapped merge card names, or [] when it does not qualify."""
+    if not RX_MERGE_LABEL.match(option):
+        return []
+    if not any(_MERGE._declines(o) for j, o in enumerate(opts) if j != idx):
+        return []
+    named = str(opts[idx].get("consequence") or "")
+    if not _MERGE.RX_WAIVE_CONSEQUENCE.match(named):
+        return []
+    return [((m.group(1) or m.group(3)).lower(), int(m.group(2) or m.group(4)), "merge")
+            for m in _MERGE.RX_CARD_PR.finditer(named)]
+
+
+def tapped_merges(path):
+    """[(index, (repo, number, "merge"))] for each verified tap asking to merge.
+
+    A tap counts only when ALL of these hold (ai-config#6263):
+
+    * `scripts/lib/card_answer.py` reads it as a verified tap in a user record
+      or a queued human command, never in the agent's own words;
+    * this transcript holds the `request_decision` call that posted the card,
+      and the tapped label is that card's option at the tapped index;
+    * the label is "Merge it" or "Merge" and nothing else;
+    * its consequence is exactly "I merge <owner/repo#N>" (more refs joined
+      by a comma or "and"), the waiver's fixed form, so no condition hides in it;
+    * another option declines ("Hold it", "No", "Not now"), so he had a way
+      to say no.
+
+    The tap releases only this retry guard. It is not a merge grant: the mwc
+    and checker gates still decide whether the merge may run.
+    """
+    ca = getattr(_MERGE, "card_answer", None)
+    if ca is None:
+        return []
+    pending, cards, found = {}, {}, []
+    for i, rec in enumerate(_MERGE._records(path)):
+        if not isinstance(rec, dict) or rec.get("isSidechain"):
+            continue
+        ca.track_cards(rec, pending, cards)
+        role = rec.get("type") or (rec.get("message") or {}).get("role")
+        if role not in ("user", "USER_INPUT", "attachment"):
+            continue
+        for option, _q, did, idx in ca.answers_in_prompt(ca.record_prompt(rec)):
+            opts = _card_options(cards, did, idx, option)
+            if opts is not None:
+                found.extend((i, t) for t in _tap_targets(opts, idx, option))
+    return found
+
+
+def live_denial(target, denials, allowed, goahead, taps=()):
     """The (index, tool, target) denial that still blocks *target*, else None."""
     for at, tool, denied in sorted(denials, key=lambda d: d[0]):
         if not _same(target, denied):
@@ -401,8 +482,52 @@ def live_denial(target, denials, allowed, goahead):
             continue
         if released(denied[1], at, goahead, denied[2]):
             continue
+        if any(i > at and _same(denied, t) for i, t in taps):
+            continue
         return at, tool, denied
     return None
+
+
+def live_merge_denials(path):
+    """{(repo or None, number)} of PR merges the classifier refused in this
+    transcript that nothing has released yet.
+
+    The infra-ask hooks (no-mwc-ask-for-infra-pr, no-merge-ask-in-post-message,
+    handoff-ask-needs-why) call this to let a thread ask for the go-ahead the
+    deny above requires (ai-config#6263). Returns an empty set on any trouble,
+    so a sibling that cannot read the transcript keeps its own deny.
+    """
+    if _REMIND is None or _MERGE is None or simple_commands is None:
+        return set()
+    try:
+        if not path or not os.path.isfile(path):
+            return set()
+        denials, allowed, goahead = scan(path)
+        merges = [d for d in denials if d[2][2] == "merge"]
+        if not merges:
+            return set()
+        taps = tapped_merges(path)
+        return {(d[2][0], d[2][1]) for d in merges
+                if live_denial(d[2], denials, allowed, goahead, taps)}
+    except Exception:
+        return set()
+
+
+def names_denied_merge(text, path):
+    """True when *text* names a PR whose merge has a live classifier denial.
+
+    The number must stand alone (digit boundaries) and, when the denial's
+    repository is known, the repository's short name must appear too.
+    """
+    if not isinstance(text, str) or not text:
+        return False
+    lowered = text.lower()
+    for repo, num in live_merge_denials(path):
+        if not re.search(rf"(?<!\d){num}(?!\d)", text):
+            continue
+        if repo is None or repo.split("/")[-1] in lowered:
+            return True
+    return False
 
 
 def deny(reason):
@@ -437,17 +562,22 @@ def main() -> int:
         return 0
     try:
         denials, allowed, goahead = scan(path)
+        taps = tapped_merges(path) if any(
+            d[2][2] == "merge" for d in denials) else []
     except Exception:
         return 0
     for target in mine:
-        hit = live_denial(target, denials, allowed, goahead)
+        hit = live_denial(target, denials, allowed, goahead, taps)
         if hit:
             _at, was, denied = hit
             repo = denied[0] or target[0]
             name = f"{repo}#{denied[1]}" if repo else f"#{denied[1]}"
-            print(json.dumps(deny(DENY_TEXT.format(
+            text = DENY_TEXT.format(
                 verb=denied[2], target=name, was=f"`{was}`", tool=tool,
-                num=f"#{denied[1]}"))))
+                num=f"#{denied[1]}")
+            if denied[2] == "merge":
+                text += MERGE_PATH_TEXT.format(target=name)
+            print(json.dumps(deny(text)))
             return 0
     return 0
 

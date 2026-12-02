@@ -4,7 +4,8 @@ Measured 2026-12-02 landing Morrison-Lab/gha#2291 and Morrison-Lab/ai-config#641
 
 - A session whose hooks load from an older ai-config snapshot keeps the older review gate.
   That gate counted Copilot's not-clean verdict as a veto even with `--reviewer-out-of-quota copilot`.
-  The exception ships in ai-config#6415 itself, so the merge is circular for that session.
+  The exception ships in [ai-config#6415](https://github.com/Morrison-Lab/ai-config/pull/6415) itself, so the merge was circular for that session.
+  As of 2026-12-02 that PR has merged.
   Hand the landing to a fresh session on the current snapshot.
 - Context compaction removes earlier reviewer attempts from the transcript the cross-harness hook reads.
   Probe each CLI again in the same transcript as the merge (`which <cli>` alone, one call each), then post the waiver comment in the form of gha#2298's accepted comment.

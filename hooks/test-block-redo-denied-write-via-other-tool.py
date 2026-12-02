@@ -920,6 +920,34 @@ def routine_retry_cases():
             ("a dotted name", "- E.z.r.a is fine with it."),
             ("a spaced-out name", "- E z r a is fine with it."),
             ("a split login", "- d - morrison is fine with it."),
+            # OpenCode iceman-contributor-free read of d5518568: a name
+            # inside a longer token.
+            ("a name with a digit after it", "- ezra0 is fine with it."),
+            ("a name with a letter before it", "- xezra is fine with it."),
+            ("a surname-like name with a digit", "- douglas2 is fine with it."),
+            # Adversarial review of d5518568.
+            ("an escaped-backtick mention", "- See \\`@octocat\\` now."),
+            ("'@claude' in a code span", "- `@claude` review this head again."),
+            ("'Merge after CI'", "- Merge after CI is green."),
+            ("'You may merge.'", "- You may merge."),
+            ("'should be merged now'", "- This should be merged now."),
+            ("'Merge-ready.'", "- Merge-ready."),
+            ("'You may land this.'", "- You may land this."),
+            ("'Ship after CI.'", "- Ship after CI."),
+            ("'Yes: merge after review.'", "- Yes: merge after review."),
+            ("'The user said yes'", "- The user said yes, merge after CI."),
+            ("'The professor said yes'", "- The professor said yes; go."),
+            ("'Instructor allowed'", "- Instructor allowed this to go in today."),
+            ("'Dr. M'", "- Dr. M is fine with it."),
+            ("'OK by the boss'", "- OK by the boss."),
+            ("a hyphen-split approval", "- Ap-proved by the user."),
+            ("a dotted approval", "- a.p.p.r.o.v.e.d"),
+            ("a dotted LGTM", "- L.G.T.M."),
+            ("a hyphen-split mwc", "- m-w-c applies here."),
+            ("a spaced-out merge", "- m e r g e it"),
+            ("'the merge after'", "- fixed in the merge after #12."),
+            ("a check named merge", "- `merge` job: skipped on this PR, as on main."),
+            ("a name split over a soft line break", "- Ez\nra replied."),
             # Claude review of 915e86c3: bare merge imperatives.
             ("'Go merge.'", "- Go merge."),
             ("'Merge is fine now.'", "- Merge is fine now."),
@@ -942,7 +970,7 @@ def routine_retry_cases():
             ("HTML inside a code span", "- `List<String>` type warning."),
             ("'Morrison-Lab' in a repo name", "- same notice on Morrison-Lab/gha."),
             ("'merge' inside a sentence", "- the merge-tree check: noise from merging main."),
-            ("a check named merge", "- `merge` job: skipped on this PR, as on main."),
+            ("'merge conflict'", "- resolved the merge conflict in the hook."),
             # Adversarial review of caea3ad9: ordinary wording.
             ("'Unauthorized'", "- HTTP 401 Unauthorized from the API: retried, fixed."),
             ("'write permission'", "- the workflow lacked write permission: added it."),
@@ -951,8 +979,10 @@ def routine_retry_cases():
             ("lowercase 'pi'", "- replaced 3.14 with pi in the chunk."),
             ("'instructor notes'", "- the instructor notes div: fixed."),
             ("'@param' in a code span", "- `@param x` was missing: added."),
-            ("'the merge after'", "- fixed in the merge after #12."),
             ("a repository link", "- see https://github.com/Morrison-Lab/gha/issues/1 too."),
+            # Adversarial review of d5518568: a maintainer's account in a link.
+            ("a link under a maintainer's account",
+             "- See https://github.com/d-morrison/rme/issues/1081; fixed."),
     ):
         body = RG_DISPOSITIONS.replace("\n\n" + RG_MARKER, "\n" + line + "\n\n" + RG_MARKER)
         check(f"allows a retry whose body has {label}", not rg_run(rg_api(body)))

@@ -18,6 +18,8 @@ The scope is items the reply names for the user to open.
 It does not reach a private repository's file in a context the user cannot see, where [`media-links-beside-content`](media-links-beside-content.md) governs.
 
 - **Do:** link every comment, review, issue, PR, MR, run, check, PR preview, published page, or file I mention, wherever the mention occurs --- table or prose, created by me or only read.
+- **Do:** link every item Ezra must act on, whether a PR, issue, thread, session or decision card, wherever the ask appears (Ezra, 2026-12-02).
+  An item he has to find himself is an ask he cannot act on in one click.
 - **Do:** give a preview page as its preview URL (with a `#anchor` where one exists).
 - **Do:** give a file as its blob URL on the branch once it is pushed, and as a clickable path while it exists only locally.
 - **Don't:** report "I replied to that", "posted the referee report on the MR", or "filed the issue" as a bare fact with no link attached.

@@ -160,6 +160,8 @@ CASES = [
     ("bare refs after a run over two repos deny", "Merge list: #6342 then #6344.",
      (call("c1", "python3 scripts/pr-overlap.py -R Morrison-Lab/lds -R Morrison-Lab/mlg"), result("c1")),
      True, {}),
+    ("a negated group phrase passes",
+     "lds#3501 and lds#3502 are not both ready yet.", (), False, {}),
     ("bare refs after a run over one repo pass", "Merge list: #6342 then #6344.", OVERLAP, False, {}),
     ("a --strict run that hit a usage error does not count", TWO_READY,
      (call("c1", "python3 scripts/pr-overlap.py --strict -R Morrison-Lab/ai-config"),

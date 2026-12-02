@@ -179,6 +179,8 @@ def listed_prs(text, sib):
             if first:
                 refs |= sib.claim_refs(item[first.start():first.end()])
     for m in GROUP_RX.finditer(prose):
+        if sib._negated(prose, m.start()):
+            continue
         window = _window(prose, m.start(), m.end())
         if not CONFLICTS_UNVERIFIED_RX.search(window):
             refs |= sib.claim_refs(window)

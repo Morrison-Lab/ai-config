@@ -54,6 +54,23 @@ check("a list of refs after one phrase",
 check("a ref with no blocker phrase is not a blocker",
       mod.body_blocker_refs("See #3507 for background.", O, R) == set())
 check("empty body", mod.body_blocker_refs(None, O, R) == set())
+check("lds#3523's own wording: 'after [#3507](url) merges'",
+      mod.body_blocker_refs(
+          "(after [#3507](https://github.com/Morrison-Lab/lds/pull/3507) merges, since)",
+          O, R) == {(O, R, 3507)})
+check("narrative 'after': a follow-up filed after a merged PR has no blocker",
+      mod.body_blocker_refs("Filed after #6324 merged, as a follow-up.", O, R) == set())
+check("narrative 'after': 'after #2825 it holds' has no blocker",
+      mod.body_blocker_refs("Model Selection moves up: after #2825 it holds only", O, R)
+      == set())
+check("a link labeled #N takes its repository from the URL, not the label",
+      mod.body_blocker_refs(
+          "Blocked by [#2272](https://github.com/Morrison-Lab/gha/pull/2272).", O, R)
+      == {(O, "gha", 2272)})
+check("a 'Depends on' heading followed by a list",
+      mod.body_blocker_refs(
+          "## Depends on\n\n- #2831 Phases 1 to 3\n- The Resampling work (#2825).\n\n## Plan\n- #9",
+          O, R) == {(O, R, 2831), (O, R, 2825)})
 
 # --- is_asked ------------------------------------------------------------------
 rx = mod.DEFAULT_ASKED_RX
@@ -64,26 +81,59 @@ check("a mention of Ezra alone does not count",
       not mod.is_asked("Ezra's notes cover this topic.", rx))
 check("the verb must be in the same sentence",
       not mod.is_asked("Ezra wrote the notes. Someone asked later.", rx))
+check("a negated ask does not count",
+      not mod.is_asked("Ezra never asked for this; it is an idea.", rx))
+check("a plan that says it starts no work is held (lds#2320)",
+      not mod.is_asked("Ezra asked for a plan. Nothing here starts work: a "
+                       "workstream starts when Ezra says so.", rx))
+check("an empty hold pattern turns the hold off",
+      mod.is_asked("Ezra asked for a plan. Nothing here starts work.", rx, ""))
 
 # --- classify ------------------------------------------------------------------
 asked = {"body": "Ezra asked for this. Blocked by #3507."}
 ref = (O, R, 3507)
+CLEARED = "2026-12-02T09:00:00Z"
+merged_pr = {"state": "closed", "merged": True, "closed_at": CLEARED}
+open_pr = {"state": "open", "merged": False, "closed_at": None}
+abandoned_pr = {"state": "closed", "merged": False, "closed_at": CLEARED}
+closed_issue = {"state": "closed", "merged": None, "closed_at": CLEARED}
+
+
+def pr(state, merged_at=None):
+    return {"state": state, "merged_at": merged_at}
+
+
 check("lds#3523 shape: asked, blocker closed, no PR -> unstarted",
-      mod.classify(asked, {ref: "closed"}, []) == "unstarted")
+      mod.classify(asked, {ref: merged_pr}, []) == "unstarted")
 check("NEGATIVE CONTROL: an open PR cross-references it -> started",
-      mod.classify(asked, {ref: "closed"}, ["open"]) == "started")
-check("a merged PR counts as started",
-      mod.classify(asked, {ref: "closed"}, ["merged"]) == "started")
+      mod.classify(asked, {ref: merged_pr}, [pr("open")]) == "started")
+check("a PR merged after the blocker closed counts as started",
+      mod.classify(asked, {ref: merged_pr},
+                   [pr("closed", "2026-12-02T10:00:00Z")]) == "started")
+check("a PR merged before the blocker closed only mentions it (lds#3455)",
+      mod.classify(asked, {ref: merged_pr},
+                   [pr("closed", "2026-11-30T10:00:00Z")]) == "unstarted")
 check("only a closed unmerged PR -> still unstarted",
-      mod.classify(asked, {ref: "closed"}, ["closed"]) == "unstarted")
+      mod.classify(asked, {ref: merged_pr}, [pr("closed")]) == "unstarted")
+check("a closed blocker issue clears it",
+      mod.classify(asked, {ref: closed_issue}, []) == "unstarted")
 check("a blocker still open -> blocked",
-      mod.classify(asked, {ref: "closed", (O, R, 1): "open"}, []) == "blocked")
+      mod.classify(asked, {ref: merged_pr, (O, R, 1): open_pr}, []) == "blocked")
+check("a blocker PR closed without merging does not clear it",
+      mod.classify(asked, {ref: abandoned_pr}, []) == "abandoned")
 check("an unreadable blocker is never treated as closed",
       mod.classify(asked, {ref: None}, []) == "unreadable")
 check("no blocker -> no-blocker",
       mod.classify(asked, {}, []) == "no-blocker")
 check("not asked -> not-asked",
-      mod.classify({"body": "Blocked by #3507."}, {ref: "closed"}, []) == "not-asked")
+      mod.classify({"body": "Blocked by #3507."}, {ref: merged_pr}, []) == "not-asked")
+
+# --- repository of an issue object ---------------------------------------------
+check("repository_url names a blocker's repository",
+      mod._repo_of({"repository_url": "https://api.github.com/repos/Morrison-Lab/gha"},
+                   O, R) == (O, "gha"))
+check("repository.full_name is the fallback",
+      mod._repo_of({"repository": {"full_name": "Morrison-Lab/mlg"}}, O, R) == (O, "mlg"))
 
 # --- scan with fetches monkeypatched -----------------------------------------
 issues = [
@@ -95,8 +145,8 @@ issues = [
      "body": "Blocked by #3507."},
 ]
 mod.open_issues = lambda owner, repo: issues
-mod.ref_state = lambda owner, repo, number: "closed"
-mod.linked_pr_states = lambda owner, repo, number: ["open"] if number == 3524 else []
+mod.ref_state = lambda owner, repo, number: merged_pr
+mod.linked_prs = lambda owner, repo, number: [pr("open")] if number == 3524 else []
 mod.traces = lambda owner, repo, number: []
 found, examined = mod.scan("Morrison-Lab/lds", rx)
 check("scan examines every open issue", examined == 3)
@@ -114,7 +164,36 @@ check("a PR or commit mentioning the issue turns unstarted into verify",
       found and found[0]["verdict"] == "verify"
       and found[0]["traces"] == ["PR #2400 (closed): Move the synthetic data"])
 check("every verdict scan can report has output text",
-      set(mod.VERDICT_TEXT) == {"unstarted", "verify", "unreadable"})
+      set(mod.VERDICT_TEXT)
+      == {"unstarted", "verify", "unsearched", "unreadable", "abandoned"})
+
+
+def failed_search(owner, repo, number):
+    raise RuntimeError("search/issues: HTTP 403 rate limit")
+
+
+mod.traces = failed_search
+found, _ = mod.scan("Morrison-Lab/lds", rx)
+check("a failed search is reported as unsearched, never as no mention",
+      found and found[0]["verdict"] == "unsearched"
+      and found[0]["traces"][0].startswith("search failed"))
+
+
+def failing_run(*args, **kwargs):
+    class Proc:
+        returncode, stdout, stderr = 1, "", "HTTP 403: rate limit"
+    return Proc()
+
+
+real_run = mod.subprocess.run
+mod.subprocess.run = failing_run
+try:
+    mod.search_items("issues", "repo:x/y 1")
+    raised = False
+except RuntimeError:
+    raised = True
+mod.subprocess.run = real_run
+check("search_items raises on a failed search instead of returning []", raised)
 mod.traces = lambda owner, repo, number: []
 check("main exits 1 when it finds one",
       mod.main(["-R", "Morrison-Lab/lds", "--json"]) == 1)

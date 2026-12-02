@@ -39,7 +39,10 @@ This section is prose because no hook can see from a transcript that a blocker c
 Your own wake or watcher on the blocker is the mechanism, per "No empty promises" in `AGENTS.md`.
 
 `scripts/find-unstarted-unblocked-asks.py` is the audit that catches a miss after the fact (ai-config#6333).
-It lists each open issue whose body says Ezra asked for it, whose blockers have all closed, and which no open or merged PR cross-references.
+It lists each open issue whose body says Ezra asked for it, whose blockers have all closed, and which no PR in its own repository has started.
+A PR has started the work if it cross-references the issue and is open, or merged after the last blocker closed;
+a PR merged earlier only mentions the issue, as the blocker PR or the PR it was filed after does.
+It also lists an issue whose blocker it cannot read, or whose blocker PR closed without merging, so neither is ever treated as cleared.
 The `status` skill runs it.
 A finding is a lead, not proof that the work is missing, since work can land without naming its issue.
 On its first run it reported lds#2313, whose dataset div was already on main from a PR that never named the issue (2026-12-02).
@@ -52,6 +55,8 @@ It can see only a blocker that is written down, so file such an issue with both:
 
 - a line saying Ezra asked for it, such as "Ezra asked for this on 2026-12-02";
 - the blocker in GitHub's relationships field, or after "Blocked by" in the body when the blocker is a PR, which the field does not accept.
+
+A body that says it starts no work, such as a plan whose workstreams start when Ezra says so, is held and never listed.
 
 ## Why the filing rule is prose
 

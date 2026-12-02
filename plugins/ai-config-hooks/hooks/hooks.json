@@ -2140,6 +2140,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-merge-list-without-conflict-check.py\"'",
+            "timeout": 10,
+            "script": "no-merge-list-without-conflict-check.py",
+            "why": "Ezra, 2026-12-02: before listing a PR as ready for merge, check its conflicts with the PRs merging ahead of it (shared/workflow/surface-merge-order.md, ai-config#6330). no-unfetched-pr-state-claim.py checks each PR's own mergeable state, which compares it with main only. DENIES an mcp__hearthbot__ reply, post_message, update_message, edit_message, message_coordinator or message_thread that calls two or more PRs ready or waiting on a merge, or lists them under a merge order or merge list, when no Bash call since the last user turn ran scripts/pr-overlap.py (with an -R naming each listed repo, or none) or git merge-tree, without an error. A sentence calling the state unverified passes. ALLOW_MERGE_LIST_WITHOUT_CONFLICT_CHECK=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-ready-before-preview.py\"'",
             "timeout": 10,
             "script": "no-ready-before-preview.py",

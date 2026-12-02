@@ -428,6 +428,12 @@ On a reply, sweep or transcript that resolves a project thread, check each PR wh
 Run `python3 scripts/open-prs-by-thread.py --thread <id>` or read each PR; do not report the output of `hooks/no-resolve-with-open-pr.py` as your finding.
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#reopen-a-resolved-thread-before-sending-it-new-work).
 
+## Work done after a thread resolved itself
+
+On a transcript where a project thread called `set_thread_resolved(true)` on itself, check that nothing after it pushed, opened a PR, or reported a not-clean stopping point before a `set_thread_resolved(resolved: false)`, and flag a resolve whose thread's newest reply still said work remained.
+Read the transcript; do not report the output of `hooks/no-open-work-in-resolved-thread.py` as your finding.
+See [`ums`](../../skills/ums/SKILL.md) (ai-config#6253, #6256, #6260 and mlg#465 were dropped this way on 2026-12-01).
+
 ## New work sent to a resolved thread
 
 On a reply, sweep or transcript that sends new work to a project thread with `message_thread`, check that the thread was not resolved at the time, or that a `set_thread_resolved` call with that `thread_id` and `resolved: false` came first in the same turn, and flag a send to a resolved thread left resolved.

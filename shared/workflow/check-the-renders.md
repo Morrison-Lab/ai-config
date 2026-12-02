@@ -44,7 +44,7 @@ When a CI render fails and a local render of the same page passes, see [`reprodu
 
 ## Link each changed section in the PR description
 
-A PR in a notes repo (lds, mds, pds, sds, mcs, psw, psc, rme and the lab's other Quarto course sites) links, in its description, the start of every section of its own preview that the diff changes (Ezra, 2026-12-01, [ai-config#6291](https://github.com/Morrison-Lab/ai-config/issues/6291)).
+A PR in a notes repo (a Quarto course site: every repo in `NOTES_REPOS` in `scripts/lib/section_links.py`, such as lds, mds, pds and sds) links, in its description, the start of every section of its own preview that the diff changes (Ezra, 2026-12-01, [ai-config#6291](https://github.com/Morrison-Lab/ai-config/issues/6291)).
 A link to the preview's root leaves the reviewer hunting for each change;
 a link per section makes the review one click per change.
 

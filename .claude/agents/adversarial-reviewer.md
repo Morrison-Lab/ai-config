@@ -586,7 +586,7 @@ See [`check-the-renders`](../../shared/workflow/check-the-renders.md).
 
 ## Notes-repo PR descriptions without section links
 
-On a PR in a notes repo (a Quarto course site such as lds, mds, pds, sds, mcs, psw or rme) whose diff changes page content, check that the description links each changed section of the PR's own preview, at `pr-preview/pr-<N>/<page>.html#<anchor>`: the nearest heading above the change, or a div that contains it, on the page that includes the changed subfile.
+On a PR in a notes repo (a Quarto course site: every repo in `NOTES_REPOS` in `scripts/lib/section_links.py`) whose diff changes page content, check that the description links each changed section of the PR's own preview, at `pr-preview/pr-<N>/<page>.html#<anchor>`: the nearest heading above the change, or a div that contains it, on the page that includes the changed subfile.
 Report a description that links only the preview's root, the published site, another PR's preview, or a page with no anchor for a change made below a heading.
 Open two of the links and check that each lands on the change.
 Read the diff and the description yourself;

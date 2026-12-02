@@ -1,5 +1,6 @@
 """Test no-routine-main-merge on real throwaway repos, so git answers.
 Run: python3 hooks/test-no-routine-main-merge.py hooks/no-routine-main-merge.py"""
+import datetime
 import json
 import os
 import subprocess
@@ -248,10 +249,11 @@ with tempfile.TemporaryDirectory() as root:
     old = commit(repo, "np.txt", "np\n", "stale head")
     del os.environ["GIT_COMMITTER_DATE"]
 
-    def serve(open_pr=True, sha=None, events=()):
-        prs = [{"state": "open" if open_pr else "closed", "head": {"sha": sha or old}}]
-        for name, body in (("pulls", prs),
-                           ("runs", {"workflow_runs": [{"event": e} for e in events]})):
+    def serve(open_pr=True, sha=None, events=(), updated="2020-01-01T00:00:00Z"):
+        prs = [{"state": "open" if open_pr else "closed", "head": {"sha": sha or old},
+                "updated_at": updated}]
+        pr_runs = sum(e == "pull_request" for e in events)
+        for name, body in (("pulls", prs), ("runs", {"total_count": pr_runs})):
             write(os.path.join(fake, name + ".json"), json.dumps(body))
 
     E = "MERGE_MAIN_FOR=no-pr-ci" + M
@@ -272,6 +274,16 @@ with tempfile.TemporaryDirectory() as root:
     os.remove(os.path.join(fake, "runs.json"))
     check("no-pr-ci: runs unreadable", run(E, repo, env_extra=gh_env), "deny")
     serve()
+    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    serve(updated=now)
+    check("no-pr-ci: old commit pushed just now", run(E, repo, env_extra=gh_env), "deny")
+    serve()
+    os.remove(os.path.join(fake, "pulls.json"))
+    check("no-pr-ci: PR lookup unreadable", run(E, repo, env_extra=gh_env), "deny")
+    serve()
+    git("config", "remote.origin.url", "http://127.0.0.1:1/git/o/r", cwd=repo)
+    check("no-pr-ci: non-github remote", run(E, repo, env_extra=gh_env), "deny")
+    git("config", "remote.origin.url", "https://github.com/o/r.git", cwd=repo)
     commit(repo, "np2.txt", "np2\n", "fresh head")
     serve(sha=git("rev-parse", "HEAD", cwd=repo))
     check("no-pr-ci: fresh head", run(E, repo, env_extra=gh_env), "deny")

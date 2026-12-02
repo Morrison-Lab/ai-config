@@ -1,7 +1,7 @@
 **Merge `main` into a PR branch only when the branch needs it**, in every repository (Ezra, 2026-11-20, chose "Make it permanent" on "should we stop main merges permanently?", [ai-config#5988](https://github.com/Morrison-Lab/ai-config/issues/5988)).
 Every merge of `main` moves the head, which re-runs the PR's whole CI and voids its review, and routine merges across many open PRs helped queue 499 lds runs on 2026-11-19 ([Morrison-Lab/lds#2992](https://github.com/Morrison-Lab/lds/issues/2992)).
 A PR that is only behind `main` merges on its current head.
-The branch takes `main` in exactly four cases:
+The branch takes `main` in exactly five cases:
 
 - **(a) Conflict:** the branch conflicts with `main`.
 - **(b) A named fix:** the branch needs a specific commit or PR on `main`, such as the fix for a check it fails.
@@ -23,7 +23,9 @@ The branch takes `main` in exactly four cases:
   Read the base from the runs' `pull_requests[].base.ref`, then name it on the merge command: `MERGE_MAIN_FOR=base:<branch> git merge origin/main`.
 - **(e) A head whose `pull_request` CI never started:** GitHub sometimes drops the event for a push ([lds#3582](https://github.com/Morrison-Lab/lds/pull/3582) and [pds#565](https://github.com/Morrison-Lab/pds/pull/565), 2026-12-02, [ai-config#6389](https://github.com/Morrison-Lab/ai-config/issues/6389)).
   An empty commit and a close-and-reopen are forbidden, so the merge of `main` is the one real commit that restarts CI.
-  It qualifies when the head was committed more than 20 minutes ago, is the head of an open PR, and has no workflow run with event `pull_request`.
+  It qualifies when the head was committed more than 20 minutes ago, is the head of an open PR that GitHub last updated more than 20 minutes ago, and has no workflow run with event `pull_request`.
+  A PR whose changed paths match no `pull_request` workflow's path filter also has no such run, so check that a `pull_request` workflow should have run before you name (e).
+  The hook reads `github.com` remotes only: a proxy remote URL is denied.
   Name it as `MERGE_MAIN_FOR=no-pr-ci git merge origin/main`.
   Dispatching the `workflow_dispatch` workflows by hand does not stand in for it, since build and preview run only on `pull_request`.
 
@@ -31,7 +33,7 @@ The branch takes `main` in exactly four cases:
 It checks (a) with `git merge-tree`, (c) with a diff of `.github/workflows/`, and (b) by finding the named commit or PR on `main` and missing from the branch.
 It checks (d) with `git ls-remote`, which must find no such branch on the remote, and by finding a `Merge pull request #N from <owner>/<branch>` commit on `main` that the branch lacks, or a stale remote-tracking ref for the base whose tip is on `main`, with `main` ahead of the branch.
 A squash-merged base leaves neither trace, so the hook denies it.
-It checks (e) itself with `gh api`: the head's commit time, an open PR whose head is that commit, and the head's workflow runs.
+It checks (e) itself with `gh api`: the head's commit time, an open PR whose head is that commit and whose update time is old enough, and a count of the head's `pull_request` runs.
 It denies when any read fails, and the prefix claims nothing the hook does not verify.
 Merge stacked PRs with a merge commit.
 There is no bare override, so `MERGE_MAIN_FOR` cannot be left on: it passes only when it names a real fix.

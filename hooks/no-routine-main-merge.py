@@ -16,6 +16,7 @@ Writer: shared/workflow/sync-with-main.md. Reviewer:
 .claude/agents/adversarial-reviewer.md (Routine merges of main...).
 """
 
+import datetime
 import json
 import os
 import re
@@ -271,14 +272,27 @@ def head_never_ran_pr_ci(cwd):
         return False, (f"head {head[:7]} is {age:.0f} minutes old, under the "
                        f"{NO_PR_CI_MIN_MINUTES} that GitHub's event delay needs")
     prs = gh_json(f"repos/{owner}/{repo}/commits/{head}/pulls")
-    if not isinstance(prs, list) or not any(
-            p.get("state") == "open" and (p.get("head") or {}).get("sha") == head
-            for p in prs):
+    mine = [p for p in prs if isinstance(p, dict) and p.get("state") == "open"
+            and (p.get("head") or {}).get("sha") == head] if isinstance(prs, list) else []
+    if not mine:
         return False, f"no open PR has head {head[:7]}, so it is unpushed or not a PR head"
-    runs = gh_json(f"repos/{owner}/{repo}/actions/runs?head_sha={head}&per_page=100")
-    if not isinstance(runs, dict) or not isinstance(runs.get("workflow_runs"), list):
+    # The commit time is no push time: an old commit pushed seconds ago keeps its
+    # date. GitHub's own PR update time is the push-time bound, and any PR activity
+    # moves it later, which only makes the hook stricter.
+    for p in mine:
+        try:
+            updated = datetime.datetime.fromisoformat(
+                str(p.get("updated_at")).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return False, "the PR's update time could not be read"
+        if (time.time() - updated) / 60 < NO_PR_CI_MIN_MINUTES:
+            return False, (f"the PR changed less than {NO_PR_CI_MIN_MINUTES} minutes "
+                           "ago, so a push may still be waiting for its CI to start")
+    runs = gh_json(f"repos/{owner}/{repo}/actions/runs?head_sha={head}"
+                   "&event=pull_request&per_page=1")
+    if not isinstance(runs, dict) or not isinstance(runs.get("total_count"), int):
         return False, "the head's workflow runs could not be read"
-    if any(r.get("event") == "pull_request" for r in runs["workflow_runs"]):
+    if runs["total_count"] > 0:
         return False, f"head {head[:7]} has a pull_request run, so its CI started"
     return True, ""
 

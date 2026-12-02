@@ -49,7 +49,8 @@ work before starting it.
     python3 scripts/find-unstarted-unblocked-asks.py -R Morrison-Lab/lds
     python3 scripts/find-unstarted-unblocked-asks.py -R Morrison-Lab/lds -R Morrison-Lab/mlg --json
 
-Exits 1 when it lists an issue, 2 when a GitHub read fails (the issue list, a
+Exits 1 when it lists an issue (an "unsearched" one included, whose mention
+search failed), 2 when another GitHub read fails (the issue list, a
 dependencies listing or a timeline) or on a usage error, and 0 when
 it examined every open issue and found none. Every run prints how many issues
 it examined, so a zero is not a run that read nothing.

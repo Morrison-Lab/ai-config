@@ -1583,6 +1583,9 @@ def check_merge_blockers(pr) -> Tuple[bool, List[str]]:
     number = str(getattr(pr, "pr_num", "") or "")
     issues = _payload_merge_blockers()
     if issues is None:
+        if not number.isdigit():
+            die(f"Merge prerequisites could not be read (no PR number, got {number!r}), "
+                "so merge order is unchecked (ai-config#6398)")
         try:
             issues = find_open_blockers(repo, int(number), _gh_api_json)
         except MergeBlockersError as exc:

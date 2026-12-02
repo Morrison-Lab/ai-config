@@ -396,7 +396,8 @@ Write the conditional form of the operator, or `\given` for any other conditioni
 - `\setbuild{element}{condition}` for set-builder notation, not `\set{x \mid ...}`.
 
 Keep `\mid` only where the text discusses the notation itself (a symbol table).
-Moving old uses took one script per repository ([pds#556](https://github.com/Morrison-Lab/pds/issues/556)), because a macro-only edit counts as an edited line for the diff-scoped checks, so sweep in batches under the file cap and expect old findings on the lines you touch.
+When you edit an old line that uses a bare `\mid` for another reason, a macro-only edit counts as an edited line for the diff-scoped checks, so expect old findings on the lines you touch.
+Do not start a sweep of existing content on the strength of this rule: Ezra asked for the rule and no sweep (2026-12-02), as `no-sweeps-by-default` says.
 (Directive from Ezra, 2026-12-02, on pds#555: "should we avoid `\mid` in favor of a semantic macro?")
 Layers ([`layer-every-correction`](../../shared/workflow/layer-every-correction.md)): this section is the policy;
 `scripts/check-raw-math.py` and the write-time hook flag a bare `\mid`, and gha's `check-bare-mid` fails a PR that adds one;

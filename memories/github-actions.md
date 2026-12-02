@@ -1146,6 +1146,16 @@ paths:
 - **Do:** check whether `actionlint` has shipped a release past v1.7.12 that closes rhysd/actionlint#657 before assuming the suppression is still needed --- this is a volatile, time-stamped claim (see [`timestamp-volatile-claims.md`](../shared/writing/timestamp-volatile-claims.md)).
 - **Don't:** claim `queue: max`/`cancel-in-progress: true` can be combined --- GitHub rejects that combination outright.
 
+## A string holding `${{ }}` expressions is capped at 21,000 characters
+
+GitHub rejects a workflow file when one string value that holds expressions, such as a long `with:` input, exceeds 21,000 characters.
+GitHub measures it after converting the string to a `format()` call, where every literal quote and brace counts twice, so the raw length understates it.
+The rejection shows as a push-event run named after the file path, failed with no jobs, and actionlint does not catch it (2026-12-01, [lds#3490](https://github.com/Morrison-Lab/lds/pull/3490), whose condor `steps` input went from 20,923 to 21,191).
+[lds#3491](https://github.com/Morrison-Lab/lds/issues/3491) tracks a guard and a structural fix.
+
+- **Do:** when a workflow file fails with no jobs, estimate its longest expression-bearing string's `format()` length first, and shorten the repeated expressions (lds used `github.event.pull_request && 'HEAD^1' || ''`).
+- **Don't:** read a jobless failed run as a GitHub outage or rerun it, because the file itself is invalid.
+
 
 ## Verify an experiment's preconditions before reporting a capability absent
 

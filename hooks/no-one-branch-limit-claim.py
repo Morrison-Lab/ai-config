@@ -44,7 +44,7 @@ LIMIT = re.compile(
     rf"|\bonly\s+(?:push(?:es)?\s+(?:to\s+)?)?{ONE}\s+branch"
     rf"|\bone\s+branch\s+(?:per|for\s+(?:each|this|a))\s+{SCOPE}"
     rf"|\b(?:limited|restricted|confined|scoped)\s+to\s+{ONE}\s+(?:\w+\s+)?branch"
-    rf"|\b(?:can(?:not|'t|’t)|could(?:n't|’t)|unable\s+to)\s+(?:create|push\s+to|open|use|write\s+to)\s+{MORE}\s+branch"
+    rf"|\b(?:can(?:not|'t|\u2019t)|could(?:n't|\u2019t)|unable\s+to)\s+(?:create|push\s+to|open|use|write\s+to)\s+{MORE}\s+branch"
     rf"|\bneeds?\s+(?:your\s+)?(?:permission|approval|OK)\s+(?:for|to\s+(?:create|push\s+to|open|use))\s+{MORE}\s+branch",
     re.I)
 REAL_LIMIT = re.compile(r"\b403\b")

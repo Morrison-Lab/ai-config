@@ -27,7 +27,7 @@ CASES = [
     ("one branch per thread denies", "Threads get one branch per thread, so this waits.", True, {}),
     ("limited to the assigned branch denies", "I'm limited to the assigned branch.", True, {}),
     ("can't create another branch denies", "I can't create another branch from here.", True, {}),
-    ("curly apostrophe denies", "I can’t push to a second branch.", True, {}),
+    ("curly apostrophe denies", "I can\u2019t push to a second branch.", True, {}),
     ("asking permission for a second branch denies", "I need your permission to create a second branch.", True, {}),
     ("message_thread is checked", "You can only push to one branch.", True, {"tool": "mcp__hearthbot__message_thread"}),
     ("message_coordinator is checked", "This thread is restricted to its own branch.", True,

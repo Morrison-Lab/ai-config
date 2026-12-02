@@ -6,8 +6,8 @@ Opening a PR titled or labelled "sweep" is the visible moment an agent turns
 a new rule into a pass over existing content.
 
 It fires on `gh pr create` (title, `--label`), on
-`gh api .../pulls` with `-f title=` and `-f body=` or `-F body=@file` (the
-only way a cloud session can open a PR, since `gh pr` is refused there), and
+`gh api .../pulls` with `-f title=` and `-f body=` or `-F body=@file` (how a
+cloud session opens a PR from Bash, since `gh pr` is refused there), and
 on `mcp__github__create_pull_request`, and stays silent when the body or
 command holds a `Sweep authorized:` marker quoting or linking Ezra's ask.
 On `gh api` and MCP creates it also reads the body: the Fall 2026 `\\mid`
@@ -27,6 +27,11 @@ Deliberate limits:
   - The marker must be followed by at least nine characters (a message id or
     link); it is not checked against any message.
   - A PR created with `--fill` or `--title-file`-style input is not seen.
+  - A `gh api` create sent with `--input FILE` or through `gh api graphql`
+    is not seen, and a relative `body=@path` is read against the hook's
+    working directory, not the shell's after a `cd`.
+  - A body that says "sweep" only after a negation ("not a sweep", "no
+    sweep") does not count; the title and labels are read as before.
   - Fails open on any parse trouble.
 """
 import json
@@ -38,6 +43,9 @@ SWEEP = re.compile(r"\bsweep(?:s|ing|ed)?\b", re.I)
 AUTHORIZED = re.compile(r"\bSweep authorized:\s*\S.{8,}", re.I)
 CREATE = re.compile(r"\bgh\s+pr\s+create\b")
 API_PULLS = re.compile(r"\bgh\s+api\b[^\n|;&]*?\brepos/[^/\s]+/[^/\s]+/pulls(?:[\s'\"]|$)")
+PULLS_PATH = re.compile(r"^/?repos/[^/\s]+/[^/\s]+/pulls$")
+NEGATED_BEFORE = re.compile(r"\b(?:not|no|never|isn'?t|without)\s+(?:an?\s+)?$", re.I)
+OPERATORS = ("&&", "||", ";", "|")
 
 NOTE = (
     "This PR is titled or labelled as a sweep, and nothing in it cites an explicit "
@@ -106,9 +114,34 @@ def bash_fields(command):
     return title, labels, text
 
 
+def api_pulls_words(words):
+    """The words of the `gh api` call whose path is `repos/O/R/pulls`, cut at operators, or None."""
+    segment = []
+    for w in list(words) + [";"]:
+        if w not in OPERATORS:
+            segment.append(w)
+            continue
+        if segment[:2] == ["gh", "api"] and any(PULLS_PATH.match(x) for x in segment):
+            return segment
+        segment = []
+    return None
+
+
+def field_pairs(words):
+    """(flag, "key=value") for each -f/-F/--field/--raw-field, in either spelling."""
+    for i, w in enumerate(words):
+        if w in ("-f", "-F", "--field", "--raw-field") and i + 1 < len(words):
+            yield w, words[i + 1]
+        elif w.startswith(("--field=", "--raw-field=")):
+            flag, _, rest = w.partition("=")
+            yield flag, rest
+
+
 def api_fields(command):
     """Return (title, body) of a `gh api .../pulls` create command, or None.
 
+    Only the words of that one `gh api` call are read, so a chained second
+    call neither supplies its body nor hides the create with its `-X`.
     A `-F body=@path` field is read from the file, as gh does.
     """
     if not API_PULLS.search(command):
@@ -117,15 +150,18 @@ def api_fields(command):
         words = shlex.split(command, comments=False)
     except ValueError:
         words = command.split()
+    words = api_pulls_words(words)
+    if words is None:
+        return None
     if any(w in ("-X", "--method") and i + 1 < len(words) and words[i + 1].upper() != "POST"
            for i, w in enumerate(words)):
         return None
+    if any(w.startswith("--method=") and w.split("=", 1)[1].upper() != "POST" for w in words):
+        return None
     title, body = "", ""
-    for i, w in enumerate(words[:-1]):
-        if w not in ("-f", "-F", "--field", "--raw-field"):
-            continue
-        key, _, value = words[i + 1].partition("=")
-        if w in ("-F", "--field") and value.startswith("@"):
+    for flag, pair in field_pairs(words):
+        key, _, value = pair.partition("=")
+        if flag in ("-F", "--field") and value.startswith("@"):
             value = read_file(value[1:])
         if key == "title":
             title = value
@@ -134,6 +170,12 @@ def api_fields(command):
     if not title:
         return None
     return title, body
+
+
+def says_sweep(text):
+    """True when *text* uses the word "sweep" other than right after a negation."""
+    return any(not NEGATED_BEFORE.search(text[max(0, m.start() - 20):m.start()])
+               for m in SWEEP.finditer(text))
 
 
 def decide(payload):
@@ -156,7 +198,7 @@ def decide(payload):
         body = text
     else:
         return None
-    if not (SWEEP.search(title) or SWEEP.search(body)
+    if not (SWEEP.search(title) or says_sweep(body)
             or any(SWEEP.search(label) for label in labels)):
         return None
     if AUTHORIZED.search(text):

@@ -591,15 +591,14 @@ See [`no-sweeps-by-default`](../../shared/workflow/no-sweeps-by-default.md#appro
 
 Flag a PR opened in a repository the user named only as precedent ("we did similar things in X"), not as a target: `hooks/no-unnamed-repo-pr.py` passes that case, so read the transcript yourself rather than trust its verdict ([ai-config#5780](https://github.com/Morrison-Lab/ai-config/issues/5780)).
 
-## A review question turned into a rule or a sweep
+## A review comment turned into a sweep
 
-On a PR, a transcript or a rule file, find each standing rule or sweep that cites one of Ezra's review comments as its source, and read that comment yourself.
-Flag the rule or sweep when the comment asks a question ("should we avoid `\mid`?", "is X better?") and no later message from Ezra confirms the answer as a rule.
-The answer and the fix to that one instance are fine.
-A recorded rule, a check, or edits to other content are the finding.
+On a PR, a transcript or a rule file, find each sweep (edits to existing content beyond the instance a review comment named) that cites one of Ezra's review comments as its source, and read that comment and his later messages yourself.
+A review comment, a question included, gets an answer, a fix to that instance, a standing rule, and that rule's enforcement in three layers: those are fine, and a rule recorded with no gate or check and no audit is a finding.
+Flag the edits to other content unless Ezra's own words ask for a sweep.
 Flag a sweep justified by "go hard" or by a project instruction's "then sweep existing content" too: neither is Ezra asking for this sweep.
-Ezra, 2026-12-02: "did i say to sweep mid", after a pds#555 review question became a rule and about ten PRs across four notes repos.
-Do not report the output of `hooks/no-unrequested-sweep-in-brief.py` or `hooks/warn-sweep-pr-without-ask.py` as your finding: neither can tell a question from a preference.
+Ezra, 2026-12-02: "did i say to sweep mid", after a pds#555 review question became a rule and about ten PRs across four notes repos, then "it DOES get a standing rule, just not a sweep" and "also implementing enforcement with defense in depth".
+Do not report the output of `hooks/no-unrequested-sweep-in-brief.py` or `hooks/warn-sweep-pr-without-ask.py` as your finding: neither can tell whether Ezra asked for the sweep.
 See [`standing-habits-from-ezra`](../../shared/workflow/standing-habits-from-ezra.md#read-a-question-as-the-asker-framed-it) and [`no-sweeps-by-default`](../../shared/workflow/no-sweeps-by-default.md#a-brief-does-not-widen-the-ask).
 
 ## Install leftovers handed to the user

@@ -53,7 +53,7 @@ CASES = [
     ("not a pr create", bash('echo "sweep"'), False),
     ("other tool", {"tool_name": "Read", "tool_input": {"file_path": "/sweep"}}, False),
     ("unbalanced quote falls back, no crash", bash("gh pr create --title 'Sweep it --body x"), True),
-    # gh api creates, the only PR path in a cloud session (the 2026-12-02 \mid PRs).
+    # gh api creates, how a cloud session opens a PR from Bash (the 2026-12-02 \mid PRs).
     ("gh api: sweep in the -f body", bash(
         "gh api repos/O/R/pulls -f title='Replace bare mid' -f head=b -f base=main "
         "-f body='Mechanical sweep of bare mid'"), True),
@@ -72,6 +72,21 @@ CASES = [
     ("gh api: a GET of pulls is not a create", bash(
         "gh api 'repos/O/R/pulls?state=open' --jq '.[].title'"), False),
     ("mcp: sweep in the body only", mcp("Replace bare mid", "Mechanical sweep of bare mid"), True),
+    ("gh api: an explicit -X POST is a create", bash(
+        "gh api -X POST repos/O/R/pulls -f title='Fix def' -f head=b -f base=main "
+        "-f body='Mechanical sweep'"), True),
+    ("gh api: the --raw-field= spelling is read", bash(
+        "gh api repos/O/R/pulls --raw-field=title='Fix def' -f head=b -f base=main "
+        "--raw-field=body='Mechanical sweep'"), True),
+    ("gh api: a body that says it is not a sweep passes", bash(
+        "gh api repos/O/R/pulls -f title='Fix def' -f head=b -f base=main "
+        "-f body='Not a sweep: only the line I edited.'"), False),
+    ("gh api: a chained comment's body is not the PR body", bash(
+        "gh api repos/O/R/pulls -f title='Fix def' -f head=b -f base=main -f body=x "
+        "&& gh api repos/O/R/issues/3/comments -f body='mechanical sweep notes'"), False),
+    ("gh api: a chained PATCH does not hide the create", bash(
+        "gh api repos/O/R/pulls -f title='Sweep defs' -f head=b -f base=main -f body=x "
+        "&& gh api -X PATCH repos/O/R/issues/3 -f state=open"), True),
 ]
 
 

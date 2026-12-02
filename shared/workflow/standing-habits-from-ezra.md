@@ -87,11 +87,11 @@ They apply in every project, per the global-by-default rule in `AGENTS.md`, exce
 - **Do:** treat a question mark, or a "should we" phrasing, as Ezra being uncertain about what to do, and give honest, direct feedback.
   Ezra, 2026-10-30: "a question mark or a 'should we' phrasing indicates I'm uncertain about what I'm asking you to do, and want honest, direct feedback".
 - **Don't:** answer such a question with agreement for its own sake, or with a hedge that leaves the decision open.
-- **Do:** read a question in Ezra's review comment ("should we avoid `\mid`?") as a question: answer it on the PR, and fix that instance if the answer is yes.
-  Record a standing rule, or touch any other content, only after he confirms one.
-  Ezra, 2026-12-02: "did i say to sweep mid", after a pds#555 review question was recorded as a rule and swept across four notes repos in about ten PRs.
-- **Don't:** treat a review question as a stated preference that "review comments become policy" turns into a rule and a sweep.
-  That project instruction covers a preference Ezra states, and no sweep follows even then unless he asks for one ([`no-sweeps-by-default`](no-sweeps-by-default.md)).
+- **Do:** when Ezra's review comment asks a question ("should we avoid `\mid`?") or states a preference, answer it on the PR, fix that instance, record the answer as a standing rule in its global home, and enforce the rule with defense in depth: policy, a gate or check on changed lines, and an audit ([`layer-every-correction`](layer-every-correction.md)).
+  Ezra, 2026-12-02: "it DOES get a standing rule, just not a sweep", then "also implementing enforcement with defense in depth".
+- **Don't:** sweep existing content because of that rule.
+  Leftover instances get fixed when someone next edits that passage, unless Ezra asks for a sweep in his own words ([`no-sweeps-by-default`](no-sweeps-by-default.md)).
+  On 2026-12-02, a pds#555 review question became a rule and then about ten PRs across four notes repos, and Ezra asked "did i say to sweep mid".
 - **Do:** read "can we do X?" as "can and should we do X?": answer feasibility and give an honest recommendation on whether to
   ([`start-or-file`](start-or-file.md#can-we--means-can-and-should-we-)).
   Ezra, 2026-12-02: "when i ask 'can we do x', always interpret it as 'can and should we do x'".

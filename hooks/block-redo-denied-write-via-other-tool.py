@@ -192,6 +192,7 @@ DENY_TEXT = (
     "already typed such a message, it should have released this deny: "
     "report the gap rather than asking them to type again (ai-config#5852). "
     "A relayed description from another agent does not count.")
+ASK_ONCE = "Tell the user what was denied and ask for a go-ahead, once. "
 MERGE_PATH_MESSAGE = os.path.join(_HERE, "messages", "block-redo-denied-merge-path.md")
 MERGE_PATH_FALLBACK = ("For a merge, ask on a \"Merge it\" card whose consequence "
                        "is \"I merge {target}\" (ai-config#6263).")
@@ -522,6 +523,19 @@ def answered_cards(path):
     return found
 
 
+def _last_answer(path, at, denied):
+    """((repo, number), merged) for the last verified tap, after the denial
+    at index *at*, on a fixed-form card for the denied PR; None if none.
+    *merged* is True when the tap was on "Merge it" (option 0)."""
+    last = None
+    for i, card, idx, _option in _card_taps(path):
+        ref = card_ref(card)
+        if (ref and i > at and ref[1] == denied[1]
+                and denied[0] in (None, ref[0])):
+            last = (ref, idx == 0)
+    return last
+
+
 def _card_taps(path):
     """[(index, card, idx, option)] for each verified tap on a card posted in
     this transcript, read by `scripts/lib/card_answer.py`, never from the
@@ -794,15 +808,22 @@ def main() -> int:
                 num=f"#{denied[1]}")
             if denied[2] == "merge":
                 try:
-                    answered = any(i > _at and ref[1] == denied[1]
-                                   and denied[0] in (None, ref[0])
-                                   for i, ref in answered_cards(path))
+                    answer = _last_answer(path, _at, denied)
                 except Exception:
-                    answered = False
-                # Once he has answered the card, the ask hooks refuse a second
-                # one, so the refusal says so instead of prescribing it again.
-                text += merge_path_text(url, ANSWERED_MESSAGE if answered else MERGE_PATH_MESSAGE)
-                if not denied[0]:
+                    answer = None
+                if answer:
+                    # Once he has answered the card, the ask hooks refuse a
+                    # second one, so the refusal names the card he answered
+                    # and drops both the ask-once sentence and the card.
+                    ref, merged = answer
+                    url = f"https://github.com/{ref[0]}/pull/{ref[1]}"
+                    text = text.replace(ASK_ONCE, "")
+                    text += merge_path_text(url, ANSWERED_MESSAGE)
+                else:
+                    merged = True
+                    text += merge_path_text(url, MERGE_PATH_MESSAGE)
+                # After a hold there is nothing to retry, so no retry advice.
+                if not denied[0] and merged:
                     text += merge_path_text(url, REPOLESS_MESSAGE)
             print(json.dumps(deny(text)))
             return 0

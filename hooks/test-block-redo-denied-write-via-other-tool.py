@@ -488,6 +488,24 @@ def checkout_cases():
         hit, why = mp_run(MP_REDO, "Bash", {"command": bare}, tapped, cwd=root)
         check("the bare retry stays refused even in that checkout, and says to name --repo",
               hit and "`--repo`" in why)
+        # Round 13: the answered text names the card he answered, never the
+        # retry's repository, and a hold gets no retry advice.
+        check("...and names the card's repository, not OWNER/REPO",
+              "morrison-lab/gha/pull/2271" in why and "OWNER/REPO" not in why)
+        hit, why = mp_run(MP_REDO, "Bash", {"command": bare + " -R Morrison-Lab/lds"},
+                          tapped, cwd=root)
+        check("a retry naming another repository is told the card he answered, not its own",
+              hit and "already answered the card for https://github.com/morrison-lab/gha/pull/2271"
+              in why and "morrison-lab/lds/pull/2271" not in why)
+        check("...and the answered refusal drops the ask-once sentence",
+              "ask for a go-ahead, once" not in why and "do not ask again" in why)
+        held = base + mp_posted_card(MP_CARD) + [mp_tap("Hold it", MP_CARD["question"], 1)]
+        hit, why = mp_run(MP_REDO, "Bash", named, held, cwd=root)
+        check("after a Hold it tap on a repo-less denial, the refusal gives no retry advice",
+              hit and "already answered" in why and "retry it with `--repo`" not in why)
+        hit, why = mp_run(MP_REDO, "Bash", {"command": bare}, base, cwd=root)
+        check("...control: before any tap the repo-less refusal asks once and gives the retry advice",
+              hit and "ask for a go-ahead, once" in why and "retry it with `--repo`" in why)
         api = mp_rec_tool("t1", "Bash", {"command": MP_MERGE_CMD}, MP_CLASSIFIER, denied=True)
         hit, why = mp_run(MP_REDO, "Bash", {"command": bare},
                           [mp_rec_user("You are a Thread Session.")] + api, cwd=root)

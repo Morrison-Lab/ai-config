@@ -16,18 +16,22 @@ The miss is decidable from the transcript:
         lists them under a "Merge order" line or a ready/mwc lead ending in a
         colon, or ties them together ("in that order", "both ready")
     AND no tool call since the last user turn compared PRs with each other:
-        a `python3 scripts/pr-overlap.py` run whose -R flags name each repo
-        the message names (the script requires -R), or a
+        a `scripts/pr-overlap.py` run, through python or by path, whose -R
+        flags name each repo the message names (the script requires -R; a
+        bare #N needs a run over exactly one repo), or a
         `git merge-tree --write-tree` of two heads
 
 DENIES an mcp__hearthbot__ reply, post_message, update_message, edit_message,
 message_coordinator or message_thread in that case. One PR alone is not a
-list. A ref after "closes", "fixes", "see" and the like is a mention, not a
-listed PR, and in a list item only the first ref is the listed PR. Saying the
-cross-PR conflicts are unverified passes, as does a sentence calling the state
-unverified, as in the sibling hook. Text in code spans, fences, quotes and
-blockquotes is a quotation, not a claim. A call whose result is an error does
-not count, except a pr-overlap.py --strict run that exited on collisions.
+list. A ref after "closes", "fixes", "see", "stacked on" and the like is a
+mention, not a listed PR, and in a list item (a bullet, a number or a table
+row) only the first ref is the listed PR. Saying the cross-PR conflicts are
+unverified passes for the sentence, list or group it is said of, as does a
+sentence calling the state unverified, as in the sibling hook. Text in code
+spans, fences, quotes and blockquotes is a quotation, not a claim. A call
+whose result is an error does not count, except exit 1 from
+pr-overlap.py --strict or git merge-tree --write-tree, which is how each
+reports the conflicts it found.
 
 Limits, by design or not yet covered:
 - Reading or mentioning pr-overlap.py does not count, and nor does a
@@ -64,7 +68,7 @@ LIST_LEAD_RX = re.compile(
     r"|\b(?:ready|mwc|merge word|to merge|for merge|mergeable)\b[^\n]*:[ \t]*$",
     re.I | re.M,
 )
-LIST_ITEM_RX = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\S")
+LIST_ITEM_RX = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+\S|\|)")
 # Wording that ties several PRs named anywhere in the message to merging.
 GROUP_RX = re.compile(
     r"\bin (?:that|this) order\b|\bboth (?:are )?(?:ready|clean|mergeable)\b"
@@ -73,7 +77,8 @@ GROUP_RX = re.compile(
 )
 # A ref after one of these words is mentioned, not listed: "closes #3490".
 SIDE_REF_RX = re.compile(
-    r"\b(?:closes|closed|fixes|fixed|resolves|resolved|see|per|as|filed|from)\s+"
+    r"\b(?:closes|closed|fixes|fixed|resolves|resolved|see|per|(?<!well )as|filed|from"
+    r"|stacked on|on top of|based on)\s+"
     r"(?:\[[^\]]*\]\([^)]*\)|(?:[\w.-]+/)?[\w.-]*#\d+|https://\S+)",
     re.I,
 )
@@ -83,8 +88,15 @@ CONFLICTS_UNVERIFIED_RX = re.compile(
     r"|\bunverified\b[^.\n]{0,40}\bconflicts?\b",
     re.I,
 )
-# A pr-overlap.py run, not a read or a mention of the file.
-OVERLAP_RX = re.compile(r"\bpython3?\s+(?:\S*/)?pr-overlap\.py\b([^|;&\n]*)")
+# A pr-overlap.py run, not a read or a mention of the file: through python
+# (with any flags, such as -I), or executed by path at the start of a command.
+OVERLAP_RX = re.compile(
+    r"(?:\bpython(?:3(?:\.\d+)?)?(?:\s+-\w+)*\s+(?:\S*/)?"
+    r"|(?:^|[;&|(]\s*)\S*/)pr-overlap\.py\b([^|;&\n]*)",
+    re.M,
+)
+# Claude Code starts a failed Bash result with its exit status.
+EXIT_RX = re.compile(r"^\s*Exit code (\d+)")
 # A pairwise comparison: merge-tree --write-tree with two operands.
 MERGE_TREE_RX = re.compile(
     r"\bgit\b[^|;&\n]*\bmerge-tree\s+(?:--\S+\s+)*--write-tree\s+(?:--\S+\s+)*[^\s-]\S*\s+[^\s-]\S*"
@@ -106,23 +118,40 @@ def _sibling():
 
 
 def _list_block(prose, start):
-    """The lead line holding `start`, plus the list items that follow it."""
+    """The lead line holding `start`, plus the list items that follow it.
+
+    Blank lines between items (a loose list) and a second lead line before
+    the first item ("### MERGE ORDER" then "In order:") stay in the block."""
     lines = prose[start:].split("\n")
     head = prose[prose.rfind("\n", 0, start) + 1:start] + lines[0]
     items = []
     for line in lines[1:]:
         if LIST_ITEM_RX.match(line):
             items.append(line)
-        elif line.strip() or items:
+        elif not line.strip():
+            continue
+        elif not items and line.rstrip().endswith(":"):
+            head += "\n" + line
+        else:
             break
     return head, items
+
+
+def _window(prose, start, end):
+    """The sentence around a match plus the two sentences before it, so that
+    "Both await your merge word" reaches the PRs named just before it, while
+    a PR named after it ("Earlier today #12 merged") stays out."""
+    sentences = [m.span() for m in re.finditer(r"[^.!?\n]+(?:[.!?]+|\n|$)", prose)]
+    idx = next((i for i, (a, b) in enumerate(sentences) if a <= start < b), None)
+    if idx is None:
+        return prose[start:end]
+    first = sentences[max(idx - 2, 0)][0]
+    return prose[first:sentences[idx][1]]
 
 
 def listed_prs(text, sib):
     """{(repo or None, number)} the message lists for merge."""
     prose = sib.QUOTED_RX.sub(" ", sib.strip_code(text))
-    if CONFLICTS_UNVERIFIED_RX.search(prose):
-        return set()
     prose = SIDE_REF_RX.sub(" ", prose)
     # A link's URL names its PR; the label would add a second ref to the same one.
     prose = re.sub(r"\[[^\]]*\]\((https://[^)\s]*)\)", r" \1 ", prose)
@@ -132,19 +161,27 @@ def listed_prs(text, sib):
         if sib._negated(prose, m.start()):
             continue
         sentence = sib.sentence_around(prose, m.start(), m.end())
-        if sib.UNVERIFIED_RX.search(sentence):
+        if sib.UNVERIFIED_RX.search(sentence) or CONFLICTS_UNVERIFIED_RX.search(sentence):
             continue
         refs |= sib.claim_refs(sentence)
     for m in LIST_LEAD_RX.finditer(prose):
         head, items = _list_block(prose, m.start())
+        # "Cross-PR conflicts unverified" in the block or the paragraph right
+        # after it covers this list only, not another list in the message.
+        block_end = prose.find(items[-1], m.start()) + len(items[-1]) if items else m.end()
+        after = prose[block_end:].lstrip("\n").split("\n\n", 1)[0]
+        if CONFLICTS_UNVERIFIED_RX.search("\n".join([head, *items, after])):
+            continue
         refs |= sib.claim_refs(head)
         for item in items:
             # An item names one PR; later refs on its line are notes about it.
             first = sib.REF_RX.search(item)
             if first:
                 refs |= sib.claim_refs(item[first.start():first.end()])
-    if GROUP_RX.search(prose):
-        refs |= sib.claim_refs(prose)
+    for m in GROUP_RX.finditer(prose):
+        window = _window(prose, m.start(), m.end())
+        if not CONFLICTS_UNVERIFIED_RX.search(window):
+            refs |= sib.claim_refs(window)
     return refs
 
 
@@ -182,7 +219,7 @@ def turn_checks(path, sib):
         pass
     repos, any_repo = set(), False
     for cid, cmd in calls.items():
-        if cid in errored and not _strict_found_collisions(cmd, errored[cid]):
+        if cid in errored and not _found_conflicts(cmd, errored[cid]):
             continue
         if MERGE_TREE_RX.search(cmd):
             any_repo = True
@@ -200,11 +237,16 @@ def _result_text(content):
     return ""
 
 
-def _strict_found_collisions(cmd, result):
-    """pr-overlap.py --strict exits 1 when it finds collisions: that run did
-    compare the PRs. A usage error or a traceback did not."""
-    return ("--strict" in cmd and OVERLAP_RX.search(cmd) is not None
-            and not re.search(r"usage:|Traceback|error:", result))
+def _found_conflicts(cmd, result):
+    """An errored call that still compared the PRs: exit 1 is how both
+    `pr-overlap.py --strict` (collisions) and `git merge-tree --write-tree`
+    (a conflicted merge) report what they found. Any other exit code, such as
+    pr-overlap.py's 2 for a repo it could not examine, compared nothing."""
+    m = EXIT_RX.search(result)
+    if not m or m.group(1) != "1":
+        return False
+    strict_overlap = "--strict" in cmd and OVERLAP_RX.search(cmd) is not None
+    return strict_overlap or MERGE_TREE_RX.search(cmd) is not None
 
 
 def unchecked(refs, repos, any_repo):
@@ -213,7 +255,9 @@ def unchecked(refs, repos, any_repo):
         return set()
     if not repos:
         return refs
-    return {(r, n) for r, n in refs if r and r not in repos}
+    # A bare #N names no repo, so only a run over exactly one repo can cover it.
+    bare_covered = len(repos) == 1
+    return {(r, n) for r, n in refs if (r and r not in repos) or (not r and not bare_covered)}
 
 
 def reason_for(missing):

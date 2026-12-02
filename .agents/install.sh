@@ -29,15 +29,30 @@ export PATH="$HOME/.local/bin:$PATH"
 git submodule update --init --recursive
 
 # 3. Install Python validation dependencies pinned in validate.yml.
-PYYAML_PIN="$(grep -oE 'pyyaml==[0-9.]+' .github/workflows/validate.yml | head -1 || true)"
-PYTEST_PIN="$(grep -oE 'pytest==[0-9.]+' .github/workflows/validate.yml | head -1 || true)"
-MARKDOWN_IT_PIN="$(grep -oE 'markdown-it-py==[0-9.]+' .github/workflows/validate.yml | head -1 || true)"
-PYYAML_PIN="${PYYAML_PIN:-pyyaml==6.0.2}"
-PYTEST_PIN="${PYTEST_PIN:-pytest==8.3.5}"
-MARKDOWN_IT_PIN="${MARKDOWN_IT_PIN:-markdown-it-py==3.0.0}"
+# read_pin FILE PATTERN prints the first match, or stops the script when the
+# file no longer holds the pin, so a moved pin is never replaced by a stale copy.
+read_pin() {
+  local pin
+  pin="$(grep -oE -m1 "$2" "$1" || true)"
+  if [ -z "$pin" ]; then
+    echo "install.sh: no pin matching '$2' in $1; update install.sh" >&2
+    exit 1
+  fi
+  printf '%s\n' "$pin"
+}
+PYYAML_PIN="$(read_pin .github/workflows/validate.yml 'pyyaml==[0-9.]+')"
+PYTEST_PIN="$(read_pin .github/workflows/validate.yml 'pytest==[0-9.]+')"
+MARKDOWN_IT_PIN="$(read_pin .github/workflows/validate.yml 'markdown-it-py==[0-9.]+')"
 
 PIP_USER_FLAG=()
 if [ -z "${VIRTUAL_ENV:-}" ]; then
+  # A PEP 668 system Python refuses `pip install --user`. Stop with a clear
+  # message rather than overriding it with --break-system-packages.
+  STDLIB="$(python3 -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')"
+  if [ -e "$STDLIB/EXTERNALLY-MANAGED" ]; then
+    echo "install.sh: $(command -v python3) is externally managed (PEP 668); activate a virtualenv and re-run" >&2
+    exit 1
+  fi
   PIP_USER_FLAG=(--user)
 fi
 python3 -m pip install ${PIP_USER_FLAG[@]+"${PIP_USER_FLAG[@]}"} --no-input --quiet --disable-pip-version-check \
@@ -47,8 +62,7 @@ python3 -m pip install ${PIP_USER_FLAG[@]+"${PIP_USER_FLAG[@]}"} --no-input --qu
 #    $HOME/.local so `npx --no-install markdownlint-cli2` works offline and
 #    persists in /home.
 if command -v npm >/dev/null 2>&1; then
-  MDLINT_PIN="$(grep -oE 'markdownlint-cli2@[0-9.]+' .pre-commit-config.yaml | head -1 || true)"
-  MDLINT_PIN="${MDLINT_PIN:-markdownlint-cli2@0.22.1}"
+  MDLINT_PIN="$(read_pin .pre-commit-config.yaml 'markdownlint-cli2@[0-9.]+')"
   MDLINT_VER="${MDLINT_PIN#*@}"
   # --prefix per call, not `npm config set prefix`, so the user's ~/.npmrc
   # and later `npm -g` installs are left alone.

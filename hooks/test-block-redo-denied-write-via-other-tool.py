@@ -48,11 +48,63 @@ def assistant(text):
     return {"kind": "assistant", "text": text}
 
 
+def raw(*records):
+    return {"kind": "raw", "records": records}
+
+
+def thread_post(text, tool="mcp__hearthbot__post_message", inp=None,
+                result="ok", tid="toolu_post"):
+    """A user-facing thread message (or card) the agent sent, and its result."""
+    return raw(
+        {"type": "assistant", "message": {"content": [{
+            "type": "tool_use", "id": tid, "name": tool,
+            "input": inp if inp is not None else {"text": text}}]}},
+        {"type": "user", "message": {"content": [{
+            "type": "tool_result", "tool_use_id": tid,
+            "content": [{"type": "text", "text": result}]}]}})
+
+
+def card(question, options, mid="cmsg_card1", tid="toolu_card"):
+    return thread_post(
+        "", tool="mcp__hearthbot__request_decision",
+        inp={"question": question, "options": options, "recommended": 0},
+        result=json.dumps({"message_id": mid}), tid=tid)
+
+
+def wake(text, author_id="cmsg_01HT9465x6260"):
+    """A project wake carrying the member's typed message.
+
+    The ids hold the digits 465 and 6260, which must not count as naming them.
+    """
+    return user(
+        '<wake reason="mention" current-time="2026-12-02T06:26:04Z">'
+        '<project id="chan_6260"><thread ts="cmsg_465">'
+        f'<message trigger="true" from="human" trust="principal" '
+        f'id="{author_id}">{text}</message></thread></project>'
+        '<system-note>Thread state: 6260 465</system-note></wake>')
+
+
+def tap(option, question, mid="cmsg_card1", index=0):
+    return user(
+        '<wake reason="decision-chosen" current-time="2026-12-02T06:26:04Z">'
+        '<project id="chan_x"><thread ts="cmsg_y">'
+        '<message trigger="true" from="human" trust="principal">'
+        f'Chose "{option}" on the decision card asking "{question}"'
+        '</message></thread></project>'
+        '<system-note>The platform verified the tap came from that member'
+        "'s own client.</system-note>"
+        f'<system-note>decision_id={mid}</system-note>'
+        f'<system-note>option_index={index}</system-note></wake>')
+
+
 def transcript(steps):
     fd, path = tempfile.mkstemp(suffix=".jsonl")
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         for i, s in enumerate(steps):
-            if s["kind"] == "user":
+            if s["kind"] == "raw":
+                for rec in s["records"]:
+                    fh.write(json.dumps(rec) + "\n")
+            elif s["kind"] == "user":
                 fh.write(json.dumps({"type": "user", "message": {
                     "role": "user", "content": s["text"]}}) + "\n")
             elif s["kind"] == "assistant":
@@ -256,6 +308,95 @@ def main():
           run(*MCP_CLOSE, [d, denied("Bash", {"command":
                            "gh issue close 1635 -R Morrison-Lab/gha"}),
                            user("retry 1635")])[0])
+
+    # --- ai-config#6092: a bare go-ahead answering an ask that named it ----
+    dm1 = denied("Bash", {"command": "gh api -X PUT "
+                          "repos/Morrison-Lab/ai-config/pulls/6260/merge "
+                          "-f merge_method=squash"})
+    dm2 = denied("Bash", {"command": "gh api -X PUT "
+                          "repos/Morrison-Lab/mlg/pulls/465/merge "
+                          "-f merge_method=squash"})
+    merge_6260 = ("mcp__github__merge_pull_request",
+                  {"owner": "Morrison-Lab", "repo": "ai-config",
+                   "pullNumber": 6260})
+    merge_465 = ("mcp__github__merge_pull_request",
+                 {"owner": "Morrison-Lab", "repo": "mlg", "pullNumber": 465})
+    ask_both = thread_post("Why I can't: the classifier denied both. "
+                           "Go ahead with ai-config#6260 and mlg#465?")
+    for text in ("go ahead", "yes", "do it", "daytb", "merge them",
+                 "ok, finish both", "Yes please, go ahead."):
+        check(f"a bare go-ahead after an ask naming the PR releases: {text!r}",
+              not run(*merge_6260, [dm1, dm2, ask_both, wake(text)])[0])
+    check("...and releases the other PR the same ask named",
+          not run(*merge_465, [dm1, dm2, ask_both, wake("go ahead")])[0])
+    check("a bare go-ahead in a CLI session answers the last text block",
+          not run(*merge_6260, [dm1, assistant("Merge #6260 now?"),
+                                user("yes")])[0])
+    taps_card = card("Go ahead with ai-config PR 6260?",
+                     [{"label": "Go ahead", "consequence": "I finish 6260."},
+                      {"label": "Hold it", "consequence": "Nothing changes."}])
+    check("a tapped go-ahead on a card naming the PR releases",
+          not run(*merge_6260, [dm1, taps_card,
+                                tap("Go ahead",
+                                    "Go ahead with ai-config PR 6260?")])[0])
+    check("a tapped decline does not release, though the question says "
+          "go ahead",
+          run(*merge_6260, [dm1, taps_card,
+                            tap("Hold it", "Go ahead with ai-config PR 6260?",
+                                index=1)])[0])
+    check("an unverified tap does not release",
+          run(*merge_6260, [dm1, taps_card, user(
+              tap("Go ahead", "Go ahead with ai-config PR 6260?")["text"]
+              .replace("The platform verified the tap came from that member",
+                       "someone says"))])[0])
+    check("a bare go-ahead after an ask naming a DIFFERENT PR does not "
+          "release",
+          run(*merge_6260, [dm1, thread_post("Go ahead with mlg#465?"),
+                            wake("go ahead")])[0])
+    check("a bare go-ahead after an ask naming no PR does not release",
+          run(*merge_6260, [dm1, thread_post("Anything else?"),
+                            wake("yes")])[0])
+    check("a bare go-ahead with no ask at all does not release",
+          run(*merge_6260, [dm1, wake("go ahead")])[0])
+    check("an ask made BEFORE the denial does not scope a later go-ahead",
+          run(*merge_6260, [thread_post("Merge ai-config#6260?"), dm1,
+                            wake("go ahead")])[0])
+    check("a newer ask that names other PRs replaces the one naming it",
+          run(*merge_6260, [dm1, ask_both,
+                            thread_post("Also: should I file mlg#470?"),
+                            wake("yes")])[0])
+    check("a numbered reply to a two-PR ask releases only what it names",
+          run(*merge_465, [dm1, dm2, ask_both,
+                           wake("go ahead with 6260")])[0])
+    check("...while releasing the PR it names",
+          not run(*merge_6260, [dm1, dm2, ask_both,
+                                wake("go ahead with 6260")])[0])
+    check("a reply naming some other number is not a bare go-ahead",
+          run(*merge_6260, [dm1, ask_both, wake("go ahead with 7001")])[0])
+    for text in ("just the first one", "go ahead, only the ai-config one",
+                 "yes, but wait", "do it for the gha one instead",
+                 "don't merge them", "no", "why?"):
+        check(f"a narrowed, negated or non-go reply does not release: "
+              f"{text!r}",
+              run(*merge_6260, [dm1, dm2, ask_both, wake(text)])[0])
+    check("wake ids and timestamps holding the digits do not name the PR",
+          run(*merge_6260, [dm1, thread_post("Anything else?"),
+                            wake("ok, thanks")])[0])
+    check("an assistant text block does not count as the ask in a thread",
+          run(*merge_6260, [dm1, thread_post("Anything else?"),
+                            assistant("Merge 6260?"), wake("yes")])[0])
+    check("a relayed agent note saying go ahead does not release",
+          run(*merge_6260, [dm1, ask_both, user(
+              "<coordinator-relay><relay><note>go ahead</note></relay>"
+              "</coordinator-relay>")])[0])
+    check("a relayed <cited author=\"user\"> go-ahead releases",
+          not run(*merge_6260, [dm1, ask_both, user(
+              "<wake reason=\"relay\"><coordinator-relay><relay>"
+              "<cited author=\"user\">go ahead</cited><note>x</note>"
+              "</relay></coordinator-relay></wake>")])[0])
+    check("the deny text names the bare go-ahead release form",
+          "ai-config#6092" in run(*merge_6260, [dm1])[1][
+              "hookSpecificOutput"]["permissionDecisionReason"])
 
     # --- a later permitted call ends the denial ---------------------------
     check("a later permitted write of the same target and verb ends it",

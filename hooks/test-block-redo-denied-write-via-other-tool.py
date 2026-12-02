@@ -503,6 +503,20 @@ def checkout_cases():
         hit, why = mp_run(MP_REDO, "Bash", named, held, cwd=root)
         check("after a Hold it tap on a repo-less denial, the refusal gives no retry advice",
               hit and "already answered" in why and "retry it with `--repo`" not in why)
+        # Round 14: the tapped label, not its index, says whether he merged.
+        rev = {"question": MP_CARD["question"], "recommended": 1,
+               "options": [MP_CARD["options"][1], MP_CARD["options"][0]]}
+        check("the reversed-order card is a fixed card", mp_passes(rev, base))
+        held_rev = base + mp_posted_card(rev) + [mp_tap("Hold it", rev["question"], 0)]
+        hit, why = mp_run(MP_REDO, "Bash", named, held_rev, cwd=root)
+        check("a Hold it tap at index 0 of a reversed card gets no retry advice",
+              hit and "already answered" in why and "retry it with `--repo`" not in why)
+        merged_rev = base + mp_posted_card(rev) + [mp_tap("Merge it", rev["question"], 1)]
+        hit, why = mp_run(MP_REDO, "Bash", {"command": bare}, merged_rev, cwd=root)
+        check("a Merge it tap at index 1 of a reversed card keeps the --repo advice",
+              hit and "retry it with `--repo`" in why)
+        check("...and releases the retry naming the card's repository",
+              not mp_run(MP_REDO, "Bash", named, merged_rev, cwd=root)[0])
         hit, why = mp_run(MP_REDO, "Bash", {"command": bare}, base, cwd=root)
         check("...control: before any tap the repo-less refusal asks once and gives the retry advice",
               hit and "ask for a go-ahead, once" in why and "retry it with `--repo`" in why)

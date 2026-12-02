@@ -526,13 +526,14 @@ def answered_cards(path):
 def _last_answer(path, at, denied):
     """((repo, number), merged) for the last verified tap, after the denial
     at index *at*, on a fixed-form card for the denied PR; None if none.
-    *merged* is True when the tap was on "Merge it" (option 0)."""
+    *merged* is True when the tapped label is "Merge it", at either index,
+    since `card_ref` accepts the options in either order."""
     last = None
-    for i, card, idx, _option in _card_taps(path):
+    for i, card, _idx, option in _card_taps(path):
         ref = card_ref(card)
         if (ref and i > at and ref[1] == denied[1]
                 and denied[0] in (None, ref[0])):
-            last = (ref, idx == 0)
+            last = (ref, bool(RX_MERGE_LABEL.match(str(option or ""))))
     return last
 
 

@@ -236,7 +236,7 @@ Other notes from that day:
 
 Learned on [ai-config#6373](https://github.com/Morrison-Lab/ai-config/pull/6373) (2026-12-02):
 
-- `npm i -g opencode-ai` installs the `opencode` CLI in a cloud container in about 15 s, so "no `opencode` CLI" above is no longer true.
+- `npm i -g opencode-ai` installs the `opencode` CLI in a cloud container in about 15 s, so this section's first bullet ("A cloud session has no `agy`, `gemini`, `cursor-agent` or `opencode` CLI") no longer holds for `opencode`.
 - **Don't:** run `scripts/pre-push-review.py --engine opencode` without `--model`.
   It picked a Claude model through Bedrock and failed on an invalid security token, and a Claude model is no non-Claude read anyway.
 - With `--model opencode/iceman-free` or `opencode/deepseek-v4.1-flash-free`, its agent mode hit the hard-coded 360 s timeout twice.

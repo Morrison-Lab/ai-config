@@ -46,6 +46,9 @@ by phrasing it as a conditional that is accurate either way ---
 see [`challenge-ambiguous-terminology`](challenge-ambiguous-terminology.md)'s cross-repo citation trap, which applies to a same-repo sibling PR unchanged.
 **A repo with a serial queue (one PR at a time, such as `Morrison-Lab/gha`) gets the next PR opened only after the PR ahead of it merges.**
 Prepare it locally in the meantime, and never stack it on your own open PR ([ai-config#5227](https://github.com/Morrison-Lab/ai-config/issues/5227)).
+**Before listing a PR as ready for merge, check it against the PRs that merge ahead of it** (Ezra, 2026-12-02).
+Read its GitHub `mergeable` and `mergeable_state`, and run `python3 scripts/pr-overlap.py -R <owner>/<repo>` for overlap with each PR earlier in the merge list.
+A PR that conflicts, or shares files with an earlier one, is listed with that conflict named, never as ready.
 The issue dependencies API accepts issues and rejects a PR with HTTP 422, so record a PR's order in its body.
 The rationale behind each surface lives in `memories/output-highlighting.md`,
 alongside the rest of the taxonomy.

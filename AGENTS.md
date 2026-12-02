@@ -163,6 +163,8 @@ On moving to native agent plugins, [remove submodules that duplicated them](shar
 
 "a freeze shouldn't prevent you from filing issues" (Ezra, 2026-11-12).
 A scope freeze, `finish-wave` or any other freeze stops grabbing and working issues, never filing them: file in the same turn and leave the issue unclaimed, unless it is urgent and you filed it yourself, which you may work ([`freezes-allow-filing`](shared/workflow/freezes-allow-filing.md)).
+Work Ezra asked for that waits on a blocker starts the moment the blocker clears, with no "want me to start?"
+(Ezra, 2026-12-02, same fragment).
 
 ## Canonical sources vs generated output
 

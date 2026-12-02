@@ -1818,6 +1818,17 @@ INFRA_PATH_PATTERNS = tuple(re.compile(p) for p in (
     # A checker's ratchet file (lds tools/calendar_refs_known.txt), which only
     # that checker reads (ai-config#6158, lds#3251).
     r"tools/[a-z0-9_]+_known\.txt",
+    # The derivation checker's inputs (ai-config#6380, lds#3579, lds#3580):
+    # a `<subfile>.derivations.yml` sidecar lists which displays the checker
+    # reads and never renders, so a reader never sees it. Its data files and
+    # simulator, and the Lean 4 pilot under `tools/lean/` (nothing in the
+    # render runs it), change no published page either. The `.qmd` beside a
+    # sidecar stays content, and so does a lookalike such as
+    # `tools/derivations-figure.py`.
+    r"(?:.+/)?[^/]+\.derivations\.ya?ml",
+    r"tools/derivations/.+",
+    r"tools/simulate_derivations\.py",
+    r"tools/lean/.+",
     r"tools/skip(?:-pdf-in-previews|_pdf_in_previews)\.py",
     r"tools/rerun(?:-timed-out|_timed_out)\.py",
     # A Quarto project's own Lua filters, at the root (Ezra, 2026-12-01, of

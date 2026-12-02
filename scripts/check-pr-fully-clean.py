@@ -997,6 +997,29 @@ _ANNOTATIONS_READ: set = set()
 _OUT_OF_QUOTA: set = set()
 
 
+def _copilot_agent_step_failed(cr: dict, repo: str) -> bool:
+    """True when the job's failed step is Copilot's own "Processing Request".
+
+    Reads the job named in the check run's `html_url`; an unreadable job, a
+    missing step list, or any other failed step returns False, so the run keeps
+    blocking (ai-config#6414).
+    """
+    m = _JOB_URL_RE.search(cr.get("html_url") or "")
+    if not m:
+        return False
+    try:
+        job = json.loads(fetch(
+            ["gh", "api", f"repos/{repo}/actions/jobs/{m.group(2)}"]))
+        steps = job.get("steps")
+    except (RuntimeError, ValueError, AttributeError):
+        return False
+    if not isinstance(steps, list):
+        return False
+    failed = [s.get("name") for s in steps
+              if isinstance(s, dict) and s.get("conclusion") == "failure"]
+    return failed == ["Processing Request"]
+
+
 def _repo_has_no_ci(repo: str, sha: str) -> bool:
     """True only when the repo has no workflows AND the head has no check suites.
 
@@ -1150,6 +1173,19 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
             # review was preempted by a newer one. A `failure` is never
             # excused this way.
             if conclusion == "cancelled" and key and successes.get(key):
+                continue
+            # Copilot's reviewer fails inside its own agent step when its
+            # quota or service is out (ai-config#6414). With the reviewer
+            # declared out of quota, that run says nothing about the code.
+            if (name == "copilot-pull-request-reviewer"
+                    and conclusion == "failure"
+                    and "copilot" in _OUT_OF_QUOTA
+                    and _copilot_agent_step_failed(cr, repo)):
+                issues.append(
+                    f"NOTE: check run '{name}'{where} failed inside the "
+                    "Copilot agent step and copilot is declared with "
+                    "--reviewer-out-of-quota, so it is not counted "
+                    "(ai-config#6414)")
                 continue
             issues.append(
                 f"Check run '{name}'{where} completed with conclusion "

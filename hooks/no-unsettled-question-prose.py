@@ -36,7 +36,7 @@ TOOL = re.compile(
     r"|issue_write)$")
 
 QUOTED = re.compile(
-    r"```.*?```|`[^`\n]*`|^[ \t]*>.*$|\"[^\"\n]*\"|“[^”\n]*”", re.S | re.M)
+    r"```.*?```|`[^`\n]*`|^[ \t]*>.*$|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d", re.S | re.M)
 
 _OPEN = (
     r"(?:is|are|was|were|has been|have been|remains?)\s+(?:still\s+|yet\s+)?"
@@ -52,7 +52,7 @@ HANDOFF = re.compile(
     r"(?:settle|decide|check|verify|confirm|resolve|answer)\b",
     re.I)
 
-MESSAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "messages",
+MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages",
                        "no-unsettled-question-prose.md")
 FALLBACK = ("[hook: no-unsettled-question-prose] This text reports a question as open, "
             "or makes a Whether clause its subject. Settle the question or name who will. "

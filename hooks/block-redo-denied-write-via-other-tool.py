@@ -54,9 +54,10 @@ with the former" released both PRs), so both sides are closed forms instead:
     "Go ahead with ai-config#6260 and mlg#465?", "Merge #6260?", "Finish
     ai-config PR 6260?", or a link to the PR as a target. Each target must
     be a whole ref ("not #6260" or "closing 6260" is not one), and a ref's
-    repository must match the denied target's. "Go ahead with" covers the
-    newest denied act on each named number (an older one the user may have
-    declined needs its own verb); a verb covers its own act ("finish" for a
+    repository must match the denied target's. "Go ahead with" covers every
+    denied act on each named number, except an older one the user was asked
+    about and answered before a later denial (they may have declined it, so
+    it needs its own verb); a verb covers its own act ("finish" for a
     merge). A box rule or Stopping Point line after the question is skipped. A question earlier in the message, a quoted one, or a
     list followed by "Merge both?" is not an ask, by design.
   * The reply is made only of go-ahead words ("yes", "go ahead", "ok, do
@@ -174,9 +175,12 @@ RX_GO = re.compile(
 BARE_CORE = frozenset(
     "yes yep yeah y ok okay sure go do daytb proceed retry try redo approve "
     "approved allow allowed".split())
-# Words that may join a core word but never stand for one ("ok, thanks" is
-# an acknowledgement, so thanks is neither).
-BARE_FILLER = frozenset("please it them both all ahead again".split())
+# Words that may join a core word but never stand for one. Thanks may join
+# only a core word that is more than an acknowledgement: "yes, thanks" is a
+# go-ahead, "ok, thanks" is not.
+BARE_FILLER = frozenset("please it them both all ahead again thanks thank "
+                        "you".split())
+BARE_ACK = frozenset("ok okay sure y".split())
 # Trailing lines that follow a question but are not part of it: a box rule
 # and the Stopping Point line.
 RX_TRAILER = re.compile(r"\s*(?:[=\-_*]{3,}\s*$|\**Stopping Point\b)",
@@ -673,8 +677,10 @@ def _bare_go(text, verb=None):
     if not words or not all(w in BARE_CORE or w in BARE_FILLER or w in acts
                             for w in words):
         return False
-    return any(w in BARE_CORE or w in acts for w in words) \
-        and words != ["do"]
+    strong = [w for w in words if (w in BARE_CORE or w in acts)
+              and (w not in BARE_ACK
+                   or not {"thanks", "thank"} & set(words))]
+    return bool(strong) and words != ["do"]
 
 
 def released(target, after, goahead, verb=None, asks=(), newest=True):
@@ -726,10 +732,16 @@ def live_denial(target, denials, allowed, goahead, asks=()):
             continue
         if any(i > at and _same(target, t) for i, t in allowed):
             continue
+        # "Go ahead with" names no act. It covers an older denial on the
+        # number unless the user was asked and answered between that denial
+        # and a later one, and so may have declined it.
+        later = [d_at for d_at, _t, d in denials
+                 if d_at > at and d[1] == denied[1]
+                 and (d[0] is None or denied[0] is None or d[0] == denied[0])]
         newest = not any(
-            d_at > at and d[1] == denied[1]
-            and (d[0] is None or denied[0] is None or d[0] == denied[0])
-            for d_at, _t, d in denials)
+            at < a_at < g_at < l_at
+            for l_at in later for a_at, _a in asks
+            for g_at, *_rest in goahead)
         if released(denied, at, goahead, denied[2], asks, newest):
             continue
         return at, tool, denied

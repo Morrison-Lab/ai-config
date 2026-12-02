@@ -575,6 +575,21 @@ def main():
         check(f"a natural retry word is a bare go-ahead: {text!r}",
               not run(*merge_6260, [dm1, thread_post("Go ahead with #6260?"),
                                     wake(text)])[0])
+    for text in ("yes thanks", "yes, thank you", "go ahead, thanks"):
+        check(f"a go-ahead with thanks still releases: {text!r}",
+              not run(*merge_6260, [dm1, thread_post("Go ahead with #6260?"),
+                                    wake(text)])[0])
+    # Fifth review: two denials the user never answered separately.
+    dcm5 = denied("Bash", {"command": GH_COMMENT})
+    for label, steps in (
+            ("comment then close", [dcm5, d]),
+            ("close then comment, comment already allowed",
+             [d, dcm5, user("post the comment on 1631"), call(*MCP_COMMENT)])):
+        check(f"'Go ahead with' releases both unanswered denials: {label}",
+              not run(*MCP_CLOSE, steps + [
+                  thread_post("Go ahead with gha#1631?"), wake("yes")])[0]
+              and not run(*MCP_COMMENT, steps[:2] + [
+                  thread_post("Go ahead with gha#1631?"), wake("yes")])[0])
     for text in ("ok, thanks", "thank you", "ahead"):
         check(f"an acknowledgement is not a go-ahead: {text!r}",
               run(*merge_6260, [dm1, thread_post("Go ahead with #6260?"),

@@ -13,11 +13,14 @@ DENIES a brief (an Agent/Task launch, SendMessage, thread start, thread or
 coordinator message, remote-control instructions, a scheduled send) holding a
 widening in a clause (split at , ; :) that is not a question, holds no offer
 ("offer", "follow-up", "ask the user", "file an issue"), does not recount
-past work (a word such as "summarize" or "incident" with no edit verb in its
-bare imperative form, so "replaced" and the noun "changes" pass; never for
-"sweep"), and has no negation before the phrase, which must not sit inside a
-path or file name ("claude/sweep-fix", "docs/sweep", "repo-wide-settings.md";
-"notes/repos/sites" and "full-sweep" still count):
+past work (a word such as "summarize" or "incident" with every edit verb in
+the past tense; never for "sweep"), and has no negation before the phrase,
+which must not sit inside a path or file name ("claude/sweep-fix",
+"repo-wide-settings.md"; "notes/repos" and "full-sweep" still count).
+Both exemptions err toward denying: a plural noun such as "changes" counts as
+a present-tense edit verb, and a one-slash path such as "docs/sweep" counts
+as the phrase. Widening either one let real orders through (ai-config#6355,
+fourth review round), so a wrongly denied brief is reworded instead:
   - "sweep" (kind "sweep");
   - "all|every|each ... repo(s)", "everywhere", "existing content|pages|
     chapters|notes|equations|figures", "across the notes|repos|sites",
@@ -69,11 +72,9 @@ NEGATED = re.compile(r"\b(?:don'?t|do\s+not|never|no|not|stop|without|isn'?t|mus
 # A clause that recounts past work ("summarize how a thread replaced ...") describes
 # it rather than ordering it; see recounts().
 DESCRIBE = re.compile(r"\b(?:incident|what\s+happened|summari[sz]\w*|describ\w*|recount\w*)\b", re.I)
-# A dot or underscore marks a path or file name ("repo-wide-settings.md"); see is_path()
-# for slashes.
-PATH_TOKEN = re.compile(r"\.\w|_")
-# The parts of a slashed token that still read as a scope phrase ("notes/repos/sites").
-SCOPE_PARTS = {"notes", "repo", "repos", "repositories", "sites"}
+# A token that is a path or file name: "claude/sweep-fix", "repo-wide-settings.md",
+# "skills/repo-wide/SKILL.md". "notes/repos" and "full-sweep" are not.
+PATH_TOKEN = re.compile(r"\.\w|_|/.*/|/.*-|-.*/")
 OFFER = re.compile(
     r"\b(?:offer|follow[- ]?up|suggest|propose|ask\s+(?:the\s+user|ezra|him|them)|file\s+an?\s+issue)\w*",
     re.I)
@@ -125,19 +126,7 @@ def live(clause, match):
     """A phrase match that is not negated and not inside a path or file name."""
     if not match or NEGATED.search(clause[:match.start()]):
         return False
-    return not is_path(token_at(clause, match.start(), match.end()))
-
-
-def is_path(token):
-    """A path or file name: a dot or underscore, or a slash joining anything but scope nouns.
-
-    "claude/sweep-fix", "docs/sweep" and "repo-wide-settings.md" are paths;
-    "notes/repos/sites" and "full-sweep" are not.
-    """
-    if PATH_TOKEN.search(token):
-        return True
-    return any("/" in word and not all(part.lower() in SCOPE_PARTS for part in word.split("/"))
-               for word in token.split())
+    return not PATH_TOKEN.search(token_at(clause, match.start(), match.end()))
 
 
 def recounts(text):
@@ -147,8 +136,7 @@ def recounts(text):
     "Replace the macro across the notes and summarize what you changed" orders.
     """
     verbs = [m.group(0) for m in EDIT_VERB.finditer(text)]
-    # "changes" and "fixes" are nouns here; an order uses the bare imperative.
-    return bool(DESCRIBE.search(text)) and all(v.lower().endswith(("ed", "s")) for v in verbs)
+    return bool(DESCRIBE.search(text)) and all(v.lower().endswith("ed") for v in verbs)
 
 
 def named_repos(sentence):

@@ -515,7 +515,15 @@ def scan(path):
     uses, denials, allowed, goahead = {}, [], [], []
     thread_asks, text_asks, ask_calls = [], [], {}
 
-    def member(i, prompt):
+    def _skip_member(i, prompt):
+        return
+
+    def _member(i, prompt):
+        # A background task's report is a subagent's words, whatever it
+        # quotes: drop the whole prompt rather than strip its tags.
+        if not isinstance(prompt, str) \
+                or prompt.lstrip().lower().startswith("<task-notification"):
+            return
         for option, question in _taps(prompt):
             goahead.append((i, "tap", option, question))
             if not card_answer.DECLINE.match(option):
@@ -528,6 +536,11 @@ def scan(path):
         if not isinstance(rec, dict) or rec.get("isSidechain"):
             continue
         role = rec.get("type") or (rec.get("message") or {}).get("role")
+        origin = rec.get("origin") if isinstance(rec.get("origin"), dict) else {}
+        if origin.get("kind") in ("task-notification", "peer"):
+            member = _skip_member  # not the member's words; still scan tools
+        else:
+            member = _member
         if role == "attachment" and card_answer is not None:
             member(i, card_answer.record_prompt(rec))
             continue
@@ -801,6 +814,8 @@ def main() -> int:
         if hit:
             _at, was, denied = hit
             repo = denied[0] or target[0]
+            if repo:  # drop a host prefix ("github.com/owner/repo")
+                repo = "/".join(repo.split("/")[-2:])
             name = f"{repo}#{denied[1]}" if repo else f"#{denied[1]}"
             print(json.dumps(deny(DENY_TEXT.format(
                 verb=denied[2], target=name, was=f"`{was}`", tool=tool,

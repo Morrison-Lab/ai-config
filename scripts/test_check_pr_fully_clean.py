@@ -282,6 +282,48 @@ def _test_own_actions_job():
           not ok and not on_head and blocking(issues) == [
               "Check run 'review / claude-review' completed with conclusion 'failure'"])
 
+    copilot_failed = json.dumps({"check_runs": [
+        {"name": "copilot-pull-request-reviewer", "status": "completed",
+         "conclusion": "failure", "html_url": f"{run_url}/job/9002"}]})
+    def copilot_score(job_payload, out_of_quota):
+        def routed(c):
+            if "check-runs" in c[-1]:
+                return copilot_failed
+            if "actions/jobs/9002" in c[-1]:
+                if isinstance(job_payload, Exception):
+                    raise job_payload
+                return json.dumps(job_payload)
+            return "{}"
+        reset()
+        with patch.dict(os.environ, _actions_env(), clear=True), \
+                patch.object(checker, "_OUT_OF_QUOTA", out_of_quota), \
+                patch.object(checker, "run_cmd", side_effect=routed):
+            ok, issues = checker.check_ci_runs("sha123", TEST_REPO)
+        reset()
+        return ok, issues
+
+    agent_job = {"steps": [
+        {"name": "Set up job", "conclusion": "success"},
+        {"name": "Processing Request", "conclusion": "failure"}]}
+    other_job = {"steps": [
+        {"name": "Set up job", "conclusion": "failure"},
+        {"name": "Processing Request", "conclusion": "skipped"}]}
+    ok, issues = copilot_score(agent_job, set())
+    check("a failed Copilot agent step blocks without --reviewer-out-of-quota (#6414)",
+          not ok and len(blocking(issues)) == 1)
+    ok, issues = copilot_score(agent_job, {"copilot"})
+    check("a failed Copilot agent step is a NOTE with copilot out of quota (#6414)",
+          ok and any("#6414" in i for i in issues) and not blocking(issues))
+    ok, issues = copilot_score(other_job, {"copilot"})
+    check("a Copilot run failing in another step still blocks (#6414)",
+          not ok and len(blocking(issues)) == 1)
+    ok, issues = copilot_score(RuntimeError("no logs"), {"copilot"})
+    check("an unreadable Copilot job still blocks (#6414)",
+          not ok and len(blocking(issues)) == 1)
+    ok, issues = copilot_score({}, {"copilot"})
+    check("a Copilot job with no step list still blocks (#6414)",
+          not ok and len(blocking(issues)) == 1)
+
     ok, issues, calls, on_head = score(_actions_env())
     check("outside GitHub Actions the in-progress review job still blocks",
           not ok and len(blocking(issues)) == 2 and not on_head

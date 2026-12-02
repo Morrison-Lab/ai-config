@@ -603,7 +603,7 @@ Three things to know, in the order they bite.
   The *action*-level case looks different and names itself -- a job that does
   start, then dies in ~3s with
   `##[error]Unable to resolve action. Repository not found: <old-owner>/<repo>`.
-  A third cause is a workflow file GitHub rejects outright, and its tell is
+  A rejected workflow file, the cause named in the lead, shows itself in
   the run's name: the file's path (`.github/workflows/cluster-checks.yml`)
   instead of its `name:`.
   Such runs appear on every push, even for a workflow with no `push`

@@ -197,6 +197,8 @@ A second standing grant covers **infra PRs** in any `Morrison-Lab/*` repository.
 - `.lintr`, `.lintr.R`, `lychee.toml`, `_typos.toml` and `inst/WORDLIST`
 - `tools/check_*`, `tools/check-*` and `tools/tests/**`
 - preview and CI helpers under `tools/`, by name (`skip-pdf-in-previews`, `rerun_timed_out`): each changes only what a PR preview or a CI run does, never the published site (ai-config#5293)
+- a Quarto project’s root `filters/*.lua` (ai-config#6309)
+- the root `latex-macros` submodule pin (Ezra, 2026-12-01: “count a macros pin bump as infra”; ai-config#6315); `.gitmodules` is not, so adding or removing the submodule still denies
 
 A top-level `scripts/` is deliberately absent, because in a content repository it can hold analysis code. So are the other `tools/` files: figure, data and content generators, and build steps that shape the published site. `scripts/merge-infra-pr` reads this same list from a fresh clone of ai-config’s `main`, adding only `changelog.d/`. A change to the list therefore takes effect for the wrapper once it merges, not on its own PR.
 

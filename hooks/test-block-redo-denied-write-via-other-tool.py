@@ -61,6 +61,7 @@ def thread_post(text, tool="mcp__hearthbot__post_message", inp=None,
             "input": inp if inp is not None else {"text": text}}]}},
         {"type": "user", "message": {"content": [{
             "type": "tool_result", "tool_use_id": tid,
+            "is_error": result.startswith("Error"),
             "content": [{"type": "text", "text": result}]}]}})
 
 
@@ -389,11 +390,76 @@ def main():
           run(*merge_6260, [dm1, ask_both, user(
               "<coordinator-relay><relay><note>go ahead</note></relay>"
               "</coordinator-relay>")])[0])
-    check("a relayed <cited author=\"user\"> go-ahead releases",
-          not run(*merge_6260, [dm1, ask_both, user(
-              "<wake reason=\"relay\"><coordinator-relay><relay>"
-              "<cited author=\"user\">go ahead</cited><note>x</note>"
-              "</relay></coordinator-relay></wake>")])[0])
+    relay = ("<wake reason=\"relay\"><coordinator-relay><relay>"
+             "<cited author=\"user\">{}</cited><note>x</note>"
+             "</relay></coordinator-relay></wake>")
+    check("a relayed bare <cited author=\"user\"> go-ahead does not answer "
+          "this thread's ask",
+          run(*merge_6260, [dm1, ask_both, user(relay.format("go ahead"))])[0])
+    check("a relayed <cited author=\"user\"> go-ahead naming the PR releases",
+          not run(*merge_6260, [dm1, ask_both,
+                                user(relay.format("go ahead with 6260"))])[0])
+    # Review of the first draft: the ask must be a question about the act.
+    for ask in ("The classifier denied merging ai-config#6260. Should I file "
+                "a follow-up issue about the flaky test?",
+                "Should I post the review summary as a comment on "
+                "ai-config#6260?",
+                "Merging ai-config#6260 was denied; reported."):
+        check(f"'yes' to an ask not about the denied merge does not release: "
+              f"{ask[:40]!r}",
+              run(*merge_6260, [dm1, thread_post(ask), wake("yes")])[0])
+    check("an ask post that failed to deliver is not the ask",
+          run(*merge_6260, [dm1, thread_post("Run the spell check?"),
+                            thread_post("Merge ai-config#6260?",
+                                        result="Error: hook denied",
+                                        tid="toolu_p2"),
+                            wake("yes")])[0])
+    check("a silent edit_message is not the ask",
+          run(*merge_6260, [dm1, thread_post("Run the spell check?"),
+                            thread_post("[Edit: merge ai-config#6260?]",
+                                        tool="mcp__hearthbot__edit_message",
+                                        tid="toolu_e"),
+                            wake("yes")])[0])
+    check("another server's post_message is not the ask",
+          run(*merge_6260, [dm1, assistant("Run the spell check?"),
+                            thread_post("Merge ai-config#6260?",
+                                        tool="mcp__slack__post_message",
+                                        tid="toolu_s"),
+                            user("yes")])[0])
+    check("a tap on an older card does not answer the latest ask",
+          run(*merge_6260, [card("Start the docs sweep?",
+                                 [{"label": "Yes", "consequence": "I start."},
+                                  {"label": "No", "consequence": "Nothing."}],
+                                 mid="cmsg_old", tid="toolu_old"),
+                            dm1, thread_post("Merge ai-config#6260?"),
+                            tap("Yes", "Start the docs sweep?",
+                                mid="cmsg_old")])[0])
+    for option in ("Neither for now", "Abort", "Only mlg 465"):
+        check(f"a tapped non-go or narrowing option does not release: "
+              f"{option!r}",
+              run(*merge_6260, [dm1, card(
+                  "Merge ai-config#6260 and mlg#465?",
+                  [{"label": option, "consequence": "x"},
+                   {"label": "Hold", "consequence": "Nothing."}]),
+                  tap(option, "Merge ai-config#6260 and mlg#465?")])[0])
+    check("a tapped go-ahead on a card about another act does not release",
+          run(*merge_6260, [dm1, card(
+              "Close ai-config#6260 as superseded?",
+              [{"label": "Close it", "consequence": "I close it."},
+               {"label": "Hold", "consequence": "Nothing."}]),
+              tap("Close it", "Close ai-config#6260 as superseded?")])[0])
+    for text in ("go ahead with the mlg one", "yes for mlg, not ai-config",
+                 "merge the mlg PR", "go ahead with 42"):
+        check(f"a bare reply picking by repo or small number does not "
+              f"release: {text!r}",
+              run(*merge_6260, [dm1, dm2, ask_both, wake(text)])[0])
+    check("a card with non-list options does not crash the guard open",
+          run(*merge_6260, [dm1, thread_post(
+              "", tool="mcp__hearthbot__request_decision",
+              inp={"question": "Pick?", "options": True}, tid="toolu_b")])[0])
+    check("a CLI prompt mentioning '<wake' mid-line keeps its words",
+          not run(*merge_6260, [dm1, user(
+              "retry 6260 -- and why did the <wake tag show up?")])[0])
     check("the deny text names the bare go-ahead release form",
           "ai-config#6092" in run(*merge_6260, [dm1])[1][
               "hookSpecificOutput"]["permissionDecisionReason"])

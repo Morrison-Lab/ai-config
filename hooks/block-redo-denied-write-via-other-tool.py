@@ -36,17 +36,23 @@ A denial is live until one of two things:
     relayed message from another agent. A `<cited author="user">` entry in a
     relay counts, because the server copies the user's words into it.
 
-  * a bare go-ahead ("go ahead", "yes", "do it", "daytb", "merge them",
-    "finish both") or a tapped card option that does not decline, when it
-    answers an ask that named the number (ai-config#6092). The ask is the
-    agent's most recent message to the user before the go-ahead: in a project
-    thread, its last `post_message` or `request_decision`; elsewhere, its last
-    text block. The ask must come after the denial and name the denied
-    number, and the go-ahead must name no denied number itself (a numbered
-    reply is read by the rule above) and carry no narrowing word ("only",
-    "just the", "first", "except"), so it answers exactly what was asked.
-    Ezra had to type "go ahead with 6260 and 465" to repeat an answer the
-    ask already scoped (2026-12-02).
+  * a typed bare go-ahead ("go ahead", "yes", "do it", "daytb", "merge
+    them", "finish both") answering an ask for the act on the number
+    (ai-config#6092). The ask is the agent's most recent DELIVERED message
+    to the user before the go-ahead: in a project thread, its last hearthbot
+    `post_message` or `request_decision` whose result was not an error (a
+    silent `edit_message` never counts); elsewhere, its last text block. It
+    must come after the denial and hold a question naming the number and
+    the act ("Merge #6260?", "Go ahead with ai-config#6260 and mlg#465?").
+    The reply must hold no digit, no denied target's repo name and no
+    narrowing word ("only", "just the", "first", "except"), so it answers
+    exactly what was asked. A relayed `<cited>` entry answered whoever
+    relayed it, so it never takes this path. Ezra had to type "go ahead with
+    6260 and 465" to repeat an answer the ask already scoped (2026-12-02).
+
+  * a tapped card option that is itself a go-ahead and narrows nothing, on
+    a card whose question asks for the act on the number. A tap answers its
+    own card only, never the latest message.
 
 Only the member's own words in a project wake count: the body of the
 `trust="principal"` message and `<cited author="user">` entries, not the
@@ -149,21 +155,24 @@ RX_GO = re.compile(
     r"\b(?:retry|re-?run|go\s+ahead|proceed|do\s+it|redo|try\s+again|"
     r"approved?|allow(?:ed)?|ok(?:ay)?\s+to|yes|daytb|"
     r"do\s+as\s+you\s+think\s+best)\b", re.IGNORECASE)
-# A reply naming any issue-sized number names its own scope.
-RX_ANY_NUM = re.compile(r"(?<!\d)\d{3,}(?!\d)")
+# A bare reply that holds any digit names its own scope ("go ahead with 42").
+RX_ANY_DIGIT = re.compile(r"\d")
 # A go-ahead that narrows the ask is not a go-ahead for all of it
 # ("just the first", "only that one", "all but the gha one"), ai-config#6092.
 RX_NARROWED = re.compile(
     r"\b(?:only|just\s+(?:the|one|that|this)|first|second|third|last|"
     r"one\s+of|either|except|but\s+not|all\s+but|other\s+than|"
     r"instead|unless|wait|hold|later)\b", re.IGNORECASE)
-# The agent's own user-facing messages in a project thread.
-ASK_TOOLS = re.compile(
-    r"(?:^|__)(?:post_message|request_decision|edit_message)\Z")
-# The member's own words inside a project wake.
-RX_WAKE = re.compile(r"<wake\b", re.IGNORECASE)
+# The agent's own user-facing messages in a project thread. An edit is
+# silent and changes an older message, so it is never the ask.
+ASK_TOOLS = re.compile(r"\Amcp__hearthbot__(?:post_message|request_decision)\Z")
+# Sentences of an ask; a dot inside a URL or a ref is not a boundary.
+RX_SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
+RX_ASK_GO = r"go\s+ahead|proceed|retry|try\s+again"
+# A project wake opens a prompt (or a line of one), never a mid-line mention.
+RX_WAKE = re.compile(r"(?:\A|\n)\s*<wake\b", re.IGNORECASE)
 RX_PRINCIPAL_BODY = re.compile(
-    r'<message\b(?=[^>]*\bfrom="human")(?=[^>]*\btrust="principal")'
+    r'<message\b(?=[^>]*\bfrom="human")(?![^>]*\btrust="(?:relay|peer)")'
     r'[^>]*>(.*?)</message>', re.IGNORECASE | re.DOTALL)
 RX_CITED_USER = re.compile(
     r'<cited\b(?=[^>]*\bauthor="user")[^>]*>(.*?)</cited>',
@@ -219,8 +228,9 @@ DENY_TEXT = (
     "already typed such a message, it should have released this deny: "
     "report the gap rather than asking them to type again (ai-config#5852). "
     "A bare go-ahead (\"go ahead\", \"yes\", \"daytb\", \"merge them\", or a "
-    "card tap that does not decline) also releases it when your last message "
-    "to the user, sent after the denial, named {num} (ai-config#6092). A "
+    "tapped go-ahead on that card) also releases it when your last message to "
+    "the user, sent after the denial, asked a question naming {num} and the "
+    "act, such as \"{verb} {num}?\" (ai-config#6092). A "
     "relayed description from another agent does not count.")
 
 
@@ -360,24 +370,31 @@ def _text_of(block):
 
 
 def _member_words(prompt):
-    """The member's own words in one user prompt, with no tap wake in it.
+    """(own, cited): the member's own words in one user prompt, no tap wake.
 
     A project wake's attributes and system notes carry ids and timestamps
-    with arbitrary digits, so only the principal message bodies and the
-    `<cited author="user">` entries of relays are kept. Plain prompts (the
-    CLI) are kept whole, minus reminders and relayed agent text.
+    with arbitrary digits, so only its human message bodies are *own*, and
+    the `<cited author="user">` entries of relays are *cited*: the member's
+    words, but an answer to whoever relayed them, not to this thread's ask.
+    Plain prompts (the CLI) are kept whole as *own*, minus reminders and
+    relayed agent text.
     """
     text = RX_TAP_WAKE.sub(" ", prompt)
     if not RX_WAKE.search(text):
-        return RX_STRIP.sub(" ", text)
-    parts = [m.group(1) for m in RX_PRINCIPAL_BODY.finditer(text)]
-    parts += [m.group(1)
-              for m in RX_CITED_USER.finditer(RX_NOTE.sub(" ", text))]
-    return RX_STRIP.sub(" ", "\n".join(parts))
+        return RX_STRIP.sub(" ", text), ""
+    own = [m.group(1) for m in RX_PRINCIPAL_BODY.finditer(text)]
+    cited = [m.group(1)
+             for m in RX_CITED_USER.finditer(RX_NOTE.sub(" ", text))]
+    return (RX_STRIP.sub(" ", "\n".join(own)),
+            RX_STRIP.sub(" ", "\n".join(cited)))
 
 
 def _taps(prompt, cards):
-    """[(go_text, full_text)] for each tap in *prompt* that does not decline."""
+    """[(option_text, card_text)] for each tap in *prompt* that does not decline.
+
+    option_text is the tapped label and its consequence; card_text is the
+    card's question and that consequence, where the number and act are named.
+    """
     if card_answer is None:
         return []
     out = []
@@ -390,8 +407,8 @@ def _taps(prompt, cards):
                 and isinstance(opts[idx], dict) \
                 and str(opts[idx].get("label") or "").strip() == option:
             consequence = str(opts[idx].get("consequence") or "")
-        go = f"{option}. {consequence}".strip()
-        out.append((go, f"{go} {question}"))
+        out.append((f"{option}. {consequence}".strip(),
+                    f"{question}\n{consequence}".strip()))
     return out
 
 
@@ -400,11 +417,22 @@ def _ask_text(tool_input):
     if not isinstance(tool_input, dict):
         return ""
     parts = [str(tool_input.get(k) or "") for k in ("text", "question")]
-    for opt in tool_input.get("options") or []:
+    options = tool_input.get("options")
+    for opt in options if isinstance(options, list) else []:
         if isinstance(opt, dict):
             parts += [str(opt.get("label") or ""),
                       str(opt.get("consequence") or "")]
     return "\n".join(p for p in parts if p)
+
+
+def _words(own, cited):
+    """goahead entries for one prompt's typed and relayed words."""
+    out = []
+    if own.strip():
+        out.append(("typed", own, own))
+    if cited.strip():
+        out.append(("cited", cited, cited))
+    return out
 
 
 def scan(path):
@@ -412,15 +440,25 @@ def scan(path):
 
     denials   [(index, tool, target)] every classifier-denied write target
     allowed   [(index, target)] every write target the layer let through
-    goahead   [(index, go_text, full_text, tapped)] the member's words: typed
-              text (both texts the same) or a tapped option (go_text is the
-              option and its consequence; full_text adds the question)
-    asks      [(index, text)] the agent's messages to the user: thread posts
-              and cards when the session has any, else its text blocks
+    goahead   [(index, kind, go_text, num_text)] the member's words. kind is
+              "typed" (own words; both texts the same), "cited" (relayed in
+              a `<cited author="user">` entry) or "tap" (go_text is the
+              tapped option and its consequence; num_text the card's
+              question and that consequence)
+    asks      [(index, text)] the agent's delivered messages to the user:
+              thread posts and cards when the session has any, else its text
+              blocks
     """
     uses, denials, allowed, goahead = {}, [], [], []
-    thread_asks, text_asks = [], []
+    thread_asks, text_asks, ask_calls = [], [], {}
     pending, cards = {}, {}
+
+    def member(i, prompt):
+        for go, num in _taps(prompt, cards):
+            goahead.append((i, "tap", go, num))
+        for kind, go, num in _words(*_member_words(prompt)):
+            goahead.append((i, kind, go, num))
+
     for i, rec in enumerate(_MERGE._records(path)):
         if not isinstance(rec, dict) or rec.get("isSidechain"):
             continue
@@ -428,19 +466,11 @@ def scan(path):
             card_answer.track_cards(rec, pending, cards)
         role = rec.get("type") or (rec.get("message") or {}).get("role")
         if role == "attachment" and card_answer is not None:
-            prompt = card_answer.record_prompt(rec)
-            for go, full in _taps(prompt, cards):
-                goahead.append((i, go, full, True))
-            words = _member_words(prompt)
-            if words.strip():
-                goahead.append((i, words, words, False))
+            member(i, card_answer.record_prompt(rec))
             continue
         content = (rec.get("message") or {}).get("content", rec.get("content"))
         if role in ("user", "USER_INPUT") and isinstance(content, str):
-            for go, full in _taps(content, cards):
-                goahead.append((i, go, full, True))
-            words = _member_words(content)
-            goahead.append((i, words, words, False))
+            member(i, content)
             continue
         if not isinstance(content, list):
             continue
@@ -451,11 +481,14 @@ def scan(path):
             if kind == "tool_use":
                 name = b.get("name") or ""
                 if ASK_TOOLS.search(name):
-                    thread_asks.append((i, _ask_text(b.get("input"))))
+                    ask_calls[b.get("id")] = (i, _ask_text(b.get("input")))
                 hits = targets(name, b.get("input") or {})
                 if hits:
                     uses[b.get("id")] = (i, name, hits)
             elif kind == "tool_result":
+                ask = ask_calls.pop(b.get("tool_use_id"), None)
+                if ask and not b.get("is_error"):
+                    thread_asks.append(ask)
                 seen = uses.get(b.get("tool_use_id"))
                 if not seen:
                     continue
@@ -465,11 +498,7 @@ def scan(path):
                 elif _REMIND.permitted(rec, b):
                     allowed.extend((at, t) for t in hits)
             elif kind == "text" and role in ("user", "USER_INPUT"):
-                text = b.get("text") or ""
-                for go, full in _taps(text, cards):
-                    goahead.append((i, go, full, True))
-                words = _member_words(text)
-                goahead.append((i, words, words, False))
+                member(i, b.get("text") or "")
             elif kind == "text" and role == "assistant":
                 text_asks.append((i, b.get("text") or ""))
     return denials, allowed, goahead, (thread_asks or text_asks)
@@ -513,35 +542,73 @@ def _is_go(text, verb):
     return bool(verb) and _imperative(text, verb)
 
 
-def released(num, after, goahead, verb=None, asks=(), denied_nums=()):
+def _asks_for(num, verb, text):
+    """True when a question in *text* names *num* and the denied act.
+
+    The question is a sentence ending in "?" that names the number and
+    either the act's own verb ("merge", "finish" for a merge) or a go-ahead
+    phrase ("go ahead with #6260?"). A status line that merely mentions the
+    number, or a question about another act on it ("post a comment on
+    #6260?" for a denied merge), is not an ask for the act.
+    """
+    rx_verb = ACTION_VERBS.get(verb)
+    verbs = rf"{rx_verb.pattern}|{RX_ASK_GO}" if rx_verb else RX_ASK_GO
+    rx = re.compile(rf"\b(?:{verbs})\b", re.IGNORECASE)
+    for sentence in RX_SENTENCE.split(text):
+        sentence = sentence.strip().rstrip("*_)` ")
+        if sentence.endswith("?") and _names(num, sentence) \
+                and rx.search(sentence):
+            return True
+    return False
+
+
+def _narrowed(text, repos):
+    """True when a bare reply picks among the asked targets."""
+    if RX_NARROWED.search(text) or RX_ANY_DIGIT.search(text):
+        return True
+    return any(re.search(rf"(?<![\w-]){re.escape(r)}(?![\w-])", text, re.I)
+               for r in repos)
+
+
+def released(num, after, goahead, verb=None, asks=(), denied_nums=(),
+             repos=()):
     """True when the member, after index *after*, went ahead with *num*.
 
-    Either the member's words name *num* with a go-ahead (a go-ahead word in
-    an unnegated clause, or a clause that opens with the denied action's own
-    verb, see ``_imperative``), or they are a bare go-ahead answering an ask
-    that named *num* (ai-config#6092): the agent's latest message before
-    them came after the denial and named *num*, and they name no denied
-    number and narrow nothing. A tap's own option is its go-ahead; the card's
-    question only supplies the number.
+    Three ways, each checked against the member's own words:
+
+    * typed or relayed words name *num* with a go-ahead (a go-ahead word in
+      an unnegated clause, or a clause that opens with the denied action's
+      own verb, see ``_imperative``);
+    * a tapped option is itself a go-ahead and narrows nothing, on a card
+      whose question asks for the act on *num* (``_asks_for``);
+    * typed words are a bare go-ahead, holding no digit, no target's repo
+      name and no narrowing word, and the agent's latest delivered message
+      before them came after the denial and asks for the act on *num*
+      (ai-config#6092). A relayed `<cited>` entry answered whoever relayed
+      it, and a tap answered its own card, so neither takes this path.
     """
-    for at, go_text, full_text, tapped in goahead:
+    for at, kind, go_text, num_text in goahead:
         if at <= after:
             continue
-        if _names(num, full_text):
-            if tapped or _is_go(go_text, verb):
+        if kind == "tap":
+            if _names(num, num_text) and _asks_for(num, verb, num_text) \
+                    and _is_go(go_text, verb) \
+                    and not RX_NARROWED.search(go_text):
                 return True
             continue
-        if any(_names(n, go_text) for n in denied_nums) \
-                or RX_ANY_NUM.search(go_text):
+        if _names(num, go_text):
+            if _is_go(go_text, verb):
+                return True
             continue
-        if not (tapped or _is_go(go_text, verb)) \
-                or RX_NARROWED.search(go_text):
+        if kind != "typed" or not _is_go(go_text, verb) \
+                or any(_names(n, go_text) for n in denied_nums) \
+                or _narrowed(go_text, repos):
             continue
         prior = [(i, t) for i, t in asks if i < at]
         if not prior:
             continue
         ask_at, ask = max(prior, key=lambda a: a[0])
-        if ask_at > after and _names(num, ask):
+        if ask_at > after and _asks_for(num, verb, ask):
             return True
     return False
 
@@ -549,12 +616,14 @@ def released(num, after, goahead, verb=None, asks=(), denied_nums=()):
 def live_denial(target, denials, allowed, goahead, asks=()):
     """The (index, tool, target) denial that still blocks *target*, else None."""
     denied_nums = {d[2][1] for d in denials}
+    repos = {d[2][0].split("/")[-1] for d in denials if d[2][0]}
     for at, tool, denied in sorted(denials, key=lambda d: d[0]):
         if not _same(target, denied):
             continue
         if any(i > at and _same(target, t) for i, t in allowed):
             continue
-        if released(denied[1], at, goahead, denied[2], asks, denied_nums):
+        if released(denied[1], at, goahead, denied[2], asks, denied_nums,
+                    repos):
             continue
         return at, tool, denied
     return None

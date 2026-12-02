@@ -154,12 +154,10 @@ So a COMMENT retry is let through when every one of these holds
     ones inside a longer token included ("E-z-r-a", "xezra") (logins from
     config, an unreadable config refusing; names from `MAINTAINER_NAMES`,
     default "ezra,morrison,douglas,doug", with the org name `Morrison-Lab`
-    read out first), a slash command, a gh placeholder, an image, an escaped
-    backtick, a run of two or more backticks, a line with an odd number of
-    backticks, `@claude` anywhere, or,
-    outside a code span, a mention (an `@` other than an
-    action ref such as `checkout@v4` or `actions/checkout@main`), raw HTML
-    or an HTML entity (`RX_ACTS_FOR_SOMEONE`, `RX_ACTS_HTML`, `_names_in`,
+    read out first), a slash command, a gh placeholder, an image,
+    `@claude` anywhere, or, code spans included, a mention (an `@` other
+    than an action ref such as `checkout@v4` or `actions/checkout@main`),
+    raw HTML or an HTML entity (`RX_ACTS_FOR_SOMEONE`, `RX_ACTS_HTML`, `_names_in`,
     `JOINED_GRANT_WORDS`). Refusing the
     maintainer's name in any phrasing is what stops a report of the
     maintainer's word ("Ezra wrote: yes"); another person's name is not
@@ -1299,6 +1297,8 @@ _ACTS_WORDS = "|".join((
     # this", "OK by the boss", "Dr. M"), from the adversarial review of
     # d5518568.
     r"yes|allow(?:s|ed|ing)?|(?:ok|okay|fine|good) (?:by|with)|boss",
+    # "OK to proceed" (adversarial review of 631e9be9).
+    r"proceed(?:s|ed|ing)?",
     # More assent, and speakers that name the maintainer in agent text ("the
     # user confirmed", "the human said") (adversarial review of 7765b036).
     r"accept(?:s|ed|ing)?|sanction\w*|ack|sure|cleared by|go for it|push it through",
@@ -1340,12 +1340,13 @@ RX_ACTS_FOR_SOMEONE = re.compile("|".join((
     r"\+1|\{(?:owner|repo|branch)\}|:(?:owner|repo|branch)\b",
     r"!\[", _ACTS_SLASH, _ACTS_BARE_MERGE)), re.IGNORECASE)
 # Raw HTML, an HTML entity (either can hide or spell any of the above) and a
-# mention. These are matched outside code spans only: GitHub renders a code
-# span's text as typed, so `List<String>` or `@param` in backticks hides and
-# notifies nothing, while the same text outside them is an HTML tag GitHub
-# drops from the page, or a mention.
+# mention, matched everywhere, code spans included. Exempting code spans
+# needed the hook to find them as CommonMark does, and every regex for that
+# was beaten: a span crossing a line, a backtick run, and a backtick inside
+# an autolink or a link destination, which opens no span (adversarial
+# review of 631e9be9). So `List<String>` or `@param` in backticks refuses
+# too, and the record falls back to the typed go-ahead.
 RX_ACTS_HTML = re.compile(r"<(?!https?://)[A-Za-z/!?]|&(?:#|[A-Za-z]\w*;)|@")
-RX_CODE_SPAN = re.compile(r"`[^`\n]*`")
 # Markdown emphasis marks. An underscore between two word characters is not
 # emphasis (CommonMark), so `code_owners` stays one word.
 RX_EMPHASIS = re.compile(r"[*~]|(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])")
@@ -1529,24 +1530,13 @@ def routine_gate_body(body):
     if not tail:
         return False
     head = body[:tail.start()]
-    # An escaped backtick ("\`@x\`") opens no code span, so the span test
-    # below would hide a real mention; and `@claude` wakes the agent even
-    # inside a code span (.github/workflows/claude-review.yml). Both refuse
+    # `@claude` wakes the agent wherever it appears
+    # (.github/workflows/claude-review.yml), even where `_strip_pins` would
+    # read it as an action ref (`x/y@claude`), so it refuses first
     # (adversarial review of d5518568).
-    # A run of two or more backticks opens a span that only a run of the same
-    # length closes (CommonMark), so the single-backtick span test would
-    # misread it and hide a mention or an entity; it refuses too (adversarial
-    # review of d2309c7f).
-    if "\\`" in head or "``" in head or "@claude" in head.lower():
+    if "@claude" in head.lower():
         return False
-    # A code span may cross a line ending (CommonMark), which the span regex
-    # does not follow, so it would pair the wrong backticks and hide the text
-    # between two real spans. With every line holding an even number of
-    # single backticks, CommonMark's left-to-right pairing closes each span
-    # on its own line (adversarial review of 7765b036).
-    if any(line.count("`") % 2 for line in head.split("\n")):
-        return False
-    if RX_ACTS_HTML.search(RX_CODE_SPAN.sub("", _strip_pins(head))):
+    if RX_ACTS_HTML.search(_strip_pins(head)):
         return False
     scanned = head
     if head.startswith("## Cross-harness review"):

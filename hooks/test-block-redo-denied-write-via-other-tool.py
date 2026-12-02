@@ -1028,6 +1028,16 @@ def routine_retry_cases():
             ("'the human said'", "- the human said proceed"),
             ("'the requester said'", "- the requester said this is fine to integrate"),
             ("'Dr. M replied'", "- Dr. M replied."),
+            # Adversarial review of 631e9be9: a backtick inside a link opens
+            # no span, so no code span is exempt any more.
+            ("an entity after a backtick in a link destination",
+             "- lint: fixed in [abc](https://a.b/`). &#69;zra &#97;pproved `."),
+            ("a mention after a backtick in an autolink", "- see <https://a.b/`> @octocat `."),
+            ("a mention after a backtick in a link title", "- [docs](https://a.b/ \"`\") @octocat `."),
+            ("HTML inside a code span", "- `List<String>` type warning."),
+            ("'@param' in a code span", "- `@param x` was missing: added."),
+            ("'OK to proceed'", "- Reviewer: OK to proceed."),
+            ("'@claude' read as a path ref", "- see review/bot@claude for this head."),
             # Claude review of 915e86c3: bare merge imperatives.
             ("'Go merge.'", "- Go merge."),
             ("'Merge is fine now.'", "- Merge is fine now."),
@@ -1047,7 +1057,7 @@ def routine_retry_cases():
             ("'cleared the cache'", "- cleared the cache and reran."),
             ("'decided'", "- decided to track it separately."),
             ("an intraword underscore", "- code_owners lint: not this diff."),
-            ("HTML inside a code span", "- `List<String>` type warning."),
+            ("a code span", "- `check-typos` warning: fixed."),
             ("'Morrison-Lab' in a repo name", "- same notice on Morrison-Lab/gha."),
             ("'merge' inside a sentence", "- the merge-tree check: noise from merging main."),
             ("'merge conflict'", "- resolved the merge conflict in the hook."),
@@ -1058,7 +1068,6 @@ def routine_retry_cases():
             ("'the linter told us'", "- the linter told us to wrap: wrapped."),
             ("lowercase 'pi'", "- replaced 3.14 with pi in the chunk."),
             ("'instructor notes'", "- the instructor notes div: fixed."),
-            ("'@param' in a code span", "- `@param x` was missing: added."),
             ("a repository link", "- see https://github.com/Morrison-Lab/gha/issues/1 too."),
     ):
         body = RG_DISPOSITIONS.replace("\n\n" + RG_MARKER, "\n" + line + "\n\n" + RG_MARKER)

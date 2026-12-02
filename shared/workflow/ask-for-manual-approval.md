@@ -182,11 +182,12 @@ Two layers now carry it:
   The org name `Morrison-Lab` is read out first, so a lab repository link passes, while a link under a maintainer's own account refuses.
   The owner refuses as a role in any phrasing, except in "owner token".
   A word that happens to hold a name ("Douglas-fir") refuses.
-  A slash command, a placeholder and an image are refused too, and so are a mention, raw HTML and an HTML entity outside a code span.
-  An escaped backtick, which opens no code span, refuses, and so does a run of two or more backticks, or a line with an odd number of backticks, whose spans the check does not parse, and `@claude` anywhere, since it wakes the agent even inside a code span.
+  A slash command, a placeholder and an image are refused too, and so are a mention, raw HTML and an HTML entity anywhere, code spans included.
+  Finding code spans the way GitHub does was beaten by every regex tried (a span across a line, a backtick run, a backtick inside a link), so `@param` or `List<String>` in backticks refuses and falls back to the typed go-ahead.
+  `@claude` refuses anywhere, since it wakes the agent even in an action ref.
   The word tests read action refs as written, so a word after an `@` ("review/gate@approved") still counts.
   The command itself may hold nothing outside its quotes but plain words, so a redirection, glob or brace expansion glued into the quoted body refuses.
-  Ordinary disposition wording passes, including action refs such as `checkout@v4` and `actions/checkout@main`, "Lintr wants", "the log said", "CI confirmed", "according to the docs", "write permission", "Unauthorized", "owner token", "pi", "instructor notes", `@param` in a code span, and "code_owners".
+  Ordinary disposition wording passes, including action refs such as `checkout@v4` and `actions/checkout@main`, "Lintr wants", "the log said", "CI confirmed", "according to the docs", "write permission", "Unauthorized", "owner token", "pi", "instructor notes", a plain code span such as `check-typos`, and "code_owners".
   In the cross-harness envelope, the model's own verdict line ("Verdict: Ready for merge") is not read for these words, but a model's "LGTM" anywhere else in it still refuses.
   The hook does not check another person's name.
   The classifier still judges the retry.

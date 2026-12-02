@@ -31,10 +31,13 @@ from shellcmd import (
     simple_commands,
 )
 
-try:  # the splitter's own heredoc pre-pass; private, so a rename must not crash callers
-    from shellcmd import _heredoc_free
+try:  # the splitter's own pre-passes; private, so a rename must not crash callers
+    from shellcmd import _comment_free, _heredoc_free
 except ImportError:  # pragma: no cover
     def _heredoc_free(command):
+        return command
+
+    def _comment_free(command):
         return command
 
 CREATE_PR_TOOL = re.compile(r"^mcp__github__create_pull_request(?:_with_copilot)?$")
@@ -56,7 +59,11 @@ PULLS_ENDPOINT = re.compile(
 )
 CURL_PULLS_URL = re.compile(r"^https://api\.github\.com/repos/" + REPO_PART + r"/pulls/?(?:\?.*)?$")
 SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
-XARGS_VALUE_OPTS = frozenset({"-I", "-i", "-n", "-L", "-l", "-P", "-d", "-E", "-e", "-s", "-a"})
+# xargs options that take a separate value (`-i`, `-e`, `-l` take only an attached one).
+XARGS_VALUE_OPTS = frozenset({"-I", "-n", "-L", "-P", "-d", "-E", "-s", "-a",
+                              "--max-args", "--max-procs", "--max-chars", "--delimiter",
+                              "--arg-file", "--process-slot-var"})
+SHELL_C_FLAG = re.compile(r"^-[A-Za-z]*c$")
 # Fallbacks for a command shlex cannot split (an unbalanced quote).
 FALLBACK_PR_CREATE = re.compile(r"\bgh\s+pr\s+(?:create|new)\b")
 FALLBACK_API_CREATE = re.compile(r"\bgh\s+api\b[^\n]*\brepos/\S+/pulls\b(?!/)[^\n]*\s-[fF]")
@@ -100,7 +107,7 @@ def _command_lines(command):
         out.append(line)
         # Heredoc bodies and single-quoted text are literal, so a backticked
         # `git push` in a commit message or heredoc is not a substitution.
-        for inner in _substitutions(_heredoc_free(line)):
+        for inner in _substitutions(_comment_free(_heredoc_free(line))):
             if inner.strip():
                 queue.extend(shell_c_expansions(inner) or [inner])
     return out
@@ -136,9 +143,20 @@ def _substitutions(text):
             i = end + 1
             continue
         elif ch == "$" and text[i + 1:i + 2] == "(" and text[i + 2:i + 3] != "(":
-            depth, end = 1, i + 2
+            depth, end, inner_quote = 1, i + 2, None
             while end < n and depth:
-                depth += {"(": 1, ")": -1}.get(text[end], 0)
+                c = text[end]
+                if inner_quote:
+                    if c == inner_quote:
+                        inner_quote = None
+                    elif c == "\\" and inner_quote == '"':
+                        end += 1
+                elif c in "'\"":
+                    inner_quote = c
+                elif c == "\\":
+                    end += 1
+                else:
+                    depth += {"(": 1, ")": -1}.get(c, 0)
                 end += 1
             out.append(text[i + 2:end - 1] if depth == 0 else text[i + 2:])
             i = end
@@ -255,8 +273,9 @@ def command_pushes(command):
         if xargs:
             argv = _xargs_command(xargs[1:])
             # `xargs sh -c 'git push ...'`: the shell's -c line is a command too.
-            if argv and os.path.basename(argv[0]) in SHELLS and "-c" in argv[1:-1]:
-                if command_pushes(argv[argv.index("-c", 1) + 1]):
+            flag = next((j for j, t in enumerate(argv[1:-1], start=1) if SHELL_C_FLAG.match(t)), None)
+            if argv and os.path.basename(argv[0]) in SHELLS and flag:
+                if command_pushes(argv[flag + 1]):
                     return True
                 continue
         sub = git_subcommand(argv)

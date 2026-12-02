@@ -1151,11 +1151,23 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
             # excused this way.
             if conclusion == "cancelled" and key and successes.get(key):
                 continue
+            # Copilot's reviewer fails inside its own agent step when its
+            # quota or service is out (ai-config#6414). With the reviewer
+            # declared out of quota, that run says nothing about the code.
+            if (name == "copilot-pull-request-reviewer"
+                    and conclusion == "failure"
+                    and "copilot" in _OUT_OF_QUOTA):
+                issues.append(
+                    f"NOTE: check run '{name}'{where} failed inside the "
+                    "Copilot agent step and copilot is declared with "
+                    "--reviewer-out-of-quota, so it is not counted "
+                    "(ai-config#6414)")
+                continue
             issues.append(
                 f"Check run '{name}'{where} completed with conclusion "
                 f"'{conclusion}'")
 
-    unread = sum("annotation(s) not yet read" in i for i in issues)
+    unread =sum("annotation(s) not yet read" in i for i in issues)
     if unread > UNREAD_RUNS_BUDGET_THRESHOLD:
         issues.append(_core_budget_note(unread, repo, sha))
     marked_read = [

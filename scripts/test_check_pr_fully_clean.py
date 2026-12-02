@@ -282,6 +282,17 @@ def _test_own_actions_job():
           not ok and not on_head and blocking(issues) == [
               "Check run 'review / claude-review' completed with conclusion 'failure'"])
 
+    copilot_failed = json.dumps({"check_runs": [
+        {"name": "copilot-pull-request-reviewer", "status": "completed",
+         "conclusion": "failure", "html_url": f"{run_url}/job/9002"}]})
+    ok, issues, _, _ = score(_actions_env(), runs=copilot_failed)
+    check("a failed Copilot reviewer run blocks without --reviewer-out-of-quota (#6414)",
+          not ok and len(blocking(issues)) == 1)
+    with patch.object(checker, "_OUT_OF_QUOTA", {"copilot"}):
+        ok, issues, _, _ = score(_actions_env(), runs=copilot_failed)
+    check("a failed Copilot reviewer run is a NOTE with copilot out of quota (#6414)",
+          ok and any("#6414" in i for i in issues) and not blocking(issues))
+
     ok, issues, calls, on_head = score(_actions_env())
     check("outside GitHub Actions the in-progress review job still blocks",
           not ok and len(blocking(issues)) == 2 and not on_head

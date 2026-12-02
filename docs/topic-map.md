@@ -174,6 +174,7 @@ its description does not use (ai-config#949).
 | `skills/prompt-me-all/SKILL.md` | List all open questions. Aliases: pma. |  |
 | `skills/prune/SKILL.md` | -> clean-branches. |  |
 | `skills/prune-dead-code/SKILL.md` | Detect and remove dead code, orphaned configs, stale docs. Aliases: pdc. |  |
+| `skills/psc/SKILL.md` | -> send-notes. |  |
 | `skills/psw/SKILL.md` | -> send-notes. |  |
 | `skills/purge-hallucinations/SKILL.md` | Verify and purge fake citations. Aliases: ph. |  |
 | `skills/push/SKILL.md` | Pre-push check for active sessions. |  |
@@ -213,7 +214,7 @@ its description does not use (ai-config#949).
 | `skills/scout-peers/SKILL.md` | Survey peer repos for patterns. |  |
 | `skills/sds/SKILL.md` | -> send-notes. |  |
 | `skills/select-model/SKILL.md` | Select Claude model for task. |  |
-| `skills/send-notes/SKILL.md` | Send content to Morrison-Lab notes repos. Aliases: lds, mds, pds, psw, rme, sds, wai. |  |
+| `skills/send-notes/SKILL.md` | Send content to Morrison-Lab notes repos. Aliases: lds, mds, pds, psw, rme, sds, wai, psc, vds. |  |
 | `skills/send-upstream/SKILL.md` | -> sup. |  |
 | `skills/session-lock/SKILL.md` | Prevent session collisions. |  |
 | `skills/simplify/SKILL.md` | Prune dead code paths and logic. |  |
@@ -244,6 +245,7 @@ its description does not use (ai-config#949).
 | `skills/update-memories-and-skills/SKILL.md` | -> ums. |  |
 | `skills/use-math-macros/SKILL.md` | Use shared semantic math macros in all lab math. Aliases: macroize. |  |
 | `skills/use-preferred-style/SKILL.md` | Apply preferred writing style. Aliases: style. |  |
+| `skills/vds/SKILL.md` | -> send-notes. |  |
 | `skills/wai/SKILL.md` | -> send-notes. |  |
 | `skills/wait-for-results/SKILL.md` | Wait for pipeline/CI results. |  |
 | `skills/whats-next/SKILL.md` | Recommend concrete next step or action. Aliases: wn. |  |

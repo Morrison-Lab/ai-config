@@ -39,6 +39,8 @@ making it under time pressure mid-task.
   confidently — an explicit "remember that..." instruction, or a clearly
   general, well-evidenced fact. Use those directly; staging is for the
   uncertain middle ground, not a mandatory detour for everything.
+- **Not** for a correction or new rule from Ezra, including his bare "learn": staging is one layer at most.
+  Run `ums` on it now, which gives it a written policy, a gate and an audit and adds its row to `memories/correction-layers.csv` ([`layer-every-correction`](../../shared/workflow/layer-every-correction.md)).
 
 ## Procedure
 

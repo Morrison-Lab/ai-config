@@ -520,6 +520,14 @@ On a message that hands new work to an existing thread, check that the transcrip
 Read the transcript yourself; do not report the output of `hooks/require-model-choice.py` as your finding.
 See [`choose-thread`](../../skills/choose-thread/SKILL.md) and [`select-model`](../../skills/select-model/SKILL.md).
 
+## Three layers for a correction
+
+On a PR, transcript or UMS report that records a correction or new rule from Ezra, check that it gives the rule a written policy, an automated gate (or a stated reason no computation can see the miss), and an audit that would catch a miss after the work, each a different mechanism.
+Flag a correction recorded as one memory line or one hook, a project-memory entry counted as a layer, an audit that only reruns the gate's script, and a missing layer with no issue filed for it.
+Read the diff and the transcript yourself;
+do not report the output of `scripts/check-correction-layers.py` as your finding, since it checks only that the registry's cells are filled.
+See [`layer-every-correction`](../../shared/workflow/layer-every-correction.md).
+
 ## Repositories created without a branch ruleset
 
 On a transcript, script or skill change that creates a GitHub repository, check that the same step applies the branch ruleset (the template's own example, or `examples/branch-rulesets/base.json` for a repository with no template) and verifies that the ruleset list is non-empty afterwards.

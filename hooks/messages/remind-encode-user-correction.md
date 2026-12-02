@@ -15,7 +15,8 @@ Fix the instance they pointed at, then, in this same turn:
    If ai-config is not in this session, attach or clone it first.
    Do this even when the rule is "obvious":
    that it had to be said is the evidence it was not encoded.
-3. If the miss is mechanically detectable, add a hook for it in the same PR.
+3. Give the rule three independent layers: the written policy, a gate (a deny hook or failing check, or the reason none can see the miss), and an audit that catches misses (a reviewer-agent section or similar).
+   Build each one or file an issue for it, and add a row to memories/correction-layers.csv (shared/workflow/layer-every-correction.md).
 4. Project or host memory may get a copy too, but never instead:
    no other project reads it.
 A "why didn't you ...?" question gets a forensic analysis, not a guess:

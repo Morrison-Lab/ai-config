@@ -990,6 +990,14 @@ jobs:
         run: |
           python3 scripts/check-check-has-instructions.py --self-test
           python3 scripts/check-check-has-instructions.py --base "${{ github.event.pull_request.base.sha }}"
+      - name: Check every correction in the registry names three layers
+        # Ezra, 2026-12-02: "why aren't you practicing defense in depth
+        # consistently?" (shared/workflow/layer-every-correction.md). Whole-file
+        # check; exit 2 (registry unreadable) and an empty registry fail the
+        # job, so the gate cannot pass without having looked.
+        run: |
+          python3 scripts/check-correction-layers.py --self-test
+          python3 scripts/check-correction-layers.py
       - name: Check added prose for unverifiable citations (advisory)
         # ai-config#3660. Rides this job for its full-history checkout and its
         # pull_request gate. Non-blocking: main() returns 0 whatever it finds,

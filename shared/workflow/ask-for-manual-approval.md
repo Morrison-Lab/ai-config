@@ -165,8 +165,8 @@ Two layers now carry it:
 
 - `scripts/wire-user-config.py` writes an `autoMode.allow` rule for these comments (`GATE_COMMENT_AUTO_MODE_RULE`), so the classifier reads it on Ezra's machines.
   A cloud session reads no user settings, so the same text goes in the project instructions there (ai-config#5695).
-- `hooks/block-redo-denied-write-via-other-tool.py` lets the one identical retry of a refused gate comment through, through the same tool, when it is on a named `Morrison-Lab` repository, its body is readable, its first line is one of the two headers, it ends with the disclosure marker or footer, and it claims nobody's approval, waiver or merge grant, speaks for nobody, @-mentions nobody and carries no bot or slash command.
-  A second refusal of the same comment is final until the user types a go-ahead.
+- `hooks/block-redo-denied-write-via-other-tool.py` lets the one identical retry of a refused gate comment through: the same tool with the same input, a new comment on a named `Morrison-Lab` repository in one of the exact shapes its docstring lists, a printable-ASCII body whose first line is one of the two headers and which ends with exactly the disclosure marker (the harness footer may follow), and nothing in it that claims approval, a waiver, a grant or a merge, names a person or role, or holds an `@`, a slash command or a placeholder.
+  A second refusal of the same comment is final until the user types a go-ahead, and so is any body the hook refuses.
 
 - **Do:** after a refused gate comment, retry the identical command once, then ask only if the classifier refuses it again.
 - **Don't:** ask Ezra to type a line for a gate comment the classifier refused once, or retry it through another tool, or put a claim of his approval or a mention in it.

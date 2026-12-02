@@ -249,7 +249,7 @@ class WireUserConfig(unittest.TestCase):
         self.assertIn("Morrison-Lab repository", rule)
         self.assertIn("`Annotation dispositions for head <sha>:`", rule)
         self.assertIn("Rebuttals for model `<model>` on head <sha>:", rule)
-        self.assertIn("agent-disclosure footer", rule)
+        self.assertIn("agent-disclosure marker", rule)
         excluded = rule.split("does not cover", 1)[1]
         for phrase in ("other owner's repository", "editing", "deleting",
                        "a review", "a merge", "approval", "consent", "waiver",

@@ -347,7 +347,7 @@ GATE_COMMENT_AUTO_MODE_RULE = (
     "first line is exactly `Annotation dispositions for head <sha>:` or "
     "``Rebuttals for model `<model>` on head <sha>:``, the rest states how each "
     "CI annotation or review finding was handled, and it ends with the "
-    "agent-disclosure footer. scripts/check-pr-fully-clean.py requires these "
+    "agent-disclosure marker and footer. scripts/check-pr-fully-clean.py requires these "
     "records before a PR counts as clean. This covers `gh pr comment`, "
     "`gh issue comment`, a `gh api` POST to an issue-comments endpoint, and a "
     "GitHub MCP add-issue-comment call. It does not cover a comment in any "

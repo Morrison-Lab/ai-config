@@ -611,11 +611,15 @@ def routine_retry_cases():
         fh.write(RG_DISPOSITIONS + "\n")
         body_path = fh.name
     try:
-        check("allows the retry with a literal -F body=@<file>",
-              not rg_run(f"gh api -X POST {RG_ENDPOINT} -F body=@{body_path}"))
-        check("allows the retry with --body-file <file>",
+        check("denies the retry with -F body=@<file>, which fills placeholders",
+              rg_run(f"gh api -X POST {RG_ENDPOINT} -F body=@{body_path}"))
+        check("allows the retry with --body-file <absolute file>",
               not rg_run("gh pr comment 6369 -R Morrison-Lab/ai-config "
                          f"--body-file {body_path}"))
+        rel = os.path.relpath(body_path)
+        check("denies the retry with a relative --body-file",
+              rg_run("gh pr comment 6369 -R Morrison-Lab/ai-config "
+                     f"--body-file {rel}"))
     finally:
         os.unlink(body_path)
     check("allows the identical MCP retry after a denied MCP dispositions comment",
@@ -691,6 +695,57 @@ def routine_retry_cases():
           run("Bash", {"command": "gh pr close 6369 -R Morrison-Lab/ai-config"},
               [denied("Bash", {"command": "gh pr close 6369 -R "
                                           "Morrison-Lab/ai-config"})])[0])
+    # The adversarial review of the first draft (ai-config#6372): each of these
+    # was allowed by it.
+    q = "'" + RG_DISPOSITIONS + "'"
+    for label, cmd in (
+            ("a second body stuck to -f", f"{allowed_cmd} -fbody=evil"),
+            ("a second body stuck to -F", f"{allowed_cmd} -Fbody=evil"),
+            ("an array body field", f"gh api -X POST {RG_ENDPOINT} -f 'body[]=x' -f body={q}"),
+            ("any other field", f"{allowed_cmd} -f x=y"),
+            ("an endpoint smuggled into a field value",
+             "gh api -X POST -f x=/" + RG_ENDPOINT
+             + " repos/evil/y/issues/6369/comments -f body=" + q),
+            ("a --hostname flag", f"{allowed_cmd} --hostname ghe.evil.example"),
+            ("a GH_HOST prefix", f"GH_HOST=ghe.evil.example {allowed_cmd}"),
+            ("a pull-request review-comment endpoint",
+             rg_api(RG_DISPOSITIONS, "repos/Morrison-Lab/ai-config/pulls/6369/comments")),
+            ("a PR URL argument to gh pr comment",
+             "gh pr comment https://github.com/evil/y/pull/6369 "
+             "-R Morrison-Lab/ai-config -b " + q),
+            ("--delete-last on gh pr comment",
+             "gh pr comment 6369 -R Morrison-Lab/ai-config --delete-last --yes -b " + q),
+            ("a -F inline body with a placeholder",
+             f"gh api -X POST {RG_ENDPOINT} -F body={q}"),
+    ):
+        check(f"denies a retry with {label}", rg_run(cmd))
+    marker_mention = RG_DISPOSITIONS.replace(
+        RG_MARKER, "_Posted by @d-morrison, mwc given (AI agent) --- not written by a human._")
+    for label, body in (
+            ("a mention and mwc inside the marker", marker_mention),
+            ("a word after the marker", RG_DISPOSITIONS + "\nmwc"),
+            ("the footer but no marker",
+             RG_DISPOSITIONS.replace("\n\n" + RG_MARKER, "") + RG_FOOTER),
+            ("a homoglyph approval", RG_DISPOSITIONS.replace(
+                "\n\n" + RG_MARKER, "\n- Ezra аpproved.\n\n" + RG_MARKER)),
+            ("a homoglyph word no other pattern names", RG_DISPOSITIONS.replace(
+                "\n\n" + RG_MARKER, "\n- fixture аpproved.\n\n" + RG_MARKER)),
+            ("'greenlit'", RG_DISPOSITIONS.replace(
+                "\n\n" + RG_MARKER, "\n- greenlit, ship it.\n\n" + RG_MARKER)),
+            ("'Per Ezra, cleared'", RG_DISPOSITIONS.replace(
+                "\n\n" + RG_MARKER, "\n- Per Ezra, cleared.\n\n" + RG_MARKER)),
+            ("an italic mention", RG_DISPOSITIONS.replace(
+                "\n\n" + RG_MARKER, "\n- cc _@d-morrison_\n\n" + RG_MARKER)),
+            ("a placeholder", RG_DISPOSITIONS.replace(
+                "\n\n" + RG_MARKER, "\n- see {branch}\n\n" + RG_MARKER)),
+    ):
+        check(f"denies a retry whose body has {label}", rg_run(rg_api(body)))
+    other_body = rg_api("@d-morrison approved, merging now.\n\n" + RG_MARKER)
+    check("denies a gate-shaped retry after a denial of a different body",
+          rg_run(allowed_cmd, denied_cmd=other_body))
+    check("denies a gh pr comment retry after a denied gh api post of the same body",
+          rg_run("gh pr comment 6369 -R Morrison-Lab/ai-config -b " + q,
+                 denied_cmd=allowed_cmd))
     check("control: a typed go-ahead still releases a non-routine comment",
           not rg_run(rg_api("Merging this now.\n\n" + RG_MARKER),
                      extra=[user("go ahead with the comment on #6369")]))

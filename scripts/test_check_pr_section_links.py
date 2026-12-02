@@ -253,6 +253,11 @@ class Requirements(unittest.TestCase):
         # Without `added`, the same lines owe a link per section.
         self.assertGreater(len(sl.requirements(self.root, changed)[0]), 2)
 
+    def test_subfile_front_matter_change_owes_the_including_section(self):
+        reqs, notes = self.reqs("chapters/_subfiles/bv/_defs.qmd", "filters: [x]")
+        self.assertEqual([r.page_html for r in reqs], ["chapters/bias-variance.html"])
+        self.assertEqual(notes, [])
+
     def test_auto_id_skips_an_id_already_used(self):
         make_project(self.root, {"chapters/bias-variance.qmd": "---\ntitle: B\n---\n\n::: {#variance}\nx\n:::\n\n# Variance\n\nBody.\n"})
         reqs, _ = self.reqs("chapters/bias-variance.qmd", "Body.")

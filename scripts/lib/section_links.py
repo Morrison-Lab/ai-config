@@ -310,6 +310,7 @@ class Line:
     src: str
     lineno: int
     marker: bool = False  # an include line, replaced by what it includes
+    front: bool = False   # a line of an included file's front matter
 
 
 def _resolve_include(root: Path, target: str, including: str, page: str) -> Optional[str]:
@@ -341,6 +342,10 @@ def expand(root: Path, page: str) -> List[Line]:
         text = (root / rel).read_text(encoding="utf-8", errors="replace")
         lines = text_lines(text)
         start = front_matter_end(lines) if rel != page else 0
+        # An include's front matter is not printed, but it is merged into the
+        # page's metadata, so a change made only there owes the section of
+        # the include (requirements() drops it beside a content change).
+        out.extend(Line("", rel, i, marker=True, front=True) for i in range(1, start + 1))
         for i, raw in enumerate(lines[start:], start=start + 1):
             m = INCLUDE_RE.match(raw)
             if m:
@@ -487,8 +492,10 @@ def requirements(
             continue
         html = page_html(root, page)
         title = page_title(root, page)
-        for line, place in zip(lines, places(lines)):
-            if line.src not in wanted or line.lineno not in changed[line.src]:
+        hit = [line.src in wanted and line.lineno in changed[line.src] for line in lines]
+        content_changed = {line.src for line, h in zip(lines, hit) if h and not line.front}
+        for line, place, h in zip(lines, places(lines), hit):
+            if not h or (line.front and line.src in content_changed):
                 continue
             mapped.add(line.src)
             allowed = (place.section,) + tuple(i for i, _ in place.ids)

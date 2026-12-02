@@ -444,6 +444,15 @@ Read the diff and the transcript;
 do not report the output of `hooks/no-preview-feedback-without-triage.py` as your finding, since it checks only that a sort was stated.
 See [`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md).
 
+## Independent edits sharing a thread or PR
+
+On a transcript, check each new ask the session relays to a thread or pushes to a PR.
+An ask independent of that thread's or PR's own content, including one that came from a preview, belongs in its own thread and PR off `main`.
+A `message_thread` that queues one on a previewed PR's owner, or a commit that adds one to that PR, is a finding.
+Read the diff and the transcript;
+do not report `hooks/require-model-choice.py` output as your finding, since it checks only that a `Preview-scope:` line exists.
+See [`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md#independent-edits-get-their-own-thread-and-their-own-pr-even-from-a-preview).
+
 ## A claimed one-branch limit
 
 On a transcript, flag any message telling the user or another thread that a conversation is limited to one branch, or asking permission for a second branch.

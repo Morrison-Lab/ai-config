@@ -596,6 +596,15 @@ Report a note that stops at the diagnosis, and a recurrence question answered wi
 `hooks/no-unfixed-preexisting-failure.py` catches the common wordings; report the ones it missed.
 See [`persistent-pr-loop`](../../shared/workflow/persistent-pr-loop.md) (psw#703, psw#707).
 
+## Questions raised and left unsettled
+
+On a review, PR comment, PR body or message, check that each question the text raises is answered in it, and that a clause is never the subject of the sentence that leaves it open.
+Report a sentence such as "Whether the earlier findings are still open is not settled by this review", and a question handed to nobody ("remains for the author to settle").
+On a review that follows an earlier round, check that it marks each earlier finding fixed, rebutted, or still open against the head.
+Read the text yourself.
+`hooks/no-unsettled-question-prose.py` catches the common wordings; report the ones it missed.
+See [`plain-prose`](../../shared/writing/plain-prose.md) and psw's [Settle each question you raise](https://morrison-lab.github.io/psw/chapters/software-text.html#settle-each-question-you-raise).
+
 ## Ready claims before the preview deploys
 
 On a transcript or report where the agent told the user a PR was ready for review or merge, check that the PR's repo publishes no preview, or that the preview had finished deploying for the PR's current head before the message went out, and that the message linked it.

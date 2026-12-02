@@ -339,6 +339,20 @@ expect("T89 the short base-ref form (lds#3490) parses like the long one",
        [c["unhandled"] for c in hook.parse_run_check_lines(SHORT)],
        [c["unhandled"] for c in hook.parse_run_check_lines(BUNDLED)])
 expect("T89 the fixture holds the short form", SHORT != BUNDLED, True)
+# lds#3559: the plan step fills in @BASE_REF@ and @WHOLE_TREE@, so a local run does the same.
+PLACEHOLDERS = BUNDLED.replace("${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}", "@BASE_REF@")
+PLACEHOLDERS = PLACEHOLDERS.replace("${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}", "@WHOLE_TREE@")
+expect("T90 the fixture holds the placeholder form", "${{" in PLACEHOLDERS, False)
+expect("T90 the placeholder form parses like the expression form",
+       [(c["unhandled"], c["assigns"]) for c in hook.parse_run_check_lines(PLACEHOLDERS)],
+       [(c["unhandled"], c["assigns"]) for c in hook.parse_run_check_lines(BUNDLED)])
+for name in ("check-avoided-words.py.env",):
+    if os.path.exists(os.path.join(LOG, name)):
+        os.remove(os.path.join(LOG, name))
+run("git push origin feat", make_repo({"cluster-checks.yml": PLACEHOLDERS}), 0)
+env_ph = json.load(open(os.path.join(LOG, "check-avoided-words.py.env"), encoding="utf-8"))
+expect("T91 the placeholders become origin/main and false when the check runs",
+       (env_ph.get("CAW_BASE_REF"), env_ph.get("CAW_WHOLE_TREE")), ("origin/main", "false"))
 for case, before, after in (
         ("T58 an unknown expression", "CAW_WHOLE_TREE='${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}'",
          "CAW_WHOLE_TREE='${{ inputs.whole }}'"),

@@ -13,6 +13,11 @@ Three surfaces, escalating in strength; use as many as the situation earns.
    naming that PR's position and its prerequisite,
    e.g. "Merge [#N](url) first --- this PR is stacked on its branch."
    Update or drop the alert once the prerequisite merges.
+   Record the same dependency as a "blocked by" relationship too ([`github-relationships.md`](github-relationships.md)).
+   `check-pr-fully-clean.py` reads both, and fails while a prerequisite they name is open or was closed without merging ([ai-config#6398](https://github.com/Morrison-Lab/ai-config/issues/6398)).
+   Word the alert so it states an order ("merge #N first", "lands after #N", "requires #N merged"), since an alert that names a PR without one is not read as a prerequisite.
+   Only the clause stating the order counts: a PR named after "before", or one the alert supersedes, closes or cites ("see #N"), is not a prerequisite.
+   An issue linked only in the sidebar's Development field is not read, so name a closed issue with a closing keyword in the body.
 3. **Draft-gating** --- hold the dependent PR as a draft until its prerequisite merges,
    then mark it ready.
    GitHub won't merge a draft,

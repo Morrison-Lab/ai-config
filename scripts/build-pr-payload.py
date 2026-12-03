@@ -52,7 +52,11 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
 
 USER_AGENT = "ai-config-build-pr-payload"
 
@@ -554,7 +558,24 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str) -> Dict[str, Any]
                 if f.get("previous_filename") else {})}
             for f in (files_raw if isinstance(files_raw, list) else [])
             if isinstance(f, dict)]
+    payload["merge_blockers"] = fetch_merge_blockers(owner_repo, pr_number, token)
     return payload
+
+
+def fetch_merge_blockers(owner_repo: str, pr_number: int, token: str) -> Any:
+    """Open prerequisites for check_merge_blockers (ai-config#6398).
+
+    A failed read is recorded as {"error": ...}, so the checker refuses the
+    payload rather than reading an empty list as "no prerequisites".
+    """
+    def get_json(path: str) -> Any:
+        # rest_get adds its own per_page and page parameters.
+        return rest_get("/" + path.split("?", 1)[0], token)
+
+    try:
+        return find_open_blockers(owner_repo, pr_number, get_json)
+    except MergeBlockersError as exc:
+        return {"error": str(exc)}
 
 
 def compact_compare(compare: Any) -> Dict[str, Any]:

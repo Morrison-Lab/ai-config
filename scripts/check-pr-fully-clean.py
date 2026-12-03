@@ -117,6 +117,7 @@ from payload_fetcher import PayloadError, PayloadFetcher  # noqa: E402
 from maintainer_feedback import unread_maintainer_feedback  # noqa: E402
 from pull_request import extract_request_names  # noqa: E402
 import section_links  # noqa: E402
+from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
 from review_payload import (  # noqa: E402
     extract_structured_review,
     payload_findings,
@@ -1567,6 +1568,69 @@ def check_section_links(pr) -> Tuple[bool, List[str]]:
     return False, [
         f"The description does not link {len(gaps)} of {len(reqs)} changed preview "
         f"section(s) (check-the-renders.md, ai-config#6291); add: {', '.join(urls)}"]
+
+
+def _gh_api_json(path: str) -> Any:
+    """Parsed JSON of a live `gh api` read; read errors propagate.
+
+    A list endpoint (its path carries `per_page`) is read every page, so a
+    PR with more than 100 blockers is not cut off silently.
+    """
+    if "per_page=" not in path:
+        return json.loads(run_cmd(["gh", "api", path]))
+    pages = json.loads(run_cmd(["gh", "api", "--paginate", "--slurp", path]))
+    if not isinstance(pages, list) or not all(isinstance(p, list) for p in pages):
+        raise MergeBlockersError(f"the paginated read of {path} is not a list of pages")
+    return [item for page in pages for item in page]
+
+
+def _payload_merge_blockers() -> Optional[List[str]]:
+    """The merge blockers a --from-json payload carries, or None outside payload mode.
+
+    build-pr-payload.py records them under `merge_blockers` (a list of
+    messages, or `{"error": ...}` when its reads failed). A payload without
+    the key was built before the check existed; it is refused rather than
+    read live, since payload mode may have no `gh` at all.
+    """
+    if _FETCHER is None:
+        return None
+    if "merge_blockers" not in _FETCHER.payload:
+        raise PayloadError("payload has no 'merge_blockers' key; rebuild it with the "
+                           "current scripts/build-pr-payload.py (ai-config#6398)")
+    value = _FETCHER.payload["merge_blockers"]
+    if isinstance(value, dict) and "error" in value:
+        raise PayloadError(f"payload 'merge_blockers' records a failed read: {value['error']}")
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        raise PayloadError(f"payload 'merge_blockers' must be a list of strings, got {value!r:.200}")
+    return value
+
+
+def check_merge_blockers(pr) -> Tuple[bool, List[str]]:
+    """Fail while a prerequisite the PR names has not landed (ai-config#6398).
+
+    A prerequisite is a "blocked by" relationship of the PR or of an issue it
+    closes, or a PR or issue that a merge-order `> [!IMPORTANT]` alert in its
+    body names (scripts/lib/merge_blockers.py). A read that fails exits 2,
+    as a payload failure does, since a gate that cannot read its input has
+    not checked it, and that is an environment failure rather than a verdict
+    on the PR (fail-fast.md, ai-config#2441).
+    """
+    repo = getattr(pr, "repo", "") or ""
+    number = str(getattr(pr, "pr_num", "") or "")
+    issues = _payload_merge_blockers()
+    if issues is None:
+        if not number.isdigit():
+            die(f"Merge prerequisites could not be read (no PR number, got {number!r}), "
+                "so merge order is unchecked (ai-config#6398)")
+        try:
+            issues = find_open_blockers(repo, int(number), _gh_api_json)
+        except MergeBlockersError as exc:
+            die(f"Merge prerequisites could not be read ({exc}), so merge "
+                "order is unchecked (ai-config#6398)")
+    if not issues:
+        print("✓ No open prerequisite (blocked-by relationship or merge-first alert).")
+        return True, []
+    return False, list(issues)
 
 
 def check_review_threads(pr) -> Tuple[bool, List[str]]:
@@ -5730,9 +5794,12 @@ def main():
     # Kept under --mwr too: the links are for whoever reads the PR, not a
     # review verdict that an mwr grant skips.
     _, section_issues = check_section_links(pr)
+    # Kept under --mwr too: merge order is not a review verdict.
+    _, blocker_issues = check_merge_blockers(pr)
 
     all_issues = (ci_issues + thread_issues + feedback_issues + review_issues
-                  + mwr_issues + drift_issues + required_issues + section_issues)
+                  + mwr_issues + drift_issues + required_issues + section_issues
+                  + blocker_issues)
 
     # Inside a CI job whose own check run is on this head, some review items
     # describe the PR BEFORE that job posts anything: no review on this head

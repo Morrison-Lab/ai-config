@@ -1979,6 +1979,13 @@
           },
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-idle-wait-on-stalled-ci.py\"",
+            "timeout": 10,
+            "script": "no-idle-wait-on-stalled-ci.py",
+            "why": "Ezra, 2026-12-02, Machine Learning course project: 'cai: when CI is offline or backlogged, run the checks yourself to continue making progress' (ai-config#6397). That day pull_request CI in lds and pds stalled for hours, and threads waited or reported the missing CI as a blocker while every check could run in their own containers. DENIES an mcp__hearthbot__ post_message, reply, update_message, edit_message, message_coordinator or message_thread that says the work waits on CI that is stalled, queued, backlogged, offline or never started, when the transcript shows no local check run (a command segment that runs a local runner, a check or test script, a render, a test suite, a linter or typos, in Bash or device_bash) for the latest pushed head, that is, none since the push before it. A refused run, a forge read (any gh command, check-pr-fully-clean) and a program name inside echo, ls or a quoted commit message do not count. Code, code spans and blockquotes are not read. <!-- no-local-checks: <reason of four or more words> --> in the message passes. Local results unblock iteration only and never stand in for CI at merge time; see shared/workflow/run-checks-when-ci-stalls.md. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-announced-work-in-post-message.py\"",
             "timeout": 10,
             "script": "no-announced-work-in-post-message.py",

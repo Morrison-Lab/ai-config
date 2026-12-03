@@ -271,6 +271,17 @@ Report a thread that stalled without asking, an ask about a PR whose merge was n
 Report what they missed.
 See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#a-refused-merge-under-a-standing-grant) ([ai-config#6263](https://github.com/Morrison-Lab/ai-config/issues/6263)).
 
+## Merge-gate comments held on a typed line
+
+On a transcript where the auto-mode classifier refused a merge-gate record (a comment whose first line is `Annotation dispositions for head <sha>:` or ``Rebuttals for model `<model>` on head <sha>:``) on a `Morrison-Lab` PR, check that the thread made the one identical retry before asking the user to type a go-ahead.
+A free-model read in the `## Cross-harness review (OpenCode <model>) of <sha>` (or `(Ollama Cloud <model>)`) envelope counts too.
+Report a thread that handed the refused comment to another agent to post, which launders the denial.
+Report a thread that asked the user first, a retry through another tool, a second retry after any second refusal, any `--body-file` retry, and a retry whose body claims anyone's approval, waiver or merge grant, speaks for someone, @-mentions anyone or carries a bot or slash command, including through Markdown emphasis, raw HTML or an HTML entity.
+The hook refuses a maintainer's name (surname included) or login in any phrasing, but not another person's name, so read for a claim made in someone else's name.
+`hooks/block-redo-denied-write-via-other-tool.py` allows only the retry that passes `routine_retry_allowed`.
+Report what it missed.
+See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#merge-gate-comments) ([ai-config#6372](https://github.com/Morrison-Lab/ai-config/issues/6372)).
+
 ## Replies that open with a status line
 
 On a transcript or message draft that answers a user's question ("why", "did you", "have you"), check that the reply's first sentence answers that question.
@@ -610,6 +621,17 @@ Flag a correction recorded as one memory line or one hook, a project-memory entr
 Read the diff and the transcript yourself;
 do not report the output of `scripts/check-correction-layers.py` as your finding, since it checks only that the registry's cells are filled.
 See [`layer-every-correction`](../../shared/workflow/layer-every-correction.md).
+
+## Waiting on stalled CI without running the checks
+
+On a transcript or reply that says work waits on CI that is stalled, queued, backlogged, offline or never started, check that the session ran the same checks locally on its latest pushed head (the repository's local runner, the gha check scripts, a render, the tests), fixed what they found, and kept working on what the missing CI does not block.
+Flag a turn that ended, or a report that named the missing CI as a blocker, with no local run since the push.
+Flag a `<!-- no-local-checks: ... -->` pragma whose reason the transcript contradicts, such as a repository checked out with a local runner the session never tried.
+Flag too the opposite miss: a PR called fully clean or listed for merge on local results while its required CI had not run on the head, since local results unblock iteration only.
+Ezra, 2026-12-02: "when CI is offline or backlogged, run the checks yourself to continue making progress".
+Read the transcript yourself;
+do not report the output of `hooks/no-idle-wait-on-stalled-ci.py` as your finding, since it matches only the phrasings in its pattern.
+See [`run-checks-when-ci-stalls`](../../shared/workflow/run-checks-when-ci-stalls.md).
 
 ## Repositories created without a branch ruleset
 

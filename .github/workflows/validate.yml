@@ -227,6 +227,10 @@ jobs:
         # so build-pr-payload.py builds a --from-json payload from REST
         # alone. Tested against canned REST fixtures, no token or network.
         run: python3 scripts/test_build_pr_payload.py
+      - name: Run merge-blockers tests
+        # ai-config#6398: the gate fails while a prerequisite named by a
+        # blocked-by relationship or a merge-order alert has not landed.
+        run: python3 scripts/test_merge_blockers.py
       - name: Run verdict-scan parity tool tests
         run: python3 scripts/test_check_verdict_scan_parity.py
       - name: Run check-user-quote tests

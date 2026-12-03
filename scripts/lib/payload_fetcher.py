@@ -47,6 +47,10 @@ from typing import Any, Dict, List
 # other path ending in /files is answered with the PR's file list.
 PR_FILES_PATH = re.compile(r"^repos/[^/]+/[^/]+/pulls/\d+/files(?:\?.*)?$")
 
+# The Actions job route the checker reads for a failed Copilot reviewer run
+# (ai-config#6414), with the job id captured.
+ACTIONS_JOB_PATH = re.compile(r"^repos/[^/]+/[^/]+/actions/jobs/(\d+)(?:\?.*)?$")
+
 
 class PayloadError(Exception):
     """A payload was absent, malformed, or missing a key the script needs.
@@ -206,6 +210,18 @@ class PayloadFetcher:
                     f"{type(files).__name__}."
                 )
             return json.dumps(compare)
+
+        job_match = ACTIONS_JOB_PATH.match(path)
+        if job_match:
+            # Optional (ai-config#6414): the steps of a failed job, read to
+            # tell a Copilot reviewer whose agent step failed from a real
+            # failure. Absent or malformed means "not known", and the
+            # checker keeps blocking on the failed run.
+            jobs = self.payload.get("check_run_jobs")
+            job = jobs.get(job_match.group(1)) if isinstance(jobs, dict) else None
+            if not isinstance(job, dict):
+                return json.dumps({"_not_in_payload": True})
+            return json.dumps(job)
 
         if "/actions/workflows" in path or "/check-suites" in path:
             # Optional (ai-config#5065): only read when the head has no check

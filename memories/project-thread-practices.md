@@ -105,7 +105,7 @@ Subscribing moves the PR's events to the new session, away from the owner.
 
 ## Write an owner status post so the posting hooks pass on the first try
 
-On 2026-12-03 one owner thread's status posts were refused six times in a day, each time by a different hook.
+On 2026-12-03 one owner thread's status posts were refused eight times in a day, each time by a different hook.
 Each refusal named a wording that can be predicted before the post.
 
 - **Do:** link a PR every time it is named, in the Stopping Point line too;
@@ -114,6 +114,9 @@ Each refusal named a wording that can be predicted before the post.
 - **Do:** say a clean head "went on for the merge list", after sending it to the coordinator with `message_coordinator`.
 - **Do:** read each PR's mergeability with a literal `gh api repos/O/R/pulls/N` in the same turn before calling it clean, mergeable or waiting on another PR, the dependent PR included.
 - **Do:** start a step before naming it in a post, and name it in the past tense.
+- **Do:** link a notes page through its rendered site, such as `https://morrison-lab.github.io/lds/chapters/bias-variance.html`, not a `blob/main` source link (`no-notes-blob-link`).
+- **Do:** run `scripts/pr-overlap.py -R O/R` for each repo before a post that lists PRs as clean or merge-ready (`no-merge-list-without-conflict-check`),
+  and name any shared file beside the PR it affects.
 - **Don't:** write "needs your mwc" or "needs your merge words" in a post (`no-merge-ask-in-post-message`).
 - **Don't:** write "I'm now doing X" before the first tool call of X;
   the unstarted-step hook refuses it.

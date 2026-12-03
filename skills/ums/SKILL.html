@@ -436,7 +436,7 @@ cookieconsent.run({
 <p><em>(When delegating UMS to a subagent, prefer <strong>conversation-inheriting dispatch</strong> (Agent <code>subagent_type: "fork"</code> or <code>/subtask</code> in Claude Code, or providing the transcript log path in clean-slate harnesses) so the subagent surveys conversation history directly without manual serialization; see <a href="../../shared/workflow/use-subagents.md"><code>use-subagents</code></a>.)</em></p></li>
 <li><p><strong>Categorize each learning.</strong> For each item, decide:</p>
 <ul>
-<li>Is it a <strong>skill update</strong>? (workflow step missing, procedure unclear)</li>
+<li>Is it a <strong>skill update</strong>? (workflow step missing, procedure unclear) <strong>A procedure you worked out is always a skill update</strong>, whatever else it is: write it into at least one skill, never only a memory note or fragment (<a href="../../shared/workflow/write-know-how-into-skills.md"><code>write-know-how-into-skills</code></a>).</li>
 <li>Is it a <strong>memory note</strong>? (tool quirk, preference, debugging insight)</li>
 <li>Is it <strong>both</strong>? (general guidance → update skill AND preferences)</li>
 <li>Is it already recorded? (grep before writing – avoid duplicates)</li>

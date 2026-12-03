@@ -169,7 +169,7 @@ Two layers now carry it:
   `VERDICT_POST_AUTO_MODE_RULE` does not name Ollama Cloud, so an Ollama Cloud read has only the hook's retry below.
   A cloud session reads no user settings, so the same text goes in the project instructions there (ai-config#5695).
 - `hooks/block-redo-denied-write-via-other-tool.py` lets the one identical retry of a refused gate comment through.
-  The retry must be the same tool with the same input (a shell call's description and timeout aside), after exactly one earlier attempt, which the classifier refused, with no second identical call in flight.
+  The retry must be the same tool with the same input (a shell call's description and timeout aside), after exactly one earlier attempt, which the classifier refused, with no second identical call in flight (a marker file decides, since the transcript does not yet hold calls sent together).
   It must be a new comment on a named `Morrison-Lab` repository in one of the exact shapes its docstring lists, with the body inline (never `--body-file`, whose file can change after the check).
   The body's first line must be one of the three headers, and it must end with exactly the disclosure marker (the harness footer may follow).
   Nothing in it, with Markdown emphasis read as plain text, may be a word of approval, waiver, grant, blessing, assent ("yes", "allowed", "OK by", "accepted", "ACK", "sure") or merge grant, or a GitHub emoji shortcode (`:shipit:`).

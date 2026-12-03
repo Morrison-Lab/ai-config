@@ -666,10 +666,11 @@ def routine_retry_cases():
     check("allows a retry that changes only the description",
           not run("Bash", {"command": allowed_cmd, "description": "retry"},
                   [denied("Bash", {"command": allowed_cmd, "description": "post"})])[0])
-    two = raw({"type": "assistant", "message": {"content": [
-        {"type": "tool_use", "id": f"toolu_p{i}", "name": "Bash", "input": {"command": allowed_cmd}}
-        for i in (1, 2)]}})
-    check("denies two identical retries in one message", rg_run(allowed_cmd, extra=(two,)))
+    # The transcript does not yet hold calls sent together, so a marker file decides.
+    path, hook_in = transcript([denied("Bash", {"command": allowed_cmd})]), {"command": allowed_cmd}
+    first, second = (subprocess.run([sys.executable, HOOK], capture_output=True, text=True, input=json.dumps(
+        {"tool_name": "Bash", "tool_input": hook_in, "transcript_path": path})).stdout for _ in (1, 2))
+    check("denies a second identical retry sent in parallel", not first.strip() and "deny" in second)
     check("allows the retry through gh pr comment --body",
           not rg_run("gh pr comment 6369 -R Morrison-Lab/ai-config --body '"
                      + RG_DISPOSITIONS + "'"))

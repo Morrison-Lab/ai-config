@@ -201,11 +201,13 @@ are decisions to respect or deterministic answers, not samples.
 Fails OPEN and SILENT on any parse trouble, a missing transcript or a missing
 helper library. A deny that fired on a broken parse would be switched off.
 """
+import hashlib
 import json
 import os
 import re
 import shlex
 import sys
+import tempfile
 
 _HERE = os.path.dirname(os.path.realpath(__file__))
 
@@ -1233,12 +1235,9 @@ def denied_merge_note(path, text=""):
 # --- ai-config#6372: one identical retry of a routine gate comment ---
 
 LAB_OWNER = "morrison-lab"
-# The three fixed headers the merge gate reads, each the body's very first line.
-# The first is scripts/check-pr-fully-clean.py's DISPOSITION_MARKER; the second
-# is its _RELAY_REBUTTAL_HEADER_RE.
-# The third is the cross-harness review envelope of
-# skills/delegate-to-opencode/SKILL.md (a free-model read the checker counts);
-# an owner thread's post of one was refused on lds#3566 on 2026-12-02.
+# The three fixed headers the merge gate reads, as the body's first line:
+# check-pr-fully-clean.py's DISPOSITION_MARKER and _RELAY_REBUTTAL_HEADER_RE,
+# and delegate-to-opencode's cross-harness envelope (refused on lds#3566).
 RX_GATE_HEADER = re.compile(
     r"\A(?:(?:Annotation dispositions for head [0-9a-f]{7,40}"
     r"|Rebuttals for model `[A-Za-z0-9][\w.:/-]*` on head [0-9a-f]{7,40}):"
@@ -1329,8 +1328,7 @@ RX_MATH = re.compile(r"\$(?:[^\n]|\n(?![ \t>]*\n))*\$")
 # (whose labels decode `#121;`), `geojson` and others as something else.
 RX_FENCE_INFO = re.compile(r"(?:`{3,}|~{3,})[ \t]*([^\s`]*)")
 RX_FENCE_OK = frozenset(("", "text", "console", "bash", "sh", "python", "r", "json", "yaml", "diff"))
-# Markdown emphasis marks. An underscore between two word characters is not
-# emphasis (CommonMark), so `code_owners` stays one word.
+# Markdown emphasis marks; an intraword underscore is not one (`code_owners`).
 RX_EMPHASIS = re.compile(r"[*~]|(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])")
 # A verdict line of a free-model read in the cross-harness envelope, which
 # quotes the model's own verdict ("### Verdict: Ready for merge"); it is a
@@ -1339,10 +1337,8 @@ RX_ENVELOPE_VERDICT = re.compile(
     r"(?im)^[ \t]*(?:#{1,6}[ \t]+)?verdict:[ \t]*(?:\*\*)?"
     r"(?:clean|ready for merge|changes requested|not[ _]clean)(?:\*\*)?[ \t]*$")
 # The maintainers' names, refused in any case wherever they appear: a
-# routine record states findings, not who said what about them. The surname
-# counts (fifth adversarial review of caea3ad9); the org name `Morrison-Lab`
-# is read out first, so a repository link does not refuse.
-# `MAINTAINER_NAMES` (comma-separated) overrides the default.
+# routine record states findings, not who said what about them, and the
+# surname counts. `MAINTAINER_NAMES` (comma-separated) overrides the default.
 DEFAULT_MAINTAINER_NAMES = "ezra,morrison,douglas,doug"
 # An action ref is not a mention: `uses: actions/checkout@v4`,
 # `actions/checkout@main`, `foo@1.2.3`, `name@0123abc`. Any other `@` refuses:
@@ -1351,8 +1347,7 @@ RX_ACTION_PIN = re.compile(r"(?<=[A-Za-z0-9])@(?:v?\d[\w.-]*|[0-9a-f]{7,40})\b")
 RX_ACTION_REF = re.compile(r"(?<=[A-Za-z0-9])@(?:main|master)(?=[\s`'\",;:)]|\Z)")
 RX_ACTION_PATH = re.compile(r"[\w.-]+/[\w.-]+\Z")
 # Printable ASCII plus the typographic marks agents write (dashes, curly
-# quotes, an ellipsis, a right arrow). Anything else, a homoglyph included,
-# refuses the body.
+# quotes, an ellipsis, a right arrow); anything else, a homoglyph included, refuses.
 RX_BODY_CHARS = re.compile(
     "\\A[\\x20-\\x7e\\n\\u2013\\u2014\\u2018\\u2019\\u201c\\u201d\\u2026\\u2192]*\\Z")
 RX_REPO_NAME = r"(?!\.{1,2}(?:/|\Z))[A-Za-z0-9._-]+"
@@ -1512,8 +1507,7 @@ def routine_gate_body(body):
     if not tail:
         return False
     head = body[:tail.start()]
-    # `@claude` wakes the agent wherever it appears, even as an action ref
-    # (`x/y@claude`), so it refuses first.
+    # `@claude` wakes the agent wherever it appears, so it refuses first.
     if "@claude" in head.lower():
         return False
     if RX_ACTS_HTML.search(_strip_pins(head)):
@@ -1565,8 +1559,7 @@ def _names_in(text, refused):
     targets = {re.sub(r"[^a-z0-9]", "", r) for r in refused}
     targets.discard("")
     # The whole record is joined, not each line: GitHub renders a soft line
-    # break as a space, so "Ez" and "ra" on two lines read as "Ez ra"
-    # (adversarial review of d5518568).
+    # break as a space, so "Ez" and "ra" on two lines read as "Ez ra".
     joined = "".join(re.findall(r"[a-z0-9]+", text.lower()))
     return any(t in joined for t in targets)
 
@@ -1638,15 +1631,10 @@ def _call_key(tool, tool_input):
 
 
 def denied_exactly(path, tool, tool_input):
-    """True when exactly one earlier call identical to this one has a result,
-    and that result is a classifier denial, matched by tool_use id to its own
-    result (not by record).
-
-    Every earlier identical attempt counts, whatever refused it: a person's
-    "no" at the prompt or a permission rule spends the one retry too (third
-    adversarial review).
-    """
-    want, calls, results, done = _call_key(tool, tool_input), {}, [], set()
+    """True when exactly one earlier identical call has a result (matched by
+    tool_use id), and it is a classifier denial. Any refusal spends the retry:
+    a person's "no" at the prompt or a permission rule counts too."""
+    want, calls, results = _call_key(tool, tool_input), {}, []
     for rec in _MERGE._records(path):
         if not isinstance(rec, dict) or rec.get("isSidechain"):
             continue
@@ -1659,10 +1647,20 @@ def denied_exactly(path, tool, tool_input):
             elif (b.get("type") == "tool_result"
                   and calls.get(b.get("tool_use_id")) == want):
                 results.append(bool(_REMIND.is_classifier_denial(rec, b)))
-                done.add(b.get("tool_use_id"))
-    # Two identical retries in one message: the second must not also pass.
-    pending = [i for i, k in calls.items() if k == want and i not in done]
-    return results == [True] and len(pending) <= 1
+    return results == [True]
+
+
+def _claim_retry(path, tool, tool_input):
+    """Take the one retry with an exclusive marker: at PreToolUse the transcript
+    does not yet hold this call or a parallel sibling (timed 2026-12-02)."""
+    key = hashlib.sha256(repr((path, _call_key(tool, tool_input))).encode()).hexdigest()
+    folder = os.path.join(tempfile.gettempdir(), "routine-gate-retry")
+    os.makedirs(folder, exist_ok=True)
+    try:
+        os.close(os.open(os.path.join(folder, key), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    except FileExistsError:
+        return False
+    return True
 
 
 def routine_retry_allowed(tool, tool_input, target, hit, denials, path):
@@ -1680,7 +1678,7 @@ def routine_retry_allowed(tool, tool_input, target, hit, denials, path):
     try:
         if not denied_exactly(path, tool, tool_input):
             return False
-        return routine_gate_comment(tool, tool_input, target)
+        return routine_gate_comment(tool, tool_input, target) and _claim_retry(path, tool, tool_input)
     except Exception:
         return False
 

@@ -18,7 +18,9 @@ import sys
 import tempfile
 
 HOOK = os.path.realpath(sys.argv[1])
-ENV = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+ENV = {k: v for k, v in os.environ.items()
+       if not k.startswith("GIT_") or k in ("GIT_EXEC_PATH",)}
+ENV.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
 FAILURES = []
 
 
@@ -28,6 +30,11 @@ def git(cwd, *args):
          "-c", "commit.gpgsign=false", *args],
         check=True, capture_output=True, env=ENV,
     )
+
+
+def out(cwd, *args):
+    return subprocess.run(["git", "-C", cwd, *args], check=True,
+                          capture_output=True, text=True, env=ENV).stdout.strip()
 
 
 def commit(cwd, text):
@@ -206,6 +213,48 @@ def case_config_dir():
                True, "`topic`")
 
 
+def case_unknown_count_on_default():
+    """R1: on the default branch, a failed count is not staleness (agy review)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        _, work, home = build(tmp)
+        # A ref that verifies but that rev-list cannot walk: a commit whose
+        # parent object does not exist. (A blob ref is ignored by rev-list,
+        # which counts 0, so it would not reach the failure path.)
+        tree = out(work, "rev-parse", "HEAD^{tree}")
+        body = (f"tree {tree}\nparent {'1' * 40}\n"
+                "author t <t@example.invalid> 0 +0000\n"
+                "committer t <t@example.invalid> 0 +0000\n\nbroken\n")
+        broken = subprocess.run(
+            ["git", "-C", work, "hash-object", "-t", "commit", "-w", "--stdin"],
+            input=body, check=True, capture_output=True, text=True, env=ENV,
+        ).stdout.strip()
+        git(work, "update-ref", "refs/remotes/origin/main", broken)
+        if subprocess.run(["git", "-C", work, "rev-list", "--count",
+                           "HEAD..refs/remotes/origin/main"],
+                          capture_output=True, env=ENV).returncode == 0:
+            FAILURES.append("R1 fixture: rev-list did not fail")
+        link(home, os.path.join(work, "CLAUDE.md"))
+        expect("R1 unknown count on main is silent", run(home), False)
+        git(work, "switch", "-q", "-c", "topic")
+        expect("R2 unknown count off main still warns", run(home), True,
+               "an unknown number of")
+
+
+def case_no_origin_head_and_spaces():
+    with tempfile.TemporaryDirectory() as tmp:
+        spaced = os.path.join(tmp, "with space")
+        os.makedirs(spaced)
+        origin, work, home = build(spaced)
+        git(work, "remote", "set-head", "origin", "-d")
+        commit(origin, "v2")
+        git(work, "fetch", "-q")
+        link(home, os.path.join(work, "CLAUDE.md"))
+        text = run(home)
+        expect("H1 unset origin/HEAD falls back to main", text, True,
+               "1 commit(s) behind `origin/main`")
+        expect("H2 path with a space is quoted", text, True, "'")
+
+
 def case_broken_symlink_and_bad_stdin():
     with tempfile.TemporaryDirectory() as tmp:
         home = os.path.join(tmp, "home")
@@ -219,6 +268,7 @@ def main():
                  case_feature_branch_not_behind, case_not_a_checkout,
                  case_missing, case_no_origin, case_detached, case_master_default,
                  case_ahead, case_untracked_in_repo, case_config_dir,
+                 case_unknown_count_on_default, case_no_origin_head_and_spaces,
                  case_broken_symlink_and_bad_stdin):
         case()
     for failure in FAILURES:

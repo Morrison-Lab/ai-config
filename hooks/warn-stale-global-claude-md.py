@@ -55,7 +55,15 @@ GIT_TIMEOUT = 3
 ORIGIN_PREFIX = "refs/remotes/origin/"
 # These override `git -C` for repository discovery, so an inherited value
 # would make every query read some other repository.
-GIT_LOCATION_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE")
+GIT_LOCATION_VARS = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_COMMON_DIR",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CEILING_DIRECTORIES",
+)
 
 
 def claude_home() -> Path:
@@ -93,14 +101,14 @@ def default_branch(top: Path) -> str:
 
 def stale_message(claude_md: Path) -> str | None:
     """Return the warning text for `claude_md`, or None when there is nothing to report."""
-    if not claude_md.exists():
+    if not claude_md.is_file():
         return None
     target = claude_md.resolve()
     top_text = git(target.parent, "rev-parse", "--show-toplevel")
     if not top_text:
         return None
     top = Path(top_text)
-    if git(top, "ls-files", "--error-unmatch", "--", str(target)) is None:
+    if git(top, "--literal-pathspecs", "ls-files", "--error-unmatch", "--", str(target)) is None:
         return None
     default = default_branch(top)
     upstream = f"{ORIGIN_PREFIX}{default}"
@@ -112,7 +120,8 @@ def stale_message(claude_md: Path) -> str | None:
     behind_text = git(top, "rev-list", "--count", f"HEAD..{upstream}")
     behind = int(behind_text) if behind_text and behind_text.isdigit() else None
     off_default = branch != default
-    if not off_default and behind == 0:
+    if not off_default and not behind:
+        # On the default branch, an unknown count is not evidence of staleness.
         return None
 
     where = f"on branch `{branch}`" if branch else "on a detached HEAD"

@@ -110,10 +110,24 @@ A claude.ai cloud session has no `opencode` CLI preinstalled (`npm i -g opencode
   - **Do:** read `/models` before a merge-gate review and pick an id it lists.
   - **Don’t:** reuse a model id from an earlier session’s notes without checking that `/models` still lists it.
 
-- `cat-jam-free` and `longcat-2.5-preview-free` answered through the proxy on 2026-10-15 while the Go quota was exhausted. On 2026-11-09 both returned “Upstream request failed: Model is unavailable”. Those two ids were free for a limited time and reasoning models (a 16-token request returned only reasoning). Give any free reasoning id a generous `max_tokens`. On 2026-12-03, unstreamed, `iceman-contributor-free` spent all of a 6,000-token budget on reasoning (`finish_reason` `length`, empty `content`) on a 123-line diff, and gave a reasoned verdict at 20,000.
+- **Build the request body with `jq`, not a script** (2026-12-03, reviewing [\#6436](https://github.com/Morrison-Lab/ai-config/pull/6436)). A throwaway Python script is refused by `require-guide-rules`, and `python3 -` fed a heredoc is refused by the heredoc guard. `jq` needs no script file.
 
-  - **Do:** build the request body with `jq -n --rawfile d diff.txt '{model: ..., messages: [{role: "user", content: ("<brief>\n\n" + $d)}]}' > req.json`, then `curl -d @req.json`. It needs no script file, so neither the heredoc guard nor `require-guide-rules` stops it.
-  - **Don’t:** write a throwaway Python script or feed `python3 -` a heredoc to build the JSON. On 2026-11-09 `/models` listed the free ids `beam-free`, `iceman-contributor-free` and `longcat-2.5-free` instead. On 2026-11-11 every paid Go model returned the weekly `GoUsageLimitError`, and all three free ids answered a one-word probe. On PR-diff reviews that day ([ai-config#5397](https://github.com/Morrison-Lab/ai-config/pull/5397), [\#5423](https://github.com/Morrison-Lab/ai-config/pull/5423), [\#5426](https://github.com/Morrison-Lab/ai-config/pull/5426)), their record was mixed:
+  - **Do:** a complete call, with the model id and brief filled in:
+
+    ``` bash
+    jq -n --rawfile d diff.txt \
+      '{model: "iceman-contributor-free", max_tokens: 20000,
+        messages: [{role: "user", content: ("Review this diff. Reply CLEAN or NOT_CLEAN, then findings.\n\n" + $d)}]}' > req.json
+    curl -sS --max-time 290 https://opencode.ai/zen/go/v1/chat/completions \
+      -H 'Content-Type: application/json' -H "x-opencode-session: $SESSION_UUID" \
+      -d @req.json -o resp.json
+    jq -r '.choices[0].message.content // .' resp.json
+    ```
+
+  - **Don’t:** write a throwaway Python script or feed `python3 -` a heredoc to build the JSON.
+
+- `cat-jam-free` and `longcat-2.5-preview-free` answered through the proxy on 2026-10-15 while the Go quota was exhausted. On 2026-11-09 both returned “Upstream request failed: Model is unavailable”. Those two ids were free for a limited time and reasoning models (a 16-token request returned only reasoning). Give any free reasoning id a generous `max_tokens` (a later measurement, 2026-12-03: unstreamed, `iceman-contributor-free` spent all of a 6,000-token budget on reasoning, `finish_reason` `length` with empty `content`, on a 123-line diff, and gave a reasoned verdict at 20,000). On 2026-11-09 `/models` listed the free ids `beam-free`, `iceman-contributor-free` and `longcat-2.5-free` instead. On 2026-11-11 every paid Go model returned the weekly `GoUsageLimitError`, and all three free ids answered a one-word probe. On PR-diff reviews that day ([ai-config#5397](https://github.com/Morrison-Lab/ai-config/pull/5397), [\#5423](https://github.com/Morrison-Lab/ai-config/pull/5423), [\#5426](https://github.com/Morrison-Lab/ai-config/pull/5426)), their record was mixed:
+
   - `beam-free` usually gave verdicts with quoted findings.
   - `iceman-contributor-free` gave a bare verdict on one review, and a reasoned one on another whose brief asked for reasons.
   - `longcat-2.5-free`’s one streamed review produced only reasoning and no answer.

@@ -8,7 +8,11 @@ Measured 2026-12-02 landing Morrison-Lab/gha#2291 and Morrison-Lab/ai-config#641
   As of 2026-12-02 that PR has merged.
   Hand the landing to a fresh session on the current snapshot.
 - Context compaction removes earlier reviewer attempts from the transcript the cross-harness hook reads.
-  Probe each CLI again in the same transcript as the merge (`which <cli>` alone, one call each), then post the waiver comment in the form of gha#2298's accepted comment.
+  Redo the evidence in the same transcript as the merge, after the last push.
+  Probe each CLI with `which <cli>` alone, one call each: a CLI counts as absent only when the probe exits 1.
+  Make an actual OpenCode attempt, since the hook requires one before the waiver counts.
+  Attempt every reviewer that is installed, and report a denial rather than rephrasing it.
+  Then post the waiver comment in the form of gha#2298's accepted comment.
 - The auto-mode classifier denied OpenCode Go and Ollama Cloud curls.
   Report a denial and do not rephrase it.
 - The checker's GraphQL review-threads 403 is harmless: it falls back to the CCR REST route.

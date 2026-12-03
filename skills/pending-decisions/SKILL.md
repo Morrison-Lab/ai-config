@@ -1,6 +1,6 @@
 ---
 name: pending-decisions
-description: "Surface items awaiting decision. Aliases: pd."
+description: "Surface items awaiting decision. Aliases: pd, wrfm."
 user-invocable: true
 allowed-tools:
   - Bash
@@ -19,7 +19,7 @@ time.
 
 ## When this fires
 
-- Explicit invocation: `/pending-decisions`, `/pd`, "pending decisions", "pd".
+- Explicit invocation: `/pending-decisions`, `/pd`, `/wrfm`, "pending decisions", "pd", "wrfm" ("what's ready for me?").
 - "what decisions are you waiting on", "any decisions needed from me", "check
   for pending decisions", "is anything stalled on my input", "sweep issues for
   decisions".

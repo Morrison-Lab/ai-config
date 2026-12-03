@@ -148,7 +148,7 @@ So a COMMENT retry is let through when every one of these holds
     `RX_FENCE_OK` (GitHub renders `math`, `mermaid`), no link but a plain
     URL with no title, no `]:`, task box or `#L<n>` (`RX_MATH`,
     `RX_OTHER_LINK`, `RX_LINK_REF_DEF`); and, code spans included, no
-    mention (an `@` other than an action ref such as `checkout@v4`), raw
+    mention (an `@` but a version, sha, `@main` or `@master` ref), raw
     HTML, HTML entity, or `@claude` (`RX_ACTS_HTML`);
   * read with emphasis as spaces, as nothing, and with link destinations
     and all punctuation removed ("y[](https://x)es", "Gr-anted"), it holds
@@ -1345,10 +1345,10 @@ RX_ENVELOPE_VERDICT = re.compile(
 # `MAINTAINER_NAMES` (comma-separated) overrides the default.
 DEFAULT_MAINTAINER_NAMES = "ezra,morrison,douglas,doug"
 # An action ref is not a mention: `uses: actions/checkout@v4`,
-# `actions/checkout@main`, `foo@1.2.3`, `name@0123abc`. GitHub links a mention
-# only after a non-word character, and these follow a word character.
+# `actions/checkout@main`, `foo@1.2.3`, `name@0123abc`. Any other `@` refuses:
+# a workflow's `contains(body, '@agy')` fires on `x/y@agy` too.
 RX_ACTION_PIN = re.compile(r"(?<=[A-Za-z0-9])@(?:v?\d[\w.-]*|[0-9a-f]{7,40})\b")
-RX_ACTION_REF = re.compile(r"(?<=[A-Za-z0-9])@[A-Za-z][\w.-]*(?=[\s`'\",;:)]|\Z)")
+RX_ACTION_REF = re.compile(r"(?<=[A-Za-z0-9])@(?:main|master)(?=[\s`'\",;:)]|\Z)")
 RX_ACTION_PATH = re.compile(r"[\w.-]+/[\w.-]+\Z")
 # Printable ASCII plus the typographic marks agents write (dashes, curly
 # quotes, an ellipsis, a right arrow). Anything else, a homoglyph included,
@@ -1541,13 +1541,13 @@ def routine_gate_body(body):
     refused = _maintainer_words()
     if refused is None:
         return False
-    # Names and logins are matched with action refs left in, so `x/y@<login>`
-    # hides none. Only the org name is read out, so a link under a
-    # maintainer's own account ("github.com/d-morrison/rme") refuses.
-    unowned = re.sub(LAB_OWNER, " ", head, flags=re.IGNORECASE)
+    # Names are matched with action refs left in; the org name is read out only
+    # in a path or Pages host, so "Per Morrison-Lab, ..." and "d-morrison/rme" refuse.
+    lab = re.compile(LAB_OWNER + r"(?=/|\.github\.io)", re.IGNORECASE)
+    unowned = lab.sub(" ", head)
     return not any(_names_in(text, refused)
                    for text in (RX_EMPHASIS.sub("", unowned), RX_EMPHASIS.sub(" ", unowned),
-                                re.sub(LAB_OWNER, " ", RX_LINK_TARGET.sub("]", head), flags=re.IGNORECASE)))
+                                lab.sub(" ", RX_LINK_TARGET.sub("]", head))))
 
 
 def _names_in(text, refused):

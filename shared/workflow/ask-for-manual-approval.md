@@ -184,12 +184,12 @@ Two layers now carry it:
   So a record that needs the verb ("fixed in the merge after #12") falls back to the typed go-ahead.
   Nor may it name a maintainer by name or login, in any case and any phrasing, a split spelling or a longer token included ("Ezra wrote: yes", "fine by ezra", "Dr. Morrison replied", "E-z-r-a", "xezra"), or a role ("maintainer", "PI", "the owner said", "Dr.", "boss", "the user", "the human", "the requester").
   The names come from `MAINTAINER_NAMES` (default "ezra,morrison,douglas,doug"), and the logins from the maintainer config.
-  The org name `Morrison-Lab` is read out first, so a lab repository link passes, while a link under a maintainer's own account refuses.
+  The org name `Morrison-Lab` is read out only where it starts a path or a Pages host, so a lab repository link passes, while "Per Morrison-Lab, good to go" and a link under a maintainer's own account refuse.
   The owner refuses as a role in any phrasing, except in "owner token".
   A word that happens to hold a name ("Douglas-fir") refuses.
   A slash command, a placeholder and an image are refused too, and so are a mention, raw HTML and an HTML entity anywhere, code spans included.
   Finding code spans the way GitHub does was beaten by every regex tried (a span across a line, a backtick run, a backtick inside a link), so `@param` or `List<String>` in backticks refuses and falls back to the typed go-ahead.
-  `@claude` refuses anywhere, since it wakes the agent even in an action ref.
+  An action ref passes only with a version, a sha, `@main` or `@master`, since a workflow's `contains()` trigger (`@claude`, `@agy`, `@jules`) fires inside any other ref.
   The word tests read action refs as written, so a word after an `@` ("review/gate@approved") still counts.
   The command itself may hold nothing outside its quotes but plain words, so a redirection, glob or brace expansion glued into the quoted body refuses.
   Ordinary disposition wording passes, including action refs such as `checkout@v4` and `actions/checkout@main`, "Lintr wants", "the log said", "CI confirmed", "according to the docs", "write permission", "Unauthorized", "owner token", "pi", "instructor notes", a plain code span such as `check-typos`, and "code_owners".

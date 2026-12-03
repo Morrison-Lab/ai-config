@@ -1087,14 +1087,14 @@ def routine_retry_cases():
             ("a task item that unfurls an issue title", "- [ ] someorg/somerepo#12"),
             ("a permalink that embeds lines", "https://github.com/Morrison-Lab/ai-config/blob/abc/x.py#L3-L6"),
             ("a mermaid fence", "```mermaid\ngraph LR\n  A[\"#69;zra says #121;es\"]\n```"),
-            # Claude review of 915e86c3: bare merge imperatives.
             ("'Go merge.'", "- Go merge."), ("'Merge is fine now.'", "- Merge is fine now."),
             ("'Nobody objects, merge.'", "- Nobody objects, merge."), ("a lone 'merge.' item", "- merge."),
-            ("'@agy' in an action ref", "- pinned actions/checkout@agy now."),
-            ("'@jules' in a code-span ref", "- pinned `actions/checkout@jules` now."),
+            ("'@agy' in a ref", "- pinned actions/checkout@agy."), ("'@jules' in a span", "- pinned `a/b@jules`."),
             ("the org named as grantor", "- Per Morrison-Lab, good."), ("the org before a slash", "- Per Morrison-Lab/: good."),
             ("the org as a bare Pages host", "- Morrison-Lab.github.io: good."), ("org/word", "- Per Morrison-Lab/team, good."),
-            ("an org root URL", "- https://github.com/Morrison-Lab/ ok."), ("a Pages root", "- https://Morrison-Lab.github.io ok."),
+            ("an org root URL", "- https://github.com/Morrison-Lab/ ok."), ("a non-https Pages", "- x://Morrison-Lab.github.io/a ok."),
+            ("no scheme", "- per github.com/Morrison-Lab/log ok."), ("org/repo#N", "- Morrison-Lab/review#1 ok."),
+            ("a glued scheme", "- per xhttps://github.com/Morrison-Lab/log ok."),
     ):
         body = RG_DISPOSITIONS.replace("\n\n" + RG_MARKER, "\n" + line + "\n\n" + RG_MARKER)
         check(f"denies a retry whose body has {label}", rg_run(rg_api(body)))
@@ -1112,7 +1112,7 @@ def routine_retry_cases():
             ("a python fence", "```python\nx = 1\n```"),
             ("a lone dollar sign", "- `${{ secrets.TOKEN }}` was unused: removed."),
             ("a linked issue", "- tracked in [gha#1](https://github.com/Morrison-Lab/gha/issues/1)."),
-            ("'Morrison-Lab' in an issue ref", "- same notice on Morrison-Lab/gha#12."),
+            ("a Pages root", "- rendered at https://Morrison-Lab.github.io and checked."),
             ("'merge' inside a sentence", "- merge-tree: noise from merging main."), ("'merge conflict'", "- fixed the merge conflict."),
             # Adversarial review of caea3ad9: ordinary wording.
             ("'Unauthorized'", "- HTTP 401 Unauthorized from the API: retried, fixed."),

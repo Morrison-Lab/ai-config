@@ -1541,10 +1541,10 @@ def routine_gate_body(body):
     refused = _maintainer_words()
     if refused is None:
         return False
-    # Names are matched with action refs left in; the org name is read out only in
-    # a github.com or Pages URL or an `org/repo#N` ref, so "Per Morrison-Lab/ ..." refuses.
-    lab = re.compile(r"(?<=github\.com/)" + LAB_OWNER + r"(?=/\w)|(?<=://)" + LAB_OWNER
-                     + r"(?=\.github\.io/)|" + LAB_OWNER + r"(?=/[\w.-]+#\d)", re.IGNORECASE)
+    # Names are matched with action refs left in; the org name is read out only in an
+    # https URL GitHub autolinks (github.com path or Pages host), so "Per Morrison-Lab/" refuses.
+    lab = re.compile(r"(?<=(?<![^\s(<*_~])https://)(?:(?<=//)github\.com/" + LAB_OWNER + r"(?=/\w)|"
+                     + LAB_OWNER + r"(?=\.github\.io\b))", re.IGNORECASE)
     unowned = lab.sub(" ", head)
     return not any(_names_in(text, refused)
                    for text in (RX_EMPHASIS.sub("", unowned), RX_EMPHASIS.sub(" ", unowned),

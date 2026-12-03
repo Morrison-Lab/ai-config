@@ -184,7 +184,7 @@ Two layers now carry it:
   So a record that needs the verb ("fixed in the merge after #12") falls back to the typed go-ahead.
   Nor may it name a maintainer by name or login, in any case and any phrasing, a split spelling or a longer token included ("Ezra wrote: yes", "fine by ezra", "Dr. Morrison replied", "E-z-r-a", "xezra"), or a role ("maintainer", "PI", "the owner said", "Dr.", "boss", "the user", "the human", "the requester").
   The names come from `MAINTAINER_NAMES` (default "ezra,morrison,douglas,doug"), and the logins from the maintainer config.
-  The org name `Morrison-Lab` is read out only in a github.com or Pages URL or an `org/repo#N` reference, so a lab link passes, while "Per Morrison-Lab, good to go", "Per Morrison-Lab/team, ..." and a link under a maintainer's own account refuse.
+  The org name `Morrison-Lab` is read out only in an https github.com or Pages URL that GitHub autolinks, so a lab link passes, while "Per Morrison-Lab, good to go", "Per Morrison-Lab/team, ...", `Morrison-Lab/gha#1` (write `gha#1`) and a link under a maintainer's own account refuse.
   The owner refuses as a role in any phrasing, except in "owner token".
   A word that happens to hold a name ("Douglas-fir") refuses.
   A slash command, a placeholder and an image are refused too, and so are a mention, raw HTML and an HTML entity anywhere, code spans included.

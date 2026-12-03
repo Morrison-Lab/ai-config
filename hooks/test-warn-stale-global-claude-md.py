@@ -38,17 +38,17 @@ def commit(cwd, text):
 
 
 def build(tmp):
-    """Return (origin, clone, home) with the clone current on main."""
+    """Return (origin, work, home) with the work checkout current on main."""
     origin = os.path.join(tmp, "origin")
-    clone = os.path.join(tmp, "clone")
+    work = os.path.join(tmp, "work")
     home = os.path.join(tmp, "home")
     os.makedirs(origin)
     os.makedirs(home)
     git(origin, "init", "-q", "-b", "main")
     commit(origin, "v1")
-    subprocess.run(["git", "clone", "-q", origin, clone], check=True,
+    subprocess.run(["git", "clone", "-q", "-b", "main", origin, work], check=True,
                    capture_output=True, env=ENV)
-    return origin, clone, home
+    return origin, work, home
 
 
 def run(home):
@@ -78,29 +78,29 @@ def link(home, target):
 
 def case_current():
     with tempfile.TemporaryDirectory() as tmp:
-        _, clone, home = build(tmp)
-        link(home, os.path.join(clone, "CLAUDE.md"))
+        _, work, home = build(tmp)
+        link(home, os.path.join(work, "CLAUDE.md"))
         expect("C1 current main is silent", run(home), False)
 
 
 def case_behind():
     with tempfile.TemporaryDirectory() as tmp:
-        origin, clone, home = build(tmp)
+        origin, work, home = build(tmp)
         commit(origin, "v2")
         commit(origin, "v3")
-        git(clone, "fetch", "-q")
-        link(home, os.path.join(clone, "CLAUDE.md"))
+        git(work, "fetch", "-q")
+        link(home, os.path.join(work, "CLAUDE.md"))
         expect("B1 main behind origin warns with count", run(home), True,
                "2 commit(s) behind `origin/main`")
 
 
 def case_feature_branch():
     with tempfile.TemporaryDirectory() as tmp:
-        origin, clone, home = build(tmp)
-        git(clone, "switch", "-q", "-c", "guard/old")
+        origin, work, home = build(tmp)
+        git(work, "switch", "-q", "-c", "guard/old")
         commit(origin, "v2")
-        git(clone, "fetch", "-q")
-        link(home, os.path.join(clone, "CLAUDE.md"))
+        git(work, "fetch", "-q")
+        link(home, os.path.join(work, "CLAUDE.md"))
         text = run(home)
         expect("S1 feature branch behind main warns", text, True, "switch main")
         expect("S1 names the branch", text, True, "`guard/old`")
@@ -108,9 +108,9 @@ def case_feature_branch():
 
 def case_feature_branch_not_behind():
     with tempfile.TemporaryDirectory() as tmp:
-        _, clone, home = build(tmp)
-        git(clone, "switch", "-q", "-c", "topic")
-        link(home, os.path.join(clone, "CLAUDE.md"))
+        _, work, home = build(tmp)
+        git(work, "switch", "-q", "-c", "topic")
+        link(home, os.path.join(work, "CLAUDE.md"))
         expect("S2 off main but not behind still warns", run(home), True,
                "0 commit(s) behind")
 

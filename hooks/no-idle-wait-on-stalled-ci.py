@@ -101,6 +101,9 @@ QUOTED_RX = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
 RUNNERS = {"python", "python3", "Rscript", "R", "bash", "sh", "quarto", "pytest",
            "typos", "make", "npm", "julia"}
 RUNNER_PATHS = ("./", "tools/", "scripts/", "hooks/")
+TARGET_RUNNERS = {"make", "npm"}
+TARGET_VALUE_OPTIONS = {"-C", "--directory", "-f", "--file", "--makefile", "--prefix",
+                        "-w", "--workspace"}
 PYTHON_RX = re.compile(r"^python\d(?:\.\d+)?$")
 WRAPPERS = {"env", "nice", "command", "time", "sudo", "uvx", "(", "{"}
 # `uv run pytest`, `poetry run pytest`: the program follows `run` and its options.
@@ -264,8 +267,27 @@ def is_check(toks):
     # script run by any path (/abs/tools/run_local_checks.py) runs itself.
     runs = (base in RUNNERS or bool(PYTHON_RX.match(base)) or program.startswith(RUNNER_PATHS)
             or ("/" in program and bool(LOCAL_CHECK_RX.search(base))))
+    if base in TARGET_RUNNERS:
+        # make -C dir check, npm --prefix pkg test: drop the options, so the
+        # target follows the program.
+        toks = [toks[0]] + skip_target_options(toks[1:])
     bare = " ".join(toks)
     return runs and bool(LOCAL_CHECK_RX.search(bare)) and not NOT_LOCAL_RX.search(bare)
+
+
+def skip_target_options(args):
+    """The arguments of make or npm with their options and option values left out."""
+    out = []
+    i = 0
+    while i < len(args):
+        if args[i] in TARGET_VALUE_OPTIONS:
+            i += 2
+        elif args[i].startswith("-"):
+            i += 1
+        else:
+            out.append(args[i])
+            i += 1
+    return out
 
 
 def shell_script(toks, quoted):

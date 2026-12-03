@@ -179,7 +179,7 @@ The rest are prose because no condition in the transcript can decide them.
   Enforced by `hooks/no-memory-only-learning.py`.
 - A procedure that worked goes into at least one skill in the same turn, not only memory or a fragment ([`write-know-how-into-skills`](write-know-how-into-skills.md)).
   A `memory only: <reason>` line does not excuse a procedure.
-  The hook is [ai-config#6435](https://github.com/Morrison-Lab/ai-config/issues/6435).
+  Its hook is not built yet; [ai-config#6435](https://github.com/Morrison-Lab/ai-config/issues/6435) tracks it.
 - Every correction Ezra makes becomes a hook or failing check.
   Enforced by `hooks/no-user-correction-without-mechanism.py`.
 

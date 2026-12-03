@@ -28,7 +28,7 @@ sessions — both to you and to other AI agents sharing the same config.
 ### A procedure that worked goes into a skill first
 When what you learned is how to do something,
 write it in the same turn into the skill a later session loads for that task,
-or into a new one via `skill-builder`.
+or, when none covers it, into the closest existing skill, proposing a new one via `skill-builder`.
 The memory destinations below may hold it too, but never instead
 ([`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md)).
 

@@ -23,7 +23,7 @@ it goes where [`record-every-decision`](record-every-decision.md) and `ums` alre
 - **Do:** pick the skill by the task, not by where the discovery happened:
   a step of driving a PR goes in [`ardi`](../../skills/ardi/SKILL.md) or [`steward`](../../skills/steward/SKILL.md),
   a render step in the repo's render skill, and so on.
-  A procedure that holds in one repo only goes in that repo's own skill (`.claude/skills/`, `.github/skills/`).
+  A procedure that holds in one repo only goes in that repo's own skill (`.claude/skills/`, `.github/skills/`) when it has one.
 - **Do:** when no skill covers the task, write the procedure into the closest existing skill now,
   and propose a new skill through [`spot-skill-opportunities`](../../skills/spot-skill-opportunities/SKILL.md) and [`skill-builder`](../../skills/skill-builder/SKILL.md).
   The proposal does not wait on recurrence for the write itself.

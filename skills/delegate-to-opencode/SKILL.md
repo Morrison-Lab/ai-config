@@ -485,6 +485,8 @@ _Posted by <Agent Name> (AI agent) --- not written by a human._
 This ensures `check-pr-fully-clean.py` admits the review by construction and allows a clean verdict to supersede any earlier standing not-clean comments (#4425).
 The "by construction" claim holds only for a review with no findings section of its own ([ai-config#5802](https://github.com/Morrison-Lab/ai-config/issues/5802)).
 The envelope applies in a cloud thread too, since its comments also post under the user's login.
+Without it, a quoted `NOT CLEAN` reads to the checker as the user's own verdict, and a later Claude CLEAN does not supersede it
+(on ai-config#6436, 2026-12-03, only an enveloped follow-up review, given the findings and responses, cleared it).
 
 - **Do:** post every OpenCode read in this envelope, with the head in its heading and a `Reviewed-Commit:` line.
 - **Don't:** invent a title such as "### Free-model read (OpenCode `<model>`), head `<sha>`" over the standard agent footer.

@@ -26,6 +26,8 @@ Pick the waiting mechanism by whether the wait must survive the session ending o
 
 Either way, match the cadence to how fast the state actually changes; don’t burn cycles polling every few seconds for a multi-hour job.
 
+When the wait is on CI that is offline, backlogged, queued for long or never started, don’t just wait: run the same checks locally now, fix what they find, and keep working on what the missing CI does not block ([`run-checks-when-ci-stalls`](../../shared/workflow/run-checks-when-ci-stalls.md)). `hooks/no-idle-wait-on-stalled-ci.py` denies a “waiting on CI” report with no local run for the latest pushed head. Local results unblock iteration only, and the merge gate still needs the CI itself.
+
 ``` bash
 # Same-session example: wait for a SLURM array, then verify chunk count
 for i in $(seq 1 240); do

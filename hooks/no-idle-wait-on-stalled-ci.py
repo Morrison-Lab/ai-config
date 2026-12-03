@@ -14,8 +14,9 @@ since the push before the latest one (checks usually run just before a push),
 or none at all when the session never pushed twice. A local check run is a
 segment of a Bash (or device_bash) command that starts by running a program
 (python3, Rscript, quarto, a script path ...) and, outside quoted strings
-(a quoted plain path, such as "tools/run_local_checks.py", is read, except as
-the code of -c or -e), runs a repository's local check runner, a check or test script, a render, a
+(a quoted plain path, such as "tools/run_local_checks.py", is read, and the
+code of -c or -e counts only when it calls a check, as in
+Rscript -e "devtools::check()"), runs a repository's local check runner, a check or test script, a render, a
 test suite, a linter or the spell checker, in a call no hook or permission
 prompt refused. A segment that only reads CI or the forge (any gh command,
 check-pr-fully-clean) is not one, and `echo typos` or a commit message is not
@@ -106,7 +107,8 @@ LOCAL_CHECK_RX = re.compile(
     r"run_local_checks|run-local-validation|run-check\.sh|tools/tests/|hooks/test-"
     r"|check[-_][\w-]+\.(?:py|sh|R)\b|test[-_][\w-]+\.py\b|test_\w+\.py\b"
     r"|\bquarto\s+(?:render|check)\b|\bpytest\b|\bR\s+CMD\s+check\b"
-    r"|devtools::(?:check|test)|testthat::|lintr::lint|\btypos\b"
+    r"|devtools::(?:check|test)|testthat::|lintr::lint|rcmdcheck::|quarto::quarto_render"
+    r"|pytest\.main|\btypos\b"
     r"|\bnpm\s+(?:test\b|run\s+(?:test|lint|check)[\w:-]*)|\bmake\s+(?:check|test)\b"
 )
 # A segment that only reads CI does not run a check. A segment that starts
@@ -120,6 +122,10 @@ SHELL_VALUE_OPTIONS = {"-o", "-O", "--rcfile", "--init-file"}
 PLACEHOLDER_RX = re.compile(r"^__Q(\d+)__$")
 PLAIN_PATH_RX = re.compile(r"^[\w./-]+$")
 CODE_FLAGS = {"-c", "-e", "--eval", "-E"}
+# A call in -c or -e code that runs checks.
+CODE_CHECK_RX = re.compile(
+    r"devtools::(?:check|test)\b|testthat::test_\w+|lintr::lint\w*|rcmdcheck::rcmdcheck"
+    r"|quarto::quarto_render|pytest\.main")
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 # Wrapper options that take a value (timeout -s KILL, env -u VAR, sudo -u USER,
 # uv run --with PKG).
@@ -281,9 +287,17 @@ def unquote_paths(toks, quoted):
     for n, tok in enumerate(toks):
         match = PLACEHOLDER_RX.match(tok)
         # The code argument of python -c or Rscript -e is never a path it runs.
+        # Its code still runs a check when it calls one, as in
+        # Rscript -e "devtools::check()".
         code_arg = n > 0 and toks[n - 1] in CODE_FLAGS
-        text = quoted[int(match.group(1))] if match and not code_arg else None
-        out.append(text if text is not None and PLAIN_PATH_RX.match(text) else tok)
+        text = quoted[int(match.group(1))] if match else None
+        call = CODE_CHECK_RX.search(text) if code_arg and text is not None else None
+        if call:
+            out.append(call.group(0))
+        elif text is not None and not code_arg and PLAIN_PATH_RX.match(text):
+            out.append(text)
+        else:
+            out.append(tok)
     return out
 
 

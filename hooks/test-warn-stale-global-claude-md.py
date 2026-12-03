@@ -51,15 +51,21 @@ def build(tmp):
     return origin, work, home
 
 
-def run(home):
-    env = dict(ENV, AI_CONFIG_CLAUDE_HOME=home)
-    proc = subprocess.run([sys.executable, HOOK], input="{}", capture_output=True,
+def run(home, via="AI_CONFIG_CLAUDE_HOME", stdin="{}"):
+    env = {k: v for k, v in ENV.items()
+           if k not in ("AI_CONFIG_CLAUDE_HOME", "CLAUDE_CONFIG_DIR")}
+    env[via] = home
+    proc = subprocess.run([sys.executable, HOOK], input=stdin, capture_output=True,
                           text=True, env=env, timeout=30)
     if proc.returncode != 0:
         FAILURES.append(f"hook exited {proc.returncode}: {proc.stderr}")
+        return ""
     if not proc.stdout.strip():
         return ""
-    return json.loads(proc.stdout)["hookSpecificOutput"]["additionalContext"]
+    out = json.loads(proc.stdout)["hookSpecificOutput"]
+    if out.get("hookEventName") != "SessionStart":
+        FAILURES.append(f"hookEventName is {out.get('hookEventName')!r}")
+    return out["additionalContext"]
 
 
 def expect(name, text, want_warn, needle=None):
@@ -144,10 +150,76 @@ def case_no_origin():
         expect("N3 checkout with no origin ref is silent", run(home), False)
 
 
+def case_detached():
+    with tempfile.TemporaryDirectory() as tmp:
+        _, work, home = build(tmp)
+        git(work, "switch", "-q", "--detach")
+        link(home, os.path.join(work, "CLAUDE.md"))
+        text = run(home)
+        expect("D1 detached HEAD warns", text, True, "detached HEAD")
+        expect("D1 detached advice names the commits", text, True, "on a branch")
+
+
+def case_master_default():
+    with tempfile.TemporaryDirectory() as tmp:
+        origin = os.path.join(tmp, "origin")
+        work = os.path.join(tmp, "work")
+        home = os.path.join(tmp, "home")
+        os.makedirs(origin)
+        os.makedirs(home)
+        git(origin, "init", "-q", "-b", "master")
+        commit(origin, "v1")
+        subprocess.run(["git", "clone", "-q", "-b", "master", origin, work], check=True,
+                       capture_output=True, env=ENV)
+        link(home, os.path.join(work, "CLAUDE.md"))
+        expect("M1 current on a master default is silent", run(home), False)
+        commit(origin, "v2")
+        git(work, "fetch", "-q")
+        expect("M2 behind origin/master warns", run(home), True, "`origin/master`")
+
+
+def case_ahead():
+    with tempfile.TemporaryDirectory() as tmp:
+        _, work, home = build(tmp)
+        commit(work, "local")
+        link(home, os.path.join(work, "CLAUDE.md"))
+        expect("A1 main ahead of origin is silent", run(home), False)
+
+
+def case_untracked_in_repo():
+    with tempfile.TemporaryDirectory() as tmp:
+        _, work, _ = build(tmp)
+        git(work, "switch", "-q", "-c", "topic")
+        home = os.path.join(work, "dot-claude")
+        os.makedirs(home)
+        with open(os.path.join(home, "CLAUDE.md"), "w", encoding="utf-8") as handle:
+            handle.write("untracked")
+        expect("U1 untracked file inside a stale repo is silent", run(home), False)
+
+
+def case_config_dir():
+    with tempfile.TemporaryDirectory() as tmp:
+        _, work, home = build(tmp)
+        git(work, "switch", "-q", "-c", "topic")
+        link(home, os.path.join(work, "CLAUDE.md"))
+        expect("E1 CLAUDE_CONFIG_DIR is honoured", run(home, via="CLAUDE_CONFIG_DIR"),
+               True, "`topic`")
+
+
+def case_broken_symlink_and_bad_stdin():
+    with tempfile.TemporaryDirectory() as tmp:
+        home = os.path.join(tmp, "home")
+        os.makedirs(home)
+        link(home, os.path.join(tmp, "nowhere", "CLAUDE.md"))
+        expect("N4 broken symlink is silent", run(home, stdin="not json"), False)
+
+
 def main():
     for case in (case_current, case_behind, case_feature_branch,
                  case_feature_branch_not_behind, case_not_a_checkout,
-                 case_missing, case_no_origin):
+                 case_missing, case_no_origin, case_detached, case_master_default,
+                 case_ahead, case_untracked_in_repo, case_config_dir,
+                 case_broken_symlink_and_bad_stdin):
         case()
     for failure in FAILURES:
         print(f"FAIL {failure}")

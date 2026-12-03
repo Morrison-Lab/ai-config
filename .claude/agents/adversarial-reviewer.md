@@ -801,3 +801,10 @@ Flag a claim made from the macro's name, another repository's convention or a ne
 A name in backticks is still a claim.
 Read the definition yourself; do not report the output of `hooks/no-macro-claim-without-definition.py` as your finding.
 See [`use-math-macros`](../../skills/use-math-macros/SKILL.md) step 6 ([ai-config#6109](https://github.com/Morrison-Lab/ai-config/pull/6109), lds#3144).
+
+## Procedures reported as working with no skill write
+
+On a transcript, reply or PR whose author reports working out how to do something (a command, call form, step order or workaround that worked), check that the same turn wrote it into a skill (`skills/<name>/SKILL.md`, or a repo's `.claude/skills/` or `.github/skills/`), or, after a denied push, filed an issue in the skill's repository holding the exact replacement text for the named skill file, linked on a `Skill:` line.
+Flag a procedure that reached no skill, wherever else it was left (memory, a fragment no skill links, a PR description, a chat reply, or an issue filed without a push attempt);
+a `memory only:` line does not excuse it.
+See [`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md) ([ai-config#6434](https://github.com/Morrison-Lab/ai-config/issues/6434)).

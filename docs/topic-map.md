@@ -455,6 +455,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/watch-and-ardi.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/when-to-orchestrate.md` | When a heavy skill runs, decide whether to fan the work out to a **Workflow** (multi-agent orchestration) instead of handling it inline. This is the shared d... |  |
 | `shared/workflow/wrap-up-merged-pr.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
+| `shared/workflow/write-know-how-into-skills.md` | Ezra, 2026-12-03 (ai-config#6434): "every time you or any agent figures out how to do something, they must immediately must write it into at least one skill". |  |
 | `shared/writing/ai-tells.md` | Write plainly up front, then **scan the draft for AI tells before sending**. Before presenting non-trivial prose --- PR/issue descriptions, commit bodies, RE... |  |
 | `shared/writing/ambiguous-reference.md` | Avoid ambiguity in writing. A referring expression --- a pronoun, a demonstrative, a relative `which` --- must have exactly one reading, and the reading a re... |  |
 | `shared/writing/avoid-unintentional-plagiarism.md` | A language model that has read a textbook can reproduce its sentences from memory without knowing it, and a bulk-generated chapter ("content from multiple so... |  |

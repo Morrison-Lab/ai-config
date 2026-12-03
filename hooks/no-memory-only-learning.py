@@ -13,7 +13,9 @@ or named MEMORY.md) and nothing in the same turn reached a repo, block once
 per message. "Reached a repo" means any of:
 
   * a Write, Edit or NotebookEdit on `hooks/<script>.py`, `hooks.json`, a
-    `shared/` markdown fragment, AGENTS.md, CLAUDE.md, `check-*/` or `.github/`,
+    `shared/` markdown fragment, a `skills/<name>/SKILL.md` (any repo's,
+    `.claude/skills/` included; write-know-how-into-skills), AGENTS.md,
+    CLAUDE.md, `check-*/` or `.github/`,
     or a Bash `git add|commit|push` naming one (a mention in an echo, a todo
     item or a search pattern does not count);
   * a GitHub tool call that files an issue, opens a PR or pushes files;
@@ -33,7 +35,7 @@ import tempfile
 MEMORY_PATH = re.compile(r"(?:/memory/|(?:^|/)MEMORY\.md$)", re.I)
 REPO_WORK = re.compile(
     r"hooks/[\w-]+\.py|hooks\.json|shared/[\w/.-]+\.md|AGENTS\.md|CLAUDE\.md"
-    r"|check-[\w-]+/|\.github/",
+    r"|skills/[\w-]+/SKILL\.md|check-[\w-]+/|\.github/",
     re.I,
 )
 GITHUB_WRITE = re.compile(r"^mcp__github__(?:issue_write|create_pull_request|push_files|create_or_update_file)$")

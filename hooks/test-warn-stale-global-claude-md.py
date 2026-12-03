@@ -13,6 +13,7 @@ Run:  python3 hooks/test-warn-stale-global-claude-md.py \\
 """
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -252,7 +253,11 @@ def case_no_origin_head_and_spaces():
         text = run(home)
         expect("H1 unset origin/HEAD falls back to main", text, True,
                "1 commit(s) behind `origin/main`")
-        expect("H2 path with a space is quoted", text, True, "'")
+        # The message itself contains an apostrophe ("Claude Code's"), so
+        # assert the whole quoted command, not just a quote character.
+        quoted = shlex.quote(os.path.realpath(work))
+        expect("H2 path with a space is quoted", text, True,
+               f"git -C {quoted} pull --ff-only")
 
 
 def case_broken_symlink_and_bad_stdin():

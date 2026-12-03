@@ -78,6 +78,11 @@ _BEFORE_RE = re.compile(r"\bbefore\b", re.IGNORECASE)
 # a prerequisite, not a dependent.
 _NEGATION_RE = re.compile(
     r"\b(?:not|never|cannot|(?:do|does|can|should|must|wo)n'?t)\b", re.IGNORECASE)
+# Only a negation in the same sub-clause as "before" flips it, so in "do not
+# close #3, but merge this before #7" the "not" governs "close", and #7 stays
+# a dependent.
+_SUBCLAUSE_BREAK_RE = re.compile(
+    r",|\b(?:but|yet|however|while|whereas|although)\b", re.IGNORECASE)
 _CLOSING_RE = re.compile(
     r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+"
     rf"((?:https://github\.com/{_NAME}/{_NAME}/(?:pull|issues)/\d+)"
@@ -237,6 +242,13 @@ def _with_placeholders(text: str, repo: str) -> Tuple[str, List[Ref]]:
     return text, refs
 
 
+def _negated(lead: str) -> bool:
+    """Whether the sub-clause ending at "before" holds a negation."""
+    breaks = list(_SUBCLAUSE_BREAK_RE.finditer(lead))
+    start = breaks[-1].end() if breaks else 0
+    return bool(_NEGATION_RE.search(lead[start:]))
+
+
 def alert_prerequisites(alert: str, repo: str) -> List[Ref]:
     """The refs an alert's merge-order clauses name as prerequisites.
 
@@ -252,7 +264,7 @@ def alert_prerequisites(alert: str, repo: str) -> List[Ref]:
         if not clause or not _ORDER_RE.search(clause):
             continue
         before = _BEFORE_RE.search(clause)
-        if before and _NEGATION_RE.search(clause[:before.start()]):
+        if before and _negated(clause[:before.start()]):
             before = None
         for m in _PLACEHOLDER_RE.finditer(clause):
             if before and m.start() > before.start():

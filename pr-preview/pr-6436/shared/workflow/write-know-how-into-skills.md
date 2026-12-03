@@ -31,11 +31,12 @@ it goes where [`record-every-decision`](record-every-decision.md) and `ums` alre
 - **Do:** name the skill file you changed in your reply (`Skill: <path or PR URL>`).
 - **Don't:** leave a working procedure only in project memory, a memory file, a shared fragment no skill links, an issue, a PR description or a chat reply.
   Those may hold it too, in addition to the skill.
+  A `memory only: <reason>` line, which satisfies `hooks/no-memory-only-learning.py` for a plain fact, does not excuse a procedure.
 - **Don't:** wait for a UMS pass, a merge or the end of the task: "immediately" means the turn it worked.
 
 ## When the skill's repository refuses the push
 
-Only after a push or PR to the skill's repository was tried and denied,
+Only after a push to the skill's repository was tried and denied (a PR needs a pushed branch, so the push is the step to try),
 file an issue there holding the exact replacement text for the named skill file,
 and link it on the `Skill:` line.
 The rule is still unmet until that text lands in the skill, so the issue is a handoff, not a substitute.

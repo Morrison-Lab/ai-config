@@ -339,6 +339,12 @@ The checker fix ai-config#6415 merged was therefore absent for the gha#2291 gate
 - A cloud checker answers every `gh` read from the REST payload, so a new read needs a matching key in `scripts/build-pr-payload.py` and `scripts/lib/payload_fetcher.py`.
   ai-config#6415 read `actions/jobs/<id>` without one, and the checker exited 2 with "no payload mapping" ([ai-config#6417](https://github.com/Morrison-Lab/ai-config/issues/6417)).
 - **Do:** redirect `batch-read-annotations.py` output to a scratchpad file and search that, because an identical re-read is refused for 1800 s.
+- **Do:** fetch a branch with an explicit refspec (`git fetch origin +refs/heads/B:refs/remotes/origin/B`), run `git fetch --unshallow origin` before a merge in a shallow clone, and push alone with no pipe or redirect.
+  A bare `git fetch origin B` leaves no remote-tracking ref.
+- **Do:** read a file with the Read tool and search with Grep, not `tail`, `grep` or a `cat >` heredoc (`prefer-dedicated-tools-over-bash` denies them).
+- **Do:** read the PR live before writing "open" or "pending" in a post, and write each `repo#N` as a markdown link (`no-unfetched-pr-state-claim`, `no-unlinked-session-mention`).
+- **Do:** after dispatching `slide-major-tag.yml`, read the run and `git ls-remote origin refs/tags/v3 refs/tags/v3^{}` in the same turn.
+  A scheduled check can arrive late, and `check-unread-ci-job` blocks ending the turn first.
 
 ## A 5xx from the merge call can still have merged
 

@@ -134,6 +134,8 @@ CASES = [
      [bash("echo \"a \\\" && python3 tools/run_local_checks.py \\\" b\"")], True, {}),
     ("bash -e -c counts", WAITS,
      [bash("bash -e -o pipefail -c 'python3 tools/run_local_checks.py'")], False, {}),
+    ("/usr/bin/git push is a push", WAITS,
+     [LOCAL, bash("/usr/bin/git push -u origin b"), PUSH], True, {}),
     ("a backgrounded push is a push", WAITS,
      [LOCAL, bash("sleep 1 & git push -u origin b"), PUSH], True, {}),
     ("a check before a backgrounded command counts", WAITS,

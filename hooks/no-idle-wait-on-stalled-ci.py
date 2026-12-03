@@ -241,7 +241,7 @@ def mask_quotes(command):
 
 def is_push(toks):
     toks = program_tokens(toks)
-    if not toks or toks[0] != "git":
+    if not toks or toks[0].rsplit("/", 1)[-1] != "git":
         return False
     i = 1
     while i < len(toks) and toks[i].startswith("-"):

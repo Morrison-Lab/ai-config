@@ -207,12 +207,16 @@ def main():
             and "waiting on CI" in reason):
         failed += 1
         print(f"FAIL: the reason names the phrase, the push and the issue: {reason!r}")
+    denied, reason = run(WAITS, [PUSH])
+    if not (denied and "since the session began" in reason):
+        failed += 1
+        print(f"FAIL: one push reads as since the session began: {reason!r}")
     p = subprocess.run([sys.executable, HOOK], input="not json",
                        capture_output=True, text=True, timeout=20)
     if p.returncode != 0 or p.stdout.strip():
         failed += 1
         print("FAIL: bad input must fail open")
-    total = len(CASES) + 2
+    total = len(CASES) + 3
     print(f"{total - failed}/{total} passed")
     return 1 if failed else 0
 

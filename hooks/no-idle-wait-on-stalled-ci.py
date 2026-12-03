@@ -380,7 +380,7 @@ def transcript_events(path):
 
 
 def checked_for_last_push(events):
-    """(checked, pushed): whether a local check covers the latest pushed head.
+    """(checked, pushes): whether a local check covers the latest pushed head, and the push count.
 
     The usual order is check, then push, so a check counts when it ran after the
     push before the latest one (before the latest push or after it). With no
@@ -390,7 +390,7 @@ def checked_for_last_push(events):
     pushes = [i for i, kind in enumerate(flat) if kind == "push"]
     start = pushes[-2] + 1 if len(pushes) > 1 else 0
     checked = any(kind == "check" for kind in flat[start:])
-    return checked, bool(pushes)
+    return checked, len(pushes)
 
 
 def denial(payload):
@@ -406,10 +406,11 @@ def denial(payload):
     path = payload.get("transcript_path")
     if not phrase or not path or not os.path.isfile(path):
         return None
-    checked, pushed = checked_for_last_push(transcript_events(path))
+    checked, pushes = checked_for_last_push(transcript_events(path))
     if checked:
         return None
-    since = "the push before your last one" if pushed else "the session began"
+    # With one push or none, the window runs from the start of the session.
+    since = "the push before your last one" if pushes > 1 else "the session began"
     try:
         with open(MESSAGE, encoding="utf-8") as fh:
             template = fh.read().strip()

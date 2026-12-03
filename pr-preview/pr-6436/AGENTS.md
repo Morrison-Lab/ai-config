@@ -68,7 +68,8 @@ What you say about the state you stop in must be true, and any work that remains
   `hooks/require-ums-before-resolve.py` denies a thread's own resolve without a UMS run,
   and a resolve by thread id without that line in the thread's newest reply (ai-config#6027).
 - **Write every worked-out procedure into a skill**, in the turn it works, not only into memory, a fragment or an issue:
-  the skill a later session loads for that task, or a new one from `skill-builder` (Ezra, 2026-12-03, [`write-know-how-into-skills`](shared/workflow/write-know-how-into-skills.md)).
+  the skill a later session loads for that task, or the closest one while a new skill is proposed;
+  an issue holding the exact text is a handoff only after a denied push (Ezra, 2026-12-03, [`write-know-how-into-skills`](shared/workflow/write-know-how-into-skills.md)).
 - **Run UMS when work is scrutinized** (a review, critical feedback, or a questioned claim that proves wrong), in that turn;
   answering with the corrected fact is not the pass ([`run-ums-proactively`](shared/workflow/run-ums-proactively.md)).
 - **Terminate superseded and abandoned background tasks** (diagnostic commands, monitors, subagents) once their purpose is met, their findings are superseded, or the session moves on,

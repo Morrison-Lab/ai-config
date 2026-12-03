@@ -161,6 +161,11 @@ check("alert: a dependent after 'before' is not a prerequisite",
       prereqs("> [!IMPORTANT]", "> Merge this before #7, which is stacked on it.") == [])
 check("alert: a ref before 'before' is a prerequisite",
       prereqs("> [!IMPORTANT]", "> Merge #5 before this PR.") == [(REPO, 5)])
+for neg in ("Do not merge", "Don't merge", "Never merge", "Do not land this"):
+    check(f"alert: a ref after a negated 'before' is a prerequisite ({neg})",
+          prereqs("> [!IMPORTANT]", f"> {neg} before #5.") == [(REPO, 5)])
+check("alert: a negation after 'before' does not flip it",
+      prereqs("> [!IMPORTANT]", "> Merge this before #7, not after it.") == [])
 check("alert: a ref cited in another sentence is not a prerequisite",
       prereqs("> [!IMPORTANT]", "> Merge this first. See #9 for context.") == [])
 check("alert: an alert inside an HTML comment is skipped",

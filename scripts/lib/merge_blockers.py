@@ -74,6 +74,10 @@ _NOT_PREREQ_BEFORE_RE = re.compile(
     r"fix(?:es|ed|ing)?|resolv(?:es?|ed|ing)|see|cf|also|unlike)\b[\W_]*(?:the\s+)?$",
     re.IGNORECASE)
 _BEFORE_RE = re.compile(r"\bbefore\b", re.IGNORECASE)
+# A negation ahead of "before" flips it: in "do not merge before #5", #5 is
+# a prerequisite, not a dependent.
+_NEGATION_RE = re.compile(
+    r"\b(?:not|never|cannot|(?:do|does|can|should|must|wo)n'?t)\b", re.IGNORECASE)
 _CLOSING_RE = re.compile(
     r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+"
     rf"((?:https://github\.com/{_NAME}/{_NAME}/(?:pull|issues)/\d+)"
@@ -238,7 +242,8 @@ def alert_prerequisites(alert: str, repo: str) -> List[Ref]:
 
     Only a clause that states an order counts, so "See #9" beside "Merge this
     first" names nothing. Within it, a ref after "before" is a dependent
-    ("merge this before #7"), and a ref the PR supersedes, closes or cites
+    ("merge this before #7") unless a negation precedes "before" ("do not
+    merge before #5" names #5 as a prerequisite), and a ref the PR supersedes, closes or cites
     ("supersedes #5", "close #5", "see #9") is none.
     """
     text, refs = _with_placeholders(alert, repo)
@@ -247,6 +252,8 @@ def alert_prerequisites(alert: str, repo: str) -> List[Ref]:
         if not clause or not _ORDER_RE.search(clause):
             continue
         before = _BEFORE_RE.search(clause)
+        if before and _NEGATION_RE.search(clause[:before.start()]):
+            before = None
         for m in _PLACEHOLDER_RE.finditer(clause):
             if before and m.start() > before.start():
                 continue

@@ -34,6 +34,13 @@
           },
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/warn-stale-global-claude-md.py\"",
+            "timeout": 10,
+            "script": "warn-stale-global-claude-md.py",
+            "why": "ai-config#6430 -- a ~/.claude/CLAUDE.md symlinked into an ai-config checkout loads whatever that checkout has checked out. Measured 2026-12-03: one sat on a deleted feature branch 2553 commits behind origin/main, still @-importing five fragments main had dropped, and Claude Code warned at every launch that 227.1k chars of instructions exceeded its 150k limit. At session start, resolves ~/.claude/CLAUDE.md and, when it lies in a git checkout that is off its default branch or behind origin/<default> (local refs only, no fetch), names the state and the fast-forward command. SessionStart cannot refuse, so it warns."
+          },
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/refresh-stale-plugin-pin-cloud.py\"",
             "timeout": 120,
             "script": "refresh-stale-plugin-pin-cloud.py",

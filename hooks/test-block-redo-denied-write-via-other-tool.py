@@ -1084,6 +1084,8 @@ def routine_retry_cases():
             ("a definition in a quoted list item", "[ye][q]s\n\n> - [q]: https://a"),
             ("a math fence opening a list item", "- ```math\n  \\text{Ez}\\text{ra}\n  ```"),
             ("a tilde math fence in a numbered item", "1. ~~~math\n   \\text{y}\\text{es}\n   ~~~"),
+            ("a task item that unfurls an issue title", "- [ ] someorg/somerepo#12"),
+            ("a permalink that embeds lines", "https://github.com/Morrison-Lab/ai-config/blob/abc/x.py#L3-L6"),
             ("a mermaid fence", "```mermaid\ngraph LR\n  A[\"#69;zra says #121;es\"]\n```"),
             # Claude review of 915e86c3: bare merge imperatives.
             ("'Go merge.'", "- Go merge."),

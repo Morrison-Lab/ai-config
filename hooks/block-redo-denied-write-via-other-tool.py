@@ -1318,11 +1318,11 @@ RX_ACTS_FOR_SOMEONE = re.compile("|".join((
 RX_ACTS_HTML = re.compile(r"<(?!https?://)[A-Za-z/!?]|&(?:#|[A-Za-z]\w*;)|@")
 RX_NON_WORD = re.compile(r"[^A-Za-z0-9\s]")
 # The one link allowed: a plain URL with no title. No regex reads every
-# CommonMark destination or definition, so any other `](` refuses, and so
-# does any `]:`, without which no reference link renders.
+# CommonMark destination or definition, so any other `](` refuses, as do `]:`
+# (a definition), a task box (unfurls a title) and `#L<n>` (embeds lines).
 RX_LINK_TARGET = re.compile(r"\]\(https?://[^\s()<>'\"\\`]*\)")
 RX_OTHER_LINK = re.compile(r"\]\((?!https?://[^\s()<>'\"\\`]*\))")
-RX_LINK_REF_DEF = re.compile(r"\]:")
+RX_LINK_REF_DEF = re.compile(r"\]:|\[[ xX]\]|#L\d")
 RX_MATH = re.compile(r"\$(?:[^\n]|\n(?![ \t>]*\n))*\$")
 # A fence's info string, wherever the fence opens (a list item included):
 # only plain code languages pass, since GitHub renders `math`, `mermaid`

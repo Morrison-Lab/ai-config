@@ -80,9 +80,11 @@ _NEGATION_RE = re.compile(
     r"\b(?:not|never|cannot|(?:do|does|can|should|must|wo)n'?t)\b", re.IGNORECASE)
 # Only a negation in the same sub-clause as "before" flips it, so in "do not
 # close #3, but merge this before #7" the "not" governs "close", and #7 stays
-# a dependent.
+# a dependent. A bare comma does not start a sub-clause ("do not, under any
+# circumstances, merge before #5"): a missed prerequisite is the quiet error
+# for this gate, so an unclear case reads the ref as a prerequisite.
 _SUBCLAUSE_BREAK_RE = re.compile(
-    r",|\b(?:but|yet|however|while|whereas|although)\b", re.IGNORECASE)
+    r"\b(?:but|yet|however|while|whereas|although)\b", re.IGNORECASE)
 _CLOSING_RE = re.compile(
     r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+"
     rf"((?:https://github\.com/{_NAME}/{_NAME}/(?:pull|issues)/\d+)"

@@ -581,10 +581,15 @@ window.Quarto = {
 </section>
 <section id="install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt" class="level2">
 <h2 class="anchored" data-anchor-id="install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt">Install LaTeX packages to test macros in a cloud session without a prompt</h2>
-<p>A new or changed macro needs a PDF check, since MathJax accepts what LaTeX rejects (<code>tools/check_latex.py</code> in <code>Morrison-Lab/macros</code>). That check needs TinyTeX plus <code>koma-script</code>, <code>luacolor</code> and <code>lua-ul</code>. Setting <code>tlmgr</code> to a CTAN mirror, running that mirror’s <code>update-tlmgr-latest.sh</code> and <code>tlmgr install</code> are pre-allowed, and nothing else may be downloaded and run (Ezra, 2026-12-03, <a href="https://github.com/Morrison-Lab/ai-config/issues/6441">Morrison-Lab/ai-config#6441</a>). The recipe, with its three layers of grant, is in <a href="../../memories/cloud-session-toolchain-recipes.md"><code>memories/cloud-session-toolchain-recipes.md</code></a> (“TeX Live setup without a permission prompt”).</p>
+<p>A new or changed macro needs a PDF check, since MathJax accepts what LaTeX rejects (<code>tools/check_latex.py</code> in <code>Morrison-Lab/macros</code>). That check needs TinyTeX plus <code>koma-script</code>, <code>luacolor</code> and <code>lua-ul</code>. Ezra approved setting <code>tlmgr</code> to a CTAN mirror, running that mirror’s <code>update-tlmgr-latest.sh</code> and <code>tlmgr install</code> (2026-12-03, <a href="https://github.com/Morrison-Lab/ai-config/issues/6441">Morrison-Lab/ai-config#6441</a>). Where the grant applies depends on the machine:</p>
+<ul>
+<li><strong>Cloud containers:</strong> the project’s instructions must carry the standing approval text, and <code>cloud-setup.sh</code> preinstalls the packages, since cloud containers read no user settings.</li>
+<li><strong>Local machines:</strong> <code>scripts/wire-user-config.py</code> writes the rule into <code>~/.claude/settings.json</code>, and a newly synced rule applies from the next session.</li>
+</ul>
+<p>The recipe, with its three layers of grant, is in <a href="../../memories/cloud-session-toolchain-recipes.md"><code>memories/cloud-session-toolchain-recipes.md</code></a> (“TeX Live setup without a permission prompt”). Other downloads, such as the GitHub TinyTeX bootstrap in that file, are outside this grant and keep their own approval path.</p>
 <ul>
 <li><strong>Do:</strong> run <code>tlmgr option repository https://ctan.math.illinois.edu/systems/texlive/tlnet</code>, then <code>tlmgr install koma-script luacolor lua-ul</code>, and fetch the mirror’s <code>update-tlmgr-latest.sh</code> first when <code>tlmgr</code> refuses across releases.</li>
-<li><strong>Don’t:</strong> pipe a download into a shell or use a non-CTAN host to get LaTeX packages.</li>
+<li><strong>Don’t:</strong> pipe a download into a shell or use a non-CTAN host to get LaTeX packages under this grant.</li>
 </ul>
 </section>
 <section id="relationship-to-other-skills" class="level2">

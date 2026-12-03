@@ -7,6 +7,12 @@ Run the full test suite (`python3 scripts/test_*.py`) when touching shared tools
 
 These lines moved verbatim from the "Verify changes before pushing" bullet of `AGENTS.md`'s "Ship work through a verified push and a PR" section ([ai-config#5310](https://github.com/Morrison-Lab/ai-config/issues/5310)), which keeps the rule and the data-file line and points here for the checks.
 
+## When CI is offline or backlogged
+
+The same local checks are what keeps work moving when CI stalls:
+run them, fix what they find, and keep working instead of waiting ([`run-checks-when-ci-stalls`](run-checks-when-ci-stalls.md), Ezra, 2026-12-02).
+Local results unblock iteration only and never stand in for CI in the merge gate.
+
 ## Before pushing a refactor of a hook or `scripts/lib`
 
 Moving or renaming code in a hook or in `scripts/lib` breaks files the touched hook's own suite never runs.

@@ -176,6 +176,14 @@ Also flag a step that applies a definition or result in a rewritten form, such a
 Quote the justification or line you flag.
 Do not flag an existing step the diff does not touch: the rule carries no sweep.
 
+## Prose quantities without their symbols
+
+On a diff that adds or edits notes prose with math, find each quantity the prose names in words (the prediction, the fitted model, the variance, the error).
+Flag one with no symbol beside it in the same div or passage, quoting the line, per psw's [pair each technical term with its mathematical symbol](https://morrison-lab.github.io/psw/chapters/defining-terms.html) rule (Ezra, 2026-12-02).
+In a chain of "of" phrases, pair each quantity: math after a preposition ("at $x$") names the argument, not the quantity.
+gha's `check-prose-symbols` flags the definition and result divs only, so check examples, remarks, lists and plain passages yourself.
+Do not flag a line the diff does not touch: the rule carries no sweep.
+
 ## Code and figures against psc and vds
 
 On a diff that adds or edits R, Python or Julia code, check it against psc's `coding-style` and `coding-practices` chapters,

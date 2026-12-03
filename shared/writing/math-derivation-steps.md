@@ -690,8 +690,12 @@ so that a later step can cite only the result it uses.
   with a semicolon or a `\qquad`.
 - **Don't:** state two results in one block because they share a setting.
 
+## Start from the side that simplifies
+
 When a derivation would add and subtract a term to turn one side into the other,
-start from the other side and simplify it instead.
+start from the other side and simplify it instead
+(psw's ["Start from the side that simplifies"](https://morrison-lab.github.io/psw/chapters/defining-terms.html#start-from-the-side-that-simplifies);
+Ezra, 2026-12-02: "avoid steps that add and subtract the same term, which comes out of nowhere").
 To show $Y_i = \mu_i + \varepsilon_i$ with $\varepsilon_i := Y_i - \mu_i$,
 expand $\mu_i + \varepsilon_i$ to $\mu_i + (Y_i - \mu_i)$ and cancel,
 rather than writing $Y_i = Y_i - \mu_i + \mu_i$:
@@ -701,6 +705,19 @@ and none asks the reader to accept a term whose purpose shows only later.
 - **Do:** derive an equality from the side that a definition expands.
 - **Don't:** add and subtract a term to reach an expression
   that starting from the other side would reach by simplifying.
+- **Reviewer:** flag a step whose right-hand side holds `t - t` in one sum for a term `t` the line before lacks,
+  whatever the justification calls it, including inside a square or expectation and across parentheses (`Y = mu + (Y - mu)`).
+  The route above does not count, since its line before already holds $\mu_i$.
+  Multiplying out a product whose cross terms cancel adds nothing, so it does not count,
+  and neither does expanding two definitions that share a term, such as an error minus a bias.
+
+The deterministic half is gha's [`check-derivations`](https://github.com/Morrison-Lab/gha/tree/main/check-derivations),
+which fails such a step in the displays a sidecar names, under any justification,
+and gha's [`check-avoided-words`](https://github.com/Morrison-Lab/gha/tree/main/check-avoided-words),
+which warns on "add and subtract", "adding and subtracting", "subtract and add" and "adding zero in the form"
+on any added line of a page, in prose or a justification
+([gha#2280](https://github.com/Morrison-Lab/gha/pull/2280), for gha#2279).
+Per the no-sweeps rule, existing derivations change only when they are edited anyway or when Ezra says "sweep".
 
 ## Label a step that applies a definition, and link the definition
 

@@ -70,6 +70,9 @@ those forms — this skill is what it hands off to once memory is the answer.
    - **General standing rule** — an always-apply working preference across ALL repos ("always link PRs in tables", "use Pacific time") → ai-config's own `AGENTS.md` (cross-agent) or `CLAUDE.md` / a `shared/` fragment (Claude-specific detail), committed to `Morrison-Lab/ai-config` by PR.
      The plugin's `hooks/inject-core-rules.py` starts every session with `AGENTS.md`'s section index and an order to read it in full, so that is what makes the rule reach other projects.
      Keep the `AGENTS.md` entry to the rule in a line or two with a pointer, and put detail in a `shared/` fragment: `AGENTS.md` has a hard 32,768-byte cap.
+     Run `wc -c AGENTS.md` on `main` before writing the entry, and again before the push:
+     on 2026-12-03 `main` had 8 bytes left, so a three-line bullet failed `validate` by 383 bytes,
+     and the fix was a one-line bullet plus turning a hook sentence that a skill already held into a link ([#6436](https://github.com/Morrison-Lab/ai-config/pull/6436)).
      Do not write it to `~/.claude/CLAUDE.md` unless that file is a symlink into an ai-config checkout: the symlink install was removed, and a plain file there is invisible to every other machine, container and project.
    - **Host memory is a copy, never the home.**
      A claude.ai project's memory, a Cowork or desktop memory store, or any other memory the harness offers is read only inside that project.

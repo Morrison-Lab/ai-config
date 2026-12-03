@@ -178,6 +178,7 @@ The rest are prose because no condition in the transcript can decide them.
 - A turn that writes project memory must also reach a repo: a hook, check or fragment, a filed issue or PR, a `Mechanism: <url>` line, or `memory only: <reason>`.
   Enforced by `hooks/no-memory-only-learning.py`.
 - A procedure that worked goes into at least one skill in the same turn, not only memory or a fragment ([`write-know-how-into-skills`](write-know-how-into-skills.md)).
+  A `memory only: <reason>` line does not excuse a procedure.
   The hook is [ai-config#6435](https://github.com/Morrison-Lab/ai-config/issues/6435).
 - Every correction Ezra makes becomes a hook or failing check.
   Enforced by `hooks/no-user-correction-without-mechanism.py`.

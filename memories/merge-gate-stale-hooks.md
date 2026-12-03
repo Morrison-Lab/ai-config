@@ -3,8 +3,10 @@
 Measured 2026-12-02 landing Morrison-Lab/gha#2291 and Morrison-Lab/ai-config#6415.
 
 - A session whose hooks load from an older ai-config snapshot keeps the older review gate.
-  That gate counted Copilot's not-clean verdict as a veto even with `--reviewer-out-of-quota copilot`.
-  The exception ships in [ai-config#6415](https://github.com/Morrison-Lab/ai-config/pull/6415) itself, so the merge was circular for that session.
+  That gate still treated a failed `copilot-pull-request-reviewer` check as a veto even with `--reviewer-out-of-quota copilot`.
+  [ai-config#6415](https://github.com/Morrison-Lab/ai-config/pull/6415) excuses that check only when its sole failed step is `Processing Request` and Copilot is declared out of quota.
+  It does not excuse an actual not-clean Copilot review, which still has to be addressed.
+  The exception shipped in that PR itself, so the merge was circular for that session.
   As of 2026-12-02 that PR has merged.
   Hand the landing to a fresh session on the current snapshot.
 - Context compaction removes earlier reviewer attempts from the transcript the cross-harness hook reads.

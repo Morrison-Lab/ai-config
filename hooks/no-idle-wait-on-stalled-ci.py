@@ -54,13 +54,17 @@ CI = (r"(?:CI|checks?|runners?|workflows?|workflow runs?|GitHub Actions|Actions"
 # The stall word sits right after the CI noun and a present-tense link, so
 # "checks are down to one", "all green, nothing queued" and "were stuck
 # earlier" do not match.
+# "have not started failing" and "are not running reliably" describe how the
+# checks run, not that they never started, so a following -ing or -ly word
+# cancels a not-started form.
+NOT_HOW = r"(?!\s+\w+(?:ing|ly)\b)"
 STALLED = (
     r"(?:backlogged|backed up|stalled|offline|down(?!\s+to\b)|queued|pending|jammed|saturated"
     r"|stuck"
-    r"|(?:has|have)(?:n't| not) (?:yet )?(?:started|run)(?!\s+\w+ing\b)"
-    r"|never (?:started|ran)(?!\s+\w+ing\b)"
-    r"|not (?:yet )?(?:started|running)(?!\s+\w+ing\b)"
-    r"|did(?:n't| not) (?:start|run|trigger|fire)(?!\s+\w+ing\b))"
+    r"|(?:has|have)(?:n't| not) (?:yet )?(?:started|run)" + NOT_HOW
+    + r"|never (?:started|ran)" + NOT_HOW
+    + r"|not (?:yet )?(?:started|running)" + NOT_HOW
+    + r"|did(?:n't| not) (?:start|run|trigger|fire)" + NOT_HOW + r")"
 )
 LINK = (r"(?:\s+(?:is|are|has been|have been|(?:seems?|appears?) to be|seems?|appears?"
         r"|remains?|still|still is|is still|are still))?")

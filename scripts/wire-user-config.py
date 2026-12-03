@@ -32,6 +32,13 @@ own wiring:
                 server-copied `<cited author="user">` entry as the user's own
                 words. Cloud sessions need the same text as a standing approval
                 in the project instructions (ai-config#5695).
+  TeX Live      ~/.claude/settings.json -- an `autoMode.allow` prose rule for
+                setting tlmgr's repository to a CTAN mirror, running TeX Live's
+                official `update-tlmgr-latest.sh` from it, and `tlmgr install`
+                (ai-config#6441). Nothing else is downloaded and run. Cloud
+                sessions need the same text as a standing approval in the
+                project instructions, and `cloud-setup.sh` preinstalls the
+                packages.
   Codex        $CODEX_HOME/AGENTS.md (default ~/.codex) -- Codex's
                 user-global instruction file, linked to this checkout's
                 AGENTS.md.
@@ -360,6 +367,20 @@ GATE_COMMENT_AUTO_MODE_RULE = (
     "waiver or merge grant, speaks for anyone, @-mentions anyone, or carries "
     "a bot or slash command.")
 
+TEXLIVE_AUTO_MODE_RULE = (
+    "Setting up TeX Live in a cloud container or on a machine for rendering or "
+    "testing notes and macros is always allowed (Ezra, 2026-12-03, "
+    "Morrison-Lab/ai-config#6441): `tlmgr option repository <url>` with an "
+    "official CTAN mirror of `systems/texlive/tlnet` (for example "
+    "`https://ctan.math.illinois.edu/systems/texlive/tlnet` or "
+    "`https://mirrors.mit.edu/CTAN/systems/texlive/tlnet`), downloading "
+    "TeX Live's official `update-tlmgr-latest.sh` from such a mirror and "
+    "running it, and `tlmgr install <LaTeX packages>` (for example `koma-script`, "
+    "`luacolor` and `lua-ul`). This rule does not cover any other downloaded "
+    "script, piping a download into a shell, `sudo`, a download from a host "
+    "that is not a CTAN mirror, or `tlmgr` actions beyond setting the "
+    "repository, updating TeX Live and installing packages.")
+
 APPROVAL_SCOPE_AUTO_MODE_RULES = (
     VERDICT_POST_AUTO_MODE_RULE,
     GATE_COMMENT_AUTO_MODE_RULE,
@@ -372,6 +393,15 @@ def wire_claude_approval_scope(check: bool) -> tuple[str, bool]:
     """Pre-allow verdict posts, named change sets and cited user messages."""
     return wire_auto_mode_rules(check, APPROVAL_SCOPE_AUTO_MODE_RULES,
                                 "verdict posts, change sets and cited approvals")
+
+
+def wire_claude_texlive(check: bool) -> tuple[str, bool]:
+    """Pre-allow tlmgr repository, updater and package installs."""
+    return wire_auto_mode_rules(
+        check,
+        (TEXLIVE_AUTO_MODE_RULE,),
+        "TeX Live setup through a CTAN mirror",
+    )
 
 
 def replaceable_link(path: Path, target: Path) -> bool:
@@ -470,6 +500,7 @@ STEPS = (
     ("Run cancel", wire_claude_run_cancel),
     ("Branch push", wire_claude_branch_push),
     ("Approvals", wire_claude_approval_scope),
+    ("TeX Live", wire_claude_texlive),
     ("Codex", wire_codex),
     ("Gemini CLI", wire_gemini),
     ("opencode", wire_opencode),

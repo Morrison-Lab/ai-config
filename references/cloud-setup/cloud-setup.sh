@@ -415,8 +415,9 @@ if [ "$quarto_ok" = true ] && command -v quarto >/dev/null 2>&1; then
       "$tlmgr_bin" option repository "$CTAN_REPO" \
         || echo "WARNING: could not pin tlmgr to ${CTAN_REPO}; render-time LaTeX installs will use the default mirror." >&2
       # [lds] lds's PDF handouts need these two LaTeX packages.
-      "$tlmgr_bin" install luacolor lua-ul \
-        || echo "WARNING: could not install luacolor and lua-ul; lds PDF handouts will fail to build." >&2
+      # [macros] koma-script is what tools/check_latex.py needs (ai-config#6441).
+      "$tlmgr_bin" install koma-script luacolor lua-ul \
+        || echo "WARNING: could not install koma-script, luacolor and lua-ul; lds PDF handouts and macros checks will fail to build." >&2
     else
       echo "WARNING: tlmgr not found after TinyTeX install; cannot pin the CTAN mirror." >&2
     fi

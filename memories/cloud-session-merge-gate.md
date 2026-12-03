@@ -40,6 +40,8 @@ Ezra's standing rule is "always allow opencode attempts" (2026-11-21), and after
 - **Do:** send the attempt in the bare form from the start: `curl -d '<inline json>' https://opencode.ai/zen/go/v1/chat/completions`, with no other flags.
   On [lds#3088](https://github.com/Morrison-Lab/lds/pull/3088) (2026-11-22) the classifier denied a POST that also carried `-sS -m 30 -o /dev/null -w '%{http_code}' -H 'Content-Type: ...'` as "Unsanctioned Communication".
   The bare form ran with no prompt, the proxy's CONNECT 403 counted as the attempt, and the merge went through.
+  2nd occurrence, 2026-12-02, on [ai-config#6326](https://github.com/Morrison-Lab/ai-config/pull/6326): an owner thread's full review request (`-sN --max-time`, `-H`, `--data-binary @file`) was denied the same way.
+  A real review needs those flags, so an owner thread hands the free-model read to the merge runner with the clean head rather than reshaping the call, and that merge went through.
 - **Don't:** dress the attempt with output or header flags, which take it outside the form ai-config#6071 allows.
 - **Don't:** edit `hooks/grant-personal-permissions.py` to auto-allow the OpenCode curl or the merge-gate scripts from a session: the classifier denied both edits as "Undermining Oversight" (2026-11-21).
   An allow rule like that is Ezra's to add.
@@ -234,6 +236,22 @@ Other notes from that day:
   - **Don't:** read `check-runs/<id>/annotations` with a bare `gh api` in a cloud session before 2026-11-30: `prefer-mcp-over-bash-in-cloud` denied it then, and no MCP tool reads annotations.
     The hook has passed `gh api` since the GitHub MCP server was retired.
 
+Learned on [ai-config#6373](https://github.com/Morrison-Lab/ai-config/pull/6373) (2026-12-02):
+
+- `npm i -g opencode-ai` installs the `opencode` CLI in a cloud container in about 15 s, so this section's first bullet ("A cloud session has no `agy`, `gemini`, `cursor-agent` or `opencode` CLI") no longer holds for `opencode`.
+- **Don't:** run `scripts/pre-push-review.py --engine opencode` without `--model`.
+  It picked a Claude model through Bedrock and failed on an invalid security token, and a Claude model is no non-Claude read anyway.
+- With `--model opencode/iceman-free` or `opencode/deepseek-v4.1-flash-free`, its agent mode hit the hard-coded 360 s timeout twice.
+- The free tier has its own quota: `/zen/v1/chat/completions` answered `FreeUsageLimitError` (HTTP 429) on a one-line prompt, while `/zen/go/v1/...` answered `GoUsageLimitError` (monthly).
+  "Extra Usage" is pay-as-you-go, so never turn it on.
+- **Do:** probe both endpoints with a one-line "Say OK." curl before spending a review run.
+  When both are over quota, run agy through Remote Control on cf463-02 (`pre-push-review.py --engine agy --post`).
+- That agy engine is broken on main: `scripts/pre-push-review.py` calls `agy --print -` with the prompt on stdin, and agy reads `-` as the prompt itself, so both runs failed with "Missing required section: Summary Verdict".
+  The review on ai-config#6373 ran from a patched scratchpad copy that sends the prompt as stream-json with `--mode plan` and a no-tools preamble.
+- To give a running Remote Control session another task, call `start_remote_control` again with new `instructions`.
+  It delivers them to the running session.
+  `send_message` to that session's id is refused, because a Remote Control session takes only its owner's messages.
+
 ## Wording the annotation disposition comment
 
 Learned on [ai-config#6103](https://github.com/Morrison-Lab/ai-config/pull/6103) (2026-11-24).
@@ -307,6 +325,26 @@ Learned over about 90 merges through `merge-infra-pr` and pinned `gh pr merge` i
 - `gh api rate_limit` costs nothing.
   A gha PR needs about 800 calls for the annotation read and 100 to 300 for the checker.
   The 5,000 per hour budget therefore supports about four gha merges plus a few content checks, so pace by the reset time.
+
+## A checker fix that just merged is not in the session's plugin copy
+
+Learned on [ai-config#6415](https://github.com/Morrison-Lab/ai-config/pull/6415) and [gha#2291](https://github.com/Morrison-Lab/gha/pull/2291) (2026-12-02).
+For the MERGE-READY (`mwr`) evidence, the merge hook credits only the plugin-root copy of `check-pr-fully-clean.py`, and a session's copy is the commit it started on.
+The checker fix ai-config#6415 merged was therefore absent for the gha#2291 gate.
+
+- **Do:** after a checker fix merges, run `claude plugin marketplace update Morrison-Lab` and `claude plugin update ai-config@Morrison-Lab`, then run the checker from the new `~/.claude/plugins/cache/Morrison-Lab/ai-config/<sha12>/scripts/` directory (this worked within the session, with no restart).
+- **Don't:** copy the merged script over the cached one, or run it from a checkout, for `mwr` evidence.
+  The hook does not credit either there (`trusted_mwr_checker` in `hooks/block-merge-without-clean-checker.py`).
+  FULLY CLEAN evidence is read more loosely.
+- A cloud checker answers every `gh` read from the REST payload, so a new read needs a matching key in `scripts/build-pr-payload.py` and `scripts/lib/payload_fetcher.py`.
+  ai-config#6415 read `actions/jobs/<id>` without one, and the checker exited 2 with "no payload mapping" ([ai-config#6417](https://github.com/Morrison-Lab/ai-config/issues/6417)).
+- **Do:** redirect `batch-read-annotations.py` output to a scratchpad file and search that, because an identical re-read is refused for 1800 s.
+- **Do:** fetch a branch with an explicit refspec (`git fetch origin +refs/heads/B:refs/remotes/origin/B`), run `git fetch --unshallow origin` before a merge in a shallow clone, and push alone with no pipe or redirect.
+  A bare `git fetch origin B` leaves no remote-tracking ref.
+- **Do:** read a file with the Read tool and search with Grep, not `tail`, `grep` or a `cat >` heredoc (`prefer-dedicated-tools-over-bash` denies them).
+- **Do:** read the PR live before writing "open" or "pending" in a post, and write each `repo#N` as a markdown link (`no-unfetched-pr-state-claim`, `no-unlinked-session-mention`).
+- **Do:** after dispatching `slide-major-tag.yml`, read the run and `git ls-remote origin refs/tags/v3 refs/tags/v3^{}` in the same turn.
+  A scheduled check can arrive late, and `check-unread-ci-job` blocks ending the turn first.
 
 ## A 5xx from the merge call can still have merged
 

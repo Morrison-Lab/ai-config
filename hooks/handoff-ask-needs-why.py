@@ -62,6 +62,25 @@ refused in this session, with no release since, skips that third check
 the form): the retry guard already proves the user's word is the only route,
 since a standing grant does not clear a classifier denial. A message gets no
 such pass. The why-and-tries check still runs.
+
+ai-config#6370 (2026-12-02), three false refusals in a project coordinator:
+
+  * A harness event (a wake, a coordinator relay) opens the person's turn only
+    when it carries their words: a message from="human", or a relayed
+    <cited author="user">. Before, every wake (a thread's reply, a subagent's
+    handback) reset the turn, so a finished check was forgotten before its post.
+    Any other typed record still opens a turn, so an unknown shape errs strict.
+  * When the auto-mode classifier denied one adversarial brief twice (the step
+    and its one unchanged retry) since that turn, and no check ran, the claim
+    may go out if the message says the adversarial check was denied. Without
+    this the hook demanded a check that could not run: a deadlock. One such
+    pair covers every claim of that turn, and a brief written to trip the
+    classifier would game it; the reviewer rule is the backstop for that.
+  * In message_thread and message_coordinator, "you" is a peer Claude, so a
+    hand-off sentence there ("You can rerun the checker") is not a claim of the
+    user's input unless it names the user. Explicit claims ("needs Ezra's
+    sign-off") still count.
+
 ALLOW_HANDOFF_WITHOUT_WHY=1 overrides. Fails open on parse trouble.
 """
 import json
@@ -76,11 +95,12 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
     from agent_notice import stop_notice
-    from transcript_meta import is_real_user_turn
+    from transcript_meta import is_real_user_turn, strip_injected_text
     from tool_names import is_subagent_tool, subagent_brief
 except Exception:  # broken install: fail open
     stop_notice = None
     is_real_user_turn = None
+    strip_injected_text = None
     is_subagent_tool = None
     subagent_brief = None
 try:
@@ -142,6 +162,60 @@ ROUTE_BRIEF = re.compile(
     r"\b(?:route|way|path|alternative)s?\b[^.\n]{0,80}\b(?:without|needs?\s+no|not\s+need)\b"
     r"|\bwithout\s+(?:Ezra|the\s+user|the\s+owner|human)\b",
     re.I)
+# A harness event record in a project session (ai-config#6370): the harness
+# delivered it (the record carries `promptSource` or `origin`, which a record
+# typed in the CLI lacks), and its text opens with a wake or relay tag, or with
+# the one known lead-in. It keeps the turn open only when it carries none of the
+# person's words: no message from="human" that is not marked trigger="false" (a
+# wake repeating an earlier message as context marks it so), and no relayed
+# <cited author="user">. Anything else opens a turn, so a shape this misses, or
+# a person pasting a wake into their own message, errs toward a stricter hook.
+HARNESS_RECORD = re.compile(
+    r"\A\s*(?:A\s+message\s+arrived\s+in\s+the\s+bound\s+thread[^<\n]{0,80}\n\s*)?"
+    r"<(?:wake|coordinator-relay|relay|session-context)\b", re.I)
+HUMAN_WORDS = re.compile(
+    r"<message\b(?![^>]*\btrigger\s*=\s*[\"']false[\"'])[^>]*\bfrom\s*=\s*[\"']human[\"']"
+    r"|<cited\b[^>]*\bauthor\s*=\s*[\"']user[\"']", re.I)
+# The message owns up to a denied check: "the adversarial check was denied",
+# "the classifier denied both adversarial checks".
+# The check is the subject: only a prepositional phrase ("for a route without
+# Ezra") may sit between it and its verb, so "Adversarial review found CI was
+# blocked" is not a statement.
+CHECK_NOUN = r"\badversarial\s+(?:check|review|refutation|subagent|agent)s?\b"
+CHECK_DENIED_STATED = re.compile(
+    CHECK_NOUN + r"(?:\s+(?:for|of|on|about|to|with|against|into)\s+"
+    r"(?:(?!\b(?:found|finds|show(?:s|ed)?|sa(?:y|ys|id)|saw|sees|reported|noted|hit)\b)[^.,;:\n]){1,50}?)?"
+    r"\s+(?:(?:might|may|could|would|will|must)\s+)?"
+    r"(?:was|were|got|is|(?:has|have|had)\s+been|been)\b(?:\s+\w+){0,2}?\s+(?P<verb>denied|refused|blocked)\b"
+    r"|\b(?:classifier|auto[- ]mode)\b[^.,;:\n]{0,40}?\b(?P<verb2>denied|refused|blocked)\b"
+    r"(?:\s+\w+){0,3}?\s+" + CHECK_NOUN,
+    re.I)
+# The statement must be asserted: its clause holds no negation ("no adversarial
+# check was denied"), hedge ("might have been") or framing ("it is false that",
+# "I'll say"). "with no ..." qualifies a noun and is ignored. A question is
+# never a statement.
+STATED_CLAUSE_BREAK = re.compile(
+    r"[,;:()]|\s-{1,3}\s|[\N{EM DASH}\N{EN DASH}]|\b(?:so|but|because|since|and|which)\b", re.I)
+STATED_UNASSERTED = re.compile(
+    r"\b(?:not|never|no|none|neither|nor|nothing|nobody|zero|false|untrue|"
+    r"if|unless|whether|would|will|maybe|perhaps|might|(?-i:may)|could|doubt|supposedly|"
+    r"allegedly|pretend|say|says)\b|n't\b|'ll\b", re.I)
+# A relay sentence that addresses the user ("Tell Ezra", "For Ezra -", a leading
+# "Ezra," or "Ezra:"), rather than naming them as the source of a grant ("Per
+# Ezra,", "Ezra: approved").
+NAMES_USER = re.compile(
+    r"\b(?:tell|ask|remind|ping|warn)\s+(?:Ezra|the\s+user|the\s+owner)\b"
+    r"|\bfor\s+(?:Ezra|the\s+user|the\s+owner)\s*(?:[-:]|[^\w\s,.;]\s)"
+    r"|\A\s*(?:Ezra|the\s+user|the\s+owner)\s*[,:]"
+    r"(?!\s*(?:approved|granted|said|says|wrote|agreed|confirmed|ok)\b)", re.I)
+# A needs-input match that names the user rather than saying "you".
+NAMED_IN_CLAIM = re.compile(r"\b(?:Ezra|the\s+user|the\s+owner|a\s+human|human|manual)\b", re.I)
+# What only the user gives, so "your mwc" means the user even when sent to a peer.
+USER_ONLY_INPUT = re.compile(
+    r"\b(?:your|you)\s+(?:mwc|merge\s+words?|approval|approve|sign[- ]?off|go-?ahead|"
+    r"grant|word|yes|ok|okay|decision|decide|call|permission|consent)\b", re.I)
+# The denied step and its one unchanged retry: two denials of the same brief.
+DENIALS_NEEDED = 2
 GITHUB_API = re.compile(
     r"\bGitHub\s+(?:API|MCP|tools?)\b|\bMCP\b|\bREST\s+API\b|\bpush_files\b"
     r"|\bcreate_or_update_file\b|\bcontents\s+API\b|\bgit\s+data\s+API\b",
@@ -246,7 +320,9 @@ INPUT_REASON = (
     "error; this hook reads the brief for those words. Send the claim only if it finds no such "
     "route, and then say what it checked. That day's false claims were \"no other way to commit\" (the GitHub API tools "
     "could) and \"waiting on your approval\" (the thread was not stuck). This holds for a thread and "
-    "for the coordinator relaying it. See shared/workflow/lab-operating-rules.md."
+    "for the coordinator relaying it. If the auto-mode classifier denies the launch, retry it "
+    "unchanged once; after two denials, the claim may go out if the message says the adversarial "
+    "check was denied (ai-config#6370). See shared/workflow/lab-operating-rules.md."
 )
 
 
@@ -264,8 +340,8 @@ def own_words(text: str) -> str:
     return QUOTED.sub(" ", text)
 
 
-def handoff_sentence(text: str) -> str:
-    """The first sentence of `text`, in the agent's own words, that hands the user a step."""
+def handoff_sentences(text: str):
+    """Each sentence of `text`, in the agent's own words, that hands someone a step."""
     for sentence in SPLIT.split(own_words(text)):
         if EXEMPT.search(sentence):
             continue
@@ -277,8 +353,12 @@ def handoff_sentence(text: str) -> str:
         # A negation only cancels the ask when it sits right before it.
         if NEGATED.search(sentence[max(match.start() - 25, 0):match.end()]):
             continue
-        return " ".join(sentence.split())
-    return ""
+        yield " ".join(sentence.split())
+
+
+def handoff_sentence(text: str) -> str:
+    """The first sentence of `text`, in the agent's own words, that hands the user a step."""
+    return next(handoff_sentences(text), "")
 
 
 def missing(text: str) -> str:
@@ -291,11 +371,50 @@ def missing(text: str) -> str:
 
 
 # transcript-shapes-skip: antigravity -- the transcript is read only for hearthbot tools and Claude Code subagent calls, which Antigravity does not have.
+def record_text(entry: dict) -> str:
+    """The text of a user record, with leading harness-injected elements removed."""
+    message = entry.get("message")
+    content = message.get("content") if isinstance(message, dict) else entry.get("content")
+    if isinstance(content, str):
+        texts = [content]
+    elif isinstance(content, list):
+        texts = [b.get("text") or "" for b in content
+                 if isinstance(b, dict) and b.get("type") == "text"]
+    else:
+        texts = []
+    strip = strip_injected_text or (lambda text: text)
+    return "\n".join(strip(text) for text in texts)
+
+
+def person_turn(entry: dict) -> bool:
+    """True when `entry` opens the person's turn: anything but a harness event without their words."""
+    if not is_real_user_turn(entry):
+        return False
+    origin = entry.get("origin")
+    if isinstance(origin, dict) and origin.get("kind") == "human":
+        return True
+    if not (entry.get("promptSource") or origin):
+        return True  # typed in the CLI, whatever it says
+    text = record_text(entry)
+    return not HARNESS_RECORD.search(text) or bool(HUMAN_WORDS.search(text))
+
+
+_TURN_CACHE = {}
+
+
 def turn_tool_uses(path: str) -> list:
-    """(name, input, failed) for each tool call since the person's last turn."""
+    """(name, input, failed, classifier_denied) for each tool call since the person's last turn."""
+    if path not in _TURN_CACHE:
+        _TURN_CACHE[path] = read_turn_tool_uses(path)
+    return _TURN_CACHE[path]
+
+
+def read_turn_tool_uses(path: str) -> list:
+    """turn_tool_uses, read from the transcript at `path`."""
     if not path or is_real_user_turn is None:
         return []
-    uses, failed = [], set()
+    uses, failed, denied = [], set(), set()
+    is_denial = classifier_denial_test()
     try:
         with open(path, encoding="utf-8", errors="ignore") as handle:
             for line in handle:
@@ -305,8 +424,8 @@ def turn_tool_uses(path: str) -> list:
                     continue
                 if not isinstance(entry, dict) or entry.get("isSidechain"):
                     continue
-                if is_real_user_turn(entry):
-                    uses, failed = [], set()
+                if person_turn(entry):
+                    uses, failed, denied = [], set(), set()
                     continue
                 message = entry.get("message")
                 blocks = message.get("content") if isinstance(message, dict) else None
@@ -318,49 +437,138 @@ def turn_tool_uses(path: str) -> list:
                     if block.get("type") == "tool_use" and isinstance(block.get("input"), dict):
                         uses.append((str(block.get("id") or ""), str(block.get("name") or ""),
                                      block["input"]))
-                    elif block.get("type") == "tool_result" and block.get("is_error"):
-                        failed.add(str(block.get("tool_use_id") or ""))
+                    elif block.get("type") == "tool_result":
+                        use_id = str(block.get("tool_use_id") or "")
+                        if block.get("is_error"):
+                            failed.add(use_id)
+                        if is_denial(entry, block):
+                            denied.add(use_id)
     except OSError:
         return []
-    return [(name, tool_input, use_id in failed) for use_id, name, tool_input in uses]
+    return [(name, tool_input, use_id in failed, use_id in denied)
+            for use_id, name, tool_input in uses]
+
+
+_DENIAL_TEST = []
+
+
+def classifier_denial_test():
+    """The sibling's test for the auto-mode classifier's own refusal, or one that says no.
+
+    A broken sibling only withholds the denial pass, so the hook stays strict;
+    the reason goes to stderr rather than vanishing.
+    """
+    if not _DENIAL_TEST:
+        test = None
+        try:
+            from sibling import load_sibling
+            remind = load_sibling(__file__, "remind-retry-before-declaring-blocked.py", "_sib_retry")
+            test = getattr(remind, "is_classifier_denial", None)
+            if test is None:
+                print("handoff-ask-needs-why: remind-retry-before-declaring-blocked.py gave no "
+                      "is_classifier_denial; no classifier denial will count", file=sys.stderr)
+        except Exception as exc:
+            print(f"handoff-ask-needs-why: cannot load is_classifier_denial ({exc}); "
+                  "no classifier denial will count", file=sys.stderr)
+        _DENIAL_TEST.append(test or (lambda record, block: False))
+    return _DENIAL_TEST[0]
+
+
+def earlier_texts(path: str, after: int = -1) -> list:
+    """The texts of the reply tool calls since the person's last turn, past index `after`,
+    that went out: a call that failed or was denied reached no one."""
+    return [str(inp.get("text") or "")
+            for k, (name, inp, failed, denied) in enumerate(turn_tool_uses(path))
+            if k > after and EXPLAIN_TOOL.search(name) and not (failed or denied)]
 
 
 def explained_earlier_this_turn(path: str) -> bool:
     """True when the reply tool calls since the person's last turn carried both parts."""
-    texts = [str(inp.get("text") or "") for name, inp, _ in turn_tool_uses(path)
-             if EXPLAIN_TOOL.search(name)]
+    texts = earlier_texts(path)
     # The why and the tries may sit in two messages of the same turn.
     return bool(texts) and not missing("\n".join(texts))
 
 
-def adversarial_check_ran(path: str) -> bool:
-    """True when a subagent since the person's last turn was briefed to find a route without them."""
-    for name, tool_input, failed in turn_tool_uses(path):
-        if failed or is_subagent_tool is None or not is_subagent_tool(name):
+def adversarial_checks(path: str) -> tuple:
+    """(ran, denied, last) for adversarially briefed subagent launches since the person's last
+    turn: how many ran without error, the most times the classifier denied one unchanged brief,
+    and the index in turn_tool_uses of the last denial (-1 for none)."""
+    ran, denials, last = 0, {}, -1
+    for k, (name, tool_input, failed, classifier_denied) in enumerate(turn_tool_uses(path)):
+        if is_subagent_tool is None or not is_subagent_tool(name):
             continue
         brief = subagent_brief(tool_input) if subagent_brief else str(tool_input.get("prompt") or "")
-        if ADVERSARIAL_BRIEF.search(brief) and ROUTE_BRIEF.search(brief):
-            return True
+        if not (ADVERSARIAL_BRIEF.search(brief) and ROUTE_BRIEF.search(brief)):
+            continue
+        if classifier_denied:
+            denials[brief] = denials.get(brief, 0) + 1
+            last = k
+        elif not failed:
+            ran += 1
+    return ran, max(denials.values(), default=0), last
+
+
+def denial_stated(text: str) -> bool:
+    """True when a sentence of `text`, in the agent's own words, asserts the check was denied."""
+    for sentence in SPLIT.split(own_words(text)):
+        if "?" in sentence:
+            continue
+        for match in CHECK_DENIED_STATED.finditer(sentence):
+            if not STATED_UNASSERTED.search(statement_clause(sentence, match)):
+                return True
     return False
+
+
+def statement_clause(sentence: str, match) -> str:
+    """The clause of `sentence` that holds `match`, with "with no" qualifiers removed."""
+    start = 0
+    for brk in STATED_CLAUSE_BREAK.finditer(sentence[:match.start()]):
+        start = brk.end()
+    tail = STATED_CLAUSE_BREAK.search(sentence, match.end())
+    clause = sentence[start:tail.start() if tail else len(sentence)]
+    return re.sub(r"\bwith\s+no\b", " ", clause, flags=re.I)
 
 
 def input_claim(text: str, tool: str) -> str:
     """The first sentence claiming the user's input is needed, or ""; a card is one by construction."""
+    relay = bool(RELAY_TOOL.search(tool))
     for sentence in SPLIT.split(own_words(text)):
-        match = NEEDS_INPUT.search(sentence)
-        # A negation anywhere in the clause before the claim cancels it.
-        clause = re.split(r"[,;:]", sentence[:match.start()])[-1] if match else ""
-        if match and not NOT_NEEDED.search(clause + match.group(0)):
+        # Every claim in the sentence counts, not only the first ("Waiting on you to
+        # rebase #11, and #12 is waiting on Ezra").
+        for match in NEEDS_INPUT.finditer(sentence):
+            # A negation anywhere in the clause before the claim cancels it.
+            clause = re.split(r"[,;:]", sentence[:match.start()])[-1]
+            if NOT_NEEDED.search(clause + match.group(0)):
+                continue
+            # In a relay, "waiting on you" means the peer Claude unless the user is named.
+            if relay and not (NAMED_IN_CLAIM.search(match.group(0)) or NAMES_USER.search(sentence)
+                              or USER_ONLY_INPUT.search(sentence)):
+                continue
             return " ".join(sentence.split())
     if tool.endswith("request_decision"):
         return " ".join(text.split())
-    return handoff_sentence(text)
+    if not relay:
+        return handoff_sentence(text)
+    # In a relay, "you" is the peer Claude, so a hand-off there asks the user for
+    # nothing, unless a hand-off sentence, any of them, addresses the user ("Tell
+    # Ezra: you'll need to merge") or asks for what only the user gives.
+    for sentence in handoff_sentences(text):
+        if NAMES_USER.search(sentence) or USER_ONLY_INPUT.search(sentence):
+            return sentence
+    return ""
 
 
 def input_claim_reason(text: str, tool: str, path: str, card=None) -> str:
     """The denial for a needs-your-input claim with no adversarial check behind it, or ""."""
     sentence = input_claim(text, tool)
-    if not sentence or adversarial_check_ran(path):
+    if not sentence:
+        return ""
+    ran, denied, last = adversarial_checks(path)
+    if ran:
+        return ""
+    # The check could not run: the classifier refused it and its retry (ai-config#6370).
+    # A card is too short for it, so a message sent after the denials may say it instead.
+    if denied >= DENIALS_NEEDED and any(denial_stated(t) for t in [text] + earlier_texts(path, last)):
         return ""
     if tool.endswith("request_decision") and is_denied_merge_card(card, path):
         return ""

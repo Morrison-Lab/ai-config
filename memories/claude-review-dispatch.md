@@ -769,3 +769,9 @@ Its `require-clean-verdict` passed and took attempt 1's place in the head's chec
 
 - **Do:** when a clean re-review on an unchanged head leaves an older red `require-clean-verdict` behind, rerun that older run in full, then read its new annotations and rerun the checker.
 - **Don't:** rerun only the failed job of the superseded run, and don't push an empty commit to refresh the checks.
+
+2nd occurrence, 2026-12-01, on [lds#3496](https://github.com/Morrison-Lab/lds/pull/3496) and [mlg#475](https://github.com/Morrison-Lab/mlg/pull/475).
+Here the red rounds had no verdict at all: the review hit the account's usage limit (429) partway through.
+For a run like that, `rerun-failed-jobs` did clear the check, since there was no stale `NOT_CLEAN` for the gate job to reread.
+The rerun gate job found the later CLEAN verdict on the head, and both PRs went from `unstable` to `clean`.
+The full rerun above stays the safe default when the old round has a `NOT_CLEAN` verdict of its own.

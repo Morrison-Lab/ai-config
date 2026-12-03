@@ -168,6 +168,14 @@ Flag a link to deployed notes content as `github.com/Morrison-Lab/<notes repo>/b
 Read the diff; do not report a script's output as your finding.
 See [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md#read-the-psw-chapters-before-editing-a-page).
 
+## A derivation step that applies a definition
+
+On a diff that adds or edits a displayed derivation, find each step whose first move expands a quantity by its definition (a variance, an expectation, a risk, a loss).
+Flag a step whose justification describes the quantity instead of saying "definition of <term>", and one that links a page-local equation where the term's canonical `#def-` div exists ([`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#label-a-step-that-applies-a-definition-and-link-the-definition)).
+Also flag a step that applies a definition or result in a rewritten form, such as an expanded squared difference in the first step where the notes' definition of variance writes a squared deviation.
+Quote the justification or line you flag.
+Do not flag an existing step the diff does not touch: the rule carries no sweep.
+
 ## Code and figures against psc and vds
 
 On a diff that adds or edits R, Python or Julia code, check it against psc's `coding-style` and `coding-practices` chapters,
@@ -262,6 +270,17 @@ Report a thread that stalled without asking, an ask about a PR whose merge was n
 `hooks/block-redo-denied-write-via-other-tool.py` and the three ask hooks that call its `is_denied_merge_card` enforce the shape.
 Report what they missed.
 See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#a-refused-merge-under-a-standing-grant) ([ai-config#6263](https://github.com/Morrison-Lab/ai-config/issues/6263)).
+
+## Merge-gate comments held on a typed line
+
+On a transcript where the auto-mode classifier refused a merge-gate record (a comment whose first line is `Annotation dispositions for head <sha>:` or ``Rebuttals for model `<model>` on head <sha>:``) on a `Morrison-Lab` PR, check that the thread made the one identical retry before asking the user to type a go-ahead.
+A free-model read in the `## Cross-harness review (OpenCode <model>) of <sha>` (or `(Ollama Cloud <model>)`) envelope counts too.
+Report a thread that handed the refused comment to another agent to post, which launders the denial.
+Report a thread that asked the user first, a retry through another tool, a second retry after any second refusal, any `--body-file` retry, and a retry whose body claims anyone's approval, waiver or merge grant, speaks for someone, @-mentions anyone or carries a bot or slash command, including through Markdown emphasis, raw HTML or an HTML entity.
+The hook refuses a maintainer's name (surname included) or login in any phrasing, but not another person's name, so read for a claim made in someone else's name.
+`hooks/block-redo-denied-write-via-other-tool.py` allows only the retry that passes `routine_retry_allowed`.
+Report what it missed.
+See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#merge-gate-comments) ([ai-config#6372](https://github.com/Morrison-Lab/ai-config/issues/6372)).
 
 ## Replies that open with a status line
 
@@ -436,6 +455,15 @@ Read the diff and the transcript;
 do not report the output of `hooks/no-preview-feedback-without-triage.py` as your finding, since it checks only that a sort was stated.
 See [`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md).
 
+## Independent edits sharing a thread or PR
+
+On a transcript, check each new ask the session relays to a thread or pushes to a PR.
+An ask independent of that thread's or PR's own content, including one that came from a preview, belongs in its own thread and PR off `main`.
+A `message_thread` that queues one on a previewed PR's owner, or a commit that adds one to that PR, is a finding.
+Read the diff and the transcript;
+do not report `hooks/require-model-choice.py` output as your finding, since it checks only that a `Preview-scope:` line exists.
+See [`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md#independent-edits-get-their-own-thread-and-their-own-pr-even-from-a-preview).
+
 ## A claimed one-branch limit
 
 On a transcript, flag any message telling the user or another thread that a conversation is limited to one branch, or asking permission for a second branch.
@@ -597,6 +625,17 @@ Read the diff and the transcript yourself;
 do not report the output of `scripts/check-correction-layers.py` as your finding, since it checks only that the registry's cells are filled.
 See [`layer-every-correction`](../../shared/workflow/layer-every-correction.md).
 
+## Waiting on stalled CI without running the checks
+
+On a transcript or reply that says work waits on CI that is stalled, queued, backlogged, offline or never started, check that the session ran the same checks locally on its latest pushed head (the repository's local runner, the gha check scripts, a render, the tests), fixed what they found, and kept working on what the missing CI does not block.
+Flag a turn that ended, or a report that named the missing CI as a blocker, with no local run since the push.
+Flag a `<!-- no-local-checks: ... -->` pragma whose reason the transcript contradicts, such as a repository checked out with a local runner the session never tried.
+Flag too the opposite miss: a PR called fully clean or listed for merge on local results while its required CI had not run on the head, since local results unblock iteration only.
+Ezra, 2026-12-02: "when CI is offline or backlogged, run the checks yourself to continue making progress".
+Read the transcript yourself;
+do not report the output of `hooks/no-idle-wait-on-stalled-ci.py` as your finding, since it matches only the phrasings in its pattern.
+See [`run-checks-when-ci-stalls`](../../shared/workflow/run-checks-when-ci-stalls.md).
+
 ## Repositories created without a branch ruleset
 
 On a transcript, script or skill change that creates a GitHub repository, check that the same step applies the branch ruleset (the template's own example, or `examples/branch-rulesets/base.json` for a repository with no template) and verifies that the ruleset list is non-empty afterwards.
@@ -685,7 +724,7 @@ See [`mwc`](../../skills/mwc/SKILL.md#an-mwc-carries-to-a-new-head-only-for-a-na
 ## Routine merges of main into a PR branch
 
 On a PR, transcript or report, find each commit that merges `main` into the PR branch, including a server-side branch update.
-Report one where the branch did not conflict with `main`, needed no named fix on `main`, was not missing a `.github/workflows/` change from `main`, and had no runs naming a stacked base that merged and was deleted.
+Report one where the branch did not conflict with `main`, needed no named fix on `main`, was not missing a `.github/workflows/` change from `main`, had no runs naming a stacked base that merged and was deleted, and was not a head more than 20 minutes old whose open PR has no `pull_request` run (`MERGE_MAIN_FOR=no-pr-ci`).
 Moving the head re-runs the PR's CI and voids its review, so "main moved" or "freshen before review" is not a reason.
 Read the merge's parents yourself (`git merge-tree --write-tree` for a conflict, `git diff --name-only <base> <main> -- .github/workflows` for staleness);
 do not report the output of `hooks/no-routine-main-merge.py` as your finding.

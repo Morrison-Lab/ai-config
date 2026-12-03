@@ -719,6 +719,46 @@ on any added line of a page, in prose or a justification
 ([gha#2280](https://github.com/Morrison-Lab/gha/pull/2280), for gha#2279).
 Per the no-sweeps rule, existing derivations change only when they are edited anyway or when Ezra says "sweep".
 
+## Label a step that applies a definition, and link the definition
+
+When a step replaces a quantity by what its definition says it is,
+its justification reads "definition of <term>" and links the canonical definition of the term.
+Link the definition in the notes repository that owns the term
+(pds for a general probability term such as variance),
+not an equation of the page you are editing:
+a reader who sees "variance of a prediction" beside a page-local equation
+cannot tell that the step is the definition of variance,
+and may take it for a derived fact (Ezra, 2026-12-02, lds#3538,
+"shouldn't the first step ... apply the definition of variance?").
+
+- **Do:** label the first step of a variance derivation "definition of variance",
+  and link it to the term's `#def-` div in pds.
+- **Don't:** label it with a description of the quantity ("variance of a prediction"),
+  or link a page-local display equation as if that were the definition.
+
+Apply the definition or result in the form the notes state it, too
+(Ezra, 2026-12-02, lds#3538).
+Read the form from the canonical definition's own display equation,
+and copy its notation and macros.
+The variance's definition writes a squared deviation inside an expectation,
+so the first step writes that squared deviation as the definition does
+and leaves its expansion to a later step,
+rather than jumping straight to an expanded squared difference.
+The same goes for any definition or result with a stated form:
+state it as given, then manipulate it.
+
+- **Do:** write the first step of a variance derivation with the squared deviation
+  written as the definition of variance writes it,
+  then expand it in the next step.
+- **Don't:** write the expanded squared difference in the first step,
+  which is the definition's form rewritten rather than the definition applied.
+
+The check is filed as [lds#3581](https://github.com/Morrison-Lab/lds/issues/3581), and no checker enforces the rule until it merges.
+It extends the derivation checker, built on gha's `check-derivations`,
+to fail a step whose matched rule expands a definition but whose label lacks "definition",
+and one whose line lacks the notation the definition's display equation uses.
+Per the no-sweeps rule, existing steps change only when they are edited anyway or when Ezra says "sweep".
+
 ## Prose about a formula: a function versus its value
 
 A function and its value at a point are different objects:

@@ -13,6 +13,11 @@ Three surfaces, escalating in strength; use as many as the situation earns.
    naming that PR's position and its prerequisite,
    e.g. "Merge [#N](url) first --- this PR is stacked on its branch."
    Update or drop the alert once the prerequisite merges.
+   Record the same dependency as a "blocked by" relationship too ([`github-relationships.md`](github-relationships.md)).
+   `check-pr-fully-clean.py` reads both, and fails while a prerequisite they name is open or was closed without merging ([ai-config#6398](https://github.com/Morrison-Lab/ai-config/issues/6398)).
+   Word the alert so it states an order ("merge #N first", "lands after #N", "requires #N merged"), since an alert that names a PR without one is not read as a prerequisite.
+   Only the clause stating the order counts: a PR named after "before", or one the alert supersedes, closes or cites ("see #N"), is not a prerequisite.
+   An issue linked only in the sidebar's Development field is not read, so name a closed issue with a closing keyword in the body.
 3. **Draft-gating** --- hold the dependent PR as a draft until its prerequisite merges,
    then mark it ready.
    GitHub won't merge a draft,
@@ -50,6 +55,17 @@ Prepare it locally in the meantime, and never stack it on your own open PR ([ai-
 Read its GitHub `mergeable` and `mergeable_state`, and run `python3 scripts/pr-overlap.py -R <owner>/<repo>` for overlap with each PR earlier in the merge list.
 A PR that conflicts, or shares files with an earlier one, is listed with the conflict or the shared files named, never as ready.
 `hooks/no-merge-list-without-conflict-check.py` denies a post or relay that lists two or more PRs for merge in the shapes it recognizes when no `pr-overlap.py` run or pairwise `git merge-tree` that turn could have compared them, and the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#merge-lists-without-a-cross-pr-conflict-check) checks a posted order against a pairwise merge of the heads ([ai-config#6330](https://github.com/Morrison-Lab/ai-config/issues/6330)).
+**A clean or trivially resolved textual merge is not a compatible pair.**
+When two PRs edit the same module and its tests, run the combined test suite on the trial merge before listing them.
+One PR can rewrite a fixture that the other PR's tests anchor on by exact text or step number, so the combination fails with no conflict marker anywhere near the cause.
+Measured on [Morrison-Lab/gha#2282](https://github.com/Morrison-Lab/gha/pull/2282) against [#2280](https://github.com/Morrison-Lab/gha/pull/2280) (2026-12-02): the only marker was in the imports, and one #2280 test still failed until its anchor line and expected step number were updated.
+Name the needed edits beside the PR that merges second.
+No hook can decide which tests a pair shares or whether a run covered them, so this step has no gate of its own.
+`no-merge-list-without-conflict-check.py` gates only the comparison this step builds on, a `pr-overlap.py` run or a pairwise `git merge-tree`, and the adversarial reviewer's merge-list check is the audit.
+
+- **Do:** after `git merge-tree` or a trial merge, run the tests both PRs touch on the merged tree.
+- **Don't:** report a pair as "conflict in the imports, keep both sides" from the markers alone.
+
 The issue dependencies API accepts issues and rejects a PR with HTTP 422, so record a PR's order in its body.
 The rationale behind each surface lives in `memories/output-highlighting.md`,
 alongside the rest of the taxonomy.

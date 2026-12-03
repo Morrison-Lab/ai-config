@@ -93,6 +93,8 @@ An unreadable or abandoned blocker gets read by hand, and an unsearched issue ge
 
 - If concrete actions are ready (tests to run, review findings to fix, branch to push, PR to merge), execute them in the same turn.
 - If legitimately waiting for external automation (e.g. CI running, remote review in progress), ensure an active wake timer or monitor is armed with `schedule`.
+- If the CI is offline, backlogged, queued for long or never started, run the same checks locally in this turn and keep working ([`run-checks-when-ci-stalls`](../../shared/workflow/run-checks-when-ci-stalls.md)).
+  Report the result as "clean locally, CI pending", never as fully clean.
 
 ### 5. Report concise, dated status
 

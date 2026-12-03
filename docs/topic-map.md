@@ -415,6 +415,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/review-rendered-documents.md` | A PR or MR that changes a rendered document is not ready, and is not mergeable under any grant, until someone has opened the rendered output at the current h... |  |
 | `shared/workflow/review-verdict-pitfalls.md` | Continuation of `fully-clean.md`'s criterion 2: the several distinct ways a review job's check color, or the presence and content of a posted comment, can di... |  |
 | `shared/workflow/route-to-agy.md` | Ezra's request (2026-10-26): move work off the Claude subscription onto Antigravity (`agy`) to save Claude quota. Subscription-only: `agy` uses the Antigravi... |  |
+| `shared/workflow/run-checks-when-ci-stalls.md` | Ezra, 2026-12-02: "cai: when CI is offline or backlogged, run the checks yourself to continue making progress" (ai-config#6397). |  |
 | `shared/workflow/run-ums-proactively.md` | Don't wait for `/clear` or the end of a task to run `ums` (Update Memories and Skills). As soon as a learning worth saving shows up during a session --- a co... |  |
 | `shared/workflow/salvage-superseded-work.md` | When your fix is superseded --- someone else's landed first, or landed a better version of the same thing --- closing your PR is not the whole disposition. D... |  |
 | `shared/workflow/search-library-before-saying-book-unavailable.md` | Before a reply says a reference book cannot be reached, is unavailable, or was not checked, search both places that hold the lab's books: |  |

@@ -282,6 +282,48 @@ def _test_own_actions_job():
           not ok and not on_head and blocking(issues) == [
               "Check run 'review / claude-review' completed with conclusion 'failure'"])
 
+    copilot_failed = json.dumps({"check_runs": [
+        {"name": "copilot-pull-request-reviewer", "status": "completed",
+         "conclusion": "failure", "html_url": f"{run_url}/job/9002"}]})
+    def copilot_score(job_payload, out_of_quota):
+        def routed(c):
+            if "check-runs" in c[-1]:
+                return copilot_failed
+            if "actions/jobs/9002" in c[-1]:
+                if isinstance(job_payload, Exception):
+                    raise job_payload
+                return json.dumps(job_payload)
+            return "{}"
+        reset()
+        with patch.dict(os.environ, _actions_env(), clear=True), \
+                patch.object(checker, "_OUT_OF_QUOTA", out_of_quota), \
+                patch.object(checker, "run_cmd", side_effect=routed):
+            ok, issues = checker.check_ci_runs("sha123", TEST_REPO)
+        reset()
+        return ok, issues
+
+    agent_job = {"steps": [
+        {"name": "Set up job", "conclusion": "success"},
+        {"name": "Processing Request", "conclusion": "failure"}]}
+    other_job = {"steps": [
+        {"name": "Set up job", "conclusion": "failure"},
+        {"name": "Processing Request", "conclusion": "skipped"}]}
+    ok, issues = copilot_score(agent_job, set())
+    check("a failed Copilot agent step blocks without --reviewer-out-of-quota (#6414)",
+          not ok and len(blocking(issues)) == 1)
+    ok, issues = copilot_score(agent_job, {"copilot"})
+    check("a failed Copilot agent step is a NOTE with copilot out of quota (#6414)",
+          ok and any("#6414" in i for i in issues) and not blocking(issues))
+    ok, issues = copilot_score(other_job, {"copilot"})
+    check("a Copilot run failing in another step still blocks (#6414)",
+          not ok and len(blocking(issues)) == 1)
+    ok, issues = copilot_score(RuntimeError("no logs"), {"copilot"})
+    check("an unreadable Copilot job still blocks (#6414)",
+          not ok and len(blocking(issues)) == 1)
+    ok, issues = copilot_score({}, {"copilot"})
+    check("a Copilot job with no step list still blocks (#6414)",
+          not ok and len(blocking(issues)) == 1)
+
     ok, issues, calls, on_head = score(_actions_env())
     check("outside GitHub Actions the in-progress review job still blocks",
           not ok and len(blocking(issues)) == 2 and not on_head
@@ -376,6 +418,7 @@ def _test_own_actions_job():
                              return_value=(not review_issues, review_issues)), \
                 patch.object(checker, "check_base_drift",
                              return_value=(not drift, list(drift or []))), \
+                patch.object(checker, "check_merge_blockers", return_value=(True, [])), \
                 contextlib.redirect_stdout(out):
             try:
                 checker.main()
@@ -1040,6 +1083,27 @@ def main() -> int:
         and not checker.is_reviewer_unavailable_notice(
             "**Claude finished** review\n\n" + QUOTA_NOTICE + "\n\n### Verdict\n\nClean"
         ),
+    )
+
+    # Copilot's out-of-quota wording as of 2026-12-02 (psw#726 to psw#729):
+    # the same outage, so it must release a stale not-clean the same way.
+    QUOTA_NOTICE_REMAINING = (
+        "Copilot was unable to review this pull request because the user who "
+        "requested the review has insufficient remaining quota. Try requesting "
+        "a review at a lower effort level."
+    )
+    items_outage_remaining = [
+        _review("2026-12-02T05:00:00Z", COPILOT_BLOCKS, "copilot-pull-request-reviewer"),
+        _review("2026-12-02T06:00:00Z", QUOTA_NOTICE_REMAINING, "copilot-pull-request-reviewer"),
+        _review("2026-12-02T07:00:00Z", CLAUDE_CLEAR, "github-actions"),
+    ]
+    or_ok, or_issues = checker.check_latest_verdict(items_outage_remaining)
+    check(
+        "check_latest_verdict: Copilot's 'insufficient remaining quota' notice "
+        "is an outage that releases a stale not-clean",
+        checker.is_reviewer_unavailable_notice(QUOTA_NOTICE_REMAINING)
+        and or_ok
+        and any(i.startswith("NOTE: ") and "UNAVAILABLE" in i for i in or_issues),
     )
 
     # ai-config#5064: a reviewer out of quota cannot refresh a stale not-clean,
@@ -11318,6 +11382,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
                 patch.object(checker, "check_base_drift", return_value=(True, [])), \
                 patch.object(checker, "check_required_checks", return_value=(True, [])), \
                 patch.object(checker, "check_mwr_ci_edits", return_value=list(ci_edits)), \
+                patch.object(checker, "check_merge_blockers", return_value=(True, [])), \
                 contextlib.redirect_stdout(out):
             try:
                 checker.main()

@@ -194,6 +194,7 @@ Detail, rationale, and cases: [`shared/workflow/recheck-review-findings.md`](sha
 
 Paraphrase the user's in-chat feedback about an in-scope PR as a one-to-three-sentence PR comment that carries the agent-authorship marker.
 Feedback linked from a PR preview is sorted first: items the PR changed are in scope, the rest go to their own issue, thread and PR.
+Each independent edit gets its own thread and PR even then, and a multi-argument call puts one argument per line.
 Detail, rationale, and cases: [`shared/workflow/post-feedback-to-pr.md`](shared/workflow/post-feedback-to-pr.md).
 
 ## Subscribe to PR updates automatically
@@ -207,6 +208,13 @@ If the current session's tools cannot subscribe, say so explicitly and fall back
 After a push you end a turn on, arm a timer that polls that head until CI and the current-head review are fully clean, falling back to self-review when the reviewer fails.
 Then keep the lower-frequency PR watch running until merge or close, and restart the head poll on any regression.
 Detail, rationale, and cases: [`shared/workflow/monitor-pushed-heads.md`](shared/workflow/monitor-pushed-heads.md).
+
+## Run the checks yourself when CI stalls
+
+When CI on a head is offline, backlogged, queued for long or never started, run the same checks locally, fix what they find, and keep working instead of waiting (Ezra, 2026-12-02).
+Local results unblock iteration only and never stand in for CI in the fully-clean merge gate.
+`hooks/no-idle-wait-on-stalled-ci.py` denies a "waiting on CI" report with no local check run for the latest pushed head.
+Detail: [`shared/workflow/run-checks-when-ci-stalls.md`](shared/workflow/run-checks-when-ci-stalls.md).
 
 ## Claim a GitHub PR/issue before working on it
 

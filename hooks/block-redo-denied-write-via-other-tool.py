@@ -1348,7 +1348,12 @@ DEFAULT_MAINTAINER_NAMES = "ezra,morrison,douglas,doug"
 # `actions/checkout@main`, `foo@1.2.3`, `name@0123abc`. GitHub links a mention
 # only after a non-word character, and these follow a word character.
 RX_ACTION_PIN = re.compile(r"(?<=[A-Za-z0-9])@(?:v?\d[\w.-]*|[0-9a-f]{7,40})\b")
-RX_ACTION_REF = re.compile(r"(?<=[A-Za-z0-9])@[A-Za-z][\w.-]*(?=[\s`'\",;:)]|\Z)")
+RX_ACTION_REF = re.compile(r"(?<=[A-Za-z0-9])@(?:main|master)(?=[\s`'\",;:)]|\Z)")
+# The org name is read out only where it starts a path (`Morrison-Lab/gha`)
+# or a Pages host (`morrison-lab.github.io`), so the org named as a grantor
+# ("Morrison-Lab approved") still refuses.
+RX_ORG_PATH = re.compile(
+    r"(?<![A-Za-z0-9_-])" + LAB_OWNER + r"(?=/[A-Za-z0-9._-]|\.github\.io\b)", re.IGNORECASE)
 RX_ACTION_PATH = re.compile(r"[\w.-]+/[\w.-]+\Z")
 # Printable ASCII plus the typographic marks agents write (dashes, curly
 # quotes, an ellipsis, a right arrow). Anything else, a homoglyph included,
@@ -1544,10 +1549,10 @@ def routine_gate_body(body):
     # Names and logins are matched with action refs left in, so `x/y@<login>`
     # hides none. Only the org name is read out, so a link under a
     # maintainer's own account ("github.com/d-morrison/rme") refuses.
-    unowned = re.sub(LAB_OWNER, " ", head, flags=re.IGNORECASE)
+    unowned = RX_ORG_PATH.sub(" ", head)
     return not any(_names_in(text, refused)
                    for text in (RX_EMPHASIS.sub("", unowned), RX_EMPHASIS.sub(" ", unowned),
-                                re.sub(LAB_OWNER, " ", RX_LINK_TARGET.sub("]", head), flags=re.IGNORECASE)))
+                                RX_ORG_PATH.sub(" ", RX_LINK_TARGET.sub("]", head))))
 
 
 def _names_in(text, refused):

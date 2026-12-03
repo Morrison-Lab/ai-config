@@ -1050,6 +1050,10 @@ def routine_retry_cases():
             ("'@param' in a code span", "- `@param x` was missing: added."),
             ("'OK to proceed'", "- Reviewer: OK to proceed."),
             ("'@claude' read as a path ref", "- see review/bot@claude for this head."),
+            # Adversarial review of d9f24954.
+            ("an '@agy' trigger as a path ref", "- see review/bot@agy for this head."),
+            ("an '@jules' trigger as a path ref", "- see review/bot@jules for this head."),
+            ("the org named as grantor", "- Morrison-Lab signed off on this."),
             # Adversarial review of 4e5b2ffd: zero-width Markdown and
             # punctuation inside a listed word.
             ("words split by empty links",

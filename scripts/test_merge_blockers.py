@@ -166,12 +166,18 @@ for neg in ("Do not merge", "Don't merge", "Never merge", "Do not land this"):
           prereqs("> [!IMPORTANT]", f"> {neg} before #5.") == [(REPO, 5)])
 check("alert: a negation after 'before' does not flip it",
       prereqs("> [!IMPORTANT]", "> Merge this before #7, not after it.") == [])
-for lead in ("Do not close #3, but merge", "Never mind #3; merge", "Do not close #3 yet merge"):
+for lead in ("Do not close #3, but merge", "Never mind #3, but merge",
+             "Do not close #3 yet merge", "Do not close #3, although merge"):
     check(f"alert: a negation in another sub-clause does not flip 'before' ({lead})",
           (REPO, 7) not in prereqs("> [!IMPORTANT]", f"> {lead} this before #7."))
 check("alert: a comma inside the negated sub-clause keeps the flip",
       prereqs("> [!IMPORTANT]",
               "> Do not, under any circumstances, merge before #5.") == [(REPO, 5)])
+for interrupted in ("Do not, however, merge before #5.",
+                    "Do not, while CI runs, merge before #5.",
+                    "Do not merge, yet, before #5."):
+    check(f"alert: an interrupter inside the negated sub-clause keeps the flip ({interrupted})",
+          prereqs("> [!IMPORTANT]", f"> {interrupted}") == [(REPO, 5)])
 check("alert: a ref cited in another sentence is not a prerequisite",
       prereqs("> [!IMPORTANT]", "> Merge this first. See #9 for context.") == [])
 check("alert: an alert inside an HTML comment is skipped",

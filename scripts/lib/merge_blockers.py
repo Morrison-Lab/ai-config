@@ -83,6 +83,9 @@ _NEGATION_RE = re.compile(
 # a dependent. A bare comma does not start a sub-clause ("do not, under any
 # circumstances, merge before #5"): a missed prerequisite is the quiet error
 # for this gate, so an unclear case reads the ref as a prerequisite.
+# For the same reason a conjunction with a comma after it, before "before",
+# is not a break: it opens an interrupter inside the negated sub-clause ("do
+# not, however, merge before #5"; "do not, while CI runs, merge before #5").
 _SUBCLAUSE_BREAK_RE = re.compile(
     r"\b(?:but|yet|however|while|whereas|although)\b", re.IGNORECASE)
 _CLOSING_RE = re.compile(
@@ -246,7 +249,8 @@ def _with_placeholders(text: str, repo: str) -> Tuple[str, List[Ref]]:
 
 def _negated(lead: str) -> bool:
     """Whether the sub-clause ending at "before" holds a negation."""
-    breaks = list(_SUBCLAUSE_BREAK_RE.finditer(lead))
+    breaks = [m for m in _SUBCLAUSE_BREAK_RE.finditer(lead)
+              if "," not in lead[m.end():]]
     start = breaks[-1].end() if breaks else 0
     return bool(_NEGATION_RE.search(lead[start:]))
 

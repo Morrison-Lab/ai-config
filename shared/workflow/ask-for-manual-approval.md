@@ -155,6 +155,52 @@ The mwc and fully-clean gates still decide whether the merge may run.
   Only the fixed card gets the pass;
   any other ask is judged as it would be with no refusal.
 
+## Merge-gate comments
+
+The fully-clean gate needs two kinds of comment from the PR's own thread: an `Annotation dispositions for head <sha>:` record ([`fully-clean`](fully-clean.md)) and, for a relayed reviewer's findings, a ``Rebuttals for model `<model>` on head <sha>:`` record.
+A free-model read in the cross-harness review envelope of [`delegate-to-opencode`](../../skills/delegate-to-opencode/SKILL.md) (`## Cross-harness review (OpenCode <model>) of <sha>`, or `(Ollama Cloud <model>)`) is the third.
+The classifier refused one on [lds#3566](https://github.com/Morrison-Lab/lds/pull/3566) on 2026-12-02.
+These are routine, and Ezra is not asked to release one (Ezra, 2026-12-02, "fix the safety check", [ai-config#6372](https://github.com/Morrison-Lab/ai-config/issues/6372)).
+On 2026-12-02 the classifier let such a comment through on [ai-config#6367](https://github.com/Morrison-Lab/ai-config/pull/6367) and refused one on [ai-config#6369](https://github.com/Morrison-Lab/ai-config/pull/6369), and the redo hook then refused even the identical retry, so the thread had to ask him to type a line.
+
+Two layers now carry it:
+
+- `scripts/wire-user-config.py` writes `autoMode.allow` rules for these comments (`GATE_COMMENT_AUTO_MODE_RULE` for the first two, `VERDICT_POST_AUTO_MODE_RULE` for an OpenCode or OpenRouter read), so the classifier reads them on Ezra's machines.
+  `VERDICT_POST_AUTO_MODE_RULE` does not name Ollama Cloud, so an Ollama Cloud read has only the hook's retry below.
+  A cloud session reads no user settings, so the same text goes in the project instructions there (ai-config#5695).
+- `hooks/block-redo-denied-write-via-other-tool.py` lets the one identical retry of a refused gate comment through.
+  The retry must be the same tool with the same input (a shell call's description and timeout aside), after exactly one earlier attempt, which the classifier refused, with no second identical call in flight (a marker file decides, since the transcript does not yet hold calls sent together).
+  It must be a new comment on a named `Morrison-Lab` repository in one of the exact shapes its docstring lists, with the body inline (never `--body-file`, whose file can change after the check).
+  The body's first line must be one of the three headers, and it must end with exactly the disclosure marker (the harness footer may follow).
+  Nothing in it, with Markdown emphasis read as plain text, may be a word of approval, waiver, grant, blessing, assent ("yes", "allowed", "OK by", "accepted", "ACK", "sure") or merge grant, or a GitHub emoji shortcode (`:shipit:`).
+  These words are a closed list in the hook, so a synonym it lacks, or free-form assent that names no grantor ("No objection."), still passes to the classifier, which judges every retry.
+  The only link allowed is a plain URL with no title (`[text](https://...)`), and any `]:` refuses, so no reference definition, and so no reference link, can appear, since no regex reads every CommonMark destination or definition.
+  A task box (`[ ]`, `[x]`), which unfurls an issue's title, and a `#L<n>` permalink, which embeds file lines, refuse too.
+  Every listed word is also matched with link destinations and all punctuation removed, so "Gr-anted", "Y.e.s", `y[](https://x)es` and ``y`e`s`` refuse.
+  Maintainer names are read the same way.
+  Math (two `$` in one paragraph) refuses, and so does a fenced block tagged with anything but a plain code language (`math`, `mermaid`), since either can spell a word the text does not show.
+  A few grant words ("approv", "lgtm", "mwc", "merge" and others) are matched with spaces removed too, so "m w c" refuses.
+  No merge, land, ship or squash verb may appear in any form ("Merge after CI", "You may merge", "Merge-ready"), except in a compound that names a thing ("merging main", "merge-tree", "merge conflict").
+  So a record that needs the verb ("fixed in the merge after #12") falls back to the typed go-ahead.
+  Nor may it name a maintainer by name or login, in any case and any phrasing, a split spelling or a longer token included ("Ezra wrote: yes", "fine by ezra", "Dr. Morrison replied", "E-z-r-a", "xezra"), or a role ("maintainer", "PI", "the owner said", "Dr.", "boss", "the user", "the human", "the requester").
+  The names come from `MAINTAINER_NAMES` (default "ezra,morrison,douglas,doug"), and the logins from the maintainer config.
+  The org name `Morrison-Lab` is read out only in an https github.com or Pages URL that GitHub autolinks, so a lab link passes, while "Per Morrison-Lab, good to go", "Per Morrison-Lab/team, ...", `Morrison-Lab/gha#1` (write `gha#1`) and a link under a maintainer's own account refuse.
+  The owner refuses as a role in any phrasing, except in "owner token".
+  A word that happens to hold a name ("Douglas-fir") refuses.
+  A slash command, a placeholder and an image are refused too, and so are a mention, raw HTML and an HTML entity anywhere, code spans included.
+  Finding code spans the way GitHub does was beaten by every regex tried (a span across a line, a backtick run, a backtick inside a link), so `@param` or `List<String>` in backticks refuses and falls back to the typed go-ahead.
+  An action ref passes only with a version, a sha, `@main` or `@master`, since a workflow's `contains()` trigger (`@claude`, `@agy`, `@jules`) fires inside any other ref.
+  The word tests read action refs as written, so a word after an `@` ("review/gate@approved") still counts.
+  The command itself may hold nothing outside its quotes but plain words, so a redirection, glob or brace expansion glued into the quoted body refuses.
+  Ordinary disposition wording passes, including action refs such as `checkout@v4` and `actions/checkout@main`, "Lintr wants", "the log said", "CI confirmed", "according to the docs", "write permission", "Unauthorized", "owner token", "pi", "instructor notes", a plain code span such as `check-typos`, and "code_owners".
+  In the cross-harness envelope, the model's own verdict line ("Verdict: Ready for merge") is not read for these words, but a model's "LGTM" anywhere else in it still refuses.
+  The hook does not check another person's name.
+  The classifier still judges the retry.
+  A second refusal of the same comment, by the classifier, a permission rule or the user, is final until the user types a go-ahead, and so is any body the hook refuses, so keep gate records to the findings and leave out anything about who agreed to what.
+
+- **Do:** after a refused gate comment, retry the identical command once, then ask only if the classifier refuses it again.
+- **Don't:** ask Ezra to type a line for a gate comment the classifier refused once, or retry it through another tool, or put a claim of his approval or a mention in it.
+
 ## Say when it is over
 
 Once the actions that needed approval are done, end the manual-mode stretch explicitly.

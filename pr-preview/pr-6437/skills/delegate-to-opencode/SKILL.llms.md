@@ -112,9 +112,10 @@ A claude.ai cloud session has no `opencode` CLI preinstalled (`npm i -g opencode
 
 - **Build the request body with `jq`, not a script** (2026-12-03, reviewing [\#6436](https://github.com/Morrison-Lab/ai-config/pull/6436)). A throwaway Python script is refused by `require-guide-rules`, and `python3 -` fed a heredoc is refused by the heredoc guard. `jq` needs no script file.
 
-  - **Do:** a complete call, with the model id and brief filled in:
+  - **Do:** a complete call; swap in an id `/models` lists now for `iceman-contributor-free`:
 
     ``` bash
+    git diff origin/main...HEAD > diff.txt
     jq -n --rawfile d diff.txt \
       '{model: "iceman-contributor-free", max_tokens: 20000,
         messages: [{role: "user", content: ("Review this diff. Reply CLEAN or NOT_CLEAN, then findings.\n\n" + $d)}]}' > req.json

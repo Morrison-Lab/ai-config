@@ -1,6 +1,6 @@
 ---
 name: "pending-decisions"
-description: "Surface items awaiting decision. Aliases: pd."
+description: "Surface items awaiting decision. Aliases: pd, wrfm."
 ---
 
 # pending-decisions (Codex wrapper)

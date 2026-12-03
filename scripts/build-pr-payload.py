@@ -177,6 +177,38 @@ def fetch_actions_runs(owner_repo: str, run_ids: List[str], token: str) -> Dict[
     return out
 
 
+_JOB_ID_RE = re.compile(r"/actions/runs/\d+/job/(\d+)")
+
+
+def fetch_failed_jobs(
+    owner_repo: str, check_runs_raw: List[Dict[str, Any]], token: str
+) -> Dict[str, Dict[str, Any]]:
+    """GET the job of each failed check run; map job id -> {"steps": [...]}.
+
+    The checker reads a failed Copilot reviewer run's steps to tell its agent
+    step failing from a real failure (ai-config#6414). Only each step's name
+    and conclusion are kept. A job that cannot be read is reported on stderr
+    and skipped, which leaves the checker blocking on that run.
+    """
+    out: Dict[str, Dict[str, Any]] = {}
+    for c in check_runs_raw:
+        m = _JOB_ID_RE.search(str(c.get("html_url") or ""))
+        if c.get("conclusion") != "failure" or not m or m.group(1) in out:
+            continue
+        try:
+            raw = rest_get(f"/repos/{owner_repo}/actions/jobs/{m.group(1)}", token)
+        except PayloadBuildError as exc:
+            print(f"warning: could not read job {m.group(1)} ({exc})", file=sys.stderr)
+            continue
+        out[m.group(1)] = {
+            "steps": [
+                {"name": s.get("name") or "", "conclusion": s.get("conclusion")}
+                for s in raw.get("steps") or []
+            ]
+        }
+    return out
+
+
 def build_payload(
     owner_repo: str,
     pr_raw: Dict[str, Any],
@@ -187,6 +219,7 @@ def build_payload(
     actions_runs: Optional[Dict[str, Dict[str, Any]]] = None,
     review_threads_raw: Optional[List[Dict[str, Any]]] = None,
     review_comments_raw: Optional[List[Dict[str, Any]]] = None,
+    check_run_jobs: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Map REST JSON to the shape scripts/lib/payload_fetcher.py expects.
 
@@ -271,6 +304,8 @@ def build_payload(
     }
     if actions_runs is not None:
         payload["actions_runs"] = actions_runs
+    if check_run_jobs:
+        payload["check_run_jobs"] = check_run_jobs
     if review_threads_raw is not None:
         payload["review_threads"] = review_threads_raw
     if review_comments_raw is not None:
@@ -478,6 +513,7 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str) -> Dict[str, Any]
         actions_runs,
         review_threads,
         review_comments_raw,
+        fetch_failed_jobs(owner_repo, check_runs_raw, token),
     )
     # Only needed when the head has no check runs (ai-config#5065); a failed
     # read leaves the key out, and the checker then keeps failing on no runs.

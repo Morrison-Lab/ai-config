@@ -319,6 +319,63 @@ def test_fetch_actions_runs_maps_paths_and_skips_404():
     check("each run id is fetched exactly once", len(calls) == 3)
 
 
+def test_failed_job_steps_reach_the_checker_through_the_payload():
+    """A failed run's job steps round-trip to the checker's `actions/jobs` read (ai-config#6414)."""
+    import io
+    import urllib.request
+
+    sys.path.insert(0, str(Path(__file__).parent / "lib"))
+    from payload_fetcher import PayloadFetcher  # noqa: E402
+
+    class _Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    urls = []
+
+    def fake_urlopen(req):
+        urls.append(req.full_url)
+        steps = [
+            {"name": "Set up job", "conclusion": "success", "number": 1},
+            {"name": "Processing Request", "conclusion": "failure", "number": 2},
+        ]
+        return _Resp(json.dumps({"id": 77, "steps": steps}).encode())
+
+    failed_run = {
+        "name": "copilot-pull-request-reviewer",
+        "conclusion": "failure",
+        "html_url": "https://github.com/o/r/actions/runs/5/job/77",
+        "id": 9,
+    }
+    passed_run = dict(failed_run, conclusion="success", html_url="https://github.com/o/r/actions/runs/5/job/78")
+    real = urllib.request.urlopen
+    urllib.request.urlopen = fake_urlopen
+    try:
+        jobs = build_pr_payload.fetch_failed_jobs("o/r", [failed_run, passed_run], "t")
+    finally:
+        urllib.request.urlopen = real
+    check("only the failed run's job is read", len(urls) == 1 and "/actions/jobs/77" in urls[0])
+    check(
+        "the job keeps each step's name and conclusion only",
+        jobs == {"77": {"steps": [
+            {"name": "Set up job", "conclusion": "success"},
+            {"name": "Processing Request", "conclusion": "failure"},
+        ]}},
+    )
+    payload = build_pr_payload.build_payload(
+        "o/r", PR_RAW, [], [], COMMITS_RAW, [failed_run], None, None, None, jobs
+    )
+    answer = json.loads(PayloadFetcher(payload)(["gh", "api", "repos/o/r/actions/jobs/77"]))
+    check("the fetcher answers the job read from the payload", answer == jobs["77"])
+    unread = json.loads(PayloadFetcher(payload)(["gh", "api", "repos/o/r/actions/jobs/99"]))
+    check("a job not in the payload answers not-in-payload", unread == {"_not_in_payload": True})
+    bare = build_pr_payload.build_payload("o/r", PR_RAW, [], [], COMMITS_RAW, [failed_run])
+    check("check_run_jobs is absent when none were gathered", "check_run_jobs" not in bare)
+
+
 def test_cancelled_run_superseded_end_to_end():
     """The #1697 case, scored through the real checker on a built payload.
 
@@ -552,6 +609,34 @@ def test_fetch_payload_integration():
                 payload = build_pr_payload.fetch_payload("example-org/example-repo", 123, "token")
                 check("a failed comparison is recorded, not omitted",
                       "error" in (payload.get("base_compare") or {}))
+    failed_run = {
+        "name": "copilot-pull-request-reviewer",
+        "conclusion": "failure",
+        "html_url": "https://github.com/o/r/actions/runs/5/job/77",
+        "id": 9,
+    }
+    job = {"id": 77, "steps": [{"name": "Processing Request", "conclusion": "failure", "number": 2}]}
+
+    def rest_get_failed(endpoint, token, envelope=None):
+        if "/actions/jobs/77" in endpoint:
+            return job
+        if "/check-runs" in endpoint:
+            return [failed_run]
+        return fake_rest_get(endpoint, token, envelope)
+
+    compare_fail.clear()
+    with patch.object(build_pr_payload, "rest_get", side_effect=rest_get_failed):
+        with patch.object(build_pr_payload, "fetch_actions_runs", return_value={}):
+            with patch.object(build_pr_payload, "fetch_review_threads", return_value=[]):
+                failed_payload = build_pr_payload.fetch_payload("example-org/example-repo", 123, "token")
+    sys.path.insert(0, str(Path(__file__).parent / "lib"))
+    from payload_fetcher import PayloadFetcher  # noqa: E402
+
+    answer = json.loads(PayloadFetcher(failed_payload)(["gh", "api", "repos/example-org/example-repo/actions/jobs/77"]))
+    check(
+        "fetch_payload carries a failed run's job steps (ai-config#6414)",
+        answer.get("steps") == [{"name": "Processing Request", "conclusion": "failure"}],
+    )
     check("compact_compare marks a non-object comparison as an error",
           "error" in build_pr_payload.compact_compare([]))
     check("compact_compare marks a non-list files as an error",
@@ -572,6 +657,7 @@ def main():
     test_check_runs_bare_list_accepted_by_payload_fetcher()
     test_rest_get_paginates_enveloped_check_runs()
     test_main_fails_fast_with_no_token()
+    test_failed_job_steps_reach_the_checker_through_the_payload()
     test_review_threads_handling()
     test_review_comments_handling()
     test_fetch_payload_integration()

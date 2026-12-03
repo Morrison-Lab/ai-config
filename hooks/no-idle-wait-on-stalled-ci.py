@@ -105,7 +105,7 @@ CD_OPTIONS = {"-L", "-P", "-e", "-@", "-Pe", "-eP"}
 ASSIGN_RX = re.compile(r"^[A-Za-z_]\w*=")
 LOCAL_CHECK_RX = re.compile(
     r"run_local_checks|run-local-validation|run-check\.sh|tools/tests/|hooks/test-"
-    r"|check[-_][\w-]+\.(?:py|sh|R)\b|test[-_][\w-]+\.py\b|test_\w+\.py\b"
+    r"|(?<![\w-])check[-_][\w-]+\.(?:py|sh|R)\b|(?<![\w-])test[-_][\w-]+\.py\b"
     r"|\bquarto\s+(?:render|check)\b|\bpytest\b|\bR\s+CMD\s+check\b"
     r"|devtools::(?:check|test)|testthat::|lintr::lint|rcmdcheck::|quarto::quarto_render"
     r"|pytest\.main|\btypos\b"

@@ -207,7 +207,7 @@ Do not use the pay-as-you-go path `/zen/v1`, which has no funds and returns 402 
     curl -sS --max-time 290 https://opencode.ai/zen/go/v1/chat/completions \
       -H 'Content-Type: application/json' -H "x-opencode-session: $SESSION_UUID" \
       -d @req.json -o resp.json
-    jq -r '.choices[0].message.content // .' resp.json
+    jq -r 'if (.choices[0].message.content // "") == "" then . else .choices[0].message.content end' resp.json
     ```
 
   - **Don't:** write a throwaway Python script or feed `python3 -` a heredoc to build the JSON.

@@ -134,6 +134,8 @@ CASES = [
      [bash("python3 -c \"typos\"")], True, {}),
     ("an escaped quote does not end the masking", WAITS,
      [bash("echo \"a \\\" && python3 tools/run_local_checks.py \\\" b\"")], True, {}),
+    ("a literal placeholder-like token does not crash the hook open", WAITS,
+     [bash("echo __Q0__ && bash -c __Q0__")], True, {}),
     ("bash -e -c counts", WAITS,
      [bash("bash -e -o pipefail -c 'python3 tools/run_local_checks.py'")], False, {}),
     ("/usr/bin/git push is a push", WAITS,

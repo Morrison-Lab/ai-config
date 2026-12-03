@@ -123,7 +123,8 @@ NOT_LOCAL_RX = re.compile(r"check-pr-fully-clean")
 SHELLS = {"bash", "sh"}
 SHELL_C_FLAGS = {"-c", "-lc", "-ec", "-xc"}
 SHELL_VALUE_OPTIONS = {"-o", "-O", "--rcfile", "--init-file"}
-PLACEHOLDER_RX = re.compile(r"^__Q(\d+)__$")
+# A NUL byte cannot appear in a shell command, so a placeholder cannot be forged.
+PLACEHOLDER_RX = re.compile("^\x00Q(\\d+)\x00$")
 PLAIN_PATH_RX = re.compile(r"^[\w./-]+$")
 CODE_FLAGS = {"-c", "-e", "--eval", "-E"}
 # A call in -c or -e code that runs checks.
@@ -238,7 +239,7 @@ def mask_quotes(command):
 
     def keep(match):
         quoted.append(match.group(0)[1:-1])
-        return f" __Q{len(quoted) - 1}__ "
+        return f" \x00Q{len(quoted) - 1}\x00 "
 
     return QUOTED_RX.sub(keep, command), quoted
 
@@ -277,8 +278,14 @@ def shell_script(toks, quoted):
         i += 2 if toks[i] in SHELL_VALUE_OPTIONS else 1
     if i + 1 >= len(toks) or toks[i] not in SHELL_C_FLAGS:
         return None
-    match = PLACEHOLDER_RX.match(toks[i + 1])
-    return quoted[int(match.group(1))] if match else None
+    return quoted_text(toks[i + 1], quoted)
+
+
+def quoted_text(tok, quoted):
+    """The quoted string a placeholder token stands for, or None."""
+    match = PLACEHOLDER_RX.match(tok)
+    index = int(match.group(1)) if match else -1
+    return quoted[index] if 0 <= index < len(quoted) else None
 
 
 def unquote_paths(toks, quoted):
@@ -289,12 +296,11 @@ def unquote_paths(toks, quoted):
     """
     out = []
     for n, tok in enumerate(toks):
-        match = PLACEHOLDER_RX.match(tok)
         # The code argument of python -c or Rscript -e is never a path it runs.
         # Its code still runs a check when it calls one, as in
         # Rscript -e "devtools::check()".
         code_arg = n > 0 and toks[n - 1] in CODE_FLAGS
-        text = quoted[int(match.group(1))] if match else None
+        text = quoted_text(tok, quoted)
         call = CODE_CHECK_RX.search(text) if code_arg and text is not None else None
         if call:
             out.append(call.group(0))

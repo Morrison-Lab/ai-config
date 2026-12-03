@@ -60,6 +60,10 @@ a **dedicated, read-only fan-out worker** a heavy skill's per-item step needs
    you're already inside an explicit authoring context (mid-`ums`,
    mid-`skill-builder`, mid-`agent-builder`), hand off directly without
    waiting for user confirmation.
+   This step governs a *new* skill only.
+   A procedure that worked goes into the closest existing skill at once, with no proposal,
+   while the new skill is proposed here
+   ([`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md)).
 5. **Hand off to the right builder.** A new user-invocable workflow goes to
    `skill-builder`; a dedicated read-only fan-out worker persona for an
    existing heavy skill goes to `agent-builder`. Once the user agrees (or the

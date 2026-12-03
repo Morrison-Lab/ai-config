@@ -9,7 +9,9 @@ so know-how kept only there is found again by trial and error.
 
 ## What counts
 
-Know-how is a procedure that worked: the steps, command, call form, order or workaround that got a task done after a first attempt failed or before any rule said how.
+Know-how is anything you figured out about how to do something:
+the steps, command, call form, order or workaround that got a task done,
+whether it came from a failed first attempt, from reading code or docs, or from a rule that turned out incomplete.
 Examples: the API call that a CLI refused and the REST form that worked, the order of steps a render needs, the flag a check needs to run locally.
 A plain fact with no steps (a date, a person's preference, a decision) is not know-how;
 it goes where [`record-every-decision`](record-every-decision.md) and `ums` already send it.
@@ -21,16 +23,25 @@ it goes where [`record-every-decision`](record-every-decision.md) and `ums` alre
 - **Do:** pick the skill by the task, not by where the discovery happened:
   a step of driving a PR goes in [`ardi`](../../skills/ardi/SKILL.md) or [`steward`](../../skills/steward/SKILL.md),
   a render step in the repo's render skill, and so on.
-- **Do:** when no skill covers the task, create one with [`skill-builder`](../../skills/skill-builder/SKILL.md),
-  or, for a procedure that holds in one repo only, add it to that repo's own skill (`.claude/skills/`, `.github/skills/`).
+  A procedure that holds in one repo only goes in that repo's own skill (`.claude/skills/`, `.github/skills/`).
+- **Do:** when no skill covers the task, write the procedure into the closest existing skill now,
+  and propose a new skill through [`spot-skill-opportunities`](../../skills/spot-skill-opportunities/SKILL.md) and [`skill-builder`](../../skills/skill-builder/SKILL.md).
+  The proposal does not wait on recurrence for the write itself.
 - **Do:** when a skill already holds a wrong or partial version, fix that skill rather than adding a second copy elsewhere.
 - **Do:** name the skill file you changed in your reply (`Skill: <path or PR URL>`).
 - **Don't:** leave a working procedure only in project memory, a memory file, a shared fragment no skill links, an issue, a PR description or a chat reply.
   Those may hold it too, in addition to the skill.
 - **Don't:** wait for a UMS pass, a merge or the end of the task: "immediately" means the turn it worked.
-  When the skill's repo cannot take a push from this session, file the edit as an issue naming the skill file and the exact text, and say so.
+
+## When the skill's repository refuses the push
+
+Only after a push or PR to the skill's repository was tried and denied,
+file an issue there holding the exact replacement text for the named skill file,
+and link it on the `Skill:` line.
+The rule is still unmet until that text lands in the skill, so the issue is a handoff, not a substitute.
 
 ## Enforcement
 
 [ai-config#6435](https://github.com/Morrison-Lab/ai-config/issues/6435) tracks a `Stop` hook that blocks a turn that reports a worked-out procedure and writes no skill.
-Until it lands, and in cloud coordinator sessions where hooks do not run, this fragment, `AGENTS.md` and the `ums` step that cites it are the mechanism.
+`hooks/no-memory-only-learning.py` counts a `SKILL.md` write as repo work, so following this rule satisfies that hook too.
+The adversarial reviewer's "Procedures reported as working with no skill write" section is the audit.

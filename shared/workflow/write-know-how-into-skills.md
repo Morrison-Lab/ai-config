@@ -36,7 +36,7 @@ it goes where [`record-every-decision`](record-every-decision.md) and `ums` alre
 
 ## When the skill's repository refuses the push
 
-Only after a push or PR to the skill's repository was tried and denied,
+Only after a push to the skill's repository was tried and denied (a PR needs a pushed branch, so the push is the step to try),
 file an issue there holding the exact replacement text for the named skill file,
 and link it on the `Skill:` line.
 The rule is still unmet until that text lands in the skill, so the issue is a handoff, not a substitute.

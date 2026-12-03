@@ -12,6 +12,7 @@ Jot down a candidate learning **without** deciding right now whether it belongs 
 - Proactively, for a discovery that seems worth keeping but you’re not confident enough to commit directly — genuinely uncertain generality, unconfirmed root cause, or a preference stated only once
 - **Not** for a case `record-learnings`/`memorize` already handles confidently — an explicit “remember that…” instruction, or a clearly general, well-evidenced fact. Use those directly; staging is for the uncertain middle ground, not a mandatory detour for everything.
 - **Not** for a correction or new rule from Ezra, including his bare “learn”: staging is one layer at most. Run `ums` on it now, which gives it a written policy, a gate and an audit and adds its row to `memories/correction-layers.csv` ([`layer-every-correction`](../../shared/workflow/layer-every-correction.md)).
+- **Not** for a procedure that worked: write it into a skill now ([`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md)). Staging it alone leaves it where no later session loads it.
 
 ## Procedure
 

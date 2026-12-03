@@ -13,6 +13,10 @@ As you work, actively record what you learn so it’s available in future sessio
 
 ## Where to write
 
+### A procedure that worked goes into a skill first
+
+When what you learned is how to do something, write it in the same turn into the skill a later session loads for that task, or, when none covers it, into the closest existing skill, proposing a new one via `skill-builder`. The memory destinations below may hold it too, but never instead ([`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md)).
+
 ### User-wide memory (`/memories/`)
 
 For facts that apply across all projects: - Tool quirks (e.g., “gh opens a pager — always pipe to cat”) - Debugging patterns (e.g., “CRLF causes bash EOF errors”) - General preferences - Cross-project conventions

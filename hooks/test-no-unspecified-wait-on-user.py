@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Test the no-unspecified-wait-on-user guard.
+
+Run: python3 hooks/test-no-unspecified-wait-on-user.py hooks/no-unspecified-wait-on-user.py
+"""
+import json
+import os
+import subprocess
+import sys
+
+HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "no-unspecified-wait-on-user.py")
+
+TOOL = "mcp__hearthbot__post_message"
+CASES = [
+    ("Waiting on you for mds#960 and pds#569.", True, "the 2026-12-04 incident is denied"),
+    ("The Hammond thread is waiting on you.", True, "a bare 'waiting on you' is denied"),
+    ("Both PRs are awaiting your review.", True, "'awaiting your' is denied"),
+    ("It is waiting for you.", True, "'waiting for you' is denied"),
+    ("Waiting on you: type `merge mds#960` in that PR's thread.", False, "a merge word passes"),
+    ("This thread is waiting on you; tap the decision card.", False, "a card passes"),
+    ("It is waiting on you to answer whether to split the page.", False, "answer passes"),
+    ("The Hammond thread is not waiting on you.", False, "a negation passes"),
+    ("Nothing is waiting on you.", True, "'nothing is waiting on you' has no negation word before it"),
+    ('Ezra wrote "waiting on you" earlier.', False, "quoted words pass"),
+    ("The PR is waiting on CI.", False, "waiting on something else passes"),
+    ("Done.\n\nIt is waiting on you.\n\nType `merge x#1` elsewhere.", True,
+     "an action in another paragraph does not count"),
+]
+
+
+def run(text, tool=TOOL):
+    out = subprocess.run([sys.executable, HOOK], input=json.dumps(
+        {"tool_name": tool, "tool_input": {"text": text}}), capture_output=True, text=True)
+    return "deny" in out.stdout
+
+
+def main():
+    bad = 0
+    for text, want, label in CASES:
+        if run(text) != want:
+            bad += 1
+            print(f"FAIL: {label} (wanted deny={want})")
+    if run("Waiting on you.", tool="Bash"):
+        bad += 1
+        print("FAIL: a non-hearthbot tool passes")
+    out = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, text=True)
+    if out.stdout.strip():
+        bad += 1
+        print("FAIL: bad input must fail open")
+    print("ok" if not bad else f"{bad} failed")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

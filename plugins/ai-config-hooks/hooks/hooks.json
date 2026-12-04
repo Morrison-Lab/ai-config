@@ -2193,6 +2193,13 @@
             "timeout": 10,
             "script": "no-macro-claim-without-definition.py",
             "why": "ai-config#6109, lds#3144, 2026-11-24. An agent told Ezra that a macro called vx \"prints a bold x\" (it prints x with an underset tilde) and that swapping Sigma for covmat would change a chapter's notation (covmat is defined as Sigma); both came from recall, not from reading macros.qmd. Denies a hearthbot reply tool call (reply, post_message, update_message, edit_message) whose sentence names a backslash macro and says what it prints, renders as, displays, typesets, looks like, is defined as or expands to, unless a Read, Grep, Bash or GitHub file-read result in the session shows that macro's definition (def, newcommand, renewcommand, providecommand). Backticks do not exempt it; built-in LaTeX commands and fenced code do. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-unspecified-wait-on-user.py\"'",
+            "timeout": 10,
+            "script": "no-unspecified-wait-on-user.py",
+            "why": "Ezra, 2026-12-04, cai: the coordinator posted 'waiting on you for mds#960 and pds#569' and he asked 'waiting on me to do what?'; another thread was said to wait on him when it did not. Denies a hearthbot reply, post_message, update_message, edit_message, message_thread or message_coordinator call whose paragraph says something is waiting on the user unless the paragraph names the action (a merge word, a decision card, a named question, a preview to check) or says nothing is waiting. Quoted text and code are skipped. Fails open."
           }
         ]
       },

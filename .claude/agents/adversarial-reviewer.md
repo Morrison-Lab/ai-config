@@ -234,6 +234,14 @@ a PR list or a state-only read is not that evidence.
 Read the evidence yourself; do not report the output of `hooks/no-unenforced-promise.py` or `hooks/no-unfetched-pr-state-claim.py` as your finding.
 See [`no-empty-promises`](../../shared/workflow/no-empty-promises.md) (ai-config#6157).
 
+## Waiting on the user with no action
+
+On a message, relay or status report that says a thread, PR or task is waiting on Ezra, check that the same paragraph names the action he has to take:
+a merge word typed in the PR's own thread, an option on a named decision card, a named question, or a named preview to look at.
+Flag a bare "waiting on you", and flag one where no such action exists, since the item is then not waiting on him.
+Read the card, thread or PR yourself to confirm the action is real; do not report the output of `hooks/no-unspecified-wait-on-user.py` as your finding.
+See [`name-what-the-user-must-do`](../../shared/workflow/name-what-the-user-must-do.md).
+
 ## Annotation comparisons
 
 On a message or PR comment that says a head adds no annotations beyond the base branch, check that the comparison read every page of check runs and annotations on both commits and compared them per check-run name.

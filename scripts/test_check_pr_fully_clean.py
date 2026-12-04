@@ -5198,6 +5198,55 @@ def main() -> int:
          "read this way (negative control)",
          [own_summary_notclean, dict(own_clean_head, body=own_clean_head[
              "body"].replace(footer, "\n"))], False),
+        ("the agent's own clean review without a Reviewed-Commit line does "
+         "not count (negative control)",
+         [own_summary_notclean, dict(own_clean_head, body=own_clean_head[
+             "body"].replace("> Reviewed-Commit: " + indep_head + "\n",
+                             ""))], False),
+        ("the agent's own clean review naming another reviewer in its body "
+         "does not count (negative control)",
+         [own_summary_notclean, dict(own_clean_head, body=own_clean_head[
+             "body"].replace("> No actionable", "> Codex still says the "
+                             "guard is gone. No actionable"))], False),
+        ("the agent's own clean review saying a defect still stands does not "
+         "count (negative control)",
+         [own_summary_notclean, dict(own_clean_head, body=own_clean_head[
+             "body"].replace("> No actionable findings identified.",
+                             "> The guard in foo.py is still missing and "
+                             "must be restored before merge."))], False),
+        ("a relay of an unlisted model's clean is not the login's own clean "
+         "(negative control)",
+         [dict(disp_agy, body=("## agy review of #1991 at " + indep_head[:8]
+                               + "\n\n> Blocking: guard missing.\n\n"
+                               "VERDICT: NOT CLEAN\n" + footer)),
+          dict(agy_clean_head, body=agy_clean_head["body"].replace(
+              "(agy)", "(Grok)"))], False),
+        ("an agent's own 'reply to the agy review' clean is not agy's clean "
+         "(negative control)",
+         [disp_agy, dict(agy_clean_head, body=(
+             "## Reply to the agy review at " + indep_head[:8] + "\n\n"
+             "Everything agy raised is addressed.\n\nVERDICT: CLEAN\n"
+             + footer))], False),
+    ) + tuple(
+        ("a disposition reply carrying a verdict as '" + variant + "' is not "
+         "superseded by a bot clean (negative control)",
+         [dict(disp_agy, body=(
+             "## Corrected dispositions for the agy review of 39a91036\n\n"
+             + variant + "\n\n- **Blocking** guard in foo.py: deferred.\n"
+             + footer)),
+          dict(bot_clean_head, createdAt="2026-12-03T15:15:18Z")], False)
+        for variant in (
+            "- VERDICT: NOT CLEAN", "1. VERDICT: NOT CLEAN",
+            "agy: NOT CLEAN", "agy's verdict: NOT CLEAN",
+            "Verdict (agy): NOT CLEAN", "**agy verdict: NOT CLEAN**",
+            "NOT CLEAN at 39a91036", "Status: NOT CLEAN",
+            "Overall: needs more work", "> agy: **Needs more work**",
+            "> **NOT CLEAN** -- guard missing", "Result: Changes requested",
+            "Request changes.", "VERDICT -- NOT CLEAN",
+            "Verdict = NOT CLEAN", "| agy | NOT CLEAN |",
+            "`VERDICT: NOT CLEAN`", "<b>NOT CLEAN</b>",
+            "&gt; VERDICT: NOT CLEAN",
+        )
     ):
         mock_5783 = json.dumps({"comments": rounds, "reviews": []})
         with patch.object(checker, "run_cmd", return_value=mock_5783):
@@ -5208,6 +5257,18 @@ def main() -> int:
             # issue may stand between them and clean: "no review" is fine.
             verdict_5783 = [i for i in blocking_5783 if "verdict-bearing" in i]
             check(label, (verdict_5783 == []) == expect_ok)
+
+    # ai-config#5783: a spaced reviewer name keys the same as its joined form,
+    # and the clean-verdict line stays linear on a long padding run.
+    check("'Open Code' and 'opencode' name the same reviewer "
+          "(ai-config#5783)",
+          checker._named_reviewers("Open Code said so.")
+          == checker._named_reviewers("opencode said so.") == {"opencode"})
+    t0 = time.monotonic()
+    checker._RELAYED_CLEAN_VERDICT_LINE_RE.search(
+        "verdict: clean" + " " * 60000 + "x")
+    check("the clean-verdict line regex is linear on a 60k padding run "
+          "(ai-config#5783)", time.monotonic() - t0 < 1.0)
 
     # ai-config#5819: the reviewer-name scan stays linear on a long run of
     # path characters (a regex anchored with \Z took 23 s on 60k).

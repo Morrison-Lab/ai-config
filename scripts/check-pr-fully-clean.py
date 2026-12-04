@@ -5078,6 +5078,17 @@ _VERDICT_STATEMENT_LINE_RE = re.compile(
     r"[ \t*_.!]*$)",
     re.IGNORECASE | re.MULTILINE,
 )
+# A not-clean phrase anywhere in the body. Verdict lines take too many shapes
+# to list ("- VERDICT: NOT CLEAN", "agy: NOT CLEAN", "| agy | NOT CLEAN |",
+# "Request changes."), so the exemption fails closed on the phrase itself. A
+# bare "verdict" does not count: sparta#1991's reply says "no clip verdict
+# moves".
+_NOT_CLEAN_PHRASE_RE = re.compile(
+    r"\b(?:not[ \t]+clean|needs[ \t]+more[ \t]+work|changes[ \t]+requested"
+    r"|request(?:s|ed|ing)?[ \t]+changes)\b"
+    r"|\bverdict\W{0,6}(?:not|needs|changes|block)",
+    re.IGNORECASE,
+)
 
 
 def _is_disposition_reply_to_reviewer(body: str) -> bool:
@@ -5091,13 +5102,16 @@ def _is_disposition_reply_to_reviewer(body: str) -> bool:
     stayed blocked with nothing else open (ai-config#5783).
 
     Both conditions are positive evidence of a reply: a disposition title on
-    the first non-empty line, and no line anywhere that states a verdict, as
-    a relay carries the reviewer's verdict line ("VERDICT: NOT CLEAN",
-    "> **NOT CLEAN**"). A relay whose title also says "dispositions" still
-    carries that line, so it stays a possible relay.
+    the first non-empty line, and no verdict anywhere, as a relay carries the
+    reviewer's verdict ("VERDICT: NOT CLEAN", "agy: **Needs more work**"). No
+    verdict means no line that states one on its own and no not-clean phrase
+    anywhere. A relay whose title also says "dispositions" still carries its
+    verdict, so it stays a possible relay.
     """
     text = body or ""
     if not _DISPOSITION_TITLE_RE.match(text):
+        return False
+    if _NOT_CLEAN_PHRASE_RE.search(text):
         return False
     return not _VERDICT_STATEMENT_LINE_RE.search(text)
 
@@ -5106,30 +5120,53 @@ def _is_disposition_reply_to_reviewer(body: str) -> bool:
 # 788fbd6a." or "> **Verdict: Clean**". Nothing that reads as a condition
 # ("Clean, except ...") may follow on that line.
 _RELAYED_CLEAN_VERDICT_LINE_RE = re.compile(
-    r"^[ \t>*_#]*verdict[ \t*_]*:[ \t*_]*clean\b[ \t*_]*"
-    r"(?:(?:at|on|of)[ \t]+(?:head[ \t]+)?`?[0-9a-f]{7,40}`?)?[ \t*_.]*$",
+    # The optional head is entered only through a word after "clean", so the
+    # padding runs on either side of it cannot trade characters (a 60k run of
+    # spaces after "clean" took 9 s when both could match it).
+    r"^[ \t>*_#]*verdict[ \t*_]*:[ \t*_]*clean\b"
+    r"(?:[ \t*_]*(?:at|on|of)[ \t]+(?:head[ \t]+)?`?[0-9a-f]{7,40}`?)?"
+    r"[ \t*_.]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+# What a clean review must not say anywhere else: a defect still standing.
+_HEAD_CLEAN_OPEN_RE = re.compile(
+    r"\b(?:still[ \t]+(?:missing|broken|open|wrong|stands?|fail\w*|drops?)"
+    r"|must[ \t]+be[ \t]+\w+[ \t]+before|before[ \t]+(?:merge|merging)"
+    r"|(?:finding|defect|issue)s?[ \t]+(?:stands?|remains?[ \t]+open))\b",
+    re.IGNORECASE,
+)
+_REVIEW_WORD_RE = re.compile(r"\breview\b", re.IGNORECASE)
+# The agent's own review, by a closed list of titles: "### Claude review
+# (opus subagent, read-only) at <sha>", "Self-review ...", "Independent
+# review ...", "Adversarial review ...". A title naming any other model
+# ("Cross-model review (Grok) ...") is a relay, whether or not the model is
+# in ``_RELAYED_REVIEWER_RE``.
+_OWN_REVIEW_TITLE_RE = re.compile(
+    r"\A\s*(?:#{1,6}[ \t]+)?(?:\*\*)?[ \t]*"
+    r"(?:Claude|Self-?|Independent|Adversarial)[ \t-]*(?:re-?)?review\b",
+    re.IGNORECASE,
+)
+# "Reviewed-Commit: <sha>", quoted or not.
+_REVIEWED_COMMIT_SHA_RE = re.compile(
+    r"^[ \t>*_]*Reviewed[- ]Commit[ \t*_]*:[ \t*_`]*([0-9a-f]{7,40})",
     re.IGNORECASE | re.MULTILINE,
 )
 
 
-_REVIEW_WORD_RE = re.compile(r"\breview\b", re.IGNORECASE)
+def _head_clean_title(body: str, login: str, head_sha: str) -> Optional[str]:
+    """The title of an agent-posted clean review of the head, or None.
 
-
-def _head_clean_reviewers(body: str, login: str, head_sha: str) -> Optional[Set[str]]:
-    """The reviewers named in an agent-posted clean review of the head.
-
-    None when *body* is not such a review. Otherwise the set of other
-    reviewers its title names: empty for the agent's own review, such as
-    "### Claude review (opus subagent, read-only) at 788fbd6a", or the
-    relayed reviewers, such as "Cross-model review (agy) of #1991 at
-    788fbd6a" (sparta#1991, ai-config#5783). Neither title has the
-    ", head <sha>" shape ``_named_review_head`` reads, so both cleans were
-    dropped as disclosed replies while earlier not-clean replies stood.
+    The two shapes it reads, "### Claude review (opus subagent, read-only)
+    at 788fbd6a" and "Cross-model review (agy) of #1991 at 788fbd6a", lack
+    the ", head <sha>" shape ``_named_review_head`` reads, so on sparta#1991
+    both cleans were dropped as disclosed replies while earlier not-clean
+    replies stood (ai-config#5783).
 
     It must end with the disclosure footer, have a title (the first
-    non-empty line) that says "review" and names the head, state a clean
-    verdict on a line of its own, read as clean overall, and not be a
-    disposition reply. Nothing here buys quorum (#2308).
+    non-empty line) that says "review" and names the head and is not a
+    disposition title, state a clean verdict on a line of its own, read as
+    clean overall, and say nothing that leaves a defect standing. Nothing
+    here buys quorum (#2308).
     """
     if not body or not _AGENT_REPLY_FOOTER_RE.search(body):
         return None
@@ -5138,13 +5175,45 @@ def _head_clean_reviewers(body: str, login: str, head_sha: str) -> Optional[Set[
         return None
     if not _body_names_head(first_line, head_sha):
         return None
-    if _is_disposition_reply_to_reviewer(body):
+    if _DISPOSITION_TITLE_RE.match(first_line):
         return None
     if not _RELAYED_CLEAN_VERDICT_LINE_RE.search(body):
         return None
+    if _NOT_CLEAN_PHRASE_RE.search(body) or _HEAD_CLEAN_OPEN_RE.search(body):
+        return None
     if classify_verdict(body, "", login) != "clean":
         return None
-    return _named_reviewers(first_line)
+    return first_line
+
+
+def _head_clean_reviewers(body: str, login: str, head_sha: str) -> Set[str]:
+    """The reviewers whose clean on the head *body* relays, by its title.
+
+    "Cross-model review (agy) of #1991 at 788fbd6a" relays agy's clean. It
+    clears only an earlier disposition reply to agy, never a verdict.
+    """
+    title = _head_clean_title(body, login, head_sha)
+    if title is None:
+        return set()
+    return {n for n in _named_reviewers(title) if not n.startswith("relay")}
+
+
+def _is_own_head_clean_review(body: str, login: str, head_sha: str) -> bool:
+    """True when *body* is the agent's own clean review of the head.
+
+    On top of ``_head_clean_title``: a title from the closed own-review
+    list, a ``Reviewed-Commit:`` line naming the head, and no other reviewer
+    named anywhere ("relayed verbatim" names none). Such a review counts as
+    the login's latest verdict, like a ", head <sha>" title (ai-config#6366).
+    """
+    title = _head_clean_title(body, login, head_sha)
+    if title is None or not _OWN_REVIEW_TITLE_RE.match(title):
+        return False
+    commits = _REVIEWED_COMMIT_SHA_RE.findall(body)
+    head = (head_sha or "").lower()
+    if not commits or not all(head.startswith(c.lower()) for c in commits):
+        return False
+    return not any(not n.startswith("relay") for n in _named_reviewers(body))
 
 
 def _body_names_head(body: str, head_sha: str) -> bool:
@@ -5231,7 +5300,7 @@ def _superseded_agent_replies(comments: List[dict], head_sha: str) -> set:
             if login not in clean_at or at > clean_at[login]:
                 clean_at[login] = at
         if login and at:
-            for name in _head_clean_reviewers(body, login, head_sha) or ():
+            for name in _head_clean_reviewers(body, login, head_sha):
                 key = (login, name)
                 if key not in reviewer_clean_at or at > reviewer_clean_at[key]:
                     reviewer_clean_at[key] = at
@@ -5472,9 +5541,9 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
                     _named_review_head(body)
                     and (sha or "").lower().startswith(_named_review_head(body))
                 )
-                # The agent's own review titled "... review ... at <head>"
-                # with no other reviewer in the title (ai-config#5783).
-                or _head_clean_reviewers(body, author_login, sha) == set()
+                # The agent's own review, "Claude review ... at <head>"
+                # with a Reviewed-Commit line (ai-config#5783).
+                or _is_own_head_clean_review(body, author_login, sha)
             )
         ):
             # An agent that posts through the maintainer's login writes

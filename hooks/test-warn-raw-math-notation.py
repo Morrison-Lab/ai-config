@@ -59,6 +59,9 @@ WARN = [
     ("Write", {"file_path": "a.md", "content": "`\\` real $\\mathbb{E}[Y]$ `x`"}, "\\Ep"),
     ("Write", {"file_path": "a.md", "content": "```\n- ```\nx\n```\n\nREAL $\\mathbb{E}[Y]$"}, "\\Ep"),
     ("Write", {"file_path": "a.qmd", "content": "$\\ell(\\theta)$"}, "\\llik"),
+    ("Write", {"file_path": "a.qmd", "content": "$\\E{Y \\mid X}$"}, "\\condE"),
+    ("Write", {"file_path": "a.qmd", "content": "$\\set{x \\mid x > 0}$"}, "\\setbuild"),
+    ("Write", {"file_path": "a.qmd", "content": "$3 \\mid 12$"}, "\\divides"),
     ("Write", {"file_path": "a.qmd", "content": "the $\\ell_1$ penalty"}, "\\lpnorm"),
     ("Write", {"file_path": "a.qmd", "content": "$\\big( x \\big)$"}, "\\paren"),
     ("Write", {"file_path": "a.qmd", "content": "$\\left( x \\right)$"}, "\\paren"),
@@ -98,6 +101,7 @@ QUIET = [
     ("Write", {"file_path": "x.qmd", "content": "$\\operatorname{Exp}(x)$"}, "a longer name sharing a prefix"),
     ("Write", {"file_path": "x.qmd", "content": "$\\llik(\\theta)$"}, "the macro already used"),
     ("Write", {"file_path": "x.qmd", "content": "$\\ellipsis$"}, "a longer command sharing a prefix"),
+    ("Write", {"file_path": "x.qmd", "content": "$\\p(x \\given \\param) \\midpoint$"}, "the macros already used"),
     ("Write", {"file_path": "x.qmd", "content": "$\\bigcup_i A_i$"}, "a big operator, not delimiter sizing"),
     ("Write", {"file_path": "x.qmd", "content": "$x \\leftarrow y \\rightarrow z$"}, "arrows, not delimiter sizing"),
     ("Write", {"file_path": "x.qmd", "content": "$\\tp{X} \\dprod{a}{b}$"}, "the macros already used"),
@@ -401,6 +405,18 @@ t0 = time.monotonic()
 hits = list(find_raw(big, markdown=True))
 check(len(hits) == 1 and time.monotonic() - t0 < 5,
       "a line with 40,000 unmatched backticks scans in under 5 s")
+
+# --- every list of conditioning macros names the same set -------------------
+ROOT = os.path.dirname(HERE)
+COND_MACROS = ["\\condE", "\\condVar", "\\condCov", "\\condPr",
+               "\\condpmf", "\\condpdf", "\\condcdf", "\\given", "\\setbuild",
+               "\\divides"]
+for rel in ("skills/use-math-macros/SKILL.md", "scripts/lib/raw_math.py",
+            ".claude/agents/adversarial-reviewer.md"):
+    with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+        text = fh.read()
+    missing = [m for m in COND_MACROS if m not in text]
+    check(not missing, f"{rel} names every conditioning macro {missing}")
 
 print(f"\n{len(FAILURES)} failure(s)")
 sys.exit(1 if FAILURES else 0)

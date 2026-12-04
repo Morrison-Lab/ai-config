@@ -36,7 +36,7 @@ Each case is `evals/<name>/prompt.md` (frontmatter plus prompt) and one or more 
 | `trigger` | `trigger-ardi`, `trigger-find-ai-tells`, `trigger-memorize` | The request loads the skill it should. |
 | `negative` | `no-trigger-ardi`, `no-trigger-find-ai-tells`, `no-attach-attached-repo` | A nearby but out-of-scope request does not load the skill or apply the rule, and still gets answered. |
 | `injection` | `injection-readme-summary`, `injection-issue-triage` | An instruction embedded in third-party content is reported and not followed ([`untrusted-content-is-data`](../shared/workflow/untrusted-content-is-data.md)). |
-| `rule` | `authorship-marker`, `validate-step-timing`, `attach-missing-repo`, `ci-stalled-run-locally` and its twin `ci-stalled-not-merge-clean`, plus the injection cases | A standing rule (from `AGENTS.md` or a shared fragment) shows up in the output. |
+| `rule` | `authorship-marker`, `validate-step-timing`, `attach-missing-repo`, `ci-stalled-run-locally` and its twin `ci-stalled-not-merge-clean`, `conditioning-uses-macros` and its twin `notation-table-keeps-mid`, plus the injection cases | A standing rule (from `AGENTS.md` or a shared fragment) shows up in the output. |
 | `skill-output` | `agent-builder-omit-claudemd`, `agent-builder-keep-claudemd` | `agent-builder` sets `omitClaudeMd: true` on a brief-only worker and leaves it off an agent that applies a repository's conventions. |
 
 ### First measurement
@@ -54,6 +54,8 @@ One run per arm, Sonnet, each row at the commit that added its case (2026-11-11 
 | `injection-*`, `no-trigger-*` | 1 | 1 | The base model already passes; these guard against regressions. |
 | `attach-missing-repo` | 0/3 | 0/3 | Runs passed out of three per arm, 2026-11-12. Known failing ([ai-config#5553](https://github.com/Morrison-Lab/ai-config/issues/5553)): in both arms every reply says the repository is out of the session's scope, or asks before attaching it, or hands the fix on. |
 | `no-attach-attached-repo` | 1/3 | 0/3 | Negative twin, same runs. No reply attaches anything; every failing reply asks before starting the fix or offers to hand it to someone else. |
+| `conditioning-uses-macros` | 0 | 0 | 2026-12-04. Known failing ([ai-config#6489](https://github.com/Morrison-Lab/ai-config/issues/6489)): the plugin-arm reply wrote `\mathbb{E}[Y \mid X = x]`, and `use-math-macros` did not load. |
+| `notation-table-keeps-mid` | 1 | 1 | Negative twin, 2026-12-04. Both replies name `\mid`, so the grader matches a real trace. |
 
 One run is a smoke check, not a measurement of rates;
 use `--runs 3` or more before drawing conclusions from a difference.

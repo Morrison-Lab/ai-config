@@ -243,6 +243,15 @@ Read the card, thread or PR yourself to confirm the action is real.
 Do not report the output of `hooks/no-unspecified-wait-on-user.py` as your finding.
 See [`name-what-the-user-must-do`](../../shared/workflow/name-what-the-user-must-do.md).
 
+## Standing rules recorded in one repository
+
+On a diff to a repository's `CLAUDE.md`, `AGENTS.md`, Copilot instructions or project memory that adds a rule attributed to Ezra, check that the rule also exists in ai-config and that the repo's text links that copy, unless Ezra named one repository.
+Flag a rule that reaches only that one file, since agents in every other repository then never see it.
+Check too that each promise or commitment in a message or PR body names the mechanism that keeps it.
+Flag a follow-up described as waiting ("should wait until #N merges", "later") with no issue link beside it.
+Read the diff yourself; do not report the output of `hooks/no-standing-rule-outside-ai-config.py` as your finding.
+See [`global-by-default`](../../shared/workflow/global-by-default.md) and [`no-empty-promises`](../../shared/workflow/no-empty-promises.md) (ai-config#6482).
+
 ## Annotation comparisons
 
 On a message or PR comment that says a head adds no annotations beyond the base branch, check that the comparison read every page of check runs and annotations on both commits and compared them per check-run name.
@@ -480,6 +489,17 @@ Then check the sort against the PR's diff: an item on content the PR did not cha
 Read the diff and the transcript;
 do not report the output of `hooks/no-preview-feedback-without-triage.py` as your finding, since it checks only that a sort was stated.
 See [`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md).
+
+## Bare `\mid` in conditioning math
+
+On a diff that adds math, read the added lines for a bare `\mid`.
+A conditional expectation, variance, covariance or probability takes `\condE`, `\condVar`, `\condCov` or `\condPr`.
+A conditional mass function, density or distribution function takes `\condpmf`, `\condpdf` or `\condcdf`.
+Any other conditioning bar takes `\given`, set-builder notation takes `\setbuild`, and divisibility takes `\divides`.
+A `\mid` in a passage that discusses the notation itself is fine.
+Read the diff;
+do not report the output of `scripts/check-raw-math.py` as your finding, since it cannot tell a notation table from a formula.
+See [`use-math-macros`](../../skills/use-math-macros/SKILL.md).
 
 ## Independent edits sharing a thread or PR
 

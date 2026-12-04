@@ -69,6 +69,9 @@ standing yes (see `preferences.md`).
   On psw#766 (2026-12-03), a run piped through `| tail -3; echo exit=${PIPESTATUS[0]}` printed the line, and the merge was still refused until the same run was repeated without the pipe.
   - **Do:** redirect long output to a scratch file in a separate run when you need to read it, then make the credited run unpiped.
   - **Don't:** pipe the credited run through `tail` or `grep`, or build `--annotations-read` from `$(cat ...)`.
+  - **Do:** write several ids as one comma-separated list, `--annotations-read 111,222`.
+    Space-separated ids fail with "unrecognized arguments" (lds#3689, 2026-12-04).
+  - **Do:** post a PR comment beginning `Annotation dispositions for head <sha7>:` before the credited run, since the checker counts annotations as read only with it.
 - With no other-model reviewer reachable, the cross-harness gate is waived only after a probe of every route in this session, since the last push: `command -v agy`, `command -v codex`, `command -v cursor-agent`, `command -v gemini` and `command -v opencode`, each as its own Bash call, plus one OpenCode Go `curl` written in the Bash command itself.
   `warn-merge-without-cross-harness-review.py` reads only the command text, so a `curl` inside a Python helper script did not count on gha#2323 (2026-12-03).
   Try Ollama Cloud's `/api/chat` first, per [`delegate-to-opencode`](../delegate-to-opencode/SKILL.md), since a reply from it is a review and not a probe.

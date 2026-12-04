@@ -13,6 +13,11 @@ Build and merge the mechanism first, or state the fact without the promise.
 `hooks/no-unenforced-promise.py` denies a hearthbot message that breaks this (Ezra, 2026-11-26: "why haven't you written a check", after the coordinator sent "From now on, I'll check every PR for conflicts";
 ai-config#6157).
 
+Every promise or commitment names its accountability mechanism, in the same message (Ezra, 2026-12-04, `cai`: "whenever you make a promise or commitment, always name your accountability mechanism").
+A standing promise is covered by the hook above.
+A one-off commitment ("I'll push this tonight") names what keeps it: the armed timer and its clock time, the issue, the PR, or the hook.
+No hook can decide that a one-off commitment is unbacked, so that half is prose.
+
 The same rule applies to a concrete claim that automation will finish later:
 "GitLab will launch the next review round," "GitHub Actions will run CI," or
 "the review bot will post a review."

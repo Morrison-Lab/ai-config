@@ -1497,6 +1497,13 @@
           },
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-standing-rule-outside-ai-config.py\"",
+            "timeout": 10,
+            "script": "no-standing-rule-outside-ai-config.py",
+            "why": "Ezra, 2026-12-04, 'the preview-link rule only went into lds's own instructions ... why?' and 'empty promise?': the PR-description preview-links rule reached only lds's CLAUDE.md (lds#3672), so mds#959 lacked the links; shared/workflow/global-by-default.md already said instructions are global and nothing enforced it. DENIES a Write, Edit or MultiEdit that adds Ezra-attributed rule text ('Ezra, YYYY-MM-DD', 'Ezra said', 'Ezra's rule') to CLAUDE.md, AGENTS.md, .github/copilot-instructions.md or .github/instructions/*.md of a repository other than ai-config, unless the added text mentions ai-config (the pointer to the global copy) or carries a `repo-only:` marker quoting Ezra scoping it to one repository. Fails open on any parse trouble."
+          },
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/block-project-memory-write.py\"",
             "timeout": 10,
             "script": "block-project-memory-write.py",

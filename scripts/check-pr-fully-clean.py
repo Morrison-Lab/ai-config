@@ -5015,10 +5015,13 @@ _RELAYED_REVIEWER_RE = re.compile(
 )
 # A run of path characters around a reviewer name, and the two shapes of
 # that run that name a file: one ending in a lowercase extension
-# ("copilot-instructions.md") or one starting a path (".github/copilot/").
-# "Copilot/Codex", "agy-review" and "Codex.Next" match neither.
+# ("copilot-instructions.md") or a path under a dot directory or a root
+# (".github/copilot/", "/etc/copilot/"). "Copilot/Codex", "agy-review",
+# "Codex.Next", "...Copilot" and "/Copilot" match neither.
 _PATH_TOKEN_RE = re.compile(r"[\w./-]*")
-_FILE_TOKEN_RE = re.compile(r"(?:\.[a-z][a-z0-9]{0,4}|^[./].*)$")
+_FILE_TOKEN_RE = re.compile(
+    r"\.[a-z][a-z0-9]{0,4}$|^\.\w[\w.-]*/|^\.{0,2}/[\w.-]+/"
+)
 
 
 def _names_other_reviewer(body: str) -> bool:

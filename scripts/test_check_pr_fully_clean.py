@@ -5090,6 +5090,12 @@ def main() -> int:
              "Needs more work: per `codex review`, the guard is still "
              "missing. Fixed nothing yet.\n"
              + footer)), bot_clean_head], False),
+        ("a reviewer name after an ellipsis or a lone slash still blocks "
+         "(negative control)",
+         [dict(reply_2635, body=(
+             "Needs more work: ...Copilot says the guard is missing, as "
+             "does /Codex. Fixed nothing yet.\n" + footer)),
+          bot_clean_head], False),
         ("a hyphenated reviewer name still blocks (negative control)",
          [dict(reply_2635, body=(
              "Needs more work: the agy-review still flags the guard. "

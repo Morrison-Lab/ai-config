@@ -5119,6 +5119,157 @@ def main() -> int:
             check(label, ok_2635 == expect_ok and
                   (blocking_2635 == [] or not expect_ok))
 
+    # --- ai-config#5783 (sparta#1991, 2026-12-03): an agent's reply titled
+    # "Corrected dispositions for the agy review" names agy, so it stood as a
+    # possible relay of agy's verdict; agy's own later clean on the head
+    # (relayed as "Cross-model review (agy) ... at <head>") and the agent's
+    # own clean review "... review ... at <head>" were both dropped as
+    # disclosed replies. The reply now leaves once agy's clean on the head
+    # follows it, and the agent's own clean review of the head counts as the
+    # login's latest verdict. A relay of agy's verdict still stands. ---------
+    old_head = "39a91036ee0000000000000000000000000000aa"
+    disp_agy = dict(agent_reply, createdAt="2026-12-03T15:11:04Z", body=(
+        "## Corrected dispositions for the agy review of 39a91036\n\n"
+        "## 1. Alternate rank next to rock stalls: tracked in #2011\n\n"
+        "**Blocking** in agy's words; shipped per the owner's decision.\n\n"
+        "## 2. `REFORM_SETTLE_EPS` as `reach`: real, fixed\n\n"
+        "## 3. A man freed from waiting: rebutted with the run\n"
+        + footer))
+    agy_clean_head = dict(agent_reply, createdAt="2026-12-03T15:27:43Z", body=(
+        "## Cross-model review (agy) of #1991 at " + indep_head[:8] + "\n\n"
+        "The review covered the full code diff. It found no defects.\n\n"
+        "VERDICT: CLEAN at " + indep_head + ".\n" + footer))
+    agy_clean_old = dict(agy_clean_head, body=agy_clean_head["body"].replace(
+        indep_head[:8], old_head[:8]).replace(indep_head, old_head))
+    agy_clean_early = dict(agy_clean_head, createdAt="2026-12-03T15:00:00Z")
+    own_clean_head = dict(agent_reply, createdAt="2026-12-03T23:33:09Z", body=(
+        "### Claude review (opus subagent, read-only) at " + indep_head
+        + "\n\nThe reviewer's own report, relayed verbatim:\n\n"
+        "> No actionable findings identified.\n>\n> VERDICT: CLEAN\n>\n"
+        "> Reviewed-Commit: " + indep_head + "\n" + footer))
+    own_summary_notclean = dict(agent_reply, createdAt="2026-12-02T17:08:08Z",
+                                body=("## Adversarial review: PR #1991 at "
+                                      + old_head[:8] + "\n\n- **Blocking:** "
+                                      "the touch read was order-dependent, "
+                                      "fixed in cbc24e6a.\n" + footer))
+    for label, rounds, expect_ok in (
+        ("a disposition reply to agy blocks while agy posts no later clean "
+         "(ai-config#5783 baseline)", [disp_agy], False),
+        ("agy's later clean on the head supersedes a disposition reply to "
+         "agy (ai-config#5783)", [disp_agy, agy_clean_head], True),
+        ("agy's clean supersedes whatever order the payload lists them in",
+         [agy_clean_head, disp_agy], True),
+        ("agy's clean naming an OLDER head does not supersede (negative "
+         "control)", [disp_agy, agy_clean_old], False),
+        ("agy's clean posted BEFORE the reply does not supersede (negative "
+         "control)", [disp_agy, agy_clean_early], False),
+        ("a bot clean on the head supersedes a disposition reply to agy "
+         "(ai-config#5783)",
+         [disp_agy, dict(bot_clean_head, createdAt="2026-12-03T15:15:18Z")],
+         True),
+        ("a reply naming agy and Codex needs both cleans (negative control)",
+         [dict(disp_agy, body=disp_agy["body"].replace(
+             "the agy review", "the agy and Codex reviews")),
+          agy_clean_head], False),
+        ("a relay titled 'dispositions' that states a verdict line is not "
+         "superseded by a bot clean (negative control)",
+         [dict(disp_agy, body=(
+             "## agy review of 39a91036: dispositions\n\n"
+             "> **Blocking**: the guard is missing; fixed nothing yet.\n\n"
+             "VERDICT: NOT CLEAN\n" + footer)),
+          dict(bot_clean_head, createdAt="2026-12-03T15:15:18Z")], False),
+        ("a reviewer's clean naming only agy does not supersede the "
+         "login's own not-clean (negative control)",
+         [dict(human_notclean, createdAt="2026-12-03T15:00:00Z"),
+          agy_clean_head], False),
+        ("the agent's own clean review titled 'review ... at <head>' "
+         "supersedes the login's earlier not-clean (ai-config#5783)",
+         [own_summary_notclean, own_clean_head], True),
+        ("the agent's own clean review naming an OLDER head does not "
+         "supersede (negative control)",
+         [own_summary_notclean, dict(own_clean_head, body=own_clean_head[
+             "body"].replace(indep_head, old_head))], False),
+        ("a clean verdict line with a condition after it does not count "
+         "(negative control)",
+         [own_summary_notclean, dict(own_clean_head, body=own_clean_head[
+             "body"].replace("VERDICT: CLEAN\n", "VERDICT: CLEAN, except "
+                             "the guard in foo.py stands.\n"))], False),
+        ("the agent's own clean review without the disclosure footer is not "
+         "read this way (negative control)",
+         [own_summary_notclean, dict(own_clean_head, body=own_clean_head[
+             "body"].replace(footer, "\n"))], False),
+        ("the agent's own clean review without a Reviewed-Commit line does "
+         "not count (negative control)",
+         [own_summary_notclean, dict(own_clean_head, body=own_clean_head[
+             "body"].replace("> Reviewed-Commit: " + indep_head + "\n",
+                             ""))], False),
+        ("the agent's own clean review naming another reviewer in its body "
+         "does not count (negative control)",
+         [own_summary_notclean, dict(own_clean_head, body=own_clean_head[
+             "body"].replace("> No actionable", "> Codex still says the "
+                             "guard is gone. No actionable"))], False),
+        ("the agent's own clean review saying a defect still stands does not "
+         "count (negative control)",
+         [own_summary_notclean, dict(own_clean_head, body=own_clean_head[
+             "body"].replace("> No actionable findings identified.",
+                             "> The guard in foo.py is still missing and "
+                             "must be restored before merge."))], False),
+        ("a relay of an unlisted model's clean is not the login's own clean "
+         "(negative control)",
+         [dict(disp_agy, body=("## agy review of #1991 at " + indep_head[:8]
+                               + "\n\n> Blocking: guard missing.\n\n"
+                               "VERDICT: NOT CLEAN\n" + footer)),
+          dict(agy_clean_head, body=agy_clean_head["body"].replace(
+              "(agy)", "(Grok)"))], False),
+        ("an agent's own 'reply to the agy review' clean is not agy's clean "
+         "(negative control)",
+         [disp_agy, dict(agy_clean_head, body=(
+             "## Reply to the agy review at " + indep_head[:8] + "\n\n"
+             "Everything agy raised is addressed.\n\nVERDICT: CLEAN\n"
+             + footer))], False),
+    ) + tuple(
+        ("a disposition reply carrying a verdict as '" + variant + "' is not "
+         "superseded by a bot clean (negative control)",
+         [dict(disp_agy, body=(
+             "## Corrected dispositions for the agy review of 39a91036\n\n"
+             + variant + "\n\n- **Blocking** guard in foo.py: deferred.\n"
+             + footer)),
+          dict(bot_clean_head, createdAt="2026-12-03T15:15:18Z")], False)
+        for variant in (
+            "- VERDICT: NOT CLEAN", "1. VERDICT: NOT CLEAN",
+            "agy: NOT CLEAN", "agy's verdict: NOT CLEAN",
+            "Verdict (agy): NOT CLEAN", "**agy verdict: NOT CLEAN**",
+            "NOT CLEAN at 39a91036", "Status: NOT CLEAN",
+            "Overall: needs more work", "> agy: **Needs more work**",
+            "> **NOT CLEAN** -- guard missing", "Result: Changes requested",
+            "Request changes.", "VERDICT -- NOT CLEAN",
+            "Verdict = NOT CLEAN", "| agy | NOT CLEAN |",
+            "`VERDICT: NOT CLEAN`", "<b>NOT CLEAN</b>",
+            "&gt; VERDICT: NOT CLEAN",
+        )
+    ):
+        mock_5783 = json.dumps({"comments": rounds, "reviews": []})
+        with patch.object(checker, "run_cmd", return_value=mock_5783):
+            ok_5783, issues_5783 = checker.check_review_comments(
+                "1991", indep_head, TEST_REPO)
+            blocking_5783 = [i for i in issues_5783 if not i.startswith("NOTE")]
+            # The rows that pass have no bot review, so only the verdict
+            # issue may stand between them and clean: "no review" is fine.
+            verdict_5783 = [i for i in blocking_5783 if "verdict-bearing" in i]
+            check(label, (verdict_5783 == []) == expect_ok)
+
+    # ai-config#5783: a spaced reviewer name keys the same as its joined form,
+    # and the clean-verdict line stays linear on a long padding run.
+    check("'Open Code' and 'opencode' name the same reviewer "
+          "(ai-config#5783)",
+          checker._named_reviewers("Open Code said so.")
+          == checker._named_reviewers("opencode said so.") == {"opencode"})
+    t0 = time.monotonic()
+    checker._RELAYED_CLEAN_VERDICT_LINE_RE.search(
+        "verdict: clean" + " " * 60000 + "x")
+    check("the clean-verdict line regex is linear on a 60k padding run "
+          "(ai-config#5783)", time.monotonic() - t0 < 1.0)
+
     # ai-config#5819: the reviewer-name scan stays linear on a long run of
     # path characters (a regex anchored with \Z took 23 s on 60k).
     t0 = time.monotonic()

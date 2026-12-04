@@ -513,6 +513,9 @@ Each fact below was measured in a claude.ai cloud session on the date given, so 
 
 - The proxy injects the Ollama credential for `https://api.ollama.com/api/chat`, so the request carries no key (2026-11-05).
   A request to `ollama.com` itself failed at CONNECT with 403 (2026-11-05).
+  On 2026-12-03, `https://api.ollama.com/v1/models` answered with a 301 to `ollama.com`, which the proxy refuses, so the OpenAI-style `/v1/` paths do not work from a cloud session.
+  - **Do:** call `https://api.ollama.com/api/chat` exactly, as in the loop below.
+  - **Don't:** record Ollama as blocked after a `/v1/` probe or an `ollama.com` request, as a gha#2323 waiver did.
 - On this account's free plan only `gpt-oss:120b` and `gemma4:31b-cloud` answered (2026-11-09).
   `/api/tags` lists `gemma4:31b`, but the id that answered was `gemma4:31b-cloud`.
   No review from `gemma4:31b-cloud` is recorded here, so the quality of its reviews has not been measured.

@@ -381,6 +381,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/migrate-referenced-assets.md` | When moving or removing content that references local files by relative path --- images, data files, other assets a document embeds rather than links to exte... |  |
 | `shared/workflow/monitor-pushed-heads.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/monitor-scoped-open-prs.md` | Continuously derive and monitor open pull requests and merge requests in repositories the agent is actively working in. |  |
+| `shared/workflow/name-what-the-user-must-do.md` | Whenever a message says a thread, PR or task is waiting on the user, it names the action the user has to take. Ezra, 2026-12-04, after the coordinator posted... |  |
 | `shared/workflow/never-send-email.md` | Ezra's standing rule, 2026-11-04: "never send emails for me". |  |
 | `shared/workflow/no-cant-from-session-excuses.md` | Never answer "I can't do that from this session" when a way exists to do it. |  |
 | `shared/workflow/no-cop-out-offers.md` | A **cop-out offer** is a sentence that converts work you have already been authorized to do back into a request for permission. |  |

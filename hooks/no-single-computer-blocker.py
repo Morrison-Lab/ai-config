@@ -30,7 +30,7 @@ TOOL = re.compile(
     r"|^mcp__claude-code-remote__send_message$")
 
 QUOTED = re.compile(
-    r"```.*?```|^>.*$|\"[^\"\n]*\"|“[^”\n]*”|`[^`\n]*`", re.S | re.M)
+    r"```.*?```|^>.*$|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d|`[^`\n]*`", re.S | re.M)
 SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+|\n+")
 
 DEVICE = (r"(?:MacBook(?: Pro)?|Mac|cf463-0\d|XPS(?:8950)?|laptop|computer|device|machine|desktop app|app)")

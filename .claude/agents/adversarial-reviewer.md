@@ -801,6 +801,12 @@ Also report a claim that a step cannot be done which names no alternatives check
 `hooks/handoff-ask-needs-why.py` catches the common wordings; report the ones it missed.
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#denied-steps) ([ai-config#6068](https://github.com/Morrison-Lab/ai-config/issues/6068)).
 
+## One computer unavailable, no other tried
+
+On a transcript or report that names a computer as unavailable (offline, asleep, not serving, not picking up, unable to reach a host, missing a tool or credential), check that the agent then tried every other computer that could do the step: the other Remote Control devices, a cloud session, another runner pool, another cluster head.
+Report a blocker, a hand-off to the user, or a parked task that names only one computer, and one that names others without saying what each returned.
+See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control).
+
 ## Pre-existing failures left unfixed
 
 On a PR body, PR comment or message that calls a red check pre-existing, not this PR's, or also failing on main, check that it names the fix beside the note: a merge of main that carries it, an infra PR, or a filed issue.

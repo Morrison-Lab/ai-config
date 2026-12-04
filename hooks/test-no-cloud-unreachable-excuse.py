@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Tests for hooks/no-cloud-unreachable-excuse.py; optional arg: hook path."""
+import json
+import os
+import subprocess
+import sys
+
+HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "no-cloud-unreachable-excuse.py")
+POST = "mcp__hearthbot__post_message"
+RELAY = "mcp__claude-code-remote__send_message"
+PR = "mcp__github__create_pull_request"
+# The founding wording (lds#3705, 2026-12-04).
+FOUNDING = "The Samsung account rests on Bloomberg's report, which I could not open from the cloud."
+
+
+def run(tool, tool_input, env=None):
+    p = subprocess.run([sys.executable, HOOK], input=json.dumps({"tool_name": tool, "tool_input": tool_input}),
+                       capture_output=True, text=True, timeout=20, env={**os.environ, **(env or {})})
+    assert p.returncode == 0, p.stderr
+    out = json.loads(p.stdout)["hookSpecificOutput"] if p.stdout.strip() else {}
+    return out.get("permissionDecision") == "deny"
+
+
+CASES = [
+    ("the founding PR body denies", PR, {"title": "t", "body": FOUNDING}, True, {}),
+    ("a site that blocks the cloud denies", PR,
+     {"title": "t", "body": "I read it in a snapshot because acm.org blocks the cloud."}, True, {}),
+    ("a reply denies", POST, {"text": "I couldn't fetch the article from this sandbox."}, True, {}),
+    ("the relay denies", RELAY,
+     {"session_id": "@parent", "message": "The cloud session can't reach bloomberg.com, so I skipped it."},
+     True, {}),
+    ("an issue comment denies", "mcp__github__add_issue_comment",
+     {"body": "The egress proxy blocked the download."}, True, {}),
+    ("unreachable from the container denies", POST,
+     {"text": "The PDF is unreachable from the container."}, True, {}),
+    ("a gh pr body denies", "Bash",
+     {"command": f"gh pr create --title t --body {json.dumps(FOUNDING)}"}, True, {}),
+    ("naming the computer used passes", POST,
+     {"text": "acm.org blocks the cloud, so I read it on cf463-02 instead."}, False, {}),
+    ("naming the Wayback Machine passes", PR,
+     {"title": "t", "body": "acm.org blocks the cloud, so I read the Wayback Machine snapshot."}, False, {}),
+    ("the rule itself passes", POST,
+     {"text": "Never say you can't open something from the cloud; use one of the computers."}, False, {}),
+    ("a quote passes", POST,
+     {"text": "The PR said \"I could not open it from the cloud\", which the hook now refuses."}, False, {}),
+    ("an unrelated cloud sentence passes", POST,
+     {"text": "The cloud session pushed the branch and opened the PR."}, False, {}),
+    ("an unrelated block passes", POST,
+     {"text": "The merge gate blocked the merge until the review finished."}, False, {}),
+    ("a non-post tool passes", "Read", {"file_path": "/tmp/x", "text": FOUNDING}, False, {}),
+    ("the override passes", POST, {"text": FOUNDING}, False, {"ALLOW_CLOUD_UNREACHABLE": "1"}),
+]
+
+
+def main():
+    failures = 0
+    for name, tool, tool_input, want, env in CASES:
+        got = run(tool, tool_input, env)
+        if got != want:
+            failures += 1
+            print(f"FAIL: {name}: want deny={want}, got {got}")
+    print(f"{len(CASES) - failures}/{len(CASES)} passed")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

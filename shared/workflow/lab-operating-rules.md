@@ -114,6 +114,10 @@ The rest are prose because no condition in the transcript can decide them.
   Call `start_remote_control`; ask only for a prompt the box itself raises or for cf463-02 sudo.
   Enforced by `hooks/no-ask-to-start-rc.py` on hearthbot replies, thread messages and forge comments.
 - A failed start ("device did not pick up") is retried once before anything is reported.
+- Never say something could not be opened from the cloud:
+  open it from one of Ezra's computers instead (Ezra, 2026-12-04: "never say you can't open something from the cloud; always use one of my computers instead").
+  Start a Remote Control session on cf463-02, the Mac or the XPS, read it there, and report which computer read it.
+  Enforced by `hooks/no-cloud-unreachable-excuse.py` on hearthbot replies, the send_message relay, and forge comments, PR and issue bodies.
 - When one computer is unavailable, try another before reporting a blocker (Ezra, 2026-12-04: "when one computer is unavailable try another").
   "Unavailable" means offline, asleep, not serving, failing to pick up after the retry above, unable to reach the host the work needs, or missing a tool or credential the work needs.
   "Computer" means any machine that can run the step: a Remote Control device (the Mac, the XPS, cf463-01, cf463-02), a cloud session, a runner in another pool, or another cluster head.

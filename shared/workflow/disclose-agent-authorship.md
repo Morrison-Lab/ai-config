@@ -41,6 +41,8 @@ A later disclosed status from the same login supersedes such a reply (ai-config#
 - names no other reviewer.
 
 The superseded reply must carry a disposition word and name no other reviewer, since a relayed verdict is cleared only by that reviewer's own later clean.
+A reply to a named reviewer is the exception when its first line is a disposition title ("Corrected dispositions for the agy review") and it carries no verdict, not even a not-clean phrase mid-line.
+[`fully-clean`](fully-clean.md) lists what clears that reply (ai-config#5783).
 The status never counts toward quorum, and never supersedes a comment without the marker, a review that names its head, or a formal review.
 
 - **Writer:** label each finding in a reply with a disposition shape (`- **Blocking, path:line** -- rebutted.`).

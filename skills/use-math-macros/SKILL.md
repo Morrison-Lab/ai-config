@@ -300,6 +300,21 @@ Other downloads, such as the GitHub TinyTeX bootstrap in that file, are outside 
 - **Do:** run `tlmgr option repository https://ctan.math.illinois.edu/systems/texlive/tlnet`, then `tlmgr install koma-script luacolor lua-ul`, and fetch the mirror's `update-tlmgr-latest.sh` first when `tlmgr` refuses across releases.
 - **Don't:** pipe a download into a shell or use a non-CTAN host to get LaTeX packages under this grant.
 
+### Checking a macros PR end to end in a cloud session
+
+Worked on macros#471 (2026-12-03), where no TeX Live and no `mathjax-full` were installed:
+
+- Install TinyTeX with `Rscript -e 'options(repos="https://cloud.r-project.org"); install.packages("tinytex"); tinytex::install_tinytex(force=TRUE)'`, then `export PATH=/root/.TinyTeX/bin/x86_64-linux:$PATH` and point `tlmgr` at the CTAN mirror above.
+  `python3 tools/check_latex.py` then renders the PDF tests.
+- Install the MathJax check with `npm i mathjax-full@3.2.2` in a scratchpad directory, then run `NODE_PATH=<scratchpad>/node_modules python3 tools/check_symbols_mathjax.py`.
+- A new box-height case goes in `_tests/fform-exponent.qmd` and its marker in `EXPECTED` in `tools/check_latex.py`.
+  The checker matches markers by substring, so name the marker so that no existing marker is a substring of it (`POPDEVEXPRISES`, not `POPDEVRISES`, which `DEVRISES` matched).
+- Run `check-pr-fully-clean.py` from the plugin cache (`~/.claude/plugins/cache/Morrison-Lab/ai-config/<sha>/scripts/`), not the synced copy, whose path moves.
+  Merge with `expectedHeadSha` pinned to the checked head.
+
+- **Do:** measure a changed macro in both MathJax and a compiled PDF before asking for review.
+- **Don't:** leave a Copilot "needs human validation" verdict standing when the container can run the check itself.
+
 ## Relationship to other skills
 
 - **`convert-repo-format`** — scaffolds the `macros/` submodule when converting a

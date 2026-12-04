@@ -86,7 +86,6 @@ The project instructions for the course project said "then sweep existing conten
 Ezra settled that on 2026-12-02: "it DOES get a standing rule, just not a sweep", and "also implementing enforcement with defense in depth".
 So a review comment gets the fix, a standing rule, and that rule's enforcement in three layers, policy, gate or check, and audit ([`layer-every-correction`](layer-every-correction.md)).
 The no-sweep default above still holds for it: the gate or check reads changed lines, and existing content is fixed when someone next edits it.
-Sweep PRs already opened on such a misreading are closed with a comment that the rule stands.
 
 ## The mechanisms
 

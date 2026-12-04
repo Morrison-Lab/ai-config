@@ -196,6 +196,7 @@ Fix a new rule's violations in passages you edit anyway.
 Sweep only if Ezra explicitly says "sweep" (`Sweep authorized:` in the PR body);
 checks default to changed lines.
 A brief never widens the ask: brief the asked step and offer the rest.
+Even a single-page pass is a sweep: apply rules only to the lines you edit.
 "And X generally?" and "similarly whenever" are not "sweep";
 fix the named instance, and ask when unsure whether he wants a sweep.
 See [`no-sweeps-by-default`](shared/workflow/no-sweeps-by-default.md).

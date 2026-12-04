@@ -43,7 +43,7 @@ CASES = [
 
 
 def run(tool, text, lines):
-    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as handle:
+    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as handle:
         handle.write("\n".join(lines) + "\n")
         path = handle.name
     try:

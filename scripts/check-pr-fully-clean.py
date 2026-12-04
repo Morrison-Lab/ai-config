@@ -5013,6 +5013,38 @@ _RELAYED_REVIEWER_RE = re.compile(
     r"|kimi|glm|deepseek|qwen|coderabbit|relay\w*)\b",
     re.IGNORECASE,
 )
+# A run of path characters around a reviewer name, and the two shapes of
+# that run that name a file: one ending in a lowercase extension
+# ("copilot-instructions.md") or a path under a dot directory or a root
+# (".github/copilot/", "/etc/copilot/"). "Copilot/Codex", "agy-review",
+# "Codex.Next", "...Copilot" and "/Copilot" match neither.
+_PATH_TOKEN_RE = re.compile(r"[\w./-]*")
+_FILE_TOKEN_RE = re.compile(
+    r"\.[a-z][a-z0-9]{0,4}$|^\.\w[\w.-]*/|^\.{0,2}/[\w.-]+/"
+)
+
+
+def _names_other_reviewer(body: str) -> bool:
+    """True when *body* names another reviewer, not merely a file.
+
+    lds#3628's reply cited `.github/copilot-instructions.md`, so it stood as
+    a possible relay of Copilot's verdict after the bot's clean review of
+    the head (ai-config#5819). A name counts unless the run of path
+    characters holding it, less trailing punctuation, is a file name or a
+    path; a name in a code span still counts (`agy` says ...).
+    """
+    text = body or ""
+    for m in _RELAYED_REVIEWER_RE.finditer(text):
+        # Scan back by hand: a regex anchored with \Z retries at every
+        # position and took 23 s on a 60k-character run before a name.
+        start = m.start()
+        while start and (text[start - 1].isalnum() or text[start - 1] in "_./-"):
+            start -= 1
+        end = _PATH_TOKEN_RE.match(text, m.end()).end()
+        token = text[start:end].rstrip(".-")
+        if not _FILE_TOKEN_RE.search(token):
+            return True
+    return False
 
 
 def _body_names_head(body: str, head_sha: str) -> bool:
@@ -5046,7 +5078,7 @@ def _is_head_clean_status(body: str, login: str, head_sha: str) -> bool:
     first_line = next((ln for ln in body.splitlines() if ln.strip()), "")
     if not _body_names_head(first_line, head_sha):
         return False
-    if not _STATUS_CLEAN_LINE_RE.search(body) or _RELAYED_REVIEWER_RE.search(body):
+    if not _STATUS_CLEAN_LINE_RE.search(body) or _names_other_reviewer(body):
         return False
     if classify_verdict(body, "", login) != "clean":
         return False
@@ -5116,7 +5148,7 @@ def _superseded_agent_replies(comments: List[dict], head_sha: str) -> set:
             and at < cutoff
             and _has_agent_reply_shape(body)
             and _REPLY_ANSWER_RE.search(body)
-            and not _RELAYED_REVIEWER_RE.search(body)
+            and not _names_other_reviewer(body)
         ):
             superseded.add(idx)
     return superseded

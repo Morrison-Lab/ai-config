@@ -2,6 +2,7 @@
   "README.md": 2,
   "hooks/hooks.json": 4,
   "hooks/no-ask-to-start-rc.py": 5,
+  "hooks/no-cloud-cant-open.py": 5,
   "hooks/no-single-computer-blocker.py": 12,
   "hooks/warn-bash-command-for-powershell-user.py": 1,
   "hooks/warn-cross-drive-toolchain-move.py": 1,

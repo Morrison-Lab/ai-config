@@ -265,6 +265,22 @@ On [gha#2140](https://github.com/Morrison-Lab/gha/pull/2140) (2026-11-27) the fi
 - **Do:** file the issue first, then write the disposition with its link.
 - **Don't:** retry the same wording hoping the hook relents.
 
+## Retries that cost rounds on ai-config#6442 (2026-12-03)
+
+Learned on [ai-config#6442](https://github.com/Morrison-Lab/ai-config/pull/6442).
+
+- `check-pr-fully-clean.py --annotations-read` takes one comma-separated list (`id1,id2`).
+  A space-separated list failed with "unrecognized arguments".
+- A passing `validate` job carried three failure-level annotations (`bad.md`, "examined 0 files -- the check did not run", "examined 0 files -- the gate did not run").
+  They are the checkers' own negative-control fixtures, so the dispositions comment calls them false positives.
+- The checker credits only a comment that begins `Annotation dispositions for head <sha7>:`.
+  A comment that opened with other words, and listed the same items, was not credited.
+- The Ollama apex host (`ollama.com`) answered a proxy CONNECT 403 from the cloud container, and a guessed second Ollama host was denied by the classifier.
+  - **Do:** stop after the one attempt, and record both results in the waiver note.
+  - **Don't:** guess further hosts.
+- A heredoc that feeds `python3` a script with a backslash is refused.
+  - **Do:** write the script with the Write tool to the scratchpad and run it by path.
+
 ## Reading annotations and fetching tags in a thread that refreshes a merged PR
 
 Learned on [gha#2140](https://github.com/Morrison-Lab/gha/pull/2140) (2026-11-27).

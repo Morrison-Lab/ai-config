@@ -80,6 +80,8 @@ standing yes (see `preferences.md`).
   - **Don't:** tell Ezra the review was "waived" or "unavailable" without live agy and OpenCode probes since the latest human turn, whether local, over SSH or through Remote Control: `no-waiver-without-live-probe` refuses the post, so state what each route returned.
   Try Ollama Cloud's `/api/chat` first, per [`delegate-to-opencode`](../delegate-to-opencode/SKILL.md), since a reply from it is a review and not a probe.
   Post the waiver on the PR before merging.
+  On ai-config#6498 (2026-12-04) the PR note listed each route's result (five `command -v` exits of 1, the OpenCode `curl` at HTTP 429) without the word "waived", the hook let it post, and the merge then passed.
+  Copilot out of quota after an earlier not-clean review shows in `check-pr-fully-clean.py` as "UNAVAILABLE rather than pending" and does not block it: answer its comments in the PR and move on.
 
 For a GitLab MR, use `python3 scripts/check-mr-fully-clean.py <iid>
 --project <id-or-path> --quorum <number-of-reachable-providers>` instead of

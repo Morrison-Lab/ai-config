@@ -48,9 +48,9 @@ TOOL_RX = re.compile(
     r"|message_thread|message_coordinator)$"
 )
 WAIT_RX = re.compile(
-    r"\b(?:wait(?:s|ing)?|await(?:s|ing)?)\b[^.!?\n]{0,30}?\b(?:on|for)\s+(?:you|ezra)\b"
+    r"\b(?:wait(?:s|ing)?|await(?:s|ing)?)\b[^.!?]{0,30}?\b(?:on|for)\s+(?:you|ezra)\b"
     r"|\bawaiting\s+(?:your|ezra\W?s)\b"
-    r"|\bwait(?:s|ing)?\s+for\s+your\b",
+    r"|\bwait(?:s|ing)?\s+(?:on|for)\s+your\b",
     re.I,
 )
 NEGATION_RX = re.compile(
@@ -66,7 +66,7 @@ ACTION_RX = re.compile(
     r"|\bmerge\s+(?:word|line)\b|\bmerge\s+`?[\w.-]+#\d+|\bdecision\s+card\b|\bno action\b"
     r"|\b(?:tap|tapping|click|pick|choose|select)\b[^.!?\n]{0,40}\b(?:option|card|button)\b"
     r"|\banswer(?:ing)?\b[^.!?\n]{0,40}\b(?:question|whether|if)\b|\bpr-preview/"
-    r"|\b(?:look|check|view|open|review)\b[^.!?\n]{0,40}\bpreview\b",
+    r"|\b(?:look|check|view|open|review)\b[^.!?\n]{0,60}(?:\bpreview\b|https?://)",
     re.I,
 )
 # The curly quotes are written as escapes: the repo keeps non-ASCII punctuation out of source.
@@ -87,9 +87,16 @@ REASON = (
 
 
 def find_unspecified(text):
-    """The first waiting-on-the-user phrase in a paragraph with no action, or None."""
-    for paragraph in re.split(r"\n\s*\n", text):
-        prose = QUOTED_RX.sub(" ", strip_code(paragraph))
+    """The first waiting-on-the-user phrase in an item with no action, or None.
+
+    Code is stripped from the whole message first, so a fence holding a blank line does not
+    split.
+    Each paragraph and each list item is judged on its own, so an action on one list item
+    does not excuse another item that only says it is waiting.
+    """
+    prose_all = QUOTED_RX.sub(" ", strip_code(text))
+    for paragraph in re.split(r"\n\s*\n|\n(?=[ \t]*(?:[-*+]|\d+[.)])[ \t])", prose_all):
+        prose = paragraph
         for match in WAIT_RX.finditer(prose):
             if NEGATION_RX.search(prose[max(0, match.start() - 24):match.start()]):
                 continue

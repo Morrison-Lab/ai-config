@@ -114,6 +114,11 @@ The rest are prose because no condition in the transcript can decide them.
   Call `start_remote_control`; ask only for a prompt the box itself raises or for cf463-02 sudo.
   Enforced by `hooks/no-ask-to-start-rc.py` on hearthbot replies, thread messages and forge comments.
 - A failed start ("device did not pick up") is retried once before anything is reported.
+- When one computer is unavailable, try another before reporting a blocker (Ezra, 2026-12-04: "when one computer is unavailable try another").
+  "Unavailable" means offline, asleep, not serving, failing to pick up after the retry above, unable to reach the host the work needs, or missing a tool or credential the work needs.
+  "Computer" means any machine that can run the step: a Remote Control device (the Mac, the XPS, cf463-01, cf463-02), a cloud session, a runner in another pool, or another cluster head.
+  List the candidates live (`list_devices`, `list_start_targets`, the runner list), start the work on the next one that can do the step, and say which computer you moved to and why.
+  Report a blocker only after every candidate has been tried, and name each one with its result.
 
 ## Denied steps
 

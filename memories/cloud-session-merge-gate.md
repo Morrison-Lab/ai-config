@@ -265,6 +265,24 @@ On [gha#2140](https://github.com/Morrison-Lab/gha/pull/2140) (2026-11-27) the fi
 - **Do:** file the issue first, then write the disposition with its link.
 - **Don't:** retry the same wording hoping the hook relents.
 
+## Retries that cost rounds on [ai-config#6442](https://github.com/Morrison-Lab/ai-config/pull/6442) (2026-12-03)
+
+Learned on [ai-config#6442](https://github.com/Morrison-Lab/ai-config/pull/6442).
+
+- `check-pr-fully-clean.py --annotations-read` takes one comma-separated list (`id1,id2`).
+  A space-separated list failed with "unrecognized arguments".
+- A passing `validate` job carried three failure-level annotations (`bad.md`, "examined 0 files -- the check did not run", "examined 0 files -- the gate did not run").
+  They are the checkers' own negative-control fixtures, so the dispositions comment calls them false positives.
+- The checker credits only a comment that begins `Annotation dispositions for head <sha7>:`.
+  A comment that opened with other words, and listed the same items, was not credited.
+- Two probes of the wrong Ollama route did not show that Ollama Cloud was unreachable.
+  `https://ollama.com/api/tags` (the apex host) answered a proxy CONNECT 403, and a `GET https://api.ollama.com/api/tags` was denied once by the classifier.
+  Neither is the documented review route, which is a `POST` to `https://api.ollama.com/api/chat` ([`delegate-to-opencode`](../skills/delegate-to-opencode/SKILL.md), "Ollama Cloud").
+  - **Do:** send the review itself to `https://api.ollama.com/api/chat` as that skill shows, and follow [`ask-for-manual-approval`](../shared/workflow/ask-for-manual-approval.md) after a classifier denial (one identical retry, then report it).
+  - **Don't:** record a waiver for the Ollama route from a `GET /api/tags` probe or an apex-host 403.
+- A heredoc that feeds `python3` a script with a backslash is refused.
+  - **Do:** write the script with the Write tool to the scratchpad and run it by path.
+
 ## Reading annotations and fetching tags in a thread that refreshes a merged PR
 
 Learned on [gha#2140](https://github.com/Morrison-Lab/gha/pull/2140) (2026-11-27).

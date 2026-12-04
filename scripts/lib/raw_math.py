@@ -23,8 +23,9 @@ Two sources of rules:
 A third, fixed class, SYMBOL_RULES, flags notation that is not a concept:
 a bare letter symbol (`\\ell`), manual delimiter sizing (`\\big(`, `\\left(`), a raw
 transpose (`^\\top`), the natural numbers or an integer set with a `+` script
-(`\\mathbb{N}`, `\\Nat`, `\\mathbb{Z}^+`), and a font command used as a symbol (`\\mathbb{R}`,
-`\\mathcal{L}`), naming the macros that replace each.
+(`\\mathbb{N}`, `\\Nat`, `\\mathbb{Z}^+`), a font command used as a symbol (`\\mathbb{R}`,
+`\\mathcal{L}`), and a bare conditioning, set-builder or divisibility bar (`\\mid`),
+naming the macros that replace each.
 """
 from __future__ import annotations
 

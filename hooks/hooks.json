@@ -2168,6 +2168,13 @@
           },
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-cloud-cant-open.py\"",
+            "timeout": 10,
+            "script": "no-cloud-cant-open.py",
+            "why": "Ezra, 2026-12-04, \"never say you can't open something from the cloud; always use one of my computers instead\" (ai-config#6512). The cloud proxy blocks hosts such as acm.org and has no browser, while his computers reach them. Blocks (deny) a hearthbot reply, relay or card that says a page, host or file cannot be opened, reached or fetched from the cloud, unless this session's transcript shows a start_remote_control call or the message reports its own attempt on one of his computers; points at list_devices and cf463-02. See shared/workflow/lab-operating-rules.md. Fails open on any parse trouble, including a missing transcript."
+          },
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unfixed-preexisting-failure.py\"",
             "timeout": 10,
             "script": "no-unfixed-preexisting-failure.py",

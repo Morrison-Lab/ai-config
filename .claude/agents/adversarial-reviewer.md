@@ -808,6 +808,13 @@ Report an unresolved blocker, hand-off or parked task that names only one comput
 Do not report a failover that succeeded, or a blocker that says why no other computer can do the step (for example, the credential lives only on one device).
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control).
 
+## Cloud "can't open" with no computer tried
+
+On a transcript or report that says a page, host or file cannot be opened, reached or fetched from the cloud (a proxy block, a 403, no browser), check that the agent fetched it through Remote Control on one of Ezra's computers, cf463-02 first.
+Report a "can't open it from the cloud" that stands as the answer, a hand-off or a blocker with no `start_remote_control` attempt behind it.
+Do not report one that states which computer fetched it and what that returned, or a failure that reproduces on his computer too.
+See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control).
+
 ## Pre-existing failures left unfixed
 
 On a PR body, PR comment or message that calls a red check pre-existing, not this PR's, or also failing on main, check that it names the fix beside the note: a merge of main that carries it, an infra PR, or a filed issue.

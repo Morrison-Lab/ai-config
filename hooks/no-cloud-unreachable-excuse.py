@@ -33,38 +33,56 @@ from pathlib import Path
 
 OVERRIDE = "ALLOW_CLOUD_UNREACHABLE"
 
-RELAY = re.compile(r"^mcp__(?:claude-code-remote|Claude_Code_Remote)__send_message$")
+RELAY = re.compile(r"^mcp__(?:claude-code-remote|Claude_Code_Remote)__(?:send_message|create_session)$")
 
+# A blockquote ends at its own line: DOTALL is scoped to the fenced block alone.
 QUOTED = re.compile(
-    r"```.*?```|^>.*$|\"[^\"\n]*\"|“[^”\n]*”|`[^`\n]*`", re.S | re.M)
+    r"(?s:```.*?```)|^>[^\n]*|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d|`[^`\n]*`", re.M)
 SENTENCE_BREAK = re.compile(r"(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bvs\.)(?<=[.!?])\s+|\n+", re.I)
 
-CLOUD = (r"(?:the cloud|(?:this |the |a )?cloud (?:session|sandbox|container|environment|runner|"
-         r"proxy|egress|network|thread)s?|(?:this|the) (?:sandbox|container)|egress (?:proxy|policy)|"
-         r"(?:the )?network policy)")
-CANT = (r"(?:can'?t|cannot|couldn'?t|could not|unable to|not able to|failed to|no way to)"
+# Where the cloud is the place: "from the cloud", "in this sandbox".
+PLACE = (r"(?:the cloud|(?:this |the |a )?cloud (?:session|sandbox|container|environment|runner|"
+         r"proxy|egress|network|thread)s?|(?:this|the) (?:sandbox|container|environment)|"
+         r"egress (?:proxy|policy)|(?:the )?network policy)")
+# Where the cloud is the subject: a bare "the container" is left out, so a local
+# Docker or bubblewrap error ("the container failed to read /etc/x") passes.
+SUBJECT = (r"(?:the cloud|(?:this |the |a )?cloud (?:session|sandbox|container|environment|runner|"
+           r"proxy|egress|network|thread)s?|(?:the )?egress (?:proxy|policy)|(?:the )?network policy)")
+GATEKEEPER = r"(?:(?:the )?egress (?:proxy|policy)|(?:the )?network policy|(?:the )?cloud (?:proxy|egress|network))"
+CANT = (r"(?:can'?t|cannot|couldn'?t|could not|unable to|(?:was |were |am |is )?not able to|"
+        r"wasn'?t able to|failed to|no way to)"
         r"\s+(?:\w+\s+){0,2}?(?:open|reach|fetch|access|load|read|download|view|curl)")
-BLOCKS = r"(?:block(?:s|ed)?|refus(?:es|ed)|den(?:ies|ied)|rejects?|rejected)"
-WINDOW = r"[^.!?\n]{0,80}?"
-SHORT = r"[^.!?\n]{0,30}?"
+BLOCKS = r"(?:(?:is |are |was )?(?:block(?:s|ed|ing)?|refus(?:es|ed|ing)|den(?:ies|ied|ying)|reject(?:s|ed|ing)?))"
+# Sentences are already split, so a dot inside a domain or file name stays in the window.
+WINDOW = r"[^\n]{0,80}?"
+SHORT = r"[^\n]{0,30}?"
 
 CLAIM = re.compile(
     # "I could not open it from the cloud", "unable to reach acm.org from this sandbox"
-    r"\b" + CANT + r"\b" + WINDOW + r"\b(?:from|in|inside|within|through|via|on)\s+" + CLOUD + r"\b"
-    # "the cloud can't open acm.org", "this sandbox couldn't fetch it"
-    r"|\b" + CLOUD + r"\b" + SHORT + r"\b" + CANT + r"\b"
-    # "acm.org blocks the cloud", "the egress proxy blocked bloomberg.com"
-    r"|\b" + BLOCKS + r"\b" + SHORT + r"\b" + CLOUD + r"\b"
-    r"|\b" + CLOUD + r"\b" + SHORT + r"\b" + BLOCKS + r"\b"
-    # "unreachable from the cloud", "not reachable from this container"
-    r"|\b(?:unreachable|inaccessible|not reachable|blocked)\s+(?:from|in|inside)\s+" + CLOUD + r"\b",
+    r"\b" + CANT + r"\b" + WINDOW + r"\b(?:from|in|inside|within|through|via|on)\s+" + PLACE + r"\b"
+    # "the cloud can't open acm.org", "the cloud session couldn't fetch it"
+    r"|\b" + SUBJECT + r"\b" + SHORT + r"\b" + CANT + r"\b"
+    # "acm.org blocks the cloud", "acm.org is blocking cloud sessions"
+    r"|\b" + BLOCKS + r"\b" + SHORT + r"\b" + SUBJECT + r"\b"
+    # "the egress proxy blocked bloomberg.com"; a "cloud runner is blocked on CI" is not a gatekeeper
+    r"|\b" + GATEKEEPER + r"\b" + SHORT + r"\b" + BLOCKS + r"\b"
+    # "unreachable from the cloud", "isn't reachable from this container", "no internet access in the sandbox"
+    r"|\b(?:unreachable|inaccessible|(?:not|isn'?t|wasn'?t) reachable|blocked|not allowlisted|"
+    r"no (?:internet|outbound|network) access)\s+(?:from|in|inside|on)\s+" + PLACE + r"\b",
     re.I)
 
-# The sentence names the computer or archive that was used instead.
+# The sentence, or the next one, names the computer or archive that was used instead.
 ROUTE_USED = re.compile(
-    r"\b(?:MacBook|Mac|cf463-0\d|XPS(?:8950)?|Remote Control|one of (?:your|Ezra's|his) computers|"
-    r"Wayback(?: Machine)?|web\.archive\.org)\b", re.I)
-NEGATION = re.compile(r"\b(?:never|don't|do not|not to|no longer|stop)\b[^.!?\n]{0,40}$", re.I)
+    r"\b(?:read|opened|open(?:ed)? it|fetched|got|used|ran|run|via|through|using|on|from)\b[^\n]{0,30}?"
+    r"(?-i:\b(?:MacBook|Mac)\b)|"
+    r"\b(?:read|opened|open(?:ed)? it|fetched|got|used|ran|run|via|through|using|on|from)\b[^\n]{0,30}?"
+    r"\b(?:cf463-0\d|XPS(?:8950)?|Remote Control|one of (?:your|Ezra's|his) computers|"
+    r"(?:the )?Wayback(?: Machine)?|web\.archive\.org)\b", re.I)
+# Handing the step to the user is not a route used ("can you check on your Mac?"),
+# and neither is a route that failed ("the Wayback Machine didn't have it").
+ASK = re.compile(r"\b(?:can you|could you|would you|please|without)\b"
+                 r"|\b(?:didn'?t|did not|has no|had no|doesn'?t) have\b", re.I)
+NEGATION = re.compile(r"\b(?:never|don't|do not|not to|no longer|stop)\b[^\n]{0,40}$", re.I)
 
 REASON = (
     "[hook: no-cloud-unreachable-excuse] \"{sentence}\" says something could not be opened from the "
@@ -87,11 +105,12 @@ def load(name, alias):
 def excuse(text: str):
     """The first sentence that claims the cloud could not open something, or None."""
     text = QUOTED.sub(" ", text)
-    for sentence in SENTENCE_BREAK.split(text):
+    sentences = [s for s in SENTENCE_BREAK.split(text) if s.strip()]
+    for i, sentence in enumerate(sentences):
         match = CLAIM.search(sentence)
-        if not match or ROUTE_USED.search(sentence):
+        if not match or NEGATION.search(sentence[:match.start()]):
             continue
-        if NEGATION.search(sentence[:match.start()]):
+        if any(ROUTE_USED.search(s) and not ASK.search(s) for s in sentences[i:i + 2]):
             continue
         return sentence.strip()
     return None
@@ -100,17 +119,20 @@ def excuse(text: str):
 def post_text(tool, tool_input):
     """The user-visible text of the call, or None when the tool is not a post."""
     if RELAY.search(tool):
-        return str(tool_input.get("message") or "")
+        return "\n".join(str(tool_input.get(k) or "") for k in ("message", "prompt", "brief", "title"))
     blob = load("no-notes-blob-link.py", "_ncue_blob_link")
     if tool == "Bash":
-        return blob.bash_text(str(tool_input.get("command") or ""))
+        command = str(tool_input.get("command") or "")
+        if re.match(r"\s*" + OVERRIDE + r"=1\b", command):
+            return None
+        return blob.bash_text(command)
     if blob.TOOL.search(tool):
         return "\n".join(blob.strings(tool_input))
     return None
 
 
 def denial(payload):
-    if os.environ.get(OVERRIDE) or not isinstance(payload, dict):
+    if os.environ.get(OVERRIDE) == "1" or not isinstance(payload, dict):
         return None
     tool_input = payload.get("tool_input")
     if not isinstance(tool_input, dict):

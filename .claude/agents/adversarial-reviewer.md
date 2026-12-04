@@ -239,6 +239,7 @@ See [`no-empty-promises`](../../shared/workflow/no-empty-promises.md) (ai-config
 On a diff to a repository's `CLAUDE.md`, `AGENTS.md`, Copilot instructions or project memory that adds a rule attributed to Ezra, check that the rule also exists in ai-config and that the repo's text links that copy, unless Ezra named one repository.
 Flag a rule that reaches only that one file, since agents in every other repository then never see it.
 Check too that each promise or commitment in a message or PR body names the mechanism that keeps it.
+Flag a follow-up described as waiting ("should wait until #N merges", "later") with no issue link beside it.
 Read the diff yourself; do not report the output of `hooks/no-standing-rule-outside-ai-config.py` as your finding.
 See [`global-by-default`](../../shared/workflow/global-by-default.md) and [`no-empty-promises`](../../shared/workflow/no-empty-promises.md) (ai-config#6482).
 

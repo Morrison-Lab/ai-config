@@ -16,7 +16,7 @@ FOUNDING = "The Samsung account rests on Bloomberg's report, which I could not o
 
 
 def transcript(lines):
-    handle = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False)
+    handle = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8")
     handle.write("\n".join(lines) + "\n")
     handle.close()
     return handle.name

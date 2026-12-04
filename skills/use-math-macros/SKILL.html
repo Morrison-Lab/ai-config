@@ -436,6 +436,7 @@ window.Quarto = {
   <li><a href="#no-greek-letters-in-math-source-name-macros-for-meaning" id="toc-no-greek-letters-in-math-source-name-macros-for-meaning" class="nav-link" data-scroll-target="#no-greek-letters-in-math-source-name-macros-for-meaning">No Greek letters in math source: name macros for meaning</a>
   <ul class="collapse">
   <li><a href="#decorators-name-a-role-too-est-not-hat" id="toc-decorators-name-a-role-too-est-not-hat" class="nav-link" data-scroll-target="#decorators-name-a-role-too-est-not-hat">Decorators name a role too: <code>\est{}</code>, not <code>\hat</code></a></li>
+  <li><a href="#conditioning-has-macros-conde-condvar-given-never-a-bare-mid" id="toc-conditioning-has-macros-conde-condvar-given-never-a-bare-mid" class="nav-link" data-scroll-target="#conditioning-has-macros-conde-condvar-given-never-a-bare-mid">Conditioning has macros: <code>\condE</code>, <code>\condVar</code>, <code>\given</code>, never a bare <code>\mid</code></a></li>
   <li><a href="#ell-is-a-letter-too" id="toc-ell-is-a-letter-too" class="nav-link" data-scroll-target="#ell-is-a-letter-too"><code>\ell</code> is a letter too</a></li>
   <li><a href="#presentation-commands-are-not-notation-sizing-transposes-and-fonts" id="toc-presentation-commands-are-not-notation-sizing-transposes-and-fonts" class="nav-link" data-scroll-target="#presentation-commands-are-not-notation-sizing-transposes-and-fonts">Presentation commands are not notation: sizing, transposes and fonts</a></li>
   <li><a href="#latin-letters-with-a-fixed-role-outvar-predvar-resid" id="toc-latin-letters-with-a-fixed-role-outvar-predvar-resid" class="nav-link" data-scroll-target="#latin-letters-with-a-fixed-role-outvar-predvar-resid">Latin letters with a fixed role: <code>\outvar</code>, <code>\predvar</code>, <code>\resid</code></a></li>
@@ -649,6 +650,22 @@ window.Quarto = {
 <li><strong>Don’t:</strong> introduce <code>\hat{...}</code> or a hat-based compound (<code>\hcoef</code>, <code>\hvb</code>) in new math.</li>
 </ul>
 <p>(Directive from the user, 2026-10-08: “eventually, we want to remove even non-semantic decorators like in favor of semantic macros like <code>\est</code>”. Prose rule: <a href="https://github.com/Morrison-Lab/psw/blob/main/chapters/notation/shared-macros.qmd">psw <code>chapters/notation/shared-macros.qmd</code></a>; sweep and detection: <a href="https://github.com/Morrison-Lab/ai-config/issues/4438"><code>Morrison-Lab/ai-config#4438</code></a>.)</p>
+</section>
+<section id="conditioning-has-macros-conde-condvar-given-never-a-bare-mid" class="level3">
+<h3 class="anchored" data-anchor-id="conditioning-has-macros-conde-condvar-given-never-a-bare-mid">Conditioning has macros: <code>\condE</code>, <code>\condVar</code>, <code>\given</code>, never a bare <code>\mid</code></h3>
+<p>A bare <code>\mid</code> spells a bar, not a meaning, so it hides what is conditioned on what and cannot be searched or restyled. Write the conditional form of the operator, or <code>\given</code> for any other conditioning bar (<code>\given</code> expands to <code>\mid</code>, so nothing changes on the page):</p>
+<ul>
+<li><code>\condE{A}{B}</code> for <code>\E{A \mid B}</code>, and <code>\condVar{A}{B}</code>, <code>\condCov{A}{B}{C}</code> and <code>\condPr{A}{B}</code> for the variance, covariance and probability.</li>
+<li><code>\condpmf{A}{B}</code>, <code>\condpdf{A}{B}</code> and <code>\condcdf{A}{B}</code> for a conditional mass function, density and distribution function.</li>
+<li><code>\given</code> for a bar that no conditional macro covers, such as <code>\p(\vx \given \param)</code>.</li>
+<li><code>\setbuild{element}{condition}</code> for set-builder notation, not <code>\set{x \mid ...}</code>.</li>
+<li><code>\divides</code> for divisibility, such as <code>3 \divides 12</code> (<a href="https://github.com/Morrison-Lab/macros/pull/475">macros#475</a>; Ezra, 2026-12-04: “make one?”).</li>
+</ul>
+<p>Keep <code>\mid</code> only where the text discusses the notation itself (a symbol table). If you edit a line that already holds a bare <code>\mid</code>, convert it in the same edit, because the diff-scoped checks flag every line you touch. Do not start a sweep of existing content on the strength of this rule: Ezra asked for the rule and no sweep (2026-12-02), as <a href="../../shared/workflow/no-sweeps-by-default.md"><code>no-sweeps-by-default</code></a> says. (Directive from Ezra, 2026-12-02, on pds#555: “should we avoid <code>\mid</code> in favor of a semantic macro?”) Layers (<a href="../../shared/workflow/layer-every-correction.md"><code>layer-every-correction</code></a>): this section is the policy; <code>scripts/check-raw-math.py</code> and the write-time hook flag a bare <code>\mid</code>, and gha’s <code>check-bare-mid</code> (<a href="https://github.com/Morrison-Lab/gha/pull/2274">gha#2274</a>, merged 2026-12-02) fails a PR that adds one in a repository that runs it; the audit is the adversarial reviewer’s <a href="../../.claude/agents/adversarial-reviewer.md#bare-mid-in-conditioning-math">“Bare <code>\mid</code> in conditioning math”</a> check.</p>
+<ul>
+<li><strong>Do:</strong> write <code>\condE{Y}{\vx}</code>, <code>\condPr{A}{B}</code>, <code>\p(\vx \given \param)</code> and <code>3 \divides 12</code>.</li>
+<li><strong>Don’t:</strong> write <code>\E{Y \mid \vx}</code>, <code>\set{x \mid x &gt; 0}</code> or <code>3 \mid 12</code>.</li>
+</ul>
 </section>
 <section id="ell-is-a-letter-too" class="level3">
 <h3 class="anchored" data-anchor-id="ell-is-a-letter-too"><code>\ell</code> is a letter too</h3>

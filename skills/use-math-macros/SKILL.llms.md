@@ -233,6 +233,21 @@ The same rule covers decorators. `\hat`, `\tilde` and `\bar` say how a symbol is
 
 (Directive from the user, 2026-10-08: “eventually, we want to remove even non-semantic decorators like in favor of semantic macros like `\est`”. Prose rule: [psw `chapters/notation/shared-macros.qmd`](https://github.com/Morrison-Lab/psw/blob/main/chapters/notation/shared-macros.qmd); sweep and detection: [`Morrison-Lab/ai-config#4438`](https://github.com/Morrison-Lab/ai-config/issues/4438).)
 
+### Conditioning has macros: `\condE`, `\condVar`, `\given`, never a bare `\mid`
+
+A bare `\mid` spells a bar, not a meaning, so it hides what is conditioned on what and cannot be searched or restyled. Write the conditional form of the operator, or `\given` for any other conditioning bar (`\given` expands to `\mid`, so nothing changes on the page):
+
+- `\condE{A}{B}` for `\E{A \mid B}`, and `\condVar{A}{B}`, `\condCov{A}{B}{C}` and `\condPr{A}{B}` for the variance, covariance and probability.
+- `\condpmf{A}{B}`, `\condpdf{A}{B}` and `\condcdf{A}{B}` for a conditional mass function, density and distribution function.
+- `\given` for a bar that no conditional macro covers, such as `\p(\vx \given \param)`.
+- `\setbuild{element}{condition}` for set-builder notation, not `\set{x \mid ...}`.
+- `\divides` for divisibility, such as `3 \divides 12` ([macros#475](https://github.com/Morrison-Lab/macros/pull/475); Ezra, 2026-12-04: “make one?”).
+
+Keep `\mid` only where the text discusses the notation itself (a symbol table). If you edit a line that already holds a bare `\mid`, convert it in the same edit, because the diff-scoped checks flag every line you touch. Do not start a sweep of existing content on the strength of this rule: Ezra asked for the rule and no sweep (2026-12-02), as [`no-sweeps-by-default`](../../shared/workflow/no-sweeps-by-default.md) says. (Directive from Ezra, 2026-12-02, on pds#555: “should we avoid `\mid` in favor of a semantic macro?”) Layers ([`layer-every-correction`](../../shared/workflow/layer-every-correction.md)): this section is the policy; `scripts/check-raw-math.py` and the write-time hook flag a bare `\mid`, and gha’s `check-bare-mid` ([gha#2274](https://github.com/Morrison-Lab/gha/pull/2274), merged 2026-12-02) fails a PR that adds one in a repository that runs it; the audit is the adversarial reviewer’s [“Bare `\mid` in conditioning math”](../../.claude/agents/adversarial-reviewer.md#bare-mid-in-conditioning-math) check.
+
+- **Do:** write `\condE{Y}{\vx}`, `\condPr{A}{B}`, `\p(\vx \given \param)` and `3 \divides 12`.
+- **Don’t:** write `\E{Y \mid \vx}`, `\set{x \mid x > 0}` or `3 \mid 12`.
+
 ### `\ell` is a letter too
 
 A bare `\ell` spells a letter, so it is no more semantic than a Greek letter. Choose the macro from the meaning:

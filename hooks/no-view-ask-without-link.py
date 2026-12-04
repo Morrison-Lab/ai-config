@@ -13,8 +13,10 @@ artifact noun in a paragraph with no URL and no markdown link), and the fix is
 one resend, so a warning that a session reads past is not enough (ai-config#4741).
 
 What counts:
-  - An ask is "look at", "take a look", "have a look", "view / open / check /
-    review / read / see the", "for you to view", "ready for you" and the like,
+  - An ask is "look at", "take a look", "have a look", a request frame
+    ("please", "can you", "you can", "to") before "view / open / check / review /
+    read / see the", a sentence-initial "View / Open / Check / Review the",
+    "for you to view", "ready for you to" and the like,
     in a paragraph or list item that also names an artifact noun (preview,
     page, render, deck, slides, handout, PR, pull request, figure, document,
     artifact, file, draft, chapter, site).
@@ -35,11 +37,15 @@ FENCE = re.compile(
     r"^ {0,3}(```+|~~~+).*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)", re.M | re.S)
 INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", re.S)
 UNIT_BREAK = re.compile(r"\n[ \t]*\n|\n(?=(?:[-*+]|\d+[.)])[ \t])")
+FRAME = r"(?:please|can you|could you|would you|will you|you can|you may|you should|to)"
+OBJ = r"(?:the|this|that|its|each|your)\b"
 ASK = re.compile(
     r"\b(?:look at|take a look|have a look|"
-    r"(?:view|open|check|review|read|see)\s+(?:the|this|that|its|each|your)\b|"
-    r"for you to (?:see|view|look|check|review|open)|ready for you|"
-    r"awaiting your (?:look|review|view))", re.I)
+    rf"{FRAME}\s+(?:also\s+)?(?:view|open|check|review|read|see)\s+{OBJ}|"
+    r"for you to (?:see|view|look|check|review|open)|ready for you to|"
+    r"ready for your (?:look|review|view)|awaiting your (?:look|review|view))", re.I)
+SENTENCE_IMPERATIVE = re.compile(
+    rf"(?:^|[.!?]\s+|\n)\s*(?:view|open|check|review)\s+{OBJ}", re.I)
 NOUN = re.compile(
     r"\b(?:previews?|pages?|renders?|decks?|slides?|handouts?|PRs?|pull requests?|"
     r"figures?|documents?|docs?|artifacts?|files?|drafts?|chapters?|sites?)\b", re.I)
@@ -66,7 +72,7 @@ def unlinked_ask(text: str):
     text = FENCE.sub(" ", text.replace("\r\n", "\n"))
     for unit in UNIT_BREAK.split(text):
         unit = INLINE_CODE.sub(" ", unit)
-        m = ASK.search(unit)
+        m = ASK.search(unit) or SENTENCE_IMPERATIVE.search(unit)
         if not m or not NOUN.search(unit):
             continue
         if LINK.search(unit) or UNAVAILABLE.search(unit):

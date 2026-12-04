@@ -20,6 +20,13 @@ CASES = [
     ("```\nview the page\n```", False),
     ("Please view `the page`.", False),
     ("Merged the page into main.", False),
+    ("I read the file and merged.", False),
+    ("See the PR for details.", False),
+    ("I'll open the PR once CI passes.", False),
+    ("I reviewed the PR; it is ready for you.", False),
+    ("Please see the attached page.", True),
+    ("You can open the preview whenever.", True),
+    ("Open the deck and tell me what you think.", True),
 ]
 
 failed = 0

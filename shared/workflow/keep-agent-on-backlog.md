@@ -132,3 +132,15 @@ On 2026-11-08 an owner thread posted nothing for 90 minutes while its PR waited 
 A Stop hook can read that time, because every transcript entry carries a timestamp.
 It cannot read whether the PR is still open, so a merged PR in an unresolved thread also triggers it.
 Hooks do not run in cloud sessions ([#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)), so the hourly check above is the enforcement there.
+
+## Never end a turn on an idle PR with nothing to wake you
+
+[ai-config#6506](https://github.com/Morrison-Lab/ai-config/issues/6506).
+On 2026-12-04 the thread driving lds#3710 reported that every check passed except the review gate, marked its checklist done, and ended its turn with its own next steps undone.
+macros#477 sat about 85 minutes with green CI because nothing started its review.
+In both, the PR subscription had nothing to deliver: it wakes a thread only on an external event, such as a check finishing or a comment, and no check was running.
+
+- **Do:** before ending a turn with an open PR you drive, take its next step yourself (request or re-run the review, run the fully-clean checker, push the fix), or report it FINAL with the exact merge line, or arm `send_later` for the step that has to wait and say when it fires.
+- **Don't:** end the turn on a subscription alone when no check is running on the head, or mark every checklist step done while the PR is open and not FINAL.
+
+`hooks/no-idle-stop-with-open-pr.py` blocks such a stop once per turn, by a live read of the PR and its head's check runs.

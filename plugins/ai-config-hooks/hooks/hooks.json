@@ -2586,6 +2586,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-idle-stop-with-open-pr.py\"'",
+            "timeout": 30,
+            "script": "no-idle-stop-with-open-pr.py",
+            "why": "ai-config#6506. On 2026-12-04 lds#3710 and macros#477 stalled: each thread ended its turn with its PR open, nothing running on the head, no FINAL report and no scheduled wake, so its PR subscription had no event to deliver. Blocks a stop, once per turn, when a live read shows such a PR among those the session subscribed to or created, unless a send_later is still pending, a trigger was armed or a decision card posted this turn, or the latest post naming the PR says FINAL with no push after it. Fails open on an unknown read."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-offer-to-file.py\"'",
             "timeout": 10,
             "script": "no-offer-to-file.py",

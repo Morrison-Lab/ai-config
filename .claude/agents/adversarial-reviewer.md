@@ -548,6 +548,15 @@ On a reply, sweep or transcript that resolves a project thread, check each PR wh
 Run `python3 scripts/open-prs-by-thread.py --thread <id>` or read each PR; do not report the output of `hooks/no-resolve-with-open-pr.py` as your finding.
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#reopen-a-resolved-thread-before-sending-it-new-work).
 
+## Turns ended on an idle PR
+
+On a project-thread transcript, find each turn that ended while a PR the thread created or subscribed to was open.
+Flag one where no check was running on the PR's head, the thread's latest report did not call the PR FINAL with a merge line, and no `send_later` was pending: nothing would wake the thread, since a subscription delivers only external events.
+Flag too a checklist marked all done while such a PR was open and not FINAL.
+Read the transcript and the PR's check runs yourself;
+do not report the output of `hooks/no-idle-stop-with-open-pr.py` as your finding.
+See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#never-end-a-turn-on-an-idle-pr-with-nothing-to-wake-you) (ai-config#6506).
+
 ## Work done after a thread resolved itself
 
 On a transcript where a project thread called `set_thread_resolved(true)` on itself, check that nothing after it pushed, opened a PR, or reported a not-clean stopping point before a `set_thread_resolved(resolved: false)`, and flag a resolve whose thread's newest reply still said work remained.

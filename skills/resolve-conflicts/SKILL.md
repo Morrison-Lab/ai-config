@@ -251,6 +251,14 @@ so the only fix was to close mds#913 and its stacked PR and open [mds#926](https
   `PYTHONPATH=<gha>/check-common MERGE_DROPS_FAIL=true MERGE_DROPS_BASE_REF=<pre-merge head> MERGE_DROPS_HEAD_REF=HEAD python3 <gha>/check-merge-drops/check-merge-drops.py`.
 - **Don't:** edit lines by hand inside the merge commit, however deliberate the edit.
 
+When one side rewrote a line the other side added, as on [lds#3504](https://github.com/Morrison-Lab/lds/pull/3504) (2026-12-03, `main` rewrapped two slider calls one argument per line), taking either side verbatim fails the check:
+a dropped line counts as superseded only by a line that is new in the merge, in neither parent, and at least 0.6 word-similar to it.
+The check has no allow pragma.
+
+- **Do:** write the conflicting lines in the merge in a new form close to the dropped side's, such as the winning side's content in the losing side's layout,
+  then restore the winning side's exact form in the next, ordinary commit, whose message says why.
+- **Don't:** keep both sides' lines when that leaves duplicate definitions, or reach for `git checkout <ref> -- <path>` to pick a side (the safety net blocks it, and it drops the other side's additions).
+
 ## A submodule-pin conflict can be an uninitialized submodule
 
 A fresh cloud clone leaves submodules unchecked-out,

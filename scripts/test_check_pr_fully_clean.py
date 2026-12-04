@@ -5075,6 +5075,11 @@ def main() -> int:
          [dict(reply_2635, body=(
              "- **Blocking: rebutted.** Copilot says `foo.py` still drops "
              "the guard.\n" + footer)), bot_clean_head], False),
+        ("file names that are a reviewer's name plus an extension are "
+         "files (ai-config#5819)",
+         [dict(reply_2635, body=(
+             "- **Blocking (copy rule): rebutted.** See agy.md and "
+             "Copilot.yml.\n" + footer)), bot_clean_head], True),
         ("a slash-joined pair of reviewers still blocks (negative control)",
          [dict(reply_2635, body=(
              "Needs more work: Copilot/Codex both say foo.py drops the "
@@ -5107,6 +5112,13 @@ def main() -> int:
             blocking_2635 = [i for i in issues_2635 if not i.startswith("NOTE")]
             check(label, ok_2635 == expect_ok and
                   (blocking_2635 == [] or not expect_ok))
+
+    # ai-config#5819: the reviewer-name scan stays linear on a long run of
+    # path characters (a regex anchored with \Z took 23 s on 60k).
+    t0 = time.monotonic()
+    long_named = checker._names_other_reviewer("a" * 60000 + " copilot")
+    check("the reviewer-name scan is linear on a 60k-character run "
+          "(ai-config#5819)", long_named and time.monotonic() - t0 < 1.0)
 
     # A structured non-bot clean ALONE never meets quorum: approval
     # authority comes from author identity, not body text (#2308).

@@ -5017,7 +5017,7 @@ _RELAYED_REVIEWER_RE = re.compile(
 # that run that name a file: one ending in a lowercase extension
 # ("copilot-instructions.md") or one starting a path (".github/copilot/").
 # "Copilot/Codex", "agy-review" and "Codex.Next" match neither.
-_PATH_TOKEN_CHARS = r"[\w./-]*"
+_PATH_TOKEN_RE = re.compile(r"[\w./-]*")
 _FILE_TOKEN_RE = re.compile(r"(?:\.[a-z][a-z0-9]{0,4}|^[./].*)$")
 
 
@@ -5032,8 +5032,12 @@ def _names_other_reviewer(body: str) -> bool:
     """
     text = body or ""
     for m in _RELAYED_REVIEWER_RE.finditer(text):
-        start = re.search(_PATH_TOKEN_CHARS + r"\Z", text[: m.start()]).start()
-        end = m.end() + re.match(_PATH_TOKEN_CHARS, text[m.end():]).end()
+        # Scan back by hand: a regex anchored with \Z retries at every
+        # position and took 23 s on a 60k-character run before a name.
+        start = m.start()
+        while start and (text[start - 1].isalnum() or text[start - 1] in "_./-"):
+            start -= 1
+        end = _PATH_TOKEN_RE.match(text, m.end()).end()
         token = text[start:end].rstrip(".-")
         if not _FILE_TOKEN_RE.search(token):
             return True

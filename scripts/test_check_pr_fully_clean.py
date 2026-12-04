@@ -11469,6 +11469,29 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     code, text = run_mwr([], ci=(False, ["Check run 'validate' failed"]))
     check("--mwr still blocks on failing CI",
           code == 1 and "MERGE-READY" not in text)
+    # ai-config#6448: the review workflow's verdict job restates the review
+    # verdict, so --mwr does not count its failure; every other run still blocks.
+    verdict_fail = ("Check run 'review / require-clean-verdict' completed "
+                    "with conclusion 'failure'")
+    code, text = run_mwr([no_review], ci=(False, [verdict_fail]))
+    check("--mwr does not count a failed require-clean-verdict run",
+          code == 0 and "is MERGE-READY under mwr" in text
+          and "not counted, since it restates the review verdict" in text)
+    code, text = run_mwr([no_review], mwr=False, ci=(False, [verdict_fail]))
+    check("without --mwr a failed require-clean-verdict run still blocks",
+          code == 1 and verdict_fail in text and "MERGE-READY" not in text)
+    code, text = run_mwr([], ci=(False, [
+        "Check run 'review / require-clean-verdict' is still in status 'in_progress'"]))
+    check("--mwr still blocks on an unfinished require-clean-verdict run",
+          code == 1 and "MERGE-READY" not in text)
+    code, text = run_mwr([], ci=(False, [
+        verdict_fail, "Check run 'render' completed with conclusion 'failure'"]))
+    check("--mwr still blocks on another failing run beside the verdict job",
+          code == 1 and "Check run 'render'" in text and "MERGE-READY" not in text)
+    code, text = run_mwr([], ci=(False, [
+        "Check run 'require-clean-verdict-x' completed with conclusion 'failure'"]))
+    check("--mwr matches the verdict job's exact name only",
+          code == 1 and "MERGE-READY" not in text)
 
     # Round 6: the full head sha on the MERGE-READY line.
     code, text = run_mwr([no_review])

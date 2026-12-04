@@ -506,7 +506,7 @@ Macros: [`Morrison-Lab/macros#117`](https://github.com/Morrison-Lab/macros/pull/
 Choose each symbol's macro by the concept it names, never by the notation already in the surrounding sentence or by a reviewer's suggested replacement.
 A model's prediction at `x` is `\predvalf{x}`, which prints the fitted model applied to `x`.
 The fitted model itself is `\fitted`, and `\predval` stands alone only when no covariate value is named.
-psw's rule is ["Write a predicted value with the predicted-value macro"](https://github.com/Morrison-Lab/psw/blob/main/chapters/defining-terms.qmd).
+psw's rule is ["Write a predicted value with the predicted-value macro"](https://morrison-lab.github.io/psw/chapters/defining-terms.html).
 `\hf` and `\hfx` are deprecated.
 `\epredfnf` is the estimated prediction function's `f` form, not a prediction, and `\modmem` is a candidate model in a model family (learning theory), not a fitted model's prediction.
 When a reviewer flags a deprecated macro, look up what the symbol means, then pick the macro for that meaning:

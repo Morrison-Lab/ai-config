@@ -419,6 +419,15 @@ Read the comments yourself, by their authors and times;
 do not report the output of `check-pr-fully-clean.py`, `scripts/lib/maintainer_feedback.py` or `hooks/enforce-mwc-review-gate.py` as your finding, since all three share one reading of who is a maintainer and which reply answers a comment.
 See [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#rules) ([ai-config#6329](https://github.com/Morrison-Lab/ai-config/issues/6329)).
 
+## A claim over another developer's work
+
+On a transcript that claims, pushes to or opens a PR for an issue or PR, read that item on the forge as of the claim: its assignees, its author, open PRs that close it, and comments from the last 14 days.
+Report a claim, push or PR on an item another person held by any of those signals, unless the user named the item or the person handed it over.
+Ezra, 2026-12-02: "always make sure to deconflict with other devs on prs and issues".
+Read the item yourself;
+do not report `hooks/no-claim-over-other-dev.py`'s verdict as your finding, since a post through a script, the URL form or `gh api` never reaches it.
+See [`claim-pr`](../../shared/workflow/claim-pr.md) ([ai-config#6386](https://github.com/Morrison-Lab/ai-config/issues/6386)).
+
 ## Renamed headings
 
 On a diff that renames, rewords, removes or moves a Markdown heading to another file, search for links to the old anchor (`#old-slug` and `file.md#old-slug`, in every file) and report any the diff leaves pointing at nothing.

@@ -29,6 +29,13 @@ When the gha `Claude Code Review` run hits a 429 quota, the `claude-review` job 
 - **Do:** compare a caller's `permissions:` with the reusable workflow's, since a reusable job cannot exceed its caller (sds#238 lacked `actions: read` for `cleanup-pr-previews`).
 - **Do:** after pushing review fixes, comment `/review` again, because a Claude verdict is tied to a head SHA.
 
+## `require-clean-verdict` fails on suggestions still listed as open
+
+A review whose verdict reads clean can still fail `require-clean-verdict` as `unsettled-prior-findings`, when its body lists an earlier round's suggestion as still open (lds#3684, 2026-12-04).
+
+- **Do:** settle each listed suggestion first: file it as an issue (lds#3718, lds#3719) or rebut it in a PR comment, then re-run the whole review run on the same head.
+- **Don't:** push a no-op commit or re-run only the failed verdict job, which re-reads the same unsettled review.
+
 ## Flakes in `check-student-copy.yml` (mlg, 2026-10-13)
 
 - The `check` job can fail on a 403 from GitHub's releases API while installing TinyTeX.

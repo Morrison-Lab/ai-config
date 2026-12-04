@@ -501,6 +501,24 @@ a repo whose `latex-macros` pin predates that PR gets the pin bumped in the PR t
 (Directive from the user, 2026-10-09: "let's use a semantic macro rather than a bare `e`. even `y` should be a macro for outcome variable, and `x` should be a macro for predictor variable(s)".
 Macros: [`Morrison-Lab/macros#117`](https://github.com/Morrison-Lab/macros/pull/117); sweep: [`Morrison-Lab/ai-config#4440`](https://github.com/Morrison-Lab/ai-config/issues/4440).)
 
+### Pick the macro by the concept, not by the notation on the page: predictions
+
+Choose each symbol's macro by the concept it names, never by the notation already in the surrounding sentence or by a reviewer's suggested replacement.
+A model's prediction at `x` is `\predvalf{x}`, which prints the fitted model applied to `x`.
+The fitted model itself is `\fitted`, and `\predval` stands alone only when no covariate value is named.
+psw's rule is ["Write a predicted value with the predicted-value macro"](https://github.com/Morrison-Lab/psw/blob/main/chapters/defining-terms.qmd).
+`\hf` and `\hfx` are deprecated.
+`\epredfnf` is the estimated prediction function's `f` form, not a prediction, and `\modmem` is a candidate model in a model family (learning theory), not a fitted model's prediction.
+When a reviewer flags a deprecated macro, look up what the symbol means, then pick the macro for that meaning:
+the first suggested replacement may name a different concept.
+(Morrison-Lab/lds#3710, 2026-12-04, plain text because the repository is private:
+an agent wrote `\hfx{\Predvar}`, then `\epredfnf{\Predvar}` after a deprecation flag, then `\modmemf{\Predvar}`, each copied from nearby notation or a suggestion;
+Ezra had to ask "what macro are you using for the prediction".
+Enforcement: [Morrison-Lab/gha#2328](https://github.com/Morrison-Lab/gha/issues/2328).)
+
+- **Do:** write `\predvalf{\predvar}` for a prediction, `\fitted` for the fitted model, and ask which macro names the concept before reusing nearby notation.
+- **Don't:** write `\hfx`, `\epredfnf` or `\modmemf` for a prediction, or swap in a flagged macro's suggested replacement without checking what the symbol means.
+
 ### Every model parameter prints a Greek letter
 
 A quantity that a model fits (a coefficient, a weight, an intercept term, a variance) is a parameter, and its macro prints a Greek letter.
@@ -632,5 +650,7 @@ The prose rule is psw's [Writing dot products](https://github.com/Morrison-Lab/p
   rather than the source.
 - ❌ Defining a term whose macro expands to its own definition (`\bform{\matr{A}}{\vx}{\vy} \eqdef \tp{\vx} \matr{A} \vy`) --- both sides render identically.
   Give the term its own glyph; gha's `check-tautological-equations` fails the PR otherwise.
+- ❌ Writing a prediction as `\hfx{...}`, `\epredfnf{...}` or `\modmemf{...}`, or taking a flagged macro's replacement without checking the symbol's meaning.
+  Write `\predvalf{...}`, and `\fitted` for the fitted model.
 - ❌ Changing a formula's meaning while "condensing" — preserve the math exactly;
   only re-express it.

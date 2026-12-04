@@ -34,6 +34,16 @@ do them in minimal batches", and "every PR should be as small and focused as it 
 - Stacked PRs are fine: each layer is small, and each names the layer it needs.
   A layer is measured against the layer it is stacked on, not against `main`.
 - Content and infrastructure stay in separate PRs, as before.
+- Expanding an existing PR's scope instead of opening a new PR needs a stated reason (Ezra, 2026-12-03: "when you expand the scope of a PR, always explain your reasoning for doing that versus starting a new one").
+  Any agent, the coordinator included, gives the reasoning to Ezra in the reply that announces the expansion, and in the PR body.
+  The reasoning names why a new PR (separate, or stacked on this one) does not fit,
+  for example that the new change edits lines this PR adds,
+  or that the two cannot merge apart.
+  Preview feedback and other independent edits default to their own PR, per [`use-existing-pr-branch`](use-existing-pr-branch.md).
+  An expansion with no reason in the PR body is a review finding.
+  No hook yet: whether a push expands a PR's scope is not lexically decidable, and the tracking issue covers a warn-only check of the PR body.
+  - **Do:** write "Scope expansion: this PR now also fixes X, because X edits the table this PR adds and a separate PR would conflict with it."
+  - **Don't:** push an unrelated commit to an open PR and describe it only as "also fixes X".
 
 ## Measure early, and split by patch
 

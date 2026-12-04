@@ -265,7 +265,7 @@ On [gha#2140](https://github.com/Morrison-Lab/gha/pull/2140) (2026-11-27) the fi
 - **Do:** file the issue first, then write the disposition with its link.
 - **Don't:** retry the same wording hoping the hook relents.
 
-## Retries that cost rounds on ai-config#6442 (2026-12-03)
+## Retries that cost rounds on [ai-config#6442](https://github.com/Morrison-Lab/ai-config/pull/6442) (2026-12-03)
 
 Learned on [ai-config#6442](https://github.com/Morrison-Lab/ai-config/pull/6442).
 
@@ -275,9 +275,11 @@ Learned on [ai-config#6442](https://github.com/Morrison-Lab/ai-config/pull/6442)
   They are the checkers' own negative-control fixtures, so the dispositions comment calls them false positives.
 - The checker credits only a comment that begins `Annotation dispositions for head <sha7>:`.
   A comment that opened with other words, and listed the same items, was not credited.
-- The Ollama apex host (`ollama.com`) answered a proxy CONNECT 403 from the cloud container, and a guessed second Ollama host was denied by the classifier.
-  - **Do:** stop after the one attempt, and record both results in the waiver note.
-  - **Don't:** guess further hosts.
+- Two probes of the wrong Ollama route did not show that Ollama Cloud was unreachable.
+  `https://ollama.com/api/tags` (the apex host) answered a proxy CONNECT 403, and a `GET https://api.ollama.com/api/tags` was denied once by the classifier.
+  Neither is the documented review route, which is a `POST` to `https://api.ollama.com/api/chat` ([`delegate-to-opencode`](../skills/delegate-to-opencode/SKILL.md), "Ollama Cloud").
+  - **Do:** send the review itself to `https://api.ollama.com/api/chat` as that skill shows, and follow [`ask-for-manual-approval`](../shared/workflow/ask-for-manual-approval.md) after a classifier denial (one identical retry, then report it).
+  - **Don't:** record a waiver for the Ollama route from a `GET /api/tags` probe or an apex-host 403.
 - A heredoc that feeds `python3` a script with a backslash is refused.
   - **Do:** write the script with the Write tool to the scratchpad and run it by path.
 

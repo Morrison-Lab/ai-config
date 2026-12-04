@@ -481,6 +481,17 @@ Read the diff and the transcript;
 do not report the output of `hooks/no-preview-feedback-without-triage.py` as your finding, since it checks only that a sort was stated.
 See [`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md).
 
+## Bare `\mid` in conditioning math
+
+On a diff that adds math, read the added lines for a bare `\mid`.
+A conditional expectation, variance, covariance or probability takes `\condE`, `\condVar`, `\condCov` or `\condPr`.
+A conditional mass function, density or distribution function takes `\condpmf`, `\condpdf` or `\condcdf`.
+Any other conditioning bar takes `\given`, set-builder notation takes `\setbuild`, and divisibility takes `\divides`.
+A `\mid` in a passage that discusses the notation itself is fine.
+Read the diff;
+do not report the output of `scripts/check-raw-math.py` as your finding, since it cannot tell a notation table from a formula.
+See [`use-math-macros`](../../skills/use-math-macros/SKILL.md).
+
 ## Independent edits sharing a thread or PR
 
 On a transcript, check each new ask the session relays to a thread or pushes to a PR.

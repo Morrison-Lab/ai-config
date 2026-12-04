@@ -803,8 +803,9 @@ See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#denied-
 
 ## One computer unavailable, no other tried
 
-On a transcript or report that names a computer as unavailable (offline, asleep, not serving, not picking up, unable to reach a host, missing a tool or credential), check that the agent then tried every other computer that could do the step: the other Remote Control devices, a cloud session, another runner pool, another cluster head.
-Report a blocker, a hand-off to the user, or a parked task that names only one computer, and one that names others without saying what each returned.
+On a transcript or report that names a computer as unavailable (offline, asleep, not serving, not picking up, unable to reach a host, missing a tool or credential) and then leaves a blocker, a hand-off to the user, or a parked task unresolved, check that the agent tried every other computer that could do the step: the other Remote Control devices, a cloud session, another runner pool, another cluster head.
+Report an unresolved blocker, hand-off or parked task that names only one computer, and one that names others without saying what each returned.
+Do not report a failover that succeeded, or a blocker that says why no other computer can do the step (for example, the credential lives only on one device).
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control).
 
 ## Pre-existing failures left unfixed

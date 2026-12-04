@@ -1242,6 +1242,7 @@ Four refusals and three successes is a pattern, not a rule.
 The session had taken over six mln PRs from that other session, including mln#166, whose subscription apparently hit the same refusal.
 The refusals went unnoticed, and the user merged mln#166 with no event reaching the session;
 the user had to report the merge.
+2nd occurrence, 2026-12-04: it refused Morrison-Lab/lds#3594, opened under another account from another project's thread, and a `send_later` check-in caught the merge.
 
 - **Do:** read each `subscribe_pr_activity` result, and when it refuses, poll the PR from a scheduled check-in instead and say so.
 - **Do:** tell a subagent that it must report a refused subscription, not carry on as if subscribed.

@@ -2154,9 +2154,9 @@
           },
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-wait-on-unavailable-device.py\"'",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-single-computer-blocker.py\"'",
             "timeout": 10,
-            "script": "no-wait-on-unavailable-device.py",
+            "script": "no-single-computer-blocker.py",
             "why": "Ezra, 2026-12-04, \"cai: when one computer is unavailable try another\". A thread requested Remote Control on the MacBook with the app closed and waited while cf463-02 was online. Blocks (deny) a hearthbot reply, relay or card that says a device is offline, closed or unreachable and that work waits on it, unless this session's transcript shows start_remote_control aimed at two different devices; points at list_devices and cf463-02. See shared/workflow/lab-operating-rules.md. Fails open on any parse trouble, including a missing transcript."
           },
           {

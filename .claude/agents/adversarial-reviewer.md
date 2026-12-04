@@ -449,7 +449,7 @@ See [`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md).
 On a diff that adds math, read the added lines for a bare `\mid`.
 A conditional expectation, variance, covariance or probability takes `\condE`, `\condVar`, `\condCov` or `\condPr`.
 A conditional mass function, density or distribution function takes `\condpmf`, `\condpdf` or `\condcdf`.
-Any other conditioning bar takes `\given`, and set-builder notation takes `\setbuild`.
+Any other conditioning bar takes `\given`, set-builder notation takes `\setbuild`, and divisibility takes `\divides`.
 A `\mid` in a passage that discusses the notation itself is fine.
 Read the diff;
 do not report the output of `scripts/check-raw-math.py` as your finding, since it cannot tell a notation table from a formula.

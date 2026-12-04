@@ -394,6 +394,7 @@ Write the conditional form of the operator, or `\given` for any other conditioni
 - `\condpmf{A}{B}`, `\condpdf{A}{B}` and `\condcdf{A}{B}` for a conditional mass function, density and distribution function.
 - `\given` for a bar that no conditional macro covers, such as `\p(\vx \given \param)`.
 - `\setbuild{element}{condition}` for set-builder notation, not `\set{x \mid ...}`.
+- `\divides` for divisibility, such as `3 \divides 12` ([macros#475](https://github.com/Morrison-Lab/macros/pull/475); Ezra, 2026-12-04: "make one?").
 
 Keep `\mid` only where the text discusses the notation itself (a symbol table).
 If you edit a line that already holds a bare `\mid`, convert it in the same edit, because the diff-scoped checks flag every line you touch.
@@ -403,8 +404,8 @@ Layers ([`layer-every-correction`](../../shared/workflow/layer-every-correction.
 `scripts/check-raw-math.py` and the write-time hook flag a bare `\mid`, and gha's `check-bare-mid`, proposed in a separate gha PR and not yet on gha `main` (2026-12-02), will fail a PR that adds one;
 the audit is the adversarial reviewer's "Bare `\mid` in conditioning math" check.
 
-- **Do:** write `\condE{Y}{\vx}`, `\condPr{A}{B}` and `\p(\vx \given \param)`.
-- **Don't:** write `\E{Y \mid \vx}` or `\set{x \mid x > 0}`.
+- **Do:** write `\condE{Y}{\vx}`, `\condPr{A}{B}`, `\p(\vx \given \param)` and `3 \divides 12`.
+- **Don't:** write `\E{Y \mid \vx}`, `\set{x \mid x > 0}` or `3 \mid 12`.
 
 ### `\ell` is a letter too
 

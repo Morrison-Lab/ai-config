@@ -61,6 +61,7 @@ WARN = [
     ("Write", {"file_path": "a.qmd", "content": "$\\ell(\\theta)$"}, "\\llik"),
     ("Write", {"file_path": "a.qmd", "content": "$\\E{Y \\mid X}$"}, "\\condE"),
     ("Write", {"file_path": "a.qmd", "content": "$\\set{x \\mid x > 0}$"}, "\\setbuild"),
+    ("Write", {"file_path": "a.qmd", "content": "$3 \\mid 12$"}, "\\divides"),
     ("Write", {"file_path": "a.qmd", "content": "the $\\ell_1$ penalty"}, "\\lpnorm"),
     ("Write", {"file_path": "a.qmd", "content": "$\\big( x \\big)$"}, "\\paren"),
     ("Write", {"file_path": "a.qmd", "content": "$\\left( x \\right)$"}, "\\paren"),
@@ -408,7 +409,8 @@ check(len(hits) == 1 and time.monotonic() - t0 < 5,
 # --- every list of conditioning macros names the same set -------------------
 ROOT = os.path.dirname(HERE)
 COND_MACROS = ["\\condE", "\\condVar", "\\condCov", "\\condPr",
-               "\\condpmf", "\\condpdf", "\\condcdf", "\\given", "\\setbuild"]
+               "\\condpmf", "\\condpdf", "\\condcdf", "\\given", "\\setbuild",
+               "\\divides"]
 for rel in ("skills/use-math-macros/SKILL.md", "scripts/lib/raw_math.py",
             ".claude/agents/adversarial-reviewer.md"):
     with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:

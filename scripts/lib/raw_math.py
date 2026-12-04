@@ -68,7 +68,8 @@ SYMBOL_RULES: list[tuple[re.Pattern[str], str]] = [
      r"\condE{A}{B}, \condVar{A}{B}, \condCov{A}{B}{C}, \condPr{A}{B}, \condpmf{A}{B}, "
      r"\condpdf{A}{B} or \condcdf{A}{B} for a conditional expectation, variance, "
      r"covariance, probability, mass function, density or distribution function, "
-     r"\given for any other conditioning bar, \setbuild{element}{condition} for a set"),
+     r"\given for any other conditioning bar, \setbuild{element}{condition} for a set, "
+     r"\divides for divisibility"),
     # Manual delimiter sizing: the macros size themselves.
     (re.compile(_BS + r"(?:big|Big|bigg|Bigg)[lrm]?\s*(?:[()\[\]|]|" + _BS + r"[{}|]|"
                 + _BS + r"[lr](?:vert|Vert|brace|floor|ceil|angle)(?![A-Za-z]))"),

@@ -280,6 +280,8 @@ Learned on [ai-config#6442](https://github.com/Morrison-Lab/ai-config/pull/6442)
   Neither is the documented review route, which is a `POST` to `https://api.ollama.com/api/chat` ([`delegate-to-opencode`](../skills/delegate-to-opencode/SKILL.md), "Ollama Cloud").
   - **Do:** send the review itself to `https://api.ollama.com/api/chat` as that skill shows, and follow [`ask-for-manual-approval`](../shared/workflow/ask-for-manual-approval.md) after a classifier denial (one identical retry, then report it).
   - **Don't:** record a waiver for the Ollama route from a `GET /api/tags` probe or an apex-host 403.
+  - 2nd occurrence, 2026-12-03 on [ai-config#6449](https://github.com/Morrison-Lab/ai-config/pull/6449): the waiver note cited `ollama.com` (CONNECT 403) and `api.ollama.com/v1/chat/completions` (HTTP 301).
+    The documented `POST https://api.ollama.com/api/chat` with `gpt-oss:120b`, tried after the merge, returned HTTP 402 ("Add usage credits"), so the waiver held, but the note needed a [correction comment](https://github.com/Morrison-Lab/ai-config/pull/6449#issuecomment-7398792644).
 - A heredoc that feeds `python3` a script with a backslash is refused.
   - **Do:** write the script with the Write tool to the scratchpad and run it by path.
 

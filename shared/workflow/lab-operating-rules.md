@@ -114,6 +114,12 @@ The rest are prose because no condition in the transcript can decide them.
   Call `start_remote_control`; ask only for a prompt the box itself raises or for cf463-02 sudo.
   Enforced by `hooks/no-ask-to-start-rc.py` on hearthbot replies, thread messages and forge comments.
 - A failed start ("device did not pick up") is retried once before anything is reported.
+- When a device a task needs is unavailable (offline, app closed, unreachable), try Ezra's other device before waiting or asking him.
+  He has the MacBook Pro, cf463-02 and the XPS8950; `list_devices` shows which are reachable.
+  Prefer cf463-02 (`/home/morri313/Documents/GitHub`), which is usually online.
+  Ezra, 2026-12-04: "when one computer is unavailable try another".
+  Enforced by `hooks/no-wait-on-unavailable-device.py`, which denies a reply that waits on a down device unless the session's `start_remote_control` calls already aimed at two devices.
+  The task's own needs still decide: a step that needs the Canvas keychain token on the Mac is not served by a box without it, so say what the other device lacks rather than waiting silently.
 
 ## Denied steps
 

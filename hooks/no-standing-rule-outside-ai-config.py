@@ -40,7 +40,7 @@ TARGET_RX = re.compile(
 ATTRIBUTION_RX = re.compile(
     r"\bEzra(?:,\s*20\d\d-\d\d-\d\d"
     r"|\s+(?:said|asked|wrote|directed|decided|restated)\b"
-    r"|['’]s (?:rule|directive))"
+    r"|.s (?:rule|directive))"
 )
 POINTER_RX = re.compile(r"ai-config|repo-only:", re.I)
 

@@ -239,7 +239,8 @@ See [`no-empty-promises`](../../shared/workflow/no-empty-promises.md) (ai-config
 On a message, relay or status report that says a thread, PR or task is waiting on Ezra, check that the same paragraph names the action he has to take:
 a merge word typed in the PR's own thread, an option on a named decision card, a named question, or a named preview to look at.
 Flag a bare "waiting on you", and flag one where no such action exists, since the item is then not waiting on him.
-Read the card, thread or PR yourself to confirm the action is real; do not report the output of `hooks/no-unspecified-wait-on-user.py` as your finding.
+Read the card, thread or PR yourself to confirm the action is real.
+Do not report the output of `hooks/no-unspecified-wait-on-user.py` as your finding.
 See [`name-what-the-user-must-do`](../../shared/workflow/name-what-the-user-must-do.md).
 
 ## Annotation comparisons

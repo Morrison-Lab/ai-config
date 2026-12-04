@@ -53,11 +53,20 @@ WAIT_RX = re.compile(
     r"|\bwait(?:s|ing)?\s+for\s+your\b",
     re.I,
 )
-NEGATION_RX = re.compile(r"(?:\bnot|n't|\bno longer|\bnever)\W+(?:\w+\W+){0,2}$", re.I)
+NEGATION_RX = re.compile(
+    r"(?:\bnot|n't|\bno longer|\bnever|\bnothing|\bno one|\bnone|\bnobody)\W+(?:\w+\W+){0,2}$",
+    re.I,
+)
+# An action is a verb with its object ("tap the decision card", "answer the question"),
+# not a bare word such as "card" or "reply" (the review of ai-config#6488).
+# Code spans are stripped before the match: "type `merge x#1` in its thread" leaves
+# "type  in its thread".
 ACTION_RX = re.compile(
-    r"\b(?:type|typing|tap|tapping|click|answer|reply|respond|choose|pick|approve|decide"
-    r"|merge\s+(?:word|line)|merge\s+`?[\w.-]+#\d+|decision\s+card|card|pick\s+an?\s+option"
-    r"|say\s+`?merge|no action)\b",
+    r"\btyp(?:e|ing)\b[^.!?\n]{0,40}(?:\bmerge\b|\bin\s+(?:that|its|the|this)\b.{0,30}\bthread\b)"
+    r"|\bmerge\s+(?:word|line)\b|\bmerge\s+`?[\w.-]+#\d+|\bdecision\s+card\b|\bno action\b"
+    r"|\b(?:tap|tapping|click|pick|choose|select)\b[^.!?\n]{0,40}\b(?:option|card|button)\b"
+    r"|\banswer(?:ing)?\b[^.!?\n]{0,40}\b(?:question|whether|if)\b|\bpr-preview/"
+    r"|\b(?:look|check|view|open|review)\b[^.!?\n]{0,40}\bpreview\b",
     re.I,
 )
 # The curly quotes are written as escapes: the repo keeps non-ASCII punctuation out of source.

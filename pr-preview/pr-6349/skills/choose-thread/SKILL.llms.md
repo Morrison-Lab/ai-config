@@ -7,7 +7,7 @@ Run this before giving new work to an existing thread, and before starting a thr
 Answer each criterion from live state (the thread’s latest message, its open PRs, its files), not from memory.
 
 1.  **Topic ownership.** Does an existing thread already own this topic, issue or PR? Yes: continue there, because a second thread on the same item collides with the first.
-2.  **File overlap with in-flight work.** Do the files the new work touches overlap a thread’s open branch or PR? Yes: continue in that thread, or stack on its branch after it finishes. No overlap: a new thread can run in parallel.
+2.  **File overlap with in-flight work.** Do the files the new work touches overlap a thread’s open branch or PR? Yes, and the new work is part of that PR’s own task: continue in that thread. Yes, but the new work is an independent edit, such as separate preview feedback: start a new thread, and stack its PR per [`stack-prs`](../../skills/stack-prs/SKILL.llms.md) when the passage-overlap test says to ([`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md)). No overlap: a new thread can run in parallel.
 3.  **Context size.** Is the existing thread’s context large, stale or mostly irrelevant to the new work? Yes: start a new thread with a brief that carries only what the work needs. No, and the new work needs what that thread already learned: continue.
 4.  **Model mismatch.** Does the new work need a different tier from the thread’s model, by [`select-model`](../../skills/select-model/SKILL.llms.md)? Yes: start a new thread on the right model. Examples: a bounded edit sent to an Opus thread, or a large content pass sent to a Sonnet thread.
 5.  **Decide and record.**

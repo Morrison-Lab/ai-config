@@ -164,6 +164,34 @@ Rscript -e 'print(spelling::spell_check_package())'   # must be 0 rows
 
 Commit the rewritten `.qmd`, the `include` line, the submodule pointer, and the `WORDLIST` on a branch, open a PR, and drive it to clean.
 
+## Install LaTeX packages to test macros in a cloud session without a prompt
+
+A new or changed macro needs a PDF check, since MathJax accepts what LaTeX rejects (`tools/check_latex.py` in `Morrison-Lab/macros`). That check needs TinyTeX plus `koma-script`, `luacolor` and `lua-ul`. Ezra approved setting `tlmgr` to a CTAN mirror, running that mirror’s `update-tlmgr-latest.sh` and `tlmgr install` (2026-12-03, [Morrison-Lab/ai-config#6441](https://github.com/Morrison-Lab/ai-config/issues/6441)). Where the grant applies depends on the machine:
+
+- **Cloud containers:** the project’s instructions must carry the standing approval text, and `cloud-setup.sh` preinstalls the packages, since cloud containers read no user settings.
+- **Local machines:** `scripts/wire-user-config.py` writes the rule into `~/.claude/settings.json`, and a newly synced rule applies from the next session.
+
+The recipe, with its three layers of grant, is in [`memories/cloud-session-toolchain-recipes.md`](../../memories/cloud-session-toolchain-recipes.md) (“TeX Live setup without a permission prompt”). Other downloads, such as the GitHub TinyTeX bootstrap in that file, are outside this grant and keep their own approval path.
+
+- **Do:** run `tlmgr option repository https://ctan.math.illinois.edu/systems/texlive/tlnet`, then `tlmgr install koma-script luacolor lua-ul`, and fetch the mirror’s `update-tlmgr-latest.sh` first when `tlmgr` refuses across releases.
+- **Don’t:** pipe a download into a shell or use a non-CTAN host to get LaTeX packages under this grant.
+
+### Checking a macros PR end to end in a cloud session
+
+Worked on [macros#471](https://github.com/Morrison-Lab/macros/pull/471) (2026-12-03), where no TeX Live and no `mathjax-full` were installed. The `tools/` and `_tests/` paths below are in the macros repository, and the `/root` path assumes a root cloud session (take it from `tlmgr`’s install output otherwise):
+
+- Install TinyTeX with `Rscript -e 'options(repos="https://cloud.r-project.org"); install.packages("tinytex"); tinytex::install_tinytex(force=TRUE)'`, then `export PATH=/root/.TinyTeX/bin/x86_64-linux:$PATH` and point `tlmgr` at the CTAN mirror above. `python3 tools/check_latex.py` then renders the PDF tests.
+
+- Install the MathJax check with `npm i mathjax-full@3.2.2` in a scratchpad directory, then run `NODE_PATH=<scratchpad>/node_modules python3 tools/check_symbols_mathjax.py`.
+
+- A new box-height case goes in `_tests/fform-exponent.qmd` and its marker in `EXPECTED` in `tools/check_latex.py`. The checker matches markers by substring, so a new marker must neither contain an existing marker nor be contained in one: `POPDEVRISES` contains the existing marker `DEVRISES`, so it fails the first check, which is why the marker is `POPDEVEXPRISES`. For the reverse case, a new marker `DEVRISES` would fail the second check if `POPDEVRISES` already existed.
+
+- Run `check-pr-fully-clean.py` from the plugin cache (`~/.claude/plugins/cache/Morrison-Lab/ai-config/<sha>/scripts/`), not the copy under `~/.claude/plugins/synced/`, which the session start can overwrite and which was missing `scripts/` on 2026-12-03. Under macros’ standing `mwc`, merge with `expectedHeadSha` pinned to the checked head.
+
+- **Do:** measure a changed macro in both MathJax and a compiled PDF before asking for review.
+
+- **Don’t:** leave a Copilot “needs human validation” verdict standing when the container can run the check itself.
+
 ## Relationship to other skills
 
 - **`convert-repo-format`** — scaffolds the `macros/` submodule when converting a repo to a Quarto book/website (`git submodule add`); this skill rewrites math *onto* an already-present submodule. Adjacent concerns.
@@ -213,11 +241,12 @@ A bare `\mid` spells a bar, not a meaning, so it hides what is conditioned on wh
 - `\condpmf{A}{B}`, `\condpdf{A}{B}` and `\condcdf{A}{B}` for a conditional mass function, density and distribution function.
 - `\given` for a bar that no conditional macro covers, such as `\p(\vx \given \param)`.
 - `\setbuild{element}{condition}` for set-builder notation, not `\set{x \mid ...}`.
+- `\divides` for divisibility, such as `3 \divides 12` ([macros#475](https://github.com/Morrison-Lab/macros/pull/475); Ezra, 2026-12-04: “make one?”).
 
 Keep `\mid` only where the text discusses the notation itself (a symbol table). If you edit a line that already holds a bare `\mid`, convert it in the same edit, because the diff-scoped checks flag every line you touch. Do not start a sweep of existing content on the strength of this rule: Ezra asked for the rule and no sweep (2026-12-02), as `no-sweeps-by-default` says. (Directive from Ezra, 2026-12-02, on pds#555: “should we avoid `\mid` in favor of a semantic macro?”) Layers ([`layer-every-correction`](../../shared/workflow/layer-every-correction.md)): this section is the policy; `scripts/check-raw-math.py` and the write-time hook flag a bare `\mid`, and gha’s `check-bare-mid`, proposed in a separate gha PR and not yet on gha `main` (2026-12-02), will fail a PR that adds one; the audit is the adversarial reviewer’s “Bare `\mid` in conditioning math” check.
 
-- **Do:** write `\condE{Y}{\vx}`, `\condPr{A}{B}` and `\p(\vx \given \param)`.
-- **Don’t:** write `\E{Y \mid \vx}` or `\set{x \mid x > 0}`.
+- **Do:** write `\condE{Y}{\vx}`, `\condPr{A}{B}`, `\p(\vx \given \param)` and `3 \divides 12`.
+- **Don’t:** write `\E{Y \mid \vx}`, `\set{x \mid x > 0}` or `3 \mid 12`.
 
 ### `\ell` is a letter too
 

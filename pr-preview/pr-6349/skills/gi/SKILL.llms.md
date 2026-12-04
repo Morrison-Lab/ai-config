@@ -69,7 +69,7 @@ Do not describe the issue as “in progress” or say that implementation has st
 
 ### 4. Check the issue isn’t already in-flight
 
-Before claiming or branching, confirm no other session is already on this issue. Two signals must **both** be clear (`gh issue list` in step 1 returns titles, labels, and assignees but neither comment text nor linked PRs, so check both explicitly here).
+Before claiming or branching, confirm no other session is already on this issue or holding it. Three signals must **all** be clear (`gh issue list` in step 1 returns titles, labels, and assignees but neither comment text nor linked PRs, so check each explicitly here).
 
 **(1) No live “Working on this” claim on the issue:**
 
@@ -102,6 +102,14 @@ gh api --paginate repos/<owner>/<repo>/issues/<N>/timeline \
 ```
 
 If an open PR already exists for the issue: - **Don’t open a competing PR.** The issue is already being worked. - Skip it and grab the next unblocked issue instead. - Or, if the existing PR is stalled/abandoned and it passes `memories/reviewing-prs.md`’s scope test (opened by or assigned to the invoking user, explicitly requested, or authored by the GitHub Actions app; classify it with `python3 scripts/pr-scope.py --repo <owner>/<repo> --number <N> --user <login>`, adding `--alias`, `--requested` and `--excluded` as `ardia` step 1 defines them), take it over: check it out (use the existing PR branch), claim the PR, and ARDI it rather than starting fresh. - A stalled PR that fails that test is not yours to take over: skip the issue, leave the PR untouched, and report it so the user can assign or name it.
+
+**(3) No other developer holds the issue.** Steps (1) and (2) find agent sessions. A person signals with an assignment or a plain “I’ll take this” comment instead ([\#6386](https://github.com/Morrison-Lab/ai-config/issues/6386)). Skip the issue when it has assignees and the user is not among them, or when a person’s comment from the last 14 days says they are taking it (a first-person statement, not a question) and no later comment of theirs releases it. Bots do not count as assignees or commenters here:
+
+``` bash
+gh api repos/<owner>/<repo>/issues/<N> --jq '[.assignees[].login] | join(",")'   # VIEW_ISSUE -- assignees
+```
+
+Report the skipped issue and who holds it, per [`claim-pr`](../../shared/workflow/claim-pr.md)’s “Deconflict with every other developer”. `hooks/no-claim-over-other-dev.py` denies the claim comment in these cases.
 
 ### 5. Check history, peers, and research DRW
 

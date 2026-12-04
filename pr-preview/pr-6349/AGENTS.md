@@ -64,9 +64,8 @@ What you say about the state you stop in must be true, and any work that remains
   never say done with uncommitted, unpushed, or un-PRed changes, or open PRs the session authored ([`flag-session-boundaries`](shared/workflow/flag-session-boundaries.md)).
 - **Run UMS before every pause**, first, before ending a turn to wait on anything (CI, a review round, a subagent, or an answer from the user), if learnings have accumulated ([`run-ums-proactively`](shared/workflow/run-ums-proactively.md)).
   Every thread runs UMS before it is resolved, whoever resolves it,
-  and ends its last report with a `UMS executed:` line (Ezra, 2026-11-20).
-  `hooks/require-ums-before-resolve.py` denies a thread's own resolve without a UMS run,
-  and a resolve by thread id without that line in the thread's newest reply (ai-config#6027).
+  and ends its last report with a `UMS executed:` line (Ezra, 2026-11-20; [`ums`](skills/ums/SKILL.md) has the hook).
+- **Write every worked-out procedure into a skill** at once ([`write-know-how-into-skills`](shared/workflow/write-know-how-into-skills.md)).
 - **Run UMS when work is scrutinized** (a review, critical feedback, or a questioned claim that proves wrong), in that turn;
   answering with the corrected fact is not the pass ([`run-ums-proactively`](shared/workflow/run-ums-proactively.md)).
 - **Terminate superseded and abandoned background tasks** (diagnostic commands, monitors, subagents) once their purpose is met, their findings are superseded, or the session moves on,
@@ -193,10 +192,11 @@ Worktrees still share the stash stack and other repository state: see [`shared-g
 
 ## No sweeps for new rules by default
 
-Fix a new rule's violations in passages you edit anyway.
-Sweep only if Ezra explicitly says "sweep" (`Sweep authorized:` in the PR body);
+Apply a new rule only to the lines you edit.
+Sweep only if Ezra says "sweep" (`Sweep authorized:` in the PR body);
 checks default to changed lines.
 A brief never widens the ask: brief the asked step and offer the rest.
+A one-page pass counts.
 See [`no-sweeps-by-default`](shared/workflow/no-sweeps-by-default.md).
 
 ## Timestamp recaps in local time

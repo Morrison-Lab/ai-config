@@ -426,6 +426,10 @@ window.Quarto = {
   <li><a href="#add-missing-macros-to-the-submodule-when-helpful" id="toc-add-missing-macros-to-the-submodule-when-helpful" class="nav-link" data-scroll-target="#add-missing-macros-to-the-submodule-when-helpful">6. Add missing macros to the submodule when helpful</a></li>
   <li><a href="#verify-the-render-and-spellcheck-then-ship" id="toc-verify-the-render-and-spellcheck-then-ship" class="nav-link" data-scroll-target="#verify-the-render-and-spellcheck-then-ship">7. Verify the render and spellcheck, then ship</a></li>
   </ul></li>
+  <li><a href="#install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt" id="toc-install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt" class="nav-link" data-scroll-target="#install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt">Install LaTeX packages to test macros in a cloud session without a prompt</a>
+  <ul class="collapse">
+  <li><a href="#checking-a-macros-pr-end-to-end-in-a-cloud-session" id="toc-checking-a-macros-pr-end-to-end-in-a-cloud-session" class="nav-link" data-scroll-target="#checking-a-macros-pr-end-to-end-in-a-cloud-session">Checking a macros PR end to end in a cloud session</a></li>
+  </ul></li>
   <li><a href="#relationship-to-other-skills" id="toc-relationship-to-other-skills" class="nav-link" data-scroll-target="#relationship-to-other-skills">Relationship to other skills</a></li>
   <li><a href="#macros-that-renewcommand-a-standard-command-take-a-mandatory-argument" id="toc-macros-that-renewcommand-a-standard-command-take-a-mandatory-argument" class="nav-link" data-scroll-target="#macros-that-renewcommand-a-standard-command-take-a-mandatory-argument">Macros that <code>\renewcommand</code> a standard command take a mandatory argument</a></li>
   <li><a href="#common-undefined-shorthand-and-macro-collisions-in-macros.qmd" id="toc-common-undefined-shorthand-and-macro-collisions-in-macros.qmd" class="nav-link" data-scroll-target="#common-undefined-shorthand-and-macro-collisions-in-macros.qmd">Common undefined shorthand and macro collisions in <code>macros.qmd</code></a></li>
@@ -579,6 +583,31 @@ window.Quarto = {
 <p>Commit the rewritten <code>.qmd</code>, the <code>include</code> line, the submodule pointer, and the <code>WORDLIST</code> on a branch, open a PR, and drive it to clean.</p>
 </section>
 </section>
+<section id="install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt" class="level2">
+<h2 class="anchored" data-anchor-id="install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt">Install LaTeX packages to test macros in a cloud session without a prompt</h2>
+<p>A new or changed macro needs a PDF check, since MathJax accepts what LaTeX rejects (<code>tools/check_latex.py</code> in <code>Morrison-Lab/macros</code>). That check needs TinyTeX plus <code>koma-script</code>, <code>luacolor</code> and <code>lua-ul</code>. Ezra approved setting <code>tlmgr</code> to a CTAN mirror, running that mirror’s <code>update-tlmgr-latest.sh</code> and <code>tlmgr install</code> (2026-12-03, <a href="https://github.com/Morrison-Lab/ai-config/issues/6441">Morrison-Lab/ai-config#6441</a>). Where the grant applies depends on the machine:</p>
+<ul>
+<li><strong>Cloud containers:</strong> the project’s instructions must carry the standing approval text, and <code>cloud-setup.sh</code> preinstalls the packages, since cloud containers read no user settings.</li>
+<li><strong>Local machines:</strong> <code>scripts/wire-user-config.py</code> writes the rule into <code>~/.claude/settings.json</code>, and a newly synced rule applies from the next session.</li>
+</ul>
+<p>The recipe, with its three layers of grant, is in <a href="../../memories/cloud-session-toolchain-recipes.md"><code>memories/cloud-session-toolchain-recipes.md</code></a> (“TeX Live setup without a permission prompt”). Other downloads, such as the GitHub TinyTeX bootstrap in that file, are outside this grant and keep their own approval path.</p>
+<ul>
+<li><strong>Do:</strong> run <code>tlmgr option repository https://ctan.math.illinois.edu/systems/texlive/tlnet</code>, then <code>tlmgr install koma-script luacolor lua-ul</code>, and fetch the mirror’s <code>update-tlmgr-latest.sh</code> first when <code>tlmgr</code> refuses across releases.</li>
+<li><strong>Don’t:</strong> pipe a download into a shell or use a non-CTAN host to get LaTeX packages under this grant.</li>
+</ul>
+<section id="checking-a-macros-pr-end-to-end-in-a-cloud-session" class="level3">
+<h3 class="anchored" data-anchor-id="checking-a-macros-pr-end-to-end-in-a-cloud-session">Checking a macros PR end to end in a cloud session</h3>
+<p>Worked on <a href="https://github.com/Morrison-Lab/macros/pull/471">macros#471</a> (2026-12-03), where no TeX Live and no <code>mathjax-full</code> were installed. The <code>tools/</code> and <code>_tests/</code> paths below are in the macros repository, and the <code>/root</code> path assumes a root cloud session (take it from <code>tlmgr</code>’s install output otherwise):</p>
+<ul>
+<li><p>Install TinyTeX with <code>Rscript -e 'options(repos="https://cloud.r-project.org"); install.packages("tinytex"); tinytex::install_tinytex(force=TRUE)'</code>, then <code>export PATH=/root/.TinyTeX/bin/x86_64-linux:$PATH</code> and point <code>tlmgr</code> at the CTAN mirror above. <code>python3 tools/check_latex.py</code> then renders the PDF tests.</p></li>
+<li><p>Install the MathJax check with <code>npm i mathjax-full@3.2.2</code> in a scratchpad directory, then run <code>NODE_PATH=&lt;scratchpad&gt;/node_modules python3 tools/check_symbols_mathjax.py</code>.</p></li>
+<li><p>A new box-height case goes in <code>_tests/fform-exponent.qmd</code> and its marker in <code>EXPECTED</code> in <code>tools/check_latex.py</code>. The checker matches markers by substring, so a new marker must neither contain an existing marker nor be contained in one: <code>POPDEVRISES</code> contains the existing marker <code>DEVRISES</code>, so it fails the first check, which is why the marker is <code>POPDEVEXPRISES</code>. For the reverse case, a new marker <code>DEVRISES</code> would fail the second check if <code>POPDEVRISES</code> already existed.</p></li>
+<li><p>Run <code>check-pr-fully-clean.py</code> from the plugin cache (<code>~/.claude/plugins/cache/Morrison-Lab/ai-config/&lt;sha&gt;/scripts/</code>), not the copy under <code>~/.claude/plugins/synced/</code>, which the session start can overwrite and which was missing <code>scripts/</code> on 2026-12-03. Under macros’ standing <code>mwc</code>, merge with <code>expectedHeadSha</code> pinned to the checked head.</p></li>
+<li><p><strong>Do:</strong> measure a changed macro in both MathJax and a compiled PDF before asking for review.</p></li>
+<li><p><strong>Don’t:</strong> leave a Copilot “needs human validation” verdict standing when the container can run the check itself.</p></li>
+</ul>
+</section>
+</section>
 <section id="relationship-to-other-skills" class="level2">
 <h2 class="anchored" data-anchor-id="relationship-to-other-skills">Relationship to other skills</h2>
 <ul>
@@ -630,11 +659,12 @@ window.Quarto = {
 <li><code>\condpmf{A}{B}</code>, <code>\condpdf{A}{B}</code> and <code>\condcdf{A}{B}</code> for a conditional mass function, density and distribution function.</li>
 <li><code>\given</code> for a bar that no conditional macro covers, such as <code>\p(\vx \given \param)</code>.</li>
 <li><code>\setbuild{element}{condition}</code> for set-builder notation, not <code>\set{x \mid ...}</code>.</li>
+<li><code>\divides</code> for divisibility, such as <code>3 \divides 12</code> (<a href="https://github.com/Morrison-Lab/macros/pull/475">macros#475</a>; Ezra, 2026-12-04: “make one?”).</li>
 </ul>
 <p>Keep <code>\mid</code> only where the text discusses the notation itself (a symbol table). If you edit a line that already holds a bare <code>\mid</code>, convert it in the same edit, because the diff-scoped checks flag every line you touch. Do not start a sweep of existing content on the strength of this rule: Ezra asked for the rule and no sweep (2026-12-02), as <code>no-sweeps-by-default</code> says. (Directive from Ezra, 2026-12-02, on pds#555: “should we avoid <code>\mid</code> in favor of a semantic macro?”) Layers (<a href="../../shared/workflow/layer-every-correction.md"><code>layer-every-correction</code></a>): this section is the policy; <code>scripts/check-raw-math.py</code> and the write-time hook flag a bare <code>\mid</code>, and gha’s <code>check-bare-mid</code>, proposed in a separate gha PR and not yet on gha <code>main</code> (2026-12-02), will fail a PR that adds one; the audit is the adversarial reviewer’s “Bare <code>\mid</code> in conditioning math” check.</p>
 <ul>
-<li><strong>Do:</strong> write <code>\condE{Y}{\vx}</code>, <code>\condPr{A}{B}</code> and <code>\p(\vx \given \param)</code>.</li>
-<li><strong>Don’t:</strong> write <code>\E{Y \mid \vx}</code> or <code>\set{x \mid x &gt; 0}</code>.</li>
+<li><strong>Do:</strong> write <code>\condE{Y}{\vx}</code>, <code>\condPr{A}{B}</code>, <code>\p(\vx \given \param)</code> and <code>3 \divides 12</code>.</li>
+<li><strong>Don’t:</strong> write <code>\E{Y \mid \vx}</code>, <code>\set{x \mid x &gt; 0}</code> or <code>3 \mid 12</code>.</li>
 </ul>
 </section>
 <section id="ell-is-a-letter-too" class="level3">

@@ -395,6 +395,7 @@ cookieconsent.run({
   <li><a href="#show-whats-moving" id="toc-show-whats-moving" class="nav-link" data-scroll-target="#show-whats-moving">3. Show what’s moving</a></li>
   <li><a href="#slide-the-tag" id="toc-slide-the-tag" class="nav-link" data-scroll-target="#slide-the-tag">4. Slide the tag</a></li>
   <li><a href="#confirm" id="toc-confirm" class="nav-link" data-scroll-target="#confirm">5. Confirm</a></li>
+  <li><a href="#re-run-consumers-with-re-run-all-jobs" id="toc-re-run-consumers-with-re-run-all-jobs" class="nav-link" data-scroll-target="#re-run-consumers-with-re-run-all-jobs">6. Re-run consumers with “Re-run all jobs”</a></li>
   </ul></li>
   <li><a href="#edge-cases" id="toc-edge-cases" class="nav-link" data-scroll-target="#edge-cases">Edge cases</a></li>
   <li><a href="#examples" id="toc-examples" class="nav-link" data-scroll-target="#examples">Examples</a></li>
@@ -475,6 +476,14 @@ cookieconsent.run({
 <h3 class="anchored" data-anchor-id="confirm">5. Confirm</h3>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> log <span class="at">--oneline</span> <span class="at">-1</span> <span class="op">&lt;</span>tag<span class="op">&gt;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Report the new tag position to the user.</p>
+</section>
+<section id="re-run-consumers-with-re-run-all-jobs" class="level3">
+<h3 class="anchored" data-anchor-id="re-run-consumers-with-re-run-all-jobs">6. Re-run consumers with “Re-run all jobs”</h3>
+<p>A consumer run that failed before the slide still pins the reusable workflow it started with. Re-running only its failed jobs (<code>rerun-failed-jobs</code>) replays that old workflow, so the fix never runs. Re-run the whole run (<code>gh api -X POST repos/O/R/actions/runs/&lt;id&gt;/rerun</code>), or push, instead.</p>
+<ul>
+<li><strong>Do:</strong> after a slide that fixes a consumer’s red check, re-run that consumer’s whole run.</li>
+<li><strong>Don’t:</strong> use “Re-run failed jobs” on it and read the second red as the fix not working (Morrison-Lab/mlr#64 after gha#2318, 2026-12-03).</li>
+</ul>
 </section>
 </section>
 <section id="edge-cases" class="level2">

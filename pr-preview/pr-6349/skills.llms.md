@@ -132,7 +132,7 @@ Most skills also respond to plain-English triggers listed in their `description`
 | [`rec`](skills/rec/SKILL.llms.md) | `recommend` | Provide clear, actionable recommendations when presenting choices or questions |
 | [`prompt-me`](skills/prompt-me/SKILL.llms.md) | `pm` | Surface the single most pressing open question (or top N) waiting on user input |
 | [`prompt-me-all`](skills/prompt-me-all/SKILL.llms.md) | `pma` | Restate every open question still waiting on user input, uncapped |
-| [`pending-decisions`](skills/pending-decisions/SKILL.llms.md) | `pd` | Sweep issues/PRs (not just this conversation) for ones waiting on a decision from you, and ask about them one at a time |
+| [`pending-decisions`](skills/pending-decisions/SKILL.llms.md) | `pd`, `wrfm` | Sweep issues/PRs (not just this conversation) for ones waiting on a decision from you, and ask about them one at a time |
 | [`whats-next`](skills/whats-next/SKILL.llms.md) | `wn` | Recommend the concrete next step or action (agent task, user decision, or session archive) |
 | [`do-it-for-me`](skills/do-it-for-me/SKILL.llms.md) | `difm` | Run the step you just handed back or reported blocked; retry an identical denied command once, then briefly lift auto mode for that one step and restore it |
 | [`checkpoint`](skills/checkpoint/SKILL.llms.md) |  | Save a deliberate mid-task snapshot without ending the session |

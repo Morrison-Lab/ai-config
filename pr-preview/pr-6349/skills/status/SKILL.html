@@ -463,6 +463,7 @@ cookieconsent.run({
 <ul>
 <li>If concrete actions are ready (tests to run, review findings to fix, branch to push, PR to merge), execute them in the same turn.</li>
 <li>If legitimately waiting for external automation (e.g.&nbsp;CI running, remote review in progress), ensure an active wake timer or monitor is armed with <code>schedule</code>.</li>
+<li>If the CI is offline, backlogged, queued for long or never started, run the same checks locally in this turn and keep working (<a href="../../shared/workflow/run-checks-when-ci-stalls.md"><code>run-checks-when-ci-stalls</code></a>). Report the result as “clean locally, CI pending”, never as fully clean.</li>
 </ul>
 </section>
 <section id="report-concise-dated-status" class="level3">

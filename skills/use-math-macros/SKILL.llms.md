@@ -164,6 +164,18 @@ Rscript -e 'print(spelling::spell_check_package())'   # must be 0 rows
 
 Commit the rewritten `.qmd`, the `include` line, the submodule pointer, and the `WORDLIST` on a branch, open a PR, and drive it to clean.
 
+## Install LaTeX packages to test macros in a cloud session without a prompt
+
+A new or changed macro needs a PDF check, since MathJax accepts what LaTeX rejects (`tools/check_latex.py` in `Morrison-Lab/macros`). That check needs TinyTeX plus `koma-script`, `luacolor` and `lua-ul`. Ezra approved setting `tlmgr` to a CTAN mirror, running that mirror’s `update-tlmgr-latest.sh` and `tlmgr install` (2026-12-03, [Morrison-Lab/ai-config#6441](https://github.com/Morrison-Lab/ai-config/issues/6441)). Where the grant applies depends on the machine:
+
+- **Cloud containers:** the project’s instructions must carry the standing approval text, and `cloud-setup.sh` preinstalls the packages, since cloud containers read no user settings.
+- **Local machines:** `scripts/wire-user-config.py` writes the rule into `~/.claude/settings.json`, and a newly synced rule applies from the next session.
+
+The recipe, with its three layers of grant, is in [`memories/cloud-session-toolchain-recipes.md`](../../memories/cloud-session-toolchain-recipes.md) (“TeX Live setup without a permission prompt”). Other downloads, such as the GitHub TinyTeX bootstrap in that file, are outside this grant and keep their own approval path.
+
+- **Do:** run `tlmgr option repository https://ctan.math.illinois.edu/systems/texlive/tlnet`, then `tlmgr install koma-script luacolor lua-ul`, and fetch the mirror’s `update-tlmgr-latest.sh` first when `tlmgr` refuses across releases.
+- **Don’t:** pipe a download into a shell or use a non-CTAN host to get LaTeX packages under this grant.
+
 ## Relationship to other skills
 
 - **`convert-repo-format`** — scaffolds the `macros/` submodule when converting a repo to a Quarto book/website (`git submodule add`); this skill rewrites math *onto* an already-present submodule. Adjacent concerns.

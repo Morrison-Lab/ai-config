@@ -56,12 +56,16 @@ a link per section makes the review one click per change.
   Before it does, `--repo-dir <checkout> --base origin/main --print` writes it with `<N>` for the number.
   Run it after each push that changes pages, since a new change can sit in a new section.
 - A PR whose preview cannot show the change (a filter, a format setting) puts `section-links: exempt - <reason>` in its description instead.
+- Put the list under a `## Preview` heading at the top of the description, right after any attribution lines, as one bullet per link with link text naming the change.
+  A bare URL on the last line of the body passes the check and is still missed:
+  on [mds#959](https://github.com/Morrison-Lab/mds/pull/959) Ezra asked "why no link to the preview div" about a body whose preview link sat at the bottom (2026-12-04).
 
 The check is `scripts/check-pr-section-links.py`, and `check-pr-fully-clean.py` runs it on every notes-repo PR, so a PR missing a link is not merge-ready.
 A PR opened before the rule took effect (2026-12-02 00:30 UTC, `RULE_START` in `scripts/lib/section_links.py`) has its missing links reported, not blocked.
 The reviewer layer is the "Notes-repo PR descriptions without section links" item of [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md).
 
-- **Do:** paste the script's list into the description, and open two of its links to see that each lands on the change.
+- **Do:** paste the script's list under a `## Preview` heading at the top of the description, and open two of its links to see that each lands on the change.
+- **Don't:** leave the preview link as a bare URL at the end of the body, where the reviewer does not see it.
 - **Don't:** link only `pr-preview/pr-<N>/`, or a page with no anchor for a change made below one of its headings.
 
 ## What already existed

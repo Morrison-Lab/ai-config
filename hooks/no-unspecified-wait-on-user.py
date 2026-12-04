@@ -60,7 +60,12 @@ ACTION_RX = re.compile(
     r"|say\s+`?merge|no action)\b",
     re.I,
 )
-QUOTED_RX = re.compile(r'"[^"\n]*"|“[^”\n]*”|^[ \t]*>.*$', re.M)
+# The curly quotes are written as escapes: the repo keeps non-ASCII punctuation out of source.
+QUOTED_RX = re.compile(
+    r'"[^"\n]*"|\N{LEFT DOUBLE QUOTATION MARK}[^\N{RIGHT DOUBLE QUOTATION MARK}\n]*'
+    r'\N{RIGHT DOUBLE QUOTATION MARK}|^[ \t]*>.*$',
+    re.M,
+)
 
 REASON = (
     "[hook: no-unspecified-wait-on-user] This message says something is waiting on the user "

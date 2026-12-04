@@ -41,7 +41,7 @@ do them in minimal batches", and "every PR should be as small and focused as it 
   or that the two cannot merge apart.
   Preview feedback and other independent edits default to their own PR, per [`use-existing-pr-branch`](use-existing-pr-branch.md).
   An expansion with no reason in the PR body is a review finding.
-  No hook yet: whether a push expands a PR's scope is not lexically decidable, and the tracking issue covers a warn-only check of the PR body.
+  No hook yet: whether a push expands a PR's scope is not lexically decidable, and [ai-config#6450](https://github.com/Morrison-Lab/ai-config/issues/6450) tracks a warn-only check of the PR body.
   - **Do:** write "Scope expansion: this PR now also fixes X, because X edits the table this PR adds and a separate PR would conflict with it."
   - **Don't:** push an unrelated commit to an open PR and describe it only as "also fixes X".
 

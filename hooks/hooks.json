@@ -1965,6 +1965,13 @@
           },
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-view-ask-without-link.py\"",
+            "timeout": 10,
+            "script": "no-view-ask-without-link.py",
+            "why": "Ezra, 2026-12-03: the coordinator asked him to view a PR preview with no link (it was not published yet), and he asked 'why no hyperlink?', 'should you have said that explicitly?', then called the promise to link next time an empty promise. A promise is not a mechanism, and warn-bare-forge-reference.py only warns. DENIES a user-visible reply tool call (reply, post_message, update_message, edit_message) whose paragraph or list item asks the user to look at, view, open, check or review an artifact (preview, page, render, deck, PR, file and the like) with no URL or Markdown link in it and no statement that the artifact is not up yet (isn't up yet, queued, waiting on). Fenced and inline code are ignored. ALLOW_UNLINKED_VIEW_ASK=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-self-thread-link.py\"",
             "timeout": 10,
             "script": "no-self-thread-link.py",

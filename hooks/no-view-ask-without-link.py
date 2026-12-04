@@ -14,7 +14,7 @@ one resend, so a warning that a session reads past is not enough (ai-config#4741
 
 What counts:
   - An ask is "look at", "take a look", "have a look", a request frame
-    ("please", "can you", "you can", "to") before "view / open / check / review /
+    ("please", "can you", "you can") before "view / open / check / review /
     read / see the", a sentence-initial "View / Open / Check / Review the",
     "for you to view", "ready for you to" and the like,
     in a paragraph or list item that also names an artifact noun (preview,
@@ -38,7 +38,7 @@ FENCE = re.compile(
     r"^ {0,3}(```+|~~~+).*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)", re.M | re.S)
 INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", re.S)
 UNIT_BREAK = re.compile(r"\n[ \t]*\n|\n(?=(?:[-*+]|\d+[.)])[ \t])")
-FRAME = r"(?:please|can you|could you|would you|will you|you can|you may|you should|to)"
+FRAME = r"(?:please|can you|could you|would you|will you|you can|you may|you should)"
 OBJ = r"(?:the|this|that|its|each|your)\b"
 ASK = re.compile(
     r"\b(?:look at|take a look|have a look|"

@@ -20,6 +20,16 @@ These four lines are what is written down; IT's exact words are not.
 When a design question touches IT's wishes and this list does not settle it, ask Ezra for IT's exact words.
 Do not paraphrase a question into a looser rule, and do not fill the gap with a guess about what IT would accept.
 
+## Ezra's head-node rule
+
+Ezra, 2026-12-04: "make sure we never compute on the head nodes;
+they are only for job submission", and "if you need an interactive terminal on the cluster, request an interactive session on a compute node".
+The heads are `cse-head.cluster.cs.wwu.edu`, `csci-head.cluster.cs.wwu.edu` and `csci-lab-head.cs.wwu.edu` (each runs `COLLECTOR NEGOTIATOR SCHEDD`; checked 2026-12-04).
+On a head, run only submission and queue commands (`condor_submit`, `condor_q`, `condor_wait`, `condor_rm`, `condor_status`);
+for interactive work use `condor_submit -interactive` and work inside that job.
+The runner hosts `cf463-01` and `cf463-02` are lab desktops in no pool, not heads (2026-12-04 audit).
+`hooks/no-heavy-work-on-head-node.py` denies heavy work on a head and compute sent to a `*-head` host over ssh.
+
 ## Route notes (how jobs reach the cluster; not IT instructions)
 
 - Working route: `ssh -p 922 morri313@csci-lab-head` with key `~/.ssh/id_ed25519_condor` from `cf463-02`, `GSSAPIAuthentication=no`, `+CSCI_GrpDesktop = True`.

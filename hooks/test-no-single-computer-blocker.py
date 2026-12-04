@@ -35,6 +35,8 @@ CASES = [
     ("blocker report", "Blocked: the XPS did not pick up, so this is parked.", [], True),
     ("names fallback", "The Mac is offline, blocked there; I fell back to cf463-02 and it served.", [], False),
     ("no other computer", "The Mac is offline and no other computer can run this step; I am blocked.", [], False),
+    ("used elsewhere does not bypass", "The Mac is offline and I'm waiting on it. CI used the cached build.", [], True),
+    ("generic preview app", "The preview app is closed, waiting for CI.", [], False),
     ("unrelated", "The preview is closed and I am waiting for CI.", [], False),
     ("fenced", "Example:\n```\nThe Mac is offline, waiting on it\n```\nDone.", [], False),
 ]

@@ -26,14 +26,13 @@ import re
 import sys
 
 TOOL = re.compile(
-    r"^mcp__hearthbot__(?:post_message|edit_message|message_thread|message_coordinator|request_decision|post_widget|reply)$"
-    r"|^mcp__claude-code-remote__send_message$")
+    r"^mcp__hearthbot__(?:post_message|edit_message|message_thread|message_coordinator|request_decision|post_widget)$")
 
 QUOTED = re.compile(
     r"```.*?```|^>.*$|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d|`[^`\n]*`", re.S | re.M)
 SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+|\n+")
 
-DEVICE = (r"(?:MacBook(?: Pro)?|Mac|cf463-0\d|XPS(?:8950)?|laptop|computer|device|machine|desktop app|app)")
+DEVICE = (r"(?:MacBook(?: Pro)?|Mac|cf463-0\d|XPS(?:8950)?|laptop|(?:the|this|that|your) (?:computer|device|machine)|desktop app)")
 DOWN = (r"(?:offline|closed|unreachable|unavailable|not (?:connected|reachable|online|running)|"
         r"isn'?t (?:connected|reachable|online|running)|can'?t (?:reach|connect)|couldn'?t (?:reach|connect)|"
         r"did not pick up|didn'?t pick up|is down|asleep|not responding)")
@@ -50,8 +49,9 @@ WAITING = re.compile(
     re.I)
 # A message that names another computer with its result has tried it (ai-config#6499).
 SECOND_TRIED = re.compile(
-    r"\b(?:also tried|then tried|instead|fell back|fall back|used|ran (?:it )?on|started (?:a )?(?:session )?on|"
-    r"no other (?:computer|device|machine)|only (?:computer|device|machine))\b", re.I)
+    r"\b(?:also tried|then tried|instead|fell back to|fall back to|used|ran (?:it )?on|started (?:a )?(?:session )?on)\b"
+    r"[^.!?\n]{0,40}\b(?:MacBook|Mac|cf463-0\d|XPS)"
+    r"|\bno other (?:computer|device|machine)\b|\bonly (?:computer|device|machine)\b", re.I)
 
 TARGETS = {
     "mac": re.compile(r"/Users/|MacBook|\bMac\b", re.I),
@@ -87,7 +87,7 @@ def claims_wait_on_down_device(text: str) -> bool:
         if not UNAVAILABLE.search(sentence):
             continue
         # The wait may be in the same sentence or the next one.
-        if SECOND_TRIED.search(text):
+        if any(SECOND_TRIED.search(s) for s in sentences[max(i - 1, 0):i + 2]):
             return False
         if any(WAITING.search(s) for s in sentences[i:i + 2]):
             return True

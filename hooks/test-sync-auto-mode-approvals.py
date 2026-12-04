@@ -54,6 +54,7 @@ def main():
         check("adds every approval-scope rule, branch push and run cancel",
               all(r in rules for r in (*wire.APPROVAL_SCOPE_AUTO_MODE_RULES,
                                        wire.BRANCH_PUSH_AUTO_MODE_RULE,
+                                       wire.TEXLIVE_AUTO_MODE_RULE,
                                        wire.CANCEL_AUTO_MODE_RULE)))
         check("keeps the existing entries first", rules[:2] == ["$defaults", "mine"])
         out = json.loads(proc.stdout)["hookSpecificOutput"]

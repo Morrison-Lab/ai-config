@@ -35,7 +35,7 @@ import sys
 _HERE = os.path.dirname(os.path.realpath(__file__))
 _WIRE = os.path.join(os.path.dirname(_HERE), "scripts", "wire-user-config.py")
 STEP_NAMES = ("wire_claude_run_cancel", "wire_claude_branch_push",
-              "wire_claude_approval_scope")
+              "wire_claude_approval_scope", "wire_claude_texlive")
 
 
 def load_wire(path=_WIRE):

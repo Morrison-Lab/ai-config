@@ -5653,6 +5653,14 @@ MWR_KEPT_REVIEW_PREFIXES = (
     "PR has active formal review state ",
 )
 
+# The review workflow's `require-clean-verdict` job only restates the review
+# verdict as a check run, so its failure is the axis --mwr skips, not CI
+# (ai-config#6448). Only a completed failure of a job with that exact name
+# is dropped; an in-progress or any other check run still blocks.
+MWR_SKIPPED_CI_RE = re.compile(
+    r"^Check run '(?:[^']*/ )?require-clean-verdict'.* completed with "
+    r"conclusion 'failure'$")
+
 # The CI an mwr merge still requires is defined under `.github/`, so a PR that
 # edits it could make its own checks trivially green. mwr never merges one.
 MWR_CI_DIR = ".github/"
@@ -5818,6 +5826,11 @@ def main():
     if mwr:
         mwr_issues = check_mwr_ci_edits(pr) + check_mwr_dismissed_reviews(pr)
         review_issues = [i for i in review_issues if i.startswith(MWR_KEPT_REVIEW_PREFIXES)]
+        skipped_ci = [i for i in ci_issues if MWR_SKIPPED_CI_RE.match(i)]
+        ci_issues = [i for i in ci_issues if not MWR_SKIPPED_CI_RE.match(i)]
+        review_issues.extend(
+            f"NOTE: --mwr: not counted, since it restates the review verdict "
+            f"(ai-config#6448): {i}" for i in skipped_ci)
         review_issues.append(
             "NOTE: --mwr: review verdicts and quorum were not evaluated (ai-config#3946); "
             "a pass under --mwr authorizes a merge only under an mwr or mwrs grant")

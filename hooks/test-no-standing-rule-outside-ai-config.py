@@ -26,6 +26,8 @@ CASES = [
     ("Edit", "/w/lds/CLAUDE.md", {"new_string": "Fix a typo in the table."}, False, "no attribution passes"),
     ("Edit", "/w/lds/chapters/x.qmd", {"new_string": RULE}, False, "a content file passes"),
     ("Edit", "/w/ai-config/AGENTS.md", {"new_string": RULE}, False, "ai-config itself passes"),
+    ("Edit", "/w/ai-config-wt/lds/CLAUDE.md", {"new_string": RULE}, True,
+     "a folder that only starts with ai-config is not ai-config"),
 ]
 
 

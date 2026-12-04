@@ -40,7 +40,7 @@ TARGET_RX = re.compile(
 ATTRIBUTION_RX = re.compile(
     r"\bEzra(?:,\s*20\d\d-\d\d-\d\d"
     r"|\s+(?:said|asked|wrote|directed|decided|restated)\b"
-    r"|.s (?:rule|directive))"
+    r"|\W{1,2}s (?:rule|directive))"
 )
 POINTER_RX = re.compile(r"ai-config|repo-only:", re.I)
 
@@ -57,13 +57,20 @@ def added_text(tool, inp):
 
 def in_ai_config(path):
     """True when `path` is in the ai-config repository, by its path or its git remote."""
-    if "/ai-config" in path.replace("\\", "/"):
+    if "ai-config" in path.replace("\\", "/").split("/"):
         return True
     folder = os.path.dirname(os.path.abspath(path))
     while folder and folder != os.path.dirname(folder):
-        config = os.path.join(folder, ".git", "config")
-        if os.path.isfile(config):
-            with open(config, encoding="utf-8") as handle:
+        git = os.path.join(folder, ".git")
+        if os.path.isdir(git):
+            with open(os.path.join(git, "config"), encoding="utf-8") as handle:
+                return "ai-config" in handle.read()
+        if os.path.isfile(git):
+            # A linked worktree: .git is a file naming the real git dir.
+            with open(git, encoding="utf-8") as handle:
+                gitdir = handle.read().strip().removeprefix("gitdir:").strip()
+            common = os.path.join(gitdir, "..", "..", "config")
+            with open(common, encoding="utf-8") as handle:
                 return "ai-config" in handle.read()
         folder = os.path.dirname(folder)
     return False

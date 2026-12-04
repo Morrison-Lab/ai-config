@@ -57,10 +57,6 @@ Before filing a PR in an external repository, read and follow its `CONTRIBUTING.
 
 What you say about the state you stop in must be true, and any work that remains needs something that will resume it ([#2889](https://github.com/Morrison-Lab/ai-config/issues/2889)).
 
-- **Name the mechanism behind every promise or commitment** in the same message, a one-off one too
-  (Ezra, 2026-12-04; [`no-empty-promises`](shared/workflow/no-empty-promises.md)).
-- **Standing rules go in ai-config**, never only in a repo's `CLAUDE.md` or project memory,
-  unless Ezra names one repository ([`global-by-default`](shared/workflow/global-by-default.md); `hooks/no-standing-rule-outside-ai-config.py`).
 - **No empty promises:** a commitment about your own future behaviour ships an implemented mechanism in the same turn, or is not made,
   and a claim that automation will finish later states its live status or arms a monitor ([`no-empty-promises`](shared/workflow/no-empty-promises.md)).
 - **Resume every non-clean pause:** whenever work remains, arm a timer or equivalent wake that will resume the next step, and report what fires and its clock time ([`flag-session-boundaries`](shared/workflow/flag-session-boundaries.md)).

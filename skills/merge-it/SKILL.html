@@ -434,6 +434,8 @@ cookieconsent.run({
 <ul>
 <li><strong>Do:</strong> redirect long output to a scratch file in a separate run when you need to read it, then make the credited run unpiped.</li>
 <li><strong>Don’t:</strong> pipe the credited run through <code>tail</code> or <code>grep</code>, or build <code>--annotations-read</code> from <code>$(cat ...)</code>.</li>
+<li><strong>Do:</strong> write several ids as one comma-separated list, <code>--annotations-read 111,222</code>. Space-separated ids fail with “unrecognized arguments” (lds#3689, 2026-12-04).</li>
+<li><strong>Do:</strong> post a PR comment beginning <code>Annotation dispositions for head &lt;sha7&gt;:</code> before the credited run, since the checker counts annotations as read only with it.</li>
 </ul></li>
 <li><p>With no other-model reviewer reachable, the cross-harness gate is waived only after a probe of every route in this session, since the last push: <code>command -v agy</code>, <code>command -v codex</code>, <code>command -v cursor-agent</code>, <code>command -v gemini</code> and <code>command -v opencode</code>, each as its own Bash call, plus one OpenCode Go <code>curl</code> written in the Bash command itself. <code>warn-merge-without-cross-harness-review.py</code> reads only the command text, so a <code>curl</code> inside a Python helper script did not count on gha#2323 (2026-12-03). Try Ollama Cloud’s <code>/api/chat</code> first, per <a href="../../skills/delegate-to-opencode/SKILL.html"><code>delegate-to-opencode</code></a>, since a reply from it is a review and not a probe. Post the waiver on the PR before merging.</p></li>
 </ul>

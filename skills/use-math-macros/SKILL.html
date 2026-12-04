@@ -426,7 +426,10 @@ window.Quarto = {
   <li><a href="#add-missing-macros-to-the-submodule-when-helpful" id="toc-add-missing-macros-to-the-submodule-when-helpful" class="nav-link" data-scroll-target="#add-missing-macros-to-the-submodule-when-helpful">6. Add missing macros to the submodule when helpful</a></li>
   <li><a href="#verify-the-render-and-spellcheck-then-ship" id="toc-verify-the-render-and-spellcheck-then-ship" class="nav-link" data-scroll-target="#verify-the-render-and-spellcheck-then-ship">7. Verify the render and spellcheck, then ship</a></li>
   </ul></li>
-  <li><a href="#install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt" id="toc-install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt" class="nav-link" data-scroll-target="#install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt">Install LaTeX packages to test macros in a cloud session without a prompt</a></li>
+  <li><a href="#install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt" id="toc-install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt" class="nav-link" data-scroll-target="#install-latex-packages-to-test-macros-in-a-cloud-session-without-a-prompt">Install LaTeX packages to test macros in a cloud session without a prompt</a>
+  <ul class="collapse">
+  <li><a href="#checking-a-macros-pr-end-to-end-in-a-cloud-session" id="toc-checking-a-macros-pr-end-to-end-in-a-cloud-session" class="nav-link" data-scroll-target="#checking-a-macros-pr-end-to-end-in-a-cloud-session">Checking a macros PR end to end in a cloud session</a></li>
+  </ul></li>
   <li><a href="#relationship-to-other-skills" id="toc-relationship-to-other-skills" class="nav-link" data-scroll-target="#relationship-to-other-skills">Relationship to other skills</a></li>
   <li><a href="#macros-that-renewcommand-a-standard-command-take-a-mandatory-argument" id="toc-macros-that-renewcommand-a-standard-command-take-a-mandatory-argument" class="nav-link" data-scroll-target="#macros-that-renewcommand-a-standard-command-take-a-mandatory-argument">Macros that <code>\renewcommand</code> a standard command take a mandatory argument</a></li>
   <li><a href="#common-undefined-shorthand-and-macro-collisions-in-macros.qmd" id="toc-common-undefined-shorthand-and-macro-collisions-in-macros.qmd" class="nav-link" data-scroll-target="#common-undefined-shorthand-and-macro-collisions-in-macros.qmd">Common undefined shorthand and macro collisions in <code>macros.qmd</code></a></li>
@@ -591,6 +594,18 @@ window.Quarto = {
 <li><strong>Do:</strong> run <code>tlmgr option repository https://ctan.math.illinois.edu/systems/texlive/tlnet</code>, then <code>tlmgr install koma-script luacolor lua-ul</code>, and fetch the mirror’s <code>update-tlmgr-latest.sh</code> first when <code>tlmgr</code> refuses across releases.</li>
 <li><strong>Don’t:</strong> pipe a download into a shell or use a non-CTAN host to get LaTeX packages under this grant.</li>
 </ul>
+<section id="checking-a-macros-pr-end-to-end-in-a-cloud-session" class="level3">
+<h3 class="anchored" data-anchor-id="checking-a-macros-pr-end-to-end-in-a-cloud-session">Checking a macros PR end to end in a cloud session</h3>
+<p>Worked on <a href="https://github.com/Morrison-Lab/macros/pull/471">macros#471</a> (2026-12-03), where no TeX Live and no <code>mathjax-full</code> were installed. The <code>tools/</code> and <code>_tests/</code> paths below are in the macros repository, and the <code>/root</code> path assumes a root cloud session (take it from <code>tlmgr</code>’s install output otherwise):</p>
+<ul>
+<li><p>Install TinyTeX with <code>Rscript -e 'options(repos="https://cloud.r-project.org"); install.packages("tinytex"); tinytex::install_tinytex(force=TRUE)'</code>, then <code>export PATH=/root/.TinyTeX/bin/x86_64-linux:$PATH</code> and point <code>tlmgr</code> at the CTAN mirror above. <code>python3 tools/check_latex.py</code> then renders the PDF tests.</p></li>
+<li><p>Install the MathJax check with <code>npm i mathjax-full@3.2.2</code> in a scratchpad directory, then run <code>NODE_PATH=&lt;scratchpad&gt;/node_modules python3 tools/check_symbols_mathjax.py</code>.</p></li>
+<li><p>A new box-height case goes in <code>_tests/fform-exponent.qmd</code> and its marker in <code>EXPECTED</code> in <code>tools/check_latex.py</code>. The checker matches markers by substring, so a new marker must neither contain an existing marker nor be contained in one: <code>POPDEVRISES</code> contains the existing marker <code>DEVRISES</code>, so it fails the first check, which is why the marker is <code>POPDEVEXPRISES</code>. For the reverse case, a new marker <code>DEVRISES</code> would fail the second check if <code>POPDEVRISES</code> already existed.</p></li>
+<li><p>Run <code>check-pr-fully-clean.py</code> from the plugin cache (<code>~/.claude/plugins/cache/Morrison-Lab/ai-config/&lt;sha&gt;/scripts/</code>), not the copy under <code>~/.claude/plugins/synced/</code>, which the session start can overwrite and which was missing <code>scripts/</code> on 2026-12-03. Under macros’ standing <code>mwc</code>, merge with <code>expectedHeadSha</code> pinned to the checked head.</p></li>
+<li><p><strong>Do:</strong> measure a changed macro in both MathJax and a compiled PDF before asking for review.</p></li>
+<li><p><strong>Don’t:</strong> leave a Copilot “needs human validation” verdict standing when the container can run the check itself.</p></li>
+</ul>
+</section>
 </section>
 <section id="relationship-to-other-skills" class="level2">
 <h2 class="anchored" data-anchor-id="relationship-to-other-skills">Relationship to other skills</h2>

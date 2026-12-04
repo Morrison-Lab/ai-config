@@ -92,6 +92,15 @@ It counts as an idea for this section.
 
 - **Do:** do an optional item immediately if it is important and/or quick, and file it as an issue either way.
 
+A follow-up that waits on another PR is filed now too.
+Ezra, 2026-12-04, `ums`: the coordinator told him a follow-up "should wait until lds#3702 merges" without filing it, and he asked "shouldn't you file it now though?".
+A blocked follow-up is filed with its blocker named in the body, and the message links the issue.
+An unfiled "later" or "should wait" is an empty promise ([`no-empty-promises`](no-empty-promises.md)).
+
+- **Do:** file the issue in the turn you mention a follow-up, name the PR it waits on, and link it in the message.
+- **Don't:** write "should wait until #N merges", "after #N", or "later" about a follow-up with no issue link.
+- No hook decides this: `hooks/flag-idea-without-issue.py` warns on an unfiled idea, and whether a deferral phrase names a real follow-up is not lexically decidable, so the reviewer checks it ([`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#standing-rules-recorded-in-one-repository)).
+
 A `⚠️ **FLAG**` or a `💡 **OFFER**` (per `CLAUDE.md`'s chat-output-tagging
 convention) is a heads-up in chat, not a filing.
 Ending either one with the idea still unfiled repeats the exact failure

@@ -35,7 +35,8 @@ own wiring:
   TeX Live      ~/.claude/settings.json -- an `autoMode.allow` prose rule for
                 setting tlmgr's repository to a CTAN mirror, running TeX Live's
                 official `update-tlmgr-latest.sh` from it, and `tlmgr install`
-                (ai-config#6441). Nothing else is downloaded and run. Cloud
+                (https://github.com/Morrison-Lab/ai-config/issues/6441).
+                Nothing else is downloaded and run. Cloud
                 sessions need the same text as a standing approval in the
                 project instructions, and `cloud-setup.sh` preinstalls the
                 packages.

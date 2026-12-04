@@ -518,6 +518,11 @@ cookieconsent.run({
 <li><strong>Do:</strong> before pushing a merge, run the check locally against the pre-merge head: clone <code>Morrison-Lab/gha</code>, then run <code>PYTHONPATH=&lt;gha&gt;/check-common MERGE_DROPS_FAIL=true MERGE_DROPS_BASE_REF=&lt;pre-merge head&gt; MERGE_DROPS_HEAD_REF=HEAD python3 &lt;gha&gt;/check-merge-drops/check-merge-drops.py</code>.</li>
 <li><strong>Don’t:</strong> edit lines by hand inside the merge commit, however deliberate the edit.</li>
 </ul>
+<p>When one side rewrote a line the other side added, taking either side verbatim fails the check. On lds#3504 (2026-12-03, a private repository the link checker cannot reach), <code>main</code> had rewrapped two slider calls one argument per line, so a merge that kept <code>main</code>’s calls dropped the branch’s single-line ones. The check reported them, because a dropped line counts as superseded only by a line that is new in the merge, in neither parent, and at least 0.6 word-similar to it. The check has no allow pragma.</p>
+<ul>
+<li><strong>Do:</strong> in the merge, write each conflicting line in a new form close to the line the merge would otherwise drop, such as the kept side’s content in the dropped side’s layout, then restore the kept side’s exact form in the next, ordinary commit, whose message says why.</li>
+<li><strong>Don’t:</strong> keep both sides’ lines when that leaves duplicate definitions, or reach for <code>git checkout &lt;ref&gt; -- &lt;path&gt;</code> to pick a side (the safety net blocks it, and it drops the other side’s additions).</li>
+</ul>
 </section>
 <section id="a-submodule-pin-conflict-can-be-an-uninitialized-submodule" class="level2">
 <h2 class="anchored" data-anchor-id="a-submodule-pin-conflict-can-be-an-uninitialized-submodule">A submodule-pin conflict can be an uninitialized submodule</h2>

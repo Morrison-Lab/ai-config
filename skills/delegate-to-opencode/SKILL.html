@@ -680,7 +680,11 @@ cookieconsent.run({
 </ol>
 <p>Each fact below was measured in a claude.ai cloud session on the date given, so re-check it before relying on it.</p>
 <ul>
-<li>The proxy injects the Ollama credential for <code>https://api.ollama.com/api/chat</code>, so the request carries no key (2026-11-05). A request to <code>ollama.com</code> itself failed at CONNECT with 403 (2026-11-05).</li>
+<li>The proxy injects the Ollama credential for <code>https://api.ollama.com/api/chat</code>, so the request carries no key (2026-11-05). A request to <code>ollama.com</code> itself failed at CONNECT with 403 (2026-11-05). On 2026-12-03, <code>https://api.ollama.com/v1/models</code> answered with a 301 to <code>ollama.com</code>, which the proxy refuses, so the OpenAI-style <code>/v1/</code> paths do not work from a cloud session.
+<ul>
+<li><strong>Do:</strong> call <code>https://api.ollama.com/api/chat</code> exactly, as in the loop below.</li>
+<li><strong>Don’t:</strong> record Ollama as blocked after a <code>/v1/</code> probe or an <code>ollama.com</code> request, as a gha#2323 waiver did.</li>
+</ul></li>
 <li>On this account’s free plan only <code>gpt-oss:120b</code> and <code>gemma4:31b-cloud</code> answered (2026-11-09). <code>/api/tags</code> lists <code>gemma4:31b</code>, but the id that answered was <code>gemma4:31b-cloud</code>. No review from <code>gemma4:31b-cloud</code> is recorded here, so the quality of its reviews has not been measured. <code>kimi-k3</code>, <code>glm-5.3</code> and <code>deepseek-v4-pro:0813</code> were refused as “not included in your free usage” (2026-11-09). On 2026-11-14 every model tried, <code>gpt-oss:120b</code> and <code>gemma4:31b-cloud</code> included, was refused with “Add usage credits or subscribe”, so the free allowance can run out too (<a href="https://github.com/Morrison-Lab/gha/pull/2004">gha#2004</a>). Try both free-plan ids before recording Ollama as unavailable in a waiver. A 200 from <code>/api/tags</code> says nothing about whether a review can run: on 2026-11-29 the tags probe returned 200 while a <code>kimi-k3</code> request to <code>/api/generate</code> returned 402 (<a href="https://github.com/Morrison-Lab/ai-config/pull/6204">ai-config#6204</a>).
 <ul>
 <li><strong>Do:</strong> send the review to <code>/api/chat</code> with <code>gpt-oss:120b</code>, then <code>gemma4:31b-cloud</code>.</li>

@@ -13,11 +13,23 @@ The active counterpart to `post-merge`. When I say “merge it”, I mean: do th
 ### 1. Identify the PR and confirm it’s ready — never assume
 
 - Resolve which PR is meant (the one from the current session; if ambiguous, ask which number).
+
 - Then record that PR’s `headRefOid` and `baseRefName` before the readiness check, so its result is tied to one head and one target, and require both live values to equal them immediately before every direct merge, on the initially current path as much as after a recovery.
+
 - Confirm it is **fully clean** before merging (the ARDI terminal state — see `shared/workflow/fully-clean.md`): every CI workflow and check run — not just required ones — is green **and completed** (never still queued or in progress) AND every reviewer’s latest verdict is clean. Verify with a fresh query, not a cached verdict: `mcp__github__pull_request_read` (`get` for `mergeable_state`, `get_check_runs` for CI) — or `gh pr view <N>` / `gh pr checks <N>` in a local session. `get_check_runs`/`gh pr checks` only cover check runs (plus legacy statuses), not every raw Actions workflow run — see `fully-clean.md`’s `action_required`-with-zero-jobs gotcha if something looks off despite an all-clear checks view.
+
 - If the PR changes a rendered document (Word, PDF, slides, a manuscript), confirm the page-by-page review of the render at the current head has been done and its evidence posted on the PR, along with an independent referee read of that render ([`review-rendered-documents`](../../shared/workflow/review-rendered-documents.md)). If it has not, do it now or stop; never merge on green CI alone.
+
 - Check `mergeStateStatus` in addition to `mergeable`. A PR can be `"MERGEABLE"` but `"BLOCKED"` when branch protection requires at least one approving review and only bot/comment reviews exist. Fix: request `the repository owner` as reviewer (`gh pr edit <N> --add-reviewer <reviewer>` — `EDIT_PR`) and leave a note that the PR is clean and ready. Don’t attempt to force-merge. **Except in `Lacaedemon/sparta`, which never requests `the repository owner`** — see [`request-pr-review`](../../skills/request-pr-review/SKILL.llms.md)’s Scope section. There, leave the ready-for-merge note and surface the block to the user instead. This step names the raw `gh pr edit` command rather than deferring to that skill, so it does **not** inherit the exception on its own.
+
 - If any CI workflow or check run is red or still in progress/queued/pending, or the review still has open findings, **do not merge**. Report what’s blocking instead. (Only merge a not-clean PR if the user explicitly says to anyway.)
+
+- Run the GitHub checker in the form the merge gate credits: `python3 scripts/check-pr-fully-clean.py <N> -R <owner>/<repo>`, with any `--annotations-read` ids written out literally, alone in its command, ending at most with `; echo "exit=$?"`. `block-merge-without-clean-checker.py` reads the `FULLY CLEAN on HEAD` line from that command’s own output. On psw#766 (2026-12-03), a run piped through `| tail -3; echo exit=${PIPESTATUS[0]}` printed the line, and the merge was still refused until the same run was repeated without the pipe.
+
+  - **Do:** redirect long output to a scratch file in a separate run when you need to read it, then make the credited run unpiped.
+  - **Don’t:** pipe the credited run through `tail` or `grep`, or build `--annotations-read` from `$(cat ...)`.
+
+- With no other-model reviewer reachable, the cross-harness gate is waived only after a probe of every route in this session, since the last push: `command -v agy`, `command -v codex`, `command -v cursor-agent`, `command -v gemini` and `command -v opencode`, each as its own Bash call, plus one OpenCode Go `curl` written in the Bash command itself. `warn-merge-without-cross-harness-review.py` reads only the command text, so a `curl` inside a Python helper script did not count on gha#2323 (2026-12-03). Try Ollama Cloud’s `/api/chat` first, per [`delegate-to-opencode`](../../skills/delegate-to-opencode/SKILL.llms.md), since a reply from it is a review and not a probe. Post the waiver on the PR before merging.
 
 For a GitLab MR, use `python3 scripts/check-mr-fully-clean.py <iid> --project <id-or-path> --quorum <number-of-reachable-providers>` instead of the GitHub checker. It must print the current full head SHA and a clean verdict. Before the merge call, re-read the MR and confirm its `sha` and `target_branch` are unchanged. Use `glab api --method PUT "projects/<project>/merge_requests/<iid>/merge" -f "sha=<pinned-sha>" -f "auto_merge=false"` or the equivalent API client; GitLab rejects the request when the source head has moved.
 

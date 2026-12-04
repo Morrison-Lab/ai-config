@@ -317,7 +317,9 @@ Ollama Cloud is a hosted route for a cross-model review in a cloud session ([ai-
 
 Each fact below was measured in a claude.ai cloud session on the date given, so re-check it before relying on it.
 
-- The proxy injects the Ollama credential for `https://api.ollama.com/api/chat`, so the request carries no key (2026-11-05). A request to `ollama.com` itself failed at CONNECT with 403 (2026-11-05).
+- The proxy injects the Ollama credential for `https://api.ollama.com/api/chat`, so the request carries no key (2026-11-05). A request to `ollama.com` itself failed at CONNECT with 403 (2026-11-05). On 2026-12-03, `https://api.ollama.com/v1/models` answered with a 301 to `ollama.com`, which the proxy refuses, so the OpenAI-style `/v1/` paths do not work from a cloud session.
+  - **Do:** call `https://api.ollama.com/api/chat` exactly, as in the loop below.
+  - **Don’t:** record Ollama as blocked after a `/v1/` probe or an `ollama.com` request, as a gha#2323 waiver did.
 - On this account’s free plan only `gpt-oss:120b` and `gemma4:31b-cloud` answered (2026-11-09). `/api/tags` lists `gemma4:31b`, but the id that answered was `gemma4:31b-cloud`. No review from `gemma4:31b-cloud` is recorded here, so the quality of its reviews has not been measured. `kimi-k3`, `glm-5.3` and `deepseek-v4-pro:0813` were refused as “not included in your free usage” (2026-11-09). On 2026-11-14 every model tried, `gpt-oss:120b` and `gemma4:31b-cloud` included, was refused with “Add usage credits or subscribe”, so the free allowance can run out too ([gha#2004](https://github.com/Morrison-Lab/gha/pull/2004)). Try both free-plan ids before recording Ollama as unavailable in a waiver. A 200 from `/api/tags` says nothing about whether a review can run: on 2026-11-29 the tags probe returned 200 while a `kimi-k3` request to `/api/generate` returned 402 ([ai-config#6204](https://github.com/Morrison-Lab/ai-config/pull/6204)).
   - **Do:** send the review to `/api/chat` with `gpt-oss:120b`, then `gemma4:31b-cloud`.
   - **Don’t:** record Ollama as unavailable after a 402 on a non-free id or on `/api/generate`, as that waiver did.

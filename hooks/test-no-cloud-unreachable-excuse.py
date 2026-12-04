@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-cloud-unreachable-excuse.py")
@@ -14,9 +15,25 @@ PR = "mcp__github__create_pull_request"
 FOUNDING = "The Samsung account rests on Bloomberg's report, which I could not open from the cloud."
 
 
+def transcript(lines):
+    handle = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False)
+    handle.write("\n".join(lines) + "\n")
+    handle.close()
+    return handle.name
+
+
+RC_CALL = json.dumps({"message": {"content": [
+    {"type": "tool_use", "name": "mcp__hearthbot__start_remote_control",
+     "input": {"folder": "/home/user/Documents/GitHub"}}]}})
+
+
 def run(tool, tool_input, env=None):
-    p = subprocess.run([sys.executable, HOOK], input=json.dumps({"tool_name": tool, "tool_input": tool_input}),
-                       capture_output=True, text=True, timeout=20, env={**os.environ, **(env or {})})
+    env = dict(env or {})
+    payload = {"tool_name": tool, "tool_input": tool_input}
+    if "TRANSCRIPT" in env:
+        payload["transcript_path"] = transcript(env.pop("TRANSCRIPT"))
+    p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
+                       capture_output=True, text=True, timeout=20, env={**os.environ, **env})
     assert p.returncode == 0, p.stderr
     out = json.loads(p.stdout)["hookSpecificOutput"] if p.stdout.strip() else {}
     return out.get("permissionDecision") == "deny"
@@ -71,6 +88,10 @@ CASES = [
     ("an unrelated block passes", POST,
      {"text": "The merge gate blocked the merge until the review finished."}, False, {}),
     ("a non-post tool passes", "Read", {"file_path": "/tmp/x", "text": FOUNDING}, False, {}),
+    ("a session that tried Remote Control passes", POST, {"text": FOUNDING}, False, {"TRANSCRIPT": [RC_CALL]}),
+    ("a transcript without Remote Control denies", POST, {"text": FOUNDING}, True,
+     {"TRANSCRIPT": [json.dumps({"message": {"content": "hello"}})]}),
+    ("a fenced excuse passes", POST, {"text": "```\nI could not open it from the cloud.\n```"}, False, {}),
     ("the override passes", POST, {"text": FOUNDING}, False, {"ALLOW_CLOUD_UNREACHABLE": "1"}),
 ]
 

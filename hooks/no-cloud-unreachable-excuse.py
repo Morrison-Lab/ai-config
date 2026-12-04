@@ -15,7 +15,9 @@ policy) could not open, reach or fetch something, or that a site blocks the
 cloud. A sentence that also names one of Ezra's computers (Mac, MacBook,
 cf463-0N, XPS, Remote Control) or the Wayback Machine passes: it reports the
 route that was used, not an excuse. Quoted text, and a negation before the
-claim ("never say ..."), pass too.
+claim ("never say ..."), pass too. A session whose transcript already shows a
+`start_remote_control` call passes, so a thread that did try a computer can
+report that it failed there too (adopted from ai-config#6513).
 
 A deny, not a reminder, because the failing shape is lexical (ai-config#4741).
 The prose rule in shared/workflow/lab-operating-rules.md ("Remote Control")
@@ -131,6 +133,29 @@ def post_text(tool, tool_input):
     return None
 
 
+def tried_a_computer(transcript_path) -> bool:
+    """True when this session already called start_remote_control, so a report that it failed may stand."""
+    if not transcript_path:
+        return False
+    try:
+        with open(transcript_path, encoding="utf-8") as handle:
+            for line in handle:
+                if "start_remote_control" not in line:
+                    continue
+                try:
+                    content = (json.loads(line).get("message") or {}).get("content")
+                except ValueError:
+                    continue
+                if isinstance(content, list) and any(
+                        isinstance(block, dict) and block.get("type") == "tool_use"
+                        and str(block.get("name", "")).endswith("start_remote_control")
+                        for block in content):
+                    return True
+    except OSError:
+        return False
+    return False
+
+
 def denial(payload):
     if os.environ.get(OVERRIDE) == "1" or not isinstance(payload, dict):
         return None
@@ -141,7 +166,9 @@ def denial(payload):
     if not text or not text.strip():
         return None
     hit = excuse(text)
-    return REASON.format(sentence=hit[:200]) if hit else None
+    if not hit or tried_a_computer(payload.get("transcript_path")):
+        return None
+    return REASON.format(sentence=hit[:200])
 
 
 def main():

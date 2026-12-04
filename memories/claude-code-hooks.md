@@ -1281,3 +1281,7 @@ Measured 2026-12-03 on ai-config#6456.
   Use `own_followup` for a check-in on in-flight work.
 - A `validate` or review failure that arrives after a push is usually for the previous head.
   Compare its `head_sha` with the current one before acting.
+- `no-waiver-without-live-probe.py` denies a project post that calls a cross-harness reviewer unavailable or waived unless the turn shows a live agy probe through Remote Control.
+  A cloud container has no agy.
+  Word the post as what ran, not "waived".
+  For example: "no non-Claude review ran; the PR comment lists what I tried".

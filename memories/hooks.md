@@ -660,6 +660,10 @@ This is not the masking mechanism the "surviving mutation" section above covers 
 Three findings on `splice_edit`; the two above are recorded here.
 The third, a fixture repo missing a vendored `scripts/semantic-line-breaks.py` that let every warning take an unguarded branch, is a fixture-completeness instance already covered by [`fixtures-are-not-evidence`](../shared/workflow/fixtures-are-not-evidence.md) rather than restated here.)
 
+## 5.8a Testing a deny hook that reads other people's text
+
+Moved to [`deny-hook-testing.md`](deny-hook-testing.md) to keep this file under the 1250-line gate (#6386).
+
 ## 5.9 A denial message's remedy should name the condition, not prescribe an action the harness may not support
 
 Section 4.5 above asks whether a warning "already names the concrete remedy" before treating a recurrence as an escalation signal.

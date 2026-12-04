@@ -124,18 +124,36 @@ The local session found the collision only through its pre-push `git ls-remote`,
 
 Every session that comments under one account shares one forge login, so a claim must also say which session it is.
 Add a `Session worktree:` line (the checkout path) or a `Session id:` line to the claim body.
-[`hooks/no-pr-work-without-claim.py`](../../hooks/no-pr-work-without-claim.py) denies a `git commit` or `git push` on a branch with an open Morrison-Lab PR when the PR has no claim at all, or only claims that name another session.
+[`hooks/no-pr-work-without-claim.py`](../../hooks/no-pr-work-without-claim.py) checked this, but it was unregistered on 2026-10-01 with the other push guards ([#4177](https://github.com/Morrison-Lab/ai-config/issues/4177)), so nothing runs it now and the checks below are yours to make.
+When registered, it denied a `git commit` or `git push` on a branch with an open Morrison-Lab PR when the PR had no claim at all, or only claims that name another session.
 A claim counts as yours when it carries the agent marker and names this session.
-It also denies when a claim that names a different session is newer than yours, and before a push it warns about pushes since your claim that your local history lacks.
-The hook's docstring lists its known limits: an own claim's age and most release wordings are not evaluated (a peer claim on a PR idle over 2 hours only warns), a PR from a fork is not seen, and two sessions sharing one checkout cannot be told apart.
-A claim that names no session only warns, until every claim emitter carries the session line ([#4160](https://github.com/Morrison-Lab/ai-config/issues/4160)).
-The check reads `repos/<owner>/<repo>/activity?ref=refs/heads/<branch>`.
+It also denied when a claim that names a different session was newer than yours, and before a push it warned about pushes since your claim that your local history lacked.
+The hook's docstring lists its known limits: an own claim's age and most release wordings were not evaluated (a peer claim on a PR idle over 2 hours only warned), a PR from a fork was not seen, and two sessions sharing one checkout could not be told apart.
+A claim that named no session only warned, pending session lines on every claim emitter ([#4160](https://github.com/Morrison-Lab/ai-config/issues/4160)).
+The check read `repos/<owner>/<repo>/activity?ref=refs/heads/<branch>`.
 Hooks are inert in remote and web sessions, so a cloud session relies on its own instructions to read the PR's claim comments and that activity endpoint before it commits or pushes.
 
 - **Do:** post the claim, with a `Session worktree:` or `Session id:` line, before the first commit on a PR branch you did not just create.
 - **Do:** read the activity endpoint (or `git ls-remote` plus `git log`) for pushes you did not make before every push, and treat one as a peer.
 - **Don't:** commit locally on a PR branch first and claim "when you push" --- the commit is the work a collision strands.
 - **Don't:** treat a quiet `ListAgents` as proof nobody else is on the branch.
+
+**Deconflict with every other developer, human or agent, before claiming.**
+Ezra, 2026-12-02: "always make sure to deconflict with other devs on prs and issues" ([#6386](https://github.com/Morrison-Lab/ai-config/issues/6386)).
+The checks above find agent sessions, which post `hold off` claims.
+People rarely do.
+A person's signals are an assignment, a PR they opened, an open PR of theirs that closes the issue, or a plain "I'll take this" comment.
+Before claiming, read the item's assignees, its linked open PRs (the issue's timeline, `cross-referenced` events whose PR says `Closes #N` or `Fixes #N`), its author if it is a PR ([`pr-scope`](pr-scope.md)), and its recent comments.
+A PR that only mentions the issue is not working on it, and the hook passes it.
+Read it anyway when its title says it is.
+If any of them names someone other than the user or a bot, leave the item and tell the user who holds it, or ask the user whether to coordinate with that person.
+A comment to that person is outward-facing, so it waits for the user's go-ahead.
+[`hooks/no-claim-over-other-dev.py`](../../hooks/no-claim-over-other-dev.py) denies the claim comment itself in those cases.
+It fires where work starts rather than at a push, per #4177.
+`ALLOW_CLAIM_OVER_OTHER_DEV=1` clears it when the user named the item for you or the other developer handed it over.
+
+- **Do:** read assignees, linked open PRs and recent comments before posting a claim, and treat a person's claim from the last 14 days as live until they release it.
+- **Don't:** read "no `hold off` comment" as "nobody is working on it" --- a person's assignment or open PR is the stronger signal.
 
 **Every detector of a claim matches the OLD wording as well as the new one, and dropping the old alternation is the one edit that fails silently.**
 There were **two** retired invariants, not one, and enumerating them from the file in front of you is how the second was missed for a whole review round.

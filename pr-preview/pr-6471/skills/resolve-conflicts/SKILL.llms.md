@@ -113,9 +113,9 @@ gha’s `check-merge-drops` reports any line either parent added that the merge 
 - **Do:** before pushing a merge, run the check locally against the pre-merge head: clone `Morrison-Lab/gha`, then run `PYTHONPATH=<gha>/check-common MERGE_DROPS_FAIL=true MERGE_DROPS_BASE_REF=<pre-merge head> MERGE_DROPS_HEAD_REF=HEAD python3 <gha>/check-merge-drops/check-merge-drops.py`.
 - **Don’t:** edit lines by hand inside the merge commit, however deliberate the edit.
 
-When one side rewrote a line the other side added, taking either side verbatim fails the check. On lds#3504 (2026-12-03, a private repository the link checker cannot reach), `main` had rewrapped two slider calls one argument per line. a dropped line counts as superseded only by a line that is new in the merge, in neither parent, and at least 0.6 word-similar to it. The check has no allow pragma.
+When one side rewrote a line the other side added, taking either side verbatim fails the check. On lds#3504 (2026-12-03, a private repository the link checker cannot reach), `main` had rewrapped two slider calls one argument per line, so a merge that kept `main`’s calls dropped the branch’s single-line ones. The check reported them, because a dropped line counts as superseded only by a line that is new in the merge, in neither parent, and at least 0.6 word-similar to it. The check has no allow pragma.
 
-- **Do:** write the conflicting lines in the merge in a new form close to the dropped side’s, such as the winning side’s content in the losing side’s layout, then restore the winning side’s exact form in the next, ordinary commit, whose message says why.
+- **Do:** in the merge, write each conflicting line in a new form close to the line the merge would otherwise drop, such as the kept side’s content in the dropped side’s layout, then restore the kept side’s exact form in the next, ordinary commit, whose message says why.
 - **Don’t:** keep both sides’ lines when that leaves duplicate definitions, or reach for `git checkout <ref> -- <path>` to pick a side (the safety net blocks it, and it drops the other side’s additions).
 
 ## A submodule-pin conflict can be an uninitialized submodule
@@ -124,6 +124,8 @@ A fresh cloud clone leaves submodules unchecked-out, so git cannot see whether t
 
 - **Do:** init the submodule and check `git -C <sub> merge-base --is-ancestor <pr-pin> <base-pin>` before resolving a gitlink by hand; if the PR pin is an ancestor, merging the base keeps the base’s pin, and the PR body should drop its “bump” bullet.
 - **Don’t:** reach for `git checkout <ref> -- <submodule>` to pick a side; the Safety Net hook blocks it, and an initialized submodule usually makes the choice unnecessary.
+- **Do:** when the pin is the PR’s only change and the base’s pin already contains it, close the PR as superseded, with a comment naming the PR that moved the base’s pin. The merge would leave an empty diff against the base, and nothing would remain to review or merge. On lds#3588 (2026-12-04), its pin c29ed9b was an ancestor of the 08cb96f that lds#3646 had put on `main`.
+- **Don’t:** push such an empty-diff merge to “fix the conflict”; it spends a CI and review round on a PR with nothing in it.
 
 ## ⚠️ “ours” and “theirs” flip between merge and rebase
 

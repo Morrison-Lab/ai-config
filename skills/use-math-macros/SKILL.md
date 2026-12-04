@@ -434,7 +434,7 @@ If you edit a line that already holds a bare `\mid`, convert it in the same edit
 Do not start a sweep of existing content on the strength of this rule: Ezra asked for the rule and no sweep (2026-12-02), as [`no-sweeps-by-default`](../../shared/workflow/no-sweeps-by-default.md) says.
 (Directive from Ezra, 2026-12-02, on pds#555: "should we avoid `\mid` in favor of a semantic macro?")
 Layers ([`layer-every-correction`](../../shared/workflow/layer-every-correction.md)): this section is the policy;
-`scripts/check-raw-math.py` and the write-time hook flag a bare `\mid`, and gha's `check-bare-mid`, proposed in a separate gha PR and not yet on gha `main` (2026-12-02), will fail a PR that adds one;
+`scripts/check-raw-math.py` and the write-time hook flag a bare `\mid`, and gha's `check-bare-mid` ([gha#2274](https://github.com/Morrison-Lab/gha/pull/2274), merged 2026-12-02) fails a PR that adds one in a repository that runs it;
 the audit is the adversarial reviewer's ["Bare `\mid` in conditioning math"](../../.claude/agents/adversarial-reviewer.md#bare-mid-in-conditioning-math) check.
 
 - **Do:** write `\condE{Y}{\vx}`, `\condPr{A}{B}`, `\p(\vx \given \param)` and `3 \divides 12`.

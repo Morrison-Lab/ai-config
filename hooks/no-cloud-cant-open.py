@@ -30,7 +30,7 @@ TOOL = re.compile(
     r"^mcp__hearthbot__(?:post_message|edit_message|message_thread|message_coordinator|request_decision|post_widget)$")
 
 QUOTED = re.compile(
-    r"```.*?```|^>.*$|\"[^\"\n]*\"|“[^”\n]*”|`[^`\n]*`", re.S | re.M)
+    r"```.*?```|^>.*$|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d|`[^`\n]*`", re.S | re.M)
 SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+|\n+")
 
 CLOUD = (r"(?:(?:from|in|inside|on) (?:the|this|a|my) (?:cloud|sandbox|container)(?: (?:session|container|sandbox|environment))?|"

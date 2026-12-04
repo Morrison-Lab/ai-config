@@ -251,7 +251,10 @@ so the only fix was to close mds#913 and its stacked PR and open [mds#926](https
   `PYTHONPATH=<gha>/check-common MERGE_DROPS_FAIL=true MERGE_DROPS_BASE_REF=<pre-merge head> MERGE_DROPS_HEAD_REF=HEAD python3 <gha>/check-merge-drops/check-merge-drops.py`.
 - **Don't:** edit lines by hand inside the merge commit, however deliberate the edit.
 
-When one side rewrote a line the other side added, as on [lds#3504](https://github.com/Morrison-Lab/lds/pull/3504) (2026-12-03, `main` rewrapped two slider calls one argument per line), taking either side verbatim fails the check:
+When one side rewrote a line the other side added,
+taking either side verbatim fails the check.
+On lds#3504 (2026-12-03, a private repository the link checker cannot reach),
+`main` had rewrapped two slider calls one argument per line.
 a dropped line counts as superseded only by a line that is new in the merge, in neither parent, and at least 0.6 word-similar to it.
 The check has no allow pragma.
 

@@ -74,6 +74,9 @@ standing yes (see `preferences.md`).
   - **Do:** post a PR comment beginning `Annotation dispositions for head <sha7>:` before the credited run, since the checker counts annotations as read only with it.
 - With no other-model reviewer reachable, the cross-harness gate is waived only after a probe of every route in this session, since the last push: `command -v agy`, `command -v codex`, `command -v cursor-agent`, `command -v gemini` and `command -v opencode`, each as its own Bash call, plus one OpenCode Go `curl` written in the Bash command itself.
   `warn-merge-without-cross-harness-review.py` reads only the command text, so a `curl` inside a Python helper script did not count on gha#2323 (2026-12-03).
+  On mds#960 (2026-12-04), probes run before the annotation-dispositions comment and the PR body edit did not satisfy the hook, and the same probes run after those GitHub writes did (the first set's OpenCode attempt was a Python helper, so both causes fit).
+  - **Do:** make every GitHub write the merge needs first (dispositions comment, body edit), then run the probes, then call the merge.
+  - **Don't:** tell Ezra the review was "waived" or "unavailable" without a live agy probe through Remote Control: `no-waiver-without-live-probe` refuses the post, so state what each route returned.
   Try Ollama Cloud's `/api/chat` first, per [`delegate-to-opencode`](../delegate-to-opencode/SKILL.md), since a reply from it is a review and not a probe.
   Post the waiver on the PR before merging.
 

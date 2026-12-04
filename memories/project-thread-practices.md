@@ -102,3 +102,27 @@ Subscribing moves the PR's events to the new session, away from the owner.
 - **Do:** before acting on a PR, call `list_threads` and read the PR's body, whose project-thread link names the owner thread;
   if that thread is live, message it and work only on what it hands over.
 - **Don't:** subscribe to the PR, re-run its jobs or dispatch a review before that check.
+
+## Write an owner status post so the posting hooks pass on the first try
+
+On 2026-12-03 one owner thread's status posts were refused eight times in a day, each time by a different hook.
+Each refusal named a wording that can be predicted before the post.
+
+- **Do:** link a PR every time it is named, in the Stopping Point line too;
+  `no-unlinked-session-mention` checks PR and file mentions despite its name, and checks each mention, not only the first.
+- **Do:** link every file named in a post, and write "from here" where the post would say "this thread", "this session" or "this cloud session".
+- **Do:** say a clean head "went on for the merge list", after sending it to the coordinator with `message_coordinator`;
+  the mergeability read and the `pr-overlap.py` run below still apply.
+- **Do:** read each PR's mergeability with a literal `gh api repos/O/R/pulls/N` in the same turn before calling it clean, mergeable or waiting on another PR, the dependent PR included.
+- **Do:** start a step before naming it in a post, and name it in the past tense.
+- **Do:** link a notes page through its rendered site, such as `https://morrison-lab.github.io/lds/chapters/bias-variance.html`, not a `blob/main` source link (`no-notes-blob-link`).
+- **Do:** run `scripts/pr-overlap.py -R O/R` for each repo before a post that lists PRs as clean or merge-ready (`no-merge-list-without-conflict-check`),
+  and name any shared file beside the PR it affects.
+- **Don't:** write "needs your mwc" or "needs your merge words" in a post (`no-merge-ask-in-post-message`).
+- **Don't:** write "I'm now doing X" before the first tool call of X;
+  the unstarted-step hook refuses it.
+- **Don't:** call a failure pre-existing without naming the PR that fixed it, such as lds#3581 (`no-unfixed-preexisting-failure`).
+- **Don't:** name an infra PR in a coordinator message that lists content PRs for mwc (`no-mwc-ask-for-infra-pr`).
+- **Don't:** reach for grep, head, sed or tail in Bash for file reads;
+  use the Grep and Read tools.
+  A `git log -- path` in a shallow clone is refused too; run `git fetch --unshallow` first.

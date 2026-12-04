@@ -158,11 +158,13 @@ class WireUserConfig(unittest.TestCase):
         self.assertEqual(s["autoMode"]["allow"],
                          ["$defaults", wire.CANCEL_AUTO_MODE_RULE,
                           wire.BRANCH_PUSH_AUTO_MODE_RULE,
-                          *wire.APPROVAL_SCOPE_AUTO_MODE_RULES])
+                          *wire.APPROVAL_SCOPE_AUTO_MODE_RULES,
+                          wire.TEXLIVE_AUTO_MODE_RULE])
         _, out = self.run_main("--check")
         self.assertIn("ok    ", line(out, "Run cancel"))
         self.assertIn("ok    ", line(out, "Branch push"))
         self.assertIn("ok    ", line(out, "Approvals"))
+        self.assertIn("ok    ", line(out, "TeX Live"))
         self.run_main()
         self.assertEqual(self.settings(), s)
 
@@ -176,8 +178,18 @@ class WireUserConfig(unittest.TestCase):
         # An array without "$defaults" is the user's choice; it gains no "$defaults".
         self.assertEqual(s["autoMode"]["allow"], ["mine", wire.CANCEL_AUTO_MODE_RULE,
                                                   wire.BRANCH_PUSH_AUTO_MODE_RULE,
-                                                  *wire.APPROVAL_SCOPE_AUTO_MODE_RULES])
+                                                  *wire.APPROVAL_SCOPE_AUTO_MODE_RULES,
+                                                  wire.TEXLIVE_AUTO_MODE_RULE])
         self.assertEqual(s["autoMode"]["environment"], ["env"])
+
+    def test_texlive_rule_is_limited_to_ctan_mirrors_and_tlmgr(self):
+        rule = wire.TEXLIVE_AUTO_MODE_RULE
+        self.assertIn("official CTAN mirror", rule)
+        self.assertIn("update-tlmgr-latest.sh", rule)
+        excluded = rule.split("does not cover", 1)[1]
+        for word in ("piping a download into a shell", "`sudo`",
+                     "not a CTAN mirror"):
+            self.assertIn(word, excluded)
 
     def test_branch_push_check_reports_todo_and_writes_nothing(self):
         self.write_settings({"autoMode": {"allow": ["$defaults"]}})
@@ -243,6 +255,18 @@ class WireUserConfig(unittest.TestCase):
         excluded = rule.split("does not cover", 1)[1]
         for word in ("editing", "deleting", "approving", "merging"):
             self.assertIn(word, excluded)
+
+    def test_gate_comment_rule_names_the_headers_and_its_exclusions(self):
+        rule = wire.GATE_COMMENT_AUTO_MODE_RULE
+        self.assertIn("Morrison-Lab repository", rule)
+        self.assertIn("`Annotation dispositions for head <sha>:`", rule)
+        self.assertIn("Rebuttals for model `<model>` on head <sha>:", rule)
+        self.assertIn("agent-disclosure marker", rule)
+        excluded = rule.split("does not cover", 1)[1]
+        for phrase in ("other owner's repository", "editing", "deleting",
+                       "a review", "a merge", "approval", "consent", "waiver",
+                       "speaks for anyone", "@-mentions", "slash command"):
+            self.assertIn(phrase, excluded)
 
     def test_change_set_rule_is_bounded_by_the_users_words(self):
         rule = wire.CHANGE_SET_AUTO_MODE_RULE

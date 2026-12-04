@@ -193,10 +193,29 @@ Do not use the pay-as-you-go path `/zen/v1`, which has no funds and returns 402 
   Each `/models` entry also names its own `api.chat-completions.base_url`, such as `https://opencode.ai/inference/go/openai/v1` for `deepseek-v4.1-flash` that day.
   - **Do:** read `/models` before a merge-gate review and pick an id it lists.
   - **Don't:** reuse a model id from an earlier session's notes without checking that `/models` still lists it.
+- **Build the request body with `jq`, not a script** (2026-12-03, reviewing [#6436](https://github.com/Morrison-Lab/ai-config/pull/6436)).
+  A throwaway Python script is refused by `require-guide-rules`,
+  and `python3 -` fed a heredoc is refused by the heredoc guard.
+  `jq` needs no script file.
+  - **Do:** a complete call; swap in an id `/models` lists now for `iceman-contributor-free`:
+
+    ```bash
+    git diff origin/main...HEAD > diff.txt
+    jq -n --rawfile d diff.txt \
+      '{model: "iceman-contributor-free", max_tokens: 20000,
+        messages: [{role: "user", content: ("Review this diff. Reply CLEAN or NOT_CLEAN, then findings.\n\n" + $d)}]}' > req.json
+    curl -sS --max-time 290 https://opencode.ai/zen/go/v1/chat/completions \
+      -H 'Content-Type: application/json' -H "x-opencode-session: $SESSION_UUID" \
+      -d @req.json -o resp.json
+    jq -r 'if (.choices[0].message.content // "") == "" then . else .choices[0].message.content end' resp.json
+    ```
+
+  - **Don't:** write a throwaway Python script or feed `python3 -` a heredoc to build the JSON.
 - `cat-jam-free` and `longcat-2.5-preview-free` answered through the proxy on 2026-10-15 while the Go quota was exhausted.
   On 2026-11-09 both returned "Upstream request failed: Model is unavailable".
   Those two ids were free for a limited time and reasoning models (a 16-token request returned only reasoning).
-  Give any free reasoning id a generous `max_tokens`.
+  Give any free reasoning id a generous `max_tokens`
+  (a later measurement, 2026-12-03: unstreamed, `iceman-contributor-free` spent all of a 6,000-token budget on reasoning, `finish_reason` `length` with empty `content`, on a 123-line diff, and gave a reasoned verdict at 20,000).
   On 2026-11-09 `/models` listed the free ids `beam-free`, `iceman-contributor-free` and `longcat-2.5-free` instead.
   On 2026-11-11 every paid Go model returned the weekly `GoUsageLimitError`, and all three free ids answered a one-word probe.
   On PR-diff reviews that day ([ai-config#5397](https://github.com/Morrison-Lab/ai-config/pull/5397), [#5423](https://github.com/Morrison-Lab/ai-config/pull/5423), [#5426](https://github.com/Morrison-Lab/ai-config/pull/5426)), their record was mixed:
@@ -263,6 +282,18 @@ Do not use the pay-as-you-go path `/zen/v1`, which has no funds and returns 402 
 
   - **Do:** tell a free reviewer in the prompt that it has no tools and must judge from the diff, and print `reasoning_content` when `content` comes back empty, to see why.
   - **Don't:** read an empty `parse-sse.py` output as a timeout and retry the same prompt unchanged.
+
+  On 2026-12-02, in a cloud session reviewing [ai-config#6375](https://github.com/Morrison-Lab/ai-config/pull/6375), every paid Go model returned `GoUsageLimitError` with `limitName` `monthly` ("resets in 6d 3h").
+  `/models` listed `iceman-contributor-free` and `beam-contributor` as free ids.
+  `iceman-contributor-free`, streamed with `"reasoning_effort": "low"`, `"max_tokens": 60000`, a no-tools system message and a 21 KB hook diff, returned a per-function reasoned review in a few minutes.
+  On head 94fa37ae it found two real regex bypasses that four rounds of Claude-subagent review had missed.
+  One was Markdown emphasis inside a word: `ap*prov*ed` renders as "approved", but the filter read it as "ap prov ed".
+  The other was a maintainer login hidden as an `owner/repo@<login>` action ref.
+  On the next head it raised one finding that was a documented trade-off.
+  A re-run with a rebuttal naming the checked docstring and policy text returned `VERDICT: CLEAN` ([read](https://github.com/Morrison-Lab/ai-config/pull/6375#issuecomment-7353114124)).
+
+  - **Do:** run a different-family free read on a security filter even after several clean Claude reviews, since it found what they missed.
+  - **Don't:** skip the free read because Claude reviewers already passed the head.
 
   Check `/models` for the current free ids and try them before relying on this route.
 - **Make the request with `curl` itself if it is to satisfy the merge gate.**
@@ -454,6 +485,8 @@ _Posted by <Agent Name> (AI agent) --- not written by a human._
 This ensures `check-pr-fully-clean.py` admits the review by construction and allows a clean verdict to supersede any earlier standing not-clean comments (#4425).
 The "by construction" claim holds only for a review with no findings section of its own ([ai-config#5802](https://github.com/Morrison-Lab/ai-config/issues/5802)).
 The envelope applies in a cloud thread too, since its comments also post under the user's login.
+Without it, a quoted `NOT CLEAN` reads to the checker as the user's own verdict, and a later Claude CLEAN does not supersede it
+(on ai-config#6436, 2026-12-03, only an enveloped follow-up review, given the findings and responses, cleared it).
 
 - **Do:** post every OpenCode read in this envelope, with the head in its heading and a `Reviewed-Commit:` line.
 - **Don't:** invent a title such as "### Free-model read (OpenCode `<model>`), head `<sha>`" over the standard agent footer.
@@ -480,6 +513,9 @@ Each fact below was measured in a claude.ai cloud session on the date given, so 
 
 - The proxy injects the Ollama credential for `https://api.ollama.com/api/chat`, so the request carries no key (2026-11-05).
   A request to `ollama.com` itself failed at CONNECT with 403 (2026-11-05).
+  On 2026-12-03, `https://api.ollama.com/v1/models` answered with a 301 to `ollama.com`, which the proxy refuses, so the OpenAI-style `/v1/` paths do not work from a cloud session.
+  - **Do:** call `https://api.ollama.com/api/chat` exactly, as in the loop below.
+  - **Don't:** record Ollama as blocked after a `/v1/` probe or an `ollama.com` request, as a gha#2323 waiver did.
 - On this account's free plan only `gpt-oss:120b` and `gemma4:31b-cloud` answered (2026-11-09).
   `/api/tags` lists `gemma4:31b`, but the id that answered was `gemma4:31b-cloud`.
   No review from `gemma4:31b-cloud` is recorded here, so the quality of its reviews has not been measured.

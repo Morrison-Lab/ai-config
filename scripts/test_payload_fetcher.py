@@ -69,6 +69,7 @@ def base_payload():
              "conclusion": "success", "html_url": "https://example.invalid/1"},
         ],
         "review_threads": [],
+        "merge_blockers": [],
     }
 
 
@@ -104,6 +105,30 @@ def main():
     p["check_runs"][0]["conclusion"] = "failure"
     code, _ = run_script(p)
     check("a failed check exits 1 (not clean)", code == 1)
+
+    # --- merge prerequisites in payload mode (ai-config#6398) ---
+    p = base_payload()
+    p["merge_blockers"] = ["#41 is open and must merge first"]
+    code, out = run_script(p)
+    check("an open merge prerequisite exits 1 (not clean)", code == 1)
+    check("...and names the prerequisite", "#41" in out)
+
+    p = base_payload()
+    del p["merge_blockers"]
+    code, out = run_script(p)
+    check("a payload without merge_blockers exits 2, NOT 0", code == 2)
+    check("...and names merge_blockers", "merge_blockers" in out)
+
+    p = base_payload()
+    p["merge_blockers"] = {"error": "HTTP 502"}
+    code, out = run_script(p)
+    check("a failed merge_blockers read exits 2", code == 2)
+    check("...and never says FULLY CLEAN", "FULLY CLEAN" not in out)
+
+    p = base_payload()
+    p["merge_blockers"] = "none"
+    code, _ = run_script(p)
+    check("merge_blockers as a string exits 2", code == 2)
 
     # --- the safety property: unusable data is exit 2, never exit 1 ---
     p = base_payload()

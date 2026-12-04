@@ -282,6 +282,48 @@ def _test_own_actions_job():
           not ok and not on_head and blocking(issues) == [
               "Check run 'review / claude-review' completed with conclusion 'failure'"])
 
+    copilot_failed = json.dumps({"check_runs": [
+        {"name": "copilot-pull-request-reviewer", "status": "completed",
+         "conclusion": "failure", "html_url": f"{run_url}/job/9002"}]})
+    def copilot_score(job_payload, out_of_quota):
+        def routed(c):
+            if "check-runs" in c[-1]:
+                return copilot_failed
+            if "actions/jobs/9002" in c[-1]:
+                if isinstance(job_payload, Exception):
+                    raise job_payload
+                return json.dumps(job_payload)
+            return "{}"
+        reset()
+        with patch.dict(os.environ, _actions_env(), clear=True), \
+                patch.object(checker, "_OUT_OF_QUOTA", out_of_quota), \
+                patch.object(checker, "run_cmd", side_effect=routed):
+            ok, issues = checker.check_ci_runs("sha123", TEST_REPO)
+        reset()
+        return ok, issues
+
+    agent_job = {"steps": [
+        {"name": "Set up job", "conclusion": "success"},
+        {"name": "Processing Request", "conclusion": "failure"}]}
+    other_job = {"steps": [
+        {"name": "Set up job", "conclusion": "failure"},
+        {"name": "Processing Request", "conclusion": "skipped"}]}
+    ok, issues = copilot_score(agent_job, set())
+    check("a failed Copilot agent step blocks without --reviewer-out-of-quota (#6414)",
+          not ok and len(blocking(issues)) == 1)
+    ok, issues = copilot_score(agent_job, {"copilot"})
+    check("a failed Copilot agent step is a NOTE with copilot out of quota (#6414)",
+          ok and any("#6414" in i for i in issues) and not blocking(issues))
+    ok, issues = copilot_score(other_job, {"copilot"})
+    check("a Copilot run failing in another step still blocks (#6414)",
+          not ok and len(blocking(issues)) == 1)
+    ok, issues = copilot_score(RuntimeError("no logs"), {"copilot"})
+    check("an unreadable Copilot job still blocks (#6414)",
+          not ok and len(blocking(issues)) == 1)
+    ok, issues = copilot_score({}, {"copilot"})
+    check("a Copilot job with no step list still blocks (#6414)",
+          not ok and len(blocking(issues)) == 1)
+
     ok, issues, calls, on_head = score(_actions_env())
     check("outside GitHub Actions the in-progress review job still blocks",
           not ok and len(blocking(issues)) == 2 and not on_head
@@ -376,6 +418,7 @@ def _test_own_actions_job():
                              return_value=(not review_issues, review_issues)), \
                 patch.object(checker, "check_base_drift",
                              return_value=(not drift, list(drift or []))), \
+                patch.object(checker, "check_merge_blockers", return_value=(True, [])), \
                 contextlib.redirect_stdout(out):
             try:
                 checker.main()
@@ -1040,6 +1083,27 @@ def main() -> int:
         and not checker.is_reviewer_unavailable_notice(
             "**Claude finished** review\n\n" + QUOTA_NOTICE + "\n\n### Verdict\n\nClean"
         ),
+    )
+
+    # Copilot's out-of-quota wording as of 2026-12-02 (psw#726 to psw#729):
+    # the same outage, so it must release a stale not-clean the same way.
+    QUOTA_NOTICE_REMAINING = (
+        "Copilot was unable to review this pull request because the user who "
+        "requested the review has insufficient remaining quota. Try requesting "
+        "a review at a lower effort level."
+    )
+    items_outage_remaining = [
+        _review("2026-12-02T05:00:00Z", COPILOT_BLOCKS, "copilot-pull-request-reviewer"),
+        _review("2026-12-02T06:00:00Z", QUOTA_NOTICE_REMAINING, "copilot-pull-request-reviewer"),
+        _review("2026-12-02T07:00:00Z", CLAUDE_CLEAR, "github-actions"),
+    ]
+    or_ok, or_issues = checker.check_latest_verdict(items_outage_remaining)
+    check(
+        "check_latest_verdict: Copilot's 'insufficient remaining quota' notice "
+        "is an outage that releases a stale not-clean",
+        checker.is_reviewer_unavailable_notice(QUOTA_NOTICE_REMAINING)
+        and or_ok
+        and any(i.startswith("NOTE: ") and "UNAVAILABLE" in i for i in or_issues),
     )
 
     # ai-config#5064: a reviewer out of quota cannot refresh a stale not-clean,
@@ -4986,6 +5050,62 @@ def main() -> int:
          [dict(reply_2635, body="Needs more work: agy says foo.py:3 drops "
                "the guard; fixed nothing yet." + footer), bot_clean_head],
          False),
+        # ai-config#5819 (lds#3628, 2026-12-03): a multi-finding reply that
+        # cites `.github/copilot-instructions.md` read as a relay of
+        # Copilot's verdict, so the bot's later clean on the head never
+        # superseded it.
+        ("a reply citing a file named after a reviewer is superseded by a "
+         "bot clean (ai-config#5819)",
+         [dict(reply_2635, body=(
+             "Replies to the review of de7bcc5:\n\n"
+             "- **Blocking (local copy rule): rebutted.** #3626 rewrites "
+             "the rule in `.github/copilot-instructions.md`, `AUTHORING.md` "
+             "and `CLAUDE.md` to match.\n"
+             "- **`ISLP` citation: deferred.** Filed as #3635.\n"
+             + footer + "\n---\n_Generated by [Claude Code]"
+             "(https://claude.ai/code)_\n")), bot_clean_head], True),
+        ("the same file name outside a code span is still a file, not a "
+         "reviewer (ai-config#5819)",
+         [dict(reply_2635, body=(
+             "- **Blocking (local copy rule): rebutted.** See "
+             ".github/copilot-instructions.md and copilot-setup.yml.\n"
+             + footer)), bot_clean_head], True),
+        ("a reviewer named in prose beside a code-span file name still "
+         "blocks (negative control)",
+         [dict(reply_2635, body=(
+             "- **Blocking: rebutted.** Copilot says `foo.py` still drops "
+             "the guard.\n" + footer)), bot_clean_head], False),
+        ("file names that are a reviewer's name plus an extension are "
+         "files (ai-config#5819)",
+         [dict(reply_2635, body=(
+             "- **Blocking (copy rule): rebutted.** See agy.md and "
+             "Copilot.yml.\n" + footer)), bot_clean_head], True),
+        ("a slash-joined pair of reviewers still blocks (negative control)",
+         [dict(reply_2635, body=(
+             "Needs more work: Copilot/Codex both say foo.py drops the "
+             "guard. Fixed nothing yet.\n" + footer)),
+          bot_clean_head], False),
+        ("a reviewer name in a code span still blocks (negative control)",
+         [dict(reply_2635, body=(
+             "Needs more work: per `codex review`, the guard is still "
+             "missing. Fixed nothing yet.\n"
+             + footer)), bot_clean_head], False),
+        ("a reviewer name after an ellipsis or a lone slash still blocks "
+         "(negative control)",
+         [dict(reply_2635, body=(
+             "Needs more work: ...Copilot says the guard is missing, as "
+             "does /Codex. Fixed nothing yet.\n" + footer)),
+          bot_clean_head], False),
+        ("a hyphenated reviewer name still blocks (negative control)",
+         [dict(reply_2635, body=(
+             "Needs more work: the agy-review still flags the guard. "
+             "Fixed nothing yet.\n"
+             + footer)), bot_clean_head], False),
+        ("a reviewer named at a sentence end still blocks (negative "
+         "control)",
+         [dict(reply_2635, body=(
+             "Blocking finding fixed, but this relays a verdict from "
+             "agy.\n" + footer)), bot_clean_head], False),
         ("the maintainer's own undisclosed not-clean is not superseded by a "
          "bot clean (negative control)",
          [dict(human_notclean, createdAt="2026-11-17T03:11:52Z"),
@@ -4998,6 +5118,13 @@ def main() -> int:
             blocking_2635 = [i for i in issues_2635 if not i.startswith("NOTE")]
             check(label, ok_2635 == expect_ok and
                   (blocking_2635 == [] or not expect_ok))
+
+    # ai-config#5819: the reviewer-name scan stays linear on a long run of
+    # path characters (a regex anchored with \Z took 23 s on 60k).
+    t0 = time.monotonic()
+    long_named = checker._names_other_reviewer("a" * 60000 + " copilot")
+    check("the reviewer-name scan is linear on a 60k-character run "
+          "(ai-config#5819)", long_named and time.monotonic() - t0 < 1.0)
 
     # A structured non-bot clean ALONE never meets quorum: approval
     # authority comes from author identity, not body text (#2308).
@@ -11318,6 +11445,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
                 patch.object(checker, "check_base_drift", return_value=(True, [])), \
                 patch.object(checker, "check_required_checks", return_value=(True, [])), \
                 patch.object(checker, "check_mwr_ci_edits", return_value=list(ci_edits)), \
+                patch.object(checker, "check_merge_blockers", return_value=(True, [])), \
                 contextlib.redirect_stdout(out):
             try:
                 checker.main()
@@ -11340,6 +11468,29 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
           code == 1 and objection in text and no_review not in text)
     code, text = run_mwr([], ci=(False, ["Check run 'validate' failed"]))
     check("--mwr still blocks on failing CI",
+          code == 1 and "MERGE-READY" not in text)
+    # ai-config#6448: the review workflow's verdict job restates the review
+    # verdict, so --mwr does not count its failure; every other run still blocks.
+    verdict_fail = ("Check run 'review / require-clean-verdict' completed "
+                    "with conclusion 'failure'")
+    code, text = run_mwr([no_review], ci=(False, [verdict_fail]))
+    check("--mwr does not count a failed require-clean-verdict run",
+          code == 0 and "is MERGE-READY under mwr" in text
+          and "not counted, since it restates the review verdict" in text)
+    code, text = run_mwr([no_review], mwr=False, ci=(False, [verdict_fail]))
+    check("without --mwr a failed require-clean-verdict run still blocks",
+          code == 1 and verdict_fail in text and "MERGE-READY" not in text)
+    code, text = run_mwr([], ci=(False, [
+        "Check run 'review / require-clean-verdict' is still in status 'in_progress'"]))
+    check("--mwr still blocks on an unfinished require-clean-verdict run",
+          code == 1 and "MERGE-READY" not in text)
+    code, text = run_mwr([], ci=(False, [
+        verdict_fail, "Check run 'render' completed with conclusion 'failure'"]))
+    check("--mwr still blocks on another failing run beside the verdict job",
+          code == 1 and "Check run 'render'" in text and "MERGE-READY" not in text)
+    code, text = run_mwr([], ci=(False, [
+        "Check run 'require-clean-verdict-x' completed with conclusion 'failure'"]))
+    check("--mwr matches the verdict job's exact name only",
           code == 1 and "MERGE-READY" not in text)
 
     # Round 6: the full head sha on the MERGE-READY line.

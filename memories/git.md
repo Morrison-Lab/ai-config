@@ -442,6 +442,14 @@ so the squashed commit also reverts everything `main` gained since the fork.
 - After resolving conflicts and staging (`git add <files>`), use `git merge --continue` alone.
 - In a non-interactive (headless) session git uses the auto-generated merge commit message without prompting --- no editor opens.
 
+## Git --- undo an unpushed local merge under the Safety Net hook
+- The CC Safety Net hook blocks both `git merge --abort` and `git reset --hard`.
+- Run `git submodule update`, then `git reset --keep <upstream>`.
+  The first step puts any submodule the merge moved back on its recorded pin,
+  so the worktree holds no local change for `--keep` to refuse over.
+  `--keep` passes the hook and still refuses to drop an uncommitted edit.
+- (lds#3588, 2026-12-04: undoing a local merge of `main` into a pin-bump branch.)
+
 ## Git merge --- editing away the conflict markers is not resolving the conflict
 - Rewriting a conflicted file to remove `<<<<<<<`/`=======`/`>>>>>>>` leaves it
   at `UU` in `git status` until you `git add` it.

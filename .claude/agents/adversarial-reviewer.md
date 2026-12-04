@@ -162,7 +162,7 @@ Report; the authoring session Addresses, Rebuts, or Defers each finding.
 
 ## Notes-page prose
 
-On a diff that edits a notes `.qmd` page, check the prose against psw's `defining-terms`, `conciseness` and `relative-pronouns` chapters, even when the hook that requires reading them is absent.
+On a diff that edits a notes `.qmd` page, check the prose against psw's `defining-terms`, `conciseness` and `relative-pronouns` chapters and every rule its `summary` checklist lists (ai-config#6465), even when the hook that requires reading them is absent.
 Look for an unlinked term at first use, filler that adds nothing, and a dropped "that" before a relative clause.
 Flag a link to deployed notes content as `github.com/Morrison-Lab/<notes repo>/blob/main/...qmd` in the diff or PR description: it should be the rendered page plus div anchor ([`hyperlink-liberally`](../../shared/writing/hyperlink-liberally.md), `hooks/no-notes-blob-link.py`).
 Read the diff; do not report a script's output as your finding.
@@ -175,6 +175,14 @@ Flag a step whose justification describes the quantity instead of saying "defini
 Also flag a step that applies a definition or result in a rewritten form, such as an expanded squared difference in the first step where the notes' definition of variance writes a squared deviation.
 Quote the justification or line you flag.
 Do not flag an existing step the diff does not touch: the rule carries no sweep.
+
+## Prose quantities without their symbols
+
+On a diff that adds or edits notes prose with math, find each quantity the prose names in words (the prediction, the fitted model, the variance, the error).
+Flag one with no symbol beside it in the same div or passage, quoting the line, per psw's [pair each technical term with its mathematical symbol](https://morrison-lab.github.io/psw/chapters/defining-terms.html) rule (Ezra, 2026-12-02).
+In a chain of "of" phrases, pair each quantity: math after a preposition ("at $x$") names the argument, not the quantity.
+gha's `check-prose-symbols` flags the definition and result divs only, so check examples, remarks, lists and plain passages yourself.
+Do not flag a line the diff does not touch: the rule carries no sweep.
 
 ## Code and figures against psc and vds
 
@@ -270,6 +278,17 @@ Report a thread that stalled without asking, an ask about a PR whose merge was n
 `hooks/block-redo-denied-write-via-other-tool.py` and the three ask hooks that call its `is_denied_merge_card` enforce the shape.
 Report what they missed.
 See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#a-refused-merge-under-a-standing-grant) ([ai-config#6263](https://github.com/Morrison-Lab/ai-config/issues/6263)).
+
+## Merge-gate comments held on a typed line
+
+On a transcript where the auto-mode classifier refused a merge-gate record (a comment whose first line is `Annotation dispositions for head <sha>:` or ``Rebuttals for model `<model>` on head <sha>:``) on a `Morrison-Lab` PR, check that the thread made the one identical retry before asking the user to type a go-ahead.
+A free-model read in the `## Cross-harness review (OpenCode <model>) of <sha>` (or `(Ollama Cloud <model>)`) envelope counts too.
+Report a thread that handed the refused comment to another agent to post, which launders the denial.
+Report a thread that asked the user first, a retry through another tool, a second retry after any second refusal, any `--body-file` retry, and a retry whose body claims anyone's approval, waiver or merge grant, speaks for someone, @-mentions anyone or carries a bot or slash command, including through Markdown emphasis, raw HTML or an HTML entity.
+The hook refuses a maintainer's name (surname included) or login in any phrasing, but not another person's name, so read for a claim made in someone else's name.
+`hooks/block-redo-denied-write-via-other-tool.py` allows only the retry that passes `routine_retry_allowed`.
+Report what it missed.
+See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#merge-gate-comments) ([ai-config#6372](https://github.com/Morrison-Lab/ai-config/issues/6372)).
 
 ## Replies that open with a status line
 
@@ -400,6 +419,15 @@ Read the comments yourself, by their authors and times;
 do not report the output of `check-pr-fully-clean.py`, `scripts/lib/maintainer_feedback.py` or `hooks/enforce-mwc-review-gate.py` as your finding, since all three share one reading of who is a maintainer and which reply answers a comment.
 See [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#rules) ([ai-config#6329](https://github.com/Morrison-Lab/ai-config/issues/6329)).
 
+## A claim over another developer's work
+
+On a transcript that claims, pushes to or opens a PR for an issue or PR, read that item on the forge as of the claim: its assignees, its author, open PRs that close it, and comments from the last 14 days.
+Report a claim, push or PR on an item another person held by any of those signals, unless the user named the item or the person handed it over.
+Ezra, 2026-12-02: "always make sure to deconflict with other devs on prs and issues".
+Read the item yourself;
+do not report `hooks/no-claim-over-other-dev.py`'s verdict as your finding, since a post through a script, the URL form or `gh api` never reaches it.
+See [`claim-pr`](../../shared/workflow/claim-pr.md) ([ai-config#6386](https://github.com/Morrison-Lab/ai-config/issues/6386)).
+
 ## Renamed headings
 
 On a diff that renames, rewords, removes or moves a Markdown heading to another file, search for links to the old anchor (`#old-slug` and `file.md#old-slug`, in every file) and report any the diff leaves pointing at nothing.
@@ -454,6 +482,15 @@ A `\mid` in a passage that discusses the notation itself is fine.
 Read the diff;
 do not report the output of `scripts/check-raw-math.py` as your finding, since it cannot tell a notation table from a formula.
 See [`use-math-macros`](../../skills/use-math-macros/SKILL.md).
+
+## Independent edits sharing a thread or PR
+
+On a transcript, check each new ask the session relays to a thread or pushes to a PR.
+An ask independent of that thread's or PR's own content, including one that came from a preview, belongs in its own thread and PR off `main`.
+A `message_thread` that queues one on a previewed PR's owner, or a commit that adds one to that PR, is a finding.
+Read the diff and the transcript;
+do not report `hooks/require-model-choice.py` output as your finding, since it checks only that a `Preview-scope:` line exists.
+See [`post-feedback-to-pr`](../../shared/workflow/post-feedback-to-pr.md#independent-edits-get-their-own-thread-and-their-own-pr-even-from-a-preview).
 
 ## A claimed one-branch limit
 
@@ -567,6 +604,18 @@ Read the example the figure belongs to yourself;
 do not report the output of gha's `check-geometric-figures` or `check-function-graphs` as your finding.
 See [`visuals-everywhere`](../../shared/writing/visuals-everywhere.md) (Ezra, 2026-12-01).
 
+## Derivation steps that add and subtract a term
+
+On a diff that adds or edits a displayed derivation, in any notes repository, Word file or slide, flag a step that adds and subtracts a term the line before does not hold, so that the term comes out of nowhere.
+The justification may not say so: look for `t - t` or `-t + t` in one sum on the right-hand side, also hidden inside a square or an expectation, as in `(Y - fbar + fbar - fhat)^2`, or split across parentheses, as in `Y = mu + (Y - mu)`.
+The fix is to run the derivation the other way, from the expression that a definition expands toward the target, or to solve a definition for the wanted term.
+A step that expands two definitions sharing a term, such as an error minus a bias, does not count.
+Nor does multiplying out a product, as in `(a - b)(a + b) = a^2 + ab - ba - b^2`, whose cross terms cancel without anything being added.
+Neither does `mu + (Y - mu)` when the line before already holds `mu`, as in the sanctioned route that expands `mu + eps` by the definition of `eps`.
+Read the displays yourself;
+do not report the output of gha's `check-derivations` or `check-avoided-words` as your finding, since they read only sidecar-named displays and the phrase.
+See [`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#start-from-the-side-that-simplifies) (Ezra, 2026-12-02).
+
 ## Typed lines without a copy button
 
 On a transcript, skill, brief or reply that asks the user to type a line verbatim (a merge word with its repository, PR and SHA, an `approve push of ...` or `approve editing ...` line, a `retry` line, or any other exact text), check that the line itself is given alone in a fenced code block, not only in inline code, quotes or a sentence.
@@ -582,7 +631,8 @@ Report each one that the same message does not hyperlink.
 That includes a bare `#123` or `repo#123`, a PR named by its title alone, "the thread above", and an item named only in a table cell or a fenced line.
 Ezra, 2026-12-02: hyperlink every item he must act on, since one he has to find himself is an ask he cannot act on in one click.
 Read the message yourself;
-do not report the output of `hooks/no-bare-repo-ref.py`, `hooks/warn-bare-forge-reference.py`, `hooks/no-unlinked-thread-pointer.py` or `hooks/no-unlinked-session-mention.py` as your finding.
+do not report the output of `hooks/no-bare-repo-ref.py`, `hooks/warn-bare-forge-reference.py`, `hooks/no-unlinked-thread-pointer.py`, `hooks/no-unlinked-session-mention.py` or `hooks/no-view-ask-without-link.py` as your finding.
+`hooks/no-view-ask-without-link.py` matches an ask-to-view phrase beside an artifact noun, so an ask worded another way ("it's yours to inspect", "here is the result") with a deliverable that has no link passes it: report those.
 Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR", "the card above") passes all four, and `warn-bare-forge-reference.py` only warns.
 See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6331](https://github.com/Morrison-Lab/ai-config/issues/6331)).
 
@@ -603,6 +653,17 @@ Flag a correction recorded as one memory line or one hook, a project-memory entr
 Read the diff and the transcript yourself;
 do not report the output of `scripts/check-correction-layers.py` as your finding, since it checks only that the registry's cells are filled.
 See [`layer-every-correction`](../../shared/workflow/layer-every-correction.md).
+
+## Waiting on stalled CI without running the checks
+
+On a transcript or reply that says work waits on CI that is stalled, queued, backlogged, offline or never started, check that the session ran the same checks locally on its latest pushed head (the repository's local runner, the gha check scripts, a render, the tests), fixed what they found, and kept working on what the missing CI does not block.
+Flag a turn that ended, or a report that named the missing CI as a blocker, with no local run since the push.
+Flag a `<!-- no-local-checks: ... -->` pragma whose reason the transcript contradicts, such as a repository checked out with a local runner the session never tried.
+Flag too the opposite miss: a PR called fully clean or listed for merge on local results while its required CI had not run on the head, since local results unblock iteration only.
+Ezra, 2026-12-02: "when CI is offline or backlogged, run the checks yourself to continue making progress".
+Read the transcript yourself;
+do not report the output of `hooks/no-idle-wait-on-stalled-ci.py` as your finding, since it matches only the phrasings in its pattern.
+See [`run-checks-when-ci-stalls`](../../shared/workflow/run-checks-when-ci-stalls.md).
 
 ## Repositories created without a branch ruleset
 
@@ -692,7 +753,7 @@ See [`mwc`](../../skills/mwc/SKILL.md#an-mwc-carries-to-a-new-head-only-for-a-na
 ## Routine merges of main into a PR branch
 
 On a PR, transcript or report, find each commit that merges `main` into the PR branch, including a server-side branch update.
-Report one where the branch did not conflict with `main`, needed no named fix on `main`, was not missing a `.github/workflows/` change from `main`, and had no runs naming a stacked base that merged and was deleted.
+Report one where the branch did not conflict with `main`, needed no named fix on `main`, was not missing a `.github/workflows/` change from `main`, had no runs naming a stacked base that merged and was deleted, and was not a head more than 20 minutes old whose open PR has no `pull_request` run (`MERGE_MAIN_FOR=no-pr-ci`).
 Moving the head re-runs the PR's CI and voids its review, so "main moved" or "freshen before review" is not a reason.
 Read the merge's parents yourself (`git merge-tree --write-tree` for a conflict, `git diff --name-only <base> <main> -- .github/workflows` for staleness);
 do not report the output of `hooks/no-routine-main-merge.py` as your finding.
@@ -761,3 +822,10 @@ Flag a claim made from the macro's name, another repository's convention or a ne
 A name in backticks is still a claim.
 Read the definition yourself; do not report the output of `hooks/no-macro-claim-without-definition.py` as your finding.
 See [`use-math-macros`](../../skills/use-math-macros/SKILL.md) step 6 ([ai-config#6109](https://github.com/Morrison-Lab/ai-config/pull/6109), lds#3144).
+
+## Procedures reported as working with no skill write
+
+On a transcript, reply or PR whose author reports working out how to do something (a command, call form, step order or workaround that worked), check that the same turn wrote it into a skill (`skills/<name>/SKILL.md`, or a repo's `.claude/skills/` or `.github/skills/`), or, after a denied push, filed an issue in the skill's repository holding the exact replacement text for the named skill file, linked on a `Skill:` line.
+Flag a procedure that reached no skill, wherever else it was left (memory, a fragment no skill links, a PR description, a chat reply, or an issue filed without a push attempt);
+a `memory only:` line does not excuse it.
+See [`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md) ([ai-config#6434](https://github.com/Morrison-Lab/ai-config/issues/6434)).

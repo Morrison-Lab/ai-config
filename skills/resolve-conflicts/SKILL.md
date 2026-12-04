@@ -264,6 +264,12 @@ after `git submodule update --init latex-macros`,
   if the PR pin is an ancestor, merging the base keeps the base's pin, and the PR body should drop its "bump" bullet.
 - **Don't:** reach for `git checkout <ref> -- <submodule>` to pick a side;
   the Safety Net hook blocks it, and an initialized submodule usually makes the choice unnecessary.
+- **Do:** when the pin is the PR's only change and the base's pin already contains it,
+  close the PR as superseded, with a comment naming the PR that moved the base's pin.
+  The merge would leave an empty diff against the base, and nothing would remain to review or merge.
+  On lds#3588 (2026-12-04), its pin c29ed9b was an ancestor of the 08cb96f that lds#3646 had put on `main`.
+- **Don't:** push such an empty-diff merge to "fix the conflict";
+  it spends a CI and review round on a PR with nothing in it.
 
 ## ⚠️ "ours" and "theirs" flip between merge and rebase
 

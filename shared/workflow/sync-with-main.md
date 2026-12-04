@@ -1,7 +1,7 @@
 **Merge `main` into a PR branch only when the branch needs it**, in every repository (Ezra, 2026-11-20, chose "Make it permanent" on "should we stop main merges permanently?", [ai-config#5988](https://github.com/Morrison-Lab/ai-config/issues/5988)).
 Every merge of `main` moves the head, which re-runs the PR's whole CI and voids its review, and routine merges across many open PRs helped queue 499 lds runs on 2026-11-19 ([Morrison-Lab/lds#2992](https://github.com/Morrison-Lab/lds/issues/2992)).
 A PR that is only behind `main` merges on its current head.
-The branch takes `main` in exactly four cases:
+The branch takes `main` in exactly five cases:
 
 - **(a) Conflict:** the branch conflicts with `main`.
 - **(b) A named fix:** the branch needs a specific commit or PR on `main`, such as the fix for a check it fails.
@@ -21,11 +21,24 @@ The branch takes `main` in exactly four cases:
 - **(d) A deleted stacked base:** the PR was stacked, its base merged into `main` and was deleted, and the PR's latest `pull_request` runs still name that base.
   Re-running those runs replays the old base ref and fails at `git fetch` (lds#2913, lds#2922, [ai-config#6001](https://github.com/Morrison-Lab/ai-config/issues/6001)), so only a new push gives the PR a working run.
   Read the base from the runs' `pull_requests[].base.ref`, then name it on the merge command: `MERGE_MAIN_FOR=base:<branch> git merge origin/main`.
+- **(e) A head whose `pull_request` CI never started:** GitHub sometimes drops the event for a push ([lds#3582](https://github.com/Morrison-Lab/lds/pull/3582) and [pds#565](https://github.com/Morrison-Lab/pds/pull/565), 2026-12-02, [ai-config#6389](https://github.com/Morrison-Lab/ai-config/issues/6389)).
+  An empty commit and a close-and-reopen are forbidden, so the merge of `main` is the one real commit that restarts CI.
+  It qualifies when the head was committed more than 20 minutes ago, is the head of an open PR that GitHub last updated more than 20 minutes ago, and has no workflow run with event `pull_request`.
+  A head with no `pull_request` run is also what GitHub does by design when every `pull_request` workflow has a `paths`, `paths-ignore`, `branches`, `branches-ignore` or `types` filter that skips the push, so the hook also requires a workflow at HEAD that starts on every push to a PR against its base: `pull_request` with no filter, or one whose `branches` name the base and whose `types` include `synchronize`.
+  A `branches` list counts when a pattern in it matches the base (the hook reads `**` and `*` as GitHub does, and a pattern with `?`, `+`, `[` or `]` matches nothing), and a bare-string value or a `!` pattern never qualifies.
+  The hook reads the workflows at HEAD, while GitHub reads them from the PR's merge ref, so a workflow that main changed since the merge base can differ.
+  A repo whose only CI is `pull_request_target` or `push` never qualifies.
+  The hook reads the workflow files, not whether GitHub has them enabled: confirm that the workflow is active before you name (e).
+  The hook reads `github.com` remotes only: a proxy remote URL is denied.
+  Name it as `MERGE_MAIN_FOR=no-pr-ci git merge origin/main`.
+  Dispatching the `workflow_dispatch` workflows by hand does not stand in for it, since build and preview run only on `pull_request`.
 
 `hooks/no-routine-main-merge.py` denies any other `git merge` or `git pull` of `main` into a PR branch, and every server-side update-branch call, since those cannot say why.
 It checks (a) with `git merge-tree`, (c) with a diff of `.github/workflows/`, and (b) by finding the named commit or PR on `main` and missing from the branch.
 It checks (d) with `git ls-remote`, which must find no such branch on the remote, and by finding a `Merge pull request #N from <owner>/<branch>` commit on `main` that the branch lacks, or a stale remote-tracking ref for the base whose tip is on `main`, with `main` ahead of the branch.
 A squash-merged base leaves neither trace, so the hook denies it.
+It checks (e) itself with `gh api`: the head's commit time, an open PR whose head is that commit and whose update time is old enough, a workflow at HEAD with no filter that could skip the push, and a count of the head's `pull_request` runs.
+It denies when any read fails, and the prefix claims nothing the hook does not verify.
 Merge stacked PRs with a merge commit.
 There is no bare override, so `MERGE_MAIN_FOR` cannot be left on: it passes only when it names a real fix.
 Fetch `main` in its own command first: the hook denies a `git pull` of `main`, and a merge of `main` after a fetch in the same command, since it could judge those only on a stale or missing local ref.

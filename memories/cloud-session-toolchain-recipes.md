@@ -28,6 +28,22 @@ Two routes worked:
 - `Rscript -e 'install.packages("tinytex"); tinytex::install_tinytex(force=TRUE)'`, then `tlmgr option repository https://ctan.math.illinois.edu/systems/texlive/tlnet`, `tlmgr update --self` (2026-10-12).
 - Download the release asset by tag (`github.com/rstudio/tinytex-releases/releases/download/v2026.03/TinyTeX-1-v2026.03.tar.gz`), unpack into `~`, point `tlmgr` at `https://mirrors.mit.edu/CTAN/systems/texlive/tlnet`, and run that mirror's `update-tlmgr-latest.sh -- --update` once, since the tarball is TeX Live 2025 and `tlmgr` refuses to install across releases (macros#164, 2026-10-16).
 
+## TeX Live setup without a permission prompt
+
+Ezra approved this on 2026-12-03 ([Morrison-Lab/ai-config#6441](https://github.com/Morrison-Lab/ai-config/issues/6441)).
+Auto mode prompted for pointing tlmgr at a CTAN mirror, running `update-tlmgr-latest.sh` and installing `koma-script luacolor lua-ul` (what `tools/check_latex.py` needs).
+Cloud sessions read no user settings, so a settings allow rule cannot carry the grant there.
+Three layers carry it instead:
+
+- `references/cloud-setup/cloud-setup.sh` preinstalls TinyTeX, pins the mirror and installs those three packages, so a session started from that image needs no prompt.
+- A project's instructions carry the standing approval text, for cloud sessions.
+- `scripts/wire-user-config.py` writes the `TEXLIVE_AUTO_MODE_RULE` prose rule into `~/.claude/settings.json` `autoMode.allow` on a local machine, and `hooks/sync-auto-mode-approvals.py` syncs it at session start.
+
+The rule covers CTAN mirrors and `tlmgr` only: no other downloaded script, no pipe into a shell, no `sudo`.
+
+- **Do:** run `tlmgr option repository https://ctan.math.illinois.edu/systems/texlive/tlnet`, then `tlmgr install koma-script luacolor lua-ul`; fetch the mirror's `update-tlmgr-latest.sh` first when `tlmgr` refuses across releases.
+- **Don't:** widen the grant to a general `curl | sh` to save a prompt.
+
 ## Checks that need a particular environment
 
 - The macros repo `macros-table.qmd` reports every macro as "Missing interpretation" under the C locale.

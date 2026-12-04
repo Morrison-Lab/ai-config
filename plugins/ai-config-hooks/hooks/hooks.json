@@ -27,6 +27,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/warn-stale-global-claude-md.py\"'",
+            "timeout": 10,
+            "script": "warn-stale-global-claude-md.py",
+            "why": "ai-config#6430 -- a ~/.claude/CLAUDE.md symlinked into an ai-config checkout loads whatever that checkout has checked out. Measured 2026-12-03: one sat on a deleted feature branch 2553 commits behind origin/main, still @-importing five fragments main had dropped, and Claude Code warned at every launch that 227.1k chars of instructions exceeded its 150k limit. At session start, resolves ~/.claude/CLAUDE.md and, when it lies in a git checkout that is off its default branch or behind origin/<default> (local refs only, no fetch), names the state and the fast-forward command. SessionStart cannot refuse, so it warns."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/refresh-stale-plugin-pin-cloud.py\"'",
             "timeout": 120,
             "script": "refresh-stale-plugin-pin-cloud.py",
@@ -1465,7 +1472,7 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/require-psw-rules.py\"'",
             "timeout": 10,
             "script": "require-psw-rules.py",
-            "why": "ai-config#5166. Ezra, 2026-11-09: content sessions and the Claude CI review must load the psw writing rules (the Classification thread missed psw rules the same day; the CLAUDE.md prose telling sessions to read psw first was already missed). DENIES a Write, Edit or MultiEdit on a .qmd under chapters/ or _subfiles/ until the transcript holds a read of psw's defining-terms, conciseness and grammar/relative-pronouns chapters (a Read, or a Bash/WebFetch naming them under psw); the deny reason lists the paths and URLs. Exempts hooks/, memories/, shared/ and outtakes/. No override variable. Fails open and silent on any parse or transcript trouble. The gha companion for the CI review prompt is a separate issue."
+            "why": "ai-config#5166. Ezra, 2026-11-09: content sessions and the Claude CI review must load the psw writing rules (the Classification thread missed psw rules the same day; the CLAUDE.md prose telling sessions to read psw first was already missed). DENIES a Write, Edit or MultiEdit on a .qmd under chapters/ or _subfiles/ until the transcript holds a read of psw's defining-terms, conciseness and grammar/relative-pronouns chapters and its summary checklist, ai-config#6465 (a Read, or a Bash/WebFetch naming them under psw); the deny reason lists the paths and URLs. Exempts hooks/, memories/, shared/ and outtakes/. No override variable. Fails open and silent on any parse or transcript trouble. The gha companion for the CI review prompt is a separate issue."
           },
           {
             "type": "command",
@@ -1951,6 +1958,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-view-ask-without-link.py\"'",
+            "timeout": 10,
+            "script": "no-view-ask-without-link.py",
+            "why": "Ezra, 2026-12-03: the coordinator asked him to view a PR preview with no link (it was not published yet), and he asked 'why no hyperlink?', 'should you have said that explicitly?', then called the promise to link next time an empty promise. A promise is not a mechanism, and warn-bare-forge-reference.py only warns. DENIES a user-visible reply tool call (reply, post_message, update_message, edit_message) whose paragraph or list item asks the user to look at, view, open, check or review an artifact (preview, page, render, deck, PR, file and the like) with no URL or Markdown link in it and no statement that the artifact is not up yet (isn't up yet, queued, waiting on). Fenced and inline code are ignored. ALLOW_UNLINKED_VIEW_ASK=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-self-thread-link.py\"'",
             "timeout": 10,
             "script": "no-self-thread-link.py",
@@ -1969,6 +1983,13 @@
             "timeout": 10,
             "script": "no-packed-sentences-in-chat.py",
             "why": "Ezra, 2026-12-02, Machine Learning course project: in chat replies, start each sentence on a new line (a single line break); paragraph breaks between paragraphs are still fine. Until ai-config#6332 the rule lived only in that project's memory index. DENIES an mcp__hearthbot__ post_message, reply, update_message or edit_message whose text has a prose line holding two or more sentences, split by the same vendored check-new-line-breaks splitter CI uses (scripts/lib/nlb_gate.py). Fenced code, headings, tables, rules, HTML comments, blockquotes, code spans, link targets, URLs and quoted text are not checked. ALLOW_PACKED_SENTENCES=1 overrides. See shared/writing/semantic-line-breaks.md#chat-replies. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-idle-wait-on-stalled-ci.py\"'",
+            "timeout": 10,
+            "script": "no-idle-wait-on-stalled-ci.py",
+            "why": "Ezra, 2026-12-02, Machine Learning course project: 'cai: when CI is offline or backlogged, run the checks yourself to continue making progress' (ai-config#6397). That day pull_request CI in lds and pds stalled for hours, and threads waited or reported the missing CI as a blocker while every check could run in their own containers. DENIES an mcp__hearthbot__ post_message, reply, update_message, edit_message, message_coordinator or message_thread that says the work waits on CI that is stalled, queued, backlogged, offline or never started, when the transcript shows no local check run (a command segment that runs a local runner, a check or test script, a render, a test suite, a linter or typos, in Bash or device_bash) for the latest pushed head, that is, none since the push before it. A refused run, a forge read (any gh command, check-pr-fully-clean) and a program name inside echo, ls or a quoted commit message do not count. Code, code spans and blockquotes are not read. <!-- no-local-checks: <reason of four or more words> --> in the message passes. Local results unblock iteration only and never stand in for CI at merge time; see shared/workflow/run-checks-when-ci-stalls.md. Fails open on parse trouble."
           },
           {
             "type": "command",
@@ -2258,6 +2279,18 @@
             "timeout": 10,
             "script": "no-unsettled-question-prose.py",
             "why": "Ezra, 2026-12-02, on the lds#3507 review sentence \"Whether the earlier findings are still open is not settled by this review.\": apply psw's rules to review comments. Blocks (deny) a reply, relay, PR body, review or forge comment holding a sentence that opens with a comma-free Whether clause and calls the question open (is not settled, is unclear, remains open), or a phrase that hands the question to nobody (not settled by this review, remains for the author to settle). Quoted text is skipped. psw: Settle each question you raise; Make the actor the subject, not a clause. See shared/writing/plain-prose.md. Fails open."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|mcp__github__add_issue_comment",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-claim-over-other-dev.py\"'",
+            "timeout": 25,
+            "script": "no-claim-over-other-dev.py",
+            "why": "ai-config#6386. Ezra, 2026-12-02: \"always make sure to deconflict with other devs on prs and issues\". claim-pr and gi step 4 read agent hold-off claims only, and the commit-time claim guard was unregistered with the other push guards (#4177), so nothing read an issue's assignees or a person's plain 'I'll take this'. Denies a claim comment (gh issue/pr comment or mcp add_issue_comment with claim wording) on an item assigned to someone else, a PR another person opened, an issue that an open PR of theirs closes, or one carrying another person's unreleased claim from the last 14 days. Override ALLOW_CLAIM_OVER_OTHER_DEV=1. Fails open visibly."
           }
         ]
       },

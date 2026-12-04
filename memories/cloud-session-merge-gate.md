@@ -265,6 +265,26 @@ On [gha#2140](https://github.com/Morrison-Lab/gha/pull/2140) (2026-11-27) the fi
 - **Do:** file the issue first, then write the disposition with its link.
 - **Don't:** retry the same wording hoping the hook relents.
 
+## Retries that cost rounds on [ai-config#6442](https://github.com/Morrison-Lab/ai-config/pull/6442) (2026-12-03)
+
+Learned on [ai-config#6442](https://github.com/Morrison-Lab/ai-config/pull/6442).
+
+- `check-pr-fully-clean.py --annotations-read` takes one comma-separated list (`id1,id2`).
+  A space-separated list failed with "unrecognized arguments".
+- A passing `validate` job carried three failure-level annotations (`bad.md`, "examined 0 files -- the check did not run", "examined 0 files -- the gate did not run").
+  They are the checkers' own negative-control fixtures, so the dispositions comment calls them false positives.
+- The checker credits only a comment that begins `Annotation dispositions for head <sha7>:`.
+  A comment that opened with other words, and listed the same items, was not credited.
+- Two probes of the wrong Ollama route did not show that Ollama Cloud was unreachable.
+  `https://ollama.com/api/tags` (the apex host) answered a proxy CONNECT 403, and a `GET https://api.ollama.com/api/tags` was denied once by the classifier.
+  Neither is the documented review route, which is a `POST` to `https://api.ollama.com/api/chat` ([`delegate-to-opencode`](../skills/delegate-to-opencode/SKILL.md), "Ollama Cloud").
+  - **Do:** send the review itself to `https://api.ollama.com/api/chat` as that skill shows, and follow [`ask-for-manual-approval`](../shared/workflow/ask-for-manual-approval.md) after a classifier denial (one identical retry, then report it).
+  - **Don't:** record a waiver for the Ollama route from a `GET /api/tags` probe or an apex-host 403.
+  - 2nd occurrence, 2026-12-03 on [ai-config#6449](https://github.com/Morrison-Lab/ai-config/pull/6449): the waiver note cited `ollama.com` (CONNECT 403) and `api.ollama.com/v1/chat/completions` (HTTP 301).
+    The documented `POST https://api.ollama.com/api/chat` with `gpt-oss:120b`, tried after the merge, returned HTTP 402 ("Add usage credits"), so the waiver held, but the note needed a [correction comment](https://github.com/Morrison-Lab/ai-config/pull/6449#issuecomment-7398792644).
+- A heredoc that feeds `python3` a script with a backslash is refused.
+  - **Do:** write the script with the Write tool to the scratchpad and run it by path.
+
 ## Reading annotations and fetching tags in a thread that refreshes a merged PR
 
 Learned on [gha#2140](https://github.com/Morrison-Lab/gha/pull/2140) (2026-11-27).
@@ -325,6 +345,26 @@ Learned over about 90 merges through `merge-infra-pr` and pinned `gh pr merge` i
 - `gh api rate_limit` costs nothing.
   A gha PR needs about 800 calls for the annotation read and 100 to 300 for the checker.
   The 5,000 per hour budget therefore supports about four gha merges plus a few content checks, so pace by the reset time.
+
+## A checker fix that just merged is not in the session's plugin copy
+
+Learned on [ai-config#6415](https://github.com/Morrison-Lab/ai-config/pull/6415) and [gha#2291](https://github.com/Morrison-Lab/gha/pull/2291) (2026-12-02).
+For the MERGE-READY (`mwr`) evidence, the merge hook credits only the plugin-root copy of `check-pr-fully-clean.py`, and a session's copy is the commit it started on.
+The checker fix ai-config#6415 merged was therefore absent for the gha#2291 gate.
+
+- **Do:** after a checker fix merges, run `claude plugin marketplace update Morrison-Lab` and `claude plugin update ai-config@Morrison-Lab`, then run the checker from the new `~/.claude/plugins/cache/Morrison-Lab/ai-config/<sha12>/scripts/` directory (this worked within the session, with no restart).
+- **Don't:** copy the merged script over the cached one, or run it from a checkout, for `mwr` evidence.
+  The hook does not credit either there (`trusted_mwr_checker` in `hooks/block-merge-without-clean-checker.py`).
+  FULLY CLEAN evidence is read more loosely.
+- A cloud checker answers every `gh` read from the REST payload, so a new read needs a matching key in `scripts/build-pr-payload.py` and `scripts/lib/payload_fetcher.py`.
+  ai-config#6415 read `actions/jobs/<id>` without one, and the checker exited 2 with "no payload mapping" ([ai-config#6417](https://github.com/Morrison-Lab/ai-config/issues/6417)).
+- **Do:** redirect `batch-read-annotations.py` output to a scratchpad file and search that, because an identical re-read is refused for 1800 s.
+- **Do:** fetch a branch with an explicit refspec (`git fetch origin +refs/heads/B:refs/remotes/origin/B`), run `git fetch --unshallow origin` before a merge in a shallow clone, and push alone with no pipe or redirect.
+  A bare `git fetch origin B` leaves no remote-tracking ref.
+- **Do:** read a file with the Read tool and search with Grep, not `tail`, `grep` or a `cat >` heredoc (`prefer-dedicated-tools-over-bash` denies them).
+- **Do:** read the PR live before writing "open" or "pending" in a post, and write each `repo#N` as a markdown link (`no-unfetched-pr-state-claim`, `no-unlinked-session-mention`).
+- **Do:** after dispatching `slide-major-tag.yml`, read the run and `git ls-remote origin refs/tags/v3 refs/tags/v3^{}` in the same turn.
+  A scheduled check can arrive late, and `check-unread-ci-job` blocks ending the turn first.
 
 ## A 5xx from the merge call can still have merged
 

@@ -16,6 +16,13 @@ of each chapter in `REQUIRED`:
   * defining-terms.qmd
   * conciseness.qmd
   * relative-pronouns.qmd (grammar/)
+  * summary.qmd, psw's checklist of every rule, each linked to its section.
+    It is the one page that reaches the rules outside the three chapters
+    above (ai-config#6465: of seven psw rules added on 2026-12-03, four sat
+    in chapters this gate never asked for). psw's paired-file check, tracked
+    in that issue, fails a chapter change that leaves summary.qmd untouched,
+    so a new or edited rule reaches writers through this page without a
+    per-rule edit here.
 
 An exercise or solution also needs `EXERCISE_REQUIRED`, the chapter that holds
 the exercise rules (one ask per exercise, a solution per exercise):
@@ -54,6 +61,7 @@ REQUIRED = {
     "defining-terms.qmd": "chapters/defining-terms.qmd",
     "conciseness.qmd": "chapters/conciseness.qmd",
     "relative-pronouns.qmd": "chapters/grammar/relative-pronouns.qmd",
+    "summary.qmd": "chapters/summary.qmd",
 }
 EXERCISE_REQUIRED = {
     "teaching.qmd": "chapters/teaching.qmd",

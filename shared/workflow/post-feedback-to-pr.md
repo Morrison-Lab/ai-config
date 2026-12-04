@@ -45,3 +45,32 @@ It cannot judge the sort itself, which is a question of what the PR changed, so 
 (Ezra, 2026-12-01, while reviewing the preview of [lds#3507](https://github.com/Morrison-Lab/lds/pull/3507), where every linked item had gone into that PR and a dozen came back out as separate issues: "I'm passing you links from the 3507 preview since that's what I'm reviewing, but some of these issues are unrelated to 3507;
 are you considering that?", "haven't I told you to distinguish relevant from separate issues when I provide feedback based on previews?", and "are you sending independent issues to separate threads?".
 [ai-config#6318](https://github.com/Morrison-Lab/ai-config/issues/6318).)
+
+## Independent edits get their own thread and their own PR, even from a preview
+
+Sorting an item "in scope" does not license pushing it onto the previewed PR.
+Each independent edit, including each piece of preview feedback, is its own task: its own thread, issue and PR off `main`.
+Branch off `main` unless the dependency or passage-overlap tests of [`stack-prs`](../../skills/stack-prs/SKILL.md) say to stack, and then stack with its alert.
+File overlap alone never sends an independent edit to the previewed PR's owner thread ([`choose-thread`](../../skills/choose-thread/SKILL.md)).
+Never push an independent edit onto the previewed PR, and never queue one on that PR's owner thread with `message_thread`.
+A defect the PR itself introduced is not independent: fix it on that PR's branch, as the triage section above says.
+A coordinator that relays new asks to the owner of a previewed PR makes the same mistake one level up: start a new thread per item.
+`hooks/require-model-choice.py` denies a `message_thread` that links `pr-preview/pr-N`, assigns new work, and has no `Preview-scope:` line naming the content the PR itself added.
+The line may instead say that the receiving thread already owns the separate item the message is about, such as the issue or PR the preview feedback was filed under.
+The hook cannot judge either claim, so the line makes it be written.
+Per-PR scope also holds for tests, review fixes and infra: one concern per PR ([`pr-scope`](pr-scope.md), [`small-prs`](small-prs.md)).
+
+- **Do:** open a new thread and PR for "put multi-argument calls one per line", off `main`.
+- **Don't:** send that request to the thread that owns the previewed PR because the example came from its preview.
+
+(Ezra, 2026-12-02, in the lds#3589 preview: "are you remembering to separate independent edits into separate PRs, even when I give you feedback based on a PR preview?" and "are you giving each independent task its own thread?")
+
+## One argument per line in multi-argument calls
+
+Put each argument of a call with two or more arguments on its own line, in R chunks and everywhere else, including calls inside `summarise()` and `mutate()` (Ezra, 2026-12-02, "swc", on a `dplyr::summarize(n = dplyr::n(), mean = mean(balance), var = var(balance))` line in the [lds#3589](https://github.com/Morrison-Lab/lds/pull/3589) preview).
+psc's [function calls](https://github.com/Morrison-Lab/psc/blob/main/chapters/coding-practices/function-calls.qmd) section says the same, but its argument-naming examples show single-line calls, so the two chapters disagree.
+[psc#197](https://github.com/Morrison-Lab/psc/issues/197) tracks reconciling them and adding a linter.
+Until then no check enforces the rule, and reviewers flag it.
+
+- **Do:** write each `name = value` argument on its own line.
+- **Don't:** pack several arguments onto one line because each is short.

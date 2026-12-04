@@ -2154,3 +2154,14 @@ and GitHub can leave a job record at `in_progress` after its workflow run comple
   The re-run restarts the run's other jobs too, about 15 minutes for `validate`.
 - **Don't:** merge over the checker, push an empty commit, or re-run the job a second time.
   Report the run id as a blocker instead.
+
+## An open prerequisite blocks
+
+`scripts/check-pr-fully-clean.py` fails while a prerequisite of the PR has not landed ([ai-config#6398](https://github.com/Morrison-Lab/ai-config/issues/6398)).
+It reads three sources: the PR's own "blocked by" relationships, a merge-order `> [!IMPORTANT]` alert in its body ([`surface-merge-order.md`](surface-merge-order.md)), and the "blocked by" relationships of each issue it closes.
+A prerequisite that is open, or a PR closed without merging, blocks.
+A read that fails blocks too.
+On 2026-12-02, Morrison-Lab/pds#565 had to merge before Morrison-Lab/lds#3538, and the order lived only in chat.
+
+- **Do:** merge the prerequisite first, or remove the relationship or alert once it no longer holds.
+- **Don't:** list a PR as ready while the checker names an open prerequisite.

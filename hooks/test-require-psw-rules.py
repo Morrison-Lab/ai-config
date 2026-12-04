@@ -33,7 +33,8 @@ def edit(path, tp, tool="Edit"):
 
 ALL = [("Read", {"file_path": PSW + "defining-terms.qmd"}),
        ("Read", {"file_path": PSW + "conciseness.qmd"}),
-       ("Read", {"file_path": PSW + "grammar/relative-pronouns.qmd"})]
+       ("Read", {"file_path": PSW + "grammar/relative-pronouns.qmd"}),
+       ("Read", {"file_path": PSW + "summary.qmd"})]
 PAGE = "/repo/lds/chapters/_subfiles/x/_a.qmd"
 fails = []
 
@@ -46,14 +47,17 @@ def check(label, cond):
 check("deny with no reads", run(edit(PAGE, transcript([])))["hookSpecificOutput"]["permissionDecision"] == "deny")
 partial = run(edit(PAGE, transcript(ALL[:2])))
 check("deny names the missing chapter", "relative-pronouns" in partial["hookSpecificOutput"]["permissionDecisionReason"])
+no_summary = run(edit(PAGE, transcript(ALL[:3])))
+check("deny names summary when only the three chapters were read",
+      no_summary is not None and "summary" in no_summary["hookSpecificOutput"]["permissionDecisionReason"])
 check("allow after all reads", run(edit(PAGE, transcript(ALL))) is None)
 urls = [("WebFetch", {"url": "https://morrison-lab.github.io/psw/chapters/%s.html" % n})
-        for n in ("defining-terms", "conciseness", "grammar/relative-pronouns")]
+        for n in ("defining-terms", "conciseness", "grammar/relative-pronouns", "summary")]
 check("allow after WebFetch reads", run(edit(PAGE, transcript(urls))) is None)
 bash = [("Bash", {"command": "cat /home/u/psw/chapters/%s.qmd" % n})
-        for n in ("defining-terms", "conciseness", "grammar/relative-pronouns")]
+        for n in ("defining-terms", "conciseness", "grammar/relative-pronouns", "summary")]
 check("allow after Bash reads", run(edit(PAGE, transcript(bash))) is None)
-names = ("defining-terms", "conciseness", "grammar/relative-pronouns")
+names = ("defining-terms", "conciseness", "grammar/relative-pronouns", "summary")
 check("Edit naming the chapters does not discharge",
       run(edit(PAGE, transcript([("Edit", {"file_path": PSW + n + ".qmd"}) for n in names]))) is not None)
 check("Bash rm/ls naming the chapters does not discharge",

@@ -155,7 +155,7 @@ its description does not use (ai-config#949).
 | `skills/pd/SKILL.md` | -> pending-decisions. |  |
 | `skills/pdc/SKILL.md` | -> prune-dead-code. |  |
 | `skills/pds/SKILL.md` | -> send-notes. |  |
-| `skills/pending-decisions/SKILL.md` | Surface items awaiting decision. Aliases: pd. |  |
+| `skills/pending-decisions/SKILL.md` | Surface items awaiting decision. Aliases: pd, wrfm. |  |
 | `skills/perf/SKILL.md` | -> measure-performance. |  |
 | `skills/permission-check/SKILL.md` | Diagnose tool prompting behavior. |  |
 | `skills/ph/SKILL.md` | -> purge-hallucinations. |  |
@@ -252,6 +252,7 @@ its description does not use (ai-config#949).
 | `skills/wn/SKILL.md` | -> whats-next. |  |
 | `skills/workaround-watcher/SKILL.md` | Watch upstream issue for fix. |  |
 | `skills/wrap-up/SKILL.md` | End-of-session verification and UMS. Aliases: done, merged. |  |
+| `skills/wrfm/SKILL.md` | -> pending-decisions. |  |
 
 ## Shared fragments
 
@@ -415,6 +416,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/review-rendered-documents.md` | A PR or MR that changes a rendered document is not ready, and is not mergeable under any grant, until someone has opened the rendered output at the current h... |  |
 | `shared/workflow/review-verdict-pitfalls.md` | Continuation of `fully-clean.md`'s criterion 2: the several distinct ways a review job's check color, or the presence and content of a posted comment, can di... |  |
 | `shared/workflow/route-to-agy.md` | Ezra's request (2026-10-26): move work off the Claude subscription onto Antigravity (`agy`) to save Claude quota. Subscription-only: `agy` uses the Antigravi... |  |
+| `shared/workflow/run-checks-when-ci-stalls.md` | Ezra, 2026-12-02: "cai: when CI is offline or backlogged, run the checks yourself to continue making progress" (ai-config#6397). |  |
 | `shared/workflow/run-ums-proactively.md` | Don't wait for `/clear` or the end of a task to run `ums` (Update Memories and Skills). As soon as a learning worth saving shows up during a session --- a co... |  |
 | `shared/workflow/salvage-superseded-work.md` | When your fix is superseded --- someone else's landed first, or landed a better version of the same thing --- closing your PR is not the whole disposition. D... |  |
 | `shared/workflow/search-library-before-saying-book-unavailable.md` | Before a reply says a reference book cannot be reached, is unavailable, or was not checked, search both places that hold the lab's books: |  |
@@ -454,6 +456,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/watch-and-ardi.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/when-to-orchestrate.md` | When a heavy skill runs, decide whether to fan the work out to a **Workflow** (multi-agent orchestration) instead of handling it inline. This is the shared d... |  |
 | `shared/workflow/wrap-up-merged-pr.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
+| `shared/workflow/write-know-how-into-skills.md` | Ezra, 2026-12-03 (ai-config#6434): "every time you or any agent figures out how to do something, they must immediately must write it into at least one skill". |  |
 | `shared/writing/ai-tells.md` | Write plainly up front, then **scan the draft for AI tells before sending**. Before presenting non-trivial prose --- PR/issue descriptions, commit bodies, RE... |  |
 | `shared/writing/ambiguous-reference.md` | Avoid ambiguity in writing. A referring expression --- a pronoun, a demonstrative, a relative `which` --- must have exactly one reading, and the reading a re... |  |
 | `shared/writing/avoid-unintentional-plagiarism.md` | A language model that has read a textbook can reproduce its sentences from memory without knowing it, and a bulk-generated chapter ("content from multiple so... |  |

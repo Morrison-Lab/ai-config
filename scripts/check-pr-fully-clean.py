@@ -117,6 +117,7 @@ from payload_fetcher import PayloadError, PayloadFetcher  # noqa: E402
 from maintainer_feedback import unread_maintainer_feedback  # noqa: E402
 from pull_request import extract_request_names  # noqa: E402
 import section_links  # noqa: E402
+from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
 from review_payload import (  # noqa: E402
     extract_structured_review,
     payload_findings,
@@ -477,6 +478,9 @@ REVIEWER_UNAVAILABLE_MARKERS = (
     "review has reached their quota limit",
     "unable to review this pull request because the user has reached their "
     "quota limit",
+    # Copilot's wording as of 2026-12-02 (psw#726 to psw#729).
+    "unable to review this pull request because the user who requested the "
+    "review has insufficient remaining quota",
 )
 
 
@@ -994,6 +998,29 @@ _ANNOTATIONS_READ: set = set()
 _OUT_OF_QUOTA: set = set()
 
 
+def _copilot_agent_step_failed(cr: dict, repo: str) -> bool:
+    """True when the job's failed step is Copilot's own "Processing Request".
+
+    Reads the job named in the check run's `html_url`; an unreadable job, a
+    missing step list, or any other failed step returns False, so the run keeps
+    blocking (ai-config#6414).
+    """
+    m = _JOB_URL_RE.search(cr.get("html_url") or "")
+    if not m:
+        return False
+    try:
+        job = json.loads(fetch(
+            ["gh", "api", f"repos/{repo}/actions/jobs/{m.group(2)}"]))
+        steps = job.get("steps")
+    except (RuntimeError, ValueError, AttributeError):
+        return False
+    if not isinstance(steps, list):
+        return False
+    failed = [s.get("name") for s in steps
+              if isinstance(s, dict) and s.get("conclusion") == "failure"]
+    return failed == ["Processing Request"]
+
+
 def _repo_has_no_ci(repo: str, sha: str) -> bool:
     """True only when the repo has no workflows AND the head has no check suites.
 
@@ -1147,6 +1174,19 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
             # review was preempted by a newer one. A `failure` is never
             # excused this way.
             if conclusion == "cancelled" and key and successes.get(key):
+                continue
+            # Copilot's reviewer fails inside its own agent step when its
+            # quota or service is out (ai-config#6414). With the reviewer
+            # declared out of quota, that run says nothing about the code.
+            if (name == "copilot-pull-request-reviewer"
+                    and conclusion == "failure"
+                    and "copilot" in _OUT_OF_QUOTA
+                    and _copilot_agent_step_failed(cr, repo)):
+                issues.append(
+                    f"NOTE: check run '{name}'{where} failed inside the "
+                    "Copilot agent step and copilot is declared with "
+                    "--reviewer-out-of-quota, so it is not counted "
+                    "(ai-config#6414)")
                 continue
             issues.append(
                 f"Check run '{name}'{where} completed with conclusion "
@@ -1528,6 +1568,69 @@ def check_section_links(pr) -> Tuple[bool, List[str]]:
     return False, [
         f"The description does not link {len(gaps)} of {len(reqs)} changed preview "
         f"section(s) (check-the-renders.md, ai-config#6291); add: {', '.join(urls)}"]
+
+
+def _gh_api_json(path: str) -> Any:
+    """Parsed JSON of a live `gh api` read; read errors propagate.
+
+    A list endpoint (its path carries `per_page`) is read every page, so a
+    PR with more than 100 blockers is not cut off silently.
+    """
+    if "per_page=" not in path:
+        return json.loads(run_cmd(["gh", "api", path]))
+    pages = json.loads(run_cmd(["gh", "api", "--paginate", "--slurp", path]))
+    if not isinstance(pages, list) or not all(isinstance(p, list) for p in pages):
+        raise MergeBlockersError(f"the paginated read of {path} is not a list of pages")
+    return [item for page in pages for item in page]
+
+
+def _payload_merge_blockers() -> Optional[List[str]]:
+    """The merge blockers a --from-json payload carries, or None outside payload mode.
+
+    build-pr-payload.py records them under `merge_blockers` (a list of
+    messages, or `{"error": ...}` when its reads failed). A payload without
+    the key was built before the check existed; it is refused rather than
+    read live, since payload mode may have no `gh` at all.
+    """
+    if _FETCHER is None:
+        return None
+    if "merge_blockers" not in _FETCHER.payload:
+        raise PayloadError("payload has no 'merge_blockers' key; rebuild it with the "
+                           "current scripts/build-pr-payload.py (ai-config#6398)")
+    value = _FETCHER.payload["merge_blockers"]
+    if isinstance(value, dict) and "error" in value:
+        raise PayloadError(f"payload 'merge_blockers' records a failed read: {value['error']}")
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        raise PayloadError(f"payload 'merge_blockers' must be a list of strings, got {value!r:.200}")
+    return value
+
+
+def check_merge_blockers(pr) -> Tuple[bool, List[str]]:
+    """Fail while a prerequisite the PR names has not landed (ai-config#6398).
+
+    A prerequisite is a "blocked by" relationship of the PR or of an issue it
+    closes, or a PR or issue that a merge-order `> [!IMPORTANT]` alert in its
+    body names (scripts/lib/merge_blockers.py). A read that fails exits 2,
+    as a payload failure does, since a gate that cannot read its input has
+    not checked it, and that is an environment failure rather than a verdict
+    on the PR (fail-fast.md, ai-config#2441).
+    """
+    repo = getattr(pr, "repo", "") or ""
+    number = str(getattr(pr, "pr_num", "") or "")
+    issues = _payload_merge_blockers()
+    if issues is None:
+        if not number.isdigit():
+            die(f"Merge prerequisites could not be read (no PR number, got {number!r}), "
+                "so merge order is unchecked (ai-config#6398)")
+        try:
+            issues = find_open_blockers(repo, int(number), _gh_api_json)
+        except MergeBlockersError as exc:
+            die(f"Merge prerequisites could not be read ({exc}), so merge "
+                "order is unchecked (ai-config#6398)")
+    if not issues:
+        print("✓ No open prerequisite (blocked-by relationship or merge-first alert).")
+        return True, []
+    return False, list(issues)
 
 
 def check_review_threads(pr) -> Tuple[bool, List[str]]:
@@ -4910,6 +5013,38 @@ _RELAYED_REVIEWER_RE = re.compile(
     r"|kimi|glm|deepseek|qwen|coderabbit|relay\w*)\b",
     re.IGNORECASE,
 )
+# A run of path characters around a reviewer name, and the two shapes of
+# that run that name a file: one ending in a lowercase extension
+# ("copilot-instructions.md") or a path under a dot directory or a root
+# (".github/copilot/", "/etc/copilot/"). "Copilot/Codex", "agy-review",
+# "Codex.Next", "...Copilot" and "/Copilot" match neither.
+_PATH_TOKEN_RE = re.compile(r"[\w./-]*")
+_FILE_TOKEN_RE = re.compile(
+    r"\.[a-z][a-z0-9]{0,4}$|^\.\w[\w.-]*/|^\.{0,2}/[\w.-]+/"
+)
+
+
+def _names_other_reviewer(body: str) -> bool:
+    """True when *body* names another reviewer, not merely a file.
+
+    lds#3628's reply cited `.github/copilot-instructions.md`, so it stood as
+    a possible relay of Copilot's verdict after the bot's clean review of
+    the head (ai-config#5819). A name counts unless the run of path
+    characters holding it, less trailing punctuation, is a file name or a
+    path; a name in a code span still counts (`agy` says ...).
+    """
+    text = body or ""
+    for m in _RELAYED_REVIEWER_RE.finditer(text):
+        # Scan back by hand: a regex anchored with \Z retries at every
+        # position and took 23 s on a 60k-character run before a name.
+        start = m.start()
+        while start and (text[start - 1].isalnum() or text[start - 1] in "_./-"):
+            start -= 1
+        end = _PATH_TOKEN_RE.match(text, m.end()).end()
+        token = text[start:end].rstrip(".-")
+        if not _FILE_TOKEN_RE.search(token):
+            return True
+    return False
 
 
 def _body_names_head(body: str, head_sha: str) -> bool:
@@ -4943,7 +5078,7 @@ def _is_head_clean_status(body: str, login: str, head_sha: str) -> bool:
     first_line = next((ln for ln in body.splitlines() if ln.strip()), "")
     if not _body_names_head(first_line, head_sha):
         return False
-    if not _STATUS_CLEAN_LINE_RE.search(body) or _RELAYED_REVIEWER_RE.search(body):
+    if not _STATUS_CLEAN_LINE_RE.search(body) or _names_other_reviewer(body):
         return False
     if classify_verdict(body, "", login) != "clean":
         return False
@@ -5013,7 +5148,7 @@ def _superseded_agent_replies(comments: List[dict], head_sha: str) -> set:
             and at < cutoff
             and _has_agent_reply_shape(body)
             and _REPLY_ANSWER_RE.search(body)
-            and not _RELAYED_REVIEWER_RE.search(body)
+            and not _names_other_reviewer(body)
         ):
             superseded.add(idx)
     return superseded
@@ -5518,6 +5653,14 @@ MWR_KEPT_REVIEW_PREFIXES = (
     "PR has active formal review state ",
 )
 
+# The review workflow's `require-clean-verdict` job only restates the review
+# verdict as a check run, so its failure is the axis --mwr skips, not CI
+# (ai-config#6448). Only a completed failure of a job with that exact name
+# is dropped; an in-progress or any other check run still blocks.
+MWR_SKIPPED_CI_RE = re.compile(
+    r"^Check run '(?:[^']*/ )?require-clean-verdict'.* completed with "
+    r"conclusion 'failure'$")
+
 # The CI an mwr merge still requires is defined under `.github/`, so a PR that
 # edits it could make its own checks trivially green. mwr never merges one.
 MWR_CI_DIR = ".github/"
@@ -5683,6 +5826,11 @@ def main():
     if mwr:
         mwr_issues = check_mwr_ci_edits(pr) + check_mwr_dismissed_reviews(pr)
         review_issues = [i for i in review_issues if i.startswith(MWR_KEPT_REVIEW_PREFIXES)]
+        skipped_ci = [i for i in ci_issues if MWR_SKIPPED_CI_RE.match(i)]
+        ci_issues = [i for i in ci_issues if not MWR_SKIPPED_CI_RE.match(i)]
+        review_issues.extend(
+            f"NOTE: --mwr: not counted, since it restates the review verdict "
+            f"(ai-config#6448): {i}" for i in skipped_ci)
         review_issues.append(
             "NOTE: --mwr: review verdicts and quorum were not evaluated (ai-config#3946); "
             "a pass under --mwr authorizes a merge only under an mwr or mwrs grant")
@@ -5691,9 +5839,12 @@ def main():
     # Kept under --mwr too: the links are for whoever reads the PR, not a
     # review verdict that an mwr grant skips.
     _, section_issues = check_section_links(pr)
+    # Kept under --mwr too: merge order is not a review verdict.
+    _, blocker_issues = check_merge_blockers(pr)
 
     all_issues = (ci_issues + thread_issues + feedback_issues + review_issues
-                  + mwr_issues + drift_issues + required_issues + section_issues)
+                  + mwr_issues + drift_issues + required_issues + section_issues
+                  + blocker_issues)
 
     # Inside a CI job whose own check run is on this head, some review items
     # describe the PR BEFORE that job posts anything: no review on this head

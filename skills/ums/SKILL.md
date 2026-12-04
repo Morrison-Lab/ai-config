@@ -122,6 +122,9 @@ committed pass.
 
 2. **Categorize each learning.** For each item, decide:
    - Is it a **skill update**? (workflow step missing, procedure unclear)
+     **A procedure you worked out is always a skill update**, whatever else it is:
+     write it into at least one skill, never only a memory note or fragment
+     ([`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md)).
    - Is it a **memory note**? (tool quirk, preference, debugging insight)
    - Is it **both**? (general guidance → update skill AND preferences)
    - Is it already recorded? (grep before writing -- avoid duplicates)

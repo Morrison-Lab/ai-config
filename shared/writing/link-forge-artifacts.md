@@ -72,6 +72,19 @@ If the change has no rendered section, such as an infrastructure change, the PR 
 
 (Directive from the user, 2026-10-16: "always link me to the relevant section as well as the relevant pr", then corrected to include the thread.)
 
+## Link what you ask the user to look at, or say it is not up yet
+
+Whenever a message asks the user to look at a preview, page, render, deck, PR, file or other artifact, put its direct URL beside the ask.
+Live-check the URL first.
+If it is not available yet, say so in the same paragraph and name what it waits on, such as a queued preview build.
+A promise to link next time is not a fix: the hook is the fix.
+
+- **Do:** write `Please look at the [preview](https://…/pr-preview/pr-3655/page.html).`, or `The preview isn't up yet: its build is queued.`
+- **Don't:** write "please look at the preview" with nothing to click, or promise "I'll link it from now on".
+
+`hooks/no-view-ask-without-link.py` blocks a project post that asks the user to look at an artifact in a paragraph with no link and no not-yet-up note.
+(Ezra, 2026-12-03: "why no hyperlink?", "should you have said that explicitly?", then "empty promise?" about the promise to link next time.)
+
 ## Link other threads, never your own
 
 These thread and session links point the reader at somewhere else.

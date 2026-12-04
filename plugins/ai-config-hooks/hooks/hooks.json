@@ -1261,6 +1261,13 @@
             "_note_blocks": [
               "Emits `permissionDecision: deny` only on a verbatim match with no later typed user release; fails open on unreadable input. Never emits `allow`."
             ]
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-cloud-unreachable-excuse.py\"'",
+            "timeout": 10,
+            "script": "no-cloud-unreachable-excuse.py",
+            "why": "Same rule as the hearthbot entry (Ezra, 2026-12-04: \"always use one of my computers instead\"), for the claude-code-remote send_message relay."
           }
         ]
       },
@@ -2523,6 +2530,13 @@
             "timeout": 10,
             "script": "no-tool-gap-excuse.py",
             "why": "Ezra, 2026-11-24, quoting an mlg thread reply \"LaTeX is too old for the exam template\": \"cai: never make excuses like this; install the software you need\" (and 2026-11-02: \"no excuses; always install what you need\"). flag-tool-gap-handling.py only warns at Stop, after the excuse reached the user, and never sees thread posts or forge text. DENIES a user-visible post, forge comment, issue or PR body, or gh issue/pr --body/--title where one sentence says work was skipped because a tool is missing or too old, unless the text says it was installed; sentence matching is flag-tool-gap-handling.py's excuse(). ALLOW_TOOL_GAP_EXCUSE=1 overrides for a quote or a tool that truly cannot be installed. See shared/workflow/growth-mindset.md. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-cloud-unreachable-excuse.py\"'",
+            "timeout": 10,
+            "script": "no-cloud-unreachable-excuse.py",
+            "why": "Ezra, 2026-12-04, Data 571 project: \"never say you can't open something from the cloud; always use one of my computers instead\". lds#3705's PR body said a cited Bloomberg report \"I could not open from the cloud\" while cf463-02 was online. Denies a user-visible post, relay message, forge comment, issue or PR body, or gh issue/pr --body/--title, where a sentence says the cloud (a cloud session, sandbox, container, egress proxy) could not open, reach or fetch something, or that a site blocks the cloud, unless the sentence names the computer (Mac, cf463-0N, XPS, Remote Control) or the Wayback Machine that was used instead; points at start_remote_control on cf463-02. ALLOW_CLOUD_UNREACHABLE=1 overrides. See shared/workflow/lab-operating-rules.md. Fails open on any parse trouble."
           },
           {
             "type": "command",

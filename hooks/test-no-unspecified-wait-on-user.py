@@ -32,6 +32,9 @@ CASES = [
      False, "a named page URL passes"),
     ("Notes:\n```\na\n\nWaiting on you.\n```\nDone.", False,
      "a fence holding a blank line is code throughout"),
+    ("Both are waiting on you:\n- mds#960: type `merge mds#960` in its thread.\n"
+     "- pds#569: tap the option on the decision card.", False,
+     "a colon-ended lead-in is judged with its first item"),
     ("- mds#960: type `merge mds#960` in its thread.\n- pds#569: waiting on you.", True,
      "an action on one list item does not excuse another"),
     ("Waiting on you to review the preview at pr-preview/pr-12/x.html.", False,

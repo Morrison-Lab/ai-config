@@ -93,10 +93,16 @@ def find_unspecified(text):
     split.
     Each paragraph and each list item is judged on its own, so an action on one list item
     does not excuse another item that only says it is waiting.
+    A lead-in that ends in a colon is judged with the first item that follows it.
     """
     prose_all = QUOTED_RX.sub(" ", strip_code(text))
-    for paragraph in re.split(r"\n\s*\n|\n(?=[ \t]*(?:[-*+]|\d+[.)])[ \t])", prose_all):
-        prose = paragraph
+    items = []
+    for chunk in re.split(r"\n\s*\n|\n(?=[ \t]*(?:[-*+]|\d+[.)])[ \t])", prose_all):
+        if items and items[-1].rstrip().endswith(":"):
+            items[-1] += "\n" + chunk
+        else:
+            items.append(chunk)
+    for prose in items:
         for match in WAIT_RX.finditer(prose):
             if NEGATION_RX.search(prose[max(0, match.start() - 24):match.start()]):
                 continue

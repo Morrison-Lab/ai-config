@@ -31,6 +31,7 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 
 REPLY_TOOL = re.compile(r"(^|__)(reply|post_message|update_message|edit_message)$")
 FENCE = re.compile(
@@ -56,15 +57,8 @@ UNAVAILABLE = re.compile(
     r"available|live)\b|\bqueued\b|\bwaiting on\b|\bwaits on\b|\bonce it(?:'s| is) "
     r"(?:built|published|up|deployed)\b", re.I)
 
-REASON = """\
-[hook: no-view-ask-without-link] This post asks the user to look at something \
-("{phrase}") in a paragraph or list item with no link.
-The user cannot open what is not linked (2026-12-03: "why no hyperlink?", then \
-"should you have said that explicitly?").
-Resend with the direct URL beside the ask, live-checked first.
-If the artifact is not up yet, say so in the same paragraph and name what it \
-waits on (for example "the preview build is queued").
-Override for a false positive: ALLOW_UNLINKED_VIEW_ASK=1."""
+MESSAGE = (Path(__file__).resolve().parent / "messages"
+           / "no-view-ask-without-link.md")
 
 
 def unlinked_ask(text: str):
@@ -103,7 +97,7 @@ def main() -> int:
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
-            "permissionDecisionReason": REASON.format(phrase=phrase),
+            "permissionDecisionReason": MESSAGE.read_text(encoding="utf-8").format(phrase=phrase).strip(),
         }
     }))
     return 0

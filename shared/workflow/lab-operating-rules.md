@@ -119,7 +119,8 @@ The rest are prose because no condition in the transcript can decide them.
   "Computer" means any machine that can run the step: a Remote Control device (the Mac, the XPS, cf463-01, cf463-02), a cloud session, a runner in another pool, or another cluster head.
   List the candidates live (`list_devices`, `list_start_targets`, the runner list), start the work on the next one that can do the step, and say which computer you moved to and why.
   Report a blocker only after every candidate has been tried, and name each one with its result.
-- Never say you can't open a page, host or file from the cloud (Ezra, 2026-12-04: "never say you can't open something from the cloud; always use one of my computers instead").
+- Never say you can't open a page, host or file from the cloud (Ezra, 2026-12-04: "never say you can't open something from the cloud;
+  always use one of my computers instead").
   The cloud proxy blocks some hosts and a cloud session has no browser, but his computers reach them.
   Start Remote Control on cf463-02 first, then the next device, and fetch the page there with curl.
   Report in the past tense which computer you used and what it returned.

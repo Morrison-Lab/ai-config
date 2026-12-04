@@ -29,7 +29,7 @@ SLURM check above never saw. Two more cases are denied:
   * this host is an HTCondor head: `condor_config_val DAEMON_LIST` names a
     COLLECTOR, or a SCHEDD with no STARTD, and the shell is not inside an
     HTCondor job (no `_CONDOR_JOB_AD`). A lab desktop that runs only MASTER,
-    as cf463-02 does, is not a head.
+    as the runner hosts do, is not a head.
   * an `ssh` command whose host is a head (name matching HEAD_HOST, by default
     `<anything>-head`, overridable with AI_CONFIG_HEAD_HOST_REGEX) and whose
     remote command runs a compute program. The local-host check cannot see

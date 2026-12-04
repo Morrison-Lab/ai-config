@@ -18,8 +18,9 @@ by default, just fix incrementally when you are editing a passage anyway."
 
 Ezra, 2026-12-03 11:26 PM PST ([ai-config#6470](https://github.com/Morrison-Lab/ai-config/issues/6470)): "only sweep when I say the word \"sweep\" (without negation)", and "if you're unsure whether I want a sweep, ask, don't guess".
 He then tightened it: "no cross-page passes ... even single-page sweeps are banned unless I say to do it;
-by default, just apply rules incrementally as you edit specific lines". lds#3659 and lds#3660 linked people's names across every lds page after he asked "and name-drops generally?";
-he had not asked for that.
+by default, just apply rules incrementally as you edit specific lines".
+[lds#3659](https://github.com/Morrison-Lab/lds/pull/3659) and [lds#3660](https://github.com/Morrison-Lab/lds/pull/3660) linked people's names across every lds page after he asked "and name-drops generally?";
+Ezra had not asked for that.
 
 - Apply a rule only to the specific lines you are editing, and fix only the instance or instances Ezra points to.
 - A pass over the rest of a page, other pages, or other repositories needs the word "sweep" in Ezra's own message, not negated ("don't sweep" does not count).

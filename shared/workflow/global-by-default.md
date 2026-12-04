@@ -37,6 +37,10 @@ Ezra, 2026-12-04: "the preview-link rule only went into lds's own instructions .
 The thread was editing lds, so it recorded the rule in lds's `CLAUDE.md` (lds#3672), and mds#959 lacked the preview links.
 A repo's `CLAUDE.md`, `copilot-instructions.md` or project memory alone never records a standing rule.
 Record it in ai-config unless Ezra names one repository, and link the global copy from the repo.
+The reviewer checks it too ([`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#standing-rules-recorded-in-one-repository)), so a diff that slips past the hook is still flagged.
+- **Do:** record the rule in ai-config and link it from the repo.
+- **Don't:** record it only in the repo's instruction file.
+
 `hooks/no-standing-rule-outside-ai-config.py` denies an edit that adds Ezra-attributed rule text to such a file without an ai-config pointer or a `repo-only:` marker quoting his scoping.
 
 ## What to do

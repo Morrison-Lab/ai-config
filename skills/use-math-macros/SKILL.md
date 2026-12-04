@@ -302,15 +302,16 @@ Other downloads, such as the GitHub TinyTeX bootstrap in that file, are outside 
 
 ### Checking a macros PR end to end in a cloud session
 
-Worked on macros#471 (2026-12-03), where no TeX Live and no `mathjax-full` were installed:
+Worked on [macros#471](https://github.com/Morrison-Lab/macros/pull/471) (2026-12-03), where no TeX Live and no `mathjax-full` were installed.
+The `tools/` and `_tests/` paths below are in the macros repository, and the `/root` path assumes a root cloud session (take it from `tlmgr`'s install output otherwise):
 
 - Install TinyTeX with `Rscript -e 'options(repos="https://cloud.r-project.org"); install.packages("tinytex"); tinytex::install_tinytex(force=TRUE)'`, then `export PATH=/root/.TinyTeX/bin/x86_64-linux:$PATH` and point `tlmgr` at the CTAN mirror above.
   `python3 tools/check_latex.py` then renders the PDF tests.
 - Install the MathJax check with `npm i mathjax-full@3.2.2` in a scratchpad directory, then run `NODE_PATH=<scratchpad>/node_modules python3 tools/check_symbols_mathjax.py`.
 - A new box-height case goes in `_tests/fform-exponent.qmd` and its marker in `EXPECTED` in `tools/check_latex.py`.
   The checker matches markers by substring, so name the marker so that no existing marker is a substring of it (`POPDEVEXPRISES`, not `POPDEVRISES`, which `DEVRISES` matched).
-- Run `check-pr-fully-clean.py` from the plugin cache (`~/.claude/plugins/cache/Morrison-Lab/ai-config/<sha>/scripts/`), not the synced copy, whose path moves.
-  Merge with `expectedHeadSha` pinned to the checked head.
+- Run `check-pr-fully-clean.py` from the plugin cache (`~/.claude/plugins/cache/Morrison-Lab/ai-config/<sha>/scripts/`), not the copy under `~/.claude/plugins/synced/`, which the session start can overwrite and which was missing `scripts/` on 2026-12-03.
+  Under macros' standing `mwc`, merge with `expectedHeadSha` pinned to the checked head.
 
 - **Do:** measure a changed macro in both MathJax and a compiled PDF before asking for review.
 - **Don't:** leave a Copilot "needs human validation" verdict standing when the container can run the check itself.

@@ -309,7 +309,7 @@ The `tools/` and `_tests/` paths below are in the macros repository, and the `/r
   `python3 tools/check_latex.py` then renders the PDF tests.
 - Install the MathJax check with `npm i mathjax-full@3.2.2` in a scratchpad directory, then run `NODE_PATH=<scratchpad>/node_modules python3 tools/check_symbols_mathjax.py`.
 - A new box-height case goes in `_tests/fform-exponent.qmd` and its marker in `EXPECTED` in `tools/check_latex.py`.
-  The checker matches markers by substring, so name the marker so that no existing marker is a substring of it (`POPDEVEXPRISES`, not `POPDEVRISES`, which `DEVRISES` matched).
+  The checker matches markers by substring, so a new marker must neither contain an existing marker nor be contained in one: `POPDEVRISES` contains `DEVRISES`, so `DEVSTUCK` plus `POPDEVRISES` would pass both checks, which is why the marker is `POPDEVEXPRISES`.
 - Run `check-pr-fully-clean.py` from the plugin cache (`~/.claude/plugins/cache/Morrison-Lab/ai-config/<sha>/scripts/`), not the copy under `~/.claude/plugins/synced/`, which the session start can overwrite and which was missing `scripts/` on 2026-12-03.
   Under macros' standing `mwc`, merge with `expectedHeadSha` pinned to the checked head.
 

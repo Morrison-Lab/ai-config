@@ -700,10 +700,16 @@ A reply that quotes a finding's label ("**Blocking line break** in `x.qmd`: fixe
 `check-pr-fully-clean.py` drops it once a review bot posts a clean review whose `review-data` names the current head after the reply, as long as the reply carries the disclosure footer, answers a review (fixed, addressed, rebutted, deferred, declined, "reply to") and names no other reviewer.
 Before that bot review the reply still blocks, so a reply stating an open defect is not lost ([ai-config#5748](https://github.com/Morrison-Lab/ai-config/issues/5748), lds#2635).
 
+A reply that answers a named reviewer, such as agy, is cleared the same way when its first line is a disposition title ("Corrected dispositions for the agy review of 39a91036") and no line in it states a verdict.
+It is also cleared once every reviewer it names has a later relayed clean on the head from the same login: a title that says "review", names the reviewer and the head ("Cross-model review (agy) of #1991 at 788fbd6a"), and a line of its own reading `VERDICT: CLEAN`.
+A reply naming a reviewer without that title may be a relay of the reviewer's verdict, so only that reviewer's own later clean clears it ([ai-config#5783](https://github.com/Morrison-Lab/ai-config/issues/5783), sparta#1991).
+An agent-posted clean review whose title names the head and no other reviewer ("Claude review (opus subagent) at 788fbd6a"), with a `VERDICT: CLEAN` line of its own, counts as that login's latest verdict and never toward quorum.
+
 - **Do:** after answering a review, let the next bot review of the new head clear the reply.
   Post nothing else, and edit nothing.
+- **Do:** title a reply to a named reviewer with "dispositions" or "reply to", and keep verdict lines out of it.
 - **Don't:** edit your own reply or post a clean status under the maintainer's login to clear it.
-- **Reviewer:** flag a change to the checker that lets a reply be cleared by anything but a later bot clean naming the current head, or by a same-login head-clean status (ai-config#5283).
+- **Reviewer:** flag a change to the checker that lets a reply be cleared by anything but a later bot clean naming the current head, a same-login head-clean status (ai-config#5283), or, for a disposition reply to named reviewers, each one's later relayed clean on the head (ai-config#5783).
 
 This is a different question from how much two reviewers **agreeing** is worth,
 which [`self-review-fallback`](self-review-fallback.md)'s cross-vendor section

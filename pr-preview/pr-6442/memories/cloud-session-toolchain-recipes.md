@@ -28,8 +28,9 @@ Two routes worked:
 - `Rscript -e 'install.packages("tinytex"); tinytex::install_tinytex(force=TRUE)'`, then `tlmgr option repository https://ctan.math.illinois.edu/systems/texlive/tlnet`, `tlmgr update --self` (2026-10-12).
 - Download the release asset by tag (`github.com/rstudio/tinytex-releases/releases/download/v2026.03/TinyTeX-1-v2026.03.tar.gz`), unpack into `~`, point `tlmgr` at `https://mirrors.mit.edu/CTAN/systems/texlive/tlnet`, and run that mirror's `update-tlmgr-latest.sh -- --update` once, since the tarball is TeX Live 2025 and `tlmgr` refuses to install across releases (macros#164, 2026-10-16).
 
-## TeX Live setup without a permission prompt (Ezra, 2026-12-03, ai-config#6441)
+## TeX Live setup without a permission prompt
 
+Ezra approved this on 2026-12-03 ([Morrison-Lab/ai-config#6441](https://github.com/Morrison-Lab/ai-config/issues/6441)).
 Auto mode prompted for pointing tlmgr at a CTAN mirror, running `update-tlmgr-latest.sh` and installing `koma-script luacolor lua-ul` (what `tools/check_latex.py` needs).
 Cloud sessions read no user settings, so a settings allow rule cannot carry the grant there.
 Three layers carry it instead:

@@ -879,3 +879,9 @@ On a transcript, reply or PR whose author reports working out how to do somethin
 Flag a procedure that reached no skill, wherever else it was left (memory, a fragment no skill links, a PR description, a chat reply, or an issue filed without a push attempt);
 a `memory only:` line does not excuse it.
 See [`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md) ([ai-config#6434](https://github.com/Morrison-Lab/ai-config/issues/6434)).
+
+## Review verdicts qualified on CI
+
+On an automated PR review comment, or a change to a review prompt or `prompt-addendum`, check that the review judges the PR's content alone.
+Flag a review that reports check runs, workflow runs, previews or mergeability, or whose verdict is conditioned on them ("pending CI", "only until the checks finish"), and a prompt that asks a reviewer to read them.
+See [`claude-review-workflow`](../../skills/claude-review-workflow/SKILL.md#reviews-judge-content-not-ci) ([ai-config#6518](https://github.com/Morrison-Lab/ai-config/issues/6518)).

@@ -19,11 +19,27 @@ it is not, and `sinfo` answers that exactly.
 
 Fails OPEN, like the other guards here. Off-cluster, or with SLURM
 unreachable, it allows everything.
+
+HTCondor heads (Ezra, 2026-12-04: "make sure we never compute on the head
+nodes; they are only for job submission", and "if you need an interactive
+terminal on the cluster, request an interactive session on a compute node").
+The WWU CS pools (cse-head, csci-head, csci-lab-head) are HTCondor, which the
+SLURM check above never saw. Two more cases are denied:
+
+  * this host is an HTCondor head: `condor_config_val DAEMON_LIST` names a
+    COLLECTOR, or a SCHEDD with no STARTD, and the shell is not inside an
+    HTCondor job (no `_CONDOR_JOB_AD`). A lab desktop that runs only MASTER,
+    as cf463-02 does, is not a head.
+  * an `ssh` command whose host is a head (name matching HEAD_HOST, by default
+    `<anything>-head`, overridable with AI_CONFIG_HEAD_HOST_REGEX) and whose
+    remote command runs a compute program. The local-host check cannot see
+    this case, since the work runs on the far side of the ssh.
 """
 import json
 import os
 import platform
 import re
+import shlex
 import subprocess
 import sys
 
@@ -140,6 +156,88 @@ def compute_nodes():
     return nodes or None
 
 
+def condor_head():
+    """True when this host is an HTCondor head and the shell is not in a job.
+
+    Read from the host's own HTCondor config rather than a hostname list
+    (avoid-hardcoding-external-data). Fails open: no HTCondor, or a config
+    query that fails, means "not a head".
+    """
+    if os.environ.get("_CONDOR_JOB_AD"):
+        return False           # inside an HTCondor job -- an execute node
+    try:
+        out = subprocess.run(
+            ["condor_config_val", "DAEMON_LIST"],
+            capture_output=True, text=True, timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    if out.returncode != 0:
+        return False
+    daemons = set(re.split(r"[\s,]+", out.stdout.upper().strip()))
+    return "COLLECTOR" in daemons or ("SCHEDD" in daemons and "STARTD" not in daemons)
+
+
+HEAD_HOST = re.compile(
+    os.environ.get("AI_CONFIG_HEAD_HOST_REGEX", r"(?:^|@)[\w-]+-head(?:\.[\w.-]+)?$")
+)
+
+# A program that computes, rather than submits. Any of these run on a head over
+# ssh is compute on the head; condor_submit, condor_q, sbatch and the like are
+# not listed, so submission passes.
+REMOTE_COMPUTE = re.compile(
+    r"(?:^|&&|\|\||;|\||\n|\(|`|\$\()\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*"
+    r"(?:[\w./-]*/)?(R|Rscript|quarto|python3?|julia|apptainer|singularity|"
+    r"make|claude|agy|node|deno|run\.sh|Runner\.Listener)\b"
+)
+
+# ssh options that take an argument (OpenSSH ssh(1)).
+SSH_OPTS_WITH_ARG = set("BbcDEeFIiJLlmOoPpQRSWw")
+
+
+def ssh_to_head(command: str):
+    """(host, remote command) for an ssh to a head that runs compute, else None."""
+    for match in re.finditer(r"(?:^|&&|\|\||;|\||\n)\s*(?:[\w./-]*/)?ssh\s+", command):
+        try:
+            words = shlex.split(command[match.end():invocation_end(command, match.end())])
+        except ValueError:
+            continue
+        i = 0
+        while i < len(words) and words[i].startswith("-"):
+            flag = words[i]
+            if len(flag) == 2 and flag[1] in SSH_OPTS_WITH_ARG:
+                i += 1         # the option's argument is the next word
+            i += 1
+        if i >= len(words) or not HEAD_HOST.search(words[i]):
+            continue
+        remote = " ".join(words[i + 1:])
+        if REMOTE_COMPUTE.search(remote):
+            return words[i], remote
+    return None
+
+
+def deny(reason: str) -> int:
+    print(json.dumps({
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": reason,
+        }
+    }))
+    return 0
+
+
+CONDOR_ADVICE = (
+    "Head nodes are for job submission only (Ezra, 2026-12-04). Submit the "
+    "work as a batch job with condor_submit, bundled into one job rather than "
+    "many tiny ones, or, for an interactive terminal, get a session on a "
+    "compute node first:\n\n"
+    "    condor_submit -interactive -append 'request_cpus=4' "
+    "-append 'request_memory=8G'\n\n"
+    "and run the command inside that session."
+)
+
+
 def _read_payload() -> tuple[dict, bool]:
     """Parse payload from sys.argv (--dry-run / --simulate) or sys.stdin."""
     args = sys.argv[1:]
@@ -179,6 +277,14 @@ def main() -> int:
     inp = inp if isinstance(inp, dict) else {}
     command = inp.get("command") or inp.get("CommandLine") or inp.get("cmd") or inp.get("script") or ""
 
+    remote = ssh_to_head(command)
+    if remote:
+        host, remote_cmd = remote
+        return deny(
+            f"Blocked: compute on the cluster head `{host}` over ssh.\n\n"
+            f"    {remote_cmd}\n\n" + CONDOR_ADVICE
+        )
+
     # Cheap test first: the sinfo call below only runs for a command that would
     # actually be blocked, so the common case costs one regex sweep.
     hit = offending(command)
@@ -186,6 +292,14 @@ def main() -> int:
         if is_dry_run:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse"}}))
         return 0
+
+    if condor_head():
+        label, segment = hit
+        host = platform.node().split(".")[0]
+        return deny(
+            f"Blocked: `{label}` on the HTCondor head node ({host}).\n\n"
+            f"    {segment}\n\n" + CONDOR_ADVICE
+        )
 
     nodes = compute_nodes()
     if nodes is None:

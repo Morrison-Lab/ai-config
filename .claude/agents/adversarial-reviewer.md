@@ -323,6 +323,15 @@ A fix for one permission error changes the one path that raised it.
 Read the diff; do not report `hooks/no-recursive-chown-system-path.py`'s verdict as your finding.
 See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#recursive-ownership-and-mode-changes).
 
+## Compute on a cluster head node
+
+On a diff, script, workflow or command that reaches a cluster, check that a head, login or submit node runs only job submission and queue commands (`condor_submit`, `condor_q`, `sbatch`, `squeue` and the like), never R, Quarto, Python, Julia, a test suite, an agent session or a runner (Ezra, 2026-12-04: "make sure we never compute on the head nodes;
+they are only for job submission").
+Interactive work goes through an interactive job on a compute node: `condor_submit -interactive` or `srun --pty`.
+Count `ssh <head> '<command>'` too, since the work then runs on the head.
+Read the diff; do not report `hooks/no-heavy-work-on-head-node.py`'s verdict as your finding.
+See [`wwu-cs-it-instructions`](../../memories/wwu-cs-it-instructions.md#ezras-head-node-rule).
+
 ## Recursive deletes through a variable
 
 On a diff, script or command that runs `rm -r` or `find ... -delete`, check that every variable in a target is set in the same shell before the delete, or guarded with `${VAR:?}`.

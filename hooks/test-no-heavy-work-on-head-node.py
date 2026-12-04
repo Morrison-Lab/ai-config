@@ -30,9 +30,11 @@ spec.loader.exec_module(guard)
 HEAVY = "Rscript -e 'devtools::test()'"
 
 
-def run(command, host="shiva", nodes=frozenset({"c1", "c2", "c3", "c4"}), env=None):
+def run(command, host="shiva", nodes=frozenset({"c1", "c2", "c3", "c4"}), env=None,
+        condor_head=False):
     """Drive main() with the host, cluster and environment faked."""
     guard.compute_nodes = lambda: nodes
+    guard.condor_head = lambda: condor_head
     guard.platform.node = lambda: host
     if hasattr(os, "uname_result"):
         guard.os.uname = lambda: os.uname_result(("Linux", host, "", "", ""))
@@ -166,6 +168,36 @@ class TestBlocks(unittest.TestCase):
         )
         self.assertIn("--cpus-per-task=24", reason)
         self.assertIn("--mem=64G", reason)
+
+    # -- HTCondor heads (Ezra, 2026-12-04) ----------------------------------
+    def test_heavy_on_an_htcondor_head_blocked(self):
+        reason = self.assert_blocked(HEAVY, host="cse-head", nodes=None, condor_head=True)
+        self.assertIn("condor_submit -interactive", reason)
+
+    def test_heavy_on_a_master_only_desktop_allowed(self):
+        """cf463-02 runs only MASTER: not a head, so its runners' work passes."""
+        self.assert_allowed(HEAVY, host="cf463-02", nodes=None, condor_head=False)
+
+    def test_ssh_compute_on_a_head_blocked(self):
+        for command in [
+            "ssh -p 922 morri313@csci-lab-head 'cd lds && quarto render'",
+            "ssh csci-lab-head Rscript -e 'devtools::test()'",
+            "ssh -o BatchMode=yes cse-head.cluster.cs.wwu.edu python3 run.py",
+            "cd x && ssh -i ~/.ssh/k csci-head 'julia sim.jl'",
+        ]:
+            with self.subTest(command=command):
+                self.assert_blocked(command, nodes=None)
+
+    def test_ssh_submission_on_a_head_allowed(self):
+        for command in [
+            "ssh -p 922 morri313@csci-lab-head 'condor_submit job.sub'",
+            "ssh cse-head condor_q -nobatch",
+            "ssh csci-lab-head 'condor_submit -interactive'",
+            "ssh cf463-01 'Rscript -e devtools::test()'",
+            "grep -n 'ssh cse-head Rscript' notes.md",
+        ]:
+            with self.subTest(command=command):
+                self.assert_allowed(command, nodes=None)
 
 
 if __name__ == "__main__":

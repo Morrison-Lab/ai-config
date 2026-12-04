@@ -14,6 +14,24 @@ by default, just fix incrementally when you are editing a passage anyway."
   a whole-repo mode is for a requested sweep.
 - A sweep Ezra asks for goes out as small batches ([`small-prs`](small-prs.md)), and its PR body carries a `Sweep authorized:` line quoting or linking his message.
 
+## Only Ezra's unnegated word "sweep" starts any pass beyond the lines you edit
+
+Ezra, 2026-12-03 11:26 PM PST ([ai-config#6470](https://github.com/Morrison-Lab/ai-config/issues/6470)): "only sweep when I say the word \"sweep\" (without negation)", and "if you're unsure whether I want a sweep, ask, don't guess".
+He then tightened it: "no cross-page passes ... even single-page sweeps are banned unless I say to do it;
+by default, just apply rules incrementally as you edit specific lines".
+[lds#3659](https://github.com/Morrison-Lab/lds/pull/3659) and [lds#3660](https://github.com/Morrison-Lab/lds/pull/3660) linked people's names across every lds page after he asked "and name-drops generally?";
+Ezra had not asked for that.
+
+- Apply a rule only to the specific lines you are editing, and fix only the instance or instances Ezra points to.
+- A pass over the rest of a page, other pages, or other repositories needs the word "sweep" in Ezra's own message, not negated ("don't sweep" does not count).
+- "And X generally?", "and similarly whenever ...", "going forward", and a question about a pattern are not that word.
+  Answer the question, fix the instance, record a standing rule if one is due, and offer the wider pass.
+- When unsure whether he wants a sweep, ask on a decision card, with the narrow reading as the recommendation, and keep working on the narrow reading while you wait.
+- Filing an issue for the other instances stays allowed.
+
+- **Do:** fix the instance he named, file an issue for the rest, and ask "sweep the rest?" when a pattern question could mean it.
+- **Don't:** read "generally?" or "whenever" as an instruction to edit every page.
+
 ## What is not a sweep
 
 - Fixing the same defect in the PR you are already working on, including sibling files that PR touches and the divs it includes or follows (`notes-pre-review-pass`, `address-every-comment`) ([`learn-from-review-findings`](learn-from-review-findings.md)).

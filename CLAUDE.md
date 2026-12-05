@@ -100,6 +100,12 @@ Read a bare "do as you think best" as `daytb`, not as `away` -- the session-wide
 It resolves the pending item like `daytb`, raises the decide-vs-ask threshold for the rest of the session like `away`'s judgment-call test, and -- unlike either -- writes the correction down as a memory entry so it doesn't have to be re-taught next session.
 See [`dmmhyh`](skills/dmmhyh/SKILL.md).
 
+### Generalize
+
+`generalize` ("is there a general principle to learn?") is a bare keyword too: after a specific edit, correction or finding, find the general rule behind it, check psw, psc and ai-config for an existing one, and propose widening or adding a rule.
+It licenses no sweep of other content.
+See [`generalize`](skills/generalize/SKILL.md).
+
 ### Orchestration commands
 
 `fw` ("finish the current wave but don't start a new one", longhand `finish-wave`) caps an orchestration run at the wave already in flight.

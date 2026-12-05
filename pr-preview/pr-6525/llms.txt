@@ -4,6 +4,7 @@
 
 ## Pages
 
+- [SKILL](https://Morrison-Lab.github.io/ai-config/skills/wwfm/SKILL.llms.md)
 - [SKILL](https://Morrison-Lab.github.io/ai-config/skills/wrfm/SKILL.llms.md)
 - [SKILL](https://Morrison-Lab.github.io/ai-config/skills/workaround-watcher/SKILL.llms.md)
 - [SKILL](https://Morrison-Lab.github.io/ai-config/skills/whats-next/SKILL.llms.md)
@@ -253,3 +254,4 @@
 - [SKILL](https://Morrison-Lab.github.io/ai-config/skills/wait-for-results/SKILL.llms.md)
 - [SKILL](https://Morrison-Lab.github.io/ai-config/skills/wn/SKILL.llms.md)
 - [SKILL](https://Morrison-Lab.github.io/ai-config/skills/wrap-up/SKILL.llms.md)
+- [SKILL](https://Morrison-Lab.github.io/ai-config/skills/ww/SKILL.llms.md)

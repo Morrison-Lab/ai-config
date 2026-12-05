@@ -87,6 +87,18 @@ the consumer repo automatically inherits:
 6. **Package customization**: Supports `apt-packages` and `pip-packages` (e.g. `maxima`, `sympy`) for CAS-driven mathematical verification when needed.
 7. **Prompt extensions**: Custom repo-level instructions passed via `prompt-addendum`.
 
+## Reviews judge content, not CI
+
+An automated PR review judges the PR's content on its own terms, and does not concern itself with CI.
+Ezra, 2026-12-04: reviews "should not concern themselves with CI;
+they should review the PR content on its own terms".
+The review reads no check runs, workflow runs, previews or mergeability, writes no section about them, and puts no CI qualifier in its verdict.
+Merge-gate state belongs to `require-clean-verdict` and to the merging session's `check-pr-fully-clean.py`.
+The gha review step denies the reviewer every CI-state reader ([gha#2332](https://github.com/Morrison-Lab/gha/issues/2332)), so a `prompt-addendum` must not ask for one.
+
+- **Do:** give "Ready for merge" to a diff with no open findings, whatever CI is doing.
+- **Don't:** write "Needs more work, only until the checks finish" on a clean diff, as the review on [psw#749](https://github.com/Morrison-Lab/psw/pull/749#issuecomment-7425854373) did.
+
 ## Inputs and customization
 
 - `pr-number`: Required PR number passed from caller.

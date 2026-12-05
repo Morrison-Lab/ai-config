@@ -12,11 +12,11 @@ allowed-tools:
 
 # generalize -- is there a general principle to learn?
 
-"generalize" is Ezra's shorthand for "is there a general principle to learn?" (2026-12-04).
+"generalize" is Ezra's shorthand for "is there a general principle to learn?"
+(2026-12-04).
 It fires on the bare or slashed keyword, and on "generalize this" or "and generalize" after a specific edit, correction or review finding.
 
-It asks one question of the specific case in front of you:
-what is the general rule this case is an instance of?
+It asks one question of the specific case in front of you: what is the general rule this case is an instance of?
 
 ## Steps
 

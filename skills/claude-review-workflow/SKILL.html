@@ -388,6 +388,7 @@ cookieconsent.run({
   <ul class="collapse">
   <li><a href="#standard-caller-stub" id="toc-standard-caller-stub" class="nav-link" data-scroll-target="#standard-caller-stub">Standard caller stub</a></li>
   <li><a href="#load-bearing-pieces-managed-by-morrison-labgha" id="toc-load-bearing-pieces-managed-by-morrison-labgha" class="nav-link" data-scroll-target="#load-bearing-pieces-managed-by-morrison-labgha">Load-bearing pieces (managed by <code>Morrison-Lab/gha</code>)</a></li>
+  <li><a href="#reviews-judge-content-not-ci" id="toc-reviews-judge-content-not-ci" class="nav-link" data-scroll-target="#reviews-judge-content-not-ci">Reviews judge content, not CI</a></li>
   <li><a href="#inputs-and-customization" id="toc-inputs-and-customization" class="nav-link" data-scroll-target="#inputs-and-customization">Inputs and customization</a></li>
   <li><a href="#setting-up-in-a-new-repo" id="toc-setting-up-in-a-new-repo" class="nav-link" data-scroll-target="#setting-up-in-a-new-repo">Setting up in a new repo</a></li>
   <li><a href="#relationship-to-other-skills" id="toc-relationship-to-other-skills" class="nav-link" data-scroll-target="#relationship-to-other-skills">Relationship to other skills</a></li>
@@ -472,6 +473,14 @@ cookieconsent.run({
 <li><strong>Package customization</strong>: Supports <code>apt-packages</code> and <code>pip-packages</code> (e.g.&nbsp;<code>maxima</code>, <code>sympy</code>) for CAS-driven mathematical verification when needed.</li>
 <li><strong>Prompt extensions</strong>: Custom repo-level instructions passed via <code>prompt-addendum</code>.</li>
 </ol>
+</section>
+<section id="reviews-judge-content-not-ci" class="level2">
+<h2 class="anchored" data-anchor-id="reviews-judge-content-not-ci">Reviews judge content, not CI</h2>
+<p>An automated PR review judges the PR’s content on its own terms, and does not concern itself with CI. Ezra, 2026-12-04: reviews “should not concern themselves with CI; they should review the PR content on its own terms”. The review reads no check runs, workflow runs, previews or mergeability, writes no section about them, and puts no CI qualifier in its verdict. Merge-gate state belongs to <code>require-clean-verdict</code> and to the merging session’s <code>check-pr-fully-clean.py</code>. The gha review step denies the reviewer every CI-state reader (<a href="https://github.com/Morrison-Lab/gha/issues/2332">gha#2332</a>), so a <code>prompt-addendum</code> must not ask for one.</p>
+<ul>
+<li><strong>Do:</strong> give “Ready for merge” to a diff with no open findings, whatever CI is doing.</li>
+<li><strong>Don’t:</strong> write “Needs more work, only until the checks finish” on a clean diff, as the review on <a href="https://github.com/Morrison-Lab/psw/pull/749#issuecomment-7425854373">psw#749</a> did.</li>
+</ul>
 </section>
 <section id="inputs-and-customization" class="level2">
 <h2 class="anchored" data-anchor-id="inputs-and-customization">Inputs and customization</h2>

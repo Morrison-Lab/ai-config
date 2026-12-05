@@ -621,6 +621,7 @@ committed pass.
   location is for its own agent) as short-lived staging only — hand off that a
   PR adding agent docs to that repo is still required.
 - [ ] Did the user express a new preference? → `/memories/preferences.md`
+- [ ] Did I notice a pattern in existing content that psw, psc or another style guide does not state, and not yet ask Ezra whether to codify it? → ask now, per [`ask-to-codify-patterns`](../../shared/workflow/ask-to-codify-patterns.md)
 - [ ] Did a workflow emerge that could be a new skill? → run `spot-skill-opportunities`
   to judge whether it's genuinely recurring, then `skill-builder` to create it
 - [ ] Did a heavy skill's fan-out step need a dedicated read-only worker persona

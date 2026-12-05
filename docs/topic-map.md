@@ -317,6 +317,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/answer-questions-directly.md` | Ezra, 2026-11-25 00:46 PST (#6129): "cai: always answer my questions directly and immediately". |  |
 | `shared/workflow/ardi.md` | Whenever you are working a PR/MR, run the full **ARDI** loop by default, without being asked: **A**ddress every flagged item, **R**ebut findings that are wro... |  |
 | `shared/workflow/ask-for-manual-approval.md` | Applies to every agent that runs under a permission classifier or approval mode. The measured case is Claude Code's auto mode. Codex approval modes, Gemini,... |  |
+| `shared/workflow/ask-to-codify-patterns.md` | Ezra, 2026-12-04, cai: "whenever you notice a pattern in existing content that isn't codified in psw, psc, etc, ask whether it should be codified." Tracked i... |  |
 | `shared/workflow/ask-when-instruction-contradicts-rule.md` | When the maintainer gives an instruction that seems to contradict a recorded rule or guideline, ask which of these it is, quoting the rule and linking where... |  |
 | `shared/workflow/assign-subagent-worktrees.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/automated-review-before-human.md` | Never ask a person to review work until its automated review is clean or deadlocked. That holds in every repository, project and forge (GitHub, GitLab, or an... |  |

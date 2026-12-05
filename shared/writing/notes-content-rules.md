@@ -69,3 +69,18 @@ fails a PR that adds a definition, result, or remark div to a lab page in a repo
 Until a repository runs it, a reviewer enforces the whole rule there.
 A reviewer always enforces the rest, since no check can tell an explanation from an instruction.
 Canonical rule: [psw#677](https://github.com/Morrison-Lab/psw/pull/677).
+
+## Write parameters with Greek letters
+
+- **Do:** write each parameter, a constant that picks out one member of a family
+  (a model's coefficients, a distribution's mean and variance, a hyperplane's normal vector and offset),
+  with a Greek letter through the shared macro for its role,
+  such as `\vcoef` and `\intcoef` for a hyperplane.
+- **Don't:** write a parameter with a Latin letter, such as $\vec{w}$ and $b$ for a hyperplane,
+  or sweep existing pages for it unasked; fix the lines you are already editing.
+
+Ezra, 2026-12-04, for every repository: "let's use greek for parameters in all our repos?"
+The macros' notation choices already follow this convention, and their recorded exceptions, such as the noise, stand.
+Canonical rule: [psw#779](https://github.com/Morrison-Lab/psw/pull/779).
+A narrow check is proposed in [gha#2336](https://github.com/Morrison-Lab/gha/issues/2336);
+until it exists, a reviewer enforces the rule, since deciding whether a symbol is a parameter needs judgment.

@@ -78,6 +78,8 @@ Read these, rather than working from memory:
   Code produces every output the page shows; never type output.
 - Arbitrary analysis choices get a prose explanation: [`explain-analysis-choices`](../../shared/writing/explain-analysis-choices.md).
 - Use real data, not a hypothetical example, wherever the site has a dataset: [`hypothetical-examples`](../../shared/writing/hypothetical-examples.md).
+- [ ] Did I see a pattern in the existing text that psw, psc and the site's guides do not state?
+  Ask Ezra whether to codify it, and do not copy it meanwhile: [`ask-to-codify-patterns`](../../shared/workflow/ask-to-codify-patterns.md).
 
 ### 4. Flesh out the content
 

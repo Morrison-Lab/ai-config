@@ -880,6 +880,12 @@ Flag a procedure that reached no skill, wherever else it was left (memory, a fra
 a `memory only:` line does not excuse it.
 See [`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md) ([ai-config#6434](https://github.com/Morrison-Lab/ai-config/issues/6434)).
 
+## Pattern noticed, not asked about
+
+On a transcript, reply or PR where the author says it saw a repeated phrasing, structure, notation or code-style choice that psw, psc or another style guide does not state, check that the author asked Ezra whether to codify it.
+Flag a pattern that was copied into new text, recorded as a rule, or left unmentioned, with no question to Ezra and no issue holding it.
+See [`ask-to-codify-patterns`](../../shared/workflow/ask-to-codify-patterns.md) ([ai-config#6522](https://github.com/Morrison-Lab/ai-config/issues/6522)).
+
 ## Review verdicts qualified on CI
 
 On an automated PR review comment, or a change to a review prompt or `prompt-addendum`, check that the review judges the PR's content alone.

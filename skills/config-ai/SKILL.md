@@ -118,6 +118,11 @@ game -- extended the project's existing
 `.claude/skills/verify-via-state-dump/SKILL.md` rather than creating a new
 `ai-config` skill.)
 
+**A noticed pattern is a question first, not a row.**
+When the request is that you saw a pattern no style guide states, ask Ezra whether to codify it ([`ask-to-codify-patterns`](../../shared/workflow/ask-to-codify-patterns.md)).
+On a yes, the guide is the home: psw for prose, psc for code, vds for visualization, the macros repository's `notation-choices` for notation, a notes repo's `AGENTS.md` or `CLAUDE.md` for one site's conventions.
+Then the three layers below apply.
+
 **A correction or new rule from Ezra is never one row of this table.**
 It gets three independent layers: the written policy (the memory or fragment row), a gate (the hook row, or a failing check in `gha` for content, or a stated reason none can see the miss), and an audit that catches misses (a section in a reviewer agent's checklist).
 Build each or file an issue for it, and add its row to `memories/correction-layers.csv` ([`layer-every-correction`](../../shared/workflow/layer-every-correction.md)).

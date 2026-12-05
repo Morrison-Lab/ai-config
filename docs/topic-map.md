@@ -112,6 +112,7 @@ its description does not use (ai-config#949).
 | `skills/first/SKILL.md` | Jump to head of task queue. |  |
 | `skills/fix-forward-references/SKILL.md` | Fix forward references in text. Aliases: ffr. |  |
 | `skills/fw/SKILL.md` | -> finish-wave. |  |
+| `skills/generalize/SKILL.md` | Find the general principle behind a specific case, then widen or add the rule. |  |
 | `skills/gi/SKILL.md` | Grab an issue, implement, and ARDI. Aliases: grab-issue. |  |
 | `skills/gia/SKILL.md` | Clear PR queue then all issues. Aliases: clear-all, giardia. |  |
 | `skills/giardia/SKILL.md` | -> gia. |  |

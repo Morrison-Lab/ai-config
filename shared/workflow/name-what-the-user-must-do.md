@@ -13,7 +13,7 @@ The action is one of these:
 - look at a named preview or page and say whether it is right.
 
 If none of them applies, the item is not waiting on the user, and the message says so.
-A status report that lists items "waiting on you" (the `wrfm` and `pending-decisions` skills, a coordinator summary) gives each item its action on the same line.
+A status report that lists items "waiting on you" (the `wrfm`, `wwfm`, `ww` and `pending-decisions` skills, a coordinator summary) gives each item its action on the same line.
 
 - **Do:** write "mds#960 is waiting for your merge word: type `merge mds#960` in its thread".
 - **Do:** write "the Hammond thread is not waiting on you" when nothing is.

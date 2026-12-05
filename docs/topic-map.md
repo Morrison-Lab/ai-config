@@ -156,7 +156,7 @@ its description does not use (ai-config#949).
 | `skills/pd/SKILL.md` | -> pending-decisions. |  |
 | `skills/pdc/SKILL.md` | -> prune-dead-code. |  |
 | `skills/pds/SKILL.md` | -> send-notes. |  |
-| `skills/pending-decisions/SKILL.md` | Surface items awaiting decision. Aliases: pd, wrfm. |  |
+| `skills/pending-decisions/SKILL.md` | Surface items awaiting decision. Aliases: pd, wrfm, wwfm, ww. |  |
 | `skills/perf/SKILL.md` | -> measure-performance. |  |
 | `skills/permission-check/SKILL.md` | Diagnose tool prompting behavior. |  |
 | `skills/ph/SKILL.md` | -> purge-hallucinations. |  |
@@ -254,6 +254,8 @@ its description does not use (ai-config#949).
 | `skills/workaround-watcher/SKILL.md` | Watch upstream issue for fix. |  |
 | `skills/wrap-up/SKILL.md` | End-of-session verification and UMS. Aliases: done, merged. |  |
 | `skills/wrfm/SKILL.md` | -> pending-decisions. |  |
+| `skills/ww/SKILL.md` | -> pending-decisions. |  |
+| `skills/wwfm/SKILL.md` | -> pending-decisions. |  |
 
 ## Shared fragments
 

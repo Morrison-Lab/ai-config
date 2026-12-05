@@ -42,12 +42,19 @@ Record the decisions (keep / link / move, with the destination) in the issue bef
 
 Apply the rules from their canonical homes. Read these, rather than working from memory:
 
-- Prose: [`use-preferred-style`](../../skills/use-preferred-style/SKILL.llms.md), [`plain-prose`](../../shared/writing/plain-prose.md), [`semantic-line-breaks`](../../shared/writing/semantic-line-breaks.md), and psw’s `chapters/word-choice.qmd`, `chapters/conciseness.qmd` and `chapters/defining-terms.qmd`.
-- Lecture structure (exercise and solution pairs, definitions, one term or result per div, headings): [`lecture-conventions`](../../shared/writing/lecture-conventions.md) and [`quarto-divs-for-typed-content`](../../shared/writing/quarto-divs-for-typed-content.md).
-- Math: [`use-math-macros`](../../skills/use-math-macros/SKILL.llms.md). Look each operator up in the `macros` repository’s `macros.qmd` before writing LaTeX. Add a missing macro there instead of writing `\operatorname`. Also psw’s `chapters/notation/` pages.
-- Figures and data: [`visuals-everywhere`](../../shared/writing/visuals-everywhere.md), [`quarto-figure-captions`](../../shared/writing/quarto-figure-captions.md), [`quarto-visible-chunk-results`](../../shared/writing/quarto-visible-chunk-results.md). Code produces every output the page shows; never type output.
-- Arbitrary analysis choices get a prose explanation: [`explain-analysis-choices`](../../shared/writing/explain-analysis-choices.md).
-- Use real data, not a hypothetical example, wherever the site has a dataset: [`hypothetical-examples`](../../shared/writing/hypothetical-examples.md).
+Prose: [`use-preferred-style`](../../skills/use-preferred-style/SKILL.llms.md), [`plain-prose`](../../shared/writing/plain-prose.md), [`semantic-line-breaks`](../../shared/writing/semantic-line-breaks.md), and psw’s `chapters/word-choice.qmd`, `chapters/conciseness.qmd` and `chapters/defining-terms.qmd`.
+
+Lecture structure (exercise and solution pairs, definitions, one term or result per div, headings): [`lecture-conventions`](../../shared/writing/lecture-conventions.md) and [`quarto-divs-for-typed-content`](../../shared/writing/quarto-divs-for-typed-content.md).
+
+Math: [`use-math-macros`](../../skills/use-math-macros/SKILL.llms.md). Look each operator up in the `macros` repository’s `macros.qmd` before writing LaTeX. Add a missing macro there instead of writing `\operatorname`. Also psw’s `chapters/notation/` pages.
+
+Figures and data: [`visuals-everywhere`](../../shared/writing/visuals-everywhere.md), [`quarto-figure-captions`](../../shared/writing/quarto-figure-captions.md), [`quarto-visible-chunk-results`](../../shared/writing/quarto-visible-chunk-results.md). Code produces every output the page shows; never type output.
+
+Arbitrary analysis choices get a prose explanation: [`explain-analysis-choices`](../../shared/writing/explain-analysis-choices.md).
+
+Use real data, not a hypothetical example, wherever the site has a dataset: [`hypothetical-examples`](../../shared/writing/hypothetical-examples.md).
+
+Did I see a pattern in the existing text that psw, psc and the site’s guides do not state? Ask Ezra whether to codify it, and do not copy it meanwhile: [`ask-to-codify-patterns`](../../shared/workflow/ask-to-codify-patterns.md).
 
 ### 4. Flesh out the content
 

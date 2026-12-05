@@ -232,6 +232,8 @@ Did I discover a repo convention for a repo **we own** that has checked-in agent
 
 Did the user express a new preference? → `/memories/preferences.md`
 
+Did I notice a pattern in existing content that psw, psc or another style guide does not state, and not yet ask Ezra whether to codify it? → ask now, per [`ask-to-codify-patterns`](../../shared/workflow/ask-to-codify-patterns.md)
+
 Did a workflow emerge that could be a new skill? → run `spot-skill-opportunities` to judge whether it’s genuinely recurring, then `skill-builder` to create it
 
 Did a heavy skill’s fan-out step need a dedicated read-only worker persona (like `dependency-auditor` / `hallucination-detector` / `community-demand-scout`), rather than just a new skill? → run `agent-builder` to scaffold `.claude/agents/<name>.md`

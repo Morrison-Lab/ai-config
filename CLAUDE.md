@@ -295,6 +295,14 @@ and "all style decisions must be made explicitly by the repo maintainers and rec
 A style choice neither guide states is a question for Ezra on psc or psw, never copied from surrounding code or text, and reviewers flag style they do not support.
 When a rule replaces an older form, the same PR rewrites every instruction-file example of the old form, since agents copy the example in front of them (lds, 2026-11-26: "why are we still linking with the page prefix").
 
+## Ask whether to codify a pattern no style guide states
+
+[shared/workflow/ask-to-codify-patterns.md](shared/workflow/ask-to-codify-patterns.md)
+
+When you notice a pattern in existing content that psw, psc, vds, the macros `notation-choices` or a site's own guide does not state, ask Ezra once, with a recommendation, whether to codify it (Ezra, 2026-12-04, cai).
+Until he answers, do not copy the pattern or record it as a rule.
+`polish-page`, `send-notes` and `ums` carry the checklist item, since no deny hook can see a noticed pattern ([ai-config#6522](https://github.com/Morrison-Lab/ai-config/issues/6522)).
+
 ## Issue or discussion? Pick the venue by best practice, not by precedent
 
 [shared/workflow/choose-issue-or-discussion.md](shared/workflow/choose-issue-or-discussion.md)

@@ -10,7 +10,8 @@ HOOK = os.path.join(os.path.dirname(os.path.realpath(__file__)), "require-guide-
 PSC = [("Read", {"file_path": "/home/u/psc/chapters/coding-style.qmd"}),
        ("Read", {"file_path": "/home/u/psc/chapters/coding-practices.qmd"})]
 VDS = [("Read", {"file_path": "/home/u/vds/chapters/colors.qmd"}),
-       ("Read", {"file_path": "/home/u/vds/chapters/interactive-figures.qmd"})]
+       ("Read", {"file_path": "/home/u/vds/chapters/interactive-figures.qmd"}),
+       ("Read", {"file_path": "/home/u/vds/chapters/legends.qmd"})]
 fails = []
 
 

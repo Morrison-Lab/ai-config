@@ -213,6 +213,15 @@ On a diff that adds a `memories/*.md` file, check that `memories/MEMORY.md` gain
 A link from prose or from another row's cell is not a row.
 Read the diff; do not report the output of `scripts/check-memory-index.py` as your finding (ai-config#4987).
 
+## Values copied from code into notes
+
+On a diff that adds or edits a memory note, an instruction file or a project note, check each value a file defines that the note states, such as a cap, a threshold, a pinned sha or a count.
+A note that copies the value instead of naming the file and the constant is a finding, even when the value is right today, because it goes stale when the file changes;
+a dated past-tense record is fine.
+Open the named file and compare, in words as well as in `NAME = value` form.
+Read the diff;
+do not report the output of `scripts/check-copied-constants.py` as your finding ([`live-state-over-notes`](../../shared/workflow/live-state-over-notes.md), ai-config#6534).
+
 ## Standalone lds workflow PRs
 
 On a new `Morrison-Lab/lds` PR that changes only workflow files, check that it is not a small fix that could ride with another open lds workflow PR, since each lds workflow merge re-stales every open lds PR.

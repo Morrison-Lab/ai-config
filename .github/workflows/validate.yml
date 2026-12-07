@@ -775,6 +775,12 @@ jobs:
         # a real per-use cost. Gated strictly at 1250 lines in CI so the pre-push
         # check and CI agree.
         run: python3 scripts/check-memory-file-size.py --strict
+      - name: Run copied-constant check tests
+        # ai-config#6534: the negative control fails a stale copied cap first.
+        run: python3 scripts/test_check_copied_constants.py
+      - name: Check memory notes for out-of-date copied constants
+        # ai-config#6534: a note that copies a hook's cap goes stale silently.
+        run: python3 scripts/check-copied-constants.py
       - name: Run stale-record check tests
         run: python3 scripts/test_check_stale_records.py
       - name: Run unowned-issue check tests

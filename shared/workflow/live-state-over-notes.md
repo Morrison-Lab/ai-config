@@ -20,6 +20,15 @@ It extends [`check-sources-over-recall`](check-sources-over-recall.md), which co
   Write `expires YYYY-MM-DD` in the note.
   After that date it is a hint only, and a note with no date is treated as expired.
   Ezra, 2026-11-06: "notes on dynamic conditions must record their expiration dates".
+- **Point at a constant; never copy its value.**
+  A value a file defines (a cap, a threshold, a pinned sha, a count) changes when the file does, so a note names the file and the constant ("the cap is `MAX_FILES` in `hooks/no-oversized-pr-push.py`").
+  A dated past-tense record ("on 2026-11-21 the cap was 10") is fine.
+  On 2026-12-05 an lds note's copied "10 files" was quoted to Ezra while the hook said 40 (ai-config#6534).
+  `scripts/check-copied-constants.py` (a `validate.yml` step) fails a memory note whose stated number differs from the named file's assignment;
+  run it on another repo's notes with `--root <repo> <note>...`.
+  The [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md) checks copied values in words too, which the script cannot read.
+  - **Do:** write "the cap is `MAX_FILES` in `hooks/no-oversized-pr-push.py`".
+  - **Don't:** write "the hook caps a PR at 10 files".
 
 Enforced by `hooks/no-waiver-without-live-probe.py`, which denies a reply or relay message that calls agy, OpenCode or a cross-harness reviewer exhausted, unavailable or waived when the transcript since the latest human turn shows no probe of each route the message names (a cross-harness claim names both).
 Everything else rests on this rule.

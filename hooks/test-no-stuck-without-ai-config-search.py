@@ -54,6 +54,8 @@ CASES = [
     ("blocked by the classifier", "The push is blocked by the classifier.", NO_SEARCH, True),
     ("do it yourself", "Could you run it yourself?", NO_SEARCH, True),
     ("ordinary report", "ids, wai and vds are merged.", NO_SEARCH, False),
+    ("broad verb, no hand-off", "I could not get the logs, so I read the job page.", NO_SEARCH, False),
+    ("broad verb from here", "I can't run the build from here.", NO_SEARCH, True),
     ("code span", "The hook matches `I couldn't create`.", NO_SEARCH, False),
     ("empty", "", NO_SEARCH, False),
 ]

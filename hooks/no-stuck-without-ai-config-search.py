@@ -38,7 +38,9 @@ TOOL = re.compile(
 
 STUCK_PATTERNS = [
     r"I(?:'m| am)\s+stuck",
-    r"I\s+(?:couldn't|could\s+not|can't|cannot)\s+(?:create|push|merge|tag|run|reach|do|finish|get)\b",
+    r"I\s+(?:couldn't|could\s+not|can't|cannot)\s+(?:create|push|merge|tag)\b",
+    # Broad verbs ("I could not get the logs") count only with a hand-off cue.
+    r"I\s+(?:couldn't|could\s+not|can't|cannot)\s+(?:run|reach|do|finish|get)\b[^.\n]*\bfrom\s+here",
     r"every\s+route\s+I\s+tried",
     r"(?:no|none\s+of\s+the)\s+routes?\s+(?:from\s+here\s+)?(?:works?|worked|left)",
     r"(?:please|could\s+you|can\s+you)\s+(?:run|create|push|tag|do)\s+(?:it|this|that)?\s*(?:yourself|by\s+hand)",

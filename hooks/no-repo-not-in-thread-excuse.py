@@ -30,7 +30,7 @@ REPO_LIST = re.compile(
     r"(?![\w'\u2019])(?!\s+(?:checkout|clone|directory|folder|tree|root|branch|files?|of)\b)"
     r"|\bmy\s+(?:repos|repositories)\b(?!['\u2019])|\bthe\s+(?:repos|repositories)\s+(?:attached|available|in|on|for)\b", re.I)
 # Not "ids", a plural; an owner/name needs a known owner, so "Quarto/pandoc" is no repository.
-LAB_REPOS = r"ai-config|gha|lds|mlg|mlr|mds|mcs|pds|sds|rme|psw|psc|qwt|qnp|dds|vds|ccds|cds|epi\d+|lds-site|mcsg|stats-allowlist|teaching-tools"
+LAB_REPOS = r"ai-config|gha|lds|mlg|mlr|mds|mcs|pds|sds|rme|psw|psc|qwt|qnp|dds|vds|pdv|ccds|cds|epi\d+|lds-site|mcsg|stats-allowlist|teaching-tools"
 NAMED = re.compile(rf"\b(?:Morrison-Lab|d-morrison|UCD-SERG|ucdavis)/[\w-]{{1,100}}\b(?![/.]\w)|(?-i:\b(?:{LAB_REPOS})\b)", re.I)  # "SDs" is no repo
 REPO_NAME = re.compile(rf"\b(?:repo|repos|repository|repositories)\b|{NAMED.pattern}", re.I)
 SUBJECT = re.compile(rf"(?:{REPO_NAME.pattern})[\s`'\"\u2019]*(?:(?:is|are|was|were)\s+)?$", re.I)

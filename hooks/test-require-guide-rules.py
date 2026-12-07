@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for require-guide-rules.py (the psc and vds read-before-edit gate)."""
+"""Tests for require-guide-rules.py (the psc and pdv read-before-edit gate)."""
 import json
 import os
 import subprocess
@@ -9,9 +9,9 @@ import tempfile
 HOOK = os.path.join(os.path.dirname(os.path.realpath(__file__)), "require-guide-rules.py")
 PSC = [("Read", {"file_path": "/home/u/psc/chapters/coding-style.qmd"}),
        ("Read", {"file_path": "/home/u/psc/chapters/coding-practices.qmd"})]
-VDS = [("Read", {"file_path": "/home/u/vds/chapters/colors.qmd"}),
-       ("Read", {"file_path": "/home/u/vds/chapters/interactive-figures.qmd"}),
-       ("Read", {"file_path": "/home/u/vds/chapters/legends.qmd"})]
+PDV = [("Read", {"file_path": "/home/u/pdv/chapters/colors.qmd"}),
+       ("Read", {"file_path": "/home/u/pdv/chapters/interactive-figures.qmd"}),
+       ("Read", {"file_path": "/home/u/pdv/chapters/legends.qmd"})]
 fails = []
 
 
@@ -72,16 +72,23 @@ check("non-psc read does not count",
       run(edit("/repo/R/f.R", [("Read", {"file_path": "/x/coding-style.qmd"}),
                                ("Read", {"file_path": "/x/coding-practices.qmd"})])) is not None)
 
-# vds
-check("fig-named qmd denied", "vds/" in reason(run(edit("/repo/chapters/_subfiles/x/_fig-a.qmd", []))))
-check("figure div with ojs denied", "vds/" in reason(run(edit("/repo/chapters/a.qmd", [], OJS_FIG))))
-check("figure allowed after vds reads", run(edit("/repo/chapters/a.qmd", VDS, OJS_FIG)) is None)
+# pdv
+check("fig-named qmd denied", "pdv/" in reason(run(edit("/repo/chapters/_subfiles/x/_fig-a.qmd", []))))
+check("figure div with ojs denied", "pdv/" in reason(run(edit("/repo/chapters/a.qmd", [], OJS_FIG))))
+check("figure allowed after pdv reads", run(edit("/repo/chapters/a.qmd", PDV, OJS_FIG)) is None)
 check("ggplot in an R chunk needs both guides",
       all(g in reason(run(edit("/repo/chapters/a.qmd", [], "```{r}\nggplot(d)\n```\n")))
-          for g in ("psc/", "vds/")))
-check("ggplot needs only psc after vds reads",
-      "vds/" not in reason(run(edit("/repo/chapters/a.qmd", VDS, "```{r}\nggplot(d)\n```\n"))))
-check("both read allows", run(edit("/repo/chapters/a.qmd", PSC + VDS, "```{r}\nggplot(d)\n```\n")) is None)
+          for g in ("psc/", "pdv/")))
+check("ggplot needs only psc after pdv reads",
+      "pdv/" not in reason(run(edit("/repo/chapters/a.qmd", PDV, "```{r}\nggplot(d)\n```\n"))))
+OLD_VDS = [("Read", {"file_path": p["file_path"].replace("/pdv/", "/vds/")}) for _, p in PDV]
+check("reads under the old vds name still discharge",
+      run(edit("/repo/chapters/a.qmd", OLD_VDS, OJS_FIG)) is None)
+check("reads of the old vds site still discharge",
+      run(edit("/repo/chapters/a.qmd",
+               [("WebFetch", {"url": "https://morrison-lab.github.io/vds/chapters/" + c + ".html"})
+                for c in ("colors", "interactive-figures", "legends")], OJS_FIG)) is None)
+check("both read allows", run(edit("/repo/chapters/a.qmd", PSC + PDV, "```{r}\nggplot(d)\n```\n")) is None)
 
 # exemptions and fail-open
 check("memories/ exempt", run(edit("/repo/memories/a.py", [])) is None)

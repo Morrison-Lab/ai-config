@@ -48,7 +48,7 @@ except ImportError:  # pragma: no cover - PyYAML is in every CI image here
 # mlg is absent on purpose: its Pages site is private and carries answer keys.
 NOTES_REPOS = frozenset({
     "lds", "mds", "pds", "sds", "mcs", "psw", "psc", "rme", "win", "cie",
-    "ids", "cds", "ccds", "dds", "vds",
+    "ids", "cds", "ccds", "dds", "vds", "pdv",
 })
 
 # PRs opened before the rule took effect are reported, not blocked, so the

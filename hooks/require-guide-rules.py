@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""PreToolUse DENY: a code or figure edit before the psc or vds rules were read.
+"""PreToolUse DENY: a code or figure edit before the psc or pdv rules were read.
 
-The lab keeps three guide sites: psw for prose, psc for code, and vds for
+The lab keeps three guide sites: psw for prose, psc for code, and pdv for
 figures. `require-psw-rules.py` gates prose. This hook gates the other two,
 the same way (Ezra, 2026-12-01, Machine Learning course project: "does cai
-include instructions to follow vds?" and "what about psc?"). The rules to
-follow psc and vds were prose only, and prose was already shown to be missed
+include instructions to follow vds?" and "what about psc?"; vds was renamed
+pdv on 2026-12-07). The rules to follow psc and pdv were prose only, and prose was already shown to be missed
 for psw (ai-config#5166). Whether the session read the guide is decidable
 from the transcript, so this DENIES rather than reminds.
 
@@ -15,18 +15,19 @@ WHAT IS DENIED
   (`.R`, `.r`, `.py`, `.jl`), or on a `.qmd`, `.Rmd` or `.md` file whose
   written text opens an executable R, Python or Julia chunk, while the
   transcript holds no read of each chapter in `GUIDES["psc"]`.
-* vds: a Write, Edit or MultiEdit on a `.qmd`, `.Rmd`, `.R` or `.py` file whose
+* pdv: a Write, Edit or MultiEdit on a `.qmd`, `.Rmd`, `.R` or `.py` file whose
   name has a `fig` part (`_fig-x.qmd`, `x_fig.qmd`) or whose written text
   draws a figure (a `#fig-` div, an `{ojs}` chunk, plotly, ggplot2,
   Observable Plot or matplotlib), while the transcript holds no read of each
-  chapter in `GUIDES["vds"]`.
+  chapter in `GUIDES["pdv"]`.
 
 An edit can need both guides.
 
 DISCHARGE
 ---------
-A read-shaped call naming the chapter under a `psc` or `vds` directory,
-`morrison-lab.github.io/<guide>` or `Morrison-Lab/<guide>`: a Read, a WebFetch,
+A read-shaped call naming the chapter under a `psc` or `pdv` directory,
+`morrison-lab.github.io/<guide>` or `Morrison-Lab/<guide>` (for pdv, its old
+name `vds` counts too, since older clones keep that directory name): a Read, a WebFetch,
 a GitHub file-contents call, or a Bash command using a read command (cat,
 head, sed, grep, curl and the like). An Edit, a Write, or a Bash `ls` that
 merely names the path does not count. The deny reason lists the paths and
@@ -52,8 +53,8 @@ GUIDES = {
             "coding-practices.qmd": "chapters/coding-practices.qmd",
         },
     },
-    "vds": {
-        "title": "Visualization for Data Science",
+    "pdv": {
+        "title": "Principles of Data Visualization",
         "chapters": {
             "colors.qmd": "chapters/colors.qmd",
             "interactive-figures.qmd": "chapters/interactive-figures.qmd",
@@ -80,7 +81,7 @@ REASON = (
     "and this session has not read every chapter of the lab's guide for it: "
     "{missing}.\n\n"
     "Ezra, 2026-12-01: follow psc (Principles of Scientific Computing) for code "
-    "and vds (Visualization for Data Science) for figures, as psw is followed "
+    "and pdv (Principles of Data Visualization) for figures, as psw is followed "
     "for prose. Read each missing chapter, from a checkout or from the "
     "published site, then retry:\n\n{sources}"
 )
@@ -104,9 +105,15 @@ def tool_uses(transcript_path):
                     yield block
 
 
+# Older names a guide was published under; a read under one still discharges.
+ALIASES = {"pdv": ["vds"]}
+
+
 def source_re(guide):
+    names = "|".join(re.escape(n) for n in [guide] + ALIASES.get(guide, []))
     return re.compile(
-        r"(?:morrison-lab\.github\.io/{0}|Morrison-Lab/{0}|(?:^|/){0}/)".format(guide), re.I)
+        r"(?:morrison-lab\.github\.io/(?:{0})|Morrison-Lab/(?:{0})|(?:^|/)(?:{0})/)".format(names),
+        re.I)
 
 
 def chapters_read(transcript_path, guides):
@@ -153,7 +160,7 @@ def gated(payload):
     if CODE_EXT_RE.search(path) or (DOC_EXT_RE.search(path) and CHUNK_RE.search(text)):
         needs.append(("psc", "code"))
     if FIG_EXT_RE.search(path) and (FIG_NAME_RE.search(path) or FIG_TEXT_RE.search(text)):
-        needs.append(("vds", "a figure"))
+        needs.append(("pdv", "a figure"))
     return (path, needs) if needs else None
 
 
@@ -189,7 +196,7 @@ def main() -> int:
             "permissionDecisionReason": reason,
             "additionalContext": reason,
         },
-        "systemMessage": "Blocked: read the psc or vds guide chapters before editing code or a figure.",
+        "systemMessage": "Blocked: read the psc or pdv guide chapters before editing code or a figure.",
     }))
     return 0
 

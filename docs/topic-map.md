@@ -156,6 +156,7 @@ its description does not use (ai-config#949).
 | `skills/pd/SKILL.md` | -> pending-decisions. |  |
 | `skills/pdc/SKILL.md` | -> prune-dead-code. |  |
 | `skills/pds/SKILL.md` | -> send-notes. |  |
+| `skills/pdv/SKILL.md` | -> send-notes. |  |
 | `skills/pending-decisions/SKILL.md` | Surface items awaiting decision. Aliases: pd, wrfm, wwfm, ww. |  |
 | `skills/perf/SKILL.md` | -> measure-performance. |  |
 | `skills/permission-check/SKILL.md` | Diagnose tool prompting behavior. |  |
@@ -215,7 +216,7 @@ its description does not use (ai-config#949).
 | `skills/scout-peers/SKILL.md` | Survey peer repos for patterns. |  |
 | `skills/sds/SKILL.md` | -> send-notes. |  |
 | `skills/select-model/SKILL.md` | Select Claude model for task. |  |
-| `skills/send-notes/SKILL.md` | Send content to Morrison-Lab notes repos. Aliases: lds, mds, pds, psw, rme, sds, wai, psc, vds. |  |
+| `skills/send-notes/SKILL.md` | Send content to Morrison-Lab notes repos. Aliases: lds, mds, pds, psw, rme, sds, wai, psc, pdv, vds. |  |
 | `skills/send-upstream/SKILL.md` | -> sup. |  |
 | `skills/session-lock/SKILL.md` | Prevent session collisions. |  |
 | `skills/simplify/SKILL.md` | Prune dead code paths and logic. |  |

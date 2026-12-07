@@ -184,10 +184,10 @@ In a chain of "of" phrases, pair each quantity: math after a preposition ("at $x
 gha's `check-prose-symbols` flags the definition and result divs only, so check examples, remarks, lists and plain passages yourself.
 Do not flag a line the diff does not touch: the rule carries no sweep.
 
-## Code and figures against psc and vds
+## Code and figures against psc and pdv
 
 On a diff that adds or edits R, Python or Julia code, check it against psc's `coding-style` and `coding-practices` chapters,
-and on a diff that draws a figure, check it against vds's `colors`, `interactive-figures` and `legends` chapters,
+and on a diff that draws a figure, check it against pdv's `colors`, `interactive-figures` and `legends` chapters,
 even when `hooks/require-guide-rules.py`, which requires reading them, is absent.
 For an interactive figure, flag controls placed above or below a figure whose panels fill more than one row,
 and layers or groups the reader cannot hide where the library allows it (a plotly figure with `showlegend: false`).

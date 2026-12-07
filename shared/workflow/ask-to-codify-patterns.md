@@ -19,7 +19,7 @@ For notation, read the macros repository's `notation-choices`.
 The question names:
 
 - the pattern, with two or more places it occurs, each linked;
-- the guide that would hold it: psw for prose, psc for code, vds for visualization, the macros `notation-choices` for notation, or a notes repo's `AGENTS.md` or `CLAUDE.md` for that site's conventions;
+- the guide that would hold it: psw for prose, psc for code, pdv for visualization, the macros `notation-choices` for notation, or a notes repo's `AGENTS.md` or `CLAUDE.md` for that site's conventions;
 - your recommendation, and why.
 
 Ask it as a decision card when one is available.

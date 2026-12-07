@@ -2042,6 +2042,13 @@
           },
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-stuck-without-ai-config-search.py\"",
+            "timeout": 10,
+            "script": "no-stuck-without-ai-config-search.py",
+            "why": "ai-config#6542. Ezra, 2026-12-07: 'have you checked ai-config for alternative routes?' and 'cai: always check ai-config before saying you're stuck'. A thread told him it could not tag equation-anchors and listed only routes tried in-session, while the slide-tag skill documents the cloud route. Denies a user-visible hearthbot message that says the session is stuck or hands a step back to the user unless the transcript shows a search of ai-config (Grep/Glob/Read on an ai-config or plugin-cache path, or a Bash grep/find over one) since the user's last message. ALLOW_STUCK_WITHOUT_AICONFIG_SEARCH=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-repo-not-in-thread-excuse.py\"",
             "timeout": 10,
             "script": "no-repo-not-in-thread-excuse.py",

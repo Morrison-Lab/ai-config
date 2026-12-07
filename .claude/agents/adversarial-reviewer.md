@@ -906,3 +906,9 @@ See [`claude-review-workflow`](../../skills/claude-review-workflow/SKILL.md#revi
 On a transcript, reply or PR where the author finds that a repository has no review bot, review workflow or CI, check that the author opened a PR adding gha's caller before relying on anything that caller would provide.
 Flag a self-review, a hand-run check or a request that a person merge that stands in for the missing caller with no PR adding it.
 See [`no-cheap-fixes`](../../shared/principles/no-cheap-fixes.md#a-missing-reviewer-or-ci-is-a-defect-to-fix) ([ai-config#6537](https://github.com/Morrison-Lab/ai-config/issues/6537)).
+
+## Stuck without checking ai-config
+
+On a transcript, reply or PR where the author says a step is blocked or hands it to the user, check that the author searched ai-config for the blocked action first.
+Flag a "couldn't", "every route I tried" or "please do it yourself" with no ai-config search behind it, especially where an ai-config skill or memory documents a route.
+See [`research-before-asking`](../../shared/workflow/research-before-asking.md#check-ai-config-before-saying-you-are-stuck) ([ai-config#6542](https://github.com/Morrison-Lab/ai-config/issues/6542)).

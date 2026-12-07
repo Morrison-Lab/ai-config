@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Tests for hooks/no-stuck-without-ai-config-search.py (ai-config#6542).
+
+Run: python3 hooks/test-no-stuck-without-ai-config-search.py
+"""
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+spec = importlib.util.spec_from_file_location(
+    "hook", os.path.join(HERE, "no-stuck-without-ai-config-search.py"))
+hook = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hook)
+
+POST = "mcp__hearthbot__post_message"
+
+
+def user(text):
+    return {"type": "user", "message": {"content": [{"type": "text", "text": text}]}}
+
+
+def tool(name, **args):
+    return {"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": name, "input": args}]}}
+
+
+def transcript(entries):
+    handle = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8")
+    for entry in entries:
+        handle.write(json.dumps(entry) + "\n")
+    handle.close()
+    return handle.name
+
+
+NO_SEARCH = [user("tag it"), tool("Bash", command="git push origin v1.1.0")]
+SEARCHED = [user("tag it"),
+            tool("Bash", command="cd /home/user/ai-config && git grep -il tag origin/main -- skills")]
+GREP_TOOL = [user("tag it"), tool("Grep", pattern="tag", path="/root/.claude/plugins/cache/ai-config")]
+STALE = [tool("Grep", pattern="tag", path="/home/user/ai-config"), user("now tag it")]
+
+STUCK_TEXT = ("I couldn't create the v1.1.0 tag. Please create it yourself.\n\n"
+              "Here is every route I tried from here:")
+
+# (name, text, entries, should_deny)
+CASES = [
+    ("the 2026-12-07 message, no search", STUCK_TEXT, NO_SEARCH, True),
+    ("searched with git grep", STUCK_TEXT, SEARCHED, False),
+    ("searched with Grep tool", STUCK_TEXT, GREP_TOOL, False),
+    ("search before the last user message", STUCK_TEXT, STALE, True),
+    ("I'm stuck", "I'm stuck on the proxy.", NO_SEARCH, True),
+    ("blocked by the classifier", "The push is blocked by the classifier.", NO_SEARCH, True),
+    ("do it yourself", "Could you run it yourself?", NO_SEARCH, True),
+    ("ordinary report", "ids, wai and vds are merged.", NO_SEARCH, False),
+    ("code span", "The hook matches `I couldn't create`.", NO_SEARCH, False),
+    ("empty", "", NO_SEARCH, False),
+]
+
+
+def denied(text, entries, name=POST):
+    os.environ.pop(hook.OVERRIDE, None)
+    path = transcript(entries)
+    try:
+        return hook.denial({"tool_name": name, "tool_input": {"text": text},
+                            "transcript_path": path}) is not None
+    finally:
+        os.unlink(path)
+
+
+def main() -> int:
+    wrong = 0
+    for name, text, entries, want in CASES:
+        got = denied(text, entries)
+        ok = got == want
+        wrong += not ok
+        print(f"  {'ok  ' if ok else 'FAIL'}   {name}")
+    if denied(STUCK_TEXT, NO_SEARCH, name="Bash"):
+        wrong += 1
+        print("  FAIL   non-message tool is ignored")
+    if hook.denial({"tool_name": POST, "tool_input": {"text": STUCK_TEXT}}) is not None:
+        wrong += 1
+        print("  FAIL   no transcript fails open")
+    os.environ[hook.OVERRIDE] = "1"
+    path = transcript(NO_SEARCH)
+    if hook.denial({"tool_name": POST, "tool_input": {"text": STUCK_TEXT}, "transcript_path": path}):
+        wrong += 1
+        print("  FAIL   override allows")
+    os.unlink(path)
+    os.environ.pop(hook.OVERRIDE)
+    print("all passed" if not wrong else f"{wrong} failed")
+    return 1 if wrong else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

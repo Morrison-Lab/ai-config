@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""PreToolUse: search ai-config before telling Ezra you are stuck.
+
+ai-config#6542. On 2026-12-07 a cloud thread told Ezra it could not tag
+equation-anchors v1.1.0 and listed "every route I tried from here", all found
+by trial in the session. It had not searched ai-config, whose slide-tag skill
+already documents the cloud route (a repository workflow that tags, as gha's
+slide-major-tag.yml does). Ezra: "have you checked ai-config for alternative
+routes?" and then "cai: always check ai-config before saying you're stuck".
+research-before-asking.md already covered it; it did not fire because the
+hand-off read as a report, not a question.
+
+Denies a user-visible hearthbot message (post_message, reply, update_message,
+edit_message, request_decision, message_coordinator, message_thread) that says
+the session is stuck or hands a step back to the user ("I couldn't", "from
+here", "every route I tried", "please run", "do it yourself", "I'm stuck",
+"blocked"), unless the transcript shows a search of ai-config since the user's
+last message: a Grep or Glob whose path names ai-config or the plugin cache, or
+a Bash command that greps, git-greps or finds under such a path, or a
+gh api search over Morrison-Lab/ai-config.
+
+Writer instruction: before saying you are stuck, search ai-config's skills,
+shared/ and memories/ for the blocked action and try what it documents.
+Reviewer instruction: flag a hand-off or "blocked" report with no ai-config
+search behind it.
+
+ALLOW_STUCK_WITHOUT_AICONFIG_SEARCH=1 overrides. Fails open on any trouble.
+"""
+import json
+import os
+import re
+import sys
+
+OVERRIDE = "ALLOW_STUCK_WITHOUT_AICONFIG_SEARCH"
+TOOL = re.compile(
+    r"^mcp__(?:hearthbot__(?:reply|post_message|update_message|edit_message|request_decision"
+    r"|message_coordinator|message_thread))$")
+
+STUCK_PATTERNS = [
+    r"I(?:'m| am)\s+stuck",
+    r"I\s+(?:couldn't|could\s+not|can't|cannot)\s+(?:create|push|merge|tag|run|reach|do|finish|get)\b",
+    r"every\s+route\s+I\s+tried",
+    r"(?:no|none\s+of\s+the)\s+routes?\s+(?:from\s+here\s+)?(?:works?|worked|left)",
+    r"(?:please|could\s+you|can\s+you)\s+(?:run|create|push|tag|do)\s+(?:it|this|that)?\s*(?:yourself|by\s+hand)",
+    r"(?:do|create|tag|run)\s+it\s+yourself",
+    r"needs?\s+(?:you|your\s+hands?)\s+to\s+(?:run|create|push|tag)",
+    r"(?:is|am|was)\s+blocked\s+(?:on|by)\s+(?:the\s+)?(?:proxy|classifier|permissions?)",
+]
+STUCK = re.compile(r"\b(?:" + "|".join(STUCK_PATTERNS) + ")", re.I)
+CODE = re.compile(r"```.*?```|~~~.*?~~~|`[^`\n]*`", re.S)
+AICONFIG = re.compile(r"ai-config|plugins/cache|plugins/marketplaces", re.I)
+SEARCH_CMD = re.compile(r"\b(?:grep|rg|git\s+grep|find|ls|cat|sed|head|git\s+show|search/code)\b")
+
+
+def user_text(tool_input: dict) -> str:
+    parts = [tool_input.get(k) for k in ("text", "question", "body", "message")]
+    for opt in tool_input.get("options") or []:
+        if isinstance(opt, dict):
+            parts += [opt.get("label"), opt.get("consequence")]
+    return "\n".join(p for p in parts if isinstance(p, str))
+
+
+def stuck_phrase(text: str):
+    match = STUCK.search(CODE.sub(" ", text))
+    return match.group(0) if match else None
+
+
+def is_user_turn(entry: dict) -> bool:
+    if entry.get("type") != "user":
+        return False
+    content = (entry.get("message") or {}).get("content")
+    if isinstance(content, str):
+        return bool(content.strip())
+    if isinstance(content, list):
+        return any(isinstance(c, dict) and c.get("type") == "text" for c in content)
+    return False
+
+
+def is_aiconfig_search(block: dict) -> bool:
+    if block.get("type") != "tool_use":
+        return False
+    name = str(block.get("name") or "")
+    args = block.get("input") or {}
+    if not isinstance(args, dict):
+        return False
+    if name in ("Grep", "Glob", "Read"):
+        return bool(AICONFIG.search(str(args.get("path") or args.get("file_path") or "")))
+    if name == "Bash":
+        cmd = str(args.get("command") or "")
+        return bool(AICONFIG.search(cmd) and SEARCH_CMD.search(cmd))
+    return False
+
+
+def searched_since_last_user(transcript_path: str) -> bool:
+    entries = []
+    with open(transcript_path, encoding="utf-8") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                entries.append(json.loads(line))
+            except ValueError:
+                continue
+    last_user = max((i for i, e in enumerate(entries) if is_user_turn(e)), default=-1)
+    for entry in entries[last_user + 1:]:
+        content = (entry.get("message") or {}).get("content")
+        if isinstance(content, list) and any(
+                isinstance(b, dict) and is_aiconfig_search(b) for b in content):
+            return True
+    return False
+
+
+# The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
+MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                       "messages", "no-stuck-without-ai-config-search.md")
+
+
+def reason(quote: str) -> str:
+    with open(MESSAGE, encoding="utf-8") as handle:
+        text = " ".join(handle.read().split())
+    return text.replace("{quote!r}", repr(quote))
+
+
+def denial(payload: dict):
+    if os.environ.get(OVERRIDE) or not isinstance(payload, dict):
+        return None
+    if not TOOL.search(str(payload.get("tool_name") or "")):
+        return None
+    tool_input = payload.get("tool_input")
+    if not isinstance(tool_input, dict):
+        return None
+    quote = stuck_phrase(user_text(tool_input))
+    if quote is None:
+        return None
+    transcript = payload.get("transcript_path")
+    if not transcript or not os.path.isfile(transcript):
+        return None
+    if searched_since_last_user(transcript):
+        return None
+    return reason(quote)
+
+
+def main() -> int:
+    try:
+        payload = json.load(sys.stdin)
+        reason = denial(payload)
+    except Exception:
+        return 0
+    if reason:
+        json.dump({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": reason}}, sys.stdout)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

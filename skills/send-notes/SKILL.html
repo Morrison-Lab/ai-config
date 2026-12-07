@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Send content to Morrison-Lab notes repos. Aliases: lds, mds, pds, psw, rme, sds, wai, psc, vds.">
+<meta name="description" content="Send content to Morrison-Lab notes repos. Aliases: lds, mds, pds, psw, rme, sds, wai, psc, pdv, vds.">
 
 <title>skill – ai-config</title>
 <style>
@@ -413,13 +413,13 @@ cookieconsent.run({
 
 <section id="send-notes-route-and-send-content-to-morrison-lab-notes-repositories" class="level1">
 <h1>send-notes — Route and send content to Morrison-Lab notes repositories</h1>
-<p>Persist notes, principles, definitions, examples, derivations, or writing rules to the appropriate Morrison-Lab notes repository (<code>psw</code>, <code>psc</code>, <code>vds</code>, <code>rme</code>, <code>mds</code>, <code>lds</code>, <code>pds</code>, <code>sds</code>, <code>wai</code>, etc.) from any working session or repository.</p>
+<p>Persist notes, principles, definitions, examples, derivations, or writing rules to the appropriate Morrison-Lab notes repository (<code>psw</code>, <code>psc</code>, <code>pdv</code>, <code>rme</code>, <code>mds</code>, <code>lds</code>, <code>pds</code>, <code>sds</code>, <code>wai</code>, etc.) from any working session or repository.</p>
 <section id="when-this-fires" class="level2">
 <h2 class="anchored" data-anchor-id="when-this-fires">When this fires</h2>
 <ul>
 <li>User says “send this to psw”, “psw: …”, “/psw”, “add this writing principle to psw”</li>
 <li>User says “send this to rme”, “rme: …”, “/rme”, “add this regression note to rme”</li>
-<li>User says “send this to mds”, “/mds”, “send this to lds”, “/lds”, “send this to pds”, “/pds”, “send this to sds”, “/sds”, “send this to wai”, “/wai”, “send this to psc”, “/psc”, “send this to vds”, “/vds”</li>
+<li>User says “send this to mds”, “/mds”, “send this to lds”, “/lds”, “send this to pds”, “/pds”, “send this to sds”, “/sds”, “send this to wai”, “/wai”, “send this to psc”, “/psc”, “send this to pdv”, “/pdv”, “send this to vds”, “/vds”</li>
 <li>A session generates an insight, teaching example, mathematical derivation, or style rule whose natural home is one of the Morrison-Lab notes or lecture books rather than the current working repo.</li>
 </ul>
 </section>
@@ -503,9 +503,9 @@ cookieconsent.run({
 <td>Coding style (R and Python), coding practices, version control and GitHub, continuous integration, reproducible environments, Quarto, Unix, code publication</td>
 </tr>
 <tr class="odd">
-<td><code>vds</code></td>
-<td><code>Morrison-Lab/vds</code></td>
-<td>Visualization for Data Science</td>
+<td><code>pdv</code> (old name <code>vds</code>)</td>
+<td><code>Morrison-Lab/pdv</code></td>
+<td>Principles of Data Visualization</td>
 <td>Figure rules: colors, interactive figures (sliders, fixed axes, control placement, layer toggles), plots for binary outcomes</td>
 </tr>
 <tr class="even">
@@ -540,7 +540,7 @@ cookieconsent.run({
 </tr>
 </tbody>
 </table>
-<p>Three of these repos are <strong>guides</strong>, whose rules every repo follows, not only places to send content: <code>psw</code> for prose, <code>psc</code> for code, and <code>vds</code> for figures. <code>hooks/require-psw-rules.py</code> and <code>hooks/require-guide-rules.py</code> deny an edit of that kind until the session has read the guide’s core pages. The rest hold course content.</p>
+<p>Three of these repos are <strong>guides</strong>, whose rules every repo follows, not only places to send content: <code>psw</code> for prose, <code>psc</code> for code, and <code>pdv</code> for figures. <code>hooks/require-psw-rules.py</code> and <code>hooks/require-guide-rules.py</code> deny an edit of that kind until the session has read the guide’s core pages. The rest hold course content.</p>
 <p><em>(Note: <code>cai</code> / <code>config-ai</code> routes AI configuration and agent policies to <code>ai-config</code>.)</em></p>
 </section>
 <section id="procedure" class="level2">

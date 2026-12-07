@@ -1,6 +1,6 @@
 ---
 name: "send-notes"
-description: "Send content to Morrison-Lab notes repos. Aliases: lds, mds, pds, psw, rme, sds, wai, psc, vds."
+description: "Send content to Morrison-Lab notes repos. Aliases: lds, mds, pds, psw, rme, sds, wai, psc, pdv, vds."
 ---
 
 # send-notes (Codex wrapper)

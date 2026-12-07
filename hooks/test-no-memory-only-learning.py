@@ -59,6 +59,21 @@ CASES = [
     ([user("learn this"), tool("Write", file_path=MEM),
       tool("Bash", command="git add hooks/x.py && git commit -m x")],
      False, "a git commit naming a hook is repo work"),
+    ([user("learn this"), tool("mcp__memory__memory_write", path="/channel_private/a.md", content="x")],
+     True, "a hosted memory-tool write with no repo change"),
+    ([user("learn this"), tool("mcp__memory__memory_append", path="/channel_private/a.md", content="x")],
+     True, "a hosted memory-tool append with no repo change"),
+    ([user("learn this"), tool("mcp__memory__memory_write", path="/channel_private/a.md", content="x"),
+      tool("Bash", command="gh api repos/o/r/pulls -f title=t -f head=b -f base=main")],
+     False, "a PR opened through the REST API is repo work"),
+    ([user("learn this"), tool("mcp__memory__memory_write", path="/channel_private/a.md", content="x"),
+      tool("Bash", command="gh api repos/o/r/pulls/5")],
+     True, "reading a PR is not repo work"),
+    ([user("learn this"), tool("mcp__memory__memory_write", path="/channel_private/a.md", content="x"),
+      say("memory only: a one-off device path")],
+     False, "memory-tool write with a stated reason"),
+    ([user("learn this"), tool("mcp__memory__memory_read", path="/channel_private/a.md")],
+     False, "a memory read is not a write"),
 ]
 
 

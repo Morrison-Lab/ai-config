@@ -74,6 +74,19 @@ See [`mwc`](../../skills/mwc/SKILL.llms.md), “Three things the standing grant 
 
 In remote/web sessions, load the merge tool’s schema with `ToolSearch` (`select:mcp__github__merge_pull_request`) before the first call to confirm the exact name and parameters – [`tool-mappings.md`](../../tool-mappings.md) is the canonical `gh`→MCP reference (per `CLAUDE.md`’s “Skills that call gh/glab” rule); `Morrison-Lab/gha`’s own CLAUDE.md carries an equivalent table for that repo.
 
+### 2a. When the classifier refuses the merge call
+
+A refused merge has one path, which the hooks leave open. Steps 1 and 3 to 5, with the hooks behind them, are in [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#a-refused-merge-under-a-standing-grant). Step 2, and the rule that a hand-off says why and what was tried, are in the hand-off bullets of [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md). Project threads have relearned it piece by piece from refusals ([mlg#467](https://github.com/Morrison-Lab/mlg/issues/467), [ai-config#6262](https://github.com/Morrison-Lab/ai-config/pull/6262), [macros#459](https://github.com/Morrison-Lab/macros/issues/459) and [ai-config#6316](https://github.com/Morrison-Lab/ai-config/pull/6316), 2026-11-30 to 2026-12-02), so run it in this order instead of rediscovering it:
+
+1.  Do not retry, and do not hand the merge to another thread or the coordinator. `hooks/block-redo-denied-write-via-other-tool.py` refuses even the identical call until the user answers.
+2.  Launch a separate subagent briefed to refute **adversarially** that the user’s input is needed, by finding a route without the user (`hooks/handoff-ask-needs-why.py` reads the turn for that brief). If it finds a route, take it and stop here.
+3.  Post a message that reports the refused call, its stated reason, and every route you tried with its result. The message reports; it does not ask.
+4.  Post the fixed decision card as the turn’s last call, in the exact form `ask-for-manual-approval` gives, naming the PR by its full pull URL. Never send the card in parallel with the message or before it.
+5.  On the user’s tap, or a typed line naming the PR, retry the identical call once, naming the repository.
+
+- **Do:** check the fragment’s card wording before each hand-off, since the hooks match it exactly.
+- **Don’t:** copy a card’s wording from memory or an old thread: the accepted form changed on 2026-12-02 ([ai-config#6346](https://github.com/Morrison-Lab/ai-config/pull/6346)).
+
 ### 3. Verify the merge landed — never assume
 
 Confirm `merged == true` (the merge tool’s result) and re-check the PR state and that the linked issue auto-closed. A base that requires a merge queue never reaches this step from an agent path: [\#3030](https://github.com/Morrison-Lab/ai-config/issues/3030) carries the queue form (enrollment is asynchronous and needs its own state machine), and until it lands the procedure stops before the merge command there. If the merge didn’t land (conflict, branch protection, not mergeable), **stop and report** — don’t tidy or run UMS.

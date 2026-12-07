@@ -392,6 +392,7 @@ cookieconsent.run({
   <li><a href="#identify-the-pr-and-confirm-its-ready-never-assume" id="toc-identify-the-pr-and-confirm-its-ready-never-assume" class="nav-link" data-scroll-target="#identify-the-pr-and-confirm-its-ready-never-assume">1. Identify the PR and confirm it’s ready — never assume</a></li>
   <li><a href="#run-or-verify-cross-model-cross-harness-review-on-the-shipping-head" id="toc-run-or-verify-cross-model-cross-harness-review-on-the-shipping-head" class="nav-link" data-scroll-target="#run-or-verify-cross-model-cross-harness-review-on-the-shipping-head">1.5. Run or verify cross-model, cross-harness review on the shipping HEAD</a></li>
   <li><a href="#merge" id="toc-merge" class="nav-link" data-scroll-target="#merge">2. Merge</a></li>
+  <li><a href="#a.-when-the-classifier-refuses-the-merge-call" id="toc-a.-when-the-classifier-refuses-the-merge-call" class="nav-link" data-scroll-target="#a.-when-the-classifier-refuses-the-merge-call">2a. When the classifier refuses the merge call</a></li>
   <li><a href="#verify-the-merge-landed-never-assume" id="toc-verify-the-merge-landed-never-assume" class="nav-link" data-scroll-target="#verify-the-merge-landed-never-assume">3. Verify the merge landed — never assume</a></li>
   <li><a href="#chain-into-post-merge-automatically" id="toc-chain-into-post-merge-automatically" class="nav-link" data-scroll-target="#chain-into-post-merge-automatically">4. Chain into <code>post-merge</code> — automatically</a></li>
   </ul></li>
@@ -471,6 +472,21 @@ cookieconsent.run({
 <p>An active <code>/mwc</code> is the exception to the second guard and not to the first: the session grant is keyed on a marker file in the current checkout rather than on the command’s target, so it clears <code>no-unauthorized-merge.py</code> for a bare merge — and <code>require-gh-repo-flag.py</code> refuses it anyway. Write the <code>-R</code> either way.</p>
 <p>See <a href="../../skills/mwc/SKILL.html"><code>mwc</code></a>, “Three things the standing grant deliberately does not cover”, for the guard’s own reasoning.</p>
 <p>In remote/web sessions, load the merge tool’s schema with <code>ToolSearch</code> (<code>select:mcp__github__merge_pull_request</code>) before the first call to confirm the exact name and parameters – <a href="../../tool-mappings.md"><code>tool-mappings.md</code></a> is the canonical <code>gh</code>→MCP reference (per <code>CLAUDE.md</code>’s “Skills that call gh/glab” rule); <code>Morrison-Lab/gha</code>’s own CLAUDE.md carries an equivalent table for that repo.</p>
+</section>
+<section id="a.-when-the-classifier-refuses-the-merge-call" class="level3">
+<h3 class="anchored" data-anchor-id="a.-when-the-classifier-refuses-the-merge-call">2a. When the classifier refuses the merge call</h3>
+<p>A refused merge has one path, which the hooks leave open. Steps 1 and 3 to 5, with the hooks behind them, are in <a href="../../shared/workflow/ask-for-manual-approval.md#a-refused-merge-under-a-standing-grant"><code>ask-for-manual-approval</code></a>. Step 2, and the rule that a hand-off says why and what was tried, are in the hand-off bullets of <a href="../../shared/workflow/lab-operating-rules.md"><code>lab-operating-rules</code></a>. Project threads have relearned it piece by piece from refusals (<a href="https://github.com/Morrison-Lab/mlg/issues/467">mlg#467</a>, <a href="https://github.com/Morrison-Lab/ai-config/pull/6262">ai-config#6262</a>, <a href="https://github.com/Morrison-Lab/macros/issues/459">macros#459</a> and <a href="https://github.com/Morrison-Lab/ai-config/pull/6316">ai-config#6316</a>, 2026-11-30 to 2026-12-02), so run it in this order instead of rediscovering it:</p>
+<ol type="1">
+<li>Do not retry, and do not hand the merge to another thread or the coordinator. <code>hooks/block-redo-denied-write-via-other-tool.py</code> refuses even the identical call until the user answers.</li>
+<li>Launch a separate subagent briefed to refute <strong>adversarially</strong> that the user’s input is needed, by finding a route without the user (<code>hooks/handoff-ask-needs-why.py</code> reads the turn for that brief). If it finds a route, take it and stop here.</li>
+<li>Post a message that reports the refused call, its stated reason, and every route you tried with its result. The message reports; it does not ask.</li>
+<li>Post the fixed decision card as the turn’s last call, in the exact form <code>ask-for-manual-approval</code> gives, naming the PR by its full pull URL. Never send the card in parallel with the message or before it.</li>
+<li>On the user’s tap, or a typed line naming the PR, retry the identical call once, naming the repository.</li>
+</ol>
+<ul>
+<li><strong>Do:</strong> check the fragment’s card wording before each hand-off, since the hooks match it exactly.</li>
+<li><strong>Don’t:</strong> copy a card’s wording from memory or an old thread: the accepted form changed on 2026-12-02 (<a href="https://github.com/Morrison-Lab/ai-config/pull/6346">ai-config#6346</a>).</li>
+</ul>
 </section>
 <section id="verify-the-merge-landed-never-assume" class="level3">
 <h3 class="anchored" data-anchor-id="verify-the-merge-landed-never-assume">3. Verify the merge landed — never assume</h3>

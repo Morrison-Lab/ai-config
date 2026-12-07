@@ -57,6 +57,7 @@ GUIDES = {
         "chapters": {
             "colors.qmd": "chapters/colors.qmd",
             "interactive-figures.qmd": "chapters/interactive-figures.qmd",
+            "legends.qmd": "chapters/legends.qmd",
         },
     },
 }

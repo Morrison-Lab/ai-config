@@ -187,10 +187,11 @@ Do not flag a line the diff does not touch: the rule carries no sweep.
 ## Code and figures against psc and vds
 
 On a diff that adds or edits R, Python or Julia code, check it against psc's `coding-style` and `coding-practices` chapters,
-and on a diff that draws a figure, check it against vds's `colors` and `interactive-figures` chapters,
+and on a diff that draws a figure, check it against vds's `colors`, `interactive-figures` and `legends` chapters,
 even when `hooks/require-guide-rules.py`, which requires reading them, is absent.
 For an interactive figure, flag controls placed above or below a figure whose panels fill more than one row,
 and layers or groups the reader cannot hide where the library allows it (a plotly figure with `showlegend: false`).
+For any figure, flag a legend placed beside the plotting area unless the code names one of the `legends` chapter's exceptions.
 See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md).
 
 ## Filed issues with no owner

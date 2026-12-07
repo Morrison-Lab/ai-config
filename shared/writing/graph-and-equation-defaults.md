@@ -4,7 +4,10 @@ Defaults for analysis figures, visuals and display math: `ggplot2`, worded axes 
 
 Follow vds ([*Visualization for Data Science*](https://morrison-lab.github.io/vds/)) for every figure, in any repo, as psw is followed for prose and psc for code (Ezra, 2026-12-01: "does cai include instructions to follow vds?").
 Its [Interactive Figures](https://morrison-lab.github.io/vds/chapters/interactive-figures.html) page holds the rules for interactive figures, among them fixed axes under a slider, controls between the rows of a multi-row figure ([vds#43](https://github.com/Morrison-Lab/vds/issues/43)), and controls that hide each layer and group ([vds#45](https://github.com/Morrison-Lab/vds/issues/45)).
-`hooks/require-guide-rules.py` denies a figure edit until the session has read vds's colors and interactive-figures pages, and a code edit until it has read psc's coding-style and coding-practices pages.
+Put a figure's legend below its plotting area by default, so the figure keeps its width on a phone;
+the exceptions are direct labels, no groups to name, and an inset legend that covers no data
+(Ezra, 2026-12-07; [Placing Legends](https://morrison-lab.github.io/vds/chapters/legends.html), [vds#48](https://github.com/Morrison-Lab/vds/pull/48)).
+`hooks/require-guide-rules.py` denies a figure edit until the session has read vds's colors, interactive-figures and legends pages, and a code edit until it has read psc's coding-style and coding-practices pages.
 When authoring analysis figures, prefer `ggplot2` over base graphics wherever the dependency is available or appropriate to add.
 Title axes in words, not symbols; print ticks as plain numbers ([details](axis-tick-labels.md)).
 Start a bar chart's value axis at zero, and any axis readers judge size against, in every tool and output format, slides and Word included ([details](visuals-everywhere.md#axis-at-zero-in-every-format)).

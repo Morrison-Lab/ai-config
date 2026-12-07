@@ -115,6 +115,10 @@ A colon that introduces the list may be added or dropped, and so may the line br
 `hooks/no-unauthorized-merge.py` decides this itself, one run of changed lines at a time (`list_reformat`):
 the run must gain or lose a list item, and with the list markers, the indentation and the introducing colon dropped, its deleted and added lines must join to the same text.
 A reworded item, edited math, a nested list or a list made inside code is content.
+Formatting in general counts as infrastructure too, beyond lists (Ezra, 2026-12-07: "formatting counts as infra", of [mcs#245](https://github.com/Morrison-Lab/mcs/pull/245), which wrapped three existing video lines in a callout div).
+A formatting change keeps every word, link text, code span and math span, and changes only markup: a wrapping div or callout, line breaks, emphasis, indentation.
+`hooks/no-unauthorized-merge.py` does not yet decide this itself, so read the diff to classify it, and the fully-clean review judges that no words changed.
+A reworded sentence, an added or removed sentence, or edited math is content.
 A pure move counts as infrastructure too, within one repo or between repos (Ezra, 2026-11-28: "pure moves count as infra, even between repos").
 A pure move deletes lines in one place and adds them unchanged in another: a split, a reorder, or a move from lds to dds.
 A link the move had to add, repoint or remove is allowed, since a hyperlink change is infrastructure on its own;

@@ -206,11 +206,10 @@ for that repo.
 ### 2a. When the classifier refuses the merge call
 
 A refused merge has one path, which the hooks leave open.
-Its full statement, and the hooks behind each step, are in
-[`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#when-to-switch-or-ask)
-(the merger paragraphs) and
-[`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md)
-(the hand-off bullets).
+Steps 1 and 3 to 5, with the hooks behind them, are in
+[`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#a-refused-merge-under-a-standing-grant).
+Step 2, and the rule that a hand-off says why and what was tried, are in the hand-off bullets of
+[`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md).
 Project threads have relearned it piece by piece from refusals
 ([mlg#467](https://github.com/Morrison-Lab/mlg/issues/467), [ai-config#6262](https://github.com/Morrison-Lab/ai-config/pull/6262),
 [macros#459](https://github.com/Morrison-Lab/macros/issues/459) and [ai-config#6316](https://github.com/Morrison-Lab/ai-config/pull/6316), 2026-11-30 to 2026-12-02),

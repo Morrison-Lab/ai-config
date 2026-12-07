@@ -2028,6 +2028,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-missing-capability-workaround.py\"'",
+            "timeout": 10,
+            "script": "no-missing-capability-workaround.py",
+            "why": "ai-config#6537. Ezra, 2026-12-07: 'why didn't you do this without me asking?' and 'haven't I told you to avoid workarounds?' A thread found equation-anchors had no review bot and posted a self-review plus a merge ask instead of adding gha's review callers. Denies a user-visible hearthbot message (post_message, reply, update_message, edit_message, request_decision, message_coordinator, message_thread) that says a repo has no reviewer, review bot, review workflow or CI, unless the same paragraph links a pull request and says it adds, wires, sets up or installs the missing piece. A deny, not a reminder, because the report is lexical and the AGENTS.md 'No cheap fixes' prose was already missed (ai-config#4741). ALLOW_MISSING_CAPABILITY_REPORT=1 overrides when no PR can add it. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-repo-not-in-thread-excuse.py\"'",
             "timeout": 10,
             "script": "no-repo-not-in-thread-excuse.py",

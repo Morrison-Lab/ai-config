@@ -35,6 +35,13 @@ a block is replaced in place between its markers rather than duplicated (an
 unterminated block is an error, not a second copy). ai-config itself, or any
 directory inside it, is refused, since it loads its own files.
 
+It also reports, but does not write, a missing gha review pair: a workflow
+calling `Morrison-Lab/gha`'s `claude.yml` and one calling its
+`claude-code-review.yml`. A repo without them has no automated reviewer, so
+its PRs stall or get routed around (ai-config#6537). The callers carry
+repo-specific inputs, so add them by the `configure-repo` skill's step 3, not
+from a template here. A missing pair counts as unwired.
+
 `--check` writes nothing and exits 1 when any repo is unwired.
 """
 from __future__ import annotations
@@ -187,6 +194,21 @@ def rbuildignore_change(repo: Path, will_exist: set[str]) -> tuple[str, str | No
     return f"write .Rbuildignore: exclude {', '.join(missing)}", current + sep + added
 
 
+REVIEW_CALLERS = ("claude.yml", "claude-code-review.yml")
+
+
+def missing_review_callers(repo: Path) -> list[str]:
+    """The gha review workflows no file in .github/workflows calls."""
+    workflows = repo / ".github" / "workflows"
+    texts = []
+    if workflows.is_dir():
+        for path in sorted(workflows.glob("*.y*ml")):
+            texts.append(path.read_text(encoding="utf-8", errors="replace"))
+    calls = "\n".join(texts)
+    return [name for name in REVIEW_CALLERS
+            if f"Morrison-Lab/gha/.github/workflows/{name}@" not in calls]
+
+
 def wire(repo: Path, check: bool, enable_plugin: bool) -> bool:
     """Wire one repo. Returns True when it was already fully wired."""
     if is_ai_config(repo.resolve()):
@@ -203,7 +225,11 @@ def wire(repo: Path, check: bool, enable_plugin: bool) -> bool:
         if check and msg.startswith("write"):
             msg = "todo" + msg[len("write"):]
         print(f"{repo}: {msg}")
-    already_wired = (settings is None and ignore is None
+    missing = missing_review_callers(repo)
+    if missing:
+        print(f"{repo}: todo  add gha review callers for {', '.join(missing)} "
+              "(skills/configure-repo step 3; not written here)")
+    already_wired = (settings is None and ignore is None and not missing
                      and all(text is None for _, text in docs))
     if check:
         return already_wired

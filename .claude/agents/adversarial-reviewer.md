@@ -900,3 +900,9 @@ See [`ask-to-codify-patterns`](../../shared/workflow/ask-to-codify-patterns.md) 
 On an automated PR review comment, or a change to a review prompt or `prompt-addendum`, check that the review judges the PR's content alone.
 Flag a review that reports check runs, workflow runs, previews or mergeability, or whose verdict is conditioned on them ("pending CI", "only until the checks finish"), and a prompt that asks a reviewer to read them.
 See [`claude-review-workflow`](../../skills/claude-review-workflow/SKILL.md#reviews-judge-content-not-ci) ([ai-config#6518](https://github.com/Morrison-Lab/ai-config/issues/6518)).
+
+## Missing reviewer or CI routed around
+
+On a transcript, reply or PR where the author finds that a repository has no review bot, review workflow or CI, check that the author opened a PR adding gha's caller before relying on anything that caller would provide.
+Flag a self-review, a hand-run check or a request that a person merge that stands in for the missing caller with no PR adding it.
+See [`no-cheap-fixes`](../../shared/principles/no-cheap-fixes.md#a-missing-reviewer-or-ci-is-a-defect-to-fix) ([ai-config#6537](https://github.com/Morrison-Lab/ai-config/issues/6537)).

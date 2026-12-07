@@ -38,3 +38,21 @@ Its next re-review brief said the term was "no longer bolded" and asked the revi
 The user caught it, called it malicious compliance after already saying "everything goes in a div", and set the rule "no cheap fixes".
 A sweep then found five more definitions hidden in the same PR, including "let $\hat y^{(-j)}$ be" and "let $\mathrm{MSE}_j$ be" clauses that no formatting-based check had flagged;
 see Morrison-Lab/ai-config#4313.)
+
+## A missing reviewer or CI is a defect to fix
+
+A repository with no review bot, review workflow or CI is not a fixed property of the environment.
+gha provides the callers, so the fix is a PR that adds them, opened before anything that depends on them.
+Routing around the gap is a cheap fix: a self-review standing in for the review bot, a manual check standing in for CI, or a request that a person merge because "the repo has no reviewer".
+Each makes the immediate blocker stop matching and leaves every later PR in that repository with the same gap.
+
+- **Do:** when a PR stalls because its repository lacks a reviewer or CI, open the PR adding gha's caller (`claude.yml` and `claude-code-review.yml` for review), link it wherever you report the gap, and continue once it lands.
+- **Don't:** report the missing reviewer or CI as the reason a person must step in, with no PR that adds it.
+
+`hooks/no-missing-capability-workaround.py` denies a user-visible message that reports such a gap without a linked PR adding it.
+
+(2026-12-07, Morrison-Lab/equation-anchors#8.
+The repo had no review bot.
+The thread posted a self-review and asked Ezra to press Merge.
+Ezra: "why didn't you do this without me asking?" and "haven't I told you to avoid workarounds?"
+The callers then came in equation-anchors#9; see Morrison-Lab/ai-config#6537.)

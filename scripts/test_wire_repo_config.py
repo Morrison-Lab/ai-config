@@ -19,6 +19,15 @@ class WireRepoConfig(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.repo = Path(self.tmp.name)
+        self.add_review_callers()
+
+    def add_review_callers(self, repo=None):
+        workflows = (repo or self.repo) / ".github" / "workflows"
+        workflows.mkdir(parents=True, exist_ok=True)
+        for name in wire.REVIEW_CALLERS:
+            (workflows / name).write_text(
+                f"jobs:\n  x:\n    uses: Morrison-Lab/gha/.github/workflows/{name}@v3\n",
+                encoding="utf-8")
 
     def run_main(self, *argv, repo=None):
         out = StringIO()
@@ -35,6 +44,19 @@ class WireRepoConfig(unittest.TestCase):
 
     def read(self, name):
         return (self.repo / name).read_text(encoding="utf-8")
+
+    def test_missing_review_callers_are_reported_and_fail_check(self):
+        self.repo = self.repo / "bare"
+        self.repo.mkdir()
+        self.run_main()
+        code, out = self.run_main("--check")
+        self.assertEqual(code, 1, out)
+        self.assertIn("todo  add gha review callers for claude.yml, claude-code-review.yml", out)
+        self.assertFalse((self.repo / ".github").exists(), "wrote a review caller")
+        self.add_review_callers()
+        code, out = self.run_main("--check")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("review callers", out)
 
     def test_bare_repo_is_wired_and_idempotent(self):
         self.assertEqual(self.run_main("--check")[0], 1)

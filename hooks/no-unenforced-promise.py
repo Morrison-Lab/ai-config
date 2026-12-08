@@ -106,6 +106,10 @@ MODAL_RX = re.compile(_MODAL, re.I)
 # marker or as the subject just after it ("from now on, the hook denies"), so
 # "..., no CI needed" at the end of a promise does not excuse it. The weak
 # markers ("next time", "in future") still need the modal.
+#
+# Known cost, accepted: a factual sentence in that shape, such as "From now
+# on, the preview URL is stable", is denied too. The fix is to drop the marker
+# ("The preview URL is stable now") or name the mechanism that keeps it.
 STRONG_OPEN_RX = re.compile(
     r"(?:^|[:,]\s*|\b(?:so|and|then)\s+)"
     r"(from now on|going forward|henceforth|from here on(?: out)?),",

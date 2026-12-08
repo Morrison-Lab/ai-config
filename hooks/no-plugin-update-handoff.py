@@ -19,20 +19,26 @@ reached him, which is the moment the rule is broken.
 WHAT IT DENIES
 --------------
 An mcp__hearthbot__ text tool call (post_message, reply, update_message,
-edit_message, message_thread, message_coordinator; a relay counts because the
-coordinator passes it on) that carries a `claude plugin update`, `install`,
+edit_message, message_coordinator; a relay to the coordinator counts because
+the coordinator passes it on to the person) that carries a `claude plugin update`, `install`,
 `marketplace update` or `marketplace add` command, or `/plugin update` or
 `install`, outside a report or a discussion of it.
 
 The test runs per SENTENCE (split at `.`, `!`, `?`, `;` and line breaks), so
 a cue elsewhere in the paragraph ("You can now start a new session") does not
 turn a report into a hand-off. A sentence holding the command passes only when
-it
+a word BEFORE the command in that sentence
 
   * reports what ran: a past-tense action verb (ran, updated, installed,
     executed, upgraded, refreshed), or
   * discusses or quotes the command: hook, rule, deny/denies, issue, PR,
     asked, said, wrote.
+
+The word must come first so that "Run `...` on the Mac, I updated the XPS"
+is still a hand-off (review of ai-config#6570).
+
+`message_thread` is left out on purpose: a brief to another thread is
+delegation, and that thread runs the command through Remote Control itself.
 
 Every other sentence with the command is a hand-off, whatever its wording:
 "The Mac still needs `...`", "Try `...` there", a bare command line. A whitelist
@@ -61,7 +67,7 @@ import sys
 
 TOOL_RX = re.compile(
     r"^mcp__hearthbot__(reply|post_message|update_message|edit_message"
-    r"|message_thread|message_coordinator)$"
+    r"|message_coordinator)$"
 )
 CMD_RX = re.compile(
     r"(?:\bclaude\s+|(?<![\w/])/)plugins?\s+"
@@ -98,7 +104,9 @@ FALLBACK = (
 
 
 def _reported_or_discussed(sentence):
-    return bool(REPORT_RX.search(sentence) or DISCUSS_RX.search(sentence))
+    """True when a report or discussion word comes before the command."""
+    lead = sentence[:CMD_RX.search(sentence).start()]
+    return bool(REPORT_RX.search(lead) or DISCUSS_RX.search(lead))
 
 
 def handoff(text):

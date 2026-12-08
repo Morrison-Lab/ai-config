@@ -95,9 +95,15 @@ def main():
     for text, expected, label in CASES:
         check(denied(text) == expected, label)
 
-    for tool in ("mcp__hearthbot__message_coordinator", "mcp__hearthbot__message_thread",
+    for tool in ("mcp__hearthbot__message_coordinator",
                  "mcp__hearthbot__reply", "mcp__hearthbot__edit_message"):
         check(denied(INCIDENT, tool), f"{tool} is covered")
+    check(not denied(INCIDENT, "mcp__hearthbot__message_thread"),
+          "a brief to another thread is delegation and passes")
+    check(denied(f"Run `{CMD}` on the Mac, I updated the XPS."),
+          "a report word after the command does not excuse it")
+    check(denied(f"See the issue: run `{CMD}` on the Mac.") is False,
+          "a discussion word before the command passes (documented limit)")
     check(not denied(INCIDENT, "Bash"), "a non-message tool is ignored")
 
     asked = transcript("what's the command to update the plugin?")

@@ -398,7 +398,7 @@ Then follow [`keep-checkouts-fresh`](../../shared/workflow/keep-checkouts-fresh.
 
 ### 3.8. Update the plugin on Ezra’s computers yourself
 
-After an ai-config merge, update the installed plugin on each of Ezra’s computers that you may start Remote Control on (cf463-02 and the XPS under the standing permission in [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control), and any other computer whose folder he has already approved), so his next session there runs the merged code. Never hand him the command (Ezra, 2026-12-08: “always do that instead of asking me to”, [ai-config#6565](https://github.com/Morrison-Lab/ai-config/issues/6565)).
+After an ai-config merge, update the installed plugin on each of Ezra’s computers that you may start Remote Control on (the computers named by the standing permission in [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control), and any other computer whose folder he has already approved), so his next session there runs the merged code. Never hand him the command (Ezra, 2026-12-08: “always do that instead of asking me to”, [ai-config#6565](https://github.com/Morrison-Lab/ai-config/issues/6565)).
 
 1.  List his devices live with `list_devices`.
 2.  Start Remote Control on each one that serves it, with a brief that runs `claude plugin marketplace update Morrison-Lab` and then `claude plugin update ai-config@Morrison-Lab`, and reports the pinned `gitCommitSha` afterwards.
@@ -406,7 +406,7 @@ After an ai-config merge, update the installed plugin on each of Ezra’s comput
 
 `hooks/no-plugin-update-handoff.py` denies a hearthbot message that hands him the command. A CLI session on his own computer runs the two commands in its own shell instead.
 
-- **Do:** report “updated cf463-02 and the XPS to ce0ddcd”.
+- **Do:** report “updated the lab box and the desktop to ce0ddcd”.
 - **Don’t:** report “the plugin is updated on one computer; run the update on the other”.
 
 ### 4. Run UMS — learn from the PR’s lifecycle

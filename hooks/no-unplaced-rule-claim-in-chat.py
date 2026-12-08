@@ -19,7 +19,7 @@ Both misses are decidable from the post's text, paragraph by paragraph:
      home for it.
 
 DENIES an mcp__hearthbot__ post_message, reply, update_message, edit_message,
-message_coordinator or message_thread whose text has either. Blockquotes,
+message_coordinator or message_thread (whose body is in `message`) whose text has either. Blockquotes,
 fenced code and quotations are someone else's words and are skipped.
 A negated claim ("I didn't save it") is still checked: saying where it is not
 is cheap and the rule has no exception for it. ALLOW_UNPLACED_RULE_CLAIM=1
@@ -123,7 +123,7 @@ def main() -> int:
         inp = payload.get("tool_input")
         if not isinstance(inp, dict):
             return 0
-        found = findings(str(inp.get("text") or ""))
+        found = findings(str(inp.get("text") or inp.get("message") or ""))
     except Exception:
         return 0
     if found:

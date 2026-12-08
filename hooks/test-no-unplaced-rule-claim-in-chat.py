@@ -19,6 +19,8 @@ CASES = [
      "this project's memory is project memory"),
     ("mcp__hearthbot__message_coordinator", "Noted the lesson for next time.", True,
      "a message to the project chat is judged"),
+    ("mcp__hearthbot__message_thread", "Saved the rule to project memory.", True,
+     "a message to another thread is judged"),
     (POST, "Added the rule in ai-config#6554 (shared/workflow/global-by-default.md).", False,
      "a PR and file pass"),
     (POST, "Saved the rule to project memory and to ai-config#6554.", False,
@@ -35,8 +37,10 @@ CASES = [
 
 
 def run(tool, text, env=None):
+    # message_coordinator and message_thread carry their body in `message`.
+    key = "message" if tool.startswith("mcp__hearthbot__message_") else "text"
     out = subprocess.run([sys.executable, HOOK], input=json.dumps(
-        {"tool_name": tool, "tool_input": {"text": text}}), capture_output=True, text=True,
+        {"tool_name": tool, "tool_input": {key: text}}), capture_output=True, text=True,
         env={**os.environ, **(env or {})})
     return "deny" in out.stdout
 

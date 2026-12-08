@@ -21,7 +21,7 @@ with "-", "*", "+" or "1." / "1)"), a prose line states a prerequisite:
 
 "The first PR merged." does not match: "first" there does not end its
 clause. DENIES an mcp__hearthbot__ post_message, reply, update_message,
-edit_message, message_coordinator or message_thread with such a line.
+edit_message, message_coordinator or message_thread (whose body is in `message`) with such a line.
 Fenced code and blockquotes are skipped. The fix is to move the line above
 the list. ALLOW_TRAILING_PREREQUISITE=1 overrides. Fails open on any parse
 trouble.
@@ -96,7 +96,7 @@ def main() -> int:
         inp = payload.get("tool_input")
         if not isinstance(inp, dict):
             return 0
-        found = trailing_prerequisites(str(inp.get("text") or ""))
+        found = trailing_prerequisites(str(inp.get("text") or inp.get("message") or ""))
     except Exception:
         return 0
     if found:

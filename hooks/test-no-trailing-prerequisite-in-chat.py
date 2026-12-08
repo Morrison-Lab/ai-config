@@ -42,6 +42,12 @@ def main():
         if run(text) != want:
             bad += 1
             print(f"FAIL: {label} (wanted deny={want})")
+    for tool in ("mcp__hearthbot__message_thread", "mcp__hearthbot__message_coordinator"):
+        out = subprocess.run([sys.executable, HOOK], input=json.dumps(
+            {"tool_name": tool, "tool_input": {"message": CASES[0][0]}}), capture_output=True, text=True)
+        if "deny" not in out.stdout:
+            bad += 1
+            print(f"FAIL: {tool} carries its body in message and is judged")
     if run(CASES[0][0], "mcp__hearthbot__react"):
         bad += 1
         print("FAIL: a reaction is not judged")

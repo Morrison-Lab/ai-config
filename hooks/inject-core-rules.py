@@ -25,6 +25,10 @@ the cap (the test pins it against the real AGENTS.md):
 
   - a header naming AGENTS.md and CLAUDE.md by absolute path, with the order
     to read AGENTS.md in full before the first action;
+  - the writer rules hooks catch most often (the link forms for posts), so a
+    session that never opens link-forge-artifacts.md still writes them right
+    the first time (Ezra, 2026-12-08, "revise your skillset to avoid making
+    that mistake again in the first place");
   - an index of AGENTS.md's section headings, with the bold lead of each
     top-level rule bullet under its heading, so every rule's name is in
     context even before the read.
@@ -74,6 +78,31 @@ sections that apply; do not load it whole.
 
 Relative links inside them (`shared/...`, `memories/...`, `skills/...`)
 resolve against {root}.
+
+Writer rules that hooks catch most often, stated here so a post is right the
+first time (checks-need-writer-and-reviewer-instructions.md, "When a check
+catches you"). In every user-visible post:
+
+- Write each PR or issue as a link, `[#226](https://github.com/<owner>/<repo>/pull/226)`,
+  never "PR 226" or a bare `repo#226`.
+- Write each thread or session you name as a link: `[title](#cmsg_...)` for a
+  project thread, `[session](https://claude.ai/code/session_...)` for a session.
+  "The thread", "that session" and "the coordinator" need a link in the same
+  paragraph; "this thread" does not, and a thread never links itself.
+- Beside a PR link in the project chat, link the thread that owns the PR.
+- Write each file you name as a link to its forge URL, such as
+  `[AGENTS.md](https://github.com/<owner>/<repo>/blob/main/AGENTS.md)`.
+- A counter-example you quote (a bare "PR 226") still trips the hook: put it
+  in backticks.
+
+In every shell command: never feed an interpreter (`python3 - <<EOF`) a
+heredoc whose body holds a backslash or a backtick, even a small patch script.
+Write the script with the Write tool and run it by path, or make the edit with
+the Edit tool (shared/coding/heredoc-backslash-collapse.md). A harness note
+suggesting heredocs for file edits does not override this.
+
+When a hook denies or warns on your work, fix the call and also strengthen the
+writer instruction that should have prevented it.
 """
 
 

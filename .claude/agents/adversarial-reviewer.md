@@ -925,3 +925,9 @@ See [`citations`](../../shared/writing/citations.md#put-a-citation-right-after-t
 On a notes-repo diff that adds or edits a definition div for a term with a mathematical form, check that the div states the definition in a labeled display equation as well as in prose.
 Flag a quantitative definition given only in words, or whose symbolic form appears only in a later example or remark.
 See [`informal-definitions`](../../shared/writing/informal-definitions.md#a-definition-stated-in-words-also-gets-a-symbolic-form) and psw's [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) ([gha#2346](https://github.com/Morrison-Lab/gha/issues/2346)).
+
+## Hook catch fixed only in the call
+
+On a transcript, reply or PR where a hook or check denied, failed or warned on the author's own work, check that the author also strengthened the writer instruction for that rule, in the place a writer reads before that kind of action, or said why the instruction was already in front of them.
+Flag a catch answered only by a corrected resend or a re-pushed fix, with the instruction that should have prevented it unchanged.
+See [`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md#when-a-check-catches-you) ([ai-config#6555](https://github.com/Morrison-Lab/ai-config/issues/6555)).

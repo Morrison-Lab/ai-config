@@ -86,6 +86,17 @@ check("a failed command reminds on the next call", "Query must include" in out a
 check("the reminder is context, not a deny", "additionalContext" in out and '"deny"' not in out)
 hook_denied = [{"type": "text", "text": "PreToolUse:Bash hook error: Refused: a heredoc"}]
 check("a hook denial (list content) reminds", "Refused" in pre(transcript("python3 - <<EOF", hook_denied)))
+check("a hook denial names the writer-instruction fix",
+      "writer instruction" in pre(transcript("python3 - <<EOF", hook_denied)))
+named = "PreToolUse:mcp__hearthbot__post_message hook error: [hook: no-unlinked-session-mention] This post"
+check("a named hook's denial names the hook",
+      "(no-unlinked-session-mention)" in pre(transcript("", named, name="mcp__hearthbot__post_message")))
+check("a bare hook tag at the start counts as a denial",
+      "writer instruction" in pre(transcript("", "[hook: no-bare-repo-ref] This post", name="mcp__x__post")))
+check("an error that quotes a hook tag mid-text is not a denial",
+      "writer instruction" not in pre(transcript("grep x log", "Exit code 2\nlog: [hook: foo] bar")))
+check("a plain command error does not claim a hook caught it",
+      "writer instruction" not in pre(transcript("gh pr view y", "Exit code 1\nunknown flag: --y")))
 check("an MCP tool error reminds on any next tool",
       "mcp__github__issue_write" in pre(transcript("", "InputValidationError: bad", name="mcp__github__issue_write"),
                                        tool="mcp__hearthbot__post_message"))

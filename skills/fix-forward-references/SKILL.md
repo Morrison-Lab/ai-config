@@ -71,7 +71,7 @@ read it before running this skill; the steps below are the short version.
      For any `@`-crossref (`@def-`, `@sec-`, `@fig-`, `@tbl-`, `@thm-`,
      `@eq-`, ...), keep the link and signpost it
      ("one-versus-one, defined later in this section
-     (@def-one-versus-one)");
+     (`@def-one-versus-one`)");
      never delete the link and leave only the bare name.
      The exception: you may leave out the pointer when the passage
      motivates the definition that follows

@@ -15,6 +15,17 @@ it; use the correct private tracker and redact sensitive details when needed.
 A status report never lists a PR or MR as waiting on human review without a clean automated review on its latest commit;
 when that review has not run, start it under the conditions in [`automated-review-before-human`](automated-review-before-human.md).
 
+## "Needs you" means actionable now
+
+Ezra, 2026-12-08: "why did you say it needed me?", about a status post that listed a PR under "Needs you" while the same line said it was rerunning checks before his merge.
+An item whose checks are still running, or that is not yet clean, needs nobody: the agent is still working it.
+
+- **Do:** list under "Needs you" only what the user can act on now, such as a clean PR awaiting a merge word, an open decision card or a sign-in.
+- **Do:** list anything still running, pending or not yet clean under "Still working", and keep driving it.
+- **Don't:** list a PR as needing the user "once it's clean" or "after the checks finish".
+
+`hooks/no-premature-needs-you-in-chat.py` denies a chat post whose "Needs you" section, or a line saying something needs the user, also says the item is still in flight.
+
 ## Examine the transcript for stalls, freezes, and dropped balls
 
 When a user asks for a "status update", "status?", or "how is it going", the inquiry is often prompted because the agent stopped responding, lost momentum, or paused unexpectedly.

@@ -949,3 +949,9 @@ See [`no-rug-pulls`](../../shared/writing/no-rug-pulls.md#put-a-prerequisite-bef
 On a transcript, reply or PR where a hook or check denied, failed or warned on the author's own work, check that the author also strengthened the writer instruction for that rule, in the place a writer reads before that kind of action, or said why the instruction was already in front of them.
 Flag a catch answered only by a corrected resend or a re-pushed fix, with the instruction that should have prevented it unchanged.
 See [`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md#when-a-check-catches-you) ([ai-config#6555](https://github.com/Morrison-Lab/ai-config/issues/6555)).
+
+## In-flight items listed as needing the user
+
+On a status reply or relay with a "Needs you" list, check that each item is actionable now: clean, with its checks finished, or a decision only the user can make.
+Flag an item listed as needing the user while its checks are running, it is not yet clean, or it waits on a review.
+See [`status-requests-act`](../../shared/workflow/status-requests-act.md#needs-you-means-actionable-now).

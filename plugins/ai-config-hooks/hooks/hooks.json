@@ -1533,6 +1533,18 @@
         ]
       },
       {
+        "matcher": "mcp__memory__memory_write|mcp__memory__memory_str_replace|mcp__memory__memory_append",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-standing-rule-outside-ai-config.py\"'",
+            "timeout": 10,
+            "script": "no-standing-rule-outside-ai-config.py",
+            "why": "Ezra, 2026-12-07, Machine Learning course project: \"why do you keep doing that?\" and \"stop making this mistake\", after the project chat saved two of his rules only to its memory index through the memory MCP tools, which the Write|Edit|MultiEdit registration of this hook never saw. DENIES a memory_write, memory_str_replace or memory_append that adds a line attributing a rule to Ezra or carrying a dated quotation unless the line names its home (ai-config#N, ai-config/<path>, ai-config <file>.md|.py|.csv, or a psw, psc or gha issue or PR) or carries a repo-only: or project-only: marker. memory_write is judged only on lines dated within two days, so old rules already in the file do not block it. Fails open on any parse trouble."
+          }
+        ]
+      },
+      {
         "matcher": "Write",
         "hooks": [
           {
@@ -2004,6 +2016,20 @@
             "timeout": 10,
             "script": "no-premature-needs-you-in-chat.py",
             "why": "Ezra, 2026-12-08, Machine Learning course project: \"why did you say it needed me?\", about a status post that listed sds#688 under \"Needs you\" while it was rerunning its checks. DENIES an mcp__hearthbot__ post_message, reply, update_message, edit_message, message_coordinator or message_thread when a line in a \"Needs you\" section (a heading, bold line or colon label saying needs you, waiting on you, your merge word and the like), or a line that itself says so, also says the item is still in flight (running, rerunning, pending, queued, in progress, once clean, after the checks finish, waiting on review, not yet clean). Fenced code and blockquotes are skipped. ALLOW_PREMATURE_NEEDS_YOU=1 overrides. See shared/workflow/status-requests-act.md#needs-you-means-actionable-now. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-unplaced-rule-claim-in-chat.py\"'",
+            "timeout": 10,
+            "script": "no-unplaced-rule-claim-in-chat.py",
+            "why": "Ezra, 2026-12-07, Machine Learning course project: \"always say where\", and, after the project chat reported two standing rules saved only to its memory index, \"why do you keep doing that?\" and \"stop making this mistake\". DENIES an mcp__hearthbot__ post_message, reply, update_message, edit_message, message_coordinator or message_thread with a sentence saying a rule, note, fix, lesson, hook, guidance, instruction or memory was added, saved, recorded, written, stored, noted, encoded, codified or captured when its paragraph names no place (repo#N, URL, link, file path or memory path), or saying a rule was recorded in project memory when its paragraph names no ai-config, psw or gha home. Blockquotes, fenced code and quotations are skipped. ALLOW_UNPLACED_RULE_CLAIM=1 overrides. See shared/workflow/global-by-default.md#say-where-you-recorded-it. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-trailing-prerequisite-in-chat.py\"'",
+            "timeout": 10,
+            "script": "no-trailing-prerequisite-in-chat.py",
+            "why": "Ezra, 2026-12-07, Machine Learning course project: \"why didn't you put this paragraph before the previous one?\", about a reply that listed PRs to merge and then said \"merge mcs#242 first\" below the list. DENIES an mcp__hearthbot__ post_message, reply, update_message, edit_message, message_coordinator or message_thread whose prose after its last list item states a prerequisite (an action verb with a clause-ending \"first\", a line opening \"First,\", or \"before any of these\"). Fenced code and blockquotes are skipped. ALLOW_TRAILING_PREREQUISITE=1 overrides. See shared/writing/no-rug-pulls.md#put-a-prerequisite-before-the-steps-it-gates. Fails open on parse trouble."
           },
           {
             "type": "command",

@@ -2979,7 +2979,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-memory-only-learning.py\"",
             "timeout": 10,
             "script": "no-memory-only-learning.py",
-            "why": "ai-config#4698. Ezra, 2026-10-23: 'I hope you're recording everything we learn in one of our repos'. Project memory is unversioned and no hook reads it. Blocks once per turn when the turn wrote a memory file and reached no repo (hook, check, shared fragment, issue, PR, a Mechanism: URL line, or 'memory only: <reason>'). See shared/workflow/lab-operating-rules.md. Fails open on any parse trouble."
+            "why": "Also counts a hosted `mcp__memory__memory_write|append|str_replace` to `/channel_private/` or `/channel_public/` as a memory write, and a `gh api repos/O/R/pulls|issues` POST as reaching a repo (Ezra, 2026-12-07: 'save it in both project memory and ai-config'; a thread and the coordinator each wrote a rule to memory only, because the hook saw only file-tool writes under /memory/). ai-config#4698. Ezra, 2026-10-23: 'I hope you're recording everything we learn in one of our repos'. Project memory is unversioned and no hook reads it. Blocks once per turn when the turn wrote a memory file and reached no repo (hook, check, shared fragment, issue, PR, a Mechanism: URL line, or 'memory only: <reason>'). See shared/workflow/lab-operating-rules.md. Fails open on any parse trouble."
           },
           {
             "type": "command",

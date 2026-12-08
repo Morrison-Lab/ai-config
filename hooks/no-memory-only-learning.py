@@ -43,6 +43,16 @@ GIT_WRITE = re.compile(r"\bgit\s+(?:add|commit|push)\b")
 MECHANISM_LINE = re.compile(r"^\s*Mechanism:\s*https?://\S+", re.M)
 MEMORY_ONLY_REASON = re.compile(r"\bmemory only:\s*\S", re.I)
 FILE_TOOLS = {"Write", "Edit", "NotebookEdit"}
+# The hosted project-memory tools write a document by `path`, under a memory
+# folder such as `/channel_private/`, not under a `/memory/` directory, so the
+# file-tool test above never saw them. A coordinator and a thread both
+# recorded a rule that way and ended the turn with no repo change
+# (Ezra, 2026-12-07: "save it in both project memory and ai-config").
+MEMORY_TOOLS = re.compile(r"^mcp__memory__memory_(?:write|append|str_replace)$")
+MEMORY_FOLDER = re.compile(r"^/(?:channel_private|channel_public)/")
+# A PR or issue created through the REST API, which cloud sessions use
+# where no `mcp__github__` tool exists.
+GH_API_WRITE = re.compile(r"\bgh\s+api\b[^|;&\n]*\brepos/[^\s/]+/[^\s/]+/(?:pulls|issues)\b")
 
 
 def human_text(record):
@@ -73,8 +83,17 @@ def reached(name, inp, target):
         return bool(GITHUB_WRITE.search(name))
     if name == "Bash":
         command = str(inp.get("command") or "")
+        if GH_API_WRITE.search(command) and re.search(r"(?:-X\s+POST|\s-[fF]\s)", command):
+            return True
         return bool(GIT_WRITE.search(command) and REPO_WORK.search(command))
     return False
+
+
+def wrote_memory_store(name, inp, target):
+    """True for a file tool in a memory directory or a hosted memory-tool write."""
+    if name in FILE_TOOLS and MEMORY_PATH.search(target):
+        return True
+    return bool(MEMORY_TOOLS.search(name) and MEMORY_FOLDER.search(str(inp.get("path") or "")))
 
 
 def owed(path):
@@ -107,7 +126,7 @@ def owed(path):
                 name = b.get("name") or ""
                 inp = b.get("input") or {}
                 target = str(inp.get("file_path") or inp.get("path") or "")
-                if name in FILE_TOOLS and MEMORY_PATH.search(target):
+                if wrote_memory_store(name, inp, target):
                     wrote_memory = True
                 elif reached(name, inp, target):
                     reached_repo = True

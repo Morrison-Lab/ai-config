@@ -354,6 +354,7 @@ cookieconsent.run({
   <li><a href="#when-this-fires" id="toc-when-this-fires" class="nav-link" data-scroll-target="#when-this-fires">When this fires</a></li>
   <li><a href="#procedure" id="toc-procedure" class="nav-link" data-scroll-target="#procedure">Procedure</a></li>
   <li><a href="#checks-before-calling-it-done" id="toc-checks-before-calling-it-done" class="nav-link" data-scroll-target="#checks-before-calling-it-done">Checks before calling it done</a></li>
+  <li><a href="#a-repository-split-out-of-another-one" id="toc-a-repository-split-out-of-another-one" class="nav-link" data-scroll-target="#a-repository-split-out-of-another-one">A repository split out of another one</a></li>
   </ul></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/Morrison-Lab/ai-config/edit/main/skills/configure-repo/SKILL.md" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/Morrison-Lab/ai-config/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Morrison-Lab/ai-config/blob/main/skills/configure-repo/SKILL.md" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></nav>
@@ -384,6 +385,8 @@ cookieconsent.run({
 <li><strong>Read the target’s own instructions first:</strong> its <code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>CONTRIBUTING.md</code> and <code>.github/</code> directory, so that nothing below overwrites a rule the repository already states (<a href="../../shared/workflow/read-canonical-doc-before-starting.md">read-canonical-doc-before-starting</a>).</li>
 <li><strong>Wire the agent instructions:</strong> <code>python3 scripts/wire-repo-config.py &lt;repo-dir&gt;</code>. It writes the marked ai-config block into <code>AGENTS.md</code> (and into a <code>CLAUDE.md</code> that does not import <code>AGENTS.md</code>), registers the marketplace in <code>.claude/settings.json</code>, and adds <code>.Rbuildignore</code> entries in an R package. Pass <code>--enable-plugin</code> only for a repository whose sessions get the plugin no other way, since a second copy fires every hook twice (the script’s docstring explains). Then run it again with <code>--check</code>, which must exit 0.</li>
 <li><strong>Add the baseline CI</strong> that <a href="../../shared/workflow/upgrade-to-gha.md#the-baseline-set"><code>upgrade-to-gha</code></a> lists, and the callers the repository’s type needs, taking each pin from gha’s README table. For the review pair, follow <a href="../../skills/claude-review-workflow/SKILL.html"><code>claude-review-workflow</code></a> and <a href="../../skills/claude-agent-workflow/SKILL.html"><code>claude-agent-workflow</code></a>. Skip any workflow the repository already has, and upgrade a hand-maintained one per <code>upgrade-to-gha</code>.</li>
+<li><strong>Set the branch ruleset</strong> from the template’s example (<a href="../../shared/workflow/repo-templates.md#set-a-branch-ruleset-that-follows-the-templates-example">repo-templates</a>): <code>examples/branch-rulesets/apply-all.sh &lt;name&gt;</code> for a dry run, then <code>--apply &lt;name&gt;</code>. Use this script, not a hand-written <code>gh api -X POST .../rulesets</code> copied from a sibling repository, which can carry that sibling’s bypass actors or a stricter rule the template does not have. Applying needs repo admin, so a cloud session (403) hands it to a Remote Control session, whose brief quotes the owner’s request naming the repositories; a bare “use a local session” gave the session too little to tie the settings change to (2026-12-08, fp and dsc). Confirm <code>gh api repos/&lt;owner&gt;/&lt;name&gt;/rules/branches/main</code> lists the rules.</li>
+<li><strong>Turn on GitHub Pages</strong> for a site (<code>qwt</code>, <code>qbt</code>, <code>qmt</code>): publish from the <code>gh-pages</code> branch once the first publish run has pushed it. The Pages settings API is also admin-only, so ask the owner or a Remote Control session, and check that a <code>github-pages</code> deployment follows before linking the site from elsewhere.</li>
 <li><strong>Write what is specific to this repository</strong> in its own <code>AGENTS.md</code> or <code>CLAUDE.md</code>, outside the managed block: how to build and test, what the directories hold, and any rule that applies only here. Leave cross-project rules to ai-config, which the block already points at.</li>
 <li><strong>Open one PR</strong> with all of it, and drive it to clean (<a href="../../skills/ardi/SKILL.html"><code>ardi</code></a>). The PR’s own CI is the first run of the new workflows, so read each new check’s log rather than trusting a green badge.</li>
 </ol>
@@ -394,6 +397,17 @@ cookieconsent.run({
 <li><code>python3 scripts/wire-repo-config.py --check &lt;repo-dir&gt;</code> exits 0.</li>
 <li>Every baseline workflow exists, or the PR body says why it was left out.</li>
 <li>The repository’s own instructions name its build and test commands.</li>
+<li><code>gh api repos/&lt;owner&gt;/&lt;name&gt;/rulesets</code> is not <code>[]</code>, and a site has a <code>github-pages</code> deployment.</li>
+</ul>
+</section>
+<section id="a-repository-split-out-of-another-one" class="level2">
+<h2 class="anchored" data-anchor-id="a-repository-split-out-of-another-one">A repository split out of another one</h2>
+<p>When the new repository takes pages from an existing one with their history (<code>git filter-repo --paths-from-file</code>, then a merge with <code>--allow-unrelated-histories</code>):</p>
+<ul>
+<li>Push that history merge straight to the new repository’s <code>main</code>, with the owner’s go, before opening the setup PR. Left inside the PR, gha’s <code>check-merge-drops</code> re-reads every old merge and fails with no pragma to allow it, and every diff-scoped check treats the whole imported history as new (fp#2 and dsc#2, 2026-12-08).</li>
+<li>The filter list must name every path the moved pages use, figures under <code>images/</code> included; the dsc build replaced 31 figures with their alt text when they were left out.</li>
+<li>The template’s <code>.gitignore</code> ignores <code>*.html</code> and lists only its own includes as exceptions; add an exception for each HTML include copied from the source repository, or the copy never reaches git.</li>
+<li>Leave a redirect at each old page that keeps the <code>#id</code>, and keep any definition that other sites still cite where it was.</li>
 </ul>
 
 

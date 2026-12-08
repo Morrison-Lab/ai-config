@@ -36,7 +36,7 @@ Rule 1 restates PSW’s own “Limit complex sentence structures” section (Con
 
 9.  **Test every word for literal truth** (PSW: “Avoid vague and metaphorical language”). Whatever its part of speech, a word must be literally true of what it names or describes. A point does not “sit” at a height, and an estimate does not “live” in an interval. Write that the point is at the height and the estimate is in the interval. No list of phrases is complete, so apply the test to each word you wrote. Run each phrase through the test before you copy it from a neighbouring figure or paragraph.
 
-10. **Make a caption stand alone** (PSW, “Slides, posters, and figures”). A caption states what its own figure shows. It does not rely on another figure’s caption: never write “the same paths as **?@fig-x**” or “the surface of **?@fig-x**” in place of the content.
+10. **Make a caption stand alone** (PSW, “Slides, posters, and figures”). A caption states what its own figure shows. It does not rely on another figure’s caption: never write “the same paths as `@fig-x`” or “the surface of `@fig-x`” in place of the content.
 
 11. **Break clauses onto their own lines in notes sources** (Ezra’s review rule for `.qmd` prose). Put one sentence per line, and break before “and”, “but”, “so”, “as”, “which”, “then”, and “toward” when a line holds two clauses. Link the first use of every defined term in a div to its definition.
 

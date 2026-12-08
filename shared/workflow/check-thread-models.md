@@ -35,6 +35,11 @@ and no hook covers it in chat, because a missing-capability claim has too many p
 (widening that hook to reply tools is [ai-config#5526](https://github.com/Morrison-Lab/ai-config/issues/5526)).
 
 - **Do:** search the tools, make the call, and report what it returned, or say "I have not checked".
+- **Do:** before saying no skill covers a task, grep the installed plugin's `skills/` folder
+  (`~/.claude/plugins/cache/Morrison-Lab/ai-config/*/skills/`) and ai-config's `shared/workflow/` and `examples/`.
+  A session's list of available skills can show only a few of the plugin's skills:
+  a cloud session on 2026-12-08 saw about ten of 247, said no repo-setup skill existed,
+  and hand-copied a ruleset that `configure-repo` and `examples/branch-rulesets/apply-all.sh` cover.
 - **Don't:** state that a capability is missing because you do not remember having it.
 
 ## Run UMS the moment either mistake is noticed

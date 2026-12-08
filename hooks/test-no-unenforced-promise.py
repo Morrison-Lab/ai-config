@@ -39,6 +39,14 @@ CASES = [
     ("Done.\n\nFrom now on, I'll check conflicts.\n\nSee `no-unfetched-pr-state-claim.py`.", True,
      "a hook named in another paragraph does not count"),
 
+    ("Got it. From now on, plugin updates run on your machines through Remote Control "
+     "instead of coming to you as commands", True,
+     "the 2026-12-08 impersonal 'from now on' incident is refused (ai-config#6565)"),
+    ("Going forward, merges wait for a clean review.", True,
+     "an impersonal 'going forward' with no mechanism is refused"),
+    ("From now on the hook denies that reply.", False,
+     "an impersonal 'from now on' about a hook passes"),
+
     # Named, existing mechanism
     ("From now on, `no-unfetched-pr-state-claim.py` refuses a ready claim, so I'll "
      "never call a PR ready unread.", False, "a promise naming an existing hook passes"),

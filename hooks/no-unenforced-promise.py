@@ -24,6 +24,10 @@ Standing commitments are:
   * a future marker ("from now on", "going forward", "moving forward",
     "henceforth", "from here on", "in future", "hereafter") in a sentence
     with a first-person modal (I'll, I will, I'm going to, I won't, we'll);
+  * a strong future marker ("from now on", "going forward", "henceforth" and
+    the like, not "next time") in a sentence with no modal and no mechanism
+    noun (hook, check, script, workflow, CI, test): "From now on, plugin
+    updates run on your machines" is a promise in the passive (ai-config#6565);
   * a first-person "always", "never", "make sure", "be sure to",
     "remember to" or "make a point of" ("I'll always read the PR first");
   * a stopgap ("until the hook lands, I'll ...", "until X merges, we'll ...").
@@ -85,6 +89,21 @@ FUTURE_RX = re.compile(
     re.I,
 )
 MODAL_RX = re.compile(_MODAL, re.I)
+# 2026-12-08 (ai-config#6565): "Got it. From now on, plugin updates run on
+# your machines through Remote Control instead of coming to you as commands"
+# reached Ezra, who asked "empty promise?". The sentence has no first-person
+# modal, so FUTURE_RX's modal test passed it. These markers announce a standing
+# change on their own, so a sentence with one is a promise even without a
+# modal, unless it is about a mechanism ("the hook denies X from now on"),
+# which is a report of what a check does. The weak markers ("next time",
+# "in future") still need the modal: "the next time the build runs" is not one.
+STRONG_FUTURE_RX = re.compile(
+    r"\b(from now on|going forward|moving forward|henceforth|from here on"
+    r"|hereafter|from this point on)\b",
+    re.I,
+)
+MECH_NOUN_RX = re.compile(
+    r"\b(hooks?|checks?|guards?|scripts?|workflows?|CI|tests?|linters?)\b", re.I)
 HABIT_RX = re.compile(
     # "I'll always be here to help" is a courtesy, not a work commitment
     # (review of ai-config#6159), so "always/never be" is left out.
@@ -105,7 +124,10 @@ NAME_RX = re.compile(r"[\w./-]*?([\w-]+\.(?:py|sh|ya?ml|R))\b|\b([a-z]+(?:-[a-z0
 def find_promise(prose):
     """The first standing-commitment phrase in `prose`, or None."""
     for m in FUTURE_RX.finditer(prose):
-        if MODAL_RX.search(sentence_around(prose, m.start(), m.end())):
+        sentence = sentence_around(prose, m.start(), m.end())
+        if MODAL_RX.search(sentence):
+            return m.group(0)
+        if STRONG_FUTURE_RX.fullmatch(m.group(0)) and not MECH_NOUN_RX.search(sentence):
             return m.group(0)
     for rx in (HABIT_RX, STOPGAP_RX):
         m = rx.search(prose)

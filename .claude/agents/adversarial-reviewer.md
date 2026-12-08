@@ -913,3 +913,15 @@ See [`no-cheap-fixes`](../../shared/principles/no-cheap-fixes.md#a-missing-revie
 On a transcript, reply or PR where the author says a step is blocked or hands it to the user, check that the author searched ai-config for the blocked action first.
 Flag a "couldn't", "every route I tried" or "please do it yourself" with no ai-config search behind it, especially where an ai-config skill or memory documents a route.
 See [`research-before-asking`](../../shared/workflow/research-before-asking.md#check-ai-config-before-saying-you-are-stuck) ([ai-config#6542](https://github.com/Morrison-Lab/ai-config/issues/6542)).
+
+## Citation interrupting a definition
+
+On a notes-repo diff that adds or edits a definition div, check where each bracketed citation sits.
+Flag a citation placed right after the defined term, or anywhere mid-sentence, when the source supports the whole definition: it goes after the claim, at the end of the definition's sentence.
+See [`citations`](../../shared/writing/citations.md#put-a-citation-right-after-the-claim-it-supports) and psw's [Place a citation right after the claim it supports](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#place-citation-after-claim) ([gha#2346](https://github.com/Morrison-Lab/gha/issues/2346)).
+
+## Definition in words only
+
+On a notes-repo diff that adds or edits a definition div for a term with a mathematical form, check that the div states the definition in a labeled display equation as well as in prose.
+Flag a quantitative definition given only in words, or whose symbolic form appears only in a later example or remark.
+See [`informal-definitions`](../../shared/writing/informal-definitions.md#a-definition-stated-in-words-also-gets-a-symbolic-form) and psw's [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) ([gha#2346](https://github.com/Morrison-Lab/gha/issues/2346)).

@@ -1902,6 +1902,17 @@ forge-side lookup behind it.
 - **Don't:** count a second local query as corroboration; both answer for the
   clone, which was never the question.
 
+**A link target is a lookup with two candidate holders.**
+When a link points at another site and its id is missing there, the defining copy can sit in the repository that holds the link.
+Search both, current tree and `git log --all -S '<id>'`, before writing that the target never existed.
+(Morrison-Lab/mds#987, 2026-12-08: two mds links to `mcs/number-systems.html#def-numerator` and `#def-denominator` were filed as ids that never existed, after a search of mcs alone.
+mds had defined both since mds#294;
+Ezra asked "did you check mds and mcs history?", and the fix, mds#989, repointed the links at mds.)
+
+- **Do:** search the linking repository and the target repository, with their history, before calling a link target nonexistent.
+- **Don't:** read "the target site has no such id" as "no such definition exists";
+  it says only where the link should not point.
+
 ## The invoking process is itself a member of the population a filter scopes, and reading the filter's prose does not check that
 
 Every shape above substitutes one artifact for another.

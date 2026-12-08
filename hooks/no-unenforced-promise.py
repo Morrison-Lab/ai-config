@@ -78,7 +78,10 @@ _MODAL = (
 )
 FUTURE_RX = re.compile(
     r"\b(from now on|going forward|moving forward|henceforth|from here on"
-    r"|in (the )?future|hereafter|from this point on)\b",
+    r"|in (the )?future|hereafter|from this point on"
+    # 2026-12-08: "Next time I'll search it before saying a skill doesn't
+    # exist" reached Ezra; only the Stop-time no-empty-promise.py matched it.
+    r"|(the )?next time|in (later|future|the next) sessions?)\b",
     re.I,
 )
 MODAL_RX = re.compile(_MODAL, re.I)

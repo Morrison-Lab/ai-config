@@ -2007,6 +2007,13 @@
           },
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-premature-needs-you-in-chat.py\"",
+            "timeout": 10,
+            "script": "no-premature-needs-you-in-chat.py",
+            "why": "Ezra, 2026-12-08, Machine Learning course project: \"why did you say it needed me?\", about a status post that listed sds#688 under \"Needs you\" while it was rerunning its checks. DENIES an mcp__hearthbot__ post_message, reply, update_message, edit_message, message_coordinator or message_thread when a line in a \"Needs you\" section (a heading, bold line or colon label saying needs you, waiting on you, your merge word and the like), or a line that itself says so, also says the item is still in flight (running, rerunning, pending, queued, in progress, once clean, after the checks finish, waiting on review, not yet clean). Fenced code and blockquotes are skipped. ALLOW_PREMATURE_NEEDS_YOU=1 overrides. See shared/workflow/status-requests-act.md#needs-you-means-actionable-now. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-idle-wait-on-stalled-ci.py\"",
             "timeout": 10,
             "script": "no-idle-wait-on-stalled-ci.py",

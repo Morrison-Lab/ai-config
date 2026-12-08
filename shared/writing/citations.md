@@ -841,3 +841,15 @@ Five citation rules live canonically in PSW's Citations and evidence chapter:
   which replaces the earlier proposal in [psw#119](https://github.com/Morrison-Lab/psw/issues/119).
 
 Link those sections rather than restating them here.
+
+## Put a citation right after the claim it supports
+
+psw's [Place a citation right after the claim it supports](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#place-citation-after-claim) is the rule,
+and its example is a citation placed after a defined term and moved to the end of the definition.
+mcs#242 still placed one there, copying an older definition,
+and Ezra asked (2026-12-07): "why place this citation in the middle of the sentence?"
+Existing text is not a source for a placement
+([`ad-hoc-choices-are-not-conventions`](../workflow/ad-hoc-choices-are-not-conventions.md)).
+
+- **Do:** write "an **operation** on $S$ ... is a function from ... to $S$ [@wikipedia_operation_mathematics]:".
+- **Don't:** write "an **operation** on $S$ [@wikipedia_operation_mathematics] is a function ...", or copy that placement from an existing definition.

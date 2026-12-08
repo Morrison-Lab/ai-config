@@ -174,6 +174,22 @@ Fix step 5 below says which box each one moves to.
 - **Don't:** leave a "such as ..." clause, a "used only once ..." rule,
   or a "named here because ..." aside in the definition or in its Source callout.
 
+## A definition stated in words also gets a symbolic form
+
+psw's [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) already require it:
+"State technical definitions and results in both prose and a display equation",
+and [Give a defined quantity its expression and its prose reading](https://morrison-lab.github.io/psw/chapters/defining-terms.html#give-a-defined-quantity-its-expression-and-its-prose-reading)
+shows the pair.
+mcs#242 still shipped the definition of "operation" in words only,
+and Ezra asked (2026-12-07): "why didn't you add an equivalent symbolic expression?"
+The fix named the operation $g$ and added
+`$$g: \underbrace{S \times \cdots \times S}_{k \text{ copies}} \to S$$ {#eq-operation}`.
+Read those psw sections before writing a definition div, rather than trusting a search of this repository to find them.
+A term with no mathematical form, such as "active voice", keeps its prose definition alone, as psw says.
+
+- **Do:** follow the words of a definition with a labeled display that says the same thing in symbols, naming the object with a symbol first if the words gave it none.
+- **Don't:** leave a quantitative definition in words only, or put its symbolic form in a later example or remark.
+
 ## The display must define the term, and only the term
 
 A definition div's display equation is where a reader looks for what the term *is*,

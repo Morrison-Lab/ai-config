@@ -181,7 +181,7 @@ psw's [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapter
 and [Give a defined quantity its expression and its prose reading](https://morrison-lab.github.io/psw/chapters/defining-terms.html#give-a-defined-quantity-its-expression-and-its-prose-reading)
 shows the pair.
 mcs#242 still shipped the definition of "operation" in words only,
-and Ezra asked "why didn't you add an equivalent symbolic expression?" (2026-12-07).
+and Ezra asked (2026-12-07): "why didn't you add an equivalent symbolic expression?"
 The fix named the operation $g$ and added
 `$$g: \underbrace{S \times \cdots \times S}_{k \text{ copies}} \to S$$ {#eq-operation}`.
 Read those psw sections before writing a definition div, rather than trusting a search of this repository to find them.

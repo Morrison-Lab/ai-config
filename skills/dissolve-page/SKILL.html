@@ -394,7 +394,8 @@ cookieconsent.run({
   <li><a href="#write-the-destination-map-and-ask" id="toc-write-the-destination-map-and-ask" class="nav-link" data-scroll-target="#write-the-destination-map-and-ask">3. Write the destination map and ask</a></li>
   <li><a href="#move-the-pieces-and-make-the-stub-one-pr" id="toc-move-the-pieces-and-make-the-stub-one-pr" class="nav-link" data-scroll-target="#move-the-pieces-and-make-the-stub-one-pr">4. Move the pieces and make the stub (one PR)</a></li>
   <li><a href="#rewrite-the-inbound-links-later-in-batches" id="toc-rewrite-the-inbound-links-later-in-batches" class="nav-link" data-scroll-target="#rewrite-the-inbound-links-later-in-batches">5. Rewrite the inbound links later, in batches</a></li>
-  <li><a href="#rename-the-subfile-folder-last" id="toc-rename-the-subfile-folder-last" class="nav-link" data-scroll-target="#rename-the-subfile-folder-last">6. Rename the subfile folder last</a></li>
+  <li><a href="#audit-for-lost-content-before-calling-the-dissolve-done" id="toc-audit-for-lost-content-before-calling-the-dissolve-done" class="nav-link" data-scroll-target="#audit-for-lost-content-before-calling-the-dissolve-done">6. Audit for lost content before calling the dissolve done</a></li>
+  <li><a href="#rename-the-subfile-folder-last" id="toc-rename-the-subfile-folder-last" class="nav-link" data-scroll-target="#rename-the-subfile-folder-last">7. Rename the subfile folder last</a></li>
   </ul></li>
   <li><a href="#ship" id="toc-ship" class="nav-link" data-scroll-target="#ship">Ship</a></li>
   <li><a href="#relationship-to-other-skills" id="toc-relationship-to-other-skills" class="nav-link" data-scroll-target="#relationship-to-other-skills">Relationship to other skills</a></li>
@@ -432,6 +433,7 @@ cookieconsent.run({
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> grep <span class="at">-n</span> <span class="st">"&lt;page&gt;.qmd)"</span> origin/main      <span class="co"># links to the page itself, with no anchor</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">grep</span> <span class="at">-n</span> <span class="st">"&lt;page&gt;"</span> _quarto-website.yml        <span class="co"># render list, navbar, sidebar</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Read any existing moved-anchors script on the page: its map already says where each old id lives.</p>
+<p>Count the links from other repositories too: every lab site that links to <code>&lt;site&gt;/&lt;page&gt;.html#id</code>. For each linked id the page does not hold, search the repository that holds the link as well as this one, in the current tree and with <code>git log --all -S '&lt;id&gt;'</code>, before calling it missing. The definition is often in the linking repository itself, and the fix is to repoint the link there (<a href="../../shared/workflow/verify-the-right-artifact.md#a-negative-lookup-cannot-tell-never-existed-from-no-longer-reachable"><code>verify-the-right-artifact</code></a>; Morrison-Lab/mds#987).</p>
 </section>
 <section id="check-what-else-is-in-flight" class="level3">
 <h3 class="anchored" data-anchor-id="check-what-else-is-in-flight">2. Check what else is in flight</h3>
@@ -445,7 +447,8 @@ cookieconsent.run({
 <li>a recap exercise goes at the start of the page whose lecture it opens;</li>
 <li>each reading or video item goes to the page whose content it covers, under a <code># Reading {.unnumbered}</code> section before the dependency graph;</li>
 <li>each line of a source callout goes to the callout of the page whose content it credits;</li>
-<li>a navigation list (“the rest of this chapter”) is dropped when the sidebar already lists those pages.</li>
+<li>a navigation list (“the rest of this chapter”) is dropped when the sidebar already lists those pages;</li>
+<li>prose that only frames the page (an opening “this page collects…” remark) and fits no destination goes to the site’s outtakes, never only deleted, and any sentence of it that motivates the topic can stay on the stub.</li>
 </ul>
 <p>Recommend dissolve, partially dissolve or keep, with the map, on a decision card that offers “start now” or “file it” (<a href="../../shared/workflow/start-or-file.md"><code>start-or-file</code></a>). Do not edit before the answer.</p>
 </section>
@@ -458,15 +461,27 @@ cookieconsent.run({
 <li>Turn the page into a stub: <code>format: html: default</code> only (a deck with one slide fails the site check, and the handout has no content), <code>search: false</code>, the redirect include, and a short list of the pages that now hold the content. Keep it in the render list, because old links from other repositories and course sites still reach it. Remove it from the navbar and the sidebar.</li>
 <li>Retarget the links to the page itself (no anchor) in this PR: the index, syllabus, calendar and study guide are few, and a reader should not land on the stub from inside the site. Check the calendar’s map file, because a lecture link to a page with an anchor may not resolve there.</li>
 <li>Moved text counts as changed lines, so the diff-scoped checks re-read it in full. Expect <code>check-term-links</code>, <code>check-title-references</code>, <code>check-definite-antecedents</code> and the calendar-order check to flag moved prose, and fix it in the same PR.</li>
-<li>Render each destination page and the stub, then run the repository’s local checks.</li>
+<li>Render each destination page in every format it ships (HTML and the PDF handout) and the stub, then run the repository’s local checks. A destination page that never included the shared macros renders the moved math in HTML and fails only in the PDF.</li>
 </ul>
 </section>
 <section id="rewrite-the-inbound-links-later-in-batches" class="level3">
 <h3 class="anchored" data-anchor-id="rewrite-the-inbound-links-later-in-batches">5. Rewrite the inbound links later, in batches</h3>
 <p>Links to <code>&lt;page&gt;.qmd#id</code> keep working through the redirect script, one hop each. Rewrite them to their new homes with a mechanical replace driven by the redirect map, but only after the open PRs that edit the same files have merged: the rewrite touches hundreds of subfiles and would conflict with all of them. Split it into small PRs by directory, each marked “mechanical, content-identical”. Keep the stub and its redirect script afterwards, for links from outside the repository.</p>
 </section>
+<section id="audit-for-lost-content-before-calling-the-dissolve-done" class="level3">
+<h3 class="anchored" data-anchor-id="audit-for-lost-content-before-calling-the-dissolve-done">6. Audit for lost content before calling the dissolve done</h3>
+<p>From the commit before the first move (<code>&lt;base&gt;</code>) to <code>origin/main</code> after the last one:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># every id the base defined is still defined somewhere</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">ids()</span> <span class="kw">{</span> <span class="fu">git</span> grep <span class="at">-hoE</span> <span class="st">'\{#[A-Za-z][A-Za-z0-9_:-]*'</span> <span class="st">"</span><span class="va">$1</span><span class="st">"</span> <span class="at">--</span> <span class="st">'*.qmd'</span> <span class="kw">|</span> <span class="fu">sed</span> <span class="st">'s/{#//'</span> <span class="kw">|</span> <span class="fu">sort</span> <span class="at">-u</span><span class="kw">;</span> <span class="kw">}</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">comm</span> <span class="at">-23</span> <span class="op">&lt;(</span><span class="ex">ids</span> <span class="op">&lt;</span>base<span class="op">&gt;)</span> <span class="op">&lt;(</span><span class="ex">ids</span> origin/main<span class="op">)</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co"># every deleted line, ignoring link targets, is still on main or in outtakes</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="fu">norm()</span> <span class="kw">{</span> <span class="fu">sed</span> <span class="at">-E</span> <span class="st">'s/\]\([^)]*\)/]/g; s/^[[:space:]]+//; s/[[:space:]]+$//'</span> <span class="kw">|</span> <span class="fu">sort</span> <span class="at">-u</span><span class="kw">;</span> <span class="kw">}</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="fu">comm</span> <span class="at">-23</span> <span class="op">&lt;(</span><span class="fu">git</span> diff <span class="op">&lt;</span>base<span class="op">&gt;</span> origin/main <span class="at">-U0</span> <span class="at">--</span> <span class="st">'*.qmd'</span> <span class="kw">|</span> <span class="fu">grep</span> <span class="at">-E</span> <span class="st">'^-[^-]'</span> <span class="kw">|</span> <span class="fu">cut</span> <span class="at">-c2-</span> <span class="kw">|</span> <span class="ex">norm</span><span class="op">)</span> <span class="dt">\</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>         <span class="op">&lt;(</span><span class="fu">git</span> grep <span class="at">-h</span> <span class="st">''</span> origin/main <span class="at">--</span> <span class="st">'*.qmd'</span> <span class="kw">|</span> <span class="ex">norm</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Explain each id the first command lists, and each line the second lists other than stub front matter and obsolete “the definitions are on the X page” pointers. Move any good prose among them to outtakes (Morrison-Lab/mcs#258 restored seven page-opening remarks the mcs#246 dissolve had dropped).</p>
+</section>
 <section id="rename-the-subfile-folder-last" class="level3">
-<h3 class="anchored" data-anchor-id="rename-the-subfile-folder-last">6. Rename the subfile folder last</h3>
+<h3 class="anchored" data-anchor-id="rename-the-subfile-folder-last">7. Rename the subfile folder last</h3>
 <p>Moving <code>_subfiles/&lt;page&gt;/</code> into one folder per destination page is a pure rename that conflicts with every open PR touching those files. File it as an issue in step 2 and do it after the link rewrite, one PR per destination folder.</p>
 </section>
 </section>

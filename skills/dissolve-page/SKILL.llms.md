@@ -26,6 +26,8 @@ grep -n "<page>" _quarto-website.yml        # render list, navbar, sidebar
 
 Read any existing moved-anchors script on the page: its map already says where each old id lives.
 
+Count the links from other repositories too: every lab site that links to `<site>/<page>.html#id`. For each linked id the page does not hold, search the repository that holds the link as well as this one, in the current tree and with `git log --all -S '<id>'`, before calling it missing. The definition is often in the linking repository itself, and the fix is to repoint the link there ([`verify-the-right-artifact`](../../shared/workflow/verify-the-right-artifact.md#a-negative-lookup-cannot-tell-never-existed-from-no-longer-reachable); Morrison-Lab/mds#987).
+
 ### 2. Check what else is in flight
 
 List the open PRs that touch the page, its subfile folder, or the destination pages, and read the restructure plan or issue that covers the module, if there is one. A move that edits a file an open PR edits will conflict with that PR, so the plan must route around them (step 5). Search the tracker (`--state all`) for an existing issue on the subfile folder or the link rewrite before filing one.
@@ -38,7 +40,8 @@ Write one row per piece: the piece, and the page and position it moves to. Typic
 - a recap exercise goes at the start of the page whose lecture it opens;
 - each reading or video item goes to the page whose content it covers, under a `# Reading {.unnumbered}` section before the dependency graph;
 - each line of a source callout goes to the callout of the page whose content it credits;
-- a navigation list (“the rest of this chapter”) is dropped when the sidebar already lists those pages.
+- a navigation list (“the rest of this chapter”) is dropped when the sidebar already lists those pages;
+- prose that only frames the page (an opening “this page collects…” remark) and fits no destination goes to the site’s outtakes, never only deleted, and any sentence of it that motivates the topic can stay on the stub.
 
 Recommend dissolve, partially dissolve or keep, with the map, on a decision card that offers “start now” or “file it” ([`start-or-file`](../../shared/workflow/start-or-file.md)). Do not edit before the answer.
 
@@ -50,13 +53,29 @@ Recommend dissolve, partially dissolve or keep, with the map, on a decision card
 - Turn the page into a stub: `format: html: default` only (a deck with one slide fails the site check, and the handout has no content), `search: false`, the redirect include, and a short list of the pages that now hold the content. Keep it in the render list, because old links from other repositories and course sites still reach it. Remove it from the navbar and the sidebar.
 - Retarget the links to the page itself (no anchor) in this PR: the index, syllabus, calendar and study guide are few, and a reader should not land on the stub from inside the site. Check the calendar’s map file, because a lecture link to a page with an anchor may not resolve there.
 - Moved text counts as changed lines, so the diff-scoped checks re-read it in full. Expect `check-term-links`, `check-title-references`, `check-definite-antecedents` and the calendar-order check to flag moved prose, and fix it in the same PR.
-- Render each destination page and the stub, then run the repository’s local checks.
+- Render each destination page in every format it ships (HTML and the PDF handout) and the stub, then run the repository’s local checks. A destination page that never included the shared macros renders the moved math in HTML and fails only in the PDF.
 
 ### 5. Rewrite the inbound links later, in batches
 
 Links to `<page>.qmd#id` keep working through the redirect script, one hop each. Rewrite them to their new homes with a mechanical replace driven by the redirect map, but only after the open PRs that edit the same files have merged: the rewrite touches hundreds of subfiles and would conflict with all of them. Split it into small PRs by directory, each marked “mechanical, content-identical”. Keep the stub and its redirect script afterwards, for links from outside the repository.
 
-### 6. Rename the subfile folder last
+### 6. Audit for lost content before calling the dissolve done
+
+From the commit before the first move (`<base>`) to `origin/main` after the last one:
+
+``` bash
+# every id the base defined is still defined somewhere
+ids() { git grep -hoE '\{#[A-Za-z][A-Za-z0-9_:-]*' "$1" -- '*.qmd' | sed 's/{#//' | sort -u; }
+comm -23 <(ids <base>) <(ids origin/main)
+# every deleted line, ignoring link targets, is still on main or in outtakes
+norm() { sed -E 's/\]\([^)]*\)/]/g; s/^[[:space:]]+//; s/[[:space:]]+$//' | sort -u; }
+comm -23 <(git diff <base> origin/main -U0 -- '*.qmd' | grep -E '^-[^-]' | cut -c2- | norm) \
+         <(git grep -h '' origin/main -- '*.qmd' | norm)
+```
+
+Explain each id the first command lists, and each line the second lists other than stub front matter and obsolete “the definitions are on the X page” pointers. Move any good prose among them to outtakes (Morrison-Lab/mcs#258 restored seven page-opening remarks the mcs#246 dissolve had dropped).
+
+### 7. Rename the subfile folder last
 
 Moving `_subfiles/<page>/` into one folder per destination page is a pure rename that conflicts with every open PR touching those files. File it as an issue in step 2 and do it after the link rewrite, one PR per destination folder.
 

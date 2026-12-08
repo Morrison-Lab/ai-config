@@ -1610,6 +1610,15 @@ STANDING_MERGE_GRANT_REPOS = frozenset(
         "d-morrison/macros",
         "morrison-lab/macros",
         "morrison-lab/gha",
+        # The lab's template repositories count as infra (Ezra, 2026-12-08:
+        # "all template repos count as infra").
+        "morrison-lab/qwt",
+        "morrison-lab/qbt",
+        "morrison-lab/qmt",
+        "morrison-lab/qet",
+        "morrison-lab/rpt",
+        "morrison-lab/grt",
+        "morrison-lab/slidebreak",
     }
 )
 

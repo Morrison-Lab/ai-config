@@ -32,6 +32,12 @@ decidable signature; the rest (below) stay rules in run-ums-proactively.md.
                      match, a false test, a diff), EXPECT_FAIL a call marked
                      expect-fail, and USER_REJECTED a call the user declined.
                      Every error among parallel results counts.
+                     A hook denial adds a second sentence: the hook caught
+                     a mistake its writer instruction did not prevent, so
+                     strengthen that instruction, not only the call (Ezra,
+                     2026-12-08: "any time you catch a mistake with an
+                     automated check or hook, revise your skillset to avoid
+                     making that mistake again in the first place").
   ci-failure         PreToolUse, any tool (ai-config#1100): the newest batch of
                      tool results holds a JSON check run, job or workflow run
                      whose newest run of that name ended failure, timed_out or
@@ -58,6 +64,19 @@ GRANT = re.compile(
     r"^\s*(?:daytb|dmmhyh|rec\??|do as you think best|do it|yes,? do it|yes,? go ahead"
     r"|your call|up to you|you decide|go ahead|just do it)\s*[.!]?\s*$",
     re.I,
+)
+# A PreToolUse deny reaches the transcript as "PreToolUse:<tool> hook error: ..."
+# or "Hook PreToolUse:<tool> denied ...", and the lab's hooks open their reason
+# with "[hook: <name>]".
+HOOK_DENIAL = re.compile(r"PreToolUse:\S+ hook error|Hook PreToolUse:\S+ denied|\[hook: [\w.-]+\]")
+HOOK_NAME = re.compile(r"\[hook: ([\w.-]+)\]")
+HOOK_CAUGHT = (
+    "The error is a hook denial ({hook}): the check caught a mistake its writer instruction "
+    "did not prevent. Resending the fixed call discharges the call, not the lesson. Strengthen "
+    "the writer instruction where a writer reads it before writing (the fragment or skill the "
+    "hook names, or the always-on header in hooks/inject-core-rules.py for a rule every session "
+    "needs), so the next session gets it right the first time "
+    "(checks-need-writer-and-reviewer-instructions.md, 'When a check catches you'; ai-config#6555)."
 )
 REVERT = re.compile(r"\bgit\s+(?:revert|reset\s+--hard|restore\s+--source)\b")
 
@@ -342,7 +361,11 @@ def tool_error_reminder(path, batch):
         shown = [ln.strip() for ln in error.splitlines() if ln.strip()][:2] or ["error"]
         if not shown[0].startswith("Exit code"):
             shown = shown[:1]
-        notes.append(MESSAGES["tool-error"].format(tool=name, error=": ".join(shown)[:200]))
+        note = MESSAGES["tool-error"].format(tool=name, error=": ".join(shown)[:200])
+        if HOOK_DENIAL.search(error):
+            hook = HOOK_NAME.search(error)
+            note += " " + HOOK_CAUGHT.format(hook=hook.group(1) if hook else "a hook")
+        notes.append(note)
     return "\n\n".join(notes) or None
 
 

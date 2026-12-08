@@ -68,7 +68,9 @@ GRANT = re.compile(
 # A PreToolUse deny reaches the transcript as "PreToolUse:<tool> hook error: ..."
 # or "Hook PreToolUse:<tool> denied ...", and the lab's hooks open their reason
 # with "[hook: <name>]".
-HOOK_DENIAL = re.compile(r"PreToolUse:\S+ hook error|Hook PreToolUse:\S+ denied|\[hook: [\w.-]+\]")
+# A bare "[hook: <name>]" counts only at the start of the error text, so an
+# error that quotes a hook's line from elsewhere is not read as a denial.
+HOOK_DENIAL = re.compile(r"PreToolUse:\S+ hook error|Hook PreToolUse:\S+ denied|\A\s*\[hook: [\w.-]+\]")
 HOOK_NAME = re.compile(r"\[hook: ([\w.-]+)\]")
 HOOK_CAUGHT = (
     "The error is a hook denial ({hook}): the check caught a mistake its writer instruction "

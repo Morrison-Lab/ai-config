@@ -46,6 +46,18 @@ CASES = [
      "an impersonal 'going forward' with no mechanism is refused"),
     ("From now on the hook denies that reply.", False,
      "an impersonal 'from now on' about a hook passes"),
+    ("From now on, the hook denies that reply.", False,
+     "a hook as the subject after the comma passes"),
+    ("From now on, plugin updates run on your machines, no CI needed.", True,
+     "a trailing mechanism noun does not excuse a promise"),
+    # Review of the first version: ordinary prose the wide marker list denied.
+    ("We are moving forward on the PR.", False, "'moving forward on' passes"),
+    ("Update: moving forward with the merge of #12.", False, "'moving forward with' passes"),
+    ("Going forward in the proof, we assume n > 0.", False, "'going forward in the proof' passes"),
+    ("From now on you can see the page at the preview URL.", False,
+     "a marker with no comma passes"),
+    ("From this point on, the diff is clean.", False, "'from this point on' passes"),
+    ("Hereafter referred to as the plugin.", False, "'hereafter' passes"),
 
     # Named, existing mechanism
     ("From now on, `no-unfetched-pr-state-claim.py` refuses a ready claim, so I'll "

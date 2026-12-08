@@ -27,8 +27,30 @@ CASES = [
     ("Please run `claude plugin install ai-config@Morrison-Lab`.", True,
      "the install command is covered"),
 
+    # Review of the first version (ai-config#6565): hand-offs a cue list missed.
+    (f"The Mac still needs `{CMD}`.", True, "'still needs' is refused"),
+    (f"Try `{CMD}` there.", True, "'try' is refused"),
+    (f"Next step for you: {CMD}", True, "'next step for you' is refused"),
+    (CMD, True, "a bare command is refused"),
+    (f"The Mac still runs the old pin. If you update it ({CMD}) you get the fix.", True,
+     "a conditional hand-off is refused"),
+    ("Run `/plugin update ai-config` in the Mac app.", True, "the slash form is refused"),
+    ("Please add it with `claude plugin marketplace add Morrison-Lab/ai-config`.", True,
+     "marketplace add is refused"),
+
     (f"Updated the plugin on cf463-02 with `{CMD}`; the pin is now ce0ddcd.", False,
      "a past-tense report passes"),
+    (f"I ran `{CMD}` on cf463-02; you can see the output above.", False,
+     "a report with a reader cue in another clause passes"),
+    (f"Ran `{CMD}` on both. You can now start a new session.", False,
+     "a report followed by 'you can' passes"),
+    (f"Updated on cf463-02: `{CMD}`. Please restart your session to pick it up.", False,
+     "a report followed by 'please' passes"),
+    (f"Ran on cf463-02:\n\n```\n{CMD}\n```", False, "a fence after 'Ran:' passes"),
+    (f"The hook denies a message that says `{CMD}`. You can read the rule.", False,
+     "discussing the hook passes"),
+    (f"Ezra asked me not to hand over {CMD}; please confirm that is the rule.", False,
+     "quoting the request passes"),
     ("I ran the plugin update on cf463-02 and the Mac.", False,
      "a report without the command passes"),
     ("Please review the PR when you get a chance.", False, "no plugin command passes"),
@@ -80,6 +102,10 @@ def main():
 
     asked = transcript("what's the command to update the plugin?")
     check(not denied(INCIDENT, path=asked), "the person asking for the command releases it")
+    howto = transcript("how do I update the plugin on the Mac?")
+    check(not denied(INCIDENT, path=howto), "'how do I update' releases it")
+    complaint = transcript("why did you give me a command to update the plugin?")
+    check(denied(INCIDENT, path=complaint), "a complaint mentioning a command does not release it")
     other = transcript("merge it")
     check(denied(INCIDENT, path=other), "an unrelated prompt does not release it")
     relayed = transcript("<note>what is the plugin command?</note> ok")

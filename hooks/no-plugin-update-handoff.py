@@ -20,23 +20,33 @@ WHAT IT DENIES
 --------------
 An mcp__hearthbot__ text tool call (post_message, reply, update_message,
 edit_message, message_thread, message_coordinator; a relay counts because the
-coordinator passes it on) whose paragraph holds a `claude plugin update`,
-`claude plugin install` or `claude plugin marketplace update` command AND
-either
+coordinator passes it on) that carries a `claude plugin update`, `install`,
+`marketplace update` or `marketplace add` command, or `/plugin update` or
+`install`, outside a report or a discussion of it.
 
-  * shows that command in a fenced code block (a block to paste), or
-  * addresses the reader with it: "you'll / you can / you need to / please /
-    run this / paste / in your terminal / when you get a chance", or a line
-    that starts with "Run".
+The test runs per SENTENCE (split at `.`, `!`, `?`, `;` and line breaks), so
+a cue elsewhere in the paragraph ("You can now start a new session") does not
+turn a report into a hand-off. A sentence holding the command passes only when
+it
 
-A past-tense report ("Updated the plugin on cf463-02 with `claude plugin
-update ai-config@Morrison-Lab`") passes: it names the command as what ran.
+  * reports what ran: a past-tense action verb (ran, updated, installed,
+    executed, upgraded, refreshed), or
+  * discusses or quotes the command: hook, rule, deny/denies, issue, PR,
+    asked, said, wrote.
+
+Every other sentence with the command is a hand-off, whatever its wording:
+"The Mac still needs `...`", "Try `...` there", a bare command line. A whitelist
+of imperative cues missed most real wordings in review, so the default is deny.
+A fenced block holding the command is a block to paste and is denied unless
+the line just before it reports what ran ("Ran:").
 
 RELEASE
 -------
 The person's own latest prompt asking for the command ("what's the command
-to update the plugin?") releases the deny for that turn, since then the
-command is the answer. Only a user-role text block counts, never a relay.
+to update the plugin?", "how do I update the plugin?") releases the deny for
+that turn, since then the command is the answer. A complaint that mentions a
+command ("why did you give me a command?") does not. Only a user-role text
+block counts, never a relay.
 
 Not covered: a plain chat reply in a CLI session, which is assistant text and
 reaches no PreToolUse hook. A CLI session runs on the person's machine and can
@@ -54,21 +64,27 @@ TOOL_RX = re.compile(
     r"|message_thread|message_coordinator)$"
 )
 CMD_RX = re.compile(
-    r"\bclaude\s+plugins?\s+(?:marketplace\s+update|update|install)\b", re.I)
+    r"(?:\bclaude\s+|(?<![\w/])/)plugins?\s+"
+    r"(?:marketplace\s+(?:update|add)|update|install)\b", re.I)
 FENCE_RX = re.compile(r"```.*?```|~~~.*?~~~", re.S)
+# A sentence ends at . ! ? ; or a line break. A period inside a word
+# (`ai-config@Morrison-Lab`, `lab-operating-rules.md`) is not an end.
+SENTENCE_SPLIT_RX = re.compile(r"[.!?;](?=\s|$)|\n")
+REPORT_RX = re.compile(
+    r"\b(?:ran|updated|installed|executed|upgraded|refreshed|reran|re-ran)\b",
+    re.I)
+DISCUSS_RX = re.compile(
+    r"\b(?:hooks?|rules?|deny|denies|denied|issues?|PRs?|asked|said|wrote)\b",
+    re.I)
 # The typographic apostrophe is built with chr() so this file stays ASCII
 # (shared/coding/ascii-punctuation-in-source.md).
 _APOS = "['" + chr(0x2019) + "]"
-CUE_RX = re.compile(
-    r"\byou(?:" + _APOS + r"ll| will| can| could| should| need to| may want to"
-    r"| have to| might| just)\b"
-    r"|\bplease\b|\bpaste\b|\brun (?:this|these|the following|it)\b"
-    r"|\bin (?:a|your) terminal\b|\bwhen you get a (?:chance|moment)\b"
-    r"|^[ \t]*(?:[-*]\s+|\d+\.\s+)?run\b",
-    re.I | re.M,
-)
 ASK_RX = re.compile(
-    r"\b(?:command|how (?:do|can|would) i|what do i (?:type|run))\b", re.I)
+    r"\bwhat(?:" + _APOS + r"s| is| are)\s+the\s+commands?\b"
+    r"|\b(?:give|send|show|tell)\s+me\s+the\s+commands?\b"
+    r"|\bhow\s+(?:do|can|would|should)\s+i\s+(?:update|install|refresh)\b"
+    r"|\bwhat\s+do\s+i\s+(?:type|run)\b",
+    re.I)
 PLUGIN_RX = re.compile(r"\bplugin\b", re.I)
 
 ROOT = os.path.dirname(os.path.realpath(__file__))
@@ -81,19 +97,22 @@ FALLBACK = (
     "each returned (lab-operating-rules.md#remote-control, ai-config#6565).")
 
 
+def _reported_or_discussed(sentence):
+    return bool(REPORT_RX.search(sentence) or DISCUSS_RX.search(sentence))
+
+
 def handoff(text):
-    """The first paragraph that hands over a plugin command, or None."""
-    for paragraph in re.split(r"\n\s*\n", text):
-        if not CMD_RX.search(paragraph):
+    """The first fence or sentence that hands over a plugin command, or None."""
+    for fence in FENCE_RX.finditer(text):
+        if not CMD_RX.search(fence.group(0)):
             continue
-        if any(CMD_RX.search(f) for f in FENCE_RX.findall(paragraph)):
-            return paragraph.strip()
-        if CUE_RX.search(FENCE_RX.sub(" ", paragraph)):
-            return paragraph.strip()
-    # A fence that spans blank lines is split above; check whole fences too.
-    for fence in FENCE_RX.findall(text):
-        if CMD_RX.search(fence):
-            return fence.strip()
+        before = text[:fence.start()].rstrip().rsplit("\n", 1)[-1]
+        if not REPORT_RX.search(before):
+            return fence.group(0).strip()
+    prose = FENCE_RX.sub("\n", text)
+    for sentence in SENTENCE_SPLIT_RX.split(prose):
+        if CMD_RX.search(sentence) and not _reported_or_discussed(sentence):
+            return sentence.strip()
     return None
 
 

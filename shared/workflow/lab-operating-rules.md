@@ -125,9 +125,11 @@ The rest are prose because no condition in the transcript can decide them.
   Report a blocker only after every candidate has been tried, and name each one with its result.
 - Update the ai-config plugin on Ezra's computers yourself;
   never hand him the command (Ezra, 2026-12-08: "always do that instead of asking me to", [ai-config#6565](https://github.com/Morrison-Lab/ai-config/issues/6565)).
-  After an ai-config change merges that a session on his computers needs, list his devices live (`list_devices`), start Remote Control on each one that serves it, and have it run `claude plugin marketplace update Morrison-Lab` then `claude plugin update ai-config@Morrison-Lab`.
+  After an ai-config change merges that a session on his computers needs, list his devices live (`list_devices`) and start Remote Control on each one you may start it on (cf463-02 and the XPS under the standing permission above, and any other computer whose folder he has already approved).
+  Have each session run `claude plugin marketplace update Morrison-Lab` then `claude plugin update ai-config@Morrison-Lab`.
   Report which computers you updated and the pin each now holds.
-  A computer that cannot be reached falls under the rule above: name it and what it returned, and ask Ezra only for the step that computer itself needs (opening the app, adding a Remote Control folder), never for the update command.
+  A computer that cannot be reached, or that serves no approved folder, falls under the rule above: name it and what it returned, and say that it still runs the old pin.
+  Never give him the update command for it.
   Enforced by `hooks/no-plugin-update-handoff.py` on hearthbot replies and relays.
   - **Do:** "Updated the plugin on cf463-02 (now ce0ddcd);
     the Mac serves no Remote Control folder, so it still runs the old pin until a folder is added."

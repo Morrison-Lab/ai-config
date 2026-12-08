@@ -115,6 +115,10 @@ A colon that introduces the list may be added or dropped, and so may the line br
 `hooks/no-unauthorized-merge.py` decides this itself, one run of changed lines at a time (`list_reformat`):
 the run must gain or lose a list item, and with the list markers, the indentation and the introducing colon dropped, its deleted and added lines must join to the same text.
 A reworded item, edited math, a nested list or a list made inside code is content.
+Formatting in general counts as infrastructure too, beyond lists (Ezra, 2026-12-07: "formatting counts as infra", of [mcs#245](https://github.com/Morrison-Lab/mcs/pull/245), which wrapped three existing video lines in a callout div).
+A formatting change keeps every word, link text, code span and math span, and changes only markup: a wrapping div or callout, line breaks, emphasis, indentation.
+`hooks/no-unauthorized-merge.py` does not yet decide this itself ([ai-config#6549](https://github.com/Morrison-Lab/ai-config/issues/6549)), so read the diff to classify it, and the fully-clean review judges that no words changed.
+A reworded sentence, an added or removed sentence, or edited math is content.
 A pure move counts as infrastructure too, within one repo or between repos (Ezra, 2026-11-28: "pure moves count as infra, even between repos").
 A pure move deletes lines in one place and adds them unchanged in another: a split, a reorder, or a move from lds to dds.
 A link the move had to add, repoint or remove is allowed, since a hyperlink change is infrastructure on its own;
@@ -256,7 +260,7 @@ apart from a page split's renamed headings and reworded overview, a changed word
 - **Classify before asking.**
   Before telling the user a PR waits on `mwc`, list its changed paths.
   If every path matches `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py` (`.github/`, AI instruction files such as `.claude/` and `CLAUDE.md`/`AGENTS.md`, `.gitignore` files, lint, spell and link-check configuration, the `latex-macros` submodule pin) or the repo is gha, macros or ai-config, report it as merging under the infra grant, not as waiting on the user (Ezra, 2026-11-07, about lds#2009: "it's infra and shouldn't need my word").
-  A PR in a content file whose every changed line is a hyperlink, id, render-identical LaTeX or list-only formatting change, as defined above, is infra too;
+  A PR in a content file whose every changed line is a hyperlink, id, render-identical LaTeX or formatting-only change, as defined above, is infra too;
   `hooks/no-unauthorized-merge.py` decides the hyperlink case itself ([ai-config#6063](https://github.com/Morrison-Lab/ai-config/issues/6063)): a line swapped in place for one that reads the same, once each inline link `[text](target)` with a link-shaped target (`#id`, a URL, a page path) is unwrapped to its text and one-line HTML comments are dropped, is a hyperlink change.
   The comparison is line for line, and it keeps indentation: a rewrap, a joined paragraph or an indentation change is content to the guard.
   Code spans and `$` math are compared as written, and a changed line inside a fenced code block, a `$$` display block, or indented four spaces denies.

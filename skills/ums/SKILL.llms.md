@@ -220,6 +220,8 @@ Under the table, give each principle sentence from step 2. Say whether an existi
 
 Did I follow a skill but miss a step? → Update the skill
 
+Did a hook or check deny, fail or warn on my work? → strengthen the writer instruction for its rule where a writer reads it before acting, not only the call, per [`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md#when-a-check-catches-you)
+
 Did the user correct my behavior? → Encode as preference + skill update
 
 Did I discover a tool quirk? → the matching topical file under `/memories/` (`memories/MEMORY.md` lists the current set; `tools.md` when it fits none of them)

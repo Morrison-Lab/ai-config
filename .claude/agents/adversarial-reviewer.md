@@ -943,3 +943,9 @@ See [`global-by-default`](../../shared/workflow/global-by-default.md#say-where-y
 On a reply or relay that lists steps, merges or PRs, check that anything that has to happen first is stated above the list.
 Flag a "merge X first", "before any of these" or similar note below the list, and a relayed report whose order was copied with its prerequisite last.
 See [`no-rug-pulls`](../../shared/writing/no-rug-pulls.md#put-a-prerequisite-before-the-steps-it-gates).
+
+## Hook catch fixed only in the call
+
+On a transcript, reply or PR where a hook or check denied, failed or warned on the author's own work, check that the author also strengthened the writer instruction for that rule, in the place a writer reads before that kind of action, or said why the instruction was already in front of them.
+Flag a catch answered only by a corrected resend or a re-pushed fix, with the instruction that should have prevented it unchanged.
+See [`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md#when-a-check-catches-you) ([ai-config#6555](https://github.com/Morrison-Lab/ai-config/issues/6555)).

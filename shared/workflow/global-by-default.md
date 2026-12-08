@@ -43,6 +43,29 @@ The reviewer checks it too ([`adversarial-reviewer`](../../.claude/agents/advers
 
 `hooks/no-standing-rule-outside-ai-config.py` denies an edit that adds Ezra-attributed rule text to such a file without an ai-config pointer or a `repo-only:` marker quoting his scoping.
 
+## Project memory is not the home either
+
+Ezra, 2026-12-07: "why do you keep doing that?" and "stop making this mistake",
+after a project chat saved two of his rules only to its memory index, through the memory MCP tools that no `Write` or `Edit` hook saw.
+`hooks/no-standing-rule-outside-ai-config.py` now also denies a `memory_write`, `memory_str_replace` or `memory_append` that adds a rule line (attributed to Ezra, or carrying a dated quotation) naming no home:
+an `ai-config#N`, an `ai-config/<path>`, or a psw, psc or gha issue or PR.
+`project-only: <his words>` marks a rule he scoped to one project.
+
+- **Do:** record the rule in ai-config, then write the memory line as a pointer to it.
+- **Don't:** write the rule into project memory and report that it is "only in this project's memory".
+
+## Say where you recorded it
+
+Ezra, 2026-12-07: "always say where".
+A report that a rule, note or fix was added is checkable only when it names the place:
+the file path, the repository and PR, a link, or the memory path.
+
+- **Do:** write "Added to `shared/workflow/global-by-default.md` for [ai-config#6554](https://github.com/Morrison-Lab/ai-config/issues/6554)".
+- **Don't:** write "Added a standing rule" or "Saved it" with no place.
+
+`hooks/no-unplaced-rule-claim-in-chat.py` denies a chat post whose sentence says a rule, note or fix was recorded when its paragraph names no place,
+or says a rule was recorded in project memory when its paragraph names no ai-config, psw or gha home.
+
 ## What to do
 
 - **Do:** record a new instruction in its global home in the same turn it arrives.

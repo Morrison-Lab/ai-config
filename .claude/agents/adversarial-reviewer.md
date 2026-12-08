@@ -925,3 +925,21 @@ See [`citations`](../../shared/writing/citations.md#put-a-citation-right-after-t
 On a notes-repo diff that adds or edits a definition div for a term with a mathematical form, check that the div states the definition in a labeled display equation as well as in prose.
 Flag a quantitative definition given only in words, or whose symbolic form appears only in a later example or remark.
 See [`informal-definitions`](../../shared/writing/informal-definitions.md#a-definition-stated-in-words-also-gets-a-symbolic-form) and psw's [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) ([gha#2346](https://github.com/Morrison-Lab/gha/issues/2346)).
+
+## Rules saved only to project memory
+
+On a transcript or reply where the author records a rule from Ezra, check that the rule landed in ai-config (psw for a prose rule, gha for a check) and that any project-memory line points to that home.
+Flag a rule written to project memory, by any tool, with no `ai-config#N`, `ai-config/<path>` or psw, psc or gha reference beside it, and a reply saying a rule is "only in this project's memory".
+See [`global-by-default`](../../shared/workflow/global-by-default.md#project-memory-is-not-the-home-either).
+
+## Recorded with no place named
+
+On a reply or relay that says a rule, note or fix was added, saved or recorded, check that the same paragraph names the file, repository and PR, link or memory path.
+Flag a "Added a standing rule" or "Saved it" with no place.
+See [`global-by-default`](../../shared/workflow/global-by-default.md#say-where-you-recorded-it).
+
+## Prerequisite after the list it gates
+
+On a reply or relay that lists steps, merges or PRs, check that anything that has to happen first is stated above the list.
+Flag a "merge X first", "before any of these" or similar note below the list, and a relayed report whose order was copied with its prerequisite last.
+See [`no-rug-pulls`](../../shared/writing/no-rug-pulls.md#put-a-prerequisite-before-the-steps-it-gates).

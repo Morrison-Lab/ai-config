@@ -3,6 +3,7 @@
 
 Run: python3 hooks/test-no-standing-rule-outside-ai-config.py hooks/no-standing-rule-outside-ai-config.py
 """
+import datetime
 import json
 import os
 import subprocess
@@ -30,6 +31,43 @@ CASES = [
      "a folder that only starts with ai-config is not ai-config"),
 ]
 
+TODAY = datetime.date.today().isoformat()
+OLD = "2025-01-02"
+# The 2026-12-07 misses, as the project chat wrote them into its memory index.
+SAY_WHERE = f'- When saying a rule was added, always say where ({TODAY} 22:58, "always say where").'
+ORDER = (f"- Write steps in the order Ezra does them ({TODAY} 22:48, "
+         '"why didn\'t you put this paragraph before the previous one?").')
+MW = "mcp__memory__memory_write"
+MS = "mcp__memory__memory_str_replace"
+MA = "mcp__memory__memory_append"
+MEMORY_CASES = [
+    (MS, {"old_str": "## Rules\n", "new_str": "## Rules\n" + SAY_WHERE + "\n"}, True,
+     "a dated-quotation rule added by str_replace is denied"),
+    (MA, {"content": ORDER}, True, "a rule appended is denied"),
+    (MA, {"content": "- Prefer cards (Ezra: \"ask with cards\")."}, True, "Ezra: with a quotation is a rule"),
+    (MW, {"content": "# Index\n" + SAY_WHERE}, True, "a rule dated today in a full write is denied"),
+    (MW, {"content": f'# Index\n- Old rule ({OLD}, "x").'}, False,
+     "an old rule already in a full write passes"),
+    (MS, {"old_str": SAY_WHERE, "new_str": SAY_WHERE + "\n- Fact: mds renders in 43 min."}, False,
+     "only the lines str_replace adds are judged"),
+    (MA, {"content": SAY_WHERE + " Home: ai-config#6554."}, False, "an ai-config PR passes"),
+    (MA, {"content": SAY_WHERE + " Home: ai-config shared/workflow/global-by-default.md."}, False,
+     "an ai-config file passes"),
+    (MA, {"content": SAY_WHERE + " Check: gha#2346."}, False, "a gha PR passes"),
+    (MA, {"content": SAY_WHERE + " See ai-config."}, True, "a bare ai-config mention is not a home"),
+    (MA, {"content": SAY_WHERE + " project-only: Ezra, \"just here\"."}, False,
+     "a project-only marker passes"),
+    (MA, {"content": "- mds publish took 43 min (2026-11-30, run 46503147170)."}, False,
+     "a dated fact with no quotation passes"),
+    ("mcp__memory__memory_read", {"path": "/x/MEMORY.md"}, False, "a read passes"),
+]
+
+
+def run_tool(tool, inp):
+    out = subprocess.run([sys.executable, HOOK], input=json.dumps(
+        {"tool_name": tool, "tool_input": inp}), capture_output=True, text=True)
+    return "deny" in out.stdout
+
 
 def run(tool, path, extra):
     inp = {"file_path": path, **extra}
@@ -45,7 +83,11 @@ def main():
         if got != want:
             bad += 1
             print(f"FAIL: {label} (wanted deny={want})")
-    out = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, text=True)
+    for tool, inp, want, label in MEMORY_CASES:
+        if run_tool(tool, inp) != want:
+            bad += 1
+            print(f"FAIL: {label} (wanted deny={want})")
+    out =subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, text=True)
     if out.stdout.strip():
         bad += 1
         print("FAIL: bad input must fail open")

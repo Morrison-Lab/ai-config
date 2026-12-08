@@ -87,7 +87,7 @@ def main():
         if run_tool(tool, inp) != want:
             bad += 1
             print(f"FAIL: {label} (wanted deny={want})")
-    out =subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, text=True)
+    out = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, text=True)
     if out.stdout.strip():
         bad += 1
         print("FAIL: bad input must fail open")

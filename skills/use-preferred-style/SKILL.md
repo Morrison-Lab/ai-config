@@ -113,7 +113,7 @@ cited individually below.
 10. **Make a caption stand alone** (PSW, "Slides, posters, and figures").
     A caption states what its own figure shows.
     It does not rely on another figure's caption: never write "the same paths
-    as @fig-x" or "the surface of @fig-x" in place of the content.
+    as `@fig-x`" or "the surface of `@fig-x`" in place of the content.
 
 11. **Break clauses onto their own lines in notes sources** (Ezra's review
     rule for `.qmd` prose).

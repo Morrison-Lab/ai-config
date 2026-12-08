@@ -90,6 +90,10 @@ catches you"). In every user-visible post:
   "The thread", "that session" and "the coordinator" need a link in the same
   paragraph; "this thread" does not, and a thread never links itself.
 - Beside a PR link in the project chat, link the thread that owns the PR.
+- Write each file you name as a link to its forge URL, such as
+  `[AGENTS.md](https://github.com/<owner>/<repo>/blob/main/AGENTS.md)`.
+- A counter-example you quote (a bare "PR 226") still trips the hook: put it
+  in backticks.
 
 In every shell command: never feed an interpreter (`python3 - <<EOF`) a
 heredoc whose body holds a backslash or a backtick, even a small patch script.

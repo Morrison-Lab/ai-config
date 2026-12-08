@@ -25,6 +25,9 @@ CASES = [
     ("pds#560 checks are still running; I'll merge it myself.", False, "in flight with no needs-you passes"),
     ("**Needs you**\n- sds#688 merge word\n\n```\nrunning\n```", False, "fenced code is skipped"),
     ("> needs you, still running", False, "a blockquote is skipped"),
+    ("**Needs you**\n- A decision card is pending for you: pick A or B.", False,
+     "a pending decision card is actionable"),
+    ("**Needs you**\n- pds#560 checks pending.", True, "pending checks are in flight"),
 ]
 
 
@@ -35,12 +38,22 @@ def run(text, tool=POST, env=None):
     return "deny" in out.stdout
 
 
+def run_message(text, tool):
+    out = subprocess.run([sys.executable, HOOK], input=json.dumps(
+        {"tool_name": tool, "tool_input": {"message": text}}), capture_output=True, text=True)
+    return "deny" in out.stdout
+
+
 def main():
     bad = 0
     for text, want, label in CASES:
         if run(text) != want:
             bad += 1
             print(f"FAIL: {label} (wanted deny={want})")
+    for tool in ("mcp__hearthbot__message_thread", "mcp__hearthbot__message_coordinator"):
+        if not run_message(CASES[0][0], tool):
+            bad += 1
+            print(f"FAIL: {tool} carries its body in message and is judged")
     if run(CASES[0][0], "mcp__hearthbot__react"):
         bad += 1
         print("FAIL: a reaction is not judged")

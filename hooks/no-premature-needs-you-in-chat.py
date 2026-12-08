@@ -12,10 +12,12 @@ Decidable from the post's text. A "needs you" label is a line that says
 your" and is a heading, a bold line, or ends with a colon. Its section runs
 to the next heading, bold line or colon-ended label. DENIES an
 mcp__hearthbot__ post_message, reply, update_message, edit_message,
-message_coordinator or message_thread when a line in such a section, or any
+message_coordinator or message_thread (body in `text`, or in `message`
+for the last two) when a line in such a section, or any
 line that itself says "needs you" / "your merge" / "waiting on you", also says
-the item is still in flight: running, rerunning, re-running, pending, queued,
-in progress, "once (it is) clean|green|ready", "after (the) checks|CI
+the item is still in flight: running, rerunning, re-running, queued,
+in progress, pending (not "pending for you" or a pending decision card),
+"once (it is) clean|green|ready", "after (the) checks|CI
 finish|pass", or "waiting on|for CI|checks|review".
 
 Fenced code and blockquotes are skipped. ALLOW_PREMATURE_NEEDS_YOU=1
@@ -38,7 +40,8 @@ NEEDS_RX = re.compile(
     re.I)
 LABEL_RX = re.compile(r"^\s*(?:#{1,6}\s|\*\*|__)|:\s*(?:\*\*|__)?\s*$")
 IN_FLIGHT_RX = re.compile(
-    r"\b(?:still\s+)?(?:re-?running|running|pending|queued|in progress)\b"
+    r"\b(?:still\s+)?(?:re-?running|running|queued|in progress)\b"
+    r"|\bpending\b(?!\s+(?:for you|decision|card|your))"
     r"|\bonce (?:it'?s |it is |they'?re |they are )?(?:clean|green|ready|merged)\b"
     r"|\bonce (?:the )?(?:checks?|CI|review)\b"
     r"|\bafter (?:the )?(?:checks?|CI|review) (?:finish|pass|complete|land)"
@@ -100,7 +103,7 @@ def main() -> int:
         inp = payload.get("tool_input")
         if not isinstance(inp, dict):
             return 0
-        found = premature_lines(str(inp.get("text") or ""))
+        found = premature_lines(str(inp.get("text") or inp.get("message") or ""))
     except Exception:
         return 0
     if found:

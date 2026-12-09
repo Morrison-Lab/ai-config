@@ -396,6 +396,19 @@ Then follow [`keep-checkouts-fresh`](../../shared/workflow/keep-checkouts-fresh.
 
 (Morrison-Lab/ai-config#1786, 2026-08-20: one machine reported `registered=15 missing=16 stale=0` against a 31-hook manifest. Among the sixteen inert guards was `flag-add-a-outside-pathspec.py`, and in the same session `git add -A ':!inst/extdata'` swept `SAS/program/` into a pushed `ucdavis/bcs` commit carrying a cleartext SAS credential and real `StudyID_c` values — the verbatim mistake that hook was written to prevent, and whose docstring describes that exact command. `--fix` registered the missing sixteen, and a fed-payload test then confirmed the guard fires on the command and names `SAS/` in its output. Every rule needed to prevent this was already written and had been for weeks; what was missing was a moment at which anyone would run the command.)
 
+### 3.8. Update the plugin on Ezra’s computers yourself
+
+After an ai-config merge, update the installed plugin on each of Ezra’s computers that you may start Remote Control on (the computers named by the standing permission in [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control), and any other computer whose folder he has already approved), so his next session there runs the merged code. Never hand him the command (Ezra, 2026-12-08: “always do that instead of asking me to”, [ai-config#6565](https://github.com/Morrison-Lab/ai-config/issues/6565)).
+
+1.  List his devices live with `list_devices`.
+2.  Start Remote Control on each one that serves it, with a brief that runs `claude plugin marketplace update Morrison-Lab` and then `claude plugin update ai-config@Morrison-Lab`, and reports the pinned `gitCommitSha` afterwards.
+3.  Report which computers now hold the merge commit. A computer that cannot be reached is handled as [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control) says: try the others, then name it and what it returned.
+
+`hooks/no-plugin-update-handoff.py` denies a hearthbot message that hands him the command. A CLI session on his own computer runs the two commands in its own shell instead.
+
+- **Do:** report “updated the lab box and the desktop to ce0ddcd”.
+- **Don’t:** report “the plugin is updated on one computer; run the update on the other”.
+
 ### 4. Run UMS — learn from the PR’s lifecycle
 
 Run the full `ums` procedure (invoke the `ums` skill by name), focused on what **this PR** taught:

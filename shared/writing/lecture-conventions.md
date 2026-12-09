@@ -16,7 +16,8 @@ This fragment is the agent-facing copy: follow the rules, and link to psw instea
   The solution answers informally, and the formal div follows the solution div, never inside it.
   [`informal-definitions`](informal-definitions.md) states the underlying rule.
 - **Open each chapter or topic page with a motivating problem** (Ezra, 2026-12-09: "should we start each notes topic with a motivating example?").
-  Before the first definition, pose one real problem from the course's field whose answer needs the topic's idea, as an `#exr-` and `#sol-` pair in its own first section (mcs uses `# A motivating problem {#sec-<chapter>-motivation}`).
+  Before the first definition, pose one real problem from the course's field whose answer needs the topic's idea, as an `#exr-` and `#sol-` pair that is the first unit of the first section.
+  Do not give it a heading of its own: gha's `check-heading-siblings` caps the number of sibling headings on a page.
   Prefer a documented real-world case, such as a known bug or a real dataset, and link its source;
   see "Use real-world examples for general practice" in [`AGENTS.md`](../../AGENTS.md).
   It is an exercise, not an `#exm-`, under the bullet below on keeping each question an exercise.

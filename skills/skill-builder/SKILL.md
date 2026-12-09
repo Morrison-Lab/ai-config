@@ -333,6 +333,15 @@ workflow policy add a `CLAUDE.md` section. Standing rule: update **BOTH** the
 skill AND preferences — the skill encodes the behavior, preferences make it
 persist and fire across all contexts even when the skill isn't invoked.
 
+## If a tool call marks the moment the skill applies
+
+A skill listed in the system prompt is rarely invoked on its own: in a sample of 35 transcripts (2026-12-09) the only skill agents called regularly was `ums`, the one a hook names at its trigger ([ai-config#6586](https://github.com/Morrison-Lab/ai-config/issues/6586)).
+So when a recognizable tool call marks the moment the procedure applies (a merge, opening a PR, filing an issue), add a row for it to `hooks/skill-triggers.json`.
+`hooks/suggest-skill-on-trigger.py` then names the skill when that call runs and the transcript shows no `Skill` call for it.
+
+- **Do:** add the trigger row in the same PR that adds or edits the skill.
+- **Don't:** rely on the skill's `description` alone to get it invoked.
+
 ## Ship it
 
 Skills and memories all live in the ai-config repo — never leave changes

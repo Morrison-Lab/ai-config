@@ -161,6 +161,10 @@ last two.
    - **Yes** → proceed normally:
      branch off `main` in the target repo (such as `Morrison-Lab/ai-config`),
      build via the skill/convention chosen in Step 1,
+     update in the same PR every skill that runs the task the new rule or check governs
+     (or write `skill-impact: none - <reason>` in the PR body;
+     [`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md#when-you-add-or-edit-a-rule-or-a-check),
+     enforced by `scripts/check-skill-impact.py`),
      commit,
      push to origin,
      open a PR immediately,

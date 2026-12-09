@@ -69,7 +69,7 @@ Distinguish genuine decisions from authorized or standard workflow steps:
 
 A soft, open-ended prompt that presents choices is a decision point too, and carries a concrete recommendation.
 Repeat the recommendation in one line whenever a status list restates a decision item.
-A user's whether-or-how question is not an instruction: recommend, then ask whether to start now or file it ([`start-or-file`](../../shared/workflow/start-or-file.md)).
+A user's whether-or-how question gets a recommendation, then your own choice of start now or file, said aloud and acted on in the same turn, never asked ([`start-or-file`](../../shared/workflow/start-or-file.md)).
 
 - **Do:** write every pending-decision line as "decide X --- I recommend Y, because Z".
 

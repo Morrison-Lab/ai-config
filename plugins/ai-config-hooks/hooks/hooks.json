@@ -137,7 +137,7 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/remind-start-or-file-on-question.py\"'",
             "timeout": 10,
             "script": "remind-start-or-file-on-question.py",
-            "why": "Ezra 2026-11-10 (ai-config#5287): a whether-or-how question gets a recommendation and a start-now-or-file-for-later ask; only a declarative instruction starts implementation. Injects, never blocks, on question-form prompts: question versus instruction is a reading of intent, so no deny can decide it (shared/workflow/start-or-file.md)."
+            "why": "Ezra 2026-11-10 (ai-config#5287), reversed 2026-12-09: a whether-or-how question gets a recommendation, then the agent chooses start-now or file-for-later itself, says which, and acts; it never asks. Injects, never blocks, on question-form prompts: question versus instruction is a reading of intent, so no deny can decide it; the ask itself is denied by no-start-or-file-question.py (shared/workflow/start-or-file.md)."
           },
           {
             "type": "command",
@@ -2114,6 +2114,13 @@
             "timeout": 10,
             "script": "no-post-under-open-card.py",
             "why": "ai-config#5969. Ezra, 2026-11-19: 'sometimes a card moves while I'm clicking and I click the wrong choice; can we avoid that?' and 'if you want to post something after a card, delete the card and repost it last'. A pds thread posted a message and checklist under a request_decision card; it shifted and he tapped the wrong option. Denies post_message, reply, update_message, edit_message, update_progress_checklist, post_widget and request_decision while the transcript holds an open card (a request_decision tool_result named its message_id and no close_decision or decision-chosen wake has closed it), and says to withdraw it with close_decision, post, then re-post the card last. A deny, not a reminder, because the state is decidable from the transcript (ai-config#4741). ALLOW_POST_UNDER_CARD=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-start-or-file-question.py\"'",
+            "timeout": 10,
+            "script": "no-start-or-file-question.py",
+            "why": "Ezra, 2026-12-09, CSCI 201 project: 'instead of asking whether to file or start, say which one you choose, start doing it, and I'll tell you if I disagree.' Reverses the 2026-11-10 start-or-file ask (ai-config#5287); the coordinator had asked 'Want me to make that change now, or file it for later?' because the reminder told it to. DENIES a user-visible reply tool call (reply, post_message, update_message, edit_message), a relay (message_coordinator, message_thread) or a request_decision card that asks 'now or file/defer/later?' in a question sentence, or whose options are a start-now label and a file-for-later label. A statement of the choice passes. A deny, not a reminder, because the failing shape is lexical (ai-config#4741). ALLOW_START_OR_FILE_ASK=1 overrides. See shared/workflow/start-or-file.md. Fails open on parse trouble."
           },
           {
             "type": "command",

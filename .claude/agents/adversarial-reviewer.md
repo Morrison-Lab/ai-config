@@ -271,9 +271,10 @@ See [`fully-clean`](../../shared/workflow/fully-clean.md).
 ## Work started on a question
 
 On a PR or message made in answer to the user, check whether the request it answers was a whether-or-how question ("should we", "how should we", "is it worth") rather than a declarative instruction.
-If it was, look for the user's answer to a start-now-or-file-for-later question before the work began, and flag the PR when there is none.
+If it was, check that the reply recommended, said whether it chose to start now or to file an issue, and did that in the same turn.
+Flag a reply that asks the user "start now or file it for later?" in any wording, and one that stops after the recommendation and waits (Ezra, 2026-12-09).
 Read the linked issue or quoted request.
-Do not report the reminder hook's output as your finding.
+Do not report the hook's output as your finding.
 See [`start-or-file`](../../shared/workflow/start-or-file.md).
 
 ## Feasibility answers to a "can we" question

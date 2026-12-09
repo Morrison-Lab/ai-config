@@ -126,7 +126,7 @@ The rest are prose because no condition in the transcript can decide them.
 - When the computer the step needs serves no Remote Control folder, reach it through a device thread before asking Ezra anything
   (Ezra, 2026-12-09: "remember this solution in the future ... and try it before bothering me").
   `start_remote_control` with a folder on that computer does not start there: the app starts the session on a computer that does serve one
-  (three starts named `/Users/ezramorrison` and ran on cf463-02, 2026-12-08 and 2026-12-09, CSCI 201 project).
+  (three starts named a folder in the Mac home directory and ran on the lab box, 2026-12-08 and 2026-12-09, CSCI 201 project).
   A thread asks the coordinator with `message_coordinator` to start a new thread on that computer's device id in `remote_control` mode, with the full brief and Ezra's messages attached;
   the coordinator does it directly.
   The device id is in the coordinator's device list even when `list_devices` in the thread shows no folder for it.

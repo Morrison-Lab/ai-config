@@ -222,6 +222,8 @@ Did I follow a skill but miss a step? → Update the skill
 
 Did a hook or check deny, fail or warn on my work? → strengthen the writer instruction for its rule where a writer reads it before acting, not only the call, per [`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md#when-a-check-catches-you)
 
+Did this pass add or edit a rule (a `shared/` fragment, `AGENTS.md`, `CLAUDE.md`, a `memories/` note) or a check (a hook, a `scripts/check-*.py`)? → update, in the same PR, the skills that run the task it governs, or write `skill-impact: none - <reason>` in the PR body, per [`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md#when-you-add-or-edit-a-rule-or-a-check) (`scripts/check-skill-impact.py` fails the PR otherwise)
+
 Did the user correct my behavior? → Encode as preference + skill update
 
 Did I discover a tool quirk? → the matching topical file under `/memories/` (`memories/MEMORY.md` lists the current set; `tools.md` when it fits none of them)

@@ -25,6 +25,9 @@ this skill only puts them in order.
 - "configure this repo for agents", "set up ai-config here", "onboard this repo"
 - A new Morrison-Lab repository, in the same PR that adds its first content
   ([`upgrade-to-gha`](../../shared/workflow/upgrade-to-gha.md), "new repo").
+  Creating it is only the first step:
+  `hooks/require-ruleset-on-repo-create.py` names this skill when it allows the create,
+  and the rest of the setup starts here.
 - A repository whose `AGENTS.md` has no `ai-config:begin` block,
   which `python3 scripts/wire-repo-config.py --check <repo-dir>` reports.
 

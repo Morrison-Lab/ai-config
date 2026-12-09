@@ -1,7 +1,7 @@
 {
   "README.md": 2,
   "hooks/hooks.json": 6,
-  "hooks/no-ask-to-start-rc.py": 5,
+  "hooks/no-ask-to-start-rc.py": 3,
   "hooks/no-cloud-unreachable-excuse.py": 5,
   "hooks/no-single-computer-blocker.py": 12,
   "hooks/warn-bash-command-for-powershell-user.py": 1,

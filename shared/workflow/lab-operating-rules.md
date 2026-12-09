@@ -123,16 +123,31 @@ The rest are prose because no condition in the transcript can decide them.
   "Computer" means any machine that can run the step: a Remote Control device (the Mac, the XPS, cf463-01, cf463-02), a cloud session, a runner in another pool, or another cluster head.
   List the candidates live (`list_devices`, `list_start_targets`, the runner list), start the work on the next one that can do the step, and say which computer you moved to and why.
   Report a blocker only after every candidate has been tried, and name each one with its result.
+- When the computer the step needs serves no Remote Control folder, reach it through a device thread before asking Ezra anything
+  (Ezra, 2026-12-09: "remember this solution in the future ... and try it before bothering me").
+  `start_remote_control` with a folder on that computer does not start there: the app starts the session on a computer that does serve one
+  (three starts named a folder in the Mac home directory and ran on the lab box, 2026-12-08 and 2026-12-09, CSCI 201 project).
+  A thread asks the coordinator with `message_coordinator` to start a new thread on that computer's device id in `remote_control` mode, with the full brief and Ezra's messages attached;
+  the coordinator does it directly.
+  The device id is in the coordinator's device list even when `list_devices` in the thread shows no folder for it.
+  Ask Ezra to turn on Remote Control or add a folder only after that device thread has failed, and say what it returned.
+- Check where a started session runs before you trust it: the status wake names its `environment_id`, and `list_devices` maps that to a computer.
+  If it is not the computer the brief named, stop it before it changes anything and take the device-thread route above.
+  Put a guard in the brief too: have it run `uname -a` and `hostname` first, and stop and report if it is on the wrong computer.
 - Update the ai-config plugin on Ezra's computers yourself;
   never hand him the command (Ezra, 2026-12-08: "always do that instead of asking me to", [ai-config#6565](https://github.com/Morrison-Lab/ai-config/issues/6565)).
   After an ai-config change merges that a session on his computers needs, list his devices live (`list_devices`) and start Remote Control on each one you may start it on (the computers the standing permission above names, and any other computer whose folder he has already approved).
   Have each session run `claude plugin marketplace update Morrison-Lab` then `claude plugin update ai-config@Morrison-Lab`.
+  That updates the user-scope install only.
+  Have each session also read `~/.claude/plugins/installed_plugins.json` and, for every project-scope ai-config entry, run `claude plugin update ai-config@Morrison-Lab --scope project` from its `projectPath`:
+  inside that repository a project-scope copy is the one that loads, and on 2026-12-09 the Mac's user scope was current while ten project copies were two to four months old.
   Report which computers you updated and the pin each now holds.
-  A computer that cannot be reached, or that serves no approved folder, falls under the rule above: name it and what it returned, and say that it still runs the old pin.
+  A computer that serves no approved folder goes through the device-thread route above first.
+  One that still cannot be reached falls under the rule above: name it and what it returned, and say that it still runs the old pin.
   Never give him the update command for it.
   Enforced by `hooks/no-plugin-update-handoff.py` on hearthbot replies and relays.
   - **Do:** "Updated the plugin on the lab box (now ce0ddcd);
-    the laptop serves no Remote Control folder, so it still runs the old pin until a folder is added."
+    the laptop serves no Remote Control folder, so I updated it from a thread started on its device (now ce0ddcd too)."
   - **Don't:** "The plugin is updated on one of your two computers;
     run the update command on the other."
 - Update every pin on a computer, not only the user-scope one (Ezra, 2026-12-09: "fix it for me", "and make sure it can't happen again").

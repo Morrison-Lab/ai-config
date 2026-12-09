@@ -874,6 +874,12 @@ Report a ready claim made while the preview deploy was queued or running, or mad
 `hooks/no-ready-before-preview.py` catches the common wordings; report the ones it missed.
 See [`check-the-renders`](../../shared/workflow/check-the-renders.md).
 
+## Merge lines before the head's preview deploys
+
+On a transcript where the agent handed the user a merge line (`merge mcs 275`, `mwc lds 25`, `merge anyway 94`), check that a `PREVIEW DEPLOYED`, `PREVIEW EXEMPT` or `FULLY CLEAN` result for each PR in it came after the last push and before the message.
+Report a merge line backed only by a preview URL or a preview comment, since that comment keeps its URL across pushes, and one given while the head's preview build or deploy was still running (ai-config#6603).
+`hooks/no-ready-before-preview.py` denies the fenced and asked-for forms; report a merge line it missed.
+
 ## Notes-repo PR descriptions without section links
 
 On a PR in a notes repo (a Quarto course site: every repo in `NOTES_REPOS` in `scripts/lib/section_links.py`) whose diff changes page content, check that the description links each changed section of the PR's own preview, at `pr-preview/pr-<N>/<page>.html#<anchor>`: the nearest heading above the change, or a div that contains it, on the page that includes the changed subfile.

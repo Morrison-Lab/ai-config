@@ -63,6 +63,19 @@ MCP_PUSH = [call("b3", name="mcp__github__push_files", owner="o", repo="r"), res
 
 CLAIM = "lds#3130 is ready for your review."
 
+
+def stamp_read(text):
+    return [call("s1", command="python3 scripts/check-preview-deployed.py 3130 -R Morrison-Lab/lds"),
+            result("s1", text)]
+
+
+STAMPED = stamp_read("PREVIEW DEPLOYED: Morrison-Lab/lds#3130 head abc1234 "
+                     "https://Morrison-Lab.github.io/lds/pr-preview/pr-3130/")
+EXEMPT = stamp_read("PREVIEW EXEMPT: Morrison-Lab/lds#3130 head abc1234 (the repo has no preview workflow)")
+NOT_DEPLOYED = stamp_read("PREVIEW NOT DEPLOYED: Morrison-Lab/lds#3130 head abc1234 (build running)")
+CLEAN = stamp_read("✅ Morrison-Lab/lds#3130 is FULLY CLEAN on HEAD abc12345! [stale-base rule]")
+MERGE_ASK = "lds#3130 is clean. Your merge words:\n\n```\nmerge lds 3130\n```"
+
 # (pre-events, text, expected_block, label). Each runs in both modes.
 CASES = [
     # The incident and its shapes
@@ -99,6 +112,22 @@ CASES = [
     ([USER], "The draft is ready for review.", False, "no PR in the sentence passes"),
     ([USER], "The hook catches `#3130 is ready for review`.", False, "code span passes"),
     ([USER], "lds#3130 merged at 15:40 PST.", False, "unrelated PR text passes"),
+
+    # A merge line needs the head-current stamp (ai-config#6603)
+    ([USER], MERGE_ASK, True, "a fenced merge line with no stamp blocks"),
+    ([USER] + COMMENTS, MERGE_ASK, True, "a preview URL alone does not clear a merge line"),
+    ([USER] + STAMPED, MERGE_ASK, False, "the PREVIEW DEPLOYED stamp clears it"),
+    ([USER] + EXEMPT, MERGE_ASK, False, "the PREVIEW EXEMPT stamp clears it"),
+    ([USER] + CLEAN, MERGE_ASK, False, "the FULLY CLEAN line clears it"),
+    ([USER] + NOT_DEPLOYED, MERGE_ASK, True, "PREVIEW NOT DEPLOYED does not clear it"),
+    ([USER] + STAMPED + PUSH, MERGE_ASK, True, "a push after the stamp voids it"),
+    (STAMPED + [USER], MERGE_ASK, True, "a stamp before the last user turn does not count"),
+    ([USER] + STAMPED, "Both are clean. Your merge words:\n\n```\nmerge lds 3130 and 3131\n```",
+     True, "a merge line for two PRs needs both stamps"),
+    ([USER], "Type `mwc lds 3130` when ready.", True, "an inline mwc line blocks"),
+    ([USER], "Reply: merge 3130", True, "a plain merge word after a cue blocks"),
+    ([USER], "You typed `merge 3130`, so I merged it.", False, "a reported merge word passes"),
+    ([USER], "I will merge 3130 once the preview deploys.", False, "the speaker's own plan passes"),
 ]
 
 

@@ -867,6 +867,7 @@ The identical retry above gets its one try.
 After that denial the cause is missing typed authority, which another identical retry cannot change.
 
 - **Do:** after a classifier denial on a merge whose only authority is untyped, ask the user plainly for the merge word, and keep working on everything else.
+  Before asking, run `python3 scripts/check-preview-deployed.py N -R OWNER/REPO` in the same turn: hand over the merge word only on `PREVIEW DEPLOYED` or `PREVIEW EXEMPT`, and otherwise say the head's preview is still deploying and set a wake ([check-the-renders](../../shared/workflow/check-the-renders.md), ai-config#6603).
 - **Don't:** retry that merge a second time, or route around the denial with a different command.
 
 **The marker is per-repository, so a grant in one repo authorizes nothing in another.**

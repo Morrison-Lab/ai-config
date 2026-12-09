@@ -28,6 +28,18 @@ Escapes, each an honest statement rather than a claim of readiness:
   * the message says the repo publishes no preview ("this repo has no
     preview").
 
+A merge line is held to a stricter bar (Ezra, 2026-12-09: "don't give me
+merge lines when the up-to-date preview build isn't deployed",
+ai-config#6603). A reply that hands the user a merge line for a PR -- a
+fenced or asked-for `merge mcs 275`, `mwc lds 25`, `merge anyway 94` -- needs
+a tool result, since the last user turn and the last push, carrying that
+PR's stamp from scripts/check-preview-deployed.py (`PREVIEW DEPLOYED:` or
+`PREVIEW EXEMPT: <repo>#N`) or its `<repo>#N is FULLY CLEAN` line, which runs
+the same check. A preview URL does not count here: the sticky preview comment
+keeps its URL across pushes, so it cannot show which head was deployed, and
+no prose escape applies, since "this repo has no preview" is what the
+script's EXEMPT stamp decides.
+
 Text in code spans, quotes and blockquotes is skipped. Runs at PreToolUse on
 the hearthbot reply tools and at Stop, like no-unfetched-pr-state-claim.py.
 Fires at most once per distinct text and twice per user turn, and fails OPEN
@@ -54,6 +66,8 @@ try:
     last_assistant_text = _offer.last_assistant_text
     sentence_around = _offer.sentence_around
     strip_code = _offer.strip_code
+    _typed = load_sibling(__file__, "no-unfenced-typed-line-ask.py",
+                          "no_unfenced_typed_line_ask", required=True)
 except Exception:
     sys.exit(0)
 
@@ -89,6 +103,17 @@ NO_PREVIEW_RX = re.compile(
 QUOTED_RX = re.compile(r'"[^"\n]*"|\u201c[^\u201d\n]*\u201d|^[ \t]*>.*$', re.M)
 
 PREVIEW_URL_RX = re.compile(r"\bpr-?previews?/pr-?(\d+)\b|\bpreviews?/pr-?(\d+)\b", re.I)
+# The stamps scripts/check-preview-deployed.py and check-pr-fully-clean.py
+# print; either is evidence for a merge line (ai-config#6603).
+STAMP_RX = re.compile(
+    r"\bPREVIEW (?:DEPLOYED|EXEMPT): \S*#(\d+) head\b"
+    r"|\S#(\d+) is FULLY CLEAN on HEAD\b")
+# A merge line: the typed-line hook's plain-English merge word, or a
+# per-PR grant (`mwc lds 25`, `merge anyway 94`).
+GRANT = r"\bmwc\s+(?:[\w.-]+\s+)?#?\d+|\bmerge\s+anyway\s+(?:[\w.-]+(?:#|\s+))?#?\d+"
+GRANT_RX = re.compile(GRANT, re.I)
+MERGE_LINE_RX = re.compile(r"(?:" + _typed.MERGE_LINE + r"|" + GRANT + r")", re.I)
+NUM_RX = re.compile(r"\d+")
 PUSH_CMD_RX = re.compile(r"\bgit\b[^|;&\n]*\bpush\b")
 PUSH_TOOL_RX = re.compile(r"^mcp__github__(push_files|create_or_update_file|delete_file)$")
 
@@ -119,12 +144,13 @@ def _is_push(block):
 
 
 def turn_state(path):
-    """(deployed PR numbers, whether a reply went through, the turn's index).
+    """(preview-URL PR numbers, stamped PR numbers, whether a reply went
+    through, the turn's index).
 
-    Deployed numbers come from successful tool results since the last user
-    turn; a push since then clears every number seen before it.
+    Both sets come from successful tool results since the last user turn; a
+    push since then clears every number seen before it.
     """
-    deployed, replies, errored, pushes = set(), set(), set(), set()
+    deployed, stamped, replies, errored, pushes = set(), set(), set(), set(), set()
     turn = 0
     try:
         with open(path, encoding="utf-8", errors="ignore") as fh:
@@ -136,7 +162,8 @@ def turn_state(path):
                 if not isinstance(m, dict):
                     continue
                 if _is_user_turn(m):
-                    deployed, replies, errored, pushes, turn = set(), set(), set(), set(), idx
+                    deployed, stamped, replies, errored, pushes = set(), set(), set(), set(), set()
+                    turn = idx
                 for b in _blocks(m):
                     if not isinstance(b, dict):
                         continue
@@ -151,14 +178,71 @@ def turn_state(path):
                             errored.add(tid)
                             continue
                         if tid in pushes:
-                            deployed = set()
+                            deployed, stamped = set(), set()
                             continue
-                        for u in PREVIEW_URL_RX.finditer(_result_text(b)):
+                        text = _result_text(b)
+                        for u in PREVIEW_URL_RX.finditer(text):
                             deployed.add(u.group(1) or u.group(2))
+                        for u in STAMP_RX.finditer(text):
+                            stamped.add(u.group(1) or u.group(2))
     except Exception:
         pass
     replied = any(r not in errored for r in replies)
-    return deployed, replied, turn
+    return deployed, stamped, replied, turn
+
+
+def find_merge_line(text, stamped):
+    """(line, missing numbers) for the first merge line without a stamp, or None.
+
+    Fenced lines count as offered; outside fences, a merge word counts where
+    the typed-line hook would read it as an ask.
+    """
+    candidates = []
+    for f in _typed.FENCE.finditer(text):
+        for line in f.group(2).splitlines():
+            m = MERGE_LINE_RX.fullmatch(line.strip().rstrip(".,;:"))
+            if m:
+                candidates.append(m.group(0))
+    prose, _ = _typed.split_fences(text)
+    for s in _typed.SENT.split(prose):
+        if _typed.NEGATED.search(s) or _typed.MERGE_ACK.search(s):
+            continue
+        hits = [m for m in _typed.QUOTED_MERGE.finditer(s)
+                if _typed.ASK.search(s) or _typed.COLON_BEFORE.search(s[:m.start()])]
+        hits += list(_typed.PLAIN_MERGE.finditer(s))
+        for m in hits:
+            before = s[:m.start()]
+            if _typed.MERGE_REPORTED.search(before) or _typed.SPEAKER.search(before):
+                continue
+            if _typed.MERGE_STATEMENT.match(s, m.end()):
+                continue
+            candidates.append(m.group("m"))
+        # A per-PR grant (`mwc lds 25`) asked for inline.
+        if _typed.ASK.search(s) and not _typed.REPORTED.search(s):
+            candidates += [m.group(0) for m in GRANT_RX.finditer(s)]
+    for line in candidates:
+        nums = NUM_RX.findall(line)
+        missing = sorted({n for n in nums if n not in stamped}, key=int)
+        if missing or (not nums and not stamped):
+            return line.strip(), missing
+    return None
+
+
+def merge_reason(line, missing):
+    which = ", ".join("#" + n for n in missing) if missing else "the PRs it covers"
+    return (
+        "[hook: no-ready-before-preview] This message hands the user a merge line "
+        f"(\"{line}\"), and no tool result since the last user turn, or since the last "
+        f"push, shows the preview deployed for the current head of {which}. Ezra, "
+        "2026-12-09: \"don't give me merge lines when the up-to-date preview build "
+        "isn't deployed\" (ai-config#6603).\n\n"
+        "Run `python3 scripts/check-preview-deployed.py N -R OWNER/REPO` (or "
+        "check-pr-fully-clean.py, which runs it) for each PR now. PREVIEW DEPLOYED or "
+        "PREVIEW EXEMPT clears it; a preview URL alone does not, since the preview "
+        "comment keeps its URL across pushes. On PREVIEW NOT DEPLOYED, leave the merge "
+        "line out, say the preview for this head is still deploying, and set a wake "
+        "to re-check."
+    )
 
 
 def find_claim(prose, deployed):
@@ -237,20 +321,21 @@ def main() -> int:
         text = inp.get("text") if isinstance(inp, dict) else None
         if not isinstance(text, str) or not text.strip():
             return 0
-        deployed, _, turn = turn_state(path)
+        deployed, stamped, _, turn = turn_state(path)
     else:
         text = last_assistant_text(path)
         if not text:
             return 0
-        deployed, replied, turn = turn_state(path)
+        deployed, stamped, replied, turn = turn_state(path)
         if replied:
             return 0
 
+    merge_hit = find_merge_line(text, stamped)
     prose = QUOTED_RX.sub(" ", strip_code(text))
-    hit = find_claim(prose, deployed)
-    if not hit or not _may_fire(text, path, turn):
+    hit = None if merge_hit else find_claim(prose, deployed)
+    if not (merge_hit or hit) or not _may_fire(text, path, turn):
         return 0
-    reason = reason_for(*hit)
+    reason = merge_reason(*merge_hit) if merge_hit else reason_for(*hit)
     if tool_name is not None:
         out = {"hookSpecificOutput": {
             "hookEventName": "PreToolUse",

@@ -130,6 +130,12 @@ A `tippy` exclusion for the hover popups was tried and removed: that markup is i
 - **Do:** wait for a PR's preview to finish deploying before calling the PR ready for review or merge, and link the preview in that message.
   When the deploy is still running, say so and that the PR is ready once it lands (Ezra, 2026-11-23: "don't tell me a PR is ready for review when its preview isn't finished deploying").
   `hooks/no-ready-before-preview.py` refuses a reply that calls a named PR ready with no `pr-preview/pr-N` URL read since the last user turn and the last push.
+- **Do:** before handing the user a merge line (`merge mcs 275`, `mwc lds 25`), run `python3 scripts/check-preview-deployed.py N -R OWNER/REPO` for each PR in it, in the same turn and after the last push.
+  Give the line only on `PREVIEW DEPLOYED` or `PREVIEW EXEMPT` (no preview workflow, or its paths filter skips the diff).
+  On `PREVIEW NOT DEPLOYED`, say the preview for this head is still deploying and set a wake (Ezra, 2026-12-09: "don't give me merge lines when the up-to-date preview build isn't deployed", [ai-config#6603](https://github.com/Morrison-Lab/ai-config/issues/6603)).
+  A preview URL is not enough here: the sticky preview comment keeps its URL across pushes and never says which commit it shows.
+  The script ties the head to the preview through the build run on the head's SHA, since a deploy run reports the default branch's SHA.
+  `check-pr-fully-clean.py` runs the same check, so its `FULLY CLEAN` line also counts, and `hooks/no-ready-before-preview.py` refuses a merge line with neither stamp.
 - **Don't:** read a clean run of the pattern checker as evidence the page is current;
   it answers a different question.
 - **Don't:** decide what a detector should match from the source you expect;

@@ -81,7 +81,7 @@ CLAUSE_BREAK = re.compile(r"[;:,\u2014]|\s-+\s")
 YOURSELF = re.compile(r"^[^.!?\n]{0,25}\byourself\b", re.I)
 
 # The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
-REASON_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "messages", "no-ask-to-start-rc.md")
+REASON_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages", "no-ask-to-start-rc.md")
 REASON_FALLBACK = ("[hook: no-ask-to-start-rc] This message asks the user to start or run Remote Control; "
                    "start it yourself with mcp__hearthbot__start_remote_control. "
                    "shared/workflow/lab-operating-rules.md.")

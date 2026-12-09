@@ -64,7 +64,7 @@ def first_time(session: str, skill: str) -> bool:
     if os.path.exists(marker):
         return False
     try:
-        open(marker, "w").close()
+        open(marker, "w", encoding="utf-8").close()
     except OSError:
         pass
     return True

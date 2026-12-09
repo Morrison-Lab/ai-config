@@ -428,6 +428,7 @@ cookieconsent.run({
 </ul>
 <p>Don’t fire just because something looks unfinished. The user must explicitly defer.</p>
 <p><strong>One standing exception, which is a grant rather than a loophole.</strong> <a href="../../shared/workflow/issue-first.md"><code>issue-first</code></a>’s deferral section licenses deferring a request the user made but that is out of scope for the change in flight, on your own judgment, so long as the deferred item is filed in the same reply. Run this skill’s procedure for that case too, since the filing mechanics are identical and only the trigger differs. Read that section’s boundary first: a defect inside your own diff is never deferrable, however cleanly the issue is written.</p>
+<p><strong>Any “held until” or “on hold until” wording is a deferral too.</strong> Writing that work is held, parked or postponed until some event fires this skill in the same reply. <code>hooks/flag-unfiled-issue.py</code> warns on those phrasings when no issue is linked.</p>
 <p><strong>Pre-existing guideline violations.</strong> When you notice pre-existing violations of our guidelines during work in a repository — such as post-hoc DRW violations where new external tools replicate or exceed internal tools, per <a href="../../shared/workflow/file-pre-existing-violations.md"><code>file-pre-existing-violations</code></a> — file them as issues rather than letting them pass unrecorded or expanding your active task’s scope.</p>
 </section>
 <section id="procedure" class="level2">

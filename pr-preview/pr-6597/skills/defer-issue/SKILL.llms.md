@@ -20,6 +20,8 @@ Don’t fire just because something looks unfinished. The user must explicitly d
 
 **One standing exception, which is a grant rather than a loophole.** [`issue-first`](../../shared/workflow/issue-first.md)’s deferral section licenses deferring a request the user made but that is out of scope for the change in flight, on your own judgment, so long as the deferred item is filed in the same reply. Run this skill’s procedure for that case too, since the filing mechanics are identical and only the trigger differs. Read that section’s boundary first: a defect inside your own diff is never deferrable, however cleanly the issue is written.
 
+**Any “held until” or “on hold until” wording is a deferral too.** Writing that work is held, parked or postponed until some event fires this skill in the same reply. `hooks/flag-unfiled-issue.py` warns on those phrasings when no issue is linked.
+
 **Pre-existing guideline violations.** When you notice pre-existing violations of our guidelines during work in a repository — such as post-hoc DRW violations where new external tools replicate or exceed internal tools, per [`file-pre-existing-violations`](../../shared/workflow/file-pre-existing-violations.md) — file them as issues rather than letting them pass unrecorded or expanding your active task’s scope.
 
 ## Procedure

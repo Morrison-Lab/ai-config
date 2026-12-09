@@ -69,6 +69,7 @@ Apply the rules from their canonical homes.
 Read these, rather than working from memory:
 
 - Prose: [`use-preferred-style`](../use-preferred-style/SKILL.md), [`plain-prose`](../../shared/writing/plain-prose.md), [`semantic-line-breaks`](../../shared/writing/semantic-line-breaks.md), and psw's `chapters/word-choice.qmd`, `chapters/conciseness.qmd` and `chapters/defining-terms.qmd`.
+- A misnomer is explained in or right after its definition: [`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined).
 - Lecture structure (exercise and solution pairs, definitions, one term or result per div, headings): [`lecture-conventions`](../../shared/writing/lecture-conventions.md) and [`quarto-divs-for-typed-content`](../../shared/writing/quarto-divs-for-typed-content.md).
 - Math: [`use-math-macros`](../use-math-macros/SKILL.md).
   Look each operator up in the `macros` repository's `macros.qmd` before writing LaTeX.

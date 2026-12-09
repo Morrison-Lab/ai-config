@@ -135,6 +135,18 @@ The rest are prose because no condition in the transcript can decide them.
     the laptop serves no Remote Control folder, so it still runs the old pin until a folder is added."
   - **Don't:** "The plugin is updated on one of your two computers;
     run the update command on the other."
+- Update every pin on a computer, not only the user-scope one (Ezra, 2026-12-09: "fix it for me", "and make sure it can't happen again").
+  A repo whose `.claude/settings.json` enables the plugin gets a project-scope install per clone, which loads in place of the user pin in that folder,
+  and `claude plugin update` moves only the scope it is given, from the folder it runs in.
+  Run `python3 scripts/update-plugin-pins.py` from the plugin root: it updates the marketplace, then each pin from its own `projectPath` with `--scope project`, and reports folders that no longer exist without deleting them.
+  `warn-stale-plugin-pin.py` lists stale pins in other folders at every session start, and `scripts/wire-user-config.py` and `scripts/wire-repo-config.py` set `autoUpdate: true` on the Morrison-Lab marketplace entry, since Claude Code leaves third-party marketplaces off by default.
+- When the named computer serves no Remote Control folder, never start Remote Control anyway: the server falls back to a computer that does, usually cf463-02 (Ezra, 2026-12-09: "remember this solution in the future ... and try it before bothering me").
+  Ask the coordinator to start a thread on that computer's device id (`start_thread` with `computer=<device_id>` and no device argument) and work from that thread, without asking Ezra.
+  That link gives the thread folder access, computer use and a shell in a Linux VM on the computer, but not the computer's own `claude` CLI or `~/.claude`, so a step that needs those (a plugin update) still needs a Remote Control folder on it:
+  ask Ezra once, in one line, to add one under Settings, Claude Code, Remote Control, after the computer-linked route has been tried.
+  `hooks/flag-rc-device-mismatch.py` denies a start whose folder belongs to a different computer than the brief names, and flags an answer that names only other computers.
+  - **Do:** "The Mac serves no Remote Control folder, so I asked for a thread linked to it and am working there."
+  - **Don't:** call `start_remote_control` with a `/Users/...` folder for the Mac and report the update done after it starts on cf463-02.
 
 ## Denied steps
 

@@ -483,13 +483,16 @@ The issue was filed only once the user asked for it directly, as
 
 ### Filing needs no approval, and auto mode is told so
 
-Opening a new issue in a lab repository never waits on Ezra (Ezra, 2026-12-09, "yes; you can always file issues").
+Opening a new issue in a lab repository never waits on Ezra.
+He granted that on 2026-12-09:
+"yes; you can always file issues".
 On 2026-12-09 the auto-mode classifier still refused a cloud session's issue POST twice, so the issue ([UCD-SERG/serodynamics#331](https://github.com/UCD-SERG/serodynamics/issues/331)) waited on a chat answer ([ai-config#6577](https://github.com/Morrison-Lab/ai-config/issues/6577)).
 `scripts/wire-user-config.py` now writes `ISSUE_FILING_AUTO_MODE_RULE` into `autoMode.allow` on Ezra's machines.
 A cloud session reads no user settings, so there the same text belongs in the project instructions (ai-config#5695).
 
 - **Do:** file the issue, and if the classifier refuses, retry once unchanged, then save the draft and report the refusal together with this grant.
-- **Don't:** ask Ezra whether to file an issue; ask only about the work the issue tracks.
+- **Don't:** ask Ezra whether to file an issue.
+  Ask only about the work the issue tracks.
 
 **The sibling case, for a memory or skill update rather than a GitHub
 issue, lives in [`no-empty-promises`](no-empty-promises.md)'s "Repeating

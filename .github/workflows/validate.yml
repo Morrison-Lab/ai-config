@@ -33,6 +33,9 @@ jobs:
         run: python3 scripts/check-md056-table-columns.py
       - name: Run check-md056-table-columns tests
         run: python3 scripts/test_check_md056_table_columns.py
+      - name: Run count-skill-calls tests
+        # ai-config#6584: skill-audit's cloud route reads list_events pages.
+        run: python3 scripts/test_count_skill_calls.py
       - name: Run check-public-export tests
         # Morrison-Lab/gla#3: the export check must fail on pins to commits of the old history.
         run: python3 scripts/test_check_public_export.py

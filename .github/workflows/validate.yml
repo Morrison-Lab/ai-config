@@ -1013,6 +1013,16 @@ jobs:
         run: |
           python3 scripts/check-check-has-instructions.py --self-test
           python3 scripts/check-check-has-instructions.py --base "${{ github.event.pull_request.base.sha }}"
+      - name: Check a PR that changes a rule or a check also updates a skill
+        # ai-config#6583. Diff mode against the base SHA; exit 2 (diff
+        # unreadable) fails the job, so the gate cannot pass without having
+        # looked. The self-test pins each branch, including that an empty diff
+        # passes only as "no rule or check changed".
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 scripts/check-skill-impact.py --self-test
+          python3 scripts/check-skill-impact.py --base "${{ github.event.pull_request.base.sha }}"
       - name: Check every correction in the registry names three layers
         # Ezra, 2026-12-02: "why aren't you practicing defense in depth
         # consistently?" (shared/workflow/layer-every-correction.md). Whole-file

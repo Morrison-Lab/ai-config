@@ -34,6 +34,31 @@ it goes where [`record-every-decision`](record-every-decision.md) and `ums` alre
   A `memory only: <reason>` line, which satisfies `hooks/no-memory-only-learning.py` for a plain fact, does not excuse a procedure.
 - **Don't:** wait for a UMS pass, a merge or the end of the task: "immediately" means the turn it worked.
 
+## When you add or edit a rule or a check
+
+Ezra, 2026-12-09 ([ai-config#6583](https://github.com/Morrison-Lab/ai-config/issues/6583)):
+"should we find ways to encourage or require agents to update relevant skills when they add or edit agent notes or checks?"
+
+A rule or a check changes how some task is done.
+The skill for that task is what a later session loads when it starts the task,
+so a rule that lives only in a fragment, `AGENTS.md`, `CLAUDE.md` or a memory note, or only in a hook's deny text,
+reaches the writer after the mistake, if at all.
+
+- **Do:** in the PR that adds or edits a rule (a `shared/` fragment, `AGENTS.md`, `CLAUDE.md`, a `memories/` note) or a check (a hook, a `scripts/check-*.py`, or the ai-config layers of a `gha` check),
+  find the skills that run the task it governs and update them in the same PR:
+  add or fix the step, and link the rule.
+  Search `skills/` for the fragment's or hook's file name and for the action itself (posting, merging, writing a PR body), not only for the rule's wording.
+- **Do:** when no skill runs the task, or the edit cannot change any task (a typo, a link fix, a test), write `skill-impact: none - <reason>` in the PR body when you create the PR.
+- **Don't:** treat a fragment, a hook's deny text or the always-on header as the skill update.
+  Those are the rule and the gate;
+  the skill is where the writer meets the rule before acting.
+- **Don't:** update one skill that mentions the topic and skip the sibling skills that run the same action.
+
+`scripts/check-skill-impact.py`, run by `validate.yml`, fails a PR that changes a rule or check file and no `skills/*/SKILL.md`, unless its body has the `skill-impact: none - <reason>` line.
+Like [`check-check-has-instructions.py`](checks-need-writer-and-reviewer-instructions.md#the-check-for-this-rule), it reads the body from the push's event payload, so a line added after a red run takes effect only at the next push.
+It cannot tell whether the skills changed are the right ones, or whether a `none` reason holds;
+the adversarial reviewer's "Rule or check changed with no skill updated" section judges that.
+
 ## When the skill's repository refuses the push
 
 Only after a push to the skill's repository was tried and denied (a PR needs a pushed branch, so the push is the step to try),

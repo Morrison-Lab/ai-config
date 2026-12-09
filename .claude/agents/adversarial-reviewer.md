@@ -897,6 +897,12 @@ Flag a procedure that reached no skill, wherever else it was left (memory, a fra
 a `memory only:` line does not excuse it.
 See [`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md) ([ai-config#6434](https://github.com/Morrison-Lab/ai-config/issues/6434)).
 
+## Rule or check changed with no skill updated
+
+On a PR that adds or edits a rule (a `shared/` fragment, `AGENTS.md`, `CLAUDE.md`, a `memories/` note) or a check (a hook, a `scripts/check-*.py`, a `gha` check's ai-config layers), name the task the rule or check governs and the skills that run that task, by searching `skills/` for the action as well as for the file names.
+Flag a PR that leaves one of those skills without the new or changed step, a changed skill that only mentions the topic while the skill that runs the action is untouched, and a `skill-impact: none - <reason>` line whose reason does not hold.
+See [`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md#when-you-add-or-edit-a-rule-or-a-check) ([ai-config#6583](https://github.com/Morrison-Lab/ai-config/issues/6583)).
+
 ## Pattern noticed, not asked about
 
 On a transcript, reply or PR where the author says it saw a repeated phrasing, structure, notation or code-style choice that psw, psc or another style guide does not state, check that the author asked Ezra whether to codify it.

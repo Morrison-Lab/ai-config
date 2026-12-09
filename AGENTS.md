@@ -1,6 +1,6 @@
 # Universal AI Agent Instructions (AGENTS.md)
 
-This file defines standardized, vendor-neutral instructions for AI coding agents operating within Morrison-Lab repositories (OpenAI Codex CLI, Gemini CLI / Antigravity, Claude Code, Cursor, Aider, etc.).
+This file defines instructions for AI coding agents operating within Morrison-Lab repositories (OpenAI Codex CLI, Gemini CLI / Antigravity, Claude Code, Cursor, Aider, etc.).
 
 Case records and incident directives live in [`AGENTS.cases.md`](AGENTS.cases.md).
 
@@ -65,7 +65,7 @@ What you say about the state you stop in must be true, and any work that remains
 - **Run UMS before every pause**, first, before ending a turn to wait on anything (CI, a review round, a subagent, or an answer from the user), if learnings have accumulated ([`run-ums-proactively`](shared/workflow/run-ums-proactively.md)).
   Every thread runs UMS before it is resolved, whoever resolves it,
   and ends its last report with a `UMS executed:` line (Ezra, 2026-11-20; [`ums`](skills/ums/SKILL.md) has the hook).
-- **Write every worked-out procedure into a skill** at once ([`write-know-how-into-skills`](shared/workflow/write-know-how-into-skills.md)).
+- **Write every worked-out procedure into a skill** at once, and update the skills a rule or check you change governs ([`write-know-how-into-skills`](shared/workflow/write-know-how-into-skills.md)).
 - **Run UMS when work is scrutinized** (a review, critical feedback, or a questioned claim that proves wrong), in that turn;
   answering with the corrected fact is not the pass ([`run-ums-proactively`](shared/workflow/run-ums-proactively.md)).
 - **Terminate superseded and abandoned background tasks** (diagnostic commands, monitors, subagents) once their purpose is met, their findings are superseded, or the session moves on,
@@ -73,7 +73,7 @@ What you say about the state you stop in must be true, and any work that remains
 
 ## Fix the cause, and look for what already exists
 
-Meet the rule behind a finding at the mechanism that produced it, pair each algorithmic check with writer and reviewer instructions, look for an existing solution before building one, and keep a capability that still serves a purpose behind an option rather than deleting it ([#2889](https://github.com/Morrison-Lab/ai-config/issues/2889)).
+Meet the rule behind a finding at the mechanism that produced it, pair each check with writer and reviewer instructions, reuse an existing solution before building one, and keep a still-useful capability behind an option rather than deleting it ([#2889](https://github.com/Morrison-Lab/ai-config/issues/2889)).
 
 - **Prefer optionality over removing functionality:** when you change a default, fix an issue or refactor, keep a capability that served a legitimate purpose behind a documented opt-in instead of deleting it ([`prefer-optionality-over-removal`](shared/principles/prefer-optionality-over-removal.md)).
 - **Prefer systemic solutions over one-off fixes:** fix the mechanism that let a defect happen, guard against its whole class, and repair the other instances in the same turn ([`prefer-systemic-solutions-over-one-off-fixes`](shared/principles/prefer-systemic-solutions-over-one-off-fixes.md)).

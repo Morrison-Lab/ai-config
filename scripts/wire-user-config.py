@@ -382,18 +382,34 @@ TEXLIVE_AUTO_MODE_RULE = (
     "that is not a CTAN mirror, or `tlmgr` actions beyond setting the "
     "repository, updating TeX Live and installing packages.")
 
+ISSUE_FILING_AUTO_MODE_RULE = (
+    "Opening a new issue in a repository owned by `Morrison-Lab`, `UCD-SERG` "
+    "or `d-morrison` is always allowed (Ezra, 2026-12-09, \"yes; you can "
+    "always file issues\", Morrison-Lab/ai-config#6577), for a mistake, "
+    "follow-up, idea or deferred task the session noticed. This covers "
+    "`gh issue create`, a `gh api` POST to `repos/<owner>/<repo>/issues`, and "
+    "a GitHub MCP issue-create call, with labels. This rule does not cover "
+    "an issue in any other owner's repository, editing, closing, locking, "
+    "transferring or deleting any issue, assigning or @-mentioning anyone, "
+    "or an issue that claims anyone's approval, consent, waiver or merge "
+    "grant or carries a bot or slash command.")
+
 APPROVAL_SCOPE_AUTO_MODE_RULES = (
     VERDICT_POST_AUTO_MODE_RULE,
     GATE_COMMENT_AUTO_MODE_RULE,
     CHANGE_SET_AUTO_MODE_RULE,
     CITED_USER_AUTO_MODE_RULE,
+    ISSUE_FILING_AUTO_MODE_RULE,
 )
 
 
 def wire_claude_approval_scope(check: bool) -> tuple[str, bool]:
-    """Pre-allow verdict posts, named change sets and cited user messages."""
-    return wire_auto_mode_rules(check, APPROVAL_SCOPE_AUTO_MODE_RULES,
-                                "verdict posts, change sets and cited approvals")
+    """Pre-allow verdict posts, change sets, cited messages and issue filing."""
+    return wire_auto_mode_rules(
+        check,
+        APPROVAL_SCOPE_AUTO_MODE_RULES,
+        "verdict posts, change sets, cited approvals and issue filing",
+    )
 
 
 def wire_claude_texlive(check: bool) -> tuple[str, bool]:

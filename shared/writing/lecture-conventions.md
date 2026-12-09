@@ -25,9 +25,9 @@ This fragment is the agent-facing copy: follow the rules, and link to psw instea
   It is an exercise, not an `#exm-`, under the bullet below on keeping each question an exercise.
   The solution answers the question informally and names the idea it needs, linking that idea's definition and section and saying it comes below.
   Never reuse a graded item as the problem.
-  Measured on Morrison-Lab/mcs#274: none of mcs's twelve topic chapters opened with one before that PR.
+  Measured on [Morrison-Lab/mcs#274](https://github.com/Morrison-Lab/mcs/pull/274): none of mcs's twelve topic chapters opened with one before that PR.
   - **Do:** open the loop-invariants chapter with the Zune 30 leap-day freeze, a loop that never stops.
-  - **Don't:** put the problem inside the first section, where it sits under a heading it has nothing to do with (mcs#274 first placed the download-hash problem under "Congruence modulo n").
+  - **Don't:** put the problem inside the first section, where it sits under a heading it has nothing to do with ([mcs#274](https://github.com/Morrison-Lab/mcs/pull/274) first placed the download-hash problem under "Congruence modulo n").
   - **Don't:** open a chapter with a drill exercise, such as "list the days that begin with T", that gives no reason to care about the topic.
 - **Cite result divs, never solutions** (Ezra, 2026-10-26).
   A proof or any later argument cross-references a result div (`@thm-`, `@lem-`, `@cor-`, or `@prp-`) and never a solution (`@sol-`).

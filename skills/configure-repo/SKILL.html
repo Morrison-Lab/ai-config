@@ -373,7 +373,7 @@ cookieconsent.run({
 <h2 class="anchored" data-anchor-id="when-this-fires">When this fires</h2>
 <ul>
 <li>“configure this repo for agents”, “set up ai-config here”, “onboard this repo”</li>
-<li>A new Morrison-Lab repository, in the same PR that adds its first content (<a href="../../shared/workflow/upgrade-to-gha.md"><code>upgrade-to-gha</code></a>, “new repo”).</li>
+<li>A new Morrison-Lab repository, in the same PR that adds its first content (<a href="../../shared/workflow/upgrade-to-gha.md"><code>upgrade-to-gha</code></a>, “new repo”). Creating it is only the first step: <code>hooks/require-ruleset-on-repo-create.py</code> names this skill when it allows the create, and the rest of the setup starts here.</li>
 <li>A repository whose <code>AGENTS.md</code> has no <code>ai-config:begin</code> block, which <code>python3 scripts/wire-repo-config.py --check &lt;repo-dir&gt;</code> reports.</li>
 </ul>
 <p>It does not fire inside ai-config itself, which <code>wire-repo-config.py</code> refuses.</p>

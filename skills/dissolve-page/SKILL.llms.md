@@ -43,7 +43,7 @@ Write one row per piece: the piece, and the page and position it moves to. Typic
 - a navigation list (“the rest of this chapter”) is dropped when the sidebar already lists those pages;
 - prose that only frames the page (an opening “this page collects…” remark) and fits no destination goes to the site’s outtakes, never only deleted, and any sentence of it that motivates the topic can stay on the stub.
 
-Recommend dissolve, partially dissolve or keep, with the map, on a decision card that offers “start now” or “file it” ([`start-or-file`](../../shared/workflow/start-or-file.md)). Do not edit before the answer.
+Recommend dissolve, partially dissolve or keep, with the map, then choose start now or file an issue yourself, say which, and do it; never ask ([`start-or-file`](../../shared/workflow/start-or-file.md)).
 
 ### 4. Move the pieces and make the stub (one PR)
 

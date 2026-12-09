@@ -191,8 +191,10 @@ def cli_bodies(argv, cwd, heredocs):
 
 def gh_words(words):
     """`gh` argv with env assignments and leading -R/--repo flags removed."""
-    while words and re.match(r"^[A-Za-z_]\w*=", words[0]):
+    while words and (re.match(r"^[A-Za-z_]\w*=", words[0]) or words[0] in PREFIX_WORDS):
         words = words[1:]
+    if words and os.path.basename(words[0]) == "gh":
+        words = ["gh"] + words[1:]
     if words[:1] != ["gh"]:
         return words
     rest = words[1:]
@@ -217,10 +219,50 @@ def feeds_gh(command, at):
     before `at`, so a backslash-continued `gh pr comment 5 \\` keeps its
     heredoc, and `echo gh; git commit -F - <<EOF` does not get one.
     """
-    head = re.sub(r"\\\r?\n", " ", command[:at])
-    segment = re.split(r"[;&|\n]", head)[-1]
-    segment = re.sub(r"^\s*(?:[A-Za-z_]\w*=\S*\s+)*", "", segment)
-    return bool(re.match(r"gh\s", segment))
+    head = HEREDOC.sub(" ", re.sub(r"\\\r?\n", " ", command[:at]))
+    words = segment_words(head[last_separator(head):])
+    while words and (re.match(r"^[A-Za-z_]\w*=", words[0]) or words[0] in PREFIX_WORDS
+                     or words[0].startswith("<")):
+        words = words[1:]
+    return bool(words) and os.path.basename(words[0]) == "gh"
+
+
+PREFIX_WORDS = {"command", "time", "exec", "then", "do", "else", "{", "!", "sudo", "nohup"}
+
+
+def last_separator(text):
+    """Index just after the last `;`, `&`, `|`, newline or subshell `(`
+    outside quotes and outside a `$(...)`, so a quoted "a; b" is no break."""
+    quote, depth, start, i = None, 0, 0, 0
+    while i < len(text):
+        ch = text[i]
+        if quote == "'":
+            quote = None if ch == "'" else quote
+        elif ch == "\\":
+            i += 1
+        elif quote == '"' and ch == '"':
+            quote = None
+        elif ch == "$" and text[i + 1:i + 2] == "(":
+            depth += 1
+            i += 1
+        elif ch == ")" and depth:
+            depth -= 1
+        elif quote is None and ch in "'\"":
+            quote = ch
+        elif quote is None and depth == 0 and ch in ";&|\n(":
+            start = i + 1
+        i += 1
+    return start
+
+
+def segment_words(segment):
+    """The shell words of one simple command's start, tolerating an open quote."""
+    for tail in ("", '"', "'"):
+        try:
+            return shlex.split(segment + tail)
+        except ValueError:
+            continue
+    return segment.split()
 
 
 def bash_bodies(command, cwd):

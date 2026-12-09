@@ -142,6 +142,19 @@ def main() -> int:
         f"{api}/reviews \\\n  --input - <<'EOF'\n" + json.dumps({"body": bad}) + "\nEOF"))
     check("gh word earlier on a git commit line", not bash(
         f"echo 'see gh docs'; git commit -F - <<'EOF'\n{bad}\nEOF\ngh pr comment 5 --body hi"))
+    for name, prefix in [
+            ("quoted ; before the heredoc", "gh pr comment 5 --body-file - --repo 'a;b' <<'EOF'"),
+            ("quoted & in a title", "gh pr comment 5 -R \"A & B\" --body \"$(cat <<'EOF'"),
+            ("quoted env value", "GH_REPO=\"o r\" gh pr comment 5 --body-file - <<'EOF'"),
+            ("command prefix", "command gh pr comment 5 --body-file - <<'EOF'"),
+            ("absolute gh path", "/usr/bin/gh pr comment 5 --body-file - <<'EOF'"),
+            ("after then", "if true; then gh pr comment 5 --body-file - <<'EOF'")]:
+        tail = "\nEOF\n)\"" if "$(cat" in prefix else "\nEOF"
+        check(name, bash(prefix + "\n" + bad + tail))
+    check("git commit -m with a quoted ; gh", not bash(
+        f"git commit -m 'x; gh y' -F - <<'EOF'\n{bad}\nEOF\ngh pr comment 5 --body hi"))
+    check("git commit -m with a quoted newline gh", not bash(
+        f"git commit -m 'x\ngh y' -F - <<'EOF'\n{bad}\nEOF\ngh pr comment 5 --body hi"))
     check("issue word does not excuse a citation",
           bash("gh pr comment 1 --body 'psc style rule: this issue is a violation'"))
     check("heredoc on a non-posting command passes",

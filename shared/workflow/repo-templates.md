@@ -25,6 +25,10 @@ A plain `gh repo create` produces an empty repository that lacks the lab's workf
 - Create from it:
   `gh repo create Morrison-Lab/<name> --template Morrison-Lab/<template> --private` (or `--public`).
 - Name the template in the brief when a Remote Control session does the creating, because a cloud session cannot create organization repositories (it gets a 403).
+- Creating the repository is only the first step: run the [`configure-repo`](../../skills/configure-repo/SKILL.md) skill on it next.
+  Its first PR wires `AGENTS.md` to ai-config and adds the baseline CI, the review workflows and the repository's own notes, and Pages follows the first publish run.
+  `hooks/require-ruleset-on-repo-create.py` names the skill when it allows a create
+  (2026-12-09: Morrison-Lab/dsa and afl were created by this page alone, and Ezra asked "are you using the repo config skill?").
 - After creating, rename the site title, package name and URLs inside the copied files.
   Then pin any macros submodule the template carries at the current `Morrison-Lab/macros` main.
   The path differs by template:

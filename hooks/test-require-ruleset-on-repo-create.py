@@ -56,6 +56,18 @@ def bash(cmd):
     return {"tool_name": "Bash", "tool_input": {"command": cmd}}
 
 
+def context(payload):
+    out = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
+                         capture_output=True, text=True, check=False)
+    return "configure-repo" in out.stdout
+
+
+# An allowed create hands off to configure-repo (2026-12-09, dsa and afl);
+# anything else that is allowed carries no such context.
+HANDOFF = [ALLOW[0], ALLOW[3]]
+NO_HANDOFF = [ALLOW[5], ALLOW[7], ALLOW[10]]
+
+
 fails = 0
 for cmd, why in BLOCK:
     if not run(bash(cmd)):
@@ -73,6 +85,15 @@ if run({"tool_name": "mcp__github__get_me", "tool_input": {}}):
     fails += 1
     print("FAIL (should allow): unrelated MCP tool")
 
-total = len(BLOCK) + len(ALLOW) + 2
+for cmd, why in HANDOFF:
+    if not context(bash(cmd)):
+        fails += 1
+        print(f"FAIL (should name configure-repo): {why}: {cmd}")
+for cmd, why in NO_HANDOFF:
+    if context(bash(cmd)):
+        fails += 1
+        print(f"FAIL (should add no context): {why}: {cmd}")
+
+total = len(BLOCK) + len(ALLOW) + 2 + len(HANDOFF) + len(NO_HANDOFF)
 print(f"{total - fails} of {total} passed")
 sys.exit(1 if fails else 0)

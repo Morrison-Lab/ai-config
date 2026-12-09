@@ -40,6 +40,17 @@ refuses ruleset writes (403), so a repository created through it would be
 left unprotected by construction; create it from a host with repo admin
 (Remote Control) as a `gh repo create ... && apply-all.sh --apply ...` chain.
 
+## The hand-off to configure-repo
+
+An ALLOWED create (the ruleset is chained) gets `additionalContext` naming the
+`configure-repo` skill, which owns every later setup step: wiring AGENTS.md to
+ai-config, the baseline gha CI, the review workflows, Pages and the first PR.
+On 2026-12-09 a session created Morrison-Lab/dsa and Morrison-Lab/afl with the
+ruleset correctly chained, followed `repo-templates.md`, and planned no further
+setup; Ezra asked "are you using the repo config skill?". No deny can see a
+step skipped in a later turn, so this is context, not a deny: it arrives at
+the one moment every creating session passes through.
+
 ## Why there is no escape variable
 
 The discharge costs one `&& ...` on the same line. An escape variable would
@@ -114,6 +125,15 @@ DENY_MCP = (
 )
 
 
+CONFIGURE_NEXT = (
+    "Ruleset chained onto `gh repo create{name}`. Creation is only the first "
+    "step: run the `configure-repo` skill on the new repository next "
+    "(skills/configure-repo/SKILL.md). Its first PR wires AGENTS.md to "
+    "ai-config, adds the baseline gha CI and review workflows and the "
+    "repo's own notes; Pages follows the first publish run."
+)
+
+
 def _program(argv):
     """Basename of the program a simple command runs, looking through a shell."""
     _env, rest = strip_env(argv)
@@ -173,8 +193,15 @@ def _applies(prog, args, short, full):
 
 def check_bash(command):
     """Return a deny reason, or None."""
+    reason, _created = _scan_bash(command)
+    return reason
+
+
+def _scan_bash(command):
+    """Return (deny reason or None, names of creates whose ruleset is chained)."""
+    created = []
     if simple_commands is None or "repo" not in command or "create" not in command:
-        return None
+        return None, created
     # A create wrapped in `bash -c '...'` is one opaque token to shlex, so
     # every command line reachable through a shell's -c is parsed too
     # (review on ai-config#5764). The discharge may sit in any of them.
@@ -192,22 +219,28 @@ def check_bash(command):
         full = target
         short = target.split("/")[-1] if target else ""
         if any(_applies(p, a, short, full) for p, a in parsed):
+            created.append(full)
             continue
         return DENY_BASH.format(name=f" {target}" if target else "",
                                 full=full or "<owner>/<name>",
-                                short=short or "<name>")
-    return None
+                                short=short or "<name>"), []
+    return None, created
 
 
 def decide(payload):
+    """Return (deny reason or None, additionalContext or None)."""
     tool = payload.get("tool_name", "")
     if tool == MCP_CREATE:
-        return DENY_MCP
+        return DENY_MCP, None
     if tool in SHELL_TOOLS:
         cmd = (payload.get("tool_input") or {}).get("command", "")
         if isinstance(cmd, str):
-            return check_bash(cmd)
-    return None
+            reason, created = _scan_bash(cmd)
+            if reason:
+                return reason, None
+            if created:
+                return None, CONFIGURE_NEXT.format(name=" " + ", ".join(created))
+    return None, None
 
 
 def main():
@@ -217,12 +250,17 @@ def main():
         print(f"require-ruleset-on-repo-create: unreadable payload ({exc})",
               file=sys.stderr)
         return 0
-    reason = decide(payload)
+    reason, context = decide(payload)
     if reason:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
             "permissionDecisionReason": reason,
+        }}))
+    elif context:
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "additionalContext": context,
         }}))
     return 0
 

@@ -58,6 +58,8 @@ For such a phrase, choose one of two targets:
   Link the phrase to the new page in the same change.
 
 Leaving the phrase without a link is not a third choice.
+When the phrase names a specific API, command, or language feature (Java's `Arrays.binarySearch`, the `du` command, a Python keyword), the external reference is that tool's official documentation;
+Wikipedia is the fallback for a general concept (Ezra, 2026-12-09, review of [mcs#274](https://github.com/Morrison-Lab/mcs/pull/274)).
 The reader-facing rule is psw's [link a phrase that no notes site covers](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-out-of-scope-phrases) ([psw#792](https://github.com/Morrison-Lab/psw/pull/792)).
 
 Observed on [mcs#274](https://github.com/Morrison-Lab/mcs/pull/274) (2026-12-09): an exercise in the contrapositive chapter named the "SHA-256 hash" of a download with no link, since no lab notes repo covers cryptography.

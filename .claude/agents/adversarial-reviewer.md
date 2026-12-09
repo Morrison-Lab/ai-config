@@ -968,3 +968,11 @@ See [`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/check
 On a status reply or relay with a "Needs you" list, check that each item is actionable now: clean, with its checks finished, or a decision only the user can make.
 Flag an item listed as needing the user while its checks are running, it is not yet clean, or it waits on a review.
 See [`status-requests-act`](../../shared/workflow/status-requests-act.md#needs-you-means-actionable-now).
+
+## Style guide cited without a section link
+
+On a review, review comment or reply that cites a lab style rule (psc, psw, vds or the lab manual), check that it links the section stating the rule, `<site>/<page>.html#<id>`, and open the link to check that it lands on that rule.
+Flag a citation with no link, a link to a guide's home page or to a page with no anchor, a source-file link for deployed content, and an anchor that lands on a different rule.
+For a cited code style violation, also check that the comment names the `lms` linter that catches it, or links the psc PR or issue that adds one, or says why no linter can.
+Flag a code style finding with none of the three.
+See [`cite-style-rules-in-review`](../../shared/workflow/cite-style-rules-in-review.md) ([ai-config#6579](https://github.com/Morrison-Lab/ai-config/issues/6579)).

@@ -25,6 +25,7 @@ A hyperlink provides 1-click access directly to the authoritative documentation,
   **Do:** link `https://morrison-lab.github.io/lds/chapters/classification-lab.html#dat-smarket`, and link the source only when the change is not deployed yet (pinned to the PR's branch or SHA, or said on the same line) or for its source lines (a `#L` anchor).
   **Don't:** link deployed content as `github.com/Morrison-Lab/lds/blob/main/...qmd`; `hooks/no-notes-blob-link.py` denies it, and [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#notes-page-prose) looks for it.
   A link to the PR, the preview root, or the repository alone leaves the reader to hunt for the thing named.
+  A review comment that cites a lab style rule links that rule's section, never the guide or its source file ([`cite-style-rules-in-review`](../workflow/cite-style-rules-in-review.md)).
   Check the anchor id in the source before linking it, and say when a link has not been opened.
 - **Error messages, diagnostic codes, and flags.**
   When discussing a compiler warning, linter rule, or CLI flag, link directly to the manual page or rule documentation explaining its behavior and remediation.

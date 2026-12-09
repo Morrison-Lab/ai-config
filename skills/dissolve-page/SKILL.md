@@ -70,7 +70,6 @@ Typical destinations:
 
 Recommend dissolve, partially dissolve or keep, with the map, then choose start now or file an issue yourself, say which, and do it;
 never ask ([`start-or-file`](../../shared/workflow/start-or-file.md)).
-Do not edit before the answer.
 
 ### 4. Move the pieces and make the stub (one PR)
 

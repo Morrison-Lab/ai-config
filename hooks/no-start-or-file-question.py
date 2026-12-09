@@ -37,7 +37,8 @@ ASK = re.compile(
     r"(?:file|defer|park|queue|later|leave\s+it|wait)\w*"
     r"|\bor\s+(?:should\s+I\s+|shall\s+I\s+|would\s+you\s+rather\s+(?:I\s+)?)?"
     r"(?:file|defer|park|queue)\b[^.?\n]{0,50}\b(?:later|issue|instead)\b"
-    r"|\bfile\s+(?:it|that|this|an?\s+issue|one)?\s*(?:for\s+)?later\b"
+    r"|\b(?:should|shall|would|want|rather|or)\b[^.?\n]{0,40}"
+    r"\bfile\s+(?:it|that|this|an?\s+issue|one)?\s*(?:for\s+)?later\b"
     r"|\bstart\b[^.?\n]{0,50}\bor\s+(?:file|defer)\b",
     re.I)
 NOW_LABEL = re.compile(r"\bnow\b|^\W*(?:start|do\s+it|begin)\b", re.I)

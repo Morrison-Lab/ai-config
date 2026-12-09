@@ -32,20 +32,21 @@ def run(status="completed", conclusion="success", started="2026-12-09T23:00:00Z"
             "updated_at": updated}
 
 
-def comment(updated, body=None):
-    return {"updated_at": updated,
+def comment(updated, body=None, login="github-actions[bot]"):
+    return {"updated_at": updated, "user": {"login": login},
             "body": body or f":rocket: **Preview available at:** {URL}\n\nBuilt to branch gh-pages"}
 
 
-def fake(flows=(BUILD, DEPLOY, CLEANUP, OTHER), runs=(), comments=(), workflow_yaml=None, files=()):
+def fake(flows=(BUILD, DEPLOY, CLEANUP, OTHER), runs=(), comments=(), workflow_yaml="on:\n  pull_request:\n    types: [opened]\n", files=()):
     def fetch(path):
         if path == f"repos/{REPO}/pulls/{N}":
             return {"head": {"sha": HEAD}}
+        if "/runs?" in path:
+            assert f"head_sha={HEAD}" in path
+            wid = int(path.split("/workflows/")[1].split("/")[0])
+            return {"workflow_runs": [r for r in runs if r["workflow_id"] == wid]}
         if path.startswith(f"repos/{REPO}/actions/workflows"):
             return {"workflows": list(flows)}
-        if path.startswith(f"repos/{REPO}/actions/runs"):
-            assert f"head_sha={HEAD}" in path
-            return {"workflow_runs": list(runs)}
         if path.startswith(f"repos/{REPO}/issues/{N}/comments"):
             return list(comments) if path.endswith("page=1") else []
         if path.startswith(f"repos/{REPO}/contents/"):
@@ -97,6 +98,21 @@ def main():
                  f"Preview removed because the pull request was closed. {URL}")]), ok200)
     check("a 'preview removed' comment is not a deploy", r.status == "missing")
 
+    late_skip = dict(run(conclusion="skipped", started="2026-12-09T23:05:00Z"), id=100)
+    r = pd.check(REPO, N, fake(runs=[run(status="in_progress", conclusion=None), late_skip]), ok200)
+    check("a later label-event skip does not hide a build still running", r.status == "missing")
+
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[stale, comment(
+        "2026-12-09T23:12:00Z", f"Render checked at {URL}", login="d-morrison")]), ok200)
+    check("an agent's comment quoting the URL is not a deploy", r.status == "missing")
+
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[fresh]), ok200, head=HEAD)
+    check("a caller-supplied head is used without re-reading the PR", r.status == "deployed")
+
+    solo = dict(BUILD, name="Preview deploy", path=".github/workflows/preview-deploy.yml")
+    r = pd.check(REPO, N, fake(flows=[solo], runs=[run()], comments=[comment("2026-12-09T23:05:00Z")]), ok200)
+    check("a sole preview workflow named deploy is read as build-and-deploy", r.status == "deployed")
+
     r = pd.check(REPO, N, fake(flows=[OTHER, CLEANUP]), ok200)
     check("a repo with no preview workflow is exempt", r.status == "exempt")
 
@@ -112,8 +128,12 @@ def main():
     check("a paths filter that skips every changed file is exempt", r.status == "exempt")
     r = pd.check(REPO, N, fake(workflow_yaml=yml, files=["README.md", "chapters/a.qmd"]), ok200)
     check("a paths filter that selects a changed file leaves it not deployed", r.status == "missing")
-    r = pd.check(REPO, N, fake(files=["README.md"]), ok200)
-    check("an unreadable workflow file fails closed", r.status == "missing")
+    try:
+        pd.check(REPO, N, fake(workflow_yaml=None, files=["README.md"]), ok200)
+        raised = False
+    except pd.PreviewError:
+        raised = True
+    check("an unreadable workflow file raises rather than passing", raised)
 
     check("glob: ** crosses directories", pd.path_selected("a/b/c.qmd", ["**"], None))
     check("glob: a later negation excludes", not pd.path_selected(".github/x.yml", ["**", "!.github/**"], None))

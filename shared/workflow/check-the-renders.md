@@ -136,6 +136,7 @@ A `tippy` exclusion for the hover popups was tried and removed: that markup is i
   A preview URL is not enough here: the sticky preview comment keeps its URL across pushes and never says which commit it shows.
   The script ties the head to the preview through the build run on the head's SHA, since a deploy run reports the default branch's SHA.
   `check-pr-fully-clean.py` runs the same check, so its `FULLY CLEAN` line also counts, and `hooks/no-ready-before-preview.py` refuses a merge line with neither stamp.
+  A coordinator relaying a thread's merge line runs the script itself first, since the thread's stamp is not in the coordinator's transcript.
 - **Don't:** read a clean run of the pattern checker as evidence the page is current;
   it answers a different question.
 - **Don't:** decide what a detector should match from the source you expect;

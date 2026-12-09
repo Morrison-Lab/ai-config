@@ -1585,8 +1585,10 @@ def check_preview_deployed(pr) -> Tuple[bool, List[str]]:
     repo = getattr(pr, "repo", "") or ""
     number = str(getattr(pr, "pr_num", "") or "")
     try:
-        result = preview_deploy.check(repo, number)
-    except (preview_deploy.PreviewError, KeyError, TypeError, ValueError) as exc:
+        # The checker's own head, so the stamp and the FULLY CLEAN line
+        # describe the same commit even if a push lands in between.
+        result = preview_deploy.check(repo, number, head=getattr(pr, "head_sha", None) or None)
+    except (preview_deploy.PreviewError, AttributeError, KeyError, TypeError, ValueError) as exc:
         return False, [
             f"Preview deploy state could not be read ({exc}); run "
             f"`python3 scripts/check-preview-deployed.py {number} -R {repo}` (ai-config#6603)"]

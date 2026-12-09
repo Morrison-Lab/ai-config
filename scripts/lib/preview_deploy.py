@@ -21,6 +21,10 @@ preview through the BUILD run, whose `pull_request` event carries the PR head:
 A repo with no preview workflow, or whose build for this head was skipped,
 is exempt: there is no preview to wait for.
 
+Only the preview action's own comment counts, and a run the build skipped
+(a label event starts one on the same head) is ignored while a real one
+exists.
+
 Residual gap, stated rather than hidden: an older head's deploy that was
 queued behind the gh-pages lock could finish after the head build and still
 update the comment. The window is one deploy's length; nothing in the REST
@@ -28,6 +32,7 @@ data closes it.
 """
 from __future__ import annotations
 
+import base64
 import json
 import re
 import subprocess
@@ -44,6 +49,10 @@ PREVIEW_RX = re.compile(r"preview", re.I)
 DEPLOY_RX = re.compile(r"deploy", re.I)
 NOT_PREVIEW_RX = re.compile(r"clean|remove|delete|prune", re.I)
 COMMENT_RX = r"pr-?previews?/pr-?{n}/"
+# The rossjrw/pr-preview-action sticky comment, as on mcs#275 (2026-12-09).
+BOT_LOGIN = "github-actions[bot]"
+DEPLOYED_RX = re.compile(r"preview available at|pr preview action", re.I)
+REMOVED_RX = re.compile(r"preview (was )?removed", re.I)
 
 
 @dataclass
@@ -144,82 +153,101 @@ def path_selected(path: str, paths: Optional[List[str]], ignore: Optional[List[s
     return selected
 
 
+def _paged(fetch: Fetch, path: str) -> List[dict]:
+    out: List[dict] = []
+    page = 1
+    while True:
+        batch = fetch(f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}")
+        if not isinstance(batch, list):
+            raise PreviewError(f"{path} returned {type(batch).__name__}, not a list")
+        out += batch
+        if len(batch) < 100:
+            return out
+        page += 1
+
+
 def filtered_out(repo: str, wf_path: str, head: str, number: str, fetch: Fetch) -> bool:
     """True when the workflow's pull_request paths filter skips every changed file.
 
-    Any trouble reading or parsing the filter answers False, so the PR is
-    reported not deployed rather than exempt (fail closed).
+    A workflow with no paths filter, or none under `pull_request`, answers
+    False. A failed read or a missing YAML parser raises PreviewError, so the
+    caller reports the cause rather than a false "no run yet" (fail-fast.md).
     """
     try:
-        import base64
         import yaml  # type: ignore
-
-        blob = fetch(f"repos/{repo}/contents/{wf_path}?ref={head}")
+    except ImportError as exc:
+        raise PreviewError("PyYAML is needed to read the preview workflow's paths filter") from exc
+    blob = fetch(f"repos/{repo}/contents/{wf_path}?ref={head}")
+    try:
         doc = yaml.safe_load(base64.b64decode(blob["content"]).decode())
-        on = doc.get("on", doc.get(True)) if isinstance(doc, dict) else None
-        trig = on.get("pull_request") if isinstance(on, dict) else None
-        if not isinstance(trig, dict):
-            return False
-        paths, ignore = trig.get("paths"), trig.get("paths-ignore")
-        if paths is None and ignore is None:
-            return False
-        files = []
-        page = 1
-        while True:
-            batch = fetch(f"repos/{repo}/pulls/{number}/files?per_page=100&page={page}")
-            files += [f["filename"] for f in batch]
-            if len(batch) < 100:
-                break
-            page += 1
-        return bool(files) and not any(path_selected(f, paths, ignore) for f in files)
-    except Exception:  # noqa: BLE001 - fail closed: the caller reports "not deployed"
+    except (KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
+        raise PreviewError(f"could not parse {wf_path} at {head[:7]}: {exc}") from exc
+    on = doc.get("on", doc.get(True)) if isinstance(doc, dict) else None
+    trig = on.get("pull_request") if isinstance(on, dict) else None
+    if not isinstance(trig, dict):
         return False
+    paths, ignore = trig.get("paths"), trig.get("paths-ignore")
+    if paths is None and ignore is None:
+        return False
+    files = [f["filename"] for f in _paged(fetch, f"repos/{repo}/pulls/{number}/files")]
+    return bool(files) and not any(path_selected(f, paths, ignore) for f in files)
 
 
-def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_status) -> Result:
+def _is_preview_comment(c: dict, rx: "re.Pattern[str]") -> bool:
+    """The pr-preview-action sticky comment that announces a finished deploy.
+
+    Only the bot's own comment counts: an agent's or a reviewer's comment that
+    quotes the preview URL says nothing about when the deploy finished.
+    """
+    body = c.get("body") or ""
+    return ((c.get("user") or {}).get("login") == BOT_LOGIN
+            and bool(rx.search(body))
+            and bool(DEPLOYED_RX.search(body))
+            and not REMOVED_RX.search(body))
+
+
+def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_status,
+          head: Optional[str] = None) -> Result:
+    """Preview state of `repo#number` at `head` (the PR's current head if None)."""
     number = str(number).lstrip("#")
-    pr = fetch(f"repos/{repo}/pulls/{number}")
-    head = pr["head"]["sha"]
+    if head is None:
+        head = fetch(f"repos/{repo}/pulls/{number}")["head"]["sha"]
     flows = preview_workflows(fetch(f"repos/{repo}/actions/workflows?per_page=100").get("workflows", []))
     if not flows:
         return Result("exempt", repo, number, head, "the repo has no preview workflow")
     builds = [w for w in flows if not DEPLOY_RX.search(f"{w.get('name', '')} {w.get('path', '')}")]
-    split = len(builds) < len(flows)
-    build_ids = {w["id"] for w in (builds or flows)}
-    runs = fetch(f"repos/{repo}/actions/runs?head_sha={head}&per_page=100").get("workflow_runs", [])
-    runs = sorted((r for r in runs if r.get("workflow_id") in build_ids and r.get("event") == "pull_request"),
-                  key=lambda r: r.get("created_at") or "", reverse=True)
+    split = bool(builds) and len(builds) < len(flows)
+    runs: List[dict] = []
+    for w in builds or flows:
+        listing = fetch(f"repos/{repo}/actions/workflows/{w['id']}/runs?head_sha={head}&per_page=100")
+        runs += [r for r in listing.get("workflow_runs", []) if r.get("event") == "pull_request"]
     if not runs:
         if all(filtered_out(repo, w.get("path", ""), head, number, fetch) for w in (builds or flows)):
             return Result("exempt", repo, number, head,
                           "the preview build's paths filter skips every changed file")
         return Result("missing", repo, number, head, "no preview build run on this head yet")
-    run = runs[0]
+    # A label event starts a new run on the same head that the build skips,
+    # so a skipped run says nothing while a real one exists (mcs 4e34eef).
+    real = [r for r in runs if r.get("conclusion") != "skipped"]
+    if not real:
+        return Result("exempt", repo, number, head, "every preview build on this head was skipped")
+    run = max(real, key=lambda r: r.get("created_at") or "")
     if run.get("status") != "completed":
         return Result("missing", repo, number, head,
                       f"preview build run {run.get('id')} is {run.get('status')}")
-    if run.get("conclusion") == "skipped":
-        return Result("exempt", repo, number, head, "the preview build was skipped on this head")
     if run.get("conclusion") != "success":
         return Result("missing", repo, number, head,
                       f"preview build run {run.get('id')} ended {run.get('conclusion')}")
     since = _time(run.get("updated_at") if split else run.get("run_started_at") or run.get("created_at"))
+    if since is None:
+        raise PreviewError(f"preview build run {run.get('id')} has no readable time")
     rx = re.compile(COMMENT_RX.format(n=re.escape(number)), re.I)
-    comments = []
-    page = 1
-    while True:
-        batch = fetch(f"repos/{repo}/issues/{number}/comments?per_page=100&page={page}")
-        comments += batch
-        if len(batch) < 100:
-            break
-        page += 1
-    marks = [c for c in comments if rx.search(c.get("body") or "")
-             and not re.search(r"preview (was )?removed", c.get("body") or "", re.I)]
-    fresh = [c for c in marks if since and (_time(c.get("updated_at")) or since) >= since]
+    marks = [c for c in _paged(fetch, f"repos/{repo}/issues/{number}/comments") if _is_preview_comment(c, rx)]
+    fresh = [c for c in marks if (_time(c.get("updated_at")) or since) >= since]
     if not fresh:
-        when = since.strftime("%Y-%m-%d %H:%M UTC") if since else "the head build"
         return Result("missing", repo, number, head,
-                      f"no preview comment updated since {when}; the deploy for this head has not finished")
+                      f"no preview comment updated since {since.strftime('%Y-%m-%d %H:%M UTC')}; "
+                      "the deploy for this head has not finished")
     latest = max(fresh, key=lambda c: c.get("updated_at") or "")
     found = re.search(r"https?://[^\s)\]>\"']*" + COMMENT_RX.format(n=re.escape(number)),
                       latest.get("body") or "", re.I)

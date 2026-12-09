@@ -35,7 +35,10 @@ fenced or asked-for `merge mcs 275`, `mwc lds 25`, `merge anyway 94` -- needs
 a tool result, since the last user turn and the last push, carrying that
 PR's stamp from scripts/check-preview-deployed.py (`PREVIEW DEPLOYED:` or
 `PREVIEW EXEMPT: <repo>#N`) or its `<repo>#N is FULLY CLEAN` line, which runs
-the same check. A preview URL does not count here: the sticky preview comment
+the same check. The stamp counts only as output of one of those two scripts,
+and only for the repo it names when the merge line names one. The merge-line
+deny repeats on every send, with no per-turn limit. A preview URL does not
+count here: the sticky preview comment
 keeps its URL across pushes, so it cannot show which head was deployed, and
 no prose escape applies, since "this repo has no preview" is what the
 script's EXEMPT stamp decides.
@@ -106,14 +109,25 @@ PREVIEW_URL_RX = re.compile(r"\bpr-?previews?/pr-?(\d+)\b|\bpreviews?/pr-?(\d+)\
 # The stamps scripts/check-preview-deployed.py and check-pr-fully-clean.py
 # print; either is evidence for a merge line (ai-config#6603).
 STAMP_RX = re.compile(
-    r"\bPREVIEW (?:DEPLOYED|EXEMPT): \S*#(\d+) head\b"
-    r"|\S#(\d+) is FULLY CLEAN on HEAD\b")
-# A merge line: the typed-line hook's plain-English merge word, or a
-# per-PR grant (`mwc lds 25`, `merge anyway 94`).
-GRANT = r"\bmwc\s+(?:[\w.-]+\s+)?#?\d+|\bmerge\s+anyway\s+(?:[\w.-]+(?:#|\s+))?#?\d+"
-GRANT_RX = re.compile(GRANT, re.I)
-MERGE_LINE_RX = re.compile(r"(?:" + _typed.MERGE_LINE + r"|" + GRANT + r")", re.I)
-NUM_RX = re.compile(r"\d+")
+    r"\bPREVIEW (?:DEPLOYED|EXEMPT): (?P<r1>[\w.-]+(?:/[\w.-]+)?)#(?P<n1>\d+) head\b"
+    r"|(?P<r2>[\w.-]+(?:/[\w.-]+)?)#(?P<n2>\d+) is FULLY CLEAN on HEAD\b")
+# Only those two instruments' own output counts, never a file or comment
+# that happens to quote a stamp.
+STAMP_CMD_RX = re.compile(r"check-preview-deployed\.py|check-pr-fully-clean\.py")
+# A merge line: a line that starts with a merge word or a per-PR grant
+# (`merge mcs 275`, `merge gha 2152 d6004d3`, `merge lds 25, mcs 30`,
+# `mwc lds 25`, `merge anyway 94`).
+LINE_HEAD_RX = re.compile(r"^\s*(?:merge(?:\s+anyway)?|mwc)\b", re.I)
+GRANT_RX = re.compile(
+    r"\bmwc\s+(?:[\w./-]+(?:#|\s+))?#?\d+\b|\bmerge\s+anyway\s+(?:[\w./-]+(?:#|\s+))?#?\d+\b", re.I)
+# A PR reference inside a merge line: an optional repo (`lds`, `csci201`,
+# `Morrison-Lab/lds`) then the number. A number of seven digits or more, or
+# one glued to hex letters, is a commit SHA rather than a PR.
+PR_REF_RX = re.compile(
+    r"(?<![\w./-])(?:(?P<repo>[A-Za-z][\w.-]*(?:/[\w.-]+)?)(?:#|\s+))?#?(?<![\w-])(?P<num>\d{1,6})\b(?![\w-])",
+    re.I)
+ALL_RX = re.compile(r"\s*(?:them\s+)?all\s*[.!]?\s*$", re.I)
+NOT_REPO = {"and", "or", "all", "them", "at", "anyway", "merge", "mwc", "pr", "prs", "then"}
 PUSH_CMD_RX = re.compile(r"\bgit\b[^|;&\n]*\bpush\b")
 PUSH_TOOL_RX = re.compile(r"^mcp__github__(push_files|create_or_update_file|delete_file)$")
 
@@ -151,6 +165,7 @@ def turn_state(path):
     push since then clears every number seen before it.
     """
     deployed, stamped, replies, errored, pushes = set(), set(), set(), set(), set()
+    stamp_calls = set()
     turn = 0
     try:
         with open(path, encoding="utf-8", errors="ignore") as fh:
@@ -172,6 +187,10 @@ def turn_state(path):
                             replies.add(b.get("id"))
                         elif _is_push(b):
                             pushes.add(b.get("id"))
+                        else:
+                            inp = b.get("input") if isinstance(b.get("input"), dict) else {}
+                            if STAMP_CMD_RX.search(str(inp.get("command") or "")):
+                                stamp_calls.add(b.get("id"))
                     elif b.get("type") == "tool_result":
                         tid = b.get("tool_use_id")
                         if b.get("is_error"):
@@ -183,8 +202,11 @@ def turn_state(path):
                         text = _result_text(b)
                         for u in PREVIEW_URL_RX.finditer(text):
                             deployed.add(u.group(1) or u.group(2))
+                        if tid not in stamp_calls:
+                            continue
                         for u in STAMP_RX.finditer(text):
-                            stamped.add(u.group(1) or u.group(2))
+                            repo = (u.group("r1") or u.group("r2")).rsplit("/", 1)[-1].lower()
+                            stamped.add((repo, u.group("n1") or u.group("n2")))
     except Exception:
         pass
     replied = any(r not in errored for r in replies)
@@ -199,10 +221,12 @@ def find_merge_line(text, stamped):
     """
     candidates = []
     for f in _typed.FENCE.finditer(text):
-        for line in f.group(2).splitlines():
-            m = MERGE_LINE_RX.fullmatch(line.strip().rstrip(".,;:"))
-            if m:
-                candidates.append(m.group(0))
+        # A fenced line counts when it names a PR or "all", so a code line
+        # such as `merge(a, b)` is not read as a merge line.
+        candidates += [line for line in f.group(2).splitlines()
+                       if LINE_HEAD_RX.match(line)
+                       and (pr_refs(LINE_HEAD_RX.sub("", line, count=1))
+                            or ALL_RX.match(LINE_HEAD_RX.sub("", line, count=1)))]
     prose, _ = _typed.split_fences(text)
     for s in _typed.SENT.split(prose):
         if _typed.NEGATED.search(s) or _typed.MERGE_ACK.search(s):
@@ -221,11 +245,33 @@ def find_merge_line(text, stamped):
         if _typed.ASK.search(s) and not _typed.REPORTED.search(s):
             candidates += [m.group(0) for m in GRANT_RX.finditer(s)]
     for line in candidates:
-        nums = NUM_RX.findall(line)
-        missing = sorted({n for n in nums if n not in stamped}, key=int)
-        if missing or (not nums and not stamped):
+        refs = pr_refs(LINE_HEAD_RX.sub("", line, count=1))
+        missing = sorted({n for repo, n in refs if not _covered(repo, n, stamped)}, key=int)
+        if missing or (not refs and not stamped):
             return line.strip(), missing
     return None
+
+
+def pr_refs(rest):
+    """(repo or None, number) for each PR a merge line names.
+
+    A bare number after a named one inherits its repo (`merge lds 25 and 26`).
+    """
+    refs, last = [], None
+    for m in PR_REF_RX.finditer(rest):
+        repo = m.group("repo")
+        if repo and repo.lower() in NOT_REPO:
+            repo = None
+        repo = repo.rsplit("/", 1)[-1].lower() if repo else last
+        last = repo
+        refs.append((repo, m.group("num")))
+    return refs
+
+
+def _covered(repo, number, stamped):
+    if repo is None:
+        return any(n == number for _, n in stamped)
+    return (repo, number) in stamped
 
 
 def merge_reason(line, missing):
@@ -333,7 +379,9 @@ def main() -> int:
     merge_hit = find_merge_line(text, stamped)
     prose = QUOTED_RX.sub(" ", strip_code(text))
     hit = None if merge_hit else find_claim(prose, deployed)
-    if not (merge_hit or hit) or not _may_fire(text, path, turn):
+    # A merge line is denied every time until a stamp is in view, so the
+    # per-turn fire limit that tempers the readiness check does not apply.
+    if not merge_hit and (not hit or not _may_fire(text, path, turn)):
         return 0
     reason = merge_reason(*merge_hit) if merge_hit else reason_for(*hit)
     if tool_name is not None:

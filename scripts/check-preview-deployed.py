@@ -30,7 +30,7 @@ def main() -> int:
     args = ap.parse_args()
     try:
         result = preview_deploy.check(args.repo, args.pr_number)
-    except (preview_deploy.PreviewError, KeyError, TypeError, ValueError) as exc:
+    except (preview_deploy.PreviewError, AttributeError, KeyError, TypeError, ValueError) as exc:
         print(f"preview state of {args.repo}#{args.pr_number} could not be read: {exc}", file=sys.stderr)
         return 2
     print(result.stamp())

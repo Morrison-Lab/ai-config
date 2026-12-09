@@ -128,6 +128,20 @@ CASES = [
     ([USER], "Reply: merge 3130", True, "a plain merge word after a cue blocks"),
     ([USER], "You typed `merge 3130`, so I merged it.", False, "a reported merge word passes"),
     ([USER], "I will merge 3130 once the preview deploys.", False, "the speaker's own plan passes"),
+    ([USER], "Merge words:\n\n```\nmerge lds 3130 3a7b9c1\n```", True,
+     "a merge line carrying a head SHA blocks"),
+    ([USER] + STAMPED, "Merge words:\n\n```\nmerge lds 3130 3a7b9c1\n```", False,
+     "a merge line carrying a head SHA passes with the stamp"),
+    ([USER] + stamp_read("PREVIEW DEPLOYED: Morrison-Lab/csci201#12 head abc1234 u"),
+     "Merge words:\n\n```\nmerge csci201 12\n```", False, "digits in a repo name are not a PR number"),
+    ([USER] + stamp_read("PREVIEW DEPLOYED: Morrison-Lab/mcs#3130 head abc1234 u"), MERGE_ASK, True,
+     "another repo's stamp for the same number does not clear it"),
+    ([USER] + STAMPED, "Merge words:\n\n```\nmerge lds 3130, mcs 30\n```", True,
+     "a multi-repo line needs every repo's stamp"),
+    ([USER] + [call("r1", name="Read", file_path="hooks/test.py"),
+               result("r1", "PREVIEW DEPLOYED: Morrison-Lab/lds#3130 head abc1234 u")], MERGE_ASK, True,
+     "a stamp quoted in a file read does not count"),
+    ([USER], "Resolve it:\n\n```\nmerge(left, right)\n```", False, "a code line starting with merge passes"),
 ]
 
 
@@ -217,6 +231,8 @@ def main():
         third = deny("PR #3130 is ready for review.")
         fourth = deny("PR #3130 is ready to merge.")
         check(third and not fourth, "a reworded claim is refused at most twice per turn")
+        check(deny(MERGE_ASK) and deny(MERGE_ASK),
+              "a merge line is refused on every send, past the per-turn limit")
     finally:
         os.unlink(path)
 

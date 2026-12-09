@@ -387,7 +387,10 @@ cookieconsent.run({
   <li><a href="#skill-audit-usage-frequency-audit-and-pruning-recommender" id="toc-skill-audit-usage-frequency-audit-and-pruning-recommender" class="nav-link active" data-scroll-target="#skill-audit-usage-frequency-audit-and-pruning-recommender">skill-audit — usage-frequency audit and pruning recommender</a>
   <ul class="collapse">
   <li><a href="#when-this-fires" id="toc-when-this-fires" class="nav-link" data-scroll-target="#when-this-fires">When this fires</a></li>
-  <li><a href="#the-open-design-question-there-is-no-built-in-telemetry" id="toc-the-open-design-question-there-is-no-built-in-telemetry" class="nav-link" data-scroll-target="#the-open-design-question-there-is-no-built-in-telemetry">The open design question: there is no built-in telemetry</a></li>
+  <li><a href="#the-open-design-question-there-is-no-built-in-telemetry" id="toc-the-open-design-question-there-is-no-built-in-telemetry" class="nav-link" data-scroll-target="#the-open-design-question-there-is-no-built-in-telemetry">The open design question: there is no built-in telemetry</a>
+  <ul class="collapse">
+  <li><a href="#cloud-and-project-thread-sessions-read-transcripts-through-list_events" id="toc-cloud-and-project-thread-sessions-read-transcripts-through-list_events" class="nav-link" data-scroll-target="#cloud-and-project-thread-sessions-read-transcripts-through-list_events">Cloud and project-thread sessions: read transcripts through <code>list_events</code></a></li>
+  </ul></li>
   <li><a href="#usage-tiers" id="toc-usage-tiers" class="nav-link" data-scroll-target="#usage-tiers">Usage tiers</a></li>
   <li><a href="#procedure" id="toc-procedure" class="nav-link" data-scroll-target="#procedure">Procedure</a></li>
   <li><a href="#report-format" id="toc-report-format" class="nav-link" data-scroll-target="#report-format">Report format</a></li>
@@ -427,7 +430,17 @@ cookieconsent.run({
 <li>A skill invoked purely by its <strong>bare-keyword trigger</strong> (a matched phrase in the system prompt, not a literal <code>Skill</code> tool call) or purely as <strong>standing behavior a <code>CLAUDE.md</code>/<code>shared/</code> fragment enforces automatically</strong> (e.g. <code>ardi</code>’s loop running via the “watch and ARDI every PR” standing rule, without ever being invoked as <code>/ardi</code>) can undercount relative to how often its <em>behavior</em> actually happens.</li>
 <li>Alias skills (<code>dc</code>, <code>gi</code>, <code>sup</code>, …) log under their own name, separate from the canonical skill’s count. Report both the alias’s own count and the rolled-up alias+canonical total — a “dead” alias whose canonical fires constantly is a different finding (rename/dedupe the alias) than a “dead” capability (nobody uses this at all).</li>
 </ul>
+<section id="cloud-and-project-thread-sessions-read-transcripts-through-list_events" class="level3">
+<h3 class="anchored" data-anchor-id="cloud-and-project-thread-sessions-read-transcripts-through-list_events">Cloud and project-thread sessions: read transcripts through <code>list_events</code></h3>
+<p>A cloud container has no <code>~/.claude/projects/</code> (checked 2026-12-09), so the grep below finds nothing there. Read past sessions through <code>mcp__claude-code-remote__list_events</code> instead (<a href="https://github.com/Morrison-Lab/ai-config/issues/6584">ai-config#6584</a>):</p>
+<ol type="1">
+<li><strong>Find session ids.</strong> <code>list_sessions</code> omits project-thread sessions, so take them from commit bodies, which carry each session’s URL: <code>git log origin/main --since=&lt;date&gt; --format='@@%cs%n%b'</code> in each repo, then collect every <code>session_&lt;id&gt;</code> with the commit date. Deepen a shallow clone first (<code>git fetch --shallow-since=&lt;date&gt; origin main</code>). Only sessions of the account this session runs as are readable; the rest answer “resource not found”, so report how many were readable.</li>
+<li><strong>Read pages.</strong> Call <code>list_events</code> with <code>kinds: ["assistant", "user"]</code> and <code>limit: 100</code>; page back with <code>before_id</code> set to the page’s <code>first_id</code>. Each large page is saved to a file, and its path is in the result. Fix a page cap per session (3 pages reads the newest ~300 events) and state it, since <code>ums</code> and <code>post-merge</code> fire near a session’s end and a tail-only read over-represents them.</li>
+<li><strong>Count.</strong> <code>python3 scripts/count-skill-calls.py &lt;label&gt; &lt;page files...&gt;</code> prints the time range, tool calls, and <code>Skill</code> calls by name. Report skill calls per tool call, not only raw counts, so windows of different sizes compare.</li>
+</ol>
+<p>Delegating the paging to read-only subagents keeps the page previews out of the calling conversation.</p>
 <p>Aggregate across every machine’s transcript store you can actually read (this machine’s <code>~/.claude/projects/</code>, plus any other checkout the user points you at); state plainly which machines were and weren’t included.</p>
+</section>
 </section>
 <section id="usage-tiers" class="level2">
 <h2 class="anchored" data-anchor-id="usage-tiers">Usage tiers</h2>

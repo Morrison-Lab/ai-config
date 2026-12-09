@@ -392,6 +392,7 @@ cookieconsent.run({
   <li><a href="#conventions-match-the-existing-family" id="toc-conventions-match-the-existing-family" class="nav-link" data-scroll-target="#conventions-match-the-existing-family">Conventions (match the existing family)</a></li>
   <li><a href="#if-the-skill-fans-out-to-subagents" id="toc-if-the-skill-fans-out-to-subagents" class="nav-link" data-scroll-target="#if-the-skill-fans-out-to-subagents">If the skill fans out to subagents</a></li>
   <li><a href="#if-the-skill-encodes-a-standing-rule" id="toc-if-the-skill-encodes-a-standing-rule" class="nav-link" data-scroll-target="#if-the-skill-encodes-a-standing-rule">If the skill encodes a standing rule</a></li>
+  <li><a href="#if-a-tool-call-marks-the-moment-the-skill-applies" id="toc-if-a-tool-call-marks-the-moment-the-skill-applies" class="nav-link" data-scroll-target="#if-a-tool-call-marks-the-moment-the-skill-applies">If a tool call marks the moment the skill applies</a></li>
   <li><a href="#ship-it" id="toc-ship-it" class="nav-link" data-scroll-target="#ship-it">Ship it</a></li>
   <li><a href="#relationship-to-other-skills" id="toc-relationship-to-other-skills" class="nav-link" data-scroll-target="#relationship-to-other-skills">Relationship to other skills</a></li>
   <li><a href="#anti-patterns" id="toc-anti-patterns" class="nav-link" data-scroll-target="#anti-patterns">Anti-patterns</a></li>
@@ -527,6 +528,14 @@ cookieconsent.run({
 <section id="if-the-skill-encodes-a-standing-rule" class="level2">
 <h2 class="anchored" data-anchor-id="if-the-skill-encodes-a-standing-rule">If the skill encodes a standing rule</h2>
 <p>When the skill codifies general guidance or a preference (not just a one-off procedure), <strong>also</strong> update <code>memories/preferences.md</code>, and for top-level workflow policy add a <code>CLAUDE.md</code> section. Standing rule: update <strong>BOTH</strong> the skill AND preferences — the skill encodes the behavior, preferences make it persist and fire across all contexts even when the skill isn’t invoked.</p>
+</section>
+<section id="if-a-tool-call-marks-the-moment-the-skill-applies" class="level2">
+<h2 class="anchored" data-anchor-id="if-a-tool-call-marks-the-moment-the-skill-applies">If a tool call marks the moment the skill applies</h2>
+<p>A skill listed in the system prompt is rarely invoked on its own: in a sample of 35 transcripts (2026-12-09) the only skill agents called regularly was <code>ums</code>, the one a hook names at its trigger (<a href="https://github.com/Morrison-Lab/ai-config/issues/6586">ai-config#6586</a>). So when a recognizable tool call marks the moment the procedure applies (a merge, opening a PR, filing an issue), add a row for it to <code>hooks/skill-triggers.json</code>. <code>hooks/suggest-skill-on-trigger.py</code> then names the skill when that call runs and the transcript shows no <code>Skill</code> call for it.</p>
+<ul>
+<li><strong>Do:</strong> add the trigger row in the same PR that adds or edits the skill.</li>
+<li><strong>Don’t:</strong> rely on the skill’s <code>description</code> alone to get it invoked.</li>
+</ul>
 </section>
 <section id="ship-it" class="level2">
 <h2 class="anchored" data-anchor-id="ship-it">Ship it</h2>

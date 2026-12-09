@@ -219,6 +219,8 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
     split = bool(builds) and len(builds) < len(flows)
     runs: List[dict] = []
     for w in builds or flows:
+        # One page of one workflow's runs on one head: a page holds 100,
+        # and a head gets one run per push or label event.
         listing = fetch(f"repos/{repo}/actions/workflows/{w['id']}/runs?head_sha={head}&per_page=100")
         runs += [r for r in listing.get("workflow_runs", []) if r.get("event") == "pull_request"]
     if not runs:
@@ -243,7 +245,8 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
         raise PreviewError(f"preview build run {run.get('id')} has no readable time")
     rx = re.compile(COMMENT_RX.format(n=re.escape(number)), re.I)
     marks = [c for c in _paged(fetch, f"repos/{repo}/issues/{number}/comments") if _is_preview_comment(c, rx)]
-    fresh = [c for c in marks if (_time(c.get("updated_at")) or since) >= since]
+    # An unreadable comment time counts as stale, so it cannot pass the gate.
+    fresh = [c for c in marks if (_time(c.get("updated_at")) or datetime.min.replace(tzinfo=since.tzinfo)) >= since]
     if not fresh:
         return Result("missing", repo, number, head,
                       f"no preview comment updated since {since.strftime('%Y-%m-%d %H:%M UTC')}; "

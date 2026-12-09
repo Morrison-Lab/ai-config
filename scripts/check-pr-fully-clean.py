@@ -1584,6 +1584,21 @@ def check_preview_deployed(pr) -> Tuple[bool, List[str]]:
     """
     repo = getattr(pr, "repo", "") or ""
     number = str(getattr(pr, "pr_num", "") or "")
+    if _FETCHER is not None:
+        # Payload mode may have no `gh`: build-pr-payload.py records the state.
+        # A payload without the key, or with a failed read, is refused.
+        value = _FETCHER.payload.get("preview_deploy")
+        if value is None:
+            raise PayloadError("payload has no 'preview_deploy' key; rebuild it with the "
+                               "current scripts/build-pr-payload.py (ai-config#6603)")
+        if not isinstance(value, dict) or "error" in value or value.get("status") not in (
+                "deployed", "exempt", "missing") or not isinstance(value.get("stamp"), str):
+            raise PayloadError(f"payload 'preview_deploy' is unusable: {value!r:.200}")
+        print(value["stamp"])
+        if value["status"] != "missing":
+            return True, []
+        return False, [f"{value['stamp']}: wait for the preview to deploy for this head "
+                       "before merging or relaying a merge line (ai-config#6603)"]
     try:
         # The checker's own head, so the stamp and the FULLY CLEAN line
         # describe the same commit even if a push lands in between.

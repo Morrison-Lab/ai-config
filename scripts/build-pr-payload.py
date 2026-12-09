@@ -57,6 +57,7 @@ from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
+import preview_deploy  # noqa: E402
 
 USER_AGENT = "ai-config-build-pr-payload"
 
@@ -559,7 +560,35 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str) -> Dict[str, Any]
             for f in (files_raw if isinstance(files_raw, list) else [])
             if isinstance(f, dict)]
     payload["merge_blockers"] = fetch_merge_blockers(owner_repo, pr_number, token)
+    payload["preview_deploy"] = fetch_preview_deploy(owner_repo, pr_number, token, pr_raw["head"]["sha"])
     return payload
+
+
+def fetch_preview_deploy(owner_repo: str, pr_number: int, token: str, head: Optional[str]) -> Any:
+    """Preview state for check_preview_deployed (ai-config#6603).
+
+    Recorded as {"status", "stamp"}, or {"error": ...} when a read failed,
+    so the checker refuses the payload rather than guessing.
+    """
+    envelopes = {"/runs": "workflow_runs", "/actions/workflows": "workflows"}
+
+    def get_json(path: str) -> Any:
+        query = dict(p.split("=", 1) for p in path.partition("?")[2].split("&") if "=" in p)
+        if int(query.pop("page", "1")) > 1:
+            return []  # rest_get already read every page on page 1
+        query.pop("per_page", None)
+        bare = path.partition("?")[0]
+        rest = "&".join(f"{k}={v}" for k, v in query.items())
+        envelope = next((e for k, e in envelopes.items() if bare.endswith(k)), None)
+        data = rest_get("/" + bare + (f"?{rest}" if rest else ""), token, envelope=envelope)
+        return {envelope: data} if envelope and isinstance(data, list) else data
+
+    try:
+        result = preview_deploy.check(owner_repo, str(pr_number), fetch=get_json, head=head or None)
+    except (preview_deploy.PreviewError, AttributeError, KeyError, TypeError, ValueError,
+            urllib.error.URLError) as exc:
+        return {"error": str(exc)}
+    return {"status": result.status, "stamp": result.stamp()}
 
 
 def fetch_merge_blockers(owner_repo: str, pr_number: int, token: str) -> Any:

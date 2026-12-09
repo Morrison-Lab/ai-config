@@ -643,7 +643,38 @@ def test_fetch_payload_integration():
           "error" in build_pr_payload.compact_compare({"ahead_by": 1, "files": "x"}))
 
 
+def test_fetch_preview_deploy():
+    """The preview state is recorded for the checker, and a failed read is an error (ai-config#6603)."""
+    import urllib.error
+
+    calls = []
+
+    def no_preview(path, token, envelope=None):
+        calls.append((path, envelope))
+        return []
+
+    def broken(path, token, envelope=None):
+        raise urllib.error.URLError("down")
+
+    real = build_pr_payload.rest_get
+    try:
+        build_pr_payload.rest_get = no_preview
+        exempt = build_pr_payload.fetch_preview_deploy("o/r", 7, "t", "abc1234def")
+        build_pr_payload.rest_get = broken
+        failed = build_pr_payload.fetch_preview_deploy("o/r", 7, "t", "abc1234def")
+    finally:
+        build_pr_payload.rest_get = real
+    check("a repo with no preview workflow is recorded as exempt",
+          exempt.get("status") == "exempt" and exempt.get("stamp", "").startswith("PREVIEW EXEMPT"))
+    check("the workflows read is unwrapped from its envelope",
+          any(env == "workflows" for _, env in calls))
+    check("rest_get gets no per_page or page of its own",
+          all("per_page" not in p and "page=" not in p for p, _ in calls))
+    check("a failed read is recorded as an error, not a state", set(failed) == {"error"})
+
+
 def main():
+    test_fetch_preview_deploy()
     test_run_ids_from_check_runs()
     test_build_payload_carries_actions_runs()
     test_fetch_actions_runs_maps_paths_and_skips_404()

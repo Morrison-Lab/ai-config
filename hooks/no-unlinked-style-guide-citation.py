@@ -38,6 +38,9 @@ one link passes; the writer rule asks for a link per rule.
 A link to psc's `lms/`, `R/` or `tests/` names a linter, not a rule, so it is
 neither required nor refused, and a sentence about a psc PR or issue, or one
 saying a guide has no rule on the point, cites no section.
+A bare `psc`, `psw` or `vds` counts as a citation only in a sentence with a
+rule word ("rule", "style", "says", "per", ...), so a terse "psc: use early
+return" passes; a lexical check cannot tell that shorthand from a repo name.
 
 Whether a cited violation already has an `lms` linter is the rule's other half
 (shared/workflow/cite-style-rules-in-review.md); no text in the comment can
@@ -97,7 +100,7 @@ RULE_WORD = re.compile(
 # A sentence about a psc pull request or issue, or one saying a guide has no
 # such rule, cites no section, so it passes.
 NOT_A_CITATION = re.compile(
-    r"\b(?:PR|pull\s+request|issue)\b|github\.com/\S+/(?:pull|issues)/\d"
+    r"\b(?:psc|psw|vds)(?:'s)?\s+(?:PR|pull\s+request|issue)s?\b"
     r"|\bno\s+(?:rule|section|guidance|position)\b|\bsays?\s+nothing\b"
     r"|\b(?:does|do)(?:\s+not|n't)\s+(?:say|cover|state|mention|address)\b", re.I)
 SENTENCE = re.compile(r"[^.!?\n]+")
@@ -214,7 +217,13 @@ def bash_bodies(command, cwd):
     (`--body "$(cat <<'EOF' ... EOF)"`) cannot be read from the argv, so
     every heredoc of a posting command is judged as a body too.
     """
-    heredocs = [m.group(3) for m in HEREDOC.finditer(command)]
+    # Only a heredoc that opens on a gh command's line feeds a post; one fed
+    # to `git commit -F -` or `cat > file` earlier in the chain is not a body.
+    heredocs = []
+    for m in HEREDOC.finditer(command):
+        line_start = command.rfind("\n", 0, m.start()) + 1
+        if re.search(r"(?:^|[\s;&|(])gh\s", command[line_start:m.start()]):
+            heredocs.append(m.group(3))
     stripped = HEREDOC.sub(" ", command).replace("\\\n", " ")
     lexer = shlex.shlex(stripped, posix=True, punctuation_chars=";&|\n()")
     lexer.whitespace = " \t\r"

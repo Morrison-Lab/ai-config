@@ -131,6 +131,13 @@ def main() -> int:
     check("--body from a heredoc substitution, linked", not bash(subst_ok))
     check("-F body= from a heredoc substitution", bash(
         f"{api}/reviews -F body=\"$(cat <<'EOF'\n{bad}\nEOF\n)\" -f event=COMMENT"))
+    deep_ok = f"ok {DEEP}"
+    check("git commit heredoc before a linked post", not bash(
+        f"git commit -F - <<'EOF'\nfollows psc style\nEOF\ngh pr comment 1 --body '{deep_ok}'"))
+    check("cat heredoc before an unrelated post", not bash(
+        "cat > f <<'EOF'\npsc says x\nEOF\ngh pr comment 1 --body 'looks good'"))
+    check("issue word does not excuse a citation",
+          bash("gh pr comment 1 --body 'psc style rule: this issue is a violation'"))
     check("heredoc on a non-posting command passes",
           not bash(f"cat <<'EOF' > notes.md\n{bad}\nEOF"))
     check("gh -R before the subcommand", bash(f"gh -R o/r pr comment 5 --body '{bad}'"))

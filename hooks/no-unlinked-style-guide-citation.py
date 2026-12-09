@@ -1,0 +1,284 @@
+#!/usr/bin/env python3
+"""PreToolUse: a forge comment that cites a lab style guide links its section.
+
+ai-config#6579. Ezra, 2026-12-09 (cai): "when you refer to the lab style guide
+in review comments, always hyperlink to the specific location in the style
+guide."
+
+Denies a review, review comment, reply or issue comment whose body names a lab
+style guide (psc, psw, vds, the lab manual, "the lab style", "the lab's coding
+style") without a deep link into one, or that links a guide page with no `#`
+anchor, such as `github.com/Morrison-Lab/psc/blob/main/chapters/...qmd` or
+`morrison-lab.github.io/psc/chapters/coding-style.html`.
+A deep link is a rendered page plus its section id,
+`https://morrison-lab.github.io/<psc|psw|vds>/<page>.html#<id>` or
+`https://ucd-serg.github.io/lab-manual/<page>.html#<id>`,
+or a source view pinned to lines (`blob/<ref>/<path>#L<n>`).
+
+A deny, not a reminder, because the failing shape is lexical (ai-config#4741).
+Each body is judged on its own: a review's summary and each of its inline
+comments, so one linked comment does not vouch for an unlinked sibling.
+Text in code spans and fences is ignored, and so is a repository reference
+such as `psc#119` or `Morrison-Lab/psc`.
+
+Reads: `gh api` posts to `pulls/<n>/reviews`, `pulls/<n>/comments`,
+`pulls/comments/<id>` (and `/replies`), `issues/<n>/comments` and
+`issues/comments/<id>`, through `-f`/`-F` body fields, `-F body=@<file>` and
+`--input <file>` (a review's `body` and `comments[].body`);
+the `--body`/`--body-file` of `gh pr comment|review` and `gh issue comment`;
+and the GitHub MCP comment and review tools.
+A body it cannot read (stdin, an editor, a file not yet written) passes.
+
+Whether a cited violation already has an `lms` linter is the rule's other half
+(shared/workflow/cite-style-rules-in-review.md); no text in the comment can
+show it, so that half rests on the writer and reviewer instructions.
+
+Writer rule: shared/workflow/cite-style-rules-in-review.md.
+Reviewer: .claude/agents/adversarial-reviewer.md#style-guide-cited-without-a-section-link.
+`ALLOW_UNLINKED_STYLE_CITATION=1` overrides. Fails open on any parse trouble.
+"""
+import json
+import os
+import re
+import shlex
+import sys
+
+OVERRIDE = "ALLOW_UNLINKED_STYLE_CITATION"
+
+MCP_TOOL = re.compile(
+    r"^mcp__github__(?:add_issue_comment|update_issue_comment"
+    r"|add_reply_to_pull_request_comment|add_comment_to_pending_review"
+    r"|pull_request_review_write|create_pull_request_review"
+    r"|create_and_submit_pull_request_review|submit_pending_pull_request_review"
+    r"|add_pull_request_review_comment_to_pending_review)$")
+BASH_TOOLS = {"bash", "run_command", "execute_command", "terminal", "shell"}
+
+API_PATH = re.compile(
+    r"(?:^|/)(?:pulls|issues)/(?:\d+/(?:comments|reviews)(?:/\d+(?:/events|/replies)?)?"
+    r"|comments/\d+(?:/replies)?)/?$")
+BODY_KEY = re.compile(r"^(?:body|comments\[\]\[body\]|comments\[\d*\]\.body)$")
+GH_POST = {("pr", "comment"), ("pr", "review"), ("issue", "comment")}
+
+HEREDOC = re.compile(
+    r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n(.*?)\n[ \t]*\2\b", re.S)
+CODE = re.compile(r"^\s*(`{3,}|~{3,}).*?^\s*\1|`[^`\n]*`", re.S | re.M)
+
+GUIDE_REPOS = r"(?:psc|psw|vds)"
+SITE = (r"https?://(?:morrison-lab\.github\.io/" + GUIDE_REPOS + r"|ucd-serg\.github\.io/lab-manual)"
+        r"(?:/[^\s)\]>\"'#]*)?")
+BLOB = (r"https?://github\.com/(?:morrison-lab/" + GUIDE_REPOS + r"|ucd-serg/lab-manual)"
+        r"/(?:blob|tree)/[^\s)\]>\"'#]+")
+DEEP = re.compile(r"(?:" + SITE + r"#[A-Za-z][\w:.-]*|" + BLOB + r"#L\d+)", re.I)
+GUIDE_LINK = re.compile(r"(?:" + SITE + r"|" + BLOB + r")(#[^\s)\]>\"']*)?", re.I)
+ANY_URL = re.compile(r"https?://[^\s)\]>\"']+")
+MENTION = re.compile(
+    r"\blab(?:'s|s')?\s+(?:(?:coding|writing|code)[- ])?(?:style|manual)\b"
+    r"|\b(?:our|the\s+lab's)\s+(?:(?:coding|writing)\s+)?style\s+(?:guide|rules?)\b"
+    r"|\bPrinciples\s+of\s+Scientific\s+(?:Computing|Writing)\b",
+    re.I)
+# A bare repository name is a citation only in a sentence about a rule, so
+# "I opened a psc PR" passes and "psc asks for named conditions" does not.
+ACRONYM = re.compile(r"(?<![\w/.-])(?:psc|psw|vds)(?![\w#/-])", re.I)
+RULE_WORD = re.compile(
+    r"\b(?:style|rules?|guide|chapter|section|policy|convention|asks?|says|requires?)\b", re.I)
+SENTENCE = re.compile(r"[^.!?\n]+")
+
+REASON = (
+    "[hook: no-unlinked-style-guide-citation] {what} (ai-config#6579, Ezra 2026-12-09: "
+    "\"when you refer to the lab style guide in review comments, always hyperlink to the "
+    "specific location in the style guide\"). Link the section that states the rule, as "
+    "<site>/<page>.html#<id>{suggest}. A psc coding-style subfile renders inside "
+    "chapters/coding-style.html, so its rules link as "
+    "https://morrison-lab.github.io/psc/chapters/coding-style.html#<id>; read the id from "
+    "the source heading. Also check that an lms linter catches the violation you cite, "
+    "and add one in Morrison-Lab/psc lms/ if none does "
+    "(shared/workflow/cite-style-rules-in-review.md)."
+)
+
+
+def strings(value, key=None):
+    """Each comment body in an MCP or --input payload: `body`, `comments[].body`."""
+    if isinstance(value, str):
+        if key in {"body", "comment"}:
+            yield value
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            yield from strings(v, k)
+    elif isinstance(value, list):
+        for v in value:
+            yield from strings(v, key)
+
+
+def read_file(path, cwd, heredocs):
+    if path == "-":
+        return heredocs[0] if len(heredocs) == 1 else None
+    full = path if os.path.isabs(path) else os.path.join(cwd, path)
+    try:
+        with open(full, encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def api_bodies(argv, cwd, heredocs):
+    """Bodies a `gh api` call to a comment or review endpoint would post."""
+    paths = [a for a in argv[2:] if not a.startswith("-") and API_PATH.search(a.split("?")[0])]
+    if not paths:
+        return []
+    bodies = []
+    for flag, value in zip(argv, argv[1:]):
+        if flag in {"-f", "--raw-field", "-F", "--field"} and "=" in value:
+            key, text = value.split("=", 1)
+            if not BODY_KEY.match(key):
+                continue
+            if flag in {"-F", "--field"} and text.startswith("@"):
+                text = read_file(text[1:], cwd, heredocs)
+            if text is not None:
+                bodies.append(text)
+        elif flag == "--input":
+            raw = read_file(value, cwd, heredocs)
+            try:
+                bodies += list(strings(json.loads(raw))) if raw else []
+            except ValueError:
+                continue
+    return bodies
+
+
+def cli_bodies(argv, cwd, heredocs):
+    """The --body or --body-file of gh pr comment|review and gh issue comment."""
+    bodies = []
+    for flag, value in zip(argv, argv[1:]):
+        if flag in {"--body", "-b"}:
+            bodies.append(value)
+        elif flag in {"--body-file", "-F"}:
+            text = read_file(value, cwd, heredocs)
+            if text is not None:
+                bodies.append(text)
+    for token in argv:
+        if token.startswith("--body="):
+            bodies.append(token.split("=", 1)[1])
+    return bodies
+
+
+def bash_bodies(command, cwd):
+    heredocs = [m.group(3) for m in HEREDOC.finditer(command)]
+    stripped = HEREDOC.sub(" ", command).replace("\\\n", " ")
+    lexer = shlex.shlex(stripped, posix=True, punctuation_chars=";&|\n()")
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    tokens = list(lexer)
+    bodies, argv = [], []
+    for token in tokens + [";"]:
+        if token and set(token) <= set(";&|\n()"):
+            words = [w.lstrip("$") for w in argv]
+            while words and re.match(r"^[A-Za-z_]\w*=", words[0]):
+                words = words[1:]
+            if words[:2] == ["gh", "api"]:
+                bodies += api_bodies(words, cwd, heredocs)
+            elif words[:1] == ["gh"] and tuple(words[1:3]) in GH_POST:
+                bodies += cli_bodies(words, cwd, heredocs)
+            argv = []
+        else:
+            argv.append(token)
+    return bodies
+
+
+def problem(body):
+    """Why one comment body fails the rule, or None."""
+    prose = CODE.sub(" ", body)
+    for m in GUIDE_LINK.finditer(prose):
+        anchor = m.group(1) or ""
+        if not DEEP.match(m.group(0)) and not re.match(r"#L\d", anchor):
+            link = m.group(0).rstrip(".,;:!?")
+            return f"{link} links a style guide page or file, not the section that states the rule", link
+    if DEEP.search(prose):
+        return None
+    without_urls = ANY_URL.sub(" ", prose)
+    mention = MENTION.search(without_urls)
+    if not mention:
+        sentences = (s.group(0) for s in SENTENCE.finditer(without_urls))
+        mention = next((ACRONYM.search(s) for s in sentences
+                        if ACRONYM.search(s) and RULE_WORD.search(s)), None)
+    if mention:
+        return f"The comment cites \"{mention.group(0)}\" with no link to the section it means", None
+    return None
+
+
+def suggestion(link):
+    """A rendered URL for a blob link, from no-notes-blob-link's mapper when it loads."""
+    if not link:
+        return ""
+    m = re.search(r"github\.com/morrison-lab/(\w+)/blob/[^/]+/(\S+?\.qmd)", link, re.I)
+    if not m:
+        return ""
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
+            os.path.realpath(__file__))), "scripts", "lib"))
+        from sibling import load_sibling
+        blob = load_sibling(__file__, "no-notes-blob-link.py", "_nusgc_blob")
+        url = rendered_section(blob, m.group(1), m.group(2)) if blob else ""
+    except Exception:
+        return ""
+    return f", such as {url} if that is the section you mean" if url else ""
+
+
+def rendered_section(blob, repo, rel):
+    """The page that includes `rel` (or `rel` itself) plus the file's first id.
+
+    psc's coding-style subfiles carry no leading underscore, so the sibling's
+    `rendered_url`, which follows includes only for `_` files, maps them to a
+    page that does not exist; this follows the include for any file.
+    """
+    for root in blob.candidate_roots(repo):
+        target = os.path.join(root, rel)
+        if not os.path.isfile(target):
+            continue
+        anchor = blob.first_id(target)
+        page = blob.including_file(root, target) or target
+        if not anchor:
+            return ""
+        page_rel = os.path.relpath(page, root)
+        return (f"https://morrison-lab.github.io/{repo.lower()}/"
+                + re.sub(r"\.qmd$", ".html", page_rel) + f"#{anchor}")
+    return ""
+
+
+def denial(payload):
+    if os.environ.get(OVERRIDE) or not isinstance(payload, dict):
+        return None
+    tool = str(payload.get("tool_name") or "")
+    tool_input = payload.get("tool_input")
+    if not isinstance(tool_input, dict):
+        return None
+    cwd = str(payload.get("cwd") or os.getcwd())
+    if tool.lower() in BASH_TOOLS:
+        bodies = bash_bodies(str(tool_input.get("command") or ""), cwd)
+    elif MCP_TOOL.search(tool):
+        bodies = list(strings(tool_input))
+    else:
+        return None
+    for body in bodies:
+        found = problem(body)
+        if found:
+            what, link = found
+            return REASON.format(what=what, suggest=suggestion(link))
+    return None
+
+
+def main() -> int:
+    try:
+        payload = json.load(sys.stdin)
+        reason = denial(payload)
+    except Exception:
+        return 0
+    if reason:
+        json.dump({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": reason}}, sys.stdout)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

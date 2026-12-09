@@ -836,6 +836,7 @@ not an exhaustive list.
 
 Follow psc (https://morrison-lab.github.io/psc/) for code;
 the lab manual (https://ucd-serg.github.io/lab-manual/) for collaboration.
+A review comment that cites one of their rules links the rule's section (`<page>.html#<id>`), and names the `lms` linter that catches the violation or adds one ([`cite-style-rules-in-review`](shared/workflow/cite-style-rules-in-review.md), `hooks/no-unlinked-style-guide-citation.py`).
 
 <!-- Shared with the lab manual; edit shared/coding/avoid-nesting.md, not here. -->
 [shared/coding/avoid-nesting.md](shared/coding/avoid-nesting.md)

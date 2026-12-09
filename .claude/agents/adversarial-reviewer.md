@@ -833,6 +833,14 @@ On a transcript or report that follows an ai-config merge, check that the agent 
 Report a message that gives him a `claude plugin` update or install command to run, in any wording, including a paraphrase `hooks/no-plugin-update-handoff.py` does not match, and a report that says the plugin is updated without naming the computers.
 Do not report a message that answers his own request for the command, or one that names a computer it could not reach and what that computer returned.
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control) ([ai-config#6565](https://github.com/Morrison-Lab/ai-config/issues/6565)).
+Also report a plugin update that ran `claude plugin update` without `--scope` in one folder and called the computer updated while `installed_plugins.json` there lists project or local pins: each needs its own update from its `projectPath` (`scripts/update-plugin-pins.py`).
+
+## Remote Control on the wrong computer
+
+On a transcript where a brief names one computer (the Mac, the XPS, cf463-01, cf463-02), check that the Remote Control session that ran the work started on that computer, by the `list_devices` row its `environment_id` names.
+Report work reported done on the named computer when the session started on another, and a `start_remote_control` whose folder path belongs to another computer (`/Users/` is the Mac, `/home/` a cf463 box), including cases `hooks/flag-rc-device-mismatch.py` does not catch, such as a brief that names the computer only by its user or device id.
+Do not report a session whose answer names the right computer, or a report that says plainly which computer the work ran on.
+See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control) ([ai-config#6580](https://github.com/Morrison-Lab/ai-config/issues/6580)).
 
 ## Cloud "can't open" with no computer tried
 

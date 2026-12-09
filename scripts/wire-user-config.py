@@ -11,6 +11,10 @@ own wiring:
                 the desktop app and Remote Control sessions load the plugin
                 (skills, hooks, and through hooks/inject-core-rules.py the
                 AGENTS.md rules) in every project.
+  Auto-update   ~/.claude/settings.json -- `autoUpdate: true` on the
+                Morrison-Lab marketplace entry, so Claude Code refreshes the
+                marketplace and the plugins installed from it after a session
+                starts (third-party marketplaces default to off).
   Run cancel    ~/.claude/settings.json -- lets every session cancel a GitHub
                 Actions run without the auto-mode classifier refusing it
                 (ai-config#5623): a `Bash(gh run cancel *)` permission rule,
@@ -83,7 +87,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 from ai_config_wiring import (  # noqa: E402
-    MARKETPLACE, MARKETPLACE_SOURCE, PLUGIN, is_ai_config, splice_block)
+    MARKETPLACE, MARKETPLACE_SOURCE, PLUGIN, ensure_auto_update, is_ai_config,
+    splice_block)
 from plugin_overlap import ai_config_entries  # noqa: E402
 
 GEMINI_LINK = "ai-config-AGENTS.md"
@@ -211,6 +216,42 @@ def wire_claude(check: bool) -> tuple[str, bool]:
     settings.setdefault("enabledPlugins", {}).setdefault(PLUGIN, True)
     write_json(path, settings)
     return f"write {path}: registered {MARKETPLACE}, enabled {PLUGIN}", True
+
+
+def wire_claude_auto_update(check: bool) -> tuple[str, bool]:
+    """Turn on auto-update for the Morrison-Lab marketplace in user settings.
+
+    Claude Code auto-updates a third-party marketplace, and the plugins
+    installed from it, only when `autoUpdate` is set on its
+    `extraKnownMarketplaces` entry or by the /plugin toggle. Without it, the
+    user pin and every project-scope pin stay where they were installed
+    (2026-12-09: ten ai-config pins on one Mac, nine at one old commit).
+    """
+    if os.environ.get("CLAUDE_CODE_REMOTE") == "true":
+        return ("ok    remote container: refresh-stale-plugin-pin-cloud.py "
+                "updates the pin at session start"), True
+    claude_home = Path(os.environ.get("CLAUDE_HOME", home() / ".claude"))
+    path = claude_home / "settings.json"
+    settings = load_json(path)
+    if settings is None:
+        return f"skip  {path} is not a JSON object; fix it by hand", False
+    markets = settings.get("extraKnownMarketplaces", {})
+    if not isinstance(markets, dict):
+        return f"skip  {path}: `extraKnownMarketplaces` is not a JSON object; fix it by hand", False
+    entry = markets.get(MARKETPLACE)
+    if isinstance(entry, dict) and "autoUpdate" in entry:
+        return f"ok    {path}: {MARKETPLACE} autoUpdate={entry['autoUpdate']}", True
+    known = load_json(claude_home / "plugins" / "known_marketplaces.json") or {}
+    if entry is None and MARKETPLACE not in known:
+        return f"ok    {MARKETPLACE} is not registered on this machine; nothing to update", True
+    if check:
+        return f"todo  {path}: turn on autoUpdate for {MARKETPLACE}", False
+    try:
+        ensure_auto_update(settings.setdefault("extraKnownMarketplaces", {}))
+    except ValueError as err:
+        return f"skip  {path}: {err}; fix it by hand", False
+    write_json(path, settings)
+    return f"write {path}: turned on autoUpdate for {MARKETPLACE}", True
 
 
 CANCEL_PERMISSION = "Bash(gh run cancel *)"
@@ -514,6 +555,7 @@ def wire_opencode(check: bool) -> tuple[str, bool]:
 
 STEPS = (
     ("Claude Code", wire_claude),
+    ("Auto-update", wire_claude_auto_update),
     ("Run cancel", wire_claude_run_cancel),
     ("Branch push", wire_claude_branch_push),
     ("Approvals", wire_claude_approval_scope),

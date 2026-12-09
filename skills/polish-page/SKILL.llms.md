@@ -44,6 +44,8 @@ Apply the rules from their canonical homes. Read these, rather than working from
 
 Prose: [`use-preferred-style`](../../skills/use-preferred-style/SKILL.llms.md), [`plain-prose`](../../shared/writing/plain-prose.md), [`semantic-line-breaks`](../../shared/writing/semantic-line-breaks.md), and psw’s `chapters/word-choice.qmd`, `chapters/conciseness.qmd` and `chapters/defining-terms.qmd`.
 
+A misnomer is explained in or right after its definition: [`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined).
+
 Lecture structure (exercise and solution pairs, definitions, one term or result per div, headings): [`lecture-conventions`](../../shared/writing/lecture-conventions.md) and [`quarto-divs-for-typed-content`](../../shared/writing/quarto-divs-for-typed-content.md).
 
 Math: [`use-math-macros`](../../skills/use-math-macros/SKILL.llms.md). Look each operator up in the `macros` repository’s `macros.qmd` before writing LaTeX. Add a missing macro there instead of writing `\operatorname`. Also psw’s `chapters/notation/` pages.

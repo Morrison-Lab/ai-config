@@ -463,6 +463,7 @@ window.Quarto = {
 <li>Never remove the bold or italics instead: the definition stays hidden in the other div (<a href="../../shared/principles/no-cheap-fixes.md"><code>no-cheap-fixes</code></a>).</li>
 <li>Move commentary, examples and usage rules out of the div into a remark, an example div or a callout (fix step 5).</li>
 <li>Give a second quantity defined in a display its own div (fix step 6), and correct a display that shows something other than the defined object (fix step 7), keeping any quantity the old display defined in a div of its own.</li>
+<li>For each definition div whose term is a misnomer, check that the div or a remark right after it explains the name: <a href="../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined"><code>informal-definitions</code></a>.</li>
 </ul></li>
 <li><p><strong>Re-scan</strong> the touched section after editing — a newly-added definition can itself introduce a forward reference (see <code>fix-forward-references</code>) if its worked example isn’t moved to sit right after it.</p></li>
 <li><p><strong>Report.</strong> For each finding: the term, its location, whether it had no div at all or was riding along inside another’s, the fix applied (new div id, new example, updated citations), and the diff.</p></li>

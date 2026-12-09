@@ -57,7 +57,8 @@ class UpdatePluginPins(unittest.TestCase):
              "gitCommitSha": "c" * 40},
         ]
         (self.plugins / "installed_plugins.json").write_text(
-            json.dumps({"version": 2, "plugins": {"ai-config@Morrison-Lab": entries}}))
+            json.dumps({"version": 2, "plugins": {"ai-config@Morrison-Lab": entries}}),
+            encoding="utf-8")
         self.env = {**os.environ, "AI_CONFIG_PLUGINS_DIR": str(self.plugins),
                     "CLAUDE_BIN": str(fake), "FAKE_LOG": str(self.log),
                     "HOME": str(self.tmp)}
@@ -67,7 +68,7 @@ class UpdatePluginPins(unittest.TestCase):
                               text=True, env={**self.env, **extra})
 
     def calls(self):
-        return [json.loads(x) for x in self.log.read_text().splitlines()]
+        return [json.loads(x) for x in self.log.read_text(encoding="utf-8").splitlines()]
 
     def test_each_scope_updates_from_its_own_folder(self):
         out = self.run_script()
@@ -84,7 +85,7 @@ class UpdatePluginPins(unittest.TestCase):
         out = self.run_script()
         self.assertIn("gone", out.stdout)
         self.assertFalse(any(str(self.tmp / "gone") in c["cwd"] for c in self.calls()))
-        rec = json.loads((self.plugins / "installed_plugins.json").read_text())
+        rec = json.loads((self.plugins / "installed_plugins.json").read_text(encoding="utf-8"))
         gone = [e for e in rec["plugins"]["ai-config@Morrison-Lab"]
                 if e.get("projectPath", "").endswith("gone")]
         self.assertEqual(gone[0]["gitCommitSha"], "c" * 40)

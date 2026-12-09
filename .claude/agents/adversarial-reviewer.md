@@ -827,6 +827,13 @@ Report an unresolved blocker, hand-off or parked task that names only one comput
 Do not report a failover that succeeded, or a blocker that says why no other computer can do the step (for example, the credential lives only on one device).
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control).
 
+## Plugin update handed to the user
+
+On a transcript or report that follows an ai-config merge, check that the agent updated the plugin on Ezra's computers itself, through Remote Control, and reported which computers it updated.
+Report a message that gives him a `claude plugin` update or install command to run, in any wording, including a paraphrase `hooks/no-plugin-update-handoff.py` does not match, and a report that says the plugin is updated without naming the computers.
+Do not report a message that answers his own request for the command, or one that names a computer it could not reach and what that computer returned.
+See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control) ([ai-config#6565](https://github.com/Morrison-Lab/ai-config/issues/6565)).
+
 ## Cloud "can't open" with no computer tried
 
 On a transcript or report that says a page, host or file cannot be opened, reached or fetched from the cloud (a proxy block, a 403, no browser), check that the agent fetched it through Remote Control on one of Ezra's computers, cf463-02 first.

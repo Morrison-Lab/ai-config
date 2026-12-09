@@ -123,6 +123,18 @@ The rest are prose because no condition in the transcript can decide them.
   "Computer" means any machine that can run the step: a Remote Control device (the Mac, the XPS, cf463-01, cf463-02), a cloud session, a runner in another pool, or another cluster head.
   List the candidates live (`list_devices`, `list_start_targets`, the runner list), start the work on the next one that can do the step, and say which computer you moved to and why.
   Report a blocker only after every candidate has been tried, and name each one with its result.
+- Update the ai-config plugin on Ezra's computers yourself;
+  never hand him the command (Ezra, 2026-12-08: "always do that instead of asking me to", [ai-config#6565](https://github.com/Morrison-Lab/ai-config/issues/6565)).
+  After an ai-config change merges that a session on his computers needs, list his devices live (`list_devices`) and start Remote Control on each one you may start it on (the computers the standing permission above names, and any other computer whose folder he has already approved).
+  Have each session run `claude plugin marketplace update Morrison-Lab` then `claude plugin update ai-config@Morrison-Lab`.
+  Report which computers you updated and the pin each now holds.
+  A computer that cannot be reached, or that serves no approved folder, falls under the rule above: name it and what it returned, and say that it still runs the old pin.
+  Never give him the update command for it.
+  Enforced by `hooks/no-plugin-update-handoff.py` on hearthbot replies and relays.
+  - **Do:** "Updated the plugin on the lab box (now ce0ddcd);
+    the laptop serves no Remote Control folder, so it still runs the old pin until a folder is added."
+  - **Don't:** "The plugin is updated on one of your two computers;
+    run the update command on the other."
 
 ## Denied steps
 

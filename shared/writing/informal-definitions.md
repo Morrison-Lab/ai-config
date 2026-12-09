@@ -342,6 +342,13 @@ Morrison-Lab/mln's [`AUTHORING.md`](https://github.com/Morrison-Lab/mln/blob/mai
 is the canonical statement.
 This skill is how that rule is checked.
 
+## A misnomer is explained where it is defined
+
+- Explain a misnomer in its definition div, or in a remark div immediately after the definition (and after its example, where a rule puts the example right after).
+  Say what the term actually means and why the name suggests something else.
+  PSW's [Keep an entrenched misnomer, and clarify it once](https://morrison-lab.github.io/psw/chapters/defining-terms.html) is the canonical statement.
+- No pattern check can tell a misleading name from an accurate one, so this is a reviewer instruction, not a hook.
+
 ## Worked before-and-after example: tightening definitions and extracting formal theorems
 
 A definition should be as clear, explicit, structured, and concise as possible:

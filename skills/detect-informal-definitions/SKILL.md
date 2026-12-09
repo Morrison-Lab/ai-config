@@ -82,6 +82,7 @@ read it before running this skill; the steps below are the short version.
    - Give a second quantity defined in a display its own div (fix step 6),
      and correct a display that shows something other than the defined object (fix step 7),
      keeping any quantity the old display defined in a div of its own.
+   - For each definition div whose term is a misnomer, check that the div or a remark right after it explains the name: [`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined).
 6. **Re-scan** the touched section after editing — a newly-added
    definition can itself introduce a forward reference (see
    `fix-forward-references`) if its worked example isn't moved to sit

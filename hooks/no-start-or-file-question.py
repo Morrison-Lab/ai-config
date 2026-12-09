@@ -31,29 +31,38 @@ TOOL = re.compile(
     r"request_decision|message_coordinator|message_thread)$")
 
 FENCE = re.compile(r"```.*?```", re.S)
-ASK = re.compile(
+NOW_OR = (
     r"\b(?:now|immediately|right\s+away|today)\b[,;]?\s+or\s+"
     r"(?:(?:should|shall|would)\s+(?:I|you|we)\s+|do\s+you\s+want\s+me\s+to\s+)?"
     r"(?:file|defer|park|queue|later|leave\s+it|wait)\w*"
-    r"|\bor\s+(?:should\s+I\s+|shall\s+I\s+|would\s+you\s+rather\s+(?:I\s+)?)?"
+)
+OR_FILE = (
+    r"\bor\s+(?:should\s+I\s+|shall\s+I\s+|would\s+you\s+rather\s+(?:I\s+)?)?"
     r"(?:file|defer|park|queue)\b[^.?\n]{0,50}\b(?:later|issue|instead)\b"
-    r"|\b(?:should|shall|would|want|rather|or)\b[^.?\n]{0,40}"
+)
+FILE_LATER = (
+    r"\b(?:should|shall|would|want|rather|or)\b[^.?\n]{0,40}"
     r"\bfile\s+(?:it|that|this|an?\s+issue|one)?\s*(?:for\s+)?later\b"
-    r"|\bstart\b[^.?\n]{0,50}\bor\s+(?:file|defer)\b",
-    re.I)
+)
+START_OR = r"\bstart\b[^.?\n]{0,50}\bor\s+(?:file|defer)\b"
+ASK = re.compile("|".join((NOW_OR, OR_FILE, FILE_LATER, START_OR)), re.I)
 NOW_LABEL = re.compile(r"\bnow\b|^\W*(?:start|do\s+it|begin)\b", re.I)
 LATER_LABEL = re.compile(r"^\W*(?:file|defer|park|queue)\b|\b(?:for\s+)?later\b", re.I)
 
-REASON = (
-    "[hook: no-start-or-file-question] This message asks the user whether to "
-    "start now or file for later ({shape}). Ezra, 2026-12-09: \"instead of "
-    "asking whether to file or start, say which one you choose, start doing "
-    "it, and I'll tell you if I disagree.\" Pick one yourself: say \"I "
-    "recommend X, so I'm starting it now\" or \"I'm filing it as an issue "
-    "because ...\", then do it in the same turn. See "
-    "shared/workflow/start-or-file.md. Set ALLOW_START_OR_FILE_ASK=1 only if "
-    "the text quotes the old question rather than asking it."
-)
+MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                       "messages", "no-start-or-file-question.md")
+FALLBACK = ("[hook: no-start-or-file-question] This message asks whether to start now "
+            "or file for later ({shape}). Choose one yourself, say which, and act "
+            "(shared/workflow/start-or-file.md).")
+
+
+def reason_for(shape: str) -> str:
+    try:
+        with open(MESSAGE, encoding="utf-8") as fh:
+            template = fh.read().strip()
+    except Exception:
+        template = FALLBACK
+    return template.replace("{shape}", shape)
 
 
 def questions(text: str):
@@ -95,7 +104,7 @@ def denial(payload: dict):
     if not isinstance(tool_input, dict):
         return None
     shape = shape_of(name, tool_input)
-    return REASON.format(shape=shape) if shape else None
+    return reason_for(shape) if shape else None
 
 
 def main() -> int:

@@ -1131,7 +1131,7 @@ self-review confirms the claim, which was never the defect.
 
 Credit every outside source where readers of the rendered document can see it, in PSW's collapsed "Source" callout at the end of the item it credits, never only in an HTML comment.
 A source the PR description or a commit message names is credited on the changed page too;
-gha's `check-source-credits` fails the PR when it is not.
+check it by hand until gha's proposed `check-source-credits` ([gha#2361](https://github.com/Morrison-Lab/gha/pull/2361)) merges and is called.
 Never credit the group's own work, but carry what it credits, and keep an outside person's credit and ordinary citation.
 
 ## Check the renders, not just the source

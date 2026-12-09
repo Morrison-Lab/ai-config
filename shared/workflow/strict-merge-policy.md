@@ -119,6 +119,11 @@ Formatting in general counts as infrastructure too, beyond lists (Ezra, 2026-12-
 A formatting change keeps every word, link text, code span and math span, and changes only markup: a wrapping div or callout, line breaks, emphasis, indentation.
 `hooks/no-unauthorized-merge.py` does not yet decide this itself ([ai-config#6549](https://github.com/Morrison-Lab/ai-config/issues/6549)), so read the diff to classify it, and the fully-clean review judges that no words changed.
 A reworded sentence, an added or removed sentence, or edited math is content.
+Adding references and citations counts as infrastructure too (Ezra, 2026-12-08: "adding references and citations counts as infra").
+A reference or citation change adds a further-reading entry, a bibliography entry (a `references.bib` item), a citation (`[@key]`) to an existing sentence, a source credit (the collapsed "Source" callout of [`visible-attributions`](../writing/visible-attributions.md)), or a cross-reference link, and changes no other word a reader sees.
+A further-reading entry or source credit may carry its own short description of the source, since that text describes the source rather than teaching the topic.
+Repointing an existing citation to a different key, removing one, or a new sentence that states what the source says is content, since it changes what the page claims.
+`hooks/no-unauthorized-merge.py` does not yet decide this itself ([ai-config#6572](https://github.com/Morrison-Lab/ai-config/issues/6572)), so read the diff to classify it, and the fully-clean review judges that the page's claims did not change.
 A pure move counts as infrastructure too, within one repo or between repos (Ezra, 2026-11-28: "pure moves count as infra, even between repos").
 A pure move deletes lines in one place and adds them unchanged in another: a split, a reorder, or a move from lds to dds.
 A link the move had to add, repoint or remove is allowed, since a hyperlink change is infrastructure on its own;
@@ -260,7 +265,7 @@ apart from a page split's renamed headings and reworded overview, a changed word
 - **Classify before asking.**
   Before telling the user a PR waits on `mwc`, list its changed paths.
   If every path matches `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py` (`.github/`, AI instruction files such as `.claude/` and `CLAUDE.md`/`AGENTS.md`, `.gitignore` files, lint, spell and link-check configuration, the `latex-macros` submodule pin) or the repo is gha, macros or ai-config, report it as merging under the infra grant, not as waiting on the user (Ezra, 2026-11-07, about lds#2009: "it's infra and shouldn't need my word").
-  A PR in a content file whose every changed line is a hyperlink, id, render-identical LaTeX or formatting-only change, as defined above, is infra too;
+  A PR in a content file whose every changed line is a hyperlink, id, render-identical LaTeX, formatting-only, or reference or citation change, as defined above, is infra too;
   `hooks/no-unauthorized-merge.py` decides the hyperlink case itself ([ai-config#6063](https://github.com/Morrison-Lab/ai-config/issues/6063)): a line swapped in place for one that reads the same, once each inline link `[text](target)` with a link-shaped target (`#id`, a URL, a page path) is unwrapped to its text and one-line HTML comments are dropped, is a hyperlink change.
   The comparison is line for line, and it keeps indentation: a rewrap, a joined paragraph or an indentation change is content to the guard.
   Code spans and `$` math are compared as written, and a changed line inside a fenced code block, a `$$` display block, or indented four spaces denies.

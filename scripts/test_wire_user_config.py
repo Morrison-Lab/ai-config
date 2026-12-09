@@ -268,6 +268,17 @@ class WireUserConfig(unittest.TestCase):
                        "speaks for anyone", "@-mentions", "slash command"):
             self.assertIn(phrase, excluded)
 
+    def test_issue_filing_rule_names_owners_and_its_exclusions(self):
+        rule = wire.ISSUE_FILING_AUTO_MODE_RULE
+        self.assertIn(rule, wire.APPROVAL_SCOPE_AUTO_MODE_RULES)
+        for owner in ("`Morrison-Lab`", "`UCD-SERG`", "`d-morrison`"):
+            self.assertIn(owner, rule)
+        excluded = rule.split("does not cover", 1)[1]
+        for phrase in ("other owner's repository", "editing", "closing",
+                       "transferring", "deleting", "@-mentioning", "approval",
+                       "merge", "slash command"):
+            self.assertIn(phrase, excluded)
+
     def test_change_set_rule_is_bounded_by_the_users_words(self):
         rule = wire.CHANGE_SET_AUTO_MODE_RULE
         self.assertIn("in their own words", rule)

@@ -5,7 +5,7 @@ import os
 import subprocess
 import sys
 
-HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "flag-rc-device-mismatch.py")
+HOOK = os.path.join(os.path.dirname(os.path.realpath(__file__)), "flag-rc-device-mismatch.py")
 TOOL = "mcp__hearthbot__start_remote_control"
 failures = []
 

@@ -3,13 +3,14 @@
 
 ai-config#5826. Ezra, 2026-11-18: "anytime you ask me a multiple choice question,
 can you use a multiple choice card?" Any agent that asks him a question with a fixed
-set of answers (lettered or numbered options, "Option A or B", "start now or file?")
-uses `request_decision`.
+set of answers (lettered or numbered options, "Option A or B") uses
+`request_decision`. A "start now or file?" question is never asked at all:
+hooks/no-start-or-file-question.py denies it (Ezra, 2026-12-09).
 
 Scope: the user-visible text tools (post_message, reply, update_message,
 edit_message), in every session. `request_decision` itself and agent-to-agent
 messages are not matched. Denies a text that holds a question and either two or
-more option lines / "Option N" labels, or a "now or file/later" choice, and any
+more option lines / "Option N" labels, and any
 text that asks for a go-ahead in prose ("Reply 'push it' and I'll push", "I need
 your OK", "say the word"), which is a yes-or-no choice too (Ezra, 2026-11-20, lds
 thread: "why didn't you post a card?"). A deny is
@@ -30,9 +31,6 @@ OPTION_LINE = re.compile(
     r"^\s*(?:[-*]\s+)?(?:\(?[A-Da-d]\)|[A-Da-d][.):]|\(?[1-4]\)|[1-4][.):]|"
     r"\*{0,2}option\s+[A-D1-4]\b)\s*\S", re.M | re.I)
 OPTION_LABEL = re.compile(r"\boption\s+([A-D1-4])\b", re.I)
-START_OR_FILE = re.compile(
-    r"\b(?:now|immediately)\s+or\s+(?:file|defer|later|tonight|queue)\w*"
-    r"|\bstart\b[^.?\n]{0,40}\bor\s+file\b", re.I)
 QUOTE_OPEN = "\"'\u201c\u2018`*"
 QUOTE_CLOSE = "\"'\u201d\u2019`*"
 APPROVAL_ASK = re.compile(
@@ -48,7 +46,7 @@ REASON = (
     "text ({shape}) (ai-config#5826, Ezra 2026-11-18: \"anytime you ask me a multiple "
     "choice question, can you use a multiple choice card?\"). Post it with "
     "mcp__hearthbot__request_decision: one question, 2 to 4 options, one recommended. "
-    "That covers \"start now or file?\" and \"which option?\" questions. Set "
+    "That covers \"which option?\" questions. Set "
     "ALLOW_PLAIN_CHOICE=1 only for a question with no fixed set of answers."
 )
 
@@ -65,8 +63,6 @@ def choice_shape(text: str):
     questions = [s for s in re.split(r"(?<=[?])\s+|\n+", text) if s.strip().endswith("?")]
     if not questions:
         return None
-    if any(START_OR_FILE.search(q) for q in questions):
-        return "a start-now-or-file question"
     if len(OPTION_LINE.findall(text)) >= 2 and any(CHOICE_CUE.search(q) for q in questions):
         return "a list of lettered or numbered options"
     if len({m.upper() for m in OPTION_LABEL.findall(text)}) >= 2:

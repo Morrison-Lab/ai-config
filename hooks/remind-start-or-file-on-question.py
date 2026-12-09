@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""UserPromptSubmit reminder: a whether-or-how question gets a start-or-file ask.
+"""UserPromptSubmit reminder: a whether-or-how question gets a recommendation,
+a start-or-file choice made by the agent, and action.
 
-Ezra (2026-11-10, ai-config#5287): "when I ask you whether we should do
-something or how we should do something, etc, come up with a recommendation,
-but before implementing, ask me if you should start now or file it for later
-(with your recommendation). only start immediately if I give you a
-declarative instruction."  The rule is shared/workflow/start-or-file.md.
+Ezra (2026-11-10, ai-config#5287) first wanted a start-or-file ask; on
+2026-12-09 he reversed it: "instead of asking whether to file or start, say
+which one you choose, start doing it, and I'll tell you if I disagree."  The
+rule is shared/workflow/start-or-file.md.
 
-Injects, never blocks. A deny form is not workable: whether a prompt is a
-question or an instruction ("can you push that?") is a reading of intent, and a
-PreToolUse deny on Edit or Write after a question would also block the research
-and memory writes the rule allows. Fails OPEN and SILENT on any parse trouble.
+Injects, never blocks, on the prompt: whether a prompt is a question or an
+instruction ("can you push that?") is a reading of intent, so no deny can
+decide it. The deny half lives where it is lexical: hooks/
+no-start-or-file-question.py blocks the ask itself. Fails OPEN and SILENT on
+any parse trouble.
 """
 import json
 import re
@@ -75,20 +76,20 @@ def main() -> int:
             f'Can-we reminder: the prompt asks "{found}". Read it as "can and '
             'should we": check whether it is feasible, and give an honest '
             "recommendation on whether we should, with the reason, not "
-            "feasibility alone. Then ask start now or file for later, "
-            "recommending one, and edit nothing until the user answers "
-            "(shared/workflow/start-or-file.md)."
+            "feasibility alone. Then choose start now or file an issue "
+            "yourself, say which you chose, and do it in the same turn. Never "
+            "ask the user which (shared/workflow/start-or-file.md)."
         )
     elif found:
         print(
             f'Start-or-file reminder: the prompt asks "{found}".\n'
             "If that is a whether-or-how question rather than a declarative "
-            "instruction, research as needed, give a recommendation, and ask "
-            "whether to start now or file it for later, recommending one. "
-            "Do not edit, commit, push, open a PR or file an issue for the "
-            "question's work until the user answers. Any declarative "
-            "instruction in the same message (a `cai:` rule, \"fix X\") still "
-            "starts at once (shared/workflow/start-or-file.md)."
+            "instruction, research as needed, give a recommendation, then "
+            "choose start now or file an issue yourself, say which you chose, "
+            "and do it in the same turn. Never ask whether to start now or "
+            "file it for later: Ezra (2026-12-09) will object if he "
+            "disagrees. A deny hook rejects that question "
+            "(shared/workflow/start-or-file.md)."
         )
     return 0
 

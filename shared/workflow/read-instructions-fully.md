@@ -23,7 +23,7 @@ Act on the clarification, and record the general lesson per [`encode-reusable-fe
 - **Do:** when the user has to add a clarification, fix the case and record the general inference you missed.
 - **Don't:** confine a correction to the case it mentioned, or drop a qualifier or "etc." when restating a request.
 - **Don't:** ask whether to do what a request plainly implies ("want the link?") instead of doing it.
-  A whether-or-how question is not a request; it gets a start-or-file ask ([`start-or-file`](start-or-file.md)).
+  A whether-or-how question gets a recommendation, then your own start-or-file choice, announced and acted on ([`start-or-file`](start-or-file.md)).
 
 Read broadly as well as fully: unless the user narrows a request, take the reading that advances its obvious objective (`AGENTS.md`'s "Interpret instructions broadly and maximize safe progress").
 Do not reduce an instruction to the smallest literal action when its context makes a larger in-scope outcome clear.

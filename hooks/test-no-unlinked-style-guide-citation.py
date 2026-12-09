@@ -136,6 +136,12 @@ def main() -> int:
         f"git commit -F - <<'EOF'\nfollows psc style\nEOF\ngh pr comment 1 --body '{deep_ok}'"))
     check("cat heredoc before an unrelated post", not bash(
         "cat > f <<'EOF'\npsc says x\nEOF\ngh pr comment 1 --body 'looks good'"))
+    check("continued gh command, heredoc on a later line", bash(
+        "gh pr comment 5 \\\n  --body \"$(cat <<'EOF'\n" + bad + "\nEOF\n)\""))
+    check("continued gh api review, --input - on a later line", bash(
+        f"{api}/reviews \\\n  --input - <<'EOF'\n" + json.dumps({"body": bad}) + "\nEOF"))
+    check("gh word earlier on a git commit line", not bash(
+        f"echo 'see gh docs'; git commit -F - <<'EOF'\n{bad}\nEOF\ngh pr comment 5 --body hi"))
     check("issue word does not excuse a citation",
           bash("gh pr comment 1 --body 'psc style rule: this issue is a violation'"))
     check("heredoc on a non-posting command passes",

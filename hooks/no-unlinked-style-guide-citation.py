@@ -210,6 +210,19 @@ def gh_words(words):
     return out
 
 
+def feeds_gh(command, at):
+    """True when the simple command that opens the heredoc at `at` is `gh`.
+
+    The command starts after the last `;`, `&`, `|` or unescaped newline
+    before `at`, so a backslash-continued `gh pr comment 5 \\` keeps its
+    heredoc, and `echo gh; git commit -F - <<EOF` does not get one.
+    """
+    head = re.sub(r"\\\r?\n", " ", command[:at])
+    segment = re.split(r"[;&|\n]", head)[-1]
+    segment = re.sub(r"^\s*(?:[A-Za-z_]\w*=\S*\s+)*", "", segment)
+    return bool(re.match(r"gh\s", segment))
+
+
 def bash_bodies(command, cwd):
     """Each comment body a Bash command would post.
 
@@ -219,11 +232,8 @@ def bash_bodies(command, cwd):
     """
     # Only a heredoc that opens on a gh command's line feeds a post; one fed
     # to `git commit -F -` or `cat > file` earlier in the chain is not a body.
-    heredocs = []
-    for m in HEREDOC.finditer(command):
-        line_start = command.rfind("\n", 0, m.start()) + 1
-        if re.search(r"(?:^|[\s;&|(])gh\s", command[line_start:m.start()]):
-            heredocs.append(m.group(3))
+    heredocs = [m.group(3) for m in HEREDOC.finditer(command)
+                if feeds_gh(command, m.start())]
     stripped = HEREDOC.sub(" ", command).replace("\\\n", " ")
     lexer = shlex.shlex(stripped, posix=True, punctuation_chars=";&|\n()")
     lexer.whitespace = " \t\r"

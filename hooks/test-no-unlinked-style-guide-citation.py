@@ -47,6 +47,18 @@ CASES = [
     ("mention in a code span", "The string `lab style` appears in the fixture.", False),
     ("blob link in a fence", f"```\n{BLOB}\n```", False),
     ("tidyverse style guide", "The tidyverse style guide prefers `<-`.", False),
+    ("link to the lms directory", "The rule's linter is in "
+     "https://github.com/Morrison-Lab/psc/tree/main/lms.", False),
+    ("link to a linter's source", "`bare_condition_linter()` "
+     "(https://github.com/Morrison-Lab/psc/blob/main/lms/R/bare_condition_linter.R) flags it.",
+     False),
+    ("psc PR for a new linter", "Opened a psc PR that adds a linter for this rule: "
+     "https://github.com/Morrison-Lab/psc/pull/205.", False),
+    ("guide has no rule", "Not a style issue; psc has no rule on this.", False),
+    ("guide says nothing", "I checked psc and the section says nothing.", False),
+    ("per psc", "Per psc, name conditions first.", True),
+    ("psc says not to nest", "psc says not to nest calls here.", True),
+    ("anchor starting with a digit", f"[rule]({SITE}#1-intro) applies.", False),
 ]
 
 
@@ -113,19 +125,52 @@ def main() -> int:
     heredoc = f"{api}/reviews --input - <<'EOF'\n" + json.dumps({"body": bad}) + "\nEOF"
     check("--input - from a heredoc", bash(heredoc))
     check("chained after cd", bash(f"cd /tmp && gh pr comment 5 --body '{bad}'"))
+    subst = "gh pr comment 5 --body \"$(cat <<'EOF'\n" + bad + "\nEOF\n)\""
+    check("--body from a heredoc substitution", bash(subst))
+    subst_ok = "gh pr comment 5 --body \"$(cat <<'EOF'\n" + good + "\nEOF\n)\""
+    check("--body from a heredoc substitution, linked", not bash(subst_ok))
+    check("-F body= from a heredoc substitution", bash(
+        f"{api}/reviews -F body=\"$(cat <<'EOF'\n{bad}\nEOF\n)\" -f event=COMMENT"))
+    check("heredoc on a non-posting command passes",
+          not bash(f"cat <<'EOF' > notes.md\n{bad}\nEOF"))
+    check("gh -R before the subcommand", bash(f"gh -R o/r pr comment 5 --body '{bad}'"))
+    check("gh pr --repo before comment", bash(f"gh pr --repo o/r comment 5 --body '{bad}'"))
+    check("attached -b", bash(f"gh pr comment 5 -b'{bad}'"))
     check("other tool ignored", hook.denial(
         {"tool_name": "Write", "tool_input": {"content": bad}}) is None)
-    check("MCP review write, comments list", denied(
-        None, tool="mcp__github__pull_request_review_write", key="x") is False)
-    os.environ.pop(hook.OVERRIDE, None)
+    check("MCP review write with linked comments only", hook.denial({
+        "tool_name": "mcp__github__pull_request_review_write",
+        "tool_input": {"body": "ok", "comments": [{"body": good}]}}) is None)
     check("MCP review with an unlinked comment", hook.denial({
         "tool_name": "mcp__github__pull_request_review_write",
         "tool_input": {"body": "ok", "comments": [{"body": bad}]}}) is not None)
-    check("suggestion names the rendered section",
-          "coding-style.html#" in (hook.denial({
-              "tool_name": "mcp__github__add_issue_comment",
-              "tool_input": {"body": f"See {BLOB}."}}) or "")
-          or not os.path.isdir(os.path.join(os.path.dirname(os.path.dirname(HERE)), "psc")))
+
+    with tempfile.TemporaryDirectory() as tmp:
+        sub = os.path.join(tmp, "docs")
+        os.makedirs(sub)
+        with open(os.path.join(sub, "b.md"), "w", encoding="utf-8") as fh:
+            fh.write(bad)
+        check("--body-file after cd", bash("cd docs && gh pr comment 5 --body-file b.md", cwd=tmp))
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = os.path.join(tmp, "psc")
+        os.makedirs(os.path.join(root, "chapters", "coding-style"))
+        with open(os.path.join(root, "chapters", "coding-style.qmd"), "w", encoding="utf-8") as fh:
+            fh.write("## Avoid nesting\n\n{{< include coding-style/avoid-nesting.qmd >}}\n")
+        with open(os.path.join(root, "chapters", "coding-style", "avoid-nesting.qmd"), "w",
+                  encoding="utf-8") as fh:
+            fh.write("### Name conditions {#sec-precompute-conditions}\n")
+        old = os.environ.get("CLAUDE_PROJECT_DIR")
+        os.environ["CLAUDE_PROJECT_DIR"] = root
+        reason = hook.denial({"tool_name": "mcp__github__add_issue_comment",
+                              "tool_input": {"body": f"See {BLOB}."}}) or ""
+        if old is None:
+            os.environ.pop("CLAUDE_PROJECT_DIR")
+        else:
+            os.environ["CLAUDE_PROJECT_DIR"] = old
+        check("suggestion names the including page and the section",
+              "psc/chapters/coding-style.html#sec-precompute-conditions" in reason)
+        check("refusal read from hooks/messages", "ALLOW_UNLINKED_STYLE_CITATION" in reason)
 
     print(f"{'FAILED' if wrong else 'passed'}: {wrong} wrong")
     return 1 if wrong else 0

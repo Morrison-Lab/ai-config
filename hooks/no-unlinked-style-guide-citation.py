@@ -27,7 +27,17 @@ Reads: `gh api` posts to `pulls/<n>/reviews`, `pulls/<n>/comments`,
 `--input <file>` (a review's `body` and `comments[].body`);
 the `--body`/`--body-file` of `gh pr comment|review` and `gh issue comment`;
 and the GitHub MCP comment and review tools.
-A body it cannot read (stdin, an editor, a file not yet written) passes.
+Every heredoc of a posting command is judged as a body too, which covers
+`--body "$(cat <<'EOF' ... EOF)"`; a `cd` earlier in the command moves the
+directory a relative body file is read from.
+A body it cannot read (stdin from a pipe, an editor, a file not yet written)
+passes, and so do GraphQL mutations (`gh api graphql`) and posts made through
+`curl` or a script: the lexical check cannot see those.
+One deep link vouches for the whole body, so a comment citing two rules with
+one link passes; the writer rule asks for a link per rule.
+A link to psc's `lms/`, `R/` or `tests/` names a linter, not a rule, so it is
+neither required nor refused, and a sentence about a psc PR or issue, or one
+saying a guide has no rule on the point, cites no section.
 
 Whether a cited violation already has an `lms` linter is the rule's other half
 (shared/workflow/cite-style-rules-in-review.md); no text in the comment can
@@ -66,9 +76,11 @@ CODE = re.compile(r"^\s*(`{3,}|~{3,}).*?^\s*\1|`[^`\n]*`", re.S | re.M)
 GUIDE_REPOS = r"(?:psc|psw|vds)"
 SITE = (r"https?://(?:morrison-lab\.github\.io/" + GUIDE_REPOS + r"|ucd-serg\.github\.io/lab-manual)"
         r"(?:/[^\s)\]>\"'#]*)?")
+# Guide content only: a link to lms/, R/ or tests/ names a linter, not a rule.
 BLOB = (r"https?://github\.com/(?:morrison-lab/" + GUIDE_REPOS + r"|ucd-serg/lab-manual)"
-        r"/(?:blob|tree)/[^\s)\]>\"'#]+")
-DEEP = re.compile(r"(?:" + SITE + r"#[A-Za-z][\w:.-]*|" + BLOB + r"#L\d+)", re.I)
+        r"/(?:blob|tree)/[^/\s)\]>\"'#]+"
+        r"/(?!lms\b|R/|tests/|inst/|man/|python/|\.github/)[^\s)\]>\"'#]+")
+DEEP = re.compile(r"(?:" + SITE + r"#[\w:.-]+|" + BLOB + r"#L\d+)", re.I)
 GUIDE_LINK = re.compile(r"(?:" + SITE + r"|" + BLOB + r")(#[^\s)\]>\"']*)?", re.I)
 ANY_URL = re.compile(r"https?://[^\s)\]>\"']+")
 MENTION = re.compile(
@@ -80,20 +92,32 @@ MENTION = re.compile(
 # "I opened a psc PR" passes and "psc asks for named conditions" does not.
 ACRONYM = re.compile(r"(?<![\w/.-])(?:psc|psw|vds)(?![\w#/-])", re.I)
 RULE_WORD = re.compile(
-    r"\b(?:style|rules?|guide|chapter|section|policy|convention|asks?|says|requires?)\b", re.I)
+    r"\b(?:style|rules?|guide|chapter|section|policy|conventions?|standards?|asks?|says"
+    r"|requires?|per|according\s+to|follows?|violates?)\b", re.I)
+# A sentence about a psc pull request or issue, or one saying a guide has no
+# such rule, cites no section, so it passes.
+NOT_A_CITATION = re.compile(
+    r"\b(?:PR|pull\s+request|issue)\b|github\.com/\S+/(?:pull|issues)/\d"
+    r"|\bno\s+(?:rule|section|guidance|position)\b|\bsays?\s+nothing\b"
+    r"|\b(?:does|do)(?:\s+not|n't)\s+(?:say|cover|state|mention|address)\b", re.I)
 SENTENCE = re.compile(r"[^.!?\n]+")
 
-REASON = (
-    "[hook: no-unlinked-style-guide-citation] {what} (ai-config#6579, Ezra 2026-12-09: "
-    "\"when you refer to the lab style guide in review comments, always hyperlink to the "
-    "specific location in the style guide\"). Link the section that states the rule, as "
-    "<site>/<page>.html#<id>{suggest}. A psc coding-style subfile renders inside "
-    "chapters/coding-style.html, so its rules link as "
-    "https://morrison-lab.github.io/psc/chapters/coding-style.html#<id>; read the id from "
-    "the source heading. Also check that an lms linter catches the violation you cite, "
-    "and add one in Morrison-Lab/psc lms/ if none does "
-    "(shared/workflow/cite-style-rules-in-review.md)."
-)
+HERE = os.path.dirname(os.path.realpath(__file__))
+# The refusal text lives in hooks/messages/ (shared/coding/prose-in-files.md).
+DENY_MESSAGE = os.path.join(HERE, "messages", "no-unlinked-style-guide-citation.md")
+DENY_FALLBACK = ("[hook: no-unlinked-style-guide-citation] {what}. Link the section that "
+                 "states the rule, as <site>/<page>.html#<id>{suggest} (ai-config#6579).")
+
+
+def deny_text(**fields):
+    """The refusal, read from DENY_MESSAGE; DENY_FALLBACK if it is missing."""
+    try:
+        with open(DENY_MESSAGE, encoding="utf-8") as fh:
+            return fh.read().strip().format(**fields)
+    except (OSError, KeyError, ValueError, IndexError) as exc:
+        print(f"no-unlinked-style-guide-citation: cannot read {DENY_MESSAGE} ({exc}); "
+              "using the short refusal", file=sys.stderr)
+        return DENY_FALLBACK.format(**fields)
 
 
 def strings(value, key=None):
@@ -157,10 +181,39 @@ def cli_bodies(argv, cwd, heredocs):
     for token in argv:
         if token.startswith("--body="):
             bodies.append(token.split("=", 1)[1])
+        elif token.startswith("-b") and len(token) > 2 and not token.startswith("--"):
+            bodies.append(token[2:])
     return bodies
 
 
+def gh_words(words):
+    """`gh` argv with env assignments and leading -R/--repo flags removed."""
+    while words and re.match(r"^[A-Za-z_]\w*=", words[0]):
+        words = words[1:]
+    if words[:1] != ["gh"]:
+        return words
+    rest = words[1:]
+    out = ["gh"]
+    i = 0
+    while i < len(rest):
+        if rest[i] in {"-R", "--repo"}:
+            i += 2
+            continue
+        if rest[i].startswith("--repo="):
+            i += 1
+            continue
+        out.append(rest[i])
+        i += 1
+    return out
+
+
 def bash_bodies(command, cwd):
+    """Each comment body a Bash command would post.
+
+    A body built from a command substitution over a heredoc
+    (`--body "$(cat <<'EOF' ... EOF)"`) cannot be read from the argv, so
+    every heredoc of a posting command is judged as a body too.
+    """
     heredocs = [m.group(3) for m in HEREDOC.finditer(command)]
     stripped = HEREDOC.sub(" ", command).replace("\\\n", " ")
     lexer = shlex.shlex(stripped, posix=True, punctuation_chars=";&|\n()")
@@ -168,19 +221,25 @@ def bash_bodies(command, cwd):
     lexer.whitespace_split = True
     lexer.commenters = ""
     tokens = list(lexer)
-    bodies, argv = [], []
+    bodies, argv, posts = [], [], False
     for token in tokens + [";"]:
         if token and set(token) <= set(";&|\n()"):
-            words = [w.lstrip("$") for w in argv]
-            while words and re.match(r"^[A-Za-z_]\w*=", words[0]):
-                words = words[1:]
-            if words[:2] == ["gh", "api"]:
-                bodies += api_bodies(words, cwd, heredocs)
+            words = gh_words([w.lstrip("$") for w in argv])
+            if words[:1] == ["cd"] and len(words) > 1:
+                cwd = os.path.join(cwd, os.path.expanduser(words[1]))
+            elif words[:2] == ["gh", "api"]:
+                found = api_bodies(words, cwd, heredocs)
+                posts = posts or any(API_PATH.search(w.split("?")[0]) for w in words[2:]
+                                     if not w.startswith("-"))
+                bodies += found
             elif words[:1] == ["gh"] and tuple(words[1:3]) in GH_POST:
                 bodies += cli_bodies(words, cwd, heredocs)
+                posts = True
             argv = []
         else:
             argv.append(token)
+    if posts:
+        bodies += [h for h in heredocs if h not in bodies]
     return bodies
 
 
@@ -199,7 +258,8 @@ def problem(body):
     if not mention:
         sentences = (s.group(0) for s in SENTENCE.finditer(without_urls))
         mention = next((ACRONYM.search(s) for s in sentences
-                        if ACRONYM.search(s) and RULE_WORD.search(s)), None)
+                        if ACRONYM.search(s) and RULE_WORD.search(s)
+                        and not NOT_A_CITATION.search(s)), None)
     if mention:
         return f"The comment cites \"{mention.group(0)}\" with no link to the section it means", None
     return None
@@ -262,7 +322,7 @@ def denial(payload):
         found = problem(body)
         if found:
             what, link = found
-            return REASON.format(what=what, suggest=suggestion(link))
+            return deny_text(what=what, suggest=suggestion(link))
     return None
 
 

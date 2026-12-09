@@ -14,13 +14,14 @@ psc's coding-style rules live in subfiles that render inside one page, so they l
 Read the id from the `{#...}` on the source heading;
 a heading with no explicit id gets Quarto's generated one (the heading text, lower-cased, with spaces as hyphens), which you check on the rendered page before linking.
 When the rule is not deployed yet, link its source lines pinned to a branch or SHA (`blob/<sha>/<path>#L<n>`) and say so.
-Make the claim the link text, as [`hyperlink-liberally`](../writing/hyperlink-liberally.md#link-the-maximal-phrase) asks, so "as [the lab style asks](...)" rather than a trailing "([psc](...))".
+Make the claim the link text, as [`hyperlink-liberally`](../writing/hyperlink-liberally.md#link-the-maximal-phrase) asks, so `as [the lab style asks](<url>)` rather than a trailing `([psc](<url>))`.
 
 - **Do:** write "Name the condition first, as [the lab style asks](https://morrison-lab.github.io/psc/chapters/coding-style.html#sec-precompute-conditions)."
 - **Don't:** write "as the lab style asks", or cite `[psc](https://github.com/Morrison-Lab/psc/blob/main/chapters/coding-style/avoid-nesting.qmd)`, as the review on [UCD-SERG/serodynamics#323](https://github.com/UCD-SERG/serodynamics/pull/323#pullrequestreview-6256741093) did on 2026-12-09.
 
 `hooks/no-unlinked-style-guide-citation.py` denies a review or comment post whose body names a lab style guide with no deep link into one, or links a guide page with no anchor.
-It reads `gh api` posts to review and comment endpoints (including `--input` review JSON), the `gh pr|issue` comment and review commands, and the GitHub MCP review tools.
+It reads `gh api` posts to review and comment endpoints (including `--input` review JSON and heredoc bodies), the `gh pr|issue` comment and review commands, and the GitHub MCP review tools.
+It does not read GraphQL mutations or a body piped in from another command, and one deep link satisfies it for the whole comment, so a comment that cites two rules still owes the second link by this rule alone.
 `ALLOW_UNLINKED_STYLE_CITATION=1` overrides it, for a comment that names a guide without citing a rule.
 
 ## Make sure a linter catches what you flag

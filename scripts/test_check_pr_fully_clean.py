@@ -475,6 +475,35 @@ def _test_own_actions_job():
               for p in checker.REVIEWER_REPLACEABLE_PREFIXES))
 
 
+def _test_preview_live_branch():
+    """check_preview_deployed outside payload mode (ai-config#6603)."""
+    pd = checker.preview_deploy
+    pr = types.SimpleNamespace(repo="o/r", pr_num=7, head_sha="abc1234def")
+    seen = {}
+
+    def result(status):
+        def fake(repo, number, head=None):
+            seen.update(repo=repo, number=number, head=head)
+            return pd.Result(status, repo, number, head or "", "detail", "https://x/pr-7/")
+        return fake
+
+    def broken(repo, number, head=None):
+        raise pd.PreviewError("unreadable paths filter")
+
+    for status, want in (("deployed", True), ("exempt", True), ("missing", False)):
+        with patch.object(checker, "_FETCHER", None), \
+                patch.object(pd, "check", result(status)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            ok, issues = checker.check_preview_deployed(pr)
+        check(f"live preview branch: {status} gives ok={want}", ok is want and bool(issues) is not want)
+    check("live preview branch reads the checker's own head",
+          seen == {"repo": "o/r", "number": "7", "head": "abc1234def"})
+    with patch.object(checker, "_FETCHER", None), patch.object(pd, "check", broken):
+        ok, issues = checker.check_preview_deployed(pr)
+    check("live preview branch blocks on a failed read",
+          not ok and "could not be read" in issues[0])
+
+
 def _test_stale_in_progress_check_run():
     """A finished run whose `status` GitHub left at in_progress (ai-config#5637).
 
@@ -11773,6 +11802,8 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     code, text = run_mwr([], mwr=False, reviews=[dismissed])
     check("without --mwr the dismissed-review gate is not run",
           "dismissed review" not in text)
+
+    _test_preview_live_branch()
 
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0

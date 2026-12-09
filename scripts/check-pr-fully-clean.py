@@ -1579,8 +1579,9 @@ def check_preview_deployed(pr) -> Tuple[bool, List[str]]:
     Ezra, 2026-12-09: "don't give me merge lines when the up-to-date preview
     build isn't deployed" (ai-config#6603). A repo with no preview workflow,
     or whose paths filter skips the diff, passes as exempt. The state is read
-    through REST by scripts/lib/preview_deploy.py, since a --from-json payload
-    does not carry it; a failed read blocks (fail-fast.md).
+    through REST by scripts/lib/preview_deploy.py, or in --from-json mode from
+    the payload's preview_deploy key, which build-pr-payload.py records with
+    the same module; a failed read blocks (fail-fast.md).
     """
     repo = getattr(pr, "repo", "") or ""
     number = str(getattr(pr, "pr_num", "") or "")

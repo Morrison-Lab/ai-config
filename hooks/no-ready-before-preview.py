@@ -269,6 +269,12 @@ def pr_refs(rest):
 
 
 def _covered(repo, number, stamped):
+    """Whether a stamp covers this PR.
+
+    A merge line that names a repo needs that repo's stamp. A bare number
+    (no repo anywhere earlier in the line) is covered by a stamp for that
+    number in any repo, since the line alone cannot say which repo it means.
+    """
     if repo is None:
         return any(n == number for _, n in stamped)
     return (repo, number) in stamped

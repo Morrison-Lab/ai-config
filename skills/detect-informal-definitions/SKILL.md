@@ -58,15 +58,16 @@ read it before running this skill; the steps below are the short version.
 4. **Confirm each candidate** against the checklist in the fragment: is it
    introducing something new (not just reusing an already-defined term)?
    Is it a practical/tool-usage aside rather than a theoretical concept?
-   Is it part of a deliberately informal list? Is it actually cited
-   downstream? Drop anything that fails the "new, theoretical, not-a-list,
-   worth-citing" bar.
+   Is it part of a deliberately informal list?
+   Is it actually cited downstream?
+   Drop anything that fails the "new, theoretical, not-a-list, worth-citing" bar.
    Then check each definition div's display, and its Source callout,
    per [the display must define the term](../../shared/writing/informal-definitions.md#the-display-must-define-the-term-and-only-the-term):
    one defined quantity per definition div
    (a second defining operator or a defining "where" clause is a second one),
    a display of the defined object rather than of a use of it,
    and no example, usage rule or rationale inside the div.
+   Check, too, that the bolded defined word links to its Wiktionary entry, or, for a defined phrase, that each longest run of its words with a Wiktionary entry or Wikipedia article does, so a phrase with an entry of its own gets one link: [`informal-definitions`](../../shared/writing/informal-definitions.md#link-a-defined-phrases-meaningful-parts-to-wiktionary).
 5. **Fix each confirmed finding**, per the fragment's fix menu:
    - Wrap it in its own formal-definition div, with its own id and
      heading.

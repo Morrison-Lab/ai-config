@@ -89,6 +89,10 @@ CASES = [
      {"text": "The merge gate blocked the merge until the review finished."}, False, {}),
     ("a non-post tool passes", "Read", {"file_path": "/tmp/x", "text": FOUNDING}, False, {}),
     ("a session that tried Remote Control passes", POST, {"text": FOUNDING}, False, {"TRANSCRIPT": [RC_CALL]}),
+    ("a session that requested host access passes", POST, {"text": FOUNDING}, False,
+     {"TRANSCRIPT": [json.dumps({"message": {"content": [
+         {"type": "tool_use", "name": "mcp__remote-devices__Claude_Browser__request_access",
+          "input": {"url": "https://www.bloomberg.com/", "scope": "once"}}]}})]}),
     ("a transcript without Remote Control denies", POST, {"text": FOUNDING}, True,
      {"TRANSCRIPT": [json.dumps({"message": {"content": "hello"}})]}),
     ("a fenced excuse passes", POST, {"text": "```\nI could not open it from the cloud.\n```"}, False, {}),

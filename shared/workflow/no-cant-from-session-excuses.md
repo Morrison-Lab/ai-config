@@ -7,7 +7,8 @@ Before reporting any resource as unreachable, try each of these and say which yo
 
 - A repository outside the session's scope: attach it with `add_repo`, then clone it.
 - A blocked host: look for a GitHub-hosted mirror (`raw.githubusercontent.com/cran/<package>` serves a CRAN package's data), a CRAN or PyPI package that bundles the data, or an allowed API.
-- A host that has no mirror: add it to [`d-morrison/stats-allowlist`](https://github.com/d-morrison/stats-allowlist) (`claude-allowlist.txt` and `allowlist.txt`) and give Ezra the lines to paste into the session's settings.
+- A host that the session's network policy blocks and that has no mirror: request access to it yourself, with the built-in browser's `request_access` or an `update_environment` card, as [`standing-habits-from-ezra`](standing-habits-from-ezra.md#request-access-to-a-blocked-host) describes (Ezra, 2026-12-10: "always request domain access").
+  Then add it to [`d-morrison/stats-allowlist`](https://github.com/d-morrison/stats-allowlist) (`claude-allowlist.txt` and `allowlist.txt`) so later environments start with it, and never hand Ezra lines to paste into the session's settings.
 - Work that needs Ezra's machine: start a Remote Control session yourself on a device the user has granted, as [`claude-app-projects`](../../memories/claude-app-projects.md) describes, and never ask the user to start one.
 
 State a checkable fact only after checking it, never "as I remember".

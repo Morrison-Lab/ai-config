@@ -1289,6 +1289,13 @@
             "timeout": 10,
             "script": "no-cloud-unreachable-excuse.py",
             "why": "Same rule as the hearthbot entry (Ezra, 2026-12-04: \"always use one of my computers instead\"), for the claude-code-remote send_message relay."
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-blocked-host-without-access-request.py\"",
+            "timeout": 10,
+            "script": "no-blocked-host-without-access-request.py",
+            "why": "Ezra, 2026-12-10, CSCI 201 project: \"cai: always request domain access\". A thread replied that \"this session's network settings block stanford.edu\" and asked him to allow it, when the built-in browser's request_access (or an update_environment card) could ask for the host in one call. Denies a user-visible post, relay message, forge comment, issue or PR body, or gh issue/pr --body/--title, where a sentence says the network settings, policy, allowlist, allowed domains or proxy block a host, or asks the reader to allow one there, unless this session's transcript shows a tool call ending in request_access or update_environment. ALLOW_BLOCKED_HOST_REPORT=1 overrides. See shared/workflow/standing-habits-from-ezra.md#request-access-to-a-blocked-host. Fails open on parse trouble."
           }
         ]
       },
@@ -2633,6 +2640,13 @@
             "timeout": 10,
             "script": "no-cloud-unreachable-excuse.py",
             "why": "Ezra, 2026-12-04, Data 571 project: \"never say you can't open something from the cloud; always use one of my computers instead\". lds#3705's PR body said a cited Bloomberg report \"I could not open from the cloud\" while cf463-02 was online. Denies a user-visible post, relay message, forge comment, issue or PR body, or gh issue/pr --body/--title, where a sentence says the cloud (a cloud session, sandbox, container, egress proxy) could not open, reach or fetch something, or that a site blocks the cloud, unless the sentence names the computer (Mac, cf463-0N, XPS, Remote Control) or the Wayback Machine that was used instead; points at start_remote_control on cf463-02. ALLOW_CLOUD_UNREACHABLE=1 overrides. See shared/workflow/lab-operating-rules.md. Fails open on any parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-blocked-host-without-access-request.py\"",
+            "timeout": 10,
+            "script": "no-blocked-host-without-access-request.py",
+            "why": "Ezra, 2026-12-10, CSCI 201 project: \"cai: always request domain access\". A thread replied that \"this session's network settings block stanford.edu\" and asked him to allow it, when the built-in browser's request_access (or an update_environment card) could ask for the host in one call. Denies a user-visible post, relay message, forge comment, issue or PR body, or gh issue/pr --body/--title, where a sentence says the network settings, policy, allowlist, allowed domains or proxy block a host, or asks the reader to allow one there, unless this session's transcript shows a tool call ending in request_access or update_environment. ALLOW_BLOCKED_HOST_REPORT=1 overrides. See shared/workflow/standing-habits-from-ezra.md#request-access-to-a-blocked-host. Fails open on parse trouble."
           },
           {
             "type": "command",

@@ -25,6 +25,9 @@
 # never --delete-branch, never --auto.
 set -u
 ORG=Morrison-Lab
+# Whole-repository infra that the merge hook's STANDING_MERGE_GRANT_REPOS leaves out, because only
+# this wrapper refuses Canvas paths. scripts/mwc-batch.py parses this line.
+WRAPPER_ONLY_REPOS="teaching-tools"
 AI_CONFIG_CHECKOUT=${AI_CONFIG_CHECKOUT:-/home/morri313/Documents/GitHub/ai-config}
 usage() { echo "usage: merge-infra-pr REPO PR [--annotations-read IDS] [--dry-run]" >&2; exit 64; }
 refuse() { echo "REFUSED: $*" >&2; exit 2; }
@@ -71,8 +74,9 @@ import importlib.util, sys
 spec = importlib.util.spec_from_file_location("hook", sys.argv[1])
 hook = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hook)
-print("yes" if sys.argv[2].lower() in hook.STANDING_MERGE_GRANT_REPOS | {"morrison-lab/teaching-tools"} else "no")
-' "$tmp/ai-config/hooks/no-unauthorized-merge.py" "$ORG/$repo") || refuse "cannot read STANDING_MERGE_GRANT_REPOS from the ai-config clone"
+extra = {"morrison-lab/" + r.lower() for r in sys.argv[3].split()}
+print("yes" if sys.argv[2].lower() in hook.STANDING_MERGE_GRANT_REPOS | extra else "no")
+' "$tmp/ai-config/hooks/no-unauthorized-merge.py" "$ORG/$repo" "$WRAPPER_ONLY_REPOS") || refuse "cannot read STANDING_MERGE_GRANT_REPOS from the ai-config clone"
 case "$standing" in
   yes) scope="infra repository $repo" ;;
   *)

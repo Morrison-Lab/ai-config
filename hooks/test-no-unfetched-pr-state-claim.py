@@ -246,6 +246,17 @@ CASES = [
      "phrase in a code span passes"),
     ([USER], "I drafted Homework 2 and opened mcsg#18.", False, "report of done work passes"),
     ([USER], "Done.", False, "unrelated text passes"),
+
+    # A code-review verdict on a diff is not a merge-readiness claim
+    # (Morrison-Lab/mcs#278): gha's review job forbids reading mergeability.
+    ([USER], "I found no blocking issues in #278.\n\n### Verdict\n\n**Ready for merge**",
+     False, "a verdict under a Verdict heading passes"),
+    ([USER], "No issues.\n\n**Verdict:** Ready for merge", False,
+     "a bold Verdict label passes"),
+    ([USER], "<!-- review-data:\nholistic_assessment: #278 is ready for merge\n-->",
+     False, "a claim inside a review-data block passes"),
+    ([USER], "### Verdict\n\n**Ready for merge**\n\nAlso, mcsg#52 is ready to merge.", True,
+     "a ready claim after the verdict line is still judged"),
 ]
 
 

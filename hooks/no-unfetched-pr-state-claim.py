@@ -51,6 +51,13 @@ Two kinds of claim, with different evidence:
      `message_coordinator` and `message_thread`, which carry a thread's
      "ready" to the coordinator, and at PreToolUse it is not capped, so
      resending the same "ready" never gets it through.
+     A "Ready for merge" under a review's `### Verdict` heading, or inside its
+     `<!-- review-data: ... -->` block, is a code-review verdict on the diff,
+     not a merge-readiness claim, and passes (`scripts/lib/review_verdict.py`).
+     gha's review job forbids reading mergeability, so this hook's "say the
+     state is unverified" escape had every review verdict ending
+     with an unverified-mergeability sentence (Morrison-Lab/mcs#278,
+     2026-12-09).
 
 Text in code spans, in double or curly quotes, and on blockquote lines is a
 quotation rather than a claim, and is skipped.
@@ -85,6 +92,7 @@ if _LIB not in sys.path:
 
 try:
     from transcript_meta import is_real_user_turn as _is_user_turn  # ai-config#4983
+    from review_verdict import is_review_verdict
     from sibling import load_sibling
 
     _offer = load_sibling(__file__, "no-offer-to-file.py", "no_offer_to_file", required=True)
@@ -406,6 +414,8 @@ def find_merge_claim(prose, merge):
     for m, merge_word in sorted(hits, key=lambda h: h[0].start()):
         if _negated(prose, m.start()):
             continue
+        if is_review_verdict(prose, m.start(), m.end()):
+            continue
         sentence = sentence_around(prose, m.start(), m.end())
         if not merge_word and not PR_CONTEXT_RX.search(sentence):
             continue
@@ -429,6 +439,8 @@ def find_claim(prose, prs, pr_list, work, merge=frozenset()):
     for rx, strong in ((PR_STRONG_RX, True), (PR_WEAK_RX, False)):
         for m in rx.finditer(prose):
             if _negated(prose, m.start()):
+                continue
+            if is_review_verdict(prose, m.start(), m.end()):
                 continue
             sentence = sentence_around(prose, m.start(), m.end())
             merge_word = strong and MERGE_WORD_RX.search(m.group(0))

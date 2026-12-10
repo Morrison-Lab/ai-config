@@ -56,7 +56,8 @@ Two kinds of claim, with different evidence:
      not a merge-readiness claim, and passes (`scripts/lib/review_verdict.py`).
      gha's review job forbids reading mergeability, so this hook's "say the
      state is unverified" escape had every review verdict ending
-     "Mergeability is unverified." (Morrison-Lab/mcs#278, 2026-12-09).
+     with an unverified-mergeability sentence (Morrison-Lab/mcs#278,
+     2026-12-09).
 
 Text in code spans, in double or curly quotes, and on blockquote lines is a
 quotation rather than a claim, and is skipped.

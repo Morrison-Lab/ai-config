@@ -249,6 +249,18 @@ def main():
     check(orphan.returncode == 0 and not orphan.stdout.strip(),
           "missing sibling module fails open")
 
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("no_ready_before_preview", HOOK)
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    text = hook.merge_reason("merge {7}", ["7"])
+    check("set a wake to re-check" in text and "\n\n" in text and "#7" in text
+          and "merge {7}" in text,
+          "merge-line deny text is read from hooks/messages/, braces in the line intact")
+    fallback = hook.merge_reason("merge 7", ["7"], message="/nonexistent/x.md")
+    check("check-preview-deployed.py" in fallback and "#7" in fallback,
+          "a missing message file falls back to a short deny text")
+
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0
 

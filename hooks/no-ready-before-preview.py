@@ -280,21 +280,23 @@ def _covered(repo, number, stamped):
     return (repo, number) in stamped
 
 
-def merge_reason(line, missing):
+MERGE_LINE_MESSAGE = os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "messages", "no-ready-before-preview-merge-line.md")
+MERGE_LINE_FALLBACK = (
+    "[hook: no-ready-before-preview] This message hands the user a merge line (\"{line}\"), "
+    "and nothing shows the preview deployed for the current head of {which}. Run "
+    "`python3 scripts/check-preview-deployed.py N -R OWNER/REPO` first (ai-config#6603).")
+
+
+def merge_reason(line, missing, message=MERGE_LINE_MESSAGE):
+    """The deny text, read from hooks/messages/ (shared/coding/prose-in-files.md)."""
     which = ", ".join("#" + n for n in missing) if missing else "the PRs it covers"
-    return (
-        "[hook: no-ready-before-preview] This message hands the user a merge line "
-        f"(\"{line}\"), and no tool result since the last user turn, or since the last "
-        f"push, shows the preview deployed for the current head of {which}. Ezra, "
-        "2026-12-09: \"don't give me merge lines when the up-to-date preview build "
-        "isn't deployed\" (ai-config#6603).\n\n"
-        "Run `python3 scripts/check-preview-deployed.py N -R OWNER/REPO` (or "
-        "check-pr-fully-clean.py, which runs it) for each PR now. PREVIEW DEPLOYED or "
-        "PREVIEW EXEMPT clears it; a preview URL alone does not, since the preview "
-        "comment keeps its URL across pushes. On PREVIEW NOT DEPLOYED, leave the merge "
-        "line out, say the preview for this head is still deploying, and set a wake "
-        "to re-check."
-    )
+    try:
+        with open(message, encoding="utf-8") as fh:
+            paragraphs = [" ".join(p.split()) for p in fh.read().split("\n\n") if p.strip()]
+        return "\n\n".join(paragraphs).format(line=line, which=which)
+    except (OSError, KeyError, ValueError, IndexError):
+        return MERGE_LINE_FALLBACK.format(line=line, which=which)
 
 
 def find_claim(prose, deployed):

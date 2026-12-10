@@ -180,8 +180,9 @@ def main():
     check("a workflow that runs the preview action counts whatever its name", csc in found)
     seen_reads = []
     named = pd.preview_workflows([csc, BUILD], REPO, fake(contents=texts, seen=seen_reads), HEAD)
-    check("a repo with a workflow named preview reads no workflow files",
-          named == [BUILD] and not any("/contents/" in p for p in seen_reads))
+    check("a repo with a workflow named preview reads only the named workflow files",
+          named == [BUILD] and [p for p in seen_reads if "/contents/" in p]
+          == [f"repos/{REPO}/contents/{BUILD['path']}?ref={HEAD}"])
     check("a workflow that only mentions pr-preview/ does not count", pub not in found and eqn not in found)
     gone = {"id": 8, "name": "Wiktionary", "path": ".github/workflows/gone.yml", "state": "active"}
     check("a listed workflow missing at the head is skipped, not an error",
@@ -270,6 +271,29 @@ def main():
           any("commits?sha=gh-pages&path=pr-preview/pr-275" in p for p in seen))
     r = pd.check(REPO, N, fake(runs=[run()], comments=[fresh], pages_commits=None), ok200)
     check("a public site with no preview commit to check falls back to the URL", r.status == "deployed")
+
+    # ai-config#6633: sparta's "Website Preview Equation Check" is named like
+    # a preview but runs on workflow_run, so it is never the build.
+    eq = {"id": 10, "name": "Website Preview Equation Check", "path": ".github/workflows/website-preview-equations.yml",
+          "state": "active"}
+    bld = dict(BUILD, name="Website Preview", path=".github/workflows/website-preview.yml")
+    dep = dict(DEPLOY, name="Website Preview Deploy", path=".github/workflows/website-preview-deploy.yml")
+    sp = {
+        ".github/workflows/website-preview.yml":
+            "on:\n  pull_request:\n    paths:\n      - 'site/**'\n",
+        ".github/workflows/website-preview-deploy.yml":
+            "on:\n  workflow_run:\n    workflows: [Website Preview]\n",
+        ".github/workflows/website-preview-equations.yml":
+            "on:\n  workflow_run:\n    workflows: [Website Preview]\n",
+    }
+    found = pd.preview_workflows([bld, dep, eq], REPO, fake(contents=sp), HEAD)
+    check("a named workflow_run-only workflow is deploy_only, a named pull_request one is not",
+          [w.get("deploy_only", False) for w in found] == [False, True, True])
+    r = pd.check(REPO, N, fake(flows=[bld, dep, eq], contents=sp, files=["README.md"]), ok200)
+    check("a PR whose files the build's paths filter skips is exempt despite a named workflow_run check",
+          r.status == "exempt")
+    r = pd.check(REPO, N, fake(flows=[bld, dep, eq], contents=sp, files=["site/a.qmd"]), ok200)
+    check("a PR the build's filter selects, with no run yet, is still missing", r.status == "missing")
 
     check("glob: ** crosses directories", pd.path_selected("a/b/c.qmd", ["**"], None))
     check("glob: a later negation excludes", not pd.path_selected(".github/x.yml", ["**", "!.github/**"], None))

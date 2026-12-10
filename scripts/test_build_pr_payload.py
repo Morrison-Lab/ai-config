@@ -656,12 +656,18 @@ def test_fetch_preview_deploy():
     def broken(path, token, envelope=None):
         raise urllib.error.URLError("down")
 
+    def not_found(path, token, envelope=None):
+        # The shape the real rest_get raises on an HTTP error.
+        raise build_pr_payload.PayloadBuildError(f"GET {path} failed: 404 {{}}", status=404)
+
     real = build_pr_payload.rest_get
     try:
         build_pr_payload.rest_get = no_preview
         exempt = build_pr_payload.fetch_preview_deploy("o/r", 7, "t", "abc1234def")
         build_pr_payload.rest_get = broken
         failed = build_pr_payload.fetch_preview_deploy("o/r", 7, "t", "abc1234def")
+        build_pr_payload.rest_get = not_found
+        missing = build_pr_payload.fetch_preview_deploy("o/r", 7, "t", "abc1234def")
     finally:
         build_pr_payload.rest_get = real
     check("a repo with no preview workflow is recorded as exempt",
@@ -671,6 +677,23 @@ def test_fetch_preview_deploy():
     check("rest_get gets no per_page or page of its own",
           all("per_page" not in p and "page=" not in p for p, _ in calls))
     check("a failed read is recorded as an error, not a state", set(failed) == {"error"})
+    check("an HTTP error reaches preview_deploy as a PreviewError naming the status",
+          set(missing) == {"error"} and "HTTP 404" in missing["error"])
+    seen = []
+
+    def one_missing_file(path, token, envelope=None):
+        seen.append(path)
+        if "/actions/workflows" in path:
+            return [{"id": 1, "name": "Docs", "path": ".github/workflows/gone.yml", "state": "active"}]
+        raise build_pr_payload.PayloadBuildError(f"GET {path} failed: 404 {{}}", status=404)
+
+    try:
+        build_pr_payload.rest_get = one_missing_file
+        skipped = build_pr_payload.fetch_preview_deploy("o/r", 7, "t", "abc1234def")
+    finally:
+        build_pr_payload.rest_get = real
+    check("a listed workflow missing at the head is skipped in payload mode",
+          skipped.get("status") == "exempt" and any("/contents/" in p for p in seen))
 
 
 def main():

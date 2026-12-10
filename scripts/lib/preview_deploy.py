@@ -16,8 +16,16 @@ preview through the BUILD run, whose `pull_request` event carries the PR head:
   2. the preview comment for this PR was updated after that run finished (for
      a split build/deploy pair) or after it started (one workflow doing both),
      so the deploy that wrote it came from this head's build or a later one;
-  3. the preview URL answers 200.
+  3. the preview branch (gh-pages) has a commit for pr-preview/pr-N/ since
+     that build, and a GitHub Pages deployment of the branch created after
+     that commit succeeded, since the comment is posted before Pages
+     publishes it (ai-config#6615);
+  4. the preview URL answers 200, or, for a private Pages site, redirects to
+     GitHub's login, where step 3 is the only evidence (mcsg).
 
+A preview workflow is one whose name says preview, or one a pull request
+starts that runs rossjrw/pr-preview-action or calls a gha preview workflow:
+mcsg deploys from the `pages` job of check-student-copy.yml (ai-config#6615).
 A repo with no preview workflow, or whose build for this head was skipped,
 is exempt: there is no preview to wait for.
 
@@ -33,13 +41,15 @@ data closes it.
 from __future__ import annotations
 
 import base64
+import concurrent.futures
 import json
 import re
 import subprocess
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Callable, List, Optional
 
 Fetch = Callable[[str], object]
@@ -48,11 +58,28 @@ Probe = Callable[[str], int]
 PREVIEW_RX = re.compile(r"preview", re.I)
 DEPLOY_RX = re.compile(r"deploy", re.I)
 NOT_PREVIEW_RX = re.compile(r"clean|remove|delete|prune", re.I)
+# A workflow whose name says nothing about previews can still deploy one, as
+# mcsg's check-student-copy.yml does from its `pages` job (ai-config#6615), so
+# a workflow also counts when it runs the preview action or calls a gha
+# preview workflow. A mention of pr-preview/ is not enough: publish.yml keeps
+# that subtree and check-equation-renders.yml reads it (dsa, 2026-12-10).
+CONTENT_RX = re.compile(
+    r"^\s*(?:-\s*)?uses:\s*['\"]?(?:rossjrw/pr-preview-action@"
+    r"|Morrison-Lab/gha/\.github/workflows/[\w-]*preview[\w-]*\.ya?ml@"
+    r"|\./\.github/workflows/[\w-]*preview[\w-]*\.ya?ml)", re.M | re.I)
+PR_EVENTS = ("pull_request", "pull_request_target")
 COMMENT_RX = r"pr-?previews?/pr-?{n}/"
 # The rossjrw/pr-preview-action sticky comment, as on mcs#275 (2026-12-09).
 BOT_LOGIN = "github-actions[bot]"
-DEPLOYED_RX = re.compile(r"preview available at|pr preview action", re.I)
+DEPLOYED_RX = re.compile(r"preview available at|view preview at|pr preview action", re.I)
 REMOVED_RX = re.compile(r"preview (was )?removed", re.I)
+BRANCH_RX = re.compile(r"Built to branch \[`([^`]+)`\]")
+# A private Pages site sends a visitor with no session to GitHub's login, so
+# its URL cannot be probed; the probe reports that as PAGES_AUTH, which is not
+# an HTTP status, so a real 401 is not read as a private site (mcsg, 2026-12-10).
+PAGES_AUTH_RX = re.compile(r"^https://github\.com/pages/auth")
+PAGES_AUTH = -1
+PAGES_RUN_PREFIX = "dynamic/pages/"
 
 
 @dataclass
@@ -88,10 +115,25 @@ def gh_api(path: str):
     return json.loads(proc.stdout or b"null")
 
 
+class _StopAtPagesAuth(urllib.request.HTTPRedirectHandler):
+    """Follow redirects, except the one to a private site's login page."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if PAGES_AUTH_RX.match(newurl):
+            raise urllib.error.HTTPError(newurl, PAGES_AUTH, "private Pages site", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def http_status(url: str) -> int:
+    """The URL's status; PAGES_AUTH when it redirects to a private site's login.
+
+    urlopen would follow that redirect to the login page and answer 200, which
+    would pass a preview that does not exist.
+    """
     req = urllib.request.Request(url, method="GET", headers={"User-Agent": "curl/8"})
+    opener = urllib.request.build_opener(_StopAtPagesAuth)
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with opener.open(req, timeout=30) as resp:  # noqa: text-encoding - an HTTP request, not a file
             return resp.status
     except urllib.error.HTTPError as exc:
         return exc.code
@@ -106,11 +148,143 @@ def _time(value: str) -> Optional[datetime]:
         return None
 
 
-def preview_workflows(workflows: List[dict]) -> List[dict]:
-    return [w for w in workflows
-            if PREVIEW_RX.search(f"{w.get('name', '')} {w.get('path', '')}")
-            and not NOT_PREVIEW_RX.search(f"{w.get('name', '')} {w.get('path', '')}")
-            and w.get("state", "active") == "active"]
+def _workflow_text(repo: str, path: str, fetch: Fetch, ref: Optional[str] = None) -> str:
+    """The workflow file at `ref`; "" when that ref has no such file.
+
+    GitHub lists a workflow that ran from any branch, so a listed path can be
+    missing at the PR's head (mcs check-def-wiktionary.yml, 2026-12-10).
+    """
+    try:
+        blob = fetch(f"repos/{repo}/contents/{path}" + (f"?ref={ref}" if ref else ""))
+    except PreviewError as exc:
+        if "HTTP 404" in str(exc):
+            return ""
+        raise
+    try:
+        return base64.b64decode(blob["content"]).decode(errors="replace")
+    except (KeyError, TypeError, ValueError) as exc:
+        raise PreviewError(f"could not read {path}: {exc}") from exc
+
+
+def _triggers(text: str) -> "set[str]":
+    """The event names in the workflow's `on:`; {"?"} when it does not parse."""
+    try:
+        import yaml  # type: ignore
+    except ImportError as exc:
+        raise PreviewError("PyYAML is needed to read a workflow's triggers") from exc
+    try:
+        doc = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return {"?"}
+    on = doc.get("on", doc.get(True)) if isinstance(doc, dict) else None
+    if isinstance(on, str):
+        return {on}
+    return {str(k) for k in on} if isinstance(on, (list, dict)) else set()
+
+
+def _pr_triggered(text: str) -> bool:
+    """Whether the workflow's `on:` names a pull request event.
+
+    A file that does not parse counts as triggered, so it blocks (no run on
+    the head) rather than passing as exempt (fail-fast.md).
+    """
+    events = _triggers(text)
+    return "?" in events or any(event in events for event in PR_EVENTS)
+
+
+def preview_workflows(workflows: List[dict], repo: Optional[str] = None,
+                      fetch: Optional[Fetch] = None, ref: Optional[str] = None) -> List[dict]:
+    """Active workflows that build or deploy a PR preview.
+
+    A name or path that says preview is enough. Given `repo` and `fetch`, a
+    workflow named otherwise also counts when its file writes pr-preview/ or
+    calls a gha preview workflow (CONTENT_RX), which costs one read per such
+    workflow. GitHub's own dynamic workflows (Pages builds) are not read.
+    """
+    active = [w for w in workflows if w.get("state", "active") == "active"
+              and not NOT_PREVIEW_RX.search(f"{w.get('name', '')} {w.get('path', '')}")]
+    named = [w for w in active if PREVIEW_RX.search(f"{w.get('name', '')} {w.get('path', '')}")]
+    # A repo whose preview workflows are named so needs no file reads, which
+    # keeps the check inside a hook's timeout (ai-config#6619).
+    if named or fetch is None or not repo:
+        return named
+    rest = [w for w in active if w.get("path", "").startswith(".github/workflows/")]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        texts = list(pool.map(lambda w: _workflow_text(repo, w["path"], fetch, ref), rest))
+    out = []
+    for w, text in zip(rest, texts):
+        if not CONTENT_RX.search(text):
+            continue
+        # A pull request starts the build; a workflow_run one deploys what
+        # another workflow built, so it is never read as the build.
+        if _pr_triggered(text):
+            out.append(w)
+        elif "workflow_run" in _triggers(text):
+            out.append(dict(w, deploy_only=True))
+    return out
+
+
+def pages_deploy(repo: str, number: str, comment_body: str, since: datetime,
+                 fetch: Fetch) -> "tuple[str, str]":
+    """State of the GitHub Pages deploy that serves this PR's preview.
+
+    pr-preview-action commits the preview to a branch (named in its comment,
+    gh-pages by default), and GitHub's Pages build then publishes that branch,
+    so the comment appears before the preview is live. Returns ("deployed",
+    ""), ("missing", why), or ("unknown", why) when the branch has no commit
+    for this preview, so the caller falls back to the URL probe.
+    """
+    found = BRANCH_RX.search(comment_body or "")
+    branch = found.group(1) if found else "gh-pages"
+    try:
+        commits = fetch(f"repos/{repo}/commits?sha={urllib.parse.quote(branch)}"
+                        f"&path=pr-preview/pr-{number}&per_page=1")
+    except PreviewError as exc:
+        return "unknown", f"could not read the {branch} branch ({exc})"
+    if not isinstance(commits, list) or not commits:
+        return "unknown", f"no {branch} commit writes pr-preview/pr-{number}/"
+    sha = commits[0].get("sha") or ""
+    written = _time(((commits[0].get("commit") or {}).get("committer") or {}).get("date"))
+    if written is None or written < since:
+        # A rebuild whose output did not change writes no commit, so an older
+        # commit may still hold this head's preview; only the URL can say.
+        return "unknown", f"no {branch} commit for pr-preview/pr-{number}/ since the head's build"
+    # The committer date is the runner's clock, so allow for skew; which runs
+    # count is decided by SHA below, not by time.
+    floor = (written - timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        listing = fetch(f"repos/{repo}/actions/runs?branch={urllib.parse.quote(branch)}"
+                        f"&created={urllib.parse.quote('>=' + floor)}&per_page=100")
+    except PreviewError as exc:
+        return "missing", f"could not read the Pages deployments of {branch} ({exc})"
+    pages = [r for r in (listing or {}).get("workflow_runs", [])
+             if str(r.get("path", "")).startswith(PAGES_RUN_PREFIX)]
+    done = sorted((r for r in pages if r.get("conclusion") == "success"),
+                  key=lambda r: (r.get("head_sha") != sha, r.get("created_at") or ""))
+    # Only a successful run can pass, so only those are compared, the
+    # preview commit's own run and then the oldest first; one compare each
+    # (ai-config's busy gh-pages listed 11 runs in ten minutes).
+    if any(_contains(repo, r.get("head_sha") or "", sha, fetch) for r in done):
+        return "deployed", ""
+    pages = [r for r in pages if r.get("conclusion") != "success"]
+    if any(r.get("status") != "completed" for r in pages):
+        return "missing", f"a Pages deployment of {branch} is still running; none has published {sha[:7]} yet"
+    if pages:
+        return "missing", f"no successful Pages deployment of {branch} has published {sha[:7]}"
+    return "missing", f"no Pages deployment of {branch} at {sha[:7]} or later has started"
+
+
+def _contains(repo: str, run_sha: str, sha: str, fetch: Fetch) -> bool:
+    """Whether a Pages run at `run_sha` publishes the preview commit `sha`."""
+    if not run_sha or not sha:
+        return False
+    if run_sha == sha:
+        return True
+    try:
+        cmp = fetch(f"repos/{repo}/compare/{sha}...{run_sha}")
+    except PreviewError:
+        return False
+    return isinstance(cmp, dict) and cmp.get("status") in ("ahead", "identical")
 
 
 def site_url(repo: str) -> str:
@@ -212,10 +386,12 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
     number = str(number).lstrip("#")
     if head is None:
         head = fetch(f"repos/{repo}/pulls/{number}")["head"]["sha"]
-    flows = preview_workflows(fetch(f"repos/{repo}/actions/workflows?per_page=100").get("workflows", []))
+    flows = preview_workflows(fetch(f"repos/{repo}/actions/workflows?per_page=100").get("workflows", []),
+                              repo, fetch, head)
     if not flows:
         return Result("exempt", repo, number, head, "the repo has no preview workflow")
-    builds = [w for w in flows if not DEPLOY_RX.search(f"{w.get('name', '')} {w.get('path', '')}")]
+    builds = [w for w in flows if not w.get("deploy_only")
+              and not DEPLOY_RX.search(f"{w.get('name', '')} {w.get('path', '')}")]
     split = bool(builds) and len(builds) < len(flows)
     runs: List[dict] = []
     for w in builds or flows:
@@ -255,7 +431,16 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
     found = re.search(r"https?://[^\s)\]>\"']*" + COMMENT_RX.format(n=re.escape(number)),
                       latest.get("body") or "", re.I)
     url = found.group(0) if found else site_url(repo) + f"pr-preview/pr-{number}/"
+    state, why = pages_deploy(repo, number, latest.get("body") or "", since, fetch)
+    if state == "missing":
+        return Result("missing", repo, number, head, why, url)
     code = probe(url)
+    if code == PAGES_AUTH and state == "deployed":
+        return Result("deployed", repo, number, head,
+                      "build, preview commit and Pages deployment checked; private site, URL not probed", url)
+    if code == PAGES_AUTH:
+        return Result("missing", repo, number, head,
+                      f"{url} is on a private Pages site and cannot be probed; {why}", url)
     if code != 200:
         return Result("missing", repo, number, head, f"{url} answered {code}", url)
     return Result("deployed", repo, number, head, "build, deploy and URL checked", url)

@@ -63,7 +63,14 @@ USER_AGENT = "ai-config-build-pr-payload"
 
 
 class PayloadBuildError(Exception):
-    """A precondition the builder needs was not met (auth, HTTP, shape)."""
+    """A precondition the builder needs was not met (auth, HTTP, shape).
+
+    `status` is the HTTP status when an HTTP read failed, else None.
+    """
+
+    def __init__(self, message: str, status: Optional[int] = None):
+        super().__init__(message)
+        self.status = status
 
 
 def _token() -> str:
@@ -107,7 +114,7 @@ def rest_get(path: str, token: str, envelope: Optional[str] = None) -> Any:
                 data = json.load(resp)
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", "replace")
-            raise PayloadBuildError(f"GET {path} failed: {exc.code} {body}") from exc
+            raise PayloadBuildError(f"GET {path} failed: {exc.code} {body}", status=exc.code) from exc
         if isinstance(data, dict):
             if envelope is None:
                 return data
@@ -580,7 +587,11 @@ def fetch_preview_deploy(owner_repo: str, pr_number: int, token: str, head: Opti
         bare = path.partition("?")[0]
         rest = "&".join(f"{k}={v}" for k, v in query.items())
         envelope = next((e for k, e in envelopes.items() if bare.endswith(k)), None)
-        data = rest_get("/" + bare + (f"?{rest}" if rest else ""), token, envelope=envelope)
+        try:
+            data = rest_get("/" + bare + (f"?{rest}" if rest else ""), token, envelope=envelope)
+        except PayloadBuildError as exc:
+            # preview_deploy reads "HTTP 404" as a missing file or branch, as from gh.
+            raise preview_deploy.PreviewError(f"GET {bare} failed: HTTP {exc.status}") from exc
         return {envelope: data} if envelope and isinstance(data, list) else data
 
     try:

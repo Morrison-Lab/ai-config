@@ -213,11 +213,13 @@ def turn_state(path):
     return deployed, stamped, replied, turn
 
 
-def find_merge_line(text, stamped):
+def find_merge_line(text, stamped, verify=None):
     """(line, missing numbers) for the first merge line without a stamp, or None.
 
     Fenced lines count as offered; outside fences, a merge word counts where
-    the typed-line hook would read it as an ask.
+    the typed-line hook would read it as an ask. `verify(repo, number)`, when
+    given, checks a PR the stamps do not cover; a bare number is never
+    verified, since the line does not say which repo it means.
     """
     candidates = []
     for f in _typed.FENCE.finditer(text):
@@ -246,10 +248,62 @@ def find_merge_line(text, stamped):
             candidates += [m.group(0) for m in GRANT_RX.finditer(s)]
     for line in candidates:
         refs = pr_refs(LINE_HEAD_RX.sub("", line, count=1))
-        missing = sorted({n for repo, n in refs if not _covered(repo, n, stamped)}, key=int)
+        missing = sorted({n for repo, n in refs if not _covered(repo, n, stamped)
+                          and not (verify and repo and verify(repo, n))}, key=int)
         if missing or (not refs and not stamped):
             return line.strip(), missing
     return None
+
+
+LIVE_OWNER = "Morrison-Lab"
+LIVE_BUDGET_S = 20.0  # the hook's timeout in hooks.json is 30 s
+
+
+def live_verifier(check=None, budget=LIVE_BUDGET_S):
+    """A verify(repo, number) that runs the preview check itself.
+
+    A cloud project thread's transcript file can be stale (ai-config#6619),
+    so the stamp a check printed may never be seen. Verifying the PR here
+    keeps the gate as strict as the check: only DEPLOYED or EXEMPT passes,
+    and an error, a timeout or a spent budget denies.
+    """
+    import threading
+    import time
+
+    # Tests turn this off; off only makes the gate stricter (no live pass).
+    if os.environ.get("AI_CONFIG_PREVIEW_LIVE") == "0":
+        return None
+    if check is None:
+        try:
+            import preview_deploy
+        except Exception:
+            return None
+        check = preview_deploy.check
+    deadline = time.monotonic() + budget
+    cache = {}
+
+    def verify(repo, number):
+        key = (repo, number)
+        if key not in cache:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return False
+            box = {}
+
+            def run():
+                try:
+                    box["status"] = check(f"{LIVE_OWNER}/{repo}", number).status
+                except Exception:
+                    box["status"] = "error"
+
+            # A daemon thread, so a slow read cannot hold the hook past its timeout.
+            worker = threading.Thread(target=run, daemon=True)
+            worker.start()
+            worker.join(left)
+            cache[key] = box.get("status") in ("deployed", "exempt")
+        return cache[key]
+
+    return verify
 
 
 def pr_refs(rest):
@@ -385,6 +439,8 @@ def main() -> int:
             return 0
 
     merge_hit = find_merge_line(text, stamped)
+    if merge_hit:
+        merge_hit = find_merge_line(text, stamped, live_verifier())
     prose = QUOTED_RX.sub(" ", strip_code(text))
     hit = None if merge_hit else find_claim(prose, deployed)
     # A merge line is denied every time until a stamp is in view, so the

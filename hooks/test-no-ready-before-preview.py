@@ -154,7 +154,7 @@ def write(events):
 
 
 def run(payload, tmpdir=None):
-    env = dict(os.environ, TMPDIR=tmpdir or tempfile.mkdtemp())
+    env = dict(os.environ, TMPDIR=tmpdir or tempfile.mkdtemp(), AI_CONFIG_PREVIEW_LIVE="0")
     return subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
                           capture_output=True, text=True, env=env)
 
@@ -257,6 +257,49 @@ def main():
     check("set a wake to re-check" in text and "\n\n" in text and "#7" in text
           and "merge {7}" in text,
           "merge-line deny text is read from hooks/messages/, braces in the line intact")
+    # ai-config#6619: a stale transcript shows no stamp, so the hook checks
+    # the named PR itself.
+    class R:
+        def __init__(self, status):
+            self.status = status
+
+    calls = []
+
+    def fake_check(status):
+        def check(repo, number):
+            calls.append((repo, number))
+            return R(status)
+        return check
+
+    os.environ.pop("AI_CONFIG_PREVIEW_LIVE", None)
+    line = "Merge it:\n\n```\nmerge mcsg 168\n```\n"
+    check(hook.find_merge_line(line, set(), hook.live_verifier(fake_check("deployed"))) is None
+          and calls == [("Morrison-Lab/mcsg", "168")],
+          "a live DEPLOYED check clears a merge line the transcript has no stamp for")
+    check(hook.find_merge_line(line, set(), hook.live_verifier(fake_check("missing"))) is not None,
+          "a live NOT DEPLOYED check still denies")
+
+    def boom(repo, number):
+        raise RuntimeError("gh failed")
+
+    check(hook.find_merge_line(line, set(), hook.live_verifier(boom)) is not None,
+          "a live check that fails denies")
+    import time as _t
+
+    def slow(repo, number):
+        _t.sleep(5)
+        return R("deployed")
+
+    started = _t.monotonic()
+    hit = hook.find_merge_line(line, set(), hook.live_verifier(slow, budget=0.3))
+    check(hit is not None and _t.monotonic() - started < 2, "a live check past its budget denies, promptly")
+    bare = "```\nmerge 168\n```\n"
+    calls.clear()
+    check(hook.find_merge_line(bare, set(), hook.live_verifier(fake_check("deployed"))) is not None
+          and calls == [], "a bare number is never checked live, so it still denies")
+    os.environ["AI_CONFIG_PREVIEW_LIVE"] = "0"
+    check(hook.live_verifier(fake_check("deployed")) is None, "AI_CONFIG_PREVIEW_LIVE=0 turns the live check off")
+
     fallback = hook.merge_reason("merge 7", ["7"], message="/nonexistent/x.md")
     check("check-preview-deployed.py" in fallback and "#7" in fallback,
           "a missing message file falls back to a short deny text")

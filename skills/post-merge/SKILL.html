@@ -681,6 +681,8 @@ cookieconsent.run({
 <li><strong>Do:</strong> compare the release ref against <code>main</code> after the merge, and flag the gap with the specific tag and the affected consumer-facing paths.</li>
 <li><strong>Do:</strong> run the comparison on every merge rather than first judging whether the repo looks release-gated — it costs two commands and prints nothing to act on when the SHAs match, so the comparison <em>is</em> the classifier.</li>
 <li><strong>Do:</strong> slide an infra repo’s floating tag forward yourself once <code>slide-tag</code>’s gates pass, without asking.</li>
+<li><strong>Do:</strong> when the merged PR added a gha check, open its caller PRs in your own project’s repositories yourself once the tag has slid, and leave only other projects’ repositories to the check’s wiring issue (coordinator, 2026-12-10, on gha#2382: “Don’t leave the wiring as an issue”, Ezra’s rule to do follow-up work that is yours).</li>
+<li><strong>Don’t:</strong> file the callers your own project needs as a wiring issue and stop there.</li>
 <li><strong>Don’t:</strong> run a release step that publishes a versioned release, or moves a tag backward, without explicit authorization.</li>
 <li><strong>Don’t:</strong> report a merged PR wrapped up while the artifact it documents is still unreachable at the version its own docs name.</li>
 </ul>

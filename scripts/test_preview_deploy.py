@@ -363,6 +363,18 @@ def main():
     check("the workflow listing reads past its first page of 100",
           pages == [1, 2] and r.status == "deployed")
 
+    many = [dict(OTHER, id=100 + i) for i in range(193)] + [BUILD]
+    asked = []
+
+    def whole(path):
+        if path.startswith(f"repos/{REPO}/actions/workflows?"):
+            asked.append(path)
+            return {"workflows": many} if path.endswith("page=1") else []
+        return fake(runs=[run()], comments=[fresh])(path)
+    r = pd.check(REPO, N, whole, ok200)
+    check("a fetcher that returns every workflow on page 1 is not asked for page 2",
+          len(asked) == 1 and r.status == "deployed")
+
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0
 

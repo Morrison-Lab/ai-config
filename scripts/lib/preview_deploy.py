@@ -457,12 +457,17 @@ def _is_preview_comment(c: dict, rx: "re.Pattern[str]") -> bool:
 
 
 def _all_workflows(repo: str, fetch: Fetch) -> List[dict]:
-    """Every workflow of the repo; the listing pages at 100 (gha has 194)."""
+    """Every workflow of the repo; the listing pages at 100 (gha has 194).
+
+    A fetcher that reads every page itself (build-pr-payload.py) returns them
+    all on page 1, more than 100, so only a page of exactly 100 asks for more.
+    """
     out: List[dict] = []
     for page in range(1, 51):
-        batch = fetch(f"repos/{repo}/actions/workflows?per_page=100&page={page}").get("workflows", [])
+        data = fetch(f"repos/{repo}/actions/workflows?per_page=100&page={page}")
+        batch = data.get("workflows", []) if isinstance(data, dict) else list(data)
         out += batch
-        if len(batch) < 100:
+        if len(batch) != 100:
             return out
     raise PreviewError(f"{repo} lists more than 5000 workflows")
 

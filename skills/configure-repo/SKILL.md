@@ -62,6 +62,10 @@ Every other step reads, edits and commits in the target's checkout.
    [`claude-agent-workflow`](../claude-agent-workflow/SKILL.md).
    Skip any workflow the repository already has,
    and upgrade a hand-maintained one per `upgrade-to-gha`.
+   If the repository commits files that a script writes from a data file,
+   also add a gha `check-generated-files` caller that reruns the script,
+   so CI fails when a written copy is stale
+   ([one home per fact](../../shared/workflow/structured-data-in-structured-formats.md#one-home-per-fact-and-generate-every-other-copy)).
 4. **Set the branch ruleset** from the template's example
    ([repo-templates](../../shared/workflow/repo-templates.md#set-a-branch-ruleset-that-follows-the-templates-example)):
    `examples/branch-rulesets/apply-all.sh <name>` for a dry run, then `--apply <name>`.

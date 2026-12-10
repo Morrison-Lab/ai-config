@@ -43,10 +43,12 @@ PAGES_OK = [{"path": "dynamic/pages/pages-build-deployment", "status": "complete
 
 
 def fake(flows=(BUILD, DEPLOY, CLEANUP, OTHER), runs=(), comments=(), workflow_yaml="on:\n  pull_request:\n    types: [opened]\n", files=(),
-         contents=None, pages_commits=PAGES_COMMIT, pages_runs=PAGES_OK, seen=None, compare=None):
+         contents=None, pages_commits=PAGES_COMMIT, pages_runs=PAGES_OK, seen=None, compare=None, jobs=None):
     def fetch(path):
         if seen is not None:
             seen.append(path)
+        if jobs is not None and "/jobs?" in path:
+            return {"jobs": list(jobs)}
         if path == f"repos/{REPO}/pulls/{N}":
             return {"head": {"sha": HEAD}}
         if path.startswith(f"repos/{REPO}/commits?"):
@@ -234,6 +236,31 @@ def main():
     r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
                                pages_commits=old), login)
     check("a preview commit older than the head build is not deployed", r.status == "missing")
+    # ai-config#6627: a rebuild whose output did not change writes no commit.
+    stamp = "2026-12-10T05:44:33.1583285Z "
+    noop = f"{stamp}  deployment_action: deploy\n{stamp}  action_version: v1.8.2\n{stamp}  deployment_status: skipped\n"
+    done = noop.replace("skipped", "success")
+    old_ok = [dict(PAGES_OK[0], head_sha="a")]
+    job = [{"id": 7, "conclusion": "success"}]
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=old, pages_runs=old_ok, jobs=job), login,
+                 fetch_text=lambda path: noop)
+    check("a no-change rebuild whose earlier preview commit Pages published is deployed",
+          r.status == "deployed" and "changed nothing" in r.detail)
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=old, pages_runs=old_ok, jobs=job), login,
+                 fetch_text=lambda path: done)
+    check("a rebuild that deployed but wrote no newer commit is not deployed", r.status == "missing")
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=old, pages_runs=[], jobs=job), login,
+                 fetch_text=lambda path: noop)
+    check("a no-change rebuild whose earlier preview commit Pages never published is not deployed",
+          r.status == "missing")
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=old, pages_runs=old_ok,
+                               jobs=[{"id": 7, "conclusion": "failure"}]), login,
+                 fetch_text=lambda path: noop)
+    check("a no-change log from a failed job does not count", r.status == "missing")
     seen = []
     r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
                                pages_commits=None, seen=seen), login)

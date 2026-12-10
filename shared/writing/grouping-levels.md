@@ -172,6 +172,24 @@ A site can use dropdowns, a sidebar, or both for the same grouping --- the
 test is about whether the grouping divides something, not about which
 control renders it.
 
+The test applies to each sidebar section on its own, too.
+A sidebar section, or a navbar menu, that holds a single page is a grouping
+level with one member: it adds a click and divides nothing.
+Link that page directly at the section's level, with the section's label
+(module number included) as the link text (Ezra, 2026-12-10, on the ifp
+Introduction module, fixed in
+[ifp#11](https://github.com/Morrison-Lab/ifp/pull/11); psw states it in
+[Heading levels](https://morrison-lab.github.io/psw/chapters/paper-organization.html#navigation-groups),
+[psw#799](https://github.com/Morrison-Lab/psw/pull/799)).
+gha's `check-heading-siblings` fails a pull request that adds, changes, or
+deletes a line of a one-entry sidebar section or navbar menu
+([gha#2387](https://github.com/Morrison-Lab/gha/pull/2387)).
+
+- **Do:** write a one-page module as `- text: "1. Introduction"` plus
+  `href: chapters/intro.qmd` in the sidebar and in the navbar menu.
+- **Don't:** wrap one page in `- section: "1. Introduction"` with a
+  one-entry `contents:` list, even when every other module is a section.
+
 Showing the same grouping in both a sidebar and navbar dropdowns is fine, but
 the target is that the two lists **agree** --- Quarto does not derive one from
 the other, so nothing enforces that on its own.

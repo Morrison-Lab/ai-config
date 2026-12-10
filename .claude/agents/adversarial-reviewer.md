@@ -991,3 +991,9 @@ Flag a citation with no link, a link to a guide's home page or to a page with no
 For a cited code style violation, also check that the comment names the `lms` linter that catches it, or links the psc PR or issue that adds one, or says why no linter can.
 Flag a code style finding with none of the three.
 See [`cite-style-rules-in-review`](../../shared/workflow/cite-style-rules-in-review.md) ([ai-config#6579](https://github.com/Morrison-Lab/ai-config/issues/6579)).
+
+## One-page section in a site's navigation
+
+On a diff to a Quarto site's `_quarto*.yml`, check each sidebar `section:` and navbar `menu:` it adds or edits.
+Flag one whose list holds a single entry, and an edit that deletes entries until one is left: link that page directly at the group's level, keeping the group's label.
+See [`grouping-levels`](../../shared/writing/grouping-levels.md#grouping) and psw's [rule on navigation groups](https://morrison-lab.github.io/psw/chapters/paper-organization.html#navigation-groups) ([gha#2387](https://github.com/Morrison-Lab/gha/pull/2387)).

@@ -349,6 +349,15 @@ This skill is how that rule is checked.
   PSW's [Keep an entrenched misnomer, and clarify it once](https://morrison-lab.github.io/psw/chapters/defining-terms.html) is the canonical statement.
 - No pattern check can tell a misleading name from an accurate one, so this is a reviewer instruction, not a hook.
 
+## Among equivalent definitions, the definition is the one the name means
+
+- **Do:** when a concept has several equivalent definitions, define it by the one most directly tied to the plain-language meaning and etymology of its name, and state each other form as a result (theorem, lemma, corollary or proposition) with its proof or a cited one (Ezra, 2026-12-09).
+  *Congruent* comes from Latin *congruere*, "to agree", so congruence modulo $n$ is defined by equal remainders, and $n \divides (a - b)$ is a theorem (mcs, thread "Move congruence out of the contrapositive chapter").
+- **Don't:** pick the form that is shortest, or easiest to prove with, or that the current chapter happens to have the tools for, and leave the name's meaning to a remark.
+- When the name's meaning does not pick a form (a person's name, say), choose the form that shows the most important property.
+- PSW's [rule on equivalent definitions](https://morrison-lab.github.io/psw/chapters/defining-terms.html#choose-the-definition-the-name-means) is the canonical statement.
+- Which form a name means is a judgment about language, not a pattern a script can match, so this is a reviewer instruction, not a hook.
+
 ## Worked before-and-after example: tightening definitions and extracting formal theorems
 
 A definition should be as clear, explicit, structured, and concise as possible:

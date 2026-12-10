@@ -482,7 +482,7 @@ and PRs targeting the lab's Quarto extension repositories, `Morrison-Lab/answer-
 [ai-config#6623](https://github.com/Morrison-Lab/ai-config/issues/6623)).
 A new template or extension repository joins this list in the same PR that creates it or marks it as one.
 `scripts/merge-infra-pr` and `hooks/no-mwc-ask-for-infra-pr.py` read this same set, `STANDING_MERGE_GRANT_REPOS`, so the three cannot drift apart.
-The wrapper alone adds `Morrison-Lab/teaching-tools`, in its `WRAPPER_ONLY_REPOS` (Ezra, 2026-11-10: "teaching-tools is infra"), and refuses its Canvas paths.
+The wrapper alone adds `Morrison-Lab/teaching-tools`, from its own list of extra repositories (Ezra, 2026-11-10: "teaching-tools is infra"), and refuses its Canvas paths.
 `no-unauthorized-merge.py` reads the merge's target repository off the command
 itself, so there is nothing to enable, nothing to expire, and no marker to go
 stale.

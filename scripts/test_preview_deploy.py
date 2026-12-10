@@ -174,9 +174,12 @@ def main():
         ".github/workflows/check-equation-renders.yml":
             "on:\n  pull_request:\n# reads https://x.github.io/r/pr-preview/pr-1/\n",
     }
-    found = pd.preview_workflows([csc, pub, eqn, BUILD], REPO, fake(contents=texts), HEAD)
-    check("a workflow that runs the preview action counts whatever its name",
-          csc in found and BUILD in found)
+    found = pd.preview_workflows([csc, pub, eqn], REPO, fake(contents=texts), HEAD)
+    check("a workflow that runs the preview action counts whatever its name", csc in found)
+    seen_reads = []
+    named = pd.preview_workflows([csc, BUILD], REPO, fake(contents=texts, seen=seen_reads), HEAD)
+    check("a repo with a workflow named preview reads no workflow files",
+          named == [BUILD] and not any("/contents/" in p for p in seen_reads))
     check("a workflow that only mentions pr-preview/ does not count", pub not in found and eqn not in found)
     gone = {"id": 8, "name": "Wiktionary", "path": ".github/workflows/gone.yml", "state": "active"}
     check("a listed workflow missing at the head is skipped, not an error",

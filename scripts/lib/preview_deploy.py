@@ -41,6 +41,7 @@ data closes it.
 from __future__ import annotations
 
 import base64
+import concurrent.futures
 import json
 import re
 import subprocess
@@ -200,18 +201,18 @@ def preview_workflows(workflows: List[dict], repo: Optional[str] = None,
     calls a gha preview workflow (CONTENT_RX), which costs one read per such
     workflow. GitHub's own dynamic workflows (Pages builds) are not read.
     """
+    active = [w for w in workflows if w.get("state", "active") == "active"
+              and not NOT_PREVIEW_RX.search(f"{w.get('name', '')} {w.get('path', '')}")]
+    named = [w for w in active if PREVIEW_RX.search(f"{w.get('name', '')} {w.get('path', '')}")]
+    # A repo whose preview workflows are named so needs no file reads, which
+    # keeps the check inside a hook's timeout (ai-config#6619).
+    if named or fetch is None or not repo:
+        return named
+    rest = [w for w in active if w.get("path", "").startswith(".github/workflows/")]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        texts = list(pool.map(lambda w: _workflow_text(repo, w["path"], fetch, ref), rest))
     out = []
-    for w in workflows:
-        label = f"{w.get('name', '')} {w.get('path', '')}"
-        if w.get("state", "active") != "active" or NOT_PREVIEW_RX.search(label):
-            continue
-        path = w.get("path", "")
-        if PREVIEW_RX.search(label):
-            out.append(w)
-            continue
-        if fetch is None or not repo or not path.startswith(".github/workflows/"):
-            continue
-        text = _workflow_text(repo, path, fetch, ref)
+    for w, text in zip(rest, texts):
         if not CONTENT_RX.search(text):
             continue
         # A pull request starts the build; a workflow_run one deploys what
@@ -257,14 +258,19 @@ def pages_deploy(repo: str, number: str, comment_body: str, since: datetime,
     except PreviewError as exc:
         return "missing", f"could not read the Pages deployments of {branch} ({exc})"
     pages = [r for r in (listing or {}).get("workflow_runs", [])
-             if str(r.get("path", "")).startswith(PAGES_RUN_PREFIX)
-             and _contains(repo, r.get("head_sha") or "", sha, fetch)]
-    if any(r.get("conclusion") == "success" for r in pages):
+             if str(r.get("path", "")).startswith(PAGES_RUN_PREFIX)]
+    done = sorted((r for r in pages if r.get("conclusion") == "success"),
+                  key=lambda r: (r.get("head_sha") != sha, r.get("created_at") or ""))
+    # Only a successful run can pass, so only those are compared, the
+    # preview commit's own run and then the oldest first; one compare each
+    # (ai-config's busy gh-pages listed 11 runs in ten minutes).
+    if any(_contains(repo, r.get("head_sha") or "", sha, fetch) for r in done):
         return "deployed", ""
+    pages = [r for r in pages if r.get("conclusion") != "success"]
     if any(r.get("status") != "completed" for r in pages):
-        return "missing", f"the Pages deployment of {branch} at {sha[:7]} is still running"
+        return "missing", f"a Pages deployment of {branch} is still running; none has published {sha[:7]} yet"
     if pages:
-        return "missing", f"the Pages deployment of {branch} at {sha[:7]} did not succeed"
+        return "missing", f"no successful Pages deployment of {branch} has published {sha[:7]}"
     return "missing", f"no Pages deployment of {branch} at {sha[:7]} or later has started"
 
 

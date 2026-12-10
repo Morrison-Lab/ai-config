@@ -125,6 +125,7 @@ When the new repository takes pages from an existing one with their history
   Regroup them into modules (step 6) in the first PR after the move,
   since one catch-all group on a site of its own divides nothing ([lads#2](https://github.com/Morrison-Lab/lads/pull/2), then [lads#7](https://github.com/Morrison-Lab/lads/pull/7), 2026-12-10).
 - In the setup PR, set `informal-definitions-diff-scoped: true` and `informal-definitions-base-ref` in the `check-quarto-website.yml` caller.
+  Set the base ref to `${{ github.event.pull_request.base.sha || github.event.before || github.sha }}`, since an empty base ref skips the check.
   The check scans the whole tree by default, so the moved text's known findings warn on every later PR and fail the annotation gate
   ([lads#9](https://github.com/Morrison-Lab/lads/pull/9), [vcods#3](https://github.com/Morrison-Lab/vcods/pull/3), 2026-12-10).
 - Leave a redirect at each old page that keeps the `#id`,

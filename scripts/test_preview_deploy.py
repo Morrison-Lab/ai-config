@@ -338,6 +338,43 @@ def main():
     check("gh_text passes no extra flag when gh does not refuse (older gh rejects it)",
           plain == "log text\n" and calls == [["gh", "api", "repos/o/r/actions/jobs/9/logs"]])
 
+    # gha#2401 (2026-12-10): gha's preview.yml is a reusable workflow that
+    # only workflow_call starts, so it never runs on a PR head and owes none.
+    reusable = {".github/workflows/preview.yml": "on:\n  workflow_call:\n    inputs: {}\njobs: {}\n"}
+    r = pd.check(REPO, N, fake(flows=[BUILD], contents=reusable), ok200)
+    check("a workflow_call-only preview workflow owes no run, so the PR is exempt",
+          r.status == "exempt" and "runs on a pull request" in r.detail)
+    both = dict(reusable)
+    both[".github/workflows/preview-pr.yml"] = "on:\n  pull_request:\njobs: {}\n"
+    pr_build = {"id": 6, "name": "Preview PR", "path": ".github/workflows/preview-pr.yml", "state": "active"}
+    r = pd.check(REPO, N, fake(flows=[BUILD, pr_build], contents=both), ok200)
+    check("a pull_request preview build beside a reusable one still blocks with no run",
+          r.status == "missing" and "no preview build run" in r.detail)
+    pages = []
+
+    def paged(path):
+        if path.startswith(f"repos/{REPO}/actions/workflows?"):
+            page = int(path.rsplit("page=", 1)[1])
+            pages.append(page)
+            filler = [dict(OTHER, id=100 + i) for i in range(100)]
+            return {"workflows": filler if page == 1 else [BUILD]}
+        return fake(runs=[run()], comments=[fresh])(path)
+    r = pd.check(REPO, N, paged, ok200)
+    check("the workflow listing reads past its first page of 100",
+          pages == [1, 2] and r.status == "deployed")
+
+    many = [dict(OTHER, id=100 + i) for i in range(193)] + [BUILD]
+    asked = []
+
+    def whole(path):
+        if path.startswith(f"repos/{REPO}/actions/workflows?"):
+            asked.append(path)
+            return {"workflows": many} if path.endswith("page=1") else []
+        return fake(runs=[run()], comments=[fresh])(path)
+    r = pd.check(REPO, N, whole, ok200)
+    check("a fetcher that returns every workflow on page 1 is not asked for page 2",
+          len(asked) == 1 and r.status == "deployed")
+
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0
 

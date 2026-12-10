@@ -259,6 +259,15 @@ def _pr_triggered(text: str) -> bool:
     return "?" in events or any(event in events for event in PR_EVENTS)
 
 
+def _owes_run(text: str) -> bool:
+    """Whether a PR could start the workflow: by a pull request or after one.
+
+    A workflow_call-only one runs only inside a caller, so it owes no run of
+    its own; a workflow_run deploy still does (it follows a build).
+    """
+    return _pr_triggered(text) or "workflow_run" in _triggers(text)
+
+
 def preview_workflows(workflows: List[dict], repo: Optional[str] = None,
                       fetch: Optional[Fetch] = None, ref: Optional[str] = None) -> List[dict]:
     """Active workflows that build or deploy a PR preview.
@@ -447,6 +456,22 @@ def _is_preview_comment(c: dict, rx: "re.Pattern[str]") -> bool:
             and not REMOVED_RX.search(body))
 
 
+def _all_workflows(repo: str, fetch: Fetch) -> List[dict]:
+    """Every workflow of the repo; the listing pages at 100 (gha has 194).
+
+    A fetcher that reads every page itself (build-pr-payload.py) returns them
+    all on page 1, more than 100, so only a page of exactly 100 asks for more.
+    """
+    out: List[dict] = []
+    for page in range(1, 51):
+        data = fetch(f"repos/{repo}/actions/workflows?per_page=100&page={page}")
+        batch = data.get("workflows", []) if isinstance(data, dict) else list(data)
+        out += batch
+        if len(batch) != 100:
+            return out
+    raise PreviewError(f"{repo} lists more than 5000 workflows")
+
+
 def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_status,
           head: Optional[str] = None,
           fetch_text: Optional[Callable[[str], str]] = None) -> Result:
@@ -461,8 +486,7 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
     number = str(number).lstrip("#")
     if head is None:
         head = fetch(f"repos/{repo}/pulls/{number}")["head"]["sha"]
-    flows = preview_workflows(fetch(f"repos/{repo}/actions/workflows?per_page=100").get("workflows", []),
-                              repo, fetch, head)
+    flows = preview_workflows(_all_workflows(repo, fetch), repo, fetch, head)
     if not flows:
         return Result("exempt", repo, number, head, "the repo has no preview workflow")
     builds = [w for w in flows if not w.get("deploy_only")
@@ -475,7 +499,15 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
         listing = fetch(f"repos/{repo}/actions/workflows/{w['id']}/runs?head_sha={head}&per_page=100")
         runs += [r for r in listing.get("workflow_runs", []) if r.get("event") == "pull_request"]
     if not runs:
-        if all(filtered_out(repo, w.get("path", ""), head, number, fetch) for w in (builds or flows)):
+        # A reusable workflow named preview (gha's own preview.yml, run only
+        # through workflow_call) never runs on a PR head, so only the ones a
+        # pull request starts can owe a run (gha#2401, 2026-12-10).
+        live = [w for w in (builds or flows)
+                if _owes_run(_workflow_text(repo, w.get("path", ""), fetch, head))]
+        if not live:
+            return Result("exempt", repo, number, head,
+                          "no preview workflow here runs on a pull request")
+        if all(filtered_out(repo, w.get("path", ""), head, number, fetch) for w in live):
             return Result("exempt", repo, number, head,
                           "the preview build's paths filter skips every changed file")
         return Result("missing", repo, number, head, "no preview build run on this head yet")

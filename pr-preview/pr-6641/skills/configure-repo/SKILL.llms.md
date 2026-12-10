@@ -1,0 +1,44 @@
+# configure-repo: set a repository up for agent work
+
+Make a repository ready for agents from any harness: point its `AGENTS.md` at ai-config, give it the lab’s baseline CI, and add the review workflows, all in one PR ([ai-config#2238](https://github.com/Morrison-Lab/ai-config/issues/2238)). Each step below runs a tool or skill that already exists; this skill only puts them in order.
+
+## When this fires
+
+- “configure this repo for agents”, “set up ai-config here”, “onboard this repo”
+- A new Morrison-Lab repository, in the same PR that adds its first content ([`upgrade-to-gha`](../../shared/workflow/upgrade-to-gha.md), “new repo”). Creating it is only the first step: `hooks/require-ruleset-on-repo-create.py` names this skill when it allows the create, and the rest of the setup starts here.
+- A repository whose `AGENTS.md` has no `ai-config:begin` block, which `python3 scripts/wire-repo-config.py --check <repo-dir>` reports.
+
+It does not fire inside ai-config itself, which `wire-repo-config.py` refuses.
+
+## Procedure
+
+Use two checkouts: an up-to-date ai-config checkout, which supplies the scripts, and a new branch of the target repository, which receives every change. Step 2 runs from the ai-config checkout and names the target’s directory as `<repo-dir>`. Every other step reads, edits and commits in the target’s checkout.
+
+1.  **Read the target’s own instructions first:** its `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md` and `.github/` directory, so that nothing below overwrites a rule the repository already states ([read-canonical-doc-before-starting](../../shared/workflow/read-canonical-doc-before-starting.md)).
+2.  **Wire the agent instructions:** `python3 scripts/wire-repo-config.py <repo-dir>`. It writes the marked ai-config block into `AGENTS.md` (and into a `CLAUDE.md` that does not import `AGENTS.md`), registers the marketplace in `.claude/settings.json`, and adds `.Rbuildignore` entries in an R package. Pass `--enable-plugin` only for a repository whose sessions get the plugin no other way, since a second copy fires every hook twice (the script’s docstring explains). Then run it again with `--check`, which must exit 0.
+3.  **Add the baseline CI** that [`upgrade-to-gha`](../../shared/workflow/upgrade-to-gha.md#the-baseline-set) lists, and the callers the repository’s type needs, taking each pin from gha’s README table. For the review pair, follow [`claude-review-workflow`](../../skills/claude-review-workflow/SKILL.llms.md) and [`claude-agent-workflow`](../../skills/claude-agent-workflow/SKILL.llms.md). Skip any workflow the repository already has, and upgrade a hand-maintained one per `upgrade-to-gha`. If the repository commits files that a script writes from a data file, also add a gha `check-generated-files` caller that reruns the script, so CI fails when a written copy is stale ([one home per fact](../../shared/workflow/structured-data-in-structured-formats.md#one-home-per-fact-and-generate-every-other-copy)).
+4.  **Set the branch ruleset** from the template’s example ([repo-templates](../../shared/workflow/repo-templates.md#set-a-branch-ruleset-that-follows-the-templates-example)): `examples/branch-rulesets/apply-all.sh <name>` for a dry run, then `--apply <name>`. Use this script, not a hand-written `gh api -X POST .../rulesets` copied from a sibling repository, which can carry that sibling’s bypass actors or a stricter rule the template does not have. Applying needs repo admin, so a cloud session (403) hands it to a Remote Control session, whose brief quotes the owner’s request naming the repositories; a bare “use a local session” gave the session too little to tie the settings change to (2026-12-08, fp and dsc). Confirm `gh api repos/<owner>/<name>/rules/branches/main` lists the rules.
+5.  **Turn on GitHub Pages** for a site (`qwt`, `qbt`, `qmt`): publish from the `gh-pages` branch once the first publish run has pushed it. The Pages settings API is also admin-only, so ask the owner or a Remote Control session, and check that a `github-pages` deployment follows before linking the site from elsewhere.
+6.  **Group a notes site’s pages into modules** (`qwt`, `qbt`), in the sidebar and the navbar of `_quarto-website.yml` (Ezra, 2026-12-09: “group pages into coherent modules and configure the sidebar and menu bar accordingly”; [ai-config#6636](https://github.com/Morrison-Lab/ai-config/issues/6636)). Copy the layout of [ifp](https://github.com/Morrison-Lab/ifp/blob/main/_quarto-website.yml): a numbered sidebar section per module (`- section: "2. Subspaces"`), and one navbar “Modules” menu with a `text:` header and a `"---"` separator per module, listing the same pages in the same order as the sidebar. Keep the pages in reading order, each module after the ones it builds on, and link a one-page module directly rather than as a one-entry section ([`grouping-levels`](../../shared/writing/grouping-levels.md#grouping)). Script the check that the two lists name the same pages in the same order. [lads#7](https://github.com/Morrison-Lab/lads/pull/7) is a worked example.
+7.  **Write what is specific to this repository** in its own `AGENTS.md` or `CLAUDE.md`, outside the managed block: how to build and test, what the directories hold, and any rule that applies only here. Leave cross-project rules to ai-config, which the block already points at.
+8.  **Open one PR** with all of it, and drive it to clean ([`ardi`](../../skills/ardi/SKILL.llms.md)). The PR’s own CI is the first run of the new workflows, so read each new check’s log rather than trusting a green badge.
+
+## Checks before calling it done
+
+- `python3 scripts/wire-repo-config.py --check <repo-dir>` exits 0.
+- Every baseline workflow exists, or the PR body says why it was left out.
+- The repository’s own instructions name its build and test commands.
+- A notes site’s sidebar and navbar group its pages into modules that list the same pages in the same order.
+- `gh api repos/<owner>/<name>/rulesets` is not `[]`, and a site has a `github-pages` deployment.
+
+## A repository split out of another one
+
+When the new repository takes pages from an existing one with their history (`git filter-repo --paths-from-file`, then a merge with `--allow-unrelated-histories`):
+
+- Push that history merge straight to the new repository’s `main`, with the owner’s go, before opening the setup PR. Left inside the PR, gha’s `check-merge-drops` re-reads every old merge and fails with no pragma to allow it, and every diff-scoped check treats the whole imported history as new (fp#2 and dsc#2, 2026-12-08).
+- The filter list must name every path the moved pages use, figures under `images/` included; the dsc build replaced 31 figures with their alt text when they were left out.
+- The template’s `.gitignore` ignores `*.html` and lists only its own includes as exceptions; add an exception for each HTML include copied from the source repository, or the copy never reaches git.
+- The source’s navigation usually held the moved pages as one section and one dropdown. Regroup them into modules (step 6) in the first PR after the move, since one catch-all group on a site of its own divides nothing ([lads#2](https://github.com/Morrison-Lab/lads/pull/2), then [lads#7](https://github.com/Morrison-Lab/lads/pull/7), 2026-12-10).
+- Leave a redirect at each old page that keeps the `#id`, and keep any definition that other sites still cite where it was.
+
+Back to top

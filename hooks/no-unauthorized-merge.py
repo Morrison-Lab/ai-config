@@ -1619,9 +1619,6 @@ STANDING_MERGE_GRANT_REPOS = frozenset(
         "morrison-lab/rpt",
         "morrison-lab/grt",
         "morrison-lab/slidebreak",
-        # Teaching tooling (Ezra, 2026-11-10: "teaching-tools is infra"), which
-        # scripts/merge-infra-pr carried alone until it read this set.
-        "morrison-lab/teaching-tools",
         # The lab's Quarto extension repositories (Ezra, 2026-12-10: "quarto
         # extensions count as infra"). A vendored copy in another repository
         # counts through the `_extensions/` entry of INFRA_PATH_PATTERNS.

@@ -701,8 +701,6 @@ ALLOW = [
      "a Quarto extension repo carries the standing grant (Ezra, 2026-12-10)"),
     ("gh api -X PUT repos/d-morrison/code-language-labels/pulls/4/merge",
      "the REST PR-merge form against a Quarto extension repo"),
-    ("gh pr merge 40 -R Morrison-Lab/teaching-tools --squash",
-     "teaching-tools carries the standing grant (Ezra, 2026-11-10)"),
     ("gh api -X PUT repos/Morrison-Lab/ai-config/pulls/1352/merge",
      "the REST PR-merge form against the granted repo"),
     ("gh api --method PUT /repos/Morrison-Lab/ai-config/pulls/1352/merge",

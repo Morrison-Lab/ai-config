@@ -6,9 +6,10 @@
 #
 # It merges only when ALL of these hold, and refuses (exit 2, nothing merged) otherwise:
 #   1. the repository is in STANDING_MERGE_GRANT_REPOS in hooks/no-unauthorized-merge.py (read from
-#      a fresh ai-config clone): ai-config, gha, macros, teaching-tools, the template repositories
-#      and the Quarto extension repositories (Ezra, 2026-12-10: "quarto extensions count as infra";
-#      ai-config#6623), OR every
+#      a fresh ai-config clone): ai-config, gha, macros, the template repositories and the Quarto
+#      extension repositories (Ezra, 2026-12-10: "quarto extensions count as infra"; ai-config#6623),
+#      or Morrison-Lab/teaching-tools, which only this wrapper carries (Ezra, 2026-11-10:
+#      "teaching-tools is infra"; its Canvas paths are still refused below), OR every
 #      path the PR changes, and every renamed file's previous path, matches INFRA_PATH_PATTERNS in
 #      hooks/no-unauthorized-merge.py (read from a fresh ai-config clone) or is under changelog.d/.
 #      That list covers CI, agent configuration (.claude/, CLAUDE.md, AGENTS.md, GEMINI.md; Ezra,
@@ -70,7 +71,7 @@ import importlib.util, sys
 spec = importlib.util.spec_from_file_location("hook", sys.argv[1])
 hook = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hook)
-print("yes" if sys.argv[2].lower() in hook.STANDING_MERGE_GRANT_REPOS else "no")
+print("yes" if sys.argv[2].lower() in hook.STANDING_MERGE_GRANT_REPOS | {"morrison-lab/teaching-tools"} else "no")
 ' "$tmp/ai-config/hooks/no-unauthorized-merge.py" "$ORG/$repo") || refuse "cannot read STANDING_MERGE_GRANT_REPOS from the ai-config clone"
 case "$standing" in
   yes) scope="infra repository $repo" ;;

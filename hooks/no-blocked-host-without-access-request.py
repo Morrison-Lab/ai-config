@@ -58,12 +58,18 @@ def load(name, alias):
     return module
 
 
+# The sentence names the access request itself: a report of the route taken, or the rule being stated.
+NAMES_REQUEST = re.compile(r"\brequest(?:s|ed|ing)?\b[^\n]{0,40}?\b(?:access|it|the host|the domain)\b"
+                           r"|request_access|update_environment", re.I)
+
+
 def blocked_host_report(text: str, sibling):
     """The first sentence that reports a policy block or asks for a settings change, or None."""
     text = sibling.QUOTED.sub(" ", text)
     for sentence in (s for s in sibling.SENTENCE_BREAK.split(text) if s.strip()):
         match = CLAIM.search(sentence)
-        if match and not sibling.NEGATION.search(sentence[:match.start()]):
+        if (match and not sibling.NEGATION.search(sentence[:match.start()])
+                and not NAMES_REQUEST.search(sentence)):
             return sentence.strip()
     return None
 

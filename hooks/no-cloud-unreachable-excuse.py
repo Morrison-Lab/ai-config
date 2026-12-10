@@ -178,7 +178,7 @@ def denial(payload):
     if not hit or tried_a_computer(transcript_path):
         return None
     access = load("no-blocked-host-without-access-request.py", "_ncue_access")
-    if access.requested_access(transcript_path):
+    if access.NAMES_REQUEST.search(hit) or access.requested_access(transcript_path):
         return None
     return reason_template().replace("{sentence}", hit[:200])
 

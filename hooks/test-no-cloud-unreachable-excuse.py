@@ -93,6 +93,8 @@ CASES = [
      {"TRANSCRIPT": [json.dumps({"message": {"content": [
          {"type": "tool_use", "name": "mcp__remote-devices__Claude_Browser__request_access",
           "input": {"url": "https://www.bloomberg.com/", "scope": "once"}}]}})]}),
+    ("a sentence naming the access request passes", POST,
+     {"text": "When the network policy blocks a host, request access to it yourself."}, False, {}),
     ("a transcript without Remote Control denies", POST, {"text": FOUNDING}, True,
      {"TRANSCRIPT": [json.dumps({"message": {"content": "hello"}})]}),
     ("a fenced excuse passes", POST, {"text": "```\nI could not open it from the cloud.\n```"}, False, {}),

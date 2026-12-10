@@ -63,6 +63,11 @@ CASES = [
      {"TRANSCRIPT": [call("mcp__claude-code-remote__update_environment")]}),
     ("the rule itself passes", POST,
      {"text": "Never ask Ezra to allow a host in the network settings; request access instead."}, False, {}),
+    ("stating the request rule passes", POST,
+     {"text": "When the session's network policy blocks a host, request it yourself with the browser's "
+              "`request_access` or an `update_environment` card."}, False, {}),
+    ("reporting the request passes", POST,
+     {"text": "The network settings blocked stanford.edu, so I requested access and read it."}, False, {}),
     ("a quote passes", POST,
      {"text": "The thread said \"the network settings block stanford.edu\", which the hook refuses now."}, False, {}),
     ("a fenced report passes", POST, {"text": "```\n" + FOUNDING + "\n```"}, False, {}),

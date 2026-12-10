@@ -48,7 +48,7 @@ A misnomer is explained in or right after its definition: [`informal-definitions
 
 Lecture structure (exercise and solution pairs, definitions, one term or result per div, headings): [`lecture-conventions`](../../shared/writing/lecture-conventions.md) and [`quarto-divs-for-typed-content`](../../shared/writing/quarto-divs-for-typed-content.md).
 
-An opening motivating problem: check that the page’s first unit is a real problem from the field, posed as an exercise and solution, and add one when it is missing ([`lecture-conventions`](../../shared/writing/lecture-conventions.md), “Open each chapter or topic page with a motivating problem”).
+An opening motivating problem: check that the page opens, before its first section heading, with a real problem from the field posed as an exercise and solution, and add one when it is missing ([`lecture-conventions`](../../shared/writing/lecture-conventions.md), “Open each chapter or topic page with a motivating problem”).
 
 Math: [`use-math-macros`](../../skills/use-math-macros/SKILL.llms.md). Look each operator up in the `macros` repository’s `macros.qmd` before writing LaTeX. Add a missing macro there instead of writing `\operatorname`. Also psw’s `chapters/notation/` pages.
 

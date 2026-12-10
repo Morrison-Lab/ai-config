@@ -132,7 +132,7 @@ def http_status(url: str) -> int:
     req = urllib.request.Request(url, method="GET", headers={"User-Agent": "curl/8"})
     opener = urllib.request.build_opener(_StopAtPagesAuth)
     try:
-        with opener.open(req, timeout=30) as resp:
+        with opener.open(req, timeout=30) as resp:  # noqa: text-encoding - an HTTP request, not a file
             return resp.status
     except urllib.error.HTTPError as exc:
         return exc.code

@@ -1628,6 +1628,9 @@ STANDING_MERGE_GRANT_REPOS = frozenset(
         "morrison-lab/quarto-callouty-theorem",
         "morrison-lab/authors-block",
         "d-morrison/code-language-labels",
+        # Ezra, 2026-12-10: "add racket-doc-links to the standing merge-grant
+        # list".
+        "morrison-lab/racket-doc-links",
     }
 )
 

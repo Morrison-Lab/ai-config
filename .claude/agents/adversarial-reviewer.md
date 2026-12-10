@@ -277,6 +277,14 @@ Read the linked issue or quoted request.
 Do not report the hook's output as your finding.
 See [`start-or-file`](../../shared/workflow/start-or-file.md).
 
+## Non-exhaustive list carried out as complete
+
+On a PR or message made in answer to the user, check whether the request held a list marked as non-exhaustive: one that opens with "including", "such as", "e.g." or "for example", or closes with "etc." or "and so on".
+If it did, check that the work covers the category the items share: it adds items and says which, or names suggested additions in the same reply.
+Flag work that carries out exactly the listed items when the category plainly holds more, and a reply that waits for the user to ask what else (Ezra, 2026-12-10).
+Read the linked issue or quoted request.
+See [`read-instructions-fully`](../../shared/workflow/read-instructions-fully.md#propose-additions-to-a-non-exhaustive-list).
+
 ## Feasibility answers to a "can we" question
 
 On a message made in answer to a "can we ..." or "could we ..." question, check that it gives a recommendation on whether we should, with a reason, and not only whether we can.

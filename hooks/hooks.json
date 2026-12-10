@@ -148,6 +148,13 @@
           },
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/remind-extend-open-list.py\"",
+            "timeout": 10,
+            "script": "remind-extend-open-list.py",
+            "why": "Ezra 2026-12-10 (ai-config#6632): a non-exhaustive list ('including', 'such as', 'etc.') is a prompt to propose additions. Injects, never blocks: whether additions were considered is a judgment no deny can read off a reply (shared/workflow/read-instructions-fully.md)."
+          },
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/remind-record-standing-guidance.py\"",
             "timeout": 10,
             "script": "remind-record-standing-guidance.py",

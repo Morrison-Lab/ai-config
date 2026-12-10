@@ -1165,6 +1165,9 @@ books, always check the renders".)
 A notes-repo PR's description links each changed section of its preview (`pr-preview/pr-<N>/<page>.html#<anchor>`), not only the preview's root;
 `python3 scripts/check-pr-section-links.py <N> -R <owner>/<repo> --print` writes the list, and `check-pr-fully-clean.py` blocks a PR missing one ([ai-config#6291](https://github.com/Morrison-Lab/ai-config/issues/6291)).
 
+Never hand the user a merge line until the PR's preview is deployed for its current head (Ezra, 2026-12-09).
+`python3 scripts/check-preview-deployed.py <N> -R <owner>/<repo>` decides it, `check-pr-fully-clean.py` runs it, and `hooks/no-ready-before-preview.py` denies a merge line with no stamp ([ai-config#6603](https://github.com/Morrison-Lab/ai-config/issues/6603)).
+
 ## Fact-check prose and internal reasoning in review
 
 [`shared/writing/fact-check-prose.md`](shared/writing/fact-check-prose.md)

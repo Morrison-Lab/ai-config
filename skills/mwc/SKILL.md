@@ -478,7 +478,7 @@ A clean scorer exit is not the hold-off, and neither is a standing merge grant.)
 These repositories carry the grant **standing**, with no session step at all: PRs targeting `Morrison-Lab/ai-config` (ai-config#1352), PRs targeting the shared math-macros repo, `d-morrison/macros` (also reachable as `Morrison-Lab/macros`;
 user directive, 2026-10-02), PRs targeting `Morrison-Lab/gha` (user directive, 2026-10-16),
 PRs targeting the lab's template repositories, `Morrison-Lab/qwt`, `qbt`, `qmt`, `qet`, `rpt`, `grt` and `slidebreak` (Ezra, 2026-12-08: "all template repos count as infra"),
-and PRs targeting the lab's Quarto extension repositories, `Morrison-Lab/answer-space`, `rainbow-parens`, `div-anchors`, `quarto-callouty-theorem`, `authors-block` and `d-morrison/code-language-labels` (Ezra, 2026-12-10: "quarto extensions count as infra";
+and PRs targeting the lab's Quarto extension repositories, `Morrison-Lab/answer-space`, `rainbow-parens`, `div-anchors`, `quarto-callouty-theorem`, `authors-block`, `racket-doc-links` and `d-morrison/code-language-labels` (Ezra, 2026-12-10: "quarto extensions count as infra";
 [ai-config#6623](https://github.com/Morrison-Lab/ai-config/issues/6623)).
 A new template or extension repository joins this list in the same PR that creates it or marks it as one.
 `scripts/merge-infra-pr` and `hooks/no-mwc-ask-for-infra-pr.py` read this same set, `STANDING_MERGE_GRANT_REPOS`, so the three cannot drift apart.

@@ -261,6 +261,21 @@ def main():
                                jobs=[{"id": 7, "conclusion": "failure"}]), login,
                  fetch_text=lambda path: noop)
     check("a no-change log from a failed job does not count", r.status == "missing")
+    # grt, a template with Pages off: its guard logs a warning, the build
+    # succeeds and no preview comment ever comes (grt#21, 2026-12-10).
+    off = f"{stamp}##[warning]GitHub Pages is not enabled for this repository, so nothing was published.\n"
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[],
+                               jobs=job), login, fetch_text=lambda path: off)
+    check("a build that logged Pages is not enabled is exempt",
+          r.status == "exempt" and "no Pages site" in r.detail)
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[],
+                               jobs=[{"id": 7, "conclusion": "failure"}]), login,
+                 fetch_text=lambda path: off)
+    check("a Pages-off warning from a failed job does not exempt", r.status == "missing")
+    echoed = f"{stamp}  echo \"::warning::GitHub Pages is not enabled for this repository\"\n"
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[],
+                               jobs=job), login, fetch_text=lambda path: echoed)
+    check("the guard's own source echoed in a log does not exempt", r.status == "missing")
     seen = []
     r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
                                pages_commits=None, seen=seen), login)

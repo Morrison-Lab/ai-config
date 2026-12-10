@@ -196,6 +196,15 @@ def main():
     check("a preview-action workflow no pull request starts does not count",
           pd.preview_workflows([caller], REPO, fake(contents=push_only), HEAD) == [])
 
+    qr_url = "https://d-morrison.github.io/pr-preview/pr-275/"
+    qr = comment("2026-12-09T23:12:00Z",
+                 f'<p><img src="https://qr.rossjrw.com/?color.dark=0d1117&url={qr_url}" height="100"></p> '
+                 f":rocket: View preview at <br> {qr_url} <br> Built to branch [`gh-pages`](https://github.com/o/r/tree/gh-pages)")
+    probed = []
+    pd.check(REPO, N, fake(flows=[BUILD], runs=[run()], comments=[qr]), lambda u: probed.append(u) or 200)
+    check("a rossjrw comment's QR-code image URL is not probed as the preview (ai-config#6639)",
+          probed == [qr_url])
+
     mcsg = {".github/workflows/check-student-copy.yml": texts[".github/workflows/check-student-copy.yml"]}
     priv = comment("2026-12-09T23:12:00Z",
                    ":rocket: View preview at https://ideal-disco.pages.github.io/pr-preview/pr-275/ "

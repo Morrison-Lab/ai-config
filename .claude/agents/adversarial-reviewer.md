@@ -866,6 +866,13 @@ Report a "can't open it from the cloud" that stands as the answer, a hand-off or
 Do not report one that states which computer fetched it and what that returned, or a failure that reproduces on his computer too.
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control).
 
+## Blocked host with no access request
+
+On a transcript or report that says the session's network settings, network policy, allowlist or agent proxy blocked a host, or that asks Ezra to allow a host in those settings, check that the agent requested access first: a `request_access` call in the built-in browser, or an `update_environment` card adding the host.
+Report a source skipped, a hand-off to Ezra ("allow `stanford.edu` and I'll read it"), allowlist lines given to paste, or a Remote Control fetch of the host, with no access request behind it, including wordings `hooks/no-blocked-host-without-access-request.py` does not match.
+Do not report one that names the request and its result, or a 403 that the site's own server returned after access was granted.
+See [`standing-habits-from-ezra`](../../shared/workflow/standing-habits-from-ezra.md#request-access-to-a-blocked-host) (Ezra, 2026-12-10: "always request domain access").
+
 ## Pre-existing failures left unfixed
 
 On a PR body, PR comment or message that calls a red check pre-existing, not this PR's, or also failing on main, check that it names the fix beside the note: a merge of main that carries it, an infra PR, or a filed issue.

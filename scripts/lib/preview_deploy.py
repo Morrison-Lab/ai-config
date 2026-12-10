@@ -506,7 +506,11 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
                       f"no preview comment updated since {since.strftime('%Y-%m-%d %H:%M UTC')}; "
                       "the deploy for this head has not finished")
     latest = max(fresh, key=lambda c: c.get("updated_at") or "")
-    found = re.search(r"https?://[^\s)\]>\"']*" + COMMENT_RX.format(n=re.escape(number)),
+    # The URL stops at `?`, `&` and `=`, so the QR-code image that
+    # rossjrw/pr-preview-action puts first in its comment
+    # (https://qr.rossjrw.com/?color.dark=...&url=<preview>) is not taken for
+    # the preview: the search skips to the preview URL inside it (ai-config#6639).
+    found = re.search(r"https?://[^\s)\]>\"'?&=]*" + COMMENT_RX.format(n=re.escape(number)),
                       latest.get("body") or "", re.I)
     url = found.group(0) if found else site_url(repo) + f"pr-preview/pr-{number}/"
     state, why = pages_deploy(repo, number, latest.get("body") or "", since, fetch)

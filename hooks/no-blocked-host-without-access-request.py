@@ -35,6 +35,9 @@ SETTINGS = (r"(?:(?:the |this |its |your )?(?:session'?s |environment'?s |cloud 
             r"allow-?list|allowed domains|agent proxy|proxy)s?)")
 BLOCKS = r"(?:block(?:s|ed|ing)?|den(?:ies|ied|ying)|refus(?:es|ed|ing)|reject(?:s|ed|ing)?|disallow(?:s|ed)?)"
 WINDOW = r"[^\n]{0,60}?"
+# A domain name (a dotted word with a letters-only last label) or a word naming one, then the rest of the window.
+HOST_OBJECT = (r"[^\n]{0,40}?(?:\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b|\b(?:host|domain|site)s?\b)"
+               r"[^\n]{0,40}?")
 
 CLAIM = re.compile(
     # "This session's network settings block stanford.edu", "the proxy refused stanford.edu"
@@ -43,8 +46,9 @@ CLAIM = re.compile(
     r"|\b(?:is|are|was|were|got|gets)\s+" + BLOCKS + r"\s+(?:by|in|under)\s+" + SETTINGS + r"\b"
     # "stanford.edu is not on the allowlist", "isn't in the allowed domains"
     r"|\b(?:not|isn'?t|aren'?t|wasn'?t)\s+(?:on|in)\s+" + SETTINGS + r"\b"
-    # "If you allow stanford.edu in the environment's network settings", "add it to the allowed domains"
-    r"|\b(?:allow|allowlist|whitelist|add|unblock|enable)\b" + WINDOW + r"\b(?:in|to|under|on)\s+" + SETTINGS + r"\b"
+    # "If you allow stanford.edu in the environment's network settings", "add the host to the allowed domains";
+    # the object must look like a host, so "add the script to the allowlist in the repo" passes
+    r"|\b(?:allow|allowlist|whitelist|add|unblock|enable)\b" + HOST_OBJECT + r"\b(?:in|to|under|on)\s+" + SETTINGS + r"\b"
     # "paste these lines into the session's settings"
     r"|\bpaste\b" + WINDOW + r"\binto\s+(?:the |this |your )?(?:session'?s |environment'?s )?settings\b",
     re.I)

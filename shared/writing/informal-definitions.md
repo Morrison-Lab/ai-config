@@ -355,7 +355,7 @@ This skill is how that rule is checked.
   *Congruent* comes from Latin *congruere*, "to agree", so congruence modulo $n$ is defined by equal remainders, and $n \divides (a - b)$ is a theorem (mcs, thread "Move congruence out of the contrapositive chapter").
 - **Don't:** pick the form that is shortest, or easiest to prove with, or that the current chapter happens to have the tools for, and leave the name's meaning to a remark.
 - When the name's meaning does not pick a form (a person's name, say), choose the form that shows the most important property.
-- PSW's [rule on equivalent definitions](https://morrison-lab.github.io/psw/chapters/defining-terms.html#choose-the-definition-the-name-means) is the canonical statement.
+- PSW's [rule on equivalent definitions](https://morrison-lab.github.io/psw/chapters/defining-terms.html#choose-the-definition-the-name-means) is the canonical statement, as of [psw#795](https://github.com/Morrison-Lab/psw/pull/795).
 - Which form a name means is a judgment about language, not a pattern a script can match, so this is a reviewer instruction, not a hook.
 
 ## Worked before-and-after example: tightening definitions and extracting formal theorems

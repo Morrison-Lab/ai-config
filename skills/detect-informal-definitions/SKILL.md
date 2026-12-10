@@ -83,6 +83,7 @@ read it before running this skill; the steps below are the short version.
      and correct a display that shows something other than the defined object (fix step 7),
      keeping any quantity the old display defined in a div of its own.
    - For each definition div whose term is a misnomer, check that the div or a remark right after it explains the name: [`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined).
+   - For each concept with several equivalent definitions, check that the div uses the form the name means and that each other form is a result: [`informal-definitions`](../../shared/writing/informal-definitions.md#among-equivalent-definitions-the-definition-is-the-one-the-name-means).
 6. **Re-scan** the touched section after editing — a newly-added
    definition can itself introduce a forward reference (see
    `fix-forward-references`) if its worked example isn't moved to sit

@@ -72,7 +72,7 @@ REASON_CHARS = 200
 UNREAD_RE = re.compile(r"not yet read: run `gh api repos/[^/]+/[^/]+/check-runs/(\d+)/annotations`")
 ANNOTATIONS_ARG_RE = re.compile(r"([\w.-]+#\d+)=(all|\d+(?:,\d+)*)")
 
-INFRA_REPOS_RE = re.compile(r'^\s*([\w.|-]+)\)\s*scope="infra repository', re.M)
+INFRA_REPOS_RE = re.compile(r'^WRAPPER_ONLY_REPOS="([\w. -]*)"', re.M)
 CHANGELOG_RE = re.compile(r"changelog[.]d/.+")
 CANVAS_RE = re.compile(r"(^|/)canvas/")
 # check-pr-fully-clean.py's WORKFLOW_DIR: base drift counts any path under it.
@@ -100,11 +100,17 @@ def gh_list(path: str) -> list:
 
 
 def infra_repos(script_text: str) -> set[str]:
-    """The whole-repository infra set from merge-infra-pr's `case` arm."""
+    """The whole-repository infra set merge-infra-pr uses: the merge hook's
+    Morrison-Lab STANDING_MERGE_GRANT_REPOS plus its WRAPPER_ONLY_REPOS line."""
     match = INFRA_REPOS_RE.search(script_text)
     if not match:
         die(f"cannot find the infra repository list in {MERGE_INFRA_PR}")
-    return set(match.group(1).split("|"))
+    spec = importlib.util.spec_from_file_location("merge_hook", MERGE_HOOK)
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    standing = {r.split("/", 1)[1] for r in hook.STANDING_MERGE_GRANT_REPOS
+                if r.startswith("morrison-lab/")}
+    return standing | set(match.group(1).split())
 
 
 def infra_patterns() -> tuple:

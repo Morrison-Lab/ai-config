@@ -37,7 +37,8 @@ def test_ci_state_failing_and_none():
 
 def test_infra_repos_read_from_merge_infra_pr():
     repos = mwc_batch.infra_repos(mwc_batch.MERGE_INFRA_PR.read_text(encoding="utf-8"))
-    assert {"gha", "macros", "ai-config"} <= repos
+    assert {"gha", "macros", "ai-config", "teaching-tools", "qwt", "rainbow-parens"} <= repos
+    assert "lds" not in repos
 
 
 def test_infra_repos_missing_list_fails_fast():

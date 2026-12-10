@@ -11,7 +11,9 @@ because nothing made them classify the diff first.
 Denies a user-visible reply tool call (post_message, reply, update_message,
 edit_message) whose text mentions `mwc`, or asks for a typed merge line such as
 `merge gha 2152 d6004d3` (ai-config#6021), and names a PR that is provably
-infrastructure: every PR in gha, macros or ai-config, or any Morrison-Lab PR
+infrastructure: every PR in a repository of no-unauthorized-merge.py's
+STANDING_MERGE_GRANT_REPOS (gha, macros, ai-config, the templates, the Quarto
+extensions and the rest), or any Morrison-Lab PR
 whose changed paths all match no-unauthorized-merge.py's INFRA_PATH_PATTERNS
 (the single source of truth for "infra path"). A message that says the PR merges
 under the infra grant is allowed. Fails open on any parse or lookup trouble.
@@ -42,7 +44,6 @@ GRANT_STATED = re.compile(
     re.I,
 )
 OWNER = "morrison-lab"
-INFRA_REPOS = frozenset({"gha", "macros", "ai-config"})
 URL_REF = re.compile(r"github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)", re.I)
 FULL_REF = re.compile(r"(?<![\w/.-])([\w.-]+)/([\w.-]+)#(\d+)\b")
 SHORT_REF = re.compile(r"(?<![\w/.#-])([A-Za-z][\w.-]*)#(\d+)\b")
@@ -183,18 +184,17 @@ def exempt_refs(sentence, found):
 
 def classify(owner, repo, number, deadline):
     """Return a reason string when the PR is provably infra, else None."""
-    if (owner, repo) == ("d-morrison", "macros"):
-        return "every PR in d-morrison/macros is infrastructure"
+    mod = load_merge_hook()
+    # One repository list with the merge hook (ai-config#6623).
+    if f"{owner}/{repo}" in mod.STANDING_MERGE_GRANT_REPOS:
+        return f"every PR in {owner}/{repo} is infrastructure"
     if owner != OWNER:
         return None
-    if repo in INFRA_REPOS:
-        return f"every PR in Morrison-Lab/{repo} is infrastructure"
     if os.environ.get("NO_MWC_INFRA_HOOK_DISABLE_FETCH"):
         return None
     remaining = deadline - time.monotonic()
     if remaining < 1.0:
         return None
-    mod = load_merge_hook()
     mod.INFRA_FETCH_BUDGET_S = remaining
     res = mod.fetch_pr_changed_paths(f"{owner}/{repo}", number)
     if not res:

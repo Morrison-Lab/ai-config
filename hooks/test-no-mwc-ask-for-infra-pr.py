@@ -22,6 +22,8 @@ CASES = [
     ("comma-joined grant and ask", POST, "Needs mwc for macros#99, though gha#1628 merges under the infra grant already.", True),
     ("one grant covers a list", POST, "Both macros#99 and gha#1628 merge under the infra grant, no mwc needed for either.", False),
     ("d-morrison macros", POST, "Needs mwc: d-morrison/macros#12.", True),
+    ("Quarto extension repo", POST, "Type merge quarto-callouty-theorem 39 when ready.", True),
+    ("template repo", POST, "Needs mwc: Morrison-Lab/qwt#228.", True),
     ("grant stated", POST, "gha#1628 merges under the infra grant, no mwc needed.", False),
     ("content repo", POST, "Type mwc to merge lds#2063.", False),
     ("no mwc word", POST, "gha#1628 is clean.", False),

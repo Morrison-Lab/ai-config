@@ -477,8 +477,12 @@ A clean scorer exit is not the hold-off, and neither is a standing merge grant.)
 
 These repositories carry the grant **standing**, with no session step at all: PRs targeting `Morrison-Lab/ai-config` (ai-config#1352), PRs targeting the shared math-macros repo, `d-morrison/macros` (also reachable as `Morrison-Lab/macros`;
 user directive, 2026-10-02), PRs targeting `Morrison-Lab/gha` (user directive, 2026-10-16),
-and PRs targeting the lab's template repositories, `Morrison-Lab/qwt`, `qbt`, `qmt`, `qet`, `rpt`, `grt` and `slidebreak` (Ezra, 2026-12-08: "all template repos count as infra").
-A new template repository joins this list in the same PR that creates it or marks it as a template.
+PRs targeting the lab's template repositories, `Morrison-Lab/qwt`, `qbt`, `qmt`, `qet`, `rpt`, `grt` and `slidebreak` (Ezra, 2026-12-08: "all template repos count as infra"),
+and PRs targeting the lab's Quarto extension repositories, `Morrison-Lab/answer-space`, `rainbow-parens`, `div-anchors`, `quarto-callouty-theorem`, `authors-block` and `d-morrison/code-language-labels` (Ezra, 2026-12-10: "quarto extensions count as infra";
+[ai-config#6623](https://github.com/Morrison-Lab/ai-config/issues/6623)).
+A new template or extension repository joins this list in the same PR that creates it or marks it as one.
+`scripts/merge-infra-pr` and `hooks/no-mwc-ask-for-infra-pr.py` read this same set, `STANDING_MERGE_GRANT_REPOS`, so the three cannot drift apart.
+The wrapper alone adds `Morrison-Lab/teaching-tools`, from its own list of extra repositories (Ezra, 2026-11-10: "teaching-tools is infra"), and refuses its Canvas paths.
 `no-unauthorized-merge.py` reads the merge's target repository off the command
 itself, so there is nothing to enable, nothing to expire, and no marker to go
 stale.
@@ -603,9 +607,11 @@ An infra PR is one where every changed path is tooling or agent configuration
 - the root `latex-macros` submodule pin (Ezra, 2026-12-01: "count a macros pin bump as infra";
   ai-config#6315);
   `.gitmodules` is not, so adding or removing the submodule still denies
+- Quarto extensions: `_extensions/**` at any depth, and `tools/install-extensions.py`, which fetches the ones not vendored (Ezra, 2026-12-10: "quarto extensions count as infra";
+  [ai-config#6623](https://github.com/Morrison-Lab/ai-config/issues/6623))
 
 A top-level `scripts/` is deliberately absent, because in a content repository it can hold analysis code.
-So are the other `tools/` files: figure, data and content generators, and build steps that shape the published site.
+So are the other `tools/` files: figure, data and content generators, and build steps that shape the published site (the extension installer excepted, above).
 `scripts/merge-infra-pr` reads this same list from a fresh clone of ai-config's `main`, adding only `changelog.d/`.
 A change to the list therefore takes effect for the wrapper once it merges, not on its own PR.
 

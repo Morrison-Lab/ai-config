@@ -118,6 +118,9 @@ Operationalized by:
 (no copying an existing setup into a second place),
 [`reuse-docs-and-args`](../coding/reuse-docs-and-args.md),
 [`avoid-hardcoding-external-data`](../coding/avoid-hardcoding-external-data.md),
+[`structured-data-in-structured-formats`](../workflow/structured-data-in-structured-formats.md#one-home-per-fact-and-generate-every-other-copy)
+(facts the project owns: one data file, generated views, and a CI
+check that fails on stale output),
 and the `find-overlap` / `consolidate-skills` / `consolidate-memory`
 skills (the corpus-wide sweep).
 

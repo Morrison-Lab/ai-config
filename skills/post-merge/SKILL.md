@@ -797,6 +797,10 @@ An offer is not a slide: never close with "want me to slide it?", the same way [
   the repo looks release-gated --- it costs two commands and prints nothing to
   act on when the SHAs match, so the comparison *is* the classifier.
 - **Do:** slide an infra repo's floating tag forward yourself once `slide-tag`'s gates pass, without asking.
+- **Do:** when the merged PR added a gha check, open its caller PRs in your own project's repositories yourself once the tag has slid,
+  and leave only other projects' repositories to the check's wiring issue
+  (coordinator, 2026-12-10, on gha#2382: "Don't leave the wiring as an issue", Ezra's rule to do follow-up work that is yours).
+- **Don't:** file the callers your own project needs as a wiring issue and stop there.
 - **Don't:** run a release step that publishes a versioned release, or moves a tag backward, without explicit authorization.
 - **Don't:** report a merged PR wrapped up while the artifact it documents is
   still unreachable at the version its own docs name.

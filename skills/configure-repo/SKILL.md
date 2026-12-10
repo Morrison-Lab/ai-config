@@ -79,11 +79,24 @@ Every other step reads, edits and commits in the target's checkout.
    publish from the `gh-pages` branch once the first publish run has pushed it.
    The Pages settings API is also admin-only, so ask the owner or a Remote Control session,
    and check that a `github-pages` deployment follows before linking the site from elsewhere.
-6. **Write what is specific to this repository** in its own `AGENTS.md` or `CLAUDE.md`,
+6. **Group a notes site's pages into modules** (`qwt`, `qbt`),
+   in the sidebar and the navbar of `_quarto-website.yml`
+   (Ezra, 2026-12-09: "group pages into coherent modules and configure the sidebar and menu bar accordingly";
+   [ai-config#6636](https://github.com/Morrison-Lab/ai-config/issues/6636)).
+   Copy the layout of [ifp](https://github.com/Morrison-Lab/ifp/blob/main/_quarto-website.yml):
+   a numbered sidebar section per module (`- section: "2. Subspaces"`),
+   and one navbar "Modules" menu with a `text:` header and a `"---"` separator per module,
+   listing the same pages in the same order as the sidebar.
+   Keep the pages in reading order, each module after the ones it builds on,
+   and link a one-page module directly rather than as a one-entry section
+   ([`grouping-levels`](../../shared/writing/grouping-levels.md#grouping)).
+   Script the check that the two lists name the same pages in the same order.
+   [lads#7](https://github.com/Morrison-Lab/lads/pull/7) is a worked example.
+7. **Write what is specific to this repository** in its own `AGENTS.md` or `CLAUDE.md`,
    outside the managed block:
    how to build and test, what the directories hold, and any rule that applies only here.
    Leave cross-project rules to ai-config, which the block already points at.
-7. **Open one PR** with all of it, and drive it to clean
+8. **Open one PR** with all of it, and drive it to clean
    ([`ardi`](../ardi/SKILL.md)).
    The PR's own CI is the first run of the new workflows,
    so read each new check's log rather than trusting a green badge.
@@ -93,6 +106,7 @@ Every other step reads, edits and commits in the target's checkout.
 - `python3 scripts/wire-repo-config.py --check <repo-dir>` exits 0.
 - Every baseline workflow exists, or the PR body says why it was left out.
 - The repository's own instructions name its build and test commands.
+- A notes site's sidebar and navbar group its pages into modules that list the same pages in the same order.
 - `gh api repos/<owner>/<name>/rulesets` is not `[]`, and a site has a `github-pages` deployment.
 
 ## A repository split out of another one
@@ -107,5 +121,8 @@ When the new repository takes pages from an existing one with their history
   the dsc build replaced 31 figures with their alt text when they were left out.
 - The template's `.gitignore` ignores `*.html` and lists only its own includes as exceptions;
   add an exception for each HTML include copied from the source repository, or the copy never reaches git.
+- The source's navigation usually held the moved pages as one section and one dropdown.
+  Regroup them into modules (step 6) in the first PR after the move,
+  since one catch-all group on a site of its own divides nothing ([lads#2](https://github.com/Morrison-Lab/lads/pull/2), then [lads#7](https://github.com/Morrison-Lab/lads/pull/7), 2026-12-10).
 - Leave a redirect at each old page that keeps the `#id`,
   and keep any definition that other sites still cite where it was.

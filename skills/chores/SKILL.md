@@ -20,6 +20,12 @@ human PR.
 bumps, fetch the changelog, summarize the breaking-change risk, and surface it
 for the user's call before merging.
 
+A bump in a `Morrison-Lab` repo is infra and carries the standing merge grant (Ezra, 2026-12-10: "bumping submodules and other dependencies ... counts as infra";
+[ai-config#6642](https://github.com/Morrison-Lab/ai-config/issues/6642)): a submodule pointer, a lockfile or toolchain pin, a GitHub Actions version, or a vendored extension.
+Merge it yourself once fully clean, without asking for a merge word.
+`hooks/no-unauthorized-merge.py` passes the merge, and on a classifier refusal `scripts/merge-infra-pr`, run over Remote Control, does.
+A bump that also edits a manifest (`DESCRIPTION`, `package.json`, `requirements.txt`) or `.gitmodules` is not covered.
+
 ## When this fires
 
 - "handle chores", "chores", "do the chores", "wrap up the chore PRs"

@@ -316,6 +316,14 @@ Report a thread that stalled without asking, an ask about a PR whose merge was n
 Report what they missed.
 See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#a-refused-merge-under-a-standing-grant) ([ai-config#6263](https://github.com/Morrison-Lab/ai-config/issues/6263)).
 
+## Dependency bumps held for a merge word
+
+On a transcript, report, PR comment or decision card about a PR whose every change is infra or a dependency bump (a submodule pointer, a lockfile or toolchain pin, a GitHub Actions version, a vendored extension), check that the agent merged it under the standing infra grant once fully clean.
+Report an ask for the user's merge word or a typed merge line, a "waiting on you" status for one, and a merge of a PR that also edits a dependency manifest (`DESCRIPTION`, `package.json`, `requirements.txt`) or `.gitmodules` without the user's word.
+`hooks/no-unauthorized-merge.py` (`submodule_bump_applies` and the lockfile entries of `INFRA_PATH_PATTERNS`) passes these merges, and `hooks/no-mwc-ask-for-infra-pr.py` denies some of the asks.
+Report what they missed.
+See [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant) ([ai-config#6642](https://github.com/Morrison-Lab/ai-config/issues/6642)).
+
 ## Merge-gate comments held on a typed line
 
 On a transcript where the auto-mode classifier refused a merge-gate record (a comment whose first line is `Annotation dispositions for head <sha>:` or ``Rebuttals for model `<model>` on head <sha>:``) on a `Morrison-Lab` PR, check that the thread made the one identical retry before asking the user to type a go-ahead.

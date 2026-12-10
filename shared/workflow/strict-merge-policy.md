@@ -88,6 +88,16 @@ ai-config#6227).
 So is a bump of the root `latex-macros` submodule pin, the lab's shared macros (Ezra, 2026-12-01: "count a macros pin bump as infra";
 ai-config#6315), since every PR in the macros repo is infra already.
 Adding, moving or removing that submodule changes `.gitmodules` and is not.
+So is any other dependency bump (Ezra, 2026-12-10: "bumping submodules and other dependencies (like [mcs#287](https://github.com/Morrison-Lab/mcs/pull/287) and [mcs#286](https://github.com/Morrison-Lab/mcs/pull/286)) counts as infra";
+[ai-config#6642](https://github.com/Morrison-Lab/ai-config/issues/6642)):
+
+- a submodule pointer bump at any path, such as the `mds` submodule in mcs, which the guard reads from the diff (`submodule_bump_applies`: git's gitlink mode `160000`, and one `Subproject commit` line swapped for another);
+- a dependency lockfile or toolchain pin (`renv.lock`, `package-lock.json`, `lake-manifest.json`, `lean-toolchain` and the others in `INFRA_PATH_PATTERNS`);
+- a GitHub Actions version bump, through `.github/`, and a vendored Quarto extension update, through `_extensions/`.
+
+A manifest that declares dependencies (`DESCRIPTION`, `package.json`, `requirements.txt`) is not on the list, since an edit there can add a dependency rather than bump one.
+Dependabot's submodule, Actions and lockfile PRs therefore merge under the grant once fully clean.
+So does a Quarto project's own Lua filter at the root, such as mcs's `cross-page-refs.lua`, beside the `filters/*.lua` ones (Ezra, 2026-12-10, of [mcs#298](https://github.com/Morrison-Lab/mcs/pull/298), the filter fix the mds bump needed: "mcs 298 counts as infra, right?").
 So are Quarto extensions: a vendored `_extensions/` directory at any depth, the `tools/install-extensions.py` step that fetches unvendored ones, and every PR in the lab's extension repositories, such as `answer-space`, `rainbow-parens` and `quarto-callouty-theorem` (Ezra, 2026-12-10: "quarto extensions count as infra";
 [ai-config#6623](https://github.com/Morrison-Lab/ai-config/issues/6623)).
 Of the rest of `tools/`, only preview and CI helpers named in the list count: each one changes only what a PR preview or a CI run does, never what the published site shows, such as `tools/skip-pdf-in-previews.py` (Ezra, 2026-11-11, of lds#2319: "the infra grant should cover this").

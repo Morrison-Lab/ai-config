@@ -424,6 +424,7 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
 
     `fetch_text` reads job logs; it defaults to `gh_text` only when `fetch`
     is `gh_api`, so another fetcher never reaches `gh` behind its back.
+    build-pr-payload.py passes its own (ai-config#6627).
     """
     if fetch_text is None and fetch is gh_api:
         fetch_text = gh_text

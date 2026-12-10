@@ -130,6 +130,24 @@ def rest_get(path: str, token: str, envelope: Optional[str] = None) -> Any:
         page += 1
 
 
+def rest_get_text(path: str, token: str) -> str:
+    """GET a non-JSON REST body, such as a job log (ai-config#6627).
+
+    A log answers with a redirect to blob storage, so the token goes in an
+    unredirected header: it is sent to api.github.com only.
+    """
+    req = urllib.request.Request(
+        f"https://api.github.com{path}",
+        headers={"Accept": "application/vnd.github+json", "User-Agent": USER_AGENT},
+    )
+    req.add_unredirected_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(req) as resp:
+            return resp.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        raise PayloadBuildError(f"GET {path} failed: {exc.code}", status=exc.code) from exc
+
+
 def derive_review_decision(reviews: List[Dict[str, Any]]) -> str:
     """Latest non-COMMENTED review per reviewer, then GitHub's own precedence.
 
@@ -577,7 +595,7 @@ def fetch_preview_deploy(owner_repo: str, pr_number: int, token: str, head: Opti
     Recorded as {"status", "stamp"}, or {"error": ...} when a read failed,
     so the checker refuses the payload rather than guessing.
     """
-    envelopes = {"/runs": "workflow_runs", "/actions/workflows": "workflows"}
+    envelopes = {"/runs": "workflow_runs", "/actions/workflows": "workflows", "/jobs": "jobs"}
 
     def get_json(path: str) -> Any:
         query = dict(p.split("=", 1) for p in path.partition("?")[2].split("&") if "=" in p)
@@ -594,8 +612,16 @@ def fetch_preview_deploy(owner_repo: str, pr_number: int, token: str, head: Opti
             raise preview_deploy.PreviewError(f"GET {bare} failed: HTTP {exc.status}") from exc
         return {envelope: data} if envelope and isinstance(data, list) else data
 
+    def get_text(path: str) -> str:
+        bare = path.partition("?")[0]
+        try:
+            return rest_get_text("/" + bare, token)
+        except PayloadBuildError as exc:
+            raise preview_deploy.PreviewError(f"GET {bare} failed: HTTP {exc.status}") from exc
+
     try:
-        result = preview_deploy.check(owner_repo, str(pr_number), fetch=get_json, head=head or None)
+        result = preview_deploy.check(owner_repo, str(pr_number), fetch=get_json, head=head or None,
+                                      fetch_text=get_text)
     except (preview_deploy.PreviewError, AttributeError, KeyError, TypeError, ValueError,
             urllib.error.URLError) as exc:
         return {"error": str(exc)}

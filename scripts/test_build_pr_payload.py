@@ -695,6 +695,40 @@ def test_fetch_preview_deploy():
     check("a listed workflow missing at the head is skipped in payload mode",
           skipped.get("status") == "exempt" and any("/contents/" in p for p in seen))
 
+    # ai-config#6627: the payload path reads job logs too, through its own token.
+    got = {}
+    texts = []
+
+    def fake_check(repo, number, fetch=None, head=None, fetch_text=None):
+        got["jobs"] = fetch(f"repos/{repo}/actions/runs/5/jobs?per_page=100")
+        got["log"] = fetch_text(f"repos/{repo}/actions/jobs/9/logs")
+        return build_pr_payload.preview_deploy.Result("deployed", repo, number, head, "x", "u")
+
+    def jobs_listing(path, token, envelope=None):
+        texts.append(("json", path, envelope))
+        return [{"id": 9, "conclusion": "success"}]
+
+    def log_text(path, token):
+        texts.append(("text", path, token))
+        return "deployment_status: skipped"
+
+    real_check, real_text = build_pr_payload.preview_deploy.check, build_pr_payload.rest_get_text
+    try:
+        build_pr_payload.preview_deploy.check = fake_check
+        build_pr_payload.rest_get = jobs_listing
+        build_pr_payload.rest_get_text = log_text
+        wired = build_pr_payload.fetch_preview_deploy("o/r", 7, "t", "abc1234def")
+    finally:
+        build_pr_payload.preview_deploy.check = real_check
+        build_pr_payload.rest_get_text = real_text
+        build_pr_payload.rest_get = real
+    check("the payload path passes a log fetcher to preview_deploy",
+          wired.get("status") == "deployed" and got.get("log") == "deployment_status: skipped"
+          and ("text", "/repos/o/r/actions/jobs/9/logs", "t") in texts)
+    check("a run's jobs are unwrapped from their envelope",
+          got.get("jobs") == {"jobs": [{"id": 9, "conclusion": "success"}]}
+          and any(e == "jobs" for kind, _, e in texts if kind == "json"))
+
 
 def main():
     test_fetch_preview_deploy()

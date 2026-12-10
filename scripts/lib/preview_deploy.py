@@ -122,10 +122,21 @@ def gh_api(path: str):
     return json.loads(proc.stdout or b"null")
 
 
+ESCAPE_REFUSAL = "--allow-escape-sequences"
+
+
 def gh_text(path: str) -> str:
-    """A non-JSON REST read, such as a job log."""
+    """A non-JSON REST read, such as a job log.
+
+    gh 2.102 refuses a body with terminal escape sequences, which every
+    coloured job log has, unless given --allow-escape-sequences; older gh
+    rejects that flag. So retry with it only when gh names it (mcsg#178,
+    2026-12-10).
+    """
     try:
         proc = subprocess.run(["gh", "api", path], capture_output=True)
+        if proc.returncode != 0 and ESCAPE_REFUSAL in proc.stderr.decode(errors="replace"):
+            proc = subprocess.run(["gh", "api", ESCAPE_REFUSAL, path], capture_output=True)
     except OSError as exc:
         raise PreviewError(f"could not run gh: {exc}") from exc
     if proc.returncode != 0:

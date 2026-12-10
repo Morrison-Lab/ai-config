@@ -279,6 +279,41 @@ def main():
     check("glob: * does not cross /", not pd.path_selected("a/b.md", ["*.md"], None))
     check("glob: paths-ignore excludes a match", not pd.path_selected("a.md", None, ["*.md"]))
 
+    # gh 2.102 refuses a coloured job log unless given --allow-escape-sequences;
+    # older gh rejects the flag, so gh_text adds it only on that refusal (mcsg#178).
+    calls = []
+
+    class Proc:
+        def __init__(self, code, out=b"", err=b""):
+            self.returncode, self.stdout, self.stderr = code, out, err
+
+    def refusing_gh(argv, capture_output=True):
+        calls.append(argv)
+        if pd.ESCAPE_REFUSAL in argv:
+            return Proc(0, out=b"\x1b[36mdeployment_status: skipped\x1b[0m\n")
+        return Proc(1, err=b"the response contains terminal escape sequences; pass "
+                           b"--allow-escape-sequences to output it anyway")
+
+    def plain_gh(argv, capture_output=True):
+        calls.append(argv)
+        return Proc(0, out=b"log text\n")
+
+    real_run = pd.subprocess.run
+    try:
+        pd.subprocess.run = refusing_gh
+        text = pd.gh_text("repos/o/r/actions/jobs/9/logs")
+        retried = list(calls)
+        calls.clear()
+        pd.subprocess.run = plain_gh
+        plain = pd.gh_text("repos/o/r/actions/jobs/9/logs")
+    finally:
+        pd.subprocess.run = real_run
+    check("gh_text retries with --allow-escape-sequences when gh refuses a coloured log",
+          "deployment_status: skipped" in text and len(retried) == 2
+          and retried[1] == ["gh", "api", pd.ESCAPE_REFUSAL, "repos/o/r/actions/jobs/9/logs"])
+    check("gh_text passes no extra flag when gh does not refuse (older gh rejects it)",
+          plain == "log text\n" and calls == [["gh", "api", "repos/o/r/actions/jobs/9/logs"]])
+
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0
 

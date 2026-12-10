@@ -277,6 +277,14 @@ Read the linked issue or quoted request.
 Do not report the hook's output as your finding.
 See [`start-or-file`](../../shared/workflow/start-or-file.md).
 
+## Non-exhaustive list carried out as complete
+
+On a PR or message made in answer to the user, check whether the request held a list marked as non-exhaustive: one that opens with "including", "such as", "e.g." or "for example", or closes with "etc." or "and so on".
+If it did, check that the work covers the category the items share: it adds items and says which, or names suggested additions in the same reply.
+Flag work that carries out exactly the listed items when the category plainly holds more, and a reply that waits for the user to ask what else (Ezra, 2026-12-10).
+Read the linked issue or quoted request.
+See [`read-instructions-fully`](../../shared/workflow/read-instructions-fully.md#propose-additions-to-a-non-exhaustive-list).
+
 ## Feasibility answers to a "can we" question
 
 On a message made in answer to a "can we ..." or "could we ..." question, check that it gives a recommendation on whether we should, with a reason, and not only whether we can.
@@ -307,6 +315,14 @@ Report a thread that stalled without asking, an ask about a PR whose merge was n
 `hooks/block-redo-denied-write-via-other-tool.py` and the three ask hooks that call its `is_denied_merge_card` enforce the shape.
 Report what they missed.
 See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#a-refused-merge-under-a-standing-grant) ([ai-config#6263](https://github.com/Morrison-Lab/ai-config/issues/6263)).
+
+## Dependency bumps held for a merge word
+
+On a transcript, report, PR comment or decision card about a PR whose every change is infra or a dependency bump (a submodule pointer, a lockfile or toolchain pin, a GitHub Actions version, a vendored extension), check that the agent merged it under the standing infra grant once fully clean.
+Report an ask for the user's merge word or a typed merge line, a "waiting on you" status for one, and a merge of a PR that also edits a dependency manifest (`DESCRIPTION`, `package.json`, `requirements.txt`) or `.gitmodules` without the user's word.
+`hooks/no-unauthorized-merge.py` (`submodule_bump_applies` and the lockfile entries of `INFRA_PATH_PATTERNS`) passes these merges, and `hooks/no-mwc-ask-for-infra-pr.py` denies some of the asks.
+Report what they missed.
+See [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant) ([ai-config#6642](https://github.com/Morrison-Lab/ai-config/issues/6642)).
 
 ## Merge-gate comments held on a typed line
 
@@ -849,6 +865,13 @@ On a transcript or report that says a page, host or file cannot be opened, reach
 Report a "can't open it from the cloud" that stands as the answer, a hand-off or a blocker with no `start_remote_control` attempt behind it.
 Do not report one that states which computer fetched it and what that returned, or a failure that reproduces on his computer too.
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control).
+
+## Blocked host with no access request
+
+On a transcript or report that says the session's network settings, network policy, allowlist or agent proxy blocked a host, or that asks Ezra to allow a host in those settings, check that the agent requested access first: a `request_access` call in the built-in browser, or an `update_environment` card adding the host.
+Report a source skipped, a hand-off to Ezra ("allow `stanford.edu` and I'll read it"), allowlist lines given to paste, or a Remote Control fetch of the host, with no access request behind it, including wordings `hooks/no-blocked-host-without-access-request.py` does not match.
+Do not report one that names the request and its result, or a 403 that the site's own server returned after access was granted.
+See [`standing-habits-from-ezra`](../../shared/workflow/standing-habits-from-ezra.md#request-access-to-a-blocked-host) (Ezra, 2026-12-10: "always request domain access").
 
 ## Pre-existing failures left unfixed
 

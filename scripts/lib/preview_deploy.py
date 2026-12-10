@@ -26,8 +26,9 @@ preview through the BUILD run, whose `pull_request` event carries the PR head:
 A preview workflow is one whose name says preview, or one a pull request
 starts that runs rossjrw/pr-preview-action or calls a gha preview workflow:
 mcsg deploys from the `pages` job of check-student-copy.yml (ai-config#6615).
-A repo with no preview workflow, or whose build for this head was skipped,
-is exempt: there is no preview to wait for.
+A repo with no preview workflow, whose build for this head was skipped, or
+whose build logged that Pages is not enabled (grt, a template), is exempt:
+there is no preview to wait for.
 
 Only the preview action's own comment counts, and a run the build skipped
 (a label event starts one on the same head) is ignored while a real one
@@ -152,6 +153,24 @@ UNCHANGED_RX = re.compile(r"^\S*\s*deployment_action: deploy\s*$[\s\S]{0,1500}?"
                           r"^\S*\s*deployment_status: skipped\s*$", re.M)
 
 
+# A repo with no Pages site cannot publish a preview at all. The lab's Pages
+# guard (grt and its children's tools/pages_guard.sh) then logs this warning
+# and the deploy step does nothing, so the build succeeds with no comment
+# (grt#21, 2026-12-10: grt is a template and has Pages off).
+PAGES_OFF_RX = re.compile(r"^\S*\s*##\[warning\]GitHub Pages is not enabled for this repository", re.M)
+
+
+def pages_disabled(repo: str, run_id, fetch: Fetch, fetch_text: Callable[[str], str]) -> bool:
+    """True when a successful job of the build run logged that Pages is off."""
+    jobs = (fetch(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100") or {}).get("jobs", [])
+    for job in jobs:
+        if job.get("conclusion") != "success":
+            continue
+        if PAGES_OFF_RX.search(fetch_text(f"repos/{repo}/actions/jobs/{job.get('id')}/logs") or ""):
+            return True
+    return False
+
+
 def deploy_unchanged(repo: str, run_id, fetch: Fetch, fetch_text: Callable[[str], str]) -> bool:
     """True when a successful job of the build run deployed nothing new."""
     jobs = (fetch(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100") or {}).get("jobs", [])
@@ -255,6 +274,15 @@ def _mark_non_pr(named: List[dict], repo: Optional[str], fetch: Optional[Fetch],
         texts = list(pool.map(lambda w: _workflow_text(repo, w["path"], fetch, ref), named))
     return [w if not text or _pr_triggered(text) else dict(w, deploy_only=True)
             for w, text in zip(named, texts)]
+
+
+def _owes_run(text: str) -> bool:
+    """Whether a PR could start the workflow: by a pull request or after one.
+
+    A workflow_call-only one runs only inside a caller, so it owes no run of
+    its own; a workflow_run deploy still does (it follows a build).
+    """
+    return _pr_triggered(text) or "workflow_run" in _triggers(text)
 
 
 def preview_workflows(workflows: List[dict], repo: Optional[str] = None,
@@ -447,6 +475,22 @@ def _is_preview_comment(c: dict, rx: "re.Pattern[str]") -> bool:
             and not REMOVED_RX.search(body))
 
 
+def _all_workflows(repo: str, fetch: Fetch) -> List[dict]:
+    """Every workflow of the repo; the listing pages at 100 (gha has 194).
+
+    A fetcher that reads every page itself (build-pr-payload.py) returns them
+    all on page 1, more than 100, so only a page of exactly 100 asks for more.
+    """
+    out: List[dict] = []
+    for page in range(1, 51):
+        data = fetch(f"repos/{repo}/actions/workflows?per_page=100&page={page}")
+        batch = data.get("workflows", []) if isinstance(data, dict) else list(data)
+        out += batch
+        if len(batch) != 100:
+            return out
+    raise PreviewError(f"{repo} lists more than 5000 workflows")
+
+
 def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_status,
           head: Optional[str] = None,
           fetch_text: Optional[Callable[[str], str]] = None) -> Result:
@@ -461,8 +505,7 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
     number = str(number).lstrip("#")
     if head is None:
         head = fetch(f"repos/{repo}/pulls/{number}")["head"]["sha"]
-    flows = preview_workflows(fetch(f"repos/{repo}/actions/workflows?per_page=100").get("workflows", []),
-                              repo, fetch, head)
+    flows = preview_workflows(_all_workflows(repo, fetch), repo, fetch, head)
     if not flows:
         return Result("exempt", repo, number, head, "the repo has no preview workflow")
     builds = [w for w in flows if not w.get("deploy_only")
@@ -475,7 +518,15 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
         listing = fetch(f"repos/{repo}/actions/workflows/{w['id']}/runs?head_sha={head}&per_page=100")
         runs += [r for r in listing.get("workflow_runs", []) if r.get("event") == "pull_request"]
     if not runs:
-        if all(filtered_out(repo, w.get("path", ""), head, number, fetch) for w in (builds or flows)):
+        # A reusable workflow named preview (gha's own preview.yml, run only
+        # through workflow_call) never runs on a PR head, so only the ones a
+        # pull request starts can owe a run (gha#2401, 2026-12-10).
+        live = [w for w in (builds or flows)
+                if _owes_run(_workflow_text(repo, w.get("path", ""), fetch, head))]
+        if not live:
+            return Result("exempt", repo, number, head,
+                          "no preview workflow here runs on a pull request")
+        if all(filtered_out(repo, w.get("path", ""), head, number, fetch) for w in live):
             return Result("exempt", repo, number, head,
                           "the preview build's paths filter skips every changed file")
         return Result("missing", repo, number, head, "no preview build run on this head yet")
@@ -491,6 +542,9 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
     if run.get("conclusion") != "success":
         return Result("missing", repo, number, head,
                       f"preview build run {run.get('id')} ended {run.get('conclusion')}")
+    if fetch_text is not None and pages_disabled(repo, run.get("id"), fetch, fetch_text):
+        return Result("exempt", repo, number, head,
+                      "the repo has no Pages site, so the preview build publishes nothing")
     since = _time(run.get("updated_at") if split else run.get("run_started_at") or run.get("created_at"))
     if since is None:
         raise PreviewError(f"preview build run {run.get('id')} has no readable time")
@@ -503,7 +557,11 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
                       f"no preview comment updated since {since.strftime('%Y-%m-%d %H:%M UTC')}; "
                       "the deploy for this head has not finished")
     latest = max(fresh, key=lambda c: c.get("updated_at") or "")
-    found = re.search(r"https?://[^\s)\]>\"']*" + COMMENT_RX.format(n=re.escape(number)),
+    # The URL stops at `?`, `&` and `=`, so the QR-code image that
+    # rossjrw/pr-preview-action puts first in its comment
+    # (https://qr.rossjrw.com/?color.dark=...&url=<preview>) is not taken for
+    # the preview: the search skips to the preview URL inside it (ai-config#6639).
+    found = re.search(r"https?://[^\s)\]>\"'?&=]*" + COMMENT_RX.format(n=re.escape(number)),
                       latest.get("body") or "", re.I)
     url = found.group(0) if found else site_url(repo) + f"pr-preview/pr-{number}/"
     state, why = pages_deploy(repo, number, latest.get("body") or "", since, fetch)

@@ -3096,8 +3096,11 @@ _infra_case("agent notes under .claude/ are infra", "allow",
             [".claude/ci-workflows.md"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a Quarto project's root Lua filter is infra (ai-config#6309)", "allow",
             ["filters/escape-math-href.lua"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("a root Lua filter is infra (mcs#298)", "allow",
+            ["cross-page-refs.lua", "label-first.lua"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a nested or non-Lua filters/ file is not infra", "BLOCK",
-            ["filters/sub/x.lua", "filters/x.py", "chapters/filters/x.lua"],
+            ["filters/sub/x.lua", "filters/x.py", "chapters/filters/x.lua", "chapters/x.lua"],
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a latex-macros submodule pin bump is infra (pds#549)", "allow",
             ["latex-macros", ".github/workflows/cluster-checks.yml"],

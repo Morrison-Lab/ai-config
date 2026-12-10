@@ -1857,6 +1857,11 @@ INFRA_PATH_PATTERNS = tuple(re.compile(p) for p in (
     # lds#3517: "yes"; ai-config#6309). The filter lists in `_quarto*.yml` that
     # name them count through `quarto_filters_applies`.
     r"filters/[\w.-]+\.lua",
+    # And a Lua filter at the root itself, such as mcs's `cross-page-refs.lua`
+    # (Ezra, 2026-12-10, of mcs#298: "mcs 298 counts as infra, right?";
+    # ai-config#6642). Only the root: a `.lua` deeper in the tree may be
+    # content, such as example code a page shows.
+    r"[\w.-]+\.lua",
     # The lab's shared-macros submodule pin, at the root (Ezra, 2026-12-01:
     # "count a macros pin bump as infra"; ai-config#6315). GitHub lists a submodule
     # bump as one file named by the submodule's path. `.gitmodules` is not

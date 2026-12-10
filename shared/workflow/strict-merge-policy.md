@@ -97,6 +97,7 @@ So is any other dependency bump (Ezra, 2026-12-10: "bumping submodules and other
 
 A manifest that declares dependencies (`DESCRIPTION`, `package.json`, `requirements.txt`) is not on the list, since an edit there can add a dependency rather than bump one.
 Dependabot's submodule, Actions and lockfile PRs therefore merge under the grant once fully clean.
+So does a Quarto project's own Lua filter at the root, such as mcs's `cross-page-refs.lua`, beside the `filters/*.lua` ones (Ezra, 2026-12-10, of [mcs#298](https://github.com/Morrison-Lab/mcs/pull/298), the filter fix the mds bump needed: "mcs 298 counts as infra, right?").
 So are Quarto extensions: a vendored `_extensions/` directory at any depth, the `tools/install-extensions.py` step that fetches unvendored ones, and every PR in the lab's extension repositories, such as `answer-space`, `rainbow-parens` and `quarto-callouty-theorem` (Ezra, 2026-12-10: "quarto extensions count as infra";
 [ai-config#6623](https://github.com/Morrison-Lab/ai-config/issues/6623)).
 Of the rest of `tools/`, only preview and CI helpers named in the list count: each one changes only what a PR preview or a CI run does, never what the published site shows, such as `tools/skip-pdf-in-previews.py` (Ezra, 2026-11-11, of lds#2319: "the infra grant should cover this").

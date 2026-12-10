@@ -37,10 +37,31 @@ def comment(updated, body=None, login="github-actions[bot]"):
             "body": body or f":rocket: **Preview available at:** {URL}\n\nBuilt to branch gh-pages"}
 
 
-def fake(flows=(BUILD, DEPLOY, CLEANUP, OTHER), runs=(), comments=(), workflow_yaml="on:\n  pull_request:\n    types: [opened]\n", files=()):
+PAGES_COMMIT = [{"sha": "b70225b", "commit": {"committer": {"date": "2026-12-09T23:11:00Z"}}}]
+PAGES_OK = [{"path": "dynamic/pages/pages-build-deployment", "status": "completed",
+             "conclusion": "success", "head_sha": "b70225b"}]
+
+
+def fake(flows=(BUILD, DEPLOY, CLEANUP, OTHER), runs=(), comments=(), workflow_yaml="on:\n  pull_request:\n    types: [opened]\n", files=(),
+         contents=None, pages_commits=PAGES_COMMIT, pages_runs=PAGES_OK, seen=None, compare=None):
     def fetch(path):
+        if seen is not None:
+            seen.append(path)
         if path == f"repos/{REPO}/pulls/{N}":
             return {"head": {"sha": HEAD}}
+        if path.startswith(f"repos/{REPO}/commits?"):
+            if pages_commits is None:
+                raise pd.PreviewError("gh: Not Found (HTTP 404)")
+            return list(pages_commits)
+        if path.startswith(f"repos/{REPO}/compare/"):
+            return {"status": (compare or {}).get(path.rsplit("...", 1)[1], "diverged")}
+        if path.startswith(f"repos/{REPO}/actions/runs?"):
+            return {"workflow_runs": list(pages_runs)}
+        if contents is not None and path.startswith(f"repos/{REPO}/contents/"):
+            name = path.split("/contents/")[1].split("?")[0]
+            if name not in contents:
+                raise pd.PreviewError("gh: Not Found (HTTP 404)")
+            return {"content": base64.b64encode(contents[name].encode()).decode()}
         if "/runs?" in path:
             assert f"head_sha={HEAD}" in path
             wid = int(path.split("/workflows/")[1].split("/")[0])
@@ -134,6 +155,91 @@ def main():
     except pd.PreviewError:
         raised = True
     check("an unreadable workflow file raises rather than passing", raised)
+
+    # ai-config#6615: mcsg deploys previews from the `pages` job of
+    # check-student-copy.yml, to a private Pages site.
+    csc = {"id": 5, "name": "Check student copy", "path": ".github/workflows/check-student-copy.yml",
+           "state": "active"}
+    pub = {"id": 6, "name": "Publish", "path": ".github/workflows/publish.yml", "state": "active"}
+    eqn = {"id": 7, "name": "Check equation renders", "path": ".github/workflows/check-equation-renders.yml",
+           "state": "active"}
+    texts = {
+        ".github/workflows/check-student-copy.yml":
+            "on:\n  pull_request:\njobs:\n  pages:\n    steps:\n"
+            "      - name: Deploy or remove the PR preview\n"
+            "        uses: rossjrw/pr-preview-action@873417d # v1.8.2\n",
+        ".github/workflows/publish.yml":
+            "on:\n  push:\n# keeps the pr-preview/ subtree\njobs:\n  p:\n"
+            "    uses: Morrison-Lab/gha/.github/workflows/quarto-publish.yml@v3\n",
+        ".github/workflows/check-equation-renders.yml":
+            "on:\n  pull_request:\n# reads https://x.github.io/r/pr-preview/pr-1/\n",
+    }
+    found = pd.preview_workflows([csc, pub, eqn, BUILD], REPO, fake(contents=texts), HEAD)
+    check("a workflow that runs the preview action counts whatever its name",
+          csc in found and BUILD in found)
+    check("a workflow that only mentions pr-preview/ does not count", pub not in found and eqn not in found)
+    gone = {"id": 8, "name": "Wiktionary", "path": ".github/workflows/gone.yml", "state": "active"}
+    check("a listed workflow missing at the head is skipped, not an error",
+          pd.preview_workflows([gone], REPO, fake(contents={}), HEAD) == [])
+    caller = {"id": 9, "name": "Docs", "path": ".github/workflows/docs.yaml", "state": "active"}
+    gha = {".github/workflows/docs.yaml": "on: [push, pull_request]\njobs:\n  d:\n"
+           "    uses: Morrison-Lab/gha/.github/workflows/preview-deploy.yml@v3\n"}
+    check("a call to a gha preview workflow counts",
+          pd.preview_workflows([caller], REPO, fake(contents=gha), HEAD) == [caller])
+    push_only = {".github/workflows/docs.yaml": "on:\n  push:\njobs:\n  d:\n    steps:\n"
+                 "      - uses: rossjrw/pr-preview-action@v1\n"}
+    check("a preview-action workflow no pull request starts does not count",
+          pd.preview_workflows([caller], REPO, fake(contents=push_only), HEAD) == [])
+
+    mcsg = {".github/workflows/check-student-copy.yml": texts[".github/workflows/check-student-copy.yml"]}
+    priv = comment("2026-12-09T23:12:00Z",
+                   ":rocket: View preview at https://ideal-disco.pages.github.io/pr-preview/pr-275/ "
+                   "Built to branch [`gh-pages`](https://github.com/o/r/tree/gh-pages)")
+    login = lambda url: pd.PAGES_AUTH  # noqa: E731
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv]), login)
+    check("mcsg: a private site whose Pages deploy succeeded is deployed",
+          r.status == "deployed" and "private site" in r.detail)
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_runs=[dict(PAGES_OK[0], status="in_progress", conclusion=None)]), login)
+    check("a Pages deployment still running is not deployed", r.status == "missing" and "running" in r.detail)
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_runs=[]), ok200)
+    check("no Pages deployment since the preview commit is not deployed, even with a 200 URL",
+          r.status == "missing" and "has started" in r.detail)
+    other = [dict(PAGES_OK[0], head_sha="c0ffee1")]
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_runs=other), login)
+    check("another push's Pages run that lacks the preview commit does not count",
+          r.status == "missing" and "or later has started" in r.detail)
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_runs=other, compare={"c0ffee1": "ahead"}), login)
+    check("a later Pages run whose commit contains the preview commit counts", r.status == "deployed")
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[fresh], pages_commits=[
+        {"sha": "a", "commit": {"committer": {"date": "2026-12-09T22:00:00Z"}}}]), ok200)
+    check("a public rebuild that wrote no new commit falls back to the URL", r.status == "deployed")
+    check("a pull_request trigger in a comment does not make a push-only workflow count",
+          not pd._pr_triggered("on:\n  push:\n# pull_request\njobs: {}\n"))
+    check("a list trigger with pull_request counts", pd._pr_triggered("on: [push, pull_request]\n"))
+    wr = {".github/workflows/docs.yaml": "on:\n  workflow_run:\n    workflows: [Docs build]\njobs:\n"
+          "  d:\n    steps:\n      - uses: rossjrw/pr-preview-action@v1\n"}
+    r = pd.check(REPO, N, fake(flows=[caller], contents=wr), ok200)
+    check("a workflow_run deploy with no detected build blocks, not exempt",
+          r.status == "missing")
+    check("owner and action names match in any case",
+          bool(pd.CONTENT_RX.search("      - uses: RossJRW/pr-preview-action@v1\n")))
+    old = [{"sha": "a", "commit": {"committer": {"date": "2026-12-09T22:00:00Z"}}}]
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=old), login)
+    check("a preview commit older than the head build is not deployed", r.status == "missing")
+    seen = []
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=None, seen=seen), login)
+    check("a private site with no preview commit to check is not deployed",
+          r.status == "missing" and "private Pages site" in r.detail)
+    check("the preview branch is read from the comment",
+          any("commits?sha=gh-pages&path=pr-preview/pr-275" in p for p in seen))
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[fresh], pages_commits=None), ok200)
+    check("a public site with no preview commit to check falls back to the URL", r.status == "deployed")
 
     check("glob: ** crosses directories", pd.path_selected("a/b/c.qmd", ["**"], None))
     check("glob: a later negation excludes", not pd.path_selected(".github/x.yml", ["**", "!.github/**"], None))

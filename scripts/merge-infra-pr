@@ -5,8 +5,10 @@
 # (Ezra, 2026-11-08: "do it"). Content PRs never go through this script.
 #
 # It merges only when ALL of these hold, and refuses (exit 2, nothing merged) otherwise:
-#   1. the repository is Morrison-Lab/gha, Morrison-Lab/macros, Morrison-Lab/ai-config or
-#      Morrison-Lab/teaching-tools (Ezra, 2026-11-10: "teaching-tools is infra"), OR every
+#   1. the repository is in STANDING_MERGE_GRANT_REPOS in hooks/no-unauthorized-merge.py (read from
+#      a fresh ai-config clone): ai-config, gha, macros, teaching-tools, the template repositories
+#      and the Quarto extension repositories (Ezra, 2026-12-10: "quarto extensions count as infra";
+#      ai-config#6623), OR every
 #      path the PR changes, and every renamed file's previous path, matches INFRA_PATH_PATTERNS in
 #      hooks/no-unauthorized-merge.py (read from a fresh ai-config clone) or is under changelog.d/.
 #      That list covers CI, agent configuration (.claude/, CLAUDE.md, AGENTS.md, GEMINI.md; Ezra,
@@ -62,8 +64,16 @@ files=$(gh api "repos/$ORG/$repo/pulls/$pr/files" --paginate --jq '.[] | .filena
 # Canvas writes need Ezra's explicit ok in every repo, including the whole-repo infra ones.
 canvas=$(printf '%s\n' "$files" | grep -E '(^|/)canvas/' | head -3)
 [ -z "$canvas" ] || refuse "touches Canvas paths, which need Ezra's explicit ok: $(echo $canvas)"
-case "$repo" in
-  gha|macros|ai-config|teaching-tools) scope="infra repository $repo" ;;
+# One repository list for the hook and this wrapper: STANDING_MERGE_GRANT_REPOS (ai-config#6623).
+standing=$(python3 -I -c '
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("hook", sys.argv[1])
+hook = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hook)
+print("yes" if sys.argv[2].lower() in hook.STANDING_MERGE_GRANT_REPOS else "no")
+' "$tmp/ai-config/hooks/no-unauthorized-merge.py" "$ORG/$repo") || refuse "cannot read STANDING_MERGE_GRANT_REPOS from the ai-config clone"
+case "$standing" in
+  yes) scope="infra repository $repo" ;;
   *)
     # One path list for the hook and this wrapper: INFRA_PATH_PATTERNS in hooks/no-unauthorized-merge.py
     # (CI, agent configuration, lint/spell/link config, tools/ checkers and preview/CI helpers),

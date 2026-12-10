@@ -1619,6 +1619,18 @@ STANDING_MERGE_GRANT_REPOS = frozenset(
         "morrison-lab/rpt",
         "morrison-lab/grt",
         "morrison-lab/slidebreak",
+        # Teaching tooling (Ezra, 2026-11-10: "teaching-tools is infra"), which
+        # scripts/merge-infra-pr carried alone until it read this set.
+        "morrison-lab/teaching-tools",
+        # The lab's Quarto extension repositories (Ezra, 2026-12-10: "quarto
+        # extensions count as infra"). A vendored copy in another repository
+        # counts through the `_extensions/` entry of INFRA_PATH_PATTERNS.
+        "morrison-lab/answer-space",
+        "morrison-lab/rainbow-parens",
+        "morrison-lab/div-anchors",
+        "morrison-lab/quarto-callouty-theorem",
+        "morrison-lab/authors-block",
+        "d-morrison/code-language-labels",
     }
 )
 
@@ -1795,13 +1807,16 @@ INFRA_GRANT_OWNERS = frozenset({"morrison-lab"})
 #     limit. Like a workflow file, a broken edit to one could still reach the
 #     publish build (skip-pdf runs as a pre-render step there too), which is
 #     why the fully-clean review gate still binds. Build steps that shape the published site (`build_math_macros`,
-#     `install-extensions`, `provision-python`, `set-mtimes-from-git`) stay
+#     `provision-python`, `set-mtimes-from-git`) stay
 #     out, like the figure and content generators: add a helper here by name
 #     only after checking that the published site cannot change with it.
 #   - a Quarto project's root `filters/*.lua` (ai-config#6309), unlike the
 #     build steps above: Ezra granted it by name for lds#3517.
 #   - the root `latex-macros` submodule pin, the lab's shared macros
 #     (ai-config#6315): every PR in the macros repo is infra already.
+#   - Quarto extensions: `_extensions/` at any depth, and
+#     `tools/install-extensions.py`, which fetches the ones not vendored
+#     (Ezra, 2026-12-10: "quarto extensions count as infra").
 # A top-level `scripts/` is deliberately absent: in a content repository it
 # can hold analysis code, not tooling.
 INFRA_PATH_PATTERNS = tuple(re.compile(p) for p in (
@@ -1849,6 +1864,13 @@ INFRA_PATH_PATTERNS = tuple(re.compile(p) for p in (
     # bump as one file named by the submodule's path. `.gitmodules` is not
     # here, so adding, moving or removing the submodule still denies.
     r"latex-macros",
+    # Quarto extensions, vendored at any depth, and the pre-render step that
+    # fetches the unvendored ones (Ezra, 2026-12-10: "quarto extensions count
+    # as infra"). An extension does shape the published site, like the build
+    # steps kept out above; Ezra's rule counts it anyway, and the fully-clean
+    # review gate still binds.
+    r"(?:.+/)?_extensions/.+",
+    r"tools/install-extensions\.py",
 ))
 
 # Setting this only ever DENIES (the infra grant stops firing), so unlike an

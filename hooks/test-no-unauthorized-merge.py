@@ -697,6 +697,12 @@ ALLOW = [
      "a template repo carries the standing grant (Ezra, 2026-12-08)"),
     ("gh api -X PUT repos/Morrison-Lab/qwt/pulls/228/merge",
      "the REST PR-merge form against a template repo"),
+    ("gh pr merge 3 -R Morrison-Lab/rainbow-parens --squash",
+     "a Quarto extension repo carries the standing grant (Ezra, 2026-12-10)"),
+    ("gh api -X PUT repos/d-morrison/code-language-labels/pulls/4/merge",
+     "the REST PR-merge form against a Quarto extension repo"),
+    ("gh pr merge 40 -R Morrison-Lab/teaching-tools --squash",
+     "teaching-tools carries the standing grant (Ezra, 2026-11-10)"),
     ("gh api -X PUT repos/Morrison-Lab/ai-config/pulls/1352/merge",
      "the REST PR-merge form against the granted repo"),
     ("gh api --method PUT /repos/Morrison-Lab/ai-config/pulls/1352/merge",
@@ -1441,6 +1447,20 @@ _infra_case(".gitignore and AI instruction files at any depth are infra", "allow
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a file merely named like .gitignore is not infra", "BLOCK",
             ["CLAUDE.md", "chapters/gitignore.qmd"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+
+# Quarto extensions are infra (Ezra, 2026-12-10: "quarto extensions count as infra").
+_infra_case("vendored Quarto extensions at any depth and their installer are infra", "allow",
+            ["_extensions/Morrison-Lab/rainbow-parens/_extension.yml",
+             "_extensions/Morrison-Lab/rainbow-parens/rainbow-parens.lua",
+             "notes/_extensions/answer-space/answer-space.lua",
+             "tools/install-extensions.py"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("a page beside a vendored extension is content", "BLOCK",
+            ["_extensions/answer-space/answer-space.lua", "chapters/sets.qmd"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("a directory merely named like _extensions is content", "BLOCK",
+            ["my_extensions/x.lua"],
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 
 # Derivation-checker inputs and the Lean pilot are infra (ai-config#6380).

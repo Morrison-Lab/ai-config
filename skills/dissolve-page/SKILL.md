@@ -82,6 +82,7 @@ never ask ([`start-or-file`](../../shared/workflow/start-or-file.md)).
 - Turn the page into a stub: `format: html: default` only (a deck with one slide fails the site check, and the handout has no content), `search: false`, the redirect include, and a short list of the pages that now hold the content.
   Keep it in the render list, because old links from other repositories and course sites still reach it.
   Remove it from the navbar and the sidebar.
+  If that leaves a sidebar section or navbar menu with one page, link that page directly in its place ([`grouping-levels`](../../shared/writing/grouping-levels.md)).
 - Retarget the links to the page itself (no anchor) in this PR: the index, syllabus, calendar and study guide are few, and a reader should not land on the stub from inside the site.
   Check the calendar's map file, because a lecture link to a page with an anchor may not resolve there.
 - Moved text counts as changed lines, so the diff-scoped checks re-read it in full.

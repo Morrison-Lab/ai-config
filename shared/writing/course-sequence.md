@@ -6,20 +6,25 @@ Place content, and direct links, according to it.
 ## The sequence
 
 ```
-mcs -> mds -> pds -> sds -+-> lds   (prediction-focused statistics)
-        |      |          |    ^
-        |      +-> ids ---|----+    (information theory)
-        |                 |    |
-        +----> cds -------|----+    (computational complexity)
-                          |
-                          +-> rme   (model-inference-focused statistics)
-                               ^
-                               |
-                         win, cie   (causal inference)
+mcs -> mds -> lads -> vcods -> pds -> sds -+-> lds   (prediction-focused statistics)
+        |                       |          |    ^
+        |                       +-> ids ---|----+    (information theory)
+        |                                  |    |
+        +----> cds ------------------------|----+    (computational complexity)
+                                           |
+                                           +-> rme   (model-inference-focused statistics)
+                                                ^
+                                                |
+                                          win, cie   (causal inference)
 ```
 
-- mcs, mds, pds and sds form a linear chain:
+- mcs, mds, lads, vcods, pds and sds form a linear chain:
   each site assumes the ones before it.
+- lads ([*Linear Algebra for Data Science*](https://morrison-lab.github.io/lads/))
+  and vcods (vector calculus and optimization) are split out of mds
+  ([mds#1008](https://github.com/Morrison-Lab/mds/issues/1008), Ezra, 2026-12-09):
+  mds keeps notation, algebra, calculus and measures.
+  Linear Algebra moves first; vector calculus and optimization stay in mds until the second move.
 - mcs ([*Math for Computer Science*](https://morrison-lab.github.io/mcs/)) holds the shared math basics:
   logic and proof writing, sets, functions, number systems, relations, induction, growth rates, expressions and algorithms, and notation.
   mds links to those pages and no longer defines them (Morrison-Lab/mcs#60).

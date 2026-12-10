@@ -68,6 +68,8 @@ Examine the target repository structure to locate where the content fits:
 - Determine whether the content:
   - Fits inside an **existing chapter** (e.g., adding a new section or callout to `chapters/defining-terms.qmd` in `psw`).
   - Merits a **new chapter or standalone note** (e.g., `chapters/<new-topic>.qmd`), which also requires updating the navbar/sidebar in the Quarto configuration.
+    Put the page in the module it belongs to, in the sidebar section and in the navbar's matching module, at the same position in both;
+    if the site has no modules yet, file an issue to group them per [`configure-repo`](../configure-repo/SKILL.md) step 6 rather than regrouping in the same PR.
     A module with one page is a direct `text:` and `href:` entry there, not a `section:` or `menu:` holding one page ([`grouping-levels`](../../shared/writing/grouping-levels.md)).
 
 ### 2b. Port existing content by script

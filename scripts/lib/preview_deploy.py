@@ -26,8 +26,9 @@ preview through the BUILD run, whose `pull_request` event carries the PR head:
 A preview workflow is one whose name says preview, or one a pull request
 starts that runs rossjrw/pr-preview-action or calls a gha preview workflow:
 mcsg deploys from the `pages` job of check-student-copy.yml (ai-config#6615).
-A repo with no preview workflow, or whose build for this head was skipped,
-is exempt: there is no preview to wait for.
+A repo with no preview workflow, whose build for this head was skipped, or
+whose build logged that Pages is not enabled (grt, a template), is exempt:
+there is no preview to wait for.
 
 Only the preview action's own comment counts, and a run the build skipped
 (a label event starts one on the same head) is ignored while a real one
@@ -150,6 +151,24 @@ def gh_text(path: str) -> str:
 # 2026-12-10).
 UNCHANGED_RX = re.compile(r"^\S*\s*deployment_action: deploy\s*$[\s\S]{0,1500}?"
                           r"^\S*\s*deployment_status: skipped\s*$", re.M)
+
+
+# A repo with no Pages site cannot publish a preview at all. The lab's Pages
+# guard (grt and its children's tools/pages_guard.sh) then logs this warning
+# and the deploy step does nothing, so the build succeeds with no comment
+# (grt#21, 2026-12-10: grt is a template and has Pages off).
+PAGES_OFF_RX = re.compile(r"^\S*\s*##\[warning\]GitHub Pages is not enabled for this repository", re.M)
+
+
+def pages_disabled(repo: str, run_id, fetch: Fetch, fetch_text: Callable[[str], str]) -> bool:
+    """True when a successful job of the build run logged that Pages is off."""
+    jobs = (fetch(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100") or {}).get("jobs", [])
+    for job in jobs:
+        if job.get("conclusion") != "success":
+            continue
+        if PAGES_OFF_RX.search(fetch_text(f"repos/{repo}/actions/jobs/{job.get('id')}/logs") or ""):
+            return True
+    return False
 
 
 def deploy_unchanged(repo: str, run_id, fetch: Fetch, fetch_text: Callable[[str], str]) -> bool:
@@ -472,6 +491,9 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
     if run.get("conclusion") != "success":
         return Result("missing", repo, number, head,
                       f"preview build run {run.get('id')} ended {run.get('conclusion')}")
+    if fetch_text is not None and pages_disabled(repo, run.get("id"), fetch, fetch_text):
+        return Result("exempt", repo, number, head,
+                      "the repo has no Pages site, so the preview build publishes nothing")
     since = _time(run.get("updated_at") if split else run.get("run_started_at") or run.get("created_at"))
     if since is None:
         raise PreviewError(f"preview build run {run.get('id')} has no readable time")

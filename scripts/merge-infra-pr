@@ -93,9 +93,23 @@ for path in sys.stdin.read().splitlines():
     if not any(p.fullmatch(path) for p in patterns):
         print(path)
 ' "$tmp/ai-config/hooks/no-unauthorized-merge.py") || refuse "cannot read INFRA_PATH_PATTERNS from the ai-config clone"
-    bad=$(printf '%s\n' "$bad" | grep -v '^$' | head -3)
-    [ -z "$bad" ] || refuse "not infra-only; first non-infra paths: $(echo $bad)"
-    scope="every changed path matches INFRA_PATH_PATTERNS or changelog.d/" ;;
+    bad=$(printf '%s\n' "$bad" | grep -v '^$')
+    scope="every changed path matches INFRA_PATH_PATTERNS or changelog.d/"
+    if [ -n "$bad" ]; then
+      # The rest may be submodule pointer bumps, which only the diff shows (Ezra, 2026-12-10:
+      # "bumping submodules and other dependencies counts as infra"; ai-config#6642). The hook's
+      # own check decides it, so the wrapper and the hook cannot drift apart.
+      bumps=$(printf '%s\n' "$files" | python3 -I -c '
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("hook", sys.argv[1])
+hook = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hook)
+paths = {p for p in sys.stdin.read().splitlines() if p and not p.startswith("changelog.d/")}
+print("yes" if hook.submodule_bump_applies(sys.argv[2].lower(), int(sys.argv[3]), paths) else "no")
+' "$tmp/ai-config/hooks/no-unauthorized-merge.py" "$ORG/$repo" "$pr") || refuse "cannot run the submodule-bump check from the ai-config clone"
+      [ "$bumps" = yes ] || refuse "not infra-only; first non-infra paths: $(echo $(printf '%s\n' "$bad" | head -3))"
+      scope="every changed path is infra or a submodule pointer bump"
+    fi ;;
 esac
 
 # 3. the fully-clean checker, on this head

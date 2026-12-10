@@ -1580,6 +1580,46 @@ def _move_case(desc, want, files, texts, repo="lds", number=15, sha=TEST_HEAD_SH
     print(f"  {got if ok else 'WRONG':<6} {desc}  (reads: {calls})")
 
 
+# Submodule pointer bumps (ai-config#6642), in the shape GitHub's diff of
+# mcs#286 has.
+_MCS = "morrison-lab/mcs"
+_OLD_PIN, _NEW_PIN = "93a676c27544d77d989442e6ef92448680a13270", "acf062f565c4a49d9e2a3a9d8c5625d568bee819"
+
+
+def _bump(path, mode="160000", old=_OLD_PIN, new=_NEW_PIN):
+    return (f"diff --git a/{path} b/{path}\nindex {old[:9]}..{new[:9]} {mode}\n"
+            f"--- a/{path}\n+++ b/{path}\n@@ -1 +1 @@\n"
+            f"-Subproject commit {old}\n+Subproject commit {new}\n")
+
+
+_move_case("an mds submodule pointer bump is infra (mcs#286)", "allow",
+           ["mds"], {(_MCS, 15, "diff"): _bump("mds")}, repo="mcs")
+_move_case("two submodule bumps and a workflow are infra", "allow",
+           ["mds", "notes", ".github/workflows/ci.yml"],
+           {(_MCS, 15, "diff"): _bump("mds") + _bump("notes")
+            + "diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml\n"
+              "--- a/.github/workflows/ci.yml\n+++ b/.github/workflows/ci.yml\n@@ -1 +1 @@\n-a\n+b\n"},
+           repo="mcs")
+_move_case("a submodule bump beside .gitmodules is not infra", "BLOCK",
+           ["mds", ".gitmodules"],
+           {(_MCS, 15, "diff"): _bump("mds")
+            + "diff --git a/.gitmodules b/.gitmodules\n--- a/.gitmodules\n+++ b/.gitmodules\n@@ -1 +1 @@\n-a\n+b\n"},
+           repo="mcs")
+_move_case("an extensionless regular file is not a submodule bump", "BLOCK",
+           ["mds"], {(_MCS, 15, "diff"): _bump("mds", mode="100644")}, repo="mcs")
+_move_case("a newly added submodule is not a bump", "BLOCK",
+           ["mds"], {(_MCS, 15, "diff"):
+                     "diff --git a/mds b/mds\nnew file mode 160000\nindex 000000000..acf062f56\n"
+                     "--- /dev/null\n+++ b/mds\n@@ -0,0 +1 @@\n+Subproject commit " + _NEW_PIN + "\n"},
+           repo="mcs")
+_move_case("a submodule bump whose diff is unreadable denies", "BLOCK",
+           ["mds"], {}, repo="mcs")
+_move_case("a diff missing one changed path denies", "BLOCK",
+           ["mds", "notes"], {(_MCS, 15, "diff"): _bump("mds")}, repo="mcs")
+_move_case("a content file beside a submodule bump is not infra", "BLOCK",
+           ["mds", "chapters/a.qmd"], {(_MCS, 15, "diff"): _bump("mds")}, repo="mcs")
+
+
 _AB = ["chapters/a.qmd", "chapters/b.qmd"]
 _L = "morrison-lab/lds"
 _D = "morrison-lab/dds"
@@ -3073,6 +3113,16 @@ _infra_case("a nested latex-macros path is not infra", "BLOCK",
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a file inside latex-macros/ is not infra", "BLOCK",
             ["latex-macros/macros.qmd"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("dependency lockfiles and toolchain pins are infra (ai-config#6642)", "allow",
+            ["renv.lock", "renv/activate.R", "lean/lake-manifest.json", "lean/lean-toolchain",
+             "package-lock.json", "web/yarn.lock", "uv.lock", "pnpm-lock.yaml"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("a dependency manifest is not infra", "BLOCK",
+            ["DESCRIPTION", "requirements.txt", "package.json"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("a lockfile lookalike is not infra", "BLOCK",
+            ["renv.yaml", "chapters/renv/activate.R"],
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a tools/ figure generator is not infra", "BLOCK",
             ["tools/make_figures.py"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")

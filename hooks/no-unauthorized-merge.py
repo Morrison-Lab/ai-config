@@ -1811,6 +1811,7 @@ INFRA_GRANT_OWNERS = frozenset({"morrison-lab"})
 #     build steps above: Ezra granted it by name for lds#3517.
 #   - the root `latex-macros` submodule pin, the lab's shared macros
 #     (ai-config#6315): every PR in the macros repo is infra already.
+#   - dependency lockfiles and toolchain pins (ai-config#6642).
 #   - Quarto extensions: `_extensions/` at any depth, and
 #     `tools/install-extensions.py`, which fetches the ones not vendored
 #     (Ezra, 2026-12-10: "quarto extensions count as infra").
@@ -1861,6 +1862,17 @@ INFRA_PATH_PATTERNS = tuple(re.compile(p) for p in (
     # bump as one file named by the submodule's path. `.gitmodules` is not
     # here, so adding, moving or removing the submodule still denies.
     r"latex-macros",
+    # Dependency lockfiles and toolchain pins, at any depth (Ezra, 2026-12-10:
+    # "bumping submodules and other dependencies counts as infra";
+    # ai-config#6642). Each file only records which version of a dependency
+    # the build uses. Any other submodule's pointer counts through
+    # `submodule_bump_applies`, which reads the diff, since a submodule path
+    # is a name only its repository knows. A manifest that declares a
+    # dependency (`DESCRIPTION`, `package.json`, `requirements.txt`) is not
+    # listed: it can add a new dependency, not only bump one.
+    r"(?:.+/)?(?:renv|uv|poetry|Pipfile|Cargo|Gemfile|composer|flake|yarn)\.lock",
+    r"(?:.+/)?(?:package-lock\.json|pnpm-lock\.yaml|go\.sum|lake-manifest\.json|lean-toolchain)",
+    r"renv/activate\.R",
     # Quarto extensions, vendored at any depth, and the pre-render step that
     # fetches the unvendored ones (Ezra, 2026-12-10: "quarto extensions count
     # as infra"). An extension does shape the published site, like the build
@@ -2221,6 +2233,8 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
     # A crash or a timeout in the hook does not deny, so the pure-move check
     # fails closed on any error inside it.
     try:
+        if submodule_bump_applies(target.lower(), number, set(paths)):
+            return True
         if macros_include_applies(target.lower(), number, set(paths), head_sha):
             return True
         if quarto_filters_applies(target.lower(), number, set(paths), head_sha):
@@ -2365,6 +2379,70 @@ def macros_include_applies(target: str, number: int, paths: set, head_sha: str) 
     if not text or not _diff_names_all(text, paths):
         return False
     return macros_added_only(text, lambda p: fetch_file_text(target, p, head_sha, deadline))
+
+
+# --- Submodule pointer bumps count as infra (ai-config#6642) ----------------
+#
+# Ezra, 2026-12-10: "bumping submodules and other dependencies (like mcs#287
+# and mcs#286) counts as infra". GitHub lists a submodule bump as one file
+# named by the submodule's path, and only the diff says the file is a
+# submodule: git writes its mode, 160000, on the `index` line, and the hunk
+# swaps one `Subproject commit` line for another. Adding a submodule (`new
+# file mode 160000`), removing one, or changing `.gitmodules` has any other
+# shape, so it still denies.
+
+# With INFRA_FETCH_BUDGET_S and PURE_MOVE_FETCH_BUDGET_S, which can run in the
+# same call, 18s: under the 20s timeout hooks.json gives this hook.
+SUBMODULE_FETCH_BUDGET_S = 4.0
+_GITLINK_INDEX = re.compile(r"index [0-9a-f]{7,64}\.\.[0-9a-f]{7,64} 160000")
+_SUBPROJECT_LINE = re.compile(r"([-+])Subproject commit ([0-9a-f]{40,64})")
+
+
+def submodule_bump_paths(text: str) -> set | None:
+    """The paths whose section of unified diff `text` only moves a submodule
+    pointer from one commit to another, or None when `text` holds anything
+    before its first `diff --git` header."""
+    sections = []
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            sections.append([line])
+        elif sections:
+            sections[-1].append(line)
+        elif line.strip():
+            return None
+    bumps = set()
+    for section in sections:
+        while section and not section[-1].strip():
+            section.pop()
+        m = _DIFF_HEADER.fullmatch(section[0])
+        if not m or m.group(1) != m.group(2) or len(section) != 7:
+            continue
+        path = m.group(1)
+        old = _SUBPROJECT_LINE.fullmatch(section[5])
+        new = _SUBPROJECT_LINE.fullmatch(section[6])
+        if (_GITLINK_INDEX.fullmatch(section[1])
+                and section[2:5] == [f"--- a/{path}", f"+++ b/{path}", "@@ -1 +1 @@"]
+                and old and new and old.group(1) == "-" and new.group(1) == "+"
+                and old.group(2) != new.group(2)):
+            bumps.add(path)
+    return bumps
+
+
+def submodule_bump_applies(target: str, number: int, paths: set) -> bool:
+    """True when every changed path of PR `number` in `target` outside
+    INFRA_PATH_PATTERNS is a submodule whose pointer alone moves."""
+    rest = {p for p in paths if not is_infra_path(p)}
+    # A submodule path names a repository, so it has no file extension. The
+    # check skips the fetch for any other PR, keeping this hook's total fetch
+    # time under its timeout, which would otherwise end in an allow.
+    if not rest or any("." in p.rsplit("/", 1)[-1] for p in rest):
+        return False
+    deadline = time.monotonic() + SUBMODULE_FETCH_BUDGET_S
+    text = fetch_pr_text(target, number, "diff", deadline)
+    if not text or not _diff_names_all(text, paths):
+        return False
+    bumps = submodule_bump_paths(text)
+    return bumps is not None and rest <= bumps
 
 
 # --- Quarto filter lists count as infra (ai-config#6309) --------------------

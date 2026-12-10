@@ -347,7 +347,7 @@ This skill is how that rule is checked.
 - **Do:** in a `#def-` div, link the bolded defined word to its Wiktionary entry;
   when the defined name is a phrase, link each meaningful whole word and subphrase to its own entry instead, as in "**[sample](https://en.wiktionary.org/wiki/sample) [standard deviation](https://en.wiktionary.org/wiki/standard_deviation)**" (Ezra, 2026-12-09).
 - **Don't:** link a prefix or a root by itself (no "con-" for *congruent*), and don't leave a phrase unlinked because the whole phrase has no entry.
-- PSW's [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) carry the canonical statement.
+- PSW's [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) carry the canonical statement, as of [psw#796](https://github.com/Morrison-Lab/psw/pull/796).
 - Which parts of a phrase are meaningful, and whether an entry fits the sense, are judgments about language a script cannot make, so this is a reviewer instruction, not a hook.
 
 ## A misnomer is explained where it is defined

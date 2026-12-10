@@ -43,10 +43,12 @@ PAGES_OK = [{"path": "dynamic/pages/pages-build-deployment", "status": "complete
 
 
 def fake(flows=(BUILD, DEPLOY, CLEANUP, OTHER), runs=(), comments=(), workflow_yaml="on:\n  pull_request:\n    types: [opened]\n", files=(),
-         contents=None, pages_commits=PAGES_COMMIT, pages_runs=PAGES_OK, seen=None, compare=None):
+         contents=None, pages_commits=PAGES_COMMIT, pages_runs=PAGES_OK, seen=None, compare=None, jobs=None):
     def fetch(path):
         if seen is not None:
             seen.append(path)
+        if jobs is not None and "/jobs?" in path:
+            return {"jobs": list(jobs)}
         if path == f"repos/{REPO}/pulls/{N}":
             return {"head": {"sha": HEAD}}
         if path.startswith(f"repos/{REPO}/commits?"):
@@ -194,6 +196,15 @@ def main():
     check("a preview-action workflow no pull request starts does not count",
           pd.preview_workflows([caller], REPO, fake(contents=push_only), HEAD) == [])
 
+    qr_url = "https://d-morrison.github.io/pr-preview/pr-275/"
+    qr = comment("2026-12-09T23:12:00Z",
+                 f'<p><img src="https://qr.rossjrw.com/?color.dark=0d1117&url={qr_url}" height="100"></p> '
+                 f":rocket: View preview at <br> {qr_url} <br> Built to branch [`gh-pages`](https://github.com/o/r/tree/gh-pages)")
+    probed = []
+    pd.check(REPO, N, fake(flows=[BUILD], runs=[run()], comments=[qr]), lambda u: probed.append(u) or 200)
+    check("a rossjrw comment's QR-code image URL is not probed as the preview (ai-config#6639)",
+          probed == [qr_url])
+
     mcsg = {".github/workflows/check-student-copy.yml": texts[".github/workflows/check-student-copy.yml"]}
     priv = comment("2026-12-09T23:12:00Z",
                    ":rocket: View preview at https://ideal-disco.pages.github.io/pr-preview/pr-275/ "
@@ -234,6 +245,46 @@ def main():
     r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
                                pages_commits=old), login)
     check("a preview commit older than the head build is not deployed", r.status == "missing")
+    # ai-config#6627: a rebuild whose output did not change writes no commit.
+    stamp = "2026-12-10T05:44:33.1583285Z "
+    noop = f"{stamp}  deployment_action: deploy\n{stamp}  action_version: v1.8.2\n{stamp}  deployment_status: skipped\n"
+    done = noop.replace("skipped", "success")
+    old_ok = [dict(PAGES_OK[0], head_sha="a")]
+    job = [{"id": 7, "conclusion": "success"}]
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=old, pages_runs=old_ok, jobs=job), login,
+                 fetch_text=lambda path: noop)
+    check("a no-change rebuild whose earlier preview commit Pages published is deployed",
+          r.status == "deployed" and "changed nothing" in r.detail)
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=old, pages_runs=old_ok, jobs=job), login,
+                 fetch_text=lambda path: done)
+    check("a rebuild that deployed but wrote no newer commit is not deployed", r.status == "missing")
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=old, pages_runs=[], jobs=job), login,
+                 fetch_text=lambda path: noop)
+    check("a no-change rebuild whose earlier preview commit Pages never published is not deployed",
+          r.status == "missing")
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=old, pages_runs=old_ok,
+                               jobs=[{"id": 7, "conclusion": "failure"}]), login,
+                 fetch_text=lambda path: noop)
+    check("a no-change log from a failed job does not count", r.status == "missing")
+    # grt, a template with Pages off: its guard logs a warning, the build
+    # succeeds and no preview comment ever comes (grt#21, 2026-12-10).
+    off = f"{stamp}##[warning]GitHub Pages is not enabled for this repository, so nothing was published.\n"
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[],
+                               jobs=job), login, fetch_text=lambda path: off)
+    check("a build that logged Pages is not enabled is exempt",
+          r.status == "exempt" and "no Pages site" in r.detail)
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[],
+                               jobs=[{"id": 7, "conclusion": "failure"}]), login,
+                 fetch_text=lambda path: off)
+    check("a Pages-off warning from a failed job does not exempt", r.status == "missing")
+    echoed = f"{stamp}  echo \"::warning::GitHub Pages is not enabled for this repository\"\n"
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[],
+                               jobs=job), login, fetch_text=lambda path: echoed)
+    check("the guard's own source echoed in a log does not exempt", r.status == "missing")
     seen = []
     r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
                                pages_commits=None, seen=seen), login)
@@ -251,6 +302,41 @@ def main():
                            ["**", "!.github/**", ".github/workflows/preview.yml"], None))
     check("glob: * does not cross /", not pd.path_selected("a/b.md", ["*.md"], None))
     check("glob: paths-ignore excludes a match", not pd.path_selected("a.md", None, ["*.md"]))
+
+    # gh 2.102 refuses a coloured job log unless given --allow-escape-sequences;
+    # older gh rejects the flag, so gh_text adds it only on that refusal (mcsg#178).
+    calls = []
+
+    class Proc:
+        def __init__(self, code, out=b"", err=b""):
+            self.returncode, self.stdout, self.stderr = code, out, err
+
+    def refusing_gh(argv, capture_output=True):
+        calls.append(argv)
+        if pd.ESCAPE_REFUSAL in argv:
+            return Proc(0, out=b"\x1b[36mdeployment_status: skipped\x1b[0m\n")
+        return Proc(1, err=b"the response contains terminal escape sequences; pass "
+                           b"--allow-escape-sequences to output it anyway")
+
+    def plain_gh(argv, capture_output=True):
+        calls.append(argv)
+        return Proc(0, out=b"log text\n")
+
+    real_run = pd.subprocess.run
+    try:
+        pd.subprocess.run = refusing_gh
+        text = pd.gh_text("repos/o/r/actions/jobs/9/logs")
+        retried = list(calls)
+        calls.clear()
+        pd.subprocess.run = plain_gh
+        plain = pd.gh_text("repos/o/r/actions/jobs/9/logs")
+    finally:
+        pd.subprocess.run = real_run
+    check("gh_text retries with --allow-escape-sequences when gh refuses a coloured log",
+          "deployment_status: skipped" in text and len(retried) == 2
+          and retried[1] == ["gh", "api", pd.ESCAPE_REFUSAL, "repos/o/r/actions/jobs/9/logs"])
+    check("gh_text passes no extra flag when gh does not refuse (older gh rejects it)",
+          plain == "log text\n" and calls == [["gh", "api", "repos/o/r/actions/jobs/9/logs"]])
 
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0

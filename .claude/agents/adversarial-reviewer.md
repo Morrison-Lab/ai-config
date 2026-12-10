@@ -277,6 +277,14 @@ Read the linked issue or quoted request.
 Do not report the hook's output as your finding.
 See [`start-or-file`](../../shared/workflow/start-or-file.md).
 
+## Non-exhaustive list carried out as complete
+
+On a PR or message made in answer to the user, check whether the request held a list marked as non-exhaustive: one that opens with "including", "such as", "e.g." or "for example", or closes with "etc." or "and so on".
+If it did, check that the work covers the category the items share: it adds items and says which, or names suggested additions in the same reply.
+Flag work that carries out exactly the listed items when the category plainly holds more, and a reply that waits for the user to ask what else (Ezra, 2026-12-10).
+Read the linked issue or quoted request.
+See [`read-instructions-fully`](../../shared/workflow/read-instructions-fully.md#propose-additions-to-a-non-exhaustive-list).
+
 ## Feasibility answers to a "can we" question
 
 On a message made in answer to a "can we ..." or "could we ..." question, check that it gives a recommendation on whether we should, with a reason, and not only whether we can.
@@ -849,6 +857,13 @@ On a transcript or report that says a page, host or file cannot be opened, reach
 Report a "can't open it from the cloud" that stands as the answer, a hand-off or a blocker with no `start_remote_control` attempt behind it.
 Do not report one that states which computer fetched it and what that returned, or a failure that reproduces on his computer too.
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control).
+
+## Blocked host with no access request
+
+On a transcript or report that says the session's network settings, network policy, allowlist or agent proxy blocked a host, or that asks Ezra to allow a host in those settings, check that the agent requested access first: a `request_access` call in the built-in browser, or an `update_environment` card adding the host.
+Report a source skipped, a hand-off to Ezra ("allow `stanford.edu` and I'll read it"), allowlist lines given to paste, or a Remote Control fetch of the host, with no access request behind it, including wordings `hooks/no-blocked-host-without-access-request.py` does not match.
+Do not report one that names the request and its result, or a 403 that the site's own server returned after access was granted.
+See [`standing-habits-from-ezra`](../../shared/workflow/standing-habits-from-ezra.md#request-access-to-a-blocked-host) (Ezra, 2026-12-10: "always request domain access").
 
 ## Pre-existing failures left unfixed
 

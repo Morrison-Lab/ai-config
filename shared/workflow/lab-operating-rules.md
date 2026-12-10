@@ -118,6 +118,8 @@ The rest are prose because no condition in the transcript can decide them.
   always use one of my computers instead").
   Start a Remote Control session on cf463-02, the Mac or the XPS, read it there, and report which computer read it.
   Enforced by `hooks/no-cloud-unreachable-excuse.py` on hearthbot replies, the send_message relay, and forge comments, PR and issue bodies.
+  A host blocked by the session's own network policy comes first: request access to it ([`standing-habits-from-ezra`](standing-habits-from-ezra.md#request-access-to-a-blocked-host);
+  Ezra, 2026-12-10: "always request domain access"), and use another computer only when the site's own server refuses the page.
 - When one computer is unavailable, try another before reporting a blocker (Ezra, 2026-12-04: "when one computer is unavailable try another").
   "Unavailable" means offline, asleep, not serving, failing to pick up after the retry above, unable to reach the host the work needs, or missing a tool or credential the work needs.
   "Computer" means any machine that can run the step: a Remote Control device (the Mac, the XPS, cf463-01, cf463-02), a cloud session, a runner in another pool, or another cluster head.

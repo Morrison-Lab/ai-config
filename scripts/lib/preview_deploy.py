@@ -26,12 +26,20 @@ preview through the BUILD run, whose `pull_request` event carries the PR head:
 A preview workflow is one whose name says preview, or one a pull request
 starts that runs rossjrw/pr-preview-action or calls a gha preview workflow:
 mcsg deploys from the `pages` job of check-student-copy.yml (ai-config#6615).
-A repo with no preview workflow, or whose build for this head was skipped,
-is exempt: there is no preview to wait for.
+A repo with no preview workflow, whose build for this head was skipped, or
+whose build logged that Pages is not enabled (grt, a template), is exempt:
+there is no preview to wait for.
 
 Only the preview action's own comment counts, and a run the build skipped
 (a label event starts one on the same head) is ignored while a real one
 exists.
+
+A rebuild whose output did not change writes no preview commit, so step 3
+finds none since the build. For a private site, where step 4 cannot look,
+the older preview commit counts as this head's only when the head's build run
+logged pr-preview-action's `deployment_status: skipped` for a deploy (no
+change to publish) and a successful Pages deployment published that commit
+(ai-config#6627). A split build/deploy pair is not read this way.
 
 Residual gap, stated rather than hidden: an older head's deploy that was
 queued behind the gh-pages lock could finish after the head build and still
@@ -113,6 +121,65 @@ def gh_api(path: str):
     if proc.returncode != 0:
         raise PreviewError(f"gh api {path} failed: {proc.stderr.decode(errors='replace').strip()}")
     return json.loads(proc.stdout or b"null")
+
+
+ESCAPE_REFUSAL = "--allow-escape-sequences"
+
+
+def gh_text(path: str) -> str:
+    """A non-JSON REST read, such as a job log.
+
+    gh 2.102 refuses a body with terminal escape sequences, which every
+    coloured job log has, unless given --allow-escape-sequences; older gh
+    rejects that flag. So retry with it only when gh names it (mcsg#178,
+    2026-12-10).
+    """
+    try:
+        proc = subprocess.run(["gh", "api", path], capture_output=True)
+        if proc.returncode != 0 and ESCAPE_REFUSAL in proc.stderr.decode(errors="replace"):
+            proc = subprocess.run(["gh", "api", ESCAPE_REFUSAL, path], capture_output=True)
+    except OSError as exc:
+        raise PreviewError(f"could not run gh: {exc}") from exc
+    if proc.returncode != 0:
+        raise PreviewError(f"gh api {path} failed: {proc.stderr.decode(errors='replace').strip()}")
+    return proc.stdout.decode(errors="replace")
+
+
+# pr-preview-action prints `deployment_action: deploy` and, about 600
+# characters on, `deployment_status: skipped` when the deploy had nothing to
+# change, or `success` when it wrote a commit (mcsg#178 and #179 job logs,
+# 2026-12-10).
+UNCHANGED_RX = re.compile(r"^\S*\s*deployment_action: deploy\s*$[\s\S]{0,1500}?"
+                          r"^\S*\s*deployment_status: skipped\s*$", re.M)
+
+
+# A repo with no Pages site cannot publish a preview at all. The lab's Pages
+# guard (grt and its children's tools/pages_guard.sh) then logs this warning
+# and the deploy step does nothing, so the build succeeds with no comment
+# (grt#21, 2026-12-10: grt is a template and has Pages off).
+PAGES_OFF_RX = re.compile(r"^\S*\s*##\[warning\]GitHub Pages is not enabled for this repository", re.M)
+
+
+def pages_disabled(repo: str, run_id, fetch: Fetch, fetch_text: Callable[[str], str]) -> bool:
+    """True when a successful job of the build run logged that Pages is off."""
+    jobs = (fetch(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100") or {}).get("jobs", [])
+    for job in jobs:
+        if job.get("conclusion") != "success":
+            continue
+        if PAGES_OFF_RX.search(fetch_text(f"repos/{repo}/actions/jobs/{job.get('id')}/logs") or ""):
+            return True
+    return False
+
+
+def deploy_unchanged(repo: str, run_id, fetch: Fetch, fetch_text: Callable[[str], str]) -> bool:
+    """True when a successful job of the build run deployed nothing new."""
+    jobs = (fetch(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100") or {}).get("jobs", [])
+    for job in jobs:
+        if job.get("conclusion") != "success":
+            continue
+        if UNCHANGED_RX.search(fetch_text(f"repos/{repo}/actions/jobs/{job.get('id')}/logs") or ""):
+            return True
+    return False
 
 
 class _StopAtPagesAuth(urllib.request.HTTPRedirectHandler):
@@ -381,8 +448,16 @@ def _is_preview_comment(c: dict, rx: "re.Pattern[str]") -> bool:
 
 
 def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_status,
-          head: Optional[str] = None) -> Result:
-    """Preview state of `repo#number` at `head` (the PR's current head if None)."""
+          head: Optional[str] = None,
+          fetch_text: Optional[Callable[[str], str]] = None) -> Result:
+    """Preview state of `repo#number` at `head` (the PR's current head if None).
+
+    `fetch_text` reads job logs; it defaults to `gh_text` only when `fetch`
+    is `gh_api`, so another fetcher never reaches `gh` behind its back.
+    build-pr-payload.py passes its own (ai-config#6627).
+    """
+    if fetch_text is None and fetch is gh_api:
+        fetch_text = gh_text
     number = str(number).lstrip("#")
     if head is None:
         head = fetch(f"repos/{repo}/pulls/{number}")["head"]["sha"]
@@ -416,6 +491,9 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
     if run.get("conclusion") != "success":
         return Result("missing", repo, number, head,
                       f"preview build run {run.get('id')} ended {run.get('conclusion')}")
+    if fetch_text is not None and pages_disabled(repo, run.get("id"), fetch, fetch_text):
+        return Result("exempt", repo, number, head,
+                      "the repo has no Pages site, so the preview build publishes nothing")
     since = _time(run.get("updated_at") if split else run.get("run_started_at") or run.get("created_at"))
     if since is None:
         raise PreviewError(f"preview build run {run.get('id')} has no readable time")
@@ -428,13 +506,28 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
                       f"no preview comment updated since {since.strftime('%Y-%m-%d %H:%M UTC')}; "
                       "the deploy for this head has not finished")
     latest = max(fresh, key=lambda c: c.get("updated_at") or "")
-    found = re.search(r"https?://[^\s)\]>\"']*" + COMMENT_RX.format(n=re.escape(number)),
+    # The URL stops at `?`, `&` and `=`, so the QR-code image that
+    # rossjrw/pr-preview-action puts first in its comment
+    # (https://qr.rossjrw.com/?color.dark=...&url=<preview>) is not taken for
+    # the preview: the search skips to the preview URL inside it (ai-config#6639).
+    found = re.search(r"https?://[^\s)\]>\"'?&=]*" + COMMENT_RX.format(n=re.escape(number)),
                       latest.get("body") or "", re.I)
     url = found.group(0) if found else site_url(repo) + f"pr-preview/pr-{number}/"
     state, why = pages_deploy(repo, number, latest.get("body") or "", since, fetch)
     if state == "missing":
         return Result("missing", repo, number, head, why, url)
     code = probe(url)
+    if (code == PAGES_AUTH and state == "unknown" and not split and fetch_text is not None
+            and deploy_unchanged(repo, run.get("id"), fetch, fetch_text)):
+        # The head's build changed nothing, so the newest preview commit, from
+        # before it, is this head's preview if Pages published it.
+        floor = datetime.min.replace(tzinfo=since.tzinfo)
+        state, why = pages_deploy(repo, number, latest.get("body") or "", floor, fetch)
+        if state == "deployed":
+            return Result("deployed", repo, number, head,
+                          "build changed nothing; the earlier preview commit's Pages deployment checked; "
+                          "private site, URL not probed", url)
+        return Result("missing", repo, number, head, why, url)
     if code == PAGES_AUTH and state == "deployed":
         return Result("deployed", repo, number, head,
                       "build, preview commit and Pages deployment checked; private site, URL not probed", url)

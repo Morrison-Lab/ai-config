@@ -44,7 +44,7 @@ Match the content to the appropriate notes repository using the registry above. 
 
 ### 2. Locate Target Chapter or File
 
-Examine the target repository structure to locate where the content fits: - Check `_quarto.yml`, `_quarto-website.yml`, or `_quarto-book.yml` to understand the table of contents and chapter organization. - Inspect the `chapters/` directory or root `.qmd` files. - Determine whether the content: - Fits inside an **existing chapter** (e.g., adding a new section or callout to `chapters/defining-terms.qmd` in `psw`). - Merits a **new chapter or standalone note** (e.g., `chapters/<new-topic>.qmd`), which also requires updating the navbar/sidebar in the Quarto configuration.
+Examine the target repository structure to locate where the content fits: - Check `_quarto.yml`, `_quarto-website.yml`, or `_quarto-book.yml` to understand the table of contents and chapter organization. - Inspect the `chapters/` directory or root `.qmd` files. - Determine whether the content: - Fits inside an **existing chapter** (e.g., adding a new section or callout to `chapters/defining-terms.qmd` in `psw`). - Merits a **new chapter or standalone note** (e.g., `chapters/<new-topic>.qmd`), which also requires updating the navbar/sidebar in the Quarto configuration. A module with one page is a direct `text:` and `href:` entry there, not a `section:` or `menu:` holding one page ([`grouping-levels`](../../shared/writing/grouping-levels.md)).
 
 ### 2b. Port existing content by script
 

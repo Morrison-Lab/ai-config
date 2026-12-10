@@ -1229,7 +1229,8 @@ A model is never "Bayesian"; only how it is fitted is.
 
 [`shared/writing/course-sequence.md`](shared/writing/course-sequence.md)
 
-The lab's course sites run mcs -> mds -> pds -> sds,
+The lab's course sites run mcs -> mds -> lads -> vcods -> pds -> sds
+(as of 2026-12-10, lads and vcods are being split out of mds, mds#1008),
 which branches into lds (prediction) and rme (model inference);
 win and cie (causal inference) feed rme; ids and cds feed lds.
 Define content in the earliest site that needs it, and link to later or sibling sites only as further reading on advanced topics.

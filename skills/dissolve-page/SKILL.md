@@ -85,6 +85,8 @@ never ask ([`start-or-file`](../../shared/workflow/start-or-file.md)).
   If that leaves a sidebar section or navbar menu with one page, link that page directly in its place ([`grouping-levels`](../../shared/writing/grouping-levels.md)).
 - Retarget the links to the page itself (no anchor) in this PR: the index, syllabus, calendar and study guide are few, and a reader should not land on the stub from inside the site.
   Check the calendar's map file, because a lecture link to a page with an anchor may not resolve there.
+- Read each destination page across the seam where a piece lands, and the stub, as a reader who never saw the old page: the sentence before a moved piece leads into it, the sentence after follows from it, and an example whose definition or result went elsewhere opens with a linked statement of what it applies ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#keep-the-narrative-intact-around-every-insertion-and-removal)).
+  List each such repair in the PR body.
 - Moved text counts as changed lines, so the diff-scoped checks re-read it in full.
   Expect `check-term-links`, `check-title-references`, `check-definite-antecedents` and the calendar-order check to flag moved prose, and fix it in the same PR.
 - Render each destination page in every format it ships (HTML and the PDF handout) and the stub, then run the repository's local checks.

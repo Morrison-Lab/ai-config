@@ -70,6 +70,31 @@ A file left in the image directory with no reference hides the loss, because not
 - **Don't:** leave an unreferenced image in the tree because deleting it feels risky.
   Git history keeps it, and an outtakes file keeps it where a reader can see.
 
+## Keep the narrative intact around every insertion and removal
+
+Ezra, 2026-12-10, after the car-data hyperplane examples on lds's linear-functions page read as non sequiturs once the results they applied had moved to lads: "when you extract content, make sure what's left behind still has a coherent narrative flow", "likewise, when you insert content, make sure not to disrupt narrative flow", and "reviewers should check for coherence not only in changed lines but also the content around them".
+The prose rule is psw's [Keep the narrative intact when you insert or remove content](https://morrison-lab.github.io/psw/chapters/paper-organization.html#keep-the-narrative-intact-when-you-insert-or-remove-content) ([psw#806](https://github.com/Morrison-Lab/psw/pull/806)).
+
+Every check in the next section asks whether a pointer still resolves or whether a word survived.
+This one asks whether the text still reads as one argument, which no pointer sweep and no preservation diff can answer.
+Removal covers a move to another page or site, a page split, a dissolve, a send to the outtakes, and a duplicate-definition cleanup.
+
+- **Writer, after a removal:** read the paragraph before the cut through the paragraph after it as a reader who never saw the old version.
+  Rewrite or delete a transition that introduced the removed passage, and link each term or result the remaining text uses to its new home.
+- **Writer, when a definition or result moves away from its example:** open the example with a sentence that states in words, with a link, what it applies.
+  Do not copy the definition back to give the example a div to follow;
+  link it, as psw's [Link an earlier site's definition](https://morrison-lab.github.io/psw/chapters/defining-terms.html#link-an-earlier-sites-definition) asks.
+  The move PR does this for every example it leaves behind, on the source page, in the same PR.
+- **Writer, after an insertion:** read both edges.
+  The sentence before should lead into the new passage, and the sentence after should follow from it.
+  Never insert between a statement and its example, or between a claim and its support.
+- **Reviewer:** read the paragraphs around each changed line, not only the changed lines.
+  A coherence defect an edit causes often sits wholly in context lines the diff does not show, such as an example whose definition the diff deleted.
+  Report it as a finding that quotes the stranded passage and names the edit that stranded it.
+- **Do:** list, in the PR body of a move, each example or transition left behind and the lead-in or rewrite it got.
+- **Don't:** call a move done because the moved text landed and every link resolves;
+  read what stayed behind.
+
 ## What a move has to preserve
 
 Relocating prose is authorship, not a no-op, for exactly the reason

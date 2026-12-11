@@ -53,6 +53,12 @@ CASES = [
     ("nothing-to-plot reason that mentions printed output",
      write(PAGE, "::: {#exm-a}\n<!-- no-figure: the result is the list of features, "
                  "shown as printed output -->\n:::\n"), False),
+    ("deferral on the second line of the comment",
+     write(PAGE, "::: {#exm-a}\n<!-- no-figure: the example checks three numbers,\n"
+                 "and the level-set figure of this section draws it -->\n:::\n"), True),
+    ("visual noun and verb with no pointer elsewhere",
+     write(PAGE, "::: {#exm-a}\n<!-- no-figure: this example shows a single number, "
+                 "so nothing to plot -->\n:::\n"), False),
     ("figured example does not silence a bare one after it",
      write(PAGE, "::: {#exm-a}\n![alt](a.png)\n:::\n\n" + BARE), True),
     ("figured example does not silence a bare one before it",

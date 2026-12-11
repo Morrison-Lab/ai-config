@@ -32,14 +32,21 @@ NOTES_REPOS = {"lds", "mds", "pds", "sds", "mcs", "rme", "cds", "ids", "win", "c
 EXAMPLE = re.compile(r"^\s*:{3,}\s*\{[^}\n]*#exm-", re.M)
 FIGURE = re.compile(r"!\[|\{#fig-|\bfig-|@fig-|_fig[\w-]*\.qmd", re.I)
 COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
-NO_FIGURE = re.compile(r"<!--\s*no-figure:\s*(.*?)\s*(?:-->|$)", re.I | re.M)
-# Same test as gha check-exm-figures' DEFERRAL_RE (gha#2422): a reason that
-# points at a figure or example elsewhere says the example could be drawn.
+NO_FIGURE = re.compile(r"<!--\s*no-figure:\s*(.*?)\s*(?:-->|\Z)", re.I | re.S)
+# Copied from gha check-exm-figures' DEFERRAL_RE (gha#2422, head c803665b):
+# a reason that points at a figure or example elsewhere says the example could
+# be drawn. A visual noun and a drawing verb alone are not a pointer ("this
+# example shows a single number" is a nothing-to-plot reason).
+_VISUAL = r"\b(?:figures?|examples?|plots?|graphs?|diagrams?)\b"
+_LOCATED = (
+    r"(?:\b(?:of|in|on)\s+(?:this|the)\s+(?:section|chapter|page|subsection)\b"
+    r"|\b(?:below|above|later|earlier|elsewhere|next)\b"
+    r"|\b(?:right\s+)?(?:after|before)\s+(?:this|the)\b)"
+)
 DEFERRAL = re.compile(
-    r"(?:\bfigures?\b|\bexamples?\b|\bplots?\b|\bgraphs?\b|\bdiagrams?\b"
-    r"|@fig-|\bfig-[\w-]+)"
-    r"[^.;]*?"
-    r"\b(?:draws?|drawn|shows?|shown|depicts?|illustrates?|plots|graphs)\b",
+    r"@fig-|\bfig-[\w-]+"
+    rf"|{_VISUAL}[^.;]*?{_LOCATED}"
+    r"|\balready\s+(?:draws?|shows?|plots|depicts?|illustrates?|graphs)\b",
     re.I)
 
 DEFERRAL_NOTE = (

@@ -79,6 +79,7 @@ Read these, rather than working from memory:
   Also psw's `chapters/notation/` pages.
 - Figures and data: [`visuals-everywhere`](../../shared/writing/visuals-everywhere.md), [`quarto-figure-captions`](../../shared/writing/quarto-figure-captions.md), [`quarto-visible-chunk-results`](../../shared/writing/quarto-visible-chunk-results.md).
   Code produces every output the page shows; never type output.
+  Read each `no-figure` comment on the page: a reason that points at a figure elsewhere is not one, so draw the example's own case.
 - Arbitrary analysis choices get a prose explanation: [`explain-analysis-choices`](../../shared/writing/explain-analysis-choices.md).
 - Use real data, not a hypothetical example, wherever the site has a dataset: [`hypothetical-examples`](../../shared/writing/hypothetical-examples.md).
 - [ ] Did I see a pattern in the existing text that psw, psc and the site's guides do not state?

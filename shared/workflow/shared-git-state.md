@@ -28,7 +28,7 @@ It writes no `MERGE_HEAD`, so `git merge --abort` does not apply.
 `git stash push` refuses while unmerged entries exist.
 So stage the conflicted files as they are, conflict markers included, and stash them.
 The tree returns to `HEAD`.
-The new stash entry holds only the conflicted mix;
+The new stash entry holds the whole apply result, with conflict markers in the conflicted files;
 the original entry stays the real record of the work.
 
 - **Do:** first pin the original entry to a branch (`git branch <name> <sha>`), so a drop by another session cannot lose it.

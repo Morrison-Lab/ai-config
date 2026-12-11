@@ -42,6 +42,23 @@ CASES = [
     ("fig reference", write(PAGE, "::: {#exm-a}\nSee @fig-a.\n:::\n"), False),
     ("fig subfile include", write(PAGE, "::: {#exm-a}\n{{< include _fig-odds.qmd >}}\n:::\n"), False),
     ("no-figure comment", write(PAGE, "::: {#exm-a}\n<!-- no-figure: one number -->\n:::\n"), False),
+    ("deferral reason on a new example",
+     write(PAGE, "::: {#exm-a}\n<!-- no-figure: the contour-plot example of this section "
+                 "draws this fit's level lines -->\n:::\n"), True),
+    ("deferral reason added to an existing example",
+     edit(PAGE, "#### Title\n", "#### Title\n\n<!-- no-figure: the level-set figure "
+                                "of this section draws the hyperplane -->\n"), True),
+    ("fig reference only inside a comment",
+     write(PAGE, "::: {#exm-a}\n<!-- see @fig-b -->\n:::\n"), True),
+    ("nothing-to-plot reason that mentions printed output",
+     write(PAGE, "::: {#exm-a}\n<!-- no-figure: the result is the list of features, "
+                 "shown as printed output -->\n:::\n"), False),
+    ("deferral on the second line of the comment",
+     write(PAGE, "::: {#exm-a}\n<!-- no-figure: the example checks three numbers,\n"
+                 "and the level-set figure of this section draws it -->\n:::\n"), True),
+    ("visual noun and verb with no pointer elsewhere",
+     write(PAGE, "::: {#exm-a}\n<!-- no-figure: this example shows a single number, "
+                 "so nothing to plot -->\n:::\n"), False),
     ("figured example does not silence a bare one after it",
      write(PAGE, "::: {#exm-a}\n![alt](a.png)\n:::\n\n" + BARE), True),
     ("figured example does not silence a bare one before it",

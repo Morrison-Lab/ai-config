@@ -29,6 +29,12 @@ Every example gets one (Ezra, 2026-10-23, [psw rule](https://morrison-lab.github
 give each `#exm-` div a figure of its data, model or results in the same PR that writes or edits it, without being asked.
 Put the figure in the div or in a `_fig` subfile it includes.
 When there is nothing to plot, such as a single number, put `<!-- no-figure: reason -->` in the div.
+A figure or example elsewhere that draws the same thing is not a reason: it shows the example could be drawn (Ezra, 2026-12-11, on lds `exm-hyperplane`, whose reason pointed at a later contour plot).
+gha `check-exm-figures` fails such a reason ([gha#2422](https://github.com/Morrison-Lab/gha/pull/2422)), and `hooks/warn-example-without-figure.py` warns when one is written.
+
+- **Do:** draw the example's own case in its div, even when a later figure on the page draws something related.
+- **Don't:** write `<!-- no-figure: the level-set figure of this section draws the hyperplane -->`.
+
 Each notes repo enforces this by calling the gha `check-exm-figures` workflow (warn-only, diff-scoped),
 so an example without a figure is flagged at review once that repo's caller has merged.
 

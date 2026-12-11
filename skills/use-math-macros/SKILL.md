@@ -570,6 +570,13 @@ Add the macro to `Morrison-Lab/macros` first, with an `interpretations.tsv` row,
 The full rule is in [`math-derivation-steps`](../../shared/writing/math-derivation-steps.md) ("Keep each equation simple", Do and don't).
 (Directive from Ezra, 2026-10-16.)
 
+### Introduce every notation before its first use
+
+Before using a notation form such as `\Pr(X \in dx)` or `\mu(dx)`, find where the reader first meets it.
+Introduce it left of `\eqdef`, in a `.notation` div or notation page, or in a "we write ... for ..." sentence, or link its definition on an earlier site.
+A use on the right of `\eqdef` does not introduce it.
+The full rule is in [`math-derivation-steps`](../../shared/writing/math-derivation-steps.md) ("Define every notation before you use it"), and gha's `check-undefined-notation` fails a PR that adds a listed form no file introduces.
+
 ### Update the notation-choices page with every macro change
 
 Whenever you add, rename, remove or change what a macro prints in `Morrison-Lab/macros`, update `notation-choices.qmd` in the same PR.

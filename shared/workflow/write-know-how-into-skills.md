@@ -56,6 +56,8 @@ reaches the writer after the mistake, if at all.
 
 `scripts/check-skill-impact.py`, run by `validate.yml`, fails a PR that changes a rule or check file and no `skills/*/SKILL.md`, unless its body has the `skill-impact: none - <reason>` line.
 Like [`check-check-has-instructions.py`](checks-need-writer-and-reviewer-instructions.md#the-check-for-this-rule), it reads the body from the push's event payload, so a line added after a red run takes effect only at the next push.
+Rerunning the failed job replays the old payload and fails again.
+Closing and reopening the PR (`gh pr close N && gh pr reopen N`) sends a fresh `reopened` event with the current body, with no new commit to review (ai-config#6672, 2026-12-11).
 It cannot tell whether the skills changed are the right ones, or whether a `none` reason holds;
 the adversarial reviewer's "Rule or check changed with no skill updated" section judges that.
 

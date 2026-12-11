@@ -58,6 +58,7 @@ done
 - **Copied from a source**: run gha's `check-source-overlap` and read [`avoid-unintentional-plagiarism`](../../shared/writing/avoid-unintentional-plagiarism.md).
 - Track a useful outside resource in every notes repo whose topic it covers (AGENTS.md, "Track each useful resource in each notes repo whose topic it covers").
 - Never lose content: moved or removed text goes to the repository's outtakes location, not the bin.
+- Keep the page readable after each move, link-out or duplicate cleanup: reread the text around every cut and insertion, and give an example whose definition or result moved away a linked lead-in to what it applies, rather than copying the definition back ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#keep-the-narrative-intact-around-every-insertion-and-removal)).
 - A move across repositories is a separate PR per repository, stacked, with the issue linked in GitHub's relationships field.
   Use [`send-notes`](../send-notes/SKILL.md) to route content to the destination repo.
 

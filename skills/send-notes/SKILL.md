@@ -96,6 +96,8 @@ Follow the shared Morrison-Lab writing and technical standards:
   Before pushing, check by hand that the page names every source the PR names ([`visible-attributions`](../../shared/writing/visible-attributions.md#a-source-the-pr-names-is-a-source-the-page-credits)).
   The proposed gha check `check-source-credits` ([gha#2361](https://github.com/Morrison-Lab/gha/pull/2361)) would automate this check.
 - **Unstated patterns**: If the target page shows a pattern no style guide states, ask Ezra whether to codify it and do not copy it meanwhile ([`ask-to-codify-patterns`](../../shared/workflow/ask-to-codify-patterns.md)).
+- **Narrative around the insertion**: Read the target page's paragraph before and after the new content, and make the text on both sides lead into and follow from it.
+  When the content moves out of another page, give each example it leaves behind there a linked lead-in to what it applies ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#keep-the-narrative-intact-around-every-insertion-and-removal)).
 - **Pre-review pass**: Before the PR goes to a person, run the checklist in [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md) with a separate subagent, and answer every review comment by sweeping its whole class, not the commented line.
 
 ### 4. Deliver on a Dedicated Branch and PR

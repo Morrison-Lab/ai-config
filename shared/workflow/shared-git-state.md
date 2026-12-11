@@ -18,6 +18,26 @@ A clean pop applies it in your worktree and drops it, and the command exits 0 ([
 `hooks/no-bare-stash-pop.py` denies a bare pop or apply in a repository with more than one worktree.
 `ALLOW_BARE_STASH_POP=1` clears one command.
 
+### Backing out of a conflicted `git stash apply`
+
+When `git status` shows unmerged paths after `git stash apply <sha>`, the apply conflicted.
+It keeps the stash entry.
+It writes no `MERGE_HEAD`,
+so `git merge --abort` does not apply.
+
+`git reset --hard` would discard the apply's changes,
+and the cc-safety-net hook denies it where that hook runs.
+`git stash push` refuses while unmerged entries exist.
+So stage the conflicted files as they are, conflict markers included, and stash them.
+The tree returns to `HEAD`.
+The new stash entry holds only the conflicted mix;
+the original entry stays the real record of the work.
+
+- **Do:** first pin the original entry to a branch (`git branch <name> <sha>`), so a drop by another session cannot lose it.
+- **Do:** then run `git diff --name-only -z --diff-filter=U | xargs -0 git add --`, followed by `git stash push -m "<tag>"`.
+- **Don't:** tell the user that clearing a conflicted apply needs their decision.
+  This route needs none.
+
 ## Untracked scratch swept in by `git add -A`
 
 An add-everything (`git add -A`, `git add --all`, `git add .`) stages whatever untracked files sit in the work tree, including ones another session or your own tooling left there.

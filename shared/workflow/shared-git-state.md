@@ -22,11 +22,9 @@ A clean pop applies it in your worktree and drops it, and the command exits 0 ([
 
 When `git status` shows unmerged paths after `git stash apply <sha>`, the apply conflicted.
 It keeps the stash entry.
-It writes no `MERGE_HEAD`,
-so `git merge --abort` does not apply.
+It writes no `MERGE_HEAD`, so `git merge --abort` does not apply.
 
-`git reset --hard` would discard the apply's changes,
-and the cc-safety-net hook denies it where that hook runs.
+`git reset --hard` would discard the apply's changes, and the cc-safety-net hook denies it where that hook runs.
 `git stash push` refuses while unmerged entries exist.
 So stage the conflicted files as they are, conflict markers included, and stash them.
 The tree returns to `HEAD`.

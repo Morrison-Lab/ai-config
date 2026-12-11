@@ -104,17 +104,21 @@ for path in sys.stdin.read().splitlines():
       # ai-config#6656). The hook's own decision, infra_grant_applies on the pinned head, rules,
       # so the wrapper and the hook cannot drift apart. Its fetch budgets fit the hook's 20 s
       # timeout; nothing times this wrapper out, so they are raised for big link batches.
+      # changelog.d/ stays infra here (ai-config#5293): it joins the hook's path list for this call,
+      # which every one of the hook's checks reads through is_infra_path.
+      [ -z "${NO_UNAUTHORIZED_MERGE_DISABLE_INFRA_GRANT:-}" ] || refuse "NO_UNAUTHORIZED_MERGE_DISABLE_INFRA_GRANT is set, which turns the hook's infra check off"
       verdict=$(python3 -I -c '
-import importlib.util, sys
+import importlib.util, re, sys
 spec = importlib.util.spec_from_file_location("hook", sys.argv[1])
 hook = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hook)
+hook.INFRA_PATH_PATTERNS = hook.INFRA_PATH_PATTERNS + (re.compile("changelog[.]d/.+"),)
 for name in dir(hook):
     if name.endswith(("_BUDGET_S", "_EXTRA_S")):
         setattr(hook, name, max(getattr(hook, name), 60.0))
 print("yes" if hook.infra_grant_applies(sys.argv[2], int(sys.argv[3]), sys.argv[4]) else "no")
 ' "$tmp/ai-config/hooks/no-unauthorized-merge.py" "$ORG/$repo" "$pr" "$head") || refuse "cannot run the hook's infra check from the ai-config clone"
-      [ "$verdict" = yes ] || refuse "not infra-only; first non-infra paths: $(echo $(printf '%s\n' "$bad" | head -3))"
+      [ "$verdict" = yes ] || refuse "not infra-only (paths, submodule bumps, moves and hyperlink-only edits checked); first non-infra paths: $(echo $(printf '%s\n' "$bad" | head -3))"
       scope="the merge hook's infra check passes on $head (submodule bumps, moves, hyperlink-only changes)"
     fi ;;
 esac

@@ -119,7 +119,7 @@ for name in dir(hook):
 print("yes" if hook.infra_grant_applies(sys.argv[2], int(sys.argv[3]), sys.argv[4]) else "no")
 ' "$tmp/ai-config/hooks/no-unauthorized-merge.py" "$ORG/$repo" "$pr" "$head") || refuse "cannot run the hook's infra check from the ai-config clone"
       [ "$verdict" = yes ] || refuse "not infra-only (paths, submodule bumps, moves and hyperlink-only edits checked); first non-infra paths: $(echo $(printf '%s\n' "$bad" | head -3))"
-      scope="the merge hook's infra check passes on $head (submodule bumps, moves, hyperlink-only changes)"
+      scope="the merge hook's infra check passes on $head, with changelog.d/ counted as infra (submodule bumps, moves, hyperlink-only changes)"
     fi ;;
 esac
 

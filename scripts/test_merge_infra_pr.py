@@ -33,7 +33,7 @@ def infra_grant_applies(target, number, sha):
 
 def verdict_script() -> str:
     """The Python body of the wrapper's `verdict=$(python3 -I -c '...'` call."""
-    text = WRAPPER.read_text()
+    text = WRAPPER.read_text(encoding="utf-8")
     m = re.search(r"verdict=\$\(python3 -I -c '(.*?)'\s", text, re.S)
     assert m, "the wrapper's verdict call was not found"
     return m.group(1)
@@ -41,7 +41,7 @@ def verdict_script() -> str:
 
 def run(tmp_path: Path, sha: str) -> list[str]:
     hook = tmp_path / "hook.py"
-    hook.write_text(STUB_HOOK)
+    hook.write_text(STUB_HOOK, encoding="utf-8")
     out = subprocess.run(
         [sys.executable, "-I", "-c", verdict_script(), str(hook), "Morrison-Lab/mcsg", "218", sha],
         capture_output=True, text=True, check=True,

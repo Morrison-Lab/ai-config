@@ -58,6 +58,9 @@ reaches the writer after the mistake, if at all.
 Like [`check-check-has-instructions.py`](checks-need-writer-and-reviewer-instructions.md#the-check-for-this-rule), it reads the body from the push's event payload, so a line added after a red run takes effect only at the next push.
 Rerunning the failed job replays the old payload and fails again.
 Closing and reopening the PR (`gh pr close N && gh pr reopen N`) sends a fresh `reopened` event with the current body, with no new commit to review (ai-config#6672, 2026-12-11).
+The reopen also re-runs the @claude review, which spends quota;
+when that run hits a 429, post a separate-agent review naming the head's sha so `require-clean-verdict` can pass.
+Writing the line into the body when you create the PR avoids both.
 It cannot tell whether the skills changed are the right ones, or whether a `none` reason holds;
 the adversarial reviewer's "Rule or check changed with no skill updated" section judges that.
 

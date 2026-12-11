@@ -11,7 +11,7 @@ That second axis applies to any displayed equation, a standalone definition
 included, not only to a line inside a running derivation, and its remedy
 reaches document scope even though the defect shows up in one line.
 The third is **whether** a line is displayed at all: display versus inline, a decision that is usually never made on purpose rather than made wrongly.
-The last sections cover parentheses that make operator precedence explicit, index and number-set notation, how a derivation is laid out in teaching material, and prose that describes a formula: keeping a function apart from its value.
+The last sections cover parentheses that make operator precedence explicit, index and number-set notation, defining notation before its first use, how a derivation is laid out in teaching material, and prose that describes a formula: keeping a function apart from its value.
 
 ## Writing: don't skip steps
 
@@ -659,6 +659,24 @@ this section is the agent's writer and reviewer instruction for it.
 The deterministic half is gha's [`check-number-sets`](https://github.com/Morrison-Lab/gha/tree/main/check-number-sets), which fails a pull request adding any of those forms.
 Per the no-sweeps rule, existing lines change only when they are edited anyway or when Ezra says "sweep".
 A line that names ℕ on purpose, such as a sentence that compares notations, carries `<!-- check-number-sets: allow: <reason> -->`.
+
+## Define every notation before you use it
+
+A symbol or notation form is a technical term written in math.
+It needs a definition the reader has already met, just as a word does.
+AGENTS.md states the rule for words in its [definitions section](../../AGENTS.md#define-technical-terms-never-dodge-them).
+Morrison-Lab/pds wrote `\Pr(X \in dx)` in its definition of expectation and four other places without ever saying what `dx` stands for, and every check and review passed it (Ezra, 2026-12-11: "how did the checks and reviews miss this?").
+The term checks read words, not symbols, and the first use sat on the right of `\eqdef`, where it looked like part of a definition.
+
+- **Do:** introduce each new notation where it first appears, by putting it left of `\eqdef` in a definition, in a `.notation` div or the site's notation page, or in a sentence that says "we write ... for ...".
+  Where the definition lives on an earlier site, link it there.
+- **Don't:** use a notation on the right of `\eqdef`, or in a theorem, as though the reader already knows it, because the definition it sits in does not define it.
+- **Reviewer:** for each symbol or notation form a math diff adds, find where the reader first meets its meaning.
+  Quote the use and name the definition, or report it as undefined.
+
+The deterministic half is gha's [`check-undefined-notation`](https://github.com/Morrison-Lab/gha/tree/main/check-undefined-notation), which fails a pull request adding a use of a listed form (such as `X \in dx` or `\mu(dx)`) that no file introduces.
+Its list of forms is a ratchet: a form a review finds undefined joins it.
+Per the no-sweeps rule, existing uses change only when they are edited anyway or when Ezra says "sweep".
 
 ## Teaching material: exercise, solution, theorem, proof
 

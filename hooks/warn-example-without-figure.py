@@ -30,9 +30,26 @@ import sys
 
 NOTES_REPOS = {"lds", "mds", "pds", "sds", "mcs", "rme", "cds", "ids", "win", "cie"}
 EXAMPLE = re.compile(r"^\s*:{3,}\s*\{[^}\n]*#exm-", re.M)
-FIGURE = re.compile(
-    r"!\[|\{#fig-|\bfig-|@fig-|_fig[\w-]*\.qmd|<!--\s*no-figure\b|\bno-figure:",
+FIGURE = re.compile(r"!\[|\{#fig-|\bfig-|@fig-|_fig[\w-]*\.qmd", re.I)
+COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
+NO_FIGURE = re.compile(r"<!--\s*no-figure:\s*(.*?)\s*(?:-->|$)", re.I | re.M)
+# Same test as gha check-exm-figures' DEFERRAL_RE (gha#2422): a reason that
+# points at a figure or example elsewhere says the example could be drawn.
+DEFERRAL = re.compile(
+    r"(?:\bfigures?\b|\bexamples?\b|\bplots?\b|\bgraphs?\b|\bdiagrams?\b"
+    r"|@fig-|\bfig-[\w-]+)"
+    r"[^.;]*?"
+    r"\b(?:draws?|drawn|shows?|shown|depicts?|illustrates?|plots|graphs)\b",
     re.I)
+
+DEFERRAL_NOTE = (
+    "This edit writes a `no-figure` reason that points at a figure or example "
+    "elsewhere, in an `#exm-` div. Ezra, 2026-12-11 (lds exm-hyperplane): a figure elsewhere shows the "
+    "example could be drawn, so it is not a reason to have none. Draw the "
+    "example's own case in its div; keep `no-figure` for an example with nothing "
+    "to plot, such as a single number. gha `check-exm-figures` fails this "
+    "reason (gha#2422). Rule: shared/writing/visuals-everywhere.md."
+)
 
 NOTE = (
     "This edit adds an example div (`#exm-`) with no figure in it. Ezra, 2026-10-23: "
@@ -80,11 +97,21 @@ def decide(payload):
         return None
     new = added_text(name, inp)
     old = inp.get("old_string") or ""
+    if any(DEFERRAL.search(m.group(1)) for m in NO_FIGURE.finditer(new)):
+        return DEFERRAL_NOTE
     if len(EXAMPLE.findall(new)) <= len(EXAMPLE.findall(old)):
         return None
-    if all(FIGURE.search(seg) for seg in example_segments(new)):
+    if all(has_figure(seg) for seg in example_segments(new)):
         return None
     return NOTE
+
+
+def has_figure(segment):
+    """A figure marker outside comments, or a no-figure reason that is not a deferral."""
+    if FIGURE.search(COMMENT.sub("", segment)):
+        return True
+    return any(m.group(1) and not DEFERRAL.search(m.group(1))
+               for m in NO_FIGURE.finditer(segment))
 
 
 def main():

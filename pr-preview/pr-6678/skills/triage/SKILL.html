@@ -471,7 +471,7 @@ cookieconsent.run({
 <li>check the concern is accurate against its live source, and answer a mistaken one with the evidence;</li>
 <li>file each real concern as its own issue, after an all-state search;</li>
 <li>triage each issue against the open issues and PRs, live threads and project memory: fold it into the work that owns it, or state in one line whether it duplicates, extends, conflicts with, blocks or is blocked by existing work, with a priority;</li>
-<li>keep working in priority order: start the new issue now only if it is <code>P1</code> or nothing open outranks it.</li>
+<li>keep working in priority order: the new issue preempts work in progress only if it is <code>P1</code>, and it never preempts work of the same priority.</li>
 </ol>
 <p>Acknowledge first and do not add questions for the user. A thread start or new work for a thread carries the <code>Intake:</code> line that <a href="../../hooks/require-intake-line.py"><code>require-intake-line.py</code></a> checks.</p>
 

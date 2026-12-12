@@ -40,7 +40,7 @@ Three of these repos are **guides**, whose rules every repo follows, not only pl
 
 ### 0. Intake a reported concern
 
-When the request reports a problem in a notes repo (a wrong claim, a confusing passage, a broken figure) rather than sending new content, run the intake pass in [`triage-new-asks`](../../shared/workflow/triage-new-asks.md) before editing: check the concern against the rendered page and its source, file each real concern as an issue in that repo, triage it against the repo’s open issues and PRs, and start it now only if it is `P1` or nothing open outranks it.
+When the request reports a problem in a notes repo (a wrong claim, a confusing passage, a broken figure) rather than sending new content, run the intake pass in [`triage-new-asks`](../../shared/workflow/triage-new-asks.md) before editing: check the concern against the rendered page and its source, file each real concern as an issue in that repo, triage it against the repo’s open issues and PRs, and let it preempt work in progress only if it is `P1`.
 
 ### 1. Identify Target Repository and Topic
 

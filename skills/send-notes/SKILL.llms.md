@@ -38,6 +38,10 @@ Three of these repos are **guides**, whose rules every repo follows, not only pl
 
 ## Procedure
 
+### 0. Intake a reported concern
+
+When the request reports a problem in a notes repo (a wrong claim, a confusing passage, a broken figure) rather than sending new content, run the intake pass in [`triage-new-asks`](../../shared/workflow/triage-new-asks.md) before editing: check the concern against the rendered page and its source, file each real concern as an issue in that repo, triage it against the repo’s open issues and PRs, and let it preempt work in progress only if it is `P1`.
+
 ### 1. Identify Target Repository and Topic
 
 Match the content to the appropriate notes repository using the registry above. If the user invoked a specific shorthand (e.g. `/psw` or `/rme`), respect that choice. If ambiguous (e.g. a statistical property of an ML estimator could fit `sds` or `lds`), choose the repository where the concept is primarily taught or ask the user with a recommended choice.

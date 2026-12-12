@@ -466,7 +466,14 @@ cookieconsent.run({
 </section>
 <section id="new-asks" class="level2">
 <h2 class="anchored" data-anchor-id="new-asks">New asks</h2>
-<p>A new ask from the user is triaged on arrival, before work is spawned for it, per <a href="../../shared/workflow/triage-new-asks.md"><code>triage-new-asks</code></a>: search open and closed issues and PRs in the affected repos, check live threads and project memory, then fold the ask into the work that owns it or state in one line whether it duplicates, extends, conflicts with, blocks or is blocked by existing work, with a priority. Acknowledge first and do not add questions for the user.</p>
+<p>An issue the user hands an agent goes through intake on arrival, before work is spawned for it, per <a href="../../shared/workflow/triage-new-asks.md"><code>triage-new-asks</code></a>:</p>
+<ol type="1">
+<li>check the concern is accurate against its live source, and answer a mistaken one with the evidence;</li>
+<li>file each real concern as its own issue, after an all-state search;</li>
+<li>triage each issue against the open issues and PRs, live threads and project memory: fold it into the work that owns it, or state in one line whether it duplicates, extends, conflicts with, blocks or is blocked by existing work, with a priority;</li>
+<li>keep working in priority order: the new issue preempts work in progress only if it is <code>P1</code>, and it never preempts work of the same priority.</li>
+</ol>
+<p>Acknowledge first and do not add questions for the user. A thread start or new work for a thread carries the <code>Intake:</code> line that <a href="../../hooks/require-intake-line.py"><code>require-intake-line.py</code></a> checks.</p>
 
 
 </section>

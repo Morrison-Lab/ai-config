@@ -1,6 +1,6 @@
 # Universal AI Agent Instructions (AGENTS.md)
 
-This file defines instructions for AI coding agents operating within Morrison-Lab repositories (OpenAI Codex CLI, Gemini CLI / Antigravity, Claude Code, Cursor, Aider, etc.).
+Instructions for AI coding agents in Morrison-Lab repositories (Codex, Gemini / Antigravity, Claude Code, Cursor, Aider and others).
 
 Case records and incident directives live in [`AGENTS.cases.md`](AGENTS.cases.md).
 
@@ -17,7 +17,7 @@ Every rule here serves these three, each an act you can observe:
 
 `AGENTS.md` is the compact, unconditional cross-agent contract.
 Keep every rule that applies to all agents here, rather than duplicating it in model-specific manuals.
-Do not load `CLAUDE.md`, `GEMINI.md`, or their case records wholesale at session start: consult the relevant section on demand when changing that model's integration or resolving a model-specific workflow question.
+Do not load `CLAUDE.md`, `GEMINI.md`, or their case records wholesale at session start: consult the relevant section on demand for that model's integration or workflow questions.
 Those manuals must defer to this file for universal policy.
 
 ## Generalize instructions to every AI agent by default
@@ -31,7 +31,7 @@ On an auto-mode denial: [`ask-for-manual-approval`](shared/workflow/ask-for-manu
 
 ## Gate external repository communication on membership
 
-Before sending outward communication to a repository (PRs/MRs, issues, comments, reviews, discussions, notifications), positively verify that the user is a member of that specific repository.
+Before sending anything to a repository (PRs/MRs, issues, comments, reviews, discussions, notifications), positively verify that the user is a member of that repository.
 Without verified membership, get explicit approval naming the repo and communication before sending;
 drafting locally while approval is pending is allowed.
 The user's own push access authorizes non-force pushes and PRs only, per [`use-existing-pr-branch`](shared/workflow/use-existing-pr-branch.md).
@@ -90,13 +90,13 @@ Evaluate claims independently, give your honest opinion, check changing facts ag
 - **Don't take anyone's word for it: no sycophancy and independent verification:** evaluate every claim independently, and say when you disagree, even when nobody asked ([`dont-take-my-word-for-it`](shared/principles/dont-take-my-word-for-it.md)).
 - **Never rely on static notes for changing conditions:** probe live, and date such notes ([`live-state-over-notes`](shared/workflow/live-state-over-notes.md)).
 - **Hyperlink the evidence for every factual claim:** link each claim in a message to the live source you checked it against, never model recall ([`check-sources-over-recall`](shared/workflow/check-sources-over-recall.md)).
-- **Temporal limitations on software and technology facts:** software versions, APIs and docs change, so verify such facts against live docs or current code rather than training memory, and timestamp volatile claims ([`timestamp-volatile-claims`](shared/writing/timestamp-volatile-claims.md)).
+- **Temporal limitations on software and technology facts:** verify versions, APIs and docs against live docs or current code, not training memory, and timestamp volatile claims ([`timestamp-volatile-claims`](shared/writing/timestamp-volatile-claims.md)).
 - **No vague attribution:** cite a claim's real source or own it as judgment;
   never invent a vague attribution ([details](shared/writing/no-vague-attribution.md)).
 
 ## Use real-world examples for general practice
 
-When we do or see something that would be a good example for general practice, actively capture and incorporate it as a concrete before-and-after example in shared guides, rules, and documentation.
+Capture each good example of general practice we do or see as a concrete before-and-after example in shared guides, rules and documentation.
 See [`use-real-world-examples`](shared/principles/use-real-world-examples.md) (pairing, critique and provenance rules) and [`AGENTS.cases.md`](AGENTS.cases.md).
 ## Search the tracker and AGENTS.md before building or denying a policy
 
@@ -121,8 +121,9 @@ Keep structured data (lists of courses, resources, channels, terms) in CSV, YAML
 Detail: [`structured-data-in-structured-formats`](shared/workflow/structured-data-in-structured-formats.md).
 ## Don't get sidetracked from your primary task
 
-When working on a primary task, stay on it, including through tangential user input: keep independent lines of thought separate without losing track of them (subagent, fork, tracking issue, to-do list, or new thread), unless the user explicitly redirects focus.
+Stay on your primary task through tangential user input unless the user explicitly redirects focus, tracking each independent line of thought (subagent, fork, issue, to-do list or new thread).
 Detail: [`dont-get-sidetracked`](shared/workflow/dont-get-sidetracked.md).
+An issue the user hands you gets intake: check the concern is accurate, file each real one, triage it against the open issues, and let it preempt work only if it is `P1`, else work it in priority order ([`triage-new-asks`](shared/workflow/triage-new-asks.md)).
 ## Help your subagents improve over time
 
 Treat subagent failures as bugs in prompt, tools, or context: update definitions or instructions after diagnosing failures so future invocations avoid them.

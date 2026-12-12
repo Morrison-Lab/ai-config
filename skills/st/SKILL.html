@@ -429,6 +429,7 @@ cookieconsent.run({
 <li><strong>Exists</strong> → use it — this is just <code>gi</code> on that number.</li>
 <li><strong>None</strong> → <strong>file one first</strong>, then proceed.</li>
 </ol>
+<p>When the task is a concern the user raised (a defect, a wrong claim, a gap), run the intake pass in <a href="../../shared/workflow/triage-new-asks.md"><code>triage-new-asks</code></a> first: check that the concern is accurate, file each independent concern as its own issue, triage it against the open issues, and let it preempt work in progress only if it is <code>P1</code>. Otherwise file it, report its priority, and keep working in priority order.</p>
 <p>Why issue-first: the issue is the durable record of intent, scope, and “done” criteria. It gives reviewers context, lets the PR auto-close it via <code>Closes #N</code>, prevents duplicate/undiscoverable work, and means there’s a tracked home for the task even if the PR stalls.</p>
 </section>
 <section id="procedure" class="level2">

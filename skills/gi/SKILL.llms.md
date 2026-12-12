@@ -10,6 +10,8 @@ Commands below are annotated with their abstract operation token (e.g. `LIST_ISS
 - User says “what should I work on next?”
 - User says “work on the top issue”, “grab the highest-priority one”
 
+An issue the user raises mid-session is not a grab: it goes through the intake pass in [`triage-new-asks`](../../shared/workflow/triage-new-asks.md) (check it is accurate, file it, triage it), and joins the ranking in step 2. It preempts the issue in progress only when it is `P1`.
+
 ## Procedure
 
 ### 1. List open issues

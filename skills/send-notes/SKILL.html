@@ -390,6 +390,7 @@ cookieconsent.run({
   <li><a href="#notes-repository-registry" id="toc-notes-repository-registry" class="nav-link" data-scroll-target="#notes-repository-registry">Notes Repository Registry</a></li>
   <li><a href="#procedure" id="toc-procedure" class="nav-link" data-scroll-target="#procedure">Procedure</a>
   <ul class="collapse">
+  <li><a href="#intake-a-reported-concern" id="toc-intake-a-reported-concern" class="nav-link" data-scroll-target="#intake-a-reported-concern">0. Intake a reported concern</a></li>
   <li><a href="#identify-target-repository-and-topic" id="toc-identify-target-repository-and-topic" class="nav-link" data-scroll-target="#identify-target-repository-and-topic">1. Identify Target Repository and Topic</a></li>
   <li><a href="#locate-target-chapter-or-file" id="toc-locate-target-chapter-or-file" class="nav-link" data-scroll-target="#locate-target-chapter-or-file">2. Locate Target Chapter or File</a></li>
   <li><a href="#b.-port-existing-content-by-script" id="toc-b.-port-existing-content-by-script" class="nav-link" data-scroll-target="#b.-port-existing-content-by-script">2b. Port existing content by script</a></li>
@@ -545,6 +546,10 @@ cookieconsent.run({
 </section>
 <section id="procedure" class="level2">
 <h2 class="anchored" data-anchor-id="procedure">Procedure</h2>
+<section id="intake-a-reported-concern" class="level3">
+<h3 class="anchored" data-anchor-id="intake-a-reported-concern">0. Intake a reported concern</h3>
+<p>When the request reports a problem in a notes repo (a wrong claim, a confusing passage, a broken figure) rather than sending new content, run the intake pass in <a href="../../shared/workflow/triage-new-asks.md"><code>triage-new-asks</code></a> before editing: check the concern against the rendered page and its source, file each real concern as an issue in that repo, triage it against the repo’s open issues and PRs, and let it preempt work in progress only if it is <code>P1</code>.</p>
+</section>
 <section id="identify-target-repository-and-topic" class="level3">
 <h3 class="anchored" data-anchor-id="identify-target-repository-and-topic">1. Identify Target Repository and Topic</h3>
 <p>Match the content to the appropriate notes repository using the registry above. If the user invoked a specific shorthand (e.g.&nbsp;<code>/psw</code> or <code>/rme</code>), respect that choice. If ambiguous (e.g.&nbsp;a statistical property of an ML estimator could fit <code>sds</code> or <code>lds</code>), choose the repository where the concept is primarily taught or ask the user with a recommended choice.</p>

@@ -61,6 +61,13 @@ Do-Confirm, at the moment the step 4 sweep plan is reported:
 
 ## New asks
 
-A new ask from the user is triaged on arrival, before work is spawned for it, per [`triage-new-asks`](../../shared/workflow/triage-new-asks.md): search open and closed issues and PRs in the affected repos, check live threads and project memory, then fold the ask into the work that owns it or state in one line whether it duplicates, extends, conflicts with, blocks or is blocked by existing work, with a priority. Acknowledge first and do not add questions for the user.
+An issue the user hands an agent goes through intake on arrival, before work is spawned for it, per [`triage-new-asks`](../../shared/workflow/triage-new-asks.md):
+
+1.  check the concern is accurate against its live source, and answer a mistaken one with the evidence;
+2.  file each real concern as its own issue, after an all-state search;
+3.  triage each issue against the open issues and PRs, live threads and project memory: fold it into the work that owns it, or state in one line whether it duplicates, extends, conflicts with, blocks or is blocked by existing work, with a priority;
+4.  keep working in priority order: the new issue preempts work in progress only if it is `P1`, and it never preempts work of the same priority.
+
+Acknowledge first and do not add questions for the user. A thread start or new work for a thread carries the `Intake:` line that [`require-intake-line.py`](../../hooks/require-intake-line.py) checks.
 
 Back to top

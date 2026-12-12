@@ -77,8 +77,11 @@ VERDICT_BAD = re.compile(r"^\s*(?:in|not\s+)accurate\b|^\s*mistaken\b|^\s*wrong\
 BACKLOG = re.compile(r"^\s*backlog\b", re.I)
 ISSUE_REF = re.compile(r"(?:\b[\w.-]+/)?[\w.-]*#0*[1-9]\d*\b|/issues/0*[1-9]\d*\b")
 # A PR named in Filed: is removed before ISSUE_REF looks, so it cannot pass as an issue.
-PR_REF = re.compile(r"\b(?:PRs?|pulls?|pull\s+requests?|MRs?)\b[\s:]*(?:[\w.-]+/)?[\w.-]*#?\d+"
-                    r"|/pull/\d+\b|![0-9]+\b", re.I)
+# A label may head a list ("PRs #5, #6 and #8"), so every ref the list joins goes too.
+_ONE_REF = r"(?:[\w.-]+/)?[\w.-]*#?\d+"
+PR_REF = re.compile(r"\b(?:PRs?|pulls?|pull\s+requests?|MRs?)\b[\s:\[\]]*" + _ONE_REF
+                    + r"(?:\s*(?:,|&|\band\b)\s*" + _ONE_REF + r")*"
+                    r"|/pull/\d+\b|(?<![\w!])![0-9]+\b", re.I)
 NONE = re.compile(r"^\s*(?:none|n/?a|nothing)\b", re.I)
 PRIORITY = re.compile(r"^\s*P([123])\b", re.I)
 ANY_PRIORITY = re.compile(r"\bP([123])\b")

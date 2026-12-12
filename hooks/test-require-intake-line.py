@@ -97,7 +97,8 @@ check("backlog P3 with no Starts-now denied",
 check("backlog P2 with an evidenced empty queue allowed",
       verdict(ST, "Work it.\nIntake: backlog -- #120, P2; Starts-now: nothing open outranks "
                   "or ties it -- the issue search shows no open P1 and no older P2"), None)
-for pr in ("PR owner/repo#5", "PRs #5", "PR: #5", "pull #5", "pull request #5", "MR !5"):
+for pr in ("PR owner/repo#5", "PRs #5", "PR: #5", "pull #5", "pull request #5", "MR !5",
+           "PRs #5, #6", "PR #8 and #9", "[PR] #5"):
     check(f"`Filed: {pr}` is not a filed issue",
           verdict(ST, EV + f"Filed: {pr}; Priority: P1"), "deny")
 check("an issue beside a PR still counts",

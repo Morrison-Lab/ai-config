@@ -999,7 +999,8 @@ See [`no-rug-pulls`](../../shared/writing/no-rug-pulls.md#put-a-prerequisite-bef
 ## Level set with no 3D plot
 
 On a diff that adds or edits a figure drawing a level set of a function of two variables (a line where a fitted plane takes one value, a decision boundary among the inputs), check that the same figure pairs it with a 3D plot that shows the plane at that level slicing the surface.
-Flag such a figure with no 3D view; gha's `check-contour-3d` sees only contour calls, so this review is the gate.
+Flag such a figure with no 3D view.
+gha's `check-contour-3d` sees only contour calls, so this review is the gate.
 See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md) and psw's [3D graphs](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-3d-graphs) section.
 
 ## Hook catch fixed only in the call

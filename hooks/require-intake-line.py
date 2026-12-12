@@ -30,13 +30,16 @@ to be written where the user and the thread can both read it.
          is answered with the evidence, never filed or worked);
       2. the evidence after `--` has at least MIN_WORDS words;
       3. `Filed:` names at least one issue (`#N` with N > 0, `repo#N`, or an
-         `/issues/N` URL), does not open with `none`, and a ref right after
-         `PR` or in a `/pull/N` URL does not count;
+         `/issues/N` URL) and does not open with `none`; PR_REF removes a
+         ref labelled `PR`, `PRs`, `pull`, `pull request` or `MR`, a `/pull/N`
+         URL and a GitLab `!N` first, so a PR cannot pass as the issue;
       4. `Priority:` is P1, P2 or P3;
-      5. a P2 or P3 item carries `Starts-now: nothing open outranks it --
-         <evidence, at least MIN_WORDS words>`. Step 4 lets a non-P1 item
-         start only on an empty queue, so that is the only reason accepted.
-    The `backlog` form needs an issue ref and a priority.
+      5. a P2 or P3 item carries `Starts-now: nothing open outranks or ties
+         it -- <evidence, at least MIN_WORDS words>`. Step 4 lets a non-P1
+         item start only on an empty queue, so that is the only reason accepted.
+    The `backlog` form needs an issue ref and a priority, and the same
+    Starts-now field when the priority is P2 or P3.
+    A leading `**` or `_` around the label (`**Intake:**`) is ignored.
   - Everything else -> silent. Never emits `allow`.
 
 The tool names are matched with `str.endswith` on the full
@@ -72,17 +75,21 @@ NOT_ISSUE = re.compile(r"^\s*not\s+an?\s+(?:issue|concern)\b", re.I)
 VERDICT_OK = re.compile(r"^\s*(?:partly\s+|partially\s+)?accurate\s*$", re.I)
 VERDICT_BAD = re.compile(r"^\s*(?:in|not\s+)accurate\b|^\s*mistaken\b|^\s*wrong\b", re.I)
 BACKLOG = re.compile(r"^\s*backlog\b", re.I)
-ISSUE_REF = re.compile(r"(?<![Pp][Rr] )(?<![Pp][Rr])(?:\b[\w.-]+/)?[\w.-]*#0*[1-9]\d*\b"
-                       r"|/issues/0*[1-9]\d*\b")
+ISSUE_REF = re.compile(r"(?:\b[\w.-]+/)?[\w.-]*#0*[1-9]\d*\b|/issues/0*[1-9]\d*\b")
+# A PR named in Filed: is removed before ISSUE_REF looks, so it cannot pass as an issue.
+PR_REF = re.compile(r"\b(?:PRs?|pulls?|pull\s+requests?|MRs?)\b[\s:]*(?:[\w.-]+/)?[\w.-]*#?\d+"
+                    r"|/pull/\d+\b|![0-9]+\b", re.I)
 NONE = re.compile(r"^\s*(?:none|n/?a|nothing)\b", re.I)
 PRIORITY = re.compile(r"^\s*P([123])\b", re.I)
-ANY_PRIORITY = re.compile(r"\bP[123]\b")
+ANY_PRIORITY = re.compile(r"\bP([123])\b")
 EMPTY_QUEUE = re.compile(r"^\s*nothing\s+open\s+outranks\s+(?:or\s+ties\s+)?it\b", re.I)
+STARTS = ("`Starts-now: nothing open outranks or ties it -- <the query you ran and what it "
+          "showed>`")
 TEMPLATE = ("`Intake: accurate -- <evidence you checked>; Filed: <issue links>; "
-            "Priority: <P1|P2|P3>` and, for P2 or P3 only, `; Starts-now: nothing open "
-            "outranks it -- <the query you ran and what it showed>`\n"
+            "Priority: <P1|P2|P3>` and, for P2 or P3 only, `; " + STARTS[1:] + "\n"
             "or, to launch on an issue already filed and triaged:\n"
-            "`Intake: backlog -- <issue link>, <P1|P2|P3>`\n"
+            "`Intake: backlog -- <issue link>, <P1|P2|P3>` (plus the same Starts-now "
+            "field for P2 or P3)\n"
             "or, for an ask that raises no concern (a draft, a lookup):\n"
             "`Intake: not an issue -- <what the ask is>`")
 
@@ -130,11 +137,22 @@ def parse(body):
     return fields
 
 
+def start_problem(level, starts):
+    """Step 4: a P2 or P3 item starts only on a queue with nothing above or level with it."""
+    if level == "1":
+        return []
+    if EMPTY_QUEUE.match(starts) and _words(starts.partition("--")[2]) >= MIN_WORDS:
+        return []
+    return [f"a P{level} item may start only when no work is in progress and nothing open "
+            f"outranks or ties it: add {STARTS}, or file and queue it instead of starting it"]
+
+
 def problems(text):
     m = INTAKE_LINE.search(text)
     if not m:
         return ["there is no `Intake:` line"]
-    body = m.group(1)
+    # `**Intake:** ...` leaves the closing bold marker at the start of the body.
+    body = m.group(1).lstrip("*_ \t")
     if NOT_ISSUE.match(body):
         why = body.partition("--")[2]
         if _words(why) < MIN_WORDS:
@@ -142,12 +160,15 @@ def problems(text):
                     f"(at least {MIN_WORDS} words)"]
         return []
     if BACKLOG.match(body):
-        rest = body.partition("--")[2]
+        f = parse(body)
         out = []
-        if not ISSUE_REF.search(rest):
+        if not ISSUE_REF.search(PR_REF.sub(" ", f["why"])):
             out.append("`Intake: backlog` needs the existing issue's link (`#N` or an issue URL)")
-        if not ANY_PRIORITY.search(rest):
+        pm = ANY_PRIORITY.search(f["why"])
+        if not pm:
             out.append("`Intake: backlog` needs the issue's priority (P1, P2 or P3)")
+        else:
+            out += start_problem(pm.group(1), f.get("starts-now", ""))
         return out
     f = parse(body)
     out = []
@@ -160,19 +181,14 @@ def problems(text):
         out.append("the verdict needs `-- <the evidence you checked>` "
                    f"(at least {MIN_WORDS} words)")
     filed = f.get("filed", "")
-    if NONE.match(filed) or not ISSUE_REF.search(filed):
+    if NONE.match(filed) or not ISSUE_REF.search(PR_REF.sub(" ", filed)):
         out.append("`Filed:` names no issue (`#N`, `repo#N` or an issue URL; a PR does not "
                    "count): file each real concern before working it")
     pm = PRIORITY.match(f.get("priority", ""))
     if not pm:
         out.append("`Priority:` is not P1, P2 or P3")
-    elif pm.group(1) != "1":
-        starts = f.get("starts-now", "")
-        if not EMPTY_QUEUE.match(starts) or _words(starts.partition("--")[2]) < MIN_WORDS:
-            out.append(f"a P{pm.group(1)} item may start only when the queue holds nothing "
-                       "that outranks or ties it: add `Starts-now: nothing open outranks it -- "
-                       "<the query you ran and what it showed>`, or file and queue it "
-                       "instead of starting it")
+    else:
+        out += start_problem(pm.group(1), f.get("starts-now", ""))
     return out
 
 

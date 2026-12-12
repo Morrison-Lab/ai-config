@@ -62,8 +62,8 @@ Without steps 3 and 4, every new message preempts the queue, so the most recent 
 
 ```text
 Intake: accurate -- <evidence>; Filed: <issue links>; Priority: P1
-Intake: accurate -- <evidence>; Filed: <issue links>; Priority: P2; Starts-now: nothing open outranks it -- <the query you ran and what it showed>
-Intake: backlog -- <the existing issue link>, <its priority>
+Intake: accurate -- <evidence>; Filed: <issue links>; Priority: P2; Starts-now: nothing open outranks or ties it -- <the query you ran and what it showed>
+Intake: backlog -- <the existing issue link>, P2; Starts-now: nothing open outranks or ties it -- <the query you ran and what it showed>
 Intake: not an issue -- <what the ask is, such as a draft or a lookup>
 ```
 

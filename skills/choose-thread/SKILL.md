@@ -38,8 +38,8 @@ Answer each criterion from live state (the thread's latest message, its open PRs
    - New thread: start it with `model` set and a `Model-fit: <model> -- <why>; Alternative: <model> -- <why not>; Default-fit: <default picks only>; Fable: <asked, yes given | not the best fit because ...>` line, every reason written for this task ([`select-model`](../select-model/SKILL.md)).
    - Existing thread: add `Why-not-new-thread: <the criterion that decided it>` to the message.
    - A message that assigns no new work (relaying an answer, pinning a sha, routing a head): add `No-new-work: <what it carries>`.
-   - A new thread or new work also carries the intake record from [`triage-new-asks`](../../shared/workflow/triage-new-asks.md): `Intake: accurate -- <evidence>; Filed: <issue links>; Priority: <P1|P2|P3>`, plus `; Starts-now: nothing open outranks it -- <the query and its result>` for P2 or P3;
-     `Intake: backlog -- <issue link>, <priority>` for an issue already filed;
+   - A new thread or new work also carries the intake record from [`triage-new-asks`](../../shared/workflow/triage-new-asks.md): `Intake: accurate -- <evidence>; Filed: <issue links>; Priority: <P1|P2|P3>`, plus `; Starts-now: nothing open outranks or ties it -- <the query and its result>` for P2 or P3;
+     `Intake: backlog -- <issue link>, <priority>` for an issue already filed (with the same Starts-now field for P2 or P3);
      or `Intake: not an issue -- <what the ask is>`.
      Start a P2 or P3 item only when no work is in progress and nothing open outranks or ties it.
      Otherwise file it and leave it queued ([`require-intake-line.py`](../../hooks/require-intake-line.py) enforces the line).

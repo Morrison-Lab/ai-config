@@ -90,8 +90,20 @@ check("a pull URL is not a filed issue",
       verdict(ST, EV + "Filed: https://github.com/o/r/pull/12; Priority: P1"), "deny")
 check("Filed: none with a #0 denied", verdict(ST, EV + "Filed: none, #0; Priority: P1"), "deny")
 check("#0 alone denied", verdict(ST, EV + "Filed: #0; Priority: P1"), "deny")
-check("backlog form with issue and priority allowed",
-      verdict(ST, "Work it.\nIntake: backlog -- Morrison-Lab/lds#120, P2"), None)
+check("backlog form with a P1 issue allowed",
+      verdict(ST, "Work it.\nIntake: backlog -- Morrison-Lab/lds#120, P1"), None)
+check("backlog P3 with no Starts-now denied",
+      verdict(ST, "Work it.\nIntake: backlog -- #12, P3"), "deny")
+check("backlog P2 with an evidenced empty queue allowed",
+      verdict(ST, "Work it.\nIntake: backlog -- #120, P2; Starts-now: nothing open outranks "
+                  "or ties it -- the issue search shows no open P1 and no older P2"), None)
+for pr in ("PR owner/repo#5", "PRs #5", "PR: #5", "pull #5", "pull request #5", "MR !5"):
+    check(f"`Filed: {pr}` is not a filed issue",
+          verdict(ST, EV + f"Filed: {pr}; Priority: P1"), "deny")
+check("an issue beside a PR still counts",
+      verdict(ST, EV + "Filed: #7 (fix in PR #8); Priority: P1"), None)
+check("a bold label is read",
+      verdict(ST, "x\n**Intake:** not an issue -- a draft of an email"), None)
 check("backlog form with no issue denied",
       verdict(ST, "Work it.\nIntake: backlog -- the top issue, P2"), "deny")
 check("backlog form with no priority denied",

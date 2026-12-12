@@ -10,7 +10,7 @@ mcs -> mds -> lads -> vcods -> pds -> sds -+-> lds   (prediction-focused statist
         |                       |          |    ^
         |                       +-> ids ---|----+    (information theory)
         |                                  |    |
-        +----> cds ------------------------|----+    (computational complexity)
+        +----> acc ------------------------|----+    (computability and complexity)
                                            |
                                            +-> rme   (model-inference-focused statistics)
                                                 ^
@@ -40,10 +40,11 @@ mcs -> mds -> lads -> vcods -> pds -> sds -+-> lds   (prediction-focused statist
   They sit outside the statistics chain,
   and rme also depends on them.
 - ids ([*Information Theory for Data Science*](https://morrison-lab.github.io/ids/))
-  and cds ([*Computational Complexity for Data Science*](https://morrison-lab.github.io/cds/))
+  and acc ([*Algorithmic Computability and Complexity*](https://morrison-lab.github.io/acc/),
+  earlier named cds and then ccds)
   are side branches that lds builds on.
   ids assumes pds, whose entropy, cross-entropy and Kullback--Leibler divergence it extends;
-  cds assumes mds.
+  acc assumes mds.
   sds and rme do not rely on either, but may cite them as further reading.
 
 ## Where content goes

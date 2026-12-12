@@ -41,7 +41,7 @@ Morrison-Lab maintains focused notes repositories, each with a standardized 3-le
 | `pdv` (old name `vds`) | `Morrison-Lab/pdv` | Principles of Data Visualization | Figure rules: colors, interactive figures (sliders, fixed axes, control placement, layer toggles), plots for binary outcomes |
 | `mcs` | `Morrison-Lab/mcs` | Math for Computer Science | Logic and proof writing, sets, functions, number systems, relations, induction, growth rates, algorithms, notation |
 | `ids` | `Morrison-Lab/ids` | Information Theory for Data Science | Entropy, cross-entropy, Kullback--Leibler divergence, mutual information |
-| `ccds` | `Morrison-Lab/ccds` | Computational Complexity for Data Science | Running time, big-O growth rates, the cost of fitting and prediction algorithms |
+| `acc` (old name `ccds`) | `Morrison-Lab/acc` | Algorithmic Computability and Complexity | Models of computation, computability, running time and big-O growth rates, P vs NP and reductions |
 | `dds` | `Morrison-Lab/dds` | Deep Learning | Neural networks, backpropagation, training deep models |
 | `cie` | `Morrison-Lab/cie` | Causal Inference in Epidemiology | Causal inference for epidemiology, the complement of `win` |
 

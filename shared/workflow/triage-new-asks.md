@@ -51,7 +51,7 @@ Without steps 3 and 4, every new message preempts the queue, so the most recent 
 ## What intake must not do
 
 - It does not delay the acknowledgement: acknowledge first, run intake in the same turn.
-- It does not add questions for the user: an intake outcome the agent can decide is decided, per [`default-to-action-grants`](default-to-action-grants.md).
+- It does not add questions for the user: an intake outcome the agent can decide is decided, per [`default-to-action-grants`](default-to-action-grants.md) and [`start-or-file`](start-or-file.md).
   The user can still reorder the queue, and an explicit "do this now" makes the item `P1`.
 - It does not replace the weekly backlog pass in [`triage-backlog`](triage-backlog.md), which labels issues already filed.
 

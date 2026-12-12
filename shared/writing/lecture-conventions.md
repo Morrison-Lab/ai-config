@@ -80,6 +80,7 @@ This fragment is the agent-facing copy: follow the rules, and link to psw instea
 - **Follow every abstract div with its own concrete `#exm-` div.**
   This covers each definition, theorem, lemma, corollary and any other abstract div (Ezra, 2026-10-08).
   Place the example directly after the div it illustrates.
+  When the div already has examples, or later divs follow it, insert a new example of it right after the div, before any later div; never append it after the block's existing examples ([lds#3969](https://github.com/Morrison-Lab/lds/pull/3969), Ezra, 2026-12-12).
   A related theorem or corollary does not exempt the definition: the definition still gets its own example, and so does the theorem.
   The rule holds in every repository, including `mds`, `pds`, `sds`, `lds` and `rme`.
 - **Keep only the definition in a `#def-` div.**

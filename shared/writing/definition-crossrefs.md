@@ -99,6 +99,11 @@ one of:
   ("defined later in this section (@def-x)"), per
   [keep the crossref](forward-references.md#keep-the-crossref);
   never delete the link or add `<!-- check-term-links: allow -->` to hide the forward reference from a dependency-graph check.
+- **Allow pragma on an edited line** --- when an edit changes a line that carries a `check-term-links: allow` pragma,
+  reread the reason the pragma gives against the new wording.
+  If a term it excuses is now used in its defined sense, link the term and drop it from the pragma.
+  The checker cannot tell: a pragma that still suppresses a finding passes even when its reason has become false
+  ([lds#3966](https://github.com/Morrison-Lab/lds/pull/3966), Ezra, 2026-12-12: "isnt train a technical term here?").
 - **Flagged term** --- `check-term-links` flags a term as unlinked or undefined;
   link it to its definition, and write the definition first if none exists.
   Never delete or swap out the term to quiet the check (Ezra, 2026-11-20:

@@ -1037,3 +1037,15 @@ See [`cite-style-rules-in-review`](../../shared/workflow/cite-style-rules-in-rev
 On a diff to a Quarto site's `_quarto*.yml`, check each sidebar `section:` and navbar `menu:` it adds or edits.
 Flag one whose list holds a single entry, and an edit that deletes entries until one is left: link that page directly at the group's level, keeping the group's label.
 See [`grouping-levels`](../../shared/writing/grouping-levels.md#grouping) and psw's [rule on navigation groups](https://morrison-lab.github.io/psw/chapters/paper-organization.html#navigation-groups) ([gha#2387](https://github.com/Morrison-Lab/gha/pull/2387)).
+
+## New example placed after a later div
+
+On a notes diff that adds an `#exm-` div, check that it sits directly after the definition or result it illustrates.
+Flag one placed after a later `#def-` div or after that block's existing examples, even when `check_example_after_def.py` passes.
+See [`lecture-conventions`](../../shared/writing/lecture-conventions.md) ([lds#3972](https://github.com/Morrison-Lab/lds/issues/3972)).
+
+## Allow pragma kept after its reason changed
+
+On a diff that edits a line carrying a `check-term-links: allow` pragma, check that the reason the pragma gives still holds for the new wording.
+Flag a pragma that calls a word plain English when the edited sentence now uses it in its defined sense.
+See [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md).

@@ -259,6 +259,23 @@ def _pr_triggered(text: str) -> bool:
     return "?" in events or any(event in events for event in PR_EVENTS)
 
 
+def _mark_non_pr(named: List[dict], repo: Optional[str], fetch: Optional[Fetch],
+                 ref: Optional[str]) -> List[dict]:
+    """Mark a named workflow that no pull request event starts `deploy_only`.
+
+    A workflow_run workflow named like preview ("Website Preview Equation
+    Check") has no paths filter, so counting it as the build left a PR whose
+    real build its filter skipped "missing" for good (ai-config#6633). One
+    read per named workflow; a file absent at `ref` stays as listed.
+    """
+    if fetch is None or not repo:
+        return named
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        texts = list(pool.map(lambda w: _workflow_text(repo, w["path"], fetch, ref), named))
+    return [w if not text or _pr_triggered(text) else dict(w, deploy_only=True)
+            for w, text in zip(named, texts)]
+
+
 def _owes_run(text: str) -> bool:
     """Whether a PR could start the workflow: by a pull request or after one.
 
@@ -280,9 +297,11 @@ def preview_workflows(workflows: List[dict], repo: Optional[str] = None,
     active = [w for w in workflows if w.get("state", "active") == "active"
               and not NOT_PREVIEW_RX.search(f"{w.get('name', '')} {w.get('path', '')}")]
     named = [w for w in active if PREVIEW_RX.search(f"{w.get('name', '')} {w.get('path', '')}")]
-    # A repo whose preview workflows are named so needs no file reads, which
-    # keeps the check inside a hook's timeout (ai-config#6619).
-    if named or fetch is None or not repo:
+    # A repo whose preview workflows are named so reads only those few files,
+    # which keeps the check inside a hook's timeout (ai-config#6619).
+    if named:
+        return _mark_non_pr(named, repo, fetch, ref)
+    if fetch is None or not repo:
         return named
     rest = [w for w in active if w.get("path", "").startswith(".github/workflows/")]
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:

@@ -1,35 +1,73 @@
-Triage a new ask against the current backlogs before acting on it, so it joins the work that already owns it instead of spawning parallel work.
+Every issue the user hands an agent goes through intake before anyone works on it: check that the concern is accurate, file it, triage it against the open issues, and keep working in priority order.
 
-Ezra, 2026-10-29: "when I give you (the orchestrator) tasks to work on, you should triage them against the current backlogs".
-This applies to every orchestrator and coordinator, in every project, by default.
+Ezra, 2026-12-11 ([#6677](https://github.com/Morrison-Lab/ai-config/issues/6677)):
 
-## The pass
+> every issue I give to an agent gets handled in the following step:
+>
+> 1. review for accuracy of concern
+> 2. if a real concern, file it as one or more issues
+> 3. triage the new issue(s) relative to existing issues
+> 4. keep working through issues in priority order;
+>    only start the newly presented issues if they are high priority
 
-Before starting a thread, a subagent, an issue or a PR for a new ask, check these, in this order:
+It extends the rule from 2026-10-29 ([#4839](https://github.com/Morrison-Lab/ai-config/issues/4839)): "when I give you (the orchestrator) tasks to work on, you should triage them against the current backlogs".
+It applies to every agent, orchestrator and coordinator, in every project, by default.
 
-- the open issues and PRs in every repo the ask touches, with a search that includes closed ones (see [`issue-first`](issue-first.md));
-- the active threads or sessions, so a second session does not take on work a live one owns;
-- project memory, for standing decisions that bear on the ask.
+An "issue" here is any concern the user raises: a defect on a page, a wrong claim, a missing feature, a practice that slipped.
+A plain request for a deliverable (a draft, an answer, a lookup) is not a concern to check for accuracy, but it is still triaged against the open work (step 3).
 
-Then decide which of these applies, and say so in one line when routing or starting:
+## The intake pass
 
-- **duplicate**: the work already exists, so link it and stop;
-- **extends**: fold the ask into the owning issue, PR or thread, and message that thread instead of spawning one;
-- **conflicts**: name the conflicting item and the ask's resolution;
-- **blocks / is blocked by**: link the item and order the work accordingly;
-- **new**: start it, with a priority (`P1`, `P2`, `P3`) set relative to what is open.
+1. **Check the concern is accurate.**
+   Read the thing the concern is about, at its live source: the page, the code at `main`, the PR, the rendered output.
+   Decide whether the concern is real, partly real, or mistaken, and say which, with the evidence.
+   A mistaken concern gets the evidence in reply and is not filed;
+   a partly real one is filed for the part that is real.
+   Per [`dont-take-my-word-for-it`](../principles/dont-take-my-word-for-it.md), the user's framing is a claim to check, not a fact.
+2. **File each real concern as an issue.**
+   Search the tracker first, closed issues included ([`issue-first`](issue-first.md)).
+   Split independent concerns into one issue each, so each can be prioritized and closed on its own;
+   a new symptom of a tracked defect family is a comment on that family's issue ([`triage-backlog`](triage-backlog.md)).
+   Label each new issue at creation ([`label-agent-filed-issues`](label-agent-filed-issues.md)).
+3. **Triage each issue against the existing ones.**
+   Check the open issues and PRs in every repo the issue touches, the live threads or sessions, and project memory for standing decisions.
+   Then state which of these applies, in one line:
+   - **duplicate**: the work already exists, so link it and close the new one as a duplicate;
+   - **extends**: fold it into the owning issue, PR or thread, and message that thread instead of spawning one;
+   - **conflicts**: name the conflicting item and the issue's resolution;
+   - **blocks / is blocked by**: link the item and record the relationship;
+   - **new**: give it a priority (`P1`, `P2`, `P3`) relative to what is open.
+4. **Keep working in priority order.**
+   Start a newly filed issue now only when it is `P1`, or when nothing open outranks it.
+   Otherwise it waits in the queue, and the work already in progress continues.
+   Report the issue links, their priorities, and what runs first.
 
-## What triage must not do
+## Why the order matters
 
-- It does not delay the acknowledgement: acknowledge first, triage in the same turn.
-- It does not add questions for the user: a triage outcome the orchestrator can decide is decided, per [`default-to-action-grants`](default-to-action-grants.md).
-- It does not replace the weekly backlog pass in [`triage-backlog`](triage-backlog.md), which labels open issues.
-  That pass triages issues already filed; this one triages an ask on arrival.
+Without step 1, an agent "fixes" a page that was already right, or copies the user's mistaken premise into the notes.
+Without step 2, a concern raised in chat lives only in a transcript that the next session never reads.
+Without steps 3 and 4, every new message preempts the queue, so the most recent ask always runs first and older, higher-priority work starves.
+
+## What intake must not do
+
+- It does not delay the acknowledgement: acknowledge first, run intake in the same turn.
+- It does not add questions for the user: an intake outcome the agent can decide is decided, per [`default-to-action-grants`](default-to-action-grants.md).
+  The user can still reorder the queue, and an explicit "do this now" makes the item `P1`.
+- It does not replace the weekly backlog pass in [`triage-backlog`](triage-backlog.md), which labels issues already filed.
 
 ## Mechanism
 
-`hooks/warn-agent-spawn-without-backlog-check.py` warns, never blocks, when a write-capable `Agent` or `Task` launch has no tracker query earlier in the session.
-A lexical scan shows that a query ran, never that its result shaped the routing, so the one-line routing statement above is the part only the orchestrator can supply.
+`hooks/require-intake-line.py` denies a thread start, and a message that gives an existing thread new work, with no `Intake:` line:
 
-Hooks do not run in cloud and web sessions ([#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)), and a cloud coordinator starts threads with tools no local transcript shows.
-For those sessions no hook can enforce this, so the rule lives in this fragment and in the `triage` skill's "New asks" section.
+```text
+Intake: accurate -- <evidence>; Filed: <issue links>; Priority: P2; Starts-now: <why it runs before the open P1 work, or "nothing open outranks it">
+Intake: not an issue -- <what the ask is, such as a draft or a lookup>
+```
+
+A launch or message is where routing becomes work, so it is the one point a hook can see.
+The hook checks that each field is present and that a `P2` or `P3` start says why it runs now;
+whether the evidence is real is a judgment only the writer can supply.
+`hooks/warn-agent-spawn-without-backlog-check.py` warns on a write-capable subagent launch with no tracker query earlier in the session.
+
+Neither hook sees a single agent that answers an issue by editing files in its own session, since no launch happens there.
+For that case the rule lives in this fragment, the `triage` skill's "New asks" section, and the skills that receive asks (`st`, `gi`, `send-notes`).

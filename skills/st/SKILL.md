@@ -32,6 +32,9 @@ Before branching or editing, ensure an issue exists:
 2. **Exists** → use it — this is just `gi` on that number.
 3. **None** → **file one first**, then proceed.
 
+When the task is a concern the user raised (a defect, a wrong claim, a gap), run the intake pass in [`triage-new-asks`](../../shared/workflow/triage-new-asks.md) first: check that the concern is accurate, file each independent concern as its own issue, triage it against the open issues, and start it now only if it is `P1` or nothing open outranks it.
+Otherwise file it, report its priority, and keep working in priority order.
+
 Why issue-first: the issue is the durable record of intent, scope, and "done"
 criteria. It gives reviewers context, lets the PR auto-close it via
 `Closes #N`, prevents duplicate/undiscoverable work, and means there's a

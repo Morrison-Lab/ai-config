@@ -2580,6 +2580,21 @@
         ]
       },
       {
+        "matcher": "mcp__hearthbot__start_thread|mcp__hearthbot__message_thread",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/require-intake-line.py\"'",
+            "timeout": 10,
+            "script": "require-intake-line.py",
+            "why": "ai-config#6677 (Ezra, 2026-12-11): every issue the user gives an agent is checked for accuracy, filed, triaged against the open issues, and worked in priority order, starting a new one only if it is high priority. Routing an issue into work happens at a thread start or a message that gives a thread new work, so the hook denies one with no `Intake:` line recording the verdict and evidence, the filed issues, the priority, and, for P2/P3, why it starts now. Rule: shared/workflow/triage-new-asks.md.",
+            "_note_blocks": [
+              "Emits `permissionDecision: deny` when a start_thread, or a message_thread with no `No-new-work:` line, has no valid `Intake:` line. Never emits `allow`."
+            ]
+          }
+        ]
+      },
+      {
         "matcher": ".*",
         "hooks": [
           {

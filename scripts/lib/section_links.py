@@ -234,7 +234,7 @@ def site_url(repo: str) -> str:
     """The repository's own Pages site, where its PR previews deploy.
 
     Not the project's `site-url`: that can name another host (win's still
-    says ucdavis.github.io) or another repository), while
+    says ucdavis.github.io) or another repository (acc's said /cds/ under an earlier name), while
     the preview action always deploys to the repository's own Pages.
     """
     owner, _, name = repo.rpartition("/")

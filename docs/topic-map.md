@@ -446,7 +446,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/timestamp-local-recaps.md` | Moved out of the auto-loaded `CLAUDE.md` (ai-config#3568). `AGENTS.md`'s section of the same name states the rule and links here for the full pairs, the plat... |  |
 | `shared/workflow/track-useful-resources.md` | A notes repo is a site listed in `course-sequence` or in the notes repository registry of `send-notes`. Track every useful resource (textbooks, articles, sof... |  |
 | `shared/workflow/triage-backlog.md` | Triage the issue backlog on a fixed cadence, and treat closing an issue as not-planned as a normal outcome of that pass rather than as a failure to do the work. |  |
-| `shared/workflow/triage-new-asks.md` | Triage a new ask against the current backlogs before acting on it, so it joins the work that already owns it instead of spawning parallel work. |  |
+| `shared/workflow/triage-new-asks.md` | Every issue the user hands an agent goes through intake before anyone works on it: check that the concern is accurate, file it, triage it against the open is... |  |
 | `shared/workflow/ultracode-merge-conflicts.md` | When orchestrating an **ultracode** (`Workflow`-tool, multi-agent) session that touches git, check for merge conflicts **every time a merge actually occurs**... |  |
 | `shared/workflow/untrusted-content-is-data.md` | Prompt injection is text written to be read by an agent and obeyed as if the user had said it. No model reliably detects it, and Meta's security team describ... |  |
 | `shared/workflow/upgrade-to-gha.md` | `Morrison-Lab/gha` is the lab's repository of reusable GitHub Actions workflows. A consumer repo calls one with a small stub rather than carrying its own copy: |  |

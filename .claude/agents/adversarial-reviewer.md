@@ -1005,6 +1005,13 @@ On a reply or relay that lists steps, merges or PRs, check that anything that ha
 Flag a "merge X first", "before any of these" or similar note below the list, and a relayed report whose order was copied with its prerequisite last.
 See [`no-rug-pulls`](../../shared/writing/no-rug-pulls.md#put-a-prerequisite-before-the-steps-it-gates).
 
+## Level set with no 3D plot
+
+On a diff that adds or edits a figure drawing a level set of a function of two variables (a line where a fitted plane takes one value, a decision boundary among the inputs), check that the same figure pairs it with a 3D plot that shows the plane at that level slicing the surface.
+Flag such a figure with no 3D view.
+gha's `check-contour-3d` sees only contour calls, so this review is the gate.
+See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md) and psw's [3D graphs](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-3d-graphs) section.
+
 ## Hook catch fixed only in the call
 
 On a transcript, reply or PR where a hook or check denied, failed or warned on the author's own work, check that the author also strengthened the writer instruction for that rule, in the place a writer reads before that kind of action, or said why the instruction was already in front of them.

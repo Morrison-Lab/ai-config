@@ -16,6 +16,9 @@ one `=` per math line ([details](math-derivation-steps.md)).
 Include a visual wherever one helps a reader, in new work and in existing content you touch, as plotly where feasible with a static fallback.
 Give every `#exm-` div a figure, or a `<!-- no-figure: reason -->` comment, unasked ([details](visuals-everywhere.md)).
 Follow every `#def-` div with an example that has a figure, rather than relying on a figure in the definition, where only an optional schematic belongs (Ezra, 2026-12-01).
+Pair a plot of one level set of a function of two variables, such as the line where a fitted regression plane takes one value or a decision boundary drawn among the inputs, with a 3D plot of the function that draws the plane at that level and the curve where it cuts the surface
+(Ezra, 2026-12-11, on the lds hyperplane example; psw's [3D graphs](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-3d-graphs) section, [psw#813](https://github.com/Morrison-Lab/psw/pull/813)).
+gha's `check-contour-3d` catches only contour calls: a level set drawn as a line or a boundary is a figure no text check can tell from any other line plot, so reviewers check it.
 Label every display equation so it receives an equation number and a stable URL.
 Write all LaTeX math, in any repo or format, with the shared semantic macros: [`use-math-macros`](../../skills/use-math-macros/SKILL.md).
 An interactive figure keeps the reader's view when a slider or other control moves:

@@ -53,7 +53,7 @@ An opening motivating problem: check that the page opens, before its first secti
 
 Math: [`use-math-macros`](../../skills/use-math-macros/SKILL.llms.md). Look each operator up in the `macros` repository’s `macros.qmd` before writing LaTeX. Add a missing macro there instead of writing `\operatorname`. Also psw’s `chapters/notation/` pages.
 
-Figures and data: [`visuals-everywhere`](../../shared/writing/visuals-everywhere.md), [`quarto-figure-captions`](../../shared/writing/quarto-figure-captions.md), [`quarto-visible-chunk-results`](../../shared/writing/quarto-visible-chunk-results.md). Code produces every output the page shows; never type output. Read each `no-figure` comment on the page: a reason that points at a figure elsewhere is not one, so draw the example’s own case.
+Figures and data: [`visuals-everywhere`](../../shared/writing/visuals-everywhere.md), [`quarto-figure-captions`](../../shared/writing/quarto-figure-captions.md), [`quarto-visible-chunk-results`](../../shared/writing/quarto-visible-chunk-results.md). Code produces every output the page shows; never type output. Read each `no-figure` comment on the page: a reason that points at a figure elsewhere is not one, so draw the example’s own case. Pair a level-set plot (a fitted plane’s level line, a decision boundary) with a 3D view that shows the plane at that level slicing the surface ([`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md)).
 
 Arbitrary analysis choices get a prose explanation: [`explain-analysis-choices`](../../shared/writing/explain-analysis-choices.md).
 

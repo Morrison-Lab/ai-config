@@ -38,8 +38,9 @@ A plain request for a deliverable (a draft, an answer, a lookup) is not a concer
    - **blocks / is blocked by**: link the item and record the relationship;
    - **new**: give it a priority (`P1`, `P2`, `P3`) relative to what is open.
 4. **Keep working in priority order.**
-   Start a newly filed issue now only when it is `P1`, or when nothing open outranks it.
-   Otherwise it waits in the queue, and the work already in progress continues.
+   A newly filed issue preempts the work in progress only when it is `P1`.
+   Otherwise it joins the queue and is worked in priority order, older issues first among equal priorities, so it never preempts work of the same priority.
+   It starts at once only when no work is in progress and nothing open outranks or ties it.
    Report the issue links, their priorities, and what runs first.
 
 ## Why the order matters
@@ -60,13 +61,16 @@ Without steps 3 and 4, every new message preempts the queue, so the most recent 
 `hooks/require-intake-line.py` denies a thread start, and a message that gives an existing thread new work, with no `Intake:` line:
 
 ```text
-Intake: accurate -- <evidence>; Filed: <issue links>; Priority: P2; Starts-now: <why it runs before the open P1 work, or "nothing open outranks it">
+Intake: accurate -- <evidence>; Filed: <issue links>; Priority: P1
+Intake: accurate -- <evidence>; Filed: <issue links>; Priority: P2; Starts-now: nothing open outranks it -- <the query you ran and what it showed>
+Intake: backlog -- <the existing issue link>, <its priority>
 Intake: not an issue -- <what the ask is, such as a draft or a lookup>
 ```
 
+The `backlog` form is for a launch on an issue already filed and triaged, such as the top unowned issue under [`keep-agent-on-backlog`](keep-agent-on-backlog.md).
 A launch or message is where routing becomes work, so it is the one point a hook can see.
-The hook checks that each field is present and that a `P2` or `P3` start says why it runs now;
-whether the evidence is real is a judgment only the writer can supply.
+The hook checks that each field is present, that `Filed:` names an issue rather than a PR or `none`, and that a `P2` or `P3` start claims an empty queue with evidence.
+Whether the evidence is real, and whether a `not an issue` ask really raises no concern, is a judgment only the writer can supply.
 `hooks/warn-agent-spawn-without-backlog-check.py` warns on a write-capable subagent launch with no tracker query earlier in the session.
 
 Neither hook sees a single agent that answers an issue by editing files in its own session, since no launch happens there.

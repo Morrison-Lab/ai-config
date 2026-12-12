@@ -112,7 +112,7 @@ An issue the user hands an agent goes through intake on arrival, before work is 
 1. check the concern is accurate against its live source, and answer a mistaken one with the evidence;
 2. file each real concern as its own issue, after an all-state search;
 3. triage each issue against the open issues and PRs, live threads and project memory: fold it into the work that owns it, or state in one line whether it duplicates, extends, conflicts with, blocks or is blocked by existing work, with a priority;
-4. keep working in priority order: start the new issue now only if it is `P1` or nothing open outranks it.
+4. keep working in priority order: the new issue preempts work in progress only if it is `P1`, and it never preempts work of the same priority.
 
 Acknowledge first and do not add questions for the user.
 A thread start or new work for a thread carries the `Intake:` line that [`require-intake-line.py`](../../hooks/require-intake-line.py) checks.

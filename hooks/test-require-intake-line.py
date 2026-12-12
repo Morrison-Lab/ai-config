@@ -36,7 +36,8 @@ MT = "mcp__hearthbot__message_thread"
 P1 = ("Fix it.\nIntake: accurate -- the rendered page shows the wrong sign in eq 3; "
       "Filed: Morrison-Lab/lds#3900; Priority: P1")
 P2_WHY = ("Fix it.\nIntake: partly accurate -- the caption is stale but the figure is right; "
-          "Filed: lds#3901, lds#3902; Priority: P2; Starts-now: nothing open in lds outranks it today")
+          "Filed: lds#3901, lds#3902; Priority: P2; Starts-now: nothing open outranks it -- "
+          "the lds issue search shows no open P1 or P2")
 P2_BARE = ("Fix it.\nIntake: accurate -- the caption is stale on the splines page; "
            "Filed: #3901; Priority: P2")
 NOT_ISSUE = "Draft the email.\nIntake: not an issue -- a draft announcement for the class"
@@ -76,6 +77,25 @@ check("override allows", verdict(ST, "Do the thing.", {"ALLOW_NO_INTAKE_LINE": "
 check("a P3 Starts-now of too few words denied",
       verdict(ST, "x\nIntake: accurate -- the page shows the wrong sign; Filed: #1; "
                   "Priority: P3; Starts-now: idle"), "deny")
+
+EV = "x\nIntake: accurate -- the page shows the wrong sign; "
+check("a P2 that jumps ahead of open P1 work denied",
+      verdict(ST, EV + "Filed: #5; Priority: P2; Starts-now: it runs before the open P1 work"),
+      "deny")
+check("an empty-queue claim with no evidence denied",
+      verdict(ST, EV + "Filed: #5; Priority: P2; Starts-now: nothing open outranks it"), "deny")
+check("a PR ref is not a filed issue",
+      verdict(ST, EV + "Filed: see PR #12; Priority: P1"), "deny")
+check("a pull URL is not a filed issue",
+      verdict(ST, EV + "Filed: https://github.com/o/r/pull/12; Priority: P1"), "deny")
+check("Filed: none with a #0 denied", verdict(ST, EV + "Filed: none, #0; Priority: P1"), "deny")
+check("#0 alone denied", verdict(ST, EV + "Filed: #0; Priority: P1"), "deny")
+check("backlog form with issue and priority allowed",
+      verdict(ST, "Work it.\nIntake: backlog -- Morrison-Lab/lds#120, P2"), None)
+check("backlog form with no issue denied",
+      verdict(ST, "Work it.\nIntake: backlog -- the top issue, P2"), "deny")
+check("backlog form with no priority denied",
+      verdict(ST, "Work it.\nIntake: backlog -- #120"), "deny")
 
 r = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, encoding="utf-8")
 check("bad stdin fails open", (r.returncode, r.stdout.strip()), (0, ""))

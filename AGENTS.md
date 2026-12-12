@@ -31,7 +31,7 @@ On an auto-mode denial: [`ask-for-manual-approval`](shared/workflow/ask-for-manu
 
 ## Gate external repository communication on membership
 
-Before sending anything to a repository (PRs/MRs, issues, comments, reviews, discussions, notifications), verify that the user is a member of that repository.
+Before sending anything to a repository (PRs/MRs, issues, comments, reviews, discussions, notifications), positively verify that the user is a member of that repository.
 Without verified membership, get explicit approval naming the repo and communication before sending;
 drafting locally while approval is pending is allowed.
 The user's own push access authorizes non-force pushes and PRs only, per [`use-existing-pr-branch`](shared/workflow/use-existing-pr-branch.md).
@@ -123,7 +123,7 @@ Detail: [`structured-data-in-structured-formats`](shared/workflow/structured-dat
 
 Stay on your primary task through tangential user input unless the user explicitly redirects focus, tracking each independent line of thought (subagent, fork, issue, to-do list or new thread).
 Detail: [`dont-get-sidetracked`](shared/workflow/dont-get-sidetracked.md).
-An issue the user hands you goes through intake: check the concern is accurate, file each real one, triage it against the open issues, and start it now only if it is `P1`, else keep working in priority order ([`triage-new-asks`](shared/workflow/triage-new-asks.md)).
+An issue the user hands you gets intake: check the concern is accurate, file each real one, triage it against the open issues, and let it preempt work only if it is `P1`, else work it in priority order ([`triage-new-asks`](shared/workflow/triage-new-asks.md)).
 ## Help your subagents improve over time
 
 Treat subagent failures as bugs in prompt, tools, or context: update definitions or instructions after diagnosing failures so future invocations avoid them.

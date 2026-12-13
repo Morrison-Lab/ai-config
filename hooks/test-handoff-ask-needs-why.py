@@ -178,6 +178,16 @@ ORIGIN_HUMAN = dict(STATUS_WAKE, origin={"kind": "human"})
 PREFIXED_WAKE = {"type": "user", "promptSource": "sdk", "message": {"role": "user", "content":
                  "A message arrived in the bound thread while you were working:\n"
                  + THREAD_WAKE["message"]["content"]}}
+# A subagent's hand-back (ai-config#6510, #6667): the harness marks the record
+# origin.kind "peer" with a handback (the shape no-push-without-self-review.py
+# reads, measured on ai-config#3045), and its text opens with <agent-message>.
+HANDBACK_TEXT = ('<agent-message from="a1b2c3">\n[Subagent hand-back] No route without '
+                 "Ezra exists: the classifier refused both retries.\n</agent-message>")
+HANDBACK_PEER = {"type": "user", "promptSource": "sdk",
+                 "origin": {"kind": "peer", "handback": True, "from": "a1b2c3"},
+                 "message": {"role": "user", "content": HANDBACK_TEXT}}
+HANDBACK_NO_ORIGIN = {"type": "user", "promptSource": "sdk",
+                      "message": {"role": "user", "content": HANDBACK_TEXT}}
 REPEAT_WAKE = wake("thread-reply",
                    '<message trigger="false" from="human" trust="principal">next</message>\n'
                    '      <message trigger="true" from="assistant" trust="relay">done</message>')
@@ -278,6 +288,18 @@ INPUT_CASES = [
      check_entries() + [RELAY_RECORD], False),
     ("check, then the person's own wake", POST, {"text": "This needs your approval."},
      check_entries() + [HUMAN_WAKE], True),
+    # ai-config#6510, #6667: the check's own hand-back keeps the turn open.
+    ("check, then its peer hand-back record", DECIDE, CARD,
+     check_entries() + [HANDBACK_PEER], False),
+    ("check, then an <agent-message> record with no origin", DECIDE, CARD,
+     check_entries() + [HANDBACK_NO_ORIGIN], False),
+    ("a hand-back alone is not a check (negative control)", DECIDE, CARD,
+     [HANDBACK_PEER], True),
+    ("check, then a peer record whose text is plain", DECIDE, CARD,
+     check_entries() + [dict(HANDBACK_PEER, message={"role": "user", "content": "Done."})],
+     False),
+    ("check, hand-back, then the person's own wake still resets (negative control)",
+     DECIDE, CARD, check_entries() + [HANDBACK_PEER, HUMAN_WAKE], True),
     ("answer to next still claims input", POST, {"text": "Two things need you: lds#12 and lds#13."},
      None, True),
     # ai-config#6370: a check the classifier refused, and its retry, with the refusal said.

@@ -707,9 +707,24 @@ def main():
         check(f"#5959 r3: denies a curl `{up}` merge with evidence (pin unknown)",
               gh(f"curl {up} https://api.github.com/repos/{REPO}/pulls/354/merge",
                  [checker()])[0])
-    check("#5959 r3: denies a curl `--req PUT` merge with no evidence",
-          gh(f"curl --req PUT https://api.github.com/repos/{REPO}/pulls/354/merge "
-             f"-d '{{\"sha\":\"{SHA}\"}}'", [])[0])
+    check("#5959 r3: denies a curl `--upload-fi` merge with evidence (pin unknown)",
+          gh(f"curl --upload-fi body.json "
+             f"https://api.github.com/repos/{REPO}/pulls/354/merge", [checker()])[0])
+    for path in ("pull/355/x/pull/354", "pull/355#/pull/354", "pull/355?q=/pull/354"):
+        check(f"#5959 r4: ties `{path}` to the first PR number, as gh does",
+              gh(f"gh pr merge https://github.com/{REPO}/{path} "
+                 f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959 r4: allows a gh api merge whose commit_title holds a backslash",
+          not gh(f"gh api -X PUT repos/{REPO}/pulls/354/merge -f sha={SHA} "
+                 f"-f 'commit_title=Use \\condE'", [checker()])[0])
+    for extra in ("'-HAuthorization: Token abc'", "-o/tmp/OUT.TXT"):
+        check(f"#5959 r4: allows a curl merge with `{extra}` (T inside a value)",
+              not gh(f"curl -X PUT {extra} "
+                     f"https://api.github.com/repos/{REPO}/pulls/354/merge "
+                     f"-d '{{\"sha\":\"{SHA}\"}}'", [checker()])[0])
+    check("#5959 r4: denies `-sR x/y` that differs from -R",
+          gh(f"gh pr merge -R {REPO} -sR Morrison-Lab/other 354 "
+             f"--match-head-commit {SHA}", [checker()])[0])
     check("#5959 r3: denies a JSON body with an escaped sha key",
           gh(f"curl -X PUT https://api.github.com/repos/{REPO}/pulls/354/merge "
              f"-d '{{\"sha\":\"{SHA}\",\"s\\u0068a\":\"{'b' * 40}\"}}'",

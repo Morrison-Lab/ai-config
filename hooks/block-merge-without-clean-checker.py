@@ -344,7 +344,9 @@ def _is_put(args):
     for i, tok in enumerate(args):
         nxt = args[i + 1] if i + 1 < len(args) else ""
         name, eq, val = tok.partition("=")
-        # curl takes a unique prefix of a long option (`--req PUT`).
+        # curl takes a unique prefix of a long option (`--upload-fi` is one;
+        # `--req` is ambiguous with `--request-target` and curl refuses it),
+        # so any prefix is read as the option, which only adds denies.
         if name.startswith("--"):
             if len(name) >= 5 and ("--request".startswith(name)
                                    or "--method".startswith(name)):
@@ -362,13 +364,25 @@ def _is_put(args):
 
 def _is_upload(tok):
     """True for curl's `--upload-file` (or an abbreviation curl accepts, such
-    as `--upload-fil`), and for any short cluster holding `T` (`-T`, `-sT`,
-    `-4T`, `-#T`, `-Tbody.json`): curl sends that as a PUT. A `T` inside an
-    attached value is over-read, which only gates a command (#5959 review)."""
+    as `--upload-fi`), and for a short cluster holding `T` before any option
+    that takes a value (`-T`, `-sT`, `-4T`, `-#T`, `-Tbody.json`): curl sends
+    that as a PUT. `-HAuthorization: Token x` and `-o/tmp/OUT.TXT` are not
+    uploads: the `T` is inside the value (#5959 review)."""
     name = tok.split("=", 1)[0]
     if name.startswith("--"):
         return len(name) >= 5 and "--upload-file".startswith(name)
-    return tok.startswith("-") and "T" in tok
+    if not tok.startswith("-"):
+        return False
+    for ch in tok[1:]:
+        if ch == "T":
+            return True
+        if ch in CURL_SHORT_VALUE_OPTS:
+            return False
+    return False
+
+
+# curl short options that take a value: the rest of a cluster is that value.
+CURL_SHORT_VALUE_OPTS = frozenset("abcCdDeEFhHKmoPQrtuUwxXyYz")
 
 
 def _api_target(args):
@@ -441,6 +455,14 @@ def _flag_values(args, names):
                   and len(tok) > 2):
                 # pflag's attached shorthand, `-Rowner/repo` (#5959 review).
                 out.append(tok[2:])
+            elif (len(name) == 2 and tok.startswith("-")
+                  and not tok.startswith("--") and name[1] in tok[2:]):
+                # A cluster such as `-sR x/y` or `-sRx/y`: the letters before
+                # the shorthand are boolean flags, the rest is its value.
+                at = tok.index(name[1], 2)
+                if tok[1:at].isalpha():
+                    out.append(tok[at + 1:] or
+                               (args[i + 1] if i + 1 < len(args) else ""))
     return out
 
 
@@ -479,19 +501,24 @@ def _field_sha(args):
     """
     found = []
     for i, tok in enumerate(args):
-        cand = None
+        cand, body = None, False
         if tok in ("-f", "-F", "--field", "--raw-field") and i + 1 < len(args):
             cand = args[i + 1]
         elif tok in ("-d", "--data", "--data-raw", "--json") and i + 1 < len(args):
-            cand = args[i + 1]
-        elif tok.startswith(("--field=", "--raw-field=", "--data=", "--data-raw=")):
+            cand, body = args[i + 1], True
+        elif tok.startswith(("--field=", "--raw-field=")):
             cand = tok.split("=", 1)[1]
-        elif tok.startswith(("-f", "-F", "-d")) and len(tok) > 2:
+        elif tok.startswith(("--data=", "--data-raw=")):
+            cand, body = tok.split("=", 1)[1], True
+        elif tok.startswith(("-f", "-F")) and len(tok) > 2:
             cand = tok[2:]
+        elif tok.startswith("-d") and len(tok) > 2:
+            cand, body = tok[2:], True
         elif tok.startswith("sha="):
             cand = tok
         if cand:
-            if "\\" in cand:
+            # gh sends a field literally, so only a body is decoded as JSON.
+            if body and "\\" in cand:
                 # A JSON escape can spell a hidden `sha` key or value that
                 # the server decodes and the pattern does not (#5959 review).
                 return None
@@ -527,7 +554,9 @@ def _gh_pr_number(args):
             return int(tok)
         # Only a URL with a scheme is a PR URL to gh; `github.com/o/r/pull/9`
         # without one is a branch name (#5959 review).
-        m = re.search(r"(?i)^['\"]?https?://\S+/pull/(\d+)(?:[/?#].*)?$", tok)
+        # Anchored as gh's own pullURLRE is: the FIRST `/o/r/pull/N` of the
+        # path, so a second `/pull/N` later in the URL is never the number.
+        m = re.search(r"(?i)^['\"]?https?://[^/\s]+/[^/\s]+/[^/\s]+/pull/(\d+)", tok)
         if m:
             return int(m.group(1))
     return None

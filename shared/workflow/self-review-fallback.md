@@ -334,6 +334,8 @@ Your inferred clean state from CI and threads does not satisfy this requirement.
 Merging autonomously under `mwc` (merge-when-confident) unconditionally requires automated clean external review verdicts evaluating the HEAD commit.
 A fallback self-review allows iteration and unblocks PR progress.
 However, it NEVER authorizes autonomous merge under MWC.
+During a quota outage the merge waits for the reviewer's quota to reset or for the maintainer's own merge, so do not spend rounds retrying a merge the gate will refuse.
+A fallback verdict you posted on an earlier head stops blocking the merge once you post one naming the current head, so post a fresh one after each push rather than deleting the old comment ([ai-config#5698](https://github.com/Morrison-Lab/ai-config/issues/5698)).
 
 **Weight two reviewers' agreement by whether they share a vendor, and prefer a cross-vendor second reviewer over a second run of the same one.**
 When pinning a quorum of available providers, do not treat every second reviewer as interchangeable.

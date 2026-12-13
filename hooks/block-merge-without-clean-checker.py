@@ -216,27 +216,45 @@ RELAY_TOOLS = frozenset({
 })
 RELAY_PREFIXES = ("mcp__hearthbot__read_",)
 INSTRUMENT = "check-pr-fully-clean.py"
-RUNNERS = frozenset({"python", "python3", "py", "python3.11", "python3.12",
-                     "python3.13", "uv", "uvx", "poetry", "pdm", "hatch",
-                     "pipenv", "rye", "pixi"})
-NOT_A_FILE = frozenset({"-c", "--command", "-m", "--module", "-h", "--help",
-                        "-V", "--version"})
-PRINTERS = frozenset({"echo", "printf", "cat", "tee"})
-RX_DURATION = re.compile(r"^\d+(\.\d+)?[smhd]?$")
-WRAPPERS = frozenset({"timeout", "time", "nice", "nohup", "command", "stdbuf"})
-RX_FORGE = re.compile(r"clean|ready|\$(?!\?)|`", re.IGNORECASE)
 # The only Bash command whose output can supply the `--mwr` MERGE-READY line
 # (ai-config#3946): the checker run alone, with plain arguments (no quotes,
 # braces, expansions, globs, pipes or redirects but `2>&1`). A printer
 # denylist cannot be completed (brace expansion, `python3 -c`, `awk`), so the
 # MERGE-READY line uses this allowlist instead. No trailing `echo` is
 # allowed, since only the run's last line is credited (round 5, finding 2).
-# The FULLY CLEAN line keeps `_runs_instrument`.
+# The FULLY CLEAN line uses the wider allowlist RX_FULLY_CLEAN_CMD below.
 RX_INSTRUMENT_ALONE = re.compile(
     r"\A[ \t]*(?:(?:python3?|py)[ \t]+)?(?P<script>(?:[\w./-]*/)?check-pr-fully-clean\.py)"
     r"(?P<args>(?:[ \t]+[\w./:=,@+-][\w./#:=,@+-]*)*)(?:[ \t]+2>&1)?[ \t]*\n?\Z")
-# An echo option cluster that turns on escape reading: `-e`, `-ne`, `-en`.
-RX_ECHO_E = re.compile(r"^-[a-zA-Z]*e[a-zA-Z]*$")
+# The Bash commands whose output can supply the FULLY CLEAN line
+# (ai-config#5959). A printer denylist cannot be completed (brace expansion,
+# `python3 -c`, `awk` each printed a forged line beside a real run), so this
+# is an allowlist of the shapes agents actually use: the checker with plain
+# arguments, optionally after one `cd <path> &&`, optionally under a
+# duration wrapper (`timeout 300`, `timeout -k 10 -s KILL 300`), optionally
+# with `2>&1`, and optionally followed by the fixed status print
+# `; echo "exit=$?"`. The script may be named through `$CLAUDE_PLUGIN_ROOT`
+# (consumer repositories have no `scripts/` of their own) or by a Windows
+# path. Nothing else may share the command: no pipe, since `| head -3` or
+# `| tail -1` can make an agent-controlled NOTE line the last line and cut
+# the "NOT fully clean" block the veto reads.
+# The `cd` and the wrapper are stripped by `_fully_clean_core` first, so no
+# pattern repeats an alternation (scripts/check_regex_patterns.py).
+RX_FULLY_CLEAN_CD = re.compile(r"\A[ \t]*cd[ \t]+(?:-P[ \t]+)?[\w./~+-]+[ \t]*&&[ \t]*")
+FULLY_CLEAN_WRAPPERS = frozenset({"timeout", "nice", "nohup", "stdbuf", "time", "command"})
+# A wrapper option that takes the next token as its value.
+WRAPPER_VALUE_OPTS = frozenset({"-k", "-s", "-n", "--kill-after", "--signal"})
+RX_WRAPPER_ARG = re.compile(r"\A(?:--?[\w-]+(?:=\w+)?|\d+(?:\.\d+)?[smhd]?)\Z")
+RX_FULLY_CLEAN_CMD = re.compile(
+    r"\A(?:(?:python(?:3(?:\.\d+)?)?|py(?:[ \t]+-3(?:\.\d+)?)?)[ \t]+)?"
+    r"(?P<script>(?:\"?\$\{?CLAUDE_PLUGIN_ROOT\}?\"?/|[A-Za-z]:)?"
+    r"(?:[\w./~\\-]*[/\\])?check-pr-fully-clean\.py\"?)"
+    r"(?P<args>(?:[ \t]+[\w./:=,@+-][\w./#:=,@+-]*)*)(?:[ \t]+2>&1)?"
+    r"(?P<status>[ \t]*(?:;|&&|\|\|)[ \t]*echo[ \t]+(?P<q>[\"']?)exit[=:][ \t]?\$\?(?P=q))?"
+    r"[ \t]*\n?\Z")
+# The line `; echo "exit=$?"` prints after the checker's own last line; only
+# a zero status is dropped, since the echo hides the checker's exit code.
+RX_EXIT_LINE = re.compile(r"\Aexit[=:] ?(\d+)\Z")
 RX_EVIDENCE = re.compile(
     r"([\w.-]+/[\w.-]+)#(\d+) is FULLY CLEAN on HEAD ([0-9a-f]{7,40})!? \[stale-base rule\]")
 # The checker's pass line under `--mwr` (ai-config#3946): review verdicts and
@@ -253,6 +271,8 @@ RX_MWR_EVIDENCE = re.compile(
 # success marker (U+2705), as `check-pr-fully-clean.py --mwr` prints it last
 # (round 5, finding 2).
 RX_MWR_LAST_LINE = re.compile(chr(0x2705) + " " + RX_MWR_EVIDENCE.pattern)
+# The FULLY CLEAN line as the checker prints it, last (ai-config#5959).
+RX_FULLY_CLEAN_LAST_LINE = re.compile(chr(0x2705) + " " + RX_EVIDENCE.pattern)
 RX_NOT_CLEAN = re.compile(r"NOT fully clean", re.IGNORECASE)
 RX_SHA40 = re.compile(r"^[0-9a-fA-F]{40}$")
 RX_API_MERGE = re.compile(
@@ -272,12 +292,14 @@ DENY_TEXT = (
     "pass `--from-json`). Run it in THIS session so its line is in this "
     "transcript; a Remote Control run is a fallback, and its output line "
     "must be relayed back into this session.\n"
-    "   Pass arguments literally: a run whose command also holds `cat`, "
-    "`printf`, `tee`, or an `echo` that could print the line (any argument "
-    "holding \"clean\", \"ready\", a backslash or an expansion other than `$?`, or an "
-    "`-e` flag), even inside `$(...)` "
-    "such as `--annotations-read $(cat ids.txt)`, is not credited. A "
-    "trailing `echo \"exit=$?\"` is fine.\n"
+    "   Run the checker on its own with literal arguments: only a command "
+    "that is the checker alone is credited, optionally after one `cd <path> &&`, "
+    "under `timeout <secs>`, with `2>&1`, or followed by `; echo \"exit=$?\"`. "
+    "Outside ai-config, name the plugin's copy: "
+    "`python3 \"$CLAUDE_PLUGIN_ROOT/scripts/{inst}\" ...`. "
+    "Anything else in the command (a pipe, `$(...)` such as "
+    "`--annotations-read $(cat ids.txt)`, a second command) is not credited, "
+    "and only the run's last line, naming the command's own PR, counts.\n"
     "3. Retry the merge with the full head SHA pinned "
     "(`expectedHeadSha` / `--match-head-commit`). A run made while a check "
     "was pending, or before the last push, names the wrong state and does "
@@ -449,69 +471,6 @@ def merge_targets(tool, tool_input):
     return out
 
 
-def _skip_wrapper_args(rest):
-    """Drop the flags and duration `strip_env` leaves before a wrapped command:
-    `timeout 300`, `30s`, `0.5`, `-k 10 300`, `--signal=KILL 300`."""
-    while rest:
-        tok = rest[0]
-        if tok in ("-k", "-s", "--kill-after", "--signal") and len(rest) > 1:
-            rest = rest[2:]
-        elif tok.startswith("-") or RX_DURATION.match(tok):
-            rest = rest[1:]
-        else:
-            break
-    return rest
-
-
-def _echo_could_forge(token):
-    """Whether one `echo` argument could print a checker line.
-
-    True for "clean", "ready", an expansion other than `$?` or a backtick
-    (RX_FORGE), for any backslash, which an escape-reading echo turns into
-    any character, and for an option cluster holding `e` (`-e`, `-ne`).
-    """
-    return bool(RX_FORGE.search(token) or "\\" in token or RX_ECHO_E.match(token))
-
-
-def _runs_instrument(command):
-    """True when *command* runs the instrument and cannot print its own line."""
-    ran = False
-    for line in shell_c_expansions(command):
-        for argv in simple_commands(line) or []:
-            rest = strip_env(argv)[1]
-            if not rest:
-                continue
-            rest = _skip_wrapper_args(rest)
-            while rest and _basename(rest[0]) in WRAPPERS:
-                rest = _skip_wrapper_args(rest[1:])
-            if not rest:
-                continue
-            head = _basename(rest[0])
-            if head in PRINTERS:
-                # `; echo "exit=$?"` is the usual way to read an exit status
-                # and cannot print the evidence line: allow an `echo` whose
-                # arguments hold no "clean" and no expansion but `$?`.
-                # A backslash or an `-e` flag can spell the line in escapes
-                # (`echo -e "MERGE-RE\x41DY"`, and dash's echo reads escapes
-                # with no flag at all), so either one counts as a forgery.
-                if head == "echo" and not any(_echo_could_forge(t)
-                                              for t in rest[1:]):
-                    continue
-                return False
-            if head == INSTRUMENT:
-                ran = True
-            elif head in RUNNERS:
-                for tok in rest[1:]:
-                    if tok in NOT_A_FILE or tok[:2] in ("-c", "-m"):
-                        break
-                    if tok.startswith("-") or tok in ("run", "exec"):
-                        continue
-                    if _basename(tok) == INSTRUMENT:
-                        ran = True
-                    break
-    return ran
-
-
 def _blocks(rec):
     if isinstance(rec.get("_agy_blocks"), list):
         return rec["_agy_blocks"]
@@ -617,7 +576,18 @@ def mwr_command_target(cmd):
     match = RX_INSTRUMENT_ALONE.match(cmd or "")
     if not match:
         return None
-    tokens = match.group("args").split()
+    target = _args_target(match.group("args"))
+    if target is None or target[0] is None:
+        return None
+    return target
+
+
+def _args_target(args):
+    """(repo_lower or None, num) from the checker's argument string, or None.
+
+    The rules of `mwr_command_target`, except that `-R` may be absent (the
+    checker then reads the current checkout's repository)."""
+    tokens = args.split()
     repo, positional = None, []
     i = 0
     while i < len(tokens):
@@ -639,9 +609,74 @@ def mwr_command_target(cmd):
             continue
         positional.append(tok)
         i += 1
-    if not repo or len(positional) != 1 or not positional[0].isdigit():
+    if len(positional) != 1 or not positional[0].isdigit():
         return None
-    return repo.lower(), int(positional[0])
+    return (repo.lower() if repo else None), int(positional[0])
+
+
+def _fully_clean_core(cmd):
+    """`cmd` without one leading `cd <path> &&` and one duration wrapper.
+
+    The wrapper's own options and duration are consumed token by token
+    (`timeout -k 10 -s KILL 300`); what follows is the command it runs."""
+    cmd = RX_FULLY_CLEAN_CD.sub("", cmd or "", count=1).lstrip(" \t")
+    tokens = cmd.split(None, 1)
+    if not tokens or tokens[0] not in FULLY_CLEAN_WRAPPERS:
+        return cmd
+    rest = tokens[1] if len(tokens) > 1 else ""
+    while True:
+        parts = rest.split(None, 1)
+        if not parts or not RX_WRAPPER_ARG.match(parts[0]):
+            return rest
+        rest = parts[1] if len(parts) > 1 else ""
+        if parts[0] in WRAPPER_VALUE_OPTS:
+            value = rest.split(None, 1)
+            rest = value[1] if len(value) > 1 else ""
+
+
+def _fully_clean_match(cmd):
+    return RX_FULLY_CLEAN_CMD.match(_fully_clean_core(cmd))
+
+
+def fully_clean_command_target(cmd):
+    """(repo_lower or None, num) when Bash command `cmd` is an allowed checker
+    run (RX_FULLY_CLEAN_CMD), else None (ai-config#5959)."""
+    match = _fully_clean_match(cmd)
+    if not match:
+        return None
+    return _args_target(match.group("args"))
+
+
+def _fully_clean_last_line(text, cmd):
+    """{(repo_lower, num, sha)} from the run's last line, or an empty set.
+
+    The last non-empty line must be the checker's whole FULLY CLEAN line,
+    success marker first, naming the command's own PR number and, when the
+    command passes `-R`, its repository (ai-config#5959). When the command
+    ends in the `echo "exit=$?"` status print, the last line must be
+    `exit=0` and the line before it is read. Earlier lines are never read,
+    and RX_FULLY_CLEAN_CMD admits no pipe that could reorder or drop lines,
+    so text the agent controls that the checker echoes in a NOTE cannot
+    carry a line.
+    """
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    match = _fully_clean_match(cmd)
+    target = fully_clean_command_target(cmd)
+    if not lines or target is None:
+        return set()
+    if match.group("status"):
+        status = RX_EXIT_LINE.match(lines[-1])
+        if not status or status.group(1) != "0":
+            return set()
+        lines.pop()
+        if not lines:
+            return set()
+    m = RX_FULLY_CLEAN_LAST_LINE.fullmatch(lines[-1])
+    if not m or int(m.group(2)) != target[1]:
+        return set()
+    if target[0] is not None and m.group(1).lower() != target[0]:
+        return set()
+    return {(m.group(1).lower(), target[1], m.group(3).lower())}
 
 
 def _mwr_last_line(text, cmd):
@@ -678,9 +713,10 @@ def evidence(path, pattern=RX_EVIDENCE, alone=False):
     def take(text, veto):
         if veto and RX_NOT_CLEAN.search(text):
             return
-        # The FULLY CLEAN line is still read anywhere in the output, so a
-        # forged line in a NOTE (a review thread's path) can name another
-        # PR. That mwc-side gap is tracked in ai-config#5959.
+        # Only relay-tool results and user-role text reach here, and they
+        # are still read anywhere in the text: a relayed run carries no
+        # command to anchor its last line to. That residual is
+        # ai-config#5959; Bash runs use `_fully_clean_last_line`.
         for repo, num, sha in pattern.findall(text):
             found.add((repo.lower(), int(num), sha.lower()))
 
@@ -696,10 +732,14 @@ def evidence(path, pattern=RX_EVIDENCE, alone=False):
                     cmd = _shell_command(b.get("input") or {})
                     try:
                         # The FULLY CLEAN line still trusts any script named
-                        # check-pr-fully-clean.py; that mwc-side gap is
-                        # ai-config#5959. The MERGE-READY line does not.
-                        if cmd and _runs_instrument(cmd) and (
-                                not alone or trusted_mwr_checker(cmd, rec.get("cwd"))):
+                        # check-pr-fully-clean.py, checkout copies included;
+                        # that residual is ai-config#5959. The MERGE-READY
+                        # line does not.
+                        if alone:
+                            ok = trusted_mwr_checker(cmd, rec.get("cwd"))
+                        else:
+                            ok = fully_clean_command_target(cmd) is not None
+                        if cmd and ok:
                             bash_ids[b.get("id")] = cmd
                     except Exception:
                         pass
@@ -714,9 +754,11 @@ def evidence(path, pattern=RX_EVIDENCE, alone=False):
                 # line.
                 if tid in bash_ids and not b.get("is_error"):
                     text = _result_text(b)
-                    if not alone:
-                        take(text, veto=True)
-                    elif not RX_NOT_CLEAN.search(text):
+                    if RX_NOT_CLEAN.search(text):
+                        pass
+                    elif not alone:
+                        found |= _fully_clean_last_line(text, bash_ids[tid])
+                    else:
                         found |= _mwr_last_line(text, bash_ids[tid])
                 elif tid in relay_ids:
                     take(_result_text(b), veto=False)

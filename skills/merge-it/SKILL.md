@@ -66,6 +66,9 @@ standing yes (see `preferences.md`).
 
 - Run the GitHub checker in the form the merge gate credits: `python3 scripts/check-pr-fully-clean.py <N> -R <owner>/<repo>`, with any `--annotations-read` ids written out literally, alone in its command, ending at most with `; echo "exit=$?"`.
   `block-merge-without-clean-checker.py` reads the `FULLY CLEAN on HEAD` line from that command's own output.
+  It credits only the run's last line, after an `exit=0` from that echo, naming the command's own PR, so never pipe the run through `head` or `tail` ([#5959](https://github.com/Morrison-Lab/ai-config/issues/5959)).
+  Outside ai-config, name the plugin's copy, `python3 "$CLAUDE_PLUGIN_ROOT/scripts/check-pr-fully-clean.py"`.
+  An optional leading `cd <path> &&` or `timeout <secs>` is also credited.
   On psw#766 (2026-12-03), a run piped through `| tail -3; echo exit=${PIPESTATUS[0]}` printed the line, and the merge was still refused until the same run was repeated without the pipe.
   - **Do:** redirect long output to a scratch file in a separate run when you need to read it, then make the credited run unpiped.
   - **Don't:** pipe the credited run through `tail` or `grep`, or build `--annotations-read` from `$(cat ...)`.

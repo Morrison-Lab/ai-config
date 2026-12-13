@@ -649,6 +649,147 @@ def main():
     check("a merge in a gh -R global flag position is parsed",
           gh(f"gh -R {REPO} pr merge 354 --match-head-commit {SHA}",
              [checker()])[0] is False)
+    # ai-config#5959 residuals: where argv and gh could disagree, deny.
+    check("#5959: denies a gh api merge whose endpoint is another PR than a decoy field",
+          gh(f"gh api -X PUT repos/{REPO}/pulls/355/merge "
+             f"-f note=repos/{REPO}/pulls/354/merge -f sha={SHA}", [checker()])[0])
+    check("#5959: denies a gh api merge URL that sits only in a field value",
+          gh(f"gh api -X PUT repos/{REPO}/pulls/355 "
+             f"-f note=repos/{REPO}/pulls/354/merge -f sha={SHA}", [checker()])[0])
+    check("#5959: allows a gh api merge with the endpoint after options",
+          not gh(f"gh api -H 'Accept: x' --method PUT repos/{REPO}/pulls/354/merge "
+                 f"-f sha={SHA}", [checker()])[0])
+    check("#5959: denies `gh pr merge` with two different --repo values",
+          gh(f"gh pr merge 354 -R {REPO} -R Morrison-Lab/other "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: denies a global -R and a different subcommand -R",
+          gh(f"gh -R Morrison-Lab/other pr merge 354 -R {REPO} "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: allows the same --repo given twice",
+          not gh(f"gh pr merge 354 -R {REPO} --repo {REPO} "
+                 f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: denies an attached -RX that differs from -R",
+          gh(f"gh pr merge 354 -R {REPO} -RMorrison-Lab/other "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: denies a global attached -RX that differs from -R",
+          gh(f"gh -RMorrison-Lab/other pr merge 354 -R {REPO} "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: denies a PR URL selector in another repo than -R",
+          gh(f"gh pr merge https://github.com/Morrison-Lab/other/pull/354 -R {REPO} "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: allows a PR URL selector in the -R repo",
+          not gh(f"gh pr merge https://github.com/{REPO}/pull/354 -R {REPO} "
+                 f"--match-head-commit {SHA}", [checker()])[0])
+    for put in ("-X=PUT", "-iXPUT", "-iX PUT"):
+        check(f"#5959: treats `gh api {put}` as a merge needing evidence",
+              gh(f"gh api {put} repos/{REPO}/pulls/354/merge -f sha={SHA}", [])[0])
+        check(f"#5959: allows `gh api {put}` with evidence (endpoint read right)",
+              not gh(f"gh api {put} repos/{REPO}/pulls/354/merge -f sha={SHA}",
+                     [checker()])[0])
+    for url in (f"HTTPS://GITHUB.COM/Morrison-Lab/other/pull/354",
+                f"https://github.com:443/Morrison-Lab/other/pull/354",
+                f"https://Github.com/Morrison-Lab/other/pull/354"):
+        check(f"#5959: denies a URL selector `{url}` in another repo than -R",
+              gh(f"gh pr merge {url} -R {REPO} --match-head-commit {SHA}",
+                 [checker()])[0])
+    check("#5959: allows a --body mentioning another repo's PR URL",
+          not gh(f"gh pr merge 354 -R {REPO} --match-head-commit {SHA} "
+                 f"--body 'Supersedes https://github.com/Morrison-Lab/other/pull/3'",
+                 [checker()])[0])
+    check("#5959: denies two different --match-head-commit pins",
+          gh(f"gh pr merge 354 -R {REPO} --match-head-commit {SHA} "
+             f"--match-head-commit={'b' * 40}", [checker()])[0])
+    check("#5959: denies a JSON body with two different sha keys",
+          gh(f"curl -X PUT https://api.github.com/repos/{REPO}/pulls/354/merge "
+             f"-d '{{\"sha\":\"{SHA}\",\"sha\":\"{'b' * 40}\"}}'", [checker()])[0])
+    for up in ("-4T body.json", "-#T body.json", "-0T body.json",
+               "--upload-fil body.json", "--upload-file=body.json"):
+        check(f"#5959 r3: denies a curl `{up}` merge with evidence (pin unknown)",
+              gh(f"curl {up} https://api.github.com/repos/{REPO}/pulls/354/merge",
+                 [checker()])[0])
+    check("#5959 r3: denies a curl `--upload-fi` merge with evidence (pin unknown)",
+          gh(f"curl --upload-fi body.json "
+             f"https://api.github.com/repos/{REPO}/pulls/354/merge", [checker()])[0])
+    for path in ("pull/355/x/pull/354", "pull/355#/pull/354", "pull/355?q=/pull/354"):
+        check(f"#5959 r4: ties `{path}` to the first PR number, as gh does",
+              gh(f"gh pr merge https://github.com/{REPO}/{path} "
+                 f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959 r4: allows a gh api merge whose commit_title holds a backslash",
+          not gh(f"gh api -X PUT repos/{REPO}/pulls/354/merge -f sha={SHA} "
+                 f"-f 'commit_title=Use \\condE'", [checker()])[0])
+    for extra in ("'-HAuthorization: Token abc'", "-o/tmp/OUT.TXT"):
+        check(f"#5959 r4: allows a curl merge with `{extra}` (T inside a value)",
+              not gh(f"curl -X PUT {extra} "
+                     f"https://api.github.com/repos/{REPO}/pulls/354/merge "
+                     f"-d '{{\"sha\":\"{SHA}\"}}'", [checker()])[0])
+    check("#5959 r4: denies `-sR x/y` that differs from -R",
+          gh(f"gh pr merge -R {REPO} -sR Morrison-Lab/other 354 "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    for flags in (f"-bR{REPO}", f"-bR {REPO}", f"-t -sR{REPO}", f"-b -R{REPO}",
+                  f"-A -R {REPO}"):
+        check(f"#5959 r5: denies `{flags}`, where -R is another option's value",
+              gh(f"gh pr merge {flags} 354 --match-head-commit {SHA}",
+                 [checker()])[0])
+    for flags in ("-bt", "-sbt", "-bb"):
+        check(f"#5959 r6: denies `{flags}` before a second, different pin",
+              gh(f"gh pr merge 354 -R {REPO} --match-head-commit {SHA} {flags} "
+                 f"--match-head-commit {'b' * 40}", [checker()])[0])
+        check(f"#5959 r6: denies `{flags}` before a second, different -R",
+              gh(f"gh pr merge 354 -R {REPO} {flags} -R Morrison-Lab/other "
+                 f"--match-head-commit {SHA}", [checker()])[0])
+    for cmd in (f"gh pr merge -bt 354 -R {REPO} --match-head-commit {SHA}",
+                f"gh pr merge 354 -R {REPO} -tb --match-head-commit {SHA}",
+                f"gh pr merge 354 -R {REPO} -s '-bFix README' "
+                f"--match-head-commit {SHA}"):
+        check(f"#5959 r7: allows `{cmd[12:40]}...` (cluster value read as pflag does)",
+              not gh(cmd, [checker()])[0])
+    check("#5959 r7: denies `-b -t -R other` after -R",
+          gh(f"gh pr merge 354 -R {REPO} -b -t -R Morrison-Lab/other "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    for flags in (f"-dR{REPO}", f"-smR {REPO}"):
+        check(f"#5959 r5: allows `{flags}` (boolean flags before R)",
+              not gh(f"gh pr merge {flags} 354 --match-head-commit {SHA}",
+                     [checker()])[0])
+    check("#5959 r5: denies a curl `-aT` merge (-a is boolean --append)",
+          gh(f"curl -aT body.json https://api.github.com/repos/{REPO}/pulls/354/merge",
+             [checker()])[0])
+    check("#5959 r5: allows a curl merge whose -A user agent holds a T",
+          not gh(f"curl -ATool/1 -X PUT "
+                 f"https://api.github.com/repos/{REPO}/pulls/354/merge "
+                 f"-d '{{\"sha\":\"{SHA}\"}}'", [checker()])[0])
+    check("#5959 r3: denies a JSON body with an escaped sha key",
+          gh(f"curl -X PUT https://api.github.com/repos/{REPO}/pulls/354/merge "
+             f"-d '{{\"sha\":\"{SHA}\",\"s\\u0068a\":\"{'b' * 40}\"}}'",
+             [checker()])[0])
+    check("#5959 r3: denies `-sb 9 354`, where gh merges 354 and argv once read 9",
+          gh(f"gh pr merge -R {REPO} -sb 9 355 --match-head-commit {SHA}",
+             [checker()])[0])
+    check("#5959 r3: allows `-sb 9 354` when the evidence is for 354",
+          not gh(f"gh pr merge -R {REPO} -sb 9 354 --match-head-commit {SHA}",
+                 [checker()])[0])
+    for up in ("-T body.json", "--upload-file body.json", "-sT body.json"):
+        check(f"#5959: denies a curl `{up}` merge (a PUT with an unread body)",
+              gh(f"curl {up} https://api.github.com/repos/{REPO}/pulls/354/merge",
+                 [checker()])[0])
+    check("#5959: allows a commit_message field that mentions a merge URL with a fragment",
+          not gh(f"gh api -X PUT repos/{REPO}/pulls/354/merge -f sha={SHA} "
+                 f"-f commit_message=see/pulls/4/merge#x", [checker()])[0])
+    check("#5959: denies a percent-encoded merge path with no evidence",
+          gh(f"gh api -X PUT repos/{REPO}/pulls/354/%6Derge -f sha={SHA}", [])[0])
+    check("#5959: denies two different sha fields (gh sends the last)",
+          gh(f"gh api -X PUT repos/{REPO}/pulls/354/merge -f sha={SHA} "
+             f"-f sha={'b' * 40}", [checker()])[0])
+    check("#5959: allows an attached -fsha= pin",
+          not gh(f"gh api -X PUT repos/{REPO}/pulls/354/merge -fsha={SHA}",
+                 [checker()])[0])
+    check("#5959: denies a curl merge with a second URL the pattern cannot read",
+          gh(f"curl -X PUT https://api.github.com/repos/{REPO}/pulls/354/merge "
+             f"-d '{{\"sha\":\"{SHA}\"}}' --next -X PUT "
+             f"https://api.github.com/repos/{REPO}/pulls/355/merge#x", [checker()])[0])
+    check("#5959: denies a curl merge naming two different merge URLs",
+          gh(f"curl -X PUT https://api.github.com/repos/{REPO}/pulls/355/merge "
+             f"https://api.github.com/repos/{REPO}/pulls/354/merge "
+             f"-d '{{\"sha\":\"{SHA}\"}}'", [checker()])[0])
 
     # --- inert: not a merge ----------------------------------------------
     check("silent for a curl GET of .../merge (the is-merged probe)",

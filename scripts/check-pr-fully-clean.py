@@ -71,6 +71,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -606,15 +607,21 @@ _RELAY_HEADER_RE = re.compile(
 # (ai-config#6281). A body whose first line says this but does not match
 # _RELAY_HEADER_RE is still a relay: missing it left two NOT_CLEAN verdicts
 # out of the scan, so the PR read as clean on the Claude review alone.
+# Only "cross-model" announces a relay here: an "Independent review by ..."
+# that the single-model header does not match is a self-review or a
+# fallback review, keyed on its login as before.
 _RELAY_ANNOUNCE_RE = re.compile(
-    r"\A\s*(?:[A-Za-z]+[ \t]+){0,2}?(?:cross-model|independent)\s+"
+    r"\A\s*(?:[A-Za-z]+[ \t]+){0,2}?cross-model\s+"
     r"(?:re-?)?reviews?\s+by\b[^\n]*",
     re.IGNORECASE,
 )
+# The model names a relay's first line gives after "model" or "models".
+_RELAY_MODELS_CLAUSE_RE = re.compile(r"(?<![-\w])models?\b(.*)", re.IGNORECASE)
 _RELAY_MODEL_NAME_RE = re.compile(r"`([A-Za-z0-9][\w.:/-]*)`")
 RELAY_IDENTITY_PREFIX = "relay:"
-# The identity of a relay whose first line names no model it can be keyed on.
-RELAY_UNIDENTIFIED = "unidentified"
+# The identity of a relay whose first line names no model: made unique per
+# body, so no other relay's verdict supersedes it, and never a tie-breaker.
+RELAY_UNIDENTIFIED = "unidentified-"
 # The relayed reviewer's own verdict line, quoted on a line of its own:
 # "> **CLEAN**" or "> **Verdict: CLEAN**". Nothing else may share the line.
 _RELAY_CLEAN_LINE_RE = re.compile(
@@ -641,13 +648,19 @@ def _relayed_reviewer_identity(body: str) -> Optional[str]:
     # A relay announced in another shape (ai-config#6281) is still scanned,
     # failing closed: several models relayed together share one identity
     # ("relay:a+b"), so only a later relay of the same set supersedes it and
-    # no single model's CLEAN releases it, and a relay naming no model is
-    # "relay:unidentified".
+    # no single model's CLEAN releases it. A relay naming no model gets an
+    # identity unique to its body ("relay:unidentified-<hash>"), so nothing
+    # later supersedes it.
     announce = _RELAY_ANNOUNCE_RE.match(body)
     if not announce:
         return None
-    names = sorted({n.lower() for n in _RELAY_MODEL_NAME_RE.findall(announce.group(0))})
-    return RELAY_IDENTITY_PREFIX + ("+".join(names) or RELAY_UNIDENTIFIED)
+    clause = _RELAY_MODELS_CLAUSE_RE.search(announce.group(0))
+    names = sorted({n.lower() for n in _RELAY_MODEL_NAME_RE.findall(
+        clause.group(1) if clause else "")})
+    if names:
+        return RELAY_IDENTITY_PREFIX + "+".join(names)
+    digest = hashlib.sha1(body.encode("utf-8")).hexdigest()[:12]
+    return RELAY_IDENTITY_PREFIX + RELAY_UNIDENTIFIED + digest
 
 
 def _is_relay_identity(identity: str) -> bool:
@@ -2919,7 +2932,11 @@ VERDICT_NOT_CLEAN_PATTERNS = [
     # `NOT-CLEAN`, as OpenCode Go reviewers print it (ai-config#6281). The
     # negated-word pattern needs whitespace after `not`, so this spelling
     # was read as no verdict at all.
-    r"\bNOT[_-](?:CLEAN|APPROVED|READY)\b",
+    # Only in verdict position (after `Verdict:` or alone on its line), so a
+    # clean review's prose mention ("the earlier round returned NOT_CLEAN")
+    # is not read as a verdict.
+    r"\bverdict\b[ \t*_:]*NOT[_-](?:CLEAN|APPROVED|READY)\b"
+    r"|^[> \t*_]*NOT[_-](?:CLEAN|APPROVED|READY)[ \t*_.]*$",
     r"\b(?:not|never|no|isn't|aren't|wasn't|cannot|can't|unapproved|rejected)\s+(?:\w+\s+){0,2}(?:clean|approved|ready|lgtm|approval)\b",
     r"\b(?:omitted\s+region\s+was\s+not\s+assessed|diff\s+was\s+truncated)\b",
     r"\bnot\s+(?:an\s+)?approval\s+of\s+the\s+(?:MR|PR)\s+as\s+a\s+whole\b",
@@ -3170,7 +3187,11 @@ FINDING_PATTERNS = [
     # `NOT-CLEAN`, as OpenCode Go reviewers print it (ai-config#6281). The
     # negated-word pattern needs whitespace after `not`, so this spelling
     # was read as no verdict at all.
-    r"\bNOT[_-](?:CLEAN|APPROVED|READY)\b",
+    # Only in verdict position (after `Verdict:` or alone on its line), so a
+    # clean review's prose mention ("the earlier round returned NOT_CLEAN")
+    # is not read as a verdict.
+    r"\bverdict\b[ \t*_:]*NOT[_-](?:CLEAN|APPROVED|READY)\b"
+    r"|^[> \t*_]*NOT[_-](?:CLEAN|APPROVED|READY)[ \t*_.]*$",
     r"\b(?:not|never|no|isn't|aren't|wasn't|cannot|can't|unapproved|rejected)\s+(?:\w+\s+){0,2}(?:clean|approved|ready|lgtm|approval)\b",
     r"\b(?:omitted\s+region\s+was\s+not\s+assessed|diff\s+was\s+truncated)\b",
     r"\bnot\s+(?:an\s+)?approval\s+of\s+the\s+(?:MR|PR)\s+as\s+a\s+whole\b",
@@ -4743,7 +4764,11 @@ def check_latest_verdict(
             o_oid, o_body = per_reviewer_src.get(other, ("", ""))
             if (
                 _is_relay_identity(other)
-                and _relay_model_key(other) != model
+                # A different model: no model shared with a multi-model
+                # relay key ("a+b"), and never a relay naming no model
+                # (ai-config#6281).
+                and not set(_relay_model_key(other).split("+")) & set(model.split("+"))
+                and not _relay_model_key(other).startswith(RELAY_UNIDENTIFIED)
                 and o_verdict == "clean"
                 and o_when > rebutted[0]
                 and _names_head(o_oid, o_body, head_oid)

@@ -4855,9 +4855,43 @@ def main() -> int:
     check("a plural relay's identity names both models, sorted (ai-config#6281)",
           checker._relayed_reviewer_identity(relay_plural["body"])
           == "relay:beam-contributor+iceman-contributor-free")
-    check("a relay naming no model is relay:unidentified (ai-config#6281)",
-          checker._relayed_reviewer_identity(relay_unnamed["body"])
-          == "relay:unidentified")
+    unnamed_id = checker._relayed_reviewer_identity(relay_unnamed["body"])
+    check("a relay naming no model gets an identity unique to its body "
+          "(ai-config#6281)",
+          unnamed_id.startswith("relay:unidentified-")
+          and unnamed_id != checker._relayed_reviewer_identity(
+              relay_unnamed["body"].replace("Finding A.", "Finding B.")))
+    relay_unnamed_clean = dict(relay_unnamed, createdAt="2026-11-19T05:02:00Z",
+                               body=relay_unnamed["body"].replace(
+                                   "**VERDICT: NOT_CLEAN**", "**CLEAN**"))
+    with patch.object(checker, "run_cmd", return_value=json.dumps(
+            {"comments": [relay_unnamed, relay_unnamed_clean, relay_bot],
+             "reviews": []})):
+        two_unnamed_ok, _ = checker.check_review_comments("6271", relay_head, TEST_REPO)
+    check("a later unnamed CLEAN relay does not supersede an unnamed NOT_CLEAN "
+          "(ai-config#6281 review)", not two_unnamed_ok)
+    check("'Independent review by ...' outside the single-model header is not "
+          "a relay (ai-config#6281 review)",
+          checker._relayed_reviewer_identity(
+              "Independent review by the adversarial-reviewer subagent of head "
+              "abc: Verdict: Ready for merge" + relay_footer) is None)
+    check("backticked names before 'models' are not model names "
+          "(ai-config#6281 review)",
+          checker._relayed_reviewer_identity(
+              "Cross-model reviews by OpenCode Go of `foo.py`, from models `a` "
+              "and `b`" + relay_footer) == "relay:a+b")
+    for prose in ("The earlier round returned NOT_CLEAN; both findings are fixed.",
+                  "Previous NOT_CLEAN finding resolved.",
+                  "Round 1 was NOT_CLEAN, now Ready.",
+                  "The docs say a verdict of NOT-CLEAN blocks."):
+        bot_mention = dict(relay_bot, body=relay_bot["body"].replace(
+            "**Ready for merge**", prose + "\n\n### Verdict\n**Ready for merge**"))
+        with patch.object(checker, "run_cmd", return_value=json.dumps(
+                {"comments": [bot_mention], "reviews": []})):
+            mention_ok, mention_issues = checker.check_review_comments(
+                "6271", relay_head, TEST_REPO)
+        check(f"a clean review mentioning an earlier NOT_CLEAN stays clean: "
+              f"{prose!r} (ai-config#6281 review)", mention_ok)
     # --- ai-config#6046 (Ezra's card, 2026-11-20, "Second free model breaks
     # ties"): a relayed NOT CLEAN stops vetoing once a rebuttal record for
     # that model names the head and a different model's later CLEAN does too.

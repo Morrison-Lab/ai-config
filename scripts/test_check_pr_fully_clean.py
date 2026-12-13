@@ -4816,6 +4816,48 @@ def main() -> int:
                 "2115", relay_head, TEST_REPO)
             check(label, relay_ok == expect_ok and
                   (relay_issues == [] or not expect_ok))
+    # --- ai-config#6281 (ai-config#6271, 2026-12-01): OpenCode Go relays
+    # printed `VERDICT: NOT_CLEAN` as one word, and one relay covered two
+    # models under a plural header. Neither was scanned, so the PR read as
+    # clean on the Claude review alone. ------------------------------------
+    relay_underscore = dict(relay_notclean, body=relay_notclean["body"].replace(
+        "**Verdict: NOT CLEAN**", "**VERDICT: NOT_CLEAN**"))
+    relay_plural = dict(relay_notclean, body=(
+        "Cross-model reviews by OpenCode Go of head d917514, from models "
+        "`iceman-contributor-free` and `beam-contributor`, relayed by an agent."
+        "\n\n`iceman-contributor-free`, quoted in short:\n\n> Finding A.\n\n"
+        "> **VERDICT: NOT_CLEAN**\n\n`beam-contributor`, quoted in short:\n\n"
+        "> Finding 1.\n\n> **VERDICT: NOT_CLEAN**" + relay_footer))
+    relay_unnamed = dict(relay_plural, body=relay_plural["body"].replace(
+        ", from models `iceman-contributor-free` and `beam-contributor`", ""))
+    relay_plural_clean_one = dict(relay_clean, createdAt="2026-11-19T05:02:00Z",
+                                  body=relay_clean["body"].replace(
+                                      "`kimi-k3`", "`beam-contributor`"))
+    for label, rounds, expect_ok in (
+        ("a relayed `VERDICT: NOT_CLEAN` blocks (ai-config#6281)",
+         [relay_underscore, relay_bot], False),
+        ("a relayed `NOT_CLEAN` is superseded by the same model's CLEAN "
+         "(ai-config#6281)", [relay_underscore, relay_clean, relay_bot], True),
+        ("a plural two-model relay of NOT_CLEAN verdicts blocks "
+         "(ai-config#6281)", [relay_plural, relay_bot], False),
+        ("a plural relay naming no model still blocks (ai-config#6281)",
+         [relay_unnamed, relay_bot], False),
+        ("one model's later CLEAN does not release a two-model relay "
+         "(fails closed, ai-config#6281)",
+         [relay_plural, relay_plural_clean_one, relay_bot], False),
+    ):
+        mock_relay = json.dumps({"comments": rounds, "reviews": []})
+        with patch.object(checker, "run_cmd", return_value=mock_relay):
+            relay_ok, relay_issues = checker.check_review_comments(
+                "6271", relay_head, TEST_REPO)
+            check(label, relay_ok == expect_ok and
+                  (relay_issues == [] or not expect_ok))
+    check("a plural relay's identity names both models, sorted (ai-config#6281)",
+          checker._relayed_reviewer_identity(relay_plural["body"])
+          == "relay:beam-contributor+iceman-contributor-free")
+    check("a relay naming no model is relay:unidentified (ai-config#6281)",
+          checker._relayed_reviewer_identity(relay_unnamed["body"])
+          == "relay:unidentified")
     # --- ai-config#6046 (Ezra's card, 2026-11-20, "Second free model breaks
     # ties"): a relayed NOT CLEAN stops vetoing once a rebuttal record for
     # that model names the head and a different model's later CLEAN does too.

@@ -601,7 +601,20 @@ _RELAY_HEADER_RE = re.compile(
     r"\bmodel\s+`?([A-Za-z0-9][\w.:/-]*)`?",
     re.IGNORECASE,
 )
+# Any first line that announces a relay, the plural form included: "Cross-model
+# reviews by OpenCode Go of head 0185654, from models `a` and `b`"
+# (ai-config#6281). A body whose first line says this but does not match
+# _RELAY_HEADER_RE is still a relay: missing it left two NOT_CLEAN verdicts
+# out of the scan, so the PR read as clean on the Claude review alone.
+_RELAY_ANNOUNCE_RE = re.compile(
+    r"\A\s*(?:[A-Za-z]+[ \t]+){0,2}?(?:cross-model|independent)\s+"
+    r"(?:re-?)?reviews?\s+by\b[^\n]*",
+    re.IGNORECASE,
+)
+_RELAY_MODEL_NAME_RE = re.compile(r"`([A-Za-z0-9][\w.:/-]*)`")
 RELAY_IDENTITY_PREFIX = "relay:"
+# The identity of a relay whose first line names no model it can be keyed on.
+RELAY_UNIDENTIFIED = "unidentified"
 # The relayed reviewer's own verdict line, quoted on a line of its own:
 # "> **CLEAN**" or "> **Verdict: CLEAN**". Nothing else may share the line.
 _RELAY_CLEAN_LINE_RE = re.compile(
@@ -623,9 +636,18 @@ def _relayed_reviewer_identity(body: str) -> Optional[str]:
     if not body or not _AGENT_REPLY_FOOTER_RE.search(body):
         return None
     m = _RELAY_HEADER_RE.match(body)
-    if not m:
+    if m:
+        return RELAY_IDENTITY_PREFIX + m.group(1).lower()
+    # A relay announced in another shape (ai-config#6281) is still scanned,
+    # failing closed: several models relayed together share one identity
+    # ("relay:a+b"), so only a later relay of the same set supersedes it and
+    # no single model's CLEAN releases it, and a relay naming no model is
+    # "relay:unidentified".
+    announce = _RELAY_ANNOUNCE_RE.match(body)
+    if not announce:
         return None
-    return RELAY_IDENTITY_PREFIX + m.group(1).lower()
+    names = sorted({n.lower() for n in _RELAY_MODEL_NAME_RE.findall(announce.group(0))})
+    return RELAY_IDENTITY_PREFIX + ("+".join(names) or RELAY_UNIDENTIFIED)
 
 
 def _is_relay_identity(identity: str) -> bool:
@@ -2893,6 +2915,11 @@ VERDICT_NOT_CLEAN_PATTERNS = [
     r"(?<!\bno-)changes\s+requested\b",
     _BARE_REJECTION,
     r"\[FINDINGS_COUNT:\s*[1-9]\d*\]",  # Machine-readable finding count > 0
+    # The verdict token spelled as one word, `VERDICT: NOT_CLEAN` or
+    # `NOT-CLEAN`, as OpenCode Go reviewers print it (ai-config#6281). The
+    # negated-word pattern needs whitespace after `not`, so this spelling
+    # was read as no verdict at all.
+    r"\bNOT[_-](?:CLEAN|APPROVED|READY)\b",
     r"\b(?:not|never|no|isn't|aren't|wasn't|cannot|can't|unapproved|rejected)\s+(?:\w+\s+){0,2}(?:clean|approved|ready|lgtm|approval)\b",
     r"\b(?:omitted\s+region\s+was\s+not\s+assessed|diff\s+was\s+truncated)\b",
     r"\bnot\s+(?:an\s+)?approval\s+of\s+the\s+(?:MR|PR)\s+as\s+a\s+whole\b",
@@ -3139,6 +3166,11 @@ FINDING_PATTERNS = [
     r"(?<!\bno-)changes\s+requested\b",
     _BARE_REJECTION,
     r"\[FINDINGS_COUNT:\s*[1-9]\d*\]",  # Machine-readable finding count > 0
+    # The verdict token spelled as one word, `VERDICT: NOT_CLEAN` or
+    # `NOT-CLEAN`, as OpenCode Go reviewers print it (ai-config#6281). The
+    # negated-word pattern needs whitespace after `not`, so this spelling
+    # was read as no verdict at all.
+    r"\bNOT[_-](?:CLEAN|APPROVED|READY)\b",
     r"\b(?:not|never|no|isn't|aren't|wasn't|cannot|can't|unapproved|rejected)\s+(?:\w+\s+){0,2}(?:clean|approved|ready|lgtm|approval)\b",
     r"\b(?:omitted\s+region\s+was\s+not\s+assessed|diff\s+was\s+truncated)\b",
     r"\bnot\s+(?:an\s+)?approval\s+of\s+the\s+(?:MR|PR)\s+as\s+a\s+whole\b",

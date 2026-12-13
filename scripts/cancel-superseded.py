@@ -12,7 +12,9 @@ GitHub Actions: runs are grouped by workflow. Within a workflow, the newest
 run's head SHA is the branch's current work; an older run that is still
 active (queued, in progress, waiting, requested, pending) on a DIFFERENT SHA
 is superseded. A run on the same SHA is a re-run or a second event for the
-same commit and is left alone.
+same commit and is left alone. The listing is read newest first and stops at
+the first page holding no active run, so an old run still queued behind a
+full page of finished runs is missed; that errs toward cancelling less.
 
 GitLab CI: pipelines on the ref, newest first. The newest active pipeline is
 kept; every older active one is superseded (the skill's existing rule).
@@ -180,8 +182,12 @@ def main(argv: Optional[List[str]] = None, api: Api = run_json) -> int:
 
     try:
         url = "" if (args.repo and args.forge) else origin_url()
-        forge = args.forge or ("github" if "github.com" in url or "/git/" in url else "gitlab")
-        repo = args.repo or (repo_from_remote_url(url) if forge == "github" else gitlab_project_from_url(url))
+        # pr_view's remote patterns are the one definition of a GitHub remote:
+        # github.com over https or ssh, and the cloud git proxy's
+        # `http://.../git/<owner>/<repo>` form. Anything else is GitLab.
+        github_repo = repo_from_remote_url(url) if url else None
+        forge = args.forge or ("github" if github_repo else "gitlab")
+        repo = args.repo or (github_repo if forge == "github" else gitlab_project_from_url(url))
         if not repo:
             raise CancelError(f"cannot read the repository from {url!r}; pass -R")
         branches = args.branch or [current_branch()]

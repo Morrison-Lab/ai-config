@@ -668,6 +668,31 @@ def main():
     check("#5959: allows the same --repo given twice",
           not gh(f"gh pr merge 354 -R {REPO} --repo {REPO} "
                  f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: denies an attached -RX that differs from -R",
+          gh(f"gh pr merge 354 -R {REPO} -RMorrison-Lab/other "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: denies a global attached -RX that differs from -R",
+          gh(f"gh -RMorrison-Lab/other pr merge 354 -R {REPO} "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: denies a PR URL selector in another repo than -R",
+          gh(f"gh pr merge https://github.com/Morrison-Lab/other/pull/354 -R {REPO} "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: allows a PR URL selector in the -R repo",
+          not gh(f"gh pr merge https://github.com/{REPO}/pull/354 -R {REPO} "
+                 f"--match-head-commit {SHA}", [checker()])[0])
+    for put in ("-X=PUT", "-iXPUT", "-iX PUT"):
+        check(f"#5959: treats `gh api {put}` as a merge needing evidence",
+              gh(f"gh api {put} repos/{REPO}/pulls/354/merge -f sha={SHA}", [])[0])
+    check("#5959: denies two different sha fields (gh sends the last)",
+          gh(f"gh api -X PUT repos/{REPO}/pulls/354/merge -f sha={SHA} "
+             f"-f sha={'b' * 40}", [checker()])[0])
+    check("#5959: allows an attached -fsha= pin",
+          not gh(f"gh api -X PUT repos/{REPO}/pulls/354/merge -fsha={SHA}",
+                 [checker()])[0])
+    check("#5959: denies a curl merge with a second URL the pattern cannot read",
+          gh(f"curl -X PUT https://api.github.com/repos/{REPO}/pulls/354/merge "
+             f"-d '{{\"sha\":\"{SHA}\"}}' --next -X PUT "
+             f"https://api.github.com/repos/{REPO}/pulls/355/merge#x", [checker()])[0])
     check("#5959: denies a curl merge naming two different merge URLs",
           gh(f"curl -X PUT https://api.github.com/repos/{REPO}/pulls/355/merge "
              f"https://api.github.com/repos/{REPO}/pulls/354/merge "

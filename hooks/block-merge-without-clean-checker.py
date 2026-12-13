@@ -283,6 +283,7 @@ GH_API_VALUE_OPTS = frozenset({
     "-X", "--method", "-F", "--field", "-f", "--raw-field", "-H", "--header",
     "--input", "-q", "--jq", "-t", "--template", "--hostname", "--cache",
     "-p", "--preview"})
+RX_LOOSE_MERGE = re.compile(r"pulls/\S*/merge")
 RX_BODY_SHA = re.compile(r"""["']?sha["']?\s*[:=]\s*["']?([0-9a-fA-F]{7,40})""")
 
 DENY_TEXT = (
@@ -335,15 +336,21 @@ def _known_repo(value):
 
 
 def _is_put(args):
+    """True when *args* set the method to PUT, in any spelling pflag or curl
+    accepts: `-X PUT`, `-XPUT`, `-X=PUT`, `--method=PUT`, or `-X` inside a
+    short-flag cluster such as `-iXPUT` or `-iX PUT` (ai-config#5959)."""
     for i, tok in enumerate(args):
-        if tok in ("-X", "--request", "--method") and i + 1 < len(args):
-            if args[i + 1].upper() == "PUT":
+        nxt = args[i + 1] if i + 1 < len(args) else ""
+        if tok in ("-X", "--request", "--method"):
+            if nxt.upper() == "PUT":
                 return True
         elif tok.startswith(("--method=", "--request=")):
             if tok.split("=", 1)[1].upper() == "PUT":
                 return True
-        elif tok.startswith("-X") and tok[2:].upper() == "PUT":
-            return True
+        elif tok.startswith("-") and not tok.startswith("--") and "X" in tok:
+            value = tok[tok.index("X") + 1:].lstrip("=") or nxt
+            if value.upper() == "PUT":
+                return True
     return False
 
 
@@ -354,14 +361,18 @@ def _api_target(args):
     beside the real endpoint, leave the target unknown, `(None, None)`, so
     the merge is denied rather than credited to the decoy (ai-config#5959).
     """
-    hits = []
+    hits, unread = [], False
     for tok in args:
         m = RX_API_MERGE.search(tok.strip("'\""))
         if m:
             hits.append((int(m.group(2)), _known_repo(m.group(1))))
+        elif RX_LOOSE_MERGE.search(tok):
+            # A merge URL the strict pattern cannot read (a `#fragment`, a
+            # curl glob `[355-355]`) may still be sent (#5959 review).
+            unread = True
     if not hits:
-        return None
-    return hits[0] if len(set(hits)) == 1 else (None, None)
+        return (None, None) if unread else None
+    return hits[0] if len(set(hits)) == 1 and not unread else (None, None)
 
 
 def _gh_api_target(args):
@@ -394,24 +405,50 @@ def _flag_values(args, names):
                 out.append(args[i + 1])
             elif tok.startswith(name + "="):
                 out.append(tok[len(name) + 1:])
+            elif (len(name) == 2 and tok.startswith(name)
+                  and len(tok) > 2):
+                # pflag's attached shorthand, `-Rowner/repo` (#5959 review).
+                out.append(tok[2:])
     return out
 
 
+RX_PR_URL_REPO = re.compile(r"github\.com/([^/\s]+/[^/\s]+)/pull/\d+")
+
+
+def _gh_pr_url_repos(args):
+    """owner/repo of every PR URL selector in *args*: gh merges in the URL's
+    repository whatever `-R` says, so it joins the repos compared."""
+    return [m.group(1) for tok in args if not tok.startswith("-")
+            for m in [RX_PR_URL_REPO.search(tok)] if m]
+
+
 def _field_sha(args):
-    """sha from `-f sha=X`, `-F sha=X`, `--field sha=X`, or a JSON body."""
+    """sha from `-f sha=X`, `-F sha=X`, `--field sha=X`, or a JSON body.
+
+    gh keeps the LAST value of a repeated field, so the last sha is the pin;
+    two different shas leave it unknown (None), which the caller refuses.
+    Attached forms (`-fsha=X`, `--field=sha=X`) are read too (#5959 review).
+    """
+    found = []
     for i, tok in enumerate(args):
         cand = None
         if tok in ("-f", "-F", "--field", "--raw-field") and i + 1 < len(args):
             cand = args[i + 1]
         elif tok in ("-d", "--data", "--data-raw", "--json") and i + 1 < len(args):
             cand = args[i + 1]
+        elif tok.startswith(("--field=", "--raw-field=", "--data=", "--data-raw=")):
+            cand = tok.split("=", 1)[1]
+        elif tok.startswith(("-f", "-F", "-d")) and len(tok) > 2:
+            cand = tok[2:]
         elif tok.startswith("sha="):
             cand = tok
         if cand:
             m = RX_BODY_SHA.search(cand)
             if m:
-                return m.group(1)
-    return None
+                found.append(m.group(1))
+    if not found or len(set(found)) > 1:
+        return None
+    return found[-1]
 
 
 def _gh_pr_number(args):
@@ -440,13 +477,14 @@ def _argv_merge(rest):
     num None means the merge cannot be tied to a PR; "graphql" in the third
     slot of the returned tuple's num marks a GraphQL merge.
 
-    This reads argv, not gh's own parsing, so where the two could disagree
-    the merge is left untied and denied: a merge URL anywhere but gh api's
-    endpoint, two different merge URLs, or two different `-R`/`--repo`
-    values (ai-config#5959). Known gap: a sha in a field the server ignores
-    is read as a pin. An
-    mwr-only merge no longer takes this route (round 12); ordinary and mwc
-    merges still do.
+    This reads argv, not gh's own parsing. Where the two could disagree in
+    the ways found so far, the merge is left untied and denied: a merge URL
+    anywhere but gh api's endpoint, two different or unreadable merge URLs,
+    two different repositories among `-R`/`--repo` (attached `-RX` too) and
+    a PR URL selector, or two different `sha` fields (ai-config#5959).
+    Known gap: a sha in a field the server ignores is read as a pin.
+    An mwr-only merge no longer takes this route (round 12); ordinary and
+    mwc merges still do.
     """
     if not rest:
         return None
@@ -459,7 +497,8 @@ def _argv_merge(rest):
         if sub == ["pr", "merge"]:
             args = rest[i + 2:]
             repos = (_flag_values(rest[1:i], ("-R", "--repo"))
-                     + _flag_values(args, ("-R", "--repo")))
+                     + _flag_values(args, ("-R", "--repo"))
+                     + _gh_pr_url_repos(args))
             if len(set(repos)) > 1:
                 # gh merges in one of them; which one is gh's parsing, not
                 # ours, so the merge cannot be tied to a repo (#5959).

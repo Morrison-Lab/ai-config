@@ -621,6 +621,8 @@ although its files are content.
 Read the diff, confirm that every changed line only adds, fixes, repoints or removes a link, adds, renames or deduplicates an id,
 adds a reference or citation (a further-reading entry, a bibliography entry, a `[@key]` citation or a source credit),
 or changes LaTeX without changing the rendered math (such as a macro swapped in for the raw LaTeX it expands to),
+or bumps a version: the project's own version field, or the version constraint of a dependency already named (Ezra, 2026-12-13: "version bumps are infra too",
+  [ai-config#6698](https://github.com/Morrison-Lab/ai-config/issues/6698)),
 and clear the guard with `ALLOW_MERGE=1` on that one pinned merge command, as that section says.
 
 The grant is decided by what the PR changes,

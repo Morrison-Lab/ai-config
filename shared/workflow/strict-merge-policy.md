@@ -96,6 +96,11 @@ So is any other dependency bump (Ezra, 2026-12-10: "bumping submodules and other
 - a GitHub Actions version bump, through `.github/`, and a vendored Quarto extension update, through `_extensions/`.
 
 A manifest that declares dependencies (`DESCRIPTION`, `package.json`, `requirements.txt`) is not on the list, since an edit there can add a dependency rather than bump one.
+So is a version bump (Ezra, 2026-12-13: "version bumps are infra too"):
+a change to a project's own version field (`Version:` in `DESCRIPTION`, `version` in `package.json` or `pyproject.toml`, a `NEWS.md` version heading),
+or to the version constraint of a dependency the manifest already names.
+Adding or removing a dependency in a manifest is still not infra.
+The guard cannot see a manifest version bump yet, so read the diff to classify one.
 Dependabot's submodule, Actions and lockfile PRs therefore merge under the grant once fully clean.
 So does a Quarto project's own Lua filter at the root, such as mcs's `cross-page-refs.lua`, beside the `filters/*.lua` ones (Ezra, 2026-12-10, of [mcs#298](https://github.com/Morrison-Lab/mcs/pull/298), the filter fix the mds bump needed: "mcs 298 counts as infra, right?").
 So are Quarto extensions: a vendored `_extensions/` directory at any depth, the `tools/install-extensions.py` step that fetches unvendored ones, and every PR in the lab's extension repositories, such as `answer-space`, `rainbow-parens` and `quarto-callouty-theorem` (Ezra, 2026-12-10: "quarto extensions count as infra";
@@ -137,6 +142,7 @@ A further-reading entry or source credit may carry its own short description of 
 Repointing an existing citation to a different key, removing one, or a new sentence that states what the source says is content, since it changes what the page claims.
 `hooks/no-unauthorized-merge.py` does not yet decide this itself ([ai-config#6572](https://github.com/Morrison-Lab/ai-config/issues/6572)), so read the diff to classify it, and the fully-clean review judges that the page's claims did not change.
 A pure move counts as infrastructure too, within one repo or between repos (Ezra, 2026-11-28: "pure moves count as infra, even between repos").
+Ezra restated it on 2026-12-13 for the content-repo split: "pure content moves are infra".
 A pure move deletes lines in one place and adds them unchanged in another: a split, a reorder, or a move from lds to dds.
 A link the move had to add, repoint or remove is allowed, since a hyperlink change is infrastructure on its own;
 any other edit to a moved line, a new line, a binary file, or a changed word of a link's text makes it content.

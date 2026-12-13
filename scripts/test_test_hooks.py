@@ -589,7 +589,7 @@ def _git(cwd, *args):
 with tempfile.TemporaryDirectory(prefix="hook-runner-") as tmp:
     repo = os.path.join(tmp, "r")
     os.makedirs(repo)
-    _git(repo, "init", "-q")
+    _git(repo, "init", "-q", "-b", "main")
     Path(repo, "f").write_text("a\n", encoding="utf-8")
     _git(repo, "add", "f")
     _git(repo, "commit", "-qm", "init")

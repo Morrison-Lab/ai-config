@@ -2341,6 +2341,45 @@ class TestEvaluate(unittest.TestCase):
         state = pr(comments=[CLEAN_VERDICT, stray])
         self.assertEqual(gate.evaluate(MERGE_CMD, state)["decision"], "allow")
 
+    def test_stale_untrusted_verdict_superseded_by_same_login(self):
+        """ai-config#5698: a fallback verdict on an earlier head stops denying
+        once the same login posts a verdict naming the current head; another
+        login's re-review, or none, leaves it denying."""
+        old = "9e89282a" + "0" * 32
+        stale = comment(f"### Verdict\n**Ready for merge**\n\nReviewed commit: {old}",
+                        login="d-morrison")
+        fresh = comment(f"### Verdict\n**Ready for merge**\n\nReviewed commit: {HEAD}",
+                        login="d-morrison")
+        other = comment(f"### Verdict\n**Ready for merge**\n\nReviewed commit: {HEAD}",
+                        login="dem-extra1")
+        blocking = comment(f"### Verdict\n**Needs more work**\n\nReviewed commit: {HEAD}",
+                           login="d-morrison")
+        stale_veto = comment(f"### Verdict\n**Needs more work**\n\nReviewed commit: {old}",
+                             login="d-morrison")
+        no_commit = comment("### Verdict\n**Ready for merge**", login="d-morrison")
+        vague = comment("Addressed it.\n\n### Verdict\nsee above", login="d-morrison")
+        stale_vague = comment(f"### Verdict\nsee above\n\nReviewed commit: {old}",
+                              login="d-morrison")
+        cases = [
+            ([CLEAN_VERDICT, stale, fresh], "allow"),
+            ([CLEAN_VERDICT, stale], "deny"),
+            ([CLEAN_VERDICT, stale, other], "deny"),
+            ([CLEAN_VERDICT, fresh, stale], "deny"),
+            ([CLEAN_VERDICT, stale, blocking], "deny"),
+            # A stale veto keeps binding, even after a same-login clean.
+            ([CLEAN_VERDICT, stale_veto, fresh], "deny"),
+            # So does a stale verdict that reads ambiguous on its own commit.
+            ([CLEAN_VERDICT, stale_vague, fresh], "deny"),
+            # A re-review that names no commit, or is ambiguous, supersedes
+            # nothing.
+            ([CLEAN_VERDICT, stale, no_commit], "deny"),
+            ([CLEAN_VERDICT, stale, vague], "deny"),
+            ([CLEAN_VERDICT, stale_veto, vague], "deny"),
+        ]
+        for comments, want in cases:
+            got = gate.evaluate(MERGE_CMD, pr(comments=comments))["decision"]
+            self.assertEqual(got, want, [c["body"][:40] for c in comments])
+
     def test_unclosed_fence_in_trusted_verdict_fails_ambiguous(self):
         """An unpaired fence swallowing the reviewer's own not-clean verdict
         must not read as verdict-free (which could resurrect an older clean

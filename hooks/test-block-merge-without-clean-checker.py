@@ -725,6 +725,22 @@ def main():
     check("#5959 r4: denies `-sR x/y` that differs from -R",
           gh(f"gh pr merge -R {REPO} -sR Morrison-Lab/other 354 "
              f"--match-head-commit {SHA}", [checker()])[0])
+    for flags in (f"-bR{REPO}", f"-bR {REPO}", f"-t -sR{REPO}", f"-b -R{REPO}",
+                  f"-A -R {REPO}"):
+        check(f"#5959 r5: denies `{flags}`, where -R is another option's value",
+              gh(f"gh pr merge {flags} 354 --match-head-commit {SHA}",
+                 [checker()])[0])
+    for flags in (f"-dR{REPO}", f"-smR {REPO}"):
+        check(f"#5959 r5: allows `{flags}` (boolean flags before R)",
+              not gh(f"gh pr merge {flags} 354 --match-head-commit {SHA}",
+                     [checker()])[0])
+    check("#5959 r5: denies a curl `-aT` merge (-a is boolean --append)",
+          gh(f"curl -aT body.json https://api.github.com/repos/{REPO}/pulls/354/merge",
+             [checker()])[0])
+    check("#5959 r5: allows a curl merge whose -A user agent holds a T",
+          not gh(f"curl -ATool/1 -X PUT "
+                 f"https://api.github.com/repos/{REPO}/pulls/354/merge "
+                 f"-d '{{\"sha\":\"{SHA}\"}}'", [checker()])[0])
     check("#5959 r3: denies a JSON body with an escaped sha key",
           gh(f"curl -X PUT https://api.github.com/repos/{REPO}/pulls/354/merge "
              f"-d '{{\"sha\":\"{SHA}\",\"s\\u0068a\":\"{'b' * 40}\"}}'",

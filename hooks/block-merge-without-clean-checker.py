@@ -382,7 +382,8 @@ def _is_upload(tok):
 
 
 # curl short options that take a value: the rest of a cluster is that value.
-CURL_SHORT_VALUE_OPTS = frozenset("abcCdDeEFhHKmoPQrtuUwxXyYz")
+# Checked against `curl --help all` (8.5.0); `-a` (--append) is boolean.
+CURL_SHORT_VALUE_OPTS = frozenset("AbcCdDeEFhHKmoPQrtuUwxXyYz")
 
 
 def _api_target(args):
@@ -443,9 +444,20 @@ def _gh_api_target(args):
 
 
 def _flag_values(args, names):
-    """Every value given to any of *names* in *args*, in order."""
-    out = []
+    """Every value given to any of *names* in *args*, in order.
+
+    A token that is itself the value of a preceding value-taking option
+    (`-b -Rx/y`, `-t -sRx/y`) is that option's text, not a flag, so it is
+    skipped (#5959 review).  A cluster holding the shorthand after a letter
+    that is not a boolean flag of gh pr merge (`-bRx/y`, where `-b` takes
+    `Rx/y` as its value) yields an unreadable value, so the merge cannot be
+    tied to the repo it seems to name."""
+    out, skip = [], False
     for i, tok in enumerate(args):
+        if skip:
+            skip = False
+            continue
+        skip = _takes_value(tok)
         for name in names:
             if tok == name and i + 1 < len(args):
                 out.append(args[i + 1])
@@ -457,12 +469,16 @@ def _flag_values(args, names):
                 out.append(tok[2:])
             elif (len(name) == 2 and tok.startswith("-")
                   and not tok.startswith("--") and name[1] in tok[2:]):
-                # A cluster such as `-sR x/y` or `-sRx/y`: the letters before
-                # the shorthand are boolean flags, the rest is its value.
+                # A cluster such as `-sR x/y` or `-sRx/y`, read as a value
+                # only when every letter before the shorthand is a boolean
+                # flag of gh pr merge; the rest is then its value.
                 at = tok.index(name[1], 2)
-                if tok[1:at].isalpha():
+                if set(tok[1:at]) <= GH_PR_MERGE_BOOL_SHORT:
                     out.append(tok[at + 1:] or
                                (args[i + 1] if i + 1 < len(args) else ""))
+                    skip = not tok[at + 1:]
+                else:
+                    out.append(UNREADABLE_VALUE)
     return out
 
 
@@ -472,6 +488,10 @@ RX_PR_URL_REPO = re.compile(r"(?i)^['\"]?https?://[^/\s]+/([^/\s]+/[^/\s]+)/pull
 GH_PR_MERGE_VALUE_OPTS = ("-R", "--repo", "-t", "--subject", "-b", "--body",
                           "-F", "--body-file", "--match-head-commit", "-A",
                           "--author-email")
+# gh pr merge's boolean shorthands: --delete-branch, --merge, --rebase, --squash.
+GH_PR_MERGE_BOOL_SHORT = frozenset("dmrs")
+# Stands in for a flag value the hook cannot read, so it matches no repo.
+UNREADABLE_VALUE = "<unreadable>"
 
 
 def _gh_pr_url_repos(args):
@@ -554,8 +574,11 @@ def _gh_pr_number(args):
             return int(tok)
         # Only a URL with a scheme is a PR URL to gh; `github.com/o/r/pull/9`
         # without one is a branch name (#5959 review).
-        # Anchored as gh's own pullURLRE is: the FIRST `/o/r/pull/N` of the
-        # path, so a second `/pull/N` later in the URL is never the number.
+        # Anchored like gh's pullURLRE: the FIRST `/o/r/pull/N` of the path,
+        # so a second `/pull/N` later in the URL is never the number.  This
+        # reads the raw token; gh decodes the path first, so an encoded `%2F`
+        # can split the readings (the repo then reads as garbage and fails
+        # closed).
         m = re.search(r"(?i)^['\"]?https?://[^/\s]+/[^/\s]+/[^/\s]+/pull/(\d+)", tok)
         if m:
             return int(m.group(1))

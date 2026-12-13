@@ -70,6 +70,9 @@ jobs:
       - name: Run check-pr-section-links tests
         # ai-config#6291: a notes-repo PR description links each changed preview section.
         run: python3 scripts/test_check_pr_section_links.py
+      - name: Run cancel-superseded tests
+        # ai-config#6693, #4889: cancel superseded GitHub runs and GitLab pipelines.
+        run: python3 scripts/test_cancel_superseded.py
       - name: Run pr-status tests
         # ai-config#6694: the pr-status skill's status row and next step, over REST only.
         run: python3 scripts/test_pr_status.py

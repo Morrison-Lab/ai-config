@@ -154,6 +154,8 @@ check("GraphQL fallback: a full first page is reported as capped",
 none = pr_status.thread_counts(raising, raising, "o/r", 1)
 check("both routes failing is an error, never zero open threads",
       none["open"] is None and none["error"])
+check("the error keeps both routes' reasons",
+      none["error"].count("no route") == 2)
 
 # --- next_step ------------------------------------------------------------------
 

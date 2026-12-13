@@ -49,6 +49,8 @@ DECISIVE_STATES = {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}
 # The word boundary keeps a "preview" deploy out.
 REVIEW_RUN_RE = re.compile(r"\breview", re.IGNORECASE)
 # A hex letter is required, so an all-digit Actions run id is not read as a SHA.
+# The cost is that an all-digit SHA prefix (rare) reads as `unverified`, which
+# only asks for a manual check; the run id misread as `current` would not.
 SHA_RE = re.compile(r"\b(?=[0-9]*[a-f])[0-9a-f]{7,40}\b")
 
 THREADS_QUERY = (
@@ -243,6 +245,7 @@ def thread_counts(api: Api, graphql: Callable[[str, int], Any], repo: str, numbe
     outdated, reported and not blocking, as check-pr-fully-clean.py does),
     `capped` (GraphQL's 100-thread page was full) and `error`.
     """
+    ccr_error = "the CCR route answered something other than a list"
     try:
         threads = api(f"repos/{repo}/pulls/{number}/ccr/review_threads")
         if isinstance(threads, list):
@@ -253,14 +256,16 @@ def thread_counts(api: Api, graphql: Callable[[str, int], Any], repo: str, numbe
                 "capped": False,
                 "error": None,
             }
-    except StatusError:
-        pass  # Not a cloud session: the CCR route exists only behind its proxy.
+    except StatusError as exc:
+        # Expected outside a cloud session: the CCR route exists only behind
+        # its proxy. Kept for the error message if GraphQL fails too.
+        ccr_error = str(exc)
     try:
         data = graphql(repo, number)
         rt = data["data"]["repository"]["pullRequest"]["reviewThreads"]
     except (StatusError, KeyError, TypeError) as exc:
         return {"open": None, "outdated": None, "capped": False,
-                "error": f"review threads unreadable over CCR and GraphQL: {exc}"}
+                "error": f"review threads unreadable; CCR: {ccr_error}; GraphQL: {exc}"}
     nodes = rt.get("nodes") or []
     unresolved = [t for t in nodes if not t.get("isResolved")]
     return {

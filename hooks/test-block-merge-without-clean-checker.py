@@ -737,6 +737,15 @@ def main():
         check(f"#5959 r6: denies `{flags}` before a second, different -R",
               gh(f"gh pr merge 354 -R {REPO} {flags} -R Morrison-Lab/other "
                  f"--match-head-commit {SHA}", [checker()])[0])
+    for cmd in (f"gh pr merge -bt 354 -R {REPO} --match-head-commit {SHA}",
+                f"gh pr merge 354 -R {REPO} -tb --match-head-commit {SHA}",
+                f"gh pr merge 354 -R {REPO} -s '-bFix README' "
+                f"--match-head-commit {SHA}"):
+        check(f"#5959 r7: allows `{cmd[12:40]}...` (cluster value read as pflag does)",
+              not gh(cmd, [checker()])[0])
+    check("#5959 r7: denies `-b -t -R other` after -R",
+          gh(f"gh pr merge 354 -R {REPO} -b -t -R Morrison-Lab/other "
+             f"--match-head-commit {SHA}", [checker()])[0])
     for flags in (f"-dR{REPO}", f"-smR {REPO}"):
         check(f"#5959 r5: allows `{flags}` (boolean flags before R)",
               not gh(f"gh pr merge {flags} 354 --match-head-commit {SHA}",

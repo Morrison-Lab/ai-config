@@ -448,10 +448,8 @@ def _flag_values(args, names):
 
     A token that is itself the value of a preceding value-taking option
     (`-b -Rx/y`, `-t -sRx/y`) is that option's text, not a flag, so it is
-    skipped (#5959 review).  A cluster holding the shorthand after a letter
-    that is not a boolean flag of gh pr merge (`-bRx/y`, where `-b` takes
-    `Rx/y` as its value) yields an unreadable value, so the merge cannot be
-    tied to the repo it seems to name."""
+    skipped (#5959 review).  A short cluster is read as pflag reads it: in
+    `-bRx/y`, `-b` takes `Rx/y` as its value, so it gives no repo."""
     out, skip = [], False
     for i, tok in enumerate(args):
         if skip:
@@ -469,16 +467,12 @@ def _flag_values(args, names):
                 out.append(tok[2:])
             elif (len(name) == 2 and tok.startswith("-")
                   and not tok.startswith("--") and name[1] in tok[2:]):
-                # A cluster such as `-sR x/y` or `-sRx/y`, read as a value
-                # only when every letter before the shorthand is a boolean
-                # flag of gh pr merge; the rest is then its value.
-                at = tok.index(name[1], 2)
-                if set(tok[1:at]) <= GH_PR_MERGE_BOOL_SHORT:
+                # A cluster such as `-sR x/y` or `-sRx/y`: the shorthand
+                # counts only as the cluster's first value-taking letter.
+                at = _cluster_value_at(tok)
+                if at is not None and tok[at] == name[1]:
                     out.append(tok[at + 1:] or
                                (args[i + 1] if i + 1 < len(args) else ""))
-                    skip = not tok[at + 1:]
-                else:
-                    out.append(UNREADABLE_VALUE)
     return out
 
 
@@ -488,10 +482,21 @@ RX_PR_URL_REPO = re.compile(r"(?i)^['\"]?https?://[^/\s]+/([^/\s]+/[^/\s]+)/pull
 GH_PR_MERGE_VALUE_OPTS = ("-R", "--repo", "-t", "--subject", "-b", "--body",
                           "-F", "--body-file", "--match-head-commit", "-A",
                           "--author-email")
-# gh pr merge's boolean shorthands: --delete-branch, --merge, --rebase, --squash.
-GH_PR_MERGE_BOOL_SHORT = frozenset("dmrs")
-# Stands in for a flag value the hook cannot read, so it matches no repo.
-UNREADABLE_VALUE = "<unreadable>"
+# gh pr merge's boolean shorthands: --delete-branch, --merge, --rebase,
+# --squash, and cobra's --help.
+GH_PR_MERGE_BOOL_SHORT = frozenset("dmrsh")
+
+
+def _cluster_value_at(tok):
+    """Index in short cluster *tok* of its first letter that is not a boolean
+    shorthand of gh pr merge, as pflag walks it, or None.  pflag gives that
+    letter the rest of the cluster, or the next token when it is last."""
+    if not tok.startswith("-") or tok.startswith("--"):
+        return None
+    for at, ch in enumerate(tok[1:], 1):
+        if ch not in GH_PR_MERGE_BOOL_SHORT:
+            return at
+    return None
 
 
 def _gh_pr_url_repos(args):
@@ -555,17 +560,13 @@ def _takes_value(tok):
     value-taking option, or a short cluster ending in one (`-sb 9`)."""
     if tok in GH_PR_MERGE_VALUE_OPTS:
         return True
-    if not tok.startswith("-") or tok.startswith("--") or len(tok) < 3:
+    if len(tok) < 3:
         return False
-    # Walk the cluster as pflag does: boolean letters pass; the first
-    # value-taking letter takes the rest of the cluster, or the next token
-    # only when it is the last letter (`-bt` is `--body t`, #5959 review).
-    # An unknown letter makes gh refuse the command, so nothing is consumed.
-    for at, ch in enumerate(tok[1:], 1):
-        if ch in GH_PR_MERGE_BOOL_SHORT or ch == "h":
-            continue
-        return "-" + ch in GH_PR_MERGE_VALUE_OPTS and at == len(tok) - 1
-    return False
+    # The cluster's first value letter takes the next token only when it is
+    # the last letter (`-bt` is `--body t`, #5959 review).  An unknown letter
+    # makes gh refuse the command, so nothing is consumed.
+    at = _cluster_value_at(tok)
+    return (at == len(tok) - 1 and "-" + tok[at] in GH_PR_MERGE_VALUE_OPTS)
 
 
 def _gh_pr_number(args):

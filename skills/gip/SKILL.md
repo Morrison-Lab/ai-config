@@ -127,6 +127,7 @@ refuses for every one after it, and when the wave is genuinely concurrent its
 guard can race and put several agents on that branch at once, silently costing
 the isolation this step exists to buy.
 Leave the branch to the subagent, which cuts its own inside the worktree.
+Brief it to run git there as `git -C <path> <subcommand>`, never `cd <path> && git ...`: Claude Code asks the user for permission on any line joining `cd` and `git`, even in auto mode, and `hooks/no-cd-plus-git.py` denies one ([ai-config#6681](https://github.com/Morrison-Lab/ai-config/issues/6681)).
 See [`memories/subagent-worktrees.md`](../../memories/subagent-worktrees.md) for the full
 precondition, the measured concurrency numbers, and the stale local base this
 form also avoids.

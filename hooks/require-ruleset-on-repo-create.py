@@ -127,18 +127,20 @@ DENY_MCP = (
     "<ai-config>/examples/branch-rulesets/apply-all.sh --apply <name>\n"
     "using the matching template (shared/workflow/repo-templates.md)."
 )
-DENY_PAGES = (
-    "BLOCKED: `gh repo create {full}` from the site template {tmpl} with no "
-    "Pages setup in the same command.\n\n"
-    "A publish run does not turn Pages on, and a cloud session gets 403 from "
-    "the Pages API, so do it in the session that creates the repository "
-    "(shared/workflow/repo-templates.md; data571 needed a second Remote "
-    "Control run on 2026-12-13, and Ezra asked \"why didn't you do that in "
-    "the first place\"). Chain:\n"
-    "  gh api -X POST repos/{full}/pages -f 'source[branch]=gh-pages' "
-    "-f 'source[path]=/' && gh api -X PUT repos/{full}/pages -F public=true\n"
-    "(push a gh-pages branch first if the template copy has none)."
-)
+# The Pages deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
+DENY_PAGES_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages", "require-ruleset-pages.md")
+DENY_PAGES_FALLBACK = ("BLOCKED: `gh repo create {full}` from the site template {tmpl} with no Pages setup in the "
+                       "same command. Turn Pages on in this session (shared/workflow/repo-templates.md).")
+
+
+def deny_pages_template() -> str:
+    """The Pages deny text, read from DENY_PAGES_FILE; the fallback if it cannot be read."""
+    try:
+        with open(DENY_PAGES_FILE, encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError as exc:
+        print(f"require-ruleset-on-repo-create: cannot read {DENY_PAGES_FILE} ({exc})", file=sys.stderr)
+        return DENY_PAGES_FALLBACK
 
 
 CONFIGURE_NEXT = (
@@ -205,8 +207,13 @@ def _api_write(args):
 def _sets_pages(prog, args, short):
     if prog != "gh" or args[:1] != ["api"] or not _api_write(args):
         return False
-    return any((m := RX_PAGES.search(a)) and short and m.group(2) == short
-               for a in args)
+    targets = any((m := RX_PAGES.search(a)) and short and m.group(2) == short
+                  for a in args)
+    # An empty write to the endpoint configures nothing: it must set the
+    # source branch or make the site public.
+    sets = any(a.startswith(("source[", "public=")) for a in args)
+    return targets and (sets or "--input" in args
+                        or any(a.startswith("--input=") for a in args))
 
 
 def _applies(prog, args, short, full):
@@ -258,7 +265,7 @@ def _scan_bash(command):
             tmpl = _template(args)
             if (tmpl in SITE_TEMPLATES
                     and not any(_sets_pages(p, a, short) for p, a in parsed)):
-                return DENY_PAGES.format(full=full or "<owner>/<name>",
+                return deny_pages_template().format(full=full or "<owner>/<name>",
                                          tmpl=tmpl), []
             created.append(full)
             continue

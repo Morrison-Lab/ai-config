@@ -36,6 +36,8 @@ BLOCK = [
      " && gh api repos/Morrison-Lab/x/pa" + "ges", "Pages READ is not setup"),
     (C + " Morrison-Lab/x --template Morrison-Lab/qwt && " + APPLY + " --apply x"
      " && gh api -X POST repos/Morrison-Lab/y/pa" + "ges", "Pages for another repo"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/qwt && " + APPLY + " --apply x"
+     " && gh api -X POST repos/Morrison-Lab/x/pa" + "ges", "empty Pages write sets nothing"),
 ]
 
 ALLOW = [

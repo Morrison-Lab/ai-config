@@ -58,7 +58,7 @@ REPLY_TOOL = re.compile(r"^mcp__hearthbot__(?:reply|post_message|update_message|
 FILE_ASK = "a paste or hand-edit of a file"
 COMMAND_ASK = "a shell command for the user to type or run"
 TRIGGER_ASK = "the user's word to start the agent's own next step"
-ADMIN_ASK = "a GitHub admin step (create a repository, ruleset or secret) the user's own computer can do"
+ADMIN_ASK = "a GitHub admin step (create a repository or ruleset) the user's own computer can do"
 
 # A secret has to be entered by the user, so a message about one may hand over
 # a command (ai-config#4842).
@@ -138,7 +138,7 @@ ASKS = (
         r"(?:" + LEAD + r"|\b(?:would you|will you|you(?:'ll|\s+will)?\s+(?:need to|have to|must|should))\s+)"
         r"(?:create|make|set\s+up|add)\b(?:(?!\b(?:for|in|on|of|from|with)\b)[^.\n!?]){0,40}?"
         r"(?:\b(?:repo(?:sitor(?:y|ies))?|repos|ruleset|branch protection)\b"
-        r"|\b[A-Z][\w-]*/[\w.-]+\b)",
+        r"|\b(?:Morrison-Lab|d-morrison|UCD-SERG|ucdavis)/[\w.-]+\b)",
         re.I)),
     (COMMAND_ASK, re.compile(
         LEAD + r"(?:type|run|paste|enter|execute)\b[^.\n]{0,60}"
@@ -170,16 +170,20 @@ ASKS = (
         re.I)),
 )
 
-REASON = (
-    "[hook: no-manual-step-ask] This message asks the user for hand work: {what}. "
-    "Do it another way: ask the user for permission to do the step yourself (a decision card, an approval prompt, "
-    "or a permission rule you ask to add), then run it; only a secret may be handed back to the user (ai-config#4842). For a Remote Control session, start a fresh one on an "
-    "already approved environment with the brief as its opening task (no 'go' to type). "
-    "For the agent's own next step (a re-check, a merge under a given mwc, a retry), schedule it with send_later or rely on the PR-activity subscription, and report the state instead of asking the user to say when (ai-config#4955). "
-    "For a GitHub admin step a cloud thread is refused (creating an org repository, a ruleset), start a Remote Control session on Ezra's computer with the step as its brief (ai-config shared/workflow/repo-templates.md). "
-    "For a merge, ask for plain `mwc`. For a file edit, write an idempotent script, test it, ask permission, and run it yourself (no pasting, no command for the user to type). For a denied step, retry once unchanged. "
-    "shared/workflow/lab-operating-rules.md; ai-config#4698."
-)
+# The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
+REASON_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages", "no-manual-step-ask.md")
+REASON_FALLBACK = ("[hook: no-manual-step-ask] This message asks the user for hand work: {what}. "
+                   "Do the step yourself after asking permission. shared/workflow/lab-operating-rules.md.")
+
+
+def reason_template() -> str:
+    """The deny text, read from REASON_FILE; REASON_FALLBACK if it cannot be read."""
+    try:
+        with open(REASON_FILE, encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError as exc:
+        print(f"no-manual-step-ask: cannot read {REASON_FILE} ({exc}); using the short message", file=sys.stderr)
+        return REASON_FALLBACK
 
 
 def sentence_of(text: str, match: re.Match) -> str:
@@ -257,7 +261,7 @@ def main() -> int:
     if payload.get("hook_event_name") == "Stop":
         what = find_ask(stop_text(payload))
         if what:
-            print(stop_notice(payload, REASON.format(what=what), "no-manual-step-ask"))
+            print(stop_notice(payload, reason_template().format(what=what), "no-manual-step-ask"))
         return 0
     if not REPLY_TOOL.search(str(payload.get("tool_name") or "")):
         return 0
@@ -271,7 +275,7 @@ def main() -> int:
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
                 "permissionDecision": "deny",
-                "permissionDecisionReason": REASON.format(what=what),
+                "permissionDecisionReason": reason_template().format(what=what),
             }
         }))
     return 0

@@ -649,6 +649,29 @@ def main():
     check("a merge in a gh -R global flag position is parsed",
           gh(f"gh -R {REPO} pr merge 354 --match-head-commit {SHA}",
              [checker()])[0] is False)
+    # ai-config#5959 residuals: where argv and gh could disagree, deny.
+    check("#5959: denies a gh api merge whose endpoint is another PR than a decoy field",
+          gh(f"gh api -X PUT repos/{REPO}/pulls/355/merge "
+             f"-f note=repos/{REPO}/pulls/354/merge -f sha={SHA}", [checker()])[0])
+    check("#5959: denies a gh api merge URL that sits only in a field value",
+          gh(f"gh api -X PUT repos/{REPO}/pulls/355 "
+             f"-f note=repos/{REPO}/pulls/354/merge -f sha={SHA}", [checker()])[0])
+    check("#5959: allows a gh api merge with the endpoint after options",
+          not gh(f"gh api -H 'Accept: x' --method PUT repos/{REPO}/pulls/354/merge "
+                 f"-f sha={SHA}", [checker()])[0])
+    check("#5959: denies `gh pr merge` with two different --repo values",
+          gh(f"gh pr merge 354 -R {REPO} -R Morrison-Lab/other "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: denies a global -R and a different subcommand -R",
+          gh(f"gh -R Morrison-Lab/other pr merge 354 -R {REPO} "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: allows the same --repo given twice",
+          not gh(f"gh pr merge 354 -R {REPO} --repo {REPO} "
+                 f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: denies a curl merge naming two different merge URLs",
+          gh(f"curl -X PUT https://api.github.com/repos/{REPO}/pulls/355/merge "
+             f"https://api.github.com/repos/{REPO}/pulls/354/merge "
+             f"-d '{{\"sha\":\"{SHA}\"}}'", [checker()])[0])
 
     # --- inert: not a merge ----------------------------------------------
     check("silent for a curl GET of .../merge (the is-merged probe)",

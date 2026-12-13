@@ -277,6 +277,12 @@ RX_NOT_CLEAN = re.compile(r"NOT fully clean", re.IGNORECASE)
 RX_SHA40 = re.compile(r"^[0-9a-fA-F]{40}$")
 RX_API_MERGE = re.compile(
     r"repos/([^/\s]+/[^/\s]+)/pulls/(\d+)/merge/?(?:\?.*)?$")
+# gh api options that take a value, so the endpoint is the first token that
+# is neither an option nor one of these options' values.
+GH_API_VALUE_OPTS = frozenset({
+    "-X", "--method", "-F", "--field", "-f", "--raw-field", "-H", "--header",
+    "--input", "-q", "--jq", "-t", "--template", "--hostname", "--cache",
+    "-p", "--preview"})
 RX_BODY_SHA = re.compile(r"""["']?sha["']?\s*[:=]\s*["']?([0-9a-fA-F]{7,40})""")
 
 DENY_TEXT = (
@@ -342,12 +348,53 @@ def _is_put(args):
 
 
 def _api_target(args):
-    """(num, repo) of the `.../pulls/N/merge` URL in *args*, else None."""
+    """(num, repo) of the `.../pulls/N/merge` URL in *args*, else None.
+
+    Two tokens naming different merges, such as a decoy URL in a `-f` field
+    beside the real endpoint, leave the target unknown, `(None, None)`, so
+    the merge is denied rather than credited to the decoy (ai-config#5959).
+    """
+    hits = []
     for tok in args:
         m = RX_API_MERGE.search(tok.strip("'\""))
         if m:
-            return int(m.group(2)), _known_repo(m.group(1))
-    return None
+            hits.append((int(m.group(2)), _known_repo(m.group(1))))
+    if not hits:
+        return None
+    return hits[0] if len(set(hits)) == 1 else (None, None)
+
+
+def _gh_api_target(args):
+    """(num, repo) when gh api's endpoint, its first positional argument, is
+    a `pulls/N/merge` URL; (None, None) when a merge URL appears elsewhere
+    (a field value) and so cannot be tied to the endpoint; else None."""
+    i, endpoint = 0, None
+    while i < len(args):
+        tok = args[i]
+        if tok in GH_API_VALUE_OPTS:
+            i += 2
+            continue
+        if not tok.startswith("-"):
+            endpoint = tok
+            break
+        i += 1
+    hit = _api_target(args)
+    if hit is None:
+        return None
+    own = _api_target([endpoint]) if endpoint else None
+    return own if own == hit else (None, None)
+
+
+def _flag_values(args, names):
+    """Every value given to any of *names* in *args*, in order."""
+    out = []
+    for i, tok in enumerate(args):
+        for name in names:
+            if tok == name and i + 1 < len(args):
+                out.append(args[i + 1])
+            elif tok.startswith(name + "="):
+                out.append(tok[len(name) + 1:])
+    return out
 
 
 def _field_sha(args):
@@ -393,10 +440,11 @@ def _argv_merge(rest):
     num None means the merge cannot be tied to a PR; "graphql" in the third
     slot of the returned tuple's num marks a GraphQL merge.
 
-    Known gaps (ai-config#5959): this reads argv, not gh's own parsing, so a
-    decoy `repos/O/R/pulls/N/merge` in a `-f` field can be read in place of
-    the endpoint, a repeated `--repo` can name another repository than gh
-    merges in, and a sha in a field the server ignores is read as a pin. An
+    This reads argv, not gh's own parsing, so where the two could disagree
+    the merge is left untied and denied: a merge URL anywhere but gh api's
+    endpoint, two different merge URLs, or two different `-R`/`--repo`
+    values (ai-config#5959). Known gap: a sha in a field the server ignores
+    is read as a pin. An
     mwr-only merge no longer takes this route (round 12); ordinary and mwc
     merges still do.
     """
@@ -410,8 +458,13 @@ def _argv_merge(rest):
         sub = rest[i:i + 2]
         if sub == ["pr", "merge"]:
             args = rest[i + 2:]
-            repo = (_flag_value(args, ("-R", "--repo"))
-                    or _flag_value(rest[1:i], ("-R", "--repo")))
+            repos = (_flag_values(rest[1:i], ("-R", "--repo"))
+                     + _flag_values(args, ("-R", "--repo")))
+            if len(set(repos)) > 1:
+                # gh merges in one of them; which one is gh's parsing, not
+                # ours, so the merge cannot be tied to a repo (#5959).
+                return (None, None, None)
+            repo = repos[-1] if repos else None
             return (_gh_pr_number(args), _known_repo(repo),
                     _flag_value(args, ("--match-head-commit",)))
         if rest[i:i + 1] == ["api"]:
@@ -419,7 +472,7 @@ def _argv_merge(rest):
             if "graphql" in args and any("mergePullRequest" in t for t in args):
                 return (None, None, None)
             if _is_put(args):
-                hit = _api_target(args)
+                hit = _gh_api_target(args)
                 if hit:
                     return hit[0], hit[1], _field_sha(args)
     elif head == "curl":

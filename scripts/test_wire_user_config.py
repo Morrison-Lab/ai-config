@@ -284,9 +284,35 @@ class WireUserConfig(unittest.TestCase):
         _, out = self.run_main("--check")
         self.assertIn("ok    ", line(out, "Approvals"))
 
+    def test_stale_copy_beside_the_current_rule_is_removed(self):
+        """A machine that ran the old appending script holds the old and the
+        new wording side by side; --check reports it and a write keeps one."""
+        new = wire.VERDICT_POST_AUTO_MODE_RULE
+        old = new[:wire.RULE_KEY_CHARS] + " an older ending."
+        rest = [r for r in wire.APPROVAL_SCOPE_AUTO_MODE_RULES if r != new]
+        self.write_settings({"autoMode": {"allow": ["$defaults", old, new, 5, None]
+                                          + rest + [new]}})
+        _, out = self.run_main("--check")
+        self.assertIn("todo  ", line(out, "Approvals"))
+        self.run_main()
+        allow = self.settings()["autoMode"]["allow"]
+        self.assertNotIn(old, allow)
+        self.assertEqual(allow.count(new), 1)
+        self.assertEqual(allow[:4], ["$defaults", new, 5, None])
+
+    def test_reworded_cancel_rule_replaces_its_earlier_version(self):
+        new = wire.CANCEL_AUTO_MODE_RULE
+        old = new[:wire.RULE_KEY_CHARS] + " an older ending."
+        self.write_settings({"autoMode": {"allow": ["$defaults", old]}})
+        self.run_main()
+        allow = self.settings()["autoMode"]["allow"]
+        self.assertEqual(allow.count(new), 1)
+        self.assertNotIn(old, allow)
+
     def test_rule_keys_are_unique(self):
         rules = [v for k, v in vars(wire).items()
                  if k.endswith("_AUTO_MODE_RULE") and isinstance(v, str)]
+        rules += [r for r in wire.APPROVAL_SCOPE_AUTO_MODE_RULES if r not in rules]
         self.assertGreater(len(rules), 3)
         keys = [wire.rule_key(r) for r in rules]
         self.assertEqual(len(keys), len(set(keys)))

@@ -286,7 +286,7 @@ def wire_claude_run_cancel(check: bool) -> tuple[str, bool]:
             return (f"skip  {path}: `{name}.allow` is not a JSON array; "
                     "fix it by hand"), False
     need_perm = CANCEL_PERMISSION not in perms.get("allow", [])
-    need_rule = CANCEL_AUTO_MODE_RULE not in auto.get("allow", [])
+    need_rule = rules_need_work(auto.get("allow", []), (CANCEL_AUTO_MODE_RULE,))
     if not (need_perm or need_rule):
         return f"ok    {path} allows run cancellation", True
     if check:
@@ -300,7 +300,7 @@ def wire_claude_run_cancel(check: bool) -> tuple[str, bool]:
         # keeps them. An existing array without it is the user's choice to
         # replace them, and is left that way.
         rules = settings.setdefault("autoMode", {}).setdefault("allow", ["$defaults"])
-        rules.append(CANCEL_AUTO_MODE_RULE)
+        apply_rules(rules, (CANCEL_AUTO_MODE_RULE,))
     write_json(path, settings)
     return f"write {path}: run cancellation allowed", True
 
@@ -339,31 +339,48 @@ def wire_auto_mode_rules(check: bool, rules: tuple[str, ...],
     if "allow" in auto and not isinstance(auto["allow"], list):
         return (f"skip  {path}: `autoMode.allow` is not a JSON array; "
                 "fix it by hand"), False
-    missing = [r for r in rules if r not in auto.get("allow", [])]
-    if not missing:
+    if not rules_need_work(auto.get("allow", []), rules):
         return f"ok    {path} allows {what}", True
     if check:
         return f"todo  {path}: allow {what}", False
     # A new array keeps the built-in rules, as in wire_claude_run_cancel.
     allow = settings.setdefault("autoMode", {}).setdefault("allow", ["$defaults"])
-    # An earlier version of one of our rules is replaced in place rather than
-    # kept beside the new text (ai-config#5853), so a reworded rule never
-    # leaves two copies the classifier reads as two different approvals.
-    replaced = 0
-    for rule in missing:
-        old = [i for i, entry in enumerate(allow)
-               if isinstance(entry, str) and entry != rule
-               and rule_key(entry) == rule_key(rule)]
-        if old:
-            allow[old[0]] = rule
-            for i in reversed(old[1:]):
-                del allow[i]
-            replaced += 1
-        else:
-            allow.append(rule)
+    replaced = apply_rules(allow, rules)
     write_json(path, settings)
     note = f" ({replaced} earlier version(s) replaced)" if replaced else ""
     return f"write {path}: {what} allowed{note}", True
+
+
+def _same_rule(allow: list, rule: str) -> list[int]:
+    """Positions of `allow` entries that are `rule` or an earlier wording of it."""
+    return [i for i, entry in enumerate(allow)
+            if isinstance(entry, str) and rule_key(entry) == rule_key(rule)]
+
+
+def rules_need_work(allow: list, rules) -> bool:
+    """True when a rule is absent, or present beside an earlier wording or a
+    second copy of itself."""
+    return any(r not in allow or _same_rule(allow, r) != [allow.index(r)]
+               for r in rules)
+
+
+def apply_rules(allow: list, rules) -> int:
+    """Put each rule in `allow` exactly once, in place of its first earlier
+    wording when one exists, dropping any other copy (ai-config#5853), so a
+    reworded rule never leaves two texts the classifier reads as two
+    approvals. Returns how many rules replaced an earlier wording."""
+    replaced = 0
+    for rule in rules:
+        same = _same_rule(allow, rule)
+        if not same:
+            allow.append(rule)
+            continue
+        if any(allow[i] != rule for i in same):
+            replaced += 1
+        allow[same[0]] = rule
+        for i in reversed(same[1:]):
+            del allow[i]
+    return replaced
 
 
 RULE_KEY_CHARS = 60

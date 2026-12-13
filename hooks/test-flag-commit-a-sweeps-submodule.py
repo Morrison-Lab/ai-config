@@ -694,6 +694,10 @@ GT_EXEMPT = {
     "S28": "naming the submodule on a plain add is a deliberate bump",
     "S39": "a top-level pathspec naming the submodule is a deliberate bump",
     "S41": "documented silent case: the directory after popd is unknown",
+    "S42": "documented silent case: the directory after `cd $X` is unknown; "
+           "with X unset the real run goes to HOME, which the ground-truth "
+           "pass sets to the scratch directory {reporel} is relative to "
+           "(ai-config#6556)",
     "S69": "documented silent case: a nested line after a cd has an unknown "
            "directory",
 }

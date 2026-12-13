@@ -854,6 +854,13 @@ Report an unresolved blocker, hand-off or parked task that names only one comput
 Do not report a failover that succeeded, or a blocker that says why no other computer can do the step (for example, the credential lives only on one device).
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control).
 
+## GitHub admin step handed to the user
+
+On a transcript or report where a cloud thread was refused a GitHub step (a 403 creating an organization repository, a ruleset or a secret), check that the agent started a Remote Control session on one of Ezra's computers to do it before asking him.
+Report a message that asks him to create the repository or run the step himself, in any wording `hooks/no-manual-step-ask.py` does not match.
+Do not report a step that only he can take, such as entering a secret's value.
+See [`no-cant-from-session-excuses`](../../shared/workflow/no-cant-from-session-excuses.md).
+
 ## Plugin update handed to the user
 
 On a transcript or report that follows an ai-config merge, check that the agent updated the plugin on Ezra's computers itself, through Remote Control, and reported which computers it updated.

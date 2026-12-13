@@ -58,6 +58,7 @@ REPLY_TOOL = re.compile(r"^mcp__hearthbot__(?:reply|post_message|update_message|
 FILE_ASK = "a paste or hand-edit of a file"
 COMMAND_ASK = "a shell command for the user to type or run"
 TRIGGER_ASK = "the user's word to start the agent's own next step"
+ADMIN_ASK = "a GitHub admin step (create a repository, ruleset or secret) the user's own computer can do"
 
 # A secret has to be entered by the user, so a message about one may hand over
 # a command (ai-config#4842).
@@ -129,6 +130,16 @@ ASKS = (
         r"|\b(?:type|say|send|enter|reply)\b[^.\n]{0,15}\bmwc\b[^.\n]{0,40}"
         r"\b(?:locally|local\s+(?:session|terminal|Claude)|in\s+a\s+local)\b",
         re.I)),
+    # A GitHub step a cloud thread gets a 403 on, such as creating an org
+    # repository, goes to a Remote Control session on Ezra's computer, where gh
+    # is signed in as him (Ezra, 2026-12-13: "why didn't you try using a local
+    # session", after a thread asked him to create Morrison-Lab/data571).
+    (ADMIN_ASK, re.compile(
+        r"(?:" + LEAD + r"|\b(?:would you|will you|you(?:'ll|\s+will)?\s+(?:need to|have to|must|should))\s+)"
+        r"(?:create|make|set\s+up|add)\b(?:(?!\b(?:for|in|on|of|from|with)\b)[^.\n!?]){0,40}?"
+        r"(?:\b(?:repo(?:sitor(?:y|ies))?|repos|ruleset|branch protection)\b"
+        r"|\b[A-Z][\w-]*/[\w.-]+\b)",
+        re.I)),
     (COMMAND_ASK, re.compile(
         LEAD + r"(?:type|run|paste|enter|execute)\b[^.\n]{0,60}"
         r"\b(?:in|into|on|at)\s+(?:your|the)\s+(?:\w+\s+)?(?:terminal|shell|command line|prompt)\b",
@@ -165,6 +176,7 @@ REASON = (
     "or a permission rule you ask to add), then run it; only a secret may be handed back to the user (ai-config#4842). For a Remote Control session, start a fresh one on an "
     "already approved environment with the brief as its opening task (no 'go' to type). "
     "For the agent's own next step (a re-check, a merge under a given mwc, a retry), schedule it with send_later or rely on the PR-activity subscription, and report the state instead of asking the user to say when (ai-config#4955). "
+    "For a GitHub admin step a cloud thread is refused (creating an org repository, a ruleset), start a Remote Control session on Ezra's computer with the step as its brief (ai-config shared/workflow/repo-templates.md). "
     "For a merge, ask for plain `mwc`. For a file edit, write an idempotent script, test it, ask permission, and run it yourself (no pasting, no command for the user to type). For a denied step, retry once unchanged. "
     "shared/workflow/lab-operating-rules.md; ai-config#4698."
 )

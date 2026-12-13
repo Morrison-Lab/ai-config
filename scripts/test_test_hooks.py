@@ -560,6 +560,58 @@ with tempfile.TemporaryDirectory(prefix="hook-runner-") as tmp:
           repr({k: seen_env.get(k) for k in ("TMPDIR", "TEMP", "TMP")}))
 
 
+# --- A suite cannot reach the caller's checkout (ai-config#6556) ----------
+# A ground-truth pass ran `cd - && git commit -am "fix"`, and the inherited
+# OLDPWD was the caller's dirty checkout, which got the commit.
+
+seen_env.clear()
+with tempfile.TemporaryDirectory(prefix="hook-runner-") as tmp:
+    ok_test, ok_subj = _write_pair(Path(tmp), "ok", OK)
+    with patch.dict(os.environ, {"OLDPWD": str(ROOT), "GIT_DIR": str(ROOT / ".git"),
+                                 "GIT_WORK_TREE": str(ROOT)}), \
+            patch.object(th, "_run_in_env", spy_run_in_env):
+        _capture(lambda: th.run_one_suite(ok_test, ok_subj, timeout=10))
+    check("OLDPWD names the per-suite scratch directory, not the caller's",
+          seen_env.get("OLDPWD") == seen_env.get("TMPDIR")
+          and os.path.basename(seen_env.get("OLDPWD", "")).startswith("hook-suite-"),
+          repr(seen_env.get("OLDPWD")))
+    check("no git location variable reaches a suite",
+          not any(k in seen_env for k in th.GIT_LOCATION_VARS),
+          repr([k for k in th.GIT_LOCATION_VARS if k in seen_env]))
+
+
+def _git(cwd, *args):
+    subprocess.run(["git", "-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t",
+                    "-c", "commit.gpgsign=false", *args],
+                   check=True, capture_output=True, text=True)
+
+
+with tempfile.TemporaryDirectory(prefix="hook-runner-") as tmp:
+    repo = os.path.join(tmp, "r")
+    os.makedirs(repo)
+    _git(repo, "init", "-q")
+    Path(repo, "f").write_text("a\n", encoding="utf-8")
+    _git(repo, "add", "f")
+    _git(repo, "commit", "-qm", "init")
+    first = th.checkout_state(repo)
+    check("an unchanged checkout reports no change",
+          th.checkout_changes(first, th.checkout_state(repo)) == [])
+    Path(repo, "f").write_text("b\n", encoding="utf-8")
+    _git(repo, "add", "f")
+    staged = th.checkout_state(repo)
+    check("a staged change is reported as an index change",
+          th.checkout_changes(first, staged) == ["index"],
+          repr(th.checkout_changes(first, staged)))
+    _git(repo, "commit", "-qm", "fix")
+    committed = th.checkout_changes(staged, th.checkout_state(repo))
+    check("a commit made during the run is reported as a HEAD change",
+          "HEAD" in committed, repr(committed))
+    notrepo = os.path.join(tmp, "plain")
+    os.makedirs(notrepo)
+    check("a directory outside git has no checkout state",
+          th.checkout_state(notrepo) is None)
+
+
 # --- Undecodable suite output does not abort the sweep (ai-config#1288) ---
 # A suite under a cp1252 console wrote byte 0x92, and decoding it as UTF-8
 # raised inside the runner, killing every suite after it.

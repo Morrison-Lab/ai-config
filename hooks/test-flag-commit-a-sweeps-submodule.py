@@ -722,9 +722,17 @@ def _ground_truth(case_id, builder, command):
     # reason alone, so the real run drops it (the pin moves the same way).
     command = command.replace("commit -S ", "commit ")
     before = _pin_state(dst)
+    # The command really runs, so every directory it can reach other than
+    # the fixture copy must be a scratch one (ai-config#6556): `cd -` (S26)
+    # goes to OLDPWD and `cd`/`cd ~` (S17, S18, S27) to HOME, and with the
+    # caller's values S26 committed the caller's dirty checkout as "fix".
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
+                        "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")}
+    env.update(GIT_TERMINAL_PROMPT="0", HOME=ELSEWHERE, OLDPWD=ELSEWHERE,
+               GIT_CEILING_DIRECTORIES=os.path.dirname(ELSEWHERE))
     subprocess.run(["bash", "-c", command], cwd=cwd, capture_output=True,
-                   text=True, timeout=120,
-                   env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+                   text=True, timeout=120, env=env)
     after = _pin_state(dst)
     shutil.rmtree(copy, ignore_errors=True)
     return before != after

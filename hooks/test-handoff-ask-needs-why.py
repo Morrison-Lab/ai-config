@@ -295,6 +295,11 @@ INPUT_CASES = [
      check_entries() + [HANDBACK_NO_ORIGIN], False),
     ("a hand-back alone is not a check (negative control)", DECIDE, CARD,
      [HANDBACK_PEER], True),
+    ("check, then a peer record whose text is plain", DECIDE, CARD,
+     check_entries() + [dict(HANDBACK_PEER, message={"role": "user", "content": "Done."})],
+     False),
+    ("check, hand-back, then the person's own wake still resets (negative control)",
+     DECIDE, CARD, check_entries() + [HANDBACK_PEER, HUMAN_WAKE], True),
     ("answer to next still claims input", POST, {"text": "Two things need you: lds#12 and lds#13."},
      None, True),
     # ai-config#6370: a check the classifier refused, and its retry, with the refusal said.

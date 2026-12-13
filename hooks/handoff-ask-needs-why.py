@@ -397,7 +397,9 @@ def person_turn(entry: dict) -> bool:
     # person's turn (ai-config#6510, #6667): the harness marks it
     # origin.kind "peer" (measured, ai-config#3045), and its text opens with
     # <agent-message>, which HARNESS_RECORD did not list, so every finished
-    # adversarial check was forgotten before the card it cleared.
+    # adversarial check was forgotten before the card it cleared. A peer
+    # thread's message is an agent's words too; a person's words reach a
+    # thread only as a wake or a cited relay, which carry no peer origin.
     if isinstance(origin, dict) and origin.get("kind") == "peer":
         return False
     if not (entry.get("promptSource") or origin):

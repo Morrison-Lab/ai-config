@@ -40,6 +40,17 @@ refuses ruleset writes (403), so a repository created through it would be
 left unprotected by construction; create it from a host with repo admin
 (Remote Control) as a `gh repo create ... && apply-all.sh --apply ...` chain.
 
+## The hand-off to configure-repo
+
+An ALLOWED create (the ruleset is chained) gets `additionalContext` naming the
+`configure-repo` skill, which owns every later setup step: wiring AGENTS.md to
+ai-config, the baseline gha CI, the review workflows, Pages and the first PR.
+On 2026-12-09 a session created Morrison-Lab/dsa and Morrison-Lab/afl with the
+ruleset correctly chained, followed `repo-templates.md`, and planned no further
+setup; Ezra asked "are you using the repo config skill?". No deny can see a
+step skipped in a later turn, so this is context, not a deny: it arrives at
+the one moment every creating session passes through.
+
 ## Why there is no escape variable
 
 The discharge costs one `&& ...` on the same line. An escape variable would
@@ -85,6 +96,10 @@ VALUE_FLAGS = frozenset({
     "-t", "--team",
 })
 RX_RULESETS = re.compile(r"repos/([^/\s]+)/([^/\s]+)/rulesets/?$")
+RX_PAGES = re.compile(r"repos/([^/\s]+)/([^/\s]+)/pages/?$")
+# Templates whose repositories are websites, so Pages is part of creating them
+# (2026-12-13, data571: created and protected without Pages).
+SITE_TEMPLATES = frozenset({"qwt", "qbt"})
 
 DENY_BASH = (
     "BLOCKED: `gh repo create{name}` with no branch ruleset applied in the same "
@@ -111,6 +126,29 @@ DENY_MCP = (
     "  gh repo create <owner>/<name> ... && "
     "<ai-config>/examples/branch-rulesets/apply-all.sh --apply <name>\n"
     "using the matching template (shared/workflow/repo-templates.md)."
+)
+# The Pages deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
+DENY_PAGES_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages", "require-ruleset-pages.md")
+DENY_PAGES_FALLBACK = ("BLOCKED: `gh repo create {full}` from the site template {tmpl} with no Pages setup in the "
+                       "same command. Turn Pages on in this session (shared/workflow/repo-templates.md).")
+
+
+def deny_pages_template() -> str:
+    """The Pages deny text, read from DENY_PAGES_FILE; the fallback if it cannot be read."""
+    try:
+        with open(DENY_PAGES_FILE, encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError as exc:
+        print(f"require-ruleset-on-repo-create: cannot read {DENY_PAGES_FILE} ({exc})", file=sys.stderr)
+        return DENY_PAGES_FALLBACK
+
+
+CONFIGURE_NEXT = (
+    "Ruleset chained onto `gh repo create{name}`. Creation is only the first "
+    "step: run the `configure-repo` skill on the new repository next "
+    "(skills/configure-repo/SKILL.md). Its first PR wires AGENTS.md to "
+    "ai-config, adds the baseline gha CI and review workflows and the "
+    "repo's own notes."
 )
 
 
@@ -148,6 +186,36 @@ def _create_target(args):
     return ""
 
 
+def _template(args):
+    """Short name of the --template/-p value of a `repo create`, or None."""
+    for i, tok in enumerate(args):
+        if tok in ("--template", "-p") and i + 1 < len(args):
+            return args[i + 1].split("/")[-1]
+        if tok.startswith("--template="):
+            return tok.split("=", 1)[1].split("/")[-1]
+    return None
+
+
+def _api_write(args):
+    return ("--input" in args or any(a.startswith("--input=") for a in args)
+            or any(args[i] in ("-X", "--method") and i + 1 < len(args)
+                   and args[i + 1].upper() in ("POST", "PUT")
+                   for i in range(len(args)))
+            or any(a.upper() in ("--METHOD=POST", "--METHOD=PUT") for a in args))
+
+
+def _sets_pages(prog, args, short):
+    if prog != "gh" or args[:1] != ["api"] or not _api_write(args):
+        return False
+    targets = any((m := RX_PAGES.search(a)) and short and m.group(2) == short
+                  for a in args)
+    # An empty write to the endpoint configures nothing: it must set the
+    # source branch or make the site public.
+    sets = any(a.startswith(("source[", "public=")) for a in args)
+    return targets and (sets or "--input" in args
+                        or any(a.startswith("--input=") for a in args))
+
+
 def _applies(prog, args, short, full):
     if prog == "apply-rulesets.sh":
         return True
@@ -157,12 +225,7 @@ def _applies(prog, args, short, full):
         names = {a.split("=", 1)[0] for a in args if not a.startswith("-")}
         return bool(short) and (short in names or full in names)
     if prog == "gh" and args[:1] == ["api"]:
-        write = ("--input" in args or any(a.startswith("--input=") for a in args)
-                 or any(args[i] in ("-X", "--method") and i + 1 < len(args)
-                        and args[i + 1].upper() in ("POST", "PUT")
-                        for i in range(len(args)))
-                 or any(a.upper() in ("--METHOD=POST", "--METHOD=PUT") for a in args))
-        if not write:
+        if not _api_write(args):
             return False
         for a in args:
             m = RX_RULESETS.search(a)
@@ -173,8 +236,15 @@ def _applies(prog, args, short, full):
 
 def check_bash(command):
     """Return a deny reason, or None."""
+    reason, _created = _scan_bash(command)
+    return reason
+
+
+def _scan_bash(command):
+    """Return (deny reason or None, names of creates whose ruleset is chained)."""
+    created = []
     if simple_commands is None or "repo" not in command or "create" not in command:
-        return None
+        return None, created
     # A create wrapped in `bash -c '...'` is one opaque token to shlex, so
     # every command line reachable through a shell's -c is parsed too
     # (review on ai-config#5764). The discharge may sit in any of them.
@@ -192,22 +262,33 @@ def check_bash(command):
         full = target
         short = target.split("/")[-1] if target else ""
         if any(_applies(p, a, short, full) for p, a in parsed):
+            tmpl = _template(args)
+            if (tmpl in SITE_TEMPLATES
+                    and not any(_sets_pages(p, a, short) for p, a in parsed)):
+                return deny_pages_template().format(full=full or "<owner>/<name>",
+                                         tmpl=tmpl), []
+            created.append(full)
             continue
         return DENY_BASH.format(name=f" {target}" if target else "",
                                 full=full or "<owner>/<name>",
-                                short=short or "<name>")
-    return None
+                                short=short or "<name>"), []
+    return None, created
 
 
 def decide(payload):
+    """Return (deny reason or None, additionalContext or None)."""
     tool = payload.get("tool_name", "")
     if tool == MCP_CREATE:
-        return DENY_MCP
+        return DENY_MCP, None
     if tool in SHELL_TOOLS:
         cmd = (payload.get("tool_input") or {}).get("command", "")
         if isinstance(cmd, str):
-            return check_bash(cmd)
-    return None
+            reason, created = _scan_bash(cmd)
+            if reason:
+                return reason, None
+            if created:
+                return None, CONFIGURE_NEXT.format(name=" " + ", ".join(created))
+    return None, None
 
 
 def main():
@@ -217,12 +298,17 @@ def main():
         print(f"require-ruleset-on-repo-create: unreadable payload ({exc})",
               file=sys.stderr)
         return 0
-    reason = decide(payload)
+    reason, context = decide(payload)
     if reason:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
             "permissionDecisionReason": reason,
+        }}))
+    elif context:
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "additionalContext": context,
         }}))
     return 0
 

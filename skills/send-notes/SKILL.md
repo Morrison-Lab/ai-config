@@ -41,7 +41,7 @@ Morrison-Lab maintains focused notes repositories, each with a standardized 3-le
 | `pdv` (old name `vds`) | `Morrison-Lab/pdv` | Principles of Data Visualization | Figure rules: colors, interactive figures (sliders, fixed axes, control placement, layer toggles), plots for binary outcomes |
 | `mcs` | `Morrison-Lab/mcs` | Math for Computer Science | Logic and proof writing, sets, functions, number systems, relations, induction, growth rates, algorithms, notation |
 | `ids` | `Morrison-Lab/ids` | Information Theory for Data Science | Entropy, cross-entropy, Kullback--Leibler divergence, mutual information |
-| `ccds` | `Morrison-Lab/ccds` | Computational Complexity for Data Science | Running time, big-O growth rates, the cost of fitting and prediction algorithms |
+| `acc` (old name `ccds`) | `Morrison-Lab/acc` | Algorithmic Computability and Complexity | Models of computation, computability, running time and big-O growth rates, P vs NP and reductions |
 | `dds` | `Morrison-Lab/dds` | Deep Learning | Neural networks, backpropagation, training deep models |
 | `cie` | `Morrison-Lab/cie` | Causal Inference in Epidemiology | Causal inference for epidemiology, the complement of `win` |
 
@@ -53,6 +53,10 @@ The rest hold course content.
 *(Note: `cai` / `config-ai` routes AI configuration and agent policies to `ai-config`.)*
 
 ## Procedure
+
+### 0. Intake a reported concern
+
+When the request reports a problem in a notes repo (a wrong claim, a confusing passage, a broken figure) rather than sending new content, run the intake pass in [`triage-new-asks`](../../shared/workflow/triage-new-asks.md) before editing: check the concern against the rendered page and its source, file each real concern as an issue in that repo, triage it against the repo's open issues and PRs, and let it preempt work in progress only if it is `P1`.
 
 ### 1. Identify Target Repository and Topic
 
@@ -68,6 +72,9 @@ Examine the target repository structure to locate where the content fits:
 - Determine whether the content:
   - Fits inside an **existing chapter** (e.g., adding a new section or callout to `chapters/defining-terms.qmd` in `psw`).
   - Merits a **new chapter or standalone note** (e.g., `chapters/<new-topic>.qmd`), which also requires updating the navbar/sidebar in the Quarto configuration.
+    Put the page in the module it belongs to, in the sidebar section and in the navbar's matching module, at the same position in both;
+    if the site has no modules yet, file an issue to group them per [`configure-repo`](../configure-repo/SKILL.md) step 6 rather than regrouping in the same PR.
+    A module with one page is a direct `text:` and `href:` entry there, not a `section:` or `menu:` holding one page ([`grouping-levels`](../../shared/writing/grouping-levels.md)).
 
 ### 2b. Port existing content by script
 
@@ -85,7 +92,18 @@ Follow the shared Morrison-Lab writing and technical standards:
 - **LaTeX Math Macros**: When writing mathematical notation, use the shared semantic macros from `Morrison-Lab/macros` (e.g. `\E`, `\Prob`, `\Var`, `\Cov`, `\indic`, `\R`, etc., per `use-math-macros`).
 - **Callout Enclosures**: Use GitHub or Quarto callouts (`> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, theorem/lemma environments) where appropriate.
 - **Tone & Style**: Clear, pedagogical, direct, concise, avoiding passive voice and avoiding AI prose tells (per `find-ai-tells` and `psw`).
+- **Links**: Link every hyperlinkable phrase.
+  A topic that no notes repo covers gets an external reference such as Wikipedia, or a new notes page or repository;
+  never leave it without a link ([`hyperlink-liberally`](../../shared/writing/hyperlink-liberally.md#a-topic-no-notes-repo-covers-still-gets-a-link)).
+- **Misnomers**: Explain a misnomer in or right after its definition ([`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined)).
+- **Credit on the page**: When the content adapts an outside source, credit it on the page itself (a Source callout or "Source:" line), not only in the PR description or commit message.
+  Before pushing, check by hand that the page names every source the PR names ([`visible-attributions`](../../shared/writing/visible-attributions.md#a-source-the-pr-names-is-a-source-the-page-credits)).
+  The proposed gha check `check-source-credits` ([gha#2361](https://github.com/Morrison-Lab/gha/pull/2361)) would automate this check.
 - **Unstated patterns**: If the target page shows a pattern no style guide states, ask Ezra whether to codify it and do not copy it meanwhile ([`ask-to-codify-patterns`](../../shared/workflow/ask-to-codify-patterns.md)).
+- **Narrative around the insertion**: Read the target page's paragraph before and after the new content, and make the text on both sides lead into and follow from it.
+  When the content moves out of another page, give each example it leaves behind there a linked lead-in to what it applies ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#keep-the-narrative-intact-around-every-insertion-and-removal)).
+- **New example placement**: Insert a new example directly after the div it illustrates, before any later div, never after the block's existing examples ([`lecture-conventions`](../../shared/writing/lecture-conventions.md)).
+- **Allow pragmas on edited lines**: When an edit changes a line carrying a `check-term-links: allow` pragma, reread the pragma's reason and link any term it no longer excuses ([`definition-crossrefs`](../../shared/writing/definition-crossrefs.md)).
 - **Pre-review pass**: Before the PR goes to a person, run the checklist in [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md) with a separate subagent, and answer every review comment by sweeping its whole class, not the commented line.
 
 ### 4. Deliver on a Dedicated Branch and PR

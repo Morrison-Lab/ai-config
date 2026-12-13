@@ -15,6 +15,20 @@ This fragment is the agent-facing copy: follow the rules, and link to psw instea
   Precede every `#def-` div, and every result div (`#thm-`, `#lem-`, `#cor-`, or `#prp-`) that you add or edit, with an exercise that asks the question the div answers.
   The solution answers informally, and the formal div follows the solution div, never inside it.
   [`informal-definitions`](informal-definitions.md) states the underlying rule.
+- **Open each chapter or topic page with a motivating problem** (Ezra, 2026-12-09: "should we start each notes topic with a motivating example?").
+  Before the first definition, pose one real problem from the course's field whose answer needs the topic's idea, as an `#exr-` and `#sol-` pair.
+  Place it before the first section heading, after the page's Source callout, with a slide break before it (Ezra, 2026-12-09: "should the motivating examples go before or after the first section heading?").
+  It motivates the whole page, so it belongs under no single section, and a later move of the first section cannot carry it along.
+  Do not give it a heading of its own: gha's `check-heading-siblings` caps the number of sibling headings on a page.
+  Prefer a documented real-world case, such as a known bug or a real dataset, and link its source;
+  see "Use real-world examples for general practice" in [`AGENTS.md`](../../AGENTS.md).
+  It is an exercise, not an `#exm-`, under the bullet below on keeping each question an exercise.
+  The solution answers the question informally and names the idea it needs, linking that idea's definition and section and saying it comes below.
+  Never reuse a graded item as the problem.
+  Measured on [Morrison-Lab/mcs#274](https://github.com/Morrison-Lab/mcs/pull/274): none of mcs's twelve topic chapters opened with one before that PR.
+  - **Do:** open the loop-invariants chapter with the Zune 30 leap-day freeze, a loop that never stops.
+  - **Don't:** put the problem inside the first section, where it sits under a heading it has nothing to do with ([mcs#274](https://github.com/Morrison-Lab/mcs/pull/274) first placed the download-hash problem under "Congruence modulo n").
+  - **Don't:** open a chapter with a drill exercise, such as "list the days that begin with T", that gives no reason to care about the topic.
 - **Cite result divs, never solutions** (Ezra, 2026-10-26).
   A proof or any later argument cross-references a result div (`@thm-`, `@lem-`, `@cor-`, or `@prp-`) and never a solution (`@sol-`).
   When a later argument relies on a solution, add a result div that states the claim after that solution, and cite the result div.
@@ -66,6 +80,8 @@ This fragment is the agent-facing copy: follow the rules, and link to psw instea
 - **Follow every abstract div with its own concrete `#exm-` div.**
   This covers each definition, theorem, lemma, corollary and any other abstract div (Ezra, 2026-10-08).
   Place the example directly after the div it illustrates.
+  When the div already has examples, or later divs follow it, insert a new example of it right after the div, before any later div.
+  Never append it after the block's existing examples ([lds#3969](https://github.com/Morrison-Lab/lds/pull/3969), Ezra, 2026-12-12).
   A related theorem or corollary does not exempt the definition: the definition still gets its own example, and so does the theorem.
   The rule holds in every repository, including `mds`, `pds`, `sds`, `lds` and `rme`.
 - **Keep only the definition in a `#def-` div.**

@@ -19,8 +19,7 @@ POST = "mcp__hearthbot__post_message"
 
 # (name, text, should_deny)
 CASES = [
-    ("start now or file", "Should I start it now or file an issue?", True),
-    ("start now or file, second sentence", "Done with the fix. Do you want me to start now or file?", True),
+    ("start now or file is left to its own hook", "Should I start it now or file an issue?", False),
     ("lettered list", "Which one?\n(a) Keep the cap\n(b) Remove the cap", True),
     ("numbered list", "Which do you prefer?\n1. Hook\n2. Memory", True),
     ("bulleted letters", "Pick one?\n- A) Hook\n- B) Memory", True),
@@ -60,11 +59,11 @@ def main() -> int:
                                                 tool="mcp__hearthbot__message_thread"))
     os.environ[hook.OVERRIDE] = "1"
     check("override clears it", hook.denial(
-        {"tool_name": POST, "tool_input": {"text": "Now or file?"}}) is None)
+        {"tool_name": POST, "tool_input": {"text": "Pick one?\n(a) X\n(b) Y"}}) is None)
     os.environ.pop(hook.OVERRIDE)
     r = subprocess.run([sys.executable, SCRIPT], input="not json", capture_output=True, text=True)
     check("bad stdin exits 0 silently", r.returncode == 0 and not r.stdout)
-    payload = json.dumps({"tool_name": POST, "tool_input": {"text": "Start now or file?"}})
+    payload = json.dumps({"tool_name": POST, "tool_input": {"text": "Pick one?\n(a) X\n(b) Y"}})
     r = subprocess.run([sys.executable, SCRIPT], input=payload, capture_output=True, text=True,
                        env={k: v for k, v in os.environ.items() if k != hook.OVERRIDE})
     check("subprocess denies", '"permissionDecision": "deny"' in r.stdout)

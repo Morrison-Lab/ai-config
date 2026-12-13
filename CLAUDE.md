@@ -836,6 +836,7 @@ not an exhaustive list.
 
 Follow psc (https://morrison-lab.github.io/psc/) for code;
 the lab manual (https://ucd-serg.github.io/lab-manual/) for collaboration.
+A review comment that cites one of their rules links the rule's section (`<page>.html#<id>`), and names the `lms` linter that catches the violation or adds one ([`cite-style-rules-in-review`](shared/workflow/cite-style-rules-in-review.md), `hooks/no-unlinked-style-guide-citation.py`).
 
 <!-- Shared with the lab manual; edit shared/coding/avoid-nesting.md, not here. -->
 [shared/coding/avoid-nesting.md](shared/coding/avoid-nesting.md)
@@ -1130,6 +1131,8 @@ self-review confirms the claim, which was never the defect.
 [`shared/writing/visible-attributions.md`](shared/writing/visible-attributions.md)
 
 Credit every outside source where readers of the rendered document can see it, in PSW's collapsed "Source" callout at the end of the item it credits, never only in an HTML comment.
+A source the PR description or a commit message names is credited on the changed page too;
+check it by hand until gha's proposed `check-source-credits` ([gha#2361](https://github.com/Morrison-Lab/gha/pull/2361)) merges and is called.
 Never credit the group's own work, but carry what it credits, and keep an outside person's credit and ordinary citation.
 
 ## Check the renders, not just the source
@@ -1161,6 +1164,9 @@ books, always check the renders".)
 
 A notes-repo PR's description links each changed section of its preview (`pr-preview/pr-<N>/<page>.html#<anchor>`), not only the preview's root;
 `python3 scripts/check-pr-section-links.py <N> -R <owner>/<repo> --print` writes the list, and `check-pr-fully-clean.py` blocks a PR missing one ([ai-config#6291](https://github.com/Morrison-Lab/ai-config/issues/6291)).
+
+Never hand the user a merge line until the PR's preview is deployed for its current head (Ezra, 2026-12-09).
+`python3 scripts/check-preview-deployed.py <N> -R <owner>/<repo>` decides it, `check-pr-fully-clean.py` runs it, and `hooks/no-ready-before-preview.py` denies a merge line with no stamp ([ai-config#6603](https://github.com/Morrison-Lab/ai-config/issues/6603)).
 
 ## Fact-check prose and internal reasoning in review
 
@@ -1223,9 +1229,10 @@ A model is never "Bayesian"; only how it is fitted is.
 
 [`shared/writing/course-sequence.md`](shared/writing/course-sequence.md)
 
-The lab's course sites run mcs -> mds -> pds -> sds,
+The lab's course sites run mcs -> mds -> lads -> vcods -> pds -> sds
+(as of 2026-12-10, lads and vcods are being split out of mds, mds#1008),
 which branches into lds (prediction) and rme (model inference);
-win and cie (causal inference) feed rme; ids and cds feed lds.
+win and cie (causal inference) feed rme; ids and acc feed lds.
 Define content in the earliest site that needs it, and link to later or sibling sites only as further reading on advanced topics.
 
 ## Hyperlink liberally: make it easy for readers to find more information

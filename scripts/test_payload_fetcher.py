@@ -70,6 +70,8 @@ def base_payload():
         ],
         "review_threads": [],
         "merge_blockers": [],
+        "preview_deploy": {"status": "exempt",
+                           "stamp": "PREVIEW EXEMPT: example-org/example-repo#2629 head 0000000 (no preview)"},
     }
 
 
@@ -129,6 +131,24 @@ def main():
     p["merge_blockers"] = "none"
     code, _ = run_script(p)
     check("merge_blockers as a string exits 2", code == 2)
+
+    # --- preview deployed for the head, in payload mode (ai-config#6603) ---
+    p = base_payload()
+    p["preview_deploy"] = {"status": "missing", "stamp": "PREVIEW NOT DEPLOYED: example-org/example-repo"
+                           "#2629 head 0000000 (preview build run 1 is in_progress)"}
+    code, out = run_script(p)
+    check("a preview not deployed for the head exits 1 (not clean)", code == 1)
+    check("...and prints the NOT DEPLOYED stamp", "PREVIEW NOT DEPLOYED" in out)
+
+    p = base_payload()
+    del p["preview_deploy"]
+    code, out = run_script(p)
+    check("a payload without preview_deploy exits 2, NOT 0", code == 2)
+
+    p = base_payload()
+    p["preview_deploy"] = {"error": "HTTP 502"}
+    code, out = run_script(p)
+    check("a failed preview_deploy read exits 2", code == 2 and "FULLY CLEAN" not in out)
 
     # --- the safety property: unusable data is exit 2, never exit 1 ---
     p = base_payload()

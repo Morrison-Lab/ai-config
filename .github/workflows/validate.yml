@@ -33,6 +33,9 @@ jobs:
         run: python3 scripts/check-md056-table-columns.py
       - name: Run check-md056-table-columns tests
         run: python3 scripts/test_check_md056_table_columns.py
+      - name: Run count-skill-calls tests
+        # ai-config#6584: skill-audit's cloud route reads list_events pages.
+        run: python3 scripts/test_count_skill_calls.py
       - name: Run check-public-export tests
         # Morrison-Lab/gla#3: the export check must fail on pins to commits of the old history.
         run: python3 scripts/test_check_public_export.py
@@ -67,6 +70,15 @@ jobs:
       - name: Run check-pr-section-links tests
         # ai-config#6291: a notes-repo PR description links each changed preview section.
         run: python3 scripts/test_check_pr_section_links.py
+      - name: Run cancel-superseded tests
+        # ai-config#6693, #4889: cancel superseded GitHub runs and GitLab pipelines.
+        run: python3 scripts/test_cancel_superseded.py
+      - name: Run pr-status tests
+        # ai-config#6694: the pr-status skill's status row and next step, over REST only.
+        run: python3 scripts/test_pr_status.py
+      - name: Run preview-deploy tests
+        # ai-config#6603: a merge line waits for the preview of the PR's current head.
+        run: python3 scripts/test_preview_deploy.py
       - name: Run check-dynamic-note-expiry tests
         # ai-config#5018: a memory note stating a changing condition carries `expires YYYY-MM-DD`.
         run: python3 scripts/test_check_dynamic_note_expiry.py
@@ -199,6 +211,11 @@ jobs:
         # ai-config#4206: the per-repo rollout must merge into existing
         # settings and AGENTS.md rather than replace them.
         run: python3 scripts/test_wire_repo_config.py
+      - name: Run update-plugin-pins tests
+        # 2026-12-09: a Mac kept nine project-scope pins at one old commit;
+        # the updater must reach each pin from its own folder and never
+        # touch a folder that is gone.
+        run: python3 scripts/test_update_plugin_pins.py
       - name: Run orchestrator tests
         # ai-config#2627: this suite existed and ran nowhere, so the
         # orchestrator's own behaviour was unpinned -- which is how a literal
@@ -463,6 +480,10 @@ jobs:
         # parts run here, and its infra test is checked against the real
         # merge-infra-pr and merge hook (ai-config#5578).
         run: python3 -m pytest scripts/test_mwc_batch.py
+      - name: Run merge-infra-pr tests
+        # ai-config#6656: the wrapper's embedded call to the merge hook's
+        # infra check, run against a stub hook.
+        run: python3 -m pytest scripts/test_merge_infra_pr.py
       - name: Run check-mwc-carry tests
         # ai-config#5967, over throwaway git repos.
         run: python3 -m pytest scripts/test_check_mwc_carry.py
@@ -1013,6 +1034,16 @@ jobs:
         run: |
           python3 scripts/check-check-has-instructions.py --self-test
           python3 scripts/check-check-has-instructions.py --base "${{ github.event.pull_request.base.sha }}"
+      - name: Check a PR that changes a rule or a check also updates a skill
+        # ai-config#6583. Diff mode against the base SHA; exit 2 (diff
+        # unreadable) fails the job, so the gate cannot pass without having
+        # looked. The self-test pins each branch, including that an empty diff
+        # passes only as "no rule or check changed".
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 scripts/check-skill-impact.py --self-test
+          python3 scripts/check-skill-impact.py --base "${{ github.event.pull_request.base.sha }}"
       - name: Check every correction in the registry names three layers
         # Ezra, 2026-12-02: "why aren't you practicing defense in depth
         # consistently?" (shared/workflow/layer-every-correction.md). Whole-file

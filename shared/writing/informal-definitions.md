@@ -342,6 +342,31 @@ Morrison-Lab/mln's [`AUTHORING.md`](https://github.com/Morrison-Lab/mln/blob/mai
 is the canonical statement.
 This skill is how that rule is checked.
 
+## Link a defined phrase's meaningful parts to Wiktionary
+
+- **Do:** in a `#def-` div, link the bolded defined name to its Wiktionary entry.
+  When the name is a phrase, work from its first word: link the longest run of words that has a Wiktionary entry or a Wikipedia article, preferring Wiktionary when both have one, then repeat from the next word (Ezra, 2026-12-09).
+  So "**[equivalence relation](https://en.wiktionary.org/wiki/equivalence_relation)**" gets one link, and "**[breadth-first search](https://en.wiktionary.org/wiki/breadth-first_search) [tree](https://en.wiktionary.org/wiki/tree)**" gets two.
+- **Don't:** split a phrase that has an entry of its own into its words, link a prefix or a root by itself (no "con-" for *congruent*), or leave a phrase unlinked because the whole phrase has no entry.
+- PSW's [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) carry the canonical statement, as of [psw#796](https://github.com/Morrison-Lab/psw/pull/796).
+- Which parts of a phrase are meaningful, and whether an entry fits the sense, are judgments about language a script cannot make, so this is a reviewer instruction, not a hook.
+
+## A misnomer is explained where it is defined
+
+- Explain a misnomer in its definition div, or in a remark div immediately after the definition (and after its example, where a rule puts the example right after).
+  Say what the term actually means and why the name suggests something else.
+  PSW's [Keep an entrenched misnomer, and clarify it once](https://morrison-lab.github.io/psw/chapters/defining-terms.html) is the canonical statement.
+- No pattern check can tell a misleading name from an accurate one, so this is a reviewer instruction, not a hook.
+
+## Among equivalent definitions, the definition is the one the name means
+
+- **Do:** when a concept has several equivalent definitions, define it by the one most directly tied to the plain-language meaning and etymology of its name, and state each other form as a result (theorem, lemma, corollary or proposition) with its proof or a cited one (Ezra, 2026-12-09).
+  *Congruent* comes from Latin *congruere*, "to agree", so congruence modulo $n$ is defined by equal remainders, and $n \divides (a - b)$ is a theorem (mcs, thread "Move congruence out of the contrapositive chapter").
+- **Don't:** pick the form that is shortest, or easiest to prove with, or that the current chapter happens to have the tools for, and leave the name's meaning to a remark.
+- When the name's meaning does not pick a form (a person's name, say), choose the form that shows the most important property.
+- PSW's [rule on equivalent definitions](https://morrison-lab.github.io/psw/chapters/defining-terms.html#choose-the-definition-the-name-means) is the canonical statement, as of [psw#795](https://github.com/Morrison-Lab/psw/pull/795).
+- Which form a name means is a judgment about language, not a pattern a script can match, so this is a reviewer instruction, not a hook.
+
 ## Worked before-and-after example: tightening definitions and extracting formal theorems
 
 A definition should be as clear, explicit, structured, and concise as possible:

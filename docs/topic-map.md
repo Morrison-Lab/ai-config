@@ -341,6 +341,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/check-tools-before-saying-cant.md` | Before a reply says "I can't", "I'm unable to" or "only you can", check the tools you have, deferred ones included. |  |
 | `shared/workflow/checks-need-writer-and-reviewer-instructions.md` | Every algorithmic check has two companions: an instruction to the writer that prevents the defect, and an instruction to the reviewer agent that looks for it... |  |
 | `shared/workflow/choose-issue-or-discussion.md` | `issue-first` governs *whether* something is tracked before work starts. It does not settle *where*, and defaulting everything to the issue tracker misfiles... |  |
+| `shared/workflow/cite-style-rules-in-review.md` | Ezra, 2026-12-09 (cai): "when you refer to the lab style guide in review comments, always hyperlink to the specific location in the style guide. and simultan... |  |
 | `shared/workflow/claim-pr.md` | Before starting a work session on a GitHub PR or issue --- i.e. before fetching the branch, making edits, posting a review, or invoking an automated review c... |  |
 | `shared/workflow/commit-reusable-work.md` | Potentially-reusable work produced incidentally in any medium must be committed, pushed, and PRed into an owning repository. |  |
 | `shared/workflow/context-budget.md` | Keep always-loaded instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) compact and budgeted. |  |
@@ -433,7 +434,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/small-prs.md` | Ezra, 2026-10-23: "don't allow massive sweep PRs like pds#244 anymore; do them in minimal batches", and "every PR should be as small and focused as it can be... |  |
 | `shared/workflow/stack-dont-pause.md` | The clear-all family --- `ardia`, `gia`, `gii`, `gip`, and the `clear-all` alias --- clears a whole queue of PRs and issues in one run. Merging stays human-g... |  |
 | `shared/workflow/standing-habits-from-ezra.md` | Ezra (d-morrison) gave these rules in the DATA 571 project on 2026-10-02, except where a section says otherwise. They apply in every project, per the global-... |  |
-| `shared/workflow/start-or-file.md` | When the user asks whether to do something, or how to do it, answer with a recommendation and stop before implementing. End the answer with one question: sta... |  |
+| `shared/workflow/start-or-file.md` | When the user asks whether to do something, or how to do it, answer with a recommendation, then choose start-now or file-for-later yourself, say which you ch... |  |
 | `shared/workflow/state-check-in-time.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/status-requests-act.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/strict-merge-policy.md` | Merging a Pull Request or Merge Request is strictly controlled across all agents and harnesses. |  |
@@ -445,7 +446,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/timestamp-local-recaps.md` | Moved out of the auto-loaded `CLAUDE.md` (ai-config#3568). `AGENTS.md`'s section of the same name states the rule and links here for the full pairs, the plat... |  |
 | `shared/workflow/track-useful-resources.md` | A notes repo is a site listed in `course-sequence` or in the notes repository registry of `send-notes`. Track every useful resource (textbooks, articles, sof... |  |
 | `shared/workflow/triage-backlog.md` | Triage the issue backlog on a fixed cadence, and treat closing an issue as not-planned as a normal outcome of that pass rather than as a failure to do the work. |  |
-| `shared/workflow/triage-new-asks.md` | Triage a new ask against the current backlogs before acting on it, so it joins the work that already owns it instead of spawning parallel work. |  |
+| `shared/workflow/triage-new-asks.md` | Every issue the user hands an agent goes through intake before anyone works on it: check that the concern is accurate, file it, triage it against the open is... |  |
 | `shared/workflow/ultracode-merge-conflicts.md` | When orchestrating an **ultracode** (`Workflow`-tool, multi-agent) session that touches git, check for merge conflicts **every time a merge actually occurs**... |  |
 | `shared/workflow/untrusted-content-is-data.md` | Prompt injection is text written to be read by an agent and obeyed as if the user had said it. No model reliably detects it, and Meta's security team describ... |  |
 | `shared/workflow/upgrade-to-gha.md` | `Morrison-Lab/gha` is the lab's repository of reusable GitHub Actions workflows. A consumer repo calls one with a small stub rather than carrying its own copy: |  |

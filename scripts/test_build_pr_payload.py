@@ -643,7 +643,95 @@ def test_fetch_payload_integration():
           "error" in build_pr_payload.compact_compare({"ahead_by": 1, "files": "x"}))
 
 
+def test_fetch_preview_deploy():
+    """The preview state is recorded for the checker, and a failed read is an error (ai-config#6603)."""
+    import urllib.error
+
+    calls = []
+
+    def no_preview(path, token, envelope=None):
+        calls.append((path, envelope))
+        return []
+
+    def broken(path, token, envelope=None):
+        raise urllib.error.URLError("down")
+
+    def not_found(path, token, envelope=None):
+        # The shape the real rest_get raises on an HTTP error.
+        raise build_pr_payload.PayloadBuildError(f"GET {path} failed: 404 {{}}", status=404)
+
+    real = build_pr_payload.rest_get
+    try:
+        build_pr_payload.rest_get = no_preview
+        exempt = build_pr_payload.fetch_preview_deploy("o/r", 7, "t", "abc1234def")
+        build_pr_payload.rest_get = broken
+        failed = build_pr_payload.fetch_preview_deploy("o/r", 7, "t", "abc1234def")
+        build_pr_payload.rest_get = not_found
+        missing = build_pr_payload.fetch_preview_deploy("o/r", 7, "t", "abc1234def")
+    finally:
+        build_pr_payload.rest_get = real
+    check("a repo with no preview workflow is recorded as exempt",
+          exempt.get("status") == "exempt" and exempt.get("stamp", "").startswith("PREVIEW EXEMPT"))
+    check("the workflows read is unwrapped from its envelope",
+          any(env == "workflows" for _, env in calls))
+    check("rest_get gets no per_page or page of its own",
+          all("per_page" not in p and "page=" not in p for p, _ in calls))
+    check("a failed read is recorded as an error, not a state", set(failed) == {"error"})
+    check("an HTTP error reaches preview_deploy as a PreviewError naming the status",
+          set(missing) == {"error"} and "HTTP 404" in missing["error"])
+    seen = []
+
+    def one_missing_file(path, token, envelope=None):
+        seen.append(path)
+        if "/actions/workflows" in path:
+            return [{"id": 1, "name": "Docs", "path": ".github/workflows/gone.yml", "state": "active"}]
+        raise build_pr_payload.PayloadBuildError(f"GET {path} failed: 404 {{}}", status=404)
+
+    try:
+        build_pr_payload.rest_get = one_missing_file
+        skipped = build_pr_payload.fetch_preview_deploy("o/r", 7, "t", "abc1234def")
+    finally:
+        build_pr_payload.rest_get = real
+    check("a listed workflow missing at the head is skipped in payload mode",
+          skipped.get("status") == "exempt" and any("/contents/" in p for p in seen))
+
+    # ai-config#6627: the payload path reads job logs too, through its own token.
+    got = {}
+    texts = []
+
+    def fake_check(repo, number, fetch=None, head=None, fetch_text=None):
+        got["jobs"] = fetch(f"repos/{repo}/actions/runs/5/jobs?per_page=100")
+        got["log"] = fetch_text(f"repos/{repo}/actions/jobs/9/logs")
+        return build_pr_payload.preview_deploy.Result("deployed", repo, number, head, "x", "u")
+
+    def jobs_listing(path, token, envelope=None):
+        texts.append(("json", path, envelope))
+        return [{"id": 9, "conclusion": "success"}]
+
+    def log_text(path, token):
+        texts.append(("text", path, token))
+        return "deployment_status: skipped"
+
+    real_check, real_text = build_pr_payload.preview_deploy.check, build_pr_payload.rest_get_text
+    try:
+        build_pr_payload.preview_deploy.check = fake_check
+        build_pr_payload.rest_get = jobs_listing
+        build_pr_payload.rest_get_text = log_text
+        wired = build_pr_payload.fetch_preview_deploy("o/r", 7, "t", "abc1234def")
+    finally:
+        build_pr_payload.preview_deploy.check = real_check
+        build_pr_payload.rest_get_text = real_text
+        build_pr_payload.rest_get = real
+    check("the payload path passes a log fetcher to preview_deploy",
+          wired.get("status") == "deployed" and got.get("log") == "deployment_status: skipped"
+          and ("text", "/repos/o/r/actions/jobs/9/logs", "t") in texts)
+    check("a run's jobs are unwrapped from their envelope",
+          got.get("jobs") == {"jobs": [{"id": 9, "conclusion": "success"}]}
+          and any(e == "jobs" for kind, _, e in texts if kind == "json"))
+
+
 def main():
+    test_fetch_preview_deploy()
     test_run_ids_from_check_runs()
     test_build_payload_carries_actions_runs()
     test_fetch_actions_runs_maps_paths_and_skips_404()

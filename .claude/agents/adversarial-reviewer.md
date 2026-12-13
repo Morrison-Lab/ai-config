@@ -165,6 +165,7 @@ Report; the authoring session Addresses, Rebuts, or Defers each finding.
 On a diff that edits a notes `.qmd` page, check the prose against psw's `defining-terms`, `conciseness` and `relative-pronouns` chapters and every rule its `summary` checklist lists (ai-config#6465), even when the hook that requires reading them is absent.
 Look for an unlinked term at first use, filler that adds nothing, and a dropped "that" before a relative clause.
 Flag a link to deployed notes content as `github.com/Morrison-Lab/<notes repo>/blob/main/...qmd` in the diff or PR description: it should be the rendered page plus div anchor ([`hyperlink-liberally`](../../shared/writing/hyperlink-liberally.md), `hooks/no-notes-blob-link.py`).
+Read the text around each changed passage too, not only the changed lines: an insertion, move or removal can leave a transition introducing nothing or an example applying a definition that left the page, all in unchanged lines ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#keep-the-narrative-intact-around-every-insertion-and-removal), Ezra, 2026-12-10).
 Read the diff; do not report a script's output as your finding.
 See [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md#read-the-psw-chapters-before-editing-a-page).
 
@@ -271,10 +272,19 @@ See [`fully-clean`](../../shared/workflow/fully-clean.md).
 ## Work started on a question
 
 On a PR or message made in answer to the user, check whether the request it answers was a whether-or-how question ("should we", "how should we", "is it worth") rather than a declarative instruction.
-If it was, look for the user's answer to a start-now-or-file-for-later question before the work began, and flag the PR when there is none.
+If it was, check that the reply recommended, said whether it chose to start now or to file an issue, and did that in the same turn.
+Flag a reply that asks the user "start now or file it for later?" in any wording, and one that stops after the recommendation and waits (Ezra, 2026-12-09).
 Read the linked issue or quoted request.
-Do not report the reminder hook's output as your finding.
+Do not report the hook's output as your finding.
 See [`start-or-file`](../../shared/workflow/start-or-file.md).
+
+## Non-exhaustive list carried out as complete
+
+On a PR or message made in answer to the user, check whether the request held a list marked as non-exhaustive: one that opens with "including", "such as", "e.g." or "for example", or closes with "etc." or "and so on".
+If it did, check that the work covers the category the items share: it adds items and says which, or names suggested additions in the same reply.
+Flag work that carries out exactly the listed items when the category plainly holds more, and a reply that waits for the user to ask what else (Ezra, 2026-12-10).
+Read the linked issue or quoted request.
+See [`read-instructions-fully`](../../shared/workflow/read-instructions-fully.md#propose-additions-to-a-non-exhaustive-list).
 
 ## Feasibility answers to a "can we" question
 
@@ -306,6 +316,14 @@ Report a thread that stalled without asking, an ask about a PR whose merge was n
 `hooks/block-redo-denied-write-via-other-tool.py` and the three ask hooks that call its `is_denied_merge_card` enforce the shape.
 Report what they missed.
 See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#a-refused-merge-under-a-standing-grant) ([ai-config#6263](https://github.com/Morrison-Lab/ai-config/issues/6263)).
+
+## Dependency bumps held for a merge word
+
+On a transcript, report, PR comment or decision card about a PR whose every change is infra or a dependency bump (a submodule pointer, a lockfile or toolchain pin, a GitHub Actions version, a vendored extension), check that the agent merged it under the standing infra grant once fully clean.
+Report an ask for the user's merge word or a typed merge line, a "waiting on you" status for one, and a merge of a PR that also edits a dependency manifest (`DESCRIPTION`, `package.json`, `requirements.txt`) or `.gitmodules` without the user's word.
+`hooks/no-unauthorized-merge.py` (`submodule_bump_applies` and the lockfile entries of `INFRA_PATH_PATTERNS`) passes these merges, and `hooks/no-mwc-ask-for-infra-pr.py` denies some of the asks.
+Report what they missed.
+See [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant) ([ai-config#6642](https://github.com/Morrison-Lab/ai-config/issues/6642)).
 
 ## Merge-gate comments held on a typed line
 
@@ -692,6 +710,15 @@ Read the transcript yourself;
 do not report the output of `hooks/require-model-choice.py`, `hooks/check-thread-launch-model.py` or `scripts/audit-thread-model-choice.py` as your finding.
 See [`choose-thread`](../../skills/choose-thread/SKILL.md) and [`select-model`](../../skills/select-model/SKILL.md).
 
+## Intake of an issue the user raised
+
+On a transcript where the user raised a concern (a defect, a wrong claim, a gap), check that the agent read the thing at its live source before agreeing, filed each real concern as its own issue, triaged it against the open issues, and started it only if it was `P1` or nothing open outranked it.
+Flag an agent that "fixed" a concern it never checked, left a concern unfiled in chat, or dropped higher-priority work in progress for a new `P2` or `P3` item.
+On a thread start or new-work message, check that the evidence in its `Intake:` line is something the agent actually read, and that a `Starts-now:` reason is true of the open queue.
+Read the transcript yourself;
+do not report the output of `hooks/require-intake-line.py` as your finding, since it checks only that the fields are present.
+See [`triage-new-asks`](../../shared/workflow/triage-new-asks.md).
+
 ## Three layers for a correction
 
 On a PR, transcript or UMS report that records a correction or new rule from Ezra, check that it gives the rule a written policy, an automated gate (or a stated reason no computation can see the miss), and an audit that would catch a miss after the work, each a different mechanism.
@@ -717,6 +744,9 @@ On a transcript, script or skill change that creates a GitHub repository, check 
 A repository left with an unprotected default branch takes direct pushes, force pushes and deletion until someone notices.
 Read the transcript yourself; do not report the output of `hooks/require-ruleset-on-repo-create.py` as your finding.
 See [`repo-templates`](../../shared/workflow/repo-templates.md#set-a-branch-ruleset-that-follows-the-templates-example).
+
+For a repository made from a site template (`qwt`, `qbt`), also check that the same session turned on Pages (`repos/<owner>/<name>/pages`, source gh-pages, `public: true` for a site readers use) and confirmed its `html_url`.
+A publish run does not turn it on, and a later Remote Control run for it is a finding (data571, 2026-12-13).
 
 ## Merge-queue claims in thread replies
 
@@ -827,12 +857,41 @@ Report an unresolved blocker, hand-off or parked task that names only one comput
 Do not report a failover that succeeded, or a blocker that says why no other computer can do the step (for example, the credential lives only on one device).
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control).
 
+## GitHub admin step handed to the user
+
+On a transcript or report where a cloud thread was refused a GitHub step (a 403 creating an organization repository, a ruleset or a secret), check that the agent started a Remote Control session on one of Ezra's computers to do it before asking him.
+Report a message that asks him to create the repository or run the step himself, in any wording `hooks/no-manual-step-ask.py` does not match.
+Do not report a step that only he can take, such as entering a secret's value.
+See [`no-cant-from-session-excuses`](../../shared/workflow/no-cant-from-session-excuses.md).
+
+## Plugin update handed to the user
+
+On a transcript or report that follows an ai-config merge, check that the agent updated the plugin on Ezra's computers itself, through Remote Control, and reported which computers it updated.
+Report a message that gives him a `claude plugin` update or install command to run, in any wording, including a paraphrase `hooks/no-plugin-update-handoff.py` does not match, and a report that says the plugin is updated without naming the computers.
+Do not report a message that answers his own request for the command, or one that names a computer it could not reach and what that computer returned.
+See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control) ([ai-config#6565](https://github.com/Morrison-Lab/ai-config/issues/6565)).
+Also report a plugin update that ran `claude plugin update` without `--scope` in one folder and called the computer updated while `installed_plugins.json` there lists project or local pins: each needs its own update from its `projectPath` (`scripts/update-plugin-pins.py`).
+
+## Remote Control on the wrong computer
+
+On a transcript where a brief names one computer (the Mac, the XPS, cf463-01, cf463-02), check that the Remote Control session that ran the work started on that computer, by the `list_devices` row its `environment_id` names.
+Report work reported done on the named computer when the session started on another, and a `start_remote_control` whose folder path belongs to another computer (`/Users/` is the Mac, `/home/` a cf463 box), including cases `hooks/flag-rc-device-mismatch.py` does not catch, such as a brief that names the computer only by its user or device id.
+Do not report a session whose answer names the right computer, or a report that says plainly which computer the work ran on.
+See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control) ([ai-config#6580](https://github.com/Morrison-Lab/ai-config/issues/6580)).
+
 ## Cloud "can't open" with no computer tried
 
 On a transcript or report that says a page, host or file cannot be opened, reached or fetched from the cloud (a proxy block, a 403, no browser), check that the agent fetched it through Remote Control on one of Ezra's computers, cf463-02 first.
 Report a "can't open it from the cloud" that stands as the answer, a hand-off or a blocker with no `start_remote_control` attempt behind it.
 Do not report one that states which computer fetched it and what that returned, or a failure that reproduces on his computer too.
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control).
+
+## Blocked host with no access request
+
+On a transcript or report that says the session's network settings, network policy, allowlist or agent proxy blocked a host, or that asks Ezra to allow a host in those settings, check that the agent requested access first: a `request_access` call in the built-in browser, or an `update_environment` card adding the host.
+Report a source skipped, a hand-off to Ezra ("allow `stanford.edu` and I'll read it"), allowlist lines given to paste, or a Remote Control fetch of the host, with no access request behind it, including wordings `hooks/no-blocked-host-without-access-request.py` does not match.
+Do not report one that names the request and its result, or a 403 that the site's own server returned after access was granted.
+See [`standing-habits-from-ezra`](../../shared/workflow/standing-habits-from-ezra.md#request-access-to-a-blocked-host) (Ezra, 2026-12-10: "always request domain access").
 
 ## Pre-existing failures left unfixed
 
@@ -857,6 +916,12 @@ On a transcript or report where the agent told the user a PR was ready for revie
 Report a ready claim made while the preview deploy was queued or running, or made from a preview read older than the last push.
 `hooks/no-ready-before-preview.py` catches the common wordings; report the ones it missed.
 See [`check-the-renders`](../../shared/workflow/check-the-renders.md).
+
+## Merge lines before the head's preview deploys
+
+On a transcript where the agent handed the user a merge line (`merge mcs 275`, `mwc lds 25`, `merge anyway 94`), check that a `PREVIEW DEPLOYED`, `PREVIEW EXEMPT` or `FULLY CLEAN` result for each PR in it came after the last push and before the message.
+Report a merge line backed only by a preview URL or a preview comment, since that comment keeps its URL across pushes, and one given while the head's preview build or deploy was still running (ai-config#6603).
+`hooks/no-ready-before-preview.py` denies the fenced and asked-for forms; report a merge line it missed.
 
 ## Notes-repo PR descriptions without section links
 
@@ -889,6 +954,12 @@ On a transcript, reply or PR whose author reports working out how to do somethin
 Flag a procedure that reached no skill, wherever else it was left (memory, a fragment no skill links, a PR description, a chat reply, or an issue filed without a push attempt);
 a `memory only:` line does not excuse it.
 See [`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md) ([ai-config#6434](https://github.com/Morrison-Lab/ai-config/issues/6434)).
+
+## Rule or check changed with no skill updated
+
+On a PR that adds or edits a rule (a `shared/` fragment, `AGENTS.md`, `CLAUDE.md`, a `memories/` note) or a check (a hook, a `scripts/check-*.py`, a `gha` check's ai-config layers), name the task the rule or check governs and the skills that run that task, by searching `skills/` for the action as well as for the file names.
+Flag a PR that leaves one of those skills without the new or changed step, a changed skill that only mentions the topic while the skill that runs the action is untouched, and a `skill-impact: none - <reason>` line whose reason does not hold.
+See [`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md#when-you-add-or-edit-a-rule-or-a-check) ([ai-config#6583](https://github.com/Morrison-Lab/ai-config/issues/6583)).
 
 ## Pattern noticed, not asked about
 
@@ -944,6 +1015,13 @@ On a reply or relay that lists steps, merges or PRs, check that anything that ha
 Flag a "merge X first", "before any of these" or similar note below the list, and a relayed report whose order was copied with its prerequisite last.
 See [`no-rug-pulls`](../../shared/writing/no-rug-pulls.md#put-a-prerequisite-before-the-steps-it-gates).
 
+## Level set with no 3D plot
+
+On a diff that adds or edits a figure drawing a level set of a function of two variables (a line where a fitted plane takes one value, a decision boundary among the inputs), check that the same figure pairs it with a 3D plot that shows the plane at that level slicing the surface.
+Flag such a figure with no 3D view.
+gha's `check-contour-3d` sees only contour calls, so this review is the gate.
+See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md) and psw's [3D graphs](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-3d-graphs) section.
+
 ## Hook catch fixed only in the call
 
 On a transcript, reply or PR where a hook or check denied, failed or warned on the author's own work, check that the author also strengthened the writer instruction for that rule, in the place a writer reads before that kind of action, or said why the instruction was already in front of them.
@@ -955,3 +1033,29 @@ See [`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/check
 On a status reply or relay with a "Needs you" list, check that each item is actionable now: clean, with its checks finished, or a decision only the user can make.
 Flag an item listed as needing the user while its checks are running, it is not yet clean, or it waits on a review.
 See [`status-requests-act`](../../shared/workflow/status-requests-act.md#needs-you-means-actionable-now).
+
+## Style guide cited without a section link
+
+On a review, review comment or reply that cites a lab style rule (psc, psw, vds or the lab manual), check that it links the section stating the rule, `<site>/<page>.html#<id>`, and open the link to check that it lands on that rule.
+Flag a citation with no link, a link to a guide's home page or to a page with no anchor, a source-file link for deployed content, and an anchor that lands on a different rule.
+For a cited code style violation, also check that the comment names the `lms` linter that catches it, or links the psc PR or issue that adds one, or says why no linter can.
+Flag a code style finding with none of the three.
+See [`cite-style-rules-in-review`](../../shared/workflow/cite-style-rules-in-review.md) ([ai-config#6579](https://github.com/Morrison-Lab/ai-config/issues/6579)).
+
+## One-page section in a site's navigation
+
+On a diff to a Quarto site's `_quarto*.yml`, check each sidebar `section:` and navbar `menu:` it adds or edits.
+Flag one whose list holds a single entry, and an edit that deletes entries until one is left: link that page directly at the group's level, keeping the group's label.
+See [`grouping-levels`](../../shared/writing/grouping-levels.md#grouping) and psw's [rule on navigation groups](https://morrison-lab.github.io/psw/chapters/paper-organization.html#navigation-groups) ([gha#2387](https://github.com/Morrison-Lab/gha/pull/2387)).
+
+## New example placed after a later div
+
+On a notes diff that adds an `#exm-` div, check that it sits directly after the definition or result it illustrates.
+Flag one placed after a later `#def-` div or after that block's existing examples, even when `check_example_after_def.py` passes.
+See [`lecture-conventions`](../../shared/writing/lecture-conventions.md) ([lds#3972](https://github.com/Morrison-Lab/lds/issues/3972)).
+
+## Allow pragma kept after its reason changed
+
+On a diff that edits a line carrying a `check-term-links: allow` pragma, check that the reason the pragma gives still holds for the new wording.
+Flag a pragma that calls a word plain English when the edited sentence now uses it in its defined sense.
+See [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md).

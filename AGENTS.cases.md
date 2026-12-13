@@ -46,6 +46,9 @@ this is about shrinking an instruction inside the context it was given for.)
 "when I ask you whether we should do something or how we should do something, etc, come up with a recommendation, but before implementing, ask me if you should start now or file it for later (with your recommendation). only start immediately if I give you a declarative instruction.")
 Mechanism: `hooks/remind-start-or-file-on-question.py`, a warn-only `UserPromptSubmit` reminder, since question versus instruction is a reading of intent no deny can decide.
 
+(User directive, 2026-12-09, CSCI 201 project, reversing the above: "instead of asking whether to file or start, say which one you choose, start doing it, and I'll tell you if I disagree.")
+Mechanism: `hooks/no-start-or-file-question.py` denies the ask itself, in a post, a relay or a decision card, since that shape is lexical.
+
 ## Search the tracker and AGENTS.md before building or denying a policy --- Open issues define scope
 
 (Incident on #4085 duplicating already-open #4039:

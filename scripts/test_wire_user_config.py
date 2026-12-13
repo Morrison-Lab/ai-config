@@ -56,6 +56,35 @@ class WireUserConfig(unittest.TestCase):
     def settings(self):
         return json.loads((self.home / ".claude/settings.json").read_text(encoding="utf-8"))
 
+    def test_auto_update_is_turned_on_for_a_registered_marketplace(self):
+        source = {"source": "github", "repo": "Morrison-Lab/ai-config"}
+        self.write_settings({"enabledPlugins": {"ai-config@Morrison-Lab": True},
+                             "extraKnownMarketplaces": {"Morrison-Lab": {"source": source}}})
+        code, out = self.run_main("--check")
+        self.assertIn("todo", line(out, "Auto-update"), out)
+        self.run_main()
+        entry = self.settings()["extraKnownMarketplaces"]["Morrison-Lab"]
+        self.assertEqual(entry, {"source": source, "autoUpdate": True})
+
+    def test_auto_update_adds_entry_for_marketplace_known_on_disk(self):
+        self.write_settings({"enabledPlugins": {"ai-config@Morrison-Lab": True}})
+        known = self.home / ".claude/plugins/known_marketplaces.json"
+        known.parent.mkdir(parents=True)
+        known.write_text(json.dumps({"Morrison-Lab": {}}), encoding="utf-8")
+        self.run_main()
+        self.assertIs(self.settings()["extraKnownMarketplaces"]["Morrison-Lab"]["autoUpdate"],
+                      True)
+
+    def test_explicit_auto_update_false_is_kept(self):
+        source = {"source": "github", "repo": "Morrison-Lab/ai-config"}
+        self.write_settings({"enabledPlugins": {"ai-config@Morrison-Lab": True},
+                             "extraKnownMarketplaces": {
+                                 "Morrison-Lab": {"source": source, "autoUpdate": False}}})
+        _, out = self.run_main()
+        self.assertTrue(line(out, "Auto-update").split()[1] == "ok", out)
+        self.assertIs(self.settings()["extraKnownMarketplaces"]["Morrison-Lab"]["autoUpdate"],
+                      False)
+
     def test_fresh_machine_wires_everything_and_is_idempotent(self):
         code, out = self.run_main("--check")
         self.assertEqual(code, 1, out)
@@ -266,6 +295,17 @@ class WireUserConfig(unittest.TestCase):
         for phrase in ("other owner's repository", "editing", "deleting",
                        "a review", "a merge", "approval", "consent", "waiver",
                        "speaks for anyone", "@-mentions", "slash command"):
+            self.assertIn(phrase, excluded)
+
+    def test_issue_filing_rule_names_owners_and_its_exclusions(self):
+        rule = wire.ISSUE_FILING_AUTO_MODE_RULE
+        self.assertIn(rule, wire.APPROVAL_SCOPE_AUTO_MODE_RULES)
+        for owner in ("`Morrison-Lab`", "`UCD-SERG`", "`d-morrison`"):
+            self.assertIn(owner, rule)
+        excluded = rule.split("does not cover", 1)[1]
+        for phrase in ("other owner's repository", "editing", "closing",
+                       "transferring", "deleting", "@-mentioning", "approval",
+                       "merge", "slash command"):
             self.assertIn(phrase, excluded)
 
     def test_change_set_rule_is_bounded_by_the_users_words(self):

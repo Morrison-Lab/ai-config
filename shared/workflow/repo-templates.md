@@ -25,6 +25,17 @@ A plain `gh repo create` produces an empty repository that lacks the lab's workf
 - Create from it:
   `gh repo create Morrison-Lab/<name> --template Morrison-Lab/<template> --private` (or `--public`).
 - Name the template in the brief when a Remote Control session does the creating, because a cloud session cannot create organization repositories (it gets a 403).
+- Creating the repository is only the first step: run the [`configure-repo`](../../skills/configure-repo/SKILL.md) skill on it next.
+  Its first PR wires `AGENTS.md` to ai-config and adds the baseline CI, the review workflows and the repository's own notes.
+- For a site template (`qwt`, `qbt`), turn on Pages in the same Remote Control session that creates the repository, never as a later ask:
+  `gh api -X POST repos/Morrison-Lab/<name>/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'`, then
+  `gh api -X PUT repos/Morrison-Lab/<name>/pages -F public=true -F https_enforced=true` for a site readers use.
+  A publish run does not turn Pages on, a cloud session gets a 403 from the Pages API, and a private repository's site stays private unless `public` is set
+  (lds and data571 are private repositories with public sites).
+  Confirm with `gh api repos/Morrison-Lab/<name>/pages` that `html_url` is `https://morrison-lab.github.io/<name>/`.
+  (2026-12-13: data571 was created and protected in one Mac session without Pages, and Ezra asked "why didn't you do that in the first place".)
+  `hooks/require-ruleset-on-repo-create.py` names the skill when it allows a create
+  (2026-12-09: Morrison-Lab/dsa and afl were created by this page alone, and Ezra asked "are you using the repo config skill?").
 - After creating, rename the site title, package name and URLs inside the copied files.
   Then pin any macros submodule the template carries at the current `Morrison-Lab/macros` main.
   The path differs by template:

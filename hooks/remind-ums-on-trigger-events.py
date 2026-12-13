@@ -130,6 +130,19 @@ BOTH_PLACES = (
     "and every correction you make to yourself."
 )
 UMS_WORD = re.compile(r"(?<![\w/:.-])ums(?![\w-])", re.I)
+# Blocks a UserPromptSubmit payload carries that the user did not type: a
+# subagent's hand-back, a system reminder, a background-task notice, and a
+# coordinator note (its cited user messages are kept). The ums-word trigger
+# reads only what is left, so a subagent table that says "ums x2" no longer
+# reports that the user wrote 'ums' (ai-config#6585).
+MACHINE_BLOCKS = re.compile(
+    r"<(agent-message|system-reminder|task-notification|note)\b[^>]*>.*?</\1\b[^>]*>",
+    re.S,
+)
+
+
+def user_text(prompt):
+    return MACHINE_BLOCKS.sub(" ", prompt)
 MESSAGES = {
     "coordinator-note": (
         "[hook: remind-ums-on-trigger-events] The coordinator session's note steers or corrects "
@@ -425,7 +438,7 @@ def main() -> int:
             print(MESSAGES["coordinator-note"])
         elif GRANT.match(prompt) and first_time("needless-question", prompt + str(payload.get("transcript_path"))):
             print(MESSAGES["needless-question"].format(quote=prompt.strip()))
-        elif UMS_WORD.search(prompt) and first_time("ums-word", prompt):
+        elif UMS_WORD.search(user_text(prompt)) and first_time("ums-word", prompt):
             print(MESSAGES["ums-word"])
     except Exception:
         return 0

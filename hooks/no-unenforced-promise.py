@@ -24,6 +24,11 @@ Standing commitments are:
   * a future marker ("from now on", "going forward", "moving forward",
     "henceforth", "from here on", "in future", "hereafter") in a sentence
     with a first-person modal (I'll, I will, I'm going to, I won't, we'll);
+  * a clause that opens with "From now on,", "Going forward,", "Henceforth,"
+    or "From here on," and has no modal, unless a mechanism (hook, check,
+    script, workflow, CI, test) comes before the marker or is the subject
+    right after it: "From now on, plugin updates run on your machines" is a
+    promise without a first-person subject (ai-config#6565);
   * a first-person "always", "never", "make sure", "be sure to",
     "remember to" or "make a point of" ("I'll always read the PR first");
   * a stopgap ("until the hook lands, I'll ...", "until X merges, we'll ...").
@@ -85,6 +90,46 @@ FUTURE_RX = re.compile(
     re.I,
 )
 MODAL_RX = re.compile(_MODAL, re.I)
+# 2026-12-08 (ai-config#6565): "Got it. From now on, plugin updates run on
+# your machines through Remote Control instead of coming to you as commands"
+# reached Ezra, who asked "empty promise?". The sentence has no first-person
+# modal, so FUTURE_RX's modal test passed it. These markers announce a standing
+# change on their own, so a sentence with one is a promise even without a
+# modal, unless it is about a mechanism ("the hook denies X from now on"),
+# which is a report of what a check does.
+#
+# Narrowed after review: only a marker that OPENS its clause and is followed
+# by a comma counts ("From now on, X runs"), since "moving forward on the PR",
+# "going forward in the proof" and "from this point on, the diff is clean"
+# are ordinary prose. "moving forward", "hereafter" and "from this point on"
+# are left out for the same reason. The mechanism noun counts only before the
+# marker or as the subject just after it ("from now on, the hook denies"), so
+# "..., no CI needed" at the end of a promise does not excuse it. The weak
+# markers ("next time", "in future") still need the modal.
+#
+# Known cost, accepted: a factual sentence in that shape, such as "From now
+# on, the preview URL is stable", is denied too. The fix is to drop the marker
+# ("The preview URL is stable now") or name the mechanism that keeps it.
+STRONG_OPEN_RX = re.compile(
+    r"(?:^|[:,]\s*|\b(?:so|and|then)\s+)"
+    r"(from now on|going forward|henceforth|from here on(?: out)?),",
+    re.I,
+)
+_MECH = r"(?:hooks?|checks?|guards?|scripts?|workflows?|CI|tests?|linters?)"
+MECH_NOUN_RX = re.compile(r"\b" + _MECH + r"\b", re.I)
+MECH_SUBJECT_RX = re.compile(
+    r"^\s*(?:(?:the|a|this|that|our|its|each|every)\s+)?(?:[\w-]+\s+){0,2}"
+    + _MECH + r"\b", re.I)
+
+
+def _impersonal_promise(sentence):
+    """True for "From now on, X runs ..." that is not about a mechanism."""
+    m = STRONG_OPEN_RX.search(sentence)
+    if not m:
+        return False
+    if MECH_NOUN_RX.search(sentence[:m.start(1)]):
+        return False
+    return not MECH_SUBJECT_RX.search(sentence[m.end():])
 HABIT_RX = re.compile(
     # "I'll always be here to help" is a courtesy, not a work commitment
     # (review of ai-config#6159), so "always/never be" is left out.
@@ -105,7 +150,10 @@ NAME_RX = re.compile(r"[\w./-]*?([\w-]+\.(?:py|sh|ya?ml|R))\b|\b([a-z]+(?:-[a-z0
 def find_promise(prose):
     """The first standing-commitment phrase in `prose`, or None."""
     for m in FUTURE_RX.finditer(prose):
-        if MODAL_RX.search(sentence_around(prose, m.start(), m.end())):
+        sentence = sentence_around(prose, m.start(), m.end())
+        if MODAL_RX.search(sentence):
+            return m.group(0)
+        if _impersonal_promise(sentence.strip()):
             return m.group(0)
     for rx in (HABIT_RX, STOPGAP_RX):
         m = rx.search(prose)

@@ -1,7 +1,7 @@
 # Read instructions fully: every word and the obvious implications
 
 The "Interpret instructions broadly and maximize safe progress" bullet of AGENTS.md's "Act on the whole request, and decide rather than ask" section sets the breadth of a reading.
-This fragment covers two habits that keep a reading complete, each one a step another agent could watch you take or skip.
+This fragment covers the habits that keep a reading complete, each one a step another agent could watch you take or skip.
 
 ## Every word carries meaning
 
@@ -9,6 +9,22 @@ Keep each qualifier and hedge as a constraint on the task.
 A hedge the user writes ("if convenient", "for now") is the user narrowing the request, which is the case the broad-reading default already exempts.
 
 Read "etc." as the whole category the listed items share, not as the named items alone.
+
+## Propose additions to a non-exhaustive list
+
+A list the user marks as non-exhaustive is a set of examples of a category, and covering the category is part of the task.
+The markers include a list that opens with "including", "such as", "e.g." or "for example", and one that closes with "etc.", "and so on" or "among others".
+Name the category, work out what else belongs in it, and act on the additions in the same reply: include them in the work and say which items you added, or name them as suggestions beside the work.
+If you considered the category and found nothing worth adding, the listed items are the work, and no note is needed.
+
+- **Do:** given "a syllabus section on ways to handle struggling, including office hours and tutoring", write those two and add the others the category holds (the counseling center, a study group, an incomplete), and say which ones you added.
+- **Don't:** carry out only the listed items and wait for the user to ask "what other options should we discuss?"
+
+(Directive from Ezra, 2026-12-10, [ai-config#6632](https://github.com/Morrison-Lab/ai-config/issues/6632): "when I provide a non-exhaustive list (for example, starting with "including" or ending with "etc", you should actively consider whether to suggest any additions".
+He had asked for a syllabus section listing ways to handle struggling in a course.
+The session wrote only his list, and he had to ask what other options to discuss.)
+`hooks/remind-extend-open-list.py` reminds on a prompt that carries one of the markers, and the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#non-exhaustive-list-carried-out-as-complete) checklist looks for the miss.
+No deny can see it, because a reply that adds nothing is correct when the category has nothing more to add.
 
 ## Infer what a request plainly implies
 
@@ -23,7 +39,7 @@ Act on the clarification, and record the general lesson per [`encode-reusable-fe
 - **Do:** when the user has to add a clarification, fix the case and record the general inference you missed.
 - **Don't:** confine a correction to the case it mentioned, or drop a qualifier or "etc." when restating a request.
 - **Don't:** ask whether to do what a request plainly implies ("want the link?") instead of doing it.
-  A whether-or-how question is not a request; it gets a start-or-file ask ([`start-or-file`](start-or-file.md)).
+  A whether-or-how question gets a recommendation, then your own start-or-file choice, announced and acted on ([`start-or-file`](start-or-file.md)).
 
 Read broadly as well as fully: unless the user narrows a request, take the reading that advances its obvious objective (`AGENTS.md`'s "Interpret instructions broadly and maximize safe progress").
 Do not reduce an instruction to the smallest literal action when its context makes a larger in-scope outcome clear.

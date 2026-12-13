@@ -21,6 +21,7 @@ ask in its sentence, or when "yourself" follows it. A paraphrase it does not
 recognise gets through; this is a wording check. Fails open on parse trouble.
 """
 import json
+import os
 import re
 import sys
 
@@ -79,14 +80,21 @@ NEGATION = re.compile(
 CLAUSE_BREAK = re.compile(r"[;:,\u2014]|\s-+\s")
 YOURSELF = re.compile(r"^[^.!?\n]{0,25}\byourself\b", re.I)
 
-REASON = (
-    "[hook: no-ask-to-start-rc] This message asks the user to start or run Remote Control. "
-    "Ezra's standing permission (2026-10-15; again 2026-10-29: \"you can run remote control yourself\") "
-    "lets you start it yourself on cf463-02 or the XPS. Call mcp__hearthbot__start_remote_control "
-    "(its card is the only approval), brief the session, and report in the past tense. "
-    "Ask only for a permission prompt the box itself raises, or when cf463-02 needs sudo. "
-    "shared/workflow/fetch-untrusted-files.md; shared/workflow/lab-operating-rules.md."
-)
+# The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
+REASON_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages", "no-ask-to-start-rc.md")
+REASON_FALLBACK = ("[hook: no-ask-to-start-rc] This message asks the user to start or run Remote Control; "
+                   "start it yourself with mcp__hearthbot__start_remote_control. "
+                   "shared/workflow/lab-operating-rules.md.")
+
+
+def reason() -> str:
+    """The deny text, read from REASON_FILE; REASON_FALLBACK if it cannot be read."""
+    try:
+        with open(REASON_FILE, encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError as exc:
+        print(f"no-ask-to-start-rc: cannot read {REASON_FILE} ({exc}); using the short message", file=sys.stderr)
+        return REASON_FALLBACK
 
 
 def asked(text: str, forge: bool = False) -> bool:
@@ -134,7 +142,7 @@ def main() -> int:
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
                 "permissionDecision": "deny",
-                "permissionDecisionReason": REASON,
+                "permissionDecisionReason": reason(),
             }
         }))
     return 0

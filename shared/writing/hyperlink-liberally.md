@@ -25,6 +25,7 @@ A hyperlink provides 1-click access directly to the authoritative documentation,
   **Do:** link `https://morrison-lab.github.io/lds/chapters/classification-lab.html#dat-smarket`, and link the source only when the change is not deployed yet (pinned to the PR's branch or SHA, or said on the same line) or for its source lines (a `#L` anchor).
   **Don't:** link deployed content as `github.com/Morrison-Lab/lds/blob/main/...qmd`; `hooks/no-notes-blob-link.py` denies it, and [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#notes-page-prose) looks for it.
   A link to the PR, the preview root, or the repository alone leaves the reader to hunt for the thing named.
+  A review comment that cites a lab style rule links that rule's section, never the guide or its source file ([`cite-style-rules-in-review`](../workflow/cite-style-rules-in-review.md)).
   Check the anchor id in the source before linking it, and say when a link has not been opened.
 - **Error messages, diagnostic codes, and flags.**
   When discussing a compiler warning, linter rule, or CLI flag, link directly to the manual page or rule documentation explaining its behavior and remediation.
@@ -46,6 +47,29 @@ A hyperlink provides 1-click access directly to the authoritative documentation,
 - **Do:** use informative anchor text naming the referenced entity.
 - **Don't:** leave references to external packages, internal policies, or forge items as plain unlinked text.
 - **Don't:** use bare URLs or uninformative labels like "here" as anchor text.
+
+## A topic no notes repo covers still gets a link
+
+"None of our notes repos covers this" is not a reason to leave a hyperlinkable phrase without a link (Ezra, 2026-12-09).
+For such a phrase, choose one of two targets:
+
+- an external reference, such as the concept's Wikipedia article or a tool's official documentation, when the topic lies outside what the notes teach;
+- a new notes page, or a new notes repository through [`configure-repo`](../../skills/configure-repo/SKILL.md), when the notes will keep needing the topic (a course here teaches it, or several pages already mention it).
+  Link the phrase to the new page in the same change.
+
+Leaving the phrase without a link is not a third choice.
+When the phrase names a specific API, command, or language feature (Java's `Arrays.binarySearch`, the `du` command, a Python keyword), the external reference is that tool's official documentation;
+Wikipedia is the fallback for a general concept (Ezra, 2026-12-09, review of [mcs#274](https://github.com/Morrison-Lab/mcs/pull/274)).
+The reader-facing rule is psw's [link a phrase that no notes site covers](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#link-out-of-scope-phrases) ([psw#792](https://github.com/Morrison-Lab/psw/pull/792)).
+
+Observed on [mcs#274](https://github.com/Morrison-Lab/mcs/pull/274) (2026-12-09): an exercise in the contrapositive chapter named the "SHA-256 hash" of a download with no link, since no lab notes repo covers cryptography.
+The fix links it to [SHA-2 on Wikipedia](https://en.wikipedia.org/wiki/SHA-2).
+
+No deny check can decide this: gha's `check-term-links` knows only terms that some notes site defines, which is exactly the set this case lies outside.
+So it is a writer and reviewer instruction.
+
+- **Do:** link every hyperlinkable phrase, picking an external reference or a new notes page when no notes repo covers it.
+- **Don't:** leave a phrase without a link because the lab's notes have nowhere to send it.
 
 ## A request to link one thing is a request to sweep the page
 

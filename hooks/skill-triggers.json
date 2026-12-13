@@ -1,0 +1,35 @@
+{
+  "_doc": "Trigger table for hooks/suggest-skill-on-trigger.py (ai-config#6586). Each entry names a skill whose procedure applies when a tool call matches: tool is a regex on the tool name, input is a regex searched in a Bash command, or in any other tool input serialized as JSON (empty matches every call of that tool). Add a row when a skill should be named at the moment its trigger fires.",
+  "triggers": [
+    {
+      "skill": "merge-it",
+      "tool": "^Bash$",
+      "input": "gh\\s+pr\\s+merge\\b|gh\\s+api\\b[^\\n]*pulls/\\d+/merge\\b",
+      "why": "a merge call is about to run; merge-it checks the merge gate, merges, then runs post-merge (branch tidy, follow-ups, UMS)"
+    },
+    {
+      "skill": "merge-it",
+      "tool": "^mcp__github__merge_pull_request$",
+      "input": "",
+      "why": "a merge call is about to run; merge-it checks the merge gate, merges, then runs post-merge (branch tidy, follow-ups, UMS)"
+    },
+    {
+      "skill": "ardi",
+      "tool": "^Bash$",
+      "input": "gh\\s+pr\\s+create\\b|gh\\s+api\\b[^\\n]*repos/[^/\\s]+/[^/\\s]+/pulls(?![/\\w])[^\\n]*-f\\s+head=",
+      "why": "a PR is being opened; ardi drives it to fully clean (CI, review rounds, every comment addressed)"
+    },
+    {
+      "skill": "ardi",
+      "tool": "^mcp__github__create_pull_request$",
+      "input": "",
+      "why": "a PR is being opened; ardi drives it to fully clean (CI, review rounds, every comment addressed)"
+    },
+    {
+      "skill": "defer-issue",
+      "tool": "^Bash$",
+      "input": "gh\\s+issue\\s+create\\b|gh\\s+api\\b[^\\n]*repos/[^/\\s]+/[^/\\s]+/issues(?![/\\w])[^\\n]*-f\\s+title=",
+      "why": "an issue is being filed; defer-issue (or st, when you will work it now) searches for duplicates and applies the required labels"
+    }
+  ]
+}

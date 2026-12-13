@@ -5,14 +5,19 @@
 # (Ezra, 2026-11-08: "do it"). Content PRs never go through this script.
 #
 # It merges only when ALL of these hold, and refuses (exit 2, nothing merged) otherwise:
-#   1. the repository is Morrison-Lab/gha, Morrison-Lab/macros, Morrison-Lab/ai-config or
-#      Morrison-Lab/teaching-tools (Ezra, 2026-11-10: "teaching-tools is infra"), OR every
+#   1. the repository is in STANDING_MERGE_GRANT_REPOS in hooks/no-unauthorized-merge.py (read from
+#      a fresh ai-config clone): ai-config, gha, macros, the template repositories and the Quarto
+#      extension repositories (Ezra, 2026-12-10: "quarto extensions count as infra"; ai-config#6623),
+#      or Morrison-Lab/teaching-tools, which only this wrapper carries (Ezra, 2026-11-10:
+#      "teaching-tools is infra"; its Canvas paths are still refused below), OR every
 #      path the PR changes, and every renamed file's previous path, matches INFRA_PATH_PATTERNS in
 #      hooks/no-unauthorized-merge.py (read from a fresh ai-config clone) or is under changelog.d/.
 #      That list covers CI, agent configuration (.claude/, CLAUDE.md, AGENTS.md, GEMINI.md; Ezra,
 #      2026-11-11: "the infra grant should cover agent-config files"), lint/spell/link config,
 #      tools/ checkers and tests, and named preview/CI helpers (ai-config#5293). A blanket tools/ or
 #      scripts/ is not accepted: a content repository can keep figure and analysis code there.
+#      Paths outside that list pass only when the hook's infra_grant_applies passes on the head:
+#      submodule bumps, pure moves and hyperlink-only changes (ai-config#6642, ai-config#6656).
 #      No PR that touches a canvas/ path is merged here, in any repository: Canvas writes need Ezra's explicit ok.
 #   2. the PR is open, targets the default branch, and is not a draft;
 #   3. scripts/check-pr-fully-clean.py exits 0 on the exact head SHA read in step 0
@@ -22,6 +27,9 @@
 # never --delete-branch, never --auto.
 set -u
 ORG=Morrison-Lab
+# Whole-repository infra that the merge hook's STANDING_MERGE_GRANT_REPOS leaves out, because only
+# this wrapper refuses Canvas paths. scripts/mwc-batch.py parses this line.
+WRAPPER_ONLY_REPOS="teaching-tools"
 AI_CONFIG_CHECKOUT=${AI_CONFIG_CHECKOUT:-/home/morri313/Documents/GitHub/ai-config}
 usage() { echo "usage: merge-infra-pr REPO PR [--annotations-read IDS] [--dry-run]" >&2; exit 64; }
 refuse() { echo "REFUSED: $*" >&2; exit 2; }
@@ -62,8 +70,17 @@ files=$(gh api "repos/$ORG/$repo/pulls/$pr/files" --paginate --jq '.[] | .filena
 # Canvas writes need Ezra's explicit ok in every repo, including the whole-repo infra ones.
 canvas=$(printf '%s\n' "$files" | grep -E '(^|/)canvas/' | head -3)
 [ -z "$canvas" ] || refuse "touches Canvas paths, which need Ezra's explicit ok: $(echo $canvas)"
-case "$repo" in
-  gha|macros|ai-config|teaching-tools) scope="infra repository $repo" ;;
+# One repository list for the hook and this wrapper: STANDING_MERGE_GRANT_REPOS (ai-config#6623).
+standing=$(python3 -I -c '
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("hook", sys.argv[1])
+hook = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hook)
+extra = {"morrison-lab/" + r.lower() for r in sys.argv[3].split()}
+print("yes" if sys.argv[2].lower() in hook.STANDING_MERGE_GRANT_REPOS | extra else "no")
+' "$tmp/ai-config/hooks/no-unauthorized-merge.py" "$ORG/$repo" "$WRAPPER_ONLY_REPOS") || refuse "cannot read STANDING_MERGE_GRANT_REPOS from the ai-config clone"
+case "$standing" in
+  yes) scope="infra repository $repo" ;;
   *)
     # One path list for the hook and this wrapper: INFRA_PATH_PATTERNS in hooks/no-unauthorized-merge.py
     # (CI, agent configuration, lint/spell/link config, tools/ checkers and preview/CI helpers),
@@ -78,9 +95,32 @@ for path in sys.stdin.read().splitlines():
     if not any(p.fullmatch(path) for p in patterns):
         print(path)
 ' "$tmp/ai-config/hooks/no-unauthorized-merge.py") || refuse "cannot read INFRA_PATH_PATTERNS from the ai-config clone"
-    bad=$(printf '%s\n' "$bad" | grep -v '^$' | head -3)
-    [ -z "$bad" ] || refuse "not infra-only; first non-infra paths: $(echo $bad)"
-    scope="every changed path matches INFRA_PATH_PATTERNS or changelog.d/" ;;
+    bad=$(printf '%s\n' "$bad" | grep -v '^$')
+    scope="every changed path matches INFRA_PATH_PATTERNS or changelog.d/"
+    if [ -n "$bad" ]; then
+      # The rest may still be infra by their diff: submodule pointer bumps (ai-config#6642), a
+      # shared-macros include, a Quarto filters list, pure moves, and hyperlink-only changes
+      # (Ezra, 2026-11-21: "hyperlink changes count as infra"; 2026-12-11: "linking is infra";
+      # ai-config#6656). The hook's own decision, infra_grant_applies on the pinned head, rules,
+      # so the wrapper and the hook cannot drift apart. Its fetch budgets fit the hook's 20 s
+      # timeout; nothing times this wrapper out, so they are raised for big link batches.
+      # changelog.d/ stays infra here (ai-config#5293): it joins the hook's path list for this call,
+      # which every one of the hook's checks reads through is_infra_path.
+      [ -z "${NO_UNAUTHORIZED_MERGE_DISABLE_INFRA_GRANT:-}" ] || refuse "NO_UNAUTHORIZED_MERGE_DISABLE_INFRA_GRANT is set, which turns the hook's infra check off"
+      verdict=$(python3 -I -c '
+import importlib.util, re, sys
+spec = importlib.util.spec_from_file_location("hook", sys.argv[1])
+hook = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hook)
+hook.INFRA_PATH_PATTERNS = hook.INFRA_PATH_PATTERNS + (re.compile("changelog[.]d/.+"),)
+for name in dir(hook):
+    if name.endswith(("_BUDGET_S", "_EXTRA_S")):
+        setattr(hook, name, max(getattr(hook, name), 60.0))
+print("yes" if hook.infra_grant_applies(sys.argv[2], int(sys.argv[3]), sys.argv[4]) else "no")
+' "$tmp/ai-config/hooks/no-unauthorized-merge.py" "$ORG/$repo" "$pr" "$head") || refuse "cannot run the hook's infra check from the ai-config clone"
+      [ "$verdict" = yes ] || refuse "not infra-only (paths, submodule bumps, moves and hyperlink-only edits checked); first non-infra paths: $(echo $(printf '%s\n' "$bad" | head -3))"
+      scope="the merge hook's infra check passes on $head, with changelog.d/ counted as infra (submodule bumps, moves, hyperlink-only changes)"
+    fi ;;
 esac
 
 # 3. the fully-clean checker, on this head

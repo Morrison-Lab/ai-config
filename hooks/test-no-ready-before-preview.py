@@ -63,6 +63,19 @@ MCP_PUSH = [call("b3", name="mcp__github__push_files", owner="o", repo="r"), res
 
 CLAIM = "lds#3130 is ready for your review."
 
+
+def stamp_read(text):
+    return [call("s1", command="python3 scripts/check-preview-deployed.py 3130 -R Morrison-Lab/lds"),
+            result("s1", text)]
+
+
+STAMPED = stamp_read("PREVIEW DEPLOYED: Morrison-Lab/lds#3130 head abc1234 "
+                     "https://Morrison-Lab.github.io/lds/pr-preview/pr-3130/")
+EXEMPT = stamp_read("PREVIEW EXEMPT: Morrison-Lab/lds#3130 head abc1234 (the repo has no preview workflow)")
+NOT_DEPLOYED = stamp_read("PREVIEW NOT DEPLOYED: Morrison-Lab/lds#3130 head abc1234 (build running)")
+CLEAN = stamp_read("✅ Morrison-Lab/lds#3130 is FULLY CLEAN on HEAD abc12345! [stale-base rule]")
+MERGE_ASK = "lds#3130 is clean. Your merge words:\n\n```\nmerge lds 3130\n```"
+
 # (pre-events, text, expected_block, label). Each runs in both modes.
 CASES = [
     # The incident and its shapes
@@ -99,6 +112,36 @@ CASES = [
     ([USER], "The draft is ready for review.", False, "no PR in the sentence passes"),
     ([USER], "The hook catches `#3130 is ready for review`.", False, "code span passes"),
     ([USER], "lds#3130 merged at 15:40 PST.", False, "unrelated PR text passes"),
+
+    # A merge line needs the head-current stamp (ai-config#6603)
+    ([USER], MERGE_ASK, True, "a fenced merge line with no stamp blocks"),
+    ([USER] + COMMENTS, MERGE_ASK, True, "a preview URL alone does not clear a merge line"),
+    ([USER] + STAMPED, MERGE_ASK, False, "the PREVIEW DEPLOYED stamp clears it"),
+    ([USER] + EXEMPT, MERGE_ASK, False, "the PREVIEW EXEMPT stamp clears it"),
+    ([USER] + CLEAN, MERGE_ASK, False, "the FULLY CLEAN line clears it"),
+    ([USER] + NOT_DEPLOYED, MERGE_ASK, True, "PREVIEW NOT DEPLOYED does not clear it"),
+    ([USER] + STAMPED + PUSH, MERGE_ASK, True, "a push after the stamp voids it"),
+    (STAMPED + [USER], MERGE_ASK, True, "a stamp before the last user turn does not count"),
+    ([USER] + STAMPED, "Both are clean. Your merge words:\n\n```\nmerge lds 3130 and 3131\n```",
+     True, "a merge line for two PRs needs both stamps"),
+    ([USER], "Type `mwc lds 3130` when ready.", True, "an inline mwc line blocks"),
+    ([USER], "Reply: merge 3130", True, "a plain merge word after a cue blocks"),
+    ([USER], "You typed `merge 3130`, so I merged it.", False, "a reported merge word passes"),
+    ([USER], "I will merge 3130 once the preview deploys.", False, "the speaker's own plan passes"),
+    ([USER], "Merge words:\n\n```\nmerge lds 3130 3a7b9c1\n```", True,
+     "a merge line carrying a head SHA blocks"),
+    ([USER] + STAMPED, "Merge words:\n\n```\nmerge lds 3130 3a7b9c1\n```", False,
+     "a merge line carrying a head SHA passes with the stamp"),
+    ([USER] + stamp_read("PREVIEW DEPLOYED: Morrison-Lab/csci201#12 head abc1234 u"),
+     "Merge words:\n\n```\nmerge csci201 12\n```", False, "digits in a repo name are not a PR number"),
+    ([USER] + stamp_read("PREVIEW DEPLOYED: Morrison-Lab/mcs#3130 head abc1234 u"), MERGE_ASK, True,
+     "another repo's stamp for the same number does not clear it"),
+    ([USER] + STAMPED, "Merge words:\n\n```\nmerge lds 3130, mcs 30\n```", True,
+     "a multi-repo line needs every repo's stamp"),
+    ([USER] + [call("r1", name="Read", file_path="hooks/test.py"),
+               result("r1", "PREVIEW DEPLOYED: Morrison-Lab/lds#3130 head abc1234 u")], MERGE_ASK, True,
+     "a stamp quoted in a file read does not count"),
+    ([USER], "Resolve it:\n\n```\nmerge(left, right)\n```", False, "a code line starting with merge passes"),
 ]
 
 
@@ -111,7 +154,7 @@ def write(events):
 
 
 def run(payload, tmpdir=None):
-    env = dict(os.environ, TMPDIR=tmpdir or tempfile.mkdtemp())
+    env = dict(os.environ, TMPDIR=tmpdir or tempfile.mkdtemp(), AI_CONFIG_PREVIEW_LIVE="0")
     return subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
                           capture_output=True, text=True, env=env)
 
@@ -188,6 +231,8 @@ def main():
         third = deny("PR #3130 is ready for review.")
         fourth = deny("PR #3130 is ready to merge.")
         check(third and not fourth, "a reworded claim is refused at most twice per turn")
+        check(deny(MERGE_ASK) and deny(MERGE_ASK),
+              "a merge line is refused on every send, past the per-turn limit")
     finally:
         os.unlink(path)
 
@@ -203,6 +248,61 @@ def main():
                                 capture_output=True, text=True)
     check(orphan.returncode == 0 and not orphan.stdout.strip(),
           "missing sibling module fails open")
+
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("no_ready_before_preview", HOOK)
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    text = hook.merge_reason("merge {7}", ["7"])
+    check("set a wake to re-check" in text and "\n\n" in text and "#7" in text
+          and "merge {7}" in text,
+          "merge-line deny text is read from hooks/messages/, braces in the line intact")
+    # ai-config#6619: a stale transcript shows no stamp, so the hook checks
+    # the named PR itself.
+    class R:
+        def __init__(self, status):
+            self.status = status
+
+    calls = []
+
+    def fake_check(status):
+        def check(repo, number):
+            calls.append((repo, number))
+            return R(status)
+        return check
+
+    os.environ.pop("AI_CONFIG_PREVIEW_LIVE", None)
+    line = "Merge it:\n\n```\nmerge mcsg 168\n```\n"
+    check(hook.find_merge_line(line, set(), hook.live_verifier(fake_check("deployed"))) is None
+          and calls == [("Morrison-Lab/mcsg", "168")],
+          "a live DEPLOYED check clears a merge line the transcript has no stamp for")
+    check(hook.find_merge_line(line, set(), hook.live_verifier(fake_check("missing"))) is not None,
+          "a live NOT DEPLOYED check still denies")
+
+    def boom(repo, number):
+        raise RuntimeError("gh failed")
+
+    check(hook.find_merge_line(line, set(), hook.live_verifier(boom)) is not None,
+          "a live check that fails denies")
+    import time as _t
+
+    def slow(repo, number):
+        _t.sleep(5)
+        return R("deployed")
+
+    started = _t.monotonic()
+    hit = hook.find_merge_line(line, set(), hook.live_verifier(slow, budget=0.3))
+    check(hit is not None and _t.monotonic() - started < 2, "a live check past its budget denies, promptly")
+    bare = "```\nmerge 168\n```\n"
+    calls.clear()
+    check(hook.find_merge_line(bare, set(), hook.live_verifier(fake_check("deployed"))) is not None
+          and calls == [], "a bare number is never checked live, so it still denies")
+    os.environ["AI_CONFIG_PREVIEW_LIVE"] = "0"
+    check(hook.live_verifier(fake_check("deployed")) is None, "AI_CONFIG_PREVIEW_LIVE=0 turns the live check off")
+
+    fallback = hook.merge_reason("merge 7", ["7"], message="/nonexistent/x.md")
+    check("check-preview-deployed.py" in fallback and "#7" in fallback,
+          "a missing message file falls back to a short deny text")
 
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0

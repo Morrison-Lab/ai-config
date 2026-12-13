@@ -6,20 +6,28 @@ Place content, and direct links, according to it.
 ## The sequence
 
 ```
-mcs -> mds -> pds -> sds -+-> lds   (prediction-focused statistics)
-        |      |          |    ^
-        |      +-> ids ---|----+    (information theory)
-        |                 |    |
-        +----> cds -------|----+    (computational complexity)
-                          |
-                          +-> rme   (model-inference-focused statistics)
-                               ^
-                               |
-                         win, cie   (causal inference)
+mcs -> mds -> lads -> vcods -> pds -> sds -+-> lds   (prediction-focused statistics)
+        |                       |          |    ^
+        |                       +-> ids ---|----+    (information theory)
+        |                                  |    |
+        +----> acc ------------------------|----+    (computability and complexity)
+                                           |
+                                           +-> rme   (model-inference-focused statistics)
+                                                ^
+                                                |
+                                          win, cie   (causal inference)
 ```
 
-- mcs, mds, pds and sds form a linear chain:
+- mcs, mds, lads, vcods, pds and sds form a linear chain:
   each site assumes the ones before it.
+- lads (*Linear Algebra for Data Science*) and vcods (vector calculus and optimization)
+  are being split out of mds
+  ([mds#1008](https://github.com/Morrison-Lab/mds/issues/1008), Ezra, 2026-12-09):
+  mds keeps notation, algebra, calculus and measures.
+- As of 2026-12-10, neither site is published yet.
+  Linear Algebra moves to lads first.
+  Vector calculus and optimization stay in mds until the second move,
+  so until then their home is mds, and vcods holds no content.
 - mcs ([*Math for Computer Science*](https://morrison-lab.github.io/mcs/)) holds the shared math basics:
   logic and proof writing, sets, functions, number systems, relations, induction, growth rates, expressions and algorithms, and notation.
   mds links to those pages and no longer defines them (Morrison-Lab/mcs#60).
@@ -32,10 +40,11 @@ mcs -> mds -> pds -> sds -+-> lds   (prediction-focused statistics)
   They sit outside the statistics chain,
   and rme also depends on them.
 - ids ([*Information Theory for Data Science*](https://morrison-lab.github.io/ids/))
-  and cds ([*Computational Complexity for Data Science*](https://morrison-lab.github.io/cds/))
+  and acc ([*Algorithmic Computability and Complexity*](https://morrison-lab.github.io/acc/),
+  earlier named cds and then ccds)
   are side branches that lds builds on.
   ids assumes pds, whose entropy, cross-entropy and Kullback--Leibler divergence it extends;
-  cds assumes mds.
+  acc assumes mds.
   sds and rme do not rely on either, but may cite them as further reading.
 
 ## Where content goes

@@ -62,6 +62,26 @@ description: "synced across machines via git"), so:
   constantly is a different finding (rename/dedupe the alias) than a "dead"
   capability (nobody uses this at all).
 
+### Cloud and project-thread sessions: read transcripts through `list_events`
+
+A cloud container has no `~/.claude/projects/` (checked 2026-12-09), so the grep below finds nothing there.
+Read past sessions through `mcp__claude-code-remote__list_events` instead ([ai-config#6584](https://github.com/Morrison-Lab/ai-config/issues/6584)):
+
+1. **Find session ids.**
+   `list_sessions` omits project-thread sessions, so take them from commit bodies, which carry each session's URL: `git log origin/main --since=<date> --format='@@%cs%n%b'` in each repo, then collect every `session_<id>` with the commit date.
+   Deepen a shallow clone first (`git fetch --shallow-since=<date> origin main`).
+   Only sessions of the account this session runs as are readable;
+   the rest answer "resource not found", so report how many were readable.
+2. **Read pages.**
+   Call `list_events` with `kinds: ["assistant", "user"]` and `limit: 100`; page back with `before_id` set to the page's `first_id`.
+   Each large page is saved to a file, and its path is in the result.
+   Fix a page cap per session (3 pages reads the newest ~300 events) and state it, since `ums` and `post-merge` fire near a session's end and a tail-only read over-represents them.
+3. **Count.**
+   `python3 scripts/count-skill-calls.py <label> <page files...>` prints the time range, tool calls, and `Skill` calls by name.
+   Report skill calls per tool call, not only raw counts, so windows of different sizes compare.
+
+Delegating the paging to read-only subagents keeps the page previews out of the calling conversation.
+
 Aggregate across every machine's transcript store you can actually read
 (this machine's `~/.claude/projects/`, plus any other checkout the user
 points you at); state plainly which machines were and weren't included.

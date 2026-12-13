@@ -16,7 +16,11 @@ writes what those surfaces read from the repository itself (ai-config#4206):
                          does not import AGENTS.md: Claude Code reads only
                          CLAUDE.md when one exists.
   .claude/settings.json  registers the Morrison-Lab marketplace, so Claude
-                         Code offers the plugin to anyone who trusts the repo.
+                         Code offers the plugin to anyone who trusts the repo,
+                         with `autoUpdate: true`, so the project-scope copy a
+                         clone installs keeps up with main (third-party
+                         marketplaces do not auto-update by default). An
+                         `autoUpdate` already set either way is kept.
   .Rbuildignore          in an R package (a DESCRIPTION at the root), anchored
                          entries for the top-level paths above, so
                          `R CMD check` raises no NOTE about them
@@ -54,7 +58,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from ai_config_wiring import (  # noqa: E402
-    MARKETPLACE, MARKETPLACE_SOURCE, PLUGIN, is_ai_config, splice_block)
+    MARKETPLACE, PLUGIN, ensure_auto_update, is_ai_config, splice_block)
 from fences import strip_fences  # noqa: E402
 from plugin_overlap import ai_config_entries  # noqa: E402
 
@@ -106,15 +110,20 @@ def settings_change(repo: Path, enable_plugin: bool) -> tuple[str, dict | None]:
         raise SystemExit("error: extraKnownMarketplaces is not a JSON object")
     explicit = ai_config_entries(settings)
     want_market = MARKETPLACE not in (markets or {})
+    entry = (markets or {}).get(MARKETPLACE)
+    want_auto = not want_market and isinstance(entry, dict) and "autoUpdate" not in entry
     want_plugin = enable_plugin and not explicit
-    if not want_market and not want_plugin:
+    if not want_market and not want_auto and not want_plugin:
         state = ", ".join(f"{k}={v}" for k, v in sorted(explicit.items())) or "not enabled here"
         return f"ok    .claude/settings.json registers {MARKETPLACE} (plugin: {state})", None
     done = []
-    if want_market:
-        settings.setdefault("extraKnownMarketplaces", {})[MARKETPLACE] = {
-            "source": MARKETPLACE_SOURCE}
-        done.append(f"register {MARKETPLACE}")
+    if want_market or want_auto:
+        try:
+            ensure_auto_update(settings.setdefault("extraKnownMarketplaces", {}))
+        except ValueError as err:
+            raise SystemExit(f"error: {err}")
+        done.append(f"register {MARKETPLACE} with autoUpdate" if want_market
+                    else f"turn on autoUpdate for {MARKETPLACE}")
     if want_plugin:
         enabled = settings.get("enabledPlugins")
         if enabled is not None and not isinstance(enabled, dict):

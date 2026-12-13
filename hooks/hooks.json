@@ -144,7 +144,14 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/remind-start-or-file-on-question.py\"",
             "timeout": 10,
             "script": "remind-start-or-file-on-question.py",
-            "why": "Ezra 2026-11-10 (ai-config#5287): a whether-or-how question gets a recommendation and a start-now-or-file-for-later ask; only a declarative instruction starts implementation. Injects, never blocks, on question-form prompts: question versus instruction is a reading of intent, so no deny can decide it (shared/workflow/start-or-file.md)."
+            "why": "Ezra 2026-11-10 (ai-config#5287), reversed 2026-12-09: a whether-or-how question gets a recommendation, then the agent chooses start-now or file-for-later itself, says which, and acts; it never asks. Injects, never blocks, on question-form prompts: question versus instruction is a reading of intent, so no deny can decide it; the ask itself is denied by no-start-or-file-question.py (shared/workflow/start-or-file.md)."
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/remind-extend-open-list.py\"",
+            "timeout": 10,
+            "script": "remind-extend-open-list.py",
+            "why": "Ezra 2026-12-10 (ai-config#6632): a non-exhaustive list ('including', 'such as', 'etc.') is a prompt to propose additions. Injects, never blocks: whether additions were considered is a judgment no deny can read off a reply (shared/workflow/read-instructions-fully.md)."
           },
           {
             "type": "command",
@@ -352,6 +359,13 @@
             "timeout": 10,
             "script": "warn-local-render-when-ci-built.py",
             "why": "ai-config#4724. Ezra, 2026-10-25: \"isn't it already rendered in mlg ... remember that going forward\". Warns (never blocks) when a Bash command runs quarto render in a repo with a gh-pages ref, because CI has probably built the output already; download the PDF or HTML from gh-pages or the published site instead. Canvas uploads always use the CI-built PDF. Fails open on any parse or git trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/suggest-skill-on-trigger.py\"",
+            "timeout": 10,
+            "script": "suggest-skill-on-trigger.py",
+            "why": "ai-config#6586. Ezra, 2026-12-09: 'are our agents still often using skills?' A sample of 35 transcripts found almost no Skill call except ums, the one a hook names at its trigger; agents merged PRs, drove them and filed issues by hand. Adds context (never blocks) naming the skill when a call matches a row of hooks/skill-triggers.json and the transcript shows no Skill call for it, once per skill per session. Fails open."
           },
           {
             "type": "command",
@@ -1275,6 +1289,13 @@
             "timeout": 10,
             "script": "no-cloud-unreachable-excuse.py",
             "why": "Same rule as the hearthbot entry (Ezra, 2026-12-04: \"always use one of my computers instead\"), for the claude-code-remote send_message relay."
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-blocked-host-without-access-request.py\"",
+            "timeout": 10,
+            "script": "no-blocked-host-without-access-request.py",
+            "why": "Ezra, 2026-12-10, CSCI 201 project: \"cai: always request domain access\". A thread replied that \"this session's network settings block stanford.edu\" and asked him to allow it, when the built-in browser's request_access (or an update_environment card) could ask for the host in one call. Denies a user-visible post, relay message, forge comment, issue or PR body, or gh issue/pr --body/--title, where a sentence says the network settings, policy, allowlist, allowed domains or proxy block a host, or asks the reader to allow one there, unless this session's transcript shows a tool call ending in request_access or update_environment. ALLOW_BLOCKED_HOST_REPORT=1 overrides. See shared/workflow/standing-habits-from-ezra.md#request-access-to-a-blocked-host. Fails open on parse trouble."
           }
         ]
       },
@@ -1468,6 +1489,13 @@
             "timeout": 60,
             "script": "block-merge-from-stale-plugin.py",
             "why": "ai-config#5603: hooks load at session start, and a cloud session's SessionStart refresh then installs a newer snapshot, so until a restart every merge gate merged since the old snapshot is absent. On 2026-11-13 Morrison-Lab/mds#748 merged with no non-Claude review because the running snapshot's cross-harness hook only warned while the installed one denied. On a merge or auto-merge call (recognized by warn-merge-without-cross-harness-review.py's _targets), when this file's plugin root is not the installPath of an applicable ai-config entry in installed_plugins.json, it runs the installed snapshot's matching PreToolUse hooks on the same payload and denies if any denies or cannot run (fail closed). Silent when there is no record or the snapshot is current. A stale snapshot that predates this hook cannot run it."
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/suggest-skill-on-trigger.py\"",
+            "timeout": 10,
+            "script": "suggest-skill-on-trigger.py",
+            "why": "ai-config#6586. The GitHub MCP half of suggest-skill-on-trigger: names merge-it on mcp__github__merge_pull_request and ardi on mcp__github__create_pull_request when the transcript shows no Skill call for it. Never blocks; once per skill per session; fails open."
           }
         ]
       },
@@ -2110,10 +2138,17 @@
           },
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-start-or-file-question.py\"",
+            "timeout": 10,
+            "script": "no-start-or-file-question.py",
+            "why": "Ezra, 2026-12-09, CSCI 201 project: 'instead of asking whether to file or start, say which one you choose, start doing it, and I'll tell you if I disagree.' Reverses the 2026-11-10 start-or-file ask (ai-config#5287); the coordinator had asked 'Want me to make that change now, or file it for later?' because the reminder told it to. DENIES a user-visible reply tool call (reply, post_message, update_message, edit_message), a relay (message_coordinator, message_thread) or a request_decision card that asks 'now or file/defer/later?' in a question sentence, or whose options are a start-now label and a file-for-later label. A statement of the choice passes. A deny, not a reminder, because the failing shape is lexical (ai-config#4741). ALLOW_START_OR_FILE_ASK=1 overrides. See shared/workflow/start-or-file.md. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-plain-text-choice.py\"",
             "timeout": 10,
             "script": "no-plain-text-choice.py",
-            "why": "ai-config#5826. Ezra, 2026-11-18: \"anytime you ask me a multiple choice question, can you use a multiple choice card?\" Denies a user-visible post_message, reply, update_message or edit_message in any session that holds a question plus two or more lettered or numbered option lines, two Option labels, or a 'start now or file' choice, and says to post it with request_decision (one question, 2 to 4 options, one recommended). A deny, not a reminder, because the failing shape is lexical (ai-config#4741). Open-ended questions and fenced code are left alone. ALLOW_PLAIN_CHOICE=1 overrides. Fails open on parse trouble."
+            "why": "ai-config#5826. Ezra, 2026-11-18: \"anytime you ask me a multiple choice question, can you use a multiple choice card?\" Denies a user-visible post_message, reply, update_message or edit_message in any session that holds a question plus two or more lettered or numbered option lines, or two Option labels (a 'start now or file' ask is denied by no-start-or-file-question.py instead), and says to post it with request_decision (one question, 2 to 4 options, one recommended). A deny, not a reminder, because the failing shape is lexical (ai-config#4741). Open-ended questions and fenced code are left alone. ALLOW_PLAIN_CHOICE=1 overrides. Fails open on parse trouble."
           },
           {
             "type": "command",
@@ -2251,7 +2286,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-ready-before-preview.py\"",
-            "timeout": 10,
+            "timeout": 30,
             "script": "no-ready-before-preview.py",
             "why": "Refuses a reply calling a named PR ready for review or merge when no tool result since the last user turn and the last push shows that PR's deployed preview (Ezra, 2026-11-23: don't call a PR ready before its preview finishes deploying)."
           },
@@ -2260,7 +2295,14 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unenforced-promise.py\"",
             "timeout": 10,
             "script": "no-unenforced-promise.py",
-            "why": "Ezra, 2026-11-26 23:01 PST, 'why haven't you written a check': the coordinator had told him 'From now on, I'll check every PR for conflicts' and 'Until the hook lands, I'll get the conflict check from a thread', with nothing enforcing either; no-empty-promise.py runs only at Stop, after a hearthbot post has reached the person, and a memory write discharges it. Denies a hearthbot post_message, reply, update_message, edit_message, message_thread or message_coordinator call whose paragraph makes a standing first-person promise (from now on / going forward ... I'll; I'll always, never or make sure; until X lands, I'll) unless that paragraph names a hook, script or workflow file that already exists in ai-config or the current repo. No resend escape; fails open."
+            "why": "Ezra, 2026-11-26 23:01 PST, 'why haven't you written a check': the coordinator had told him 'From now on, I'll check every PR for conflicts' and 'Until the hook lands, I'll get the conflict check from a thread', with nothing enforcing either; no-empty-promise.py runs only at Stop, after a hearthbot post has reached the person, and a memory write discharges it. Denies a hearthbot post_message, reply, update_message, edit_message, message_thread or message_coordinator call whose paragraph makes a standing first-person promise (from now on / going forward ... I'll; I'll always, never or make sure; until X lands, I'll), or an impersonal one ('From now on, plugin updates run on your machines', 2026-12-08, ai-config#6565: a clause opening with From now on, Going forward, Henceforth or From here on and a comma, with no modal and no hook, check, script or workflow before the marker or as its subject), unless that paragraph names a hook, script or workflow file that already exists in ai-config or the current repo. No resend escape; fails open."
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-plugin-update-handoff.py\"",
+            "timeout": 10,
+            "script": "no-plugin-update-handoff.py",
+            "why": "Ezra, 2026-12-08, after a thread gave him the plugin update command for his second computer: 'always do that instead of asking me to' (ai-config#6565). Denies a hearthbot post_message, reply, update_message, edit_message or message_coordinator call (not message_thread, which is delegation) that carries a claude plugin update, install, marketplace update or marketplace add command (or /plugin update or install) in a sentence where no word before the command reports what ran (ran, updated, installed ...) or discusses it (hook, rule, denies, issue, asked, said), or in a fenced block not introduced by a report. Released only when the person's latest typed prompt asks for the command. See shared/workflow/lab-operating-rules.md#remote-control. Fails open."
           },
           {
             "type": "command",
@@ -2335,6 +2377,13 @@
             "timeout": 10,
             "script": "no-rc-outside-runner.py",
             "why": "ai-config#5090. Ezra, 2026-11-07: threads never open their own device run, and only the runner thread merges. The ids owner thread tried to open its own Remote Control session to run the checker and merge, then withdrew. Denies start_remote_control in a project thread session whose id is not in hooks/rc-runner-threads.txt (or RC_RUNNER_THREAD_IDS); the coordinator and ordinary sessions have no own thread and are untouched. Fails open on any parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/flag-rc-device-mismatch.py\"",
+            "timeout": 10,
+            "script": "flag-rc-device-mismatch.py",
+            "why": "Ezra, 2026-12-09: a brief named his Mac, and Remote Control folder picks kept landing on cf463-02 because the Mac served no folder. PreToolUse denies start_remote_control when the brief names one computer and the folder path belongs to another (/Users/ is the Mac, /home/ a cf463 box); PostToolUse adds context when the answer names only computers the brief did not. See shared/workflow/lab-operating-rules.md#remote-control. Fails open on any parse trouble."
           }
         ]
       },
@@ -2538,6 +2587,21 @@
         ]
       },
       {
+        "matcher": "mcp__hearthbot__start_thread|mcp__hearthbot__message_thread",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/require-intake-line.py\"",
+            "timeout": 10,
+            "script": "require-intake-line.py",
+            "why": "ai-config#6677 (Ezra, 2026-12-11): every issue the user gives an agent is checked for accuracy, filed, triaged against the open issues, and worked in priority order, starting a new one only if it is high priority. Routing an issue into work happens at a thread start or a message that gives a thread new work, so the hook denies one with no `Intake:` line recording the verdict and evidence, the filed issues, the priority, and, for P2/P3, why it starts now. Rule: shared/workflow/triage-new-asks.md.",
+            "_note_blocks": [
+              "Emits `permissionDecision: deny` when a start_thread, or a message_thread with no `No-new-work:` line, has no valid `Intake:` line. Never emits `allow`."
+            ]
+          }
+        ]
+      },
+      {
         "matcher": ".*",
         "hooks": [
           {
@@ -2594,6 +2658,13 @@
           },
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-blocked-host-without-access-request.py\"",
+            "timeout": 10,
+            "script": "no-blocked-host-without-access-request.py",
+            "why": "Ezra, 2026-12-10, CSCI 201 project: \"cai: always request domain access\". A thread replied that \"this session's network settings block stanford.edu\" and asked him to allow it, when the built-in browser's request_access (or an update_environment card) could ask for the host in one call. Denies a user-visible post, relay message, forge comment, issue or PR body, or gh issue/pr --body/--title, where a sentence says the network settings, policy, allowlist, allowed domains or proxy block a host, or asks the reader to allow one there, unless this session's transcript shows a tool call ending in request_access or update_environment. ALLOW_BLOCKED_HOST_REPORT=1 overrides. See shared/workflow/standing-habits-from-ezra.md#request-access-to-a-blocked-host. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-cai-reply-without-routing.py\"",
             "timeout": 10,
             "script": "no-cai-reply-without-routing.py",
@@ -2633,6 +2704,18 @@
             "why": "ai-config#5970. The account's shared 5,000-request hourly GitHub budget hit 0 twice on 2026-11-19, pausing every merge; the merge runner named CI watchers polling every few seconds in parallel threads. Ezra, 2026-11-19: \"you should be more proactive about fixing logjams like this\". DENIES gh pr checks --watch and gh run watch below a 120 s interval (gh defaults 10 s and 3 s), watch below it on a GitHub call, and while/until loops or sleeping for loops that call GitHub with under 120 s of sleep per pass; a for loop over at most five literal words (a retry) or one that never sleeps (a batch) passes. It also DENIES an identical GitHub read (an MCP read tool with the same arguments, or the same gh read command) repeated within 120 s in one session, 1800 s for check-run annotations, which the runner saw re-read several times per head; any GitHub write or git push clears the read log, and ALLOW_REPEAT_GITHUB_READ=1 overrides a Bash read. A deny, not a warning, because the guidance in monitor-pushed-heads.md (ai-config#5045) was read past (ai-config#4741). ALLOW_GITHUB_POLL=1 overrides; AI_CONFIG_GH_POLL_FLOOR tunes the floor. Fails open."
           }
         ]
+      },
+      {
+        "matcher": "mcp__github__.*|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unlinked-style-guide-citation.py\"",
+            "timeout": 10,
+            "script": "no-unlinked-style-guide-citation.py",
+            "why": "ai-config#6579. Ezra, 2026-12-09 (cai): 'when you refer to the lab style guide in review comments, always hyperlink to the specific location in the style guide.' Denies a review, review comment, reply or issue comment (gh api to pulls/<n>/reviews, pulls/<n>/comments, pulls/comments/<id>, issues/<n>/comments, issues/comments/<id>, through -f/-F body fields, -F body=@file or --input review JSON; gh pr comment|review and gh issue comment; the GitHub MCP comment and review tools) whose body names a lab style guide (psc, psw, vds, the lab manual, the lab style) with no deep link (<site>/<page>.html#<id>, or a blob link pinned to #L lines), or links a guide page or source file with no anchor. Each review comment is judged on its own; code spans, fences and repository references such as psc#119 pass. A deny, not a reminder, because the failing shape is lexical (ai-config#4741). ALLOW_UNLINKED_STYLE_CITATION=1 overrides. Fails open on parse trouble or an unreadable body."
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -2645,6 +2728,18 @@
             "timeout": 10,
             "script": "warn-untracked-in-behind-checkout.py",
             "why": "ai-config#4360 -- 2026-10-07, mlr: an agent ran `git status -sb` in a checkout whose header read `[behind 23]`, saw `?? books/mcs.pdf` and `?? books/mml-book.pdf`, and told the user the files were new and needed adding. They were byte-identical to files already on origin/main (uploaded through the GitHub web interface); the checkout had not pulled. Reads the Bash tool's stdout and, when a `git status` reports the checkout behind its upstream (`[behind N]` or 'Your branch is behind') AND lists untracked files, adds context saying the paths may already exist upstream and naming the check (`git fetch`, then `git ls-tree -r --name-only origin/<branch> -- <paths>` or `git cat-file -e`). Warns and never blocks: PostToolUse runs after the command, and the files may well be new. Fails open on any parse trouble."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__hearthbot__start_remote_control",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/flag-rc-device-mismatch.py\"",
+            "timeout": 10,
+            "script": "flag-rc-device-mismatch.py",
+            "why": "Ezra, 2026-12-09: a brief named his Mac, and Remote Control folder picks kept landing on cf463-02 because the Mac served no folder. PreToolUse denies start_remote_control when the brief names one computer and the folder path belongs to another (/Users/ is the Mac, /home/ a cf463 box); PostToolUse adds context when the answer names only computers the brief did not. See shared/workflow/lab-operating-rules.md#remote-control. Fails open on any parse trouble."
           }
         ]
       }
@@ -2718,7 +2813,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-ready-before-preview.py\"",
-            "timeout": 10,
+            "timeout": 30,
             "script": "no-ready-before-preview.py",
             "why": "Refuses a reply calling a named PR ready for review or merge when no tool result since the last user turn and the last push shows that PR's deployed preview (Ezra, 2026-11-23: don't call a PR ready before its preview finishes deploying)."
           },

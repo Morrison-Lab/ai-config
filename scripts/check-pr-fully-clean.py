@@ -12,6 +12,8 @@ Verifies that:
 5. All inline review threads are resolved.
 6. On a notes repo, the description links each changed section of the PR
    preview (scripts/lib/section_links.py, ai-config#6291).
+7. A repo that builds PR previews has deployed the preview of the PR's
+   current head (scripts/lib/preview_deploy.py, ai-config#6603).
 
 Criterion 4 is deliberately scoped wider than criteria 2 and 3, which look only
 at items evaluating the current HEAD SHA. An explicit "Needs more work" posted
@@ -117,6 +119,7 @@ from payload_fetcher import PayloadError, PayloadFetcher  # noqa: E402
 from maintainer_feedback import unread_maintainer_feedback  # noqa: E402
 from pull_request import extract_request_names  # noqa: E402
 import section_links  # noqa: E402
+import preview_deploy  # noqa: E402
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
 from review_payload import (  # noqa: E402
     extract_structured_review,
@@ -1568,6 +1571,48 @@ def check_section_links(pr) -> Tuple[bool, List[str]]:
     return False, [
         f"The description does not link {len(gaps)} of {len(reqs)} changed preview "
         f"section(s) (check-the-renders.md, ai-config#6291); add: {', '.join(urls)}"]
+
+
+def check_preview_deployed(pr) -> Tuple[bool, List[str]]:
+    """Fail a PR whose preview is not deployed for its current head.
+
+    Ezra, 2026-12-09: "don't give me merge lines when the up-to-date preview
+    build isn't deployed" (ai-config#6603). A repo with no preview workflow,
+    or whose paths filter skips the diff, passes as exempt. The state is read
+    through REST by scripts/lib/preview_deploy.py, or in --from-json mode from
+    the payload's preview_deploy key, which build-pr-payload.py records with
+    the same module; a failed read blocks (fail-fast.md).
+    """
+    repo = getattr(pr, "repo", "") or ""
+    number = str(getattr(pr, "pr_num", "") or "")
+    if _FETCHER is not None:
+        # Payload mode may have no `gh`: build-pr-payload.py records the state.
+        # A payload without the key, or with a failed read, is refused.
+        value = _FETCHER.payload.get("preview_deploy")
+        if value is None:
+            raise PayloadError("payload has no 'preview_deploy' key; rebuild it with the "
+                               "current scripts/build-pr-payload.py (ai-config#6603)")
+        if not isinstance(value, dict) or "error" in value or value.get("status") not in (
+                "deployed", "exempt", "missing") or not isinstance(value.get("stamp"), str):
+            raise PayloadError(f"payload 'preview_deploy' is unusable: {value!r:.200}")
+        print(value["stamp"])
+        if value["status"] != "missing":
+            return True, []
+        return False, [f"{value['stamp']}: wait for the preview to deploy for this head "
+                       "before merging or relaying a merge line (ai-config#6603)"]
+    try:
+        # The checker's own head, so the stamp and the FULLY CLEAN line
+        # describe the same commit even if a push lands in between.
+        result = preview_deploy.check(repo, number, head=getattr(pr, "head_sha", None) or None)
+    except (preview_deploy.PreviewError, AttributeError, KeyError, TypeError, ValueError) as exc:
+        return False, [
+            f"Preview deploy state could not be read ({exc}); run "
+            f"`python3 scripts/check-preview-deployed.py {number} -R {repo}` (ai-config#6603)"]
+    print(result.stamp())
+    if result.status != "missing":
+        return True, []
+    return False, [f"{result.stamp()}: wait for the preview to deploy for this head "
+                   "before merging or relaying a merge line (ai-config#6603)"]
 
 
 def _gh_api_json(path: str) -> Any:
@@ -6035,12 +6080,14 @@ def main():
     # Kept under --mwr too: the links are for whoever reads the PR, not a
     # review verdict that an mwr grant skips.
     _, section_issues = check_section_links(pr)
+    # Kept under --mwr too: Ezra reviews the rendered preview, not the diff.
+    _, preview_issues = check_preview_deployed(pr)
     # Kept under --mwr too: merge order is not a review verdict.
     _, blocker_issues = check_merge_blockers(pr)
 
     all_issues = (ci_issues + thread_issues + feedback_issues + review_issues
                   + mwr_issues + drift_issues + required_issues + section_issues
-                  + blocker_issues)
+                  + preview_issues + blocker_issues)
 
     # Inside a CI job whose own check run is on this head, some review items
     # describe the PR BEFORE that job posts anything: no review on this head

@@ -17,7 +17,10 @@ cf463-0N, XPS, Remote Control) or the Wayback Machine passes: it reports the
 route that was used, not an excuse. Quoted text, and a negation before the
 claim ("never say ..."), pass too. A session whose transcript already shows a
 `start_remote_control` call passes, so a thread that did try a computer can
-report that it failed there too (adopted from ai-config#6513).
+report that it failed there too (adopted from ai-config#6513). So does a
+session that requested access to a policy-blocked host (request_access or
+update_environment, per no-blocked-host-without-access-request.py), which may
+report that the request was declined or that the site's own server refused.
 
 A deny, not a reminder, because the failing shape is lexical (ai-config#4741).
 The prose rule in shared/workflow/lab-operating-rules.md ("Remote Control")
@@ -86,14 +89,19 @@ ASK = re.compile(r"\b(?:can you|could you|would you|please|without)\b"
                  r"|\b(?:didn'?t|did not|has no|had no|doesn'?t) have\b", re.I)
 NEGATION = re.compile(r"\b(?:never|don't|do not|not to|no longer|stop)\b[^\n]{0,40}$", re.I)
 
-REASON = (
-    "[hook: no-cloud-unreachable-excuse] \"{sentence}\" says something could not be opened from the "
-    "cloud. Ezra, 2026-12-04: \"never say you can't open something from the cloud; always use one of my "
-    "computers instead.\" Open it from one of his computers: run it in a Remote Control session on "
-    "cf463-02 (start_remote_control; /home/morri313/Documents/GitHub), the Mac or the XPS, then report "
-    "what you read and which computer read it. Only after every computer was tried and failed, name each "
-    "with its result and set ALLOW_CLOUD_UNREACHABLE=1. shared/workflow/lab-operating-rules.md."
-)
+# The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
+REASON_FILE = Path(__file__).resolve().parent / "messages" / "no-cloud-unreachable-excuse.md"
+REASON_FALLBACK = ("[hook: no-cloud-unreachable-excuse] \"{sentence}\" says something could not be opened "
+                   "from the cloud; request access or open it on one of Ezra's computers. "
+                   "shared/workflow/lab-operating-rules.md.")
+
+
+def reason_template() -> str:
+    """The deny text, read from REASON_FILE; REASON_FALLBACK if it cannot be read."""
+    try:
+        return REASON_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        return REASON_FALLBACK
 
 
 def load(name, alias):
@@ -166,9 +174,13 @@ def denial(payload):
     if not text or not text.strip():
         return None
     hit = excuse(text)
-    if not hit or tried_a_computer(payload.get("transcript_path")):
+    transcript_path = payload.get("transcript_path")
+    if not hit or tried_a_computer(transcript_path):
         return None
-    return REASON.format(sentence=hit[:200])
+    access = load("no-blocked-host-without-access-request.py", "_ncue_access")
+    if access.NAMES_REQUEST.search(hit) or access.requested_access(transcript_path):
+        return None
+    return reason_template().replace("{sentence}", hit[:200])
 
 
 def main():

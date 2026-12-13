@@ -24,6 +24,11 @@ Each `ai-config@<marketplace>` entry that applies to this session -- the
 session's directory or an ancestor of it -- against the HEAD of the local
 marketplace clone `~/.claude/plugins/marketplaces/<marketplace>`.
 
+Project and local pins for OTHER folders are listed too, in a second
+paragraph, compared with the clone only (`other_stale`), and pointed at
+`scripts/update-plugin-pins.py`, which updates every pin from its own folder.
+Without that paragraph a pin in a folder opened rarely is never reported.
+
 It also reads the tip of origin's default branch with one `git ls-remote`
 in the clone (ai-config#5309 step 2; #3589, #3149). It does not fetch. The
 clone advances only when the marketplace is updated, so in #3149 it was 51
@@ -64,6 +69,7 @@ from pathlib import Path
 
 PLUGIN = "ai-config"
 DEFAULT_REMOTE_BUDGET = 6.0
+UPDATER = Path(__file__).resolve().parent.parent / "scripts" / "update-plugin-pins.py"
 _deadline: float | None = None
 
 
@@ -198,6 +204,41 @@ def clone_lags(clone: Path, head: str, tip: str | None) -> bool:
     return not is_ancestor(clone, tip, head)
 
 
+def other_stale(record: dict, here: Path, root: Path) -> list[str]:
+    """Project and local pins for OTHER folders that lag the marketplace clone.
+
+    They never load in this session, so `stale_lines` skips them, and they
+    are reported only when a session starts in their own folder. A folder
+    opened rarely keeps its pin for weeks: on 2026-12-09 a Mac carried nine
+    project pins at one old commit while the user pin was current, and no
+    session had said so. This lists them with no origin read (the budget
+    belongs to the pins this session runs), compared with the clone only.
+    """
+    found = []
+    plugins = record.get("plugins", {})
+    if not isinstance(plugins, dict):
+        return found
+    for key, entries in sorted(plugins.items()):
+        name, _, marketplace = key.partition("@")
+        if name != PLUGIN or not marketplace or not isinstance(entries, list):
+            continue
+        clone = root / "marketplaces" / marketplace
+        head = git(clone, "rev-parse", "HEAD", quiet=True)
+        if head is None:
+            continue
+        for entry in entries:
+            if (not isinstance(entry, dict) or entry.get("scope") == "user"
+                    or applies(entry, here)):
+                continue
+            pin = entry.get("gitCommitSha") or ""
+            if pin and pin_is_current(clone, pin, head):
+                continue
+            project = entry.get("projectPath") or "?"
+            gone = "" if Path(project).is_dir() else ", folder gone"
+            found.append(f"{project} ({pin[:12] or 'no commit'}{gone})")
+    return found
+
+
 def stale_lines(record: dict, here: Path, root: Path) -> list[str]:
     lines = []
     plugins = record.get("plugins", {})
@@ -283,19 +324,34 @@ def main() -> int:
         print(f"warn-stale-plugin-pin: {path} is not a JSON object",
               file=sys.stderr)
         return 0
-    lines = stale_lines(record, session_dir(payload), root)
-    if not lines:
+    here = session_dir(payload)
+    lines = stale_lines(record, here, root)
+    others = other_stale(record, here, root)
+    if not lines and not others:
         return 0
-    text = (
-        "STALE PLUGIN PIN (ai-config#2439): this session runs ai-config hooks "
-        "from a cached snapshot older than the marketplace clone or its "
-        "origin, so "
-        "hook fixes merged since then are NOT running here. A guard that "
-        "refuses something already fixed on main is most likely this, not a "
-        "live bug.\n"
-        + "\n".join(lines)
-        + "\nRestart the session afterwards to load the new snapshot."
-    )
+    parts = []
+    if lines:
+        parts.append(
+            "STALE PLUGIN PIN (ai-config#2439): this session runs ai-config hooks "
+            "from a cached snapshot older than the marketplace clone or its "
+            "origin, so "
+            "hook fixes merged since then are NOT running here. A guard that "
+            "refuses something already fixed on main is most likely this, not a "
+            "live bug.\n"
+            + "\n".join(lines)
+            + "\nRestart the session afterwards to load the new snapshot.")
+    if others:
+        parts.append(
+            f"STALE PLUGIN PINS IN OTHER FOLDERS: {len(others)} project- or "
+            "local-scope ai-config pin(s) on this machine lag the marketplace "
+            "clone, and each loads in place of the user pin in its folder: "
+            + "; ".join(others)
+            + ". Update them all now, without asking the user (Ezra, "
+            "2026-12-08: \"always do that instead of asking me to\"): run "
+            f"`python3 {UPDATER}`, "
+            "which updates every ai-config pin from its own folder and "
+            "reports folders that no longer exist without deleting them.")
+    text = "\n\n".join(parts)
     json.dump({
         "hookSpecificOutput": {
             "hookEventName": "SessionStart",

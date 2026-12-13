@@ -110,6 +110,23 @@ They apply in every project, per the global-by-default rule in `AGENTS.md`, exce
 - **Don't:** cite the source from memory.
 - **Reason:** a citation from memory can be wrong, and nobody can tell.
 
+## Request access to a blocked host
+
+Ezra, 2026-12-10, CSCI 201 project: "cai: always request domain access".
+A thread had told him that the session's network settings blocked `stanford.edu` and asked him to allow it.
+
+- **Do:** when the session's network policy blocks a host the work needs (the agent proxy answers 403 and names the policy), request access to that host yourself, in the same turn:
+  - with the built-in browser's `request_access` tool, the site's URL and scope `once` or `site`, then retry the browser tool;
+  - or, with no browser tool, with `update_environment`, adding the host where `get_environment` says it goes, so that Ezra approves it on a card.
+- **Do:** report the request and its result: "I requested `stanford.edu` access and read the syllabus in the built-in browser".
+- **Do:** when access is granted and the page still fails, say which side refused it: a 403 from the site's own server is not a network-policy block, and the [`lab-operating-rules`](lab-operating-rules.md#remote-control) routes apply (another of Ezra's computers, the Wayback Machine).
+- **Don't:** skip the source, or tell Ezra that a host is blocked and ask him to allow it in the environment's settings, or hand him allowlist lines to paste.
+- **Don't:** fetch a policy-blocked host through Remote Control or another route before requesting access.
+  The auto-mode check refused a device fetch of a policy-blocked WWU page on 2026-12-10 as getting around the block, and a declined request is Ezra's answer, not a block to route around.
+- **Reason:** both routes worked the night the rule was given (`stanford.edu` and `myweb.facstaff.wwu.edu`), and a request costs Ezra one approval where a hand-off costs him a settings edit.
+  `hooks/no-blocked-host-without-access-request.py` denies a post that reports a policy-blocked host, or asks him to allow one, when this session made no access request;
+  [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#blocked-host-with-no-access-request) checks the same in what it reviews.
+
 ## Annotations fail CI
 
 - **Do:** treat a CI annotation of any level (error, warning or notice) as a failure in every repository.

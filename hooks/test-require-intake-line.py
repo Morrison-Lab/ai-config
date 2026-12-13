@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Test require-intake-line.py.
+
+Run:  python3 hooks/test-require-intake-line.py hooks/require-intake-line.py
+"""
+import json
+import os
+import subprocess
+import sys
+
+HOOK = sys.argv[1]
+fails = 0
+
+
+def verdict(tool, text, env_extra=None, key="instructions"):
+    env = dict(os.environ)
+    env.pop("ALLOW_NO_INTAKE_LINE", None)
+    env.update(env_extra or {})
+    payload = {"tool_name": tool, "tool_input": {key: text}}
+    r = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
+                       capture_output=True, encoding="utf-8", env=env)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout) if r.stdout.strip() else {}
+    return (out.get("hookSpecificOutput") or {}).get("permissionDecision")
+
+
+def check(name, got, want):
+    global fails
+    ok = got == want
+    fails += not ok
+    print(("PASS: " if ok else "FAIL: ") + name)
+
+
+ST = "mcp__hearthbot__start_thread"
+MT = "mcp__hearthbot__message_thread"
+P1 = ("Fix it.\nIntake: accurate -- the rendered page shows the wrong sign in eq 3; "
+      "Filed: Morrison-Lab/lds#3900; Priority: P1")
+P2_WHY = ("Fix it.\nIntake: partly accurate -- the caption is stale but the figure is right; "
+          "Filed: lds#3901, lds#3902; Priority: P2; Starts-now: nothing open outranks it -- "
+          "the lds issue search shows no open P1 or P2")
+P2_BARE = ("Fix it.\nIntake: accurate -- the caption is stale on the splines page; "
+           "Filed: #3901; Priority: P2")
+NOT_ISSUE = "Draft the email.\nIntake: not an issue -- a draft announcement for the class"
+
+check("start_thread without Intake denied", verdict(ST, "Do the thing."), "deny")
+check("start_thread with a P1 intake allowed", verdict(ST, P1), None)
+check("start_thread with a P2 intake and Starts-now allowed", verdict(ST, P2_WHY), None)
+check("start_thread with a P2 intake and no Starts-now denied", verdict(ST, P2_BARE), "deny")
+check("not-an-issue intake with a reason allowed", verdict(ST, NOT_ISSUE), None)
+check("not-an-issue intake with no reason denied",
+      verdict(ST, "x\nIntake: not an issue"), "deny")
+check("no issue filed denied",
+      verdict(ST, "x\nIntake: accurate -- the page shows the wrong sign; Filed: none; Priority: P1"),
+      "deny")
+check("an issue URL counts as filed",
+      verdict(ST, "x\nIntake: accurate -- the page shows the wrong sign; "
+                  "Filed: https://github.com/Morrison-Lab/lds/issues/3900; Priority: P1"), None)
+check("inaccurate verdict denied (answer, don't work)",
+      verdict(ST, "x\nIntake: inaccurate -- the page already shows the right sign; "
+                  "Filed: #1; Priority: P1"), "deny")
+check("short evidence denied",
+      verdict(ST, "x\nIntake: accurate -- yes; Filed: #1; Priority: P1"), "deny")
+check("bad priority denied",
+      verdict(ST, "x\nIntake: accurate -- the page shows the wrong sign; Filed: #1; Priority: high"),
+      "deny")
+check("unknown verdict denied",
+      verdict(ST, "x\nIntake: looks fine -- the page shows the wrong sign; Filed: #1; Priority: P1"),
+      "deny")
+check("message_thread with new work and no Intake denied",
+      verdict(MT, "Why-not-new-thread: same PR\nAlso fix the caption.", key="text"), "deny")
+check("message_thread with new work and an Intake allowed",
+      verdict(MT, "Why-not-new-thread: same PR\n" + P1, key="text"), None)
+check("message_thread with No-new-work ignored",
+      verdict(MT, "No-new-work: relays the merge sha abc123", key="text"), None)
+check("other tools ignored", verdict("Bash", "echo hi", key="command"), None)
+check("override allows", verdict(ST, "Do the thing.", {"ALLOW_NO_INTAKE_LINE": "1"}), None)
+check("a P3 Starts-now of too few words denied",
+      verdict(ST, "x\nIntake: accurate -- the page shows the wrong sign; Filed: #1; "
+                  "Priority: P3; Starts-now: idle"), "deny")
+
+EV = "x\nIntake: accurate -- the page shows the wrong sign; "
+check("a P2 that jumps ahead of open P1 work denied",
+      verdict(ST, EV + "Filed: #5; Priority: P2; Starts-now: it runs before the open P1 work"),
+      "deny")
+check("an empty-queue claim with no evidence denied",
+      verdict(ST, EV + "Filed: #5; Priority: P2; Starts-now: nothing open outranks it"), "deny")
+check("a PR ref is not a filed issue",
+      verdict(ST, EV + "Filed: see PR #12; Priority: P1"), "deny")
+check("a pull URL is not a filed issue",
+      verdict(ST, EV + "Filed: https://github.com/o/r/pull/12; Priority: P1"), "deny")
+check("Filed: none with a #0 denied", verdict(ST, EV + "Filed: none, #0; Priority: P1"), "deny")
+check("#0 alone denied", verdict(ST, EV + "Filed: #0; Priority: P1"), "deny")
+check("backlog form with a P1 issue allowed",
+      verdict(ST, "Work it.\nIntake: backlog -- Morrison-Lab/lds#120, P1"), None)
+check("backlog P3 with no Starts-now denied",
+      verdict(ST, "Work it.\nIntake: backlog -- #12, P3"), "deny")
+check("backlog P2 with an evidenced empty queue allowed",
+      verdict(ST, "Work it.\nIntake: backlog -- #120, P2; Starts-now: nothing open outranks "
+                  "or ties it -- the issue search shows no open P1 and no older P2"), None)
+for pr in ("PR owner/repo#5", "PRs #5", "PR: #5", "pull #5", "pull request #5", "MR !5",
+           "PRs #5, #6", "PR #8 and #9", "[PR] #5"):
+    check(f"`Filed: {pr}` is not a filed issue",
+          verdict(ST, EV + f"Filed: {pr}; Priority: P1"), "deny")
+check("an issue beside a PR still counts",
+      verdict(ST, EV + "Filed: #7 (fix in PR #8); Priority: P1"), None)
+check("a bold label is read",
+      verdict(ST, "x\n**Intake:** not an issue -- a draft of an email"), None)
+check("backlog form with no issue denied",
+      verdict(ST, "Work it.\nIntake: backlog -- the top issue, P2"), "deny")
+check("backlog form with no priority denied",
+      verdict(ST, "Work it.\nIntake: backlog -- #120"), "deny")
+
+r = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, encoding="utf-8")
+check("bad stdin fails open", (r.returncode, r.stdout.strip()), (0, ""))
+
+print(f"\n{fails} failure(s)")
+sys.exit(1 if fails else 0)

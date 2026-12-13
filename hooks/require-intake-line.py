@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""PreToolUse deny: a thread start, or new work for an existing thread, records its intake.
+
+Ezra, 2026-12-11 (ai-config#6677): "every issue I give to an agent gets handled
+in the following step: 1. review for accuracy of concern 2. if a real concern,
+file it as one or more issues 3. triage the new issue(s) relative to existing
+issues 4. keep working through issues in priority order; only start the newly
+presented issues if they are high priority". Rule:
+shared/workflow/triage-new-asks.md.
+
+Why a deny hook: routing an issue into work happens at one visible call, the
+thread start (or the message that hands an existing thread new work). Whether
+that call carries a written intake record is decidable from its text, so the
+skipped pass is denied there rather than reminded (ai-config#4741). Whether the
+recorded evidence is true is a judgment no regex can make; the line forces it
+to be written where the user and the thread can both read it.
+
+## What it decides
+
+  - `mcp__hearthbot__start_thread`, or `mcp__hearthbot__message_thread` that
+    assigns new work (it has no `No-new-work:` line) -> DENY unless the
+    instructions hold one line of these forms:
+
+        Intake: not an issue -- <what the ask is, at least 4 words>
+        Intake: backlog -- <existing issue link>, P1|P2|P3
+        Intake: accurate -- <evidence>; Filed: <issue links>; Priority: P1|P2|P3[; Starts-now: ...]
+
+    where, for the last form,
+      1. the verdict is `accurate` or `partly accurate` (an inaccurate concern
+         is answered with the evidence, never filed or worked);
+      2. the evidence after `--` has at least MIN_WORDS words;
+      3. `Filed:` names at least one issue (`#N` with N > 0, `repo#N`, or an
+         `/issues/N` URL) and does not open with `none`; PR_REF removes a
+         ref labelled `PR`, `PRs`, `pull`, `pull request` or `MR`, a `/pull/N`
+         URL and a GitLab `!N` first, so a PR cannot pass as the issue;
+      4. `Priority:` is P1, P2 or P3;
+      5. a P2 or P3 item carries `Starts-now: nothing open outranks or ties
+         it -- <evidence, at least MIN_WORDS words>`. Step 4 lets a non-P1
+         item start only on an empty queue, so that is the only reason accepted.
+    The `backlog` form needs an issue ref and a priority, and the same
+    Starts-now field when the priority is P2 or P3.
+    A leading `**` or `_` around the label (`**Intake:**`) is ignored.
+  - Everything else -> silent. Never emits `allow`.
+
+The tool names are matched with `str.endswith` on the full
+`mcp__hearthbot__...` name, as require-model-choice.py does, so a tool served
+under another MCP server name is not matched. ALLOW_NO_INTAKE_LINE=1 overrides.
+
+## Limits
+
+A single agent that answers an issue by editing files in its own session makes
+no launch, so nothing here sees it; the fragment and the skills that receive
+asks (triage, st, gi, send-notes) carry the rule there. Nothing here can tell
+whether an ask recorded as `not an issue` really raises no concern; the
+adversarial reviewer's intake section checks that. A subagent launch is
+not checked: it runs inside work that has already been through intake, and
+warn-agent-spawn-without-backlog-check.py covers its tracker half.
+
+Run with `--dry-run '<payload json>'` to see the verdict without acting.
+Fails open on parse trouble.
+"""
+import json
+import os
+import re
+import sys
+
+OVERRIDE = "ALLOW_NO_INTAKE_LINE"
+THREAD_SUFFIX = "mcp__hearthbot__start_thread"
+MESSAGE_SUFFIX = "mcp__hearthbot__message_thread"
+MIN_WORDS = 4
+INTAKE_LINE = re.compile(r"^[ \t>*_-]*Intake:(.*)$", re.M | re.I)
+NO_NEW_WORK = re.compile(r"^[ \t]*No-new-work:[ \t]*\S", re.M | re.I)
+FIELD = re.compile(r";\s*(Filed|Priority|Starts-now):", re.I)
+NOT_ISSUE = re.compile(r"^\s*not\s+an?\s+(?:issue|concern)\b", re.I)
+VERDICT_OK = re.compile(r"^\s*(?:partly\s+|partially\s+)?accurate\s*$", re.I)
+VERDICT_BAD = re.compile(r"^\s*(?:in|not\s+)accurate\b|^\s*mistaken\b|^\s*wrong\b", re.I)
+BACKLOG = re.compile(r"^\s*backlog\b", re.I)
+ISSUE_REF = re.compile(r"(?:\b[\w.-]+/)?[\w.-]*#0*[1-9]\d*\b|/issues/0*[1-9]\d*\b")
+# A PR named in Filed: is removed before ISSUE_REF looks, so it cannot pass as an issue.
+# A label may head a list ("PRs #5, #6 and #8"), so every ref the list joins goes too.
+_ONE_REF = r"(?:[\w.-]+/)?[\w.-]*#?\d+"
+PR_REF = re.compile(r"\b(?:PRs?|pulls?|pull\s+requests?|MRs?)\b[\s:\[\]]*" + _ONE_REF
+                    + r"(?:\s*(?:,|&|\band\b)\s*" + _ONE_REF + r")*"
+                    r"|/pull/\d+\b|(?<![\w!])![0-9]+\b", re.I)
+NONE = re.compile(r"^\s*(?:none|n/?a|nothing)\b", re.I)
+PRIORITY = re.compile(r"^\s*P([123])\b", re.I)
+ANY_PRIORITY = re.compile(r"\bP([123])\b")
+EMPTY_QUEUE = re.compile(r"^\s*nothing\s+open\s+outranks\s+(?:or\s+ties\s+)?it\b", re.I)
+STARTS = ("`Starts-now: nothing open outranks or ties it -- <the query you ran and what it "
+          "showed>`")
+TEMPLATE = ("`Intake: accurate -- <evidence you checked>; Filed: <issue links>; "
+            "Priority: <P1|P2|P3>` and, for P2 or P3 only, `; " + STARTS[1:] + "\n"
+            "or, to launch on an issue already filed and triaged:\n"
+            "`Intake: backlog -- <issue link>, <P1|P2|P3>` (plus the same Starts-now "
+            "field for P2 or P3)\n"
+            "or, for an ask that raises no concern (a draft, a lookup):\n"
+            "`Intake: not an issue -- <what the ask is>`")
+
+
+def _payload():
+    args = sys.argv[1:]
+    dry = "--dry-run" in args
+    pos = [a for a in args if not a.startswith("-")]
+    if dry and pos and pos[0].strip().startswith("{"):
+        try:
+            return json.loads(pos[0]), True
+        except ValueError:
+            return {}, True
+    try:
+        p = json.load(sys.stdin)
+        return (p if isinstance(p, dict) else {}), dry
+    except ValueError:
+        return {}, dry
+
+
+def _strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for v in value.values():
+            yield from _strings(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _strings(v)
+
+
+def _words(text):
+    return len(re.findall(r"[A-Za-z0-9#']+", text or ""))
+
+
+def parse(body):
+    """{'verdict', 'why', 'filed', 'priority', 'starts-now'} from an Intake line's body."""
+    cuts = list(FIELD.finditer(body))
+    head = body[:cuts[0].start()] if cuts else body
+    verdict, _, why = head.partition("--")
+    fields = {"verdict": verdict.strip(), "why": why.strip()}
+    for i, c in enumerate(cuts):
+        end = cuts[i + 1].start() if i + 1 < len(cuts) else len(body)
+        fields[c.group(1).lower()] = body[c.end():end].strip()
+    return fields
+
+
+def start_problem(level, starts):
+    """Step 4: a P2 or P3 item starts only on a queue with nothing above or level with it."""
+    if level == "1":
+        return []
+    if EMPTY_QUEUE.match(starts) and _words(starts.partition("--")[2]) >= MIN_WORDS:
+        return []
+    return [f"a P{level} item may start only when no work is in progress and nothing open "
+            f"outranks or ties it: add {STARTS}, or file and queue it instead of starting it"]
+
+
+def problems(text):
+    m = INTAKE_LINE.search(text)
+    if not m:
+        return ["there is no `Intake:` line"]
+    # `**Intake:** ...` leaves the closing bold marker at the start of the body.
+    body = m.group(1).lstrip("*_ \t")
+    if NOT_ISSUE.match(body):
+        why = body.partition("--")[2]
+        if _words(why) < MIN_WORDS:
+            return ["`Intake: not an issue` needs `-- <what the ask is>` "
+                    f"(at least {MIN_WORDS} words)"]
+        return []
+    if BACKLOG.match(body):
+        f = parse(body)
+        out = []
+        if not ISSUE_REF.search(PR_REF.sub(" ", f["why"])):
+            out.append("`Intake: backlog` needs the existing issue's link (`#N` or an issue URL)")
+        pm = ANY_PRIORITY.search(f["why"])
+        if not pm:
+            out.append("`Intake: backlog` needs the issue's priority (P1, P2 or P3)")
+        else:
+            out += start_problem(pm.group(1), f.get("starts-now", ""))
+        return out
+    f = parse(body)
+    out = []
+    if VERDICT_BAD.match(f["verdict"]):
+        return ["the verdict says the concern is not accurate, so it is not filed or worked: "
+                "reply to the user with the evidence instead of starting work"]
+    if not VERDICT_OK.match(f["verdict"]):
+        out.append(f"the verdict `{f['verdict']}` is not `accurate` or `partly accurate`")
+    if _words(f["why"]) < MIN_WORDS:
+        out.append("the verdict needs `-- <the evidence you checked>` "
+                   f"(at least {MIN_WORDS} words)")
+    filed = f.get("filed", "")
+    if NONE.match(filed) or not ISSUE_REF.search(PR_REF.sub(" ", filed)):
+        out.append("`Filed:` names no issue (`#N`, `repo#N` or an issue URL; a PR does not "
+                   "count): file each real concern before working it")
+    pm = PRIORITY.match(f.get("priority", ""))
+    if not pm:
+        out.append("`Priority:` is not P1, P2 or P3")
+    else:
+        out += start_problem(pm.group(1), f.get("starts-now", ""))
+    return out
+
+
+def decide(payload):
+    if os.environ.get(OVERRIDE):
+        return None
+    tool = payload.get("tool_name") or ""
+    inp = payload.get("tool_input")
+    if not isinstance(inp, dict):
+        return None
+    text = "\n".join(_strings(inp))
+    if tool.endswith(MESSAGE_SUFFIX):
+        if NO_NEW_WORK.search(text):
+            return None
+    elif not tool.endswith(THREAD_SUFFIX):
+        return None
+    found = problems(text)
+    if not found:
+        return None
+    return ("[hook: require-intake-line] Ezra, 2026-12-11 (ai-config#6677): every issue the "
+            "user gives an agent is checked for accuracy, filed, triaged against the open "
+            "issues, and worked in priority order; a new item starts now only if it is high "
+            "priority. Record that intake in the instructions before routing work:\n\n"
+            + TEMPLATE + "\n\nProblems:\n- " + "\n- ".join(found)
+            + "\n\nSee shared/workflow/triage-new-asks.md. " + OVERRIDE + "=1 overrides.")
+
+
+def main():
+    try:
+        payload, dry = _payload()
+        reason = decide(payload) if payload else None
+    except Exception:
+        return 0
+    out = {"hookSpecificOutput": {"hookEventName": "PreToolUse"}}
+    if reason:
+        out["hookSpecificOutput"]["permissionDecision"] = "deny"
+        out["hookSpecificOutput"]["permissionDecisionReason"] = reason
+        print(json.dumps(out))
+    elif dry:
+        print(json.dumps(out))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

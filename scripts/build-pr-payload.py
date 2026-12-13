@@ -57,12 +57,20 @@ from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
+import preview_deploy  # noqa: E402
 
 USER_AGENT = "ai-config-build-pr-payload"
 
 
 class PayloadBuildError(Exception):
-    """A precondition the builder needs was not met (auth, HTTP, shape)."""
+    """A precondition the builder needs was not met (auth, HTTP, shape).
+
+    `status` is the HTTP status when an HTTP read failed, else None.
+    """
+
+    def __init__(self, message: str, status: Optional[int] = None):
+        super().__init__(message)
+        self.status = status
 
 
 def _token() -> str:
@@ -106,7 +114,7 @@ def rest_get(path: str, token: str, envelope: Optional[str] = None) -> Any:
                 data = json.load(resp)
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", "replace")
-            raise PayloadBuildError(f"GET {path} failed: {exc.code} {body}") from exc
+            raise PayloadBuildError(f"GET {path} failed: {exc.code} {body}", status=exc.code) from exc
         if isinstance(data, dict):
             if envelope is None:
                 return data
@@ -120,6 +128,24 @@ def rest_get(path: str, token: str, envelope: Optional[str] = None) -> Any:
             if len(data) < 100:
                 return items
         page += 1
+
+
+def rest_get_text(path: str, token: str) -> str:
+    """GET a non-JSON REST body, such as a job log (ai-config#6627).
+
+    A log answers with a redirect to blob storage, so the token goes in an
+    unredirected header: it is sent to api.github.com only.
+    """
+    req = urllib.request.Request(
+        f"https://api.github.com{path}",
+        headers={"Accept": "application/vnd.github+json", "User-Agent": USER_AGENT},
+    )
+    req.add_unredirected_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(req) as resp:
+            return resp.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        raise PayloadBuildError(f"GET {path} failed: {exc.code}", status=exc.code) from exc
 
 
 def derive_review_decision(reviews: List[Dict[str, Any]]) -> str:
@@ -559,7 +585,47 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str) -> Dict[str, Any]
             for f in (files_raw if isinstance(files_raw, list) else [])
             if isinstance(f, dict)]
     payload["merge_blockers"] = fetch_merge_blockers(owner_repo, pr_number, token)
+    payload["preview_deploy"] = fetch_preview_deploy(owner_repo, pr_number, token, pr_raw["head"]["sha"])
     return payload
+
+
+def fetch_preview_deploy(owner_repo: str, pr_number: int, token: str, head: Optional[str]) -> Any:
+    """Preview state for check_preview_deployed (ai-config#6603).
+
+    Recorded as {"status", "stamp"}, or {"error": ...} when a read failed,
+    so the checker refuses the payload rather than guessing.
+    """
+    envelopes = {"/runs": "workflow_runs", "/actions/workflows": "workflows", "/jobs": "jobs"}
+
+    def get_json(path: str) -> Any:
+        query = dict(p.split("=", 1) for p in path.partition("?")[2].split("&") if "=" in p)
+        if int(query.pop("page", "1")) > 1:
+            return []  # rest_get already read every page on page 1
+        query.pop("per_page", None)
+        bare = path.partition("?")[0]
+        rest = "&".join(f"{k}={v}" for k, v in query.items())
+        envelope = next((e for k, e in envelopes.items() if bare.endswith(k)), None)
+        try:
+            data = rest_get("/" + bare + (f"?{rest}" if rest else ""), token, envelope=envelope)
+        except PayloadBuildError as exc:
+            # preview_deploy reads "HTTP 404" as a missing file or branch, as from gh.
+            raise preview_deploy.PreviewError(f"GET {bare} failed: HTTP {exc.status}") from exc
+        return {envelope: data} if envelope and isinstance(data, list) else data
+
+    def get_text(path: str) -> str:
+        bare = path.partition("?")[0]
+        try:
+            return rest_get_text("/" + bare, token)
+        except PayloadBuildError as exc:
+            raise preview_deploy.PreviewError(f"GET {bare} failed: HTTP {exc.status}") from exc
+
+    try:
+        result = preview_deploy.check(owner_repo, str(pr_number), fetch=get_json, head=head or None,
+                                      fetch_text=get_text)
+    except (preview_deploy.PreviewError, AttributeError, KeyError, TypeError, ValueError,
+            urllib.error.URLError) as exc:
+        return {"error": str(exc)}
+    return {"status": result.status, "stamp": result.stamp()}
 
 
 def fetch_merge_blockers(owner_repo: str, pr_number: int, token: str) -> Any:

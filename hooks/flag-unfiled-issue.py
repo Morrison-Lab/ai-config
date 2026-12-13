@@ -144,6 +144,14 @@ ASSERT = [
     r"\b(?:is|was|are|were|remains?|stays?|sits?)\s+(?:still\s+)?untracked\b",
     r"\bstill\s+needs\s+a\s+tracking\s+issue\b",
     r"\bi\s+owe\b[^.!?\n]{0,60}\ban\s+issue\b",
+    # Work deferred in a status line: "held until the split settles".
+    # issue-first.md's "Say which parts you deferred" requires the tracking
+    # issue in the same reply (Ezra, 2026-12-09: "filed?" after a reply
+    # held per-chapter video work with no issue). Phrase-bound, so "waiting
+    # on CI" and "held the PR open" do not match.
+    r"\b(?:held|deferred|parked|postponed)\s+(?:until|till)\b",
+    r"\bholding\s+(?:[\w-]+\s+){0,5}(?:until|till)\b",
+    r"\bon\s+hold\s+(?:until|till)\b",
 ]
 RX_ASSERT = re.compile("|".join(ASSERT), re.I)
 

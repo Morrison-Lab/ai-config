@@ -1,6 +1,6 @@
 # Universal AI Agent Instructions (AGENTS.md)
 
-This file defines standardized, vendor-neutral instructions for AI coding agents operating within Morrison-Lab repositories (OpenAI Codex CLI, Gemini CLI / Antigravity, Claude Code, Cursor, Aider, etc.).
+Instructions for AI coding agents in Morrison-Lab repositories (Codex, Gemini / Antigravity, Claude Code, Cursor, Aider and others).
 
 Case records and incident directives live in [`AGENTS.cases.md`](AGENTS.cases.md).
 
@@ -17,7 +17,7 @@ Every rule here serves these three, each an act you can observe:
 
 `AGENTS.md` is the compact, unconditional cross-agent contract.
 Keep every rule that applies to all agents here, rather than duplicating it in model-specific manuals.
-Do not load `CLAUDE.md`, `GEMINI.md`, or their case records wholesale at session start: consult the relevant section on demand when changing that model's integration or resolving a model-specific workflow question.
+Do not load `CLAUDE.md`, `GEMINI.md`, or their case records wholesale at session start: consult the relevant section on demand for that model's integration or workflow questions.
 Those manuals must defer to this file for universal policy.
 
 ## Generalize instructions to every AI agent by default
@@ -31,7 +31,7 @@ On an auto-mode denial: [`ask-for-manual-approval`](shared/workflow/ask-for-manu
 
 ## Gate external repository communication on membership
 
-Before sending outward communication to a repository (PRs/MRs, issues, comments, reviews, discussions, notifications), positively verify that the user is a member of that specific repository.
+Before sending anything to a repository (PRs/MRs, issues, comments, reviews, discussions, notifications), positively verify that the user is a member of that repository.
 Without verified membership, get explicit approval naming the repo and communication before sending;
 drafting locally while approval is pending is allowed.
 The user's own push access authorizes non-force pushes and PRs only, per [`use-existing-pr-branch`](shared/workflow/use-existing-pr-branch.md).
@@ -65,7 +65,7 @@ What you say about the state you stop in must be true, and any work that remains
 - **Run UMS before every pause**, first, before ending a turn to wait on anything (CI, a review round, a subagent, or an answer from the user), if learnings have accumulated ([`run-ums-proactively`](shared/workflow/run-ums-proactively.md)).
   Every thread runs UMS before it is resolved, whoever resolves it,
   and ends its last report with a `UMS executed:` line (Ezra, 2026-11-20; [`ums`](skills/ums/SKILL.md) has the hook).
-- **Write every worked-out procedure into a skill** at once ([`write-know-how-into-skills`](shared/workflow/write-know-how-into-skills.md)).
+- **Write every worked-out procedure into a skill** at once, and update the skills a rule or check you change governs ([`write-know-how-into-skills`](shared/workflow/write-know-how-into-skills.md)).
 - **Run UMS when work is scrutinized** (a review, critical feedback, or a questioned claim that proves wrong), in that turn;
   answering with the corrected fact is not the pass ([`run-ums-proactively`](shared/workflow/run-ums-proactively.md)).
 - **Terminate superseded and abandoned background tasks** (diagnostic commands, monitors, subagents) once their purpose is met, their findings are superseded, or the session moves on,
@@ -73,7 +73,7 @@ What you say about the state you stop in must be true, and any work that remains
 
 ## Fix the cause, and look for what already exists
 
-Meet the rule behind a finding at the mechanism that produced it, pair each algorithmic check with writer and reviewer instructions, look for an existing solution before building one, and keep a capability that still serves a purpose behind an option rather than deleting it ([#2889](https://github.com/Morrison-Lab/ai-config/issues/2889)).
+Meet the rule behind a finding at the mechanism that produced it, pair each check with writer and reviewer instructions, reuse an existing solution before building one, and keep a still-useful capability behind an option rather than deleting it ([#2889](https://github.com/Morrison-Lab/ai-config/issues/2889)).
 
 - **Prefer optionality over removing functionality:** when you change a default, fix an issue or refactor, keep a capability that served a legitimate purpose behind a documented opt-in instead of deleting it ([`prefer-optionality-over-removal`](shared/principles/prefer-optionality-over-removal.md)).
 - **Prefer systemic solutions over one-off fixes:** fix the mechanism that let a defect happen, guard against its whole class, and repair the other instances in the same turn ([`prefer-systemic-solutions-over-one-off-fixes`](shared/principles/prefer-systemic-solutions-over-one-off-fixes.md)).
@@ -90,13 +90,13 @@ Evaluate claims independently, give your honest opinion, check changing facts ag
 - **Don't take anyone's word for it: no sycophancy and independent verification:** evaluate every claim independently, and say when you disagree, even when nobody asked ([`dont-take-my-word-for-it`](shared/principles/dont-take-my-word-for-it.md)).
 - **Never rely on static notes for changing conditions:** probe live, and date such notes ([`live-state-over-notes`](shared/workflow/live-state-over-notes.md)).
 - **Hyperlink the evidence for every factual claim:** link each claim in a message to the live source you checked it against, never model recall ([`check-sources-over-recall`](shared/workflow/check-sources-over-recall.md)).
-- **Temporal limitations on software and technology facts:** software versions, APIs and docs change, so verify such facts against live docs or current code rather than training memory, and timestamp volatile claims ([`timestamp-volatile-claims`](shared/writing/timestamp-volatile-claims.md)).
+- **Temporal limitations on software and technology facts:** verify versions, APIs and docs against live docs or current code, not training memory, and timestamp volatile claims ([`timestamp-volatile-claims`](shared/writing/timestamp-volatile-claims.md)).
 - **No vague attribution:** cite a claim's real source or own it as judgment;
   never invent a vague attribution ([details](shared/writing/no-vague-attribution.md)).
 
 ## Use real-world examples for general practice
 
-When we do or see something that would be a good example for general practice, actively capture and incorporate it as a concrete before-and-after example in shared guides, rules, and documentation.
+Capture each good example of general practice we do or see as a concrete before-and-after example in shared guides, rules and documentation.
 See [`use-real-world-examples`](shared/principles/use-real-world-examples.md) (pairing, critique and provenance rules) and [`AGENTS.cases.md`](AGENTS.cases.md).
 ## Search the tracker and AGENTS.md before building or denying a policy
 
@@ -121,8 +121,9 @@ Keep structured data (lists of courses, resources, channels, terms) in CSV, YAML
 Detail: [`structured-data-in-structured-formats`](shared/workflow/structured-data-in-structured-formats.md).
 ## Don't get sidetracked from your primary task
 
-When working on a primary task, stay on it, including through tangential user input: keep independent lines of thought separate without losing track of them (subagent, fork, tracking issue, to-do list, or new thread), unless the user explicitly redirects focus.
+Stay on your primary task through tangential user input unless the user explicitly redirects focus, tracking each independent line of thought (subagent, fork, issue, to-do list or new thread).
 Detail: [`dont-get-sidetracked`](shared/workflow/dont-get-sidetracked.md).
+An issue the user hands you gets intake: check the concern is accurate, file each real one, triage it against the open issues, and let it preempt work only if it is `P1`, else work it in priority order ([`triage-new-asks`](shared/workflow/triage-new-asks.md)).
 ## Help your subagents improve over time
 
 Treat subagent failures as bugs in prompt, tools, or context: update definitions or instructions after diagnosing failures so future invocations avoid them.
@@ -306,7 +307,7 @@ Read a request for everything it plainly asks, do every safe step it covers, and
 - **A purely infrastructure PR carries a standing `mwc` grant** in pushable repos once fully clean (Ezra, 2026-11-21: "infra has permanent mwc in all repos");
   never ask about one, even on a card.
   Handle it yourself through the merge (Ezra, 2026-11-20).
-  Link, id, formatting-only, render-identical LaTeX and pure-move changes are infra, in content files or across repos;
+  Link, id, formatting-only, reference, citation, render-identical LaTeX, pure-move and dependency-bump changes are infra, in any file or repo;
   the test is in [`strict-merge-policy`](shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant).
 - **Slide an infra repo's floating tag yourself** once [`slide-tag`](skills/slide-tag/SKILL.md)'s gates pass;
   never ask first or leave it to another thread (Ezra, 2026-11-20).

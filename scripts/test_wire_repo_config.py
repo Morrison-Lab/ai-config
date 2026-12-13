@@ -91,7 +91,23 @@ class WireRepoConfig(unittest.TestCase):
         s = self.settings()
         self.assertEqual(s["permissions"]["allow"], ["Bash(ls)"])
         self.assertIn("SessionStart", s["hooks"])
-        self.assertEqual(s["extraKnownMarketplaces"]["Morrison-Lab"], local)
+        self.assertEqual(s["extraKnownMarketplaces"]["Morrison-Lab"],
+                         {**local, "autoUpdate": True})
+
+    def test_new_marketplace_entry_auto_updates(self):
+        self.run_main()
+        entry = self.settings()["extraKnownMarketplaces"]["Morrison-Lab"]
+        self.assertIs(entry["autoUpdate"], True)
+
+    def test_missing_auto_update_is_unwired_and_explicit_false_is_kept(self):
+        source = {"source": "github", "repo": "Morrison-Lab/ai-config"}
+        self.write_settings({"extraKnownMarketplaces": {"Morrison-Lab": {"source": source}}})
+        _, out = self.run_main("--check")
+        self.assertIn("autoUpdate", out)
+        self.write_settings({"extraKnownMarketplaces": {
+            "Morrison-Lab": {"source": source, "autoUpdate": False}}})
+        self.run_main()
+        self.assertIs(self.settings()["extraKnownMarketplaces"]["Morrison-Lab"]["autoUpdate"], False)
 
     def test_non_dict_enabled_plugins_does_not_crash(self):
         self.write_settings({"enabledPlugins": ["ai-config@Morrison-Lab"]})

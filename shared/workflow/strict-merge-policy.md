@@ -88,6 +88,18 @@ ai-config#6227).
 So is a bump of the root `latex-macros` submodule pin, the lab's shared macros (Ezra, 2026-12-01: "count a macros pin bump as infra";
 ai-config#6315), since every PR in the macros repo is infra already.
 Adding, moving or removing that submodule changes `.gitmodules` and is not.
+So is any other dependency bump (Ezra, 2026-12-10: "bumping submodules and other dependencies (like [mcs#287](https://github.com/Morrison-Lab/mcs/pull/287) and [mcs#286](https://github.com/Morrison-Lab/mcs/pull/286)) counts as infra";
+[ai-config#6642](https://github.com/Morrison-Lab/ai-config/issues/6642)):
+
+- a submodule pointer bump at any path, such as the `mds` submodule in mcs, which the guard reads from the diff (`submodule_bump_applies`: git's gitlink mode `160000`, and one `Subproject commit` line swapped for another);
+- a dependency lockfile or toolchain pin (`renv.lock`, `package-lock.json`, `lake-manifest.json`, `lean-toolchain` and the others in `INFRA_PATH_PATTERNS`);
+- a GitHub Actions version bump, through `.github/`, and a vendored Quarto extension update, through `_extensions/`.
+
+A manifest that declares dependencies (`DESCRIPTION`, `package.json`, `requirements.txt`) is not on the list, since an edit there can add a dependency rather than bump one.
+Dependabot's submodule, Actions and lockfile PRs therefore merge under the grant once fully clean.
+So does a Quarto project's own Lua filter at the root, such as mcs's `cross-page-refs.lua`, beside the `filters/*.lua` ones (Ezra, 2026-12-10, of [mcs#298](https://github.com/Morrison-Lab/mcs/pull/298), the filter fix the mds bump needed: "mcs 298 counts as infra, right?").
+So are Quarto extensions: a vendored `_extensions/` directory at any depth, the `tools/install-extensions.py` step that fetches unvendored ones, and every PR in the lab's extension repositories, such as `answer-space`, `rainbow-parens` and `quarto-callouty-theorem` (Ezra, 2026-12-10: "quarto extensions count as infra";
+[ai-config#6623](https://github.com/Morrison-Lab/ai-config/issues/6623)).
 Of the rest of `tools/`, only preview and CI helpers named in the list count: each one changes only what a PR preview or a CI run does, never what the published site shows, such as `tools/skip-pdf-in-previews.py` (Ezra, 2026-11-11, of lds#2319: "the infra grant should cover this").
 Figure, data and content generators stay out, and so do build steps that shape the published site, such as `build_math_macros.py`.
 Every other rule in this section still binds, including the clean automated review on the current head,
@@ -119,6 +131,11 @@ Formatting in general counts as infrastructure too, beyond lists (Ezra, 2026-12-
 A formatting change keeps every word, link text, code span and math span, and changes only markup: a wrapping div or callout, line breaks, emphasis, indentation.
 `hooks/no-unauthorized-merge.py` does not yet decide this itself ([ai-config#6549](https://github.com/Morrison-Lab/ai-config/issues/6549)), so read the diff to classify it, and the fully-clean review judges that no words changed.
 A reworded sentence, an added or removed sentence, or edited math is content.
+Adding references and citations counts as infrastructure too (Ezra, 2026-12-08: "adding references and citations counts as infra").
+A reference or citation change adds a further-reading entry, a bibliography entry (a `references.bib` item), a citation (`[@key]`) to an existing sentence, a source credit (the collapsed "Source" callout of [`visible-attributions`](../writing/visible-attributions.md)), or a cross-reference link, and changes no other word a reader sees.
+A further-reading entry or source credit may carry its own short description of the source, since that text describes the source rather than teaching the topic.
+Repointing an existing citation to a different key, removing one, or a new sentence that states what the source says is content, since it changes what the page claims.
+`hooks/no-unauthorized-merge.py` does not yet decide this itself ([ai-config#6572](https://github.com/Morrison-Lab/ai-config/issues/6572)), so read the diff to classify it, and the fully-clean review judges that the page's claims did not change.
 A pure move counts as infrastructure too, within one repo or between repos (Ezra, 2026-11-28: "pure moves count as infra, even between repos").
 A pure move deletes lines in one place and adds them unchanged in another: a split, a reorder, or a move from lds to dds.
 A link the move had to add, repoint or remove is allowed, since a hyperlink change is infrastructure on its own;
@@ -259,8 +276,8 @@ apart from a page split's renamed headings and reworded overview, a changed word
 
 - **Classify before asking.**
   Before telling the user a PR waits on `mwc`, list its changed paths.
-  If every path matches `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py` (`.github/`, AI instruction files such as `.claude/` and `CLAUDE.md`/`AGENTS.md`, `.gitignore` files, lint, spell and link-check configuration, the `latex-macros` submodule pin) or the repo is gha, macros or ai-config, report it as merging under the infra grant, not as waiting on the user (Ezra, 2026-11-07, about lds#2009: "it's infra and shouldn't need my word").
-  A PR in a content file whose every changed line is a hyperlink, id, render-identical LaTeX or formatting-only change, as defined above, is infra too;
+  If every path matches `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py` (`.github/`, AI instruction files such as `.claude/` and `CLAUDE.md`/`AGENTS.md`, `.gitignore` files, lint, spell and link-check configuration, the `latex-macros` submodule pin, Quarto `_extensions/`) or the repo is in `STANDING_MERGE_GRANT_REPOS` (gha, macros, ai-config, the templates, the Quarto extension repos), report it as merging under the infra grant, not as waiting on the user (Ezra, 2026-11-07, about lds#2009: "it's infra and shouldn't need my word").
+  A PR in a content file whose every changed line is a hyperlink, id, render-identical LaTeX, formatting-only, or reference or citation change, as defined above, is infra too;
   `hooks/no-unauthorized-merge.py` decides the hyperlink case itself ([ai-config#6063](https://github.com/Morrison-Lab/ai-config/issues/6063)): a line swapped in place for one that reads the same, once each inline link `[text](target)` with a link-shaped target (`#id`, a URL, a page path) is unwrapped to its text and one-line HTML comments are dropped, is a hyperlink change.
   The comparison is line for line, and it keeps indentation: a rewrap, a joined paragraph or an indentation change is content to the guard.
   Code spans and `$` math are compared as written, and a changed line inside a fenced code block, a `$$` display block, or indented four spaces denies.

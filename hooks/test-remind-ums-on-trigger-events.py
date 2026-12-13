@@ -41,6 +41,12 @@ for grant in ("daytb", "yes, do it", "Your call.", "rec?"):
 check("a grant inside a task sentence does not", run(ups("please do it in R and render the page")) == "")
 check("'ums' reminds in both places", "BOTH" in run(ups("ums")) and "ai-config and/or" in run(ups("ums please")))
 check("'sums' and '/ums' are silent", run(ups("the sums of squares")) == "" and run(ups("/ai-config:ums")) == "")
+check("'ums' in a subagent hand-back is silent (ai-config#6585)",
+      run(ups('<system-reminder>\n<agent-message from="a1">| s1 | ums x2 |</agent-message>\n</system-reminder>')) == "")
+check("'ums' in a task notification is silent",
+      run(ups("<task-notification><summary>ran ums</summary></task-notification>")) == "")
+check("'ums' typed beside a hand-back still reminds",
+      "BOTH" in run(ups('<agent-message from="a2">done</agent-message>\nnow run ums')))
 check("coordinator note names both places", "ai-config and/or" in run(ups(relay("", "Fix X."))))
 check("plain prompt is silent", run(ups("fix the failing test")) == "")
 check("compaction reminds", "compacted" in run({"hook_event_name": "SessionStart", "source": "compact", "session_id": "a"}))

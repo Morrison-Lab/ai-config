@@ -63,6 +63,10 @@ State in the PR body that the checklist ran.
     ([`Morrison-Lab/psw#308`](https://github.com/Morrison-Lab/psw/pull/308),
     [`Morrison-Lab/psw#309`](https://github.com/Morrison-Lab/psw/pull/309)).
 
+11. **Narrative around each edit.**
+    Read the paragraphs before and after each inserted, moved or removed passage, including unchanged lines the diff does not show.
+    Each transition still leads into what now follows it, and each example whose definition or result left the page opens with a linked statement of what it applies, per [`reorganize-prose`](../writing/reorganize-prose.md#keep-the-narrative-intact-around-every-insertion-and-removal) and psw's [Keep the narrative intact when you insert or remove content](https://morrison-lab.github.io/psw/chapters/paper-organization.html#keep-the-narrative-intact-when-you-insert-or-remove-content).
+
 An item that fails on one div is checked on every div of the PR, per the sweep above.
 Recurrence: sds#268 (2026-10-17) drew an inline definition at least five times after the first correction, which is why item 5 now names the pattern.
 mds#422 (2026-10-19) stripped `@def-` links and added `<!-- check-term-links: allow -->` to silence `build_dependency_graph.py` forward-reference findings and moved `@def-interval` after its special-case interval definitions instead of reordering the content and defining bounds first.

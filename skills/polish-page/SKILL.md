@@ -58,6 +58,7 @@ done
 - **Copied from a source**: run gha's `check-source-overlap` and read [`avoid-unintentional-plagiarism`](../../shared/writing/avoid-unintentional-plagiarism.md).
 - Track a useful outside resource in every notes repo whose topic it covers (AGENTS.md, "Track each useful resource in each notes repo whose topic it covers").
 - Never lose content: moved or removed text goes to the repository's outtakes location, not the bin.
+- Keep the page readable after each move, link-out or duplicate cleanup: reread the text around every cut and insertion, and give an example whose definition or result moved away a linked lead-in to what it applies, rather than copying the definition back ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#keep-the-narrative-intact-around-every-insertion-and-removal)).
 - A move across repositories is a separate PR per repository, stacked, with the issue linked in GitHub's relationships field.
   Use [`send-notes`](../send-notes/SKILL.md) to route content to the destination repo.
 
@@ -69,13 +70,17 @@ Apply the rules from their canonical homes.
 Read these, rather than working from memory:
 
 - Prose: [`use-preferred-style`](../use-preferred-style/SKILL.md), [`plain-prose`](../../shared/writing/plain-prose.md), [`semantic-line-breaks`](../../shared/writing/semantic-line-breaks.md), and psw's `chapters/word-choice.qmd`, `chapters/conciseness.qmd` and `chapters/defining-terms.qmd`.
+- A misnomer is explained in or right after its definition: [`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined).
 - Lecture structure (exercise and solution pairs, definitions, one term or result per div, headings): [`lecture-conventions`](../../shared/writing/lecture-conventions.md) and [`quarto-divs-for-typed-content`](../../shared/writing/quarto-divs-for-typed-content.md).
+- An opening motivating problem: check that the page opens, before its first section heading, with a real problem from the field posed as an exercise and solution, and add one when it is missing ([`lecture-conventions`](../../shared/writing/lecture-conventions.md), "Open each chapter or topic page with a motivating problem").
 - Math: [`use-math-macros`](../use-math-macros/SKILL.md).
   Look each operator up in the `macros` repository's `macros.qmd` before writing LaTeX.
   Add a missing macro there instead of writing `\operatorname`.
   Also psw's `chapters/notation/` pages.
 - Figures and data: [`visuals-everywhere`](../../shared/writing/visuals-everywhere.md), [`quarto-figure-captions`](../../shared/writing/quarto-figure-captions.md), [`quarto-visible-chunk-results`](../../shared/writing/quarto-visible-chunk-results.md).
   Code produces every output the page shows; never type output.
+  Read each `no-figure` comment on the page: a reason that points at a figure elsewhere is not one, so draw the example's own case.
+  Pair a level-set plot (a fitted plane's level line, a decision boundary) with a 3D view that shows the plane at that level slicing the surface ([`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md)).
 - Arbitrary analysis choices get a prose explanation: [`explain-analysis-choices`](../../shared/writing/explain-analysis-choices.md).
 - Use real data, not a hypothetical example, wherever the site has a dataset: [`hypothetical-examples`](../../shared/writing/hypothetical-examples.md).
 - [ ] Did I see a pattern in the existing text that psw, psc and the site's guides do not state?

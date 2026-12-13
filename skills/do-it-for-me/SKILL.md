@@ -34,6 +34,8 @@ It does not lift the prohibited-action rules.
 ## Procedure
 
 1. **Name the step** in one clause: the exact command or action.
+   When the step is a fetch that the session's network policy blocked (the agent proxy's 403 names the policy), a retry cannot pass and a mode switch does not lift it: request access to the host instead, with the built-in browser's `request_access` or an `update_environment` card, then retry the fetch ([`standing-habits-from-ezra`](../../shared/workflow/standing-habits-from-ezra.md#request-access-to-a-blocked-host);
+   Ezra, 2026-12-10: "always request domain access").
 2. **Run it as one command, exactly as before.**
    A classifier denial is a sample, not a wall.
    The mechanics and limits are in

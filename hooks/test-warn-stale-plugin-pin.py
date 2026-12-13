@@ -10,7 +10,8 @@ Builds a fake `~/.claude/plugins` (a three-commit marketplace clone plus an
   2. A user-scope pin at the clone's HEAD: silent.
   3. A project-scope pin behind, session in a subdirectory of its
      projectPath: warns with --scope project.
-  4. Negative control: a stale project pin for a DIFFERENT project: silent.
+  4. A stale project pin for a DIFFERENT project: not this session's pin,
+     but listed in the other-folders paragraph with the updater.
   5. Negative control: a stale pin for another plugin in the same
      marketplace: silent.
   6. A pin the clone does not contain: warns, says the count is unknown.
@@ -120,7 +121,19 @@ def main():
 
         rc, ctx, _ = run(root, record({"scope": "project", "projectPath": str(other),
                                        "gitCommitSha": shas[0]}), project)
-        check("4 other project's pin is silent", rc == 0 and ctx == "", ctx)
+        check("4 other project's pin is not this session's pin",
+              rc == 0 and "STALE PLUGIN PIN (" not in ctx, ctx)
+        check("4 other project's pin is listed with the updater",
+              "IN OTHER FOLDERS: 1" in ctx and str(other) in ctx
+              and "update-plugin-pins.py" in ctx, ctx)
+
+        rc, ctx, _ = run(root, record({"scope": "project", "projectPath": str(other),
+                                       "gitCommitSha": shas[2]}), project)
+        check("4b current pin in another folder is silent", rc == 0 and ctx == "", ctx)
+
+        rc, ctx, _ = run(root, record({"scope": "project", "projectPath": str(tmp / "gone"),
+                                       "gitCommitSha": shas[0]}), project)
+        check("4c missing folder is named as gone", "folder gone" in ctx, ctx)
 
         rc, ctx, _ = run(root, record({"scope": "user", "gitCommitSha": shas[0]},
                                       key="other-plugin@Morrison-Lab"), project)
@@ -246,7 +259,8 @@ def main():
 
         rc, ctx, err = run(root, record({"scope": "project", "projectPath": str(other),
                                        "gitCommitSha": shas[0]}), project)
-        check("21 no applicable entry reads no origin", rc == 0 and ctx == "" and err == "", err)
+        check("21 no applicable entry reads no origin",
+              rc == 0 and "STALE PLUGIN PIN (" not in ctx and err == "", err)
 
         shutil.rmtree(root / "marketplaces")
         rc, ctx, err = run(root, record({"scope": "user", "gitCommitSha": shas[0]}), project)

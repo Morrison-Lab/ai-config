@@ -1,0 +1,383 @@
+#!/usr/bin/env python3
+"""Tests for scripts/lib/preview_deploy.py (ai-config#6603).
+
+The fixtures follow the REST shapes read from Morrison-Lab/mcs on
+2026-12-09: a split "Quarto Preview Build" / "Quarto Preview Deploy" pair, a
+pull_request build run on the PR head, and the rossjrw/pr-preview-action
+sticky comment. They are shapes, not evidence about GitHub's behaviour.
+
+Run: python3 scripts/test_preview_deploy.py
+"""
+import base64
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
+
+import preview_deploy as pd  # noqa: E402
+
+REPO, N, HEAD = "Morrison-Lab/mcs", "275", "4eb760e" + "0" * 33
+BUILD = {"id": 1, "name": "Quarto Preview Build", "path": ".github/workflows/preview.yml", "state": "active"}
+DEPLOY = {"id": 2, "name": "Quarto Preview Deploy", "path": ".github/workflows/preview-deploy.yml", "state": "active"}
+CLEANUP = {"id": 3, "name": "Cleanup PR previews", "path": ".github/workflows/cleanup-pr-previews.yml",
+           "state": "active"}
+OTHER = {"id": 4, "name": "Spellcheck", "path": ".github/workflows/check-spelling.yaml", "state": "active"}
+URL = "https://Morrison-Lab.github.io/mcs/pr-preview/pr-275/"
+
+
+def run(status="completed", conclusion="success", started="2026-12-09T23:00:00Z",
+        updated="2026-12-09T23:10:00Z", event="pull_request", workflow_id=1):
+    return {"id": 99, "workflow_id": workflow_id, "event": event, "status": status,
+            "conclusion": conclusion, "created_at": started, "run_started_at": started,
+            "updated_at": updated}
+
+
+def comment(updated, body=None, login="github-actions[bot]"):
+    return {"updated_at": updated, "user": {"login": login},
+            "body": body or f":rocket: **Preview available at:** {URL}\n\nBuilt to branch gh-pages"}
+
+
+PAGES_COMMIT = [{"sha": "b70225b", "commit": {"committer": {"date": "2026-12-09T23:11:00Z"}}}]
+PAGES_OK = [{"path": "dynamic/pages/pages-build-deployment", "status": "completed",
+             "conclusion": "success", "head_sha": "b70225b"}]
+
+
+def fake(flows=(BUILD, DEPLOY, CLEANUP, OTHER), runs=(), comments=(), workflow_yaml="on:\n  pull_request:\n    types: [opened]\n", files=(),
+         contents=None, pages_commits=PAGES_COMMIT, pages_runs=PAGES_OK, seen=None, compare=None, jobs=None):
+    def fetch(path):
+        if seen is not None:
+            seen.append(path)
+        if jobs is not None and "/jobs?" in path:
+            return {"jobs": list(jobs)}
+        if path == f"repos/{REPO}/pulls/{N}":
+            return {"head": {"sha": HEAD}}
+        if path.startswith(f"repos/{REPO}/commits?"):
+            if pages_commits is None:
+                raise pd.PreviewError("gh: Not Found (HTTP 404)")
+            return list(pages_commits)
+        if path.startswith(f"repos/{REPO}/compare/"):
+            return {"status": (compare or {}).get(path.rsplit("...", 1)[1], "diverged")}
+        if path.startswith(f"repos/{REPO}/actions/runs?"):
+            return {"workflow_runs": list(pages_runs)}
+        if contents is not None and path.startswith(f"repos/{REPO}/contents/"):
+            name = path.split("/contents/")[1].split("?")[0]
+            if name not in contents:
+                raise pd.PreviewError("gh: Not Found (HTTP 404)")
+            return {"content": base64.b64encode(contents[name].encode()).decode()}
+        if "/runs?" in path:
+            assert f"head_sha={HEAD}" in path
+            wid = int(path.split("/workflows/")[1].split("/")[0])
+            return {"workflow_runs": [r for r in runs if r["workflow_id"] == wid]}
+        if path.startswith(f"repos/{REPO}/actions/workflows"):
+            return {"workflows": list(flows)}
+        if path.startswith(f"repos/{REPO}/issues/{N}/comments"):
+            return list(comments) if path.endswith("page=1") else []
+        if path.startswith(f"repos/{REPO}/contents/"):
+            if workflow_yaml is None:
+                raise pd.PreviewError("no such file")
+            return {"content": base64.b64encode(workflow_yaml.encode()).decode()}
+        if path.startswith(f"repos/{REPO}/pulls/{N}/files"):
+            return [{"filename": f} for f in files] if path.endswith("page=1") else []
+        raise AssertionError(path)
+    return fetch
+
+
+def main():
+    passes = failures = 0
+
+    def check(label, ok):
+        nonlocal passes, failures
+        print(("PASS: " if ok else "FAIL: ") + label)
+        passes += ok
+        failures += not ok
+
+    ok200 = lambda url: 200  # noqa: E731
+    fresh = comment("2026-12-09T23:12:00Z")
+    stale = comment("2026-12-09T22:19:00Z")
+
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[fresh]), ok200)
+    check("a head build that finished before the comment updated is deployed",
+          r.status == "deployed" and r.url == URL)
+    check("the deployed stamp names repo, number and head",
+          r.stamp().startswith("PREVIEW DEPLOYED: Morrison-Lab/mcs#275 head 4eb760e"))
+
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[stale]), ok200)
+    check("the mcs#275 incident: a comment older than the head build is not deployed",
+          r.status == "missing" and "no preview comment updated" in r.detail)
+
+    r = pd.check(REPO, N, fake(runs=[run(status="in_progress", conclusion=None)], comments=[stale]), ok200)
+    check("a head build still running is not deployed", r.status == "missing" and "in_progress" in r.detail)
+
+    r = pd.check(REPO, N, fake(runs=[run(conclusion="failure")], comments=[fresh]), ok200)
+    check("a failed head build is not deployed", r.status == "missing" and "failure" in r.detail)
+
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[fresh]), lambda url: 404)
+    check("a 404 preview URL is not deployed", r.status == "missing" and "404" in r.detail)
+
+    r = pd.check(REPO, N, fake(runs=[run(workflow_id=4)], comments=[fresh]), ok200)
+    check("a non-preview run on the head does not count", r.status == "missing")
+
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[comment("2026-12-09T23:12:00Z",
+                 f"Preview removed because the pull request was closed. {URL}")]), ok200)
+    check("a 'preview removed' comment is not a deploy", r.status == "missing")
+
+    late_skip = dict(run(conclusion="skipped", started="2026-12-09T23:05:00Z"), id=100)
+    r = pd.check(REPO, N, fake(runs=[run(status="in_progress", conclusion=None), late_skip]), ok200)
+    check("a later label-event skip does not hide a build still running", r.status == "missing")
+
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[stale, comment(
+        "2026-12-09T23:12:00Z", f"Render checked at {URL}", login="d-morrison")]), ok200)
+    check("an agent's comment quoting the URL is not a deploy", r.status == "missing")
+
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[fresh]), ok200, head=HEAD)
+    check("a caller-supplied head is used without re-reading the PR", r.status == "deployed")
+
+    solo = dict(BUILD, name="Preview deploy", path=".github/workflows/preview-deploy.yml")
+    r = pd.check(REPO, N, fake(flows=[solo], runs=[run()], comments=[comment("2026-12-09T23:05:00Z")]), ok200)
+    check("a sole preview workflow named deploy is read as build-and-deploy", r.status == "deployed")
+
+    r = pd.check(REPO, N, fake(flows=[OTHER, CLEANUP]), ok200)
+    check("a repo with no preview workflow is exempt", r.status == "exempt")
+
+    r = pd.check(REPO, N, fake(runs=[run(conclusion="skipped")]), ok200)
+    check("a skipped head build is exempt", r.status == "exempt")
+
+    one = dict(BUILD, name="Quarto Preview", path=".github/workflows/preview.yml")
+    r = pd.check(REPO, N, fake(flows=[one], runs=[run()], comments=[comment("2026-12-09T23:05:00Z")]), ok200)
+    check("one workflow that builds and deploys: a comment during the run counts", r.status == "deployed")
+
+    yml = "name: b\non:\n  pull_request:\n    paths:\n      - '**'\n      - '!*.md'\n      - '!.github/**'\n"
+    r = pd.check(REPO, N, fake(workflow_yaml=yml, files=["README.md"]), ok200)
+    check("a paths filter that skips every changed file is exempt", r.status == "exempt")
+    r = pd.check(REPO, N, fake(workflow_yaml=yml, files=["README.md", "chapters/a.qmd"]), ok200)
+    check("a paths filter that selects a changed file leaves it not deployed", r.status == "missing")
+    try:
+        pd.check(REPO, N, fake(workflow_yaml=None, files=["README.md"]), ok200)
+        raised = False
+    except pd.PreviewError:
+        raised = True
+    check("an unreadable workflow file raises rather than passing", raised)
+
+    # ai-config#6615: mcsg deploys previews from the `pages` job of
+    # check-student-copy.yml, to a private Pages site.
+    csc = {"id": 5, "name": "Check student copy", "path": ".github/workflows/check-student-copy.yml",
+           "state": "active"}
+    pub = {"id": 6, "name": "Publish", "path": ".github/workflows/publish.yml", "state": "active"}
+    eqn = {"id": 7, "name": "Check equation renders", "path": ".github/workflows/check-equation-renders.yml",
+           "state": "active"}
+    texts = {
+        ".github/workflows/check-student-copy.yml":
+            "on:\n  pull_request:\njobs:\n  pages:\n    steps:\n"
+            "      - name: Deploy or remove the PR preview\n"
+            "        uses: rossjrw/pr-preview-action@873417d # v1.8.2\n",
+        ".github/workflows/publish.yml":
+            "on:\n  push:\n# keeps the pr-preview/ subtree\njobs:\n  p:\n"
+            "    uses: Morrison-Lab/gha/.github/workflows/quarto-publish.yml@v3\n",
+        ".github/workflows/check-equation-renders.yml":
+            "on:\n  pull_request:\n# reads https://x.github.io/r/pr-preview/pr-1/\n",
+    }
+    found = pd.preview_workflows([csc, pub, eqn], REPO, fake(contents=texts), HEAD)
+    check("a workflow that runs the preview action counts whatever its name", csc in found)
+    seen_reads = []
+    named = pd.preview_workflows([csc, BUILD], REPO, fake(contents=texts, seen=seen_reads), HEAD)
+    check("a repo with a workflow named preview reads no workflow files",
+          named == [BUILD] and not any("/contents/" in p for p in seen_reads))
+    check("a workflow that only mentions pr-preview/ does not count", pub not in found and eqn not in found)
+    gone = {"id": 8, "name": "Wiktionary", "path": ".github/workflows/gone.yml", "state": "active"}
+    check("a listed workflow missing at the head is skipped, not an error",
+          pd.preview_workflows([gone], REPO, fake(contents={}), HEAD) == [])
+    caller = {"id": 9, "name": "Docs", "path": ".github/workflows/docs.yaml", "state": "active"}
+    gha = {".github/workflows/docs.yaml": "on: [push, pull_request]\njobs:\n  d:\n"
+           "    uses: Morrison-Lab/gha/.github/workflows/preview-deploy.yml@v3\n"}
+    check("a call to a gha preview workflow counts",
+          pd.preview_workflows([caller], REPO, fake(contents=gha), HEAD) == [caller])
+    push_only = {".github/workflows/docs.yaml": "on:\n  push:\njobs:\n  d:\n    steps:\n"
+                 "      - uses: rossjrw/pr-preview-action@v1\n"}
+    check("a preview-action workflow no pull request starts does not count",
+          pd.preview_workflows([caller], REPO, fake(contents=push_only), HEAD) == [])
+
+    qr_url = "https://d-morrison.github.io/pr-preview/pr-275/"
+    qr = comment("2026-12-09T23:12:00Z",
+                 f'<p><img src="https://qr.rossjrw.com/?color.dark=0d1117&url={qr_url}" height="100"></p> '
+                 f":rocket: View preview at <br> {qr_url} <br> Built to branch [`gh-pages`](https://github.com/o/r/tree/gh-pages)")
+    probed = []
+    pd.check(REPO, N, fake(flows=[BUILD], runs=[run()], comments=[qr]), lambda u: probed.append(u) or 200)
+    check("a rossjrw comment's QR-code image URL is not probed as the preview (ai-config#6639)",
+          probed == [qr_url])
+
+    mcsg = {".github/workflows/check-student-copy.yml": texts[".github/workflows/check-student-copy.yml"]}
+    priv = comment("2026-12-09T23:12:00Z",
+                   ":rocket: View preview at https://ideal-disco.pages.github.io/pr-preview/pr-275/ "
+                   "Built to branch [`gh-pages`](https://github.com/o/r/tree/gh-pages)")
+    login = lambda url: pd.PAGES_AUTH  # noqa: E731
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv]), login)
+    check("mcsg: a private site whose Pages deploy succeeded is deployed",
+          r.status == "deployed" and "private site" in r.detail)
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_runs=[dict(PAGES_OK[0], status="in_progress", conclusion=None)]), login)
+    check("a Pages deployment still running is not deployed", r.status == "missing" and "running" in r.detail)
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_runs=[]), ok200)
+    check("no Pages deployment since the preview commit is not deployed, even with a 200 URL",
+          r.status == "missing" and "has started" in r.detail)
+    other = [dict(PAGES_OK[0], head_sha="c0ffee1")]
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_runs=other), login)
+    check("another push's Pages run that lacks the preview commit does not count",
+          r.status == "missing" and "or later has started" in r.detail)
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_runs=other, compare={"c0ffee1": "ahead"}), login)
+    check("a later Pages run whose commit contains the preview commit counts", r.status == "deployed")
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[fresh], pages_commits=[
+        {"sha": "a", "commit": {"committer": {"date": "2026-12-09T22:00:00Z"}}}]), ok200)
+    check("a public rebuild that wrote no new commit falls back to the URL", r.status == "deployed")
+    check("a pull_request trigger in a comment does not make a push-only workflow count",
+          not pd._pr_triggered("on:\n  push:\n# pull_request\njobs: {}\n"))
+    check("a list trigger with pull_request counts", pd._pr_triggered("on: [push, pull_request]\n"))
+    wr = {".github/workflows/docs.yaml": "on:\n  workflow_run:\n    workflows: [Docs build]\njobs:\n"
+          "  d:\n    steps:\n      - uses: rossjrw/pr-preview-action@v1\n"}
+    r = pd.check(REPO, N, fake(flows=[caller], contents=wr), ok200)
+    check("a workflow_run deploy with no detected build blocks, not exempt",
+          r.status == "missing")
+    check("owner and action names match in any case",
+          bool(pd.CONTENT_RX.search("      - uses: RossJRW/pr-preview-action@v1\n")))
+    old = [{"sha": "a", "commit": {"committer": {"date": "2026-12-09T22:00:00Z"}}}]
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=old), login)
+    check("a preview commit older than the head build is not deployed", r.status == "missing")
+    # ai-config#6627: a rebuild whose output did not change writes no commit.
+    stamp = "2026-12-10T05:44:33.1583285Z "
+    noop = f"{stamp}  deployment_action: deploy\n{stamp}  action_version: v1.8.2\n{stamp}  deployment_status: skipped\n"
+    done = noop.replace("skipped", "success")
+    old_ok = [dict(PAGES_OK[0], head_sha="a")]
+    job = [{"id": 7, "conclusion": "success"}]
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=old, pages_runs=old_ok, jobs=job), login,
+                 fetch_text=lambda path: noop)
+    check("a no-change rebuild whose earlier preview commit Pages published is deployed",
+          r.status == "deployed" and "changed nothing" in r.detail)
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=old, pages_runs=old_ok, jobs=job), login,
+                 fetch_text=lambda path: done)
+    check("a rebuild that deployed but wrote no newer commit is not deployed", r.status == "missing")
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=old, pages_runs=[], jobs=job), login,
+                 fetch_text=lambda path: noop)
+    check("a no-change rebuild whose earlier preview commit Pages never published is not deployed",
+          r.status == "missing")
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=old, pages_runs=old_ok,
+                               jobs=[{"id": 7, "conclusion": "failure"}]), login,
+                 fetch_text=lambda path: noop)
+    check("a no-change log from a failed job does not count", r.status == "missing")
+    # grt, a template with Pages off: its guard logs a warning, the build
+    # succeeds and no preview comment ever comes (grt#21, 2026-12-10).
+    off = f"{stamp}##[warning]GitHub Pages is not enabled for this repository, so nothing was published.\n"
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[],
+                               jobs=job), login, fetch_text=lambda path: off)
+    check("a build that logged Pages is not enabled is exempt",
+          r.status == "exempt" and "no Pages site" in r.detail)
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[],
+                               jobs=[{"id": 7, "conclusion": "failure"}]), login,
+                 fetch_text=lambda path: off)
+    check("a Pages-off warning from a failed job does not exempt", r.status == "missing")
+    echoed = f"{stamp}  echo \"::warning::GitHub Pages is not enabled for this repository\"\n"
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[],
+                               jobs=job), login, fetch_text=lambda path: echoed)
+    check("the guard's own source echoed in a log does not exempt", r.status == "missing")
+    seen = []
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=None, seen=seen), login)
+    check("a private site with no preview commit to check is not deployed",
+          r.status == "missing" and "private Pages site" in r.detail)
+    check("the preview branch is read from the comment",
+          any("commits?sha=gh-pages&path=pr-preview/pr-275" in p for p in seen))
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[fresh], pages_commits=None), ok200)
+    check("a public site with no preview commit to check falls back to the URL", r.status == "deployed")
+
+    check("glob: ** crosses directories", pd.path_selected("a/b/c.qmd", ["**"], None))
+    check("glob: a later negation excludes", not pd.path_selected(".github/x.yml", ["**", "!.github/**"], None))
+    check("glob: a re-include after a negation wins",
+          pd.path_selected(".github/workflows/preview.yml",
+                           ["**", "!.github/**", ".github/workflows/preview.yml"], None))
+    check("glob: * does not cross /", not pd.path_selected("a/b.md", ["*.md"], None))
+    check("glob: paths-ignore excludes a match", not pd.path_selected("a.md", None, ["*.md"]))
+
+    # gh 2.102 refuses a coloured job log unless given --allow-escape-sequences;
+    # older gh rejects the flag, so gh_text adds it only on that refusal (mcsg#178).
+    calls = []
+
+    class Proc:
+        def __init__(self, code, out=b"", err=b""):
+            self.returncode, self.stdout, self.stderr = code, out, err
+
+    def refusing_gh(argv, capture_output=True):
+        calls.append(argv)
+        if pd.ESCAPE_REFUSAL in argv:
+            return Proc(0, out=b"\x1b[36mdeployment_status: skipped\x1b[0m\n")
+        return Proc(1, err=b"the response contains terminal escape sequences; pass "
+                           b"--allow-escape-sequences to output it anyway")
+
+    def plain_gh(argv, capture_output=True):
+        calls.append(argv)
+        return Proc(0, out=b"log text\n")
+
+    real_run = pd.subprocess.run
+    try:
+        pd.subprocess.run = refusing_gh
+        text = pd.gh_text("repos/o/r/actions/jobs/9/logs")
+        retried = list(calls)
+        calls.clear()
+        pd.subprocess.run = plain_gh
+        plain = pd.gh_text("repos/o/r/actions/jobs/9/logs")
+    finally:
+        pd.subprocess.run = real_run
+    check("gh_text retries with --allow-escape-sequences when gh refuses a coloured log",
+          "deployment_status: skipped" in text and len(retried) == 2
+          and retried[1] == ["gh", "api", pd.ESCAPE_REFUSAL, "repos/o/r/actions/jobs/9/logs"])
+    check("gh_text passes no extra flag when gh does not refuse (older gh rejects it)",
+          plain == "log text\n" and calls == [["gh", "api", "repos/o/r/actions/jobs/9/logs"]])
+
+    # gha#2401 (2026-12-10): gha's preview.yml is a reusable workflow that
+    # only workflow_call starts, so it never runs on a PR head and owes none.
+    reusable = {".github/workflows/preview.yml": "on:\n  workflow_call:\n    inputs: {}\njobs: {}\n"}
+    r = pd.check(REPO, N, fake(flows=[BUILD], contents=reusable), ok200)
+    check("a workflow_call-only preview workflow owes no run, so the PR is exempt",
+          r.status == "exempt" and "runs on a pull request" in r.detail)
+    both = dict(reusable)
+    both[".github/workflows/preview-pr.yml"] = "on:\n  pull_request:\njobs: {}\n"
+    pr_build = {"id": 6, "name": "Preview PR", "path": ".github/workflows/preview-pr.yml", "state": "active"}
+    r = pd.check(REPO, N, fake(flows=[BUILD, pr_build], contents=both), ok200)
+    check("a pull_request preview build beside a reusable one still blocks with no run",
+          r.status == "missing" and "no preview build run" in r.detail)
+    pages = []
+
+    def paged(path):
+        if path.startswith(f"repos/{REPO}/actions/workflows?"):
+            page = int(path.rsplit("page=", 1)[1])
+            pages.append(page)
+            filler = [dict(OTHER, id=100 + i) for i in range(100)]
+            return {"workflows": filler if page == 1 else [BUILD]}
+        return fake(runs=[run()], comments=[fresh])(path)
+    r = pd.check(REPO, N, paged, ok200)
+    check("the workflow listing reads past its first page of 100",
+          pages == [1, 2] and r.status == "deployed")
+
+    many = [dict(OTHER, id=100 + i) for i in range(193)] + [BUILD]
+    asked = []
+
+    def whole(path):
+        if path.startswith(f"repos/{REPO}/actions/workflows?"):
+            asked.append(path)
+            return {"workflows": many} if path.endswith("page=1") else []
+        return fake(runs=[run()], comments=[fresh])(path)
+    r = pd.check(REPO, N, whole, ok200)
+    check("a fetcher that returns every workflow on page 1 is not asked for page 2",
+          len(asked) == 1 and r.status == "deployed")
+
+    print(f"\n{passes} passed, {failures} failed")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

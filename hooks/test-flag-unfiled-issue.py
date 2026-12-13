@@ -58,6 +58,20 @@ CASES = [
     ([say("I owe the reviewer an issue for the follow-up work.")], True,
      "'I owe ... an issue' with an intervening object still warns"),
 
+    # DEFERRED WORK REPORTED WITHOUT AN ISSUE (Ezra, 2026-12-09).
+    ([say("The per-chapter videos are held until the split plan settles.")],
+     True, "'held until' with no issue warns"),
+    ([say("I'm holding the new videos until the split settles.")], True,
+     "'holding ... until' with no issue warns"),
+    ([say("That work is on hold until Ezra answers.")], True,
+     "'on hold until' with no issue warns"),
+    ([say("Held until the split settles; tracked in #273.")], False,
+     "a deferral citing its issue does not warn"),
+    ([say("The PR is held open by a required review.")], False,
+     "'held open' is not a deferral"),
+    ([say("I am waiting on CI to finish.")], False,
+     "waiting on CI is not a deferral"),
+
     # DISCHARGED: filing after the assertion, with no closing narration.
     ([say("Worth noting: that gap is still unfiled."), FILE_CLI], False,
      "filing right after the assertion, with no trailing prose, discharges"),

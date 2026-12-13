@@ -171,6 +171,12 @@ import re
 import sys
 import tempfile
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
+                    "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+from review_verdict import is_review_verdict  # noqa: E402
+
 # Terminal claims only. "N pass, M pending" is a progress report and is fine.
 # UNCHANGED from the original hook -- this is the vocabulary the BLOCK path
 # still keys on; see RX_DECLARE_MERGE_READY below for the newer, WARN-only
@@ -252,27 +258,11 @@ def _find_all_claims(text):
 # `### Verdict\n**Ready for merge**`, `Verdict: Clean`, or
 # `**Verdict**: Ready for merge`. These are diff evaluations, not claims
 # that CI check runs are fully enumerated.
-RX_VERDICT_LINE = re.compile(
-    r"^(?:#{1,4}\s[^\n]*\bVerdict\b|(?:\*\*|__)?Verdict(?:\*\*|__)?\s*[:\-\u2014]?)$",
-    re.I,
-)
-
-
 def _is_review_verdict(text, hit):
     """Return True if hit is a code review verdict on a diff rather than a
     merge-readiness claim about CI checks (ai-config#4468).
     """
-    prefix = text[max(0, hit.start() - 100):hit.start()]
-    cleaned = prefix.rstrip(" \t\n*_-:")
-    last_line = cleaned.splitlines()[-1].strip() if cleaned else ""
-    if RX_VERDICT_LINE.match(last_line):
-        return True
-    rd_start = text.rfind("<!-- review-data:", 0, hit.start())
-    if rd_start >= 0:
-        rd_end = text.find("-->", rd_start)
-        if rd_end < 0 or rd_end > hit.end():
-            return True
-    return False
+    return is_review_verdict(text, hit.start(), hit.end())
 
 # Incomplete instruments for a terminal clean claim.
 # `gh pr checks` can omit runs (bcs#651); `statusCheckRollup` is a short

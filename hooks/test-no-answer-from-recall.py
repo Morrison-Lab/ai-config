@@ -49,6 +49,7 @@ CASES = [
     ("2026-12-13 slip: from my knowledge", POST, "I wrote the Rosen, Epp, Hammack and MIT MCS text orders from my knowledge of their tables of contents.", True),
     ("2026-12-13 slip: not checked live", POST, "Inferred, not checked live: Epp puts functions after induction.", True),
     ("based on my general knowledge", POST, "Based on my general knowledge, Rosen covers trees in chapter 11.", True),
+    ("relying on my knowledge", POST, "Relying on my own knowledge, MIT teaches graphs before counting.", True),
     ("from training data", POST, "That chapter list comes from training data.", True),
     ("not from my knowledge", POST, "These orders come from the publisher pages, not from my knowledge.", False),
     ("knowledge base noun", POST, "I searched the knowledge base and found the page.", False),

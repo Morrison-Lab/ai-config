@@ -745,6 +745,9 @@ A repository left with an unprotected default branch takes direct pushes, force 
 Read the transcript yourself; do not report the output of `hooks/require-ruleset-on-repo-create.py` as your finding.
 See [`repo-templates`](../../shared/workflow/repo-templates.md#set-a-branch-ruleset-that-follows-the-templates-example).
 
+For a repository made from a site template (`qwt`, `qbt`), also check that the same session turned on Pages (`repos/<owner>/<name>/pages`, source gh-pages, `public: true` for a site readers use) and confirmed its `html_url`.
+A publish run does not turn it on, and a later Remote Control run for it is a finding (data571, 2026-12-13).
+
 ## Merge-queue claims in thread replies
 
 On a transcript or reply that says a PR is in a merge queue, check that something enqueued it (an auto-merge call or `gh pr merge --auto`), and flag the claim when the PR only waits for a merge word or the runner.
@@ -853,6 +856,13 @@ On a transcript or report that names a computer as unavailable (offline, asleep,
 Report an unresolved blocker, hand-off or parked task that names only one computer, and one that names others without saying what each returned.
 Do not report a failover that succeeded, or a blocker that says why no other computer can do the step (for example, the credential lives only on one device).
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control).
+
+## GitHub admin step handed to the user
+
+On a transcript or report where a cloud thread was refused a GitHub step (a 403 creating an organization repository, a ruleset or a secret), check that the agent started a Remote Control session on one of Ezra's computers to do it before asking him.
+Report a message that asks him to create the repository or run the step himself, in any wording `hooks/no-manual-step-ask.py` does not match.
+Do not report a step that only he can take, such as entering a secret's value.
+See [`no-cant-from-session-excuses`](../../shared/workflow/no-cant-from-session-excuses.md).
 
 ## Plugin update handed to the user
 

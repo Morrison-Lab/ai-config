@@ -12,6 +12,7 @@ import sys
 HOOK = sys.argv[1]
 C = "gh repo " + "create"
 APPLY = "examples/branch-rulesets/apply-all.sh"
+PAGES = " && gh api -X POST repos/Morrison-Lab/x/pa" + "ges -f 'source[branch]=gh-pages'"
 
 BLOCK = [
     (C + " Morrison-Lab/answer-space --public", "the incident: plain create"),
@@ -27,6 +28,16 @@ BLOCK = [
     (C, "create with no name (interactive)"),
     (C + " -d 'a desc' Morrison-Lab/x", "value flag before the name"),
     ("bash -c '" + C + " Morrison-Lab/x'", "create wrapped in bash -c"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/qwt && " + APPLY + " --apply x=qwt",
+     "the data571 incident: site template, ruleset, no Pages"),
+    (C + " Morrison-Lab/x --template=Morrison-Lab/qbt && " + APPLY + " --apply x",
+     "site template in = form, no Pages"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/qwt && " + APPLY + " --apply x"
+     " && gh api repos/Morrison-Lab/x/pa" + "ges", "Pages READ is not setup"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/qwt && " + APPLY + " --apply x"
+     " && gh api -X POST repos/Morrison-Lab/y/pa" + "ges", "Pages for another repo"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/qwt && " + APPLY + " --apply x"
+     " && gh api -X POST repos/Morrison-Lab/x/pa" + "ges", "empty Pages write sets nothing"),
 ]
 
 ALLOW = [
@@ -34,7 +45,7 @@ ALLOW = [
     (C + " Morrison-Lab/x && " + APPLY + " --apply Morrison-Lab/x", "applier by full name"),
     (C + " Morrison-Lab/x && bash " + APPLY + " --apply x", "applier through bash"),
     (C + " Morrison-Lab/x --template Morrison-Lab/qwt --clone && cd x && "
-     ".github/scripts/apply-rulesets.sh", "template's own applier"),
+     ".github/scripts/apply-rulesets.sh" + PAGES, "template's own applier, with Pages"),
     (C + " Morrison-Lab/x && gh api -X POST repos/Morrison-Lab/x/rulesets --input r.json",
      "direct ruleset POST"),
     (C + " --help", "help is not a create"),
@@ -43,6 +54,8 @@ ALLOW = [
     ("grep -n '" + C + "' notes.md", "quoted in grep"),
     ("gh repo view Morrison-Lab/x", "other gh repo subcommand"),
     ("ls", "unrelated"),
+    (C + " Morrison-Lab/x --template Morrison-Lab/rpt && " + APPLY + " --apply x",
+     "package template needs no Pages"),
 ]
 
 

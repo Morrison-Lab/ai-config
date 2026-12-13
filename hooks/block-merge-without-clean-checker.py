@@ -222,7 +222,7 @@ INSTRUMENT = "check-pr-fully-clean.py"
 # denylist cannot be completed (brace expansion, `python3 -c`, `awk`), so the
 # MERGE-READY line uses this allowlist instead. No trailing `echo` is
 # allowed, since only the run's last line is credited (round 5, finding 2).
-# The FULLY CLEAN line keeps `_runs_instrument`.
+# The FULLY CLEAN line uses the wider allowlist RX_FULLY_CLEAN_CMD below.
 RX_INSTRUMENT_ALONE = re.compile(
     r"\A[ \t]*(?:(?:python3?|py)[ \t]+)?(?P<script>(?:[\w./-]*/)?check-pr-fully-clean\.py)"
     r"(?P<args>(?:[ \t]+[\w./:=,@+-][\w./#:=,@+-]*)*)(?:[ \t]+2>&1)?[ \t]*\n?\Z")
@@ -231,21 +231,26 @@ RX_INSTRUMENT_ALONE = re.compile(
 # `python3 -c`, `awk` each printed a forged line beside a real run), so this
 # is an allowlist of the shapes agents actually use: the checker with plain
 # arguments, optionally after one `cd <path> &&`, optionally under a
-# duration wrapper (`timeout 300`, `timeout -k 10 300`), optionally with
-# `2>&1` and a `| head -N` or `| tail -N` filter (neither can add a line),
-# and optionally followed by the fixed status print
-# `; echo "exit=$?"`. Nothing else may share the command.
+# duration wrapper (`timeout 300`, `timeout -k 10 -s KILL 300`), optionally
+# with `2>&1`, and optionally followed by the fixed status print
+# `; echo "exit=$?"`. The script may be named through `$CLAUDE_PLUGIN_ROOT`
+# (consumer repositories have no `scripts/` of their own) or by a Windows
+# path. Nothing else may share the command: no pipe, since `| head -3` or
+# `| tail -1` can make an agent-controlled NOTE line the last line and cut
+# the "NOT fully clean" block the veto reads.
 RX_FULLY_CLEAN_CMD = re.compile(
     r"\A[ \t]*(?:cd[ \t]+(?:-P[ \t]+)?[\w./~+-]+[ \t]*&&[ \t]*)?"
     r"(?:(?:timeout|nice|nohup|stdbuf|time|command)"
-    r"(?:[ \t]+(?:-[\w-]+(?:=\w+)?|\d+(?:\.\d+)?[smhd]?))*[ \t]+)?"
-    r"(?:(?:python3?|py)[ \t]+)?(?P<script>(?:[\w./~-]*/)?check-pr-fully-clean\.py)"
+    r"(?:[ \t]+(?:-[ks][ \t]+\w+|-[\w-]+(?:=\w+)?|\d+(?:\.\d+)?[smhd]?))*[ \t]+)?"
+    r"(?:(?:python(?:3(?:\.\d+)?)?|py(?:[ \t]+-3(?:\.\d+)?)?)[ \t]+)?"
+    r"(?P<script>(?:\"?\$\{?CLAUDE_PLUGIN_ROOT\}?\"?/|[A-Za-z]:)?"
+    r"(?:[\w./~\\-]*[/\\])?check-pr-fully-clean\.py\"?)"
     r"(?P<args>(?:[ \t]+[\w./:=,@+-][\w./#:=,@+-]*)*)(?:[ \t]+2>&1)?"
-    r"(?:[ \t]*\|[ \t]*(?:head|tail)(?:[ \t]+-n)?[ \t]+-?\d+)?"
-    r"(?:[ \t]*(?:;|&&|\|\|)[ \t]*echo[ \t]+(?P<q>[\"']?)exit[=:][ \t]?\$\?(?P=q))?"
+    r"(?P<status>[ \t]*(?:;|&&|\|\|)[ \t]*echo[ \t]+(?P<q>[\"']?)exit[=:][ \t]?\$\?(?P=q))?"
     r"[ \t]*\n?\Z")
-# The line `; echo "exit=$?"` prints after the checker's own last line.
-RX_EXIT_LINE = re.compile(r"\Aexit[=:] ?\d+\Z")
+# The line `; echo "exit=$?"` prints after the checker's own last line; only
+# a zero status is dropped, since the echo hides the checker's exit code.
+RX_EXIT_LINE = re.compile(r"\Aexit[=:] ?(\d+)\Z")
 RX_EVIDENCE = re.compile(
     r"([\w.-]+/[\w.-]+)#(\d+) is FULLY CLEAN on HEAD ([0-9a-f]{7,40})!? \[stale-base rule\]")
 # The checker's pass line under `--mwr` (ai-config#3946): review verdicts and
@@ -286,6 +291,8 @@ DENY_TEXT = (
     "   Run the checker on its own with literal arguments: only a command "
     "that is the checker alone is credited, optionally after one `cd <path> &&`, "
     "under `timeout <secs>`, with `2>&1`, or followed by `; echo \"exit=$?\"`. "
+    "Outside ai-config, name the plugin's copy: "
+    "`python3 \"$CLAUDE_PLUGIN_ROOT/scripts/{inst}\" ...`. "
     "Anything else in the command (a pipe, `$(...)` such as "
     "`--annotations-read $(cat ids.txt)`, a second command) is not credited, "
     "and only the run's last line, naming the command's own PR, counts.\n"
@@ -615,18 +622,27 @@ def fully_clean_command_target(cmd):
 def _fully_clean_last_line(text, cmd):
     """{(repo_lower, num, sha)} from the run's last line, or an empty set.
 
-    The last non-empty line, after dropping one trailing `exit=N` line, must
-    be the checker's whole FULLY CLEAN line, success marker first, naming the
-    command's own PR number and, when the command passes `-R`, its
-    repository (ai-config#5959). Earlier lines are never read, so text the
-    agent controls that the checker echoes in a NOTE cannot carry a line.
+    The last non-empty line must be the checker's whole FULLY CLEAN line,
+    success marker first, naming the command's own PR number and, when the
+    command passes `-R`, its repository (ai-config#5959). When the command
+    ends in the `echo "exit=$?"` status print, the last line must be
+    `exit=0` and the line before it is read. Earlier lines are never read,
+    and RX_FULLY_CLEAN_CMD admits no pipe that could reorder or drop lines,
+    so text the agent controls that the checker echoes in a NOTE cannot
+    carry a line.
     """
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-    if lines and RX_EXIT_LINE.match(lines[-1]):
-        lines.pop()
+    match = RX_FULLY_CLEAN_CMD.match(cmd or "")
     target = fully_clean_command_target(cmd)
     if not lines or target is None:
         return set()
+    if match.group("status"):
+        status = RX_EXIT_LINE.match(lines[-1])
+        if not status or status.group(1) != "0":
+            return set()
+        lines.pop()
+        if not lines:
+            return set()
     m = RX_FULLY_CLEAN_LAST_LINE.fullmatch(lines[-1])
     if not m or int(m.group(2)) != target[1]:
         return set()
@@ -669,6 +685,10 @@ def evidence(path, pattern=RX_EVIDENCE, alone=False):
     def take(text, veto):
         if veto and RX_NOT_CLEAN.search(text):
             return
+        # Only relay-tool results and user-role text reach here, and they
+        # are still read anywhere in the text: a relayed run carries no
+        # command to anchor its last line to. That residual is
+        # ai-config#5959; Bash runs use `_fully_clean_last_line`.
         for repo, num, sha in pattern.findall(text):
             found.add((repo.lower(), int(num), sha.lower()))
 

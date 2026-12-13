@@ -386,8 +386,8 @@ cookieconsent.run({
   <ul>
   <li><a href="#cancel-superseded-pipelines" id="toc-cancel-superseded-pipelines" class="nav-link active" data-scroll-target="#cancel-superseded-pipelines">Cancel Superseded Pipelines</a>
   <ul class="collapse">
+  <li><a href="#run-the-script" id="toc-run-the-script" class="nav-link" data-scroll-target="#run-the-script">Run the script</a></li>
   <li><a href="#when-to-use" id="toc-when-to-use" class="nav-link" data-scroll-target="#when-to-use">When to use</a></li>
-  <li><a href="#procedure" id="toc-procedure" class="nav-link" data-scroll-target="#procedure">Procedure</a></li>
   <li><a href="#notes" id="toc-notes" class="nav-link" data-scroll-target="#notes">Notes</a></li>
   </ul></li>
   </ul>
@@ -403,9 +403,18 @@ cookieconsent.run({
 <section id="cancel-superseded-pipelines" class="level1">
 <h1>Cancel Superseded Pipelines</h1>
 <p>Cancel older pipelines on the same branch that have been superseded by a newer push, freeing CI runners for the latest pipeline.</p>
-<blockquote class="blockquote">
-<p><strong>GitLab-only.</strong> This skill drives <code>glab</code> against GitLab CI pipelines. There is no GitHub equivalent here — on a GitHub repo, cancel superseded runs with <code>gh run cancel &lt;run-id&gt;</code> instead (or rely on per-PR <code>concurrency</code> in the workflow, which auto-cancels superseded runs).</p>
-</blockquote>
+<section id="run-the-script" class="level2">
+<h2 class="anchored" data-anchor-id="run-the-script">Run the script</h2>
+<p><a href="../../scripts/cancel-superseded.py"><code>scripts/cancel-superseded.py</code></a> does this on GitHub Actions and on GitLab CI:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/cancel-superseded.py                       <span class="co"># preview the current branch</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/cancel-superseded.py <span class="at">--branch</span> a <span class="at">--branch</span> b <span class="co"># preview several branches</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/cancel-superseded.py <span class="at">--execute</span>             <span class="co"># cancel what the preview listed</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>It reads the forge and repository from the origin remote; pass <code>--forge</code> and <code>-R</code> to override. On GitHub, an active run is superseded when a newer run of the same workflow exists on a different head SHA. A second run on the same SHA is a re-run or another event for that commit, and it is kept. On GitLab, the newest active pipeline on the ref is kept and every older active one is superseded. The preview is the confirmation gate, and a failed listing exits 2 rather than reporting nothing to cancel.</p>
+<ul>
+<li><strong>Do:</strong> run the preview, read it, then rerun with <code>--execute</code>.</li>
+<li><strong>Don’t:</strong> hand-write <code>glab api</code> or <code>gh run cancel</code> loops for a routine cancel; the inline GitLab procedure this skill used to carry was replaced by the script.</li>
+</ul>
+</section>
 <section id="when-to-use" class="level2">
 <h2 class="anchored" data-anchor-id="when-to-use">When to use</h2>
 <ul>
@@ -415,106 +424,12 @@ cookieconsent.run({
 <li>Proactively during ARDI loops when multiple pushes happen in quick succession</li>
 </ul>
 </section>
-<section id="procedure" class="level2">
-<h2 class="anchored" data-anchor-id="procedure">Procedure</h2>
-<ol start="0" type="1">
-<li><strong>Resolve the project ID once</strong> (so the rest of the steps reference <code>$PROJECT_ID</code> instead of a manual placeholder):</li>
-</ol>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="va">PROJECT_ID</span><span class="op">=</span><span class="st">"</span><span class="va">$(</span><span class="ex">glab</span> api <span class="st">"projects?search=</span><span class="va">$(</span><span class="fu">basename</span> <span class="st">"</span><span class="va">$(</span><span class="fu">git</span> rev-parse <span class="at">--show-toplevel</span><span class="va">)</span><span class="st">"</span><span class="va">)</span><span class="st">"</span> <span class="dv">2</span><span class="op">&gt;</span>/dev/null <span class="kw">|</span> <span class="dt">\</span></span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="ex">python3</span> <span class="at">-c</span> <span class="st">"import json,sys; print(json.load(sys.stdin)[0]['id'])"</span><span class="va">)</span><span class="st">"</span></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"PROJECT_ID=</span><span class="va">$PROJECT_ID</span><span class="st">"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>If the search returns more than one project (same repo name in different groups), set <code>PROJECT_ID</code> by hand from <code>glab api "projects?search=&lt;name&gt;"</code>.</p>
-<ol type="1">
-<li><strong>Identify the current branch and its latest pipeline:</strong></li>
-</ol>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="va">BRANCH</span><span class="op">=</span><span class="va">$(</span><span class="fu">git</span> branch <span class="at">--show-current</span><span class="va">)</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Get pipelines for this branch, newest first</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">glab</span> api <span class="st">"projects/</span><span class="va">$PROJECT_ID</span><span class="st">/pipelines?ref=</span><span class="va">$BRANCH</span><span class="st">&amp;sort=desc&amp;per_page=10"</span> <span class="kw">|</span> <span class="dt">\</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  <span class="ex">python3</span> <span class="at">-c</span> <span class="st">"</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="st">import json, sys</span></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="st">try: pipelines = json.load(sys.stdin)</span></span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="st">except json.JSONDecodeError: sys.exit(1)   # glab error already on stderr; don't add a traceback</span></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="st">for p in pipelines:</span></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="st">    print(f'{p[</span><span class="dt">\"</span><span class="st">id</span><span class="dt">\"</span><span class="st">]:&gt;6}  {p[</span><span class="dt">\"</span><span class="st">status</span><span class="dt">\"</span><span class="st">]:12s}  {p[</span><span class="dt">\"</span><span class="st">ref</span><span class="dt">\"</span><span class="st">]}')</span></span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="st">"</span> <span class="kw">|</span> <span class="fu">cat</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<ol start="2" type="1">
-<li><strong>Preview which pipelines would be canceled.</strong> Keep the <strong>first</strong> (newest) pipeline; everything older that’s <code>running</code>/<code>pending</code>/<code>created</code> is a cancel candidate. This step only <em>prints</em> — nothing is canceled yet:</li>
-</ol>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">glab</span> api <span class="st">"projects/</span><span class="va">$PROJECT_ID</span><span class="st">/pipelines?ref=</span><span class="va">$BRANCH</span><span class="st">&amp;sort=desc&amp;per_page=10"</span> <span class="kw">|</span> <span class="dt">\</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="ex">python3</span> <span class="at">-c</span> <span class="st">"</span></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="st">import json, sys</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="st">try: pipelines = json.load(sys.stdin)</span></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="st">except json.JSONDecodeError: sys.exit(1)   # glab error already on stderr; don't add a traceback</span></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="st">active = [p for p in pipelines if p['status'] in ('running', 'pending', 'created')]</span></span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="st">if len(active) &lt;= 1:</span></span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="st">    print('Nothing to cancel — at most one active pipeline.'); sys.exit(0)</span></span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="st">print(f'Keeping newest: #{active[0][</span><span class="dt">\"</span><span class="st">id</span><span class="dt">\"</span><span class="st">]} ({active[0][</span><span class="dt">\"</span><span class="st">status</span><span class="dt">\"</span><span class="st">]})')</span></span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="st">for p in active[1:]:</span></span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="st">    print(f'Would cancel:   #{p[</span><span class="dt">\"</span><span class="st">id</span><span class="dt">\"</span><span class="st">]} ({p[</span><span class="dt">\"</span><span class="st">status</span><span class="dt">\"</span><span class="st">]})')</span></span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="st">"</span> <span class="kw">|</span> <span class="fu">cat</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<ol start="3" type="1">
-<li><strong>Execute the cancels.</strong> Once the preview looks right, re-run the same query and pipe the emitted <code>glab api</code> commands into a loop — the IDs are filled in automatically (nothing to copy-paste), and each cancel’s resulting status is printed, so a failure is visible rather than silent:</li>
-</ol>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="ot">! </span><span class="va">CANCEL_CMDS</span><span class="op">=</span><span class="va">$(</span><span class="ex">glab</span> api <span class="st">"projects/</span><span class="va">$PROJECT_ID</span><span class="st">/pipelines?ref=</span><span class="va">$BRANCH</span><span class="st">&amp;sort=desc&amp;per_page=10"</span> <span class="kw">|</span> <span class="dt">\</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="ex">python3</span> <span class="at">-c</span> <span class="st">"</span></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="st">import json, sys</span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="st">try: pipelines = json.load(sys.stdin)</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="st">except json.JSONDecodeError: sys.exit(1)   # glab error already on stderr; don't add a traceback</span></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="st">active = [p for p in pipelines if p['status'] in ('running', 'pending', 'created')]</span></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="st">for p in active[1:]:</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="st">    print(f'glab api -X POST projects/</span><span class="va">$PROJECT_ID</span><span class="st">/pipelines/{p[</span><span class="dt">\"</span><span class="st">id</span><span class="dt">\"</span><span class="st">]}/cancel')</span></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="st">"</span><span class="va">)</span><span class="kw">;</span> <span class="cf">then</span></span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>  <span class="bu">echo</span> <span class="st">"Pipeline query failed — check PROJECT_ID and glab auth (see stderr above)."</span></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="cf">elif</span> <span class="bu">[</span> <span class="ot">-z</span> <span class="st">"</span><span class="va">$CANCEL_CMDS</span><span class="st">"</span> <span class="bu">]</span><span class="kw">;</span> <span class="cf">then</span></span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>  <span class="bu">echo</span> <span class="st">"Nothing to cancel — at most one active pipeline."</span></span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span></span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>  <span class="bu">echo</span> <span class="st">"</span><span class="va">$CANCEL_CMDS</span><span class="st">"</span> <span class="kw">|</span> <span class="cf">while</span> <span class="bu">read</span> <span class="at">-r</span> <span class="va">cmd</span><span class="kw">;</span> <span class="cf">do</span></span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    <span class="bu">echo</span> <span class="st">"+ </span><span class="va">$cmd</span><span class="st">"</span></span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>    <span class="bu">eval</span> <span class="st">"</span><span class="va">$cmd</span><span class="st">"</span> <span class="dv">2</span><span class="op">&gt;&amp;</span><span class="dv">1</span> <span class="kw">|</span> <span class="ex">python3</span> <span class="at">-c</span> <span class="st">"import json,sys; print('  -&gt;', json.load(sys.stdin).get('status','?'))"</span> <span class="dv">2</span><span class="op">&gt;</span>/dev/null <span class="dt">\</span></span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>      <span class="kw">||</span> <span class="bu">echo</span> <span class="st">"  -&gt; FAILED (cancel did not return valid JSON)"</span></span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>  <span class="cf">done</span></span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="cf">fi</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p><code>$PROJECT_ID</code> inside the Python f-string is expanded by the <strong>shell</strong> before Python runs (the <code>python3 -c</code> body is in a double-quoted string), so each emitted line carries the real numeric project id — it is not a missing Python variable. <code>eval "$cmd"</code> is safe here: every emitted command is a fixed <code>glab api -X POST …/{id}/cancel</code> string whose only interpolated value is an integer pipeline <code>id</code> straight from the API — no user-controlled or free-text fields are evaled.</p>
-<p>(The listing calls don’t redirect <code>2&gt;&amp;1</code> into Python: on an API error <code>glab</code> writes to stderr and Python sees empty stdin. The <code>try/except json.JSONDecodeError: sys.exit(1)</code> then exits cleanly — no Python traceback — so <code>glab</code>’s own stderr message is the sole diagnostic, and the non-zero exit drives the <code>if !</code> branch to “Pipeline query failed”. The <code>eval</code>-loop status parse is likewise wrapped with <code>2&gt;/dev/null</code> so a non-JSON cancel response surfaces only as <code>FAILED</code>.)</p>
-<blockquote class="blockquote">
-<p>The preview (step 2) <strong>is</strong> the confirmation gate — eyeball it before running step 3. For a per-command y/n prompt instead, replace the loop body with <code>read -p "run: $cmd ? " a &lt;/dev/tty &amp;&amp; [ "$a" = y ] &amp;&amp; eval "$cmd"</code>.</p>
-</blockquote>
-<ol start="4" type="1">
-<li><strong>For multi-branch cleanup</strong> (e.g., after pushing fixes to multiple MR branches), cancel superseded pipelines on each ref in one pass, piping into the same status-surfacing loop as step 3:</li>
-</ol>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> BRANCH <span class="kw">in</span> branch1 branch2<span class="kw">;</span> <span class="cf">do</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="bu">echo</span> <span class="st">"=== </span><span class="va">$BRANCH</span><span class="st"> ==="</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> <span class="ot">! </span><span class="va">CANCEL_CMDS</span><span class="op">=</span><span class="va">$(</span><span class="ex">glab</span> api <span class="st">"projects/</span><span class="va">$PROJECT_ID</span><span class="st">/pipelines?ref=</span><span class="va">$BRANCH</span><span class="st">&amp;sort=desc&amp;per_page=10"</span> <span class="kw">|</span> <span class="dt">\</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    <span class="ex">python3</span> <span class="at">-c</span> <span class="st">"</span></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="st">import json, sys</span></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="st">try: pipelines = json.load(sys.stdin)</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="st">except json.JSONDecodeError: sys.exit(1)   # glab error already on stderr; don't add a traceback</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="st">active = [p for p in pipelines if p['status'] in ('running', 'pending', 'created')]</span></span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="st">for p in active[1:]:</span></span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="st">    print(f'glab api -X POST projects/</span><span class="va">$PROJECT_ID</span><span class="st">/pipelines/{p[</span><span class="dt">\"</span><span class="st">id</span><span class="dt">\"</span><span class="st">]}/cancel')</span></span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="st">"</span><span class="va">)</span><span class="kw">;</span> <span class="cf">then</span></span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">echo</span> <span class="st">"  Pipeline query failed — check PROJECT_ID and glab auth (see stderr above)."</span></span>
-<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">continue</span></span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>  <span class="cf">elif</span> <span class="bu">[</span> <span class="ot">-z</span> <span class="st">"</span><span class="va">$CANCEL_CMDS</span><span class="st">"</span> <span class="bu">]</span><span class="kw">;</span> <span class="cf">then</span></span>
-<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>    <span class="bu">echo</span> <span class="st">"  Nothing to cancel — at most one active pipeline."</span></span>
-<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>  <span class="cf">else</span></span>
-<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>    <span class="bu">echo</span> <span class="st">"</span><span class="va">$CANCEL_CMDS</span><span class="st">"</span> <span class="kw">|</span> <span class="cf">while</span> <span class="bu">read</span> <span class="at">-r</span> <span class="va">cmd</span><span class="kw">;</span> <span class="cf">do</span></span>
-<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>      <span class="bu">echo</span> <span class="st">"+ </span><span class="va">$cmd</span><span class="st">"</span></span>
-<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>      <span class="bu">eval</span> <span class="st">"</span><span class="va">$cmd</span><span class="st">"</span> <span class="dv">2</span><span class="op">&gt;&amp;</span><span class="dv">1</span> <span class="kw">|</span> <span class="ex">python3</span> <span class="at">-c</span> <span class="st">"import json,sys; print('  -&gt;', json.load(sys.stdin).get('status','?'))"</span> <span class="dv">2</span><span class="op">&gt;</span>/dev/null <span class="dt">\</span></span>
-<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>        <span class="kw">||</span> <span class="bu">echo</span> <span class="st">"  -&gt; FAILED (cancel did not return valid JSON)"</span></span>
-<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">done</span></span>
-<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>  <span class="cf">fi</span></span>
-<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a><span class="cf">done</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>To dry-run instead, <code>echo "$CANCEL_CMDS"</code> (or skip the <code>if</code>/<code>else</code> and just print the variable) — that shows the raw <code>glab api … cancel</code> commands without running them. For the friendly <code>Would cancel: #N</code> listing, run step 2’s preview per branch.</p>
-</section>
 <section id="notes" class="level2">
 <h2 class="anchored" data-anchor-id="notes">Notes</h2>
 <ul>
-<li><strong>Project ID</strong>: step 0 resolves it automatically from the repo name. If that fails (ambiguous name, no API access), look it up manually with <code>glab api "projects?search=&lt;repo-name&gt;" | python3 -c "..."</code>.</li>
 <li><strong>Don’t cancel across branches</strong> — only cancel older pipelines on the <em>same</em> ref.</li>
 <li><strong>Don’t cancel <code>success</code> or <code>failed</code></strong> pipelines — they’re already done.</li>
 <li>The <code>claude-review</code> job runs early and fast; the <code>check-package</code> job is usually what’s hogging the runner. Canceling a superseded pipeline frees the runner for the newer one.</li>
-<li>Always pipe <code>glab api</code> through <code>| cat</code> to avoid pager issues.</li>
 <li><strong>Re-dispatching after a mass cancel</strong> (GitHub, lds queue logjam, 2026-11-20): re-run a cancelled run only when its <code>head_sha</code> is still the PR’s head, and never when that head already has a dispatched CLEAN review, since the re-run repeats finished work. Re-run a few PRs at a time, closest to final first, and only while the queue stays short, so it does not refill. Never re-run a cancelled or queued run of a stacked PR whose base has since merged or been retargeted. A re-run replays the original event with its old base ref. It then fails at <code>git fetch origin &lt;deleted base&gt;</code> and leaves the review gates red, as on lds#2913 and lds#2922. Compare the run’s <code>pull_requests[].base.ref</code> with the PR’s current base, and skip the run when they differ or the run lists no PR. When the old base merged into main and was deleted, merge main into the PR instead, which starts a new <code>pull_request</code> event: <code>MERGE_MAIN_FOR=base:&lt;old base&gt; git merge origin/main</code>, the fourth case of <a href="../../shared/workflow/sync-with-main.md"><code>sync-with-main</code></a>. The hook allows that case only for a base that main merged with a merge commit or a fast-forward. When the run lists no PR, or the PR was retargeted while its old base still exists or never merged, skip the run and do not use <code>base:</code>, which the hook denies. Push the PR’s next real change, or ask the PR’s owner, so a new event runs.</li>
 </ul>
 

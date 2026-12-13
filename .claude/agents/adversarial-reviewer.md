@@ -423,6 +423,13 @@ Flag a bare pop or apply, and a stash-then-pop pair that assumes the top entry i
 Read the command yourself; do not report `hooks/no-bare-stash-pop.py`'s refusal or silence as your finding.
 See [`shared-git-state`](../../shared/workflow/shared-git-state.md).
 
+## Directory changes joined to git
+
+On a brief, skill, rule or script example that tells an agent to run Bash, check that git reaches another directory through `git -C <dir> <subcommand>`, never through `cd <dir> && git ...` or a `cd` and a git call joined by `;` or a newline.
+Flag any line that runs `cd`, `pushd` or `popd` and `git` together: Claude Code asks the user for permission on it even in auto mode.
+Read the line yourself; do not report `hooks/no-cd-plus-git.py`'s refusal or silence as your finding.
+See [`assign-subagent-worktrees`](../../shared/workflow/assign-subagent-worktrees.md).
+
 ## Scratch staged by an add-everything
 
 On a diff, check for a gitlink (mode 160000) that no `.gitmodules` entry names, and for a committed file that reads as a commit message.

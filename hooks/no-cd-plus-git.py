@@ -9,11 +9,14 @@ to see. The prompt reaches the user before any warning would be read, so this
 denies rather than warns.
 
 Denies a command line in which `cd`, `pushd` or `popd` and `git` both run as
-commands, at any nesting (`{ }`, subshells, `sh -c` lines three levels deep).
+commands, inside `{ }`, subshells and `sh -c` lines three levels deep. Not
+followed: a git run by `xargs`, `find -exec`, `eval`, `ssh` or `watch`, or
+inside a quoted `"$(...)"` or backticks.
 `git -C <dir> <subcommand>` covers git; `cd <dir> && <cmd>` stays allowed
 when no git runs on the line. `ALLOW_CD_GIT=1` (in the environment or as a
-prefix on any command of the line) clears it. Fails open when shellcmd cannot
-load or the line does not parse.
+prefix on any command of the line) clears this deny only; Claude Code's own
+permission prompt still appears. Fails open when shellcmd cannot load or the
+line does not parse.
 """
 
 import json
@@ -40,7 +43,8 @@ DENY = (
     "the user for permission on any cd-plus-git command, even in auto mode "
     "(ai-config#6681). Use `git -C <dir> <subcommand>` for git, and keep "
     "`cd <dir> && <cmd>` for lines with no git in them. A script that calls "
-    "git itself is fine after a cd. Override: ALLOW_CD_GIT=1. Rule: "
+    "git itself is fine after a cd. Override: ALLOW_CD_GIT=1 (lifts this deny "
+    "only; the permission prompt still appears). Rule: "
     "shared/workflow/assign-subagent-worktrees.md.")
 
 

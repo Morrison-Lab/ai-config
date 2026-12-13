@@ -661,7 +661,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-cd-plus-git.py\"",
             "timeout": 15,
             "script": "no-cd-plus-git.py",
-            "why": "ai-config#6681: Claude Code asks the user for permission on any line joining `cd` and `git` (a bare-repository guard no allow rule matches), even in auto mode, and Ezra wants no Bash approval prompts. DENIES a command line where cd, pushd or popd and git both run as commands, including inside { }, subshells and sh -c lines; `git -C <dir>` is the covered form, and `cd <dir> && <cmd>` with no git stays allowed. Override: ALLOW_CD_GIT=1. Fails open when shellcmd cannot load or the line does not parse."
+            "why": "ai-config#6681: Claude Code asks the user for permission on any line joining `cd` and `git` (a bare-repository guard no allow rule matches), even in auto mode, and Ezra wants no Bash approval prompts. DENIES a command line where cd, pushd or popd and git both run as commands, including inside { }, subshells and sh -c lines (not xargs, find -exec, eval, ssh, watch or a quoted $(...)); `git -C <dir>` is the covered form, and `cd <dir> && <cmd>` with no git stays allowed. Override: ALLOW_CD_GIT=1. Fails open when shellcmd cannot load or the line does not parse."
           },
           {
             "type": "command",

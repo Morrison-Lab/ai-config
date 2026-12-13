@@ -555,8 +555,17 @@ def _takes_value(tok):
     value-taking option, or a short cluster ending in one (`-sb 9`)."""
     if tok in GH_PR_MERGE_VALUE_OPTS:
         return True
-    return (tok.startswith("-") and not tok.startswith("--") and len(tok) > 2
-            and tok[1:].isalpha() and "-" + tok[-1] in GH_PR_MERGE_VALUE_OPTS)
+    if not tok.startswith("-") or tok.startswith("--") or len(tok) < 3:
+        return False
+    # Walk the cluster as pflag does: boolean letters pass; the first
+    # value-taking letter takes the rest of the cluster, or the next token
+    # only when it is the last letter (`-bt` is `--body t`, #5959 review).
+    # An unknown letter makes gh refuse the command, so nothing is consumed.
+    for at, ch in enumerate(tok[1:], 1):
+        if ch in GH_PR_MERGE_BOOL_SHORT or ch == "h":
+            continue
+        return "-" + ch in GH_PR_MERGE_VALUE_OPTS and at == len(tok) - 1
+    return False
 
 
 def _gh_pr_number(args):

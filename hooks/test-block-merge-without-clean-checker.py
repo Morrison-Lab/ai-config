@@ -730,6 +730,13 @@ def main():
         check(f"#5959 r5: denies `{flags}`, where -R is another option's value",
               gh(f"gh pr merge {flags} 354 --match-head-commit {SHA}",
                  [checker()])[0])
+    for flags in ("-bt", "-sbt", "-bb"):
+        check(f"#5959 r6: denies `{flags}` before a second, different pin",
+              gh(f"gh pr merge 354 -R {REPO} --match-head-commit {SHA} {flags} "
+                 f"--match-head-commit {'b' * 40}", [checker()])[0])
+        check(f"#5959 r6: denies `{flags}` before a second, different -R",
+              gh(f"gh pr merge 354 -R {REPO} {flags} -R Morrison-Lab/other "
+                 f"--match-head-commit {SHA}", [checker()])[0])
     for flags in (f"-dR{REPO}", f"-smR {REPO}"):
         check(f"#5959 r5: allows `{flags}` (boolean flags before R)",
               not gh(f"gh pr merge {flags} 354 --match-head-commit {SHA}",

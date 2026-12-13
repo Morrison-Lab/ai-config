@@ -493,6 +493,11 @@ Without it, a quoted `NOT CLEAN` reads to the checker as the user's own verdict,
   On [ai-config#6355](https://github.com/Morrison-Lab/ai-config/pull/6355) (2026-12-02), that form was dropped as an agent reply, so the model's earlier NOT CLEAN stood.
   [ai-config#6367](https://github.com/Morrison-Lab/ai-config/pull/6367) taught the checker to read that title, but the envelope is the form that `check-pr-fully-clean.py` is built to read.
 
+- **Do:** post one model per comment, even when several models read the same head.
+- **Don't:** relay two models under one plural header ("Cross-model reviews by OpenCode Go ..., from models `a` and `b`").
+  On ai-config#6271 (2026-12-01) such a relay, ending in `VERDICT: NOT_CLEAN`, was not read at all.
+  The checker now reads it but fails closed, so no single model's later clean releases it ([ai-config#6281](https://github.com/Morrison-Lab/ai-config/issues/6281)).
+
 Post the full envelope from the first relay, and see the Do/Don't pair in [`adversarial-self-review`](../../shared/workflow/adversarial-self-review.md) for the re-review a findings section requires.
 Never use Codex for this routing.
 

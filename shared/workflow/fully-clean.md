@@ -601,6 +601,13 @@ Worked-example case records for the rules below live in
    `check-pr-fully-clean.py` reports the release as a NOTE.
    Write a rebuttal for every open finding in the record, since the checker cannot tell whether one is missing.
 
+   Relay one model per comment, with the first line `Cross-model review by <provider>, model <model>, of head <sha>`, the model id in backticks.
+   The checker also reads a cross-model relay that covers several models ("Cross-model reviews by ..., from models `a` and `b`") or names none, and it fails closed on one ([ai-config#6281](https://github.com/Morrison-Lab/ai-config/issues/6281)).
+   Several models share one identity, so no single model's later clean, rebuttal record or tie-break releases it.
+   A relay naming no model has an identity of its own, so no later relay supersedes it.
+   A verdict written as one word, `Verdict: NOT_CLEAN` or `NOT-CLEAN` alone on its line, reads as not clean.
+   A mention of an earlier round's `NOT_CLEAN` elsewhere in a review does not.
+
 **In a local CLI session, "external reviewer" means the bot reviewers, not the human one.**
 `gh`/the MCP server authenticate as the same human account that owns the repo, so a formal review *request* against that human always 422s (`request-pr-review`'s own edge case) --- not occasionally, structurally, on every PR such a session opens.
 That does not relax criterion 2; it changes which providers can satisfy it.

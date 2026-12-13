@@ -274,8 +274,14 @@ def main():
         "I read the issue. Next, I'm skipping the linter and pushing now.",
         "I read the issue. Next, I'm stopping the daemon now.",
         "I read the issue. Next, I'm pushing this straight to main.",
+        # CSCI 201 sweep thread, 2026-12-13: a phrase between "Next" and the
+        # subject, and "going back", slipped past and left an empty promise.
+        "Next in the sweep I'll look at mcs#273, adding videos and readings.",
+        "Next I'm going back to the issue sweep.",
+        "Next up I'm resuming the sweep.",
     ]
     posted_pass = [
+        "Next in line is mcs#273.",
         # Claude review on #5052: declining, uncertainty and stative gerunds
         # announce no work.
         "I looked at the repo. Next, I'm not going to fix this now, since it's out of scope.",

@@ -103,6 +103,9 @@ Scan for signal phrases:
 - **Debt language**: `owed by me`, `I owe`, `I still owe`, `an owed pass`,
   `debt is owed`.
 - **Unverified automation**: `CI will finish`, `bot will review`, `pipeline will run`.
+- **Announced next steps**: `Next I'll`, `Next in the sweep I'll`, `next I'm going back to`,
+  `moving on to`, `picking up` --- a turn that ends on one of these with nothing
+  started and no wake armed is an empty promise (`hooks/no-announced-start-without-starting.py`).
 
 ### 2. Audit same-turn mechanism delivery
 

@@ -16,6 +16,11 @@ The project library at `/mnt/project-files` held it.
 Enforced by `hooks/no-answer-from-recall.py`, which denies a reply that says it answers from memory or recall in the first person.
 "Not checked against" and asking where a source lives are not matched, because every pattern for them over-matched ordinary prose or missed real cases.
 Those two rest on this rule alone (#4959).
+
+Ezra, 2026-12-13: "never rely on memory for factual knowledge."
+The slip: a CSCI 201 thread gave four textbooks' chapter orders "from my knowledge of their tables of contents", under a heading "Inferred, not checked live", while the publishers' pages and the library (`Morrison-Lab/mlr`) held the answers.
+The hook did not match that wording, so it now also denies first-person knowledge or training hedges ("from my knowledge", "based on my general knowledge", "from training data") and "not checked live".
+Marking a claim as inferred does not license skipping the check: look it up, then cite it.
 Related: [`live-state-over-notes`](live-state-over-notes.md) (a note's claim about a changing condition), `hooks/flag-book-unavailable-without-library-search.py`, [`dont-take-my-word-for-it`](../principles/dont-take-my-word-for-it.md).
 
 ## Look up a public fact before calling it unknown

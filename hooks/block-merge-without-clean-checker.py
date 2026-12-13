@@ -158,6 +158,7 @@ import json
 import os
 import re
 import sys
+import urllib.parse
 
 _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
                     "scripts", "lib")
@@ -336,9 +337,10 @@ def _known_repo(value):
 
 
 def _is_put(args):
-    """True when *args* set the method to PUT, in any spelling pflag or curl
-    accepts: `-X PUT`, `-XPUT`, `-X=PUT`, `--method=PUT`, or `-X` inside a
-    short-flag cluster such as `-iXPUT` or `-iX PUT` (ai-config#5959)."""
+    """True when *args* set the method to PUT as `-X PUT`, `-XPUT`, `-X=PUT`,
+    `--method=PUT`, or `-X` inside a short-flag cluster such as `-iXPUT` or
+    `-iX PUT` (ai-config#5959). curl's `-T` upload, also a PUT, is read by
+    the curl branch of `_argv_merge`."""
     for i, tok in enumerate(args):
         nxt = args[i + 1] if i + 1 < len(args) else ""
         if tok in ("-X", "--request", "--method"):
@@ -354,6 +356,16 @@ def _is_put(args):
     return False
 
 
+def _is_upload(tok):
+    """True for curl's `--upload-file`, `-T`, or `-T` in a short cluster
+    (`-sT`, `-Tbody.json`): curl sends that as a PUT."""
+    if tok == "--upload-file" or tok.startswith("--upload-file="):
+        return True
+    if not tok.startswith("-") or tok.startswith("--") or "T" not in tok:
+        return False
+    return tok[1:tok.index("T") + 1].isalpha()
+
+
 def _api_target(args):
     """(num, repo) of the `.../pulls/N/merge` URL in *args*, else None.
 
@@ -362,7 +374,9 @@ def _api_target(args):
     the merge is denied rather than credited to the decoy (ai-config#5959).
     """
     hits, unread = [], False
-    for tok in args:
+    for raw in args:
+        # Percent-decoded, so `%6Derge` or `pull%73` is still read as a merge.
+        tok = urllib.parse.unquote(raw)
         m = RX_API_MERGE.search(tok.strip("'\""))
         if m:
             hits.append((int(m.group(2)), _known_repo(m.group(1))))
@@ -379,21 +393,34 @@ def _gh_api_target(args):
     """(num, repo) when gh api's endpoint, its first positional argument, is
     a `pulls/N/merge` URL; (None, None) when a merge URL appears elsewhere
     (a field value) and so cannot be tied to the endpoint; else None."""
-    i, endpoint = 0, None
+    i, positional, field = 0, [], []
     while i < len(args):
         tok = args[i]
-        if tok in GH_API_VALUE_OPTS:
+        # A value-taking option, alone or ending a short cluster (`-iX PUT`),
+        # takes the next token as its value.
+        takes_value = tok in GH_API_VALUE_OPTS or (
+            tok.startswith("-") and not tok.startswith("--") and len(tok) > 2
+            and tok[1:].isalpha() and "-" + tok[-1] in GH_API_VALUE_OPTS)
+        if takes_value:
+            field.append(tok)
+            if i + 1 < len(args):
+                field.append(args[i + 1])
             i += 2
             continue
-        if not tok.startswith("-"):
-            endpoint = tok
-            break
+        (field if tok.startswith("-") else positional).append(tok)
         i += 1
-    hit = _api_target(args)
-    if hit is None:
+    endpoint = positional[0] if positional else None
+    # Strict merge URLs anywhere (a decoy field included) must agree with
+    # the endpoint; an unreadable one counts only outside field values, so a
+    # commit message that mentions a merge URL is not a second merge.
+    hits = [h for h in (_api_target([t]) for t in positional + field
+                        if RX_API_MERGE.search(t.strip("'\""))) if h]
+    loose = _api_target(positional)
+    if not hits and loose is None:
         return None
     own = _api_target([endpoint]) if endpoint else None
-    return own if own == hit else (None, None)
+    agree = own is not None and own[0] is not None and all(h == own for h in hits)
+    return own if agree and loose == own else (None, None)
 
 
 def _flag_values(args, names):
@@ -412,14 +439,30 @@ def _flag_values(args, names):
     return out
 
 
-RX_PR_URL_REPO = re.compile(r"github\.com/([^/\s]+/[^/\s]+)/pull/\d+")
+# Host-agnostic, as gh's own URL parser is: any scheme case, host, or port.
+RX_PR_URL_REPO = re.compile(r"(?i)^['\"]?https?://[^/\s]+/([^/\s]+/[^/\s]+)/pull/\d+")
+# gh pr merge options that take a value, so their values are not selectors.
+GH_PR_MERGE_VALUE_OPTS = ("-R", "--repo", "-t", "--subject", "-b", "--body",
+                          "-F", "--body-file", "--match-head-commit", "-A",
+                          "--author-email")
 
 
 def _gh_pr_url_repos(args):
     """owner/repo of every PR URL selector in *args*: gh merges in the URL's
-    repository whatever `-R` says, so it joins the repos compared."""
-    return [m.group(1) for tok in args if not tok.startswith("-")
-            for m in [RX_PR_URL_REPO.search(tok)] if m]
+    repository whatever `-R` says, so it joins the repos compared. Option
+    values (a `--body` that mentions a PR URL) are skipped."""
+    out, skip = [], False
+    for tok in args:
+        if skip:
+            skip = False
+            continue
+        if tok in GH_PR_MERGE_VALUE_OPTS:
+            skip = True
+            continue
+        m = None if tok.startswith("-") else RX_PR_URL_REPO.search(tok)
+        if m:
+            out.append(m.group(1))
+    return out
 
 
 def _field_sha(args):
@@ -443,9 +486,9 @@ def _field_sha(args):
         elif tok.startswith("sha="):
             cand = tok
         if cand:
-            m = RX_BODY_SHA.search(cand)
-            if m:
-                found.append(m.group(1))
+            # Every sha in the candidate: a JSON body with a duplicate key
+            # keeps the last, so two different values leave the pin unknown.
+            found.extend(RX_BODY_SHA.findall(cand))
     if not found or len(set(found)) > 1:
         return None
     return found[-1]
@@ -481,7 +524,9 @@ def _argv_merge(rest):
     the ways found so far, the merge is left untied and denied: a merge URL
     anywhere but gh api's endpoint, two different or unreadable merge URLs,
     two different repositories among `-R`/`--repo` (attached `-RX` too) and
-    a PR URL selector, or two different `sha` fields (ai-config#5959).
+    a PR URL selector, two different `sha` values or `--match-head-commit`
+    pins, and a curl `-T` upload's unreadable body (ai-config#5959).
+    Merge URLs are percent-decoded before they are read.
     Known gap: a sha in a field the server ignores is read as a pin.
     An mwr-only merge no longer takes this route (round 12); ordinary and
     mwc merges still do.
@@ -499,13 +544,16 @@ def _argv_merge(rest):
             repos = (_flag_values(rest[1:i], ("-R", "--repo"))
                      + _flag_values(args, ("-R", "--repo"))
                      + _gh_pr_url_repos(args))
-            if len(set(repos)) > 1:
+            if len({r.lower() for r in repos}) > 1:
                 # gh merges in one of them; which one is gh's parsing, not
                 # ours, so the merge cannot be tied to a repo (#5959).
                 return (None, None, None)
             repo = repos[-1] if repos else None
-            return (_gh_pr_number(args), _known_repo(repo),
-                    _flag_value(args, ("--match-head-commit",)))
+            # pflag keeps the last of a repeated flag; two different pins
+            # leave the pin unknown, which the caller refuses.
+            pins = _flag_values(args, ("--match-head-commit",))
+            pin = pins[-1] if len(set(pins)) == 1 else None
+            return (_gh_pr_number(args), _known_repo(repo), pin)
         if rest[i:i + 1] == ["api"]:
             args = rest[i + 1:]
             if "graphql" in args and any("mergePullRequest" in t for t in args):
@@ -517,6 +565,11 @@ def _argv_merge(rest):
     elif head == "curl":
         args = rest[1:]
         hit = _api_target(args)
+        # `-T`/`--upload-file` sends a PUT whose body this cannot read, so
+        # the merge is gated with its pin unknown (#5959 review).
+        upload = any(_is_upload(t) for t in args)
+        if hit and upload:
+            return hit[0], hit[1], None
         if hit and _is_put(args):
             return hit[0], hit[1], _field_sha(args)
     return None

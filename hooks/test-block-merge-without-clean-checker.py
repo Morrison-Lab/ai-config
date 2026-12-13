@@ -683,6 +683,34 @@ def main():
     for put in ("-X=PUT", "-iXPUT", "-iX PUT"):
         check(f"#5959: treats `gh api {put}` as a merge needing evidence",
               gh(f"gh api {put} repos/{REPO}/pulls/354/merge -f sha={SHA}", [])[0])
+        check(f"#5959: allows `gh api {put}` with evidence (endpoint read right)",
+              not gh(f"gh api {put} repos/{REPO}/pulls/354/merge -f sha={SHA}",
+                     [checker()])[0])
+    for url in (f"HTTPS://GITHUB.COM/Morrison-Lab/other/pull/354",
+                f"https://github.com:443/Morrison-Lab/other/pull/354",
+                f"https://Github.com/Morrison-Lab/other/pull/354"):
+        check(f"#5959: denies a URL selector `{url}` in another repo than -R",
+              gh(f"gh pr merge {url} -R {REPO} --match-head-commit {SHA}",
+                 [checker()])[0])
+    check("#5959: allows a --body mentioning another repo's PR URL",
+          not gh(f"gh pr merge 354 -R {REPO} --match-head-commit {SHA} "
+                 f"--body 'Supersedes https://github.com/Morrison-Lab/other/pull/3'",
+                 [checker()])[0])
+    check("#5959: denies two different --match-head-commit pins",
+          gh(f"gh pr merge 354 -R {REPO} --match-head-commit {SHA} "
+             f"--match-head-commit={'b' * 40}", [checker()])[0])
+    check("#5959: denies a JSON body with two different sha keys",
+          gh(f"curl -X PUT https://api.github.com/repos/{REPO}/pulls/354/merge "
+             f"-d '{{\"sha\":\"{SHA}\",\"sha\":\"{'b' * 40}\"}}'", [checker()])[0])
+    for up in ("-T body.json", "--upload-file body.json", "-sT body.json"):
+        check(f"#5959: denies a curl `{up}` merge (a PUT with an unread body)",
+              gh(f"curl {up} https://api.github.com/repos/{REPO}/pulls/354/merge",
+                 [checker()])[0])
+    check("#5959: allows a commit_message field that mentions a merge URL with a fragment",
+          not gh(f"gh api -X PUT repos/{REPO}/pulls/354/merge -f sha={SHA} "
+                 f"-f commit_message=see/pulls/4/merge#x", [checker()])[0])
+    check("#5959: denies a percent-encoded merge path with no evidence",
+          gh(f"gh api -X PUT repos/{REPO}/pulls/354/%6Derge -f sha={SHA}", [])[0])
     check("#5959: denies two different sha fields (gh sends the last)",
           gh(f"gh api -X PUT repos/{REPO}/pulls/354/merge -f sha={SHA} "
              f"-f sha={'b' * 40}", [checker()])[0])

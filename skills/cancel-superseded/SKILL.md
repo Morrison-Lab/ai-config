@@ -11,10 +11,28 @@ allowed-tools:
 Cancel older pipelines on the same branch that have been superseded by a newer push,
 freeing CI runners for the latest pipeline.
 
-> **GitLab-only.** This skill drives `glab` against GitLab CI pipelines. There
-> is no GitHub equivalent here — on a GitHub repo, cancel superseded runs with
-> `gh run cancel <run-id>` instead (or rely on per-PR `concurrency` in the
-> workflow, which auto-cancels superseded runs).
+## Run the script
+
+[`scripts/cancel-superseded.py`](../../scripts/cancel-superseded.py) does this on GitHub Actions and on GitLab CI:
+
+```bash
+python3 scripts/cancel-superseded.py                       # preview the current branch
+python3 scripts/cancel-superseded.py --branch a --branch b # preview several branches
+python3 scripts/cancel-superseded.py --execute             # cancel what the preview listed
+```
+
+It reads the forge and repository from the origin remote;
+pass `--forge` and `-R` to override.
+On GitHub, an active run is superseded when a newer run of the same workflow exists on a different head SHA.
+A second run on the same SHA is a re-run or another event for that commit, and it is kept.
+On GitLab, the newest active pipeline on the ref is kept and every older active one is superseded.
+The preview is the confirmation gate, and a failed listing exits 2 rather than reporting nothing to cancel.
+
+- **Do:** run the preview, read it, then rerun with `--execute`.
+- **Don't:** paste the step-by-step `glab` blocks below for a routine cancel;
+  they remain only as the record of what the script replaced.
+
+The manual GitLab procedure follows.
 
 ## When to use
 

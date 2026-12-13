@@ -141,7 +141,8 @@ A reference or citation change adds a further-reading entry, a bibliography entr
 A further-reading entry or source credit may carry its own short description of the source, since that text describes the source rather than teaching the topic.
 Repointing an existing citation to a different key, removing one, or a new sentence that states what the source says is content, since it changes what the page claims.
 `hooks/no-unauthorized-merge.py` does not yet decide this itself ([ai-config#6572](https://github.com/Morrison-Lab/ai-config/issues/6572)), so read the diff to classify it, and the fully-clean review judges that the page's claims did not change.
-A pure move counts as infrastructure too, within one repo or between repos (Ezra, 2026-11-28: "pure moves count as infra, even between repos"; restated 2026-12-13 for the content-repo split: "pure content moves are infra").
+A pure move counts as infrastructure too, within one repo or between repos (Ezra, 2026-11-28: "pure moves count as infra, even between repos").
+Ezra restated it on 2026-12-13 for the content-repo split: "pure content moves are infra".
 A pure move deletes lines in one place and adds them unchanged in another: a split, a reorder, or a move from lds to dds.
 A link the move had to add, repoint or remove is allowed, since a hyperlink change is infrastructure on its own;
 any other edit to a moved line, a new line, a binary file, or a changed word of a link's text makes it content.

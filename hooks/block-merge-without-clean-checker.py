@@ -343,13 +343,17 @@ def _is_put(args):
     the curl branch of `_argv_merge`."""
     for i, tok in enumerate(args):
         nxt = args[i + 1] if i + 1 < len(args) else ""
-        if tok in ("-X", "--request", "--method"):
+        name, eq, val = tok.partition("=")
+        # curl takes a unique prefix of a long option (`--req PUT`).
+        if name.startswith("--"):
+            if len(name) >= 5 and ("--request".startswith(name)
+                                   or "--method".startswith(name)):
+                if (val if eq else nxt).upper() == "PUT":
+                    return True
+        elif tok == "-X":
             if nxt.upper() == "PUT":
                 return True
-        elif tok.startswith(("--method=", "--request=")):
-            if tok.split("=", 1)[1].upper() == "PUT":
-                return True
-        elif tok.startswith("-") and not tok.startswith("--") and "X" in tok:
+        elif tok.startswith("-") and "X" in tok:
             value = tok[tok.index("X") + 1:].lstrip("=") or nxt
             if value.upper() == "PUT":
                 return True
@@ -357,13 +361,14 @@ def _is_put(args):
 
 
 def _is_upload(tok):
-    """True for curl's `--upload-file`, `-T`, or `-T` in a short cluster
-    (`-sT`, `-Tbody.json`): curl sends that as a PUT."""
-    if tok == "--upload-file" or tok.startswith("--upload-file="):
-        return True
-    if not tok.startswith("-") or tok.startswith("--") or "T" not in tok:
-        return False
-    return tok[1:tok.index("T") + 1].isalpha()
+    """True for curl's `--upload-file` (or an abbreviation curl accepts, such
+    as `--upload-fil`), and for any short cluster holding `T` (`-T`, `-sT`,
+    `-4T`, `-#T`, `-Tbody.json`): curl sends that as a PUT. A `T` inside an
+    attached value is over-read, which only gates a command (#5959 review)."""
+    name = tok.split("=", 1)[0]
+    if name.startswith("--"):
+        return len(name) >= 5 and "--upload-file".startswith(name)
+    return tok.startswith("-") and "T" in tok
 
 
 def _api_target(args):
@@ -456,7 +461,7 @@ def _gh_pr_url_repos(args):
         if skip:
             skip = False
             continue
-        if tok in GH_PR_MERGE_VALUE_OPTS:
+        if _takes_value(tok):
             skip = True
             continue
         m = None if tok.startswith("-") else RX_PR_URL_REPO.search(tok)
@@ -486,6 +491,10 @@ def _field_sha(args):
         elif tok.startswith("sha="):
             cand = tok
         if cand:
+            if "\\" in cand:
+                # A JSON escape can spell a hidden `sha` key or value that
+                # the server decodes and the pattern does not (#5959 review).
+                return None
             # Every sha in the candidate: a JSON body with a duplicate key
             # keeps the last, so two different values leave the pin unknown.
             found.extend(RX_BODY_SHA.findall(cand))
@@ -494,21 +503,31 @@ def _field_sha(args):
     return found[-1]
 
 
+def _takes_value(tok):
+    """True when gh pr merge reads the next token as *tok*'s value: a
+    value-taking option, or a short cluster ending in one (`-sb 9`)."""
+    if tok in GH_PR_MERGE_VALUE_OPTS:
+        return True
+    return (tok.startswith("-") and not tok.startswith("--") and len(tok) > 2
+            and tok[1:].isalpha() and "-" + tok[-1] in GH_PR_MERGE_VALUE_OPTS)
+
+
 def _gh_pr_number(args):
     skip = False
     for tok in args:
         if skip:
             skip = False
             continue
-        if tok in ("-R", "--repo", "-t", "--subject", "-b", "--body", "-F",
-                   "--body-file", "--match-head-commit", "-A", "--author-email"):
+        if _takes_value(tok):
             skip = True
             continue
         if tok.startswith("-"):
             continue
         if tok.isdigit():
             return int(tok)
-        m = re.search(r"/pull/(\d+)(?:[/?#].*)?$", tok)
+        # Only a URL with a scheme is a PR URL to gh; `github.com/o/r/pull/9`
+        # without one is a branch name (#5959 review).
+        m = re.search(r"(?i)^['\"]?https?://\S+/pull/(\d+)(?:[/?#].*)?$", tok)
         if m:
             return int(m.group(1))
     return None

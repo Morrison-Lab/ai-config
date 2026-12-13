@@ -702,6 +702,24 @@ def main():
     check("#5959: denies a JSON body with two different sha keys",
           gh(f"curl -X PUT https://api.github.com/repos/{REPO}/pulls/354/merge "
              f"-d '{{\"sha\":\"{SHA}\",\"sha\":\"{'b' * 40}\"}}'", [checker()])[0])
+    for up in ("-4T body.json", "-#T body.json", "-0T body.json",
+               "--upload-fil body.json", "--upload-file=body.json"):
+        check(f"#5959 r3: denies a curl `{up}` merge with evidence (pin unknown)",
+              gh(f"curl {up} https://api.github.com/repos/{REPO}/pulls/354/merge",
+                 [checker()])[0])
+    check("#5959 r3: denies a curl `--req PUT` merge with no evidence",
+          gh(f"curl --req PUT https://api.github.com/repos/{REPO}/pulls/354/merge "
+             f"-d '{{\"sha\":\"{SHA}\"}}'", [])[0])
+    check("#5959 r3: denies a JSON body with an escaped sha key",
+          gh(f"curl -X PUT https://api.github.com/repos/{REPO}/pulls/354/merge "
+             f"-d '{{\"sha\":\"{SHA}\",\"s\\u0068a\":\"{'b' * 40}\"}}'",
+             [checker()])[0])
+    check("#5959 r3: denies `-sb 9 354`, where gh merges 354 and argv once read 9",
+          gh(f"gh pr merge -R {REPO} -sb 9 355 --match-head-commit {SHA}",
+             [checker()])[0])
+    check("#5959 r3: allows `-sb 9 354` when the evidence is for 354",
+          not gh(f"gh pr merge -R {REPO} -sb 9 354 --match-head-commit {SHA}",
+                 [checker()])[0])
     for up in ("-T body.json", "--upload-file body.json", "-sT body.json"):
         check(f"#5959: denies a curl `{up}` merge (a PUT with an unread body)",
               gh(f"curl {up} https://api.github.com/repos/{REPO}/pulls/354/merge",

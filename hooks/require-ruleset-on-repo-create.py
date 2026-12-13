@@ -96,6 +96,10 @@ VALUE_FLAGS = frozenset({
     "-t", "--team",
 })
 RX_RULESETS = re.compile(r"repos/([^/\s]+)/([^/\s]+)/rulesets/?$")
+RX_PAGES = re.compile(r"repos/([^/\s]+)/([^/\s]+)/pages/?$")
+# Templates whose repositories are websites, so Pages is part of creating them
+# (2026-12-13, data571: created and protected without Pages).
+SITE_TEMPLATES = frozenset({"qwt", "qbt"})
 
 DENY_BASH = (
     "BLOCKED: `gh repo create{name}` with no branch ruleset applied in the same "
@@ -123,6 +127,18 @@ DENY_MCP = (
     "<ai-config>/examples/branch-rulesets/apply-all.sh --apply <name>\n"
     "using the matching template (shared/workflow/repo-templates.md)."
 )
+DENY_PAGES = (
+    "BLOCKED: `gh repo create {full}` from the site template {tmpl} with no "
+    "Pages setup in the same command.\n\n"
+    "A publish run does not turn Pages on, and a cloud session gets 403 from "
+    "the Pages API, so do it in the session that creates the repository "
+    "(shared/workflow/repo-templates.md; data571 needed a second Remote "
+    "Control run on 2026-12-13, and Ezra asked \"why didn't you do that in "
+    "the first place\"). Chain:\n"
+    "  gh api -X POST repos/{full}/pages -f 'source[branch]=gh-pages' "
+    "-f 'source[path]=/' && gh api -X PUT repos/{full}/pages -F public=true\n"
+    "(push a gh-pages branch first if the template copy has none)."
+)
 
 
 CONFIGURE_NEXT = (
@@ -130,7 +146,7 @@ CONFIGURE_NEXT = (
     "step: run the `configure-repo` skill on the new repository next "
     "(skills/configure-repo/SKILL.md). Its first PR wires AGENTS.md to "
     "ai-config, adds the baseline gha CI and review workflows and the "
-    "repo's own notes; Pages follows the first publish run."
+    "repo's own notes."
 )
 
 
@@ -168,6 +184,31 @@ def _create_target(args):
     return ""
 
 
+def _template(args):
+    """Short name of the --template/-p value of a `repo create`, or None."""
+    for i, tok in enumerate(args):
+        if tok in ("--template", "-p") and i + 1 < len(args):
+            return args[i + 1].split("/")[-1]
+        if tok.startswith("--template="):
+            return tok.split("=", 1)[1].split("/")[-1]
+    return None
+
+
+def _api_write(args):
+    return ("--input" in args or any(a.startswith("--input=") for a in args)
+            or any(args[i] in ("-X", "--method") and i + 1 < len(args)
+                   and args[i + 1].upper() in ("POST", "PUT")
+                   for i in range(len(args)))
+            or any(a.upper() in ("--METHOD=POST", "--METHOD=PUT") for a in args))
+
+
+def _sets_pages(prog, args, short):
+    if prog != "gh" or args[:1] != ["api"] or not _api_write(args):
+        return False
+    return any((m := RX_PAGES.search(a)) and short and m.group(2) == short
+               for a in args)
+
+
 def _applies(prog, args, short, full):
     if prog == "apply-rulesets.sh":
         return True
@@ -177,12 +218,7 @@ def _applies(prog, args, short, full):
         names = {a.split("=", 1)[0] for a in args if not a.startswith("-")}
         return bool(short) and (short in names or full in names)
     if prog == "gh" and args[:1] == ["api"]:
-        write = ("--input" in args or any(a.startswith("--input=") for a in args)
-                 or any(args[i] in ("-X", "--method") and i + 1 < len(args)
-                        and args[i + 1].upper() in ("POST", "PUT")
-                        for i in range(len(args)))
-                 or any(a.upper() in ("--METHOD=POST", "--METHOD=PUT") for a in args))
-        if not write:
+        if not _api_write(args):
             return False
         for a in args:
             m = RX_RULESETS.search(a)
@@ -219,6 +255,11 @@ def _scan_bash(command):
         full = target
         short = target.split("/")[-1] if target else ""
         if any(_applies(p, a, short, full) for p, a in parsed):
+            tmpl = _template(args)
+            if (tmpl in SITE_TEMPLATES
+                    and not any(_sets_pages(p, a, short) for p, a in parsed)):
+                return DENY_PAGES.format(full=full or "<owner>/<name>",
+                                         tmpl=tmpl), []
             created.append(full)
             continue
         return DENY_BASH.format(name=f" {target}" if target else "",

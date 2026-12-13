@@ -745,6 +745,8 @@ A repository left with an unprotected default branch takes direct pushes, force 
 Read the transcript yourself; do not report the output of `hooks/require-ruleset-on-repo-create.py` as your finding.
 See [`repo-templates`](../../shared/workflow/repo-templates.md#set-a-branch-ruleset-that-follows-the-templates-example).
 
+For a repository made from a site template (`qwt`, `qbt`), also check that the same session turned on Pages (`repos/<owner>/<name>/pages`, source gh-pages, `public: true` for a site readers use) and confirmed its `html_url`; a publish run does not turn it on, and a later Remote Control run for it is a finding (data571, 2026-12-13).
+
 ## Merge-queue claims in thread replies
 
 On a transcript or reply that says a PR is in a merge queue, check that something enqueued it (an auto-merge call or `gh pr merge --auto`), and flag the claim when the PR only waits for a merge word or the runner.

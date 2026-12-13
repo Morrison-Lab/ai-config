@@ -8,6 +8,19 @@ Report a PR’s review status honestly: based on the **most recent** review, wit
 - Before you would state, anywhere, that a PR is merge-ready, clean, or ready to merge. GitHub’s `mergeable` field is conflict existence, not a merge license. `mergeStateStatus: CLEAN` is conflict-free (GitHub `mergeable`) plus passing commit status, not a review verdict. Do not describe a PR as merge-ready, ready to merge, or “green and merge-ready” unless it is fully clean, including an authentic clean review verdict on HEAD.
 - Any other question about a live PR this session is driving, even when the user never said “status”: “why didn’t you wait”, “did you fix it”, “why haven’t you responded to that comment”. Fetch the latest review **and** CI before answering. The review may have landed while you were answering a different process question. (gha#511, 2026-08-18: the session answered a CI-wait question from chat and never opened the PR thread, so a Needs more work review sat unanswered.)
 
+## Start with the script
+
+Run [`scripts/pr-status.py`](../../scripts/pr-status.py) first:
+
+``` bash
+python3 scripts/pr-status.py <N> -R <owner>/<repo>   # add --maintainer <login> to mark self-authored PRs
+```
+
+It reads everything below over REST only, so it works in a cloud session where `gh pr view` and `gh api graphql` are refused. It prints the *Output* table row, with the Next Step computed from this skill’s matrix in its order, then every review to read in full. It does not judge whether a review body carries findings. When no mechanical blocker remains, its Next Step names [`scripts/check-pr-fully-clean.py`](../../scripts/check-pr-fully-clean.py), which owns that verdict. The sections below are what the script implements and why; use their commands only to check a result the script printed.
+
+- **Do:** run the script, read every review it lists, then run the checker it names.
+- **Don’t:** report a PR ready from the script’s row alone; it never prints “ready” on its own authority.
+
 Commands below are annotated with their abstract operation token (e.g. `VIEW_PR`, `PR_CHECKS`) — resolve to your model’s tool via [`tool-mappings.md`](../../tool-mappings.md) instead of the `gh` command shown if this session doesn’t have `gh`.
 
 ## Check the transcript for stalled turns or dropped balls

@@ -2358,6 +2358,8 @@ class TestEvaluate(unittest.TestCase):
                              login="d-morrison")
         no_commit = comment("### Verdict\n**Ready for merge**", login="d-morrison")
         vague = comment("Addressed it.\n\n### Verdict\nsee above", login="d-morrison")
+        stale_vague = comment(f"### Verdict\nsee above\n\nReviewed commit: {old}",
+                              login="d-morrison")
         cases = [
             ([CLEAN_VERDICT, stale, fresh], "allow"),
             ([CLEAN_VERDICT, stale], "deny"),
@@ -2366,6 +2368,8 @@ class TestEvaluate(unittest.TestCase):
             ([CLEAN_VERDICT, stale, blocking], "deny"),
             # A stale veto keeps binding, even after a same-login clean.
             ([CLEAN_VERDICT, stale_veto, fresh], "deny"),
+            # So does a stale verdict that reads ambiguous on its own commit.
+            ([CLEAN_VERDICT, stale_vague, fresh], "deny"),
             # A re-review that names no commit, or is ambiguous, supersedes
             # nothing.
             ([CLEAN_VERDICT, stale, no_commit], "deny"),

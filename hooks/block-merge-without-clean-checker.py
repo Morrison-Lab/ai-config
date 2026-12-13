@@ -238,11 +238,15 @@ RX_INSTRUMENT_ALONE = re.compile(
 # path. Nothing else may share the command: no pipe, since `| head -3` or
 # `| tail -1` can make an agent-controlled NOTE line the last line and cut
 # the "NOT fully clean" block the veto reads.
+# The `cd` and the wrapper are stripped by `_fully_clean_core` first, so no
+# pattern repeats an alternation (scripts/check_regex_patterns.py).
+RX_FULLY_CLEAN_CD = re.compile(r"\A[ \t]*cd[ \t]+(?:-P[ \t]+)?[\w./~+-]+[ \t]*&&[ \t]*")
+FULLY_CLEAN_WRAPPERS = frozenset({"timeout", "nice", "nohup", "stdbuf", "time", "command"})
+# A wrapper option that takes the next token as its value.
+WRAPPER_VALUE_OPTS = frozenset({"-k", "-s", "-n", "--kill-after", "--signal"})
+RX_WRAPPER_ARG = re.compile(r"\A(?:--?[\w-]+(?:=\w+)?|\d+(?:\.\d+)?[smhd]?)\Z")
 RX_FULLY_CLEAN_CMD = re.compile(
-    r"\A[ \t]*(?:cd[ \t]+(?:-P[ \t]+)?[\w./~+-]+[ \t]*&&[ \t]*)?"
-    r"(?:(?:timeout|nice|nohup|stdbuf|time|command)"
-    r"(?:[ \t]+(?:-[ks][ \t]+\w+|-[\w-]+(?:=\w+)?|\d+(?:\.\d+)?[smhd]?))*[ \t]+)?"
-    r"(?:(?:python(?:3(?:\.\d+)?)?|py(?:[ \t]+-3(?:\.\d+)?)?)[ \t]+)?"
+    r"\A(?:(?:python(?:3(?:\.\d+)?)?|py(?:[ \t]+-3(?:\.\d+)?)?)[ \t]+)?"
     r"(?P<script>(?:\"?\$\{?CLAUDE_PLUGIN_ROOT\}?\"?/|[A-Za-z]:)?"
     r"(?:[\w./~\\-]*[/\\])?check-pr-fully-clean\.py\"?)"
     r"(?P<args>(?:[ \t]+[\w./:=,@+-][\w./#:=,@+-]*)*)(?:[ \t]+2>&1)?"
@@ -610,10 +614,34 @@ def _args_target(args):
     return (repo.lower() if repo else None), int(positional[0])
 
 
+def _fully_clean_core(cmd):
+    """`cmd` without one leading `cd <path> &&` and one duration wrapper.
+
+    The wrapper's own options and duration are consumed token by token
+    (`timeout -k 10 -s KILL 300`); what follows is the command it runs."""
+    cmd = RX_FULLY_CLEAN_CD.sub("", cmd or "", count=1).lstrip(" \t")
+    tokens = cmd.split(None, 1)
+    if not tokens or tokens[0] not in FULLY_CLEAN_WRAPPERS:
+        return cmd
+    rest = tokens[1] if len(tokens) > 1 else ""
+    while True:
+        parts = rest.split(None, 1)
+        if not parts or not RX_WRAPPER_ARG.match(parts[0]):
+            return rest
+        rest = parts[1] if len(parts) > 1 else ""
+        if parts[0] in WRAPPER_VALUE_OPTS:
+            value = rest.split(None, 1)
+            rest = value[1] if len(value) > 1 else ""
+
+
+def _fully_clean_match(cmd):
+    return RX_FULLY_CLEAN_CMD.match(_fully_clean_core(cmd))
+
+
 def fully_clean_command_target(cmd):
     """(repo_lower or None, num) when Bash command `cmd` is an allowed checker
     run (RX_FULLY_CLEAN_CMD), else None (ai-config#5959)."""
-    match = RX_FULLY_CLEAN_CMD.match(cmd or "")
+    match = _fully_clean_match(cmd)
     if not match:
         return None
     return _args_target(match.group("args"))
@@ -632,7 +660,7 @@ def _fully_clean_last_line(text, cmd):
     carry a line.
     """
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-    match = RX_FULLY_CLEAN_CMD.match(cmd or "")
+    match = _fully_clean_match(cmd)
     target = fully_clean_command_target(cmd)
     if not lines or target is None:
         return set()

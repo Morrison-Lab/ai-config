@@ -32,6 +32,14 @@ I had believed the option worked in any session.
 - **Do:** when the session root is not a repository, launch without `isolation`, say in the launch message that you did so deliberately, and brief the agent to run `git worktree add` from the checkout, stay inside that worktree, and push early.
 - **Don't:** retry the failing isolation call, or launch the agent unmarked.
 
+**Brief agents to reach a worktree with `git -C`, never `cd <dir> && git`.**
+A lone `cd` does not persist between a subagent's Bash calls, so the tempting brief is "run each command as `cd <worktree> && ...`".
+Claude Code asks the user for permission on any line that joins `cd` and `git`, even in auto mode, because it guards that shape against bare-repository attacks (ai-config#6681, measured 2026-12-11 in a wave whose implementers put git prompts in front of Ezra).
+`hooks/no-cd-plus-git.py` denies such a line.
+
+- **Do:** brief `git -C <worktree> <subcommand>` for git, and `cd <worktree> && <cmd>` only for lines with no git in them.
+- **Don't:** brief `cd <worktree> && git status`, or chain a `cd` and a git call with `;` or a newline.
+
 **The general rule is the more valuable half.** When an incident makes you stop doing something you had decided to do, either re-argue the decision explicitly or fix the misuse --- never just change the behaviour.
 A repealed decision changes no artifact, so review, tests, and hooks are all blind to it by construction, and the only detector is someone who remembers.
 It is more dangerous than ordinary drift because the incident supplies an apparent reason, so from the inside it feels like having learned something rather than like lapsing.

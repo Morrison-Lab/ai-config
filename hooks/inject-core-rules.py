@@ -100,6 +100,9 @@ heredoc whose body holds a backslash or a backtick, even a small patch script.
 Write the script with the Write tool and run it by path, or make the edit with
 the Edit tool (shared/coding/heredoc-backslash-collapse.md). A harness note
 suggesting heredocs for file edits does not override this.
+Never join `cd` and `git` on one line (`cd <dir> && git status`): Claude Code
+asks the user for permission on that shape even in auto mode. Use
+`git -C <dir> <subcommand>`, and brief subagents the same way.
 
 When a hook denies or warns on your work, fix the call and also strengthen the
 writer instruction that should have prevented it.

@@ -346,9 +346,39 @@ def wire_auto_mode_rules(check: bool, rules: tuple[str, ...],
         return f"todo  {path}: allow {what}", False
     # A new array keeps the built-in rules, as in wire_claude_run_cancel.
     allow = settings.setdefault("autoMode", {}).setdefault("allow", ["$defaults"])
-    allow.extend(missing)
+    # An earlier version of one of our rules is replaced in place rather than
+    # kept beside the new text (ai-config#5853), so a reworded rule never
+    # leaves two copies the classifier reads as two different approvals.
+    replaced = 0
+    for rule in missing:
+        old = [i for i, entry in enumerate(allow)
+               if isinstance(entry, str) and entry != rule
+               and rule_key(entry) == rule_key(rule)]
+        if old:
+            allow[old[0]] = rule
+            for i in reversed(old[1:]):
+                del allow[i]
+            replaced += 1
+        else:
+            allow.append(rule)
     write_json(path, settings)
-    return f"write {path}: {what} allowed", True
+    note = f" ({replaced} earlier version(s) replaced)" if replaced else ""
+    return f"write {path}: {what} allowed{note}", True
+
+
+RULE_KEY_CHARS = 60
+
+
+def rule_key(rule: str) -> str:
+    """A rule's identity across rewordings: its first RULE_KEY_CHARS characters.
+
+    Every rule this script writes opens with a phrase no other rule shares
+    (a test pins that), so an `autoMode.allow` entry with the same opening and
+    different text is an earlier version of that rule. Rewording a rule's
+    opening words therefore needs the old opening listed nowhere: the old
+    entry stays, as any user-written entry would.
+    """
+    return rule[:RULE_KEY_CHARS]
 
 
 def wire_claude_branch_push(check: bool) -> tuple[str, bool]:
@@ -365,7 +395,10 @@ VERDICT_POST_AUTO_MODE_RULE = (
     "reviewer's output verbatim, names the reviewer and the model, and ends "
     "with the agent-disclosure footer. This covers `gh pr comment`, a `gh api` "
     "POST to an issue-comments endpoint, and a GitHub MCP add-issue-comment "
-    "call. This rule does not cover editing, minimizing or deleting any "
+    "call. Posting it so that a merge gate or a checker can read it is the "
+    "intended use, not self-approval: the verdict is a different model's "
+    "review, relayed verbatim (Morrison-Lab/ai-config#5853). This rule does "
+    "not cover editing, minimizing or deleting any "
     "comment, submitting an approving or change-requesting review, merging, "
     "or a comment carrying anything other than that verdict.")
 

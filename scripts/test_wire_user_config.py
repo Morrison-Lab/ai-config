@@ -268,6 +268,34 @@ class WireUserConfig(unittest.TestCase):
         for rule in wire.APPROVAL_SCOPE_AUTO_MODE_RULES:
             self.assertEqual(allow.count(rule), 1)
 
+    def test_reworded_rule_replaces_its_earlier_version(self):
+        """ai-config#5853: an earlier wording of one of our rules is replaced
+        in place, not kept beside the new text; other entries stay."""
+        new = wire.VERDICT_POST_AUTO_MODE_RULE
+        old = new[:wire.RULE_KEY_CHARS] + " an older ending."
+        user = "Some rule the user wrote themselves."
+        self.write_settings({"autoMode": {"allow": ["$defaults", old, user, old]}})
+        _, out = self.run_main()
+        self.assertIn("earlier version(s) replaced", line(out, "Approvals"))
+        allow = self.settings()["autoMode"]["allow"]
+        self.assertNotIn(old, allow)
+        self.assertEqual(allow[:3], ["$defaults", new, user])
+        self.assertEqual(allow.count(new), 1)
+        _, out = self.run_main("--check")
+        self.assertIn("ok    ", line(out, "Approvals"))
+
+    def test_rule_keys_are_unique(self):
+        rules = [v for k, v in vars(wire).items()
+                 if k.endswith("_AUTO_MODE_RULE") and isinstance(v, str)]
+        self.assertGreater(len(rules), 3)
+        keys = [wire.rule_key(r) for r in rules]
+        self.assertEqual(len(keys), len(set(keys)))
+
+    def test_verdict_post_rule_names_the_merge_gate_use(self):
+        rule = wire.VERDICT_POST_AUTO_MODE_RULE
+        self.assertIn("merge gate", rule)
+        self.assertIn("not self-approval", rule)
+
     def test_approvals_are_left_to_project_instructions_in_a_remote_container(self):
         os.environ["CLAUDE_CODE_REMOTE"] = "true"
         try:

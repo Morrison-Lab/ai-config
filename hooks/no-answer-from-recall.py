@@ -43,8 +43,12 @@ RECALL = re.compile(
     r"|\b(?:my|a\s+vague)\s+(?:memory|recollection)\s+of\b"
     r"|\bas\s+I\s+(?:recall|remember)\b(?!\s+you)"
     r"|\bif\s+I\s+(?:recall|remember)\s+(?:correctly|right)\b"
-    r"|\boff\s+the\s+top\s+of\s+my\s+head\b"
-    r"|\b(?:from|based\s+on|relying\s+on)\s+my\s+(?:own\s+)?(?:general\s+)?(?:knowledge|training)\b"
+    r"|\boff\s+the\s+top\s+of\s+my\s+head\b",
+    re.I)
+
+# Knowledge and training hedges (2026-12-13).
+KNOWLEDGE = re.compile(
+    r"\b(?:from|based\s+on|relying\s+on)\s+my\s+(?:own\s+)?(?:general\s+)?(?:knowledge|training)\b"
     r"|\bfrom\s+(?:my\s+)?training\s+data\b"
     r"|\bnot\s+checked\s+live\b",
     re.I)
@@ -68,7 +72,7 @@ def sentences(text: str):
 
 
 def recalls(text: str) -> bool:
-    return any(RECALL.search(s) and not DISCLAIMED.search(s) for s in sentences(text))
+    return any((RECALL.search(s) or KNOWLEDGE.search(s)) and not DISCLAIMED.search(s) for s in sentences(text))
 
 
 def main() -> int:

@@ -172,7 +172,7 @@ ROUTE_BRIEF = re.compile(
 # a person pasting a wake into their own message, errs toward a stricter hook.
 HARNESS_RECORD = re.compile(
     r"\A\s*(?:A\s+message\s+arrived\s+in\s+the\s+bound\s+thread[^<\n]{0,80}\n\s*)?"
-    r"<(?:wake|coordinator-relay|relay|session-context)\b", re.I)
+    r"<(?:wake|coordinator-relay|relay|session-context|agent-message)\b", re.I)
 HUMAN_WORDS = re.compile(
     r"<message\b(?![^>]*\btrigger\s*=\s*[\"']false[\"'])[^>]*\bfrom\s*=\s*[\"']human[\"']"
     r"|<cited\b[^>]*\bauthor\s*=\s*[\"']user[\"']", re.I)
@@ -393,6 +393,13 @@ def person_turn(entry: dict) -> bool:
     origin = entry.get("origin")
     if isinstance(origin, dict) and origin.get("kind") == "human":
         return True
+    # A peer's message, a subagent's hand-back included, is never the
+    # person's turn (ai-config#6510, #6667): the harness marks it
+    # origin.kind "peer" (measured, ai-config#3045), and its text opens with
+    # <agent-message>, which HARNESS_RECORD did not list, so every finished
+    # adversarial check was forgotten before the card it cleared.
+    if isinstance(origin, dict) and origin.get("kind") == "peer":
+        return False
     if not (entry.get("promptSource") or origin):
         return True  # typed in the CLI, whatever it says
     text = record_text(entry)

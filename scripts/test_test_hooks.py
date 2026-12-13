@@ -606,6 +606,11 @@ with tempfile.TemporaryDirectory(prefix="hook-runner-") as tmp:
     committed = th.checkout_changes(staged, th.checkout_state(repo))
     check("a commit made during the run is reported as a HEAD change",
           "HEAD" in committed, repr(committed))
+    on_main = th.checkout_state(repo)
+    _git(repo, "branch", "side")
+    check("a new branch made during the run is reported as a refs change",
+          th.checkout_changes(on_main, th.checkout_state(repo)) == ["refs"],
+          repr(th.checkout_changes(on_main, th.checkout_state(repo))))
     notrepo = os.path.join(tmp, "plain")
     os.makedirs(notrepo)
     check("a directory outside git has no checkout state",

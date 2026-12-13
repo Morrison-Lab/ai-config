@@ -424,8 +424,12 @@ GIT_LOCATION_VARS = (
 
 
 def checkout_state(root):
-    """HEAD, branch, index and stash of the checkout at root, or None when
-    root is not a git checkout (a tarball install)."""
+    """HEAD, branch, index and branch/tag refs of the checkout at root, or
+    None when root is not a git checkout (a tarball install).
+
+    The stash and the work tree are left out: both change under concurrent
+    work by another session in the same repository, which is not a defect
+    of the suites."""
     env = {k: v for k, v in os.environ.items() if k not in GIT_LOCATION_VARS}
 
     def git(*args):
@@ -439,7 +443,8 @@ def checkout_state(root):
         "HEAD": head.stdout.strip(),
         "branch": git("symbolic-ref", "-q", "HEAD").stdout.strip(),
         "index": git("ls-files", "-s").stdout,
-        "stash": git("stash", "list").stdout,
+        "refs": git("for-each-ref", "--format=%(refname) %(objectname)",
+                    "refs/heads", "refs/tags").stdout,
     }
 
 
@@ -462,8 +467,8 @@ def main() -> int:
     if changed:
         print(f"FAIL: the hook suites changed this checkout's {', '.join(changed)}; "
               "a suite ran git against the caller's repository instead of its "
-              "fixture (check `git reflog` and `git stash list`)")
-        suite_failures += 1
+              "fixture, or another session worked in this checkout meanwhile "
+              "(check `git reflog`)")
     cov_failures, tested, total = check_coverage()
 
     if _SELECTED is None:
@@ -473,7 +478,7 @@ def main() -> int:
     print(f"\n{tally}; "
           f"{tested}/{total} hooks have a test "
           f"({len(KNOWN_UNTESTED)} known untested)")
-    return 1 if (suite_failures or cov_failures) else 0
+    return 1 if (suite_failures or cov_failures or changed) else 0
 
 
 if __name__ == "__main__":

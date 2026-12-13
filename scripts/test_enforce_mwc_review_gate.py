@@ -2354,12 +2354,23 @@ class TestEvaluate(unittest.TestCase):
                         login="dem-extra1")
         blocking = comment(f"### Verdict\n**Needs more work**\n\nReviewed commit: {HEAD}",
                            login="d-morrison")
+        stale_veto = comment(f"### Verdict\n**Needs more work**\n\nReviewed commit: {old}",
+                             login="d-morrison")
+        no_commit = comment("### Verdict\n**Ready for merge**", login="d-morrison")
+        vague = comment("Addressed it.\n\n### Verdict\nsee above", login="d-morrison")
         cases = [
             ([CLEAN_VERDICT, stale, fresh], "allow"),
             ([CLEAN_VERDICT, stale], "deny"),
             ([CLEAN_VERDICT, stale, other], "deny"),
             ([CLEAN_VERDICT, fresh, stale], "deny"),
             ([CLEAN_VERDICT, stale, blocking], "deny"),
+            # A stale veto keeps binding, even after a same-login clean.
+            ([CLEAN_VERDICT, stale_veto, fresh], "deny"),
+            # A re-review that names no commit, or is ambiguous, supersedes
+            # nothing.
+            ([CLEAN_VERDICT, stale, no_commit], "deny"),
+            ([CLEAN_VERDICT, stale, vague], "deny"),
+            ([CLEAN_VERDICT, stale_veto, vague], "deny"),
         ]
         for comments, want in cases:
             got = gate.evaluate(MERGE_CMD, pr(comments=comments))["decision"]

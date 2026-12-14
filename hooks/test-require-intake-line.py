@@ -117,6 +117,11 @@ check("to-intake forward with no ask denied",
       verdict(MT, "Intake: to intake", key="text"), "deny")
 check("to-intake forward with a two-word ask denied",
       verdict(MT, "Intake: to intake -- notation question", key="text"), "deny")
+check("to-intake on a thread start denied (a start runs on a filed issue)",
+      verdict(ST, "Intake: to intake -- implement the whole feature right now"), "deny")
+check("to-intake with fields before the -- denied",
+      verdict(MT, "Intake: to intake; Filed: x; Priority: P1 -- four words here ok",
+              key="text"), "deny")
 
 r = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, encoding="utf-8")
 check("bad stdin fails open", (r.returncode, r.stdout.strip()), (0, ""))

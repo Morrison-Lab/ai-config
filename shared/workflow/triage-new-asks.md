@@ -95,6 +95,7 @@ Intake: to intake -- <the ask, forwarded unchecked to the standing intake thread
 
 The `to intake` form is the coordinator's forward of a raw ask to the intake thread, which runs the pass itself.
 It is the only form that routes an unfiled ask, and only the intake thread may receive it.
+The hook accepts it in a message only, never on a thread start, since a start runs work and work runs on a filed issue.
 The `backlog` form is for a launch on an issue already filed and triaged, such as the top unowned issue under [`keep-agent-on-backlog`](keep-agent-on-backlog.md).
 A launch or message is where routing becomes work, so it is the one point a hook can see.
 The hook checks that each field is present, that `Filed:` names an issue rather than a PR or `none`, and that a `P2` or `P3` start claims an empty queue with evidence.

@@ -150,7 +150,12 @@ The stale `guard-slide-major-tag.py` denied two gha `v3` slides that `main`'s gu
 
 The `update_environment` approval card cannot be approved from the Claude phone app ("This request can't be approved here.
 Review it on your computer."), and the service rejected the call twice that night.
-`hooks/refresh-synced-plugin-copy.py` now installs the marketplace plugin when it is missing and overwrites the synced copy at each cloud `SessionStart`.
+`hooks/refresh-synced-plugin-copy.py` then installed the marketplace plugin when it was missing and overwrote the synced copy at each cloud `SessionStart`.
+It was removed on 2026-12-14 ([#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)) after cloud project threads stopped starting: one had every tool call refused because it "could not use the list of hooks from its machine", and later ones ended every turn in milliseconds with no plugins loaded.
+The synced directory belongs to the claude.ai plugin sync, which keeps its own manifest beside it, and thread containers are reused, so one session's overwrite reached every later session.
+
+- **Do:** keep the synced copy current by pressing **Sync** on the ai-config plugin card in claude.ai's plugin settings.
+- **Don't:** write under `~/.claude/plugins/synced/` or install a plugin from inside a running session.
 
 - **Do:** when a hook in a cloud thread denies something `main` would allow, re-run `main`'s copy of the hook on the same state before treating the deny as real.
 - **Do:** fix a delivery problem in a hook or PR;

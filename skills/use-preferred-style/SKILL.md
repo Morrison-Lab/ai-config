@@ -109,6 +109,9 @@ cited individually below.
    so apply the test to each word you wrote.
    Run each phrase through the test
    before you copy it from a neighbouring figure or paragraph.
+   "As it stands" and "as is" fail it:
+   write "without a further assumption", "without changes", or the condition itself
+   (Ezra, 2026-12-14, [`plain-prose`](../../shared/writing/plain-prose.md)).
 
 10. **Make a caption stand alone** (PSW, "Slides, posters, and figures").
     A caption states what its own figure shows.

@@ -13,10 +13,13 @@ Run it before work that is only valid on a particular tier, and say which tier y
 - recording a model or effort in a note, an issue or a PR body
 
 ```
-python3 scripts/check-session-runtime.py --expect-model claude-opus-5 --expect-effort high,xhigh
+python3 scripts/check-session-runtime.py --expect-model 'claude-opus-*' --expect-effort high,xhigh,max
 ```
 
+A model value ending in `*` matches the family by prefix, so the gate does not go stale at the next release.
 There is no built-in default tier, because the right one depends on the task.
+`grade-work` is the one skill that runs this gate, at Opus with high effort or above (Ezra, 2026-12-14).
+Review skills do not, because they run on several models by design.
 `select-model` and `assess-model-fit` choose the tier, and this script confirms it.
 
 ## Reading the exit code

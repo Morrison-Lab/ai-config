@@ -24,14 +24,16 @@ when every step below held, and exits non-zero otherwise.
   5. A missing model or effort is a stop (2), not a default.
   6. With `--expect-model` / `--expect-effort`, a mismatch is exit 1. Both take
      a comma-separated list of accepted values, and neither has a built-in
-     default, so a caller states the tier it requires.
+     default, so a caller states the tier it requires. A model value ending in
+     `*` matches by prefix (`claude-opus-*`), so a caller can require a family
+     without pinning a release id.
 
 Exit codes: 0 ok, 1 expectation mismatch, 2 could not establish the runtime.
 Sidechain (subagent) records are ignored: they run other models by design.
 
 Usage:
     python3 scripts/check-session-runtime.py
-    python3 scripts/check-session-runtime.py --expect-model claude-opus-5 \
+    python3 scripts/check-session-runtime.py --expect-model 'claude-opus-*' \
         --expect-effort high,xhigh
 """
 import argparse
@@ -81,13 +83,24 @@ def accepted(raw):
     return [v.strip() for v in raw.split(",") if v.strip()] if raw else []
 
 
+def model_matches(model, wanted):
+    """True when `model` is `wanted`, or starts with it when `wanted` ends in `*`.
+
+    A family pattern such as `claude-opus-*` keeps a caller that requires a
+    tier from pinning one release id, which goes stale at the next release.
+    """
+    if wanted.endswith("*"):
+        return model.startswith(wanted[:-1])
+    return model == wanted
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--session-id", default=os.environ.get("CLAUDE_CODE_SESSION_ID"),
                         help="session id (default: $CLAUDE_CODE_SESSION_ID)")
     parser.add_argument("--projects-dir", default=os.path.expanduser("~/.claude/projects"),
                         help="Claude Code projects directory (default: ~/.claude/projects)")
-    parser.add_argument("--expect-model", default="", help="accepted model id(s), comma-separated")
+    parser.add_argument("--expect-model", default="", help="accepted model id(s), comma-separated; a trailing * matches by prefix")
     parser.add_argument("--expect-effort", default="", help="accepted effort(s), comma-separated")
     args = parser.parse_args(argv)
 
@@ -110,7 +123,7 @@ def main(argv=None):
         return 2
 
     want_models, want_efforts = accepted(args.expect_model), accepted(args.expect_effort)
-    if want_models and latest["model"] not in want_models:
+    if want_models and not any(model_matches(latest["model"], w) for w in want_models):
         print(f"runtime MISMATCH: model {latest['model']}, expected one of {want_models}")
         return 1
     if want_efforts and latest["effort"] not in want_efforts:

@@ -87,14 +87,16 @@ By default it fails a PR when a run of added lines on one side shares, with one 
 It counts only new duplication.
 In a changed file, a 6-word sequence is not scored when that file held it at the merge base, or when another changed file on the same side held it there and no longer does, because the text moved.
 So editing, reflowing, or moving an existing duplicate passes, while copying a passage into a file that did not hold it is scored in full.
-`<!-- outtakes-duplicate-ok: reason -->`, with a reason, in the paragraph keeps a duplicate on purpose.
-The check cannot see four cases, which the reviewer covers: a run of added text under 15 words, a disabled include left pointing at a deleted outtakes file, a restore made by deleting only the comment markers around a commented-out copy on a live page, and lines moved out of such a comment into the text around it.
+`<!-- outtakes-duplicate-ok: reason -->` in the paragraph of the added copy keeps a duplicate on purpose.
+Its reason says why both copies must stay, such as an outtakes file kept as a verbatim record of a retired lecture.
+The check misses a copy reworded enough to fall under both thresholds, a run of added text under 15 words, a disabled include left pointing at a deleted outtakes file, and a restore made by deleting or moving only the comment markers around a commented-out copy on a live page, which adds no line of the passage.
+The reviewer covers these cases.
 
 - **Writer:** in the PR description of a copy-restore, name the outtakes file and the text deleted from it.
 - **Reviewer:** for each block a diff adds to a live page, search the outtakes files for it, and for each block a diff adds to an outtakes file, search the live pages for it.
   Search by a distinctive phrase, then by the idea.
-  A block still on the other side is a finding that quotes both copies, even when `check-outtakes-duplicates` passes, because it compares words and a rewritten copy shares few of them.
-  So are a copied run under 15 words, a disabled include left pointing at a deleted outtakes file, comment markers removed from around a passage that an outtakes file still holds, lines moved out of such a comment, and a copy-restore whose PR description does not name the outtakes file it trimmed.
+  A block still on the other side is a finding that quotes both copies, even when `check-outtakes-duplicates` passes, unless its paragraph carries an opt-out whose reason holds.
+  So are a copied run under 15 words, a disabled include left pointing at a deleted outtakes file, comment markers removed from around a passage that an outtakes file still holds, a copy-restore whose PR description does not name the outtakes file and the text deleted from it, and an added opt-out whose reason does not say why both copies must stay (such as "cleanup later").
 - **Do:** delete the outtakes copy in the PR that copies the content back, and delete the file and its disabled include once the file is empty.
 - **Don't:** copy a passage out of the outtakes and leave the outtakes copy for a later cleanup.
 - **Do:** delete a passage from the live page in the PR that sends it to the outtakes.
@@ -103,7 +105,7 @@ The check cannot see four cases, which the reviewer covers: a run of added text 
 Existing duplicates are not swept, per [No sweeps for new rules by default](../../AGENTS.md#no-sweeps-for-new-rules-by-default).
 A `whole-tree` run on 2026-12-14 counted 35 paragraphs in 24 of lds's live files that 16 outtakes files still hold.
 Reproduce it from an lds checkout with `OTD_WHOLE_TREE=true OTD_FAIL=false python3 <gha>/check-outtakes-duplicates/check-outtakes-duplicates.py`.
-The check reports one of them only when a PR copies a run of 15 or more of its words into a file that did not hold them at the merge base.
+The check reports one of them only when a PR copies its text, past either threshold, into a file that did not hold that text at the merge base.
 
 ## Keep the narrative intact around every insertion and removal
 

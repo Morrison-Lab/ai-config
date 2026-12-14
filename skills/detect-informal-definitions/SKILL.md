@@ -61,6 +61,9 @@ read it before running this skill; the steps below are the short version.
    Is it part of a deliberately informal list?
    Is it actually cited downstream?
    Drop anything that fails the "new, theoretical, not-a-list, worth-citing" bar.
+   A candidate that restates, in this page's notation, a term that another page or site already defines is not new:
+   put it in a recall div that links the original `#def-` div, not in a new definition div
+   ([`definition-crossrefs`](../../shared/writing/definition-crossrefs.md), gha's `check-recall-links`).
    Then check each definition div's display, and its Source callout,
    per [the display must define the term](../../shared/writing/informal-definitions.md#the-display-must-define-the-term-and-only-the-term):
    one defined quantity per definition div

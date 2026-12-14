@@ -74,7 +74,7 @@ A file left in the image directory with no reference hides the loss, because not
 
 Ezra, 2026-12-14: "when we return removed content to a repo do we check for duplicate content in outtakes" ([#6722](https://github.com/Morrison-Lab/ai-config/issues/6722)).
 The section above sends content to an outtakes file.
-This one covers the trip back.
+This section covers the trip back.
 A block of text must not sit both on a live page and in an outtakes file.
 A block left in both places forks the next time either copy is edited, and nothing renders the outtakes copy to show that it has gone stale.
 
@@ -89,17 +89,21 @@ Copying text out of the outtakes file into a live page makes a second copy, and 
 - **Reviewer:** for each block a diff adds to a live page, search the outtakes files for it, and for each block a diff adds to an outtakes file, search the live pages for it.
   Search by a distinctive phrase, then by the idea.
   A block still on the other side is a finding that quotes both copies, even when the check passed, because the check compares words and a rewritten copy shares few of them.
+  A copy-restore whose PR description does not name the outtakes file it trimmed is a finding too.
 - **Do:** delete the outtakes copy, and the file and its disabled include once the file is empty, in the PR that copies the content back.
 - **Don't:** copy a passage out of the outtakes and leave the outtakes copy for a later cleanup.
+- **Do:** delete a passage from the live page in the PR that sends it to the outtakes.
+- **Don't:** copy a passage into the outtakes and leave it on the live page.
 
 The gate is being built as gha's `check-outtakes-duplicates` ([gha#2445](https://github.com/Morrison-Lab/gha/issues/2445), in review on 2026-12-14).
-By default it fails a PR that adds a paragraph to one side while the other side still holds a run of 15 or more of its words, or 60% of its 6-word sequences.
-It skips paragraphs under 12 words, and it cannot see a disabled include left pointing at a deleted file, so the reviewer line above covers both.
+By default it fails a PR when a run of added lines on one side shares, with one file on the other side, 15 or more verbatim words, or at least 60% and at least 10 of its 6-word sequences.
+It scores only added text, so a one-word edit of an existing duplicate passes.
+It skips added text under 15 words, and it cannot see a disabled include left pointing at a deleted file, so the reviewer line above covers both.
 `<!-- outtakes-duplicate-ok: reason -->`, with a reason, in the paragraph keeps a duplicate on purpose.
 
-Existing duplicates are not swept, under the project rule not to sweep existing content unless Ezra asks.
-A `whole-tree` run on 2026-12-14 counted 35 paragraphs in 24 of lds's live files that 16 outtakes files still hold.
-The check reports one of them only when a PR adds a line to that paragraph.
+Existing duplicates are not swept, per [No sweeps for new rules by default](../../AGENTS.md#no-sweeps-for-new-rules-by-default).
+A `whole-tree` run on 2026-12-14 counted 35 paragraphs in 24 of lds's live files that 16 outtakes files still hold; reproduce it from an lds checkout with `OTD_WHOLE_TREE=true OTD_FAIL=false python3 <gha>/check-outtakes-duplicates/check-outtakes-duplicates.py`.
+The check reports one of them only when a PR adds 15 or more words of it again.
 
 ## Keep the narrative intact around every insertion and removal
 

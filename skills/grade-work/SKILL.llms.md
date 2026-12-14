@@ -19,6 +19,8 @@ Grade a folder of submissions against a solution key and distill the results int
 
 ## Procedure
 
+0.  **Confirm the session runs Opus at high effort or above.** Run `python3 scripts/check-session-runtime.py --expect-model 'claude-opus-*' --expect-effort high,xhigh,max` (Ezra, 2026-12-14, [ai-config#879](https://github.com/Morrison-Lab/ai-config/issues/879)). Grade only on exit 0, so every student is graded by the same tier. On exit 1, switch with `/model` or tell the user grading would run below the required tier, and wait. On exit 2 the runtime is unknown: do not grade as if it had matched. Launch every grader agent on Opus too, whether in step 3 or in a Workflow (see Orchestration), since the check reads only this session. See [`verify-running-model`](../../shared/workflow/verify-running-model.md).
+
 1.  **Locate inputs.**
 
     - List the submissions directory. Note any non-submissions (blank template, instructor test upload, `LATE`/partial files) and handle them separately.

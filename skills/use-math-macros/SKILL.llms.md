@@ -186,7 +186,7 @@ Worked on [macros#471](https://github.com/Morrison-Lab/macros/pull/471) (2026-12
 
 - A new box-height case goes in `_tests/fform-exponent.qmd` and its marker in `EXPECTED` in `tools/check_latex.py`. The checker matches markers by substring, so a new marker must neither contain an existing marker nor be contained in one: `POPDEVRISES` contains the existing marker `DEVRISES`, so it fails the first check, which is why the marker is `POPDEVEXPRISES`. For the reverse case, a new marker `DEVRISES` would fail the second check if `POPDEVRISES` already existed.
 
-- Run `check-pr-fully-clean.py` from the plugin cache (`~/.claude/plugins/cache/Morrison-Lab/ai-config/<sha>/scripts/`), not the copy under `~/.claude/plugins/synced/`, which is only as fresh as the account’s last **Sync** and was missing `scripts/` on 2026-12-03. Under macros’ standing `mwc`, merge with `expectedHeadSha` pinned to the checked head.
+- Run `check-pr-fully-clean.py` from the plugin cache (`~/.claude/plugins/cache/Morrison-Lab/ai-config/<sha>/scripts/`), not the copy under `~/.claude/plugins/synced/`, which is only as fresh as the account’s plugin sync and was missing `scripts/` on 2026-12-03. Under macros’ standing `mwc`, merge with `expectedHeadSha` pinned to the checked head.
 
 - **Do:** measure a changed macro in both MathJax and a compiled PDF before asking for review.
 

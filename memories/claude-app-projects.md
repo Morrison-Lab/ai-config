@@ -144,7 +144,7 @@ Recorded from the Machine Learning course project (2026-10-12 to 2026-10-16, wit
 
 ## Project threads run the account-synced ai-config copy
 
-Measured 2026-11-21 ([#6004](https://github.com/Morrison-Lab/ai-config/issues/6004), [#6060](https://github.com/Morrison-Lab/ai-config/pull/6060)): a project thread's hooks came only from the claude.ai account-synced copy under `~/.claude/plugins/synced/`, which is as fresh as Ezra's last press of **Sync** on the plugin card in claude.ai's plugin settings (then 2026-11-12).
+Measured 2026-11-21 ([#6004](https://github.com/Morrison-Lab/ai-config/issues/6004), [#6060](https://github.com/Morrison-Lab/ai-config/pull/6060)): a project thread's hooks came only from the claude.ai account-synced copy under `~/.claude/plugins/synced/`, which was then as of 2026-11-12, the last time it was refreshed from the plugin card in claude.ai's plugin settings.
 The project's cloud environment had a Setup script older than the plugin-install step, so `ai-config@Morrison-Lab` was not installed.
 The stale `guard-slide-major-tag.py` denied two gha `v3` slides that `main`'s guard allows, and both waited on Ezra.
 
@@ -157,16 +157,19 @@ The platform's own check is not visible from a session, so the cause is suspecte
 In the project-chat session's container, the coordinator saw the claude.ai plugin sync's `.meta.json`, `manifest.json`, `.last-complete-round` and `.staging` beside the synced copy, which the hook had just overwritten with 1990 files.
 Thread containers are reused, so an overwrite can persist into later sessions on the same container.
 
-The removal alone did not fix it, because reused containers still ran the old hook from the cached marketplace copy.
-Setting `AI_CONFIG_NO_SYNCED_REFRESH=1` in the environment let threads start, but every tool call was still refused, because a variable change did not rebuild the container.
-What fixed it (2026-12-14 20:33Z) was replacing the environment's Setup field, which held a stale full paste of `cloud-setup.sh`, with the stub from [#6729](https://github.com/Morrison-Lab/ai-config/pull/6729): changing the field built a fresh container, and the stub uninstalls the marketplace copy so each hook is registered once.
+Threads still failed after the removal merged at 19:30Z ([#6721](https://github.com/Morrison-Lab/ai-config/pull/6721)).
+After `AI_CONFIG_NO_SYNCED_REFRESH=1` was set in the environment, threads started, but every tool call was still refused with the same "list of hooks" message.
+At about 20:33Z Ezra replaced the environment's Setup field, which held a stale full paste of `cloud-setup.sh`, with a draft of the stub that [#6729](https://github.com/Morrison-Lab/ai-config/pull/6729) later merged at 21:25Z.
+That draft differed from the merged [`setup-stub.sh`](../references/cloud-setup/setup-stub.sh) only in its header comment and one fallback message.
 A fresh thread ran tools at 20:41Z.
-Which of the two changes did it is not known.
+Two things changed at once: editing the field may have built a fresh container, and the stub uninstalls the marketplace copy so only the synced copy registers hooks.
+Which of them ended the outage is not known.
 The plugin card has no **Sync** button: it shows a greyed **Update** marked "On latest version" when the synced copy is current ([#6726](https://github.com/Morrison-Lab/ai-config/issues/6726)).
 
 - **Do:** when a hook in a cloud thread denies something `main` would allow, re-run `main`'s copy of the hook on the same state before treating the deny as real.
-- **Do:** when cloud threads cannot start or load hooks, change the environment's Setup field (re-paste [`setup-stub.sh`](../references/cloud-setup/setup-stub.sh)) to force a fresh container before anything else.
-- **Don't:** expect an environment-variable change, or a merged fix in ai-config, to reach a container that is already built.
+- **Do:** when cloud threads cannot start or load hooks, try re-pasting [`setup-stub.sh`](../references/cloud-setup/setup-stub.sh) into the environment's Setup field, the step that preceded recovery on 2026-12-14.
+- **Don't:** report a cloud outage fixed because a fix merged or an environment variable changed.
+  Confirm it with a fresh thread that runs a tool.
 - **Don't:** write under `~/.claude/plugins/synced/` from any hook or script.
 - **Don't:** retry a rejected `update_environment` call.
 

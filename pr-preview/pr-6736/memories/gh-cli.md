@@ -1110,4 +1110,4 @@ That call re-posted a superseded merge-gate record on [ai-config#6736](https://g
 
 - **Do:** send the Write and the post in separate messages, and post only after the Write reports success;
   a new file name per body is extra safety, not a substitute.
-- **Don't:** put a Write and a `--body-file` post that reads its file in the same message.
+- **Don't:** put a Write and a `--body-file` post that reads the file the Write targets in the same message.

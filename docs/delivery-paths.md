@@ -39,7 +39,7 @@ Status as of 2026-11-12.
   A repository hook that installs the plugin, such as rme's `install-ai-config.sh`, has the same limit, so the supported cloud path is the Setup script, which runs however many repositories a session opens, and such a hook is only its fallback.
   The Setup script runs once per container, and `refresh-stale-plugin-pin-cloud.py` keeps the plugin current in the sessions that reuse the container.
   As of 2026-12-14, the lab's Setup stub ([#6729](https://github.com/Morrison-Lab/ai-config/pull/6729)) runs `cloud-setup.sh` and then uninstalls the marketplace copy when `claude` is on the path and the uninstall succeeds.
-  In such an environment the two sentences above about installing and refreshing the marketplace plugin do not apply ([#6730](https://github.com/Morrison-Lab/ai-config/issues/6730) tracks rewriting this bullet).
+  Once that uninstall succeeds, no marketplace copy remains for `refresh-stale-plugin-pin-cloud.py` to keep current ([#6730](https://github.com/Morrison-Lab/ai-config/issues/6730) tracks rewriting this bullet).
 - **The claude.ai account plugin sync failed from 2026-09-02 until a manual Sync on 2026-11-12** ([#3948](https://github.com/Morrison-Lab/ai-config/issues/3948)).
   Until 2026-12-14 the cloud path did not depend on it, because the Setup script installed from the marketplace.
   Where both copies are installed, a synced copy loads beside the marketplace plugin and its hooks fire, so a stale one can deny what `main` allows: on 2026-11-20 it blocked two gha `v3` slides ([#6004](https://github.com/Morrison-Lab/ai-config/issues/6004)).

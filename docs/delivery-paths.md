@@ -41,9 +41,12 @@ Status as of 2026-11-12.
 - **The claude.ai account plugin sync failed from 2026-09-02 until a manual Sync on 2026-11-12** ([#3948](https://github.com/Morrison-Lab/ai-config/issues/3948)).
   The cloud path does not depend on it, because the Setup script installs from the marketplace.
   A synced copy still loads beside the marketplace plugin, though, and its hooks still fire, so a stale one can deny what `main` allows: on 2026-11-20 it blocked two gha `v3` slides ([#6004](https://github.com/Morrison-Lab/ai-config/issues/6004)).
-  [`hooks/refresh-synced-plugin-copy.py`](../hooks/refresh-synced-plugin-copy.py) copies the marketplace plugin's files over the synced copy at each cloud `SessionStart`, so its hooks run current code.
-  When the environment never installed the marketplace plugin, the hook installs it first.
-  So once the synced copy carries the hook, after one account Sync, it keeps itself current however stale later Syncs get.
+  From 2026-11-21 a `SessionStart` hook, `refresh-synced-plugin-copy.py` ([#6060](https://github.com/Morrison-Lab/ai-config/pull/6060)), copied the marketplace plugin's files over the synced copy and installed the marketplace plugin mid-session when it was missing.
+  It was removed on 2026-12-14 as the strongest suspect after cloud project threads stopped starting ([#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)).
+  The synced directory belongs to the claude.ai plugin sync, whose `manifest.json` and `.meta.json` sit beside it, and thread containers are reused, so an overwrite can persist into later sessions on the same container until a Sync replaces it.
+  The platform's own check is not visible from a session, so the cause is suspected, not proven.
+  As of 2026-12-14, no ai-config code writes under `~/.claude/plugins/synced/`.
+  Keep the synced copy current by pressing **Sync** on the ai-config plugin card in claude.ai's plugin settings.
   Skills uploaded to claude.ai do not reach Claude Code at all.
 - **Codex runs no `SessionStart` hook**, since `codex-hooks.json` routes only `UserPromptSubmit`, `PreToolUse` and `Stop`, so `inject-core-rules.py` never runs there.
   No script registers the Codex plugin, and `bootstrap.sh`'s header still says Codex has no install path for skills, which this row contradicts ([#2352](https://github.com/Morrison-Lab/ai-config/issues/2352)).

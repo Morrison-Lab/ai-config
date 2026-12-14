@@ -142,7 +142,7 @@ Recorded from the Machine Learning course project (2026-10-12 to 2026-10-16, wit
   Questioning is not refusing: the user decides where the task goes.
   An explicit "switch to this" from the user is the exception, as in [`dont-get-sidetracked`](../shared/workflow/dont-get-sidetracked.md).
 
-## Project threads run the account-synced ai-config copy; fix delivery in a hook, not in the environment
+## Project threads run the account-synced ai-config copy
 
 Measured 2026-11-21 ([#6004](https://github.com/Morrison-Lab/ai-config/issues/6004), [#6060](https://github.com/Morrison-Lab/ai-config/pull/6060)): a project thread's hooks came only from the claude.ai account-synced copy under `~/.claude/plugins/synced/`, which is as fresh as Ezra's last press of **Sync** on the plugin card in claude.ai's plugin settings (then 2026-11-12).
 The project's cloud environment had a Setup script older than the plugin-install step, so `ai-config@Morrison-Lab` was not installed.
@@ -150,12 +150,24 @@ The stale `guard-slide-major-tag.py` denied two gha `v3` slides that `main`'s gu
 
 The `update_environment` approval card cannot be approved from the Claude phone app ("This request can't be approved here.
 Review it on your computer."), and the service rejected the call twice that night.
-`hooks/refresh-synced-plugin-copy.py` now installs the marketplace plugin when it is missing and overwrites the synced copy at each cloud `SessionStart`.
+`hooks/refresh-synced-plugin-copy.py` then installed the marketplace plugin when it was missing and overwrote the synced copy at each cloud `SessionStart`.
+
+It was removed on 2026-12-14 ([#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)) as the strongest suspect after cloud project threads stopped starting: one had every tool call refused because it "could not use the list of hooks from its machine", and later ones ended every turn in milliseconds with no plugins loaded.
+The platform's own check is not visible from a session, so the cause is suspected, not proven.
+In the project-chat session's container, the coordinator saw the claude.ai plugin sync's `.meta.json`, `manifest.json`, `.last-complete-round` and `.staging` beside the synced copy, which the hook had just overwritten with 1990 files.
+Thread containers are reused, so an overwrite can persist into later sessions on the same container until a Sync replaces it.
 
 - **Do:** when a hook in a cloud thread denies something `main` would allow, re-run `main`'s copy of the hook on the same state before treating the deny as real.
-- **Do:** fix a delivery problem in a hook or PR;
-  when a one-time human step is unavoidable, name it exactly, such as "press Sync on the ai-config plugin card".
-- **Don't:** make an environment change the fix, or retry a rejected `update_environment` call.
+- **Do:** keep the synced copy current by pressing **Sync** on the ai-config plugin card in claude.ai's plugin settings, and name that step exactly when it is owed.
+- **Don't:** write under `~/.claude/plugins/synced/` from any hook or script.
+- **Don't:** retry a rejected `update_environment` call.
+
+## Remote Control threads cannot read cloud thread transcripts
+
+A thread running over Remote Control cannot read a cloud thread's transcript: `read_cloud_session` refuses because the app cannot confirm the user started the session (measured 2026-12-14, [#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)).
+
+- **Do:** diagnose a broken cloud thread from ai-config's history and from what the coordinator saw in its own container, or ask Ezra to open the thread on claude.ai.
+- **Don't:** retry `read_cloud_session` from a Remote Control thread.
 
 ## Claude Projects: the merge guard cannot see a merge grant given in a thread
 

@@ -126,7 +126,9 @@ Before recommending or making a move of a definition, result, example or section
    Pages outside that span keep the same order relative to the content, so the move changes nothing there.
    Where the site builds a dependency graph (`dependency-graph.json`, from gha's [`build-dependency-graph`](https://github.com/Morrison-Lab/gha/tree/main/build-dependency-graph)), read the edges into the moved ids from it.
    The graph records only references made inside definition and result divs (`def`, `thm`, `lem`, `prp`, `cor`), so it undercounts.
-   gha's `check-forward-crossrefs`, run over the whole tree before and after the move, undercounts too: it matches only terms of two or more words, counts a term an earlier site defines as introduced, and reports each term once per page.
+   gha's `check-forward-crossrefs`, run over the whole tree before and after the move, undercounts too.
+   By default it matches only terms of two or more words (its `mention-min-words` input), and it reports each term once per page.
+   When the caller sets `prior-repos` or `prior-dirs`, it also counts a term an earlier site defines as introduced.
    Take the count from a grep of each page in the span for every id, term, alias and symbol, and use the graph and the check as floors that the grep must reach.
 4. Count the same uses that the move removes, such as mentions that were forward references to the old home and now follow the new one.
 5. State both counts, and the pages they fall on, in the recommendation and in the PR body, as the move's cost beside its benefit ([`rec`](../../skills/rec/SKILL.md) rule 6).
@@ -135,14 +137,18 @@ Before recommending or making a move of a definition, result, example or section
 - **Writer:** run the five steps before the recommendation, not after Ezra asks.
 - **Reviewer:** on a PR that moves content between pages, find the counts in the body and spot-check one page between the old and new homes that uses a moved term, for a plain mention the counts missed.
   A move PR with no counts is a finding.
-- **Check:** gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454)) warns, in a repository that calls it, on a citation or link of a label whose definition comes later in the reading order, and on a plain mention of a term of two or more words defined later.
-  It reports only findings that a PR's changed lines create or strand.
+- **Check:** gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454)), in a repository that calls it, warns on three cases:
+  a citation inside an exercise, example, solution, definition or result div of a label defined later on the same page;
+  a citation of a label defined on a later page;
+  and a plain mention of a term of two or more words defined later.
+  It compares the site with the PR's merge base and reports the forward references a change creates.
   It is warn-only by default.
-  As of 2026-12-14 no repository calls it yet: the callers in lds, mds and mcs wait on [gha#2455](https://github.com/Morrison-Lab/gha/issues/2455).
-  Once they land, the annotation gates in those repositories fail a PR on any warning,
-  so there a finding will block the move until it is fixed or excused with an allow comment that gives a reason.
+  As of 2026-12-14 no repository calls it yet: the callers in lds, mds, pds, sds and psw wait on [gha#2455](https://github.com/Morrison-Lab/gha/issues/2455).
+  The annotation gates of mds, pds, sds and psw fail a PR on a warning from any workflow,
+  and lds's gate fails on one from the workflows it lists, which gha#2455 extends to this check's.
+  So once a repository calls the check, a finding there blocks the move until it is fixed or excused with an allow comment that gives a reason.
   Its output is a floor for step 3's count, not the count.
-- **Do:** write "Moving KNN to page 9 adds 4 forward references (pages 5 and 7: two `@def-knn` citations, two plain mentions of 'nearest neighbors') and removes none."
+- **Do:** write "Moving KNN to page 8 adds 5 forward references (pages 5 to 7: three `@def-knn` citations, and two plain mentions of 'nearest neighbors' on page 6) and removes none."
 - **Don't:** recommend a destination by topic fit, or count only links and `@id` citations.
 
 ## What a move has to preserve

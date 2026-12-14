@@ -155,10 +155,18 @@ Review it on your computer."), and the service rejected the call twice that nigh
 It was removed on 2026-12-14 ([#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)) as the strongest suspect after cloud project threads stopped starting: one had every tool call refused because it "could not use the list of hooks from its machine", and later ones ended every turn in milliseconds with no plugins loaded.
 The platform's own check is not visible from a session, so the cause is suspected, not proven.
 In the project-chat session's container, the coordinator saw the claude.ai plugin sync's `.meta.json`, `manifest.json`, `.last-complete-round` and `.staging` beside the synced copy, which the hook had just overwritten with 1990 files.
-Thread containers are reused, so an overwrite can persist into later sessions on the same container until a Sync replaces it.
+Thread containers are reused, so an overwrite can persist into later sessions on the same container.
+
+The removal alone did not fix it, because reused containers still ran the old hook from the cached marketplace copy.
+Setting `AI_CONFIG_NO_SYNCED_REFRESH=1` in the environment let threads start, but every tool call was still refused, because a variable change did not rebuild the container.
+What fixed it (2026-12-14 20:33Z) was replacing the environment's Setup field, which held a stale full paste of `cloud-setup.sh`, with the stub from [#6729](https://github.com/Morrison-Lab/ai-config/pull/6729): changing the field built a fresh container, and the stub uninstalls the marketplace copy so each hook is registered once.
+A fresh thread ran tools at 20:41Z.
+Which of the two changes did it is not known.
+The plugin card has no **Sync** button: it shows a greyed **Update** marked "On latest version" when the synced copy is current ([#6726](https://github.com/Morrison-Lab/ai-config/issues/6726)).
 
 - **Do:** when a hook in a cloud thread denies something `main` would allow, re-run `main`'s copy of the hook on the same state before treating the deny as real.
-- **Do:** keep the synced copy current by pressing **Sync** on the ai-config plugin card in claude.ai's plugin settings, and name that step exactly when it is owed.
+- **Do:** when cloud threads cannot start or load hooks, change the environment's Setup field (re-paste [`setup-stub.sh`](../references/cloud-setup/setup-stub.sh)) to force a fresh container before anything else.
+- **Don't:** expect an environment-variable change, or a merged fix in ai-config, to reach a container that is already built.
 - **Don't:** write under `~/.claude/plugins/synced/` from any hook or script.
 - **Don't:** retry a rejected `update_environment` call.
 

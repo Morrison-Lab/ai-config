@@ -191,7 +191,7 @@ Flag only what the diff adds or makes worse: the rule carries no sweep.
 
 On a diff that moves a definition, result, example or section from one notes page to another, find in the PR body the count of forward references the move adds and removes, with the pages they fall on ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages)).
 A move with no count is a finding.
-Spot-check one page between the old and new homes that uses a moved term, in the sidebar order of `_quarto-website.yml`, for a plain mention that the count missed, and quote it.
+Spot-check one page between the old and new homes that uses a moved term, in reading order (the sidebar order of `_quarto-website.yml`, or a course site's calendar order), for a plain mention that the count missed, and quote it.
 
 ## A recommendation that names no cost
 

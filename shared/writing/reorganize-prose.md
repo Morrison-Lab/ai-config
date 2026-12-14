@@ -120,18 +120,19 @@ Before recommending or making a move of a definition, result, example or section
 
 1. Read the reading order, and place the old and new homes in it.
 2. List what moves: each id, each defined term with its aliases, and each symbol.
-3. Count the uses of each between the old position and the new one: the text below the old position on the old home's page, the pages in between, and the text above the new position on the new home's page.
+3. Count the uses of each between the two positions in reading order: the rest of the earlier position's page after it, the pages in between, and the part of the later position's page before it.
    Count `@id` citations, `[text](#id)` links, and plain mentions of the term or its symbol.
-   Uses above the old position were forward references already, so the move does not add them.
+   For a move to a later page, uses above the old position were forward references already, so the move does not add them.
    A move to a later page turns these uses into forward references.
    A move to an earlier page leaves them after the definition.
    Pages outside that span keep the same order relative to the content, so the move changes nothing there.
    Where the site builds a dependency graph (`dependency-graph.json`, from gha's [`build-dependency-graph`](https://github.com/Morrison-Lab/gha/tree/main/build-dependency-graph)), read the edges into the moved ids from it.
    The graph records only references made inside definition and result divs (`def`, `thm`, `lem`, `prp`, `cor`), so it undercounts.
-   gha's `check-forward-crossrefs`, run over the whole tree before and after the move, undercounts too.
-   By default it matches only terms of two or more words (its `mention-min-words` input), and it reports each term once per page.
+   gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454), not yet merged as of 2026-12-14), run over the whole tree, lists forward references but does not count them.
+   By default it matches only terms of two or more words (its `mention-min-words` input), it reports each term once per page, and it can match an ordinary word that shares a term's name.
    When the caller sets `prior-repos` or `prior-dirs`, it also counts a term an earlier site defines as introduced.
-   Take the count from a grep of each page in the span for every id, term, alias and symbol, and use the graph and the check as floors that the grep must reach.
+   Take the count from a grep of each page in the span for every id, term, alias and symbol, and read the graph's edges and the check's findings as leads for the grep, not as a bound on it.
+   Until the check merges, use the grep and the graph alone.
 4. Count the same uses that the move removes, such as mentions that were forward references to the old home and now follow the new one.
 5. State both counts, and the pages they fall on, in the recommendation and in the PR body, as the move's cost beside its benefit ([`rec`](../../skills/rec/SKILL.md) rule 6).
    Link each plain mention that the move leaves after the definition, in the same PR.
@@ -145,11 +146,11 @@ Before recommending or making a move of a definition, result, example or section
   and a plain mention of a term of two or more words defined later.
   It compares the site with the PR's merge base and reports the forward references a change creates.
   It is warn-only by default.
-  As of 2026-12-14 no repository calls it yet: the callers in lds, mds, pds, sds and psw wait on [gha#2455](https://github.com/Morrison-Lab/gha/issues/2455).
+  As of 2026-12-14 the check is not yet merged and no repository calls it: the callers in lds, mds, pds, sds and psw wait on [gha#2455](https://github.com/Morrison-Lab/gha/issues/2455).
   The annotation gates of mds, pds, sds and psw fail a PR on a warning from any workflow,
   and lds's gate fails on one from the workflows it lists, which gha#2455 extends to this check's.
   So once a repository calls the check, a finding there blocks the move until it is fixed or excused with an allow comment that gives a reason.
-  Its output is a floor for step 3's count, not the count.
+  Its output gives leads for step 3's count, not the count.
 - **Do:** write "Moving KNN to page 8 adds 5 forward references (pages 5 to 7: three `@def-knn` citations, and two plain mentions of 'nearest neighbors' on page 6) and removes none."
 - **Don't:** recommend a destination by topic fit, or count only links and `@id` citations.
 

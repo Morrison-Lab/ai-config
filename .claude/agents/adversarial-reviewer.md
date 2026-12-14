@@ -184,7 +184,6 @@ gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/
 - a citation of a label defined on a later page;
 - a plain mention of a term of two or more words defined later.
 
-
 It cannot see a same-page citation in prose outside those divs, a one-word term, an exercise that needs a table, figure or dataset without citing it, or an unstated question, so read for those cases yourself, and do not report the check's output as your finding.
 Flag only what the diff adds or makes worse: the rule carries no sweep.
 

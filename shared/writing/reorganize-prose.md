@@ -137,9 +137,12 @@ Before recommending or making a move of a definition, result, example or section
   A move PR with no counts is a finding.
 - **Check:** gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454)) warns, in a repository that calls it, on a citation or link of a label whose definition comes later in the reading order, and on a plain mention of a term of two or more words defined later.
   It reports only findings that a PR's changed lines create or strand.
-  It is warn-only by default, but the annotation gates in lds, mds and mcs fail a PR on any warning, so there a finding blocks the move until it is fixed or excused with an allow comment that gives a reason.
+  It is warn-only by default.
+  As of 2026-12-14 no repository calls it yet: the callers in lds, mds and mcs wait on [gha#2455](https://github.com/Morrison-Lab/gha/issues/2455).
+  Once they land, the annotation gates in those repositories fail a PR on any warning,
+  so there a finding will block the move until it is fixed or excused with an allow comment that gives a reason.
   Its output is a floor for step 3's count, not the count.
-- **Do:** write "Moving KNN to page 9 adds 4 forward references (pages 5 and 7: two `@def-knn` links, two plain mentions of 'nearest neighbors') and removes none."
+- **Do:** write "Moving KNN to page 9 adds 4 forward references (pages 5 and 7: two `@def-knn` citations, two plain mentions of 'nearest neighbors') and removes none."
 - **Don't:** recommend a destination by topic fit, or count only links and `@id` citations.
 
 ## What a move has to preserve

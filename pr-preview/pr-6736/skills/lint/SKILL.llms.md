@@ -29,7 +29,7 @@ Before committing a change to R code or to a `.qmd` or `.Rmd` file with R chunks
     Rscript -e 'lintr::lint("path/to/file.R")'
     ```
 
-    Use the first form when step 2 found `lms`, the second otherwise. Lint a `.qmd` or `.Rmd` file itself, not an extracted script: `lintr` reads its R chunks.
+    Use the first form when step 2 found `lms`, the second otherwise. Lint a `.qmd` or `.Rmd` file itself, not an extracted script: `lintr` reads its R chunks. An R variable that holds a named quantity may take a backticked name that matches the math, such as `` `Pr(x1 | y)` ``. `object_name_linter` flags such a name until `lms` allows it, so wrap the block in `# nolint start: object_name_linter.` and `# nolint end` rather than renaming it ([`tidy-code`](../../shared/coding/tidy-code.md)).
 
 4.  **For a whole-repository sweep, check for a self-referential symlink first.** `lintr::lint_dir()` follows symlinks, so a repository that links its own name to `.` (sds’s `sds -> .`, pds’s `pds -> .`) reports every lint many times over, and no `.lintr.R` exclusion can skip the link without also skipping the files it aliases.
 

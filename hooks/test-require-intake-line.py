@@ -110,6 +110,14 @@ check("backlog form with no issue denied",
 check("backlog form with no priority denied",
       verdict(ST, "Work it.\nIntake: backlog -- #120"), "deny")
 
+check("to-intake forward with the ask allowed",
+      verdict(MT, "Intake: to intake -- Ezra asks which symbol the notes use for the risk",
+              key="text"), None)
+check("to-intake forward with no ask denied",
+      verdict(MT, "Intake: to intake", key="text"), "deny")
+check("to-intake forward with a two-word ask denied",
+      verdict(MT, "Intake: to intake -- notation question", key="text"), "deny")
+
 r = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, encoding="utf-8")
 check("bad stdin fails open", (r.returncode, r.stdout.strip()), (0, ""))
 

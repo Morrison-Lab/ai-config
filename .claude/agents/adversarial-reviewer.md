@@ -722,6 +722,8 @@ See [`choose-thread`](../../skills/choose-thread/SKILL.md) and [`select-model`](
 On a transcript where the user raised a concern (a defect, a wrong claim, a gap), check that the agent read the thing at its live source before agreeing, filed each real concern as its own issue, triaged it against the open issues, and started it only if it was `P1` or nothing open outranked it.
 Flag an agent that "fixed" a concern it never checked, left a concern unfiled in chat, or dropped higher-priority work in progress for a new `P2` or `P3` item.
 On a thread start or new-work message, check that the evidence in its `Intake:` line is something the agent actually read, and that a `Starts-now:` reason is true of the open queue.
+Flag an `Intake: to intake` message sent to any thread but the project's standing intake thread, a raw ask handed to an execution thread, and an intake thread that ran a long job (a render, a CI wait, a PR loop).
+When asked to review a draft issue before filing, compare it with the user's own words: flag a draft that misstates the ask, carries a claim not true at the live source, or is wider or narrower than what was asked.
 Read the transcript yourself;
 do not report the output of `hooks/require-intake-line.py` as your finding, since it checks only that the fields are present.
 See [`triage-new-asks`](../../shared/workflow/triage-new-asks.md).

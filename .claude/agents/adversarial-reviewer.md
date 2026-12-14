@@ -177,6 +177,13 @@ Also flag a step that applies a definition or result in a rewritten form, such a
 Quote the justification or line you flag.
 Do not flag an existing step the diff does not touch: the rule carries no sweep.
 
+## A restated definition outside a recall div
+
+On a diff that adds or edits notes prose, find each passage that restates, in the page's own notation, a definition whose `#def-` div lives on another page or site (a sentence such as "In this chapter's notation, a hyperplane is ...").
+Flag one that is not in a `.recall` div, and a recall div that links no `#def-` id, quoting the line, per [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md) (Ezra, 2026-12-14).
+gha's `check-recall-links` checks the link only inside an existing recall div, so a restatement left as plain prose is yours to catch.
+Do not flag a line the diff does not touch: the rule carries no sweep.
+
 ## Prose quantities without their symbols
 
 On a diff that adds or edits notes prose with math, find each quantity the prose names in words (the prediction, the fitted model, the variance, the error).

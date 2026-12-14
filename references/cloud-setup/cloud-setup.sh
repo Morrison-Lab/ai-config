@@ -78,7 +78,9 @@
 #      (2026-12-14, ai-config#6728) The lab's Setup stub, setup-stub.sh,
 #      uninstalls this copy again after the script finishes, so its
 #      containers keep only the claude.ai-synced copy (ai-config#6720).
-#      Pasting this script directly still leaves the marketplace copy.
+#      Running this script without the stub still leaves the marketplace
+#      copy installed. Keep the install: the github MCP step below reads
+#      install-github-mcp.sh from that copy's cache (ai-config#6265).
 # Each is best-effort: a failure warns and the build continues.
 # ---------------------------------------------------------------------------
 #

@@ -5,8 +5,8 @@
 # field never drifts from the repository copy.
 # The field takes at most 100 lines, which cloud-setup.sh is far past.
 # (ai-config#6728) It then uninstalls the marketplace ai-config plugin that
-# cloud-setup.sh installs, so the claude.ai-synced copy is the only ai-config
-# copy in the container and no hook is registered twice (ai-config#6720).
+# cloud-setup.sh installs, so the claude.ai-synced copy is the only installed
+# ai-config copy and no hook is registered twice (ai-config#6720).
 set -u
 url=https://raw.githubusercontent.com/Morrison-Lab/ai-config/main/references/cloud-setup/cloud-setup.sh
 tmp="$(mktemp --suffix=.sh)"

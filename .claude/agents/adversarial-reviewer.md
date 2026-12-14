@@ -1063,6 +1063,12 @@ On a notes diff that adds an `#exm-` div, check that it sits directly after the 
 Flag one placed after a later `#def-` div or after that block's existing examples, even when `check_example_after_def.py` passes.
 See [`lecture-conventions`](../../shared/writing/lecture-conventions.md) ([lds#3972](https://github.com/Morrison-Lab/lds/issues/3972)).
 
+## Inequality set written without interval notation
+
+On a math diff, check each two-sided chain inside `\Pr` and each set-builder set whose condition is only inequalities on one variable.
+Flag one that is not written as an interval (`\Prf{X \in \sb{a, b}}`), even when `check-raw-math.py` passes.
+See [`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#write-a-set-of-reals-given-by-inequalities-on-one-variable-as-an-interval) ([pds#616](https://github.com/Morrison-Lab/pds/pull/616)).
+
 ## Allow pragma kept after its reason changed
 
 On a diff that edits a line carrying a `check-term-links: allow` pragma, check that the reason the pragma gives still holds for the new wording.

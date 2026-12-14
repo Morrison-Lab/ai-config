@@ -43,7 +43,7 @@ Status as of 2026-11-12.
   A synced copy still loads beside the marketplace plugin, though, and its hooks still fire, so a stale one can deny what `main` allows: on 2026-11-20 it blocked two gha `v3` slides ([#6004](https://github.com/Morrison-Lab/ai-config/issues/6004)).
   From 2026-11-21 a `SessionStart` hook, `refresh-synced-plugin-copy.py` ([#6060](https://github.com/Morrison-Lab/ai-config/pull/6060)), copied the marketplace plugin's files over the synced copy and installed the marketplace plugin mid-session when it was missing.
   It was removed on 2026-12-14 as the strongest suspect after cloud project threads stopped starting ([#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)).
-  The synced directory belongs to the claude.ai plugin sync, whose `manifest.json` and `.meta.json` sit beside it, and thread containers are reused, so an overwrite persists into every later session on the same container.
+  The synced directory belongs to the claude.ai plugin sync, whose `manifest.json` and `.meta.json` sit beside it, and thread containers are reused, so an overwrite can persist into later sessions on the same container until a Sync replaces it.
   The platform's own check is not visible from a session, so the cause is suspected, not proven.
   As of 2026-12-14, no ai-config code writes under `~/.claude/plugins/synced/`.
   Keep the synced copy current by pressing **Sync** on the ai-config plugin card in claude.ai's plugin settings.

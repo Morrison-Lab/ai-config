@@ -155,11 +155,11 @@ Review it on your computer."), and the service rejected the call twice that nigh
 It was removed on 2026-12-14 ([#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)) as the strongest suspect after cloud project threads stopped starting: one had every tool call refused because it "could not use the list of hooks from its machine", and later ones ended every turn in milliseconds with no plugins loaded.
 The platform's own check is not visible from a session, so the cause is suspected, not proven.
 In the project-chat session's container, the coordinator saw the claude.ai plugin sync's `.meta.json`, `manifest.json`, `.last-complete-round` and `.staging` beside the synced copy, which the hook had just overwritten with 1990 files.
-Thread containers are reused, so an overwrite persists into every later session on the same container.
+Thread containers are reused, so an overwrite can persist into later sessions on the same container until a Sync replaces it.
 
 - **Do:** when a hook in a cloud thread denies something `main` would allow, re-run `main`'s copy of the hook on the same state before treating the deny as real.
 - **Do:** keep the synced copy current by pressing **Sync** on the ai-config plugin card in claude.ai's plugin settings, and name that step exactly when it is owed.
-- **Don't:** write under `~/.claude/plugins/synced/` from any hook or script, or install a plugin from a cloud `SessionStart` hook.
+- **Don't:** write under `~/.claude/plugins/synced/` from any hook or script.
 - **Don't:** retry a rejected `update_environment` call.
 
 ## Remote Control threads cannot read cloud thread transcripts

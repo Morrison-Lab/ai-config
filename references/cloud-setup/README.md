@@ -16,7 +16,7 @@ setting up a new repo's cloud environment.
 > Pasting `cloud-setup.sh` itself (Ezra, 2026-11-02) let the field drift:
 > on 2026-11-21 the stored copy predated the plugin step, so project threads ran
 > only the stale claude.ai-synced plugin.
-> The field also takes at most 100 lines, and `cloud-setup.sh` has 486.
+> The field also takes at most 100 lines, and `cloud-setup.sh` has over 500.
 > Since 2026-12-14 the stub uninstalls the marketplace `ai-config@Morrison-Lab`
 > copy after `cloud-setup.sh` installs it, so a container holds only the
 > claude.ai-synced copy and registers each ai-config hook once

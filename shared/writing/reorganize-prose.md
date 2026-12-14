@@ -85,7 +85,7 @@ Copying text out of the outtakes file into a live page makes a second copy, and 
 The gate is gha's `check-outtakes-duplicates`, being built in [gha#2445](https://github.com/Morrison-Lab/gha/issues/2445) (not yet merged on 2026-12-14).
 By default it fails a PR when a run of added lines on one side shares, with one file on the other side, a run of 15 or more consecutive verbatim words, or at least 60% and at least 10 of its 6-word sequences.
 It counts only new duplication.
-In a changed file, a 6-word sequence is not scored when that file held it at the merge base, or when it moved: some changed file on the same side lost it, and no more changed files there newly hold it than lost it.
+In a changed file, a 6-word sequence is not scored when that file held it at the merge base outside an opted-out paragraph, or when it moved: some changed file on the same side lost it, and no more changed files there newly hold it than lost it.
 So editing, reflowing, or moving an existing duplicate passes, while copying a passage into a file that did not hold it is scored in full, and one deletion does not cover two new copies.
 `<!-- outtakes-duplicate-ok: reason -->` in the paragraph of either copy keeps a duplicate on purpose.
 Put it on the added copy, where the reviewer sees it in the diff.

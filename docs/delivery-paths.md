@@ -38,8 +38,9 @@ Status as of 2026-11-12.
   [#5280](https://github.com/Morrison-Lab/ai-config/issues/5280) measured this with lds's render-toolchain hook.
   A repository hook that installs the plugin, such as rme's `install-ai-config.sh`, has the same limit, so the supported cloud path is the Setup script, which runs however many repositories a session opens, and such a hook is only its fallback.
   The Setup script runs once per container, and `refresh-stale-plugin-pin-cloud.py` keeps the plugin current in the sessions that reuse the container.
+  As of 2026-12-14, the lab's Setup stub ([#6729](https://github.com/Morrison-Lab/ai-config/pull/6729)) uninstalls that marketplace copy again after `cloud-setup.sh` runs, so this bullet holds only for an environment that pastes `cloud-setup.sh` itself ([#6730](https://github.com/Morrison-Lab/ai-config/issues/6730) tracks rewriting it).
 - **The claude.ai account plugin sync failed from 2026-09-02 until a manual Sync on 2026-11-12** ([#3948](https://github.com/Morrison-Lab/ai-config/issues/3948)).
-  The cloud path does not depend on it, because the Setup script installs from the marketplace.
+  Until 2026-12-14 the cloud path did not depend on it, because the Setup script installed from the marketplace.
   A synced copy still loads beside the marketplace plugin, though, and its hooks still fire, so a stale one can deny what `main` allows: on 2026-11-20 it blocked two gha `v3` slides ([#6004](https://github.com/Morrison-Lab/ai-config/issues/6004)).
   From 2026-11-21 a `SessionStart` hook, `refresh-synced-plugin-copy.py` ([#6060](https://github.com/Morrison-Lab/ai-config/pull/6060)), copied the marketplace plugin's files over the synced copy and installed the marketplace plugin mid-session when it was missing.
   It was removed on 2026-12-14 as the strongest suspect after cloud project threads stopped starting ([#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)).

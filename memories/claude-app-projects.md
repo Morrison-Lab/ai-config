@@ -164,7 +164,7 @@ The thread that drove the fix compared Ezra's paste, as he quoted it in the proj
 Only the header comment and one fallback message differed.
 The paste itself is not kept in this repository.
 A fresh thread ran tools at 20:41Z.
-Editing the field may have built a fresh container, and the stub uninstalls the marketplace copy so only the synced copy registers hooks.
+Editing the field may have built a fresh container, and the stub uninstalls the marketplace copy when `claude` is on the path and the uninstall succeeds, so only the synced copy registers hooks.
 Whether `AI_CONFIG_NO_SYNCED_REFRESH=1` was still set at 20:41Z is not recorded.
 Which of these ended the outage is not known.
 As of 2026-12-14, the ai-config plugin card has no **Sync** button.

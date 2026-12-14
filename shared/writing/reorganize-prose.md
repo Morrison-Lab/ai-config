@@ -85,8 +85,9 @@ Copying text out of the outtakes file into a live page makes a second copy, and 
 The gate is gha's `check-outtakes-duplicates`, being built in [gha#2445](https://github.com/Morrison-Lab/gha/issues/2445) (not yet merged on 2026-12-14).
 By default it fails a PR when a run of added lines on one side shares, with one file on the other side, a run of 15 or more consecutive verbatim words, or at least 60% and at least 10 of its 6-word sequences.
 It counts only new duplication.
-In a changed file, a 6-word sequence is not scored when that file held it at the merge base outside an opted-out paragraph, or when it moved: some changed file on the same side lost it, and no more changed files there newly hold it than lost it.
-So editing, reflowing, or moving an existing duplicate passes, while copying a passage into a file that did not hold it is scored in full, and one deletion does not cover two new copies.
+In a changed file, a 6-word sequence is not scored when that file held it at the merge base outside an opted-out paragraph, or when it moved: some changed file on the same side lost it from text outside an opted-out paragraph, and no more changed files there newly hold it outside an opted-out paragraph than lost it.
+Files are counted, not copies.
+So editing, reflowing, or moving an existing duplicate passes, while copying a passage into a file that did not hold it is scored in full, one file's deletion does not cover new copies in two other files, and deleting an opted-out copy covers no new copy elsewhere.
 `<!-- outtakes-duplicate-ok: reason -->` in the paragraph of either copy keeps a duplicate on purpose.
 Put it on the added copy, where the reviewer sees it in the diff.
 Its reason says why both copies must stay, such as an outtakes file kept as a verbatim record of a retired lecture.
@@ -98,11 +99,11 @@ The reviewer covers these cases.
 - **Reviewer:** for each block a diff adds to a live page, search the outtakes files for it, and for each block a diff adds to an outtakes file, search the live pages for it.
   Search by a distinctive phrase, then by the idea.
   A block still on the other side is a finding that quotes both copies, even when `check-outtakes-duplicates` passes, unless the paragraph of either copy carries an opt-out whose reason holds.
-  So are a copied run under 15 words, an outtakes file the diff empties without deleting it, a disabled include left pointing at an outtakes file the diff emptied or deleted, a removed opt-out comment whose paragraph an outtakes file or live page still duplicates, comment markers removed from around a passage that an outtakes file still holds, a copy-restore whose PR description does not name the outtakes file and the text deleted from it, and an added opt-out whose reason does not say why both copies must stay (such as "cleanup later").
+  So, with the same opt-out exception, are a copied run under 15 words that the other side still holds, an outtakes file the diff empties without deleting it, a disabled include left pointing at an outtakes file the diff emptied or deleted, a removed opt-out comment whose paragraph an outtakes file or live page still duplicates, comment markers removed from around a passage that an outtakes file still holds, a copy-restore whose PR description does not name the outtakes file and the text deleted from it, and an added opt-out whose reason does not say why both copies must stay (such as "cleanup later").
   None of these covers a block the diff only edits, reflows, or moves, within its file or from another file on the same side, deleting it there: that duplicate already existed, and existing duplicates are not swept.
 - **Do:** delete the outtakes copy in the PR that copies the content back, and delete the file and its disabled include once the file is empty.
-- **Don't:** copy a passage out of the outtakes and leave the outtakes copy for a later cleanup.
 - **Do:** delete a passage from the live page in the PR that sends it to the outtakes.
+- **Don't:** copy a passage out of the outtakes and leave the outtakes copy for a later cleanup.
 - **Don't:** copy a passage into the outtakes and leave it on the live page.
 
 Existing duplicates are not swept, per [No sweeps for new rules by default](../../AGENTS.md#no-sweeps-for-new-rules-by-default).

@@ -41,7 +41,7 @@ Status as of 2026-11-12.
   As of 2026-12-14, the lab's Setup stub ([#6729](https://github.com/Morrison-Lab/ai-config/pull/6729)) runs `cloud-setup.sh` and then uninstalls the marketplace copy when `claude` is on the path and the uninstall succeeds.
   Once that uninstall succeeds, no marketplace copy remains for `refresh-stale-plugin-pin-cloud.py` to keep current ([#6730](https://github.com/Morrison-Lab/ai-config/issues/6730) tracks rewriting this bullet).
 - **The claude.ai account plugin sync failed from 2026-09-02 until a manual Sync on 2026-11-12** ([#3948](https://github.com/Morrison-Lab/ai-config/issues/3948)).
-  Until 2026-12-14 an environment with a current Setup script did not depend on it, because that script installed from the marketplace.
+  Until 2026-12-14 an environment with a current Setup script got its plugin install from the marketplace, not from the sync.
   Where both copies are installed, the synced copy loads beside the marketplace plugin.
   A stale synced copy's hooks fire whether or not the marketplace copy is installed, so it can deny what `main` allows.
   On 2026-11-20 a stale synced copy blocked gha `v3` slides ([#6004](https://github.com/Morrison-Lab/ai-config/issues/6004), [#6060](https://github.com/Morrison-Lab/ai-config/pull/6060)).

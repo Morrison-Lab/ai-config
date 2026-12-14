@@ -94,6 +94,10 @@ Removal covers a move to another page or site, a page split, a dissolve, a send 
 - **Do:** list, in the PR body of a move, each example or transition left behind and the lead-in or rewrite it got.
 - **Don't:** call a move done because the moved text landed and every link resolves;
   read what stayed behind.
+- **Do:** do the after-removal read on the rendered page (the PR preview or a local render), from the heading above the first cut to the heading below the last, before the PR goes to a reviewer or onto a merge card.
+  The source diff hides what an include, an inline value, or a link's text does to the sentence around it.
+- **Don't:** count term-link, link and lone-subfloat checks going green as that read.
+  On sds#717 (2026-12-13, Ezra: "are you checking that what's left behind is coherent?") every check passed while the page held a dropped word ("using and the `cv_mse()` function"), a parenthetical whose link text was a stranded title ("what the cross-validation estimate estimates"), and an example that still leaned on an lds exercise for its setup.
 
 ## What a move has to preserve
 

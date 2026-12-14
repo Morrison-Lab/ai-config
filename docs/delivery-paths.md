@@ -46,8 +46,8 @@ Status as of 2026-11-12.
   The synced directory belongs to the claude.ai plugin sync, whose `manifest.json` and `.meta.json` sit beside it, and thread containers are reused, so an overwrite can persist into later sessions on the same container.
   The platform's own check is not visible from a session, so the cause is suspected, not proven.
   As of 2026-12-14, no ai-config code writes under `~/.claude/plugins/synced/`.
-  The ai-config plugin card in claude.ai's plugin settings has no Sync button;
-  it shows a greyed **Update** marked "On latest version" when the synced copy is current ([#6726](https://github.com/Morrison-Lab/ai-config/issues/6726)).
+  As of 2026-12-14, the ai-config plugin card in claude.ai's plugin settings has no Sync button.
+  It showed a greyed **Update** marked "On latest version", though the synced copy's freshness is not visible from a session ([#6726](https://github.com/Morrison-Lab/ai-config/issues/6726)).
   Skills uploaded to claude.ai do not reach Claude Code at all.
 - **Codex runs no `SessionStart` hook**, since `codex-hooks.json` routes only `UserPromptSubmit`, `PreToolUse` and `Stop`, so `inject-core-rules.py` never runs there.
   No script registers the Codex plugin, and `bootstrap.sh`'s header still says Codex has no install path for skills, which this row contradicts ([#2352](https://github.com/Morrison-Lab/ai-config/issues/2352)).

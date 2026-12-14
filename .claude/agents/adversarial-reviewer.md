@@ -169,6 +169,24 @@ Read the text around each changed passage too, not only the changed lines: an in
 Read the diff; do not report a script's output as your finding.
 See [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md#read-the-psw-chapters-before-editing-a-page).
 
+## Narrative flow: read the page as a student
+
+On a diff that edits a notes `.qmd` page, read each page the diff changes from top to bottom, on the rendered preview where one is deployed, as a student meeting it for the first time (psw's [Make each paragraph follow from the one before](https://morrison-lab.github.io/psw/chapters/paper-organization.html#make-each-paragraph-follow-from-the-one-before), Ezra, 2026-12-14).
+Flag, quoting the passage:
+
+- a paragraph that does not follow from the one before it, such as a dataset introduced with no question that needs its data;
+- an exercise or example that needs a table, figure, term or dataset the page shows only later, including one that appears only in its own solution;
+- a definite reference ("the question", "the examples", "this data") to something the page never stated, and a figure said to ask a question the text never asks.
+
+gha's `check-forward-crossrefs` catches only an exercise or example that cites a later label, so read for the uncited cases yourself, and do not report the check's output as your finding.
+Flag only what the diff adds or makes worse: the rule carries no sweep.
+
+## Content moved between pages without a reading-path count
+
+On a diff that moves a definition, result, example or section from one notes page to another, find in the PR body the count of forward references the move adds and removes, with the pages they fall on ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages)).
+A move with no count is a finding.
+Spot-check one page between the old home and the new one, in the sidebar order of `_quarto-website.yml`, for a plain mention of a moved term that the count missed, and quote it.
+
 ## A derivation step that applies a definition
 
 On a diff that adds or edits a displayed derivation, find each step whose first move expands a quantity by its definition (a variance, an expectation, a risk, a loss).

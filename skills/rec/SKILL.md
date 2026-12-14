@@ -73,6 +73,16 @@ A user's whether-or-how question gets a recommendation, then your own choice of 
 
 - **Do:** write every pending-decision line as "decide X --- I recommend Y, because Z".
 
+### 6. State what the recommendation costs, not only what it gains
+
+Every recommendation names what it costs as well as what it gains, measured where the cost is measurable (Ezra, 2026-12-14, after a coordinator recommended moving the lds K-nearest-neighbors section to a later chapter by topic fit alone: "did you consider how that move affects the number of forward references and narrative flow through the notes?", then "are there broader principles to learn?").
+A recommendation that lists only benefits reads as checked when the costs were never looked for.
+For a move of notes content, the cost is the forward references the move adds;
+count them as [`reorganize-prose`](../../shared/writing/reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages) describes.
+
+- **Do:** write "I recommend Y: it gains A, and costs B (counted: N forward references added, M removed)".
+- **Don't:** recommend a destination or design by its fit alone, with no cost named or a cost waved off as "minor" without a count.
+
 ## Procedure
 
 ### Step 1 --- Identify the choice or question
@@ -90,6 +100,7 @@ Weigh the alternatives across:
 - **Project conventions**: alignment with existing codebase patterns and rules.
 - **Safety and reversibility**: lower operational and maintenance risk.
 - **Token and execution efficiency**: avoiding unnecessary overhead.
+- **Cost to the reader or user**: what each option breaks or makes harder, counted where it can be (rule 6).
 
 Select the single strongest path as the recommendation.
 

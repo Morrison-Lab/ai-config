@@ -99,6 +99,40 @@ Removal covers a move to another page or site, a page split, a dissolve, a send 
 - **Don't:** count term-link, link and lone-subfloat checks going green as that read.
   On sds#717 (2026-12-13, Ezra: "are you checking that what's left behind is coherent?") every check passed while the page held a dropped word ("using and the `cv_mse()` function"), a parenthetical whose link text was a stranded title ("what the cross-validation estimate estimates"), and an example that still leaned on an lds exercise for its setup.
 
+## Check the reading path before moving content between pages
+
+Ezra, 2026-12-14, after a coordinator recommended moving the lds K-nearest-neighbors section to the nonparametric models chapter by topic fit, without checking where that chapter falls in the course: "did you consider how that move affects the number of forward references and narrative flow through the notes?", "when considering forward references, did you check for unlinked mentions that should be linked?", and "are there broader principles to learn?"
+The prose rule is psw's [Make each paragraph follow from the one before](https://morrison-lab.github.io/psw/chapters/paper-organization.html#make-each-paragraph-follow-from-the-one-before) ([psw#820](https://github.com/Morrison-Lab/psw/pull/820)).
+
+Three principles generalize the correction:
+
+- **Place content where the reader first needs it, in reading order.**
+  A notes site's reading order is the sidebar order of `_quarto-website.yml`, and a course site's is its calendar.
+  Topic fit picks candidate homes;
+  the first page that uses the content decides among them.
+- **Judge a structural change by the reader's whole path, not by the one page.**
+  A move, split or merge that tidies one page can add forward references on every page between the old home and the new one.
+- **Count real dependencies, not links alone.**
+  A later page depends on content when it links it, cites its id, uses its symbol, names its term in plain words, or assumes the concept without naming it.
+  An unlinked mention is a dependency that a link count misses, and it is also a link that should exist.
+
+Before recommending or making a move of a definition, result, example or section between pages:
+
+1. Read the reading order, and place the old and new homes in it.
+2. List what moves: each id, each defined term with its aliases, and each symbol.
+3. On every page before the new home, count the uses of each: `@id` citations, `[text](#id)` links, and plain mentions of the term or its symbol.
+   Where the site builds a dependency graph (`dependency-graph.json`, from gha's [`build-dependency-graph`](https://github.com/Morrison-Lab/gha/tree/main/build-dependency-graph)), read the edges into the moved ids from it rather than grepping by hand, then add the plain mentions, which the graph does not record.
+4. Count the same uses that the move removes, such as mentions that were forward references to the old home and now follow the new one.
+5. State both counts, and the pages they fall on, in the recommendation and in the PR body, as the move's cost beside its benefit ([`rec`](../../skills/rec/SKILL.md) rule 6).
+   Link each plain mention that the move leaves after the definition, in the same PR.
+
+- **Writer:** run the five steps before the recommendation, not after Ezra asks.
+- **Reviewer:** on a PR that moves content between pages, find the counts in the body and spot-check one page before the new home for a plain mention the counts missed.
+  A move PR with no counts is a finding.
+- **Gate:** gha's `check-forward-crossrefs` ([gha#2453](https://github.com/Morrison-Lab/gha/issues/2453), in progress) flags a citation, link or plain mention of a term whose definition comes later in the reading order.
+- **Do:** write "Moving KNN to page 9 adds 4 forward references (pages 5 and 7: two `@def-knn` links, two plain mentions of 'nearest neighbors') and removes none."
+- **Don't:** recommend a destination by topic fit, or count only links and `@id` citations.
+
 ## What a move has to preserve
 
 Relocating prose is authorship, not a no-op, for exactly the reason

@@ -70,11 +70,13 @@ Until it merges, no check enforces this rule.
 In a worked probability or statistics example, a chunk that computes `Pr(x1 | y)` from `Pr(x1, y)` and `Pr(y)` names those three objects `` `Pr(x1 | y)` ``, `` `Pr(x1, y)` `` and `` `Pr(y)` ``, one quantity per line, so the code reads as the formula.
 Python has no backticked names, so its tab uses snake_case names that spell the same quantities (`pr_x1_given_y`).
 `object_name_linter` flags these names, so wrap the block in `# nolint start: object_name_linter.` and `# nolint end`
-until `lms` allows backticked names that match the math.
+until `lms` allows backticked names that match the math
+(tracked in [ai-config#6739](https://github.com/Morrison-Lab/ai-config/issues/6739),
+and psc's object-naming section still says snake_case).
 The rule covers new and edited chunks only, with no sweep of existing code.
 
 - **Do:** write `` `Pr(x1 | y)` <- `Pr(x1, y)` / `Pr(y)` ``.
-- **Don't:** write `order_a <- mean(y) * (mean(x1 & y) / mean(y)) * ...`, which packs several quantities into one line.
+- **Don't:** write `p <- mean(y) * (mean(x1 & y) / mean(y))`, which packs `Pr(y)`, `Pr(x1, y)` and `Pr(x1 | y)` into one line.
 
 The rest of this section is a readability default, not an absolute rule: reach for base R when
 the tidyverse equivalent pulls in a heavy dependency for a one-liner, when

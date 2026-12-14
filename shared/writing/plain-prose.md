@@ -141,7 +141,8 @@ When PSW and this guidance disagree, PSW wins.
   gha's `check-ai-tells` flags the literal phrasings as warn-only once gha#1326 merges),
   idioms for "without changes" or "unmodified"
   ("use it as it stands", "as is" --- write "without a further assumption", "without changes", or the specific condition;
-  Ezra, 2026-12-14, on [lds#4033](https://github.com/Morrison-Lab/lds/pull/4033)),
+  Ezra, 2026-12-14, on [lds#4033](https://github.com/Morrison-Lab/lds/pull/4033);
+  no check enforces these two entries yet, and [ai-config#6739](https://github.com/Morrison-Lab/ai-config/issues/6739) tracks the gha check),
   and imperative or exercise-prompt idioms
   ("Write $X$ as", "Fix $X$", "Take $X$", "Call $X$", "Say which/why" --- use "Express $X$ as", "Let $X$", "Consider $X$", "Denote $X$ by", "State which", or "Explain why").
   PSW's rules and table of literal alternatives live at

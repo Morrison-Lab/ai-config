@@ -91,7 +91,7 @@ So editing, reflowing, or moving an existing duplicate passes, while copying a p
 Put it on the added copy, where the reviewer sees it in the diff.
 Its reason says why both copies must stay, such as an outtakes file kept as a verbatim record of a retired lecture.
 The check misses a copy reworded enough to fall under both thresholds, a run of added text under 15 words, an outtakes file left empty, a disabled include left pointing at an empty or deleted outtakes file, and any change that adds no line of a duplicate.
-That last case covers a restore made by deleting or moving only the comment markers around a commented-out copy on a live page, deleting an opt-out comment that sits on its own line, and a reorder within one file that git diffs as its neighbours.
+That last case covers a restore made by deleting or moving only the comment markers around a commented-out copy on a live page, and deleting an opt-out comment that sits on its own line.
 The reviewer covers these cases.
 
 - **Writer:** in the PR description of a copy-restore, name the outtakes file and the text deleted from it.

@@ -17,7 +17,8 @@ WHAT IT DENIES
 A post_message whose closing sentences unconditionally announce next work
 (the same matchers as the Stop hook, imported from it so the two never drift)
 while the thread's latest `update_progress_checklist` still has an unstarted
-`○` step.
+`○` step, or while every step on it is done (`✓`): then the announced work
+is on no checklist line, and nothing tracks it once the turn ends (ai-config#6710).
 A named blocker or wait in the sentence exempts it, exactly as in the Stop hook.
 
 WHY IT NEEDS THE CHECKLIST
@@ -94,6 +95,21 @@ def has_unstarted_step(checklist):
     )
 
 
+def all_steps_done(checklist):
+    """True when the checklist has step lines and every one is done (a check mark).
+
+    Then any next work the message announces is on no checklist line at all,
+    so nothing in the thread tracks it once the turn ends: the empty promise of
+    ai-config#6710, where a wrap-up set every step to done and closed on
+    "Next I'm picking up sds#710", then ended the turn with no wake.
+    """
+    if not checklist:
+        return False
+    steps = [ln.lstrip() for ln in checklist.splitlines()
+             if ln.lstrip()[:1] in ("✓", "✱", "○")]
+    return bool(steps) and all(ln.startswith("✓") for ln in steps)
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -106,15 +122,22 @@ def main() -> int:
         found = stop.offending_sentence(stop.strip_code(text))
         if not found:
             return 0
-        if not has_unstarted_step(last_checklist(payload.get("transcript_path") or "")):
+        checklist = last_checklist(payload.get("transcript_path") or "")
+        unstarted = has_unstarted_step(checklist)
+        if not unstarted and not all_steps_done(checklist):
             return 0
     except Exception:
         return 0
     sentence, phrase = found
+    why = (
+        "Your checklist still has an unstarted step. " if unstarted else
+        "Every checklist step is done, so this next work is tracked nowhere "
+        "once the turn ends (ai-config#6710). "
+    )
     reason = (
         f'This message announces work it has not begun: "{phrase}".\n\n'
         f"In: {sentence}\n\n"
-        "Your checklist still has an unstarted step. Do that step first "
+        f"{why}Do that step first "
         "(make the tool call), then send the message in the past tense "
         "('opened the PR'). If it cannot start yet, name the blocker or the "
         "wait in the same sentence ('once the review lands', 'blocked on X'). "

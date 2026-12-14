@@ -91,7 +91,7 @@ So editing, reflowing, or moving an existing duplicate passes, while copying a p
 `<!-- outtakes-duplicate-ok: reason -->` in the paragraph of either copy keeps a duplicate on purpose.
 Put it on the added copy, where the reviewer sees it in the diff.
 Its reason says why both copies must stay, such as an outtakes file kept as a verbatim record of a retired lecture.
-The check misses a copy reworded enough to fall under both thresholds, a run of added text under 15 words, an outtakes file left empty, a disabled include left pointing at an empty or deleted outtakes file, and any change that adds no line of a duplicate.
+The check misses a copy reworded enough to fall under both thresholds, a run of added text under 15 words, an outtakes file left empty, a disabled include left pointing at an empty or deleted outtakes file, a second copy added to a file that already held the text, and any change that adds no line of a duplicate.
 That last case covers a restore made by deleting or moving only the comment markers around a commented-out copy on a live page, and deleting an opt-out comment that sits on its own line.
 The reviewer covers these cases.
 
@@ -99,7 +99,8 @@ The reviewer covers these cases.
 - **Reviewer:** for each block a diff adds to a live page, search the outtakes files for it, and for each block a diff adds to an outtakes file, search the live pages for it.
   Search by a distinctive phrase, then by the idea.
   A block still on the other side is a finding that quotes both copies, even when `check-outtakes-duplicates` passes, unless the paragraph of either copy carries an opt-out whose reason holds.
-  So, with the same opt-out exception, are a copied run under 15 words that the other side still holds, an outtakes file the diff empties without deleting it, a disabled include left pointing at an outtakes file the diff emptied or deleted, a removed opt-out comment whose paragraph an outtakes file or live page still duplicates, comment markers removed from around a passage that an outtakes file still holds, a copy-restore whose PR description does not name the outtakes file and the text deleted from it, and an added opt-out whose reason does not say why both copies must stay (such as "cleanup later").
+  With the same opt-out exception, so are a copied run under 15 words that the other side still holds, comment markers removed from around a passage that an outtakes file still holds, and a second copy added to a file that already held the text.
+  Also flag, with no exception, an outtakes file the diff empties without deleting it, a disabled include left pointing at an outtakes file the diff emptied or deleted, a removed opt-out comment whose paragraph an outtakes file or live page still duplicates, a copy-restore whose PR description does not name the outtakes file and the text deleted from it, and an added opt-out whose reason does not say why both copies must stay (such as "cleanup later").
   None of these covers a block the diff only edits, reflows, or moves, within its file or from another file on the same side, deleting it there: that duplicate already existed, and existing duplicates are not swept.
 - **Do:** delete the outtakes copy in the PR that copies the content back, and delete the file and its disabled include once the file is empty.
 - **Do:** delete a passage from the live page in the PR that sends it to the outtakes.

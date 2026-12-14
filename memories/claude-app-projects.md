@@ -160,15 +160,16 @@ Thread containers are reused, so an overwrite can persist into later sessions on
 Threads still failed after the removal merged at 19:30Z ([#6721](https://github.com/Morrison-Lab/ai-config/pull/6721)).
 After `AI_CONFIG_NO_SYNCED_REFRESH=1` was set in the environment, threads started, but every tool call was still refused with the same "list of hooks" message.
 At about 20:33Z Ezra replaced the environment's Setup field, which held a stale full paste of `cloud-setup.sh`, with a draft of the stub that [#6729](https://github.com/Morrison-Lab/ai-config/pull/6729) later merged at 21:25Z.
-The thread that drove the fix compared Ezra's paste, as he quoted it in the project thread, with the merged [`setup-stub.sh`](../references/cloud-setup/setup-stub.sh).
+The thread that drove the fix compared that draft, as Ezra quoted it in the project thread, with the merged [`setup-stub.sh`](../references/cloud-setup/setup-stub.sh).
 Only the header comment and one fallback message differed.
-The paste itself is not kept in this repository.
+The draft itself is not kept in this repository.
 A fresh thread ran tools at 20:41Z.
 Editing the field may have built a fresh container.
 The stub also uninstalls the marketplace copy when `claude` is on the path and the uninstall succeeds, so that only the synced copy should register hooks.
 Hook registration was not inspected.
 Whether `AI_CONFIG_NO_SYNCED_REFRESH=1` was still set at 20:41Z is not recorded.
-What ended the outage is not known: it may be one of these, a difference between the stale paste and current `cloud-setup.sh`, or a platform-side change.
+What ended the outage is not known.
+Candidates are a fresh container, the stub's uninstall of the marketplace copy, the `AI_CONFIG_NO_SYNCED_REFRESH=1` setting, a difference between the stale paste and current `cloud-setup.sh`, and a platform-side change.
 As of 2026-12-14, the ai-config plugin card has no **Sync** button.
 The card showed a greyed **Update** marked "On latest version", and nobody compared the synced copy's files with `main` that day ([#6726](https://github.com/Morrison-Lab/ai-config/issues/6726)).
 

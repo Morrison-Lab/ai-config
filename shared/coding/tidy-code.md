@@ -65,6 +65,17 @@ As of 2026-11-10, [psc#112](https://github.com/Morrison-Lab/psc/pull/112) is ope
 and adds `lms::base_subset_linter()`, which flags `x[i, ]` and `x[, j]`.
 Until it merges, no check enforces this rule.
 
+**Name an R variable after the quantity it holds, in the notation of the math, with backticks when the name is not syntactic**
+(Ezra, 2026-12-14, on [lds#4033](https://github.com/Morrison-Lab/lds/pull/4033): "use `Pr(y)` etc as variable names using backticks").
+In a worked probability or statistics example, a chunk that computes `Pr(x1 | y)` from `Pr(x1, y)` and `Pr(y)` names those three objects `` `Pr(x1 | y)` ``, `` `Pr(x1, y)` `` and `` `Pr(y)` ``, one quantity per line, so the code reads as the formula.
+Python has no backticked names, so its tab uses snake_case names that spell the same quantities (`pr_x1_given_y`).
+`object_name_linter` flags these names, so wrap the block in `# nolint start: object_name_linter.` and `# nolint end`
+until `lms` allows backticked names that match the math.
+The rule covers new and edited chunks only, with no sweep of existing code.
+
+- **Do:** write `` `Pr(x1 | y)` <- `Pr(x1, y)` / `Pr(y)` ``.
+- **Don't:** write `order_a <- mean(y) * (mean(x1 & y) / mean(y)) * ...`, which packs several quantities into one line.
+
 The rest of this section is a readability default, not an absolute rule: reach for base R when
 the tidyverse equivalent pulls in a heavy dependency for a one-liner, when
 performance in a hot loop matters, or when base R is already the idiom the

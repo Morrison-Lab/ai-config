@@ -437,6 +437,7 @@ window.Quarto = {
   <ul class="collapse">
   <li><a href="#decorators-name-a-role-too-est-not-hat" id="toc-decorators-name-a-role-too-est-not-hat" class="nav-link" data-scroll-target="#decorators-name-a-role-too-est-not-hat">Decorators name a role too: <code>\est{}</code>, not <code>\hat</code></a></li>
   <li><a href="#conditioning-has-macros-conde-condvar-given-never-a-bare-mid" id="toc-conditioning-has-macros-conde-condvar-given-never-a-bare-mid" class="nav-link" data-scroll-target="#conditioning-has-macros-conde-condvar-given-never-a-bare-mid">Conditioning has macros: <code>\condE</code>, <code>\condVar</code>, <code>\given</code>, never a bare <code>\mid</code></a></li>
+  <li><a href="#a-set-of-reals-given-by-inequalities-on-one-variable-is-an-interval" id="toc-a-set-of-reals-given-by-inequalities-on-one-variable-is-an-interval" class="nav-link" data-scroll-target="#a-set-of-reals-given-by-inequalities-on-one-variable-is-an-interval">A set of reals given by inequalities on one variable is an interval</a></li>
   <li><a href="#ell-is-a-letter-too" id="toc-ell-is-a-letter-too" class="nav-link" data-scroll-target="#ell-is-a-letter-too"><code>\ell</code> is a letter too</a></li>
   <li><a href="#presentation-commands-are-not-notation-sizing-transposes-and-fonts" id="toc-presentation-commands-are-not-notation-sizing-transposes-and-fonts" class="nav-link" data-scroll-target="#presentation-commands-are-not-notation-sizing-transposes-and-fonts">Presentation commands are not notation: sizing, transposes and fonts</a></li>
   <li><a href="#latin-letters-with-a-fixed-role-outvar-predvar-resid" id="toc-latin-letters-with-a-fixed-role-outvar-predvar-resid" class="nav-link" data-scroll-target="#latin-letters-with-a-fixed-role-outvar-predvar-resid">Latin letters with a fixed role: <code>\outvar</code>, <code>\predvar</code>, <code>\resid</code></a></li>
@@ -667,6 +668,14 @@ window.Quarto = {
 <ul>
 <li><strong>Do:</strong> write <code>\condE{Y}{\vx}</code>, <code>\condPr{A}{B}</code>, <code>\p(\vx \given \param)</code> and <code>3 \divides 12</code>.</li>
 <li><strong>Don’t:</strong> write <code>\E{Y \mid \vx}</code>, <code>\set{x \mid x &gt; 0}</code> or <code>3 \mid 12</code>.</li>
+</ul>
+</section>
+<section id="a-set-of-reals-given-by-inequalities-on-one-variable-is-an-interval" class="level3">
+<h3 class="anchored" data-anchor-id="a-set-of-reals-given-by-inequalities-on-one-variable-is-an-interval">A set of reals given by inequalities on one variable is an interval</h3>
+<p>A chain such as <code>a \le X \le b</code> inside a probability, or <code>\set{x : x &gt; 0}</code>, spells out an interval. Write <code>\Prf{X \in \sb{a, b}}</code> for a closed interval and <code>\paren{a, b}</code> for an open one. A one-sided event such as <code>\Pr(X \le x)</code>, and a condition on several variables, stay as they are. The macros repository has no half-open interval macro yet, so a half-open set stays in set-builder notation. Do not start a sweep of existing content: edit a line and convert it in the same edit (<a href="../../shared/workflow/no-sweeps-by-default.md"><code>no-sweeps-by-default</code></a>). (Directive from Ezra, 2026-12-14, on <a href="https://github.com/Morrison-Lab/pds/pull/616">pds#616</a>.) Layers (<a href="../../shared/workflow/layer-every-correction.md"><code>layer-every-correction</code></a>): the policy is <a href="../../shared/writing/math-derivation-steps.md#write-a-set-of-reals-given-by-inequalities-on-one-variable-as-an-interval"><code>math-derivation-steps</code></a>; <code>scripts/check-raw-math.py</code> and the write-time hook warn on a chain or an inequality set; the audit is the adversarial reviewer’s <a href="../../.claude/agents/adversarial-reviewer.md#inequality-set-written-without-interval-notation">“Inequality set written without interval notation”</a> check.</p>
+<ul>
+<li><strong>Do:</strong> write <code>\Prf{X \in \sb{a, b}}</code>.</li>
+<li><strong>Don’t:</strong> write <code>\Pr(a \le X \le b)</code>.</li>
 </ul>
 </section>
 <section id="ell-is-a-letter-too" class="level3">

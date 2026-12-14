@@ -17,6 +17,13 @@ setting up a new repo's cloud environment.
 > on 2026-11-21 the stored copy predated the plugin step, so project threads ran
 > only the stale claude.ai-synced plugin.
 > The field also takes at most 100 lines, and `cloud-setup.sh` has 486.
+> Since 2026-12-14 the stub uninstalls the marketplace `ai-config@Morrison-Lab`
+> copy after `cloud-setup.sh` installs it, so a container holds only the
+> claude.ai-synced copy and registers each ai-config hook once
+> ([ai-config#6728](https://github.com/Morrison-Lab/ai-config/issues/6728)).
+> Two copies coincided with cloud threads refusing every tool call
+> ([ai-config#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)).
+> The synced copy is refreshed by the account's plugin sync, not by this script.
 >
 > **Otherwise this is reference material, not active config.**
 > It is **not** wired into

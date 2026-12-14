@@ -75,6 +75,10 @@
 #      own `refresh-stale-plugin-pin-cloud.py` keeps it current afterwards, but
 #      only from a snapshot that already contains it, so this step covers the
 #      first one.
+#      (2026-12-14, ai-config#6728) The lab's Setup stub, setup-stub.sh,
+#      uninstalls this copy again after the script finishes, so its
+#      containers keep only the claude.ai-synced copy (ai-config#6720).
+#      Pasting this script directly still leaves the marketplace copy.
 # Each is best-effort: a failure warns and the build continues.
 # ---------------------------------------------------------------------------
 #

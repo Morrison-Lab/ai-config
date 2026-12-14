@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-# Setup-script stub for Morrison-Lab claude.ai cloud environments (ai-config#6004, #6720).
-# Revised 2026-12-14 for ai-config#6720: this stub no longer installs the
-# ai-config marketplace plugin, and removes it if cloud-setup.sh installed it,
-# so the claude.ai-synced copy is the only ai-config copy in the container.
+# Setup-script stub for Morrison-Lab claude.ai cloud environments (ai-config#6004).
+# Paste this file into the environment's Setup script field in place of
+# cloud-setup.sh: it runs the current cloud-setup.sh from ai-config main, so the
+# field never drifts from the repository copy.
+# The field takes at most 100 lines, which cloud-setup.sh is far past.
+# (ai-config#6728) It then uninstalls the marketplace ai-config plugin that
+# cloud-setup.sh installs, so the claude.ai-synced copy is the only ai-config
+# copy in the container and no hook is registered twice (ai-config#6720).
 set -u
 url=https://raw.githubusercontent.com/Morrison-Lab/ai-config/main/references/cloud-setup/cloud-setup.sh
 tmp="$(mktemp --suffix=.sh)"
@@ -14,6 +18,6 @@ fi
 rm -f "$tmp"
 if command -v claude >/dev/null 2>&1; then
   claude plugin uninstall ai-config@Morrison-Lab \
-    || echo "ai-config@Morrison-Lab was not installed; nothing to remove." >&2
+    || echo "NOTE: uninstall of ai-config@Morrison-Lab exited $? (not installed, or failed)." >&2
 fi
 exit 0

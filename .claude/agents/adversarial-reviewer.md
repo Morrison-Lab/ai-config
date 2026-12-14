@@ -1068,6 +1068,7 @@ See [`lecture-conventions`](../../shared/writing/lecture-conventions.md) ([lds#3
 On a notes diff that adds a block to a live page, search the repository's outtakes files for the same text, and on one that adds a block to an outtakes file, search the live pages.
 Search by a distinctive phrase and then by the idea.
 Flag a block that the other side still holds, quoting both copies, even when `check-outtakes-duplicates` passes, unless its paragraph carries an `outtakes-duplicate-ok` comment whose reason says why both copies must stay.
+Do not flag a block the diff only edits, reflows, or moves from another file on the same side (deleting it there): that duplicate already existed, and existing duplicates are not swept.
 On any notes diff, also flag comment markers removed from around a passage an outtakes file still holds, a disabled include left pointing at an outtakes file the diff deleted, an added opt-out with no such reason, and a copy-restore whose PR description does not name the outtakes file and the text deleted from it.
 See [`reorganize-prose`](../../shared/writing/reorganize-prose.md#restored-content-is-deleted-from-the-outtakes) ([#6722](https://github.com/Morrison-Lab/ai-config/issues/6722)).
 

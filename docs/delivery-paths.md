@@ -44,7 +44,7 @@ Status as of 2026-11-12.
   Until 2026-12-14 an environment with a current Setup script did not depend on it, because that script installed from the marketplace.
   Where both copies are installed, the synced copy loads beside the marketplace plugin.
   A stale synced copy's hooks fire whether or not the marketplace copy is installed, so it can deny what `main` allows.
-  On 2026-11-20 it blocked two gha `v3` slides ([#6004](https://github.com/Morrison-Lab/ai-config/issues/6004)).
+  On 2026-11-20 a stale synced copy blocked gha `v3` slides ([#6004](https://github.com/Morrison-Lab/ai-config/issues/6004)).
   On 2026-11-21 [#6060](https://github.com/Morrison-Lab/ai-config/pull/6060) found that the "R with ai-config" environment's stored Setup script predated the plugin-install step, so project threads in that environment had only the synced copy.
   From 2026-11-21 a `SessionStart` hook, `refresh-synced-plugin-copy.py` ([#6060](https://github.com/Morrison-Lab/ai-config/pull/6060)), copied the marketplace plugin's files over the synced copy and installed the marketplace plugin mid-session when it was missing.
   It was removed on 2026-12-14 as the strongest suspect after cloud project threads stopped starting ([#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)).

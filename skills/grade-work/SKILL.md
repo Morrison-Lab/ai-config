@@ -53,7 +53,7 @@ course book.
    Grade only on exit 0, so every student is graded by the same tier.
    On exit 1, switch with `/model` or tell the user grading would run below the required tier, and wait.
    On exit 2 the runtime is unknown: do not grade as if it had matched.
-   Launch each grader agent in step 3 with `model: "opus"` too, since the check reads only this session.
+   Launch every grader agent on Opus too, whether in step 3 or in a Workflow (see Orchestration), since the check reads only this session.
    See [`verify-running-model`](../../shared/workflow/verify-running-model.md).
 
 1. **Locate inputs.**

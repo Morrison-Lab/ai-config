@@ -26,7 +26,8 @@ when every step below held, and exits non-zero otherwise.
      a comma-separated list of accepted values, and neither has a built-in
      default, so a caller states the tier it requires. A model value ending in
      `*` matches by prefix (`claude-opus-*`), so a caller can require a family
-     without pinning a release id.
+     without pinning a release id. A bare `*`, or a `*` before the end, is
+     refused (2).
 
 Exit codes: 0 ok, 1 expectation mismatch, 2 could not establish the runtime.
 Sidechain (subagent) records are ignored: they run other models by design.
@@ -123,6 +124,12 @@ def main(argv=None):
         return 2
 
     want_models, want_efforts = accepted(args.expect_model), accepted(args.expect_effort)
+    bad = [w for w in want_models if "*" in w[:-1] or w == "*"]
+    if bad:
+        # A bare `*` would pass every model, and a `*` before the end is not a
+        # pattern this script reads, so both are refused rather than guessed.
+        print(f"cannot check runtime: unsupported model pattern(s) {bad}; only a trailing * after a prefix")
+        return 2
     if want_models and not any(model_matches(latest["model"], w) for w in want_models):
         print(f"runtime MISMATCH: model {latest['model']}, expected one of {want_models}")
         return 1

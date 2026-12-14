@@ -100,7 +100,8 @@ The reviewer covers these cases.
   Search by a distinctive phrase, then by the idea.
   A block still on the other side is a finding that quotes both copies, even when `check-outtakes-duplicates` passes, unless the paragraph of either copy carries an opt-out whose reason holds.
   With the same opt-out exception, so are a copied run under 15 words that the other side still holds, comment markers removed from around a passage that an outtakes file still holds, and a second copy added to a file that already held the text, while the other side still holds it.
-  None of these duplicate cases covers a block the diff only edits, reflows, or moves, within its file or from another file on the same side, deleting it there: that duplicate already existed, and existing duplicates are not swept.
+  None of these duplicate cases covers a live block the diff only edits, reflows, or moves, within its file or from another file on the same side, deleting it there: that duplicate already existed, and existing duplicates are not swept.
+  A commented-out copy was not live, so removing its comment markers is a restore, not an edit.
   Also flag, with no exception, an outtakes file the diff empties without deleting it, a disabled include left pointing at an outtakes file the diff emptied or deleted, a removed opt-out comment whose paragraph an outtakes file or live page still duplicates, a copy-restore whose PR description does not name what the Writer line asks for, and an added opt-out whose reason does not say why both copies must stay (such as "cleanup later").
 - **Do:** delete the outtakes copy in the PR that copies the content back, and delete the file and its disabled include once the file is empty.
 - **Do:** delete a passage from the live page in the PR that sends it to the outtakes.

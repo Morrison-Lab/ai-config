@@ -1101,3 +1101,12 @@ see [`antigravity.md`](antigravity.md).
 Adding a PR to an issue's blocked-by or blocking list answers `422`;
 the endpoints accept issues only.
 Record a PR's merge order in its body instead, per [`surface-merge-order`](../shared/workflow/surface-merge-order.md) ([ai-config#5227](https://github.com/Morrison-Lab/ai-config/issues/5227)).
+
+## A `--body-file` post in the same batch as the Write that fills it can post stale text
+
+Parallel tool calls in one message all run, even when one fails.
+A Write that overwrites an existing file the session has not Read fails ("File has not been read yet"), and a `gh pr comment --body-file` sent beside it then posts whatever the file held before.
+On 2026-12-14 that re-posted a superseded merge-gate record on [ai-config#6736](https://github.com/Morrison-Lab/ai-config/pull/6736#issuecomment-7716933294), which needed a correcting comment.
+
+- **Do:** write each comment body to a new file name, or send the Write and the post in separate messages.
+- **Don't:** reuse a scratch body file and post it in the same batch as the Write that changes it.

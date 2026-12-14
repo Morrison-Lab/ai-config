@@ -34,7 +34,7 @@ Rule 1 restates PSW’s own “Limit complex sentence structures” section (Con
     >
     > ✅ The model overfit the training data. **This overfitting** poses a problem for deployment.
 
-9.  **Test every word for literal truth** (PSW: “Avoid vague and metaphorical language”). Whatever its part of speech, a word must be literally true of what it names or describes. A point does not “sit” at a height, and an estimate does not “live” in an interval. Write that the point is at the height and the estimate is in the interval. No list of phrases is complete, so apply the test to each word you wrote. Run each phrase through the test before you copy it from a neighbouring figure or paragraph.
+9.  **Test every word for literal truth** (PSW: “Avoid vague and metaphorical language”). Whatever its part of speech, a word must be literally true of what it names or describes. A point does not “sit” at a height, and an estimate does not “live” in an interval. Write that the point is at the height and the estimate is in the interval. No list of phrases is complete, so apply the test to each word you wrote. Run each phrase through the test before you copy it from a neighbouring figure or paragraph. “As it stands” and “as is” fail it: write “without a further assumption”, “without changes”, or the condition itself (Ezra, 2026-12-14, [`plain-prose`](../../shared/writing/plain-prose.md)).
 
 10. **Make a caption stand alone** (PSW, “Slides, posters, and figures”). A caption states what its own figure shows. It does not rely on another figure’s caption: never write “the same paths as `@fig-x`” or “the surface of `@fig-x`” in place of the content.
 

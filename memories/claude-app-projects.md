@@ -170,7 +170,7 @@ Hook registration was not inspected.
 Whether `AI_CONFIG_NO_SYNCED_REFRESH=1` was still set at 20:41Z is not recorded.
 What ended the outage is not known: it may be one of these, a difference between the stale paste and current `cloud-setup.sh`, or a platform-side change.
 As of 2026-12-14, the ai-config plugin card has no **Sync** button.
-It showed a greyed **Update** marked "On latest version", and nobody compared the synced copy's files with `main` that day ([#6726](https://github.com/Morrison-Lab/ai-config/issues/6726)).
+The card showed a greyed **Update** marked "On latest version", and nobody compared the synced copy's files with `main` that day ([#6726](https://github.com/Morrison-Lab/ai-config/issues/6726)).
 
 - **Do:** when a hook in a cloud thread denies something `main` would allow, re-run `main`'s copy of the hook on the same state before treating the deny as real.
 - **Do:** when cloud threads cannot start or load hooks, ask Ezra to quote the environment's Setup field, since a session cannot read it.

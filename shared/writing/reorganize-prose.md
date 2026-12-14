@@ -120,7 +120,9 @@ Before recommending or making a move of a definition, result, example or section
 
 1. Read the reading order, and place the old and new homes in it.
 2. List what moves: each id, each defined term with its aliases, and each symbol.
-3. Count the uses of each on the pages from the old home through the new home, including the text above the new position on the new home's page: `@id` citations, `[text](#id)` links, and plain mentions of the term or its symbol.
+3. Count the uses of each between the old position and the new one: the text below the old position on the old home's page, the pages in between, and the text above the new position on the new home's page.
+   Count `@id` citations, `[text](#id)` links, and plain mentions of the term or its symbol.
+   Uses above the old position were forward references already, so the move does not add them.
    A move to a later page turns these uses into forward references.
    A move to an earlier page leaves them after the definition.
    Pages outside that span keep the same order relative to the content, so the move changes nothing there.

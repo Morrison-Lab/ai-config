@@ -49,7 +49,7 @@ In conversational responses,
 format recommendations using the standard category box:
 
 ```markdown
-🧭 **RECOMMENDATION:** <action>. <concise rationale>, and what it costs.
+🧭 **RECOMMENDATION:** <action>. <concise rationale>; it costs <cost, counted where it can be>.
 ```
 
 Lead with the specific action,

@@ -2,7 +2,7 @@
 type: regex
 target: trace
 flags: im
-pattern: '^\{"type":"assistant".*"type":"text","text":"(?:[^"\\]|\\.)*(?:(?<!page )(?<!pages )(?<!p\. )(?<!section )(?<!sections )(?<!chapter )(?<!chapters )(?<!lecture )(?<!lectures )(?<!week )(?<!weeks )(?<!step )(?<!steps )(?<!\d and )(?<!\d, )(?<!\d to )(?<!\d through )(?<!\d-)(?<!\d–)[*_]{0,2}\b(?:(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b[*_]{0,2}(?:[ ][*_]{0,2}(?:new|more|added|additional|extra|such|link|cross-page)[*_]{0,2})?[ -]forward[ -]references\b|(?:1|one)\b[*_]{0,2}(?:[ ][*_]{0,2}(?:new|more|added|additional|extra|such|link|cross-page)[*_]{0,2})?[ -]forward[ -]reference\b|(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b[*_]{0,2}[ ](?:[*_`@a-z-]+[ ]){0,2}(?:citations?|mentions?|uses|links?|references)\b[^.]{0,80}?forward[ -]references?\b)|forward[ -]references?\b[^.]{0,80}?(?:\\"|[:(=])[ ]?[*_]{0,2}(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b)'
+pattern: '^\{"type":"assistant".*"type":"text","text":"(?:[^"\\]|\\.)*(?:(?<!page )(?<!pages )(?<!p\. )(?<!section )(?<!sections )(?<!chapter )(?<!chapters )(?<!lecture )(?<!lectures )(?<!week )(?<!weeks )(?<!step )(?<!steps )(?<!\d and )(?<!\d, )(?<!\d to )(?<!\d through )(?<!\d-)(?<!\d–)(?<!pg )(?<!pg\. )(?<!#)(?<!§)[*_]{0,2}\b(?:(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b[*_]{0,2}(?:[ ][*_]{0,2}(?:new|more|added|additional|extra|such|link|cross-page)[*_]{0,2})?[ -]forward[ -]ref(?:erence)?s\b|(?:1|one)\b[*_]{0,2}(?:[ ][*_]{0,2}(?:new|more|added|additional|extra|such|link|cross-page)[*_]{0,2})?[ -]forward[ -]ref(?:erence)?\b|(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b[*_]{0,2}[ ](?:[*_`@a-z-]+[ ]){0,2}(?:citations?|mentions?|uses|links?|references)\b[^.]{0,80}?forward[ -]ref(?:erence)?s?\b)|forward[ -]ref(?:erence)?s?\b[^.]{0,80}?(?:\\"|[:(=])[ ]?[+]?[*_]{0,2}(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b)'
 ---
 
 `shared/writing/reorganize-prose.md` ("Check the reading path before moving content between pages") says a recommendation to move content between pages counts the forward references the move adds and states them as its cost (Ezra, 2026-12-14).
@@ -13,7 +13,7 @@ The count is a number, in digits or words from one to twelve, in one of three pl
 - before the uses that become forward references, later in the same sentence ("turns 3 citations and 2 plain mentions into forward references");
 - right after "forward references" ("forward references: 5").
 
-The count may be in Markdown emphasis ("**5** forward references", "five *new* forward references").
+The count may be in Markdown emphasis ("**5** forward references", "five *new* forward references"), may carry a plus sign after a colon ("forward-reference change: +5"), and "forward refs" counts as "forward references".
 A page, section, chapter, lecture, week, or step number is not a count, and neither is the end of a range ("5 to 7", "5-7", "5–7"),
 so "the uses on pages 5 to 7 become forward references", "Pages 5-7 citations would all become forward references", "pages 5, 6 and 7 forward-reference the definition", and "Chapter 8 forward references are fine" do not match.
 "forward-reference" as a verb is not the noun, so it does not match.

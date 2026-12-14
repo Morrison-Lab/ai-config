@@ -20,6 +20,18 @@ Pair a plot of one level set of a function of two variables, such as the line wh
 (Ezra, 2026-12-11, on the lds hyperplane example;
 psw's [3D graphs](https://morrison-lab.github.io/psw/chapters/slides-posters-figures.html#sec-3d-graphs) section, [psw#813](https://github.com/Morrison-Lab/psw/pull/813)).
 gha's `check-contour-3d` catches only contour calls: a level set drawn as a line or a boundary is a figure no text check can tell from any other line plot, so reviewers check it.
+Draw a discrete distribution's CDF and quantile function as step functions that show their jumps:
+one horizontal segment per flat piece, with no vertical connector, a closed dot at the end of a piece that holds the value and an open dot at the end that skips it
+(Ezra, 2026-12-14, on the pmf, CDF and quantile figure in pds `random-variables`).
+A CDF is right-continuous, so its closed dot is at the top of each jump;
+a quantile function is left-continuous, so its closed dot is at the bottom.
+Build the segments and dots from the same probabilities the figure's pmf uses, not from typed numbers, and make the caption and alt text say which end is closed.
+`geom_step()`, `stat_ecdf()` and `line_shape = "hv"` draw the vertical connectors, so they are the tells.
+No check exists yet: [ai-config#6734](https://github.com/Morrison-Lab/ai-config/issues/6734) tracks a gha check that flags them on added lines, and reviewers check a discrete CDF or quantile figure until it lands.
+
+- **Do:** `geom_segment()` per flat piece, plus `geom_point(shape = 21, fill = "white")` for each open dot and `geom_point()` for each closed one.
+- **Don't:** `geom_step()` through a discrete CDF, which joins the pieces with vertical lines and leaves the reader unable to tell which value a jump takes.
+
 Label every display equation so it receives an equation number and a stable URL.
 Write all LaTeX math, in any repo or format, with the shared semantic macros: [`use-math-macros`](../../skills/use-math-macros/SKILL.md).
 An interactive figure keeps the reader's view when a slider or other control moves:

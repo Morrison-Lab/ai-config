@@ -47,8 +47,8 @@ def fake(flows=(BUILD, DEPLOY, CLEANUP, OTHER), runs=(), comments=(), workflow_y
     def fetch(path):
         if seen is not None:
             seen.append(path)
-        if jobs is not None and "/jobs?" in path:
-            return {"jobs": list(jobs)}
+        if "/jobs?" in path:
+            return {"jobs": list(jobs or [])}
         if path == f"repos/{REPO}/pulls/{N}":
             return {"head": {"sha": HEAD}}
         if path.startswith(f"repos/{REPO}/commits?"):
@@ -138,6 +138,22 @@ def main():
 
     r = pd.check(REPO, N, fake(flows=[OTHER, CLEANUP]), ok200)
     check("a repo with no preview workflow is exempt", r.status == "exempt")
+    # rme#1532 (2026-12-14): an infra-only PR takes the build's bypass job,
+    # whose one step renders nothing, so no preview comment ever comes.
+    step = lambda name: {"name": name, "conclusion": "success"}  # noqa: E731
+    bypass = [{"id": 7, "conclusion": "success", "steps": [step("filter")]},
+              {"id": 8, "conclusion": "success",
+               "steps": [step("Set up job"), step("Bypass render for infra-only PRs"), step("Complete job")]}]
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[], jobs=bypass), ok200)
+    check("a build that took the infra-only render bypass is exempt",
+          r.status == "exempt" and "bypass" in r.detail)
+    rendered = bypass + [{"id": 9, "conclusion": "success", "steps": [step("Render Quarto site")]}]
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[], jobs=rendered), ok200)
+    check("a bypass step beside a real render step does not exempt", r.status == "missing")
+    failed = [dict(bypass[1], conclusion="failure")]
+    r = pd.check(REPO, N, fake(runs=[run()], comments=[], jobs=failed), ok200)
+    check("a bypass step in a failed job does not exempt", r.status == "missing")
+
 
     r = pd.check(REPO, N, fake(runs=[run(conclusion="skipped")]), ok200)
     check("a skipped head build is exempt", r.status == "exempt")

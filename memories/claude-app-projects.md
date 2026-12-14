@@ -157,6 +157,9 @@ The synced directory belongs to the claude.ai plugin sync, which keeps its own m
 - **Do:** keep the synced copy current by pressing **Sync** on the ai-config plugin card in claude.ai's plugin settings.
 - **Don't:** write under `~/.claude/plugins/synced/` or install a plugin from inside a running session.
 
+A thread running over Remote Control cannot read a cloud thread's transcript: `read_cloud_session` refuses because the app cannot confirm the user started the session (measured 2026-12-14, #6720).
+Diagnose a broken cloud thread from ai-config's history and from what the coordinator saw in its own container, or ask Ezra to open the thread on claude.ai.
+
 - **Do:** when a hook in a cloud thread denies something `main` would allow, re-run `main`'s copy of the hook on the same state before treating the deny as real.
 - **Do:** fix a delivery problem in a hook or PR;
   when a one-time human step is unavoidable, name it exactly, such as "press Sync on the ai-config plugin card".

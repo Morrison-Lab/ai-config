@@ -42,7 +42,9 @@ Status as of 2026-11-12.
   Once that uninstall succeeds, no marketplace copy remains for `refresh-stale-plugin-pin-cloud.py` to keep current ([#6730](https://github.com/Morrison-Lab/ai-config/issues/6730) tracks rewriting this bullet).
 - **The claude.ai account plugin sync failed from 2026-09-02 until a manual Sync on 2026-11-12** ([#3948](https://github.com/Morrison-Lab/ai-config/issues/3948)).
   Until 2026-12-14 the cloud path did not depend on it, because the Setup script installed from the marketplace.
-  Where both copies are installed, a synced copy loads beside the marketplace plugin and its hooks fire, so a stale one can deny what `main` allows: on 2026-11-20 it blocked two gha `v3` slides ([#6004](https://github.com/Morrison-Lab/ai-config/issues/6004)).
+  Where both copies are installed, the synced copy loads beside the marketplace plugin.
+  A stale synced copy's hooks fire whether or not the marketplace copy is installed, so it can deny what `main` allows.
+  On 2026-11-20, in a thread where only the synced copy was installed, it blocked two gha `v3` slides ([#6004](https://github.com/Morrison-Lab/ai-config/issues/6004)).
   From 2026-11-21 a `SessionStart` hook, `refresh-synced-plugin-copy.py` ([#6060](https://github.com/Morrison-Lab/ai-config/pull/6060)), copied the marketplace plugin's files over the synced copy and installed the marketplace plugin mid-session when it was missing.
   It was removed on 2026-12-14 as the strongest suspect after cloud project threads stopped starting ([#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)).
   The synced directory belongs to the claude.ai plugin sync, whose `manifest.json` and `.meta.json` sit beside it, and thread containers are reused, so an overwrite can persist into later sessions on the same container.

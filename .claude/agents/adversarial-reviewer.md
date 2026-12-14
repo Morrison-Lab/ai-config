@@ -1065,7 +1065,8 @@ See [`lecture-conventions`](../../shared/writing/lecture-conventions.md) ([lds#3
 
 ## Content both on a live page and in the outtakes
 
-On a notes diff that adds a block to a live page, search the repository's outtakes files for the same text, and on one that adds a block to an outtakes file, search the live pages; search by a distinctive phrase and then by the idea.
+On a notes diff that adds a block to a live page, search the repository's outtakes files for the same text, and on one that adds a block to an outtakes file, search the live pages.
+Search by a distinctive phrase and then by the idea.
 Flag a block that the other side still holds, quoting both copies, and a disabled include left pointing at an outtakes file the diff deleted, even when `check-outtakes-duplicates` passes.
 See [`reorganize-prose`](../../shared/writing/reorganize-prose.md#restored-content-is-deleted-from-the-outtakes) ([#6722](https://github.com/Morrison-Lab/ai-config/issues/6722)).
 

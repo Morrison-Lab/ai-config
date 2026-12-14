@@ -84,7 +84,9 @@ Copying text out of the outtakes file into a live page makes a second copy, and 
 
 The gate is gha's `check-outtakes-duplicates`, being built in [gha#2445](https://github.com/Morrison-Lab/gha/issues/2445) (not yet merged on 2026-12-14).
 By default it fails a PR when a run of added lines on one side shares, with one file on the other side, 15 or more verbatim words, or at least 60% and at least 10 of its 6-word sequences.
-It counts only new duplication: a 6-word sequence that a changed file on the same side held at the merge base is not scored, so editing or reflowing an existing duplicate passes.
+It counts only new duplication.
+In a changed file, a 6-word sequence is not scored when that file held it at the merge base, or when the diff deletes it from a file on the same side.
+So editing, reflowing, or moving an existing duplicate passes, while copying a passage into a file that did not hold it is scored in full.
 `<!-- outtakes-duplicate-ok: reason -->`, with a reason, in the paragraph keeps a duplicate on purpose.
 The check cannot see four cases, which the reviewer covers: a run of added text under 15 words, a disabled include left pointing at a deleted outtakes file, a restore made by deleting only the comment markers around a commented-out copy on a live page, and lines moved out of such a comment into the text around it.
 
@@ -99,8 +101,9 @@ The check cannot see four cases, which the reviewer covers: a run of added text 
 - **Don't:** copy a passage into the outtakes and leave it on the live page.
 
 Existing duplicates are not swept, per [No sweeps for new rules by default](../../AGENTS.md#no-sweeps-for-new-rules-by-default).
-A `whole-tree` run on 2026-12-14 counted 35 paragraphs in 24 of lds's live files that 16 outtakes files still hold; reproduce it from an lds checkout with `OTD_WHOLE_TREE=true OTD_FAIL=false python3 <gha>/check-outtakes-duplicates/check-outtakes-duplicates.py`.
-The check reports one of them only when a PR adds a run of 15 or more of its words whose 6-word sequences no changed file on the same side held at the merge base.
+A `whole-tree` run on 2026-12-14 counted 35 paragraphs in 24 of lds's live files that 16 outtakes files still hold.
+Reproduce it from an lds checkout with `OTD_WHOLE_TREE=true OTD_FAIL=false python3 <gha>/check-outtakes-duplicates/check-outtakes-duplicates.py`.
+The check reports one of them only when a PR copies a run of 15 or more of its words into a file that did not hold them at the merge base.
 
 ## Keep the narrative intact around every insertion and removal
 

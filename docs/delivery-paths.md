@@ -38,15 +38,21 @@ Status as of 2026-11-12.
   [#5280](https://github.com/Morrison-Lab/ai-config/issues/5280) measured this with lds's render-toolchain hook.
   A repository hook that installs the plugin, such as rme's `install-ai-config.sh`, has the same limit, so the supported cloud path is the Setup script, which runs however many repositories a session opens, and such a hook is only its fallback.
   The Setup script runs once per container, and `refresh-stale-plugin-pin-cloud.py` keeps the plugin current in the sessions that reuse the container.
+  As of 2026-12-14, the lab's Setup stub ([#6729](https://github.com/Morrison-Lab/ai-config/pull/6729)) runs `cloud-setup.sh` and then uninstalls the marketplace copy when `claude` is on the path and the uninstall succeeds.
+  Once that uninstall succeeds, no marketplace copy remains for `refresh-stale-plugin-pin-cloud.py` to keep current ([#6730](https://github.com/Morrison-Lab/ai-config/issues/6730) tracks rewriting this bullet).
 - **The claude.ai account plugin sync failed from 2026-09-02 until a manual Sync on 2026-11-12** ([#3948](https://github.com/Morrison-Lab/ai-config/issues/3948)).
-  The cloud path does not depend on it, because the Setup script installs from the marketplace.
-  A synced copy still loads beside the marketplace plugin, though, and its hooks still fire, so a stale one can deny what `main` allows: on 2026-11-20 it blocked two gha `v3` slides ([#6004](https://github.com/Morrison-Lab/ai-config/issues/6004)).
+  Until 2026-12-14 an environment with a current Setup script got its plugin install from the marketplace, not from the sync.
+  Where both copies are installed, the synced copy loads beside the marketplace plugin.
+  A stale synced copy's hooks fire whether or not the marketplace copy is installed, so it can deny what `main` allows.
+  On 2026-11-20 a stale synced copy blocked gha `v3` slides ([#6004](https://github.com/Morrison-Lab/ai-config/issues/6004), [#6060](https://github.com/Morrison-Lab/ai-config/pull/6060)).
+  On 2026-11-21 [#6060](https://github.com/Morrison-Lab/ai-config/pull/6060) found that the "R with ai-config" environment's stored Setup script predated the plugin-install step, so project threads in that environment had only the synced copy.
   From 2026-11-21 a `SessionStart` hook, `refresh-synced-plugin-copy.py` ([#6060](https://github.com/Morrison-Lab/ai-config/pull/6060)), copied the marketplace plugin's files over the synced copy and installed the marketplace plugin mid-session when it was missing.
   It was removed on 2026-12-14 as the strongest suspect after cloud project threads stopped starting ([#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)).
-  The synced directory belongs to the claude.ai plugin sync, whose `manifest.json` and `.meta.json` sit beside it, and thread containers are reused, so an overwrite can persist into later sessions on the same container until a Sync replaces it.
+  The synced directory belongs to the claude.ai plugin sync, whose `manifest.json` and `.meta.json` sit beside it, and thread containers are reused, so an overwrite can persist into later sessions on the same container.
   The platform's own check is not visible from a session, so the cause is suspected, not proven.
   As of 2026-12-14, no ai-config code writes under `~/.claude/plugins/synced/`.
-  Keep the synced copy current by pressing **Sync** on the ai-config plugin card in claude.ai's plugin settings.
+  As of 2026-12-14, the ai-config plugin card in claude.ai's plugin settings has no Sync button.
+  The card showed a greyed **Update** marked "On latest version", and nobody compared the synced copy's files with `main` that day ([#6726](https://github.com/Morrison-Lab/ai-config/issues/6726)).
   Skills uploaded to claude.ai do not reach Claude Code at all.
 - **Codex runs no `SessionStart` hook**, since `codex-hooks.json` routes only `UserPromptSubmit`, `PreToolUse` and `Stop`, so `inject-core-rules.py` never runs there.
   No script registers the Codex plugin, and `bootstrap.sh`'s header still says Codex has no install path for skills, which this row contradicts ([#2352](https://github.com/Morrison-Lab/ai-config/issues/2352)).

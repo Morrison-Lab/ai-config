@@ -1104,9 +1104,9 @@ Record a PR's merge order in its body instead, per [`surface-merge-order`](../sh
 
 ## A `--body-file` post in the same batch as the Write that fills it can post stale text
 
-Parallel tool calls in one message all run, even when one fails.
-A Write that overwrites an existing file the session has not Read fails ("File has not been read yet"), and a `gh pr comment --body-file` sent beside it then posts whatever the file held before.
-On 2026-12-14 that re-posted a superseded merge-gate record on [ai-config#6736](https://github.com/Morrison-Lab/ai-config/pull/6736#issuecomment-7716933294), which needed a correcting comment.
+A Write that overwrites an existing file the session has not Read fails ("File has not been read yet").
+On 2026-12-14 a `gh pr comment --body-file` Bash call sent in the same message as such a failed Write still ran, and posted whatever the file held before.
+It re-posted a superseded merge-gate record on [ai-config#6736](https://github.com/Morrison-Lab/ai-config/pull/6736#issuecomment-7716933294), which needed [a correcting comment](https://github.com/Morrison-Lab/ai-config/pull/6736#issuecomment-7716939398).
 
 - **Do:** write each comment body to a new file name, or send the Write and the post in separate messages.
 - **Don't:** reuse a scratch body file and post it in the same batch as the Write that changes it.

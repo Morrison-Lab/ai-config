@@ -160,7 +160,9 @@ Thread containers are reused, so an overwrite can persist into later sessions on
 Threads still failed after the removal merged at 19:30Z ([#6721](https://github.com/Morrison-Lab/ai-config/pull/6721)).
 After `AI_CONFIG_NO_SYNCED_REFRESH=1` was set in the environment, threads started, but every tool call was still refused with the same "list of hooks" message.
 At about 20:33Z Ezra replaced the environment's Setup field, which held a stale full paste of `cloud-setup.sh`, with a draft of the stub that [#6729](https://github.com/Morrison-Lab/ai-config/pull/6729) later merged at 21:25Z.
-That draft differed from the merged [`setup-stub.sh`](../references/cloud-setup/setup-stub.sh) only in its header comment and one fallback message.
+The thread that drove the fix compared Ezra's paste, as he quoted it in the project thread, with the merged [`setup-stub.sh`](../references/cloud-setup/setup-stub.sh).
+Only the header comment and one fallback message differed.
+The paste itself is not kept in this repository.
 A fresh thread ran tools at 20:41Z.
 Two things changed at once: editing the field may have built a fresh container, and the stub uninstalls the marketplace copy so only the synced copy registers hooks.
 Which of them ended the outage is not known.

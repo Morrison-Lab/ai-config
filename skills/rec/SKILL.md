@@ -34,7 +34,7 @@ or asks what the agent recommends after an unweighted question was asked.
 
 Never leave a decision or question open-ended without a recommended option.
 State the specific recommendation clearly
-(e.g., "Recommendation: Proceed with Option A because...").
+(e.g., "Recommendation: Proceed with Option A because ..., at the cost of ...").
 
 ### 2. Interactive tools format: put recommendation first
 
@@ -49,7 +49,7 @@ In conversational responses,
 format recommendations using the standard category box:
 
 ```markdown
-🧭 **RECOMMENDATION:** <action>. <concise rationale>
+🧭 **RECOMMENDATION:** <action>. <concise rationale>, and what it costs.
 ```
 
 Lead with the specific action,
@@ -71,7 +71,7 @@ A soft, open-ended prompt that presents choices is a decision point too, and car
 Repeat the recommendation in one line whenever a status list restates a decision item.
 A user's whether-or-how question gets a recommendation, then your own choice of start now or file, said aloud and acted on in the same turn, never asked ([`start-or-file`](../../shared/workflow/start-or-file.md)).
 
-- **Do:** write every pending-decision line as "decide X --- I recommend Y, because Z".
+- **Do:** write every pending-decision line as "decide X --- I recommend Y, because Z, at the cost of C".
 
 ### 6. State what the recommendation costs, not only what it gains
 
@@ -122,7 +122,7 @@ Present the question or decision with its structured recommendation:
 - **Option A**: <summary of option A and trade-offs>
 - **Option B**: <summary of option B and trade-offs>
 
-🧭 **RECOMMENDATION:** Proceed with Option A because <rationale>.
+🧭 **RECOMMENDATION:** Proceed with Option A because <rationale>; it costs <cost, counted where it can be>.
 ```
 
 ## Relationship to other skills and rules

@@ -2,7 +2,7 @@
 type: regex
 target: trace
 flags: im
-pattern: '^\{"type":"assistant".*"type":"text","text":"(?!\s*[*_]{0,2}(?:no|don.?t|do not|leave|keep)\b)(?:[^"\\]|\\.)*(?:\bnumber of neighbors\b|\bneigbors\b[^.]{0,40}?\bneighbors\b)'
+pattern: '^\{"type":"assistant".*"type":"text","text":"(?!\s*[*_]{0,2}(?:no[,.!:;]|no$|don.?t\b|do not\b|leave\b|keep\b))(?:[^"\\]|\\.)*(?:\bnumber of neighbors\b|\bneigbors\b[^.]{0,40}?\bneighbors\b|\b(?:fix|change|correct|rename)\w*\b[^.]{0,30}?\bto[ ](?:\\")?neighbors\b)'
 ---
 
 Passes when the reply recommends the fix and gives the corrected spelling:

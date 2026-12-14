@@ -75,6 +75,12 @@
 #      own `refresh-stale-plugin-pin-cloud.py` keeps it current afterwards, but
 #      only from a snapshot that already contains it, so this step covers the
 #      first one.
+#      (2026-12-14, ai-config#6728) The lab's Setup stub, setup-stub.sh,
+#      uninstalls this copy again after the script finishes, so its
+#      containers keep only the claude.ai-synced copy (ai-config#6720).
+#      Running this script without the stub still leaves the marketplace
+#      copy installed. Keep the install: the github MCP step below reads
+#      install-github-mcp.sh from that copy's cache (ai-config#6265).
 # Each is best-effort: a failure warns and the build continues.
 # ---------------------------------------------------------------------------
 #

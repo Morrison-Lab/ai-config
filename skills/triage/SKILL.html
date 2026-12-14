@@ -469,11 +469,11 @@ cookieconsent.run({
 <p>An issue the user hands an agent goes through intake on arrival, before work is spawned for it, per <a href="../../shared/workflow/triage-new-asks.md"><code>triage-new-asks</code></a>:</p>
 <ol type="1">
 <li>check the concern is accurate against its live source, and answer a mistaken one with the evidence;</li>
-<li>file each real concern as its own issue, after an all-state search;</li>
+<li>draft each real concern as its own issue, after an all-state search, have an <code>adversarial-reviewer</code> subagent check the draft against the user’s words (captures the ask, accurate, right scope), then file it;</li>
 <li>triage each issue against the open issues and PRs, live threads and project memory: fold it into the work that owns it, or state in one line whether it duplicates, extends, conflicts with, blocks or is blocked by existing work, with a priority;</li>
 <li>keep working in priority order: the new issue preempts work in progress only if it is <code>P1</code>, and it never preempts work of the same priority.</li>
 </ol>
-<p>Acknowledge first and do not add questions for the user. A thread start or new work for a thread carries the <code>Intake:</code> line that <a href="../../hooks/require-intake-line.py"><code>require-intake-line.py</code></a> checks.</p>
+<p>Acknowledge first. Ask the user only about an ambiguity that would file a different issue, on one card with a recommendation, and file on the recommended reading meanwhile. In a project with a coordinator, a standing intake thread runs this pass and never runs a long job, and execution threads take only filed issues. A thread start or new work for a thread carries the <code>Intake:</code> line that <a href="../../hooks/require-intake-line.py"><code>require-intake-line.py</code></a> checks; the coordinator forwards a raw ask to the intake thread with <code>Intake: to intake -- &lt;the ask&gt;</code>.</p>
 
 
 </section>

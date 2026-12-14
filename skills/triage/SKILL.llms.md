@@ -64,10 +64,10 @@ Do-Confirm, at the moment the step 4 sweep plan is reported:
 An issue the user hands an agent goes through intake on arrival, before work is spawned for it, per [`triage-new-asks`](../../shared/workflow/triage-new-asks.md):
 
 1.  check the concern is accurate against its live source, and answer a mistaken one with the evidence;
-2.  file each real concern as its own issue, after an all-state search;
+2.  draft each real concern as its own issue, after an all-state search, have an `adversarial-reviewer` subagent check the draft against the user’s words (captures the ask, accurate, right scope), then file it;
 3.  triage each issue against the open issues and PRs, live threads and project memory: fold it into the work that owns it, or state in one line whether it duplicates, extends, conflicts with, blocks or is blocked by existing work, with a priority;
 4.  keep working in priority order: the new issue preempts work in progress only if it is `P1`, and it never preempts work of the same priority.
 
-Acknowledge first and do not add questions for the user. A thread start or new work for a thread carries the `Intake:` line that [`require-intake-line.py`](../../hooks/require-intake-line.py) checks.
+Acknowledge first. Ask the user only about an ambiguity that would file a different issue, on one card with a recommendation, and file on the recommended reading meanwhile. In a project with a coordinator, a standing intake thread runs this pass and never runs a long job, and execution threads take only filed issues. A thread start or new work for a thread carries the `Intake:` line that [`require-intake-line.py`](../../hooks/require-intake-line.py) checks; the coordinator forwards a raw ask to the intake thread with `Intake: to intake -- <the ask>`.
 
 Back to top

@@ -22,6 +22,7 @@ to be written where the user and the thread can both read it.
     instructions hold one line of these forms:
 
         Intake: not an issue -- <what the ask is, at least 4 words>
+        Intake: to intake -- <the ask, at least 4 words>
         Intake: backlog -- <existing issue link>, P1|P2|P3
         Intake: accurate -- <evidence>; Filed: <issue links>; Priority: P1|P2|P3[; Starts-now: ...]
 
@@ -39,6 +40,12 @@ to be written where the user and the thread can both read it.
          item start only on an empty queue, so that is the only reason accepted.
     The `backlog` form needs an issue ref and a priority, and the same
     Starts-now field when the priority is P2 or P3.
+    The `to intake` form (Ezra, 2026-12-13: intake and execution run in
+    separate threads) is the coordinator's forward of a raw ask to the
+    standing intake thread, which runs the pass itself; it needs only the ask.
+    It is accepted on `message_thread` only: a thread start is denied with it,
+    since a start runs work and work runs on a filed issue. For both short
+    forms the `--` must follow the label directly, with no field before it.
     A leading `**` or `_` around the label (`**Intake:**`) is ignored.
   - Everything else -> silent. Never emits `allow`.
 
@@ -52,7 +59,10 @@ A single agent that answers an issue by editing files in its own session makes
 no launch, so nothing here sees it; the fragment and the skills that receive
 asks (triage, st, gi, send-notes) carry the rule there. Nothing here can tell
 whether an ask recorded as `not an issue` really raises no concern; the
-adversarial reviewer's intake section checks that. A subagent launch is
+adversarial reviewer's intake section checks that. The tool input names the
+target thread only by id, so nothing here can tell a `to intake` forward sent
+to the intake thread from one misrouted to an execution thread; the reviewer's
+intake section checks that too. A subagent launch is
 not checked: it runs inside work that has already been through intake, and
 warn-agent-spawn-without-backlog-check.py covers its tracker half.
 
@@ -72,6 +82,7 @@ INTAKE_LINE = re.compile(r"^[ \t>*_-]*Intake:(.*)$", re.M | re.I)
 NO_NEW_WORK = re.compile(r"^[ \t]*No-new-work:[ \t]*\S", re.M | re.I)
 FIELD = re.compile(r";\s*(Filed|Priority|Starts-now):", re.I)
 NOT_ISSUE = re.compile(r"^\s*not\s+an?\s+(?:issue|concern)\b", re.I)
+TO_INTAKE = re.compile(r"^\s*to\s+intake\b", re.I)
 VERDICT_OK = re.compile(r"^\s*(?:partly\s+|partially\s+)?accurate\s*$", re.I)
 VERDICT_BAD = re.compile(r"^\s*(?:in|not\s+)accurate\b|^\s*mistaken\b|^\s*wrong\b", re.I)
 BACKLOG = re.compile(r"^\s*backlog\b", re.I)
@@ -95,6 +106,8 @@ TEMPLATE = ("`Intake: accurate -- <evidence you checked>; Filed: <issue links>; 
             "field for P2 or P3)\n"
             "or, for an ask that raises no concern (a draft, a lookup):\n"
             "`Intake: not an issue -- <what the ask is>`")
+FORWARD = ("\nor, in a message forwarding a raw ask to the standing intake thread only:\n"
+           "`Intake: to intake -- <the ask>`")
 
 
 def _payload():
@@ -150,16 +163,22 @@ def start_problem(level, starts):
             f"outranks or ties it: add {STARTS}, or file and queue it instead of starting it"]
 
 
-def problems(text):
+def problems(text, forward=False):
+    """Problems with the Intake line; `forward` allows the message-only `to intake` form."""
     m = INTAKE_LINE.search(text)
     if not m:
         return ["there is no `Intake:` line"]
     # `**Intake:** ...` leaves the closing bold marker at the start of the body.
     body = m.group(1).lstrip("*_ \t")
-    if NOT_ISSUE.match(body):
-        why = body.partition("--")[2]
-        if _words(why) < MIN_WORDS:
-            return ["`Intake: not an issue` needs `-- <what the ask is>` "
+    if TO_INTAKE.match(body) and not forward:
+        return ["`Intake: to intake` forwards a raw ask in a message to the standing intake "
+                "thread; a thread start runs on a filed issue, so use another form"]
+    for form, label in ((NOT_ISSUE, "not an issue"), (TO_INTAKE, "to intake")):
+        if not form.match(body):
+            continue
+        head, sep, why = body.partition("--")
+        if not sep or FIELD.search(head) or _words(why) < MIN_WORDS:
+            return [f"`Intake: {label}` needs `-- <what the ask is>` "
                     f"(at least {MIN_WORDS} words)"]
         return []
     if BACKLOG.match(body):
@@ -208,14 +227,15 @@ def decide(payload):
             return None
     elif not tool.endswith(THREAD_SUFFIX):
         return None
-    found = problems(text)
+    forward = tool.endswith(MESSAGE_SUFFIX)
+    found = problems(text, forward)
     if not found:
         return None
     return ("[hook: require-intake-line] Ezra, 2026-12-11 (ai-config#6677): every issue the "
             "user gives an agent is checked for accuracy, filed, triaged against the open "
             "issues, and worked in priority order; a new item starts now only if it is high "
             "priority. Record that intake in the instructions before routing work:\n\n"
-            + TEMPLATE + "\n\nProblems:\n- " + "\n- ".join(found)
+            + TEMPLATE + (FORWARD if forward else "") + "\n\nProblems:\n- " + "\n- ".join(found)
             + "\n\nSee shared/workflow/triage-new-asks.md. " + OVERRIDE + "=1 overrides.")
 
 

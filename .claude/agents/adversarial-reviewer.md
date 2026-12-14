@@ -1063,6 +1063,12 @@ On a notes diff that adds an `#exm-` div, check that it sits directly after the 
 Flag one placed after a later `#def-` div or after that block's existing examples, even when `check_example_after_def.py` passes.
 See [`lecture-conventions`](../../shared/writing/lecture-conventions.md) ([lds#3972](https://github.com/Morrison-Lab/lds/issues/3972)).
 
+## Restored content still in the outtakes
+
+On a notes diff that adds a block to a live page, search the repository's outtakes files for the same text, by a distinctive phrase and then by the idea.
+Flag a block that an outtakes file still holds, quoting both copies, and a disabled include left pointing at an outtakes file the diff deleted, even when `check-outtakes-duplicates` passes.
+See [`reorganize-prose`](../../shared/writing/reorganize-prose.md#restored-content-leaves-the-outtakes) ([#6722](https://github.com/Morrison-Lab/ai-config/issues/6722)).
+
 ## Allow pragma kept after its reason changed
 
 On a diff that edits a line carrying a `check-term-links: allow` pragma, check that the reason the pragma gives still holds for the new wording.

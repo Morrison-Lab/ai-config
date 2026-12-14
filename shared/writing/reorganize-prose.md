@@ -70,6 +70,27 @@ A file left in the image directory with no reference hides the loss, because not
 - **Don't:** leave an unreferenced image in the tree because deleting it feels risky.
   Git history keeps it, and an outtakes file keeps it where a reader can see.
 
+## Restored content leaves the outtakes
+
+Ezra, 2026-12-14: "when we return removed content to a repo do we check for duplicate content in outtakes" ([#6722](https://github.com/Morrison-Lab/ai-config/issues/6722)).
+The section above sends content to an outtakes file.
+This one covers the trip back.
+Content that returns from an outtakes file to a live page leaves the outtakes file in the same PR, and content sent to the outtakes leaves the live page.
+A block left in both places forks the next time either copy is edited, and nothing renders the outtakes copy to show that it has gone stale.
+
+- **Writer, when restoring:** delete the restored text from the outtakes file, and delete the file when nothing is left in it.
+  Remove the disabled include (`<!-- {{</* include outtakes/_name.qmd */>}} -->`) that pointed at a deleted file, and update one that points at a file you trimmed if its comment describes the removed text.
+  Name the outtakes file and what left it in the PR description.
+- **Writer, when sending to the outtakes:** delete the text from the live page in the same PR, as the section above already requires.
+- **Reviewer:** for each block a diff adds to a live page, search the outtakes for it, by a distinctive phrase and then by the idea.
+  A block still in the outtakes is a finding that quotes both copies, even when the check passed, because the check compares words and a rewritten restore shares few of them.
+- **Do:** trim the outtakes file and its disabled include in the PR that restores the content.
+- **Don't:** restore a passage by copying it out of the outtakes and leave the outtakes copy for a later cleanup.
+
+The gate is gha's `check-outtakes-duplicates` ([gha#2445](https://github.com/Morrison-Lab/gha/issues/2445)), which fails a PR that adds a paragraph to one side while the other side still holds it.
+`<!-- outtakes-duplicate-ok: reason -->` in the paragraph keeps a duplicate on purpose.
+Existing duplicates are not swept: a `whole-tree` run on 2026-12-14 counted 35 paragraphs in 24 of lds's live files that 16 outtakes files still hold, and they are fixed only when Ezra asks or a PR touches one.
+
 ## Keep the narrative intact around every insertion and removal
 
 Ezra, 2026-12-10, after the car-data hyperplane examples on lds's linear-functions page read as non sequiturs once the results they applied had moved to lads: "when you extract content, make sure what's left behind still has a coherent narrative flow", "likewise, when you insert content, make sure not to disrupt narrative flow", and "reviewers should check for coherence not only in changed lines but also the content around them".

@@ -102,7 +102,8 @@ Follow the shared Morrison-Lab writing and technical standards:
 - **Unstated patterns**: If the target page shows a pattern no style guide states, ask Ezra whether to codify it and do not copy it meanwhile ([`ask-to-codify-patterns`](../../shared/workflow/ask-to-codify-patterns.md)).
 - **Narrative around the insertion**: Read the target page's paragraph before and after the new content, and make the text on both sides lead into and follow from it.
   When the content moves out of another page, give each example it leaves behind there a linked lead-in to what it applies ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#keep-the-narrative-intact-around-every-insertion-and-removal)).
-  Then read the source page's render (the PR preview or a local render) from the heading above the first cut to the heading below the last; green checks are not that read.
+  Then read the source page's render (the PR preview or a local render) from the heading above the first cut to the heading below the last.
+  Green checks are not that read.
 - **New example placement**: Insert a new example directly after the div it illustrates, before any later div, never after the block's existing examples ([`lecture-conventions`](../../shared/writing/lecture-conventions.md)).
 - **Allow pragmas on edited lines**: When an edit changes a line carrying a `check-term-links: allow` pragma, reread the pragma's reason and link any term it no longer excuses ([`definition-crossrefs`](../../shared/writing/definition-crossrefs.md)).
 - **Pre-review pass**: Before the PR goes to a person, run the checklist in [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md) with a separate subagent, and answer every review comment by sweeping its whole class, not the commented line.

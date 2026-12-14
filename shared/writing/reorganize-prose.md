@@ -91,17 +91,17 @@ So editing, reflowing, or moving an existing duplicate passes, while copying a p
 `<!-- outtakes-duplicate-ok: reason -->` in the paragraph of either copy keeps a duplicate on purpose.
 Put it on the added copy, where the reviewer sees it in the diff.
 Its reason says why both copies must stay, such as an outtakes file kept as a verbatim record of a retired lecture.
-The check misses a copy reworded enough to fall under both thresholds, a run of added text under 15 words, an outtakes file left empty, a disabled include left pointing at an empty or deleted outtakes file, a second copy added to a file that already held the text, and any change that adds no line of a duplicate.
+The check misses a copy reworded enough to fall under both thresholds, a run of added text under 15 words, an outtakes file left empty, a disabled include left pointing at an empty or deleted outtakes file, a second copy added to a file that already held the text outside an opted-out paragraph, and any change that adds no line of a duplicate.
 That last case covers a restore made by deleting or moving only the comment markers around a commented-out copy on a live page, and deleting an opt-out comment that sits on its own line.
 The reviewer covers these cases.
 
-- **Writer:** in the PR description of a copy-restore, name the outtakes file and the text deleted from it.
+- **Writer:** in the PR description of a copy-restore, name the outtakes file and the text deleted from it, or, when an opt-out keeps the outtakes copy, the outtakes file and the opt-out's reason.
 - **Reviewer:** for each block a diff adds to a live page, search the outtakes files for it, and for each block a diff adds to an outtakes file, search the live pages for it.
   Search by a distinctive phrase, then by the idea.
   A block still on the other side is a finding that quotes both copies, even when `check-outtakes-duplicates` passes, unless the paragraph of either copy carries an opt-out whose reason holds.
-  With the same opt-out exception, so are a copied run under 15 words that the other side still holds, comment markers removed from around a passage that an outtakes file still holds, and a second copy added to a file that already held the text.
-  Also flag, with no exception, an outtakes file the diff empties without deleting it, a disabled include left pointing at an outtakes file the diff emptied or deleted, a removed opt-out comment whose paragraph an outtakes file or live page still duplicates, a copy-restore whose PR description does not name the outtakes file and the text deleted from it, and an added opt-out whose reason does not say why both copies must stay (such as "cleanup later").
-  None of these covers a block the diff only edits, reflows, or moves, within its file or from another file on the same side, deleting it there: that duplicate already existed, and existing duplicates are not swept.
+  With the same opt-out exception, so are a copied run under 15 words that the other side still holds, comment markers removed from around a passage that an outtakes file still holds, and a second copy added to a file that already held the text, while the other side still holds it.
+  None of these duplicate cases covers a block the diff only edits, reflows, or moves, within its file or from another file on the same side, deleting it there: that duplicate already existed, and existing duplicates are not swept.
+  Also flag, with no exception, an outtakes file the diff empties without deleting it, a disabled include left pointing at an outtakes file the diff emptied or deleted, a removed opt-out comment whose paragraph an outtakes file or live page still duplicates, a copy-restore whose PR description does not name what the Writer line asks for, and an added opt-out whose reason does not say why both copies must stay (such as "cleanup later").
 - **Do:** delete the outtakes copy in the PR that copies the content back, and delete the file and its disabled include once the file is empty.
 - **Do:** delete a passage from the live page in the PR that sends it to the outtakes.
 - **Don't:** copy a passage out of the outtakes and leave the outtakes copy for a later cleanup.

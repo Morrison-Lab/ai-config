@@ -178,15 +178,21 @@ Flag, quoting the passage:
 - an exercise or example that needs a table, figure, term or dataset the page shows only later, including one that appears only in its own solution;
 - a definite reference ("the question", "the examples", "this data") to something the page never stated, and a figure said to ask a question the text never asks.
 
-gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454)), in a repository that calls it, warns on a citation of a label defined later on the same page or on a later page, and on a plain mention of a term defined on a later page.
-It cannot see an exercise that needs a table, figure or dataset without citing it, or an unstated question, so read for those cases yourself, and do not report the check's output as your finding.
+gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454)), in a repository that calls it, warns on three cases:
+
+- a citation inside an exercise, example, solution, definition or result div of a label defined later on the same page;
+- a citation of a label defined on a later page;
+- a plain mention of a term of two or more words defined later.
+
+
+It cannot see a same-page citation in prose outside those divs, a one-word term, an exercise that needs a table, figure or dataset without citing it, or an unstated question, so read for those cases yourself, and do not report the check's output as your finding.
 Flag only what the diff adds or makes worse: the rule carries no sweep.
 
 ## Content moved between pages without a reading-path count
 
 On a diff that moves a definition, result, example or section from one notes page to another, find in the PR body the count of forward references the move adds and removes, with the pages they fall on ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages)).
 A move with no count is a finding.
-Spot-check one page before the new home that uses a moved term, in the sidebar order of `_quarto-website.yml`, for a plain mention that the count missed, and quote it.
+Spot-check one page between the old and new homes that uses a moved term, in the sidebar order of `_quarto-website.yml`, for a plain mention that the count missed, and quote it.
 
 ## A recommendation that names no cost
 

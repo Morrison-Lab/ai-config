@@ -53,7 +53,8 @@ CASES = [
     # (name, transcript, text, tool, expected)
     ("announce with open step", [checklist(OPEN)], "Merged the first PR.\n\nNext I'm opening the first workflow PR.", POST, "deny"),
     ("I'm now with open step", [checklist(OPEN)], "I'm now opening the follow-up PR.", POST, "deny"),
-    ("announce, all steps done", [checklist(DONE)], "Next I'm opening the first workflow PR.", POST, "allow"),
+    ("announce, all steps done (ai-config#6710)", [checklist(DONE)], "Next I'm opening the first workflow PR.", POST, "deny"),
+    ("past tense, all steps done", [checklist(DONE)], "All three moves are merged.", POST, "allow"),
     ("announce, no checklist", [], "Next I'm opening the first workflow PR.", POST, "allow"),
     ("blocker named", [checklist(OPEN)], "Next I'll open the PR, but I'm blocked on the repo grant.", POST, "allow"),
     ("conditional", [checklist(OPEN)], "Next I'll open the PR once the review lands.", POST, "allow"),
@@ -62,7 +63,7 @@ CASES = [
     ("reply tool", [checklist(OPEN)], "Next I'm opening the first workflow PR.", "mcp__hearthbot__reply", "deny"),
     ("update_message tool", [checklist(OPEN)], "Next I'm opening the first workflow PR.", "mcp__hearthbot__update_message", "deny"),
     ("in-progress glyph is not unstarted", [checklist("Work\n\n✓ first\n✱ second")], "Next I'm opening the first workflow PR.", POST, "allow"),
-    ("latest checklist wins", [checklist(OPEN), checklist(DONE)], "Next I'm opening the PR.", POST, "allow"),
+    ("latest checklist wins", [checklist(OPEN), checklist("Work\n\n✓ first\n✱ second")], "Next I'm opening the PR.", POST, "allow"),
 ]
 
 

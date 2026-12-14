@@ -27,7 +27,8 @@ A preview workflow is one whose name says preview, or one a pull request
 starts that runs rossjrw/pr-preview-action or calls a gha preview workflow:
 mcsg deploys from the `pages` job of check-student-copy.yml (ai-config#6615).
 A repo with no preview workflow, whose build for this head was skipped, or
-whose build logged that Pages is not enabled (grt, a template), is exempt:
+whose build logged that Pages is not enabled (grt, a template), or whose
+build took an infra-only "Bypass render" step and nothing else (rme), is exempt:
 there is no preview to wait for.
 
 Only the preview action's own comment counts, and a run the build skipped
@@ -169,6 +170,27 @@ def pages_disabled(repo: str, run_id, fetch: Fetch, fetch_text: Callable[[str], 
         if PAGES_OFF_RX.search(fetch_text(f"repos/{repo}/actions/jobs/{job.get('id')}/logs") or ""):
             return True
     return False
+
+
+BYPASS_STEP_RX = re.compile(r"^bypass render\b", re.I)
+BUILD_STEP_RX = re.compile(r"render|deploy|preview|publish", re.I)
+
+
+def render_bypassed(repo: str, run_id, fetch: Fetch) -> bool:
+    """True when the build run took its infra-only bypass and built nothing.
+
+    rme's preview.yml routes a PR that changes no rendered file to a job whose
+    only step is "Bypass render for infra-only PRs", so no preview comment
+    ever comes (rme#1532, 2026-12-14). Any other successful step that renders,
+    deploys or publishes means a real build ran, and the run is not exempt.
+    """
+    jobs = (fetch(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100") or {}).get("jobs", [])
+    steps = [s for j in jobs if j.get("conclusion") == "success" for s in j.get("steps") or []
+             if s.get("conclusion") == "success"]
+    bypass = [s for s in steps if BYPASS_STEP_RX.search(s.get("name", ""))]
+    built = [s for s in steps if BUILD_STEP_RX.search(s.get("name", ""))
+             and not BYPASS_STEP_RX.search(s.get("name", ""))]
+    return bool(bypass) and not built
 
 
 def deploy_unchanged(repo: str, run_id, fetch: Fetch, fetch_text: Callable[[str], str]) -> bool:
@@ -553,6 +575,10 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
     # An unreadable comment time counts as stale, so it cannot pass the gate.
     fresh = [c for c in marks if (_time(c.get("updated_at")) or datetime.min.replace(tzinfo=since.tzinfo)) >= since]
     if not fresh:
+        # Read the jobs only here, so a deployed head costs no extra call.
+        if render_bypassed(repo, run.get("id"), fetch):
+            return Result("exempt", repo, number, head,
+                          "the preview build took its infra-only bypass and rendered nothing")
         return Result("missing", repo, number, head,
                       f"no preview comment updated since {since.strftime('%Y-%m-%d %H:%M UTC')}; "
                       "the deploy for this head has not finished")

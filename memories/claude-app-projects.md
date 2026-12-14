@@ -168,11 +168,12 @@ Editing the field may have built a fresh container, and the stub uninstalls the 
 Whether `AI_CONFIG_NO_SYNCED_REFRESH=1` was still set at 20:41Z is not recorded.
 Which of these ended the outage is not known.
 As of 2026-12-14, the ai-config plugin card has no **Sync** button.
-It showed a greyed **Update** marked "On latest version", which suggests the sync was current, though the synced copy's freshness is not visible from a session ([#6726](https://github.com/Morrison-Lab/ai-config/issues/6726)).
+It showed a greyed **Update** marked "On latest version", though the synced copy's freshness is not visible from a session ([#6726](https://github.com/Morrison-Lab/ai-config/issues/6726)).
 
 - **Do:** when a hook in a cloud thread denies something `main` would allow, re-run `main`'s copy of the hook on the same state before treating the deny as real.
 - **Do:** when cloud threads cannot start or load hooks, check that the environment's Setup field holds the current [`setup-stub.sh`](../references/cloud-setup/setup-stub.sh), and paste it if it does not.
-- **Do:** when the synced copy looks stale, press **Update** on the plugin card if it is not greyed, and otherwise report the stale file and its `main` counterpart on [#6726](https://github.com/Morrison-Lab/ai-config/issues/6726).
+- **Do:** when the synced copy looks stale, report the stale file and its `main` counterpart on [#6726](https://github.com/Morrison-Lab/ai-config/issues/6726).
+  What an ungreyed **Update** does to the synced copy is untested.
 - **Don't:** report a cloud outage fixed because a fix merged or an environment variable changed.
   Confirm it with a fresh thread that runs a tool.
 - **Don't:** write under `~/.claude/plugins/synced/` from any hook or script.

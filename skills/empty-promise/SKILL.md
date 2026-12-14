@@ -106,6 +106,9 @@ Scan for signal phrases:
 - **Announced next steps**: `Next I'll`, `Next in the sweep I'll`, `next I'm going back to`,
   `moving on to`, `picking up` --- a turn that ends on one of these with nothing
   started and no wake armed is an empty promise (`hooks/no-announced-start-without-starting.py`).
+  In a project thread, a reply that announces next work while every checklist step is `✓`
+  is one too: put the announced work on the checklist as `✱` or `○` first
+  (`hooks/no-announced-work-in-post-message.py`, ai-config#6710).
 
 ### 2. Audit same-turn mechanism delivery
 

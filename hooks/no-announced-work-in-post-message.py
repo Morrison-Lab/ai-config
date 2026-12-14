@@ -27,8 +27,9 @@ Mid-turn, "I'm opening the PR" is often true and followed by the tool call.
 Without the checklist this hook cannot tell that from an empty promise, and a
 deny that fires on true narration gets switched off. An unstarted step on the
 checklist is the evidence that there is work the message is promising but the
-turn has not begun. The remedy is cheap: do the step, then report it in the
-past tense.
+turn has not begun, and a checklist with every step done is the evidence that
+the announced work is tracked nowhere. The remedy is cheap: do the step and
+report it in the past tense, or add the announced work to the checklist.
 
 Fails open on any parse trouble.
 """

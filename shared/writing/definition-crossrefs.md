@@ -48,12 +48,13 @@ every mention:
   or, when it has to stay where it is, keep the crossref and signpost it,
   per [keep the crossref](forward-references.md#keep-the-crossref).
 
-Scope note: "same document" means the single rendered file this checklist
-runs against. In a multi-file Quarto book, a term defined in a later
-chapter and referenced from an earlier one is a forward reference from the
-reader's perspective too, but checking reading order across chapter files
-is out of scope here --- flag that case manually when reviewing a book-level
-diff.
+Scope note: "same document" means the single rendered file this checklist runs against.
+In a multi-file Quarto book, a term defined in a later chapter and referenced from an earlier one is a forward reference from the reader's perspective too.
+This checklist does not cover it.
+For content that moves between pages, follow [Check the reading path before moving content between pages](reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages),
+which counts plain mentions of a term before its definition as well as crossrefs.
+gha's `check-forward-crossrefs` warns on both across a site's reading order.
+Where such a reference has to stay, [keep the crossref](forward-references.md#keep-the-crossref) and signpost it.
 
 ## What to check
 

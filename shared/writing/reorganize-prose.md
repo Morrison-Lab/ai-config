@@ -121,15 +121,17 @@ Before recommending or making a move of a definition, result, example or section
 1. Read the reading order, and place the old and new homes in it.
 2. List what moves: each id, each defined term with its aliases, and each symbol.
 3. On every page before the new home, count the uses of each: `@id` citations, `[text](#id)` links, and plain mentions of the term or its symbol.
-   Where the site builds a dependency graph (`dependency-graph.json`, from gha's [`build-dependency-graph`](https://github.com/Morrison-Lab/gha/tree/main/build-dependency-graph)), read the edges into the moved ids from it rather than grepping by hand, then add the plain mentions, which the graph does not record.
+   Where the site builds a dependency graph (`dependency-graph.json`, from gha's [`build-dependency-graph`](https://github.com/Morrison-Lab/gha/tree/main/build-dependency-graph)), read the edges into the moved ids from it.
+   The graph records only references made inside definition and result divs (`def`, `thm`, `lem`, `prp`, `cor`), so it undercounts: add the citations and links in examples, exercises and prose, and the plain mentions, from gha's `check-forward-crossrefs` run over the whole tree with the move applied, or from a grep of each page.
 4. Count the same uses that the move removes, such as mentions that were forward references to the old home and now follow the new one.
 5. State both counts, and the pages they fall on, in the recommendation and in the PR body, as the move's cost beside its benefit ([`rec`](../../skills/rec/SKILL.md) rule 6).
    Link each plain mention that the move leaves after the definition, in the same PR.
 
 - **Writer:** run the five steps before the recommendation, not after Ezra asks.
-- **Reviewer:** on a PR that moves content between pages, find the counts in the body and spot-check one page before the new home for a plain mention the counts missed.
+- **Reviewer:** on a PR that moves content between pages, find the counts in the body and spot-check one page before the new home that uses a moved term, for a plain mention the counts missed.
   A move PR with no counts is a finding.
-- **Gate:** gha's `check-forward-crossrefs` ([gha#2453](https://github.com/Morrison-Lab/gha/issues/2453), in progress) flags a citation, link or plain mention of a term whose definition comes later in the reading order.
+- **Check:** gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454)) warns, in a repository that calls it, on a citation or link of a label whose definition comes later in the reading order, and on a plain mention of a term defined on a later page.
+  It warns rather than fails, so it reports the count and does not block a move.
 - **Do:** write "Moving KNN to page 9 adds 4 forward references (pages 5 and 7: two `@def-knn` links, two plain mentions of 'nearest neighbors') and removes none."
 - **Don't:** recommend a destination by topic fit, or count only links and `@id` citations.
 

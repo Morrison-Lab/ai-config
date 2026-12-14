@@ -54,6 +54,16 @@ def main():
         results.append(check("matching model and effort: ok", run(tmp), 0))
         results.append(check("expected model accepted from a list",
                              run(tmp, "--expect-model", "claude-sonnet-5,claude-opus-5"), 0))
+        results.append(check("a trailing * matches the model family",
+                             run(tmp, "--expect-model", "claude-opus-*"), 0))
+        results.append(check("a family pattern for another family: mismatch (1)",
+                             run(tmp, "--expect-model", "claude-sonnet-*"), 1))
+        results.append(check("without * a prefix is not a match (1)",
+                             run(tmp, "--expect-model", "claude-opus"), 1))
+        results.append(check("a bare * is refused (2), not a match-anything",
+                             run(tmp, "--expect-model", "*"), 2))
+        results.append(check("a * before the end is refused (2)",
+                             run(tmp, "--expect-model", "claude-*-5"), 2))
         results.append(check("wrong model: mismatch (1)",
                              run(tmp, "--expect-model", "claude-sonnet-5"), 1))
         results.append(check("wrong effort: mismatch (1)",

@@ -82,6 +82,13 @@ WARN = [
     ("Write", {"file_path": "a.qmd", "content": "$k \\in \u2124\u207a$"}, "\\posints"),
     ("Write", {"file_path": "a.qmd", "content": "$x \\in \\mathbb{Z}^{n}_{+}$"}, "\\posints"),
     ("Write", {"file_path": "a.qmd", "content": "$k \\in \\mathbb{Z}_{\\geq 0}$"}, "they print this"),
+    ("Write", {"file_path": "a.qmd", "content": "$$\\Pr(a \\le X \\le b) = \\int_a^b f(x)\\,dx$$"}, "interval notation"),
+    ("Write", {"file_path": "a.qmd", "content": "$\\Prf{0 < X < 1}$"}, "interval notation"),
+    ("Write", {"file_path": "a.qmd", "content": "$\\Pr\\paren{a \\leq X \\leq b}$"}, "interval notation"),
+    ("Write", {"file_path": "a.qmd", "content": "$\\{x : x > 0\\}$"}, "interval notation"),
+    ("Write", {"file_path": "a.qmd", "content": "$\\set{x : 0 \\le x \\le 1}$"}, "interval notation"),
+    ("Write", {"file_path": "a.qmd", "content": "$\\setbuild{t}{t \\ge 2}$"}, "interval notation"),
+    ("Write", {"file_path": "a.qmd", "content": "$\\{x \\in \\reals : -1 < x \\le 3\\}$"}, "interval notation"),
 ]
 for tool, ti, macro in WARN:
     out = hook(tool, ti)
@@ -131,6 +138,12 @@ QUIET = [
     ("Write", {"file_path": "x.tex", "content": "\\newcommand{\\Ex}[1]{\\mathbb{E}\\{#1\\}}"}, "a definition with escaped braces"),
     ("Write", {"file_path": "x.tex", "content": "\\newcommand{\\Vx}[1][X]{\\operatorname{Var}(#1)}"}, "a definition with an optional default"),
     ("Write", {"file_path": "x.qmd", "content": "$\\mathit{E} + \\mathit{P}$"}, "a single italic letter"),
+    ("Write", {"file_path": "x.qmd", "content": "$\\Prf{X \\in \\sb{a, b}}$"}, "an interval already used"),
+    ("Write", {"file_path": "x.qmd", "content": "$\\Pr(X \\le x)$"}, "a one-sided CDF form"),
+    ("Write", {"file_path": "x.qmd", "content": "$\\Pr(1 \\le i \\le n)$"}, "a chain on an index letter"),
+    ("Write", {"file_path": "x.qmd", "content": "for all $0 \\le a \\le b \\le 1$"}, "a condition outside a probability or set"),
+    ("Write", {"file_path": "x.qmd", "content": "$\\{x : x \\in A\\}$"}, "a set with no inequality"),
+    ("Write", {"file_path": "x.qmd", "content": "$\\Pr(X \\in A)$ and $\\Pi_k$ and $\\leftarrow$ and $\\gets$"}, "longer commands sharing a prefix"),
 ]
 for tool, ti, why in QUIET:
     check(hook(tool, ti) == "", f"quiet: {why}")

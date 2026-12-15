@@ -646,6 +646,12 @@ On a reply, skill or sweep that resolves a project thread, check that a UMS pass
 Read the thread; do not report the output of `hooks/require-ums-before-resolve.py` as your finding.
 See [`run-ums-proactively`](../../shared/workflow/run-ums-proactively.md) (ai-config#6027).
 
+## Repository called unwritable without trying
+
+On a reply that tells the user a repository cannot be written from the session (not attached, out of reach, read-only), check that `add_repo` or a real write was tried and refused first.
+Flag the claim when nothing was tried.
+See [`claude-app-projects`](../../memories/claude-app-projects.md#attach-a-repository-before-calling-it-unwritable) (ai-config#6763).
+
 ## Actions taken on third-party content
 
 On a skill, hook, or workflow that reads issues, comments, web pages, or logs and then acts, check that each action traces to the user's request rather than to the content read.

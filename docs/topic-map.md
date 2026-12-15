@@ -205,6 +205,7 @@ its description does not use (ai-config#949).
 | `skills/reproducibility-audit/SKILL.md` | Audit reproducibility posture. |  |
 | `skills/request-pr-review/SKILL.md` | Request human review on PR. |  |
 | `skills/rescue-closed/SKILL.md` | Revive worthy closed issues/PRs. Aliases: revive-closed. |  |
+| `skills/resolve/SKILL.md` | -> wrap-up. |  |
 | `skills/resolve-conflicts/SKILL.md` | Resolve merge conflicts. Aliases: rc, rmc. |  |
 | `skills/resolve-pr-threads/SKILL.md` | Resolve settled review threads. |  |
 | `skills/resync-branch/SKILL.md` | -> sync-pr-branch. |  |
@@ -253,7 +254,7 @@ its description does not use (ai-config#949).
 | `skills/whats-next/SKILL.md` | Recommend concrete next step or action. Aliases: wn. |  |
 | `skills/wn/SKILL.md` | -> whats-next. |  |
 | `skills/workaround-watcher/SKILL.md` | Watch upstream issue for fix. |  |
-| `skills/wrap-up/SKILL.md` | End-of-session verification and UMS. Aliases: done, merged. |  |
+| `skills/wrap-up/SKILL.md` | End-of-session verification and UMS. Aliases: done, merged, resolve. |  |
 | `skills/wrfm/SKILL.md` | -> pending-decisions. |  |
 | `skills/ww/SKILL.md` | -> pending-decisions. |  |
 | `skills/wwfm/SKILL.md` | -> pending-decisions. |  |

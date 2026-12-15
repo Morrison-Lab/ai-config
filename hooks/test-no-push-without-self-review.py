@@ -4804,6 +4804,68 @@ def batched_verdict_map_cases() -> tuple[int, int]:
               s_ok is False and s_shared[:12] in s_msg,
               f"ok={s_ok} msg={s_msg[:180]}")
 
+        # Stacked rev-list ancestor-denial path: >= 3 remaining candidates after --independent
+        # (s_shared + side_shas[0] + side_shas[1], while side_shas[-1] was dropped) MUST hit
+        # rev-list -n 10000 and deny via s_shared in anc_set without falling through to is-ancestor.
+        stacked_deny_events = (
+            reviewed(text=body("Ready for merge", c_sub))
+            + reviewed(text=body("Needs more work", side_shas[0]))
+            + reviewed(text=body("Needs more work", side_shas[1]))
+            + reviewed(text=body("Needs more work", s_shared))
+            + reviewed(text=body("Needs more work", side_shas[-1]))
+        )
+        sd_file = tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl", delete=False)
+        for ev in stacked_deny_events:
+            sd_file.write(json.dumps(ev) + "\n")
+        sd_file.close()
+        sd_calls = []
+
+        def spy_sd(directory, env, *args, **kwargs):
+            sd_calls.append(args)
+            return orig_run_git(directory, env, *args, **kwargs)
+
+        mod._run_git = spy_sd
+        try:
+            mod._DEADLINE[0] = time.monotonic() + 6.0
+            sd_ok, sd_msg = mod.verify_review(
+                sd_file.name, tmp, ["git", "push", "origin", "ship"], []
+            )
+        finally:
+            mod._run_git = orig_run_git
+            os.remove(sd_file.name)
+        check("blocking shared ancestor caught inside rev-list batch (>=3 remaining candidates) without --is-ancestor",
+              sd_ok is False
+              and s_shared[:12] in sd_msg
+              and any(a[:2] == ("rev-list", "-n") for a in sd_calls)
+              and not any(a[:2] == ("merge-base", "--is-ancestor") for a in sd_calls),
+              f"ok={sd_ok} calls={sd_calls} msg={sd_msg[:180]}")
+
+        # Multi-commit report fallback when cat-file raises LookupError (`per_commit=False`).
+        multi_fp_events = reviewed(
+            text=f"### Summary\nChecked.\n\n### Verdict: Ready for merge\n\nReviewed-Commit: {base_sha}\nReviewed-Commit: {c_sub}"
+        )
+        mf = tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl", delete=False)
+        for ev in multi_fp_events:
+            mf.write(json.dumps(ev) + "\n")
+        mf.close()
+        orig_batch = mod._batch_resolve_commits
+
+        def failing_batch(_dir, _env, _shas):
+            raise LookupError("simulated cat-file failure")
+
+        mod._batch_resolve_commits = failing_batch
+        try:
+            mod._DEADLINE[0] = time.monotonic() + 6.0
+            fb_ok, fb_msg = mod.verify_review(
+                mf.name, tmp, ["git", "push", "origin", "ship"], [], per_commit=False
+            )
+        finally:
+            mod._batch_resolve_commits = orig_batch
+            os.remove(mf.name)
+        check("verify_review falls back to _rev_parse when batched lookup raises LookupError",
+              fb_ok is True,
+              f"ok={fb_ok} msg={fb_msg[:180]}")
+
         # End-to-end subprocess checks with 65-report history: explicit refspec, --force-with-lease, linked worktree
         for desc, push_cmd in (
             ("explicit <sha>:refs/heads/<new> push in 65-report session",

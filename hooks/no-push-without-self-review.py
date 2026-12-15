@@ -3142,6 +3142,8 @@ def _verdict_map_covers(
                 if rev_out is None:
                     raise LookupError("git rev-list exited 1")
                 anc_lines = [ln.strip().lower() for ln in rev_out.splitlines() if ln.strip()]
+                if not anc_lines:
+                    raise LookupError("git rev-list returned no commits")
                 anc_set = set(anc_lines)
                 for sha, f, _seq in candidates:
                     if sha in anc_set:

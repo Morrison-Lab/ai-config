@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="End-of-session verification and UMS. Aliases: done, merged.">
+<meta name="description" content="End-of-session verification and UMS. Aliases: done, merged, resolve.">
 
 <title>skill – ai-config</title>
 <style>
@@ -411,7 +411,7 @@ cookieconsent.run({
 <section id="wrap-up-verify-state-report-then-ums" class="level1">
 <h1>wrap-up — verify state, report, then UMS</h1>
 <p>Close out a work session cleanly: confirm where everything <em>actually</em> landed, report it with clickable links (surfacing anything still open), and capture what was learned before the context is gone.</p>
-<p>Synonyms: <code>done</code> — a plain “are we done?” entry point that routes here; and <code>merged</code> — routes here too, and can name the just-merged PR to anchor the summary (e.g.&nbsp;<code>/merged #74</code>). (Distinct from <code>post-merge</code>, which wraps up a single just-merged PR rather than the whole session.)</p>
+<p>Synonyms: <code>done</code> — a plain “are we done?” entry point that routes here; and <code>merged</code> — routes here too, and can name the just-merged PR to anchor the summary (e.g.&nbsp;<code>/merged #74</code>); and <code>resolve</code>, the entry point before a Claude Project thread calls <code>set_thread_resolved</code>. (Distinct from <code>post-merge</code>, which wraps up a single just-merged PR rather than the whole session.)</p>
 <section id="when-this-fires" class="level2">
 <h2 class="anchored" data-anchor-id="when-this-fires">When this fires</h2>
 <ul>

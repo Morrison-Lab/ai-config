@@ -46,7 +46,13 @@ SENTENCE_SPLIT_RX = re.compile(r"(?<=[.!?])\s+|\n")
 VERB_RX = re.compile(
     r"\b(?:add(?:ed|ing)?|sav(?:ed|ing)|record(?:ed|ing)|wr(?:ote|itten)|stor(?:ed|ing)"
     r"|noted|encod(?:ed|ing)|codif(?:ied|ying)|captur(?:ed|ing)|persist(?:ed|ing)"
-    r"|went into|put (?:it|that|this|the \w+) (?:in|into)|logged|filed|banked|updated)\b",
+    r"|went into|put (?:it|that|this|the \w+) (?:in|into))\b",
+    re.I)
+# "updated", "logged", "filed" and "banked" also report ordinary work
+# ("I updated the hook"), so they count only with memory as their object.
+MEMORY_VERB_RX = re.compile(
+    r"\b(?:updated|logged|filed|banked)\s+(?:(?:it|that|this)\s+(?:in|into|to)\s+)?"
+    r"(?:the\s+|my\s+|project\s+|this\s+project's\s+)?memor(?:y|ies)\b",
     re.I)
 # Words that claim a save by themselves, with no noun beside them
 # ("Remembered: use copy boxes", "I'll remember that"); Ezra, 2026-12-15.
@@ -121,7 +127,8 @@ def findings(text):
     for para in paragraphs(text):
         for sentence in SENTENCE_SPLIT_RX.split(para):
             claims = ((VERB_RX.search(sentence) and NOUN_RX.search(sentence))
-                      or SELF_VERB_RX.search(sentence))
+                      or SELF_VERB_RX.search(sentence)
+                      or MEMORY_VERB_RX.search(sentence))
             if not claims:
                 continue
             if (RULE_RX.search(para) and PROJECT_MEMORY_RX.search(sentence)

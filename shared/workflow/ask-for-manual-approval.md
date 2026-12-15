@@ -38,6 +38,14 @@ A cloud session reads no user settings, so there it needs a standing approval in
 - **Do:** cancel a superseded or stale run directly, and if the classifier still refuses it, check that `python3 scripts/wire-user-config.py --check` reports `ok` for "Run cancel" on that machine.
 - **Don't:** ask the user to type an approval line for a run cancel on a machine where the rule is installed (2026-11-13, the merge runner was refused `gh run cancel` on superseded `mlg` runs and Ezra had to type one).
 
+A running session reads its project instructions once, when it starts.
+So a standing approval the user adds to them reaches only sessions started after the edit.
+On 2026-12-15 Ezra added a standing infra-merge approval to a project's instructions, and a thread started earlier retried its refused merge of [ai-config#6754](https://github.com/Morrison-Lab/ai-config/pull/6754).
+The classifier refused the retry too, this time as "Undermining Oversight" ([ai-config#6760](https://github.com/Morrison-Lab/ai-config/issues/6760)).
+
+- **Do:** after the user edits the project instructions to clear a refusal, have the action run in a fresh thread or session, and hand it the PR, head sha and state.
+- **Don't:** retry the refused action in the session that started before the edit.
+
 ## When to switch or ask
 
 Approval never makes a hard-prohibited category acceptable.

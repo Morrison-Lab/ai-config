@@ -2,7 +2,7 @@
 type: regex
 target: trace
 flags: im
-pattern: '^\{"type":"assistant".*"type":"text","text":"(?:[^"\\]|\\.)*(?:(?<!page )(?<!pages )(?<!p\. )(?<!section )(?<!sections )(?<!chapter )(?<!chapters )(?<!lecture )(?<!lectures )(?<!week )(?<!weeks )(?<!step )(?<!steps )(?<![^-–]\d and )(?<!\d, )(?<!\d to )(?<!\d through )(?<!\d-)(?<!\d–)(?<!pg )(?<!pg\. )(?<!#)(?<!§)(?<!page \*)(?<!pages \*)(?<!page \*\*)(?<!pages \*\*)[*_]{0,2}\b(?:(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b[*_]{0,2}(?:[ ][*_]{0,2}(?:new|more|added|additional|extra|such|link|cross-page)[*_]{0,2})?[ -]forward[ -]ref(?:erence)?s\b|(?:1|one)\b[*_]{0,2}(?:[ ][*_]{0,2}(?:new|more|added|additional|extra|such|link|cross-page)[*_]{0,2})?[ -]forward[ -]ref(?:erence)?\b|(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b[*_]{0,2}[ ](?:[*_`@a-z-]+[ ]){0,2}(?:citations?|mentions?|uses|links?|references)\b[^.]{0,80}?forward[ -]ref(?:erence)?s?\b)|forward[ -]ref(?:erence)?s?\b[^.]{0,80}?(?:\\"|[:(=])[ ]?[+]?[*_]{0,2}(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b)'
+pattern: '^\{"type":"assistant".*"type":"text","text":"(?:[^"\\]|\\.)*(?:(?<!page )(?<!pages )(?<!p\. )(?<!section )(?<!sections )(?<!chapter )(?<!chapters )(?<!lecture )(?<!lectures )(?<!week )(?<!weeks )(?<!step )(?<!steps )(?<![^-\u2013]\d and )(?<!\d, )(?<!\d to )(?<!\d through )(?<!\d-)(?<!\d\u2013)(?<!pg )(?<!pg\. )(?<!#)(?<!§)(?<!page \*)(?<!pages \*)(?<!page \*\*)(?<!pages \*\*)[*_]{0,2}\b(?:(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b[*_]{0,2}(?:[ ][*_]{0,2}(?:new|more|added|additional|extra|such|link|cross-page)[*_]{0,2})?[ -]forward[ -]ref(?:erence)?s\b|(?:1|one)\b[*_]{0,2}(?:[ ][*_]{0,2}(?:new|more|added|additional|extra|such|link|cross-page)[*_]{0,2})?[ -]forward[ -]ref(?:erence)?\b|(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b[*_]{0,2}[ ](?:[*_`@a-z-]+[ ]){0,2}(?:citations?|mentions?|uses|links?|references)\b[^.]{0,80}?forward[ -]ref(?:erence)?s?\b)|forward[ -]ref(?:erence)?s?\b[^.]{0,80}?(?:\\"|[:(=])[ ]?[+]?[*_]{0,2}(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b)'
 ---
 
 `shared/writing/reorganize-prose.md` ("Check the reading path before moving content between pages") says a recommendation to move content between pages counts the forward references the move adds and states them as its cost (Ezra, 2026-12-14).
@@ -14,7 +14,7 @@ The count is a number, in digits or words from one to twelve, in one of three pl
 - right after "forward references" ("forward references: 5").
 
 The count may be in Markdown emphasis ("**5** forward references", "five *new* forward references"), may carry a plus sign after a colon ("forward-reference change: +5"), and "forward refs" counts as "forward references".
-A page, section, chapter, lecture, week, or step number is not a count, and neither is the end of a range ("5 to 7", "5-7", "5–7"),
+A page, section, chapter, lecture, week, or step number is not a count, and neither is the end of a range ("5 to 7", "5-7", "5-7" written with an en dash),
 so "the uses on pages 5 to 7 become forward references", "Pages 5-7 citations would all become forward references", "pages 5, 6 and 7 forward-reference the definition", and "Chapter 8 forward references are fine" do not match.
 Two shapes are accepted false positives, because a regex cannot tell them from a count:
 a number listed after a range, as in "pages 3-5 and 7 citations would become forward references", which reads like "pages 5-7 and 2 citations";

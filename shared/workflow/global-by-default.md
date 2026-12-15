@@ -57,14 +57,19 @@ an `ai-config#N`, an `ai-config/<path>`, or a psw, psc or gha issue or PR.
 ## Say where you recorded it
 
 Ezra, 2026-12-07: "always say where".
-A report that a rule, note or fix was added is checkable only when it names the place:
-the file path, the repository and PR, a link, or the memory path.
+A report that a rule, note or fix was added, saved or remembered is checkable only when it names a place the reader can open:
+the file path, the PR or issue as a link, a URL, or the memory note's own path.
+A vague home is not a place.
+Ezra, 2026-12-15, answered "insufficient" to "The earlier rule went into this project's memory index":
+it names no file, and a standing rule does not belong only in project memory.
 
 - **Do:** write "Added to `shared/workflow/global-by-default.md` for [ai-config#6554](https://github.com/Morrison-Lab/ai-config/issues/6554)".
-- **Don't:** write "Added a standing rule" or "Saved it" with no place.
+- **Do:** name a memory note by its path, `/channel_private/pr-driving-notes.md`, and link the ai-config PR that holds the rule itself.
+- **Don't:** write "Added a standing rule", "Saved it" or "I'll remember that" with no place.
+- **Don't:** write "in project memory" or "in the memory index" as the place.
 
-`hooks/no-unplaced-rule-claim-in-chat.py` denies a chat post whose sentence says a rule, note or fix was recorded when its paragraph names no place,
-or says a rule was recorded in project memory when its paragraph names no ai-config, psw or gha home.
+`hooks/no-unplaced-rule-claim-in-chat.py` denies a chat post whose sentence says a rule, note or fix was recorded, or says in the first person that it remembered something, when its paragraph names no openable place,
+or says something was recorded in project memory when its paragraph names a rule and links no ai-config, psw, psc or gha PR, issue or URL.
 
 ## What to do
 

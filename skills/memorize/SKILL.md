@@ -160,6 +160,8 @@ those forms — this skill is what it hands off to once memory is the answer.
    (See the worktree-isolation and no-`cd`-in-worktree bullets in
    `memories/preferences.md`, and the `session-lock` skill.)
 6. **Confirm**: one sentence — what was stored, where, and that it was pushed.
+   "Where" is a place the reader can open: the file path and the PR or commit link, never "memory" or "the memory index" alone
+   ([`global-by-default`](../../shared/workflow/global-by-default.md#say-where-you-recorded-it); `hooks/no-unplaced-rule-claim-in-chat.py` denies the vague form).
 
 ## Don't
 

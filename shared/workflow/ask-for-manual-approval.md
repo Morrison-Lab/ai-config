@@ -40,9 +40,8 @@ A cloud session reads no user settings, so there it needs a standing approval in
 
 A running session reads its project instructions once, when it starts.
 So a standing approval the user adds to them reaches only sessions started after the edit.
-On 2026-12-15 Ezra added a standing infra-merge approval to a project's instructions,
-and a thread started earlier retried its refused merge of [ai-config#6754](https://github.com/Morrison-Lab/ai-config/pull/6754);
-the classifier refused the retry too, this time as "Undermining Oversight" ([ai-config#6760](https://github.com/Morrison-Lab/ai-config/issues/6760)).
+On 2026-12-15 Ezra added a standing infra-merge approval to a project's instructions, and a thread started earlier retried its refused merge of [ai-config#6754](https://github.com/Morrison-Lab/ai-config/pull/6754).
+The classifier refused the retry too, this time as "Undermining Oversight" ([ai-config#6760](https://github.com/Morrison-Lab/ai-config/issues/6760)).
 
 - **Do:** after the user edits the project instructions to clear a refusal, have the action run in a fresh thread or session, and hand it the PR, head sha and state.
 - **Don't:** retry the refused action in the session that started before the edit.

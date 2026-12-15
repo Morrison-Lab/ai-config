@@ -1098,6 +1098,15 @@ def main():
                         f"--annotations-read 1,2 354 -R {REPO} 2>&1", line())])[0])
     check("#5959: denies `| tail -5` after the checker, even on a clean run",
           mcp([bash(chk354 + " 2>&1 | tail -5", line())])[0])
+    # ai-config#6724: tolerate a cp1252-degraded '?' marker only on the last
+    # line of an allowlisted unpiped checker run; never accept an unprefixed
+    # line or a piped/chained command.
+    check("#6724: allows a cp1252-degraded '?' prefix on an allowlisted FULLY CLEAN last line",
+          not mcp([bash(chk354, "? " + line()[2:])])[0])
+    check("#6724: denies an unprefixed FULLY CLEAN last line on an allowlisted run",
+          mcp([bash(chk354, line()[2:])])[0])
+    check("#6724: denies a cp1252-degraded '?' prefix from a piped checker run",
+          mcp([bash(chk354 + " 2>&1 | tail -5", "? " + line()[2:])])[0])
     # Round 2, finding 2: the MERGE-READY line counts only from a command that
     # is the checker run alone, so no printer in the same command can forge it.
     run_mwr = f"python3 scripts/check-pr-fully-clean.py 354 -R {REPO} --mwr"
@@ -1216,6 +1225,10 @@ def main():
           mcp([user_text("mwrs"), mwr_checker(repo="Morrison-Lab/gha", out=ready_line())])[0])
     check("mwr: denies a last line without the checker's success marker",
           mcp([grant, mwr_checker(out=ready_line()[2:])])[0])
+    check("mwr #6724: allows a cp1252-degraded '?' prefix on an allowlisted MERGE-READY last line",
+          not mcp([grant, mwr_checker(out="? " + ready_line()[2:])])[0])
+    check("mwr #6724: denies a cp1252-degraded '?' prefix on a piped MERGE-READY command",
+          mcp([grant, bash(run_mwr + " 2>&1 | tail -5", "? " + ready_line()[2:])])[0])
     check("mwr: allows a valid last line after notes and blank lines",
           not mcp([grant, mwr_checker(out="Checking...\nNOTE: x\n\n" + ready_line() + "\n\n")])[0])
     check("mwr: allows a last line whose repository differs from `-R` only in case",

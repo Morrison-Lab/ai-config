@@ -134,10 +134,13 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 # The status glyphs below are non-ASCII, and a Windows console defaults to
 # cp1252, which cannot encode them -- so every run raised UnicodeEncodeError
-# before reaching its verdict, including the test suite. Degrade the glyph
-# rather than the run; on a UTF-8 console this changes nothing.
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(errors="replace")
+# before reaching its verdict, and `errors="replace"` alone turns U+2705 into
+# `?`, which fails block-merge-without-clean-checker.py's pass-line check
+# (ai-config#6724). Pin UTF-8 with replace fallback so the glyph survives on
+# cp1252 pipes while unencodable characters still never crash.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
 
 
 # `raise SystemExit("message")` prints the message but exits **1**, which is

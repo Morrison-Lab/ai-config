@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""SessionStart: in a cloud session, refresh a stale ai-config plugin pin.
+"""SessionStart: in a cloud session, refresh a stale ai-config plugin pin, or uninstall
+the marketplace copy when the account-synced copy is present.
 
 WHY THIS EXISTS
 ---------------
@@ -35,7 +36,7 @@ can't load its hook settings" (2026-12-15, ai-config#6752: three threads broke
 this way). The setup stub's `claude plugin uninstall` runs only when a container
 is built, so an install already in a container's user state stayed.
 
-So when a synced ai-config directory exists, this hook runs
+So when a synced ai-config directory with a `hooks/hooks.json` exists, this hook runs
 `claude plugin uninstall <plugin>` for each user-scope ai-config install instead
 of refreshing it. The session keeps running its hooks from the cache, which the
 CLI marks orphaned (`.orphaned_at`) rather than deleting at once, and the next
@@ -128,7 +129,9 @@ def main() -> int:
     except (OSError, ValueError, AttributeError):
         return 0
     keys = sorted(k for k in plugins if k.partition("@")[0] == PLUGIN)
-    synced = any((root / "synced").glob(f"*/{PLUGIN}"))
+    # A synced directory with no hook list (a failed or partial sync) cannot stand
+    # in for the marketplace copy, so it does not count.
+    synced = any((root / "synced").glob(f"*/{PLUGIN}/hooks/hooks.json"))
     if synced and not os.environ.get("AI_CONFIG_KEEP_MARKETPLACE_COPY"):
         remove_duplicates(root, claude, keys)
         return 0

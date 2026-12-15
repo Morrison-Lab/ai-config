@@ -54,6 +54,12 @@ MESSAGE_SUFFIX = "mcp__hearthbot__message_thread"
 READ_SUFFIX = "list_events"
 INTAKE_LINE = re.compile(r"^[ \t>*_-]*Intake:", re.M | re.I)
 HARNESS_KINDS = {"system", "result"}
+# The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
+REASON_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages",
+                           "no-thread-nudge-without-transcript-read.md")
+REASON_FALLBACK = ("[hook: no-thread-nudge-without-transcript-read] Read thread {thread}'s "
+                   "transcript with list_events ({where}) before messaging it. "
+                   "shared/workflow/status-requests-act.md.")
 DECODER = json.JSONDecoder()
 
 
@@ -188,15 +194,18 @@ def decide(payload):
     where = (f"its session (session_{session})" if session else
              "its session (no list_threads result in this transcript "
              "maps the thread to one yet)")
-    return ("[hook: no-thread-nudge-without-transcript-read] Ezra, 2026-12-15 "
-            "(ai-config#6753): \"always look under the hood\". Before messaging thread "
-            f"{thread_id}, read the transcript of {where}: find the session with "
-            "list_threads, then call mcp__claude-code-remote__list_events with that "
-            "session_id and kinds including system, result and other, paging back with "
-            "before_id. Act on what it shows and cite the event: a session whose tool calls "
-            "are all refused cannot be nudged back to work, so replace it with a fresh "
-            "thread; `blocked` can mean refused calls, not waiting on the user. See "
-            "shared/workflow/status-requests-act.md. " + OVERRIDE + "=1 overrides.")
+    return reason().replace("{thread}", thread_id).replace("{where}", where)
+
+
+def reason():
+    """The deny text, read from REASON_FILE; REASON_FALLBACK if it cannot be read."""
+    try:
+        with open(REASON_FILE, encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError as exc:
+        print(f"no-thread-nudge-without-transcript-read: cannot read {REASON_FILE} ({exc}); "
+              "using the short message", file=sys.stderr)
+        return REASON_FALLBACK
 
 
 def main():

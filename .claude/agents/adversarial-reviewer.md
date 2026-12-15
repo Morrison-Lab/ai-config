@@ -1050,8 +1050,9 @@ See [`global-by-default`](../../shared/workflow/global-by-default.md#project-mem
 
 ## Recorded with no place named
 
-On a reply or relay that says a rule, note or fix was added, saved or recorded, check that the same paragraph names the file, repository and PR, link or memory path.
-Flag a "Added a standing rule" or "Saved it" with no place.
+On a reply or relay that says a rule, note or fix was added, saved, recorded or remembered, check that the same paragraph names a place a reader can open: the file path, the linked PR or issue, a URL, or the memory note's path.
+Flag a "Added a standing rule" or "Saved it" with no place, and a vague home such as "project memory" or "the memory index" (Ezra, 2026-12-15: "insufficient").
+Flag a standing rule whose only home is project memory.
 See [`global-by-default`](../../shared/workflow/global-by-default.md#say-where-you-recorded-it).
 
 ## Prerequisite after the list it gates

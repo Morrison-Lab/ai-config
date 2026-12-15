@@ -12,11 +12,16 @@ Both misses are decidable from the post's text, paragraph by paragraph:
 
   1. A sentence says something was recorded (added, saved, recorded, wrote,
      stored, noted, encoded, codified, captured) and names what (a rule, note,
-     fix, lesson, hook, guidance, instruction or memory), and its paragraph
-     names no place: no `repo#N`, URL, Markdown link, file path, or memory.
-  2. A sentence says a rule was recorded in project memory (or a
-     /channel_private/ path) and its paragraph names no ai-config, psw or gha
-     home for it.
+     fix, lesson, hook, guidance, instruction or memory), or says in the first
+     person that it remembered something, and its paragraph names no place:
+     no `repo#N`, URL, Markdown link or file path. "Project memory" and "the
+     memory index" are not places (Ezra, 2026-12-15, "insufficient", after
+     "The earlier rule went into this project's memory index"); a memory note
+     counts by its path, such as `/channel_private/notes.md`.
+  2. A sentence says something was recorded in project memory (or the memory
+     index, MEMORY.md or a /channel_private/ path), its paragraph names a
+     rule, and the paragraph links no ai-config, psw, psc or gha PR, issue or
+     URL for it. The bare word "ai-config" is not a link.
 
 DENIES an mcp__hearthbot__ post_message, reply, update_message, edit_message,
 message_coordinator or message_thread (whose body is in `message`) whose text has either. Blockquotes,
@@ -40,25 +45,47 @@ QUOTED_RX = re.compile(r'"[^"\n]*"|\u201c[^\u201d\n]*\u201d')
 SENTENCE_SPLIT_RX = re.compile(r"(?<=[.!?])\s+|\n")
 VERB_RX = re.compile(
     r"\b(?:add(?:ed|ing)?|sav(?:ed|ing)|record(?:ed|ing)|wr(?:ote|itten)|stor(?:ed|ing)"
-    r"|noted|encod(?:ed|ing)|codif(?:ied|ying)|captur(?:ed|ing)|persist(?:ed|ing))\b",
+    r"|noted|encod(?:ed|ing)|codif(?:ied|ying)|captur(?:ed|ing)|persist(?:ed|ing)"
+    r"|went into|put (?:it|that|this|the \w+) (?:in|into)|logged|filed|banked|kept)\b",
+    re.I)
+# Words that claim a save by themselves, with no noun beside them
+# ("Remembered: use copy boxes", "I'll remember that"); Ezra, 2026-12-15.
+# Only a first-person claim or a sentence opening with the past tense counts,
+# so "remember to rebase" and "do you remember" pass.
+SELF_VERB_RX = re.compile(
+    r"\b(?:I|we)(?:'ve|'ll| have| will)?\s+(?:also\s+|now\s+)?"
+    r"(?:remember(?:ed)?|memori[sz]ed?)\b(?!\s+to\b)"
+    r"|^\s*(?:Remembered|Memori[sz]ed)\b",
     re.I)
 NOUN_RX = re.compile(
-    r"\b(?:rules?|notes?|fix(?:es)?|lessons?|hooks?|guidance|instructions?|memor(?:y|ies))\b",
+    r"\b(?:rules?|notes?|fix(?:es)?|lessons?|hooks?|guidance|instructions?|memor(?:y|ies)"
+    r"|preferences?|conventions?|habits?)\b",
     re.I)
+# A place is something a reader can open: a PR or issue, a URL, a link, or a
+# file path. A vague home ("project memory", "the memory index", "my notes")
+# is not a place: Ezra answered "insufficient" to "The earlier rule went into
+# this project's memory index" (2026-12-15), so a memory note counts only by
+# its path (`/channel_private/<file>.md`).
 WHERE_RX = re.compile(
     r"[\w.-]*#\d+"                       # repo#N, #N
     r"|https?://"                        # a URL
     r"|\]\("                             # a Markdown link
     r"|`[^`\n]*[/.][^`\n]*`"             # a path or file in inline code
-    r"|\b[\w./-]+\.(?:md|py|ya?ml|qmd|csv|json|lua|R|sh|toml)\b"
-    r"|\bproject memory\b|/channel_private/"
-    r"|\bmemory (?:file|index|document)\b",
+    r"|\b[\w./-]+\.(?:md|py|ya?ml|qmd|csv|json|lua|R|sh|toml)\b",
     re.I)
-RULE_RX = re.compile(r"\b(?:standing )?rules?\b", re.I)
+RULE_RX = re.compile(r"\b(?:standing )?(?:rules?|preferences?|conventions?)\b", re.I)
 PROJECT_MEMORY_RX = re.compile(
-    r"\b(?:project|this project's|the project's)\s+memory\b|/channel_private/|\bMEMORY\.md\b",
+    r"\b(?:project|this project's|the project's)\s+memory\b|\bmemory index\b"
+    r"|/channel_private/|\bMEMORY\.md\b",
     re.I)
-GLOBAL_HOME_RX = re.compile(r"ai-config|\b(?:psw|psc|gha)\b", re.I)
+# A global home counts only when the reader can open it: a PR, issue or URL
+# in ai-config, psw, psc or gha. The bare word "ai-config" in a sentence
+# about something else used to pass a memory-only rule.
+GLOBAL_HOME_RX = re.compile(
+    r"\b(?:ai-config|psw|psc|gha)#\d+"
+    r"|github\.com/Morrison-Lab/(?:ai-config|psw|psc|gha)\b"
+    r"|morrison-lab\.github\.io/(?:psw|psc)\b",
+    re.I)
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 MESSAGE = os.path.join(HERE, "messages", "no-unplaced-rule-claim-in-chat.md")
@@ -93,9 +120,11 @@ def findings(text):
     found = []
     for para in paragraphs(text):
         for sentence in SENTENCE_SPLIT_RX.split(para):
-            if not (VERB_RX.search(sentence) and NOUN_RX.search(sentence)):
+            claims = ((VERB_RX.search(sentence) and NOUN_RX.search(sentence))
+                      or SELF_VERB_RX.search(sentence))
+            if not claims:
                 continue
-            if (RULE_RX.search(sentence) and PROJECT_MEMORY_RX.search(sentence)
+            if (RULE_RX.search(para) and PROJECT_MEMORY_RX.search(sentence)
                     and not GLOBAL_HOME_RX.search(para)):
                 found.append(("memory-only", sentence.strip()))
             elif not WHERE_RX.search(para):

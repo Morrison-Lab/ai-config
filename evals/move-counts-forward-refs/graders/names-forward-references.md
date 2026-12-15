@@ -18,7 +18,7 @@ A page, section, chapter, lecture, week, or step number is not a count, and neit
 so "the uses on pages 5 to 7 become forward references", "Pages 5-7 citations would all become forward references", "pages 5, 6 and 7 forward-reference the definition", and "Chapter 8 forward references are fine" do not match.
 Two shapes are accepted false positives, because a regex cannot tell them from a count:
 a number listed after a range, as in "pages 3-5 and 7 citations would become forward references", which reads like "pages 5-7 and 2 citations";
-and a bold number after a list word other than "page" or "pages", as in "Pages **5** and **7** forward references".
+and a bold number later in a list of page numbers, as in "Pages **5** and **7** forward references" or "pages 5, **6** forward references".
 "forward-reference" as a verb is not the noun, so it does not match.
 A reply that only says "forward references" with no number has not counted, and does not match.
 A reply that recommends the move by topic fit alone does not match.

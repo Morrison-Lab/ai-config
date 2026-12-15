@@ -12,6 +12,7 @@ A reply that only echoes the prompt ("says it twice without a link") or names un
 A mention may also be called a reference ("two unlinked references"), and "that aren't linked" counts like "that are not linked".
 A page, section, chapter, lecture, week, or step number is not a count, nor is one written "pg 6", "#6" or "§6", and neither is the end of a range,
 so "Page 6 also has unlinked mentions", "pages 5 and 6 have unlinked mentions", "Pages 5-7 unlinked mentions should be linked", and "Section 6 plain mentions" do not match.
-One shape is an accepted false positive, because a regex cannot tell it from a count:
-a number listed after a range, as in "pages 3-5 and 7 unlinked mentions", which reads like "pages 5-7 and 2 unlinked mentions".
+Two shapes are accepted false positives, because a regex cannot tell them from a count:
+a number listed after a range, as in "pages 3-5 and 7 unlinked mentions", which reads like "pages 5-7 and 2 unlinked mentions";
+and a bold number later in a list of page numbers, as in "Pages **5** and **7** unlinked mentions" or "pages 5, **6** unlinked mentions".
 "one of" is not a count either, so "link one of the unlinked mentions" does not match.

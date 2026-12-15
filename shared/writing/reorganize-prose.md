@@ -128,9 +128,9 @@ Before recommending or making a move of a definition, result, example or section
    Pages outside that span keep the same order relative to the content, so the move changes nothing there.
    Where the site builds a dependency graph (`dependency-graph.json`, from gha's [`build-dependency-graph`](https://github.com/Morrison-Lab/gha/tree/main/build-dependency-graph)), read the edges into the moved ids from it.
    The graph records only references made inside definition and result divs (`def`, `thm`, `lem`, `prp`, `cor`), so it undercounts.
-   gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454), not yet merged as of 2026-12-14), run over the whole tree, lists forward references but does not count them.
+   gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454), not yet merged as of 2026-12-14), run over the whole tree, lists forward references and prints the number of its findings, which is not the count this step needs.
    By default it matches only terms of two or more words (its `mention-min-words` input), it reports each term once per page, and it can match an ordinary word that shares a term's name.
-   When the caller sets `prior-repos` or `prior-dirs`, it also counts a term an earlier site defines as introduced.
+   When the caller sets `prior-repos` or `prior-dirs`, it also treats a term that an earlier site defines as already introduced.
    Take the count from a grep of each page in the span for every id, term, alias and symbol, and read the graph's edges and the check's findings as leads for the grep, not as a bound on it.
    Until the check merges, use the grep and the graph alone.
 4. Count the same uses that the move removes, such as mentions that were forward references to the old home and now follow the new one.

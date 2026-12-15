@@ -1560,7 +1560,11 @@ def _move_case(desc, want, files, texts, repo="lds", number=15, sha=TEST_HEAD_SH
         # comment open, holding the diff's head lines where its hunks put
         # them; a case names one as None to make it unreadable.
         key = (target, path, at)
-        return texts[key] if key in texts else _synth_head(texts, target, path)
+        if key in texts:
+            return texts[key]
+        # gha main holds no file a case does not name, so the gha-copy rule
+        # finds no counterpart unless the case supplies one.
+        return None if target == "morrison-lab/gha" else _synth_head(texts, target, path)
 
     _guard.fetch_pr_changed_paths = fake_fetch
     _guard.fetch_pr_text = fake_text
@@ -1817,6 +1821,41 @@ _qf_case("a filter list whose head cannot be read is not infra", "BLOCK",
          _qf_diff(_QF_ADD) + _QF_LUA_DIFF, head=None)
 _qf_case("a diff that omits a changed file denies a filter list", "BLOCK",
          _qf_diff(_QF_ADD), paths=(_QF_P, _QF_LUA))
+
+
+# A file byte-identical to its gha main counterpart is a vendored copy and
+# counts as infra (Ezra's daytb, 2026-12-15: "by content rather than by name").
+_GHA = "morrison-lab/gha"
+_GHA_JS = "build-dependency-graph/dependency-graph.js"
+_GC_JS = "function draw() { return 0.3; }\n"
+
+
+def _gc_case(desc, want, files, head, gha, repo="mcs", extra=None):
+    target = f"morrison-lab/{repo}"
+    texts = {(target, 15, "diff"): None,
+             (_GHA, _GHA_JS, "main"): gha,
+             (_GHA, "dependency-graph.js", "main"): None,
+             (_GHA, "chapters/dependency-graph.js", "main"): None}
+    for path in files:
+        texts[(target, path, TEST_HEAD_SHA)] = head
+    texts.update(extra or {})
+    _move_case(desc, want, files, texts, repo=repo)
+
+
+_gc_case("an exact copy of a gha file is infra", "allow", ["dependency-graph.js"], _GC_JS, _GC_JS)
+_gc_case("an exact copy at a nested vendored path is infra", "allow",
+         ["chapters/dependency-graph.js"], _GC_JS, _GC_JS, repo="lds")
+_gc_case("an edited copy of a gha file is content", "BLOCK",
+         ["dependency-graph.js"], _GC_JS + "// local edit\n", _GC_JS)
+_gc_case("a copy plus a content page is content", "BLOCK",
+         ["dependency-graph.js", "chapters/a.qmd"], _GC_JS, _GC_JS,
+         extra={("morrison-lab/mcs", "chapters/a.qmd", TEST_HEAD_SHA): "# A page\n"})
+_gc_case("a copy whose gha counterpart cannot be read is content", "BLOCK",
+         ["dependency-graph.js"], _GC_JS, None)
+_gc_case("a copy whose head cannot be read (a deletion) is content", "BLOCK",
+         ["dependency-graph.js"], None, _GC_JS)
+_gc_case("a file matching gha by same path is infra", "allow", ["scripts/x.sh"], "echo hi\n", None,
+         extra={(_GHA, "scripts/x.sh", "main"): "echo hi\n"})
 
 
 # A file reorganization counts as infra (ai-config#6274): subfiles move into
@@ -2081,6 +2120,8 @@ def _rsplit_case(desc, want, new_page=None, old_body=None, index_new=None, yml=N
         return diff if kind == "diff" and target == _M else None
 
     def fake_file(target, path, at, deadline):
+        if target == "morrison-lab/gha":
+            return None
         if path == "mds":
             return "."
         lines = heads.get(path)

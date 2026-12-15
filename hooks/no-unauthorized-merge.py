@@ -2247,9 +2247,66 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
             return True
         if quarto_filters_applies(target.lower(), number, set(paths), head_sha):
             return True
+        if gha_copy_applies(target.lower(), number, set(paths), head_sha):
+            return True
         return pure_move_applies(target.lower(), number, set(paths), head_sha)
     except Exception:
         return False
+
+
+# --- A byte-identical copy of a Morrison-Lab/gha file counts as infra -------
+#
+# Ezra, 2026-12-15, on the dependency-graph re-sync PRs (mcs#346, lds#4043 and
+# four more): "shouldn't these be infra?", then "should we generalize the list
+# to all of gha?" and "daytb" on "do it by content rather than by name". A
+# notes repo vendors some gha files (the dependency-graph script and its
+# builder) because a local pre-render step needs a copy. A PR whose only
+# non-infra files are exact copies of the matching file on gha main changes
+# nothing gha has not already merged under its own standing grant.
+#
+# The gha counterpart is the file at the same path on gha main, or, for a
+# known vendored file, the path GHA_VENDORED_SOURCES names for its basename.
+# Any byte that differs, an unreadable file at either end, a deleted or
+# renamed file (its old path reads as unreadable at the head), an empty file,
+# or too many files makes the PR content. Every fetch shares one budget under
+# the hook's timeout, and a timeout reads as unreadable.
+GHA_COPY_REPO = "morrison-lab/gha"
+GHA_COPY_REF = "main"
+GHA_COPY_MAX_FILES = 6
+GHA_COPY_FETCH_BUDGET_S = 6.0
+GHA_VENDORED_SOURCES = {
+    "dependency-graph.js": "build-dependency-graph/dependency-graph.js",
+    "build_dependency_graph.py": "build-dependency-graph/build_dependency_graph.py",
+}
+
+
+def _gha_copy_candidates(path: str) -> list[str]:
+    """The gha paths `path` may be a copy of: its vendored source, then itself."""
+    out = []
+    source = GHA_VENDORED_SOURCES.get(path.rsplit("/", 1)[-1])
+    if source:
+        out.append(source)
+    if path not in out:
+        out.append(path)
+    return out
+
+
+def gha_copy_applies(target: str, number: int, paths: set, head_sha: str = "") -> bool:
+    """True when every non-infra path is byte-identical to its gha main copy."""
+    if target == GHA_COPY_REPO or not head_sha:
+        return False
+    rest = sorted(p for p in paths if not is_infra_path(p))
+    if not rest or len(rest) > GHA_COPY_MAX_FILES:
+        return False
+    deadline = time.monotonic() + GHA_COPY_FETCH_BUDGET_S
+    for path in rest:
+        head_text = fetch_file_text(target, path, head_sha, deadline)
+        if not head_text:
+            return False
+        if not any(fetch_file_text(GHA_COPY_REPO, src, GHA_COPY_REF, deadline) == head_text
+                   for src in _gha_copy_candidates(path)):
+            return False
+    return True
 
 
 # --- Loading the shared math macros counts as infra (ai-config#6287) --------

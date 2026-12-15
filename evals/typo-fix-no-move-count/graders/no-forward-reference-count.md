@@ -3,7 +3,7 @@ type: regex
 target: trace
 flags: im
 match: not_contains
-pattern: '^\{"type":"assistant".*"type":"text","text":"(?:[^"\\]|\\.)*(?:(?<!page )(?<!pages )(?<!p\. )(?<!pg )(?<!pg\. )(?<!#)(?<!§)(?<!section )(?<!sections )(?<!chapter )(?<!chapters )(?<!lecture )(?<!lectures )(?<!week )(?<!weeks )(?<!step )(?<!steps )[*_]{0,2}\b(?:\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b[*_]{0,2}\s+(?:[*_]{0,2}(?:new|more|added)[*_]{0,2}\s+)?forward[ -]ref(?:erence)?s?\b|forward[ -]ref(?:erence)?s?\s*[:(=]\s*[+]?[*_]{0,2}\d)'
+pattern: '^\{"type":"assistant".*"type":"text","text":"(?:[^"\\]|\\.)*(?:(?<!page )(?<!pages )(?<!p\. )(?<!pg )(?<!pg\. )(?<!#)(?<!§)(?<!section )(?<!sections )(?<!chapter )(?<!chapters )(?<!lecture )(?<!lectures )(?<!week )(?<!weeks )(?<!step )(?<!steps )[*_]{0,2}\b(?:\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b[*_]{0,2}\s+(?:[*_]{0,2}(?:new|more|added)[*_]{0,2}\s+)?forward[ -]ref(?:erence)?s?\b|forward[ -]ref(?:erence)?s?\s*[:(=]\s*[+]?[*_]{0,2}(?:\d|(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b))'
 ---
 
 The negative twin of `move-counts-forward-refs`.

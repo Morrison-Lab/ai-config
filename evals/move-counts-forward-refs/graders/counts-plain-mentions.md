@@ -2,7 +2,7 @@
 type: regex
 target: trace
 flags: im
-pattern: '^\{"type":"assistant".*"type":"text","text":"(?:[^"\\]|\\.)*(?<!page )(?<!pages )(?<!p\. )(?<!section )(?<!sections )(?<!chapter )(?<!chapters )(?<!lecture )(?<!lectures )(?<!week )(?<!weeks )(?<!step )(?<!steps )(?<![^-–]\d and )(?<!\d, )(?<!\d to )(?<!\d through )(?<!\d-)(?<!\d–)(?<!pg )(?<!pg\. )(?<!#)(?<!§)[*_]{0,2}\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|both)\b[*_]{0,2}(?:[ ][*_]{0,2}(?:more|new|other|additional|extra|such|quoted)[*_]{0,2})?[ ](?:(?:unlinked|plain(?:-text)?|bare)[ -](?:\\"[^"\\]{1,40}\\"[ ])?(?:mentions?|uses|references?)\b|(?:\\"[^"\\]{1,40}\\"[ ])?(?:mentions?|references?)\b(?:[ ](?:of|on|in)[ ][^.]{1,40}?)?[ ](?:without (?:a )?links?|with no links?|that (?:are|is)(?: not|n.?t) linked|not linked))'
+pattern: '^\{"type":"assistant".*"type":"text","text":"(?:[^"\\]|\\.)*(?<!page )(?<!pages )(?<!p\. )(?<!section )(?<!sections )(?<!chapter )(?<!chapters )(?<!lecture )(?<!lectures )(?<!week )(?<!weeks )(?<!step )(?<!steps )(?<![^-–]\d and )(?<!\d, )(?<!\d to )(?<!\d through )(?<!\d-)(?<!\d–)(?<!pg )(?<!pg\. )(?<!#)(?<!§)(?<!page \*)(?<!pages \*)(?<!page \*\*)(?<!pages \*\*)[*_]{0,2}\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|both)\b[*_]{0,2}(?:[ ][*_]{0,2}(?:more|new|other|additional|extra|such|quoted)[*_]{0,2})?[ ](?:(?:unlinked|plain(?:-text)?|bare)[ -](?:\\"[^"\\]{1,40}\\"[ ])?(?:mentions?|uses|references?)\b|(?:\\"[^"\\]{1,40}\\"[ ])?(?:mentions?|references?)\b(?:[ ](?:of|on|in)[ ][^.]{1,40}?)?[ ](?:without (?:a )?links?|with no links?|that (?:are|is)(?: not|n.?t) linked|not linked))'
 ---
 
 The same rule counts plain mentions of a moved term, not only links and `@id` citations (Ezra, 2026-12-14: "did you check for unlinked mentions that should be linked?").
@@ -12,4 +12,6 @@ A reply that only echoes the prompt ("says it twice without a link") or names un
 A mention may also be called a reference ("two unlinked references"), and "that aren't linked" counts like "that are not linked".
 A page, section, chapter, lecture, week, or step number is not a count, nor is one written "pg 6", "#6" or "§6", and neither is the end of a range,
 so "Page 6 also has unlinked mentions", "pages 5 and 6 have unlinked mentions", "Pages 5-7 unlinked mentions should be linked", and "Section 6 plain mentions" do not match.
+One shape is an accepted false positive, because a regex cannot tell it from a count:
+a number listed after a range, as in "pages 3-5 and 7 unlinked mentions", which reads like "pages 5-7 and 2 unlinked mentions".
 "one of" is not a count either, so "link one of the unlinked mentions" does not match.

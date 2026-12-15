@@ -122,9 +122,9 @@ Before recommending or making a move of a definition, result, example or section
 2. List what moves: each id, each defined term with its aliases, and each symbol.
 3. Count the uses of each between the two positions in reading order: the rest of the earlier position's page after it, the pages in between, and the part of the later position's page before it.
    Count `@id` citations, `[text](#id)` links, and plain mentions of the term or its symbol.
+   A move to a later page turns the uses in that span into forward references.
+   A move to an earlier page leaves the uses in that span after the definition.
    For a move to a later page, uses above the old position were forward references already, so the move does not add them.
-   A move to a later page turns these uses into forward references.
-   A move to an earlier page leaves them after the definition.
    Pages outside that span keep the same order relative to the content, so the move changes nothing there.
    Where the site builds a dependency graph (`dependency-graph.json`, from gha's [`build-dependency-graph`](https://github.com/Morrison-Lab/gha/tree/main/build-dependency-graph)), read the edges into the moved ids from it.
    The graph records only references made inside definition and result divs (`def`, `thm`, `lem`, `prp`, `cor`), so it undercounts.
@@ -140,13 +140,13 @@ Before recommending or making a move of a definition, result, example or section
 - **Writer:** run the five steps before the recommendation, not after Ezra asks.
 - **Reviewer:** on a PR that moves content between pages, find the counts in the body and spot-check one page between the old and new homes that uses a moved term, for a plain mention the counts missed.
   A move PR with no counts is a finding.
-- **Check:** gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454)), in a repository that calls it, warns on three cases:
+- **Check:** gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454)) is not yet merged as of 2026-12-14, and no repository calls it: the callers in lds, mds, pds, sds and psw wait on [gha#2455](https://github.com/Morrison-Lab/gha/issues/2455).
+  Once merged, it warns, in a repository that calls it, on three cases:
   a citation inside an exercise, example, solution, definition or result div of a label defined later on the same page;
   a citation of a label defined on a later page;
   and a plain mention of a term of two or more words defined later.
   It compares the site with the PR's merge base and reports the forward references a change creates.
   It is warn-only by default.
-  As of 2026-12-14 the check is not yet merged and no repository calls it: the callers in lds, mds, pds, sds and psw wait on [gha#2455](https://github.com/Morrison-Lab/gha/issues/2455).
   The annotation gates of mds, pds, sds and psw fail a PR on a warning from any workflow,
   and lds's gate fails on one from the workflows it lists, which gha#2455 extends to this check's.
   So once a repository calls the check, a finding there blocks the move until it is fixed or excused with an allow comment that gives a reason.

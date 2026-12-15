@@ -14,15 +14,18 @@ shared/workflow/status-requests-act.md#read-a-threads-transcript-before-nudging-
 
   - `mcp__hearthbot__message_thread` with no `Intake:` line -> DENY unless a
     `list_events` call on the target thread's session appears since the last
-    user message. The thread is mapped to its session from a `list_threads`
-    (or `get_session`) result earlier in the transcript: any JSON object in a
-    tool result that names both `"thread_id": "<id>"` and
-    `"session_id": "<id>"`. `cse_X` and `session_X` name the same session.
-    When no result maps the thread, the message is denied too, since no
-    transcript read can have named its session.
+    user message whose `kinds` is absent or names `system` or `result` (a read
+    of `assistant` events alone shows only what the thread posted). The thread
+    is mapped to its session from a `list_threads` result earlier in the
+    transcript: any JSON object in a tool result that holds both `thread_id`
+    and `session_id`, parsed as JSON so a brace in a title is fine.
+    `cse_X` and `session_X` name the same session. When no result maps the
+    thread, the message is denied too, since no read can have named its session.
   - A message carrying an `Intake:` line -> silent. It hands the thread new
-    work (require-intake-line.py checks it), and the standing intake thread
-    gets one per forwarded ask; a nudge or a relay carries `No-new-work:`.
+    work, and the standing intake thread gets one per forwarded ask; a nudge
+    or a relay carries `No-new-work:`. A nudge cannot slip through with a fake
+    `Intake:` line cheaply: require-intake-line.py denies one that lacks a
+    filed issue and evidence, or a `to intake` forward of the ask.
   - Everything else -> silent. Never emits `allow`.
 
 Keyed to state, not wording: whether the transcript was read is a tool call
@@ -34,7 +37,9 @@ not once per turn.
 It cannot tell whether the session acted on what the transcript showed;
 the adversarial reviewer's "Thread nudged without its transcript" section
 checks that. A report in `post_message` that calls a thread stalled is
-wording, so no hook here judges it.
+wording, so no hook here judges it. Any user-text record, a harness
+notification included, starts a new turn and clears earlier reads, so a
+mid-turn notification can cost one extra read; never a false pass.
 
 ALLOW_UNREAD_THREAD_NUDGE=1 overrides. Run with `--dry-run '<payload json>'`
 to see the verdict without acting. Fails open on parse trouble.
@@ -48,9 +53,8 @@ OVERRIDE = "ALLOW_UNREAD_THREAD_NUDGE"
 MESSAGE_SUFFIX = "mcp__hearthbot__message_thread"
 READ_SUFFIX = "list_events"
 INTAKE_LINE = re.compile(r"^[ \t>*_-]*Intake:", re.M | re.I)
-OBJECT = re.compile(r"\{[^{}]*\}")
-THREAD_ID = re.compile(r'"thread_id"\s*:\s*"([^"]+)"')
-SESSION_ID = re.compile(r'"session_id"\s*:\s*"([^"]+)"')
+HARNESS_KINDS = {"system", "result"}
+DECODER = json.JSONDecoder()
 
 
 def norm(session_id):
@@ -123,14 +127,45 @@ def scan(path, thread_id):
                     continue
                 if b.get("type") == "tool_use" and str(b.get("name") or "").endswith(READ_SUFFIX):
                     inp = b.get("input") if isinstance(b.get("input"), dict) else {}
-                    read.add(norm(inp.get("session_id")))
+                    if reads_harness_events(inp.get("kinds")):
+                        read.add(norm(inp.get("session_id")))
                 elif b.get("type") == "tool_result":
                     for text in _strings(b.get("content")):
-                        for obj in OBJECT.findall(text):
-                            t, s = THREAD_ID.search(obj), SESSION_ID.search(obj)
-                            if t and s and t.group(1) == thread_id:
-                                session = norm(s.group(1))
+                        for obj in _json_dicts(text):
+                            if obj.get("thread_id") == thread_id and obj.get("session_id"):
+                                session = norm(obj["session_id"])
     return session, read
+
+
+def reads_harness_events(kinds):
+    """A read counts when it can show the harness notices: kinds absent, or naming system or result."""
+    if kinds is None or kinds == [] or kinds == "":
+        return True
+    names = [kinds] if isinstance(kinds, str) else kinds if isinstance(kinds, list) else []
+    return any(str(k).strip().lower() in HARNESS_KINDS for k in names)
+
+
+def _walk(value):
+    if isinstance(value, dict):
+        yield value
+        for v in value.values():
+            yield from _walk(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _walk(v)
+
+
+def _json_dicts(text):
+    """Every dict inside each JSON object embedded in text (a brace in a title is fine)."""
+    i = text.find("{")
+    while i != -1:
+        try:
+            value, end = DECODER.raw_decode(text, i)
+        except ValueError:
+            i = text.find("{", i + 1)
+            continue
+        yield from _walk(value)
+        i = text.find("{", end)
 
 
 def decide(payload):
@@ -151,7 +186,7 @@ def decide(payload):
     if session and session in read:
         return None
     where = (f"its session (session_{session})" if session else
-             "its session (no list_threads or get_session result in this transcript "
+             "its session (no list_threads result in this transcript "
              "maps the thread to one yet)")
     return ("[hook: no-thread-nudge-without-transcript-read] Ezra, 2026-12-15 "
             "(ai-config#6753): \"always look under the hood\". Before messaging thread "

@@ -76,6 +76,16 @@ CASES = [
     (run([user("go"), tool("mcp__hearthbot__list_threads", {}), LISTING_BLOCKS,
           tool(EVENTS, {"session_id": "cse_BBB"})]), False,
      "a listing in text blocks with spaced JSON maps the thread"),
+    (run([user("go"), tool("mcp__hearthbot__list_threads", {}), result(
+        '<x>\n{"sessions":[{"session_id":"cse_BBB","thread_id":"cmsg_AAA",'
+        '"title":"Fix {macro} bug"}]}\n</x>'), tool(EVENTS, {"session_id": "cse_BBB"})]),
+     False, "a brace in a thread title does not break the mapping"),
+    (run(ASK + [tool(EVENTS, {"session_id": "cse_BBB", "kinds": ["assistant"]})]), True,
+     "a read of assistant events alone (the thread's posts) does not clear it"),
+    (run(ASK + [tool(EVENTS, {"session_id": "cse_BBB", "kinds": ["result"]})]), False,
+     "a read naming result clears it"),
+    (run(ASK + [tool(EVENTS, {"session_id": "cse_BBB", "kinds": "system"})]), False,
+     "kinds given as one string naming system clears it"),
     (run(ASK, inp={"thread_id": THREAD,
                    "text": "Intake: to intake -- add a figure to the SVM page"}), False,
      "a message carrying an Intake: line (new work) is exempt"),

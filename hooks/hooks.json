@@ -2598,6 +2598,16 @@
             "_note_blocks": [
               "Emits `permissionDecision: deny` when a start_thread, or a message_thread with no `No-new-work:` line, has no valid `Intake:` line. Never emits `allow`."
             ]
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-thread-nudge-without-transcript-read.py\"",
+            "timeout": 10,
+            "script": "no-thread-nudge-without-transcript-read.py",
+            "why": "ai-config#6753 (Ezra, 2026-12-15: \"always look under the hood\"): three project threads sat nine hours in `blocked` with every tool call refused, and the coordinator nudged them twice from their thread posts alone; the cause showed only in each session's transcript. Denies a message_thread with no `Intake:` line unless a list_events call on the target thread's session (mapped from a list_threads result) appears since the last user message. Rule: shared/workflow/status-requests-act.md.",
+            "_note_blocks": [
+              "Emits `permissionDecision: deny` when a message_thread without an `Intake:` line targets a thread whose session no list_events call read since the last user message. Never emits `allow`."
+            ]
           }
         ]
       },

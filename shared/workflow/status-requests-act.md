@@ -26,6 +26,25 @@ An item whose checks are still running, or that is not yet clean, needs nobody: 
 
 `hooks/no-premature-needs-you-in-chat.py` denies a chat post whose "Needs you" section, or a line saying something needs the user, also says the item is still in flight.
 
+## Read a thread's transcript before nudging it
+
+Ezra, 2026-12-15: "always look under the hood" ([ai-config#6753](https://github.com/Morrison-Lab/ai-config/issues/6753)).
+Three project threads sat about nine hours in `blocked`.
+The coordinator nudged them twice and read only their thread posts, which said nothing, because every tool call in those sessions was refused.
+The cause showed only in each session's transcript: a `system` warning that the machine's hook list could not be used, then a `result` whose `permission_denials` listed every call of the turn.
+
+Writer: before messaging a thread to resume it, or reporting it as stalled, idle, stuck, blocked or done, read its session transcript and act on the cause.
+Find its `session_id` with `list_threads`, then call `list_events` with `kinds` including `system`, `result` and `other`, paging back with `before_id` as [`skill-audit`](../../skills/skill-audit/SKILL.md) describes.
+Say which kind of `blocked` it is, waiting on the user or refused calls, and cite the event by time and content.
+A session whose tool calls are all refused cannot be nudged back to work: replace it with a fresh thread and say why.
+
+- **Do:** call `list_events` on the thread's session, cite the event in the nudge or report, and act on it.
+- **Don't:** send a second nudge, or report a thread as stuck, idle or blocked, from its thread posts or its `list_threads` state alone.
+
+Gate: [`hooks/no-thread-nudge-without-transcript-read.py`](../../hooks/no-thread-nudge-without-transcript-read.py) denies a `message_thread` without an `Intake:` line unless `list_events` read the target thread's session since the last user message.
+A message carrying an `Intake:` line hands the thread new work and is exempt.
+Reviewer: [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#thread-nudged-without-its-transcript) flags a stall report or nudge that cites no transcript event, and one that ignored what the transcript showed.
+
 ## Examine the transcript for stalls, freezes, and dropped balls
 
 When a user asks for a "status update", "status?", or "how is it going", the inquiry is often prompted because the agent stopped responding, lost momentum, or paused unexpectedly.

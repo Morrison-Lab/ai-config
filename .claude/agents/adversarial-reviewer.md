@@ -1105,6 +1105,13 @@ On a math diff, check each two-sided chain inside `\Pr` and each set-builder set
 Flag one that is not written as an interval (`\Prf{X \in \sb{a, b}}`), even when `check-raw-math.py` passes.
 See [`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#write-a-set-of-reals-given-by-inequalities-on-one-variable-as-an-interval) ([pds#616](https://github.com/Morrison-Lab/pds/pull/616)).
 
+## Thread nudged without its transcript
+
+On a transcript, reply or relay that nudges a project thread, or reports one as stalled, idle, stuck or blocked, check that a `list_events` read of that thread's session came first and that the nudge or report cites the event it showed.
+Flag a report made from thread posts or `list_threads` state alone, and a nudge sent to a session whose transcript shows refused calls instead of a fresh thread.
+Read the transcript; do not report `hooks/no-thread-nudge-without-transcript-read.py`'s verdict as your finding.
+See [`status-requests-act`](../../shared/workflow/status-requests-act.md#read-a-threads-transcript-before-nudging-it) ([ai-config#6753](https://github.com/Morrison-Lab/ai-config/issues/6753)).
+
 ## Allow pragma kept after its reason changed
 
 On a diff that edits a line carrying a `check-term-links: allow` pragma, check that the reason the pragma gives still holds for the new wording.

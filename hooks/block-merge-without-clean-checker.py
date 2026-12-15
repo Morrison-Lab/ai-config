@@ -269,11 +269,12 @@ RX_MWR_EVIDENCE = re.compile(
     r"([\w.-]+/[\w.-]+)#(\d+) is MERGE-READY under mwr \(review not evaluated\) "
     r"on HEAD ([0-9a-f]{40})! \[stale-base rule\]")
 # The same line as the run's whole last line, opening with the checker's
-# success marker (U+2705), as `check-pr-fully-clean.py --mwr` prints it last
-# (round 5, finding 2).
-RX_MWR_LAST_LINE = re.compile(chr(0x2705) + " " + RX_MWR_EVIDENCE.pattern)
-# The FULLY CLEAN line as the checker prints it, last (ai-config#5959).
-RX_FULLY_CLEAN_LAST_LINE = re.compile(chr(0x2705) + " " + RX_EVIDENCE.pattern)
+# success marker (U+2705) or its cp1252 replacement `?` when a piped stdout
+# degraded U+2705 (ai-config#6724), as `check-pr-fully-clean.py --mwr`
+# prints it last (round 5, finding 2).
+RX_MWR_LAST_LINE = re.compile(rf"(?:{chr(0x2705)}|\?) " + RX_MWR_EVIDENCE.pattern)
+# The FULLY CLEAN line as the checker prints it, last (ai-config#5959, #6724).
+RX_FULLY_CLEAN_LAST_LINE = re.compile(rf"(?:{chr(0x2705)}|\?) " + RX_EVIDENCE.pattern)
 RX_NOT_CLEAN = re.compile(r"NOT fully clean", re.IGNORECASE)
 RX_SHA40 = re.compile(r"^[0-9a-fA-F]{40}$")
 RX_API_MERGE = re.compile(

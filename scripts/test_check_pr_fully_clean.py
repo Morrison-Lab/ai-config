@@ -11880,9 +11880,71 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
           "dismissed review" not in text)
 
     _test_preview_live_branch()
+    _test_cp1252_stdout_utf8_glyph()
 
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0
+
+
+def _test_cp1252_stdout_utf8_glyph():
+    """U+2705 survives piped stdout even when PYTHONIOENCODING=cp1252 (ai-config#6724)."""
+    import subprocess
+    import tempfile
+
+    head_sha = "abcdef1234567890abcdef1234567890abcdef12"
+    payload = {
+        "repo": TEST_REPO,
+        "pr": {
+            "headRefOid": head_sha,
+            "headRefName": "feat/utf8-glyph",
+            "state": "OPEN",
+            "reviewDecision": "",
+            "commits": [{"committedDate": "2026-12-14T00:00:00Z"}],
+            "reviews": [],
+            "comments": [
+                {
+                    "body": "**Claude finished review**\n\n### Verdict\n"
+                            f"**Ready for merge**\n\nReviewed commit: {head_sha}",
+                    "author": {"login": "github-actions"},
+                    "createdAt": "2026-12-14T00:05:00Z",
+                    "authorAssociation": "NONE",
+                }
+            ],
+        },
+        "check_runs": [
+            {"name": "validate", "status": "completed",
+             "conclusion": "success", "html_url": "https://example.invalid/1"},
+        ],
+        "review_threads": [],
+        "merge_blockers": [],
+        "pr_files": ["README.md"],
+        "preview_deploy": {"status": "exempt",
+                           "stamp": f"PREVIEW EXEMPT: {TEST_REPO}#7 head 0000000 (no preview)"},
+    }
+    script = Path(__file__).resolve().parent / "check-pr-fully-clean.py"
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONUTF8"}
+    env["PYTHONIOENCODING"] = "cp1252"
+    expected_prefix = "\u2705 ".encode("utf-8")
+
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".json", delete=False) as fh:
+        json.dump(payload, fh)
+        payload_path = fh.name
+    try:
+        for label, extra in (("standard", []), ("--mwr", ["--mwr"])):
+            proc = subprocess.run(
+                [sys.executable, str(script), "7", "-R", TEST_REPO,
+                 "--from-json", payload_path, *extra],
+                capture_output=True, text=False, env=env, check=False,
+            )
+            lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+            last = lines[-1] if lines else b""
+            check(f"ai-config#6724: {label} mode prints UTF-8 U+2705 last under PYTHONIOENCODING=cp1252",
+                  proc.returncode == 0
+                  and last.startswith(expected_prefix)
+                  and not last.startswith(b"? "),
+                  )
+    finally:
+        Path(payload_path).unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

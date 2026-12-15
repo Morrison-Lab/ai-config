@@ -80,7 +80,7 @@ Ezra, 2026-12-14, after a coordinator recommended moving the lds K-nearest-neigh
 This rule is the general principle recorded in answer to that second question;
 his words named the move case, not this wording.
 A recommendation that lists only benefits reads as checked when the costs were never looked for.
-For a move of notes content, the cost is the forward references the move adds;
+For a move of notes content, the cost is the forward references the move adds, set against those it removes;
 count them as [`reorganize-prose`](../../shared/writing/reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages) describes.
 
 - **Do:** write "I recommend Y: it gains A, and costs B (counted: N forward references added, M removed)".

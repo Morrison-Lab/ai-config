@@ -176,9 +176,9 @@ Flag, quoting the passage:
 
 - a paragraph that does not follow from the one before it, such as a dataset introduced with no question that needs its data;
 - an exercise or example that needs a table, figure, term or dataset the page shows only later, including one that appears only in its own solution;
-- a definite reference ("the question", "the examples", "this data") to something the page never stated, and a figure said to ask a question the text never asks.
+- a definite reference ("the question", "the examples", "this data") to something neither this page nor an earlier one stated, and a figure said to ask a question the text never asks.
 
-gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454), not yet merged as of 2026-12-14), once merged and called by a repository, warns there on three cases:
+gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454), not yet merged as of 2026-12-14), once merged and called by a repository, warns on three cases:
 
 - a citation inside an exercise, example, solution, definition or result div of a label defined later on the same page;
 - a citation of a label defined on a later page;
@@ -191,7 +191,7 @@ Flag only what the diff adds or makes worse: the rule carries no sweep.
 
 On a diff that moves a definition, result, example or section from one notes page to another, find in the PR body the count of forward references the move adds and removes, with the pages they fall on ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages)).
 A move with no count is a finding.
-Spot-check one page between the old and new homes that uses a moved term, in reading order (the sidebar order of `_quarto-website.yml`, or a course site's calendar order), for a plain mention that the count missed, and quote it.
+In reading order (the sidebar order of `_quarto-website.yml`, or a course site's calendar order), spot-check one page between the old and new homes that uses a moved term, for a plain mention that the count missed, and quote it.
 
 ## A recommendation that names no cost
 

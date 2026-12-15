@@ -67,7 +67,7 @@ In a multi-file Quarto book, a term defined in a later chapter and referenced fr
 This checklist does not cover it, so when reviewing a diff to a multi-page site, flag by hand any added reference or plain mention of a term or label that a later page defines.
 For content that moves between pages, follow [Check the reading path before moving content between pages](reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages),
 which counts plain mentions of a term before its definition as well as crossrefs.
-gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454), not yet merged and with no callers as of 2026-12-14) warns, in a repository that calls it, on a citation of a label on a later page, on a citation inside an exercise, example, solution, definition or result div of a label later on its own page, and on a plain mention of a term defined later.
+gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454), not yet merged and with no callers as of 2026-12-14) warns, in a repository that calls it, on a citation of a label on a later page, on a citation inside an exercise, example, solution, definition or result div of a label later on its own page, and on a plain mention of a term of two or more words defined later.
 It cannot see a same-page citation in prose outside those divs, and by default it matches only terms of two or more words, once per page, so its findings are leads for a hand count rather than the count.
 Where such a reference has to stay, [keep the crossref](forward-references.md#keep-the-crossref) and signpost it.
 

@@ -52,7 +52,11 @@ VERB_RX = re.compile(
 # ("I updated the hook"), so they count only with memory as their object.
 MEMORY_VERB_RX = re.compile(
     r"\b(?:updated|logged|filed|banked)\s+(?:(?:it|that|this)\s+(?:in|into|to)\s+)?"
-    r"(?:the\s+|my\s+|project\s+|this\s+project's\s+)?memor(?:y|ies)\b",
+    r"(?:the\s+|my\s+|project\s+|this\s+project's\s+)?memor(?:y|ies)\b"
+    # "memory limit", "memory leak": the word modifies another noun, so it is
+    # not the memory store.
+    r"(?!\s+(?:limits?|leaks?|hooks?|usage|use|footprint|pressure|issues?|errors?|bugs?"
+    r"|allocation|size|budget|cap)\b)",
     re.I)
 # Words that claim a save by themselves, with no noun beside them
 # ("Remembered: use copy boxes", "I'll remember that"); Ezra, 2026-12-15.

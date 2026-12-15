@@ -29,6 +29,20 @@ every mention:
   carries `<!-- check-result-definition-links: allow: reason -->`.
   gha's `check-result-definition-links` warns on a result div a PR edits that links no definition
   (Ezra, 2026-11-09).
+- **A definition restated in local notation goes in a recall div.**
+  When a page restates, in its own notation, a definition whose `#def-` div lives on another page or site,
+  put the restatement in a `::: {.recall title="Recall: <term>"}` div
+  and link the original `#def-` div from inside it (Ezra, 2026-12-14).
+  A recall div is not numbered and adds no `#def-` id,
+  so the original stays the one definition of the term.
+  psw states the rule in
+  [Defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#restate-a-definition-in-a-recall-div),
+  and its custom-callout block holds the reference styling that each site copies.
+  gha's `check-recall-links` fails a recall div that a PR adds or edits when it links no `#def-` id.
+  The rule carries no sweep: convert an existing restatement only when an edit touches it.
+  - **Do:** wrap "In this chapter's notation, a hyperplane is ..." in a recall div that links `def-hyperplane`.
+  - **Don't:** leave the restatement as plain prose, or give it a new `#def-` id of its own,
+    which makes a second definition that drifts from the first.
 - **No hand-written type word in front of the crossref.**
   Quarto emits the type name as part of a theorem-family crossref, so
   `@def-hessian` already renders as "Definition 5".

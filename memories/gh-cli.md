@@ -1101,3 +1101,13 @@ see [`antigravity.md`](antigravity.md).
 Adding a PR to an issue's blocked-by or blocking list answers `422`;
 the endpoints accept issues only.
 Record a PR's merge order in its body instead, per [`surface-merge-order`](../shared/workflow/surface-merge-order.md) ([ai-config#5227](https://github.com/Morrison-Lab/ai-config/issues/5227)).
+
+## A `--body-file` post batched with the Write that fills the body file can post stale text
+
+In Claude Code, the Write tool fails on an existing file the session has not Read ("File has not been read yet").
+On 2026-12-14 a `gh pr comment --body-file` Bash call sent in the same message as such a failed Write still ran, and posted whatever the file held before.
+That call re-posted a superseded merge-gate record on [ai-config#6736](https://github.com/Morrison-Lab/ai-config/pull/6736#issuecomment-7716933294), which needed [a correcting comment](https://github.com/Morrison-Lab/ai-config/pull/6736#issuecomment-7716939398).
+
+- **Do:** send the Write and the post in separate messages, and post only after the Write reports success;
+  a new file name per body is extra safety, not a substitute.
+- **Don't:** put a Write and a `--body-file` post that reads the file the Write targets in the same message.

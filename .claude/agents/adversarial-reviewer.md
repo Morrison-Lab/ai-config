@@ -206,6 +206,13 @@ Also flag a step that applies a definition or result in a rewritten form, such a
 Quote the justification or line you flag.
 Do not flag an existing step the diff does not touch: the rule carries no sweep.
 
+## A restated definition outside a recall div
+
+On a diff that adds or edits notes prose, find each passage that restates, in the page's own notation, a definition whose `#def-` div lives on another page or site (a sentence such as "In this chapter's notation, a hyperplane is ...").
+Flag one that is not in a `.recall` div, and a recall div that links no `#def-` id, quoting the line, per [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md) (Ezra, 2026-12-14).
+gha's `check-recall-links` checks the link only inside an existing recall div, so a restatement left as plain prose is yours to catch.
+Do not flag a line the diff does not touch: the rule carries no sweep.
+
 ## Prose quantities without their symbols
 
 On a diff that adds or edits notes prose with math, find each quantity the prose names in words (the prediction, the fitted model, the variance, the error).
@@ -1091,6 +1098,12 @@ See [`grouping-levels`](../../shared/writing/grouping-levels.md#grouping) and ps
 On a notes diff that adds an `#exm-` div, check that it sits directly after the definition or result it illustrates.
 Flag one placed after a later `#def-` div or after that block's existing examples, even when `check_example_after_def.py` passes.
 See [`lecture-conventions`](../../shared/writing/lecture-conventions.md) ([lds#3972](https://github.com/Morrison-Lab/lds/issues/3972)).
+
+## Inequality set written without interval notation
+
+On a math diff, check each two-sided chain inside `\Pr` and each set-builder set whose condition is only inequalities on one variable.
+Flag one that is not written as an interval (`\Prf{X \in \sb{a, b}}`), even when `check-raw-math.py` passes.
+See [`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#write-a-set-of-reals-given-by-inequalities-on-one-variable-as-an-interval) ([pds#616](https://github.com/Morrison-Lab/pds/pull/616)).
 
 ## Allow pragma kept after its reason changed
 

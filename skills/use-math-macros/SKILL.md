@@ -311,7 +311,7 @@ The `tools/` and `_tests/` paths below are in the macros repository, and the `/r
 - A new box-height case goes in `_tests/fform-exponent.qmd` and its marker in `EXPECTED` in `tools/check_latex.py`.
   The checker matches markers by substring, so a new marker must neither contain an existing marker nor be contained in one: `POPDEVRISES` contains the existing marker `DEVRISES`, so it fails the first check, which is why the marker is `POPDEVEXPRISES`.
   For the reverse case, a new marker `DEVRISES` would fail the second check if `POPDEVRISES` already existed.
-- Run `check-pr-fully-clean.py` from the plugin cache (`~/.claude/plugins/cache/Morrison-Lab/ai-config/<sha>/scripts/`), not the copy under `~/.claude/plugins/synced/`, which is only as fresh as the account's last **Sync** and was missing `scripts/` on 2026-12-03.
+- Run `check-pr-fully-clean.py` from the plugin cache (`~/.claude/plugins/cache/Morrison-Lab/ai-config/<sha>/scripts/`), not the copy under `~/.claude/plugins/synced/`, which is only as fresh as the account's plugin sync and was missing `scripts/` on 2026-12-03.
   Under macros' standing `mwc`, merge with `expectedHeadSha` pinned to the checked head.
 
 - **Do:** measure a changed macro in both MathJax and a compiled PDF before asking for review.
@@ -439,6 +439,21 @@ the audit is the adversarial reviewer's ["Bare `\mid` in conditioning math"](../
 
 - **Do:** write `\condE{Y}{\vx}`, `\condPr{A}{B}`, `\p(\vx \given \param)` and `3 \divides 12`.
 - **Don't:** write `\E{Y \mid \vx}`, `\set{x \mid x > 0}` or `3 \mid 12`.
+
+### A set of reals given by inequalities on one variable is an interval
+
+A chain such as `a \le X \le b` inside a probability, or `\set{x : x > 0}`, spells out an interval.
+Write `\Prf{X \in \sb{a, b}}` for a closed interval and `\paren{a, b}` for an open one.
+A one-sided event such as `\Pr(X \le x)`, and a condition on several variables, stay as they are.
+The macros repository has no half-open interval macro yet, so a half-open set stays in set-builder notation.
+Do not start a sweep of existing content: edit a line and convert it in the same edit ([`no-sweeps-by-default`](../../shared/workflow/no-sweeps-by-default.md)).
+(Directive from Ezra, 2026-12-14, on [pds#616](https://github.com/Morrison-Lab/pds/pull/616).)
+Layers ([`layer-every-correction`](../../shared/workflow/layer-every-correction.md)): the policy is [`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#write-a-set-of-reals-given-by-inequalities-on-one-variable-as-an-interval);
+`scripts/check-raw-math.py` and the write-time hook warn on a chain or an inequality set;
+the audit is the adversarial reviewer's ["Inequality set written without interval notation"](../../.claude/agents/adversarial-reviewer.md#inequality-set-written-without-interval-notation) check.
+
+- **Do:** write `\Prf{X \in \sb{a, b}}`.
+- **Don't:** write `\Pr(a \le X \le b)`.
 
 ### `\ell` is a letter too
 

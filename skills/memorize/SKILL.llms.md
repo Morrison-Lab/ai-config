@@ -61,7 +61,7 @@ Unsure whether a request is really a memory versus a skill, subagent, hook, or `
 
     **Worktree session / occupied main checkout (legacy symlink machines).** Where `~/.claude/memories` and `~/.claude/CLAUDE.md` are still symlinked to the **main** checkout, `git -C ~/.claude/memories rev-parse --show-toplevel` resolves to the main checkout — *not* your worktree. If that checkout is on a non-`main` branch (e.g. another session is working there, possibly with uncommitted edits), committing through the symlink lands your memory on the wrong branch and can tangle with that session’s work. In that case don’t commit through the symlink: edit the memory file at its path inside **your** worktree, commit on your worktree branch, and land it via branch + PR + merge. It only reaches the live symlinked memory once it merges to `main` and the main checkout updates. (See the worktree-isolation and no-`cd`-in-worktree bullets in `memories/preferences.md`, and the `session-lock` skill.)
 
-6.  **Confirm**: one sentence — what was stored, where, and that it was pushed.
+6.  **Confirm**: one sentence — what was stored, where, and that it was pushed. “Where” is a place the reader can open: the file path and the PR or commit link, never “memory” or “the memory index” alone ([`global-by-default`](../../shared/workflow/global-by-default.md#say-where-you-recorded-it); `hooks/no-unplaced-rule-claim-in-chat.py` denies the vague form).
 
 ## Don’t
 

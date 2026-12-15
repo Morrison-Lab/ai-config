@@ -182,7 +182,7 @@ Three cloud threads that were already running had every tool call refused with "
 The old hook exits at once when `AI_CONFIG_NO_SYNCED_REFRESH` is set or `CLAUDE_CODE_REMOTE` is not `true`.
 `AI_CONFIG_NO_SYNCED_INSTALL` only stops its fallback install of `ai-config@Morrison-Lab`.
 It does not stop the overwrite (read at [a46dd72](https://github.com/Morrison-Lab/ai-config/commit/a46dd72c8)).
-Ezra was asked to set both variables in the environment.
+Ezra was asked to set both variables in the environment, though only the first stops the overwrite.
 At 19:57Z Ezra pressed **Update** on the plugin card, which was active this time.
 A minute later the Mac's copy showed `updatedAt 2026-12-15T19:57:15Z`, the old script was gone, and its `hooks/hooks.json` was byte-identical to `main`'s.
 The [#6752](https://github.com/Morrison-Lab/ai-config/issues/6752) transcripts show what the refusal was: the session's hook list was "more than a session takes".
@@ -191,7 +191,7 @@ One copy of ai-config's hooks loads, and two copies of them, from the synced cop
 The rules for a stale account copy:
 
 - **Do:** after a hook is removed from `main`, have Ezra press the plugin card's **Update** in claude.ai so that the account copy picks up the change.
-- **Do:** keep `AI_CONFIG_NO_SYNCED_REFRESH=1` in cloud environments until no account copy older than 2026-12-14 can load.
+- **Do:** keep `AI_CONFIG_NO_SYNCED_REFRESH=1` in cloud environments until every account copy's `manifest.json` `updatedAt` is later than 2026-12-14T19:30Z, when the hook left `main`.
   It is the only switch that stops the old hook, and `main` no longer reads it.
 - **Do:** check the account copy's age from the Mac desktop app, under `~/Library/Application Support/Claude/local-agent-mode-sessions/*/*/rpm/manifest.json`, before blaming `main`.
 - **Don't:** take a fix on `main` for a fix in project threads: they run the account copy, which changes only when it re-syncs.

@@ -266,7 +266,8 @@ A project thread's hooks refused two other moves in the same pass:
 
 In a Claude Project cloud thread, `transcript_path` holds no readable conversation, so `hooks/require-ums-before-resolve.py` cannot see whether UMS ran.
 Until ai-config#6763 it allowed the resolve with no message, and a CSCI 201 thread resolved on 2026-12-15 with no UMS pass.
-It now denies the first resolve per session and thread with a reminder; the retry passes.
+It now denies the first resolve per session and thread with a reminder.
+The retry passes.
 
 - **Do:** run `resolve` (an alias of `wrap-up`) or `ums` before `set_thread_resolved`, and end the last reply with a `UMS executed:` line.
 - **Don't:** read a resolve that went through as proof that UMS ran.
@@ -274,7 +275,9 @@ It now denies the first resolve per session and thread with a reminder; the retr
 ## Attach a repository before calling it unwritable
 
 A project thread's repository list is not a limit: `add_repo` attaches any repository the user can reach, with push access, and saves it to the project.
-On 2026-12-15 a thread told Ezra that ai-config "isn't one of the repos this thread can write to"; he answered "false; never say this again", and `add_repo` attached it at once (ai-config#6763).
+On 2026-12-15 a thread told Ezra that ai-config "isn't one of the repos this thread can write to".
+He answered "false; never say this again".
+`add_repo` then attached it at once (ai-config#6763).
 
 - **Do:** call `list_repos` and `add_repo` (push access), then write, when a lesson or fix belongs in a repository the thread has not attached.
 - **Don't:** tell the user a repository is unwritable, out of reach or not attached as a reason to skip the work, before `add_repo` has refused it.

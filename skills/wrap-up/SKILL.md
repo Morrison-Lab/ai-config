@@ -18,8 +18,8 @@ what was learned before the context is gone.
 Synonyms: `done` — a plain "are we done?" entry point that routes here; and
 `merged` — routes here too, and can name the just-merged PR to anchor the
 summary (e.g. `/merged #74`); and `resolve` — the entry point before a Claude
-Project thread calls `set_thread_resolved`. (Distinct from `post-merge`, which
-wraps up a single just-merged PR rather than the whole session.)
+Project thread calls `set_thread_resolved`.
+(Distinct from `post-merge`, which wraps up a single just-merged PR rather than the whole session.)
 
 ## When this fires
 

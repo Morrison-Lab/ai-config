@@ -46,15 +46,15 @@ SENTENCE_SPLIT_RX = re.compile(r"(?<=[.!?])\s+|\n")
 VERB_RX = re.compile(
     r"\b(?:add(?:ed|ing)?|sav(?:ed|ing)|record(?:ed|ing)|wr(?:ote|itten)|stor(?:ed|ing)"
     r"|noted|encod(?:ed|ing)|codif(?:ied|ying)|captur(?:ed|ing)|persist(?:ed|ing)"
-    r"|went into|put (?:it|that|this|the \w+) (?:in|into)|logged|filed|banked|kept)\b",
+    r"|went into|put (?:it|that|this|the \w+) (?:in|into)|logged|filed|banked|updated)\b",
     re.I)
 # Words that claim a save by themselves, with no noun beside them
 # ("Remembered: use copy boxes", "I'll remember that"); Ezra, 2026-12-15.
 # Only a first-person claim or a sentence opening with the past tense counts,
 # so "remember to rebase" and "do you remember" pass.
 SELF_VERB_RX = re.compile(
-    r"\b(?:I|we)(?:'ve|'ll| have| will)?\s+(?:also\s+|now\s+)?"
-    r"(?:remember(?:ed)?|memori[sz]ed?)\b(?!\s+to\b)"
+    r"\b(?:I|we)(?:'ve|'ll| have| will)\s+(?:also\s+|now\s+)?"
+    r"(?:remember(?:ed)?|memori[sz]ed?|made a note|keep (?:that|this|it) in mind)\b(?!\s+to\b)"
     r"|^\s*(?:Remembered|Memori[sz]ed)\b",
     re.I)
 NOUN_RX = re.compile(

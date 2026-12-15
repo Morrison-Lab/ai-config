@@ -8,6 +8,13 @@ fake marketplace repository by one commit, `plugin update` rewrites the pin to i
   3. Not remote: silent, claude never called.
   4. AI_CONFIG_NO_AUTO_REFRESH=1: silent, claude never called.
   5. claude fails: exit 0, nothing on stdout, stderr says so.
+  6. Synced copy present: `plugin uninstall`, no marketplace update, reported.
+  7. Synced copy present and AI_CONFIG_NO_AUTO_REFRESH=1: still uninstalls.
+  8. Synced copy present and AI_CONFIG_KEEP_MARKETPLACE_COPY=1: refreshes as in 1.
+  9. Synced copy present, not remote: claude never called.
+ 10. Synced copy present, uninstall fails: exit 0, nothing on stdout.
+ 11. Synced copy present, only a project-scope install: no uninstall.
+ 12. Synced directory with no hooks/hooks.json: not counted, refreshes as in 1.
 """
 import json
 import os
@@ -49,8 +56,13 @@ fi
 """
 
 
-def scenario(remote=True, advance=True, extra=None):
+def scenario(remote=True, advance=True, extra=None, synced=False, scope="user"):
     d = Path(tempfile.mkdtemp())
+    if synced:
+        hooks = d / "synced" / "org_x" / "ai-config" / "hooks"
+        hooks.mkdir(parents=True)
+        if synced != "empty":
+            (hooks / "hooks.json").write_text("{}", encoding="utf-8")
     mkt = d / "marketplaces" / "m"
     mkt.mkdir(parents=True)
     git(mkt, "init", "-q", "-b", "main")
@@ -58,7 +70,7 @@ def scenario(remote=True, advance=True, extra=None):
     old = git(mkt, "rev-parse", "HEAD")
     pin = old
     (d / "installed_plugins.json").write_text(json.dumps({"plugins": {
-        "ai-config@m": [{"scope": "user", "gitCommitSha": pin}]}}), encoding="utf-8")
+        "ai-config@m": [{"scope": scope, "gitCommitSha": pin}]}}), encoding="utf-8")
     fake = d / "claude"
     fake.write_text(FAKE, encoding="utf-8")
     fake.chmod(0o755)
@@ -86,4 +98,26 @@ out, calls, _ = scenario(extra={"AI_CONFIG_NO_AUTO_REFRESH": "1"})
 check("4 opt out", out.stdout == "" and calls == "", calls)
 out, calls, _ = scenario(extra={"FAKE_FAIL": "1"})
 check("5 claude fails", out.returncode == 0 and out.stdout == "" and "boom" in out.stderr, out.stderr)
+out, calls, _ = scenario(synced=True)
+data = json.loads(out.stdout or "{}").get("hookSpecificOutput", {})
+check("6 synced copy present: uninstalls, no refresh",
+      calls == "plugin uninstall ai-config@m\n"
+      and "Uninstalled ai-config@m" in data.get("additionalContext", ""), calls + out.stdout)
+out, calls, _ = scenario(synced=True, extra={"AI_CONFIG_NO_AUTO_REFRESH": "1"})
+check("7 synced copy + refresh opt-out: still uninstalls",
+      calls == "plugin uninstall ai-config@m\n", calls)
+out, calls, _ = scenario(synced=True, extra={"AI_CONFIG_KEEP_MARKETPLACE_COPY": "1"})
+check("8 keep opt-out: refreshes as before",
+      "uninstall" not in calls and "plugin update ai-config@m" in calls, calls)
+out, calls, _ = scenario(synced=True, remote=False)
+check("9 synced copy, not remote: claude never called", out.stdout == "" and calls == "", calls)
+out, calls, _ = scenario(synced=True, extra={"FAKE_FAIL": "1"})
+check("10 uninstall fails: exit 0, nothing on stdout",
+      out.returncode == 0 and out.stdout == "" and "boom" in out.stderr, out.stderr)
+out, calls, _ = scenario(synced=True, scope="project")
+check("11 synced copy, project-scope install only: no uninstall",
+      out.stdout == "" and calls == "", calls)
+out, calls, _ = scenario(synced="empty")
+check("12 synced directory without hooks.json: refreshes, no uninstall",
+      "uninstall" not in calls and "plugin update ai-config@m" in calls, calls)
 sys.exit(1 if failures else 0)

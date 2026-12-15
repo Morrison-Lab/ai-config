@@ -44,7 +44,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/refresh-stale-plugin-pin-cloud.py\"",
             "timeout": 120,
             "script": "refresh-stale-plugin-pin-cloud.py",
-            "why": "A cloud container installs the plugin once at setup and a thread session reuses it for days; a repo's own refresh hook runs only when the session starts in that repo, and warn-stale-plugin-pin.py compares against a marketplace clone that is equally old. Measured 2026-11-04: a pin from 2026-11-03T19:43Z lacked block-project-memory-write.py (#4931), so the memory write it refuses went through. In CLAUDE_CODE_REMOTE sessions, updates the marketplace and, when the user-scope pin lags, runs claude plugin update and reports the move. Opt out with AI_CONFIG_NO_AUTO_REFRESH=1."
+            "why": "A cloud container installs the plugin once at setup and a thread session reuses it for days; a repo's own refresh hook runs only when the session starts in that repo, and warn-stale-plugin-pin.py compares against a marketplace clone that is equally old. Measured 2026-11-04: a pin from 2026-11-03T19:43Z lacked block-project-memory-write.py (#4931), so the memory write it refuses went through. In CLAUDE_CODE_REMOTE sessions, updates the marketplace and, when the user-scope pin lags, runs claude plugin update and reports the move. Opt out with AI_CONFIG_NO_AUTO_REFRESH=1. When the claude.ai-synced copy is present it uninstalls the marketplace copy instead: both load at a resume, exceed the hook-list cap and refuse every tool call (#6752); keep it with AI_CONFIG_KEEP_MARKETPLACE_COPY=1."
           },
           {
             "type": "command",

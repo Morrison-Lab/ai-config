@@ -153,6 +153,7 @@ A `:branch` deletion refspec ships nothing, and so passes the commit comparison
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 import importlib.util
 import json
 import os
@@ -1595,7 +1596,8 @@ _OMO_SEQ = [0]
 
 
 def _run_git(directory: str | None, env: list[str], *args: str,
-             unreadable_raises: bool = False) -> str | None:
+             unreadable_raises: bool = False,
+             stdin_text: str | None = None) -> str | None:
     """Run one git command inside the shared budget; None if it failed.
 
     With `unreadable_raises`, only exit 1 (git config's "key not set") reads
@@ -1647,6 +1649,7 @@ def _run_git(directory: str | None, env: list[str], *args: str,
     cmd = [git_bin] + (["-C", _native_path(directory)] if directory else []) + list(args)
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, env=overlay,
+                             input=stdin_text,
                              timeout=min(PER_CALL_SECONDS, remaining),
                              **NO_WINDOW)
     except subprocess.TimeoutExpired:
@@ -1663,6 +1666,48 @@ def _run_git(directory: str | None, env: list[str], *args: str,
 def _rev_parse(directory: str | None, env: list[str], rev: str) -> str | None:
     sha = _run_git(directory, env, "rev-parse", rev)
     return sha.lower() if sha and re.fullmatch(r"[0-9a-f]{40}", sha) else None
+
+
+def _batch_resolve_commits(directory: str | None, env: list[str],
+                           shas: Iterable[str]) -> dict[str, str | None]:
+    """Resolve candidate commit references in one `git cat-file --batch-check` call.
+
+    Replaces the O(N) per-SHA `git rev-parse` loop in long sessions
+    (ai-config#6719) while peeling tags/trees identically to `<sha>^{commit}`
+    and mapping missing, ambiguous, non-commit, or malformed refs to None.
+    """
+    resolved: dict[str, str | None] = {}
+    unique_valid: list[str] = []
+    for raw in shas:
+        if raw in resolved:
+            continue
+        resolved[raw] = None
+        if re.fullmatch(r"[0-9a-fA-F]{4,40}", raw):
+            unique_valid.append(raw)
+    if not unique_valid:
+        return resolved
+    out = _run_git(
+        directory, env, "cat-file",
+        "--batch-check=%(objectname) %(objecttype)",
+        unreadable_raises=True,
+        stdin_text="\n".join(f"{s}^{{commit}}" for s in unique_valid) + "\n",
+    )
+    if out is None:
+        raise LookupError("git cat-file --batch-check exited 1")
+    lines = [ln for ln in out.splitlines() if ln.strip()]
+    if len(lines) != len(unique_valid):
+        raise LookupError(
+            f"git cat-file returned {len(lines)} line(s) for {len(unique_valid)} query(ies)"
+        )
+    for query, line in zip(unique_valid, lines):
+        parts = line.split()
+        if (
+            len(parts) == 2
+            and parts[1] == "commit"
+            and re.fullmatch(r"[0-9a-fA-F]{40}", parts[0])
+        ):
+            resolved[query] = parts[0].lower()
+    return resolved
 
 
 def _config_overrides(argv: list[str]) -> list[str]:
@@ -2963,9 +3008,26 @@ _VERDICT_WORDS = {"clean": "clean report", "needs_work": "blocking verdict",
                   "unparsed": "report with an unparsed verdict line"}
 
 
-def _verdict_map_covers(history: list[tuple[str, list[str]]],
-                        directory: str | None, argv: list[str],
-                        env: list[str]) -> tuple[str, ...]:
+def _ancestor_denial(c: str, sha: str, f: str, since: int,
+                     vetoed: dict[str, str]) -> tuple[str, str]:
+    what = ("code a review flagged" if f == "needs_work" else
+            "code whose review this guard cannot read (it accepts "
+            f"{ACCEPTED_VERDICT_PHRASES})")
+    own = ("A later" if since >= 0 else f"No verdict covers {c[:12]}"
+           + (f" ({vetoed[c]})" if c in vetoed else "") + ", and a")
+    return "", (f"{own} {_VERDICT_WORDS[f]} names {sha[:12]}, an ancestor of "
+                f"{c[:12]}, so this push ships {what}.\n"
+                "Address it, then re-dispatch the reviewer against what you push.")
+
+
+def _verdict_map_covers(
+    history: list[tuple[str, list[str]]],
+    directory: str | None,
+    argv: list[str],
+    env: list[str],
+    shipped_cache: list[tuple[set[str] | None, str]] | None = None,
+    resolved_cache: dict[str, str | None] | None = None,
+) -> tuple[str, ...]:
     """(pass, block) from the LATEST verdict naming each shipped commit
     (ai-config#4006, #4237); ("", "") leaves the decision, and its message,
     to the caller's latest-verdict checks; after an error, a third string
@@ -2991,21 +3053,24 @@ def _verdict_map_covers(history: list[tuple[str, list[str]]],
     if len(history) < 2:
         return "", ""  # one verdict: the map and the caller's checks agree
     try:
-        commits, _why = shipped_commits(directory, argv, env)
+        if shipped_cache:
+            commits, _why = shipped_cache[0]
+        else:
+            commits, _why = shipped_commits(directory, argv, env)
+            if shipped_cache is not None:
+                shipped_cache.append((commits, _why))
         if not commits:
             return "", ""
         latest: dict[str, tuple[str, int]] = {}
         vetoed: dict[str, str] = {}  # commit -> what wiped its verdict
         unbound_note = ""  # the latest report that bound nothing here
         voided: dict[str, int] = {}  # commit -> seq of a clean report voided for it
-        resolved_cache: dict[str, str | None] = {}
+        if resolved_cache is None:
+            resolved_cache = {}
+        to_resolve = [s for _found, shas in history for s in shas if s not in resolved_cache]
+        if to_resolve:
+            resolved_cache.update(_batch_resolve_commits(directory, env, to_resolve))
         for seq, (found, shas) in enumerate(history):
-            for sha in shas:
-                if sha not in resolved_cache:
-                    # exit 1 is "no such commit"; any other git failure defers
-                    resolved_cache[sha] = (_run_git(
-                        directory, env, "rev-parse", "--verify", "--quiet",
-                        f"{sha}^{{commit}}", unreadable_raises=True) or "").lower() or None
             hits = [resolved_cache[s] for s in shas if resolved_cache[s]]
             if not hits:
                 unbound_note = (
@@ -3045,18 +3110,51 @@ def _verdict_map_covers(history: list[tuple[str, list[str]]],
                 return "", (f"The latest adversarial self-review naming {c[:12]} returned "
                             "a blocking verdict.\nAddress, rebut, or defer every finding, "
                             "commit, and re-dispatch the reviewer." + void)
+            candidates: list[tuple[str, str, int]] = []
             for sha, (f, seq) in latest.items():
-                if f != "clean" and seq > since and _run_git(
+                if f != "clean" and seq > since:
+                    if sha == c:
+                        return _ancestor_denial(c, sha, f, since, vetoed)
+                    candidates.append((sha, f, seq))
+            if len(candidates) > 1:
+                # Any candidate reported by `git merge-base --independent c <candidates...>`
+                # is reachable from nothing in `{c} | candidates` and therefore cannot be
+                # an ancestor of `c` (ai-config#6719). Eliminate them in one call.
+                indep: set[str] = set()
+                for start in range(0, len(candidates), 200):
+                    chunk = candidates[start:start + 200]
+                    out = _run_git(
+                        directory, env, "merge-base", "--independent",
+                        c, *(sha for sha, _, _ in chunk),
+                        unreadable_raises=True,
+                    )
+                    indep.update(
+                        ln.strip().lower() for ln in (out or "").splitlines() if ln.strip()
+                    )
+                candidates = [(sha, f, seq) for sha, f, seq in candidates if sha not in indep]
+            if len(candidates) >= 3:
+                # Stacked non-clean history on another branch stays non-independent relative
+                # to its tip, so check `rev-list` once instead of N `merge-base` calls.
+                rev_out = _run_git(
+                    directory, env, "rev-list", "-n", "10000", c,
+                    unreadable_raises=True,
+                )
+                if rev_out is None:
+                    raise LookupError("git rev-list exited 1")
+                anc_lines = [ln.strip().lower() for ln in rev_out.splitlines() if ln.strip()]
+                anc_set = set(anc_lines)
+                for sha, f, _seq in candidates:
+                    if sha in anc_set:
+                        return _ancestor_denial(c, sha, f, since, vetoed)
+                if len(anc_lines) < 10000:
+                    candidates = []
+                else:
+                    candidates = [(sha, f, s) for sha, f, s in candidates if sha not in anc_set]
+            for sha, f, _seq in candidates:
+                if _run_git(
                         directory, env, "merge-base", "--is-ancestor", sha, c,
                         unreadable_raises=True) is not None:
-                    what = ("code a review flagged" if f == "needs_work" else
-                            "code whose review this guard cannot read (it accepts "
-                            f"{ACCEPTED_VERDICT_PHRASES})")
-                    own = ("A later" if since >= 0 else f"No verdict covers {c[:12]}"
-                           + (f" ({vetoed[c]})" if c in vetoed else "") + ", and a")
-                    return "", (f"{own} {_VERDICT_WORDS[f]} names {sha[:12]}, an ancestor of "
-                                f"{c[:12]}, so this push ships {what}.\n"
-                                "Address it, then re-dispatch the reviewer against what you push.")
+                    return _ancestor_denial(c, sha, f, since, vetoed)
         missing = sorted(c for c in commits if c not in latest)
         if not missing:
             return ("Clean adversarial self-review verified at "
@@ -3173,8 +3271,13 @@ def verify_review(transcript_path: str, directory: str | None,
             f"which carries no verdict, and an errored result carries none either.{unparsed_hint}"
         )
 
+    shipped_cache: list[tuple[set[str] | None, str]] = []
+    resolved_cache: dict[str, str | None] = {}
     if not saw_unparsed_later and per_commit:
-        mapped, map_block, *map_note = _verdict_map_covers(history, directory, argv, env)
+        mapped, map_block, *map_note = _verdict_map_covers(
+            history, directory, argv, env,
+            shipped_cache=shipped_cache, resolved_cache=resolved_cache,
+        )
         unparsed_hint += "".join(map_note)
         if mapped:
             return True, mapped
@@ -3205,15 +3308,31 @@ def verify_review(transcript_path: str, directory: str | None,
     # extended rather than loosened by there being more than one. (The
     # per-commit map above skips such a report instead; ai-config#4006.)
     resolved_commits: list[str] = []
-    for candidate in reviewed_commits:
+    missing_candidates = [c for c in reviewed_commits if c not in resolved_cache]
+    if len(missing_candidates) > 1:
         try:
-            resolved = _rev_parse(directory, env, f"{candidate}^{{commit}}")
+            resolved_cache.update(_batch_resolve_commits(directory, env, missing_candidates))
         except TimeoutError as e:
             return False, (
                 f"This guard {e}.\n"
                 "It refuses rather than letting the push through unchecked; re-run once the "
                 "repository is responsive, or use the override and say so."
             )
+        except LookupError:
+            pass
+    for candidate in reviewed_commits:
+        if candidate in resolved_cache:
+            resolved = resolved_cache[candidate]
+        else:
+            try:
+                resolved = _rev_parse(directory, env, f"{candidate}^{{commit}}")
+            except TimeoutError as e:
+                return False, (
+                    f"This guard {e}.\n"
+                    "It refuses rather than letting the push through unchecked; re-run once the "
+                    "repository is responsive, or use the override and say so."
+                )
+            resolved_cache[candidate] = resolved
         if resolved is None:
             return False, (
                 f"The clean verdict's fingerprint `{candidate}` does not resolve to any "
@@ -3227,7 +3346,10 @@ def verify_review(transcript_path: str, directory: str | None,
         resolved_commits.append(resolved)
 
     try:
-        commits, why = shipped_commits(directory, argv, env)
+        if shipped_cache:
+            commits, why = shipped_cache[0]
+        else:
+            commits, why = shipped_commits(directory, argv, env)
     except TimeoutError as e:
         return False, (
             f"This guard {e}.\n"

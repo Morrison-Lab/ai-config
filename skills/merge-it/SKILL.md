@@ -220,6 +220,8 @@ so run it in this order instead of rediscovering it:
 
 1. Do not retry, and do not hand the merge to another thread or the coordinator.
    `hooks/block-redo-denied-write-via-other-tool.py` refuses even the identical call until the user answers.
+   When the user clears the refusal by editing the project instructions, run the merge in a session started after the edit,
+   since a running session read those instructions at its start.
 2. Launch a separate subagent briefed to refute **adversarially** that the user's input is needed,
    by finding a route without the user
    (`hooks/handoff-ask-needs-why.py` reads the turn for that brief).

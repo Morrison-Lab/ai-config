@@ -173,6 +173,32 @@ Candidates are a fresh container, the stub's uninstall of the marketplace copy, 
 As of 2026-12-14, the ai-config plugin card has no **Sync** button.
 The card showed a greyed **Update** marked "On latest version", and nobody compared the synced copy's files with `main` that day ([#6726](https://github.com/Morrison-Lab/ai-config/issues/6726)).
 
+The outage came back on 2026-12-15, and the stale synced copy was confirmed then.
+The account-synced copy on the Mac desktop app (`rpm/plugin_01LAYPd6WaTiVtPjhJtJ3Nk7`) had a `manifest.json` entry of `updatedAt 2026-12-08T21:25Z`, and its `hooks/hooks.json` still registered `refresh-synced-plugin-copy.py`.
+Removing the hook from `main` therefore did not reach the account copy.
+In the cloud, the coordinator's own `SessionStart` reported that it had overwritten the synced copy (1994 files) and installed `ai-config@Morrison-Lab`, which undid the setup stub's uninstall.
+At that time the "R with ai-config" environment had no environment variables, so `AI_CONFIG_NO_SYNCED_REFRESH` was not set.
+Three cloud threads that were already running had every tool call refused with "can't load its hook settings".
+The old hook exits at once when `AI_CONFIG_NO_SYNCED_REFRESH` is set or `CLAUDE_CODE_REMOTE` is not `true`.
+`AI_CONFIG_NO_SYNCED_INSTALL` only stops its fallback install of `ai-config@Morrison-Lab`.
+It does not stop the overwrite (read at [a46dd72](https://github.com/Morrison-Lab/ai-config/commit/a46dd72c8)).
+Ezra was asked to set both variables in the environment, though only the first stops the overwrite.
+At 19:57Z Ezra pressed **Update** on the plugin card, which was active this time.
+A minute later the Mac's copy showed `updatedAt 2026-12-15T19:57:15Z`, the old script was gone, and its `hooks/hooks.json` was byte-identical to `main`'s.
+The [#6752](https://github.com/Morrison-Lab/ai-config/issues/6752) transcripts show what the refusal was: the session's hook list was "more than a session takes".
+One copy of ai-config's hooks loads, and two copies of them, from the synced copy and the reinstalled marketplace plugin, do not.
+
+The rules for a stale account copy:
+
+- **Do:** after a hook is removed from `main`, have Ezra press the plugin card's **Update** in claude.ai so that the account copy picks up the change.
+- **Do:** keep `AI_CONFIG_NO_SYNCED_REFRESH=1` in cloud environments until every account copy's `manifest.json` `updatedAt` is later than 2026-12-14T19:30Z, when the hook left `main`.
+  It is the only switch that stops the old hook, and `main` no longer reads it.
+- **Do:** check the account copy's age from the Mac desktop app, under `~/Library/Application Support/Claude/local-agent-mode-sessions/*/*/rpm/manifest.json`, before blaming `main`.
+- **Don't:** take a fix on `main` for a fix in project threads: they run the account copy, which changes only when it re-syncs.
+- **Don't:** load ai-config's hooks from two sources in one session, since the combined list goes over the harness's hook limit.
+
+The rules for hook denies and startup failures:
+
 - **Do:** when a hook in a cloud thread denies something `main` would allow, re-run `main`'s copy of the hook on the same state before treating the deny as real.
 - **Do:** when cloud threads cannot start or load hooks, ask Ezra to quote the environment's Setup field, since a session cannot read it.
   Compare the quote with the current [`setup-stub.sh`](../references/cloud-setup/setup-stub.sh), and give him the file to paste if they differ.
@@ -261,3 +287,23 @@ A project thread's hooks refused two other moves in the same pass:
   The form that worked was `git worktree add -b <branch> <dir> origin/main`.
 - A `post_message` that wrote `lds#3179` as plain text in its Stopping Point line.
   Every artifact mention needs its own link, that line included.
+
+## The UMS-before-resolve hook cannot read a cloud project thread's transcript
+
+In a Claude Project cloud thread, `transcript_path` holds no readable conversation, so `hooks/require-ums-before-resolve.py` cannot see whether UMS ran.
+Until ai-config#6763 it allowed the resolve with no message, and a CSCI 201 thread resolved on 2026-12-15 with no UMS pass.
+It now denies the first resolve per session and thread with a reminder.
+The retry passes.
+
+- **Do:** run `resolve` (an alias of `wrap-up`) or `ums` before `set_thread_resolved`, and end the last reply with a `UMS executed:` line.
+- **Don't:** read a resolve that went through as proof that UMS ran.
+
+## Attach a repository before calling it unwritable
+
+A project thread's repository list is not a limit: `add_repo` attaches any repository the user can reach, with push access, and saves it to the project.
+On 2026-12-15 a thread told Ezra that ai-config "isn't one of the repos this thread can write to".
+He answered "false; never say this again".
+`add_repo` then attached it at once (ai-config#6763).
+
+- **Do:** call `list_repos` and `add_repo` (push access), then write, when a lesson or fix belongs in a repository the thread has not attached.
+- **Don't:** tell the user a repository is unwritable, out of reach or not attached as a reason to skip the work, before `add_repo` has refused it.

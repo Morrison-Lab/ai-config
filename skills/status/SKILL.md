@@ -30,6 +30,9 @@ Before polling forge or CI state, review recent session turns in the conversatio
 3. **Unarmed pause:** Did the agent end its previous turn without arming a wake mechanism (timer or monitor) while work remained queued?
 4. **Unfulfilled commitment:** Did the agent announce an action ("I'll start on X", "I will push after review") but stop without doing it?
 5. **Frozen or silent stall:** Did execution pause mid-stride without completing the planned task?
+6. **Cloud thread refusing every tool call:** Does a project thread's transcript show "can't load its hook settings" or a hook list "more than a session takes"?
+   Check the account-synced ai-config copy's age before blaming `main`, and have Ezra press **Update** on the plugin card if it predates the fix.
+   [`memories/claude-app-projects.md`](../../memories/claude-app-projects.md), "Project threads run the account-synced ai-config copy", has the procedure.
 
 If any dropped ball or stall occurred:
 - State what failed or where execution paused.

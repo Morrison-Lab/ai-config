@@ -188,10 +188,17 @@ check("resolved:false (reopen) is not gated", run(work, resolve(resolved=False),
 check("another tool is ignored",
       run(work, {"hook_event_name": "PreToolUse", "tool_name": "Bash",
                  "tool_input": {"command": "ls"}}, fresh()) == "")
-check("missing transcript fails open",
-      subprocess.run([sys.executable, HOOK], input=json.dumps(
-          dict(resolve(), transcript_path="/nonexistent")), capture_output=True,
-          text=True).stdout == "")
+sd = fresh()
+missing = [subprocess.run([sys.executable, HOOK], input=json.dumps(
+    dict(resolve(), transcript_path="/nonexistent", session_id="s1")), capture_output=True,
+    text=True, env=dict(os.environ, TMPDIR=sd)).stdout for _ in range(2)]
+check("missing transcript denies the first resolve, naming the unreadable transcript",
+      '"deny"' in missing[0] and "cannot read the session" in missing[0])
+check("missing transcript lets the retry through (no loop)", missing[1] == "")
+check("missing transcript denies again for another session",
+      '"deny"' in subprocess.run([sys.executable, HOOK], input=json.dumps(
+          dict(resolve(), transcript_path="/nonexistent", session_id="s2")),
+          capture_output=True, text=True, env=dict(os.environ, TMPDIR=sd)).stdout)
 for raw in ("", "not json", "[1]"):
     p = subprocess.run([sys.executable, HOOK], input=raw, capture_output=True, text=True)
     check(f"malformed stdin {raw!r} is silent", p.returncode == 0 and p.stdout == "")

@@ -173,6 +173,20 @@ Candidates are a fresh container, the stub's uninstall of the marketplace copy, 
 As of 2026-12-14, the ai-config plugin card has no **Sync** button.
 The card showed a greyed **Update** marked "On latest version", and nobody compared the synced copy's files with `main` that day ([#6726](https://github.com/Morrison-Lab/ai-config/issues/6726)).
 
+The outage came back on 2026-12-15, and the stale synced copy was confirmed then.
+The account-synced copy on the Mac desktop app (`rpm/plugin_01LAYPd6WaTiVtPjhJtJ3Nk7`) had a `manifest.json` entry of `updatedAt 2026-12-08T21:25Z`, and its `hooks/hooks.json` still registered `refresh-synced-plugin-copy.py`.
+Removing the hook from `main` therefore did not reach the account copy.
+In the cloud, the coordinator's own `SessionStart` reported that it had overwritten the synced copy (1994 files) and installed `ai-config@Morrison-Lab`, which undid the setup stub's uninstall.
+At that time the "R with ai-config" environment had no environment variables, so `AI_CONFIG_NO_SYNCED_REFRESH` was not set.
+Three cloud threads that were already running had every tool call refused with "can't load its hook settings".
+The old hook returns early when either `AI_CONFIG_NO_SYNCED_REFRESH` or `AI_CONFIG_NO_SYNCED_INSTALL` is set (read at [a46dd72](https://github.com/Morrison-Lab/ai-config/commit/a46dd72c8)), so Ezra was asked to set both in the environment.
+At 19:57Z Ezra pressed **Update** on the plugin card, which was active this time.
+A minute later the Mac's copy showed `updatedAt 2026-12-15T19:57:15Z`, the old script was gone, and its `hooks/hooks.json` was byte-identical to `main`'s.
+
+- **Do:** after a hook is removed from `main`, have Ezra press the plugin card's **Update** in claude.ai so that the account copy picks up the change.
+- **Do:** keep `AI_CONFIG_NO_SYNCED_REFRESH=1` and `AI_CONFIG_NO_SYNCED_INSTALL=1` in cloud environments as a harmless backstop: `main` no longer reads them.
+- **Do:** check the account copy's age from the Mac desktop app, under `~/Library/Application Support/Claude/local-agent-mode-sessions/*/*/rpm/manifest.json`, before blaming `main`.
+- **Don't:** take a fix on `main` for a fix in project threads: they run the account copy, which changes only when it re-syncs.
 - **Do:** when a hook in a cloud thread denies something `main` would allow, re-run `main`'s copy of the hook on the same state before treating the deny as real.
 - **Do:** when cloud threads cannot start or load hooks, ask Ezra to quote the environment's Setup field, since a session cannot read it.
   Compare the quote with the current [`setup-stub.sh`](../references/cloud-setup/setup-stub.sh), and give him the file to paste if they differ.

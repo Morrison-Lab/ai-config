@@ -435,7 +435,7 @@ cookieconsent.run({
 <h2 class="anchored" data-anchor-id="core-rules">Core Rules</h2>
 <section id="always-include-a-concrete-recommendation" class="level3">
 <h3 class="anchored" data-anchor-id="always-include-a-concrete-recommendation">1. Always include a concrete recommendation</h3>
-<p>Never leave a decision or question open-ended without a recommended option. State the specific recommendation clearly (e.g., “Recommendation: Proceed with Option A because…”).</p>
+<p>Never leave a decision or question open-ended without a recommended option. State the specific recommendation clearly (e.g., “Recommendation: Proceed with Option A because …, at the cost of …”).</p>
 </section>
 <section id="interactive-tools-format-put-recommendation-first" class="level3">
 <h3 class="anchored" data-anchor-id="interactive-tools-format-put-recommendation-first">2. Interactive tools format: put recommendation first</h3>
@@ -444,7 +444,7 @@ cookieconsent.run({
 <section id="visual-tagging-in-chat-output" class="level3">
 <h3 class="anchored" data-anchor-id="visual-tagging-in-chat-output">3. Visual tagging in chat output</h3>
 <p>In conversational responses, format recommendations using the standard category box:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>🧭 **RECOMMENDATION:** <span class="dt">&lt;</span><span class="kw">action</span><span class="dt">&gt;</span>. <span class="dt">&lt;</span><span class="kw">concise</span><span class="ot"> rationale</span><span class="dt">&gt;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>🧭 **RECOMMENDATION:** <span class="dt">&lt;</span><span class="kw">action</span><span class="dt">&gt;</span>. <span class="dt">&lt;</span><span class="kw">concise</span><span class="ot"> rationale</span><span class="dt">&gt;</span>; it costs &lt;cost, counted where it can be&gt;.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Lead with the specific action, followed by the trade-off rationale.</p>
 </section>
 <section id="do-not-offer-authorized-work-as-an-optional-choice" class="level3">
@@ -455,12 +455,12 @@ cookieconsent.run({
 <h3 class="anchored" data-anchor-id="open-ended-prompts-status-lines-and-whether-or-how-questions">5. Open-ended prompts, status lines, and whether-or-how questions</h3>
 <p>A soft, open-ended prompt that presents choices is a decision point too, and carries a concrete recommendation. Repeat the recommendation in one line whenever a status list restates a decision item. A user’s whether-or-how question gets a recommendation, then your own choice of start now or file, said aloud and acted on in the same turn, never asked (<a href="../../shared/workflow/start-or-file.md"><code>start-or-file</code></a>).</p>
 <ul>
-<li><strong>Do:</strong> write every pending-decision line as “decide X — I recommend Y, because Z”.</li>
+<li><strong>Do:</strong> write every pending-decision line as “decide X — I recommend Y, because Z, at the cost of C”.</li>
 </ul>
 </section>
 <section id="state-what-the-recommendation-costs-not-only-what-it-gains" class="level3">
 <h3 class="anchored" data-anchor-id="state-what-the-recommendation-costs-not-only-what-it-gains">6. State what the recommendation costs, not only what it gains</h3>
-<p>Every recommendation names what it costs as well as what it gains, measured where the cost is measurable (Ezra, 2026-12-14, after a coordinator recommended moving the lds K-nearest-neighbors section to a later chapter by topic fit alone: “did you consider how that move affects the number of forward references and narrative flow through the notes?”, then “are there broader principles to learn?”). A recommendation that lists only benefits reads as checked when the costs were never looked for. For a move of notes content, the cost is the forward references the move adds; count them as <a href="../../shared/writing/reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages"><code>reorganize-prose</code></a> describes.</p>
+<p>Every recommendation names what it costs as well as what it gains, measured where the cost is measurable. Ezra, 2026-12-14, after a coordinator recommended moving the lds K-nearest-neighbors section to a later chapter by topic fit alone, asked “did you consider how that move affects the number of forward references and narrative flow through the notes?”, then “are there broader principles to learn?”. This rule is the general principle recorded in answer to that second question; his words named the move case, not this wording. A recommendation that lists only benefits reads as checked when the costs were never looked for. For a move of notes content, the cost is the forward references the move adds; count them as <a href="../../shared/writing/reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages"><code>reorganize-prose</code></a> describes.</p>
 <ul>
 <li><strong>Do:</strong> write “I recommend Y: it gains A, and costs B (counted: N forward references added, M removed)”.</li>
 <li><strong>Don’t:</strong> recommend a destination or design by its fit alone, with no cost named or a cost waved off as “minor” without a count.</li>
@@ -493,7 +493,7 @@ cookieconsent.run({
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Option A**: <span class="dt">&lt;</span><span class="kw">summary</span><span class="ot"> of option A and trade-offs</span><span class="dt">&gt;</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Option B**: <span class="dt">&lt;</span><span class="kw">summary</span><span class="ot"> of option B and trade-offs</span><span class="dt">&gt;</span></span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>🧭 **RECOMMENDATION:** Proceed with Option A because <span class="dt">&lt;</span><span class="kw">rationale</span><span class="dt">&gt;</span>.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>🧭 **RECOMMENDATION:** Proceed with Option A because <span class="dt">&lt;</span><span class="kw">rationale</span><span class="dt">&gt;</span>; it costs &lt;cost, counted where it can be&gt;.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
 </section>
 <section id="relationship-to-other-skills-and-rules" class="level2">

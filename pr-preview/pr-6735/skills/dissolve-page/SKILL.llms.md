@@ -43,7 +43,9 @@ Write one row per piece: the piece, and the page and position it moves to. Typic
 - a navigation list (“the rest of this chapter”) is dropped when the sidebar already lists those pages;
 - prose that only frames the page (an opening “this page collects…” remark) and fits no destination goes to the site’s outtakes, never only deleted, and any sentence of it that motivates the topic can stay on the stub.
 
-Recommend dissolve, partially dissolve or keep, with the map, then choose start now or file an issue yourself, say which, and do it; never ask ([`start-or-file`](../../shared/workflow/start-or-file.md)).
+Pick each row’s destination by where the reader first needs the piece in reading order, not by topic fit alone. For each row, count the forward references the move adds and removes, plain mentions of its terms included, as [Check the reading path before moving content between pages](../../shared/writing/reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages) describes, and put the counts in the map and the PR body.
+
+Recommend dissolve, partially dissolve or keep, with the map and its counts as the cost, then choose start now or file an issue yourself, say which, and do it; never ask ([`start-or-file`](../../shared/workflow/start-or-file.md)).
 
 ### 4. Move the pieces and make the stub (one PR)
 

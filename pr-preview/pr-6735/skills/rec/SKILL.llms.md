@@ -16,7 +16,7 @@ This skill is invoked proactively before presenting decisions or questions, or r
 
 ### 1. Always include a concrete recommendation
 
-Never leave a decision or question open-ended without a recommended option. State the specific recommendation clearly (e.g., “Recommendation: Proceed with Option A because…”).
+Never leave a decision or question open-ended without a recommended option. State the specific recommendation clearly (e.g., “Recommendation: Proceed with Option A because …, at the cost of …”).
 
 ### 2. Interactive tools format: put recommendation first
 
@@ -27,7 +27,7 @@ When using interactive question tools (`AskUserQuestion` or `ask_user_question`)
 In conversational responses, format recommendations using the standard category box:
 
 ``` markdown
-🧭 **RECOMMENDATION:** <action>. <concise rationale>
+🧭 **RECOMMENDATION:** <action>. <concise rationale>; it costs <cost, counted where it can be>.
 ```
 
 Lead with the specific action, followed by the trade-off rationale.
@@ -40,11 +40,11 @@ Distinguish genuine decisions from authorized or standard workflow steps: - If a
 
 A soft, open-ended prompt that presents choices is a decision point too, and carries a concrete recommendation. Repeat the recommendation in one line whenever a status list restates a decision item. A user’s whether-or-how question gets a recommendation, then your own choice of start now or file, said aloud and acted on in the same turn, never asked ([`start-or-file`](../../shared/workflow/start-or-file.md)).
 
-- **Do:** write every pending-decision line as “decide X — I recommend Y, because Z”.
+- **Do:** write every pending-decision line as “decide X — I recommend Y, because Z, at the cost of C”.
 
 ### 6. State what the recommendation costs, not only what it gains
 
-Every recommendation names what it costs as well as what it gains, measured where the cost is measurable (Ezra, 2026-12-14, after a coordinator recommended moving the lds K-nearest-neighbors section to a later chapter by topic fit alone: “did you consider how that move affects the number of forward references and narrative flow through the notes?”, then “are there broader principles to learn?”). A recommendation that lists only benefits reads as checked when the costs were never looked for. For a move of notes content, the cost is the forward references the move adds; count them as [`reorganize-prose`](../../shared/writing/reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages) describes.
+Every recommendation names what it costs as well as what it gains, measured where the cost is measurable. Ezra, 2026-12-14, after a coordinator recommended moving the lds K-nearest-neighbors section to a later chapter by topic fit alone, asked “did you consider how that move affects the number of forward references and narrative flow through the notes?”, then “are there broader principles to learn?”. This rule is the general principle recorded in answer to that second question; his words named the move case, not this wording. A recommendation that lists only benefits reads as checked when the costs were never looked for. For a move of notes content, the cost is the forward references the move adds; count them as [`reorganize-prose`](../../shared/writing/reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages) describes.
 
 - **Do:** write “I recommend Y: it gains A, and costs B (counted: N forward references added, M removed)”.
 - **Don’t:** recommend a destination or design by its fit alone, with no cost named or a cost waved off as “minor” without a count.
@@ -75,7 +75,7 @@ Present the question or decision with its structured recommendation:
 - **Option A**: <summary of option A and trade-offs>
 - **Option B**: <summary of option B and trade-offs>
 
-🧭 **RECOMMENDATION:** Proceed with Option A because <rationale>.
+🧭 **RECOMMENDATION:** Proceed with Option A because <rationale>; it costs <cost, counted where it can be>.
 ```
 
 ## Relationship to other skills and rules

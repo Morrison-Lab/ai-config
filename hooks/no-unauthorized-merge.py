@@ -6508,27 +6508,6 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
     return all_moved(pooled)
 
 
-def _expands_outside_single_quotes(text: str) -> bool:
-    """Whether `text` holds a `$` or backtick that bash expands (not in '')."""
-    quote = None
-    i = 0
-    while i < len(text):
-        c = text[i]
-        if c == "\\" and quote != "'":
-            i += 2
-            continue
-        if quote == "'":
-            quote = None if c == "'" else quote
-        elif c in "$`":
-            return True
-        elif c == '"':
-            quote = None if quote == '"' else '"'
-        elif c == "'" and quote is None:
-            quote = "'"
-        i += 1
-    return False
-
-
 _GH_MERGE_VALUE_FLAGS = frozenset({
     "-b", "--body", "-t", "--subject", "-F", "--body-file", "--match-head-commit",
     "-R", "--repo", "-A", "--author-email",

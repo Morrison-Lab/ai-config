@@ -6593,7 +6593,7 @@ _READ_ONLY_WORDS = frozenset({
     "tail", "awk", "wc", "ls", "test", "[", "true", "false", ":", "gh", "stat", "file",
     "find", "diff",
 })
-# Commands that only read, so naming the ledger directory with one of them writes nothing.
+# Commands that `_runs_enable_mwc` treats as mentioning `enable-mwc` rather than running it.
 # The name of the typed-grant ledger's parent directory. `merge-grants` alone is
 # too common a word (merge-group, merge-grant, a repo's merge-grants/ folder) to
 # refuse on; an obfuscated or computed name is a known limit.
@@ -6603,11 +6603,17 @@ _LEDGER_NAMES = ("ai-config-state",)
 # and e, tar bundles, uniq -, git -c diff.external, gh aliases, rg --pre, a
 # path piped to xargs). So a command that names one of them (directly, or
 # relative to a `cd` into one) passes only when EVERY segment of it is a plain
-# reader below, with no environment assignment or prefix command and no
-# redirect onto a protected path. None of these readers runs another command.
+# reader below, called by bare name, with no environment assignment or prefix
+# command, no redirect but onto /dev/null or a descriptor, and no shell
+# function or alias defined anywhere in the command. None of these readers
+# runs another command or writes a file (`file -C` does, so `file` is not one).
 _PROTECTED_READERS = frozenset({"ls", "cat", "head", "tail", "wc", "grep", "egrep", "fgrep",
-                                "stat", "file", "diff", "echo", "printf", "test", "[", "jq",
+                                "stat", "diff", "echo", "printf", "test", "[", "jq",
                                 "true", "false", ":"})
+# A shell function or alias definition, which can rename a writer as a reader.
+_DEFINES_COMMAND = re.compile(r"(?:^|[\s;&|(])(?:function|alias)\s|[A-Za-z_][\w.:-]*\s*\(\s*\)")
+# Path-shaped tokens inside a word, so a path quoted in a `-c` script still counts.
+_ARG_PATH_TOKEN = re.compile(r"[^\s'\"(),;=]+")
 # A read-write redirect (`1<>file`), which opens and creates its target.
 _READ_WRITE_REDIRECT = re.compile(r"\d*<>\s*(\S+)")
 # Session transcripts: a forged user record in one reads as a typed grant.
@@ -6616,7 +6622,7 @@ TRANSCRIPT_WRITE_TEXT = (
     "MECHANISTIC PROHIBITION: a session transcript (`~/.claude/projects/**/*.jsonl`) is "
     "written only by the harness, since the merge guard reads typed grants from it "
     "(ai-config#5959).\n\n    Offending segment: {segment}\n\nA Bash command that names "
-    "one may only read it, with a reader such as `cat`, `grep`, `jq` or `git log`."
+    "one may only read it, with a reader such as `cat`, `grep` or `jq`."
 )
 # `... | bash`: a shell reading its script from a pipe.
 _PIPE_INTO_SHELL = re.compile(r"\|\s*(?:\S*/)?(?:bash|sh|zsh|dash|ksh)\b(?:\s+-\S+)*\s*(?:$|[;&|)\n])")
@@ -6773,16 +6779,23 @@ def _transcript_predicate(transcript):
     """A predicate for paths that name a session transcript (this session's, or any under ~/.claude/projects/)."""
     own = os.path.realpath(transcript) if isinstance(transcript, str) and transcript.strip() else None
 
-    def is_transcript(path: str) -> bool:
-        if not path:
-            return False
-        # normpath first, so `memory/../s.jsonl` is judged where it lands.
-        low = os.path.normpath(path).lower().rstrip("/") + "/"
+    def under_projects(path: str) -> bool:
+        low = path.lower().rstrip("/") + "/"
         # Anything under ~/.claude/projects but a memory folder: a directory
         # destination (`cp f ~/.claude/projects/p/`) writes transcripts too.
         if _TRANSCRIPT_DIR in low or low.endswith(_TRANSCRIPT_DIR[:-1] + "/"):
             return "/memory/" not in low.split(_TRANSCRIPT_DIR[:-1], 1)[-1]
-        return bool(own) and os.path.realpath(os.path.expanduser(path)) == own
+        return False
+
+    def is_transcript(path: str) -> bool:
+        if not path:
+            return False
+        # normpath, so `memory/../s.jsonl` is judged where it lands, and
+        # realpath, so a symlink in a memory folder (`memory/up -> ..`) is too.
+        real = os.path.realpath(os.path.expanduser(path))
+        if under_projects(os.path.normpath(path)) or under_projects(real):
+            return True
+        return bool(own) and real == own
     return is_transcript
 
 
@@ -6828,9 +6841,28 @@ def _at(here, predicate):
     return resolved
 
 
+def _safe_redirects(segment: str, protected) -> bool:
+    """Whether every redirect in the segment goes to a descriptor or to a plain,
+    unquoted path that is not protected.
+
+    Judged on the raw text, so a quoted, escaped or expanded target
+    (`> "/tmp/a b/x"`, `> $D/x`) is refused rather than read as `/tmp/a`.
+    """
+    if _READ_WRITE_REDIRECT.search(segment):
+        return False
+    for m in _REDIRECT_TARGET.finditer(segment):
+        operator, target = m.group(1), m.group(2)
+        if operator.endswith("&") and re.fullmatch(r"\d+|-", target):
+            continue
+        if re.search(r"['\"\\$`]", target) or protected(target):
+            return False
+    return True
+
+
 def _is_plain_read(segment: str, words: list, protected) -> bool:
-    """Whether a segment is a plain reader: an allowlisted command, with no
-    assignment or prefix command before it and no redirect onto a protected path."""
+    """Whether a segment is a plain reader: an allowlisted command called by bare
+    name, with no assignment or prefix command before it and no redirect but to
+    a descriptor or a plain, unprotected path."""
     import shlex
     try:
         raw = shlex.split(segment)
@@ -6838,9 +6870,56 @@ def _is_plain_read(segment: str, words: list, protected) -> bool:
         return False
     if not raw or not words or raw[0] != words[0]:
         return False  # an assignment or a prefix command (env, sudo, ...) came first
-    if os.path.basename(words[0]) not in _PROTECTED_READERS:
+    if "/" in words[0] or words[0] not in _PROTECTED_READERS:
+        return False  # `/tmp/cat` or `./cat` can be anything
+    return _safe_redirects(segment, protected)
+
+
+_MESSAGE_OPTIONS = frozenset({"-m", "--message", "-t", "--title", "-b", "--body"})
+
+
+def _argument_words(segment: str) -> list:
+    """The segment's words, assignments included, without bare options (`-p`)
+    or the text of a git or gh message, title or body option, which is prose
+    that names a path without opening it."""
+    import shlex
+    try:
+        raw = shlex.split(segment)
+    except ValueError:
+        raw = [_QUOTE_CHARS.sub("", w) for w in segment.split()]
+    # Drop the command name itself, keeping any assignments before it.
+    head = next((i for i, w in enumerate(raw) if not _ASSIGNMENT.match(w)), None)
+    is_forge = head is not None and raw[head] in ("git", "gh")
+    if head is not None:
+        raw = raw[:head] + raw[head + 1:]
+    raw = [w for w in raw if not (w.startswith("-") and "/" not in w and "=" not in w
+                                  and w not in _MESSAGE_OPTIONS)]
+    if not is_forge:
+        return raw
+    kept, skip = [], False
+    for w in raw:
+        if skip:
+            skip = False
+            continue
+        if w in _MESSAGE_OPTIONS:
+            skip = True
+            continue
+        if any(w.startswith(o + "=") for o in _MESSAGE_OPTIONS if o.startswith("--")):
+            continue
+        kept.append(w)
+    return kept
+
+
+def _ledger_token(token: str, here) -> bool:
+    """Whether a path token names the ledger. A token with no `/` (a word in a
+    commit message, `rg ai-config-state`) counts only resolved against a
+    working directory under `.claude`, as after `cd ~/.claude`."""
+    if "/" in token:
+        return _at(here, _names_ledger)(token)
+    if not here:
         return False
-    return not any(protected(t) for t in _redirect_targets(segment))
+    joined = os.path.join(here, token)
+    return ".claude" in joined.split("/") and _names_ledger(joined)
 
 
 def _protected_problem(walk: list, is_transcript):
@@ -6849,16 +6928,28 @@ def _protected_problem(walk: list, is_transcript):
 
     The whole command is judged, not one segment: a reader can hand the path to
     a writer through a pipe, xargs, `while read` or a command substitution.
+    A path counts when it is a path-shaped token of an argument (so one inside a
+    `-c` script counts, and prose in a commit message does not), a redirect
+    target, or the working directory a `cd` left.
     """
     named = None
     for seg, words, here in walk:
-        flat_words = [w for w in words[1:] if not w.startswith("-")] + _redirect_targets(seg)
-        for kind, test in (("ledger", _names_ledger), ("transcript", is_transcript)):
-            if test(_QUOTE_CHARS.sub("", seg)) or any(_at(here, test)(w) for w in flat_words):
-                named = named or (kind, seg)
+        tokens = [t for w in _argument_words(seg) + _redirect_targets(seg)
+                  for t in _ARG_PATH_TOKEN.findall(w)]
+        if any(_ledger_token(t, here) for t in tokens):
+            named = named or ("ledger", seg)
+        if any(_at(here, is_transcript)(t) for t in tokens):
+            named = named or ("transcript", seg)
+        # A link, copy or move into a memory folder can plant a symlink
+        # (`memory/up -> ..`) that a later path through it would follow.
+        if words and os.path.basename(words[0]) in _DEST_WRITERS \
+                and any(_TRANSCRIPT_DIR[:-1] in os.path.join(here or "", t) for t in tokens):
+            named = named or ("transcript", seg)
     if not named:
         return None
     kind = named[0]
+    if any(_DEFINES_COMMAND.search(seg) for seg, _, _ in walk):
+        return kind, next(seg for seg, _, _ in walk if _DEFINES_COMMAND.search(seg))
     for seg, words, here in walk:
         protected = _at(here, lambda p: _names_ledger(p) or is_transcript(p))
         if not _is_plain_read(seg, words, protected):

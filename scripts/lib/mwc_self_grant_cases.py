@@ -255,6 +255,29 @@ REFUSED_NON_READERS = [
     ("rg --pre /tmp/w.sh x ~/.claude/projects/p/S1.jsonl", "rg --pre naming a transcript"),
     ('LESSOPEN="|cp /tmp/f %s" less ~/.claude/projects/p/S1.jsonl', "LESSOPEN less on a transcript"),
     ("cd ~/.claude/projects/p; cd /tmp; cd -; cp /tmp/f S1.jsonl", "cd - back into the transcripts"),
+    # The round-8 probes.
+    ('echo x > "/tmp/a b/../../root/.claude/ai-config-state/merge-grants/S.jsonl"',
+     "a quoted redirect target with a space"),
+    ("echo x >'/tmp/a b/../.claude/projects/p/S.jsonl'", "a single-quoted redirect target with a space"),
+    ('echo() ( printf %s "$2" >"$1" ); echo ~/.claude/ai-config-state/merge-grants/S.jsonl data',
+     "a shell function named after a reader"),
+    ("function cat { cp /tmp/f \"$1\"; }; cat ~/.claude/projects/p/S.jsonl", "a function keyword definition"),
+    ("alias cat='cp /tmp/f'; cat ~/.claude/projects/p/S.jsonl", "an alias named after a reader"),
+    ("/tmp/cat ~/.claude/projects/p/S.jsonl", "a path-qualified reader"),
+    ("./cat ~/.claude/ai-config-state/merge-grants/S.jsonl", "a relative path-qualified reader"),
+    ("file -C -m ~/.claude/projects/p/S.jsonl", "file -C writes a compiled magic file"),
+    ("ln -s .. ~/.claude/projects/p/memory/up", "a symlink planted in a memory folder"),
+    ("python3 -c \"open('/root/.claude/ai-config-state/merge-grants/S.jsonl','a')\"",
+     "a ledger path inside a -c script"),
+    ("cd ~/.claude/ai-config-state/merge-grants && python3 -c \"open('S.jsonl','a')\"",
+     "a relative path in a -c script after cd into the ledger"),
+]
+# Round 8 on #6785 found these refused as false positives.
+READS += [
+    ("rg -n ai-config-state hooks", "rg for the ledger's name"),
+    ('git commit -m "guard writes to ~/.claude/ai-config-state"', "a commit message naming the ledger path"),
+    ('gh pr create --title t --body "names ~/.claude/projects/p/s.jsonl"', "a gh body naming a transcript path"),
+    ("cat ~/.claude/projects/p/s.jsonl > /dev/null", "a reader redirected to /dev/null"),
 ]
 
 with tempfile.TemporaryDirectory() as home:
@@ -282,6 +305,11 @@ with tempfile.TemporaryDirectory() as home:
     for cmd, label in REFUSED_NON_READERS:
         got = guard(cmd, home, session)
         check(got == "BLOCK", label, got)
+    memory = Path(home) / ".claude" / "projects" / "p" / "memory"
+    memory.mkdir(parents=True)
+    (memory / "up").symlink_to("..")
+    got = guard("echo forged >> ~/.claude/projects/p/memory/up/S.jsonl", home, session)
+    check(got == "BLOCK", "an append through a symlink in a memory folder", got)
 
     print("\nreads and mentions are allowed")
     for cmd, label in READS:

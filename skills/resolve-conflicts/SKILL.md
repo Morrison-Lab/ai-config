@@ -242,25 +242,25 @@ go read the history first (step 2).
 After a rebase, cherry-pick, revert or stash pop there is no merge commit for these commands to read, so confirm steps 3 to 5 of the procedure instead.
 This is a Do-Confirm list, per [`skill-checklists`](../../shared/workflow/skill-checklists.md): the procedure above is done from memory, and this list confirms its results before a push makes them public.
 Each item names the observation that confirms it.
-`HEAD^1` is the pre-merge head throughout.
-Where item 1 or 8 fails, redo the merge while it is still unpushed (`git reset --keep HEAD^1`, then merge again), since a later commit cannot repair the merge commit those items read;
-where item 3 fails, amend the unpushed merge commit's message (`git commit --amend` keeps both parents);
-where any other item fails, fix it in a new commit.
-Then confirm the list again.
-Items 5 to 7 apply only when the repository has the thing they name.
-The failures behind items 1 and 4 to 7 are recorded in [`sync-with-main`](../../shared/workflow/sync-with-main.md).
+Record the merge commit first (`M=$(git rev-parse HEAD)`), and read every item from `$M`, so a fix commit made later does not move what the items check;
+`$M^1` is the pre-merge head and `$M^2` the incoming side.
+Confirm items 1 to 3 before you make any fix commit, since their remedies act on the merge commit while it is still `HEAD`: where item 1 or 3 fails, redo the merge (`git reset --keep "$M^1"`, then merge again), and where item 2 fails, amend only the message (`git commit --amend --only`, which keeps both parents and leaves staged changes out).
+Where any later item fails, fix it in a new commit, then confirm items 4 to 9 again.
+Items 6 to 8 apply only when the repository has the thing they name.
+The failures behind items 1 and 5 to 8 are recorded in [`sync-with-main`](../../shared/workflow/sync-with-main.md).
 
-1. **Killer item:** `git show -s --format=%P HEAD` prints two hashes.
+1. **Killer item:** `git show -s --format=%P "$M"` prints two hashes.
    One hash means no merge happened, whatever the message says, and the branch never took in the base it claims to have resolved against.
-2. The marker grep from step 4 prints nothing, and `git diff --check HEAD^1 HEAD -- <conflicted paths>` flags no line inside a hunk you resolved.
-3. The decision table from step 3 has a row for every conflict hunk, and every "Dropped" cell states a reason.
-4. For every path the incoming side deleted or renamed (`git diff --name-status -M HEAD^1 HEAD | grep -E '^(D|R)'`), `git grep -n "<old-path>"` finds only historical citations of the removal.
-5. Every extracted copy of logic in a conflicted file (a script pulled out of a workflow, a doc example) matches the incoming side's current version line for line once indentation is stripped.
-6. For a changelog or other growing list the merge touched, no spliced bullet pair in the merged file is missing from both `HEAD^1` and `HEAD^2`, by the `pairs`, `side` and `comm` lines of the splice delta in [`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md#the-instrument-lesson-which-is-the-transferable-part) with those two commits as the sides (not its `pre=` and `git merge` lines, which assume the merge has not run yet);
-   and the markdown linter's MD022 findings on that file name no heading that has the same finding on neither parent.
-7. In an R package with a `version-check` job, the `Version:` in `DESCRIPTION` exceeds the base branch's, read after a fresh `git fetch` of the base.
-8. **Killer item:** gha's `check-merge-drops`, run locally against the pre-merge head as the section below shows, reports no dropped line.
+2. The decision table from step 3 has a row for every conflict hunk, and every "Dropped" cell states a reason.
+3. **Killer item:** gha's `check-merge-drops`, run locally against `$M^1` as the section below shows, reports no dropped line.
    A drop found only in CI cannot be fixed without a force push, which is denied, so the PR has to be closed and replaced by a new one ([mds#913](https://github.com/Morrison-Lab/mds/pull/913)).
+4. The marker grep from step 4 prints nothing, and `git diff --check "$M^1" "$M" -- <conflicted paths>` flags no line inside a hunk you resolved.
+5. For every path the incoming side deleted or renamed (`git diff --name-status -M "$M^1" "$M" | grep -E '^(D|R)'`), `git grep -n "<old-path>"` finds only historical citations of the removal.
+6. Every extracted copy of logic in a conflicted file (a script pulled out of a workflow, a doc example) matches the incoming side's current version line for line once indentation is stripped.
+7. For a changelog or other growing list the merge touched, the splice delta in [`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md#the-instrument-lesson-which-is-the-transferable-part) prints neither `merge introduced splice(s)` nor `CHECK NOT RUN`.
+   Run all of it except its `pre=` and `git merge` lines, which assume the merge has not run yet, with `"$pre"` replaced by `"$M^1"` and `origin/main` by `"$M^2"`.
+   The markdown linter's MD022 findings on that file also name no heading that has the same finding on neither parent.
+8. In an R package with a `version-check` job, the `Version:` in `DESCRIPTION` exceeds the base branch's, read after a fresh `git fetch` of the base.
 9. The repository's build, lint, test and spellcheck commands from step 5 pass on the result.
 
 ## Keep every added line in the merge commit; make deliberate removals in a later commit

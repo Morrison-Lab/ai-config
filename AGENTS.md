@@ -153,7 +153,7 @@ Never use a pay-per-use API anywhere (Ezra, 2026-10-17).
 ## Keep ai-config and repo checkouts fresh
 
 Before starting work, update the current checkout and relevant submodules (`git pull --ff-only`, `git submodule update --init --recursive`).
-[`keep-checkouts-fresh`](shared/workflow/keep-checkouts-fresh.md) gives the four checks (the ai-config checkout, the consumer install, the working repo's `main`, the `.ai-config` pin), how to run each, how each fails, and the cases behind them.
+[`keep-checkouts-fresh`](shared/workflow/keep-checkouts-fresh.md) gives the four checks (ai-config, the install, the repo, the `.ai-config` pin), how each fails, and the Read-Do checklist to run before a session's first edit.
 
 ## Remove redundant submodules when using native plugins
 

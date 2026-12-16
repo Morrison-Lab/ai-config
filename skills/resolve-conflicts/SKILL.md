@@ -242,7 +242,7 @@ go read the history first (step 2).
 After a rebase, cherry-pick, revert or stash pop there is no merge commit for these commands to read, so confirm steps 3 to 5 of the procedure instead.
 This is a Do-Confirm list, per [`skill-checklists`](../../shared/workflow/skill-checklists.md): the procedure above is done from memory, and this list confirms its results before a push makes them public.
 Each item names the observation that confirms it.
-Record the merge commit's full SHA first (`git rev-parse HEAD`) and start each later command with `M=<that sha>`, since a shell variable does not survive into a later tool call;
+Record the merge commit's full SHA first (`git rev-parse HEAD`) and start each later command with `M=<that sha>;` (with the semicolon, so `$M` is set before the rest of the line expands), since a shell variable does not survive into a later tool call;
 never re-derive it from `HEAD` after a fix commit, which would make `$M^1` the merge itself.
 Recorded once, it keeps a later fix commit from moving the parents the items compare against: `$M^1` is the pre-merge head and `$M^2` the incoming side.
 Items 1 to 3 read the merge commit `$M`;
@@ -263,7 +263,7 @@ The failures behind items 1 and 5 to 8 are recorded in [`sync-with-main`](../../
 6. Every extracted copy of logic in a conflicted file (a script pulled out of a workflow, a doc example) matches the incoming side's current version line for line once indentation is stripped.
 7. For a changelog or other growing list the merge touched, the splice delta in [`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md#the-instrument-lesson-which-is-the-transferable-part) prints neither `merge introduced splice(s)` nor `CHECK NOT RUN`.
    Run all of it except its `pre=` and `git merge` lines, which assume the merge has not run yet, with `"$pre"` replaced by `"$M^1"` and `origin/main` by `"$M^2"`.
-   Every heading the markdown linter flags under MD022 in that file is also flagged in `$M^1`'s or `$M^2`'s version of it (lint `git show "$M^1:<path>"` and `git show "$M^2:<path>"` saved as temporary files in the same directory as `<path>`, so the repository's linter config applies to all three).
+   Every heading the markdown linter flags under MD022 in that file is also flagged in `$M^1`'s or `$M^2`'s version of it (lint `git show "$M^1:<path>"` and `git show "$M^2:<path>"` saved as temporary files in the same directory as `<path>`, so the repository's linter config applies to all three), and delete both copies before item 8, so no later lint or commit picks them up.
 8. In an R package with a `version-check` job, the `Version:` in `DESCRIPTION` exceeds the base branch's, read after a fresh `git fetch` of the base.
 9. The repository's build, lint, test and spellcheck commands from step 5 pass on the result.
 

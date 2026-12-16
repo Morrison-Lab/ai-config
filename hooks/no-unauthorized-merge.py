@@ -1797,16 +1797,12 @@ _WRITE_WORD = re.compile(
 
 HTTP_UNRESOLVED_LABEL = "HTTP client unresolved merge"
 HTTP_UNRESOLVED_TEXT = (
-    "This HTTP client call can reach GitHub and builds part of its request at "
-    "run time (a `$` expansion, a backtick, a brace or bracket glob, a curl "
-    "`--variable`/`--expand-*`/`-K` option, or a URL from stdin), or holds a "
-    "curl option the guard does not know before a value it then cannot place, "
-    "so the guard cannot tell whether it merges. Use `gh api` for GitHub "
-    "requests. For another host, move an unknown option after the URL and "
-    "bodies, write the URL literally, use no `$( )` or backtick, and "
-    "keep each `$VAR` in double quotes in an option's value: for curl a "
-    "separate `-H`, `-o`, `-u` or `-d` word (`-H \"Authorization: Bearer $T\"`), "
-    "for wget or httpie a `--name=value` word (`--header=\"...$T\"`)."
+    "This HTTP client call can reach GitHub and builds part of its request at run time "
+    "(`$`, a backtick, a glob or brace, `--variable`/`--expand-*`/`-K`, stdin URLs) or has "
+    "an unknown curl option before a value, so the guard cannot tell whether it merges. "
+    "Use `gh api` for GitHub. For another host, write the URL literally, put unknown "
+    "options after it, and keep each `$VAR` double-quoted in an option value "
+    "(curl `-H \"Authorization: Bearer $T\"`; wget or httpie `--header=\"...$T\"`)."
 )
 
 

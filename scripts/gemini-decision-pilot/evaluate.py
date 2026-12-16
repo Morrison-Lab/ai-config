@@ -16,12 +16,14 @@ The request shape (`model`, `input`, `questions` with `type: noul`,
 `instructions`, and `criteria.true_description` / `false_description`;
 the answer in `answers[<id>].noul`) is taken from google-genai 3.10.0's own
 `tests/gaos/test_decisions.py` and `types/decisions/noulcriteria.py`.
-The SDK does not name the Decision 2 model, so `--model` has no default:
-copy the id from Google AI Studio.
+The SDK does not name the Decision 2 model.
+The Decisions API page (https://aistudio.google.com/docs/decisions-api,
+read 2026-12-16) gives `gemini-decision-2` and accepts only an API key, so
+an OAuth login such as agy's cannot run this.
 
 Usage:
     python3 evaluate.py --labels labeled-firings.jsonl --scores scores.json \
-        --model <decision-2-model-id>
+        --model gemini-decision-2
     python3 evaluate.py --labels labeled-firings.jsonl --scores scores.json
 """
 import argparse

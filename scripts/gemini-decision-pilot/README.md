@@ -52,7 +52,7 @@ pip install 'google-genai>=3.2'
 export GEMINI_API_KEY=...   # a free-tier key is fine: the inputs are public comments
 python3 scripts/gemini-decision-pilot/evaluate.py \
   --labels scripts/gemini-decision-pilot/labeled-firings.jsonl \
-  --scores scores.json --model <Decision 2 model id from AI Studio>
+  --scores scores.json --model gemini-decision-2
 ```
 
 Send nothing but public text to the free tier.

@@ -9,7 +9,8 @@ unless explicit authorization is present via ALLOW_MERGE=1, --allow-merge, activ
 a standing per-repository grant, or the standing infra-PR grant.
 
 Four authorization paths: the per-command ALLOW_MERGE=1 / --allow-merge
-override, an active session `/mwc` grant, a STANDING per-repository grant for
+override, an active session `/mwc` grant (PR merges only: never a PR-less
+`repos/O/R/merges` branch merge, ai-config#5959), a STANDING per-repository grant for
 PRs targeting a repo in STANDING_MERGE_GRANT_REPOS, and a STANDING infra-PR
 grant for PRs in an INFRA_GRANT_OWNERS repo whose every changed path matches
 INFRA_PATH_PATTERNS, or whose every other changed line is a pure move, within

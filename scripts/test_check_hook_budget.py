@@ -53,10 +53,10 @@ class HookBudget(unittest.TestCase):
         self.assertEqual(out.returncode, 1)
         self.assertIn("bytes", out.stdout)
 
-    def test_two_copies_of_main_fail(self):
-        # The 2026-12-15 outage: two copies of the real list must not fit.
-        real = json.loads(mod.DEFAULT.read_text())
-        doubled = {"hooks": {k: v + v for k, v in real["hooks"].items()}}
+    def test_two_copies_of_known_good_list_fail(self):
+        # The 2026-12-15 outage: one 334-entry list loaded, two did not.
+        one = manifest(334)["hooks"]["PreToolUse"][0]["hooks"]
+        doubled = {"hooks": {"PreToolUse": [{"hooks": one + one}]}}
         self.assertEqual(self.run_on(doubled).returncode, 1)
 
     def test_malformed_exits_2(self):

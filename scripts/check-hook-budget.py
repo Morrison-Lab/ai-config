@@ -3,9 +3,10 @@
 
 A cloud session refuses every tool call, including the call that would report
 the failure, when its machine's hook list is "more than a session takes"
-(the harness warning, 2026-12-15). The harness's cap is not published and the
-local Claude Code binary does not hold the warning text (checked 2026-12-16
-against CLAUDE_CODE_VERSION 2.1.42), so it lives on the host side.
+(the harness warning, 2026-12-15). The cap is not published. The container's
+local Claude Code binary (CLAUDE_CODE_VERSION 2.1.42, checked 2026-12-16) does
+not hold the warning text, while the broken sessions reported 2.1.348-ccs, so
+the cap is probably enforced on the cloud host.
 What is measured:
 
 - one copy of ai-config's hooks loads: 334 entries, 340,978 bytes
@@ -13,7 +14,9 @@ What is measured:
 - two copies (the account-synced copy plus a marketplace install) do not.
 
 So the cap lies somewhere above one copy and at or below two, by entry count,
-by bytes, or both. This check keeps one copy near the size known to load:
+by bytes, or both. The cap applies to the combined list of every hook source a
+session loads; this check guards only ai-config's own hooks.json, keeping it
+near the size known to load:
 it fails above MAX_ENTRIES hook entries or MAX_BYTES bytes. Raise a budget only
 with evidence that a larger list loads in a cloud session after a worker
 restart, and record that evidence in memories/claude-code-hooks.md.
@@ -69,7 +72,7 @@ def check(path: Path) -> int:
         over.append(f"{size} bytes > budget {MAX_BYTES}")
     if over:
         print(f"FAIL {path}: {'; '.join(over)}. A cloud session whose hook list "
-              "is over the harness cap refuses every tool call (ai-config#6752). "
+              "grows past what is known to load can refuse every tool call (ai-config#6752). "
               "Shrink the list instead of raising the budget; see this script's "
               "docstring.")
         return 1

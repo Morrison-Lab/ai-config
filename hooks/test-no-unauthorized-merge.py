@@ -834,6 +834,12 @@ try:
     check(v_a == "allow")
     print(f"  {v_a:<6} active MWC grant for sanitized session A")
 
+    # ai-config#5959 gap 2: the marker grants PR merges only, never a
+    # PR-less branch merge that no checker or review gate can see.
+    v_a_branch = verdict("gh api -X POST repos/o/r/merges -f base=main -f head=x", env=env_a)
+    check(v_a_branch == "BLOCK")
+    print(f"  {v_a_branch:<6} active MWC marker does not grant a repos/O/R/merges branch merge")
+
     # Session B (sanitized) does NOT have MWC enabled -> blocked (cross-session isolation)
     env_b = dict(os.environ, AI_SESSION_ID=session_b)
     v_b = verdict("gh pr merge 411 --squash", env=env_b)
@@ -4016,6 +4022,20 @@ _MWR_CASES = [
        "expectedHeadSha": "0123456789abcdef0123456789abcdef01234567"}), "BLOCK"),
     ("'mwc' still grants a Bash `gh pr merge`", [_tg_user("mwc")],
      _ng_bash("gh pr merge 114 -R Morrison-Lab/mcsg --squash"), "allow"),
+    # ai-config#5959 gap 2: a blanket mwc grants PR merges only. A branch
+    # merge has no PR, so no checker or review gate sees it.
+    ("'mwc' does not grant a branch merge through repos/O/R/merges", [_tg_user("mwc")],
+     _ng_bash("gh api -X POST repos/Morrison-Lab/mcsg/merges -f base=main -f head=feature"),
+     "BLOCK"),
+    ("'mwc all' does not grant a branch merge with the method flag last", [_tg_user("mwc all")],
+     _ng_bash("gh api repos/Morrison-Lab/mcsg/merges -f base=main -f head=feature -X POST"),
+     "BLOCK"),
+    ("'mwc' does not grant a branch merge carrying a decoy pulls/N/merge", [_tg_user("mwc")],
+     _ng_bash("gh api -X POST repos/Morrison-Lab/mcsg/merges -f base=main -f head=x"
+              " -H 'X-Note: repos/Morrison-Lab/mcsg/pulls/1/merge'"),
+     "BLOCK"),
+    ("'mwc' still grants `gh api .../pulls/N/merge`", [_tg_user("mwc")],
+     _ng_bash("gh api -X PUT repos/Morrison-Lab/mcsg/pulls/114/merge"), "allow"),
     ("'mwrs' grants a merge in another repository", [_tg_user("mwrs")],
      _ng_mcp(9, "csci201"), "allow"),
     ("'mwr mcsg#113' does not grant #114", [_tg_user("mwr mcsg#113")], _ng_mcp(114, "mcsg"),

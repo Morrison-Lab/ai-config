@@ -1643,6 +1643,15 @@ STANDING_MERGE_GRANT_REPOS = frozenset(
 #   - the two glab forms are GitLab; this repository is on GitHub.
 # Each of those three keeps the baseline prohibition.
 STANDING_GRANT_LABELS = frozenset({"gh pr merge", "gh api PR merge"})
+# The label of a direct branch merge. No grant read from the transcript or
+# the mwc marker covers it; only ALLOW_MERGE=1 does (ai-config#5959).
+BRANCH_MERGE_LABEL = "gh api repository merge"
+BRANCH_MERGE_TEXT = (
+    "A `repos/<owner>/<name>/merges` call merges a branch with no pull request, so "
+    "no PR, CI check or review gate covers it, and no grant (`mwc`, `mwr`, a named "
+    "PR, or a standing grant) extends to it. Open a PR for the branch and merge "
+    "that instead."
+)
 
 NWO = r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+"
 # `-R x/y`, `-Rx/y`, `-R=x/y`, `--repo x/y`, `--repo=x/y`. Anchored so a longer
@@ -6320,7 +6329,15 @@ def offending(command: str, payload: dict | None = None):
                 break
         if hit is None:
             continue
-        if check_mwc_active(payload):
+        # A blanket mwc grants PR merges only (ai-config#5959, gap 2). A
+        # `repos/O/R/merges` write merges a branch with no PR, so the
+        # checker and review gates, which key on a PR number, never see it,
+        # and it would skip every CI and review gate. Every matched label is
+        # read, not `hit`: a branch merge carrying a decoy `pulls/N/merge`
+        # string matches the PR label first (ai-config#1362).
+        if (BRANCH_MERGE_LABEL not in matched_merge_labels(masked_command[start:end],
+                                                           inert_command[start:end])
+                and check_mwc_active(payload)):
             continue  # Allowed via active MWC session grant
         # A typed "merge PR N" grants that PR (ai-config#5703); not --auto,
         # which merges whatever the PR holds once checks pass.
@@ -6350,6 +6367,8 @@ def offending(command: str, payload: dict | None = None):
                 payload, granted_merge_target(masked_command[start:end], inert_command[start:end]),
                 merge_pr_number(inert_command[start:end])):
             note = MWR_MCP_ONLY_TEXT
+        if BRANCH_MERGE_LABEL in labels:
+            note = (note + "\n\n" if note else "") + BRANCH_MERGE_TEXT
         return labels, orig_seg.strip(), note
     return None
 

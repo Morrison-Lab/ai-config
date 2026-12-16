@@ -1770,21 +1770,23 @@ def _infra_case(desc, want, files, command=None, mcp=None, disabled=False, head_
 _MCP = "mcp__github__merge_pull_request"
 
 # The grant itself: requires pinned matching head commit SHA.
-_infra_case("gh pr merge of an all-infra PR with matching pinned SHA", "allow", INFRA_FILES,
-            f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {TEST_HEAD_SHA}")
-_infra_case("gh pr merge of an all-infra PR with attached --match-head-commit=", "allow", INFRA_FILES,
+_infra_case("REST merge of an all-infra PR with only a pinned SHA", "allow", INFRA_FILES,
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("gh pr merge with a matching pin is not granted (merge-queue auto-merge)", "BLOCK", INFRA_FILES,
+            f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {TEST_HEAD_SHA} ")
+_infra_case("an attached --match-head-commit= is not the fixed form", "BLOCK", INFRA_FILES,
             f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit={TEST_HEAD_SHA}")
 _infra_case("gh pr merge of an all-infra PR without pinned SHA denies", "BLOCK", INFRA_FILES,
             "gh pr merge 15 -R Morrison-Lab/pds --squash")
-_infra_case("gh pr merge of an all-infra PR with wrong pinned SHA denies", "BLOCK", INFRA_FILES,
-            f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {WRONG_HEAD_SHA}")
+_infra_case("REST merge of an all-infra PR with only a wrong pinned SHA denies", "BLOCK", INFRA_FILES,
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={WRONG_HEAD_SHA}")
 _infra_case("REST PR merge of an all-infra PR with pinned SHA", "allow", INFRA_FILES,
             f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f merge_method=squash -f sha={TEST_HEAD_SHA}")
-_infra_case("REST PR merge with --field=sha= attached", "allow", INFRA_FILES,
+_infra_case("a REST merge with --field=sha= is not the fixed form", "BLOCK", INFRA_FILES,
             f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge --field=sha={TEST_HEAD_SHA}")
-_infra_case("REST PR merge with -fsha= attached", "allow", INFRA_FILES,
+_infra_case("a REST merge with -fsha= is not the fixed form", "BLOCK", INFRA_FILES,
             f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -fsha={TEST_HEAD_SHA}")
-_infra_case("REST PR merge with bare sha= parameter", "allow", INFRA_FILES,
+_infra_case("a REST merge with a bare sha= is not the fixed form", "BLOCK", INFRA_FILES,
             f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge sha={TEST_HEAD_SHA}")
 _infra_case("REST PR merge of an all-infra PR without pinned SHA denies", "BLOCK", INFRA_FILES,
             "gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f merge_method=squash")
@@ -1798,19 +1800,19 @@ _infra_case("MCP merge of an all-infra PR without expectedHeadSha denies", "BLOC
             mcp=(_MCP, {"owner": "Morrison-Lab", "repo": "pds", "pullNumber": 15}))
 _infra_case("MCP merge of an all-infra PR with wrong expectedHeadSha denies", "BLOCK", INFRA_FILES,
             mcp=(_MCP, {"owner": "Morrison-Lab", "repo": "pds", "pullNumber": 15, "expectedHeadSha": WRONG_HEAD_SHA}))
-_infra_case("gh pr merge of an all-infra PR with 12-char prefix SHA", "allow", INFRA_FILES,
+_infra_case("a 12-char prefix SHA is not the fixed form", "BLOCK", INFRA_FILES,
             f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {TEST_HEAD_SHA[:12]}")
 _infra_case("nested CLAUDE.md and the lint/spell/link config are infra", "allow",
             ["sub/dir/CLAUDE.md", "AGENTS.md", ".lintr", ".lintr.R",
              "lychee.toml", "_typos.toml", "inst/WORDLIST"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case(".gitignore and AI instruction files at any depth are infra", "allow",
             [".gitignore", "sub/.gitignore", "CLAUDE.md", "sub/.claude/settings.json",
              ".cursorrules", ".cursor/rules/style.mdc"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a file merely named like .gitignore is not infra", "BLOCK",
             ["CLAUDE.md", "chapters/gitignore.qmd"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 
 # Quarto extensions are infra (Ezra, 2026-12-10: "quarto extensions count as infra").
 _infra_case("vendored Quarto extensions at any depth and their installer are infra", "allow",
@@ -1818,16 +1820,16 @@ _infra_case("vendored Quarto extensions at any depth and their installer are inf
              "_extensions/Morrison-Lab/rainbow-parens/rainbow-parens.lua",
              "notes/_extensions/answer-space/answer-space.lua",
              "tools/install-extensions.py"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a page beside a vendored extension is content", "BLOCK",
             ["_extensions/answer-space/answer-space.lua", "chapters/sets.qmd"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a directory merely named like _extensions is content", "BLOCK",
             ["my_extensions/x.lua"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 
 # Derivation-checker inputs and the Lean pilot are infra (ai-config#6380).
-_MERGE15 = f"gh pr merge 15 -R Morrison-Lab/lds --match-head-commit {TEST_HEAD_SHA}"
+_MERGE15 = f"gh api -X PUT repos/Morrison-Lab/lds/pulls/15/merge -f sha={TEST_HEAD_SHA}"
 _infra_case("derivation sidecars, data files, simulator and Lean pilot are infra", "allow",
             ["chapters/_subfiles/big-ideas/_thm-bias.derivations.yml",
              "a.derivations.yaml", "tools/derivations/notation.yml",
@@ -3469,90 +3471,90 @@ _move_case("a companion's hyperlink-only file denies (its head is not pinned)", 
 # What the grant must not cover.
 _infra_case("one content file among infra files", "BLOCK",
             INFRA_FILES + ["_subfiles/_def-probability.qmd"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a rename whose previous path is content", "BLOCK",
             [".github/moved.qmd", "_subfiles/_def-probability.qmd"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("tools/ checkers and their tests are infra", "allow",
             ["tools/check_site.py", "tools/check-links.sh", "tools/tests/test_check_site.py"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a checker plus its tools/ ratchet file is infra (ai-config#6158)", "allow",
             ["tools/check_calendar_refs.py", "tools/calendar_refs_known.txt"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("root instruction files are infra (lds#3279)", "allow",
             ["AUTHORING.md", ".github/copilot-instructions.md", "CONTRIBUTING.md",
              "CLAUDE.md", "AGENTS.md"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a root news.d changelog fragment is infra", "allow",
             ["news.d/memory-files-infra-grant.infrastructure.md"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a nested news.d file or NEWS.md is not infra", "BLOCK",
             ["docs/news.d/x.fixed.md", "NEWS.md"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a nested AUTHORING.md is not infra", "BLOCK",
             ["chapters/AUTHORING.md"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a nested or non-txt _known file is not infra", "BLOCK",
             ["tools/data/x_known.txt", "tools/x_known.csv"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("preview and CI helpers under tools/ are infra", "allow",
             ["tools/skip-pdf-in-previews.py", "tools/skip_pdf_in_previews.py",
              "tools/rerun_timed_out.py", "tools/tests/test_skip_pdf_in_previews.py"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a build step that shapes the published site is not infra", "BLOCK",
-            ["tools/build_math_macros.py"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            ["tools/build_math_macros.py"], f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a mixed-separator or nested helper name is not infra", "BLOCK",
             ["tools/skip_pdf-in_previews.py", "tools/x/rerun_timed_out.py"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("agent notes under .claude/ are infra", "allow",
-            [".claude/ci-workflows.md"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            [".claude/ci-workflows.md"], f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("agent memory files under .claude/memories/ are infra", "allow",
-            [".claude/memories/bcs-private-runner-ci.md"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            [".claude/memories/bcs-private-runner-ci.md"], f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a Quarto project's root Lua filter is infra (ai-config#6309)", "allow",
-            ["filters/escape-math-href.lua"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            ["filters/escape-math-href.lua"], f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a root Lua filter is infra (mcs#298)", "allow",
             ["cross-page-refs.lua", "label-first.lua"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a nested or non-Lua filters/ file is not infra", "BLOCK",
             ["filters/sub/x.lua", "filters/x.py", "chapters/filters/x.lua", "chapters/x.lua"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a latex-macros submodule pin bump is infra (pds#549)", "allow",
             ["latex-macros", ".github/workflows/cluster-checks.yml"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a PR that only bumps the latex-macros pin is infra", "allow",
             ["latex-macros"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("adding or moving the macros submodule (.gitmodules) is not infra", "BLOCK",
             ["latex-macros", ".gitmodules"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a nested latex-macros path is not infra", "BLOCK",
             ["chapters/latex-macros"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a file inside latex-macros/ is not infra", "BLOCK",
             ["latex-macros/macros.qmd"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("dependency lockfiles and toolchain pins are infra (ai-config#6642)", "allow",
             ["renv.lock", "renv/activate.R", "lean/lake-manifest.json", "lean/lean-toolchain",
              "package-lock.json", "web/yarn.lock", "uv.lock", "pnpm-lock.yaml"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a dependency manifest is not infra", "BLOCK",
             ["DESCRIPTION", "requirements.txt", "package.json"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a lockfile lookalike is not infra", "BLOCK",
             ["renv.yaml", "chapters/renv/activate.R"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a tools/ figure generator is not infra", "BLOCK",
-            ["tools/make_figures.py"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            ["tools/make_figures.py"], f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a path only resembling a tools/ checker is not infra", "BLOCK",
-            ["tools/check_site/../make_figures.py"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            ["tools/check_site/../make_figures.py"], f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a top-level scripts/ file is not infra", "BLOCK",
-            ["scripts/analysis.R"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            ["scripts/analysis.R"], f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a path only resembling .github is not infra", "BLOCK",
-            ["x.github/ci.yml"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            ["x.github/ci.yml"], f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a failed fetch denies", "BLOCK", None,
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("an empty file list denies", "BLOCK", [],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a repo outside INFRA_GRANT_OWNERS, without fetching", "BLOCK", INFRA_FILES,
             f"gh pr merge 15 -R Other-Owner/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("no PR number (the current branch's PR), without fetching", "BLOCK",
@@ -3567,7 +3569,7 @@ _infra_case("two different PR numbers are not a determination", "BLOCK", INFRA_F
             f"gh pr merge 15 16 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a REST path and a positional naming different PRs", "BLOCK", INFRA_FILES,
             f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge pr merge 16 -f sha={TEST_HEAD_SHA}")
-_infra_case("a quoted single-token REST path is the real operand", "allow", INFRA_FILES,
+_infra_case("a quoted REST path is not the fixed form", "BLOCK", INFRA_FILES,
             f"gh api -X PUT 'repos/Morrison-Lab/pds/pulls/15/merge' -f sha={TEST_HEAD_SHA}")
 _infra_case("a bare number among words of a --body payload", "BLOCK", INFRA_FILES,
             f"gh pr merge -R Morrison-Lab/pds --body 'a 12 b' --match-head-commit {TEST_HEAD_SHA}")
@@ -3577,10 +3579,19 @@ _infra_case("a number inside a -t payload", "BLOCK", INFRA_FILES,
             f'gh pr merge -R Morrison-Lab/pds -t "a 12 b" --match-head-commit {TEST_HEAD_SHA}')
 _infra_case("gh pr merge --auto merges later contents", "BLOCK", INFRA_FILES,
             f"gh pr merge 15 -R Morrison-Lab/pds --auto --squash --match-head-commit {TEST_HEAD_SHA}")
+for _name, _tail in (("a brace-built --auto", "-t {a,--auto}"), ("a glob-built --auto", "--a?to"),
+                     ("a backslash-built --auto", "--a\\uto"), ("a variable", "$A")):
+    _infra_case(f"{_name} is an auto-merge (ai-config#5959)", "BLOCK", INFRA_FILES,
+                f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {TEST_HEAD_SHA} {_tail}")
+_infra_case("a gh function defined in the same command can add --auto", "BLOCK", INFRA_FILES,
+            'gh(){ command gh "$@" --auto; }; '
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("a body is not the fixed form", "BLOCK", INFRA_FILES,
+            f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {TEST_HEAD_SHA} -b 'x {{a,b}} $5'")
 _infra_case("a repository BRANCH merge is never a PR merge", "BLOCK", INFRA_FILES,
             f"gh api -X POST repos/Morrison-Lab/pds/merges -f base=main -f head=x -f sha={TEST_HEAD_SHA}")
 _infra_case("the disable variable turns the grant off", "BLOCK", INFRA_FILES,
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}", disabled=True)
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}", disabled=True)
 _infra_case("MCP auto-merge is not covered", "BLOCK", INFRA_FILES,
             mcp=("mcp__github__enable_pr_auto_merge",
                  {"owner": "Morrison-Lab", "repo": "pds", "pullNumber": 15, "expectedHeadSha": TEST_HEAD_SHA}))
@@ -3614,51 +3625,41 @@ _n = _guard.merge_pr_number("gh pr merge -R Morrison-Lab/pds --match-head-commit
 wrong += _n != 15
 print(f"  {'allow' if _n == 15 else 'WRONG':<6} a flag's numeric value is not the PR number (got {_n})")
 
-# merge_pinned_sha directly
-checks += 1
-_s1 = _guard.merge_pinned_sha(f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
-wrong += _s1 != TEST_HEAD_SHA
-print(f"  {'allow' if _s1 == TEST_HEAD_SHA else 'WRONG':<6} merge_pinned_sha extracts bare --match-head-commit")
-
-checks += 1
-_s2 = _guard.merge_pinned_sha(f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit={TEST_HEAD_SHA}")
-wrong += _s2 != TEST_HEAD_SHA
-print(f"  {'allow' if _s2 == TEST_HEAD_SHA else 'WRONG':<6} merge_pinned_sha extracts attached --match-head-commit=")
-
-checks += 1
-_s3 = _guard.merge_pinned_sha(f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
-wrong += _s3 != TEST_HEAD_SHA
-print(f"  {'allow' if _s3 == TEST_HEAD_SHA else 'WRONG':<6} merge_pinned_sha extracts -f sha= in REST merge")
-
-checks += 1
-_s4 = _guard.merge_pinned_sha('gh pr merge 15 -R Morrison-Lab/pds --body "--match-head-commit ' + TEST_HEAD_SHA + '"')
-wrong += _s4 is not None
-print(f"  {'allow' if _s4 is None else 'WRONG':<6} merge_pinned_sha ignores --match-head-commit forged inside --body payload")
-
-checks += 1
-_s5 = _guard.merge_pinned_sha(f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA} --match-head-commit {WRONG_HEAD_SHA}")
-wrong += _s5 is not None
-print(f"  {'allow' if _s5 is None else 'WRONG':<6} merge_pinned_sha rejects two different SHAs as ambiguous")
-
-checks += 1
-_s6 = _guard.merge_pinned_sha(f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge --field=sha={TEST_HEAD_SHA}")
-wrong += _s6 != TEST_HEAD_SHA
-print(f"  {'allow' if _s6 == TEST_HEAD_SHA else 'WRONG':<6} merge_pinned_sha extracts --field=sha=")
-
-checks += 1
-_s7 = _guard.merge_pinned_sha(f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge --raw-field=sha={TEST_HEAD_SHA}")
-wrong += _s7 != TEST_HEAD_SHA
-print(f"  {'allow' if _s7 == TEST_HEAD_SHA else 'WRONG':<6} merge_pinned_sha extracts --raw-field=sha=")
-
-checks += 1
-_s8 = _guard.merge_pinned_sha(f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -fsha={TEST_HEAD_SHA}")
-wrong += _s8 != TEST_HEAD_SHA
-print(f"  {'allow' if _s8 == TEST_HEAD_SHA else 'WRONG':<6} merge_pinned_sha extracts -fsha=")
-
-checks += 1
-_s9 = _guard.merge_pinned_sha(f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge sha={TEST_HEAD_SHA}")
-wrong += _s9 != TEST_HEAD_SHA
-print(f"  {'allow' if _s9 == TEST_HEAD_SHA else 'WRONG':<6} merge_pinned_sha extracts bare sha=")
+# fixed_form_merge directly: the only Bash shapes a named or infra grant covers.
+for _cmd, _want in (
+        (f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}",
+         ("morrison-lab/pds", 15, TEST_HEAD_SHA)),
+        (f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f merge_method=squash -f sha={TEST_HEAD_SHA}",
+         ("morrison-lab/pds", 15, TEST_HEAD_SHA)),
+        (f"gh api --method PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}",
+         ("morrison-lab/pds", 15, TEST_HEAD_SHA)),
+        ("gh pr merge -R Morrison-Lab/pds 15 --delete-branch", None),
+        ("gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge", ("morrison-lab/pds", 15, None)),
+        # gh pr merge turns on auto-merge by itself on a merge-queue branch.
+        (f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {TEST_HEAD_SHA} ", None),
+        # Round 9: combined short flags make gh merge 114 with subject "113".
+        ("gh pr merge -R Morrison-Lab/pds -s 114 -dt 113", None),
+        ("gh pr merge 15 -R Morrison-Lab/pds --squash --auto", None),
+        ("gh pr merge 15 -R Morrison-Lab/pds --squash 2>&1", None),
+        ("gh pr merge 15 16 -R Morrison-Lab/pds", None),
+        ("gh pr merge 15 -R Morrison-Lab/pds -R Morrison-Lab/sds", None),
+        ("gh pr merge 15", None),
+        (f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit={TEST_HEAD_SHA}", None),
+        ("gh pr merge 15 -R Morrison-Lab/pds --match-head-commit abc1234", None),
+        ("gh pr merge 15 -R ../pds", None),
+        ("gh pr merge 15  -R Morrison-Lab/pds", None),
+        ("gh pr merge 15 -R Morrison-Lab/pds\ngh pr merge 16 -R Morrison-Lab/pds", None),
+        ("gh pr merge 15 -R Morrison-Lab/pds; gh pr merge 16 -R Morrison-Lab/pds", None),
+        ("'gh' pr merge 15 -R Morrison-Lab/pds", None),
+        (f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA} -f sha={TEST_HEAD_SHA}", None),
+        (f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA} -H X:y", None),
+        ("gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f merge_method=auto", None),
+        (f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -fsha={TEST_HEAD_SHA}", None),
+        (f"gh api repos/Morrison-Lab/pds/pulls/15/merge -X PUT -f sha={TEST_HEAD_SHA}", None)):
+    checks += 1
+    _got = _guard.fixed_form_merge(_cmd)
+    wrong += _got != _want
+    print(f"  {'ok' if _got == _want else 'WRONG':<6} fixed_form_merge({_cmd!r}) is {_want}")
 
 # REST fallback tests for cloud sessions (where gh is not on PATH or raises OSError)
 print("\nstanding infra-PR grant REST fallback (cloud sessions):")
@@ -3964,13 +3965,13 @@ def _rest_infra_case(desc, want, files, command=None, mcp=None, head_sha=TEST_HE
 
 _rest_infra_case("REST fallback e2e: all-infra PR with matching pinned SHA allows",
                  "allow", INFRA_FILES,
-                 command=f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+                 command=f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _rest_infra_case("REST fallback e2e: PR with content file blocks",
                  "BLOCK", INFRA_FILES + ["R/analysis.R"],
-                 command=f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+                 command=f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _rest_infra_case("REST fallback e2e: PR with wrong pinned SHA blocks",
                  "BLOCK", INFRA_FILES,
-                 command=f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {WRONG_HEAD_SHA}")
+                 command=f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={WRONG_HEAD_SHA}")
 _rest_infra_case("REST fallback e2e: MCP merge with expectedHeadSha allows",
                  "allow", INFRA_FILES,
                  mcp=(_MCP, {"owner": "Morrison-Lab", "repo": "pds", "pullNumber": 15, "expectedHeadSha": TEST_HEAD_SHA}))
@@ -4208,12 +4209,73 @@ _NG_CASES = [
     ("a principal wake grants it", [_tg_user(_TG_WAKE.format("merge PR 113"))],
      _ng_mcp(113, "mcsg"), "allow"),
     ("a Bash merge of the named PR", [_tg_user("merge PR 113")],
-     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash"), "allow"),
+     _ng_bash("gh api -X PUT repos/Morrison-Lab/mcsg/pulls/113/merge -f merge_method=squash"), "allow"),
     ("a Bash merge of another PR", [_tg_user("merge PR 113")],
-     _ng_bash("gh pr merge 114 -R Morrison-Lab/mcsg --squash"), "BLOCK"),
+     _ng_bash("gh api -X PUT repos/Morrison-Lab/mcsg/pulls/114/merge -f merge_method=squash"), "BLOCK"),
+    ("gh pr merge can turn on auto-merge by itself, so it is not granted", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash"), "BLOCK"),
     ("a Bash --auto merge", [_tg_user("merge PR 113")],
      _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash --auto"), "BLOCK"),
     ("a repo-named grant, Bash target unknown", _NG_LIST, _ng_bash("gh pr merge 24 --squash"), "BLOCK"),
+    # ai-config#5959: bash builds `--auto` from text that does not hold it.
+    ("a brace-built --auto", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash -t {a,--auto}"), "BLOCK"),
+    ("a backslash-built --auto", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash --a\\uto"), "BLOCK"),
+    ("a variable that may hold --auto", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash $A"), "BLOCK"),
+    ("a bash -c operand the inner shell expands", [_tg_user("merge PR 113")],
+     _ng_bash("bash -c 'gh pr merge 113 -R Morrison-Lab/mcsg --squash $1$2' _ --au to"), "BLOCK"),
+    ("a double-quoted bash -c operand with braces", [_tg_user("merge PR 113")],
+     _ng_bash('bash -c "gh pr merge 113 -R Morrison-Lab/mcsg --squash -t {a,--auto}"'), "BLOCK"),
+    ("xargs adds arguments the hook cannot see", [_tg_user("merge PR 113")],
+     _ng_bash("printf -- --auto | xargs gh pr merge 113 -R Morrison-Lab/mcsg --squash"), "BLOCK"),
+    ("find -exec adds a found name", [_tg_user("merge PR 113")],
+     _ng_bash("find /tmp/d -name '--a*' -exec gh pr merge 113 -R Morrison-Lab/mcsg --squash {} +"), "BLOCK"),
+    ("an unquoted expansion between quoted parts of a value", [_tg_user("merge PR 113")],
+     _ng_bash('gh pr merge 113 -R Morrison-Lab/mcsg --squash --body="a b"$X"c d"'), "BLOCK"),
+    ('a quoted "$@" value splits into words', [_tg_user("merge PR 113")],
+     _ng_bash('gh pr merge 113 -R Morrison-Lab/mcsg --squash -b "$@"'), "BLOCK"),
+    ("a quoted --auto=true", [_tg_user("merge PR 113")],
+     _ng_bash('gh pr merge 113 -R Morrison-Lab/mcsg --squash "--auto=true"'), "BLOCK"),
+    ("an indirect expansion in a value", [_tg_user("merge PR 113")],
+     _ng_bash('gh pr merge 113 -R Morrison-Lab/mcsg --squash -b "${!X}"'), "BLOCK"),
+    ("an ANSI-C quoted redirect target", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash 2> $'/tmp/x\\' ' --auto #'"), "BLOCK"),
+    ("a body is not the fixed form, even a plain one", [_tg_user("merge PR 113")],
+     _ng_bash('gh pr merge 113 -R Morrison-Lab/mcsg --squash --body "costs $5 for $USER" 2>&1'), "BLOCK"),
+    ("a substitution in a value can run another merge", [_tg_user("merge PR 113")],
+     _ng_bash('gh pr merge 113 -R Morrison-Lab/mcsg --squash -b "$(gh pr merge 113 -t {a,--auto})"'), "BLOCK"),
+    ("a substitution in an assignment prefix", [_tg_user("merge PR 113")],
+     _ng_bash('A="$(gh pr merge 113 -t {a,--auto})" gh pr merge 113 -R Morrison-Lab/mcsg --squash'), "BLOCK"),
+    ("an escaped quote moves where a quoted value ends", [_tg_user("merge PR 113")],
+     _ng_bash('gh pr merge 113 -R Morrison-Lab/mcsg --squash -b "P\\"abc" $V \\"def" tail"'), "BLOCK"),
+    ("a heredoc introducer in a comment hides a later --auto (ai-config#6819)",
+     [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash\n# <<EOF\n"
+              "gh pr merge 113 -R Morrison-Lab/mcsg --auto\nEOF"), "BLOCK"),
+    ("a line continuation inside a comment hides the next line", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash # -t '\\\n"
+              "gh pr merge 113 -R Morrison-Lab/mcsg --squash --auto -b \"it' -b \" #\""), "BLOCK"),
+    ("a tilde expansion such as ~- can be --auto", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash ~-"), "BLOCK"),
+    ("a single-quoted body is not the fixed form", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash -b 'cost $5 {a,b} --auto'"), "BLOCK"),
+    ("round 9: combined short flags merge another PR", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge -R Morrison-Lab/mcsg -s 114 -dt 113"), "BLOCK"),
+    # Round 8: another statement in the command can change what `gh` runs.
+    ("a gh function defined first adds --auto", [_tg_user("merge PR 113")],
+     _ng_bash('gh(){ command gh "$@" --auto; }; gh pr merge 113 -R Morrison-Lab/mcsg --squash'), "BLOCK"),
+    ("an alias chain defined on an earlier line", [_tg_user("merge PR 113")],
+     _ng_bash('alias gh="gh " pr="pr " merge="merge --auto"\n'
+              "gh pr merge 113 -R Morrison-Lab/mcsg --squash"), "BLOCK"),
+    ("a PATH prefix can run a wrapper", [_tg_user("merge PR 113")],
+     _ng_bash("PATH=/tmp/w gh pr merge 113 -R Morrison-Lab/mcsg --squash"), "BLOCK"),
+    ("a wrapper called by path", [_tg_user("merge PR 113")],
+     _ng_bash("/tmp/w/gh pr merge 113 -R Morrison-Lab/mcsg --squash"), "BLOCK"),
+    ("a GraphQL auto-merge mutation with a decoy PR path", [_tg_user("merge PR 113")],
+     _ng_bash("gh api graphql -f query='mutation{enablePullRequestAutoMerge(input:"
+              "{pullRequestId:\"PR_x\"}){clientMutationId}}' -H X-A:/pulls/113/merge"), "BLOCK"),
 ]
 
 

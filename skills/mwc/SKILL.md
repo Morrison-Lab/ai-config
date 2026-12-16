@@ -659,7 +659,8 @@ This guarantees that if a push lands on the PR between the guard's inspection an
 The Scope Limit binds this grant exactly as it binds the other one: the guard checks what the PR changes, not whether it is fully clean.
 Run `check-pr-fully-clean.py` first.
 
-- **Do:** merge a fully clean infra PR with the PR number, `-R`, and `--match-head-commit <sha>` in the command (`gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit <sha>`), or through the MCP merge tool with `owner`, `repo`, `pullNumber`, and `expectedHeadSha`.
+- **Do:** merge a fully clean infra PR with exactly `gh api -X PUT repos/<owner>/<repo>/pulls/<N>/merge -f merge_method=squash -f sha=<40-hex>` as the whole command, or through the MCP merge tool with `owner`, `repo`, `pullNumber`, and `expectedHeadSha`.
+  The infra grant covers no other Bash shape: not `gh pr merge`, which turns on auto-merge by itself on a merge-queue branch (ai-config#6814).
 - **Do:** pin the exact head commit SHA to guarantee no push landed between the clean check, the guard's inspection, and the merge.
 - **Don't:** run an unpinned merge under the infra grant;
   unpinned merges deny because the guard cannot verify that the merged commit matches what it inspected.

@@ -328,10 +328,11 @@ This skill is how that rule is checked.
 
 - **Do:** in a `#def-` div, cite the Wiktionary entry of the bolded defined name as an ordinary `[@key]` citation at the end of the defining sentence, with a `@misc` bibliography entry keyed `wiktionary_<entry>` or `wikipedia_<article>` (Ezra, 2026-12-16: "instead of hyperlinking definitions to Wiktionary/Wikipedia, let's just cite them normally").
   When the name is a phrase, work from its first word: cite the longest run of words that has a Wiktionary entry or a Wikipedia article, preferring Wiktionary when both have one, then repeat from the next word (Ezra, 2026-12-09).
-  So "A **breadth-first search tree** is ... [@wiktionary_breadth_first_search; @wiktionary_tree]." cites two entries, and "**equivalence relation**" cites one.
+  So a definition of a **breadth-first search tree** cites two entries, `@wiktionary_breadth_first_search` and `@wiktionary_tree`, and one of an **equivalence relation** cites one.
 - **Don't:** hyperlink the bolded name to Wiktionary or Wikipedia, split a phrase that has an entry of its own into its words, cite a prefix or a root by itself (no "con-" for *congruent*), or leave a phrase uncited because the whole phrase has no entry.
 - PSW's [Cite the Wiktionary or Wikipedia entries for a defined name](https://morrison-lab.github.io/psw/chapters/defining-terms.html#cite-defined-name-entries) carries the canonical statement, as of [psw#835](https://github.com/Morrison-Lab/psw/pull/835).
-- gha's [`check-def-wiktionary`](https://github.com/Morrison-Lab/gha/blob/main/website/reference/check-def-wiktionary.qmd) checks which entries exist and whether they are cited ([gha#2489](https://github.com/Morrison-Lab/gha/pull/2489)); whether an entry fits the sense is a judgment it leaves to the reviewer (`wrong-sense` comments).
+- gha's [`check-def-wiktionary`](https://github.com/Morrison-Lab/gha/blob/main/website/reference/check-def-wiktionary.qmd) checks which entries exist and whether they are cited ([gha#2489](https://github.com/Morrison-Lab/gha/pull/2489)).
+  Whether an entry fits the sense is a judgment it leaves to the reviewer (`wrong-sense` comments).
 
 ## A misnomer is explained where it is defined
 

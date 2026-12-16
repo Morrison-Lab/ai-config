@@ -210,21 +210,14 @@ wherever it is nested and with any number of colons in its fence.
 Lines inside any div nested within a definition div are skipped,
 callout or not, such as the Source callout;
 a nested definition div is counted on its own.
-`OPS` is the operator set, a regular expression:
-extend it to whatever the project writes for "is defined as".
+`--ops` sets the operator set, a regular expression: extend it to whatever the project writes for "is defined as".
 
 ```bash
-OPS='\\eqdef|\\triangleq|:=|\\coloneqq' awk '
-  FNR == 1 { d = 0; split("", id); split("", n); split("", at) }
-  /^:::+ *$/ { if (d > 0 && id[d] != "" && n[d] > 1) print FILENAME ":" at[d] ": " id[d] ": " n[d] " definitions"; if (d > 0) d--; next }
-  /^:::+/ { d++; id[d] = ""; n[d] = 0; if (match($0, /#def-[A-Za-z0-9_-]+/)) { id[d] = substr($0, RSTART + 1, RLENGTH - 1); at[d] = FNR }; next }
-  d > 0 && id[d] != "" { t = $0; n[d] += gsub(ENVIRON["OPS"], "", t) }
-' <files>
+python3 scripts/check-definition-divs.py operators [--ops '<regex>'] <files>
 ```
 
-It is plain POSIX awk, tested under mawk.
-It counts an operator anywhere in the div's own lines,
-so `:=` in a code chunk inside a definition div is a false hit.
+The script skips fenced code blocks by CommonMark's rules, so `:=` in a code chunk inside a definition div is not a hit, and it warns on an unclosed fence.
+`scripts/test_check_definition_divs.py` tests it in CI ([ai-config#894](https://github.com/Morrison-Lab/ai-config/issues/894)).
 Then read each definition div's "where" clauses by hand,
 since a "where" that only names a symbol already defined is fine.
 
@@ -256,18 +249,7 @@ so a source file cannot see a repeat across includes,
 and the render has already separated math from code, so a `$$` in a code chunk cannot pair wrongly.
 
 ```bash
-python3 -c '
-import collections, html, re, sys
-for path in sys.argv[1:]:
-    page = open(path, encoding="utf-8").read()
-    seen = collections.Counter()
-    for m in re.finditer(r"<span class=.math display.>(.*?)</span>", page, re.S):
-        body = re.sub(r"\\tag\{[^}]*\}", "", html.unescape(m.group(1)))
-        seen[re.sub(r"\s+", "", body)] += 1
-    for body, count in seen.items():
-        if count > 1:
-            print(f"{path}: {count}x {body[:70]}")
-' _site/<page>.html
+python3 scripts/check-definition-divs.py repeated-displays _site/<page>.html
 ```
 
 Quarto appends `\tag{N}` to every labelled display,

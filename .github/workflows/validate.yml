@@ -387,6 +387,10 @@ jobs:
       - name: Run check-rendered-references tests
         # ai-config#2879: verify broken rendered reference checking and footnote isolation.
         run: python3 scripts/test_check_rendered_references.py
+      - name: Run check-definition-divs tests
+        # ai-config#894: the definition-div operator count and repeated-display
+        # lister that informal-definitions.md used to ship as hand-run one-liners.
+        run: python3 scripts/test_check_definition_divs.py
       - name: Run local-validation runner tests
         # ai-config#1940 / #1262: scripts/run-local-validation.py derives the
         # pre-push check list from THIS file; its dogfood case asserts the

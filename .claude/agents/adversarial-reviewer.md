@@ -583,6 +583,14 @@ Read the diff;
 do not report the output of `scripts/check-raw-math.py` as your finding, since it cannot tell a notation table from a formula.
 See [`use-math-macros`](../../skills/use-math-macros/SKILL.md).
 
+## A definition div that defines two things or displays a repeat
+
+On a diff that adds or edits a `#def-` div, read the div's display and prose for a second defining operator (`\eqdef`, `:=` and the like) or a defining "where" clause, which is a second quantity that needs its own div.
+On the rendered page, also check that the div's display is not a copy of an earlier display, since then the thing the heading names appears nowhere in the math.
+Read the diff and the render;
+do not report the output of `scripts/check-definition-divs.py` as your finding, since it counts operators and cannot tell a defining "where" from one that names a symbol already defined.
+See [`informal-definitions`](../../shared/writing/informal-definitions.md#the-display-must-define-the-term-and-only-the-term).
+
 ## Independent edits sharing a thread or PR
 
 On a transcript, check each new ask the session relays to a thread or pushes to a PR.

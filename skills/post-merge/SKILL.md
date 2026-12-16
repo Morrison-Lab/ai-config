@@ -1026,6 +1026,10 @@ Do-Confirm; per
       delaying them.
       Naming what UMS changed (or that nothing durable emerged) is the
       evidence; "ran UMS" on its own is not.
+      A note saved only to project memory is not a UMS pass:
+      name the repo PR or issue the lessons went to
+      ([`wrap-up-merged-pr`](../../shared/workflow/wrap-up-merged-pr.md#the-post-merge-ums-lands-in-a-repo-not-only-in-project-memory);
+      Ezra, 2026-12-15).
 
 Then a linked summary: the merged PR, the auto-closed issue, any deferred
 follow-up issues, what UMS updated, and a Pacific-time timestamp

@@ -239,10 +239,12 @@ go read the history first (step 2).
 ## Post-resolution checklist (Do-Confirm)
 
 **Pause point:** a merge whose conflicts you resolved has been committed, and nothing has been pushed yet.
-After a rebase, cherry-pick, revert or stash pop there is no merge commit for these commands to read, so confirm steps 4 and 5 of the procedure instead.
+After a rebase, cherry-pick, revert or stash pop there is no merge commit for these commands to read, so confirm steps 3 to 5 of the procedure instead.
 This is a Do-Confirm list, per [`skill-checklists`](../../shared/workflow/skill-checklists.md): the procedure above is done from memory, and this list confirms its results before a push makes them public.
 Each item names the observation that confirms it.
-Where item 1 or 8 fails, redo the merge itself while it is still unpushed (`git checkout -B <branch> <pre-merge head>`, then merge again), since a later commit cannot repair the merge commit those items read;
+`HEAD^1` is the pre-merge head throughout.
+Where item 1 or 8 fails, redo the merge while it is still unpushed (`git reset --keep HEAD^1`, then merge again), since a later commit cannot repair the merge commit those items read;
+where item 3 fails, amend the unpushed merge commit's message (`git commit --amend` keeps both parents);
 where any other item fails, fix it in a new commit.
 Then confirm the list again.
 Items 5 to 7 apply only when the repository has the thing they name.
@@ -254,7 +256,8 @@ The failures behind items 1 and 4 to 7 are recorded in [`sync-with-main`](../../
 3. The decision table from step 3 has a row for every conflict hunk, and every "Dropped" cell states a reason.
 4. For every path the incoming side deleted or renamed (`git diff --name-status -M HEAD^1 HEAD | grep -E '^(D|R)'`), `git grep -n "<old-path>"` finds only historical citations of the removal.
 5. Every extracted copy of logic in a conflicted file (a script pulled out of a workflow, a doc example) matches the incoming side's current version line for line once indentation is stripped.
-6. For a changelog or other growing list the merge touched, the spliced-bullet count and the markdown linter's heading findings did not rise, measured against both parents with the pair-set form in [`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md#the-instrument-lesson-which-is-the-transferable-part).
+6. For a changelog or other growing list the merge touched, no spliced bullet pair in the merged file is missing from both `HEAD^1` and `HEAD^2`, by the `pairs`, `side` and `comm` lines of the splice delta in [`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md#the-instrument-lesson-which-is-the-transferable-part) with those two commits as the sides (not its `pre=` and `git merge` lines, which assume the merge has not run yet);
+   and the markdown linter's MD022 findings on that file name no heading that has the same finding on neither parent.
 7. In an R package with a `version-check` job, the `Version:` in `DESCRIPTION` exceeds the base branch's, read after a fresh `git fetch` of the base.
 8. **Killer item:** gha's `check-merge-drops`, run locally against the pre-merge head as the section below shows, reports no dropped line.
    A drop found only in CI cannot be fixed without a force push, which is denied, so the PR has to be closed and replaced by a new one ([mds#913](https://github.com/Morrison-Lab/mds/pull/913)).

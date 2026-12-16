@@ -43,8 +43,9 @@ Limits, by design or not yet covered:
   comment is not.
 - A list phrased in none of the shapes above passes; the audit catches it.
 
-When `transcript_path` names no readable file (a claude.ai project thread
-keeps none on disk), the turn cannot be read, so a list passes with a notice
+In a claude.ai project thread, which keeps no transcript on disk, when
+`transcript_path` names no readable file (transcript_meta.transcript_readable;
+elsewhere a missing transcript is still judged strictly), the turn cannot be read, so a list passes with a notice
 naming the check the hook could not see (ai-config#6755).
 
 ALLOW_MERGE_LIST_WITHOUT_CONFLICT_CHECK=1 overrides. Fails open on parse

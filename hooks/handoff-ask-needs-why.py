@@ -84,8 +84,8 @@ ai-config#6370 (2026-12-02), three false refusals in a project coordinator:
 ai-config#6755, #6760 (2026-12-15): a claude.ai project thread keeps no
 transcript on disk, so the two checks that read the turn (an adversarial
 subagent ran; an earlier message gave the why and the tries) saw an empty turn
-and refused every card, however many checks had run. When `transcript_path`
-names no readable file, those two checks let the call through with a notice
+and refused every card, however many checks had run. In a project thread
+whose `transcript_path` names no readable file, those two checks let the call through with a notice
 naming what they could not see (transcript_meta.missing_transcript_context).
 The text-only checks still run.
 

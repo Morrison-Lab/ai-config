@@ -27,8 +27,9 @@ refuses the retry until the user taps the card or names the PR, so this card is
 the only way forward. Any other card or message is judged as usual. The check
 is that hook's `is_denied_merge_card`, so both hooks agree on what is live.
 
-When `transcript_path` names no readable file (a claude.ai project thread
-keeps none on disk), no denial can be seen, so the fixed-form card passes with
+In a claude.ai project thread, which keeps no transcript on disk, when
+`transcript_path` names no readable file (transcript_meta.transcript_readable;
+elsewhere a missing transcript is still judged strictly), no denial can be seen, so the fixed-form card passes with
 a notice instead (ai-config#6760, #6755).
 """
 import json

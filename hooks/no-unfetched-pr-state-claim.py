@@ -77,8 +77,9 @@ claim is not about forge work) cannot wedge the session however it is
 reworded. Fails OPEN on any parse trouble, including when the sibling module
 it reuses cannot load.
 
-When `transcript_path` names no readable file (a claude.ai project thread
-keeps none on disk), no read can be seen, so a claim passes with a notice
+In a claude.ai project thread, which keeps no transcript on disk, when
+`transcript_path` names no readable file (transcript_meta.transcript_readable;
+elsewhere a missing transcript is still judged strictly), no read can be seen, so a claim passes with a notice
 naming the read the hook could not see, instead of a refusal that no read
 could lift (ai-config#6755).
 """

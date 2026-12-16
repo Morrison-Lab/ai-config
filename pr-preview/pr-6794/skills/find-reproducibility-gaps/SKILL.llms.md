@@ -98,8 +98,9 @@ for root in "${CLAUDE_PLUGIN_ROOT}" "${CLAUDE_SKILL_DIR}/../.." \
   "$HOME"/.claude/skills/find-reproducibility-gaps/../.. \
   "$HOME"/.config/opencode/skills/find-reproducibility-gaps/../.. \
   "${CODEX_HOME:-$HOME/.codex}"/skills/find-reproducibility-gaps/../.. \
-  "$HOME"/.gemini/skills/find-reproducibility-gaps/../.. \
-  "$HOME"/.cursor/skills/find-reproducibility-gaps/../..; do
+  "$HOME"/.cursor/plugins/local/ai-config \
+  "$HOME"/.cursor/plugins/cache/*/ai-config \
+  "$HOME"/.cursor/plugins/cache/*/ai-config/*; do
   if [ -n "$root" ] && [ -f "$root/scripts/check-sources-library.py" ]; then
     SCRIPT="$root/scripts/check-sources-library.py"
     break

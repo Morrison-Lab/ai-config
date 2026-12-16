@@ -76,18 +76,21 @@ FIG_TEXT_RE = re.compile(
     r"\{\s*#fig-|```+\s*\{\s*ojs\b|\bplotly\b|\bggplot\s*\(|\bPlot\.plot\s*\("
     r"|\bmatplotlib\b|\bplt\.(?:plot|subplots|figure|scatter)\s*\(")
 
-REASON = (
-    "[hook: require-guide-rules] This edit changes {kind} (`{page}`), "
-    "and this session has not read every chapter of the lab's guide for it: "
-    "{missing}.\n\n"
-    "Ezra, 2026-12-01: follow psc (Principles of Scientific Computing) for code "
-    "and pdv (Principles of Data Visualization) for figures, as psw is followed "
-    "for prose. Read each missing chapter, from a checkout or from the "
-    "published site, then retry. A read counts only when its path or URL "
-    "names the guide (`psc/chapters/...`, `Morrison-Lab/psc`, "
-    "`morrison-lab.github.io/psc`): a copy saved under another folder, or "
-    "fetched with `gh api` and read later, does not.\n\n{sources}"
-)
+# The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
+REASON_FILE = os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "messages", "require-guide-rules.md")
+REASON_FALLBACK = (
+    "[hook: require-guide-rules] This edit changes {kind} (`{page}`); "
+    "read these guide chapters first, then retry: {missing}.\n\n{sources}")
+
+
+def reason_template() -> str:
+    """The deny text, read from REASON_FILE; REASON_FALLBACK if it cannot be read."""
+    try:
+        with open(REASON_FILE, encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError:
+        return REASON_FALLBACK
 
 
 def tool_uses(transcript_path):
@@ -189,7 +192,7 @@ def main() -> int:
         f"- {g}/{GUIDES[g]['chapters'][n]} "
         f"(https://morrison-lab.github.io/{g}/{GUIDES[g]['chapters'][n][:-4]}.html)"
         for g, n in missing)
-    reason = REASON.format(
+    reason = reason_template().format(
         kind=kinds, page=os.path.basename(page),
         missing=", ".join(f"{g}/{n}" for g, n in missing), sources=sources)
     print(json.dumps({

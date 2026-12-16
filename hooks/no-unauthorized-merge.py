@@ -1708,7 +1708,10 @@ BRANCH_MERGE_LABELS = frozenset({
 # after a standalone curl value option (`-H "$H"`, `-o "$F"`; curl alone in
 # the segment, `_CURL_VALUE_WORDS`) or an httpie item after the URL; never
 # in a command substitution, which bash runs as a command of its own
-# (round six); never in a URL, whatever its host, since
+# (round six); only as a plain `$NAME` or `${NAME}`, since `"$@"`,
+# `"${A[@]}"` split into several words and `"${V@P}"` runs code (round
+# seven); never beside "graphql", whose body would hide the mutation;
+# never in a URL, whatever its host, since
 # GitLab and GitHub Enterprise hosts have merge endpoints too; no xargs or
 # parallel, no file or stdin of URLs (`-i`, `-K`), no process substitution.
 # No other word is skipped as a separate option argument: rounds four and five
@@ -1757,12 +1760,17 @@ HTTP_CLIENT_ANCHORS = (_http_client_anchor(LEAD), _http_client_anchor(PERMISSIVE
 _HTTP_PR_MERGE = re.compile(r"(?:^|/)pulls?/[^/]+/merge/*$", re.IGNORECASE)
 _HTTP_BRANCH_MERGE = re.compile(
     r"(?:^|/)(?:repos/[^/]+/[^/]+|repositories/[^/]+)/merges/*$", re.IGNORECASE)
-_HTTP_MR_MERGE = re.compile(r"(?:^|/)merge_requests/[^/]+/merge/*$", re.IGNORECASE)
+# GitLab: `merge_requests/<iid>/merge`, and adding an MR to a merge train
+# (`merge_trains/merge_requests/<iid>`), which merges it.
+_HTTP_MR_MERGE = re.compile(
+    r"(?:^|/)(?:merge_requests/[^/]+/merge|merge_trains/merge_requests/[^/]+)/*$", re.IGNORECASE)
 _URL_PREFIX = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/]*")
 _HTTP_GRAPHQL_PR_MERGE = re.compile(
     # enqueuePullRequest adds a PR to a merge queue, which merges it once
     # its checks pass, as auto-merge does.
-    r"mergePullRequest|enablePullRequestAutoMerge|disablePullRequestAutoMerge|enqueuePullRequest",
+    # mergeRequestAccept is GitLab's GraphQL MR merge.
+    r"mergePullRequest|enablePullRequestAutoMerge|disablePullRequestAutoMerge|enqueuePullRequest"
+    r"|mergeRequestAccept",
     re.IGNORECASE)
 _HTTP_GRAPHQL_BRANCH_MERGE = re.compile(r"mergeBranch", re.IGNORECASE)
 _JSON_ESCAPE = re.compile(r"\\u([0-9A-Fa-f]{4})")
@@ -2033,6 +2041,7 @@ _GITHUB_WEB_HOST_TEXT = re.compile(
     re.IGNORECASE)
 _SHELL_OPERATOR = re.compile(r"^[()<>&|;]+$")
 _SAFE_VALUE_WORD = re.compile(r"^--([\w-]+)=")
+_PLAIN_PARAMETER = re.compile(r"\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\})")
 
 
 def _uncertain_target(tokens: list, family: str) -> tuple[bool, set]:
@@ -2149,6 +2158,15 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
         # A command substitution is a whole command that bash runs first,
         # even inside a quoted option value: `--data="$(curl -X PUT ...)"`.
         uncertain = True
+    if any(not _PLAIN_PARAMETER.match(tail, m.start()) for m in re.finditer(r"\$", tail)):
+        # Only `$NAME` and `${NAME}` stay one word with no side effect.
+        # `"$@"` and `"${A[@]}"` expand to several words (a second URL,
+        # `-X PUT`), and `"${V@P}"` runs the command substitutions in V.
+        uncertain = True
+    if "$" in tail and "graphql" in tail.lower():
+        uncertain = True  # a GraphQL body in a variable hides its mutation
+    if re.search(r"--url(?:=|\s+)['\"]?@", tail):
+        uncertain = True  # curl `--url @file` reads URLs from a file
     opaque = (
         unsplit or uncertain
         or "$" in tail or "`" in tail

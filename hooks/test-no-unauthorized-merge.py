@@ -720,6 +720,17 @@ BLOCK = [
      "a GraphQL merge-queue enqueue"),
     ('curl -X POST https://github.com/o/r/pull/1/merge -H "Cookie: user_session=abc" -d "authenticity_token=xyz"',
      "the github.com web form's merge action"),
+    # Seventh review round: only `$NAME` and `${NAME}` count as one word.
+    ('A=(-X PUT https://api.github.com/repos/o/r/pulls/1/merge); curl -H "${A[@]}" https://example.com',
+     "an array expansion adding a merge URL"),
+    ('set -- -X PUT https://api.github.com/repos/o/r/pulls/1/merge; curl -H "$@" https://example.com',
+     "a positional-parameter list adding a merge URL"),
+    ("V=x; curl -H \"${V@P}\" https://example.com", "a prompt expansion that runs substitutions"),
+    ('curl -H "$T" -d "$Q" https://ghe.corp.example/api/graphql', "a GraphQL body in a variable"),
+    ("curl -X PUT https://example.com --url @urls.txt", "curl --url @file"),
+    ("curl -X POST https://gitlab.com/api/v4/projects/1/merge_trains/merge_requests/5", "a GitLab merge train add"),
+    ("curl https://gitlab.com/api/graphql -d '{\"query\":\"mutation{mergeRequestAccept(input:{}){x}}\"}'",
+     "a GitLab GraphQL MR merge"),
 ]
 
 ALLOW = [

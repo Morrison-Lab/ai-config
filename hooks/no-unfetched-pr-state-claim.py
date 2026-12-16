@@ -76,6 +76,12 @@ transcript, so a claim the forge cannot settle (the forge is down, or the
 claim is not about forge work) cannot wedge the session however it is
 reworded. Fails OPEN on any parse trouble, including when the sibling module
 it reuses cannot load.
+
+In a claude.ai project thread, which keeps no transcript on disk, when
+`transcript_path` names no readable file (transcript_meta.transcript_readable;
+elsewhere a missing transcript is still judged strictly), no read can be seen, so a claim passes with a notice
+naming the read the hook could not see, instead of a refusal that no read
+could lift (ai-config#6755).
 """
 import hashlib
 import json
@@ -92,6 +98,7 @@ if _LIB not in sys.path:
 
 try:
     from transcript_meta import is_real_user_turn as _is_user_turn  # ai-config#4983
+    from transcript_meta import missing_transcript_context, transcript_readable  # ai-config#6755
     from review_verdict import is_review_verdict
     from sibling import load_sibling
 
@@ -545,6 +552,26 @@ def main() -> int:
         return 0
     path = payload.get("transcript_path") or ""
     tool_name = payload.get("tool_name")
+    if not transcript_readable(path):
+        # No transcript, so no read this turn can be seen (ai-config#6755). At
+        # Stop there is no message to judge either; at PreToolUse a claim
+        # passes with a notice, rather than a refusal no read could lift.
+        if tool_name is None or not READY_TOOL_RX.match(str(tool_name)):
+            return 0
+        inp = payload.get("tool_input")
+        text = inp.get("text") if isinstance(inp, dict) else None
+        if not isinstance(text, str) or not text.strip():
+            return 0
+        prose = QUOTED_RX.sub(" ", strip_code(text))
+        relay_only = not REPLY_TOOL_RX.match(str(tool_name))
+        hit = (find_merge_claim(prose, set()) if relay_only
+               else find_claim(prose, set(), False, False, set()))
+        if hit and missing_transcript_context is not None:
+            print(missing_transcript_context(
+                "no-unfetched-pr-state-claim", "a live read of the PR or work it describes",
+                "read the PR (gh api repos/O/R/pulls/N, or hearthbot list_prs) before stating its "
+                "state or calling it ready, or say the state is unverified.", path))
+        return 0
 
     relay_only = False
     if tool_name is not None:

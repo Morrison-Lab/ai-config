@@ -7,6 +7,15 @@ This is [`verify-the-right-artifact`](verify-the-right-artifact.md) applied to r
 
 To read a deployed or PR-preview page without a browser, use the `gh-pages` branch: [`read-published-html-from-gh-pages`](read-published-html-from-gh-pages.md).
 
+A preview host your network blocks is not a reason to hand the check to the user
+(Ezra, 2026-12-15: "not a valid excuse; ask for access").
+Read the `gh-pages` branch,
+open the page in the user's built-in browser if the session has one,
+and only then ask for the specific host to be allowed.
+
+- **Do:** open the preview in a browser or read `gh-pages`, then report what the page shows.
+- **Don't:** write "the preview host can't be reached from here" and ask the user to look.
+
 ## What only the render shows
 
 - A macro that never expanded, because it was never defined.

@@ -59,6 +59,15 @@ def guard(cmd: str, home: str, extra: dict = None, cwd: str = None) -> str:
     return run_guard(payload, home, cwd)
 
 
+def file_tool(tool: str, path: str, home: str, extra: dict = None) -> str:
+    inp = {"file_path": path, "content": '{"event": "grant"}\n'}
+    if tool == "Edit":
+        inp = {"file_path": path, "old_string": "revoke", "new_string": "grant"}
+    payload = {"tool_name": tool, "tool_input": inp}
+    payload.update(extra or {})
+    return run_guard(payload, home)
+
+
 def record(prompt: str, home: str, session: str) -> None:
     payload = {"hook_event_name": "UserPromptSubmit", "session_id": session, "prompt": prompt}
     p = subprocess.run([sys.executable, str(RECORDER)], input=json.dumps(payload),
@@ -383,6 +392,31 @@ with tempfile.TemporaryDirectory() as home:
     check(got == "BLOCK", "a transcript revocation beats a ledger grant", got)
     got = guard(enable("b1"), home, {"session_id": "b1", "transcript_path": str(stub)})
     check(got == "allow", "a stub transcript defers to the ledger", got)
+
+    print("\nfile tools")
+    ledger = f"{home}/.claude/ai-config-state/merge-grants/s1.jsonl"
+    for tool in ("Write", "Edit", "MultiEdit"):
+        got = file_tool(tool, ledger, home, session)
+        check(got == "BLOCK", f"{tool} of the ledger", got)
+    got = file_tool("Write", "~/.claude/ai-config-state/merge-grants/s1.jsonl", home, session)
+    check(got == "BLOCK", "Write of the ledger by a ~ path", got)
+    got = file_tool("Write", "/r/.git/ai-sessions/s1.mwc", home, session)
+    check(got == "BLOCK", "Write of a marker with no typed grant", got)
+    got = file_tool("Write", "/r/.git/ai-sessions/w1.mwc", home, {"session_id": "b1"})
+    check(got == "allow", "Write of a marker beside a typed grant", got)
+    got = file_tool("Write", "/tmp/notes.md", home, session)
+    check(got == "allow", "Write of an ordinary file", got)
+    got = file_tool("Write", "/r/shared/workflow/merge-grants.md", home, session)
+    check(got == "allow", "Write of a repo file named merge-grants", got)
+    got = file_tool("Write", f"{home}/.claude/projects/p/s.jsonl", home, session)
+    check(got == "BLOCK", "Write of a transcript", got)
+    got = file_tool("Edit", "/tmp/elsewhere/own.jsonl", home, dict(session, transcript_path="/tmp/elsewhere/own.jsonl"))
+    check(got == "BLOCK", "Edit of this session's transcript_path", got)
+    got = file_tool("Write", f"{home}/.claude/projects/p/memory/notes.md", home, session)
+    check(got == "allow", "Write of a memory note beside the transcripts", got)
+    got = run_guard({"tool_name": "NotebookEdit", "session_id": "s1",
+                     "tool_input": {"notebook_path": ledger, "new_source": "x"}}, home)
+    check(got == "BLOCK", "NotebookEdit of the ledger", got)
 
     print("\nread side: a marker counts only beside a typed grant")
     repo = Path(home) / "repo"

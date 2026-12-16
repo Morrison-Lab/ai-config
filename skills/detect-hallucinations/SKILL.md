@@ -72,9 +72,9 @@ Match the tool to the reference type:
   **A 404/410 is fabricated;
   a timeout, 403, 429, or DNS failure is *unverifiable*** --- distinguish them.
 - **Citation / package** --- CRAN: `https://cran.r-project.org/package=<pkg>`; installed: `Rscript -e 'find.package("<pkg>")'`; dep: check `DESCRIPTION`; DOI / `.bib`: `python3 scripts/check_doi_bib.py <path-to-.bib>` (or `--root <dir> --cited-only`).
-  When the target repo has `sources/references.bib`, its filed sources are local ground truth ([ai-config#885](https://github.com/Morrison-Lab/ai-config/issues/885)): a cite key in the target resolves when `sources/md/<key>.md` exists there, so check that file before any network lookup.
-  A key with no filed source is not fabricated on that account alone;
-  fall through to the DOI check above.
+  When the target repo has `sources/references.bib`, a filed `sources/md/<key>.md` shows that someone filed a source under that key ([ai-config#885](https://github.com/Morrison-Lab/ai-config/issues/885)).
+  Read it to confirm the `.bib` entry's title and authors match the filed source, and still run the DOI check above on the entry.
+  A key with no filed source is not fabricated on that account alone.
   To audit the whole library (orphans, naming, unfiled keys), run `find-reproducibility-gaps` section 7, which locates ai-config's `scripts/check-sources-library.py`.
 - **Flag / option / config key** --- grep the tool's `--help`, its schema, or its source;
   for a YAML key, the consuming code/schema.

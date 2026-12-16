@@ -114,36 +114,46 @@ A dependency is "hidden" when the project runs today only because of something a
 Test by checking what the project's own manifest (`DESCRIPTION`, `requirements.txt`, `package.json`, `_quarto.yml` engine config) declares against what the code actually calls.
 This is the same diff-the-manifest-against-actual-usage method as section 1's `DESCRIPTION` check, generalized to non-R manifests.
 
-### 7. Sources library (projects with a `sources/` tree)
+### 7. Sources library (projects with a `sources/` directory)
 
 A project that files its cited sources as `sources/md/<key>.md`, keyed by `sources/references.bib`, makes each citation checkable with a local `grep` ([ai-config#885](https://github.com/Morrison-Lab/ai-config/issues/885)).
-The script lives in ai-config, not in the audited project, so find it first and stop if it is missing.
-In the block below, set the target variable to the project root chosen in Step 1, and the skill-directory variable to this skill's base directory (the harness names it when the skill loads):
+The script lives in ai-config, not in the audited project, so the block below looks for it in the places a harness installs ai-config and fails if none has it.
+Replace `<project-root>` with the project root chosen in Step 1.
+`${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SKILL_DIR}` are filled in by Claude Code when it loads the skill, and are empty elsewhere.
 
 ```bash
+TARGET="<project-root>"
 SCRIPT=""
-for root in "${CLAUDE_PLUGIN_ROOT:-}" "${SKILL_DIR:+$SKILL_DIR/../..}" \
-  "$(git -C ~/.claude/skills/find-reproducibility-gaps rev-parse --show-toplevel 2>/dev/null)"; do
-  if [ -n "$root" ] && [ -f "$root/scripts/check-sources-library.py" ]; then
+for root in "${CLAUDE_PLUGIN_ROOT}" "${CLAUDE_SKILL_DIR}/../.." \
+  "$HOME"/.claude/plugins/*/*/ai-config "$HOME"/.claude/plugins/*/ai-config \
+  "$HOME"/.claude/skills/find-reproducibility-gaps/../.. \
+  "$HOME"/.config/opencode/skills/find-reproducibility-gaps/../.. \
+  "$HOME"/.codex/skills/find-reproducibility-gaps/../.. \
+  "$HOME"/.gemini/skills/find-reproducibility-gaps/../.. \
+  "$HOME"/.cursor/skills/find-reproducibility-gaps/../..; do
+  if [ -f "$root/scripts/check-sources-library.py" ]; then
     SCRIPT="$root/scripts/check-sources-library.py"
     break
   fi
 done
-if [ ! -f "$TARGET/sources/references.bib" ]; then
-  echo "section 7 skipped: no sources/references.bib"
+if [ ! -d "$TARGET" ]; then
+  echo "section 7 NOT RUN: target $TARGET is not a directory" >&2; exit 3
+elif [ ! -d "$TARGET/sources" ]; then
+  echo "section 7 skipped: no sources/ directory"; exit 0
 elif [ -z "$SCRIPT" ]; then
-  echo "section 7 NOT RUN: ai-config's scripts/check-sources-library.py not found" >&2
-else
-  python3 "$SCRIPT" "$TARGET"
+  echo "section 7 NOT RUN: ai-config's scripts/check-sources-library.py not found" >&2; exit 3
 fi
+python3 "$SCRIPT" "$TARGET"
 ```
 
-A project with no `sources/references.bib` skips the section;
+A project with no `sources/` directory skips the section;
 say so in the report rather than listing the absence as a gap.
-"NOT RUN", or any exit code other than 0 (clean) or 1 (findings), is a tool failure: report the section as not run, never as clean.
-Report each printed finding as a row.
-`unfiled-key` is a bibliography key with no `sources/md/<key>.md`: it is blocking when the project's text cites the key (`grep -rn "@<key>"`), and minor otherwise.
-`orphan-md`, `unconverted` and `naming` are minor.
+Exit 0 is clean and exit 1 means findings.
+Exit 2 means `sources/` exists with no `references.bib`: report that as a minor gap, since the library has nothing that maps keys to filed sources.
+Exit 3, or any other code, means the section did not run: report it as not run, never as clean.
+Report each printed finding as a minor row.
+`unfiled-key` is a bibliography key with no `sources/md/<key>.md`, whether or not the text cites it.
+`orphan-md` is a filed source with no bibliography entry, `unconverted` is a PDF in `sources/og/` with no Markdown copy, and `naming` is a file stem that is not `author-year-slug`.
 
 ## Step 3 --- Return the report
 

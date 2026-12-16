@@ -3,7 +3,7 @@
 
 This is the audit half of ai-config#885, run against a consuming repository.
 The scaffold and conversion halves are not planned (Ezra, 2026-12-16).
-The find-reproducibility-gaps and detect-hallucinations skills run it.
+The find-reproducibility-gaps skill runs it as its section 7.
 
 The contract: `sources/references.bib` maps each cite key to a source filed
 as `sources/md/<key>.md`, so a citation resolves to a document that has

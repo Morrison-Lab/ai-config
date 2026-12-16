@@ -29,7 +29,7 @@ section:
 6. **Hidden dependencies** (all types) --- code that runs only because of
    something present in the current environment but never declared in the
    project's manifest.
-7. **Sources library** (projects with `sources/references.bib`) --- run
+7. **Sources library** (projects with a `sources/` directory) --- run
    ai-config's `scripts/check-sources-library.py` as the skill's section 7
    says; a script that cannot be found means the section did not run, never
    that it is clean.

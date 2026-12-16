@@ -3134,6 +3134,12 @@ _infra_case("root instruction files are infra (lds#3279)", "allow",
             ["AUTHORING.md", ".github/copilot-instructions.md", "CONTRIBUTING.md",
              "CLAUDE.md", "AGENTS.md"],
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("a root news.d changelog fragment is infra", "allow",
+            ["news.d/memory-files-infra-grant.infrastructure.md"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("a nested news.d file or NEWS.md is not infra", "BLOCK",
+            ["docs/news.d/x.fixed.md", "NEWS.md"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a nested AUTHORING.md is not infra", "BLOCK",
             ["chapters/AUTHORING.md"],
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")

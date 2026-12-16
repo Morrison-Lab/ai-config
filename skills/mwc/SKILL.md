@@ -141,10 +141,8 @@ without asking confirmation before every merge.
   Checking the axes by hand is unauditable and unreproducible, and it is
   exactly the multi-signal judgment where the axis you are least expecting is
   the one dropped.
-  In a remote/web session, where the `gh` CLI does not exist, gather the PR's
-  state via MCP and pass it to `--from-json`, rather than treating the
-  instrument as unavailable --- see
-  [`fully-clean`](../../shared/workflow/fully-clean.md) for the payload keys.
+  In a cloud session, run `check-pr-fully-clean.py N -R OWNER/REPO` with a token set, and the checker builds its own payload from REST, rather than treating the instrument as unavailable.
+  A run you hand `--from-json` reports status only, and the merge hook never credits it (ai-config#5959) --- see [`fully-clean`](../../shared/workflow/fully-clean.md).
   A later all-clear from a different reviewer does not supersede a standing
   not-clean; only a later clean from the same reviewer does.
   On GitHub, use `check-pr-fully-clean.py`; on GitLab, use
@@ -897,6 +895,7 @@ After that denial the cause is missing typed authority, which another identical 
 
 - **Do:** after a classifier denial on a merge whose only authority is untyped, ask the user plainly for the merge word, and keep working on everything else.
   Before asking, run `python3 scripts/check-preview-deployed.py N -R OWNER/REPO` in the same turn: hand over the merge word only on `PREVIEW DEPLOYED` or `PREVIEW EXEMPT`, and otherwise say the head's preview is still deploying and set a wake ([check-the-renders](../../shared/workflow/check-the-renders.md), ai-config#6603).
+  If the script cannot reach the preview host, open the preview in the user's built-in browser or read `gh-pages` rather than asking the user to look, and ask for the host to be allowed only if both fail.
 - **Don't:** retry that merge a second time, or route around the denial with a different command.
 
 **The marker is per-repository, so a grant in one repo authorizes nothing in another.**

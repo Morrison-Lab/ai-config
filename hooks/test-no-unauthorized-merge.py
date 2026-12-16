@@ -3155,6 +3155,12 @@ _infra_case("root instruction files are infra (lds#3279)", "allow",
             ["AUTHORING.md", ".github/copilot-instructions.md", "CONTRIBUTING.md",
              "CLAUDE.md", "AGENTS.md"],
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("a root news.d changelog fragment is infra", "allow",
+            ["news.d/memory-files-infra-grant.infrastructure.md"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("a nested news.d file or NEWS.md is not infra", "BLOCK",
+            ["docs/news.d/x.fixed.md", "NEWS.md"],
+            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a nested AUTHORING.md is not infra", "BLOCK",
             ["chapters/AUTHORING.md"],
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
@@ -3172,6 +3178,8 @@ _infra_case("a mixed-separator or nested helper name is not infra", "BLOCK",
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("agent notes under .claude/ are infra", "allow",
             [".claude/ci-workflows.md"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("agent memory files under .claude/memories/ are infra", "allow",
+            [".claude/memories/bcs-private-runner-ci.md"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a Quarto project's root Lua filter is infra (ai-config#6309)", "allow",
             ["filters/escape-math-href.lua"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a root Lua filter is infra (mcs#298)", "allow",

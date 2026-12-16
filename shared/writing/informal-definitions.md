@@ -210,14 +210,14 @@ wherever it is nested and with any number of colons in its fence.
 Lines inside any div nested within a definition div are skipped,
 callout or not, such as the Source callout;
 a nested definition div is counted on its own.
-`OPS` is the operator set, a regular expression:
-extend it to whatever the project writes for "is defined as".
+`--ops` sets the operator set, a regular expression: extend it to whatever the project writes for "is defined as".
 
 ```bash
 python3 scripts/check-definition-divs.py operators [--ops '<regex>'] <files>
 ```
 
-The script skips fenced code blocks, so `:=` in a code chunk inside a definition div is not a hit, and `scripts/test_check_definition_divs.py` tests it in CI ([ai-config#894](https://github.com/Morrison-Lab/ai-config/issues/894)).
+The script skips fenced code blocks by CommonMark's rules, so `:=` in a code chunk inside a definition div is not a hit, and it warns on an unclosed fence.
+`scripts/test_check_definition_divs.py` tests it in CI ([ai-config#894](https://github.com/Morrison-Lab/ai-config/issues/894)).
 Then read each definition div's "where" clauses by hand,
 since a "where" that only names a symbol already defined is fine.
 

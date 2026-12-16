@@ -33,6 +33,16 @@ def qmd(*lines: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def count2(text: str) -> tuple[list[tuple[int, str, int]], int]:
+    """count_operators without the unclosed-fence field, for files that close every fence."""
+    hits, divs, unclosed = cdd.count_operators(text, OPS)
+    assert unclosed is None, f"unexpected unclosed fence at line {unclosed}"
+    return hits, divs
+
+
+TWO_OPS = ("$$ a := 1 $$", "$$ b := 2 $$")
+
+
 class TestOperators(unittest.TestCase):
     def test_two_operators_reported(self) -> None:
         text = qmd(
@@ -41,13 +51,13 @@ class TestOperators(unittest.TestCase):
             f"where $ {BS}hat l {BS}eqdef {BS}argmin_l R(l) $.",
             ":::",
         )
-        hits, divs = cdd.count_operators(text, OPS)
+        hits, divs = count2(text)
         self.assertEqual(divs, 1)
         self.assertEqual(hits, [(1, "def-cv-choice", 2)])
 
     def test_one_operator_passes(self) -> None:
         text = qmd("::: {#def-a}", f"$$ a {BS}eqdef 1 $$", ":::")
-        self.assertEqual(cdd.count_operators(text, OPS), ([], 1))
+        self.assertEqual(count2(text), ([], 1))
 
     def test_nested_callout_skipped(self) -> None:
         text = qmd(
@@ -58,7 +68,7 @@ class TestOperators(unittest.TestCase):
             ":::",
             ":::",
         )
-        self.assertEqual(cdd.count_operators(text, OPS), ([], 1))
+        self.assertEqual(count2(text), ([], 1))
 
     def test_nested_definition_counted_on_its_own(self) -> None:
         text = qmd(
@@ -70,7 +80,7 @@ class TestOperators(unittest.TestCase):
             ":::",
             "::::",
         )
-        hits, divs = cdd.count_operators(text, OPS)
+        hits, divs = count2(text)
         self.assertEqual(divs, 2)
         self.assertEqual(hits, [(3, "def-inner", 2)])
 
@@ -83,11 +93,47 @@ class TestOperators(unittest.TestCase):
             "```",
             ":::",
         )
-        self.assertEqual(cdd.count_operators(text, OPS), ([], 1))
+        self.assertEqual(count2(text), ([], 1))
+
+    def test_long_fence_holds_shorter_inner_fence(self) -> None:
+        # The inner three-backtick lines must not close the four-backtick
+        # fence, or the second ":=" and the div closer get misread.
+        text = qmd("::: {#def-a}", "$$ a := 1 $$", "````", "```", "x := 2", "```", "````", ":::")
+        self.assertEqual(count2(text), ([], 1))
+
+    def test_tilde_fence_skipped(self) -> None:
+        text = qmd("::: {#def-a}", "$$ a := 1 $$", "~~~", "x := 2", "~~~", ":::")
+        self.assertEqual(count2(text), ([], 1))
+
+    def test_other_fence_character_does_not_close(self) -> None:
+        # A backtick line inside a tilde fence is code, not a closer.
+        text = qmd("::: {#def-a}", "$$ a := 1 $$", "~~~", "```", "x := 2", "~~~", ":::")
+        self.assertEqual(count2(text), ([], 1))
+
+    def test_line_with_info_string_does_not_close(self) -> None:
+        # Inside a fence, a line such as ```r is code; only a bare run closes it.
+        # If it closed, the real closer would reopen a fence and swallow the div.
+        text = qmd("```", "```r", "y := 3", "```", "::: {#def-a}", *TWO_OPS, ":::")
+        self.assertEqual(count2(text), ([(5, "def-a", 2)], 1))
+
+    def test_code_span_line_is_not_an_opener(self) -> None:
+        # A line starting with a ```code``` span is prose, so the div after it is still read.
+        text = qmd("```x``` is a code span.", "::: {#def-a}", *TWO_OPS, ":::")
+        self.assertEqual(count2(text), ([(2, "def-a", 2)], 1))
+
+    def test_unclosed_fence_reported(self) -> None:
+        text = qmd("::: {#def-a}", *TWO_OPS, ":::", "```", "no closer")
+        hits, divs, unclosed = cdd.count_operators(text, OPS)
+        self.assertEqual((hits, divs, unclosed), ([(1, "def-a", 2)], 1, 5))
+
+    def test_unclosed_fence_does_not_hide_later_divs(self) -> None:
+        text = qmd("```", "::: {#def-b}", *TWO_OPS, ":::")
+        hits, divs, unclosed = cdd.count_operators(text, OPS)
+        self.assertEqual((hits, divs, unclosed), ([(2, "def-b", 2)], 1, 1))
 
     def test_non_definition_div_ignored(self) -> None:
         text = qmd("::: {#thm-a}", "$$ a := 1 $$", "$$ b := 2 $$", ":::")
-        self.assertEqual(cdd.count_operators(text, OPS), ([], 0))
+        self.assertEqual(count2(text), ([], 0))
 
 
 class TestRepeatedDisplays(unittest.TestCase):
@@ -130,6 +176,14 @@ class TestMain(unittest.TestCase):
             code, out, err = self.run_main(["operators", str(good)])
             self.assertEqual((code, out), (0, ""))
             self.assertIn("examined 1 definition div(s)", err)
+
+    def test_unclosed_fence_warns(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "open.qmd")
+            path.write_text(qmd("::: {#def-a}", "a := 1", ":::", "```"), encoding="utf-8")
+            code, _, err = self.run_main(["operators", str(path)])
+            self.assertEqual(code, 0)
+            self.assertIn(f"warning: {path}:4: unclosed code fence", err)
 
     def test_missing_file_is_error(self) -> None:
         code, _, err = self.run_main(["repeated-displays", "/nonexistent/page.html"])

@@ -346,11 +346,26 @@ def round10_checks():
     ci_edit = live(files=["src/a.py", ".github/workflows/ci.yml"])
     with tempfile.TemporaryDirectory() as tmp:
         marker = mwc_marker_session(tmp, "round10-marker")
-        # Positive control: the marker alone satisfies no-unauthorized-merge.
-        check("marker control: no-unauthorized-merge allows on the marker alone",
-              not mcp([], hook=NUA_HOOK, **marker)[0])
+        # Positive control: the marker satisfies no-unauthorized-merge. Since
+        # ai-config#5959 it counts only beside a typed grant on record, so the
+        # control adds one in the typed-grant ledger under a throwaway HOME;
+        # the cases below keep the marker with no typed grant.
+        ledger_home = os.path.join(tmp, "home")
+        ledger_dir = os.path.join(ledger_home, ".claude", "ai-config-state", "merge-grants")
+        os.makedirs(ledger_dir)
+        for sid in ("round10-marker", "round10-none"):
+            with open(os.path.join(ledger_dir, f"{sid}.jsonl"), "w", encoding="utf-8") as fh:
+                fh.write('{"event": "grant", "time": 0}\n')
+        granted = dict(marker, env_extra=dict(marker["env_extra"], HOME=ledger_home))
+        check("marker control: no-unauthorized-merge allows on the marker beside a typed grant",
+              not mcp([], hook=NUA_HOOK, **granted)[0])
+        check("marker control: no-unauthorized-merge denies on the marker alone (ai-config#5959)",
+              mcp([], hook=NUA_HOOK, **marker)[0])
+        # round10-none has a typed grant but no marker: the deny proves the
+        # marker lookup, not the missing grant.
         check("marker control: no-unauthorized-merge denies without the marker",
-              mcp([], hook=NUA_HOOK, cwd=tmp, env_extra={"CLAUDE_PROJECT_DIR": tmp},
+              mcp([], hook=NUA_HOOK, cwd=tmp,
+                  env_extra={"CLAUDE_PROJECT_DIR": tmp, "HOME": ledger_home},
                   extra={"session_id": "round10-none"})[0])
         for route, call in [("MCP", lambda steps, **kw: mcp(steps, **kw)),
                             ("gh pr merge", lambda steps, **kw: gh(GH_OK, steps, **kw))]:

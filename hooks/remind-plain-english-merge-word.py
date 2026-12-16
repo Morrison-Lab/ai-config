@@ -12,7 +12,9 @@ instruction in plain English, it injects the instruction to treat it as a bare
 It only ADDS context; no-unauthorized-merge.py loads `merge_word()` and
 `revokes()` from here and reads the grant from the transcript, so no Bash
 step is needed (ai-config#5612). Text the user did not type and questions
-are not grants.
+are not grants. It also appends each grant or revocation to the typed-grant
+ledger (`record_grant_event`, ai-config#5959), which the guard reads where no
+transcript is on disk.
 
 Fails OPEN and SILENT on any parse trouble.
 """
@@ -20,6 +22,8 @@ import html
 import json
 import re
 import sys
+import time
+from pathlib import Path
 
 # A whole short message that is only a merge instruction.
 WHOLE = re.compile(
@@ -68,8 +72,9 @@ NOT_TYPED = [
 # `<cited author="user">` entries are the user's words.
 # This search matches a wrapper anywhere in the text, so a harness record
 # that opens with another tag and nests a principal wake still yields that
-# wake's message. Only mwc and the revocation readers use it now; the mwr
-# grant readers are anchored and strict (round 7). mwc's exposure is
+# wake's message. Only the transcript's mwc reader and the revocation readers
+# use it now; the mwr grant readers and the typed-grant ledger (ledger_grant)
+# are anchored and strict. The transcript mwc reader's exposure is
 # pre-existing and tracked in ai-config#5959.
 HARNESS_WRAPPER = re.compile(r"<(?:wake|coordinator-relay)\b")
 PRINCIPAL_MESSAGE = re.compile(
@@ -86,7 +91,9 @@ HARNESS_TAGGED = re.compile(r"^\s*<[A-Za-z][\w-]*\b")
 REMINDER = (
     "[hook: remind-plain-english-merge-word] The user's message (\"{quote}\") is a merge word "
     "in plain English. Treat it as a bare `mwc` (`mwc all`). The merge guard reads this "
-    "message from the transcript, so run no `ai-session.sh` step and no other Bash for the "
+    "message from the transcript (or, in a project thread, from the typed-grant ledger, "
+    "which only the principal's own wake reaches), so run no `ai-session.sh` step and no "
+    "other Bash for the "
     "grant; merge with the GitHub MCP merge tool where one is available, and merge every "
     "in-scope PR that is fully clean. Do not ask them to retype `mwc` or to name PR numbers. "
     "The gates still run on each PR (fully-clean, current head, stale base); a PR that fails "
@@ -467,6 +474,86 @@ MWR_MIXED_REMINDER = (
 )
 
 
+# The typed-grant ledger (ai-config#5959). A claude.ai project thread keeps no
+# transcript on disk, so `transcript_merge_grant()` in no-unauthorized-merge.py
+# cannot see a `mwc` typed there, and `ai-session.sh enable-mwc` could not be
+# gated on one. This hook sees every prompt, wakes included, so it appends one
+# line per grant or revocation to a per-session file, and the guard that
+# refuses a self-granted `.mwc` marker reads the latest line. Only this hook
+# writes the file; no-unauthorized-merge.py refuses a Bash write to it.
+GRANT_LEDGER_DIR = Path.home() / ".claude" / "ai-config-state" / "merge-grants"
+
+
+def _ledger_file(session_id: str) -> Path:
+    return GRANT_LEDGER_DIR / (re.sub(r"[^A-Za-z0-9._-]", "_", session_id) + ".jsonl")
+
+
+def _session_id(payload: dict):
+    for key in ("session_id", "sessionId", "sessionID"):
+        sid = payload.get(key)
+        if isinstance(sid, str) and sid.strip():
+            return sid.strip()
+    return None
+
+
+def ledger_grant(prompt: str) -> bool:
+    """Whether `prompt` records a grant in the ledger: strictly the principal's own wake.
+
+    Only a prompt that OPENS with `<wake` and a `<message>` tag whose
+    attributes are exactly the human principal's counts
+    (`sdk_principal_bodies`, the reader the mwr grant uses). Agent text reaches
+    UserPromptSubmit too: a subagent's hand-back, a task notification and a
+    relay's note all arrive as prompts, and any of them can carry a forged wake,
+    a `<cited author="user">` tag or a `<command-name>/mwc` tag, so none of them
+    is read for a grant. A relay's server-cited entry is not read either: in a
+    project thread, ask the user to type `mwc` there. A plain typed prompt is
+    left to the transcript, which a CLI session always has.
+    """
+    return any(merge_word(body, strict=True) for body in sdk_principal_bodies(prompt))
+
+
+def record_grant_event(payload: dict, prompt: str) -> None:
+    """Append "grant" or "revoke" for this prompt to the session's ledger; never raises.
+
+    A revocation is read from the whole prompt, whoever wrote it, since a false
+    revocation only fails closed.
+    """
+    try:
+        sid = _session_id(payload)
+        if not sid:
+            return
+        if revokes(prompt):
+            event = "revoke"
+        elif ledger_grant(prompt):
+            event = "grant"
+        else:
+            return
+        GRANT_LEDGER_DIR.mkdir(parents=True, exist_ok=True)
+        with open(_ledger_file(sid), "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"event": event, "time": time.time()}) + "\n")
+    except Exception:
+        return
+
+
+def ledger_merge_grant(session_id) -> bool:
+    """Whether the session's latest ledger event is a grant; False on any trouble."""
+    if not isinstance(session_id, str) or not session_id.strip():
+        return False
+    granted = False
+    try:
+        with open(_ledger_file(session_id.strip()), encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(rec, dict) and rec.get("event") in ("grant", "revoke"):
+                    granted = rec["event"] == "grant"
+    except Exception:
+        return False
+    return granted
+
+
 def main() -> int:
     # Quoted prompt text can hold curly quotes, which a cp1252 console can
     # neither read from a UTF-8 payload nor write for a UTF-8 reader
@@ -482,6 +569,7 @@ def main() -> int:
     prompt = payload.get("prompt") if isinstance(payload, dict) else None
     if not isinstance(prompt, str):
         return 0
+    record_grant_event(payload, prompt)
     bare = mwr_bare(prompt)
     if bare:
         print(MWR_MIXED_REMINDER if bare == "mixed" else MWR_BARE_REMINDER)

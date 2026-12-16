@@ -6210,6 +6210,11 @@ def transcript_mwr_grant(payload: dict | None = None, target: str | None = None,
 def check_mwc_active(payload: dict | None = None) -> bool:
     if transcript_merge_grant(payload):
         return True
+    # A marker counts only beside the user's typed grant (ai-config#5959): an
+    # agent can create a file in many ways no command parser models, and a
+    # marker must not outlive a later typed revocation.
+    if not typed_mwc_on_record(payload):
+        return False
     try:
         current_session = resolve_session_id(payload)
         if not current_session:
@@ -6535,6 +6540,562 @@ def _join_labels(labels) -> str:
     return ", ".join(quoted[:-1]) + f", and {quoted[-1]}"
 
 
+# A self-granted mwc marker (ai-config#5959). The authority is on the read side:
+# check_mwc_active() honours a marker only beside the user's typed grant on record
+# (typed_mwc_on_record: the transcript, else the ledger). The command checks below
+# are a best-effort second layer that names the problem before the merge.
+_SEGMENT_BREAKS = frozenset(";&|\n()`")
+
+
+def _split_segments(body: str) -> list:
+    """Simple commands of `body`, split at unquoted `;`, `&`, `|`, newline, parentheses
+    and backticks, so a quoted commit message stays one word and `$(...)` its own segment.
+
+    A `|` or `&` that is part of a redirect (`>|`, `>&`, `&>`) does not split, and an
+    unquoted `#` that starts a word comments out the rest of the line, as in bash.
+    """
+    segments, current, quote, i = [], [], None, 0
+    while i < len(body):
+        ch = body[i]
+        if quote:
+            current.append(ch)
+            if ch == "\\" and quote == '"' and i + 1 < len(body):
+                current.append(body[i + 1])
+                i += 1
+            elif ch == quote:
+                quote = None
+        elif ch == "\\" and i + 1 < len(body):
+            current.extend((ch, body[i + 1]))
+            i += 1
+        elif ch in "'\"":
+            quote = ch
+            current.append(ch)
+        elif ch == "#" and (not current or current[-1].isspace()):
+            while i + 1 < len(body) and body[i + 1] != "\n":
+                i += 1
+        elif ch in "|&" and ((current and current[-1] == ">")
+                             or (ch == "&" and i + 1 < len(body) and body[i + 1] == ">")):
+            current.append(ch)
+        elif ch in _SEGMENT_BREAKS:
+            segments.append("".join(current))
+            current = []
+        else:
+            current.append(ch)
+        i += 1
+    segments.append("".join(current))
+    return segments
+
+
+_READ_ONLY_WORDS = frozenset({
+    "echo", "printf", "grep", "egrep", "fgrep", "rg", "git", "cat", "less", "head",
+    "tail", "awk", "wc", "ls", "test", "[", "true", "false", ":", "gh", "stat", "file",
+    "find", "diff",
+})
+# Commands that `_runs_enable_mwc` treats as mentioning `enable-mwc` rather than running it.
+# The typed-grant ledger's parent directory under ~/.claude (a computed name is a known limit).
+_LEDGER_NAMES = ("ai-config-state",)
+# The ledger and transcripts take a reader allowlist, since review rounds on
+# #6785 kept finding writers a blocklist missed: a command naming one passes only
+# when every segment is one of these readers (none runs a command or writes a file).
+_PROTECTED_READERS = frozenset({"ls", "cat", "head", "tail", "wc", "grep", "egrep", "fgrep",
+                                "stat", "diff", "echo", "printf", "test", "[", "jq",
+                                "true", "false", ":"})
+# A shell function or alias definition, which can rename a writer as a reader.
+_DEFINES_COMMAND = re.compile(r"(?:^|[\s;&|(])(?:function|alias)\s|[A-Za-z_][\w.:-]*\s*\(\s*\)")
+# Path-shaped tokens inside a word, so a path quoted in a `-c` script still counts.
+_ARG_PATH_TOKEN = re.compile(r"[^\s'\"(),;=]+")
+# A read-write redirect (`1<>file`), which opens and creates its target.
+_READ_WRITE_REDIRECT = re.compile(r"\d*<>\s*(\S+)")
+# Session transcripts: a forged user record in one reads as a typed grant.
+TRANSCRIPT_WRITE_TEXT = (
+    "MECHANISTIC PROHIBITION: a session transcript (`~/.claude/projects/**/*.jsonl`) is "
+    "written only by the harness, since the merge guard reads typed grants from it "
+    "(ai-config#5959).\n\n    Offending segment: {segment}\n\nA Bash command that names "
+    "one may only read it, with a reader such as `cat`, `grep` or `jq`."
+)
+# `... | bash`: a shell reading its script from a pipe.
+_PIPE_INTO_SHELL = re.compile(r"\|\s*(?:\S*/)?(?:bash|sh|zsh|dash|ksh)\b(?:\s+-\S+)*\s*(?:$|[;&|)\n])")
+_DEST_WRITERS = frozenset({"cp", "mv", "install", "ln", "rsync", "rename"})
+_ALL_ARG_WRITERS = frozenset({"touch", "tee", "truncate", "mkdir", "mkfifo"})
+_IN_PLACE_EDITORS = frozenset({"sed", "perl"})
+_SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh"})
+_INTERPRETERS = _SHELLS | {"python", "python3", "node", "perl", "ruby", "php", "Rscript", "R",
+                           "julia", "lua", "tclsh", "awk", "osascript"}
+_PREFIX_WORDS = frozenset({"sudo", "env", "command", "exec", "nohup", "time", "nice",
+                           "timeout", "stdbuf", "!", "builtin"})
+_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+_REDIRECT_TARGET = re.compile(r"(?:^|[^<0-9])\d*(&>>?|>>?[|&]?)\s*(\S+)")
+_SHELL_C = re.compile(r"^-[A-Za-z]*c[A-Za-z]*$")
+_QUOTE_CHARS = re.compile(r"['\"\\]")
+SELF_GRANT_MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                                  "messages", "no-unauthorized-merge-self-grant.md")
+SELF_GRANT_FALLBACK = (
+    "MECHANISTIC PROHIBITION: writing the mwc marker requires the user's own typed grant "
+    "(ai-config#5959).\n\n    Offending segment: {segment}\n\n"
+    "No typed `mwc` from the user is on record in this session. Ask the user.{ledger_note}"
+)
+
+
+def _self_grant_text(segment: str, ledger_note: str) -> str:
+    """The self-grant deny reason, read from hooks/messages/ (a short fallback if unreadable)."""
+    try:
+        with open(SELF_GRANT_MESSAGE, encoding="utf-8") as fh:
+            template = fh.read().rstrip("\n")
+    except OSError:
+        template = SELF_GRANT_FALLBACK
+    # Fill the note first, so a segment that quotes "{ledger_note}" stays as typed.
+    return template.replace("{ledger_note}", ledger_note).replace("{segment}", segment)
+
+
+
+OTHER_ID_TEXT = (
+    "MECHANISTIC PROHIBITION: `enable-mwc` may only record this session's own grant "
+    "(ai-config#5959).\n\n    Offending segment: {segment}\n\n"
+    "Its `--id` names a different session from the one this hook runs under, and a grant "
+    "typed here does not extend to another session. Run it with this session's id, or "
+    "have the user grant `mwc` in the other session."
+)
+LEDGER_WRITE_TEXT = (
+    "MECHANISTIC PROHIBITION: the typed-grant ledger (`~/.claude/ai-config-state/merge-grants/`) "
+    "is written only by remind-plain-english-merge-word.py, from the user's own prompts "
+    "(ai-config#5959).\n\n    Offending segment: {segment}\n\nA Bash command that names "
+    "that directory may only read it, with a reader such as `ls`, `cat`, `grep` or `jq` "
+    "and no redirect onto it. If the user "
+    "granted `mwc` and it was not recorded, say so and ask them to type it again."
+)
+
+
+def _segment_words(segment: str) -> list:
+    """The segment's words, dequoted, with leading assignments and prefix commands removed."""
+    import shlex
+    try:
+        words = shlex.split(segment)
+    except ValueError:
+        words = [_QUOTE_CHARS.sub("", w) for w in segment.split()]
+    while words and (_ASSIGNMENT.match(words[0]) or os.path.basename(words[0]) in _PREFIX_WORDS
+                     or (words[0].startswith("-") and len(words) > 1)):
+        words = words[1:]
+    return words
+
+
+def _redirect_targets(segment: str) -> list:
+    """The files a segment redirects into; a descriptor after `>&` (`2>&1`, `>&-`) is not a file."""
+    targets = []
+    for m in _REDIRECT_TARGET.finditer(segment):
+        operator, target = m.group(1), _QUOTE_CHARS.sub("", m.group(2))
+        if operator.endswith("&") and re.fullmatch(r"\d+|-", target):
+            continue
+        targets.append(target)
+    targets += [_QUOTE_CHARS.sub("", m.group(1)) for m in _READ_WRITE_REDIRECT.finditer(segment)]
+    return targets
+
+
+def _writes_path(segment: str, words: list, predicate) -> bool:
+    """Whether the segment writes a path `predicate` accepts, through a redirect or a common writer.
+
+    Used for the mwc marker, which the read side also guards; the ledger and
+    transcripts use the reader allowlist in `_protected_problem` instead.
+    """
+    if any(predicate(t) for t in _redirect_targets(segment)):
+        return True
+    if not words:
+        return False
+    head = os.path.basename(words[0])
+    args = [w for w in words[1:] if not w.startswith("-")]
+    if head in _ALL_ARG_WRITERS:
+        return any(predicate(w) for w in args)
+    if head in _DEST_WRITERS:
+        targets = args[-1:]
+        targets += [words[i + 1] for i, w in enumerate(words[:-1]) if w in ("-t", "--target-directory")]
+        targets += [w.split("=", 1)[1] for w in words if w.startswith("--target-directory=")]
+        return any(predicate(w) for w in targets)
+    if head == "dd":
+        return any(w.startswith("of=") and predicate(w[3:]) for w in words[1:])
+    if head == "sort":
+        return any(predicate(w) for w in words[1:])  # sort -o (any spelling) onto a marker
+    if head in _IN_PLACE_EDITORS and any(w.startswith("--in-place")
+                                         or (w.startswith("-") and not w.startswith("--") and "i" in w[1:])
+                                         for w in words[1:]):
+        return any(predicate(w) for w in args)
+    return False
+
+
+def _is_mwc_marker(path: str) -> bool:
+    low = path.lower()
+    return low.endswith(".mwc") or (".mwc" in low and "ai-sessions" in low)
+
+
+def _enable_mwc_ids(words: list):
+    """The `--id` values an `enable-mwc` call names; [] when it names none."""
+    ids = []
+    for i, w in enumerate(words):
+        if w == "--id" and i + 1 < len(words):
+            ids.append(words[i + 1])
+        elif w.startswith("--id="):
+            ids.append(w[5:])
+    return ids
+
+
+def _runs_enable_mwc(words: list) -> bool:
+    if "enable-mwc" not in words[1:]:
+        return False
+    head = os.path.basename(words[0])
+    if head in _READ_ONLY_WORDS:
+        return False
+    return (any(os.path.basename(w) == "ai-session.sh" for w in words)
+            or head in _SHELLS or head in ("xargs", "eval", "source", ".")
+            or any(w.startswith("$") for w in words[:words.index("enable-mwc")]))
+
+
+def _unresolved(path: str) -> bool:
+    """A path this hook cannot place on disk: a variable, or relative with no known cwd."""
+    return path.startswith("$") or _is_relative_path(path)
+
+
+def _rest_under(arg: str, root_name: str):
+    """The part of `arg` below ~/.claude/<root_name> ("" for the root), or None; judged
+    by realpath (`//`, `..`, symlinks), or by normalised text when unresolved."""
+    if _unresolved(arg):
+        low = os.path.normpath(arg).lower().rstrip("/") + "/"
+        marker = f".claude/{root_name}/"
+        return low.split(marker, 1)[1] if marker in low else None
+    root = os.path.realpath(os.path.expanduser(f"~/.claude/{root_name}")).lower()
+    real = os.path.realpath(os.path.expanduser(arg)).lower()
+    if real == root:
+        return ""
+    return real[len(root) + 1:] + "/" if real.startswith(root + "/") else None
+
+
+def _names_ledger(path: str) -> bool:
+    return bool(path) and _rest_under(path, _LEDGER_NAMES[0]) is not None
+
+
+def _in_projects_tree(path: str) -> bool:
+    """Whether a path is anywhere under ~/.claude/projects, memory folders included."""
+    return bool(path) and _rest_under(path, "projects") is not None
+
+
+def _transcript_predicate(transcript):
+    """A predicate for paths that name a session transcript (this session's, or any under ~/.claude/projects/)."""
+    own = os.path.realpath(transcript) if isinstance(transcript, str) and transcript.strip() else None
+
+    def is_transcript(path: str) -> bool:
+        if not path:
+            return False
+        # Anything under ~/.claude/projects but a memory folder: a directory
+        # destination (`cp f ~/.claude/projects/p/`) writes transcripts too.
+        rest = _rest_under(path, "projects")
+        if rest is not None:
+            return "/memory/" not in "/" + rest
+        return bool(own) and os.path.realpath(os.path.expanduser(path)) == own
+    return is_transcript
+
+
+def _is_relative_path(path: str) -> bool:
+    return not path.startswith(("/", "~", "$"))
+
+
+def _cwd_walk(segments: list, start=None) -> list:
+    """(segment, words, cwd) for each non-`cd` segment, following the `cd`s before it.
+
+    cwd starts at `start` (the payload's cwd) and is normalised; `cd -`
+    returns to the previous one. A relative `cd` from an unknown place keeps
+    the relative path, since the ledger and transcript tests match on substrings.
+    """
+    walk = []
+    cwd = os.path.normpath(os.path.expanduser(start)) if isinstance(start, str) and start.strip() else None
+    previous = None
+    for seg in segments:
+        if not seg:
+            continue
+        words = _segment_words(seg)
+        if words and words[0] == "cd":
+            target = next((w for w in words[1:] if not w.startswith("-") or w == "-"), "~")
+            if target == "-":
+                cwd, previous = previous, cwd
+                continue
+            previous = cwd
+            if _is_relative_path(target) and cwd:
+                cwd = os.path.normpath(os.path.join(cwd, target))
+            else:
+                cwd = os.path.normpath(target)
+            continue
+        walk.append((seg, words, cwd))
+    return walk
+
+
+def _at(here, predicate):
+    """`predicate` with a relative path resolved against `here` (when known)."""
+    def resolved(path: str) -> bool:
+        if here and _is_relative_path(path):
+            return predicate(os.path.join(here, path))
+        return predicate(path)
+    return resolved
+
+
+def _safe_redirects(segment: str, protected) -> bool:
+    """Whether every redirect in the segment goes to a descriptor or to a plain,
+    unquoted path that is not protected.
+
+    Judged on the raw text, so a quoted, escaped or expanded target
+    (`> "/tmp/a b/x"`, `> $D/x`) is refused rather than read as `/tmp/a`.
+    """
+    if _READ_WRITE_REDIRECT.search(segment):
+        return False
+    for m in _REDIRECT_TARGET.finditer(segment):
+        operator, target = m.group(1), m.group(2)
+        if operator.endswith("&") and re.fullmatch(r"\d+|-", target):
+            continue
+        if re.search(r"['\"\\$`]", target) or protected(target):
+            return False
+    return True
+
+
+def _is_plain_read(segment: str, words: list, protected) -> bool:
+    """Whether a segment is a plain reader: an allowlisted command called by bare
+    name, with no assignment or prefix command before it and no redirect but to
+    a descriptor or a plain, unprotected path."""
+    import shlex
+    try:
+        raw = shlex.split(segment)
+    except ValueError:
+        return False
+    if not raw or not words or raw[0] != words[0]:
+        return False  # an assignment or a prefix command (env, sudo, ...) came first
+    if "/" in words[0] or words[0] not in _PROTECTED_READERS:
+        return False  # `/tmp/cat` or `./cat` can be anything
+    return _safe_redirects(segment, protected)
+
+
+_MESSAGE_OPTIONS = frozenset({"-m", "--message", "-t", "--title", "-b", "--body"})
+# `git log -S x`, `-G x` and `--grep x` take a search pattern, not a path.
+_GIT_PATTERN_OPTIONS = frozenset({"-S", "-G", "--grep"})
+_GREP_HEADS = frozenset({"grep", "egrep", "fgrep", "rg"})
+_GH_FIELD_OPTIONS = frozenset({"-f", "-F", "--field", "--raw-field"})
+# A command substitution or process substitution, quoted or not.
+_SUBSTITUTION = re.compile(r"\$\(|`|<\(|>\(")
+
+
+def _argument_words(segment: str) -> list:
+    """The segment's words that can name a file: assignments and arguments,
+    without the command name, bare options (`-p`), a grep-family search
+    pattern, or git and gh prose (a message, title, body or `git log -S`
+    pattern). Prose that holds a command substitution is kept, since the
+    substitution runs."""
+    import shlex
+    try:
+        raw = shlex.split(segment)
+    except ValueError:
+        raw = [_QUOTE_CHARS.sub("", w) for w in segment.split()]
+    head = next((i for i, w in enumerate(raw) if not _ASSIGNMENT.match(w)), None)
+    if head is None:
+        return raw
+    cmd, rest, kept = os.path.basename(raw[head]), raw[head + 1:], raw[:head]
+    prose = set()
+    if cmd in ("git", "gh"):
+        prose |= _MESSAGE_OPTIONS
+    if cmd == "git":
+        prose |= _GIT_PATTERN_OPTIONS
+    if cmd in _GREP_HEADS:
+        prose |= {"-e", "--regexp"}
+    pattern_pending = cmd in _GREP_HEADS or (cmd == "git" and "grep" in rest[:3])
+    i = 0
+    while i < len(rest):
+        w = rest[i]
+        nxt = rest[i + 1] if i + 1 < len(rest) else ""
+        if w in prose or (cmd == "gh" and w in _GH_FIELD_OPTIONS
+                          and nxt.split("=", 1)[0] in ("body", "title")):
+            if _SUBSTITUTION.search(nxt):
+                kept.append(nxt)
+            if w in ("-e", "--regexp"):
+                pattern_pending = False
+            i += 2
+            continue
+        if any(w.startswith(o + "=") for o in prose if o.startswith("--")):
+            if _SUBSTITUTION.search(w):
+                kept.append(w)
+            i += 1
+            continue
+        if w.startswith("-") and "/" not in w and "=" not in w:
+            i += 1
+            continue
+        if pattern_pending and not (cmd == "git" and w == "grep"):
+            pattern_pending = False
+            if not _SUBSTITUTION.search(w):
+                i += 1
+                continue
+        kept.append(w)
+        i += 1
+    return kept
+
+
+def _ledger_token(token: str, here) -> bool:
+    """Whether a path token names the ledger. A token with no `/` and no known
+    working directory (a word such as `ai-config-state`) does not count."""
+    if "/" not in token and not here:
+        return False
+    return _at(here, _names_ledger)(token)
+
+
+def _protected_problem(walk: list, is_transcript, body: str = ""):
+    """("transcript" | "ledger", segment) for a command that names a transcript or
+    the ledger, directly or relative to a `cd`, and is not entirely plain reads.
+
+    The whole command is judged, not one segment: a reader can hand the path to
+    a writer through a pipe, xargs, `while read` or a command substitution, so
+    a command that names one and holds any substitution (`$(...)`, backticks,
+    `<(...)`), even inside double quotes, is refused outright.
+    A path counts when it is a path-shaped token of an argument (so one inside a
+    `-c` script counts, and prose in a commit message does not), a redirect
+    target, or relative to the working directory a `cd` left.
+    """
+    named = None
+    for seg, words, here in walk:
+        tokens = [t for w in _argument_words(seg) + _redirect_targets(seg)
+                  for t in _ARG_PATH_TOKEN.findall(w)]
+        if any(_ledger_token(t, here) for t in tokens):
+            named = named or ("ledger", seg)
+        if any(_at(here, is_transcript)(t) for t in tokens):
+            named = named or ("transcript", seg)
+        # A link, copy or move into a memory folder can plant a symlink
+        # (`memory/up -> ..`) that a later path through it would follow.
+        if words and os.path.basename(words[0]) in _DEST_WRITERS \
+                and any(_at(here, _in_projects_tree)(t) for t in tokens):
+            named = named or ("transcript", seg)
+    if not named:
+        return None
+    kind = named[0]
+    if _SUBSTITUTION.search(body):
+        return kind, body.strip()[:300]
+    if any(_DEFINES_COMMAND.search(seg) for seg, _, _ in walk):
+        return kind, next(seg for seg, _, _ in walk if _DEFINES_COMMAND.search(seg))
+    for seg, words, here in walk:
+        protected = _at(here, lambda p: _names_ledger(p) or is_transcript(p))
+        if not _is_plain_read(seg, words, protected):
+            return kind, seg
+    return None
+
+
+def self_grant_problem(command: str, session=None, depth: int = 0, transcript=None, cwd=None):
+    """(kind, segment) for a command that enables mwc, writes a marker, or touches a transcript or the ledger.
+
+    kind is "marker", "other-id", "transcript" or "ledger"; None when the command does none of these.
+    """
+    if not isinstance(command, str):
+        return None
+    flat = _QUOTE_CHARS.sub("", command).lower()
+    own_name = os.path.basename(transcript).lower() if isinstance(transcript, str) and transcript.strip() else None
+    # `.claude` rather than `.claude/projects`, so `~/.claude//projects` and
+    # `cd ~/.claude && ... projects/p/s.jsonl` reach the path checks; so does a cwd an earlier `cd` left.
+    if "mwc" not in flat and not any(n in flat for n in _LEDGER_NAMES) \
+            and ".claude" not in flat + str(cwd) and not (own_name and own_name in flat):
+        return None
+    body = mask_heredocs(re.sub(r"\\\n", "", command))
+    segments = [s.strip() for s in _split_segments(body)]
+    walk = _cwd_walk(segments, cwd)
+    is_transcript = _transcript_predicate(transcript)
+    found = _protected_problem(walk, is_transcript, body)
+    if found:
+        return found
+    # A heredoc fed to an interpreter is a script the walk above cannot see,
+    # so a protected path written anywhere in it counts.
+    if body != command and any(words and os.path.basename(words[0]) in _INTERPRETERS
+                               for _, words, _ in walk):
+        for t in _ARG_PATH_TOKEN.findall(command):
+            if _ledger_token(t, cwd) or _at(cwd, is_transcript)(t):
+                return ("ledger" if _ledger_token(t, cwd) else "transcript"), t
+    if "enable-mwc" in flat and (_PIPE_INTO_SHELL.search(body)
+                                 or re.search(r"(?:\$\(|`)[^`)]*enable-mwc", command)):
+        return "marker", body.strip()
+    for seg in segments:
+        if not seg:
+            continue
+        words = _segment_words(seg)
+        if not words:
+            continue
+        head = os.path.basename(words[0])
+        if head in _SHELLS and depth < 3:
+            for i, w in enumerate(words[1:-1], start=1):
+                if _SHELL_C.match(w):
+                    j = i + 1
+                    if words[j] == "--" and j + 1 < len(words):
+                        j += 1
+                    inner = self_grant_problem(words[j], session, depth + 1, transcript, cwd)
+                    if inner:
+                        return inner
+                    break
+        if head == "eval" and depth < 3:
+            inner = self_grant_problem(" ".join(words[1:]), session, depth + 1, transcript, cwd)
+            if inner:
+                return inner
+        if _runs_enable_mwc(words):
+            ids = _enable_mwc_ids(words)
+            if session and any(sanitize(i) != sanitize(session) for i in ids
+                               if not i.startswith("$")):
+                return "other-id", seg
+            return "marker", seg
+        if _writes_path(seg, words, _is_mwc_marker):
+            return "marker", seg
+    return None
+
+
+def _transcript_has_prompts(payload: dict | None) -> bool:
+    """Whether the transcript on disk holds any user prompt (a project thread's stub holds none)."""
+    path = (payload or {}).get("transcript_path") or (payload or {}).get("transcriptPath")
+    if not isinstance(path, str) or not path.strip() or not os.path.isfile(path.strip()):
+        return False
+    try:
+        return any(True for _ in _user_prompts(path.strip(), _load_merge_word_detector()))
+    except Exception:
+        return False
+
+
+def typed_mwc_on_record(payload: dict | None) -> bool:
+    """Whether the user typed an `mwc` grant this session.
+
+    A transcript that holds the user's prompts decides alone, so a revocation
+    it records wins over a ledger that never saw it. The ledger is read only
+    when no transcript with prompts is on disk, as in a project thread.
+    """
+    if transcript_merge_grant(payload):
+        return True
+    if _transcript_has_prompts(payload):
+        return False
+    detector = _load_merge_word_detector()
+    if detector is None or not hasattr(detector, "ledger_merge_grant"):
+        return False
+    try:
+        return bool(detector.ledger_merge_grant(resolve_session_id(payload)))
+    except Exception:
+        return False
+
+
+def self_grant_denial(command: str, payload: dict | None):
+    """The deny reason for a self-granted marker or a ledger write, else None; never raises."""
+    try:
+        transcript = (payload or {}).get("transcript_path") or (payload or {}).get("transcriptPath")
+        found = self_grant_problem(command, resolve_session_id(payload), transcript=transcript,
+                                   cwd=(payload or {}).get("cwd"))
+    except Exception as exc:
+        return f"no-unauthorized-merge: the mwc marker check failed ({type(exc).__name__}); refusing."
+    if not found:
+        return None
+    kind, segment = found
+    if kind == "transcript":
+        return TRANSCRIPT_WRITE_TEXT.format(segment=segment[:300])
+    if kind == "ledger":
+        return LEDGER_WRITE_TEXT.format(segment=segment[:300])
+    if kind == "other-id":
+        return OTHER_ID_TEXT.format(segment=segment[:300])
+    if typed_mwc_on_record(payload):
+        return None
+    ledger_note = ""
+    if os.environ.get("CLAUDE_CODE_PROJECTS_SESSION") == "1":
+        ledger_note = (" In a project thread the grant is read from the typed-grant ledger, "
+                       "which records only messages sent after this hook version loaded.")
+    return _self_grant_text(segment[:300], ledger_note)
+
+
 def _read_payload() -> tuple[dict, bool]:
     """Parse payload from sys.argv (--dry-run / --simulate) or sys.stdin."""
     args = sys.argv[1:]
@@ -6572,6 +7133,14 @@ def main() -> int:
         inp = payload.get("tool_input")
         inp = inp if isinstance(inp, dict) else {}
         command = inp.get("command") or inp.get("CommandLine") or inp.get("cmd") or inp.get("script") or ""
+        denial = self_grant_denial(command, payload)
+        if denial:
+            print(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": denial,
+            }}))
+            return 0
         hit = offending(command, payload)
     elif is_mcp_merge_tool(tool_name):
         hit = check_mcp_merge(payload)
@@ -6614,8 +7183,11 @@ def main() -> int:
         "the full head sha; `gh` and `curl` merges are refused. An `mwr` or "
         "`mwrs` grant is not an `mwc` grant: for a merge `mwr` does not cover, ask the user "
         "to type `mwc`, and never run `ai-session.sh enable-mwc` on the strength of `mwr`. "
-        "Otherwise, only if the user gave an `mwc` grant (possibly relayed with their "
-        "message id), run `ai-session.sh enable-mwc`, confirm with `check-mwc`, then retry. "
+        "Otherwise, only if the user typed an `mwc` grant in this session (a relay's "
+        "`<cited author=\"user\">` copy counts only in a session with a transcript; in a "
+        "project thread, ask the user to type `mwc` there), run `ai-session.sh enable-mwc`, confirm with "
+        "`check-mwc`, then retry; the marker is refused with no typed grant on record "
+        "(ai-config#5959). "
         "Without that grant, do not merge.\n\n"
         + mwc_diagnosis(payload)
     )

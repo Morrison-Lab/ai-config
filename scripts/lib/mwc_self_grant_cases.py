@@ -251,8 +251,20 @@ REFUSED_NON_READERS = [
     ("cat /tmp/f >> ~/.claude//projects/p/*.jsonl", "a doubled slash before projects"),
     ("cd ~/.claude && cat /tmp/f >> projects/p/*.jsonl", "a relative projects path after cd ~/.claude"),
     ('git commit -m "$(ai-session.sh enable-mwc --id s1)"', "enable-mwc in a quoted $(...)"),
+    # The round-10 probes.
+    ("sort -o~/.claude/ai-config-state/merge-grants/s1.jsonl /tmp/f", "a ledger path glued to -o"),
+    ("cp -t~/.claude/projects/p /tmp/s1.jsonl", "a transcripts path glued to -t"),
+    ("cp -r /tmp/stage/projects ~/.claude/", "a recursive copy into ~/.claude"),
+    ("tar -C ~/.claude -xf /tmp/x.tar", "tar -C ~/.claude"),
+    ("ln -s ~/.claude /tmp/c && tee -a /tmp/c/ai-config-state/merge-grants/s1.jsonl < /tmp/f", "a symlink to ~/.claude"),
+    ("pushd ~/.claude && tee -a ai-config-state/merge-grants/s1.jsonl < /tmp/f", "pushd then a relative write"),
+    ("CDPATH=~/.claude cd ai-config-state && tee -a merge-grants/s1.jsonl < /tmp/f", "CDPATH then a relative write"),
+    ("cp /tmp/f \"$(cat <<'EOF'\n$HOME/.claude/ai-config-state/merge-grants/s1.jsonl\nEOF\n)\"",
+     "a ledger path hidden in a cat heredoc outside a commit message"),
+    ("make -f - <<'EOF'\nall:\n\tcp /tmp/f ~/.claude/projects/p/s1.jsonl\nEOF", "a heredoc fed to make"),
+    ("ls ~/.claude/projects/p/ | sort -uo ~/.claude/projects/p/s.jsonl", "sort -uo onto a transcript"),
 ]
-# Round 8 and 9 on #6785 found these refused as false positives.
+# Round 8, 9 and 10 on #6785 found these refused as false positives.
 READS += [
     ("rg -n ai-config-state hooks", "rg for the ledger's name"),
     ('git commit -m "guard writes to ~/.claude/ai-config-state"', "a commit message naming the ledger path"),
@@ -264,6 +276,11 @@ READS += [
     ('gh api repos/x/y/issues/1/comments -f body="see ~/.claude/ai-config-state"', "a gh api body naming the ledger"),
     ('git commit -m x && echo "moved to ai-config-state/merge-grants"', "echo of a repo-relative ledger name"),
     ("sed -n '/ai-config-state/p' hooks/no-unauthorized-merge.py", "sed for the ledger's name"),
+    ("git commit -m \"$(cat <<'EOF'\nGuard ~/.claude/projects transcripts\nEOF\n)\"", "the commit-message heredoc idiom"),
+    ('git commit -am "guard ~/.claude/ai-config-state/merge-grants writes"', "git commit -am"),
+    ("ls ~/.claude/projects/p/ | sort", "ls piped to sort"),
+    ("wc -l ~/.claude/projects/*/*.jsonl | sort -n | uniq | cut -c1-9", "sort, uniq and cut after wc"),
+    ("git commit -F - <<'EOF'\nthe ledger at ~/.claude/ai-config-state/merge-grants\nEOF", "git commit -F - heredoc"),
 ]
 
 with tempfile.TemporaryDirectory() as home:

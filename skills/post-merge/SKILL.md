@@ -878,6 +878,10 @@ the printed `examined N` against the current `hooks/hooks.json` before
 believing a clean report, and say that hooks connect at session start so a
 mid-session `--fix` arms nothing until a restart.
 
+A merge into ai-config is also one of the pause points of that fragment's
+[session-start checklist](../../shared/workflow/keep-checkouts-fresh.md#session-start-checklist-read-do):
+run its items in order, from item 1, before the next edit or freshness claim.
+
 **`--fix` binds the manifest, not every hook file on disk.**
 A hook whose authoring PR left it in the catalog allowlist of
 documented-but-inert hooks is absent from `hooks/hooks.json`, so this

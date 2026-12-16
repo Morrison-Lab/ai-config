@@ -286,6 +286,9 @@ with tempfile.TemporaryDirectory() as home:
     own = "/tmp/elsewhere/own-session.jsonl"
     got = guard(f"echo x >> {own}", home, dict(session, transcript_path=own))
     check(got == "BLOCK", "an append to this session's transcript_path outside ~/.claude/projects", got)
+    for start in ("~/.claude/projects/p", f"{home}/.claude/ai-config-state/merge-grants"):
+        got = guard("echo x >> S1.jsonl", home, dict(session, cwd=start))
+        check(got == "BLOCK", f"a relative write from a cwd an earlier cd left ({start})", got)
 
     print("\nnon-readers that name the ledger or a transcript BLOCK")
     for cmd, label in REFUSED_NON_READERS:

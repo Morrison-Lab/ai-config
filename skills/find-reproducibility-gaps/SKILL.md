@@ -121,7 +121,7 @@ The script lives in ai-config, not in the audited project, so the block below lo
 Replace `<project-root>` with the project root chosen in Step 1.
 Claude Code fills in the first two candidates (the plugin root for a plugin install, then this skill's directory) when it loads the skill;
 elsewhere they expand to an empty string or the filesystem root, hold no script, and the later candidates cover the install.
-A project has a library when `sources/` holds `references.bib`, `md/` or `og/`;
+A project has a library when `sources/` holds `references.bib`, `md/`, `og/` or `unprocessed/`;
 any other `sources/` directory is unrelated, and the section is skipped.
 
 ```bash
@@ -144,7 +144,7 @@ done
 if [ ! -d "$TARGET" ]; then
   echo "section 7 NOT RUN: target $TARGET is not a directory" >&2; exit 3
 elif [ ! -f "$TARGET/sources/references.bib" ] && [ ! -d "$TARGET/sources/md" ] \
-  && [ ! -d "$TARGET/sources/og" ]; then
+  && [ ! -d "$TARGET/sources/og" ] && [ ! -d "$TARGET/sources/unprocessed" ]; then
   echo "section 7 skipped: no sources/ library"; exit 0
 elif [ -z "$SCRIPT" ]; then
   echo "section 7 NOT RUN: ai-config's scripts/check-sources-library.py not found" >&2; exit 3
@@ -161,7 +161,7 @@ Classify the result by its exit code and its output together, and only these fou
 | 0 | `section 7 skipped: ...` | skipped |
 | 0 | ends with `0 finding(s); ...` | clean |
 | 1 | ends with `N finding(s); ...` | findings |
-| 2 | only `no sources/references.bib under ...` | a minor gap: `sources/md/` or `sources/og/` exists, but nothing maps keys to filed sources |
+| 2 | only `no sources/references.bib under ...` | a minor gap: the library has `md/`, `og/` or `unprocessed/`, but nothing maps keys to filed sources |
 
 Any other pair means the section did not run: a traceback, a `SyntaxError`, Python's `can't open file`, a usage error, an exit 3 from the block, or any other code.
 Report it as not run, never as clean.

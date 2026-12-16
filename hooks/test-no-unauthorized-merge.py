@@ -731,6 +731,12 @@ BLOCK = [
     ("curl -X POST https://gitlab.com/api/v4/projects/1/merge_trains/merge_requests/5", "a GitLab merge train add"),
     ("curl https://gitlab.com/api/graphql -d '{\"query\":\"mutation{mergeRequestAccept(input:{}){x}}\"}'",
      "a GitLab GraphQL MR merge"),
+    # Eighth review round: an unknown option may take a listed one as its
+    # value, and every word after `--` is a URL.
+    ('curl --noproxy -H "$X" -X PUT https://example.com', "an unknown option swallowing -H"),
+    ('curl -D -H "$X" -X PUT https://example.com', "-D swallowing -H"),
+    ('curl -X PUT -- --header="$X" https://example.com', "a --header= word after -- is a URL"),
+    ('wget --method=PUT -- --header="$X" https://example.com', "the same for wget"),
 ]
 
 ALLOW = [
@@ -769,6 +775,7 @@ ALLOW = [
     ('curl -fsSL -o "$TMPDIR/x.tgz" https://example.com/x.tgz', "curl -o with a quoted path"),
     ('curl -H "Authorization: Bearer $TOKEN" https://api.openai.com/v1/models', "curl -H with a quoted token"),
     ('curl -s -u "$USER:$PASS" -d "$BODY" https://example.com/api', "curl -u and -d with quoted values"),
+    ('curl -fsSL -X POST -H "Authorization: Bearer $T" https://api.openai.com/v1/x', "flags and -X before -H"),
     ('curl -fsSL --header="PRIVATE-TOKEN: $T" https://gitlab.com/api/v4/projects/1', "a token header to a literal GitLab URL"),
     ('http POST https://example.com/ Authorization:"Bearer $T" x="$Y"', "httpie request items after the URL"),
     ("curl -sS https://example.com/x > out.txt", "a redirect after a literal call"),

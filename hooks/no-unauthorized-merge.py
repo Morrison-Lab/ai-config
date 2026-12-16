@@ -1737,7 +1737,8 @@ HTTP_CLIENT_PROG = (
     r"(?:(?:[/\w.-]+/)?(?:" + HTTP_CLIENT_NAMES + r")"
     r"|\$\{?(?:CURL|WGET|HTTP)\w*\}?"
     # A brace expansion that yields a client name: `{curl,}` runs curl.
-    r"|\{[^}\s]*(?<![\w-])(?:" + HTTP_CLIENT_NAMES + r")(?![\w-])[^}\s]*\})"
+    # Bounded, so a run of `{curl` cannot make the scan quadratic.
+    r"|\{[^{}\s]{0,64}?(?<![\w-])(?:" + HTTP_CLIENT_NAMES + r")(?![\w-])[^{}\s]{0,64}\})"
     # `https://...` is a URL, not the httpie `https` program: a program name
     # ends at whitespace or the end of the text, never at `:` or `/`.
     r"(?![\w.:/-])"
@@ -1999,7 +2000,18 @@ _CURL_VALUE_WORDS = {
     "-H", "--header", "-o", "--output", "-u", "--user", "-d", "--data",
     "--data-raw", "--data-binary", "--data-urlencode", "--json", "-A",
     "--user-agent", "-e", "--referer", "-b", "--cookie", "-c", "--cookie-jar",
-    "-F", "--form", "--oauth2-bearer", "-w", "--write-out",
+    "-F", "--form", "--oauth2-bearer", "-w", "--write-out", "-X", "--request",
+    "-m", "--max-time",
+}
+# curl options known to take no value. The value-word skip above holds
+# only while every earlier option word is a value word or one of these:
+# an unknown option may take the next word as its value (`--noproxy -H
+# "$X"` makes `"$X"` a URL), so after one, no word is skipped.
+_CURL_FLAG_LETTERS = set("sSfLkiIvgGNqRjJlOZ#")
+_CURL_FLAG_WORDS = {
+    "--silent", "--show-error", "--fail", "--fail-with-body", "--location",
+    "--insecure", "--include", "--head", "--verbose", "--compressed",
+    "--globoff", "--get", "--remote-name", "--no-buffer",
 }
 _HTTP_CLIENT_FAMILY = {
     "curl": "curl", "curlie": "curl", "wget": "wget", "wget2": "wget",
@@ -2060,15 +2072,32 @@ def _uncertain_target(tokens: list, family: str) -> tuple[bool, set]:
     seen_url = False
     skip = False
     options_done = False
+    ambiguous = False
     for word in tokens:
         if skip:
             skip = False
             if not ("$(" in word or "`" in word):
                 continue
-        if word == "--":
-            options_done = True
-        if family == "curl" and not options_done and word in _CURL_VALUE_WORDS:
-            skip = True  # curl reads the next word as this option's value
+        if word == "--" and not options_done:
+            options_done = True  # every later word is a URL, `--header=...` too
+            continue
+        if family == "curl" and not options_done and not ambiguous:
+            if word in _CURL_VALUE_WORDS:
+                skip = True  # curl reads the next word as this option's value
+                continue
+            if word.startswith("-") and not (
+                    word in _CURL_FLAG_WORDS
+                    or (not word.startswith("--") and set(word[1:]) <= _CURL_FLAG_LETTERS)):
+                ambiguous = True  # may take the next word; stop skipping
+        if options_done:
+            if "$" in word or "`" in word:
+                uncertain = True
+            if _URL_WORD.search(word):
+                m = _LITERAL_HOST.search(word)
+                if m:
+                    hosts.add(m.group(1).lower())
+                else:
+                    uncertain = True
             continue
         if _SHELL_OPERATOR.match(word):
             if re.search(r"[<>]\(", word):

@@ -29,22 +29,29 @@ standing yes (see `preferences.md`).
 
 ## Pre-merge checklist (Read-Do)
 
-**Pause point:** the user's merge word, or a standing grant covering this PR, has arrived and no merge call has been made yet.
-This is a Read-Do list, per [`skill-checklists`](../../shared/workflow/skill-checklists.md): a merge cannot be undone, so nothing after it is a confirmation, and the order matters because each pin and each check is tied to the head read in item 1.
+**Pause point:** for a GitHub PR that is still open, the user's merge word or a standing `mwc` grant covering it has arrived, and no merge call has been made yet.
+A GitLab MR follows the procedure below, whose gate is `check-mr-fully-clean.py`;
+an `mwr`-only grant follows the `mwr` skill instead.
+This is a Read-Do list, per [`skill-checklists`](../../shared/workflow/skill-checklists.md): a merge cannot be undone, so nothing after it is a confirmation, and the order matters because each check is tied to the head and base recorded in item 1.
 Do the items in order; the procedure below gives the detail for each.
-If an item fails, stop: a later item never makes up for an earlier one.
+When an item fails, apply the remedy the procedure gives for it (an update to the branch, the render review done now) and restart at item 1, since a remedy that moves the head voids every later check.
 
 1. Read the PR fresh and record its full head SHA and its base branch name.
-2. If the PR changes a rendered document, view every page of the render at that head and post the evidence and an independent referee read on the PR.
-3. Read every check run's annotations and post a PR comment beginning `Annotation dispositions for head <sha7>:` covering each one.
-4. Run the cross-harness review on that head, or probe every route since the last push and post each route's result on the PR.
-5. **Killer item:** run `check-pr-fully-clean.py <N> -R <owner>/<repo>` alone and unpiped, with any `--annotations-read` ids written out, and confirm its last line reads `FULLY CLEAN on HEAD` with the recorded SHA.
-   Skipped or piped, the merge gate refuses the merge, or a merge lands on a verdict nobody checked (psw#766, 2026-12-03).
-6. **Killer item:** re-read the live head SHA, base name and base tip, and confirm each still equals what items 1 and 5 recorded;
-   on any change, go back to item 1.
-   A head or base that moved after the gate means the merge would ship code the gate never saw.
-7. Call the merge with `-R` and the head pinned (`sha=`, `--match-head-commit` or `expectedHeadSha`), and an accurate squash title and body that keep `Closes #N`.
-8. Confirm `merged` is true and the linked issue closed, then run `post-merge`.
+2. Read the base's branch rules;
+   if they require a merge queue, stop and report (step 2).
+3. If the PR changes a rendered document, view every page of the render at that head and post the evidence and an independent referee read on the PR.
+4. Read every check run's annotations and post a PR comment beginning `Annotation dispositions for head <sha7>:` that covers each one.
+5. Post a clean cross-harness verdict for that head on the PR, or, under the waiver in step 1.5, post every route's probe result and the waiver note alongside a clean Claude review and green CI.
+6. **Killer item:** run `check-pr-fully-clean.py <N> -R <owner>/<repo>` alone and unpiped, with any `--annotations-read` ids written out, and confirm its last line reads `FULLY CLEAN on HEAD` followed by the first 8 characters of the SHA from item 1.
+   Skipped, the merge gate refuses the merge;
+   piped, the gate refuses it too ([psw#766](https://github.com/Morrison-Lab/psw/pull/766), 2026-12-03).
+7. Run the base-currency check from step 2 and record the base tip it prints;
+   where neither a fetch nor the compare endpoint is available, do not merge.
+8. **Killer item:** immediately before the merge call, re-read the live head SHA, base name and base tip, and confirm each equals what items 1 and 7 recorded.
+   A head or base that moved means the merge would ship code the gate never saw: for a moved head, settle ownership per `claim-pr` first;
+   for a base that moved twice, use strict up-to-date protection (step 2).
+9. Call the merge with the head pinned (`sha=`, `--match-head-commit` or `expectedHeadSha`), a commit title, and `Closes #N` in the body when the PR closes an issue;
+   confirm the response says `merged` is true, then run `post-merge`.
 
 ## Procedure
 

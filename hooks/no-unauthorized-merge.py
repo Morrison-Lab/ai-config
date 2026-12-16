@@ -2053,6 +2053,30 @@ _GITHUB_WEB_HOST_TEXT = re.compile(
     re.IGNORECASE)
 _SHELL_OPERATOR = re.compile(r"^[()<>&|;]+$")
 _SAFE_VALUE_WORD = re.compile(r"^--([\w-]+)=")
+_CURL_GLOB_WORD = re.compile(r"[{}\[\]]")
+_JSON_START = re.compile(r"[\[{](?:[\"{\[\]}\s\d-]|$)")
+
+
+def _curl_glob_word(words):
+    """Whether a word curl could read as a URL holds a glob character.
+
+    A word that is an option, or the value word after a standalone curl
+    value option, is skipped; any other word with `{`, `}`, `[` or `]` that
+    does not open a JSON body counts.
+    """
+    skip = False
+    for word in words:
+        if skip:
+            skip = False
+            continue
+        if word in _CURL_VALUE_WORDS:
+            skip = True
+            continue
+        if word.startswith("-"):
+            continue
+        if _CURL_GLOB_WORD.search(word) and not _JSON_START.match(word):
+            return True
+    return False
 _PLAIN_PARAMETER = re.compile(r"\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\})")
 
 
@@ -2186,6 +2210,12 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
                 labels.add("HTTP client GraphQL branch merge")
     # Whether the request is readable at all.
     uncertain, hosts = _uncertain_target(parsed, family)
+    if family in ("curl", "") and _curl_glob_word(parsed):
+        # A curl URL glob in any word, URL-shaped or not: `[a-a]pi.github.com/...`
+        # and `{h}ttps://...` are URLs to curl. The value of a known value
+        # option (`-d '{"query":...}'`, `-H`) is not a URL, so curl never
+        # globs it.
+        uncertain = True
     if unsplit:
         # The full text does not parse (a comment holding `'`, or a call
         # inside a quoted operand), so no reading is known to be bash's.

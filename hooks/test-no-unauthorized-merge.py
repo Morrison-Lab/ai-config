@@ -748,6 +748,13 @@ BLOCK = [
      "a comment holding an apostrophe after a brace-built branch merge"),
     ('curl -X PUT https://example.com/ "$U" # don\'t', "a comment holding an apostrophe after a variable URL"),
     ('curl -X PUT https://example.com/ -H >/dev/null -H "$U"', "a redirect taken for -H's value"),
+    # Eleventh review round: a curl glob in a word that does not look like a URL.
+    ("curl -X PUT https://api.github.com/user '[a-a]pi.github.com/repos/o/r/pulls/1/mer{ge}'", "a host glob"),
+    ("curl -X POST https://example.com/ '{h}ttps://api.github.com/repos/o/r/mer{ges}' -d x", "a scheme glob"),
+    ("curl -X POST https://example.com/ '{h}ttps://api.{g}ithub.com/repos/o/r/mer{ges}' -d x",
+     "a scheme glob that also splits the host name"),
+    ("curl -s -X POST https://example.com/ '[a-a]pi.github.com/graph{ql}' --json '{\"query\":\"mutation{mergePullRequest(input:{}){x}}\"}'",
+     "a glob hiding the GraphQL endpoint"),
 ]
 
 ALLOW = [

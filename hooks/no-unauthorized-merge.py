@@ -1687,28 +1687,34 @@ BRANCH_MERGE_LABELS = frozenset({
 # encoding), and a URL's path is matched after its query and fragment are
 # dropped and its dot segments resolved. Matching ignores case.
 #
-# Run-time expansions are NOT evaluated. A first version tried each
-# expansion as each value it could take; two adversarial review rounds on
-# ai-config#6799 found new shapes each time (partial substitutions, brace
-# sequences, nested braces) and a quadratic run time past the hook's
-# timeout. So a word that names a GitHub path (or a GraphQL mutation body)
-# and holds any expansion is denied as unreadable: HTTP_UNRESOLVED_LABEL.
-# The one exception is a plain `$NAME`, whose value comes from another
-# statement (ai-config#6789's class); it is read as one unknown path
-# segment, so `pulls/$N` reads but `pulls/1/$ACTION` may merge.
+# Run-time expansions are NOT evaluated, and no word-level rule decides
+# whether one hides a merge. Three adversarial review rounds on
+# ai-config#6799 each found new shapes for a word-level rule: guessed values
+# missed partial substitutions; "a path word with an expansion" missed path
+# words that are themselves split (`re$'p'os`, `re${x}pos`), whole-URL
+# substitutions, repeated `--json` bodies and curl `--variable`. So the rule
+# is per CALL: an HTTP client call that can reach GitHub must be fully
+# literal. If it holds any run-time expansion (`$`, a backtick, an unquoted
+# bash brace expansion, a curl URL glob, a curl `--variable`/`--expand-*`
+# or `-K`/`--config` option), or it writes with no URL in sight (`xargs
+# curl -X PUT`), it is denied as HTTP_UNRESOLVED_LABEL. It "can reach
+# GitHub" unless it names a literal URL whose host is not GitHub and no
+# word could supply another host (no word starts with an expansion). That
+# denies GitHub reads that use a variable too (`pulls/$N`); `gh api` serves
+# those.
 #
-# Labels: the PR forms are PR merges, which an active mwc grant covers as it
-# covers `gh api ... pulls/N/merge`. The branch forms and the unresolved
-# label are in BRANCH_MERGE_LABELS, so no grant covers them. None is in
-# STANDING_GRANT_LABELS, so the standing, named and infra grants, which read
-# the target from gh's own flags, never apply to an HTTP client.
+# Labels: the PR and MR forms are PR merges, which an active mwc grant
+# covers as it covers `gh api ... pulls/N/merge`. The branch forms and the
+# unresolved label are in BRANCH_MERGE_LABELS, so no grant covers them. None
+# is in STANDING_GRANT_LABELS, so the standing, named and infra grants,
+# which read the target from gh's own flags, never apply to an HTTP client.
 #
-# Not closed here (ai-config#6789): a URL or body held in a variable set in
-# another statement, a `-K`/`--config` file, `-d @file`, and any other
-# program (python requests, node fetch) that sends the same request.
+# Not closed here: a client the anchor cannot see (`\curl`, `c\url`, an
+# `eval` of split words; gh shares the gap, ai-config#6802), `-d @file`
+# bodies, other programs (python requests, node fetch) (ai-config#6789), a
+# quoted separator in an earlier argument (ai-config#6800).
 HTTP_CLIENT_NAMES = (
     r"curl|curlie|wget|wget2|http|https|httpie|httpx|xh|xhs|hurl|aria2c|lwp-request"
-    r"|Invoke-WebRequest|Invoke-RestMethod|iwr|irm"
 )
 HTTP_CLIENT_PROG = (
     r"(?:(?:[/\w.-]+/)?(?:" + HTTP_CLIENT_NAMES + r")"
@@ -1728,50 +1734,41 @@ def _http_client_anchor(lead: str) -> re.Pattern:
 
 HTTP_CLIENT_ANCHORS = (_http_client_anchor(LEAD), _http_client_anchor(PERMISSIVE_LEAD))
 
-# A plain `$NAME` or `${NAME}` stands for one path segment of unknown text.
-# Its value is set in another statement, which this parser cannot see
-# (ai-config#6789), so it is read as a segment that could be anything except
-# a `/`: `pulls/$N` is a PR read, while `pulls/1/$ACTION` could be a merge.
-_PLAIN_VAR = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_][A-Za-z0-9_]*\})")
-_VAR = "\x00"
-# Any other run-time expansion can produce any text, `/` included: command
-# substitution, `${x:-...}` and the other parameter operators, `$'...'`,
-# bash brace expansion and curl's `{a,b}`, `[a-z]` and `{{var}}` globs. A
-# word that holds one and names a GitHub path cannot be read without running
-# it, so it is a merge (ai-config#6799 review: enumerating the expansions did
-# not converge in two rounds).
-_OPAQUE_URL = re.compile(r"\$|`|[{}\[\]]")
-# In a request body only the shell expands, never curl, and JSON braces are
-# literal. So a body is opaque on a substitution, or on a brace expansion
-# bash would perform (`{a,b}` or `{a..b}` with no JSON quote or colon).
-_OPAQUE_BODY = re.compile(r"\$|`|\{[^{}\s\":]*(?:,|\.\.)[^{}\s\":]*\}")
-# Words that name a merge-capable path, or the GraphQL endpoint.
-_PATH_WORD = re.compile(
-    r"pulls/|repos/|repositories/|merge_requests/|graphql|/merges?(?![\w-])", re.IGNORECASE)
-
 # The endpoint shapes, matched against a word's normalized path (scheme,
 # host, query and fragment removed; `.`/`..` and `//` resolved, as curl and
-# GitHub do), so `-o /tmp/merge`, `merge.md` and `pulls/5/../5/merge?x=/..`
-# all read as what they are. `repositories/<id>/...` is GitHub's
-# id-addressed form of `repos/<o>/<r>/...`.
-_LAST = r"(?:{0}|[^/]*\x00[^/]*)/*$"
-_HTTP_PR_MERGE = re.compile(r"(?:^|/)pulls/[^/]+/" + _LAST.format("merge"), re.IGNORECASE)
+# GitHub do), so `-o /tmp/merge`, `merge.md` and `pulls/5/merge?x=/..` all
+# read as what they are. `repositories/<id>/...` is GitHub's id-addressed
+# form of `repos/<o>/<r>/...`.
+_HTTP_PR_MERGE = re.compile(r"(?:^|/)pulls/[^/]+/merge/*$", re.IGNORECASE)
 _HTTP_BRANCH_MERGE = re.compile(
-    r"(?:^|/)(?:repos/[^/]+/[^/]+|repositories/[^/]+)/" + _LAST.format("merges"), re.IGNORECASE)
-_HTTP_MR_MERGE = re.compile(r"(?:^|/)merge_requests/[^/]+/" + _LAST.format("merge"), re.IGNORECASE)
+    r"(?:^|/)(?:repos/[^/]+/[^/]+|repositories/[^/]+)/merges/*$", re.IGNORECASE)
+_HTTP_MR_MERGE = re.compile(r"(?:^|/)merge_requests/[^/]+/merge/*$", re.IGNORECASE)
 _URL_PREFIX = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/]*")
 _HTTP_GRAPHQL_PR_MERGE = re.compile(
     r"mergePullRequest|enablePullRequestAutoMerge|disablePullRequestAutoMerge", re.IGNORECASE)
 _HTTP_GRAPHQL_BRANCH_MERGE = re.compile(r"mergeBranch", re.IGNORECASE)
-_HTTP_MUTATION = re.compile(r"mutation", re.IGNORECASE)
 _JSON_ESCAPE = re.compile(r"\\u([0-9A-Fa-f]{4})")
+# A word that is a URL: a scheme, or a host-like first segment.
+_URL_WORD = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*://|[\w-]+(?:\.[\w-]+)+(?::\d+)?/)")
+_LITERAL_HOST = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*://)?([\w.-]+)(?::\d+)?(?:/|$)")
+# Client options that build the request from text the hook cannot read.
+# Case-sensitive, as curl's options are: `-k` is not `-K`.
+_OPAQUE_OPTION = re.compile(
+    r"^(?:--variable|--expand-[\w-]+|--config|--url-query)(?:=|$)|^-[A-Za-z]*K")
+# Options and words that make a call a write, for a call that names no URL
+# (`xargs curl -X PUT`, `wget --method=PUT -i -`).
+_WRITE_WORD = re.compile(
+    r"^(?:--request|--method|--data[\w-]*|--json|--form[\w-]*|--upload-file"
+    r"|--post-data|--post-file|--body-data|--body-file|PUT|POST|PATCH|DELETE)(?:=|$)"
+    r"|^-[A-Za-z]*[XdFT]")
 
 HTTP_UNRESOLVED_LABEL = "HTTP client unresolved merge"
 HTTP_UNRESOLVED_TEXT = (
-    "This HTTP client call builds a GitHub path or GraphQL mutation with a "
-    "run-time expansion (`$(...)`, `${x:-...}`, a brace or bracket glob, or "
-    "`$'...'`), so the guard cannot tell whether it merges. Write the URL "
-    "and body literally, or use `gh api` or the MCP merge tool."
+    "This HTTP client call can reach GitHub and builds part of its request at "
+    "run time (a `$` expansion, a backtick, a brace or bracket glob, a curl "
+    "`--variable`/`--expand-*`/`-K` option, or a URL from stdin), so the guard "
+    "cannot tell whether it merges. Use `gh api` for GitHub requests, or write "
+    "the URL and body literally."
 )
 
 
@@ -1807,12 +1804,12 @@ def _url_path(word: str) -> str:
     return lead + posixpath.normpath(word).lstrip("/")
 
 
-def _shell_words(text: str) -> tuple[list, bool]:
+def _shell_words(text: str) -> tuple[list, list]:
     """The shell words of `text`, quotes joined and removed as bash does.
 
-    `"https://.../pulls/1/"merge` is one word, `.../pulls/1/merge`. Text
-    shlex cannot split (an unbalanced quote) comes back split on whitespace,
-    with the flag set, and every word is then read as opaque.
+    `"https://.../pulls/1/"merge` is one word, `.../pulls/1/merge`. Returns
+    the words of the readings shlex parsed (empty when none did, and the
+    call is then unreadable), and those plus a quote-stripped reading.
     """
     # The anchor can sit inside a quoted operand (`bash -c "curl ..."`,
     # `echo "curl ..." | bash`), where the first quote in this text CLOSES
@@ -1824,18 +1821,51 @@ def _shell_words(text: str) -> tuple[list, bool]:
         cut = re.search(r'(?<!\\)' + quote, text)
         if cut:
             readings.append(text[:cut.start()])
-    words, parsed = [], False
+    parsed = []
     for reading in readings:
         try:
-            words += shlex.split(reading, posix=True)
-            parsed = True
+            parsed += shlex.split(reading, posix=True)
         except ValueError:
             continue
     # One more reading, with every quote and backslash removed, for an
     # operand whose inner quotes are escaped (`bash -c "curl \"$URL\""`),
-    # which neither reading above splits into the words bash runs.
-    words += re.sub(r"[\"'\\]", "", text).split()
-    return words, not parsed
+    # which neither reading above splits into the words bash runs. It is
+    # only ever searched for merges: its split is no evidence of an opaque
+    # word, since it breaks `-H "X: $(date)"` apart.
+    return parsed, parsed + re.sub(r"[\"'\\]", "", text).split()
+
+
+def _unquoted_brace_expansion(text: str) -> bool:
+    """Whether bash would brace-expand anything in `text`.
+
+    Only an unquoted `{a,b}` or `{a..b}` expands, so quoting is tracked here,
+    on the raw text, rather than read after shlex has removed it: a JSON
+    body in single quotes (`'{"a":1,"b":2}'`) is literal.
+    """
+    quote = None
+    i = 0
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote:
+            if c == quote:
+                quote = None
+        elif c in "'\"":
+            quote = c
+        elif c == "{":
+            depth, j = 0, i
+            while j < len(text) and not text[j].isspace() and text[j] not in "'\"":
+                depth += {"{": 1, "}": -1}.get(text[j], 0)
+                if depth == 0:
+                    break
+                j += 1
+            body = text[i + 1:j]
+            if depth == 0 and ("," in body or ".." in body):
+                return True
+        i += 1
+    return False
 
 
 def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> set:
@@ -1845,36 +1875,58 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
     two passes the gh patterns use), and the words after it are read from
     `raw_seg`, the segment before payload masking, since that blanks the word
     after curl's `-d` and `-s`. All three are slices of length-preserving
-    transforms, so one offset indexes each. Linear in the segment's length.
+    transforms, so one offset indexes each. Only the EARLIEST anchor is read:
+    the words after any later one are a subset of its words, so reading one
+    tail keeps this linear in the segment's length.
     """
-    starts = set()
-    for seg, anchor in zip((masked_seg, inert_seg), HTTP_CLIENT_ANCHORS):
-        starts |= {m.end() for m in anchor.finditer(seg)}
+    starts = [m.end() for seg, anchor in zip((masked_seg, inert_seg), HTTP_CLIENT_ANCHORS)
+              for m in anchor.finditer(seg)]
+    if not starts:
+        return set()
+    tail = raw_seg[min(starts):]
+    parsed, words = _shell_words(tail)
+    unsplit = not parsed
+    parsed = [_decode_http_word(w) for w in parsed] or [_decode_http_word(w) for w in tail.split()]
+    words = [_decode_http_word(w) for w in words]
     labels = set()
-    for start in starts:
-        words, unsplit = _shell_words(raw_seg[start:])
-        words = [_decode_http_word(w) for w in words]
-        graphql = any(re.search("graphql", w, re.IGNORECASE) for w in words)
-        for word in words:
-            unvarred = _PLAIN_VAR.sub("", word)
-            if _PATH_WORD.search(word) and (unsplit or _OPAQUE_URL.search(unvarred)):
-                labels.add(HTTP_UNRESOLVED_LABEL)
-            path = _url_path(_PLAIN_VAR.sub(_VAR, word))
-            if _HTTP_PR_MERGE.search(path):
-                labels.add("HTTP client PR merge")
-            if _HTTP_BRANCH_MERGE.search(path):
-                labels.add("HTTP client repository merge")
-            if _HTTP_MR_MERGE.search(path):
-                labels.add("HTTP client MR merge")
-            if not (graphql and _HTTP_MUTATION.search(word)):
-                continue
-            if unsplit or _OPAQUE_BODY.search(unvarred):
-                labels.add(HTTP_UNRESOLVED_LABEL)
-            if _HTTP_GRAPHQL_PR_MERGE.search(word):
-                labels.add("HTTP client GraphQL PR merge")
-            if _HTTP_GRAPHQL_BRANCH_MERGE.search(word):
-                labels.add("HTTP client GraphQL branch merge")
+    for word in words:
+        path = _url_path(word)
+        if _HTTP_PR_MERGE.search(path):
+            labels.add("HTTP client PR merge")
+        if _HTTP_BRANCH_MERGE.search(path):
+            labels.add("HTTP client repository merge")
+        if _HTTP_MR_MERGE.search(path):
+            labels.add("HTTP client MR merge")
+    # GraphQL: the body may be split over several words (curl joins repeated
+    # `--json` values), so the mutation names are read across all of them.
+    joined = "\n".join(words)
+    if re.search("graphql", joined, re.IGNORECASE):
+        if _HTTP_GRAPHQL_PR_MERGE.search(joined.replace("\n", "")):
+            labels.add("HTTP client GraphQL PR merge")
+        if _HTTP_GRAPHQL_BRANCH_MERGE.search(joined.replace("\n", "")):
+            labels.add("HTTP client GraphQL branch merge")
+    # Whether the request is readable at all.
+    opaque = (
+        unsplit
+        or "$" in tail or "`" in tail
+        or _unquoted_brace_expansion(tail)
+        or any(_OPAQUE_OPTION.search(w) for w in parsed)
+        or any(_URL_WORD.search(w) and re.search(r"[{}\[\]]", w) for w in parsed)
+    )
+    url_words = [w for w in parsed if _URL_WORD.search(w)]
+    if not url_words and any(_WRITE_WORD.search(w) for w in parsed):
+        opaque = True  # a write whose URL comes from somewhere else
+    if opaque:
+        hosts = {m.group(1).lower() for w in url_words
+                 for m in [_LITERAL_HOST.search(w)] if m}
+        starts_opaque = any(w[:1] in ("$", "`") for w in parsed)
+        names_github = "github" in tail.lower()
+        literal_elsewhere = bool(hosts) and not any("github" in h for h in hosts)
+        if names_github or starts_opaque or not literal_elsewhere:
+            labels.add(HTTP_UNRESOLVED_LABEL)
     return labels
+
+
 BRANCH_MERGE_TEXT = (
     "A branch merge (`repos/<owner>/<name>/merges`, or GraphQL `mergeBranch`) has no "
     "pull request, so no PR, CI check or review gate covers it, and no grant (`mwc`, "

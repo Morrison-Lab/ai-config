@@ -27,6 +27,25 @@ standing yes (see `preferences.md`).
 - If the PR is **already merged**, skip steps 2–3 and go straight to step 4
   (`post-merge`).
 
+## Pre-merge checklist (Read-Do)
+
+**Pause point:** the user's merge word, or a standing grant covering this PR, has arrived and no merge call has been made yet.
+This is a Read-Do list, per [`skill-checklists`](../../shared/workflow/skill-checklists.md): a merge cannot be undone, so nothing after it is a confirmation, and the order matters because each pin and each check is tied to the head read in item 1.
+Do the items in order; the procedure below gives the detail for each.
+If an item fails, stop: a later item never makes up for an earlier one.
+
+1. Read the PR fresh and record its full head SHA and its base branch name.
+2. If the PR changes a rendered document, view every page of the render at that head and post the evidence and an independent referee read on the PR.
+3. Read every check run's annotations and post a PR comment beginning `Annotation dispositions for head <sha7>:` covering each one.
+4. Run the cross-harness review on that head, or probe every route since the last push and post each route's result on the PR.
+5. **Killer item:** run `check-pr-fully-clean.py <N> -R <owner>/<repo>` alone and unpiped, with any `--annotations-read` ids written out, and confirm its last line reads `FULLY CLEAN on HEAD` with the recorded SHA.
+   Skipped or piped, the merge gate refuses the merge, or a merge lands on a verdict nobody checked (psw#766, 2026-12-03).
+6. **Killer item:** re-read the live head SHA, base name and base tip, and confirm each still equals what items 1 and 5 recorded;
+   on any change, go back to item 1.
+   A head or base that moved after the gate means the merge would ship code the gate never saw.
+7. Call the merge with `-R` and the head pinned (`sha=`, `--match-head-commit` or `expectedHeadSha`), and an accurate squash title and body that keep `Closes #N`.
+8. Confirm `merged` is true and the linked issue closed, then run `post-merge`.
+
 ## Procedure
 
 ### 1. Identify the PR and confirm it's ready — never assume

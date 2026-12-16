@@ -27,7 +27,8 @@ class HookBudget(unittest.TestCase):
     def run_on(self, data) -> subprocess.CompletedProcess:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "hooks.json"
-            path.write_text(data if isinstance(data, str) else json.dumps(data))
+            path.write_text(data if isinstance(data, str) else json.dumps(data),
+                            encoding="utf-8")
             return subprocess.run([sys.executable, str(SCRIPT), str(path)],
                                   capture_output=True, text=True)
 
@@ -36,7 +37,7 @@ class HookBudget(unittest.TestCase):
                           "PreToolUse": [{"hooks": [{}]}, {"hooks": [{}, {}, {}]}]}}
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "h.json"
-            path.write_text(json.dumps(data))
+            path.write_text(json.dumps(data), encoding="utf-8")
             self.assertEqual(mod.measure(path)[0], 6)
 
     def test_within_budget_passes(self):

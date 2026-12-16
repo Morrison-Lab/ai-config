@@ -2054,29 +2054,59 @@ _GITHUB_WEB_HOST_TEXT = re.compile(
 _SHELL_OPERATOR = re.compile(r"^[()<>&|;]+$")
 _SAFE_VALUE_WORD = re.compile(r"^--([\w-]+)=")
 _CURL_GLOB_WORD = re.compile(r"[{}\[\]]")
-_JSON_START = re.compile(r"[\[{](?:[\"{\[\]}\s\d-]|$)")
+# A URL whose scheme and host are literal: a glob after the host only
+# changes the path, so the host test decides the call.
+_LITERAL_AUTHORITY_URL = re.compile(r"^[A-Za-z][\w+.-]*://[^/?#{}\[\]\s]+(?:[/?#]|$)")
 
 
-def _curl_glob_word(words):
+def _curl_glob_word(words: list) -> bool:
     """Whether a word curl could read as a URL holds a glob character.
 
-    A word that is an option, or the value word after a standalone curl
-    value option, is skipped; any other word with `{`, `}`, `[` or `]` that
-    does not open a JSON body counts.
+    Options are read with `_uncertain_target`'s rules: the word after a
+    standalone value option is that option's value (curl never globs it),
+    but only while every earlier option is known, no shell operator has
+    been seen, and no `--` has ended the options; past `--` every word is a
+    URL. `-g`/`--globoff` read the same way turn globbing off, if no
+    option of the call is unknown. A URL whose
+    scheme and host are literal is left to the host test. No other word is
+    exempt, a JSON-looking one included (`{1,a}pi.github.com` is a glob).
     """
     skip = False
+    options_done = False
+    ambiguous = False
+    globoff = False
+    found = False
     for word in words:
+        if _SHELL_OPERATOR.match(word):
+            ambiguous = True
+            skip = False
+            continue
         if skip:
             skip = False
             continue
-        if word in _CURL_VALUE_WORDS:
-            skip = True
+        if word == "--" and not options_done:
+            options_done = True
             continue
-        if word.startswith("-"):
+        if not options_done and word.startswith("-") and len(word) > 1:
+            if ambiguous:
+                continue  # an option, or an unknown option's value: no URL
+            if word in _CURL_VALUE_WORDS:
+                skip = True
+            elif word == "--globoff":
+                globoff = True
+            elif word == "--no-globoff":
+                globoff = False
+            elif not word.startswith("--") and set(word[1:]) <= _CURL_FLAG_LETTERS:
+                globoff = globoff or "g" in word
+            elif word not in _CURL_FLAG_WORDS:
+                ambiguous = True  # may take the next word; stop skipping
             continue
-        if _CURL_GLOB_WORD.search(word) and not _JSON_START.match(word):
-            return True
-    return False
+        if _CURL_GLOB_WORD.search(word) and not _LITERAL_AUTHORITY_URL.match(word):
+            found = True
+    # globoff counts only when every option was read: past an unknown option
+    # (`--next`, which resets options, or one hiding a later `--no-globoff`)
+    # globbing may be back on.
+    return found and not (globoff and not ambiguous)
 _PLAIN_PARAMETER = re.compile(r"\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\})")
 
 
@@ -2212,9 +2242,10 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
     uncertain, hosts = _uncertain_target(parsed, family)
     if family in ("curl", "") and _curl_glob_word(parsed):
         # A curl URL glob in any word, URL-shaped or not: `[a-a]pi.github.com/...`
-        # and `{h}ttps://...` are URLs to curl. The value of a known value
-        # option (`-d '{"query":...}'`, `-H`) is not a URL, so curl never
-        # globs it.
+        # and `{h}ttps://...` are URLs to curl, and `graph{q}l` hides the
+        # GraphQL endpoint from the name scan above. The value of a known
+        # value option (`-d '{"query":...}'`, `-H`) is not a URL, so curl
+        # never globs it.
         uncertain = True
     if unsplit:
         # The full text does not parse (a comment holding `'`, or a call

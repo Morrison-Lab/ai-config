@@ -755,6 +755,21 @@ BLOCK = [
      "a scheme glob that also splits the host name"),
     ("curl -s -X POST https://example.com/ '[a-a]pi.github.com/graph{ql}' --json '{\"query\":\"mutation{mergePullRequest(input:{}){x}}\"}'",
      "a glob hiding the GraphQL endpoint"),
+    # Twelfth review round: the glob rule's own exemptions.
+    ("curl -X PUT '{1,a}pi.github.com/repos/o/r/pulls/1/merg{e}' https://example.com",
+     "a glob opening with a digit is not a JSON body"),
+    ("curl -X PUT '{-,h}ttps://api.github.com/repos/o/r/pulls/1/merg{e}' https://example.com",
+     "a glob opening with a dash is not a JSON body"),
+    ("curl --noproxy -H '{a}pi.github.com/repos/o/r/pulls/1/merg{e}' -X PUT https://example.com",
+     "an unknown option takes -H as its value, so the glob word is a URL"),
+    ("curl -X PUT https://example.com -- -H '{a}pi.github.com/repos/o/r/pulls/1/merg{e}'",
+     "past -- the word after -H is a URL"),
+    ("curl -X POST https://example.com -d '{}' '{1,a}pi.github.com/graph{q}l' -d '{\"query\":\"mutation{mergeBranch(input:{}){x}}\"}'",
+     "a glob hiding graphql beside a mergeBranch body"),
+    ("curl -g --next -X PUT '{a}pi.github.com/repos/o/r/pulls/1/merg{e}' https://example.com",
+     "--next resets -g, so the glob is back on"),
+    ("curl -g --noproxy --no-globoff -X PUT '{a}pi.github.com/repos/o/r/pulls/1/merg{e}' https://example.com",
+     "an unknown option may hide a later --no-globoff"),
 ]
 
 ALLOW = [
@@ -783,6 +798,11 @@ ALLOW = [
     ("curl -s https://api.github.com/graphql -d '{\"query\":\"mutation{addComment(input:{subjectId:\\\"x\\\",body:\\\"hi\\\"}){clientMutationId}}\"}'",
      "a GraphQL mutation that is not a merge"),
     ("curl -s https://api.github.com/repos/o/r/pulls/1/reviews -d '{\"event\":\"COMMENT\"}'", "a PR review POST"),
+    # Twelfth review round: globs that cannot change the host.
+    ("curl -g 'https://example.com/x?a[]=1'", "curl -g turns globbing off"),
+    ("curl --globoff 'https://example.com/x?a[]=1'", "curl --globoff turns globbing off"),
+    ("curl https://example.com/[1-3].txt", "a glob in the path of a literal host"),
+    ("curl -s 'https://example.com/a?fields={id,name}'", "a brace in the query of a literal host"),
     # A quoted expansion in a `--name=value` word of a value-only option
     # leaves a call to a literal non-GitHub host readable.
     ('curl -fsSL --output="$TMPDIR/x.tgz" https://example.com/x.tgz', "a quoted output path"),

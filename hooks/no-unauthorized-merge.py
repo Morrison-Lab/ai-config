@@ -2081,6 +2081,10 @@ def _uncertain_target(tokens: list, family: str) -> tuple[bool, set]:
         if word == "--" and not options_done:
             options_done = True  # every later word is a URL, `--header=...` too
             continue
+        if _SHELL_OPERATOR.match(word):
+            # A redirect's target word (`>-H`) is no argument at all, so the
+            # hook's view of argv would shift by one: skip no value after it.
+            ambiguous = True
         if family == "curl" and not options_done and not ambiguous:
             if word in _CURL_VALUE_WORDS:
                 skip = True  # curl reads the next word as this option's value

@@ -737,6 +737,11 @@ BLOCK = [
     ('curl -D -H "$X" -X PUT https://example.com', "-D swallowing -H"),
     ('curl -X PUT -- --header="$X" https://example.com', "a --header= word after -- is a URL"),
     ('wget --method=PUT -- --header="$X" https://example.com', "the same for wget"),
+    # Ninth review round: a redirect target is not an option word.
+    ('curl -X PUT >-H "$X" https://example.com/', "a redirect target named -H"),
+    ('curl -X PUT 2>-H "$X" https://example.com/', "a stderr redirect target named -H"),
+    ('curl -X PUT >>-o "$X" https://example.com/', "an append redirect target named -o"),
+    ('curl -X PUT <-H "$X" https://example.com/', "an input redirect source named -H"),
 ]
 
 ALLOW = [

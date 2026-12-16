@@ -149,7 +149,7 @@ while on GitLab read the MR `sha`, `target_branch`, and `check-mr-fully-clean.py
 `chores` is CI-gated, not review-gated.
 `check-pr-fully-clean.py` is the full ARDI instrument for human PRs, and it requires automated code-review verdicts and quorums, which dependency bots never get, so a bot PR cannot pass it.
 `--quorum 0` does not help: the checker fails closed on it, and the merge hook never credits such a run (ai-config#5959).
-Until [#6791](https://github.com/Morrison-Lab/ai-config/issues/6791) gives bot PRs a route through that hook, the direct merge in step 4 is denied without the user's typed override or a tapped waiver card.
+Until [#6791](https://github.com/Morrison-Lab/ai-config/issues/6791) gives bot PRs a route through that hook, the direct merge in step 4 is denied without the user's typed override, a tapped waiver card, or the user's typed `mwr`/`mwrs` grant with the checker's `--mwr` MERGE-READY line (which skips review, and refuses a PR that edits `.github/`).
 The classification, every read in step 3, and the merge in step 4 are claims about one SHA on one target under one title,
 and Dependabot can replace the head or retitle the PR between any two of them:
 

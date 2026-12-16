@@ -12114,6 +12114,16 @@ def _test_out_of_quota_needs_self_review():
     code, _, text = run([bot_clean, self_review(), body_only], quota)
     check("#5959: a later not-clean adversarial review naming the head only in its body cancels",
           code == 1 and "the latest one does not count" in text and confirm not in text)
+    tie_review = {"state": "COMMENTED", "body": self_review()["body"],
+                  "author": {"login": "d-morrison"}, "submittedAt": "2026-12-14T00:06:00Z",
+                  "commit": {"oid": head_sha}, "authorAssociation": "OWNER"}
+    code, _, text = run([bot_clean, self_review(verdict="Needs more work")], quota,
+                        reviews=[tie_review])
+    check("#5959: a not-clean self-review in the same second as a clean one fails closed",
+          code == 1 and confirm not in text)
+    code, _, text = run([bot_clean], ["--quorum", "0"])
+    check("#5959: --quorum 0 exits 1 with no FULLY CLEAN line (relayed-line safety rests on it)",
+          code == 1 and passed not in text and "Failing closed" in text)
     # The credited path: a cloud run whose payload the checker built itself.
     gate_line = f"✅ {TEST_REPO}#7 is FULLY CLEAN on HEAD {head_sha[:8]}! [stale-base rule]"
     code, lines = run_cloud([bot_clean], [])

@@ -5914,11 +5914,12 @@ def check_out_of_quota_self_review(pr) -> Tuple[Optional[str], List[str]]:
 
     Only PR comments and reviews a maintainer posted
     (``SELF_REVIEW_ASSOCIATIONS``) under an own-review title
-    (``_OWN_REVIEW_TITLE_RE``) that name the head by any prefix anywhere in
-    the body are read. The latest of them titled "Adversarial review" must
-    pass ``_self_review_problem``. Any of them posted after it that does not
-    read as clean, whatever its title, cancels the waiver; a later clean one
-    does not. Times are parsed, not compared as strings, and an unreadable
+    (``_OWN_REVIEW_TITLE_RE``: Claude, Self-, Independent or Adversarial
+    review) that name the head by a prefix of 7 or more characters anywhere
+    in the body are read. The latest of them titled "Adversarial review"
+    must pass ``_self_review_problem``. Any other of them posted at or after
+    its time that does not read as clean cancels the waiver; a later clean
+    one does not. Times are parsed, not compared as strings, and an unreadable
     time fails closed.
 
     Returns (the confirmation line, or None; blocking issues). With no
@@ -5947,10 +5948,14 @@ def check_out_of_quota_self_review(pr) -> Tuple[Optional[str], List[str]]:
     reviews.sort(key=lambda r: r[0])
     adversarial = [r for r in reviews if _ADVERSARIAL_TITLE_RE.match(r[3])]
     if adversarial:
-        at, body, login, _ = adversarial[-1]
+        chosen = adversarial[-1]
+        at, body, login, _ = chosen
         why = _self_review_problem(body, login, head)
+        # `>=`: one posted in the same second (a comment and a review tie)
+        # counts as later, so a tie fails closed.
         later_open = [r for r in reviews
-                      if r[0] > at and classify_verdict(r[1], "", r[2]) != "clean"]
+                      if r is not chosen and r[0] >= at
+                      and classify_verdict(r[1], "", r[2]) != "clean"]
         if why is None and not later_open:
             return OUT_OF_QUOTA_CONFIRM.format(repo=pr.repo, num=pr.pr_num, sha=head), []
         if why is None:

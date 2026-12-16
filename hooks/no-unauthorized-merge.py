@@ -328,7 +328,7 @@ COMMAND_SEPARATOR = re.compile(r"[;&|\n`()]")
 OPT_VAL = r"""(?:="[^"]*"|='[^']*'|=[^\s;&|`()]+|\s+"[^"]*"|\s+'[^']*'|\s+[^\s;&|`()]+|\$\{IFS\}[^\s;&|`()]+)"""
 OPT_FLAGS = rf"(?:\s+-[A-Za-z0-9_-]+(?:{OPT_VAL})?)*"
 HTTP_METHOD = r"(?:[pP][uU][tT]|[pP][oO][sS][tT]|[pP][aA][tT][cC][hH])"
-API_WRITE_FLAG = rf"(?:-X\s*=?\s*{HTTP_METHOD}|--method\s*=?\s*{HTTP_METHOD}|-f\b|-F\b|--field\b|--raw-field\b|--input\b)"
+API_WRITE_FLAG = rf"(?:-X\s*=?\s*{HTTP_METHOD}|--method\s*=?\s*{HTTP_METHOD}|(?<![\w-])-[fF]|--field\b|--raw-field\b|--input\b)"
 
 DELIM = r"(?:\s+|\$\{IFS\}|\$IFS\b|\$\([^)]*\)|\$[A-Za-z0-9_]+)+"
 GH_PROG = r"(?:[/\w.-]+/)?(?:gh|\$GH|\$\{GH\})\b"
@@ -337,7 +337,7 @@ GLAB_PROG = r"(?:[/\w.-]+/)?(?:glab|\$GLAB|\$\{GLAB\})\b"
 def _merge_patterns(lead: str) -> list:
     """Build the merge-command patterns against a given command-position LEAD.
 
-    Parameterized so the same nine patterns can run twice: once with the narrow
+    Parameterized so the same patterns can run twice: once with the narrow
     LEAD over raw text, and once with PERMISSIVE_LEAD over quote-masked text.
     See the two-pass note on `offending`.
     """
@@ -349,6 +349,7 @@ def _merge_patterns(lead: str) -> list:
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])repos/[^\n]+/merges\b", "gh api repository merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*(?:^|[\s/])repos/[^\n]+/merges\b[^\n]*" + API_WRITE_FLAG, "gh api repository merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"(?:\s+[^\n]+)?\s+api\b[^\n]*graphql\b[^\n]*(?:mergePullRequest|enablePullRequestAutoMerge|disablePullRequestAutoMerge)", "gh api GraphQL PR merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"(?:\s+[^\n]+)?\s+api\b[^\n]*graphql\b[^\n]*mergeBranch", "gh api GraphQL branch merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])merge_requests/[^\n]+/merge\b", "glab api MR merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + r"[^\n]*\s+api\b[^\n]*(?:^|[\s/])merge_requests/[^\n]+/merge\b[^\n]*" + API_WRITE_FLAG, "glab api MR merge"),
     ]
@@ -1644,14 +1645,15 @@ STANDING_MERGE_GRANT_REPOS = frozenset(
 #   - the two glab forms are GitLab; this repository is on GitHub.
 # Each of those three keeps the baseline prohibition.
 STANDING_GRANT_LABELS = frozenset({"gh pr merge", "gh api PR merge"})
-# The label of a direct branch merge. No grant read from the transcript or
-# the mwc marker covers it; only ALLOW_MERGE=1 does (ai-config#5959).
-BRANCH_MERGE_LABEL = "gh api repository merge"
+# The labels of a direct branch merge (REST `repos/O/R/merges` or GraphQL
+# `mergeBranch`). No grant read from the transcript or the mwc marker covers
+# one; only the per-command override does (ai-config#5959).
+BRANCH_MERGE_LABELS = frozenset({"gh api repository merge", "gh api GraphQL branch merge"})
 BRANCH_MERGE_TEXT = (
-    "A `repos/<owner>/<name>/merges` call merges a branch with no pull request, so "
-    "no PR, CI check or review gate covers it, and no grant (`mwc`, `mwr`, a named "
-    "PR, or a standing grant) extends to it. Open a PR for the branch and merge "
-    "that instead."
+    "A branch merge (`repos/<owner>/<name>/merges`, or GraphQL `mergeBranch`) has no "
+    "pull request, so no PR, CI check or review gate covers it, and no grant (`mwc`, "
+    "`mwr`, a named PR, or a standing grant) extends to it: the `mwc` steps below do "
+    "not apply. Open a PR for the branch and merge that instead."
 )
 
 NWO = r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+"
@@ -6336,7 +6338,7 @@ def offending(command: str, payload: dict | None = None):
         # and it would skip every CI and review gate. Every matched label is
         # read, not `hit`: a branch merge carrying a decoy `pulls/N/merge`
         # string matches the PR label first (ai-config#1362).
-        if (BRANCH_MERGE_LABEL not in matched_merge_labels(masked_command[start:end],
+        if (not BRANCH_MERGE_LABELS & matched_merge_labels(masked_command[start:end],
                                                            inert_command[start:end])
                 and check_mwc_active(payload)):
             continue  # Allowed via active MWC session grant
@@ -6368,7 +6370,7 @@ def offending(command: str, payload: dict | None = None):
                 payload, granted_merge_target(masked_command[start:end], inert_command[start:end]),
                 merge_pr_number(inert_command[start:end])):
             note = MWR_MCP_ONLY_TEXT
-        if BRANCH_MERGE_LABEL in labels:
+        if BRANCH_MERGE_LABELS & labels:
             note = (note + "\n\n" if note else "") + BRANCH_MERGE_TEXT
         return labels, orig_seg.strip(), note
     return None

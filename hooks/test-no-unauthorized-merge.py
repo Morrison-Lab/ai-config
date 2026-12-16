@@ -64,6 +64,11 @@ BLOCK = [
     ('gh api --method PUT "/repos/owner/repo/pulls/123/merge"', "gh api PR merge with double-quoted URL and method PUT"),
     ("gh api --method PUT '/repos/owner/repo/pulls/123/merge'", "gh api PR merge with single-quoted URL and method PUT"),
     ("gh api -X POST /repos/owner/repo/merges -f base=main -f head=feature", "gh api repository merges API endpoint"),
+    # ai-config#5959: gh accepts an attached `-fkey=value`, which `-f\b` missed.
+    ("gh api repos/owner/repo/merges -fbase=main -fhead=feature", "gh api branch merge with attached -f fields"),
+    ("gh api repos/owner/repo/pulls/1/merge -Fmerge_method=squash", "gh api PR merge with an attached -F field"),
+    ("gh api graphql -f query='mutation { mergeBranch(input: {...}) { mergeCommit { oid } } }'",
+     "gh api GraphQL mergeBranch mutation"),
     ("gh api -X PUT /repos/owner/repo/pulls/$PR_NUM/merge", "gh api PR merge with shell variable ID"),
     ("gh api -X PUT /repos/owner/repo/pulls/${PR_NUM}/merge", "gh api PR merge with braced shell variable ID"),
     ("gh api -X PUT repos/owner/repo/pulls/$(echo 123)/merge", "gh api PR merge with subshell PR number"),
@@ -4034,6 +4039,12 @@ _MWR_CASES = [
      _ng_bash("gh api -X POST repos/Morrison-Lab/mcsg/merges -f base=main -f head=x"
               " -H 'X-Note: repos/Morrison-Lab/mcsg/pulls/1/merge'"),
      "BLOCK"),
+    ("'mwc' does not grant a GraphQL mergeBranch", [_tg_user("mwc")],
+     _ng_bash("gh api graphql -f query='mutation { mergeBranch(input: {repositoryId: \"R\","
+              " base: \"main\", head: \"x\"}) { mergeCommit { oid } } }'"),
+     "BLOCK"),
+    ("'mwc' does not grant a branch merge with attached -f fields", [_tg_user("mwc")],
+     _ng_bash("gh api repos/Morrison-Lab/mcsg/merges -fbase=main -fhead=feature"), "BLOCK"),
     ("'mwc' still grants `gh api .../pulls/N/merge`", [_tg_user("mwc")],
      _ng_bash("gh api -X PUT repos/Morrison-Lab/mcsg/pulls/114/merge"), "allow"),
     ("'mwrs' grants a merge in another repository", [_tg_user("mwrs")],

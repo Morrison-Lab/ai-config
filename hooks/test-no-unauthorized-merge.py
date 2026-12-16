@@ -579,9 +579,45 @@ BLOCK = [
     # A grouped statement is one statement: the `;` inside it is not a boundary.
     ('(echo "gh pr merge 411"; true) | bash', "quoted merge in a subshell piped into bash"),
     ('{ echo "gh pr merge 411"; } | bash', "quoted merge in a brace group piped into bash"),
+    # ai-config#6779: a merge sent by a generic HTTP client, not gh.
+    ('curl -X PUT https://api.github.com/repos/O/R/pulls/5/merge -H "Authorization: token x"',
+     "curl PUT of pulls/N/merge"),
+    ("curl -X POST https://api.github.com/repos/O/R/merges -d '{\"base\":\"main\",\"head\":\"x\"}'",
+     "curl POST of a repos/O/R/merges branch merge"),
+    ("curl -s https://api.github.com/repos/O/R/pulls/5/merge -XPUT",
+     "curl -s, whose next word mask_payloads blanks, before the merge URL"),
+    ('curl -sXPUT "https://api.github.com/repos/O/R/pulls/5/%6Derge"', "percent-encoded merge path"),
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls%2F5%2Fmerge", "percent-encoded slashes"),
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls/5/mer\\ge", "a backslash bash removes inside merge"),
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls/5/../5/merge", "a dot segment curl resolves"),
+    ("curl https://api.github.com/graphql -d '{\"query\":\"mutation{mergePullRequest(input:{}){clientMutationId}}\"}'",
+     "curl GraphQL mergePullRequest in a -d body"),
+    ("curl https://api.github.com/graphql --json '{\"query\":\"mutation{mergeBranch(input:{}){clientMutationId}}\"}'",
+     "curl GraphQL mergeBranch in a --json body"),
+    ("wget --method=PUT https://api.github.com/repos/O/R/pulls/5/merge", "wget --method=PUT merge"),
+    ("http PUT api.github.com/repos/O/R/pulls/5/merge", "httpie PUT merge"),
+    ("xh PUT api.github.com/repos/O/R/pulls/5/merge", "xh PUT merge"),
+    ("/usr/bin/curl -X PUT https://api.github.com/repos/O/R/pulls/5/merge", "curl by full path"),
+    ("sudo curl -X PUT https://api.github.com/repos/O/R/pulls/5/merge", "curl behind sudo"),
+    ('bash -c "curl -X PUT https://api.github.com/repos/O/R/pulls/5/merge"', "curl inside bash -c"),
+    ('echo "curl -X PUT https://api.github.com/repos/O/R/pulls/5/merge" | bash', "curl piped into bash"),
+    ("CURL=curl; $CURL -X PUT https://api.github.com/repos/O/R/pulls/5/merge", "curl through $CURL"),
+    # A standing-grant gh merge in the same segment must not lend its grant
+    # to the curl branch merge beside it.
+    ('curl -X POST https://api.github.com/repos/O/R/merges -d "$(gh pr merge 1 -R morrison-lab/ai-config)"',
+     "a curl branch merge carrying a granted gh merge in a substitution"),
 ]
 
 ALLOW = [
+    # ai-config#6779: curl reads of other PR endpoints, and the words merge
+    # and curl in prose or in another argument, are not merges.
+    ("curl -s https://api.github.com/repos/O/R/pulls/5", "curl GET of a PR"),
+    ("curl -s https://api.github.com/repos/O/R/pulls/5/files", "curl GET of a PR's files"),
+    ("curl -s https://api.github.com/repos/O/R/pulls -o /tmp/merge", "an output file named merge"),
+    ("curl -s https://example.com/merger", "a URL ending in merger"),
+    ('gh pr comment 5 --body "curl -X PUT https://api.github.com/repos/O/R/pulls/5/merge"',
+     "a curl merge quoted in a comment body"),
+    ('git commit -m "block curl; curl -X PUT .../pulls/5/merge"', "a curl merge quoted in a commit message"),
     # ai-config#5959: the attached `-f`/`-F` match must not fire inside a long
     # flag. A GET of the merges path with a `--f...` flag writes nothing.
     ("gh api repos/owner/repo/merges --flag-x", "a --f long flag is not an attached -f field"),
@@ -864,6 +900,19 @@ try:
     v_a_branch = verdict("gh api -X POST repos/o/r/merges -f base=main -f head=x", env=env_a)
     check(v_a_branch == "BLOCK")
     print(f"  {v_a_branch:<6} active MWC marker does not grant a repos/O/R/merges branch merge")
+
+    # ai-config#6779: the same holds for an HTTP client. mwc covers a curl
+    # PR merge as it covers `gh api ... pulls/N/merge`, and no branch merge.
+    v_a_curl_pr = verdict("curl -X PUT https://api.github.com/repos/o/r/pulls/5/merge", env=env_a)
+    check(v_a_curl_pr == "allow")
+    print(f"  {v_a_curl_pr:<6} active MWC grant covers a curl PR merge")
+    for _cmd, _what in (
+            ("curl -X POST https://api.github.com/repos/o/r/merges -d x", "repos/O/R/merges"),
+            ("curl https://api.github.com/graphql -d '{\"query\":\"mutation{mergeBranch(input:{}){x}}\"}'",
+             "GraphQL mergeBranch")):
+        _v = verdict(_cmd, env=env_a)
+        check(_v == "BLOCK")
+        print(f"  {_v:<6} active MWC marker does not grant a curl {_what} branch merge")
 
     # Session B (sanitized) does NOT have MWC enabled -> blocked (cross-session isolation)
     env_b = dict(os.environ, AI_SESSION_ID=session_b)

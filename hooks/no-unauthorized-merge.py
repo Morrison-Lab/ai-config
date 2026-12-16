@@ -33,6 +33,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import Counter
 from pathlib import Path
@@ -1651,7 +1652,105 @@ STANDING_GRANT_LABELS = frozenset({"gh pr merge", "gh api PR merge"})
 # The labels of a direct branch merge (REST `repos/O/R/merges` or GraphQL
 # `mergeBranch`). No grant read from the transcript or the mwc marker covers
 # one; only the per-command override does (ai-config#5959).
-BRANCH_MERGE_LABELS = frozenset({"gh api repository merge", "gh api GraphQL branch merge"})
+BRANCH_MERGE_LABELS = frozenset({
+    "gh api repository merge", "gh api GraphQL branch merge",
+    "HTTP client repository merge", "HTTP client GraphQL branch merge",
+})
+
+# --- Merges sent by a generic HTTP client (ai-config#6779) -----------------
+#
+# `curl -X PUT https://api.github.com/repos/O/R/pulls/N/merge` and
+# `curl -X POST .../repos/O/R/merges` reach the same REST endpoints as
+# `gh api`, and no pattern above names curl, so both passed with no grant.
+#
+# Not folded into _merge_patterns, for two reasons:
+#   - mask_payloads blanks the word after `-d` and `-s`, which for curl are a
+#     request body and the silent flag. So the masked views can hide the URL
+#     (`curl -s https://.../merge`) or a GraphQL body
+#     (`-d '{"query":"mutation{mergePullRequest...}"}'`). Only the client's
+#     COMMAND POSITION is read from the masked views; its arguments are read
+#     from the unmasked segment.
+#   - The method is not read at all. Every write flag a client takes (curl
+#     -X/--request/-d/--data*/--json/-F/-T, a combined `-sXPUT`, a `-K`
+#     config, wget --method/--post-data, httpie's positional PUT) would be
+#     another enumeration, and each miss fails open. A read of these
+#     endpoints (GET pulls/N/merge, "is it merged?") is rare and `gh api`
+#     serves it, so it is blocked too; ALLOW_MERGE=1 clears a real one.
+#
+# Arguments are decoded before matching: backslashes that bash removes, and
+# percent-encoding, which GitHub decodes in the path (`pulls/1/%6Derge`).
+# Matching ignores case, which only fails closed.
+#
+# Labels: the PR forms are PR merges, which an active mwc grant covers as it
+# covers `gh api ... pulls/N/merge`. The branch forms are in
+# BRANCH_MERGE_LABELS, so no grant covers them. None is in
+# STANDING_GRANT_LABELS, so the standing, named and infra grants, which read
+# the target from gh's own flags, never apply to an HTTP client.
+#
+# Not closed here (ai-config#6789): a URL or body held in a variable set in
+# another statement, a `-K`/`--config` file, `-d @file`, and any other
+# program (python requests, node fetch) that sends the same request.
+HTTP_CLIENT_PROG = (
+    r"(?:[/\w.-]+/)?(?:curl|wget|wget2|http|https|httpie|xh|xhs|aria2c"
+    r"|\$\{?(?:CURL|WGET|HTTP)\}?)(?![\w.-])"
+)
+
+
+def _http_client_anchor(lead: str) -> re.Pattern:
+    return re.compile(lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + HTTP_CLIENT_PROG)
+
+
+HTTP_CLIENT_ANCHORS = (_http_client_anchor(LEAD), _http_client_anchor(PERMISSIVE_LEAD))
+# Within one URL word: a `$(...)` may hold spaces, nothing else may, so a
+# later `-o /tmp/merge` is not read as the path. Dot segments
+# (`pulls/5/../5/merge`), which curl resolves, stay inside the word.
+_URL_TOKEN = r"{0}/+(?:\$\([^)]*\)|\S)*?/+{1}\b"
+_HTTP_PR_MERGE = re.compile(_URL_TOKEN.format("pulls", "merge"), re.IGNORECASE)
+_HTTP_BRANCH_MERGE = re.compile(_URL_TOKEN.format("repos", "merges"), re.IGNORECASE)
+_HTTP_GRAPHQL_PR_MERGE = re.compile(
+    r"mergePullRequest|enablePullRequestAutoMerge|disablePullRequestAutoMerge", re.IGNORECASE)
+_HTTP_GRAPHQL_BRANCH_MERGE = re.compile(r"mergeBranch", re.IGNORECASE)
+
+
+def _decode_http_args(text: str) -> str:
+    """The argument text as the client and the server read it.
+
+    Drops the backslashes bash removes from an unquoted word (`pul\\ls`), then
+    percent-decodes until stable, since a doubly encoded `%256D` can still be
+    decoded by a proxy on the way. Decoding only ever adds matches.
+    """
+    text = re.sub(r"\\(.)", r"\1", text)
+    for _ in range(4):
+        decoded = urllib.parse.unquote(text)
+        if decoded == text:
+            break
+        text = decoded
+    return text
+
+
+def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> set:
+    """The merge labels of an HTTP client call in this segment, or an empty set.
+
+    The client's command position is found in either masked view (the same
+    two passes the gh patterns use), and the text after it is read from
+    `raw_seg`, the segment before payload masking. All three are slices of
+    length-preserving transforms, so one offset indexes each.
+    """
+    starts = []
+    for seg, anchor in zip((masked_seg, inert_seg), HTTP_CLIENT_ANCHORS):
+        starts += [m.end() for m in anchor.finditer(seg)]
+    labels = set()
+    for start in starts:
+        args = _decode_http_args(raw_seg[start:])
+        if _HTTP_PR_MERGE.search(args):
+            labels.add("HTTP client PR merge")
+        if _HTTP_BRANCH_MERGE.search(args):
+            labels.add("HTTP client repository merge")
+        if _HTTP_GRAPHQL_PR_MERGE.search(args):
+            labels.add("HTTP client GraphQL PR merge")
+        if _HTTP_GRAPHQL_BRANCH_MERGE.search(args):
+            labels.add("HTTP client GraphQL branch merge")
+    return labels
 BRANCH_MERGE_TEXT = (
     "A branch merge (`repos/<owner>/<name>/merges`, or GraphQL `mergeBranch`) has no "
     "pull request, so no PR, CI check or review gate covers it, and no grant (`mwc`, "
@@ -6342,8 +6441,22 @@ def offending(command: str, payload: dict | None = None):
                     break
             if hit is not None:
                 break
-        if hit is None:
+        # An HTTP client call (ai-config#6779). Its labels are carried apart
+        # from the gh ones because the grants below read their target from
+        # gh's flags: a segment holding both, such as
+        # `curl .../repos/O/R/merges -d "$(gh pr merge 1 -R <granted repo>)"`,
+        # must not be allowed by a grant that saw only the gh merge.
+        http_labels = http_client_merge_labels(
+            orig_seg, masked_command[start:end], inert_command[start:end])
+        if hit is None and not http_labels:
             continue
+        if http_labels:
+            labels = http_labels | matched_merge_labels(
+                masked_command[start:end], inert_command[start:end])
+            if not BRANCH_MERGE_LABELS & labels and check_mwc_active(payload):
+                continue  # Allowed via active MWC session grant
+            note = (BRANCH_MERGE_TEXT if BRANCH_MERGE_LABELS & labels else "")
+            return labels, orig_seg.strip(), note
         # A blanket mwc grants PR merges only (ai-config#5959, gap 2). A
         # `repos/O/R/merges` write merges a branch with no PR, so the
         # checker and review gates, which key on a PR number, never see it,

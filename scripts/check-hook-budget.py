@@ -19,7 +19,7 @@ session loads; this check guards only ai-config's own hooks.json, keeping it
 near the size known to load:
 it fails above MAX_ENTRIES hook entries or MAX_BYTES bytes. Raise a budget only
 with evidence that a larger list loads in a cloud session after a worker
-restart, and record that evidence in memories/claude-code-hooks.md.
+restart, and record that evidence in memories/claude-app-projects.md.
 Shrinking the list (merging PreToolUse matchers into a dispatcher, moving the
 long `why` texts out of hooks.json) is the way to make room.
 

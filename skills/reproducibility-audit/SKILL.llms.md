@@ -12,7 +12,7 @@ Audit whether a project reproduces reliably from a clean checkout, not whether i
 
 ## Step 1 — Audit (forked)
 
-Run the `find-reproducibility-gaps` skill on the project the user named. It runs forked as the read-only `reproducibility-auditor` agent: it detects the project’s type, runs the checklist sections that apply (R package, Quarto book/site, general script repo, then output traceability, environment assumptions and hidden dependencies for every project), and returns one table row per gap with its check, location, evidence and severity. The checklist and the command for each check live in that skill’s file, not here.
+Run the `find-reproducibility-gaps` skill on the project the user named. It runs forked as the read-only `reproducibility-auditor` agent: it detects the project’s type, runs the checklist sections that apply (R package, Quarto book/site, general script repo, then output traceability, environment assumptions and hidden dependencies for every project, and the sources-library audit for a project with a `sources/` library), and returns one table row per gap with its check, location, evidence and severity. The checklist and the command for each check live in that skill’s file, not here.
 
 ## Step 2 — Follow through
 

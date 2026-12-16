@@ -40,7 +40,7 @@ It is not a credential for a Gemini API that requires an API key, such as the De
 `agy`'s text answers do not stand in for such an API's output either: they give no calibrated probabilities.
 When a task needs one of those APIs, say that the API needs a key and ask Ezra for one, since the subscription-only rule above covers delegation, not APIs that have no subscription route.
 
-- **Do:** report "this API needs a key, and agy's login can't provide one" and stop.
+- **Do:** report "this API needs a key, and agy's login can't provide one", ask Ezra for a key, and stop until he answers.
 - **Don't:** run the task through `agy` chat and call its answers the API's scores.
 
 This skill is scoped to the Linux and macOS behaviour recorded in the memory.

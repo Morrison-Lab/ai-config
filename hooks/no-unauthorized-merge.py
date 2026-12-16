@@ -6508,7 +6508,42 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
     return all_moved(pooled)
 
 
-def standing_infra_grant(masked_seg: str, inert_seg: str) -> bool:
+def _expands_outside_single_quotes(text: str) -> bool:
+    """Whether `text` holds a `$` or backtick that bash expands (not in '')."""
+    quote = None
+    i = 0
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote == "'":
+            quote = None if c == "'" else quote
+        elif c in "$`":
+            return True
+        elif c == '"':
+            quote = None if quote == '"' else '"'
+        elif c == "'" and quote is None:
+            quote = "'"
+        i += 1
+    return False
+
+
+def arms_auto_merge(seg: str, inert_seg: str) -> bool:
+    """Whether bash could hand gh an `--auto` in this segment (ai-config#5959).
+
+    `--auto` merges whatever the PR holds once checks pass, so no named or
+    infra grant covers it. Bash builds the word from `-t {a,--auto}`,
+    `--a?to`, `$A` or `--a\\uto`, and none of those holds the literal text,
+    so an unquoted brace or glob, or an expansion outside single quotes,
+    counts; so does `--auto` once quotes and backslashes are removed.
+    """
+    bare = re.sub(r"[\\'\"]", "", inert_seg)
+    return bool(re.search(r"(?:^|\s)--auto\b", bare)
+                or _unquoted_expansion(seg) or _expands_outside_single_quotes(seg))
+
+
+def standing_infra_grant(masked_seg: str, inert_seg: str, seg: str = "") -> bool:
     """True when this segment merges an infra PR in an INFRA_GRANT_OWNERS repo.
 
     The target and merge-type tests are `granted_merge_target`'s, unchanged;
@@ -6519,7 +6554,7 @@ def standing_infra_grant(masked_seg: str, inert_seg: str) -> bool:
         return False
     # `--auto` merges whatever the PR holds once its checks pass, not what it
     # holds now, so the file list read here would prove nothing about it.
-    if re.search(r"(?:^|\s)--auto\b", inert_seg):
+    if arms_auto_merge(seg or inert_seg, inert_seg):
         return False
     pinned_sha = merge_pinned_sha(inert_seg)
     if not pinned_sha:
@@ -7215,7 +7250,7 @@ def offending(command: str, payload: dict | None = None):
             continue  # Allowed via active MWC session grant
         # A typed "merge PR N" grants that PR (ai-config#5703); not --auto,
         # which merges whatever the PR holds once checks pass.
-        if not re.search(r"(?:^|\s)--auto\b", inert_command[start:end]) and transcript_named_grant(
+        if not arms_auto_merge(orig_seg, inert_command[start:end]) and transcript_named_grant(
                 payload, granted_merge_target(masked_command[start:end], inert_command[start:end]),
                 merge_pr_number(inert_command[start:end])):
             continue
@@ -7227,7 +7262,7 @@ def offending(command: str, payload: dict | None = None):
         # it is denied as if no grant existed.
         if standing_grant_target(masked_command[start:end], inert_command[start:end]):
             continue  # Allowed via the standing per-repository grant
-        if standing_infra_grant(masked_command[start:end], inert_command[start:end]):
+        if standing_infra_grant(masked_command[start:end], inert_command[start:end], orig_seg):
             continue  # Allowed via the standing infra-PR grant
         # Report every interpretation this segment matches, not just the
         # first: `hit` alone can name the wrong merge type when a segment

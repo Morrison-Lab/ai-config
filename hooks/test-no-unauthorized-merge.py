@@ -3577,6 +3577,12 @@ _infra_case("a number inside a -t payload", "BLOCK", INFRA_FILES,
             f'gh pr merge -R Morrison-Lab/pds -t "a 12 b" --match-head-commit {TEST_HEAD_SHA}')
 _infra_case("gh pr merge --auto merges later contents", "BLOCK", INFRA_FILES,
             f"gh pr merge 15 -R Morrison-Lab/pds --auto --squash --match-head-commit {TEST_HEAD_SHA}")
+for _name, _tail in (("a brace-built --auto", "-t {a,--auto}"), ("a glob-built --auto", "--a?to"),
+                     ("a backslash-built --auto", "--a\\uto"), ("a variable", "$A")):
+    _infra_case(f"{_name} is an auto-merge (ai-config#5959)", "BLOCK", INFRA_FILES,
+                f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {TEST_HEAD_SHA} {_tail}")
+_infra_case("a single-quoted body with braces is not an auto-merge", "allow", INFRA_FILES,
+            f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {TEST_HEAD_SHA} -b 'x {{a,b}} $5'")
 _infra_case("a repository BRANCH merge is never a PR merge", "BLOCK", INFRA_FILES,
             f"gh api -X POST repos/Morrison-Lab/pds/merges -f base=main -f head=x -f sha={TEST_HEAD_SHA}")
 _infra_case("the disable variable turns the grant off", "BLOCK", INFRA_FILES,
@@ -4214,6 +4220,15 @@ _NG_CASES = [
     ("a Bash --auto merge", [_tg_user("merge PR 113")],
      _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash --auto"), "BLOCK"),
     ("a repo-named grant, Bash target unknown", _NG_LIST, _ng_bash("gh pr merge 24 --squash"), "BLOCK"),
+    # ai-config#5959: bash builds `--auto` from text that does not hold it.
+    ("a brace-built --auto", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash -t {a,--auto}"), "BLOCK"),
+    ("a backslash-built --auto", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash --a\\uto"), "BLOCK"),
+    ("a variable that may hold --auto", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash $A"), "BLOCK"),
+    ("a quoted body with braces and a dollar sign", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash -b 'cost $5 {a,b} --auto'"), "allow"),
 ]
 
 

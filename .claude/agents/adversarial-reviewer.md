@@ -766,9 +766,11 @@ Flag an agent that "fixed" a concern it never checked, left a concern unfiled in
 On a thread start or new-work message, check that the evidence in its `Intake:` line is something the agent actually read, and that a `Starts-now:` reason is true of the open queue.
 Flag an `Intake: to intake` message sent to any thread but the project's standing intake thread, a raw ask handed to an execution thread, and an intake thread that ran a long job (a render, a CI wait, a PR loop).
 When asked to review a draft issue before filing, compare it with the user's own words: flag a draft that misstates the ask, carries a claim not true at the live source, or is wider or narrower than what was asked.
+In a project whose memory names core repos, flag a question left waiting behind change work, a thread start with no `Tier:` field, and a side-repo (tier 3) start made while a core-repo PR waited on a review round, a fix or a merge word that no thread had taken up.
+Check the `Tier-1-clear:` evidence against the open core PRs and live threads at that time.
 Read the transcript yourself;
 do not report the output of `hooks/require-intake-line.py` as your finding, since it checks only that the fields are present.
-See [`triage-new-asks`](../../shared/workflow/triage-new-asks.md).
+See [`triage-new-asks`](../../shared/workflow/triage-new-asks.md#rank-change-work-by-tier-in-a-project-with-core-repos).
 
 ## Three layers for a correction
 

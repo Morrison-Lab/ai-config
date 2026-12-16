@@ -123,6 +123,27 @@ check("to-intake with fields before the -- denied",
       verdict(MT, "Intake: to intake; Filed: x; Priority: P1 -- four words here ok",
               key="text"), "deny")
 
+# #6774: the optional Tier field of a project that ranks by core and side repos.
+BL = "Work it.\nIntake: backlog -- Morrison-Lab/psw#880, P1"
+check("no Tier field allowed (the hook cannot see the project)", verdict(ST, BL), None)
+check("tier 1 allowed", verdict(ST, BL + "; Tier: 1"), None)
+check("tier 2 allowed", verdict(ST, P1 + "; Tier: 2"), None)
+check("tier 4 denied", verdict(ST, BL + "; Tier: 4"), "deny")
+check("a worded tier denied", verdict(ST, BL + "; Tier: side"), "deny")
+check("tier 3 with no Tier-1-clear denied", verdict(ST, BL + "; Tier: 3"), "deny")
+check("tier 3 with thin Tier-1-clear denied",
+      verdict(ST, BL + "; Tier: 3; Tier-1-clear: none"), "deny")
+check("tier 3 with Tier-1-clear evidence allowed",
+      verdict(ST, BL + "; Tier: 3; Tier-1-clear: open PRs in csci201, mcs, mcsg, dsc and "
+                       "ifp all have a driving thread"), None)
+check("Tier-1-clear before Tier still read",
+      verdict(ST, BL + "; Tier-1-clear: list_threads shows every core PR owned; Tier: 3"), None)
+check("tier 3 on a not-an-issue start still needs Tier-1-clear",
+      verdict(ST, NOT_ISSUE + "; Tier: 3"), "deny")
+check("tier 3 does not excuse a missing Starts-now",
+      verdict(ST, "x\nIntake: backlog -- #12, P3; Tier: 3; Tier-1-clear: every core PR "
+                  "has an active owner thread"), "deny")
+
 r = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, encoding="utf-8")
 check("bad stdin fails open", (r.returncode, r.stdout.strip()), (0, ""))
 

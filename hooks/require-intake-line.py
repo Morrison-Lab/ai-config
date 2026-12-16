@@ -47,6 +47,12 @@ to be written where the user and the thread can both read it.
     since a start runs work and work runs on a filed issue. For both short
     forms the `--` must follow the label directly, with no field before it.
     A leading `**` or `_` around the label (`**Intake:**`) is ignored.
+    Any form may add `; Tier: 1|2|3` (#6774, a project that ranks work by
+    core and side repos); a value other than 1, 2 or 3 is denied, and tier 3
+    (side-repo work) needs `; Tier-1-clear: <evidence, at least MIN_WORDS
+    words>` that no tier 1 item waits. A start that omits `Tier:` passes,
+    since the hook cannot tell which project it belongs to; the adversarial
+    reviewer's intake section checks that.
   - Everything else -> silent. Never emits `allow`.
 
 The tool names are matched with `str.endswith` on the full
@@ -80,7 +86,8 @@ MESSAGE_SUFFIX = "mcp__hearthbot__message_thread"
 MIN_WORDS = 4
 INTAKE_LINE = re.compile(r"^[ \t>*_-]*Intake:(.*)$", re.M | re.I)
 NO_NEW_WORK = re.compile(r"^[ \t]*No-new-work:[ \t]*\S", re.M | re.I)
-FIELD = re.compile(r";\s*(Filed|Priority|Starts-now):", re.I)
+FIELD = re.compile(r";\s*(Filed|Priority|Starts-now|Tier-1-clear|Tier):", re.I)
+TIER = re.compile(r"^\s*([123])\s*$")
 NOT_ISSUE = re.compile(r"^\s*not\s+an?\s+(?:issue|concern)\b", re.I)
 TO_INTAKE = re.compile(r"^\s*to\s+intake\b", re.I)
 VERDICT_OK = re.compile(r"^\s*(?:partly\s+|partially\s+)?accurate\s*$", re.I)
@@ -163,6 +170,20 @@ def start_problem(level, starts):
             f"outranks or ties it: add {STARTS}, or file and queue it instead of starting it"]
 
 
+def tier_problem(fields):
+    """#6774: an optional Tier field is 1, 2 or 3, and tier 3 shows no tier 1 item waits."""
+    if "tier" not in fields:
+        return []
+    tm = TIER.match(fields["tier"])
+    if not tm:
+        return [f"`Tier: {fields['tier']}` is not 1, 2 or 3"]
+    if tm.group(1) == "3" and _words(fields.get("tier-1-clear", "")) < MIN_WORDS:
+        return ["a tier 3 (side-repo) start needs `Tier-1-clear: <the open core PRs and "
+                f"threads you checked>` (at least {MIN_WORDS} words): side-repo work starts "
+                "only when no tier 1 item is waiting on a thread"]
+    return []
+
+
 def problems(text, forward=False):
     """Problems with the Intake line; `forward` allows the message-only `to intake` form."""
     m = INTAKE_LINE.search(text)
@@ -170,6 +191,11 @@ def problems(text, forward=False):
         return ["there is no `Intake:` line"]
     # `**Intake:** ...` leaves the closing bold marker at the start of the body.
     body = m.group(1).lstrip("*_ \t")
+    return _form_problems(body, forward) + tier_problem(parse(body))
+
+
+def _form_problems(body, forward):
+    """Problems with the Intake line's form-specific fields."""
     if TO_INTAKE.match(body) and not forward:
         return ["`Intake: to intake` forwards a raw ask in a message to the standing intake "
                 "thread; a thread start runs on a filed issue, so use another form"]

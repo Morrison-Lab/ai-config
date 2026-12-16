@@ -621,7 +621,25 @@ BLOCK = [
     ("curl --variable m=merge --expand-url 'https://api.github.com/repos/O/R/pulls/5/{{m}}' -X PUT",
      "a curl --expand-url variable"),
     ("curlie PUT api.github.com/repos/O/R/pulls/5/merge", "curlie PUT merge"),
-    # A standing-grant gh merge in the same segment must not lend its grant
+    # Second review round of #6799.
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/merge?x=/..", "a dot segment in the query"),
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/merge#/..", "a dot segment in the fragment"),
+    ("curl -X POST https://api.github.com/repos/o/r/merges?a=/.. -d x", "a branch merge with a dot segment in the query"),
+    ("curl -d '{\"query\":\"mutation{mergePullRequest(input:{}){x}}\"}' https://api.github.com/graphql?a=/..",
+     "a GraphQL merge with a dot segment in the query"),
+    ('curl -X PUT "https://api.github.com/repos/o/r/pulls/1/"merge', "bash quote concatenation"),
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/m$(echo erge)", "a substitution supplying part of a word"),
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/$(echo me)rge", "a substitution supplying a word's start"),
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/merg{e..e}", "a bash brace sequence"),
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/{m{e,x}rge,y}", "nested bash braces"),
+    ("{curl,} -X PUT https://api.github.com/repos/o/r/pulls/1/merge", "a client name built by brace expansion"),
+    ("$CURL_BIN -X PUT https://api.github.com/repos/o/r/pulls/1/merge", "a client in $CURL_BIN"),
+    ("httpx -m PUT https://api.github.com/repos/o/r/pulls/1/merge", "httpx merge"),
+    ("curl -X PUT https://gitlab.com/api/v4/projects/1/merge_requests/2/merge", "a GitLab MR merge over curl"),
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/$ACTION", "a variable in the endpoint's last segment"),
+    ('curl -d "{\\"query\\":\\"mutation{$(echo mergeBranch)(input:{}){x}}\\"}" https://api.github.com/graphql',
+     "a mutation name from a substitution"),
+    ("curl -d mutation{merge{Branch,x}} https://api.github.com/graphql", "a mutation name from bash braces"),    # A standing-grant gh merge in the same segment must not lend its grant
     # to the curl branch merge beside it.
     ('curl -X POST https://api.github.com/repos/O/R/merges -d "$(gh pr merge 1 -R morrison-lab/ai-config)"',
      "a curl branch merge carrying a granted gh merge in a substitution"),
@@ -643,6 +661,12 @@ ALLOW = [
     ("curl -s https://api.github.com/search/issues?q=mergePullRequest", "a search for a mutation name"),
     ("curl -s https://api.github.com/repos/$OWNER/$REPO/pulls/$N", "a PR read through variables"),
     ("curl https://api.github.com/graphql -d '{\"query\":\"query{viewer{login}}\"}'", "a GraphQL query"),
+    ('curl -H "Authorization: token $(gh auth token)" https://api.github.com/repos/o/r/pulls/1',
+     "a substitution in a header, not in the path"),
+    ("curl -s ${GITHUB_API_URL}/repos/o/r/pulls/1/files", "a plain variable for the API host"),
+    ("curl -s https://api.github.com/graphql -d '{\"query\":\"mutation{addComment(input:{subjectId:\\\"x\\\",body:\\\"hi\\\"}){clientMutationId}}\"}'",
+     "a GraphQL mutation that is not a merge"),
+    ("curl -s https://api.github.com/repos/o/r/pulls/1/reviews -d '{\"event\":\"COMMENT\"}'", "a PR review POST"),
     # An https URL is not the httpie `https` program: the standing grant
     # still covers a gh api merge written with a full URL.
     ("gh api -X PUT https://api.github.com/repos/morrison-lab/ai-config/pulls/5/merge",

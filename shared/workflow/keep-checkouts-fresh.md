@@ -302,13 +302,14 @@ An item that does not apply (no local ai-config checkout, as in a cloud session 
    or the report says which of check 1's stop conditions held.
    A later item that reads a stale tree reports on files the session is not running, which is the altdoc failure.
 2. In a worktree session, confirm the primary checkout the same way (check 1).
-3. **Killer item:** count `git rev-list --count <gitCommitSha>..origin/main` for the pin of this session's scope in `~/.claude/plugins/installed_plugins.json` (check 2), counting in the local ai-config checkout or, without one, in the marketplace clone under `~/.claude/plugins/marketplaces/` after `git fetch` there.
-   Zero is the pass; no pin entry is reported as no pin, not as a pass.
+3. **Killer item:** count `git rev-list --count <gitCommitSha>..origin/main` for every `ai-config@*` entry in `~/.claude/plugins/installed_plugins.json` that applies to this session, the user pin and any project or local pin whose `projectPath` contains the session's folder (check 2), counting in the local ai-config checkout or, without one, in the marketplace clone under `~/.claude/plugins/marketplaces/` after `git fetch` there.
+   Zero for each of them is the pass;
+   no pin entry is reported as no pin, not as a pass.
    Otherwise update it as check 2 says (`claude plugin marketplace update` first, then `claude plugin update` per scope, or `scripts/update-plugin-pins.py`) and report that a restart is needed.
    A stale pin runs hooks without fixes that already merged, and a guard then misses the mistake it was written for ([ai-config#3437](https://github.com/Morrison-Lab/ai-config/issues/3437)).
 4. Confirm some guard is live: a hook has already added context to or refused a call in this session, or the highest-precedence settings scope that names an `ai-config@*` entry in `enabledPlugins` enables it.
    If neither holds, report that every guard is inert this session (check 2).
-5. Run `install-hooks.py --check` and confirm it reports no `MISSING` or `DRIFTED` binding, since a stale binding denies calls even beside a live plugin;
+5. Run `install-hooks.py --check` and confirm it exits 0 (`Every registered hook path resolves.`), since a stale binding or a `BLIND` interpreter denies calls even beside a live plugin;
    its "no settings file" exit is a finding only off the plugin path.
    Off the plugin path, also run the plain `install-hooks.py` report and confirm `missing=0 stale=0` (check 2).
 6. Refresh the working repo's `main` per check 3, including its clean-tree precondition and its diverged recovery, unless the working repo is ai-config and item 1 already did.

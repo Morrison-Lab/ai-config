@@ -2026,6 +2026,13 @@
           },
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unlinked-ci-job-mention.py\"",
+            "timeout": 10,
+            "script": "no-unlinked-ci-job-mention.py",
+            "why": "Ezra, 2026-12-15 (ai-config#6781): a thread said a PR was clean 'except for one `validate` job that is just finishing', with two validate jobs on that head and no link; Ezra: 'cai: always say which one and link to it'. link-forge-artifacts.md already asks for a link on every run and check, but nothing enforced it. DENIES a user-visible reply tool call (reply, post_message, update_message, edit_message) whose paragraph or list item names a CI job ('job', 'check run', 'workflow run', 'CI run', 'CI check', or a backticked name followed by check/workflow/run) with no Actions or checks URL (/actions/runs/, /job/, /check-runs/, /checks) in it. Fenced code is ignored. ALLOW_UNLINKED_CI_MENTION=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-self-thread-link.py\"",
             "timeout": 10,
             "script": "no-self-thread-link.py",

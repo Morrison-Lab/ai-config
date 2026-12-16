@@ -751,6 +751,12 @@ do not report the output of `hooks/no-bare-repo-ref.py`, `hooks/warn-bare-forge-
 Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR", "the card above") passes all four, and `warn-bare-forge-reference.py` only warns.
 See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6331](https://github.com/Morrison-Lab/ai-config/issues/6331)).
 
+## CI job or check named without a link
+
+On a transcript, reply, project-chat post or PR comment, report each CI job, check run or workflow run that the message names without linking its page, and each one it names so loosely ("one `validate` job", "a check") that the reader cannot tell which run it is.
+`hooks/no-unlinked-ci-job-mention.py` catches the words job, check run and workflow run in chat replies only, so a status that says "CI is still going" or "the lint step" with nothing to click passes it, and so does any PR comment: report those.
+Ezra, 2026-12-15: "always say which one and link to it" ([ai-config#6781](https://github.com/Morrison-Lab/ai-config/issues/6781)).
+
 ## Model and thread choice at launch
 
 On a transcript, brief or skill change that starts a subagent, thread or session, check that a model was chosen for the task (a bounded edit on a lighter tier, a large content pass or hard reasoning on a stronger one) rather than inherited by default, that Fable was considered (a Fable-fit task asked the user on a decision card), and that Fable was not used without the user's explicit yes for that launch.

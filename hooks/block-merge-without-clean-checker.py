@@ -51,6 +51,18 @@ AGENTS.md, and both sessions knew it. It had happened before (ai-config#4399,
      and its output line comes back with the SHA in it.
    The assistant's own prose, and tool INPUTS, never count.
 4. A "NOT fully clean" line in the same Bash result vetoes it.
+5. A Bash run whose arguments waive evidence is not credited
+   (ai-config#5959; Ezra's card, 2026-12-16): never one with `--from-json` or
+   a `--quorum` below 1, and one with `--reviewer-out-of-quota` only when the
+   line before its FULLY CLEAN line is the checker's confirmation that a clean
+   adversarial self-review of the full head SHA is posted on the PR. A relayed
+   line carries no command, so the hook cannot read its flags. The current
+   checker prints no matching line under `--from-json` or a quorum below 1,
+   and no FULLY CLEAN line at all for an out-of-quota run without the
+   self-review, so a relayed copy of a real run cannot carry one. A relayed
+   line is still read anywhere in the relayed text, though, so text the
+   session wrote and reads back, or an older checker copy's output, is the
+   open residual ("relayed lines" in ai-config#5959).
 
 No escape variable: a gate with a reflex escape stops being a gate
 (`feedback-fix-wrong-gate-never-override`). A checker that looks wrong is
@@ -275,6 +287,25 @@ RX_MWR_EVIDENCE = re.compile(
 RX_MWR_LAST_LINE = re.compile(rf"(?:{chr(0x2705)}|\?) " + RX_MWR_EVIDENCE.pattern)
 # The FULLY CLEAN line as the checker prints it, last (ai-config#5959, #6724).
 RX_FULLY_CLEAN_LAST_LINE = re.compile(rf"(?:{chr(0x2705)}|\?) " + RX_EVIDENCE.pattern)
+# The checker's confirmation, printed just before its FULLY CLEAN line, that a
+# run with `--reviewer-out-of-quota` found a clean adversarial self-review of
+# the full head SHA posted on the PR (ai-config#5959; Ezra's card,
+# 2026-12-16). A piped stdout can degrade U+2713 to `?` as it does U+2705.
+RX_WAIVER_CONFIRM_LINE = re.compile(
+    rf"(?:{chr(0x2713)}|\?) out-of-quota waiver: clean adversarial self-review of "
+    r"([\w.-]+/[\w.-]+)#(\d+) HEAD ([0-9a-f]{40}) is posted on the PR \(ai-config#5959\)")
+# The checker's options that waive or replace evidence (ai-config#5959;
+# Ezra's card, 2026-12-16). A run with `--from-json` scores a payload the agent
+# supplied, and a `--quorum` below 1 asks to waive the clean review, so neither
+# run's FULLY CLEAN line ever counts. The current checker fails closed on such
+# a quorum and prints a non-matching pass line under `--from-json`; refusing
+# the flags here also covers an older checker copy. argparse accepts any
+# unambiguous prefix and `--flag=VALUE`, so an option token is matched as a
+# prefix of the full name. The payload flag is MWR_PAYLOAD_FLAGS, shared with
+# the mwr path.
+WAIVER_QUORUM_FLAG = "--quorum"
+WAIVER_OUT_OF_QUOTA_FLAG = "--reviewer-out-of-quota"
+RX_POSITIVE_INT = re.compile(r"\A[1-9]\d*\Z")
 RX_NOT_CLEAN = re.compile(r"NOT fully clean", re.IGNORECASE)
 RX_SHA40 = re.compile(r"^[0-9a-fA-F]{40}$")
 RX_API_MERGE = re.compile(
@@ -297,8 +328,8 @@ DENY_TEXT = (
     "exit 0 with the line `{repo}#{num} is FULLY CLEAN on HEAD <sha8>! [stale-base rule]`.\n"
     "   The same command works in a cloud session: with CLAUDE_CODE_REMOTE=true "
     "and a GITHUB_TOKEN or GH_TOKEN set, `-R` makes the checker build its own REST "
-    "payload (older checkouts: run `scripts/build-pr-payload.py` first and "
-    "pass `--from-json`). Run it in THIS session so its line is in this "
+    "payload (an older checkout lacks this: update it, since a `--from-json` run "
+    "is not credited). Run it in THIS session so its line is in this "
     "transcript; a Remote Control run is a fallback, and its output line "
     "must be relayed back into this session.\n"
     "   Run the checker on its own with literal arguments: only a command "
@@ -309,6 +340,11 @@ DENY_TEXT = (
     "Anything else in the command (a pipe, `$(...)` such as "
     "`--annotations-read $(cat ids.txt)`, a second command) is not credited, "
     "and only the run's last line, naming the command's own PR, counts.\n"
+    "   A run with `--from-json` or `--quorum 0` is never credited. A run with "
+    "`--reviewer-out-of-quota` is credited only when a clean adversarial "
+    "self-review of the full head SHA is posted on the PR and the checker "
+    "prints its `out-of-quota waiver` confirmation just before the FULLY CLEAN "
+    "line (ai-config#5959).\n"
     "3. Retry the merge with the full head SHA pinned "
     "(`expectedHeadSha` / `--match-head-commit`). A run made while a check "
     "was pending, or before the last push, names the wrong state and does "
@@ -874,6 +910,37 @@ def fully_clean_command_target(cmd):
     return _args_target(match.group("args"))
 
 
+def checker_waivers(args):
+    """(refusal, out_of_quota) for the checker's argument string `args`.
+
+    `refusal` names the option when the run can never supply merge evidence:
+    `--from-json`, or a `--quorum` whose value is not a plain positive
+    integer (`0`, a missing value, anything this parser cannot read). It is
+    None otherwise. `out_of_quota` is True when the run passes
+    `--reviewer-out-of-quota`, so its line counts only beside the checker's
+    self-review confirmation (ai-config#5959). Every `--` token is read as an
+    option, as argparse reads it; `--r` and `--re` also abbreviate `--repo`,
+    and `_args_target` refuses those runs already.
+    """
+    tokens = args.split()
+    refusal, out_of_quota = None, False
+    for i, tok in enumerate(tokens):
+        name, eq, value = tok.partition("=")
+        if len(name) <= 2 or not name.startswith("--"):
+            continue
+        payload = [flag for flag in MWR_PAYLOAD_FLAGS if flag.startswith(name)]
+        if payload:
+            refusal = payload[0]
+        elif WAIVER_QUORUM_FLAG.startswith(name):
+            if not eq:
+                value = tokens[i + 1] if i + 1 < len(tokens) else ""
+            if not RX_POSITIVE_INT.match(value):
+                refusal = f"{WAIVER_QUORUM_FLAG} {value}".rstrip()
+        elif WAIVER_OUT_OF_QUOTA_FLAG.startswith(name):
+            out_of_quota = True
+    return refusal, out_of_quota
+
+
 def _fully_clean_last_line(text, cmd):
     """{(repo_lower, num, sha)} from the run's last line, or an empty set.
 
@@ -885,11 +952,19 @@ def _fully_clean_last_line(text, cmd):
     and RX_FULLY_CLEAN_CMD admits no pipe that could reorder or drop lines,
     so text the agent controls that the checker echoes in a NOTE cannot
     carry a line.
+
+    A run with `--from-json` or `--quorum 0` is never credited, and a run
+    with `--reviewer-out-of-quota` only when the line before the FULLY CLEAN
+    line is the checker's self-review confirmation for the same PR and head
+    (`checker_waivers`, RX_WAIVER_CONFIRM_LINE; ai-config#5959).
     """
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     match = _fully_clean_match(cmd)
     target = fully_clean_command_target(cmd)
     if not lines or target is None:
+        return set()
+    refusal, out_of_quota = checker_waivers(match.group("args"))
+    if refusal is not None:
         return set()
     if match.group("status"):
         status = RX_EXIT_LINE.match(lines[-1])
@@ -903,6 +978,12 @@ def _fully_clean_last_line(text, cmd):
         return set()
     if target[0] is not None and m.group(1).lower() != target[0]:
         return set()
+    if out_of_quota:
+        w = RX_WAIVER_CONFIRM_LINE.fullmatch(lines[-2]) if len(lines) > 1 else None
+        if (not w or w.group(1).lower() != m.group(1).lower()
+                or int(w.group(2)) != target[1]
+                or not w.group(3).startswith(m.group(3).lower())):
+            return set()
     return {(m.group(1).lower(), target[1], m.group(3).lower())}
 
 

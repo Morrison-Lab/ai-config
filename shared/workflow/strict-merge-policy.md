@@ -83,6 +83,8 @@ A PR whose diff is only infrastructure --- CI workflows, tooling and scripts, co
 The exact path list the merge guard accepts is `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py`.
 `scripts/merge-infra-pr` reads that same list from a fresh ai-config clone, so the wrapper and the hook cannot drift apart (ai-config#5293).
 Agent configuration is infra in every repo, content repos included (Ezra, 2026-11-11: "the infra grant should cover agent-config files").
+So are agent memory files, such as a repo's `.claude/memories/` notes, whether the PR adds or edits them (Ezra, 2026-12-16: "memory files are infra"), and a repo's own CLAUDE.md that lists infrastructure for its own merge grant should list them too.
+So is a changelog fragment in a repo's root `news.d/` folder (Ezra, 2026-12-16: "yes, news fragments are infra").
 So are `.gitignore` files and AI instruction files such as `CLAUDE.md`, at any depth (Ezra, 2026-11-29: "edits to .gitignore files and ai files like claude.md count as infra";
 ai-config#6227).
 So is a bump of the root `latex-macros` submodule pin, the lab's shared macros (Ezra, 2026-12-01: "count a macros pin bump as infra";

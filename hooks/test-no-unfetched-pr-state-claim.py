@@ -382,6 +382,23 @@ def main():
     finally:
         os.unlink(path)
 
+    # ai-config#6755: no transcript on disk (a claude.ai project thread), so no
+    # read can be seen. A claim passes with a notice rather than a refusal no
+    # read could lift; a message with no claim gets no notice; Stop stays quiet.
+    gone = os.path.join(tempfile.gettempdir(), "no-such-transcript-6755.jsonl")
+    for tool, text, path, want_notice, label in (
+            ("mcp__hearthbot__post_message", INCIDENT, gone, True, "pending claim"),
+            ("mcp__hearthbot__post_message", LDS3251, "", True, "ready claim, empty path"),
+            ("mcp__hearthbot__message_coordinator", LDS3251, gone, True, "relayed ready claim"),
+            ("mcp__hearthbot__post_message", "The tests pass.", gone, False, "no claim")):
+        out = run({"transcript_path": path, "tool_name": tool, "tool_input": {"text": text}}).stdout
+        spec = json.loads(out)["hookSpecificOutput"] if out.strip() else {}
+        got_notice = "ai-config#6755" in str(spec.get("additionalContext") or "")
+        check(spec.get("permissionDecision") != "deny" and got_notice == want_notice,
+              f"missing transcript: {label} passes, notice={want_notice}")
+    out = run({"transcript_path": gone, "hook_event_name": "Stop"}).stdout
+    check(not out.strip(), "missing transcript: Stop stays quiet")
+
     bad = subprocess.run([sys.executable, HOOK], input="not json",
                          capture_output=True, text=True)
     check(bad.returncode == 0 and not bad.stdout.strip(), "unreadable payload fails open")

@@ -43,6 +43,10 @@ Limits, by design or not yet covered:
   comment is not.
 - A list phrased in none of the shapes above passes; the audit catches it.
 
+When `transcript_path` names no readable file (a claude.ai project thread
+keeps none on disk), the turn cannot be read, so a list passes with a notice
+naming the check the hook could not see (ai-config#6755).
+
 ALLOW_MERGE_LIST_WITHOUT_CONFLICT_CHECK=1 overrides. Fails open on parse
 trouble or when the sibling module cannot load.
 """
@@ -109,6 +113,24 @@ FALLBACK = (
     "`python3 scripts/pr-overlap.py -R <owner>/<repo>` or a pairwise "
     "`git merge-tree --write-tree` of their heads first. ai-config#6330."
 )
+
+
+try:
+    from transcript_meta import missing_transcript_context, transcript_readable
+except Exception as _exc:  # broken install: judge as before
+    print(f"no-merge-list-without-conflict-check: cannot load transcript_meta ({_exc})",
+          file=sys.stderr)
+    missing_transcript_context = None
+
+    def transcript_readable(path):  # noqa: D103 -- assume readable, as before ai-config#6755
+        return True
+
+
+class BlindNotice:
+    """denial()'s answer when no transcript is readable: let the call through with a notice."""
+
+    def __init__(self, path):
+        self.path = path
 
 
 def _sibling():
@@ -287,7 +309,11 @@ def denial(payload):
     # repo-qualified ref with its number, so lds#12 and mlg#12 count as two.
     if len(refs) < 2:
         return None
-    repos, any_repo = turn_checks(payload.get("transcript_path") or "", sib)
+    path = payload.get("transcript_path") or ""
+    if not transcript_readable(path):
+        # No transcript, no evidence either way (ai-config#6755): say so and let it through.
+        return BlindNotice(path)
+    repos, any_repo = turn_checks(path, sib)
     missing = unchecked(refs, repos, any_repo)
     return reason_for(missing) if missing else None
 
@@ -297,6 +323,13 @@ def main():
         payload = json.load(sys.stdin)
         reason = denial(payload)
     except Exception:
+        return 0
+    if isinstance(reason, BlindNotice):
+        print(missing_transcript_context(
+            "no-merge-list-without-conflict-check",
+            "a cross-PR conflict check (scripts/pr-overlap.py or git merge-tree --write-tree)",
+            "compare the listed PRs with each other before listing them for merge, "
+            "or say their cross-PR conflicts are unverified.", reason.path))
         return 0
     if reason:
         print(json.dumps({"hookSpecificOutput": {

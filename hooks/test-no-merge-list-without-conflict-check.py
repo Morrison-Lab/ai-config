@@ -193,7 +193,23 @@ def main():
     if p.returncode != 0 or p.stdout.strip():
         failed += 1
         print("FAIL: bad input must fail open")
-    total = len(CASES) + 2
+    # ai-config#6755: no transcript on disk (a claude.ai project thread), so no
+    # comparison can be seen. The list passes with a notice; a single PR, which
+    # is no list, gets none.
+    gone = os.path.join(tempfile.gettempdir(), "no-such-transcript-6755.jsonl")
+    for name, text, path, want_notice in (
+            ("missing transcript: a list passes with a notice", TWO_READY, gone, True),
+            ("empty transcript_path: a list passes with a notice", TWO_READY, "", True),
+            ("missing transcript: one PR gets no notice", "ai-config#6342 is ready for merge.", gone, False)):
+        p = subprocess.run([sys.executable, HOOK], input=json.dumps(
+            {"tool_name": POST, "tool_input": {"text": text}, "transcript_path": path}),
+            capture_output=True, text=True, timeout=20)
+        out = json.loads(p.stdout)["hookSpecificOutput"] if p.stdout.strip() else {}
+        got_notice = "ai-config#6755" in str(out.get("additionalContext") or "")
+        if p.returncode != 0 or out.get("permissionDecision") == "deny" or got_notice != want_notice:
+            failed += 1
+            print(f"FAIL: {name}: {p.stdout!r} {p.stderr!r}")
+    total = len(CASES) + 5
     print(f"{total - failed}/{total} passed")
     return 1 if failed else 0
 

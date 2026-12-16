@@ -284,6 +284,8 @@ Content here.
 More content.
 ```
 
+Fit each slide on one screen, even when the deck sets `scrollable: true`. After adding content, look at each slide of the rendered deck. Where one runs past the bottom, put `{{< slidebreak >}}` between two of its blocks, or split a long box into two ([quarto-revealjs-div-styling](../../shared/writing/quarto-revealjs-div-styling.md#each-slide-fits-one-screen-even-in-a-scrolling-deck)).
+
 ### Setting Up a Quarto Project
 
 Create `_quarto.yml` in the project root:

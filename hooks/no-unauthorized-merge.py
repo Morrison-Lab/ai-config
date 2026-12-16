@@ -28,11 +28,13 @@ import os
 import platform
 import posixpath
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import Counter
 from pathlib import Path
@@ -349,8 +351,8 @@ def _merge_patterns(lead: str) -> list:
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + OPT_FLAGS + DELIM + r"mr\b" + OPT_FLAGS + DELIM + r"merge\b", "glab mr merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])pulls/[^\n]+/merge\b", "gh api PR merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*(?:^|[\s/])pulls/[^\n]+/merge\b[^\n]*" + API_WRITE_FLAG, "gh api PR merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])repos/[^\n]+/merges\b", "gh api repository merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*(?:^|[\s/])repos/[^\n]+/merges\b[^\n]*" + API_WRITE_FLAG, "gh api repository merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])repos(?:itories)?/[^\n]+/merges\b", "gh api repository merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*(?:^|[\s/])repos(?:itories)?/[^\n]+/merges\b[^\n]*" + API_WRITE_FLAG, "gh api repository merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"(?:\s+[^\n]+)?\s+api\b[^\n]*graphql\b[^\n]*(?:mergePullRequest|enablePullRequestAutoMerge|disablePullRequestAutoMerge)", "gh api GraphQL PR merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"(?:\s+[^\n]+)?\s+api\b[^\n]*graphql\b[^\n]*mergeBranch", "gh api GraphQL branch merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])merge_requests/[^\n]+/merge\b", "glab api MR merge"),
@@ -1651,7 +1653,847 @@ STANDING_GRANT_LABELS = frozenset({"gh pr merge", "gh api PR merge"})
 # The labels of a direct branch merge (REST `repos/O/R/merges` or GraphQL
 # `mergeBranch`). No grant read from the transcript or the mwc marker covers
 # one; only the per-command override does (ai-config#5959).
-BRANCH_MERGE_LABELS = frozenset({"gh api repository merge", "gh api GraphQL branch merge"})
+BRANCH_MERGE_LABELS = frozenset({
+    "gh api repository merge", "gh api GraphQL branch merge",
+    "HTTP client repository merge", "HTTP client GraphQL branch merge",
+    # An HTTP client call the guard cannot read is denied whatever grant
+    # is active, like a branch merge (ai-config#6799).
+    "HTTP client unresolved merge",
+})
+
+# --- Merges sent by a generic HTTP client (ai-config#6779) -----------------
+#
+# `curl -X PUT https://api.github.com/repos/O/R/pulls/N/merge` and
+# `curl -X POST .../repos/O/R/merges` reach the same REST endpoints as
+# `gh api`, and no pattern above names curl, so both passed with no grant.
+#
+# Not folded into _merge_patterns, for two reasons:
+#   - mask_payloads blanks the word after `-d` and `-s`, which for curl are a
+#     request body and the silent flag. So the masked views can hide the URL
+#     (`curl -s https://.../merge`) or a GraphQL body
+#     (`-d '{"query":"mutation{mergePullRequest...}"}'`). Only the client's
+#     COMMAND POSITION is read from the masked views; its arguments are read
+#     from the unmasked segment.
+#   - The method is not read at all. Every write flag a client takes (curl
+#     -X/--request/-d/--data*/--json/-F/-T, a combined `-sXPUT`, a `-K`
+#     config, wget --method/--post-data, httpie's positional PUT) would be
+#     another enumeration, and each miss fails open. A read of these
+#     endpoints (GET pulls/N/merge, "is it merged?") is rare and `gh api`
+#     serves it, so it is blocked too; ALLOW_MERGE=1 clears a real one.
+#
+# The arguments are split into shell words by `shlex`, which joins and
+# removes quotes and backslashes as bash does (`"https://.../pulls/1/"merge`
+# is one word) and ends a word at `( ) < > & | ;` as bash does
+# (`.../merges>/dev/null`). Each word is then decoded (JSON `\uXXXX` escapes, percent-
+# encoding), and a URL's path is matched after its query and fragment are
+# dropped and its dot segments resolved. Matching ignores case.
+#
+# Run-time expansions are NOT evaluated, and no word-level rule decides
+# whether one hides a merge. Review of ai-config#6799 showed word-level rules keep missing shapes
+# (split path words such as `re$'p'os`, whole-URL substitutions, curl
+# `--variable`), so the rule is per CALL. A call holding any run-time
+# expansion (`$`, a backtick, an unquoted bash brace or pathname glob, a
+# curl URL glob it cannot expand, `--variable`/`--expand-*`/`-K`), or a
+# write with no URL in sight (`xargs curl -X PUT`), is HTTP_UNRESOLVED_LABEL
+# unless it cannot reach GitHub: every literal host non-GitHub (or a
+# GitHub web host), "github" nowhere else, and each expansion a plain
+# double-quoted `$NAME` in a value-only option's value (`--output="$F"`, or
+# the word after a curl `_CURL_VALUE_WORDS` option, `-H "$H"`) or an
+# httpie item after the URL. Never in a command substitution, beside
+# "graphql", or in a URL whatever its host (GitLab and GitHub Enterprise
+# have merge endpoints too); no xargs, parallel, file or stdin of URLs, or
+# process substitution. GitHub reads with a variable (`pulls/$N`) are
+# denied too; `gh api` serves those.
+#
+# Labels: the PR and MR forms are PR merges, which an active mwc grant
+# covers as it covers `gh api ... pulls/N/merge`. The branch forms and the
+# unresolved label are in BRANCH_MERGE_LABELS, so no grant covers them. None
+# is in STANDING_GRANT_LABELS, so the standing, named and infra grants,
+# which read the target from gh's own flags, never apply to an HTTP client.
+#
+# Not closed here: ai-config#6802 (`\curl`, `eval`), #6805 (files, rc
+# files, redirects, other programs), #6800 (a quoted separator).
+HTTP_CLIENT_NAMES = (
+    r"curl|curlie|wget|wget2|http|https|httpie|httpx|xh|xhs|hurl|aria2c|lwp-request"
+)
+HTTP_CLIENT_PROG = (
+    r"(?:(?:[/\w.-]+/)?(?:" + HTTP_CLIENT_NAMES + r")"
+    r"|\$\{?(?:CURL|WGET|HTTP)\w*\}?"
+    # A brace expansion that yields a client name: `{curl,}` runs curl.
+    # Bounded, so a run of `{curl` cannot make the scan quadratic.
+    r"|\{[^{}\s]{0,64}?(?<![\w-])(?:" + HTTP_CLIENT_NAMES + r")(?![\w-])[^{}\s]{0,64}\})"
+    # `https://...` is a URL, not the httpie `https` program: a program name
+    # ends at whitespace or the end of the text, never at `:` or `/`.
+    r"(?![\w.:/-])"
+)
+
+
+def _http_client_anchor(lead: str) -> re.Pattern:
+    return re.compile(lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + HTTP_CLIENT_PROG,
+                      re.IGNORECASE)
+
+
+HTTP_CLIENT_ANCHORS = (_http_client_anchor(LEAD), _http_client_anchor(PERMISSIVE_LEAD))
+
+# The endpoint shapes, matched against a word's normalized path (scheme,
+# host, query and fragment removed; `.`/`..` and `//` resolved, as curl and
+# GitHub do), so `-o /tmp/merge`, `merge.md` and `pulls/5/merge?x=/..` all
+# read as what they are. `repositories/<id>/...` is GitHub's id-addressed
+# form of `repos/<o>/<r>/...`.
+# `pull/<n>/merge` (singular) is the github.com web form's merge action.
+# The path is labelled whatever the method: a GET of `pulls/N/merge` (the
+# merge-status read) is denied too, since curl's method can come from
+# `-X`, a body, `-T`, `--json` or a config file, and reading it from the
+# text would be one more parser to get wrong. `gh api` serves that read.
+_HTTP_PR_MERGE = re.compile(r"(?:^|/)pulls?/[^/]+/merge/*$", re.IGNORECASE)
+_HTTP_BRANCH_MERGE = re.compile(
+    r"(?:^|/)(?:repos/[^/]+/[^/]+|repositories/[^/]+)/merges/*$", re.IGNORECASE)
+# GitLab: `merge_requests/<iid>/merge`, and adding an MR to a merge train
+# (`merge_trains/merge_requests/<iid>`), which merges it.
+_HTTP_MR_MERGE = re.compile(
+    r"(?:^|/)(?:merge_requests/[^/]+/merge|merge_trains/merge_requests/[^/]+)/*$", re.IGNORECASE)
+_URL_PREFIX = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/]*")
+_HTTP_GRAPHQL_PR_MERGE = re.compile(
+    # enqueuePullRequest adds a PR to a merge queue, which merges it once
+    # its checks pass, as auto-merge does.
+    # mergeRequestAccept is GitLab's GraphQL MR merge.
+    r"mergePullRequest|enablePullRequestAutoMerge|disablePullRequestAutoMerge|enqueuePullRequest"
+    r"|mergeRequestAccept",
+    re.IGNORECASE)
+_HTTP_GRAPHQL_BRANCH_MERGE = re.compile(r"mergeBranch", re.IGNORECASE)
+_JSON_ESCAPE = re.compile(r"\\u([0-9A-Fa-f]{4})")
+# A word that is a URL: a scheme, or a host-like first segment.
+_URL_WORD = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*://|[\w-]+(?:\.[\w-]+)+(?::\d+)?/)")
+_LITERAL_HOST = re.compile(
+    r"^(?:[A-Za-z][A-Za-z0-9+.-]*://)?(\[[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*\]|[\w.-]+)(?::\d+)?(?:/|$)")
+# Client options that build the request from text the hook cannot read.
+# Case-sensitive, as curl's options are: `-k` is not `-K`.
+_OPAQUE_OPTION = re.compile(
+    r"^(?:--variable|--expand-[\w-]+|--config|--url-query)(?:=|$)|^-[A-Za-z]*K")
+# curl takes any unique prefix of a long option (`--conf`, `--upl`); these
+# are written out. Options whose prefix would loosen the check (`--globoff`,
+# value options) stay out, so their prefixes stay unknown options.
+_CURL_PREFIXED_LONG = ("--config", "--variable", "--url-query", "--upload-file")
+
+
+def _curl_long_option(word: str) -> str:
+    """`word` with a prefix of a `_CURL_PREFIXED_LONG` option written out."""
+    name, eq, value = word.partition("=")
+    if (not name.startswith("--") or len(name) < 4 or name in _CURL_PREFIXED_LONG
+            or name == "--url"):  # a whole option of its own, not a prefix
+        return word
+    for option in _CURL_PREFIXED_LONG:
+        if option.startswith(name):
+            return option + eq + value
+    return word
+
+
+# Options and words that make a call a write, for a call that names no URL
+# (`xargs curl -X PUT`, `wget --method=PUT -i -`).
+_WRITE_WORD = re.compile(
+    r"^(?:--request|--method|--data[\w-]*|--json|--form[\w-]*|--upload-file"
+    r"|--post-data|--post-file|--body-data|--body-file|PUT|POST|PATCH|DELETE)(?:=|$)"
+    r"|^-[A-Za-z]*[XdFT]")
+
+HTTP_UNRESOLVED_LABEL = "HTTP client unresolved merge"
+HTTP_UNRESOLVED_TEXT = (
+    "This HTTP client call can reach GitHub and builds part of its request at run time "
+    "(`$`, a backtick, a glob or brace, `--variable`/`--expand-*`/`-K`, stdin URLs) or has "
+    "an unknown curl option before a value, so the guard cannot tell whether it merges. "
+    "Use `gh api` for GitHub. For another host, write the URL literally, put unknown "
+    "options after it, and keep each `$VAR` double-quoted in an option value "
+    "(curl `-H \"Authorization: Bearer $T\"`; wget or httpie `--header=\"...$T\"`)."
+)
+
+
+def _decode_http_word(word: str) -> str:
+    """A shell word as the client and the server read it.
+
+    The shell's own quote and backslash removal is done by `shlex` before
+    this. Decodes JSON `\\uXXXX` escapes, which GitHub's JSON parser resolves
+    in a GraphQL body before GraphQL reads the query, then percent-encoding
+    until stable, since a doubly encoded `%256D` can still be decoded by a
+    proxy on the way.
+    """
+    word = _JSON_ESCAPE.sub(lambda m: chr(int(m.group(1), 16)), word)
+    for _ in range(4):
+        decoded = urllib.parse.unquote(word)
+        if decoded == word:
+            break
+        word = decoded
+    return word
+
+
+def _url_path(word: str) -> str:
+    """The path part of a URL-like word, with dot segments resolved.
+
+    Query and fragment go first, so a `/..` in either cannot reach back
+    into the path; curl leaves the query alone and never sends the fragment.
+    """
+    word = _URL_PREFIX.sub("", word)
+    word = re.split(r"[?#]", word, maxsplit=1)[0]
+    if not word:
+        return ""
+    lead = "/" if word.startswith("/") else ""
+    return lead + posixpath.normpath(word).lstrip("/")
+
+
+def _shell_words(text: str) -> tuple[list, list]:
+    """The shell words of `text`, quotes joined and removed as bash does.
+
+    `"https://.../pulls/1/"merge` is one word, `.../pulls/1/merge`. Returns
+    the words of the readings shlex parsed (empty when none did, and the
+    call is then unreadable), and those plus a quote-stripped reading.
+    """
+    # The anchor can sit inside a quoted operand (`bash -c "curl ..."`,
+    # `echo "curl ..." | bash`), where the first quote in this text CLOSES
+    # the operand. Which reading is right depends on text before the anchor,
+    # so every reading that parses is kept, and their words are pooled:
+    # more words can only add matches.
+    readings = [text]
+    for quote in ('"', "'"):
+        cut = re.search(r'(?<!\\)' + quote, text)
+        if cut:
+            readings.append(text[:cut.start()])
+    parsed = []
+    first = None
+    for reading in readings:
+        # Bash ends a word at `( ) < > & | ;` as well as at whitespace, so
+        # `.../merges>/dev/null` and `(curl .../merge)` hand the client a
+        # clean URL; plain shlex.split would leave the operator attached.
+        lex = shlex.shlex(reading, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        lex.commenters = ""
+        try:
+            tokens = list(lex)
+        except ValueError:
+            continue
+        if reading is text:
+            first = tokens  # only the full reading decides opacity
+        parsed += tokens
+    # One more reading, with every quote and backslash removed, for an
+    # operand whose inner quotes are escaped (`bash -c "curl \"$URL\""`),
+    # which neither reading above splits into the words bash runs. It is
+    # only ever searched for merges: its split is no evidence of an opaque
+    # word, since it breaks `-H "X: $(date)"` apart.
+    stripped = re.split(r"[\s()<>&|;]+", re.sub(r"[\"'\\]", "", text))
+    return first or [], parsed + stripped
+
+
+_QUERY_START = re.compile(r"[\w.%-]+=")
+
+
+def _unquoted_expansion(text: str, braces_only: bool = False) -> bool:
+    """Whether bash would brace-expand (or, unless `braces_only`, glob) in `text`.
+
+    Only an unquoted `{a,b}`, `{a..b}`, `*`, `?` or `[` expands, so quoting
+    is tracked here, on the raw text, rather than read after shlex has
+    removed it: a JSON body in single quotes (`'{"a":1,"b":2}'`) is literal.
+    One pass with a stack of open braces, so the scan is linear.
+    """
+    quote = None
+    braces = []  # per open `{`: whether a `,` or `..` sits inside it
+    i = 0
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote:
+            if c == quote:
+                quote = None
+        elif c in "'\"":
+            quote = c
+        elif c.isspace():
+            braces.clear()
+        elif not braces_only and (
+                c in "*[" or (c == "?" and not _QUERY_START.match(text, i + 1))):
+            return True  # a glob; `?key=` starts a URL query instead
+        elif c == "{":
+            braces.append(False)
+        elif c == "}" and braces:
+            if braces.pop():
+                return True
+        elif braces and (c == "," or text.startswith("..", i)):
+            braces[-1] = True
+        i += 1
+    return False
+
+
+def _unquoted_substitution(text: str) -> bool:
+    """Whether `text` holds a `$` or backtick outside double or single quotes.
+
+    Bash splits the result of an unquoted expansion into words, so
+    `-o $OUT` can hand the client a second URL; a double-quoted one
+    (`--output="$OUT"`) stays one word. A `$( )` inside double quotes is
+    skipped whole, with its own quoting, so `"$(jq --arg a "$A" ...)"`
+    reads as quoted.
+    """
+    quote = None
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote == '"' and text.startswith("$(", i):
+            i = _skip_substitution(text, i + 2)
+            continue
+        if quote:
+            if c == quote:
+                quote = None
+        elif c in "'\"":
+            quote = c
+        elif c in "$`":
+            return True
+        i += 1
+    return False
+
+
+def _skip_substitution(text: str, i: int) -> int:
+    """The index just past the `)` that closes a `$(` whose body starts at `i`.
+
+    Tracks quotes inside the body, so a `)` in a quoted string does not close
+    it. An unclosed body runs to the end of the text. Callers resume after
+    the returned index, so the whole scan stays one pass.
+    """
+    depth = 1
+    quote = None
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote:
+            if c == quote:
+                quote = None
+        elif c in "'\"":
+            quote = c
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return n
+
+
+# Long options whose `--name=value` word may hold a double-quoted expansion
+# to a literal non-GitHub host: the value is never a request target. Only
+# the `=` form counts. `--url`, `--proxy`, `--connect-to`, `--resolve`,
+# `--config` and `--input-file` are deliberately absent.
+_SAFE_VALUE_OPTIONS = {
+    "output", "output-document", "output-file", "output-dir", "directory-prefix",
+    "user", "password", "http-user", "http-password", "auth", "oauth2-bearer",
+    "data", "data-raw", "data-binary", "data-urlencode", "data-ascii", "json",
+    "form", "form-string", "post-data", "body-data", "raw",
+    "header", "user-agent", "referer", "cookie", "cookie-jar", "write-out",
+}
+# curl takes no `--name=value` form: these standalone words take the next
+# word as their value, which may hold a double-quoted expansion.
+_CURL_VALUE_WORDS = {
+    "-H", "--header", "-o", "--output", "-u", "--user", "-d", "--data",
+    "--data-raw", "--data-binary", "--data-urlencode", "--json", "-A",
+    "--user-agent", "-e", "--referer", "-b", "--cookie", "-c", "--cookie-jar",
+    "-F", "--form", "--oauth2-bearer", "-w", "--write-out", "-X", "--request",
+    "-m", "--max-time", "--retry", "--retry-delay", "--retry-max-time",
+    "--connect-timeout", "--max-redirs", "--cacert", "--capath", "-E", "--cert",
+    "--key", "-r", "--range", "-Y", "--speed-limit", "-y",
+    "--speed-time", "--limit-rate",
+}
+# Absent: `-x`/`--proxy`, and `-T`, whose name curl appends to the path
+# (`_upload_targets`).
+_CURL_VALUE_LETTERS = set("HoudAebcFwXmEryY")  # a cluster's last letter: `-sSo`
+# curl options with no value. After any unknown option no word is skipped:
+# it may take the next word (`--noproxy -H "$X"` makes `"$X"` a URL).
+_CURL_FLAG_LETTERS = set("sSfLkiIvgGNqRjJlOZ#")
+_CURL_FLAG_WORDS = {
+    "--silent", "--show-error", "--fail", "--fail-with-body", "--location",
+    "--insecure", "--include", "--head", "--verbose", "--compressed",
+    "--globoff", "--get", "--remote-name", "--no-buffer", "--http1.1",
+    "--http2", "--no-progress-meter", "--fail-early", "--create-dirs",
+    "--retry-connrefused", "--retry-all-errors", "--tcp-nodelay",
+    "--location-trusted",
+}
+_HTTP_CLIENT_FAMILY = {
+    "curl": "curl", "curlie": "curl", "wget": "wget", "wget2": "wget",
+    "http": "httpie", "https": "httpie", "httpie": "httpie", "xh": "httpie",
+    "xhs": "httpie",
+}
+# An httpie request item (`Header:value`, `field=value`, `q==v`, `f@file`)
+# after the URL: its key is literal and cannot be a host, since a host
+# holds a dot.
+_HTTPIE_ITEM = re.compile(r"^[A-Za-z0-9_-]+(?::=@|:=|==|=@|=|:(?!//)|@)")
+# Options that read URLs or settings from a file or stdin (wget/aria2c `-i`,
+# wget `-e`). curl's `-i`/`-e` are harmless, so a curl-only segment skips it.
+_INPUT_OPTION = re.compile(r"^(?:--input-file|--execute|--config)(?:=|$)|^-[A-Za-z]*[ie]")
+def _run_by_stdin_args(prefix: str) -> bool:
+    """Whether the client after `prefix` is run by xargs or parallel.
+
+    Such a client takes further words, URLs included, from stdin. One pass
+    over the whitespace-split words: a separator word ends the command, and
+    a redirect such as `2>&1` does not.
+    """
+    found = False
+    for word in prefix.split():
+        if re.fullmatch(r"[;&|]+|.*[;|]", word):
+            found = False
+        elif word.rsplit("/", 1)[-1].lstrip("(").lower() in ("xargs", "parallel"):
+            found = True
+    return found
+# GitHub hosts that serve no API, so no merge endpoint, for a fully
+# literal URL in a call whose expansions all sit in safe option values.
+_GITHUB_WEB_HOSTS = {
+    "github.com", "codeload.github.com", "raw.githubusercontent.com",
+    "objects.githubusercontent.com", "gist.githubusercontent.com",
+}
+_GITHUB_WEB_HOST_TEXT = re.compile(
+    r"(?<![\w.-])(?:" + "|".join(re.escape(h) for h in _GITHUB_WEB_HOSTS) + r")(?![\w.-])",
+    re.IGNORECASE)
+_SHELL_OPERATOR = re.compile(r"^[()<>&|;]+$")
+_SAFE_VALUE_WORD = re.compile(r"^--([\w-]+)=")
+_CURL_GLOB_WORD = re.compile(r"[{}\[\]]")
+# A URL whose scheme and host are literal: a glob after the host only
+# changes the path, so the host test decides the call.
+_IPV6_LITERAL = r"\[[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*\]"
+_LITERAL_AUTHORITY_URL = re.compile(
+    r"^[A-Za-z][\w+.-]*://(?:[^/?#{}\[\]\s@]*@)?(?:" + _IPV6_LITERAL
+    + r"|[^/?#{}\[\]\s]+)(?::\d+)?(?:[/?#]|$)")
+_IPV6_BRACKET = re.compile(_IPV6_LITERAL)
+
+
+def _curl_glob_word(words: list) -> tuple:
+    """The URL globs curl would expand: (an unreadable glob, literal-host globs).
+
+    Options are read as `_uncertain_target` reads them (a value option's
+    next word is skipped only while every option is known, before any
+    operator or `--`), and `-g`/`--globoff` count only then. A literal-host
+    URL goes in the list, to be expanded; any other glob word sets the flag.
+    """
+    skip = False
+    options_done = False
+    ambiguous = False
+    globoff = False
+    found = False
+    literal = []
+    for word in words:
+        if _SHELL_OPERATOR.match(word):
+            ambiguous = True
+            skip = False
+            continue
+        if skip:
+            skip = False
+            continue
+        if word == "--" and not options_done:
+            options_done = True
+            continue
+        if not options_done and word.startswith("-") and len(word) > 1:
+            if ambiguous:
+                continue  # an option, or an unknown option's value: no URL
+            if word in _CURL_VALUE_WORDS:
+                skip = True
+            elif word == "--globoff":
+                globoff = True
+            elif word == "--no-globoff":
+                globoff = False
+            elif not word.startswith("--") and set(word[1:]) <= _CURL_FLAG_LETTERS:
+                globoff = globoff or "g" in word
+            elif (not word.startswith("--") and word[-1] in _CURL_VALUE_LETTERS
+                  and set(word[1:-1]) <= _CURL_FLAG_LETTERS):
+                # `-sSo`, `-sd`: flag letters, then one that takes the next word
+                globoff = globoff or "g" in word[1:-1]
+                skip = True
+            elif word not in _CURL_FLAG_WORDS:
+                ambiguous = True  # may take the next word; stop skipping
+            continue
+        if _CURL_GLOB_WORD.search(word):
+            if _LITERAL_AUTHORITY_URL.match(word):
+                literal.append(word)
+            else:
+                found = True
+    # globoff counts only when every option was read: past an unknown option
+    # (`--next`, which resets options, or one hiding a later `--no-globoff`)
+    # globbing may be back on.
+    if globoff and not ambiguous:
+        return False, []
+    return found, literal
+
+
+_GLOB_EXPANSION_CAP = 512
+_GLOB_RANGE = re.compile(r"(\d+)-(\d+)(?::(\d+))?|([A-Za-z])-([A-Za-z])(?::(\d+))?")
+
+
+def _upload_targets(words: list, url_words: list) -> tuple:
+    """The URLs a curl `-T`/`--upload-file` call PUTs to, and whether unread.
+
+    curl appends the file's base name to a path ending in `/` (`-T merge
+    .../pulls/1/` is `PUT .../pulls/1/merge`); here every URL's path gets
+    it, which can only add labels. A value with `$`, a backtick or an
+    unexpandable glob is unread.
+    """
+    values = []
+    for i, word in enumerate(words):
+        after = words[i + 1] if i + 1 < len(words) else ""
+        if word in ("-T", "--upload-file"):
+            values.append(after)
+        elif word.startswith("--upload-file="):
+            values.append(word.partition("=")[2])
+        elif word.startswith("-") and not word.startswith("--"):
+            for k, letter in enumerate(word[1:], start=1):
+                if letter == "T":
+                    values.append(word[k + 1:] or after)
+                    break
+                if letter not in _CURL_FLAG_LETTERS:
+                    break
+    targets = []
+    for value in values:
+        if "$" in value or "`" in value:
+            return [], True
+        names = _curl_glob_expansions(value) if _CURL_GLOB_WORD.search(value) else [value]
+        if names is None or len(names) * max(len(url_words), 1) > _GLOB_EXPANSION_CAP:
+            return [], True
+        for name in names:
+            # curl cuts the name at its last `/` or backslash, on any OS.
+            base = re.split(r"[/\\]", name.rstrip("/"))[-1]
+            for url in url_words:
+                # Every URL's normalized path gets the name, not only one
+                # ending in `/`: curl appends after `/.`, `/x/..` and `/#f`
+                # too, and an extra candidate only adds a label.
+                targets.append(_url_path(url).rstrip("/") + "/" + base)
+    return targets, False
+
+
+def _glob_set(word: str, start: int):
+    """The members of the curl set opened just before `start`, and the index
+    after its `}`; (None, start) if it is nested or never closed. A
+    backslash makes the next character literal, a comma among them."""
+    members = []
+    current = []
+    i = start
+    while i < len(word):
+        c = word[i]
+        if c == chr(92) and i + 1 < len(word):
+            current.append(word[i + 1])
+            i += 2
+            continue
+        if c == "}":
+            members.append("".join(current))
+            return members, i + 1
+        if c in "{[]":
+            return None, start
+        if c == ",":
+            members.append("".join(current))
+            current = []
+        else:
+            current.append(c)
+        i += 1
+    return None, start
+
+
+def _glob_alternatives(opener: str, body: str):
+    """The alternatives of one curl range body, or None if unread."""
+    m = _GLOB_RANGE.fullmatch(body)
+    if not m:
+        return None
+    if m.group(1) is not None:
+        lo, hi, step = int(m.group(1)), int(m.group(2)), int(m.group(3) or 1)
+        if step < 1 or hi < lo or (hi - lo) // step >= _GLOB_EXPANSION_CAP:
+            return None
+        width = len(m.group(1))
+        return [str(n).zfill(width) for n in range(lo, hi + 1, step)]
+    lo, hi, step = ord(m.group(4)), ord(m.group(5)), int(m.group(6) or 1)
+    if step < 1 or hi < lo:
+        return None
+    return [chr(n) for n in range(lo, hi + 1, step)]
+
+
+def _curl_glob_expansions(word: str):
+    """The URLs curl makes from a glob word, or None past the cap or unread.
+
+    As curl 8.5.0 reads them: `{a,b}` sets, `[x-y:step]` ranges, no nesting;
+    a backslash escapes any character in a set (`{m\\erge}` is `merge`) and
+    only `{[}]` outside one; an IPv6 bracket is literal. Anything else is
+    None, so the caller treats the call as unresolved.
+    """
+    backslash = chr(92)
+    parts = []
+    literal = []
+    i = 0
+    while i < len(word):
+        c = word[i]
+        if c == backslash:
+            if i + 1 < len(word) and word[i + 1] in "{[}]":
+                literal.append(word[i + 1])
+                i += 2
+            else:
+                literal.append(c)
+                i += 1
+            continue
+        if c in "}]":
+            return None
+        if c not in "{[":
+            literal.append(c)
+            i += 1
+            continue
+        if c == "[":
+            m = _IPV6_BRACKET.match(word, i)
+            if m:
+                literal.append(m.group(0))
+                i = m.end()
+                continue
+            j = word.find("]", i + 1)
+            body = word[i + 1:j] if j >= 0 else ""
+            if j < 0 or any(ch in body for ch in "{}["):
+                return None
+            alts = _glob_alternatives(c, body)
+            if alts is None:
+                return None
+            i = j + 1
+        else:
+            alts, i = _glob_set(word, i + 1)
+            if alts is None:
+                return None
+        parts.append(["".join(literal)])
+        parts.append(alts)
+        literal = []
+    parts.append(["".join(literal)])
+    total = 1
+    for alts in parts:
+        total *= len(alts)
+        if total > _GLOB_EXPANSION_CAP:
+            return None
+    out = [""]
+    for alts in parts:
+        out = [o + a for o in out for a in alts]
+    return out
+_PLAIN_PARAMETER = re.compile(r"\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\})")
+
+
+def _uncertain_target(tokens: list, family: str) -> tuple[bool, set]:
+    """Whether any word of the call could supply a request target unseen.
+
+    Returns that flag and the literal hosts of the URL words; the rules are
+    in the comment above HTTP_CLIENT_NAMES.
+    """
+    uncertain = False
+    hosts = set()
+    seen_url = False
+    skip = False
+    options_done = False
+    ambiguous = False
+    for word in tokens:
+        if _SHELL_OPERATOR.match(word):
+            # A redirect's target word (`>-H`) is no argument at all, and an
+            # operator is never an option's value (`-H >/dev/null -H "$U"`
+            # gives curl `-H -H "$U"`), so the hook's view of argv would
+            # shift: skip no value word from here on.
+            ambiguous = True
+            skip = False
+        if skip:
+            skip = False
+            if not ("$(" in word or "`" in word):
+                continue
+        if word == "--" and not options_done:
+            options_done = True  # every later word is a URL, `--header=...` too
+            continue
+        if family == "curl" and not options_done and not ambiguous:
+            if word in _CURL_VALUE_WORDS:
+                skip = True  # curl reads the next word as this option's value
+                continue
+            if word.startswith("-") and not (
+                    word in _CURL_FLAG_WORDS
+                    or (not word.startswith("--") and set(word[1:]) <= _CURL_FLAG_LETTERS)):
+                ambiguous = True  # may take the next word; stop skipping
+        if options_done:
+            if "$" in word or "`" in word:
+                uncertain = True
+            if _URL_WORD.search(word):
+                m = _LITERAL_HOST.search(word)
+                if m:
+                    hosts.add(m.group(1).lower())
+                else:
+                    uncertain = True
+            continue
+        if _SHELL_OPERATOR.match(word):
+            if re.search(r"[<>]\(", word):
+                uncertain = True  # a process substitution: `-i <(...)`
+            continue
+        expanded = "$" in word or "`" in word
+        if word.startswith("-") and len(word) > 1:
+            if _OPAQUE_OPTION.search(word) or (
+                    family != "curl" and _INPUT_OPTION.search(word)):
+                uncertain = True
+            m = _SAFE_VALUE_WORD.match(word)
+            if expanded and not (m and m.group(1) in _SAFE_VALUE_OPTIONS):
+                uncertain = True  # `--url=$X`, `-o$F`, or an unlisted option
+            continue
+        if _URL_WORD.search(word):
+            m = _LITERAL_HOST.search(word)
+            if m:
+                hosts.add(m.group(1).lower())
+                seen_url = True
+            if expanded or not m:
+                uncertain = True
+            continue
+        if family == "httpie" and seen_url and _HTTPIE_ITEM.match(word):
+            continue
+        if expanded:
+            uncertain = True
+    return uncertain, hosts
+
+
+def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> set:
+    """The merge labels of an HTTP client call in this segment, or an empty set.
+
+    The client's command position is found in either masked view (the same
+    two passes the gh patterns use), and the words after it are read from
+    `raw_seg`, the segment before payload masking, since that blanks the word
+    after curl's `-d` and `-s`. All three are slices of length-preserving
+    transforms, so one offset indexes each. Only the EARLIEST anchor is read:
+    the words after any later one are a subset of its words, so reading one
+    tail keeps this linear in the segment's length.
+    """
+    matches = [m for seg, anchor in zip((masked_seg, inert_seg), HTTP_CLIENT_ANCHORS)
+               for m in anchor.finditer(seg)]
+    if not matches:
+        return set()
+    first = min(matches, key=lambda m: m.end())
+    prog = re.search(r"[^\s/]*$", first.group(0)).group(0).lower()
+    family = _HTTP_CLIENT_FAMILY.get(prog, "")
+    if len({m.end() for m in matches}) > 1:
+        family = ""  # two clients in one segment (`wget ... & curl ...`)
+    tail = raw_seg[first.end():]
+    parsed, words = _shell_words(tail)
+    unsplit = not parsed and bool(tail.strip())  # `command -v curl` has no tail
+    raw_parsed = parsed or tail.split()
+    raw_words = [w for w in words if w]
+    parsed = [_decode_http_word(w) for w in raw_parsed]
+    words = [_decode_http_word(w) for w in raw_words]
+    if family in ("curl", ""):
+        parsed = [_curl_long_option(w) for w in parsed]
+        raw_parsed = [_curl_long_option(w) for w in raw_parsed]
+    # curl URL globs. A glob in a word that is not a literal-host URL
+    # (`[a-a]pi.github.com/...`, `{h}ttps://...`) makes the call unresolved;
+    # one in the path of a literal host (`https://ghe.example/.../mer{g}e`)
+    # is expanded, and each URL it makes is matched like any other word.
+    glob_unread, glob_literal = (
+        _curl_glob_word(parsed) if family in ("curl", "") else (False, []))
+    if family in ("curl", ""):
+        # The raw words' globs too, so an encoded `%3F` stays in the path.
+        glob_literal = glob_literal + _curl_glob_word(raw_parsed)[1]
+    expanded_count = 0
+    for word in glob_literal:
+        expansions = _curl_glob_expansions(word)
+        expanded_count += len(expansions or ())
+        if expansions is None or expanded_count > _GLOB_EXPANSION_CAP:
+            glob_unread = True  # too many URLs to read in bounded time
+            break
+        raw_words.extend(expansions)
+        words.extend(_decode_http_word(w) for w in expansions)
+    # Each path is read decoded-then-split (`merg%65`) and split-then-decoded,
+    # as curl resolves `..` on the raw path (`pulls/1/%3F/../merge`).
+    candidates = words + raw_words
+    upload_unread = False
+    if family in ("curl", ""):
+        uploads, upload_unread = _upload_targets(
+            parsed, [w for w in candidates if _URL_WORD.search(w)])
+        candidates = candidates + uploads
+    labels = set()
+    for word in candidates:
+        for path in (_url_path(_decode_http_word(word)),
+                     _decode_http_word(_url_path(word))):
+            if _HTTP_PR_MERGE.search(path):
+                labels.add("HTTP client PR merge")
+            if _HTTP_BRANCH_MERGE.search(path):
+                labels.add("HTTP client repository merge")
+            if _HTTP_MR_MERGE.search(path):
+                labels.add("HTTP client MR merge")
+    # GraphQL: the body may be split over several words (curl joins repeated
+    # `--json` values with nothing between them), so the mutation names are
+    # read across the words joined, and again with the option words dropped
+    # and each `--name=` prefix cut, so `--json 'mutation{merge' --json
+    # 'PullRequest(...)'` reads as one name.
+    joined = "\n".join(words)
+
+    def option_values(items):
+        return "".join(
+            w.partition("=")[2] if w.startswith("--")
+            else ("" if w.startswith("-") else w)
+            for w in items)
+
+    values = option_values(parsed + words)
+    # The raw words are joined BEFORE decoding too: an escape split across
+    # two `--json` words (`merge\u00` + `50ullRequest`) is one to the server.
+    raw_texts = [_decode_http_word("".join(raw_words)),
+                 _decode_http_word(option_values(raw_parsed + raw_words))]
+    if re.search("graphql", joined + "".join(raw_texts), re.IGNORECASE):
+        for text in [joined.replace("\n", ""), values] + raw_texts:
+            if _HTTP_GRAPHQL_PR_MERGE.search(text):
+                labels.add("HTTP client GraphQL PR merge")
+            if _HTTP_GRAPHQL_BRANCH_MERGE.search(text):
+                labels.add("HTTP client GraphQL branch merge")
+    # Whether the request is readable at all.
+    uncertain, hosts = _uncertain_target(parsed, family)
+    if upload_unread:
+        uncertain = True  # `-T "$F"`: the path curl PUTs to is not in the text
+    if glob_unread:
+        # A curl URL glob that is not a literal-host URL, or one too large
+        # or malformed to expand: `[a-a]pi.github.com/...` and `{h}ttps://...`
+        # are URLs to curl, and `graph{q}l` hides the GraphQL endpoint from
+        # the name scan above. The value of a known value option
+        # (`-d '{"query":...}'`, `-H`) is not a URL, so curl never globs it.
+        uncertain = True
+    if unsplit:
+        # The full text does not parse (a comment holding `'`, or a call
+        # inside a quoted operand), so no reading is known to be bash's.
+        uncertain = True
+    if _run_by_stdin_args(raw_seg[:first.end() - len(prog)]):
+        uncertain = True  # xargs or parallel adds words from stdin
+    if _unquoted_substitution(tail):
+        uncertain = True  # word splitting can add a URL anywhere
+    if "$(" in tail or "`" in tail:
+        # A command substitution is a whole command that bash runs first,
+        # even inside a quoted option value: `--data="$(curl -X PUT ...)"`.
+        uncertain = True
+    if any(not _PLAIN_PARAMETER.match(tail, m.start()) for m in re.finditer(r"\$", tail)):
+        # Only `$NAME` and `${NAME}` stay one word with no side effect.
+        # `"$@"` and `"${A[@]}"` expand to several words (a second URL,
+        # `-X PUT`), and `"${V@P}"` runs the command substitutions in V.
+        uncertain = True
+    if "$" in tail and ("graphql" in tail.lower()
+                        or re.search("graphql", joined, re.IGNORECASE)):
+        # A GraphQL body in a variable hides its mutation. The decoded words
+        # are read too, so `graphq%6c` counts.
+        uncertain = True
+    if re.search(r"--url(?:=|\s+)['\"]?@", tail):
+        uncertain = True  # curl `--url @file` reads URLs from a file
+    if _unquoted_expansion(tail, braces_only=True):
+        uncertain = True  # bash expands `mer{g..g}e` before any client runs
+    opaque = (
+        unsplit or uncertain
+        or "$" in tail or "`" in tail
+        or _unquoted_expansion(tail)
+        or any(_OPAQUE_OPTION.search(w) for w in parsed)
+        or any(_URL_WORD.search(w) and re.search(r"[{}\[\]]", w) for w in parsed)
+    )
+    url_words = [w for w in parsed if _URL_WORD.search(w)]
+    if not url_words and any(_WRITE_WORD.search(w) for w in parsed):
+        opaque = True  # a write whose URL comes from somewhere else
+    if opaque:
+        # "github" anywhere outside a web-only host's name: in the raw text,
+        # and in the shell words, where quotes no longer split it (`git''hub`).
+        text = _GITHUB_WEB_HOST_TEXT.sub("", tail + "\n" + "\n".join(words))
+        names_github = "github" in text.lower()
+        literal_elsewhere = bool(hosts) and not any(
+            "github" in h and h not in _GITHUB_WEB_HOSTS for h in hosts)
+        if names_github or uncertain or not literal_elsewhere:
+            labels.add(HTTP_UNRESOLVED_LABEL)
+    return labels
+
+
 BRANCH_MERGE_TEXT = (
     "A branch merge (`repos/<owner>/<name>/merges`, or GraphQL `mergeBranch`) has no "
     "pull request, so no PR, CI check or review gate covers it, and no grant (`mwc`, "
@@ -6342,8 +7184,25 @@ def offending(command: str, payload: dict | None = None):
                     break
             if hit is not None:
                 break
-        if hit is None:
+        # An HTTP client call (ai-config#6779). Its labels are carried apart
+        # from the gh ones because the grants below read their target from
+        # gh's flags: a segment holding both, such as
+        # `curl .../repos/O/R/merges -d "$(gh pr merge 1 -R <granted repo>)"`,
+        # must not be allowed by a grant that saw only the gh merge.
+        http_labels = http_client_merge_labels(
+            orig_seg, masked_command[start:end], inert_command[start:end])
+        if hit is None and not http_labels:
             continue
+        if http_labels:
+            labels = http_labels | matched_merge_labels(
+                masked_command[start:end], inert_command[start:end])
+            if not BRANCH_MERGE_LABELS & labels and check_mwc_active(payload):
+                continue  # Allowed via active MWC session grant
+            if HTTP_UNRESOLVED_LABEL in labels:
+                note = HTTP_UNRESOLVED_TEXT
+            else:
+                note = BRANCH_MERGE_TEXT if BRANCH_MERGE_LABELS & labels else ""
+            return labels, orig_seg.strip(), note
         # A blanket mwc grants PR merges only (ai-config#5959, gap 2). A
         # `repos/O/R/merges` write merges a branch with no PR, so the
         # checker and review gates, which key on a PR number, never see it,

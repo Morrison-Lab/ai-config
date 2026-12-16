@@ -35,6 +35,7 @@ an `mwr`-only grant follows the `mwr` skill instead.
 This is a Read-Do list, per [`skill-checklists`](../../shared/workflow/skill-checklists.md): a merge cannot be undone, so nothing after it is a confirmation, and the order matters because each check is tied to the head and base recorded in item 1.
 Do the items in order; the procedure below gives the detail for each.
 When an item fails, apply the remedy the procedure gives for it (the render review done now, or a branch update only where step 2 calls for one) and restart at item 1, since a remedy that moves the head voids every later check.
+On a restart where the head is unchanged, items 3 to 5 stand when their posts already name that head.
 
 1. Read the PR fresh and record its full head SHA and its base branch name.
 2. Read the base's branch rules;
@@ -47,7 +48,7 @@ When an item fails, apply the remedy the procedure gives for it (the render revi
 7. **Killer item:** run `check-pr-fully-clean.py <N> -R <owner>/<repo>` alone and unpiped, with any `--annotations-read` ids written out, and confirm the checker's last line reads `FULLY CLEAN on HEAD` followed by the first 8 characters of the SHA from item 1 (then `exit=0`, if you echo the status as step 1 shows).
    Skipped, the merge gate refuses the merge;
    piped, the gate refuses it too ([psw#766](https://github.com/Morrison-Lab/psw/pull/766), 2026-12-03).
-   The one exception is the user's own typed "merge it anyway" for this PR, which step 1 and the gate both accept.
+   The exception is the user's own waiver of this check, typed or tapped, in the forms [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#the-users-waiver-of-the-fully-clean-check) lists.
 8. **Killer item:** immediately before the merge call, re-read the live head SHA, base name and base tip, and confirm each equals what items 1 and 6 recorded.
    A head or base that moved means the merge would ship code the gate never saw.
    For a moved head, settle ownership per `claim-pr` first;

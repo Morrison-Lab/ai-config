@@ -6754,15 +6754,15 @@ def _unresolved(path: str) -> bool:
     return path.startswith("$") or _is_relative_path(path)
 
 
-def _rest_under(path: str, root_name: str):
-    """The part of `path` below ~/.claude/<root_name> ("" for the root), or None; judged
+def _rest_under(arg: str, root_name: str):
+    """The part of `arg` below ~/.claude/<root_name> ("" for the root), or None; judged
     by realpath (`//`, `..`, symlinks), or by normalised text when unresolved."""
-    if _unresolved(path):
-        low = os.path.normpath(path).lower().rstrip("/") + "/"
+    if _unresolved(arg):
+        low = os.path.normpath(arg).lower().rstrip("/") + "/"
         marker = f".claude/{root_name}/"
         return low.split(marker, 1)[1] if marker in low else None
     root = os.path.realpath(os.path.expanduser(f"~/.claude/{root_name}")).lower()
-    real = os.path.realpath(os.path.expanduser(path)).lower()
+    real = os.path.realpath(os.path.expanduser(arg)).lower()
     if real == root:
         return ""
     return real[len(root) + 1:] + "/" if real.startswith(root + "/") else None

@@ -94,7 +94,7 @@ A link to the PR does not say which job.
 - **Do:** write `` [validate](https://github.com/O/R/actions/runs/N/job/M), in the pull_request run on head abc1234, is on its last steps. ``
 - **Don't:** write "one `validate` job is just finishing" or "two check runs are still going" with nothing to click.
 
-`hooks/no-unlinked-ci-job-mention.py` blocks a project post that names a job, check run or workflow run in a paragraph with no Actions or checks URL.
+`hooks/no-unlinked-ci-job-mention.py` blocks a project post that names one job without a link to that run or job, or mentions CI jobs or checks in general with neither that nor the PR's checks page.
 (Ezra, 2026-12-15: "cai: always say which one and link to it", [ai-config#6781](https://github.com/Morrison-Lab/ai-config/issues/6781).)
 
 ## Link other threads, never your own

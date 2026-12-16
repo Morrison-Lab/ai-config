@@ -13,15 +13,20 @@ workflow-run noun in a paragraph with no Actions or checks URL), and the fix
 is one resend, so a warning a session reads past is not enough
 (ai-config#4741).
 
-What counts:
-  - A mention is the word "job" or "jobs"; "check run(s)", "workflow run(s)",
-    "CI run(s)", "CI job(s)" or "CI check(s)"; or an inline-code name directly
-    followed by "check", "workflow" or "run" (`validate` check).
-  - A link is a URL holding `/actions/runs/`, `/actions/workflows/`,
-    `/job/`, `/check-runs/`, `/checks` or `/runs/`, in the same paragraph or
-    list item. A link to the PR alone does not say which job.
+What counts, per paragraph or list item:
+  - A NAMED mention ("one `validate` job", "the lint-markdown check", a code
+    span followed by job, check or workflow) needs a github.com link to one
+    run or job: `/actions/runs/N`, a check-run page `/runs/N`, or a PR checks
+    page with `?check_run_id=N`. That is the "say which one" half.
+  - A GENERAL mention ("check runs", "workflow run", "CI jobs", "all checks",
+    "checks are ...", or a bare "job") may instead link the PR's or commit's
+    checks page. A bare "job" after a word such as background, scheduled,
+    cron or nice is not a CI job and passes.
+  - Only github.com links count; a link to the PR itself does not.
   - Fenced code is removed first. Inline code is kept as a placeholder, so a
     backticked check name still counts.
+  Known misses, left to the adversarial-reviewer audit: a job named with no
+  noun ("validate is still running", "the lint step"), and "CI is red".
 ALLOW_UNLINKED_CI_MENTION=1 overrides. Fails open on any parse trouble.
 """
 import json
@@ -35,12 +40,32 @@ FENCE = re.compile(
     r"^ {0,3}(```+|~~~+).*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)", re.M | re.S)
 INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", re.S)
 UNIT_BREAK = re.compile(r"\n[ \t]*\n|\n(?=[ \t]*(?:[-*+]|\d+[.)])[ \t])")
-MENTION = re.compile(
-    r"\bjobs?\b|\b(?:check|workflow|CI)[- ]runs?\b|\bCI (?:jobs?|checks?)\b|"
-    r"\x00CODE\x00\s+(?:checks?|workflows?|runs?)\b", re.I)
-CI_LINK = re.compile(
-    r"https?://\S*(?:/actions/runs/|/actions/workflows/|/job/|/check-runs/|/checks\b|/runs/)\S*",
-    re.I)
+CODE = "\x00CODE\x00"
+# Words that make "the X job" or "a X check" not a CI job's name.
+NOT_A_NAME = (r"(?:same|next|last|first|new|other|final|local|whole|one|each|every|this|that|"
+              r"background|scheduled|cron|batch|side|good|nice|great|real|merge|fully)")
+# A mention of one job by name: a code span, or a hyphenated or plain word after
+# "one"/"the"/"a", followed by job, check or workflow ("one `validate` job",
+# "the lint-markdown check"). It needs a link to that job itself.
+NAMED = re.compile(
+    rf"{CODE}\s+(?:jobs?|checks?|workflows?)\b|"
+    rf"\b(?:one|the|a|an)\s+(?!{NOT_A_NAME}\b)[a-z][\w-]*\s+(?:job|check)\b", re.I)
+# A mention of CI in general: it may link the PR's checks page instead.
+AGGREGATE = re.compile(
+    r"\b(?:check|workflow)[- ]runs?\b|\bCI (?:jobs?|runs?|checks?)\b|"
+    r"\b(?:all|\d+|two|three|four|five|remaining|required)\s+(?:CI\s+)?checks\b|"
+    r"\bchecks\s+(?:are|were)\b", re.I)
+# A bare "job" counts too, unless the word before it says it is not a CI job
+# ("background job", "scheduled job", "nice job").
+BARE_JOB = re.compile(rf"\b(\w+)\s+jobs?\b|^jobs?\b", re.I)
+NOT_A_NAME_RE = re.compile(rf"{NOT_A_NAME}$", re.I)
+GH = r"https?://(?:www\.)?github\.com/[\w.-]+/[\w.-]+"
+# A page for one run or job: an Actions run or job, a check-run page, or a
+# PR checks page pinned to one check run.
+JOB_LINK = re.compile(
+    rf"{GH}/(?:actions/runs/\d+|runs/\d+|pull/\d+/checks\?check_run_id=\d+)", re.I)
+# A page listing all of a PR's or commit's checks: enough for a general mention.
+CHECKS_PAGE = re.compile(rf"{GH}/(?:pull/\d+/checks|commit/[0-9a-f]+/checks)", re.I)
 
 MESSAGE = (Path(__file__).resolve().parent / "messages"
            / "no-unlinked-ci-job-mention.md")
@@ -50,12 +75,19 @@ def unlinked_mention(text: str):
     """The first CI job mention in a unit with no Actions or checks link, or None."""
     text = FENCE.sub(" ", text.replace("\r\n", "\n"))
     for unit in UNIT_BREAK.split(text):
-        links = CI_LINK.search(unit)
-        masked = INLINE_CODE.sub("\x00CODE\x00", unit)
-        m = MENTION.search(masked)
-        if not m or links:
+        masked = INLINE_CODE.sub(CODE, unit)
+        named = NAMED.search(masked)
+        if named and not JOB_LINK.search(unit):
+            return named.group(0).replace(CODE, "`...`")
+        if JOB_LINK.search(unit) or CHECKS_PAGE.search(unit):
             continue
-        return m.group(0).replace("\x00CODE\x00", "`...`")
+        general = AGGREGATE.search(masked)
+        if general:
+            return general.group(0)
+        for m in BARE_JOB.finditer(masked):
+            before = m.group(1)
+            if before is None or not NOT_A_NAME_RE.fullmatch(before):
+                return m.group(0)
     return None
 
 

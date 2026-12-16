@@ -21,8 +21,24 @@ CASES = [
     ("Two check runs are still in progress.", True),
     ("The workflow run failed on lint.", True),
     ("The `lint-markdown` check failed.", True),
-    ("The `lint-markdown` check failed: https://github.com/O/R/pull/5/checks", False),
+    # A named job needs its own page, not the PR's list of checks.
+    ("The `lint-markdown` check failed: https://github.com/O/R/pull/5/checks", True),
+    ("The `lint-markdown` check failed: https://github.com/O/R/pull/5/checks?check_run_id=9", False),
+    ("The lint-markdown check failed.", True),
     ("CI jobs are queued.", True),
+    ("CI jobs are queued: https://github.com/O/R/pull/5/checks", False),
+    ("All checks passed.", True),
+    ("Two checks are pending; see https://github.com/O/R/commit/abc123/checks", False),
+    ("The job is still running.", True),
+    # Not a CI job.
+    ("Nice job on that fix.", False),
+    ("I started a background job to render.", False),
+    ("The scheduled job fires at 08:22 PT.", False),
+    ("`a` runs fine.", False),
+    ("The next check is at 10:17 PM.", False),
+    # Only a github.com run or checks page counts.
+    ("See https://example.com/runs/3: the job failed.", True),
+    ("See https://example.com/actions/runs/3: the `build` job failed.", True),
     # A PR link alone does not say which job.
     ("The `build` job on [#12](https://github.com/O/R/pull/12) is red.", True),
     # A link in another paragraph does not cover this one.

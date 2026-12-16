@@ -36,6 +36,10 @@ CASES = [
     ("The scheduled job fires at 08:22 PT.", False),
     ("`a` runs fine.", False),
     ("The next check is at 10:17 PM.", False),
+    ("I did a quick check of the file.", False),
+    ("Let me do a sanity check.", False),
+    ("The type check passed.", False),
+    ("One validate job is finishing.", True),
     # Only a github.com run or checks page counts.
     ("See https://example.com/runs/3: the job failed.", True),
     ("See https://example.com/actions/runs/3: the `build` job failed.", True),

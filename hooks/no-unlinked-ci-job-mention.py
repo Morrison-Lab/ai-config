@@ -47,9 +47,12 @@ NOT_A_NAME = (r"(?:same|next|last|first|new|other|final|local|whole|one|each|eve
 # A mention of one job by name: a code span, or a hyphenated or plain word after
 # "one"/"the"/"a", followed by job, check or workflow ("one `validate` job",
 # "the lint-markdown check"). It needs a link to that job itself.
+# Before "check" only a hyphenated name counts ("the lint-markdown check"):
+# "a quick check" and "a type check" are ordinary English.
 NAMED = re.compile(
     rf"{CODE}\s+(?:jobs?|checks?|workflows?)\b|"
-    rf"\b(?:one|the|a|an)\s+(?!{NOT_A_NAME}\b)[a-z][\w-]*\s+(?:job|check)\b", re.I)
+    rf"\b(?:one|the|a|an)\s+(?!{NOT_A_NAME}\b)[a-z][\w-]*\s+job\b|"
+    r"\b(?:one|the|a|an)\s+[a-z]\w*-[\w-]+\s+check\b", re.I)
 # A mention of CI in general: it may link the PR's checks page instead.
 AGGREGATE = re.compile(
     r"\b(?:check|workflow)[- ]runs?\b|\bCI (?:jobs?|runs?|checks?)\b|"

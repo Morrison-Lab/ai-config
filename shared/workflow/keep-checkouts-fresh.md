@@ -312,9 +312,9 @@ An item that does not apply (no local ai-config checkout, as in a cloud session 
    A refusal that carries an interpreter or file-not-found error is itself a finding to report, since it means every guard may be denying calls, whatever the settings branch shows.
 5. Run `install-hooks.py --check` and confirm it exits 0 (`Every registered hook path resolves.`), since a stale binding or a `BLIND` interpreter in the user settings files denies calls even beside a live plugin.
    It reads only `~/.claude/settings.json` and `settings.local.json`, so `examined 0` means it checked nothing: report that.
-   On the plugin path, only item 4's guard output shows that the plugin's own interpreter runs;
-   when item 4 passed on the settings branch alone, report the plugin interpreter as unconfirmed.
-   Its "no settings file" exit is a finding only off the plugin path.
+   On the plugin path, item 4's guard output shows that the plugin's own interpreter runs only when the hook that spoke is not one `--check` examined, which always holds when it examined 0;
+   when item 4 passed on the settings branch alone, or only a hook from the user settings files spoke, report the plugin interpreter as unconfirmed.
+   The "no settings file" exit of `--check` is a finding only off the plugin path.
    Off the plugin path, also run the plain `install-hooks.py` report and confirm `missing=0 stale=0` (check 2).
 6. Refresh the working repo's `main` per check 3, including its clean-tree precondition and its diverged recovery, unless the working repo is ai-config and item 1 already did.
 7. If the working repo's `.gitmodules` has a `.ai-config` entry, apply check 4 by reporting, not by changing the repo before the task: when the repo also uses ai-config as a plugin, report that the submodule should go and file or link an issue for it;

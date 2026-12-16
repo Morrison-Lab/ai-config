@@ -62,4 +62,5 @@ The lab teaches students to demand this of agents in wai's [Require a source for
 - **Do:** for a statistical method, cite the original paper or a standard textbook.
 - **Don't:** make the claim when no source turns up.
   Say what you searched and that you found no source, instead of stating the claim and marking it unverified.
+  For these claims this replaces the "say the claim is unverified" fallback above, which still covers other claims.
 - **Don't:** cite a blog post or a forum answer for how a method works when a primary source exists.

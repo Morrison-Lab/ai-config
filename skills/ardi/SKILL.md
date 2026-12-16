@@ -167,6 +167,7 @@ sits unread.
    Its brief covers what an inline pass would have done: independently assessing both line-level implementation defects and the whole change (requirements, intent, cross-file consistency, integration, regression risk, and validation), explicitly reporting both passes in the structured verdict.
    This includes the current PR diff against its base, each changed call path and edge case, the focused tests, and the relevant lint/documentation checks.
    You must Address, Rebut, or Defer every finding it returns.
+   When a second round finds a new member of the same open-ended family, stop patching and follow [`avoid-rabbit-holes`](../../shared/workflow/avoid-rabbit-holes.md) before a third round.
    If a provider skips or cannot produce a verdict (quota, offline), note the skip in your ARD summary comment.
    **Re-check reviewer availability every round, not just once:**
    A reviewer that was unavailable a few pushes ago can become available mid-session.

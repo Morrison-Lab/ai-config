@@ -1137,6 +1137,12 @@ Flag a report made from thread posts or `list_threads` state alone, and a nudge 
 Read the transcript; do not report `hooks/no-thread-nudge-without-transcript-read.py`'s verdict as your finding.
 See [`status-requests-act`](../../shared/workflow/status-requests-act.md#read-a-threads-transcript-before-nudging-it) ([ai-config#6753](https://github.com/Morrison-Lab/ai-config/issues/6753)).
 
+## Rabbit hole of fixes
+
+On a PR or transcript with two or more review rounds, check whether the latest findings are new members of the same open-ended family as earlier rounds (another way to spell the same input, another configuration of the same tool).
+When they are, say so in the verdict, name the family, and recommend the reframe (an exact accepted form, enforcement moved to where the family is closed, or stopping with the residue filed) rather than only the next patch.
+See [`avoid-rabbit-holes`](../../shared/workflow/avoid-rabbit-holes.md).
+
 ## Allow pragma kept after its reason changed
 
 On a diff that edits a line carrying a `check-term-links: allow` pragma, check that the reason the pragma gives still holds for the new wording.

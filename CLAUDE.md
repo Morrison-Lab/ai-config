@@ -648,6 +648,14 @@ This is not an argument against reuse; it is the check that makes reuse safe.
 
 [`shared/workflow/check-purpose-before-reusing.md`](shared/workflow/check-purpose-before-reusing.md)
 
+## Avoid rabbit holes
+
+When a second review round finds a new member of the same open-ended family (another way bash can build a word, another spelling of the same input), stop patching.
+Ask whether a finite list of fixes could end the family.
+If none could, accept one exact input form, move the check to where the family is closed, or stop and file the residue.
+Post the user a decision card before a third round (Ezra, 2026-12-16).
+Detail: [`shared/workflow/avoid-rabbit-holes.md`](shared/workflow/avoid-rabbit-holes.md).
+
 ## Avoid false dichotomies
 
 When laying out alternatives, test whether they are actually exclusive before

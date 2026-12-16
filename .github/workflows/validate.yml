@@ -411,6 +411,14 @@ jobs:
       - name: Run thread model-choice audit tests
         # ai-config#6328: the review layer behind require-model-choice.py.
         run: python3 scripts/test_audit_thread_model_choice.py
+      - name: Check hooks.json stays within the hook-list budget
+        # ai-config#6752: a cloud session whose hook list is over the
+        # harness's unpublished cap refuses every tool call. One copy of
+        # ai-config's hooks loads and two do not; keep one copy near the
+        # size known to load.
+        run: |
+          python3 scripts/check-hook-budget.py
+          python3 scripts/test_check_hook_budget.py
       - name: Check that all scripts/test_*.py test suites are gated
         # ai-config#2540: verify every test suite in scripts/ is gated in CI.
         run: python3 scripts/check-test-suites-covered.py

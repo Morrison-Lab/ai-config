@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Tests for scripts/check-hook-budget.py (ai-config#6752)."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent / "check-hook-budget.py"
+spec = importlib.util.spec_from_file_location("check_hook_budget", SCRIPT)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+
+def manifest(n: int, pad: int = 0) -> dict:
+    hooks = [{"type": "command", "command": f"python3 h{i}.py"} for i in range(n)]
+    if pad:
+        hooks[0]["why"] = "x" * pad
+    return {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": hooks}]}}
+
+
+class HookBudget(unittest.TestCase):
+    def run_on(self, data) -> subprocess.CompletedProcess:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "hooks.json"
+            path.write_text(data if isinstance(data, str) else json.dumps(data))
+            return subprocess.run([sys.executable, str(SCRIPT), str(path)],
+                                  capture_output=True, text=True)
+
+    def test_counts_entries_across_events_and_groups(self):
+        data = {"hooks": {"Stop": [{"hooks": [{}, {}]}],
+                          "PreToolUse": [{"hooks": [{}]}, {"hooks": [{}, {}, {}]}]}}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "h.json"
+            path.write_text(json.dumps(data))
+            self.assertEqual(mod.measure(path)[0], 6)
+
+    def test_within_budget_passes(self):
+        out = self.run_on(manifest(mod.MAX_ENTRIES))
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+    def test_one_entry_over_fails(self):
+        out = self.run_on(manifest(mod.MAX_ENTRIES + 1))
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("hook entries", out.stdout)
+
+    def test_bytes_over_fails(self):
+        out = self.run_on(manifest(1, pad=mod.MAX_BYTES))
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("bytes", out.stdout)
+
+    def test_two_copies_of_main_fail(self):
+        # The 2026-12-15 outage: two copies of the real list must not fit.
+        real = json.loads(mod.DEFAULT.read_text())
+        doubled = {"hooks": {k: v + v for k, v in real["hooks"].items()}}
+        self.assertEqual(self.run_on(doubled).returncode, 1)
+
+    def test_malformed_exits_2(self):
+        self.assertEqual(self.run_on("{not json").returncode, 2)
+        self.assertEqual(self.run_on({"hooks": []}).returncode, 2)
+        self.assertEqual(self.run_on({"hooks": {"Stop": [{"x": 1}]}}).returncode, 2)
+
+    def test_repo_hooks_json_within_budget(self):
+        out = subprocess.run([sys.executable, str(SCRIPT)],
+                             capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

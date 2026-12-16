@@ -3151,6 +3151,8 @@ _infra_case("a mixed-separator or nested helper name is not infra", "BLOCK",
             f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("agent notes under .claude/ are infra", "allow",
             [".claude/ci-workflows.md"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+_infra_case("agent memory files under .claude/memories/ are infra", "allow",
+            [".claude/memories/bcs-private-runner-ci.md"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a Quarto project's root Lua filter is infra (ai-config#6309)", "allow",
             ["filters/escape-math-href.lua"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a root Lua filter is infra (mcs#298)", "allow",

@@ -1,3 +1,31 @@
+## Session-start checklist (Read-Do)
+
+**Pause point:** a session has started, or resumed after a long gap, and no edit, install report or freshness claim has been made yet.
+This is a Read-Do list, per [`skill-checklists`](skill-checklists.md), because the order is what makes the results true: a measurement taken before the pull it depends on is not early but wrong.
+On 2026-07-28 an altdoc session swept the install against a checkout 13 commits behind, and its counts changed once the pull landed ([`CLAUDE.cases.md`](../../CLAUDE.cases.md)).
+Do the items in order;
+the numbered checks below give the detail and the failure modes for each.
+An item that does not apply to this session (no worktree, no plugin, no submodule) is skipped and named as skipped in the report.
+
+1. **Killer item:** bring the ai-config checkout to current `origin/main` before measuring anything with it.
+   On `main` with a clean tree, run `git pull --ff-only`;
+   on another branch, run `git fetch origin` and `git branch -f main origin/main`;
+   with a dirty tree or another session's branch out, switch nothing and flag it.
+   Every later item reads this checkout, so skipped, each of them reports on a stale copy (check 1).
+2. In a worktree session, fast-forward the primary checkout under the same conditions (check 1).
+3. **Killer item:** count `git rev-list --count <served gitCommitSha>..origin/main` for the plugin pin of this session's scope, or read `warn-stale-plugin-pin.py`'s session-start line;
+   if the count is not zero, run `claude plugin update` per scope and say a restart is needed before the fixes apply.
+   A stale pin runs hooks without fixes that already merged, and a guard then misses the mistake it was written for ([ai-config#3437](https://github.com/Morrison-Lab/ai-config/issues/3437)) (check 2).
+4. Confirm `~/.claude/settings.json` or `settings.local.json` exists, or that `CLAUDE_PLUGIN_ROOT` is set;
+   if neither, say in the report that every guard is inert this session (check 2).
+5. On the non-plugin path only, run `install-hooks.py` and `install-hooks.py --check`, and confirm `examined N` equals the hook count in the fresh `hooks/hooks.json` (check 2).
+6. Run `git fetch origin` in the working repo, then `git pull --ff-only` if its `main` is checked out;
+   if that reports diverged, settle it with `git merge-base --is-ancestor` after a fresh fetch, not by matching commit subjects (check 3).
+7. If the working repo's `.gitmodules` has a `.ai-config` entry, compare `origin/main:.ai-config` with ai-config's `origin/main` and file a bump if it is stale (check 4).
+8. Report each item's result, with counts and the branch each checkout is on, before starting the task.
+
+## The four checks
+
 In every session --- at session start, and again periodically during long sessions --- refresh the local state that goes stale as PRs merge elsewhere:
 
 1. **The ai-config checkout.** Check that the local ai-config clone is on `main` --- not a leftover work branch from an earlier session --- and run `git pull --ff-only`.

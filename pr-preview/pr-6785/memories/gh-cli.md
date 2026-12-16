@@ -91,6 +91,7 @@
   `-R` alone cannot substitute for it, but the GitHub CLI is not required: score a JSON payload instead. `build-pr-payload.py` assembles one from plain REST, and needs GITHUB_TOKEN or GH_TOKEN set:
     python3 <scripts>/build-pr-payload.py OWNER/REPO N /tmp/pr.json
     python3 <scripts>/check-pr-fully-clean.py N -R OWNER/REPO --from-json /tmp/pr.json
+  A --from-json run reports status but is never merge evidence (ai-config#5959). For a merge, run with `-R` in a cloud container (CLAUDE_CODE_REMOTE=true and a token set), where the checker builds the payload itself, or where `gh` works.
   ```
 
   The two commands print as absolute paths derived from the script's own

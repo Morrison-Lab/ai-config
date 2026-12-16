@@ -1689,36 +1689,21 @@ BRANCH_MERGE_LABELS = frozenset({
 # dropped and its dot segments resolved. Matching ignores case.
 #
 # Run-time expansions are NOT evaluated, and no word-level rule decides
-# whether one hides a merge. Three adversarial review rounds on
-# ai-config#6799 each found new shapes for a word-level rule: guessed values
-# missed partial substitutions; "a path word with an expansion" missed path
-# words that are themselves split (`re$'p'os`, `re${x}pos`), whole-URL
-# substitutions, repeated `--json` bodies and curl `--variable`. So the rule
-# is per CALL: an HTTP client call that can reach GitHub must be fully
-# literal. If it holds any run-time expansion (`$`, a backtick, an unquoted
-# bash brace expansion or pathname glob, a curl URL glob, a curl
-# `--variable`/`--expand-*` or `-K`/`--config` option), or it writes with no
-# URL in sight (`xargs curl -X PUT`), it is denied as HTTP_UNRESOLVED_LABEL,
-# unless it cannot reach GitHub. That needs every literal URL's host to be
-# non-GitHub (or a GitHub host with no API, such as github.com release
-# downloads), "github" nowhere else in the call, and no word that could add
-# a target (`_uncertain_target`): every expansion double-quoted, since an
-# unquoted one can split into a second URL, and sitting in the `--name=value`
-# word of a value-only option (`--output="$F"`, `--user="$U:$P"`), the word
-# after a standalone curl value option (`-H "$H"`, `-o "$F"`; curl alone in
-# the segment, `_CURL_VALUE_WORDS`) or an httpie item after the URL; never
-# in a command substitution, which bash runs as a command of its own
-# (round six); only as a plain `$NAME` or `${NAME}`, since `"$@"`,
-# `"${A[@]}"` split into several words and `"${V@P}"` runs code (round
-# seven); never beside "graphql", whose body would hide the mutation;
-# never in a URL, whatever its host, since
-# GitLab and GitHub Enterprise hosts have merge endpoints too; no xargs or
-# parallel, no file or stdin of URLs (`-i`, `-K`), no process substitution.
-# No other word is skipped as a separate option argument: rounds four and five
-# found that a literal host had cleared a second, obfuscated GitHub URL, and
-# that per-client tables of argument-taking options misread clusters
-# (`-Qo`), a quoted `>` and two clients in one segment. This denies GitHub
-# reads that use a variable too (`pulls/$N`); `gh api` serves those.
+# whether one hides a merge. Review of ai-config#6799 showed word-level rules keep missing shapes
+# (split path words such as `re$'p'os`, whole-URL substitutions, curl
+# `--variable`), so the rule is per CALL. A call holding any run-time
+# expansion (`$`, a backtick, an unquoted bash brace or pathname glob, a
+# curl URL glob it cannot expand, `--variable`/`--expand-*`/`-K`), or a
+# write with no URL in sight (`xargs curl -X PUT`), is HTTP_UNRESOLVED_LABEL
+# unless it cannot reach GitHub: every literal host non-GitHub (or a
+# GitHub web host), "github" nowhere else, and each expansion a plain
+# double-quoted `$NAME` in a value-only option's value (`--output="$F"`, or
+# the word after a curl `_CURL_VALUE_WORDS` option, `-H "$H"`) or an
+# httpie item after the URL. Never in a command substitution, beside
+# "graphql", or in a URL whatever its host (GitLab and GitHub Enterprise
+# have merge endpoints too); no xargs, parallel, file or stdin of URLs, or
+# process substitution. GitHub reads with a variable (`pulls/$N`) are
+# denied too; `gh api` serves those.
 #
 # Labels: the PR and MR forms are PR merges, which an active mwc grant
 # covers as it covers `gh api ... pulls/N/merge`. The branch forms and the
@@ -1787,6 +1772,27 @@ _LITERAL_HOST = re.compile(
 # Case-sensitive, as curl's options are: `-k` is not `-K`.
 _OPAQUE_OPTION = re.compile(
     r"^(?:--variable|--expand-[\w-]+|--config|--url-query)(?:=|$)|^-[A-Za-z]*K")
+# curl accepts any unambiguous prefix of a long option (`--conf` is
+# `--config`, `--upl` is `--upload-file`). A prefix of one of these, at
+# least two letters long, is read as the option it abbreviates before any
+# test. Options whose prefix could only loosen the check (`--globoff`, a
+# value option whose next word would then be skipped) are left out, so
+# their prefixes stay unknown options.
+_CURL_PREFIXED_LONG = ("--config", "--variable", "--url-query", "--upload-file")
+
+
+def _curl_long_option(word: str) -> str:
+    """`word` with a prefix of a `_CURL_PREFIXED_LONG` option written out."""
+    name, eq, value = word.partition("=")
+    if (not name.startswith("--") or len(name) < 4 or name in _CURL_PREFIXED_LONG
+            or name == "--url"):  # a whole option of its own, not a prefix
+        return word
+    for option in _CURL_PREFIXED_LONG:
+        if option.startswith(name):
+            return option + eq + value
+    return word
+
+
 # Options and words that make a call a write, for a call that names no URL
 # (`xargs curl -X PUT`, `wget --method=PUT -i -`).
 _WRITE_WORD = re.compile(
@@ -2153,8 +2159,9 @@ _GLOB_RANGE = re.compile(r"(\d+)-(\d+)(?::(\d+))?|([A-Za-z])-([A-Za-z])(?::(\d+)
 def _upload_targets(words: list, url_words: list) -> tuple:
     """The URLs a curl `-T`/`--upload-file` call PUTs to, and whether unread.
 
-    curl appends the uploaded file's base name to a URL that ends in `/`
-    or has no path (`-T merge .../pulls/1/` is `PUT .../pulls/1/merge`).
+    curl appends the uploaded file's base name to a URL whose normalized
+    path ends in `/` (`-T merge .../pulls/1/` is `PUT .../pulls/1/merge`);
+    every URL's path is given the name here, which can only add labels.
     The value is the next word after `-T`, the rest of a cluster after its
     `T` (`-sTmerge`), or the next word after a cluster ending in `T`. A
     value holding `$` or a backtick, or a glob too large to expand, is
@@ -2182,12 +2189,13 @@ def _upload_targets(words: list, url_words: list) -> tuple:
         if names is None or len(names) * max(len(url_words), 1) > _GLOB_EXPANSION_CAP:
             return [], True
         for name in names:
-            base = name.rstrip("/").rsplit("/", 1)[-1]
+            # curl cuts the name at its last `/` or backslash, on any OS.
+            base = re.split(r"[/\\]", name.rstrip("/"))[-1]
             for url in url_words:
-                if url.endswith("/"):
-                    targets.append(url + base)
-                elif not _url_path(url).strip("/"):
-                    targets.append(url + "/" + base)
+                # Every URL's normalized path gets the name, not only one
+                # ending in `/`: curl appends after `/.`, `/x/..` and `/#f`
+                # too, and an extra candidate only adds a label.
+                targets.append(_url_path(url).rstrip("/") + "/" + base)
     return targets, False
 
 
@@ -2405,6 +2413,8 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
     unsplit = not parsed
     parsed = [_decode_http_word(w) for w in parsed] or [_decode_http_word(w) for w in tail.split()]
     words = [_decode_http_word(w) for w in words if w]
+    if family in ("curl", ""):
+        parsed = [_curl_long_option(w) for w in parsed]
     # curl URL globs. A glob in a word that is not a literal-host URL
     # (`[a-a]pi.github.com/...`, `{h}ttps://...`) makes the call unresolved;
     # one in the path of a literal host (`https://ghe.example/.../mer{g}e`)

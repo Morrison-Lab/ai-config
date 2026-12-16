@@ -805,6 +805,15 @@ BLOCK = [
     ("curl -T '{a,merge}' https://gitlab.example.com/api/v4/projects/1/merge_requests/2/",
      "-T with a glob of file names"),
     ("curl -T merges https://ghe.example.com/api/v3/repos/o/r/", "-T making a GHE branch merge"),
+    # Fifteenth review round: curl's own upload-URL rule, and option prefixes.
+    ("curl -T merge https://api.github.com/repos/o/r/pulls/1/.", "-T after a trailing dot segment"),
+    ("curl -T merge https://api.github.com/repos/o/r/pulls/1/x/..", "-T after a trailing dot-dot segment"),
+    ("curl -T merge https://api.github.com/repos/o/r/pulls/1/#x", "-T before a fragment"),
+    ("curl -T 'd\\merge' https://api.github.com/repos/o/r/pulls/1/", "curl cuts an upload name at a backslash"),
+    ("curl --upload-fi merge https://api.github.com/repos/o/r/pulls/1/", "a prefix of --upload-file"),
+    ("curl --upl merge https://ghe.example.com/api/v3/repos/o/r/pulls/1/", "a short prefix of --upload-file"),
+    ("curl --conf ./req.cfg https://api.github.com/", "a prefix of --config"),
+    ("curl --conf ./req.cfg https://example.com/", "a prefix of --config to another host"),
 ]
 
 ALLOW = [

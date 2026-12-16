@@ -323,7 +323,7 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/remind-plain-english-merge-word.py\"'",
             "timeout": 10,
             "script": "remind-plain-english-merge-word.py",
-            "why": "ai-config#4698. Ezra, 2026-10-23: a typed 'merge when ready' was not recognized as a merge word and he had to retype 'mwc'. skills/mwc/SKILL.md listed fixed phrases and a model does not generalize a list. Injects, never grants: when the user's typed message is a merge instruction in plain English ('merge when ready', 'merge them all', 'merge', 'go ahead and merge', 'mwc them all'), tells the agent to treat it as a bare mwc (mwc all) and not ask for a retype or PR numbers. A question, quoted or code text, or a system reminder is ignored. The merge guards still decide. Since ai-config#5612 no-unauthorized-merge.py reads the grant from the transcript with this file's merge_word() and revokes(), so the reminder asks for no Bash step: in a cloud session enable-mwc prompted for approval on every call and its marker still did not reach the guard for an MCP merge. ai-config#5959: also appends each grant or revocation it reads, wakes included, to ~/.claude/ai-config-state/merge-grants/<session>.jsonl, because a claude.ai project thread keeps no transcript on disk and no-unauthorized-merge.py must still tell a typed mwc from a self-granted marker."
+            "why": "ai-config#4698. Ezra, 2026-10-23: a typed 'merge when ready' was not recognized as a merge word and he had to retype 'mwc'. skills/mwc/SKILL.md listed fixed phrases and a model does not generalize a list. Injects, never grants: when the user's typed message is a merge instruction in plain English ('merge when ready', 'merge them all', 'merge', 'go ahead and merge', 'mwc them all'), tells the agent to treat it as a bare mwc (mwc all) and not ask for a retype or PR numbers. A question, quoted or code text, or a system reminder is ignored. The merge guards still decide. Since ai-config#5612 no-unauthorized-merge.py reads the grant from the transcript with this file's merge_word() and revokes(), so the reminder asks for no Bash step: in a cloud session enable-mwc prompted for approval on every call and its marker still did not reach the guard for an MCP merge. ai-config#5959: also appends each grant typed in the principal's own wake (a prompt that opens with <wake and a strict human-principal <message>; agent text such as a hand-back or task notification never grants) and each revocation to ~/.claude/ai-config-state/merge-grants/<session>.jsonl, because a claude.ai project thread keeps no transcript on disk and no-unauthorized-merge.py must still tell a typed mwc from a self-granted marker."
           }
         ]
       }
@@ -404,7 +404,7 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-unauthorized-merge.py\"'",
             "timeout": 20,
             "script": "no-unauthorized-merge.py",
-            "why": "cai 2026-08-04 'I want a mechanistic prohibition, not just a guideline' -- mechanistically blocks unauthorized PR/MR merge commands (gh pr merge, glab mr merge, gh api .../merge) at the PreToolUse boundary unless an explicit ALLOW_MERGE=1 flag is provided. ai-config#5959: check_mwc_active() honours an ai-sessions/<id>.mwc marker only beside the user's typed mwc on record in the transcript or the typed-grant ledger, so a self-written marker grants nothing. On Bash it also denies ai-session.sh enable-mwc, or a marker write, with no typed grant on record, enable-mwc for another session's id, and any Bash write near the ledger."
+            "why": "cai 2026-08-04 'I want a mechanistic prohibition, not just a guideline' -- mechanistically blocks unauthorized PR/MR merge commands (gh pr merge, glab mr merge, gh api .../merge) at the PreToolUse boundary unless an explicit ALLOW_MERGE=1 flag is provided. ai-config#5959: check_mwc_active() honours an ai-sessions/<id>.mwc marker only beside the user's typed mwc on record in the transcript or the typed-grant ledger, so a self-written marker grants nothing. On Bash it also denies ai-session.sh enable-mwc, or a marker write, with no typed grant on record, enable-mwc for another session's id, and a command that names the ledger directory in a write position or with a command other than a reader, git or gh."
           },
           {
             "type": "command",
@@ -1495,6 +1495,13 @@
       {
         "matcher": "Write|Edit|MultiEdit",
         "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-unauthorized-merge.py\"'",
+            "timeout": 20,
+            "script": "no-unauthorized-merge.py",
+            "why": "ai-config#5959: a Write, Edit or MultiEdit could create the typed-grant ledger that check_mwc_active() trusts beside an mwc marker, or the marker itself, where the Bash registration never looks. DENIES a file-tool write whose path is under ~/.claude/ai-config-state/, and a write of an ai-sessions/<id>.mwc marker with no typed mwc on record."
+          },
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/require-wwu-it-instructions.py\"'",

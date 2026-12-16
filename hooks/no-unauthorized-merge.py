@@ -6594,8 +6594,17 @@ _READ_ONLY_WORDS = frozenset({
     "find", "diff",
 })
 # Commands that only read, so naming the ledger directory with one of them writes nothing.
-_LEDGER_READERS = frozenset({"ls", "cat", "head", "tail", "wc", "grep", "rg", "stat",
-                             "file", "less", "diff", "echo", "printf", "test", "["})
+# Names of the typed-grant ledger directory and its parent; a glob such as
+# `merge-gr*` still holds the stem.
+_LEDGER_NAMES = ("ai-config-state", "merge-gr")
+# Commands that may name the ledger in a segment and still write nothing there
+# (with no redirect onto it): readers, searches, and git or gh, whose arguments
+# are messages and queries.
+_LEDGER_MENTIONERS = frozenset({"ls", "cat", "head", "tail", "wc", "grep", "egrep", "fgrep",
+                                "rg", "stat", "file", "less", "diff", "echo", "printf", "test",
+                                "[", "git", "gh"})
+# `... | bash`: a shell reading its script from a pipe.
+_PIPE_INTO_SHELL = re.compile(r"\|\s*(?:\S*/)?(?:bash|sh|zsh|dash|ksh)\b(?:\s+-\S+)*\s*(?:$|[;&|)\n])")
 _DEST_WRITERS = frozenset({"cp", "mv", "install", "ln", "rsync", "rename"})
 _ALL_ARG_WRITERS = frozenset({"touch", "tee", "truncate", "mkdir", "mkfifo"})
 _IN_PLACE_EDITORS = frozenset({"sed", "perl"})
@@ -6715,18 +6724,20 @@ def self_grant_problem(command: str, session=None, depth: int = 0):
     if not isinstance(command, str):
         return None
     flat = _QUOTE_CHARS.sub("", command).lower()
-    if "mwc" not in flat and "merge-grants" not in flat:
+    if "mwc" not in flat and not any(n in flat for n in _LEDGER_NAMES):
         return None
     body = mask_heredocs(re.sub(r"\\\n", "", command))
     segments = [s.strip() for s in _split_segments(body)]
-    if "merge-grants" in flat:
-        for seg in segments:
-            if not seg:
-                continue
-            words = _segment_words(seg)
-            head = os.path.basename(words[0]) if words else ""
-            if _redirect_targets(seg) or head not in _LEDGER_READERS:
-                return "ledger", seg
+    for seg in segments:
+        if not any(n in _QUOTE_CHARS.sub("", seg).lower() for n in _LEDGER_NAMES):
+            continue
+        words = _segment_words(seg)
+        head = os.path.basename(words[0]) if words else ""
+        if any(n in t.lower() for t in _redirect_targets(seg) for n in _LEDGER_NAMES) \
+                or head not in _LEDGER_MENTIONERS:
+            return "ledger", seg
+    if "enable-mwc" in flat and _PIPE_INTO_SHELL.search(body):
+        return "marker", body.strip()
     for seg in segments:
         if not seg:
             continue
@@ -6744,9 +6755,6 @@ def self_grant_problem(command: str, session=None, depth: int = 0):
                     if inner:
                         return inner
                     break
-            else:
-                if not any(not w.startswith("-") for w in words[1:]) and "enable-mwc" in flat:
-                    return "marker", seg
         if head == "eval" and depth < 3:
             inner = self_grant_problem(" ".join(words[1:]), session, depth + 1)
             if inner:
@@ -6762,10 +6770,28 @@ def self_grant_problem(command: str, session=None, depth: int = 0):
     return None
 
 
+def _transcript_has_prompts(payload: dict | None) -> bool:
+    """Whether the transcript on disk holds any user prompt (a project thread's stub holds none)."""
+    path = (payload or {}).get("transcript_path") or (payload or {}).get("transcriptPath")
+    if not isinstance(path, str) or not path.strip() or not os.path.isfile(path.strip()):
+        return False
+    try:
+        return any(True for _ in _user_prompts(path.strip(), _load_merge_word_detector()))
+    except Exception:
+        return False
+
+
 def typed_mwc_on_record(payload: dict | None) -> bool:
-    """Whether the user typed an `mwc` grant this session: transcript first, then the ledger."""
+    """Whether the user typed an `mwc` grant this session.
+
+    A transcript that holds the user's prompts decides alone, so a revocation
+    it records wins over a ledger that never saw it. The ledger is read only
+    when no transcript with prompts is on disk, as in a project thread.
+    """
     if transcript_merge_grant(payload):
         return True
+    if _transcript_has_prompts(payload):
+        return False
     detector = _load_merge_word_detector()
     if detector is None or not hasattr(detector, "ledger_merge_grant"):
         return False
@@ -6795,6 +6821,30 @@ def self_grant_denial(command: str, payload: dict | None):
         ledger_note = (" In a project thread the grant is read from the typed-grant ledger, "
                        "which records only messages sent after this hook version loaded.")
     return SELF_GRANT_TEXT.format(segment=segment[:300], ledger_note=ledger_note)
+
+
+_FILE_TOOLS = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit"})
+
+
+def file_tool_denial(payload: dict):
+    """The deny reason for a file-tool write of the ledger or a self-granted marker, else None."""
+    try:
+        inp = payload.get("tool_input")
+        inp = inp if isinstance(inp, dict) else {}
+        raw = inp.get("file_path") or inp.get("notebook_path") or ""
+        if not isinstance(raw, str) or not raw.strip():
+            return None
+        path = os.path.realpath(os.path.expanduser(raw.strip()))
+        state_dir = os.path.realpath(os.path.expanduser("~/.claude/ai-config-state"))
+        low = path.lower()
+        if path == state_dir or path.startswith(state_dir + os.sep) or any(n in low for n in _LEDGER_NAMES):
+            return LEDGER_WRITE_TEXT.format(segment=f"{payload.get('tool_name')}({raw[:200]})")
+        if _is_mwc_marker(path) and not typed_mwc_on_record(payload):
+            return SELF_GRANT_TEXT.format(segment=f"{payload.get('tool_name')}({raw[:200]})",
+                                          ledger_note="")
+    except Exception as exc:
+        return f"no-unauthorized-merge: the mwc marker check failed ({type(exc).__name__}); refusing."
+    return None
 
 
 def _read_payload() -> tuple[dict, bool]:
@@ -6843,6 +6893,17 @@ def main() -> int:
             }}))
             return 0
         hit = offending(command, payload)
+    elif tool_name in _FILE_TOOLS:
+        denial = file_tool_denial(payload)
+        if denial:
+            print(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": denial,
+            }}))
+        elif is_dry_run:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse"}}))
+        return 0
     elif is_mcp_merge_tool(tool_name):
         hit = check_mcp_merge(payload)
     else:

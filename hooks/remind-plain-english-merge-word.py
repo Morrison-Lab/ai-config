@@ -72,8 +72,9 @@ NOT_TYPED = [
 # `<cited author="user">` entries are the user's words.
 # This search matches a wrapper anywhere in the text, so a harness record
 # that opens with another tag and nests a principal wake still yields that
-# wake's message. Only mwc and the revocation readers use it now; the mwr
-# grant readers are anchored and strict (round 7). mwc's exposure is
+# wake's message. Only the transcript's mwc reader and the revocation readers
+# use it now; the mwr grant readers and the typed-grant ledger (ledger_grant)
+# are anchored and strict. The transcript mwc reader's exposure is
 # pre-existing and tracked in ai-config#5959.
 HARNESS_WRAPPER = re.compile(r"<(?:wake|coordinator-relay)\b")
 PRINCIPAL_MESSAGE = re.compile(
@@ -90,7 +91,9 @@ HARNESS_TAGGED = re.compile(r"^\s*<[A-Za-z][\w-]*\b")
 REMINDER = (
     "[hook: remind-plain-english-merge-word] The user's message (\"{quote}\") is a merge word "
     "in plain English. Treat it as a bare `mwc` (`mwc all`). The merge guard reads this "
-    "message from the transcript, so run no `ai-session.sh` step and no other Bash for the "
+    "message from the transcript (or, in a project thread, from the typed-grant ledger, "
+    "which only the principal's own wake reaches), so run no `ai-session.sh` step and no "
+    "other Bash for the "
     "grant; merge with the GitHub MCP merge tool where one is available, and merge every "
     "in-scope PR that is fully clean. Do not ask them to retype `mwc` or to name PR numbers. "
     "The gates still run on each PR (fully-clean, current head, stale base); a PR that fails "
@@ -493,30 +496,35 @@ def _session_id(payload: dict):
     return None
 
 
-def _grant_text(prompt: str) -> str:
-    """`prompt` with the parts no user wrote removed, before a grant is read from it.
+def ledger_grant(prompt: str) -> bool:
+    """Whether `prompt` records a grant in the ledger: strictly the principal's own wake.
 
-    In a harness-written prompt (a wake, a relay, a task notification), another
-    agent's `<message>` body and a `<command-name>` tag are text an agent
-    controls, so a `/mwc` tag or a literal `<cited author="user">` inside them
-    must not record a grant. The principal's own message and a server
-    `<cited author="user">` entry outside any message stay.
+    Only a prompt that OPENS with `<wake` and a `<message>` tag whose
+    attributes are exactly the human principal's counts
+    (`sdk_principal_bodies`, the reader the mwr grant uses). Agent text reaches
+    UserPromptSubmit too: a subagent's hand-back, a task notification and a
+    relay's note all arrive as prompts, and any of them can carry a forged wake,
+    a `<cited author="user">` tag or a `<command-name>/mwc` tag, so none of them
+    is read for a grant. A relay's server-cited entry is not read either: in a
+    project thread, ask the user to type `mwc` there. A plain typed prompt is
+    left to the transcript, which a CLI session always has.
     """
-    if not (HARNESS_WRAPPER.search(prompt) or HARNESS_TAGGED.match(REMINDER_BLOCK.sub("", prompt))):
-        return prompt
-    kept = MESSAGE_TAG.sub(lambda m: m.group(0) if _principal_attrs(m.group(1)) else " ", prompt)
-    return SLASH_COMMAND.sub(" ", kept)
+    return any(merge_word(body, strict=True) for body in sdk_principal_bodies(prompt))
 
 
 def record_grant_event(payload: dict, prompt: str) -> None:
-    """Append "grant" or "revoke" for this prompt to the session's ledger; never raises."""
+    """Append "grant" or "revoke" for this prompt to the session's ledger; never raises.
+
+    A revocation is read from the whole prompt, whoever wrote it, since a false
+    revocation only fails closed.
+    """
     try:
         sid = _session_id(payload)
         if not sid:
             return
         if revokes(prompt):
             event = "revoke"
-        elif merge_word(_grant_text(prompt), strict=True):
+        elif ledger_grant(prompt):
             event = "grant"
         else:
             return

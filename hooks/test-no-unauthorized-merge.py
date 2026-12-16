@@ -836,9 +836,10 @@ ai_session("enable-mwc", "--id", session_a)
 ai_session("enable-mwc", "--id", session_c)
 
 # Since ai-config#5959 a marker counts only beside the user's typed grant on
-# record, so give sessions A and C one in the typed-grant ledger, under a
-# throwaway HOME. Session B gets none. hooks/test-mwc-self-grant.py covers the
-# marker with no typed grant.
+# record, so give sessions A, B and C one in the typed-grant ledger, under a
+# throwaway HOME. B has a typed grant but no marker, so the isolation cases
+# below still prove the marker lookup is per session.
+# hooks/test-mwc-self-grant.py covers the marker with no typed grant.
 import re  # noqa: E402
 import tempfile  # noqa: E402
 
@@ -846,7 +847,7 @@ _real_home = os.environ.get("HOME")
 _ledger_home = tempfile.mkdtemp(prefix="nua-ledger-")
 _ledger_dir = Path(_ledger_home) / ".claude" / "ai-config-state" / "merge-grants"
 _ledger_dir.mkdir(parents=True)
-for _sid in (session_a, session_c):
+for _sid in (session_a, session_b, session_c):
     (_ledger_dir / (re.sub(r"[^A-Za-z0-9._-]", "_", _sid) + ".jsonl")).write_text(
         json.dumps({"event": "grant", "time": 0}) + "\n")
 os.environ["HOME"] = _ledger_home
@@ -4838,6 +4839,19 @@ for _node in ast.parse(Path(HOOK).read_text(encoding="utf-8")).body:
         _bound[_name].append(_node.lineno)
 _twice = {n: ls for n, ls in _bound.items() if len(ls) > 1}
 _check(f"no module-level name is bound twice in the hook {_twice or ''}", not _twice)
+
+# The self-granted mwc marker cases (ai-config#5959): the read-side gate, the
+# typed-grant ledger, and the Bash and file-tool checks. They live in their own
+# file, run here because every hooks/test-*.py must name a hook of its own.
+print("\nself-granted mwc marker (scripts/lib/mwc_self_grant_cases.py):")
+_sg = subprocess.run([sys.executable,
+                      str(Path(__file__).resolve().parent.parent / "scripts" / "lib"
+                          / "mwc_self_grant_cases.py")],
+                     capture_output=True, text=True)
+print(_sg.stdout.rstrip())
+if _sg.returncode != 0:
+    print(_sg.stderr.rstrip())
+_check("every self-granted mwc marker case passes", _sg.returncode == 0)
 
 total = checks
 print(f"\n{total - wrong}/{total} correct" + ("" if wrong == 0 else f"  ({wrong} WRONG)"))

@@ -602,7 +602,8 @@ def round10_checks(clean_line):
         old = os.getcwd()
         os.chdir(repo)
         try:
-            with patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": repo}):
+            with patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": repo,
+                                         "HOME": os.path.join(repo, "home")}):
                 nua_spec = importlib.util.spec_from_file_location(
                     "_t_nua", str(Path(HOOK).parent / "no-unauthorized-merge.py"))
                 nua = importlib.util.module_from_spec(nua_spec)

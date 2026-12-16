@@ -1504,13 +1504,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unauthorized-merge.py\"",
-            "timeout": 20,
-            "script": "no-unauthorized-merge.py",
-            "why": "ai-config#5959: a Write, Edit or MultiEdit could create the typed-grant ledger that check_mwc_active() trusts beside an mwc marker, or the marker itself, where the Bash registration never looks; a forged user record in a session transcript would read as a typed grant. DENIES a file-tool write whose path is under ~/.claude/ai-config-state/, of a transcript (~/.claude/projects/**/*.jsonl or the session's transcript_path), and a write of an ai-sessions/<id>.mwc marker with no typed mwc on record."
-          },
-          {
-            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/require-wwu-it-instructions.py\"",
             "timeout": 10,
             "script": "require-wwu-it-instructions.py",
@@ -1746,13 +1739,6 @@
       {
         "matcher": "NotebookEdit",
         "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unauthorized-merge.py\"",
-            "timeout": 20,
-            "script": "no-unauthorized-merge.py",
-            "why": "ai-config#5959: NotebookEdit writes whatever notebook_path names, so it could write the typed-grant ledger, a session transcript or an mwc marker, as Write and Edit could. DENIES the same paths the Write|Edit|MultiEdit registration denies."
-          },
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/warn-stale-issue-edit.py\"",

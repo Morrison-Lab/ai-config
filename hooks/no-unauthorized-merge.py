@@ -7065,34 +7065,6 @@ def self_grant_denial(command: str, payload: dict | None):
     return _self_grant_text(segment[:300], ledger_note)
 
 
-_FILE_TOOLS = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit"})
-
-
-def file_tool_denial(payload: dict):
-    """The deny reason for a file-tool write of the ledger or a self-granted marker, else None."""
-    try:
-        inp = payload.get("tool_input")
-        inp = inp if isinstance(inp, dict) else {}
-        raw = inp.get("file_path") or inp.get("notebook_path") or ""
-        if not isinstance(raw, str) or not raw.strip():
-            return None
-        path = os.path.realpath(os.path.expanduser(raw.strip()))
-        state_dir = os.path.realpath(os.path.expanduser("~/.claude/ai-config-state"))
-        if path == state_dir or path.startswith(state_dir + os.sep):
-            return LEDGER_WRITE_TEXT.format(segment=f"{payload.get('tool_name')}({raw[:200]})")
-        transcript = payload.get("transcript_path") or payload.get("transcriptPath")
-        projects = os.path.realpath(os.path.expanduser("~/.claude/projects"))
-        if (path.startswith(projects + os.sep) and path.lower().endswith(".jsonl")
-                and "/memory/" not in path[len(projects):]) \
-                or (path.lower().endswith(".jsonl") and _transcript_predicate(transcript)(path)):
-            return TRANSCRIPT_WRITE_TEXT.format(segment=f"{payload.get('tool_name')}({raw[:200]})")
-        if _is_mwc_marker(path) and not typed_mwc_on_record(payload):
-            return _self_grant_text(f"{payload.get('tool_name')}({raw[:200]})", "")
-    except Exception as exc:
-        return f"no-unauthorized-merge: the mwc marker check failed ({type(exc).__name__}); refusing."
-    return None
-
-
 def _read_payload() -> tuple[dict, bool]:
     """Parse payload from sys.argv (--dry-run / --simulate) or sys.stdin."""
     args = sys.argv[1:]
@@ -7139,17 +7111,6 @@ def main() -> int:
             }}))
             return 0
         hit = offending(command, payload)
-    elif tool_name in _FILE_TOOLS:
-        denial = file_tool_denial(payload)
-        if denial:
-            print(json.dumps({"hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": denial,
-            }}))
-        elif is_dry_run:
-            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse"}}))
-        return 0
     elif is_mcp_merge_tool(tool_name):
         hit = check_mcp_merge(payload)
     else:

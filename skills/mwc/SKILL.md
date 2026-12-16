@@ -506,7 +506,7 @@ The two grants differ on every axis except the Scope Limit, which binds both:
 | scope | this session, every repo | `Morrison-Lab/ai-config` and the macros repo, forever |
 | keyed on | a `.mwc` marker in the **current** repo's git dir | the **target** repo named in the command |
 | enabling step | `enable-mwc`, then `check-mwc` | none |
-| covers | any merge command run from that checkout | `gh pr merge` / `gh api .../pulls/N/merge` only |
+| covers | any PR merge command run from that checkout, never a branch merge (`repos/O/R/merges`, GraphQL `mergeBranch`; ai-config#5959) | `gh pr merge` / `gh api .../pulls/N/merge` only |
 | requires a fully clean PR | yes | yes |
 
 Read the second row carefully, since it is the one that surprises.

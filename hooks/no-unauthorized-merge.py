@@ -2617,8 +2617,8 @@ def granted_merge_target(masked_seg: str, inert_seg: str) -> str | None:
     Known gap (ai-config#5959): this reads the command text, not gh's own
     argument parsing, so a decoy `repos/O/R/pulls/N/merge` in a field or a
     repeated `--repo` can name another target than gh merges. The mwr grant
-    no longer reads this route (round 12); the named, standing and infra
-    grants still do.
+    no longer reads this route (round 12), nor do the named and infra grants,
+    which read `fixed_form_merge` instead; the standing grant still does.
     """
     labels = matched_merge_labels(masked_seg, inert_seg)
     if not labels or not labels <= STANDING_GRANT_LABELS:
@@ -2839,73 +2839,6 @@ def merge_pr_number(inert_seg: str) -> int | None:
     if len(numbers) != 1:
         return None
     return int(next(iter(numbers)))
-
-
-def merge_pinned_sha(inert_seg: str) -> str | None:
-    """The one commit SHA this segment's merge pins, or None.
-
-    Read from the quote-masked segment. A pinned commit SHA is read from
-    `--match-head-commit <sha>` or `--match-head-commit=<sha>` in `gh pr merge`,
-    or `-f sha=<sha>`, `-F sha=<sha>`, `--field sha=<sha>`, `--raw-field sha=<sha>`,
-    or bare `sha=<sha>` in `gh api .../pulls/N/merge`.
-
-    Any value forged inside `--body` or `--subject` has been blanked out in
-    `inert_seg`. Only a valid hex SHA (7 to 64 chars) counts.
-    Multiple different pinned SHAs or an unparseable/missing value denies.
-    """
-    shas = set()
-    tail = pr_merge_tail(inert_seg)
-    if tail is not None:
-        tokens = tail.split()
-        for i, tok in enumerate(tokens):
-            if tok == "--match-head-commit":
-                if i > 0 and tokens[i - 1] in _GH_PR_MERGE_VALUE_FLAGS:
-                    continue
-                if i + 1 < len(tokens):
-                    val = tokens[i + 1].strip('"\'')
-                    if re.fullmatch(r"[0-9a-fA-F]{7,64}", val):
-                        shas.add(val)
-                    else:
-                        return None
-                else:
-                    return None
-            elif tok.startswith("--match-head-commit="):
-                if i > 0 and tokens[i - 1] in _GH_PR_MERGE_VALUE_FLAGS:
-                    continue
-                val = tok.split("=", 1)[1].strip('"\'')
-                if re.fullmatch(r"[0-9a-fA-F]{7,64}", val):
-                    shas.add(val)
-                else:
-                    return None
-
-    if _PULLS_MERGE_NUMBER.search(inert_seg):
-        tokens = inert_seg.split()
-        for i, tok in enumerate(tokens):
-            if tok in ("-f", "-F", "--field", "--raw-field"):
-                if i + 1 < len(tokens):
-                    field_arg = tokens[i + 1].strip('"\'')
-                    if field_arg.startswith("sha="):
-                        val = field_arg.split("=", 1)[1].strip('"\'')
-                        if re.fullmatch(r"[0-9a-fA-F]{7,64}", val):
-                            shas.add(val)
-                        else:
-                            return None
-            elif any(tok.startswith(prefix) for prefix in ("-fsha=", "-Fsha=", "--field=sha=", "--raw-field=sha=")):
-                val = tok.partition("sha=")[2].strip('"\'')
-                if re.fullmatch(r"[0-9a-fA-F]{7,64}", val):
-                    shas.add(val)
-                else:
-                    return None
-            elif tok.startswith("sha=") and not (i > 0 and tokens[i - 1] in ("-f", "-F", "--field", "--raw-field", *list(_GH_PR_MERGE_VALUE_FLAGS))):
-                val = tok.split("=", 1)[1].strip('"\'')
-                if re.fullmatch(r"[0-9a-fA-F]{7,64}", val):
-                    shas.add(val)
-                else:
-                    return None
-
-    if len(shas) != 1:
-        return None
-    return next(iter(shas))
 
 
 def _fetch_pr_via_rest(target: str, number: int, deadline: float) -> tuple[list[str], str] | None:
@@ -6508,133 +6441,75 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
     return all_moved(pooled)
 
 
-_GH_MERGE_VALUE_FLAGS = frozenset({
-    "-b", "--body", "-t", "--subject", "-F", "--body-file", "--match-head-commit",
-    "-R", "--repo", "-A", "--author-email",
-    "-f", "--field", "--raw-field", "-H", "--header", "-X", "--method", "-q", "--jq",
-    "--input"})
-# The word shapes `arms_auto_merge` can read (ai-config#5959). Four review
-# rounds each found a new way to build `--auto` (indirect `${!X}`, ANSI-C
-# `$'...'`, `~-`, a second merge run by `$( )`), so only these pass and any
-# other word counts:
-#   - a plain word with no quote, expansion, escape, brace, glob or tilde;
-#   - a single-quoted span with no quote inside (literal to bash);
-#   - a double-quoted span whose every `$` starts `$NAME`, `${NAME}` or a
-#     positional `$1`, and which holds no backslash, backtick or `$( )`, as a
-#     substitution can run any command, another merge included.
-_PLAIN_WORD = r"[\w./:@%+,=^#-]+"
-_SAFE_WORD = re.compile(
-    rf"{_PLAIN_WORD}|'[^']*'|\"(?:[^\"\\`$]|\$(?:[A-Za-z_]\w*|\{{[A-Za-z_]\w*\}}|\d))*\"")
-_REDIRECT = re.compile(r"\d*(?:&>>?|>>?&?|<&?)")
+# The only Bash merge commands the named and infra grants cover
+# (ai-config#5959): one of the exact forms `fixed_form_merge` reads, as the
+# whole command, every word plain. Nine review rounds on a free-form reader
+# each found a new way for bash to hand gh an `--auto`, another PR number or
+# another program; an exact match of plain words leaves bash nothing to
+# expand. Any other shape needs the user's word, or mwc.
+_FIXED_WORD = re.compile(r"[A-Za-z0-9_./:=-]+")
+_FIXED_REPO = r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*"
+_FIXED_NUMBER = re.compile(r"[1-9][0-9]{0,8}")
+_FIXED_SHA = re.compile(r"[0-9a-fA-F]{40}")
+_FIXED_API_PATH = re.compile(rf"repos/({_FIXED_REPO})/pulls/({_FIXED_NUMBER.pattern})/merge")
+_FIXED_API_FIELDS = {"merge_method": re.compile(r"squash|merge|rebase"), "sha": _FIXED_SHA}
+_FIXED_PR_FLAGS = frozenset({"--squash", "--merge", "--rebase", "--delete-branch"})
 
 
-def _quoted_words(text: str) -> list | None:
-    """`text` split at unquoted blanks, quotes kept; None if a quote is open.
-
-    A `$( )` inside double quotes is skipped whole, as in
-    `_unquoted_substitution`.
-    """
-    words, cur, quote, i = [], "", None, 0
-    while i < len(text):
-        c = text[i]
-        if c == "\\" and quote != "'":
-            cur, i = cur + text[i:i + 2], i + 2
-            continue
-        if quote == '"' and text.startswith("$(", i):
-            end = _skip_substitution(text, i + 2)
-            cur, i = cur + text[i:end], end
-            continue
-        if quote:
-            quote = None if c == quote else quote
-        elif c in "'\"":
-            quote = c
-        elif c.isspace():
-            if cur:
-                words.append(cur)
-            cur, i = "", i + 1
-            continue
-        cur, i = cur + c, i + 1
-    if quote:
+def _fixed_api_merge(words: list) -> tuple | None:
+    """`gh api -X PUT repos/O/R/pulls/N/merge` plus `-f merge_method=M`, `-f sha=S`."""
+    if words[:4] not in (["gh", "api", "-X", "PUT"], ["gh", "api", "--method", "PUT"]):
         return None
-    return words + ([cur] if cur else [])
+    path = _FIXED_API_PATH.fullmatch(words[4]) if len(words) > 4 else None
+    if path is None:
+        return None
+    fields, rest = {}, words[5:]
+    while rest:
+        key, eq, value = rest[1].partition("=") if len(rest) > 1 else ("", "", "")
+        if (rest[0] != "-f" or not eq or key in fields or key not in _FIXED_API_FIELDS
+                or not _FIXED_API_FIELDS[key].fullmatch(value)):
+            return None
+        fields[key], rest = value, rest[2:]
+    return path.group(1).lower(), int(path.group(2)), fields.get("sha")
 
 
-def arms_auto_merge(seg: str, inert_seg: str) -> bool:
-    """Whether bash could hand gh an `--auto` in this segment (ai-config#5959).
+def _fixed_pr_merge(words: list) -> tuple | None:
+    """`gh pr merge N -R O/R` plus a method flag, `--delete-branch`, `--match-head-commit S`."""
+    if words[:3] != ["gh", "pr", "merge"]:
+        return None
+    number = target = sha = None
+    seen, rest = set(), words[3:]
+    while rest:
+        word = rest.pop(0)
+        if number is None and _FIXED_NUMBER.fullmatch(word):
+            number = int(word)
+        elif word == "-R" and target is None and rest and re.fullmatch(_FIXED_REPO, rest[0]):
+            target = rest.pop(0).lower()
+        elif word == "--match-head-commit" and sha is None and rest and _FIXED_SHA.fullmatch(rest[0]):
+            sha = rest.pop(0)
+        elif word in _FIXED_PR_FLAGS and word not in seen:
+            seen.add(word)
+        else:
+            return None
+    if number is None or target is None:
+        return None
+    return target, number, sha
 
-    `--auto` merges whatever the PR holds once checks pass, so no named or
-    infra grant covers it. False only when the segment is the bare word `gh`
-    with no assignment in front (`PATH=` or `LD_PRELOAD=` can swap the
-    program), and every word has a shape in `_SAFE_WORD`, so bash hands gh
-    exactly those words. A double-quoted span is allowed only as the value
-    of a known option, where it stays that option's value. `bash -c`,
-    `eval`, `xargs`, `find -exec`, a second command and any other shape
-    count as a possible `--auto`, and so does any GraphQL call, whose
-    `enablePullRequestAutoMerge` or node id no flag check can read.
+
+def fixed_form_merge(command: str) -> tuple | None:
+    """(owner/repo, PR number, pinned SHA or None) when `command` is an exact merge form.
+
+    The forms are `gh api -X PUT repos/O/R/pulls/N/merge` with optional
+    `-f merge_method=squash|merge|rebase` and `-f sha=<40 hex>`, and
+    `gh pr merge N -R O/R` with optional `--squash`, `--merge`, `--rebase`,
+    `--delete-branch` and `--match-head-commit <40 hex>`, each at most once.
+    Words are split at single spaces; anything else, a second statement, a
+    redirect, a quote or an `--auto` included, gives None.
     """
-    bare = re.sub(r"[\\'\"]", "", inert_seg)
-    if re.search(r"(?:^|\s)--auto\b", bare) or re.search(r"(?i)graphql", seg):
-        return True
-    # `seg` has been through `unquote_words`, which can pair an escaped
-    # quote with a real one (`-b "P\"abc" $V \"d"`) and so move where a
-    # quoted span ends. Without a backslash its stripped pairs never change
-    # the word structure, so any backslash counts.
-    if "\\" in seg:
-        return True
-    words = _quoted_words(seg)
-    if words is None:
-        return True
-    if not words or words[0] != "gh":
-        return True
-    i = 1
-    while i < len(words):
-        word = words[i]
-        redirect = _REDIRECT.match(word)
-        if redirect:  # a redirection adds no argument; its target must be plain
-            target = word[redirect.end():]
-            if not target:
-                i += 1
-                target = words[i] if i < len(words) else ""
-            if not re.fullmatch(rf"&?{_PLAIN_WORD}", target):
-                return True
-            i += 1
-            continue
-        name, eq, value = word.partition("=")
-        if word in _GH_MERGE_VALUE_FLAGS and i + 1 < len(words):
-            i += 1
-            value = words[i]
-        elif not (eq and name in _GH_MERGE_VALUE_FLAGS):
-            # A standalone word: no double-quoted span, which could hold
-            # `"--auto"` built by an expansion, and not `--auto` itself.
-            if (not _SAFE_WORD.fullmatch(word) or word.startswith('"')
-                    or re.sub(r"'", "", word).startswith("--auto")):
-                return True
-            i += 1
-            continue
-        # `-f key="$T"`: a field's key may sit in front of the quoted value.
-        if not _SAFE_WORD.fullmatch(re.sub(r"^[\w.-]+=(?=['\"])", "", value)):
-            return True
-        i += 1
-    return False
-
-
-def standing_infra_grant(masked_seg: str, inert_seg: str, seg: str = "") -> bool:
-    """True when this segment merges an infra PR in an INFRA_GRANT_OWNERS repo.
-
-    The target and merge-type tests are `granted_merge_target`'s, unchanged;
-    this adds only the PR number, pinned SHA, and the file-list classification.
-    """
-    target = granted_merge_target(masked_seg, inert_seg)
-    if target is None:
-        return False
-    # `--auto` merges whatever the PR holds once its checks pass, not what it
-    # holds now, so the file list read here would prove nothing about it.
-    if arms_auto_merge(seg or inert_seg, inert_seg):
-        return False
-    pinned_sha = merge_pinned_sha(inert_seg)
-    if not pinned_sha:
-        return False
-    return infra_grant_applies(target, merge_pr_number(inert_seg), pinned_sha)
+    words = command.strip().split(" ")
+    if not all(_FIXED_WORD.fullmatch(w) for w in words):
+        return None
+    return _fixed_api_merge(words) or _fixed_pr_merge(words)
 
 
 def sanitize(name: str) -> str:
@@ -7323,19 +7198,12 @@ def offending(command: str, payload: dict | None = None):
                                                            inert_command[start:end])
                 and check_mwc_active(payload)):
             continue  # Allowed via active MWC session grant
-        # A typed "merge PR N" grants that PR (ai-config#5703); not --auto,
-        # which merges whatever the PR holds once checks pass. Nor when a
-        # pass before SPLIT rewrote the text: the heredoc masker can blank a
-        # line bash runs (after a `# <<EOF` comment), and joining a `\`
-        # newline inside a comment hides the next line in it (ai-config#6819).
-        # Nor when the merge shares the command with another statement, which
-        # can redefine `gh` as a function, an alias or a wrapper on PATH.
-        grant_unsafe = heredoc_masked != command or sum(
-            1 for s, e in zip(starts, ends) if masked_command[s:e].strip()) > 1
-        if (not grant_unsafe and not arms_auto_merge(orig_seg, inert_command[start:end])
-                and transcript_named_grant(
-                payload, granted_merge_target(masked_command[start:end], inert_command[start:end]),
-                merge_pr_number(inert_command[start:end]))):
+        # A typed "merge PR N" grants that PR (ai-config#5703), and the infra
+        # grant an infra PR pinned to its head, but only for a command that
+        # is exactly one of `fixed_form_merge`'s forms: never --auto, which
+        # merges whatever the PR holds once checks pass.
+        fixed = fixed_form_merge(command)
+        if fixed and transcript_named_grant(payload, fixed[0], fixed[1]):
             continue
         # No mwr grant on this route (round 12): a typed `mwr`/`mwrs` grants
         # the MCP merge tool only (check_mcp_merge), whose input is strict.
@@ -7345,8 +7213,7 @@ def offending(command: str, payload: dict | None = None):
         # it is denied as if no grant existed.
         if standing_grant_target(masked_command[start:end], inert_command[start:end]):
             continue  # Allowed via the standing per-repository grant
-        if not grant_unsafe and standing_infra_grant(
-                masked_command[start:end], inert_command[start:end], orig_seg):
+        if fixed and fixed[2] and infra_grant_applies(*fixed):
             continue  # Allowed via the standing infra-PR grant
         # Report every interpretation this segment matches, not just the
         # first: `hit` alone can name the wrong merge type when a segment

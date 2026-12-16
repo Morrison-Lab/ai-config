@@ -1315,9 +1315,8 @@ def other_merge_authority(payload, repo, num, sha=None):
     there: the typed `mwc` (`mwc_granted`), a typed "merge ... PR N" naming
     this PR (`transcript_named_grant`), the standing per-repository grant
     (`STANDING_MERGE_GRANT_REPOS`, the test `standing_grant_target` ends
-    with) and the standing infra-PR grant (`infra_grant_applies`, the core of
-    `standing_infra_grant`, which reads the PR's files from GitHub and needs
-    the pinned `sha`). As there, neither the named nor the infra grant covers
+    with) and the standing infra-PR grant (`infra_grant_applies`, which reads
+    the PR's files from GitHub and needs the pinned `sha`). As there, neither the named nor the infra grant covers
     an auto-merge. `ALLOW_MERGE=1` never counts, since the agent can type it,
     and neither does the `.mwc` marker. Fails toward False, so a failed read,
     the infra grant's network read included, leaves the merge mwr-only.

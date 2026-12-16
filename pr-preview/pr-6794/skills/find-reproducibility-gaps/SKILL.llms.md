@@ -87,7 +87,7 @@ A dependency is “hidden” when the project runs today only because of somethi
 
 ### 7. Sources library (projects with a `sources/` library)
 
-A project that files its cited sources as `sources/md/<key>.md`, keyed by `sources/references.bib`, makes each citation checkable with a local `grep` ([ai-config#885](https://github.com/Morrison-Lab/ai-config/issues/885)). The script lives in ai-config, not in the audited project, so the block below looks for it in the places a harness installs ai-config and fails if none has it. Replace `<project-root>` with the project root chosen in Step 1. Claude Code fills in the first two candidates (the plugin root for a plugin install, then this skill’s directory) when it loads the skill; elsewhere they expand to an empty string or the filesystem root, hold no script, and the later candidates cover the install. A project has a library when `sources/` holds `references.bib`, `md/` or `og/`; any other `sources/` directory is unrelated, and the section is skipped.
+A project that files its cited sources as `sources/md/<key>.md`, keyed by `sources/references.bib`, makes each citation checkable with a local `grep` ([ai-config#885](https://github.com/Morrison-Lab/ai-config/issues/885)). The script lives in ai-config, not in the audited project, so the block below looks for it in the places a harness installs ai-config and fails if none has it. Replace `<project-root>` with the project root chosen in Step 1. Claude Code fills in the first two candidates (the plugin root for a plugin install, then this skill’s directory) when it loads the skill; elsewhere they expand to an empty string or the filesystem root, hold no script, and the later candidates cover the install. A project has a library when `sources/` holds `references.bib`, `md/`, `og/` or `unprocessed/`; any other `sources/` directory is unrelated, and the section is skipped.
 
 ``` bash
 TARGET="<project-root>"
@@ -109,7 +109,7 @@ done
 if [ ! -d "$TARGET" ]; then
   echo "section 7 NOT RUN: target $TARGET is not a directory" >&2; exit 3
 elif [ ! -f "$TARGET/sources/references.bib" ] && [ ! -d "$TARGET/sources/md" ] \
-  && [ ! -d "$TARGET/sources/og" ]; then
+  && [ ! -d "$TARGET/sources/og" ] && [ ! -d "$TARGET/sources/unprocessed" ]; then
   echo "section 7 skipped: no sources/ library"; exit 0
 elif [ -z "$SCRIPT" ]; then
   echo "section 7 NOT RUN: ai-config's scripts/check-sources-library.py not found" >&2; exit 3
@@ -124,7 +124,7 @@ A project with no `sources/` library skips the section; say so in the report rat
 | 0 | `section 7 skipped: ...` | skipped |
 | 0 | ends with `0 finding(s); ...` | clean |
 | 1 | ends with `N finding(s); ...` | findings |
-| 2 | only `no sources/references.bib under ...` | a minor gap: `sources/md/` or `sources/og/` exists, but nothing maps keys to filed sources |
+| 2 | only `no sources/references.bib under ...` | a minor gap: the library has `md/`, `og/` or `unprocessed/`, but nothing maps keys to filed sources |
 
 Any other pair means the section did not run: a traceback, a `SyntaxError`, Python’s `can't open file`, a usage error, an exit 3 from the block, or any other code. Report it as not run, never as clean. Report each printed finding as a minor row. `unfiled-key` is a bibliography key with no `sources/md/<key>.md`, whether or not the text cites it. `orphan-md` is a filed source with no bibliography entry, `unconverted` is a PDF in `sources/og/` with no Markdown copy, and `naming` is a file stem that is not `author-year-slug`.
 

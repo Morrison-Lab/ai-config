@@ -41,6 +41,16 @@ def test_borderline_rows_can_be_excluded():
     assert m["tp"] + m["fp"] + m["fn"] + m["tn"] == 3
 
 
+def test_model_input_sends_sentence_or_comment(monkeypatch):
+    row = {"sentence": "#12 is probably merged",
+           "url": "https://github.com/o/r/pull/1#issuecomment-9"}
+    monkeypatch.setattr(ev, "fetch_comment", lambda url: "BODY of " + url)
+    assert ev.model_input(row, False) == "#12 is probably merged"
+    sent = ev.model_input(row, True)
+    assert sent.startswith("Comment:\nBODY of " + row["url"])
+    assert sent.endswith("Sentence to judge:\n#12 is probably merged")
+
+
 def test_labeled_set_is_well_formed():
     rows = ev.load_labels(os.path.join(HERE, "labeled-firings.jsonl"))
     assert len({r["id"] for r in rows}) == len(rows)

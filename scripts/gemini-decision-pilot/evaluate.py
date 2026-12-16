@@ -25,6 +25,7 @@ Usage:
     python3 evaluate.py --labels labeled-firings.jsonl --scores scores.json
 """
 import argparse
+import functools
 import json
 import os
 import subprocess
@@ -63,6 +64,7 @@ def load_labels(path):
     return rows
 
 
+@functools.lru_cache(maxsize=None)
 def fetch_comment(url):
     """The body of the public comment a firing came from."""
     repo = "/".join(url.split("/")[3:5])

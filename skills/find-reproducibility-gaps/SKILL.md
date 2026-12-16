@@ -119,8 +119,8 @@ This is the same diff-the-manifest-against-actual-usage method as section 1's `D
 A project that files its cited sources as `sources/md/<key>.md`, keyed by `sources/references.bib`, makes each citation checkable with a local `grep` ([ai-config#885](https://github.com/Morrison-Lab/ai-config/issues/885)).
 The script lives in ai-config, not in the audited project, so the block below looks for it in the places a harness installs ai-config and fails if none has it.
 Replace `<project-root>` with the project root chosen in Step 1.
-Claude Code fills in the first two candidates (this skill's directory, and the plugin root for a plugin install) when it loads the skill;
-elsewhere they are empty and the later candidates cover the install.
+Claude Code fills in the first two candidates (the plugin root for a plugin install, then this skill's directory) when it loads the skill;
+elsewhere they expand to an empty string or the filesystem root, hold no script, and the later candidates cover the install.
 A project has a library when `sources/` holds `references.bib`, `md/` or `og/`;
 any other `sources/` directory is unrelated, and the section is skipped.
 
@@ -153,7 +153,8 @@ python3 "$SCRIPT" "$TARGET"
 
 A project with no `sources/` library skips the section;
 say so in the report rather than listing the absence as a gap.
-Exit 0 is clean.
+Exit 0 is clean only when the output ends with the script's `0 finding(s); ...` summary line;
+exit 0 after `section 7 skipped` is a skip, not a clean result.
 Exit 1 means findings only when the output ends with the script's `N finding(s); ...` summary line;
 an exit 1 with a Python traceback instead is a crash, so report the section as not run.
 Exit 2 means `sources/md/` or `sources/og/` exists with no `references.bib`: report that as a minor gap, since the library has nothing that maps keys to filed sources.

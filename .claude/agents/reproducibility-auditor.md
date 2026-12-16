@@ -29,10 +29,8 @@ section:
 6. **Hidden dependencies** (all types) --- code that runs only because of
    something present in the current environment but never declared in the
    project's manifest.
-7. **Sources library** (projects with a `sources/` library) --- run
-   ai-config's `scripts/check-sources-library.py` as the skill's section 7
-   says; a script that cannot be found means the section did not run, never
-   that it is clean.
+7. **Sources library** (projects with a `sources/` library) --- run ai-config's `scripts/check-sources-library.py` as the skill's section 7 says;
+   a script that cannot be found means the section did not run, never that it is clean.
 
 For every gap, note its check category, its exact location (file:line where
 possible), the evidence, and a severity (blocking / minor / nit) mirroring the

@@ -312,8 +312,8 @@ An item that does not apply (no local ai-config checkout, as in a cloud session 
    A refusal that carries an interpreter or file-not-found error is itself a finding to report, since it means every guard may be denying calls, whatever the settings branch shows.
 5. Run `install-hooks.py --check` and confirm it exits 0 (`Every registered hook path resolves.`), since a stale binding or a `BLIND` interpreter in the user settings files denies calls even beside a live plugin.
    It reads only `~/.claude/settings.json` and `settings.local.json`, so `examined 0` means it checked nothing: report that.
-   On the plugin path, item 4's guard output shows that the plugin's own interpreter runs only when the hook that spoke is not one `--check` examined, which always holds when it examined 0;
-   when item 4 passed on the settings branch alone, or only a hook from the user settings files spoke, report the plugin interpreter as unconfirmed.
+   On the plugin path, item 4's guard output shows that the plugin's own interpreter runs only when the hook that spoke is one of the plugin's own, listed in its `hooks/hooks.json`;
+   when item 4 passed on the settings branch alone, or the hook that spoke came from any settings file or cannot be told apart, report the plugin interpreter as unconfirmed.
    The "no settings file" exit of `--check` is a finding only off the plugin path.
    Off the plugin path, also run the plain `install-hooks.py` report and confirm `missing=0 stale=0` (check 2).
 6. Refresh the working repo's `main` per check 3, including its clean-tree precondition and its diverged recovery, unless the working repo is ai-config and item 1 already did.

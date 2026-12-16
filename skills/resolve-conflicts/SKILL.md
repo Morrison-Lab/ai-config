@@ -238,21 +238,24 @@ go read the history first (step 2).
 
 ## Post-resolution checklist (Do-Confirm)
 
-**Pause point:** the operation is finished (`git commit` or `--continue` has run, or the stash is dropped) and nothing has been pushed yet.
+**Pause point:** a merge whose conflicts you resolved has been committed, and nothing has been pushed yet.
+After a rebase, cherry-pick, revert or stash pop there is no merge commit for these commands to read, so confirm steps 4 and 5 of the procedure instead.
 This is a Do-Confirm list, per [`skill-checklists`](../../shared/workflow/skill-checklists.md): the procedure above is done from memory, and this list confirms its results before a push makes them public.
-Each item names the observation that confirms it;
-where an item fails, fix it in a new commit (never by rewriting the merge commit) and confirm the list again.
+Each item names the observation that confirms it.
+Where item 1 or 8 fails, redo the merge itself while it is still unpushed (`git checkout -B <branch> <pre-merge head>`, then merge again), since a later commit cannot repair the merge commit those items read;
+where any other item fails, fix it in a new commit.
+Then confirm the list again.
 Items 5 to 7 apply only when the repository has the thing they name.
 The failures behind items 1 and 4 to 7 are recorded in [`sync-with-main`](../../shared/workflow/sync-with-main.md).
 
-1. **Killer item:** for a merge, `git show -s --format=%P HEAD` prints two hashes.
+1. **Killer item:** `git show -s --format=%P HEAD` prints two hashes.
    One hash means no merge happened, whatever the message says, and the branch never took in the base it claims to have resolved against.
-2. `git diff --check HEAD^1 HEAD` and the marker grep in step 4 print nothing.
+2. The marker grep from step 4 prints nothing, and `git diff --check HEAD^1 HEAD -- <conflicted paths>` flags no line inside a hunk you resolved.
 3. The decision table from step 3 has a row for every conflict hunk, and every "Dropped" cell states a reason.
-4. For every path the incoming side deleted or renamed (`git diff --name-status -M HEAD^1 HEAD | grep -E '^(D|R)'` for a merge), `grep -rn "<old-path>"` finds only historical citations of the removal.
-5. Every extracted copy of logic in a conflicted file (a script pulled out of a workflow, a doc example) diffs clean against the incoming side's current version.
-6. For a changelog or other growing list the merge touched, the whole-file count of spliced bullets (the `awk` line in `sync-with-main`) and the markdown linter's heading findings are no higher than at the pre-merge head.
-7. In an R package with a `version-check` job, the `Version:` in `DESCRIPTION` exceeds the base branch's.
+4. For every path the incoming side deleted or renamed (`git diff --name-status -M HEAD^1 HEAD | grep -E '^(D|R)'`), `git grep -n "<old-path>"` finds only historical citations of the removal.
+5. Every extracted copy of logic in a conflicted file (a script pulled out of a workflow, a doc example) matches the incoming side's current version line for line once indentation is stripped.
+6. For a changelog or other growing list the merge touched, the spliced-bullet count and the markdown linter's heading findings did not rise, measured against both parents with the pair-set form in [`batch-merge-and-resolve`](../../shared/workflow/batch-merge-and-resolve.md#the-instrument-lesson-which-is-the-transferable-part).
+7. In an R package with a `version-check` job, the `Version:` in `DESCRIPTION` exceeds the base branch's, read after a fresh `git fetch` of the base.
 8. **Killer item:** gha's `check-merge-drops`, run locally against the pre-merge head as the section below shows, reports no dropped line.
    A drop found only in CI cannot be fixed without a force push, which is denied, so the PR has to be closed and replaced by a new one ([mds#913](https://github.com/Morrison-Lab/mds/pull/913)).
 9. The repository's build, lint, test and spellcheck commands from step 5 pass on the result.

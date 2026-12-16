@@ -64,6 +64,11 @@ BLOCK = [
     ('gh api --method PUT "/repos/owner/repo/pulls/123/merge"', "gh api PR merge with double-quoted URL and method PUT"),
     ("gh api --method PUT '/repos/owner/repo/pulls/123/merge'", "gh api PR merge with single-quoted URL and method PUT"),
     ("gh api -X POST /repos/owner/repo/merges -f base=main -f head=feature", "gh api repository merges API endpoint"),
+    # ai-config#5959: gh accepts an attached `-fkey=value`, which `-f\b` missed.
+    ("gh api repos/owner/repo/merges -fbase=main -fhead=feature", "gh api branch merge with attached -f fields"),
+    ("gh api repos/owner/repo/pulls/1/merge -Fmerge_method=squash", "gh api PR merge with an attached -F field"),
+    ("gh api graphql -f query='mutation { mergeBranch(input: {...}) { mergeCommit { oid } } }'",
+     "gh api GraphQL mergeBranch mutation"),
     ("gh api -X PUT /repos/owner/repo/pulls/$PR_NUM/merge", "gh api PR merge with shell variable ID"),
     ("gh api -X PUT /repos/owner/repo/pulls/${PR_NUM}/merge", "gh api PR merge with braced shell variable ID"),
     ("gh api -X PUT repos/owner/repo/pulls/$(echo 123)/merge", "gh api PR merge with subshell PR number"),
@@ -577,6 +582,9 @@ BLOCK = [
 ]
 
 ALLOW = [
+    # ai-config#5959: the attached `-f`/`-F` match must not fire inside a long
+    # flag. A GET of the merges path with a `--f...` flag writes nothing.
+    ("gh api repos/owner/repo/merges --flag-x", "a --f long flag is not an attached -f field"),
     # Keeping an executor's operand live must not leak into the NEXT command.
     # A command separator ends the simple command, so a quote after one is
     # prose again however many executors preceded it -- without this bound,
@@ -833,6 +841,12 @@ try:
     v_a = verdict("gh pr merge 411 --squash", env=env_a)
     check(v_a == "allow")
     print(f"  {v_a:<6} active MWC grant for sanitized session A")
+
+    # ai-config#5959 gap 2: the marker grants PR merges only, never a
+    # PR-less branch merge that no checker or review gate can see.
+    v_a_branch = verdict("gh api -X POST repos/o/r/merges -f base=main -f head=x", env=env_a)
+    check(v_a_branch == "BLOCK")
+    print(f"  {v_a_branch:<6} active MWC marker does not grant a repos/O/R/merges branch merge")
 
     # Session B (sanitized) does NOT have MWC enabled -> blocked (cross-session isolation)
     env_b = dict(os.environ, AI_SESSION_ID=session_b)
@@ -4016,6 +4030,26 @@ _MWR_CASES = [
        "expectedHeadSha": "0123456789abcdef0123456789abcdef01234567"}), "BLOCK"),
     ("'mwc' still grants a Bash `gh pr merge`", [_tg_user("mwc")],
      _ng_bash("gh pr merge 114 -R Morrison-Lab/mcsg --squash"), "allow"),
+    # ai-config#5959 gap 2: a blanket mwc grants PR merges only. A branch
+    # merge has no PR, so no checker or review gate sees it.
+    ("'mwc' does not grant a branch merge through repos/O/R/merges", [_tg_user("mwc")],
+     _ng_bash("gh api -X POST repos/Morrison-Lab/mcsg/merges -f base=main -f head=feature"),
+     "BLOCK"),
+    ("'mwc all' does not grant a branch merge with the method flag last", [_tg_user("mwc all")],
+     _ng_bash("gh api repos/Morrison-Lab/mcsg/merges -f base=main -f head=feature -X POST"),
+     "BLOCK"),
+    ("'mwc' does not grant a branch merge carrying a decoy pulls/N/merge", [_tg_user("mwc")],
+     _ng_bash("gh api -X POST repos/Morrison-Lab/mcsg/merges -f base=main -f head=x"
+              " -H 'X-Note: repos/Morrison-Lab/mcsg/pulls/1/merge'"),
+     "BLOCK"),
+    ("'mwc' does not grant a GraphQL mergeBranch", [_tg_user("mwc")],
+     _ng_bash("gh api graphql -f query='mutation { mergeBranch(input: {repositoryId: \"R\","
+              " base: \"main\", head: \"x\"}) { mergeCommit { oid } } }'"),
+     "BLOCK"),
+    ("'mwc' does not grant a branch merge with attached -f fields", [_tg_user("mwc")],
+     _ng_bash("gh api repos/Morrison-Lab/mcsg/merges -fbase=main -fhead=feature"), "BLOCK"),
+    ("'mwc' still grants `gh api .../pulls/N/merge`", [_tg_user("mwc")],
+     _ng_bash("gh api -X PUT repos/Morrison-Lab/mcsg/pulls/114/merge"), "allow"),
     ("'mwrs' grants a merge in another repository", [_tg_user("mwrs")],
      _ng_mcp(9, "csci201"), "allow"),
     ("'mwr mcsg#113' does not grant #114", [_tg_user("mwr mcsg#113")], _ng_mcp(114, "mcsg"),

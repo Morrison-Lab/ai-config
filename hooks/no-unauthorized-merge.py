@@ -6536,16 +6536,10 @@ def _join_labels(labels) -> str:
     return ", ".join(quoted[:-1]) + f", and {quoted[-1]}"
 
 
-# A self-granted mwc marker (ai-config#5959). `ai-session.sh enable-mwc`
-# writes `<id>.mwc`, and an agent with no grant could run it. The authority is
-# on the read side: check_mwc_active() honours a marker only beside the user's
-# typed grant on record (typed_mwc_on_record), in the transcript or, in a
-# project thread with no transcript on disk, in the ledger that
-# remind-plain-english-merge-word.py keeps from each prompt. The command checks
-# below are a second layer that names the problem before the merge: they refuse
-# enable-mwc and the common marker writes with no typed grant, enable-mwc for
-# another session id, and any Bash write near the ledger. An interpreter that
-# opens a file itself (`python3 -c "open(...)"`) is not parsed here.
+# A self-granted mwc marker (ai-config#5959). The authority is on the read side:
+# check_mwc_active() honours a marker only beside the user's typed grant on record
+# (typed_mwc_on_record: the transcript, else the ledger). The command checks below
+# are a best-effort second layer that names the problem before the merge.
 _SEGMENT_BREAKS = frozenset(";&|\n()`")
 
 
@@ -6805,7 +6799,7 @@ def _cwd_walk(segments: list, start=None) -> list:
     the relative path, since the ledger and transcript tests match on substrings.
     """
     walk = []
-    cwd = os.path.normpath(start) if isinstance(start, str) and start.strip() else None
+    cwd = os.path.normpath(os.path.expanduser(start)) if isinstance(start, str) and start.strip() else None
     previous = None
     for seg in segments:
         if not seg:
@@ -6988,9 +6982,9 @@ def self_grant_problem(command: str, session=None, depth: int = 0, transcript=No
     flat = _QUOTE_CHARS.sub("", command).lower()
     own_name = os.path.basename(transcript).lower() if isinstance(transcript, str) and transcript.strip() else None
     # `.claude` rather than `.claude/projects`, so `~/.claude//projects` and
-    # `cd ~/.claude && ... projects/p/s.jsonl` reach the path checks.
+    # `cd ~/.claude && ... projects/p/s.jsonl` reach the path checks; so does a cwd an earlier `cd` left.
     if "mwc" not in flat and not any(n in flat for n in _LEDGER_NAMES) \
-            and ".claude" not in flat and not (own_name and own_name in flat):
+            and ".claude" not in flat + str(cwd) and not (own_name and own_name in flat):
         return None
     body = mask_heredocs(re.sub(r"\\\n", "", command))
     segments = [s.strip() for s in _split_segments(body)]

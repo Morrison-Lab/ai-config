@@ -6940,6 +6940,12 @@ def _argument_words(segment: str) -> list:
 
 
 _QUOTED_CAT_HEREDOC = re.compile(r"\$\(\s*cat\s+<<-?\s*(['\"])(\w+)\1[ \t]*\n.*?\n\s*\2\s*\n\s*\)", re.DOTALL)
+# The message option a `git`/`gh` segment gives that heredoc to; anywhere else it could hide a path.
+_MESSAGE_OPTION = re.compile(r"(?:^|[;&|(\n])\s*(?:git|gh)\s[^;&|\n]*?(?:-a?m|--message=?|-b|--body=?|--title=?)\s*\"?$")
+
+
+def _message_heredoc(m) -> str:
+    return "MSG" if _MESSAGE_OPTION.search(m.string[:m.start()]) else m.group(0)
 
 
 def _is_claude_ancestor(path: str) -> bool:
@@ -7019,7 +7025,7 @@ def self_grant_problem(command: str, session=None, depth: int = 0, transcript=No
             and ".claude" not in flat + str(cwd) and not (own_name and own_name in flat):
         return None
     # `"$(cat <<'EOF' ... EOF)"`, the usual commit-message idiom, is inert prose.
-    command = _QUOTED_CAT_HEREDOC.sub("MSG", command)
+    command = _QUOTED_CAT_HEREDOC.sub(_message_heredoc, command)
     body = mask_heredocs(re.sub(r"\\\n", "", command))
     segments = [s.strip() for s in _split_segments(body)]
     walk = _cwd_walk(segments, cwd)

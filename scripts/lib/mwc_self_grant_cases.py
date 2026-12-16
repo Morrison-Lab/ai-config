@@ -259,6 +259,8 @@ REFUSED_NON_READERS = [
     ("ln -s ~/.claude /tmp/c && tee -a /tmp/c/ai-config-state/merge-grants/s1.jsonl < /tmp/f", "a symlink to ~/.claude"),
     ("pushd ~/.claude && tee -a ai-config-state/merge-grants/s1.jsonl < /tmp/f", "pushd then a relative write"),
     ("CDPATH=~/.claude cd ai-config-state && tee -a merge-grants/s1.jsonl < /tmp/f", "CDPATH then a relative write"),
+    ("cp /tmp/f \"$(cat <<'EOF'\n$HOME/.claude/ai-config-state/merge-grants/s1.jsonl\nEOF\n)\"",
+     "a ledger path hidden in a cat heredoc outside a commit message"),
     ("make -f - <<'EOF'\nall:\n\tcp /tmp/f ~/.claude/projects/p/s1.jsonl\nEOF", "a heredoc fed to make"),
     ("ls ~/.claude/projects/p/ | sort -uo ~/.claude/projects/p/s.jsonl", "sort -uo onto a transcript"),
 ]

@@ -101,7 +101,8 @@ def repeated_displays(page: str) -> tuple[list[tuple[int, str]], int]:
 
 
 def _read(path: Path) -> str:
-    return path.read_text(encoding="utf-8")
+    # utf-8-sig drops a byte-order mark, which would hide a div opener on line 1.
+    return path.read_text(encoding="utf-8-sig")
 
 
 def run_operators(paths: list[Path], ops: str) -> int:

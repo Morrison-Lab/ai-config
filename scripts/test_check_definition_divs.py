@@ -177,6 +177,14 @@ class TestMain(unittest.TestCase):
             self.assertEqual((code, out), (0, ""))
             self.assertIn("examined 1 definition div(s)", err)
 
+    def test_byte_order_mark_does_not_hide_first_div(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "bom.qmd")
+            path.write_text("﻿" + qmd("::: {#def-a}", *TWO_OPS, ":::"), encoding="utf-8")
+            code, out, _ = self.run_main(["operators", str(path)])
+            self.assertEqual(code, 1)
+            self.assertIn(f"{path}:1: def-a: 2 definitions", out)
+
     def test_unclosed_fence_warns(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp, "open.qmd")

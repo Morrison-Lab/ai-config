@@ -94,7 +94,7 @@ TARGET="<project-root>"
 SCRIPT=""
 for root in "${CLAUDE_PLUGIN_ROOT}" "${CLAUDE_SKILL_DIR}/../.." \
   "$HOME"/.claude/plugins/synced/*/ai-config \
-  "$HOME"/.gemini/config/plugins/ai-config \
+  "${GEMINI_CONFIG_HOME:-${GEMINI_HOME:-$HOME/.gemini}/config}"/plugins/ai-config \
   "$HOME"/.claude/skills/find-reproducibility-gaps/../.. \
   "$HOME"/.config/opencode/skills/find-reproducibility-gaps/../.. \
   "${CODEX_HOME:-$HOME/.codex}"/skills/find-reproducibility-gaps/../.. \
@@ -117,7 +117,16 @@ fi
 python3 "$SCRIPT" "$TARGET"
 ```
 
-A project with no `sources/` library skips the section; say so in the report rather than listing the absence as a gap. Exit 0 is clean only when the output ends with the script’s `0 finding(s); ...` summary line; exit 0 after `section 7 skipped` is a skip, not a clean result. Exit 1 means findings only when the output ends with the script’s `N finding(s); ...` summary line; an exit 1 with a Python traceback instead is a crash, so report the section as not run. Exit 2 means `sources/md/` or `sources/og/` exists with no `references.bib`: report that as a minor gap, since the library has nothing that maps keys to filed sources. Exit 3, or any other code, means the section did not run: report it as not run, never as clean. Report each printed finding as a minor row. `unfiled-key` is a bibliography key with no `sources/md/<key>.md`, whether or not the text cites it. `orphan-md` is a filed source with no bibliography entry, `unconverted` is a PDF in `sources/og/` with no Markdown copy, and `naming` is a file stem that is not `author-year-slug`.
+A project with no `sources/` library skips the section; say so in the report rather than listing the absence as a gap. Classify the result by its exit code and its output together, and only these four pairs count:
+
+| Exit | Output | Result |
+|----|----|----|
+| 0 | `section 7 skipped: ...` | skipped |
+| 0 | ends with `0 finding(s); ...` | clean |
+| 1 | ends with `N finding(s); ...` | findings |
+| 2 | only `no sources/references.bib under ...` | a minor gap: `sources/md/` or `sources/og/` exists, but nothing maps keys to filed sources |
+
+Any other pair means the section did not run: a traceback, a `SyntaxError`, Python’s `can't open file`, a usage error, an exit 3 from the block, or any other code. Report it as not run, never as clean. Report each printed finding as a minor row. `unfiled-key` is a bibliography key with no `sources/md/<key>.md`, whether or not the text cites it. `orphan-md` is a filed source with no bibliography entry, `unconverted` is a PDF in `sources/og/` with no Markdown copy, and `naming` is a file stem that is not `author-year-slug`.
 
 ## Step 3 — Return the report
 

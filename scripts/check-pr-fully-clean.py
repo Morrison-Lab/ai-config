@@ -5976,6 +5976,12 @@ PAYLOAD_PASS_NOTE = "(scored from a --from-json payload; not merge evidence)"
 # Who may post the self-review an out-of-quota waiver needs: the repository's
 # own people, never a drive-by commenter or a bot (ai-config#5959).
 SELF_REVIEW_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
+# The waiver needs an ADVERSARIAL self-review (Ezra's card, 2026-12-16), so
+# of the own-review titles only "Adversarial review" counts. Any own-review
+# title still competes for "latest", so a later not-clean one cancels it.
+_ADVERSARIAL_TITLE_RE = re.compile(
+    r"\A\s*(?:#{1,6}[ \t]+)?(?:\*\*)?[ \t]*Adversarial[ \t-]*(?:re-?)?review\b",
+    re.IGNORECASE)
 
 
 def _self_review_problem(body: str, login: str, head: str) -> Optional[str]:
@@ -5987,6 +5993,9 @@ def _self_review_problem(body: str, login: str, head: str) -> Optional[str]:
     reads the persona's "Ready for merge" as well as "Clean". A mention of
     the waived reviewer does not disqualify it.
     """
+    first_line = next((ln for ln in body.splitlines() if ln.strip()), "")
+    if not _ADVERSARIAL_TITLE_RE.match(first_line):
+        return "its title does not open with `Adversarial review`"
     if not _AGENT_REPLY_FOOTER_RE.search(body):
         return "it does not end with the agent disclosure footer"
     if not _is_structured_review_body(body):

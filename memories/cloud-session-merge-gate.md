@@ -192,7 +192,7 @@ Learned on [ai-config#5023](https://github.com/Morrison-Lab/ai-config/pull/5023)
   The merge hook does not credit a compound or piped run, or one whose output is redirected to a file (ai-config#6186, 2026-11-28).
   After posting the dispositions comment, rerun the checker.
   A bare `-R` run in a cloud container builds a fresh payload itself.
-  A `--from-json` run is never merge evidence (ai-config#5959), so rebuild a payload you built before a diagnostic rerun.
+  A `--from-json` run is never merge evidence (ai-config#5959).
   A payload built before the comment does not hold it,
   so the checker still fails on #4893
   (ai-config#6166, 2026-11-27;

@@ -11975,7 +11975,51 @@ def _test_out_of_quota_needs_self_review():
         }
 
     def run(comments, extra, reviews=()):
-        payload = {
+        payload = payload_for(comments, reviews)
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".json",
+                                         delete=False) as fh:
+            json.dump(payload, fh)
+            path = fh.name
+        try:
+            proc = subprocess.run(
+                [sys.executable, str(Path(__file__).resolve().parent / "check-pr-fully-clean.py"),
+                 "7", "-R", TEST_REPO, "--from-json", path, *extra],
+                capture_output=True, text=True, encoding="utf-8", check=False)
+        finally:
+            Path(path).unlink(missing_ok=True)
+        lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+        return proc.returncode, lines, proc.stdout
+
+    def run_cloud(comments, extra):
+        """main() in a cloud container: no --from-json in argv, and the
+        auto-build (stubbed here) supplies the payload."""
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".json",
+                                         delete=False) as fh:
+            json.dump(payload_for(comments, ()), fh)
+            path = fh.name
+        # A fresh interpreter, since this test file rebinds checker functions
+        # in place; only the network-bound auto-build is stubbed.
+        wrapper = (
+            "import importlib.util, sys\n"
+            "script, payload = sys.argv[1], sys.argv[2]\n"
+            "spec = importlib.util.spec_from_file_location('checker_cloud', script)\n"
+            "mod = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(mod)\n"
+            "mod._auto_build_payload = lambda repo, num: payload\n"
+            "sys.argv = ['check-pr-fully-clean.py'] + sys.argv[3:]\n"
+            "mod.main()\n")
+        script = str(Path(__file__).resolve().parent / "check-pr-fully-clean.py")
+        env = dict(os.environ, CLAUDE_CODE_REMOTE="true", GH_TOKEN="x")
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-c", wrapper, script, path, "7", "-R", TEST_REPO, *extra],
+                capture_output=True, text=True, encoding="utf-8", env=env, check=False)
+        finally:
+            Path(path).unlink(missing_ok=True)
+        return proc.returncode, [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+
+    def payload_for(comments, reviews):
+        return {
             "repo": TEST_REPO,
             "pr": {
                 "headRefOid": head_sha, "headRefName": "feat/quota",
@@ -11990,19 +12034,6 @@ def _test_out_of_quota_needs_self_review():
             "preview_deploy": {"status": "exempt",
                                "stamp": f"PREVIEW EXEMPT: {TEST_REPO}#7 head 0000000 (no preview)"},
         }
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".json",
-                                         delete=False) as fh:
-            json.dump(payload, fh)
-            path = fh.name
-        try:
-            proc = subprocess.run(
-                [sys.executable, str(Path(__file__).resolve().parent / "check-pr-fully-clean.py"),
-                 "7", "-R", TEST_REPO, "--from-json", path, *extra],
-                capture_output=True, text=True, encoding="utf-8", check=False)
-        finally:
-            Path(path).unlink(missing_ok=True)
-        lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
-        return proc.returncode, lines, proc.stdout
 
     confirm = checker.OUT_OF_QUOTA_CONFIRM.format(repo=TEST_REPO, num=7, sha=head_sha)
     quota = ["--reviewer-out-of-quota", "copilot"]
@@ -12063,6 +12094,19 @@ def _test_out_of_quota_needs_self_review():
     code, _, text = run([bot_clean, no_footer], quota)
     check("#5959: a self-review without the agent disclosure footer does not count",
           code == 1 and passed not in text and "disclosure footer" in text)
+    claude_titled = dict(self_review(), body=self_review()["body"].replace(
+        "## Adversarial review", "### Claude review"))
+    code, _, text = run([bot_clean, claude_titled], quota)
+    check("#5959: an own review not titled `Adversarial review` does not unlock the waiver",
+          code == 1 and "Adversarial review" in text and confirm not in text)
+    # The credited path: a cloud run whose payload the checker built itself.
+    gate_line = f"✅ {TEST_REPO}#7 is FULLY CLEAN on HEAD {head_sha[:8]}! [stale-base rule]"
+    code, lines = run_cloud([bot_clean], [])
+    check("#5959: a cloud -R run (auto-built payload) prints the line the merge gate credits",
+          code == 0 and lines and lines[-1] == gate_line)
+    code, lines = run_cloud([bot_clean, self_review()], quota)
+    check("#5959: a cloud out-of-quota run prints the confirmation just before the credited line",
+          code == 0 and len(lines) >= 2 and lines[-1] == gate_line and lines[-2] == confirm)
     code, lines, text = run([bot_clean, self_review()], quota + ["--mwr"])
     check("#5959: --mwr passes without printing the confirmation",
           code == 0 and "MERGE-READY" in lines[-1] and confirm not in text)

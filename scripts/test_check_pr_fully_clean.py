@@ -11881,6 +11881,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
 
     _test_preview_live_branch()
     _test_cp1252_stdout_utf8_glyph()
+    _test_out_of_quota_needs_self_review()
 
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0
@@ -11945,6 +11946,95 @@ def _test_cp1252_stdout_utf8_glyph():
                   )
     finally:
         Path(payload_path).unlink(missing_ok=True)
+
+
+def _test_out_of_quota_needs_self_review():
+    """--reviewer-out-of-quota passes only beside a clean adversarial
+    self-review of the full head SHA (ai-config#5959; Ezra's card, 2026-12-16)."""
+    import subprocess
+    import tempfile
+
+    head_sha = "abcdef1234567890abcdef1234567890abcdef12"
+    footer = "\n\n_Posted by Claude Code (AI agent) --- not written by a human._"
+    bot_clean = {
+        "body": "**Claude finished review**\n\n### Verdict\n"
+                f"**Ready for merge**\n\nReviewed commit: {head_sha}",
+        "author": {"login": "github-actions"},
+        "createdAt": "2026-12-14T00:05:00Z",
+        "authorAssociation": "NONE",
+    }
+
+    def self_review(commit=head_sha, verdict="Clean", at="2026-12-14T00:06:00Z"):
+        return {
+            "body": f"## Adversarial review at {commit[:8]}\n\n### Summary\n\nNo defects.\n\n"
+                    f"### Findings\n\nNone.\n\n### Verdict: {verdict}\n\n"
+                    f"Reviewed-Commit: {commit}" + footer,
+            "author": {"login": "d-morrison"},
+            "createdAt": at,
+            "authorAssociation": "OWNER",
+        }
+
+    def run(comments, extra):
+        payload = {
+            "repo": TEST_REPO,
+            "pr": {
+                "headRefOid": head_sha, "headRefName": "feat/quota",
+                "state": "OPEN", "reviewDecision": "",
+                "commits": [{"committedDate": "2026-12-14T00:00:00Z"}],
+                "reviews": [], "comments": comments,
+            },
+            "check_runs": [{"name": "validate", "status": "completed",
+                            "conclusion": "success",
+                            "html_url": "https://example.invalid/1"}],
+            "review_threads": [], "merge_blockers": [], "pr_files": ["README.md"],
+            "preview_deploy": {"status": "exempt",
+                               "stamp": f"PREVIEW EXEMPT: {TEST_REPO}#7 head 0000000 (no preview)"},
+        }
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".json",
+                                         delete=False) as fh:
+            json.dump(payload, fh)
+            path = fh.name
+        try:
+            proc = subprocess.run(
+                [sys.executable, str(Path(__file__).resolve().parent / "check-pr-fully-clean.py"),
+                 "7", "-R", TEST_REPO, "--from-json", path, *extra],
+                capture_output=True, text=True, encoding="utf-8", check=False)
+        finally:
+            Path(path).unlink(missing_ok=True)
+        lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+        return proc.returncode, lines, proc.stdout
+
+    confirm = checker.OUT_OF_QUOTA_CONFIRM.format(repo=TEST_REPO, num=7, sha=head_sha)
+    quota = ["--reviewer-out-of-quota", "copilot"]
+
+    code, lines, _ = run([bot_clean], [])
+    check("#5959: no out-of-quota flag needs no self-review and prints no confirmation",
+          code == 0 and confirm not in lines)
+    code, _, text = run([bot_clean], quota)
+    check("#5959: --reviewer-out-of-quota with no self-review is NOT fully clean",
+          code == 1 and "FULLY CLEAN on HEAD" not in text and "none was found" in text)
+    code, lines, _ = run([bot_clean, self_review()], quota)
+    check("#5959: a clean self-review of the full head prints the confirmation last but one",
+          code == 0 and len(lines) >= 2 and lines[-2] == confirm
+          and "FULLY CLEAN on HEAD" in lines[-1])
+    code, _, text = run([bot_clean, self_review(commit=head_sha[:8])], quota)
+    check("#5959: a self-review naming only a short sha does not count",
+          code == 1 and "none was found" in text)
+    code, _, text = run([bot_clean, self_review(commit="0" * 40)], quota)
+    check("#5959: a self-review of another head does not count",
+          code == 1 and "none was found" in text)
+    code, _, text = run([bot_clean, self_review(),
+                         self_review(verdict="Needs more work", at="2026-12-14T00:07:00Z")],
+                        quota)
+    check("#5959: a later not-clean self-review of the head replaces the clean one",
+          code == 1 and "the latest one is not clean" in text)
+    no_footer = dict(self_review(), body=self_review()["body"].replace(footer, ""))
+    code, _, text = run([bot_clean, no_footer], quota)
+    check("#5959: a self-review without the agent disclosure footer does not count",
+          code == 1 and "FULLY CLEAN on HEAD" not in text)
+    code, _, text = run([bot_clean, self_review()], quota + ["--mwr"])
+    check("#5959: --mwr does not print the confirmation",
+          confirm not in text)
 
 
 if __name__ == "__main__":

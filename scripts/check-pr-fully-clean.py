@@ -166,7 +166,11 @@ def _payload_remedy() -> str:
         f"  python3 {shlex.quote(str(here.parent / 'build-pr-payload.py'))}"
         " OWNER/REPO N /tmp/pr.json\n"
         f"  python3 {shlex.quote(str(here))}"
-        " N -R OWNER/REPO --from-json /tmp/pr.json"
+        " N -R OWNER/REPO --from-json /tmp/pr.json\n"
+        "A --from-json run reports status but is never merge evidence"
+        " (ai-config#5959). For a merge, run with `-R` in a cloud container"
+        " (CLAUDE_CODE_REMOTE=true and a token set), where the checker builds"
+        " the payload itself, or where `gh` works."
     )
 
 
@@ -5892,6 +5896,58 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
     return len(blocking) == 0, issues
 
 
+# Printed just before the FULLY CLEAN line of a run with
+# --reviewer-out-of-quota. block-merge-without-clean-checker.py credits that
+# run's FULLY CLEAN line only when this line, naming the same PR and the full
+# head SHA, is the one before it (ai-config#5959).
+OUT_OF_QUOTA_CONFIRM = (
+    "✓ out-of-quota waiver: clean adversarial self-review of "
+    "{repo}#{num} HEAD {sha} is posted on the PR (ai-config#5959)")
+
+
+def check_out_of_quota_self_review(pr) -> Tuple[Optional[str], List[str]]:
+    """Under --reviewer-out-of-quota, require a clean self-review of the exact head.
+
+    Ezra's decision card (2026-12-16, ai-config#5959): a run that declares a
+    reviewer out of quota counts toward a merge only when a clean adversarial
+    self-review of that exact head SHA is posted on the PR.
+
+    The self-review is the latest comment whose title is an own-review title
+    (``_OWN_REVIEW_TITLE_RE``: "Adversarial review", "Self-review", ...) and
+    whose every ``Reviewed-Commit:`` line is the full 40-hex head SHA, not a
+    prefix. It must pass ``_is_own_head_clean_review``: the disclosure
+    footer, a clean verdict line, and nothing left open. A later self-review
+    of the same head that is not clean replaces an earlier clean one.
+
+    Returns (the confirmation line, or None; blocking issues). With no
+    reviewer declared out of quota it returns (None, []).
+    """
+    if not _OUT_OF_QUOTA:
+        return None, []
+    head = (pr.head_sha or "").lower()
+    latest = None
+    for c in sorted(pr.get_comments(), key=lambda c: c.created_at or ""):
+        body = c.body or ""
+        first_line = next((ln for ln in body.splitlines() if ln.strip()), "")
+        commits = [s.lower() for s in _REVIEWED_COMMIT_SHA_RE.findall(body)]
+        if (_OWN_REVIEW_TITLE_RE.match(first_line) and commits
+                and all(s == head for s in commits)):
+            latest = c
+    if latest is not None and _is_own_head_clean_review(
+            latest.body or "", latest.author_login or "", head):
+        return OUT_OF_QUOTA_CONFIRM.format(repo=pr.repo, num=pr.pr_num, sha=head), []
+    found = ("the latest one is not clean" if latest is not None
+             else "none was found")
+    names = ", ".join(sorted(_OUT_OF_QUOTA))
+    return None, [
+        f"--reviewer-out-of-quota ({names}) waives a reviewer, so a clean "
+        f"adversarial self-review of HEAD {head} must be posted on the PR, and "
+        f"{found}. Post the adversarial-reviewer subagent's report with a title "
+        f"such as `## Adversarial review at {head[:8]}`, a `Reviewed-Commit: "
+        f"{head}` line with the full SHA, `### Verdict: Clean` and the agent "
+        "disclosure footer (ai-config#5959)"]
+
+
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="check-pr-fully-clean.py",
@@ -6123,6 +6179,10 @@ def main():
     # from the boolean check_review_comments returns, so filtering the issue
     # list is the whole of the --mwr change.
     _, review_issues = check_review_comments(pr, args.quorum)
+    waiver_line: Optional[str] = None
+    if not mwr:
+        waiver_line, waiver_issues = check_out_of_quota_self_review(pr)
+        review_issues = review_issues + waiver_issues
     mwr_issues: List[str] = []
     if mwr:
         mwr_issues = check_mwr_ci_edits(pr) + check_mwr_dismissed_reviews(pr)
@@ -6202,6 +6262,9 @@ def main():
         print(f"\n\u2705 {repo}#{pr_num} is MERGE-READY under mwr (review not evaluated) "
               f"on HEAD {sha}! [stale-base rule]")
         sys.exit(0)
+    if waiver_line:
+        # Directly before the FULLY CLEAN line, where the merge hook reads it.
+        print(f"\n{waiver_line}")
     print(f"\n\u2705 {repo}#{pr_num} is FULLY CLEAN on HEAD {sha[:8]}! [stale-base rule]")
     sys.exit(0)
 

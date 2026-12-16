@@ -548,8 +548,10 @@ def main():
           not mcp([bash(f"cd /home/user/ai-config && python3 "
                         f"scripts/check-pr-fully-clean.py 354 -R {REPO}",
                         line())])[0])
-    check("allows when the checker ran with --from-json (cloud payload)",
-          not mcp([bash(f"python3 scripts/check-pr-fully-clean.py "
+    # ai-config#5959 (Ezra's card, 2026-12-16): a payload the agent built is
+    # not merge evidence; cloud runs use `-R`, which builds its own payload.
+    check("denies when the checker ran with --from-json (agent-built payload)",
+          mcp([bash(f"python3 scripts/check-pr-fully-clean.py "
                         f"--from-json /tmp/p.json -R {REPO} 354",
                         line())])[0])
     # 2026-10-31 (mds#561): once #4862 made the deny take effect, a checker
@@ -1098,6 +1100,37 @@ def main():
                         f"--annotations-read 1,2 354 -R {REPO} 2>&1", line())])[0])
     check("#5959: denies `| tail -5` after the checker, even on a clean run",
           mcp([bash(chk354 + " 2>&1 | tail -5", line())])[0])
+    # ai-config#5959, Ezra's card 2026-12-16: waiver flags.
+    for flags in ("--quorum 0", "--quorum=0", "--quor 0", "--quorum 00", "--quorum -1",
+                  "--from-json p.json", "--from-json=p.json", "--from p.json", "--f p.json",
+                  "--quorum 2 --quorum 0", "--quorum"):
+        check(f"#5959 waiver: denies a FULLY CLEAN line from a run with `{flags}`",
+              mcp([bash(f"{chk354} {flags}", line())])[0])
+    check("#5959 waiver: allows `--quorum 1`",
+          not mcp([bash(f"{chk354} --quorum 1", line())])[0])
+    confirm = ("✓ out-of-quota waiver: clean adversarial self-review of "
+               f"{REPO}#354 HEAD {SHA} is posted on the PR (ai-config#5959)")
+    for flags in ("--reviewer-out-of-quota copilot", "--reviewer-out-of-quota=copilot",
+                  "--rev copilot"):
+        check(f"#5959 waiver: denies `{flags}` with no self-review confirmation",
+              mcp([bash(f"{chk354} {flags}", line())])[0])
+        check(f"#5959 waiver: allows `{flags}` with the confirmation just before the line",
+              not mcp([bash(f"{chk354} {flags}", confirm + "\n\n" + line())])[0])
+    oq = f"{chk354} --reviewer-out-of-quota copilot"
+    check("#5959 waiver: allows the confirmation with the `exit=0` status print",
+          not mcp([bash(oq + '; echo "exit=$?"', confirm + "\n" + line() + "\nexit=0")])[0])
+    check("#5959 waiver: allows a cp1252-degraded `?` on the confirmation",
+          not mcp([bash(oq, "?" + confirm[1:] + "\n" + line())])[0])
+    check("#5959 waiver: denies a confirmation that is not the line just before",
+          mcp([bash(oq, confirm + "\n  - NOTE: x\n" + line())])[0])
+    check("#5959 waiver: denies a confirmation for another head",
+          mcp([bash(oq, confirm.replace(SHA, OTHER) + "\n" + line())])[0])
+    check("#5959 waiver: denies a confirmation for another PR",
+          mcp([bash(oq, confirm.replace("#354 ", "#355 ") + "\n" + line())])[0])
+    check("#5959 waiver: denies a confirmation naming a short sha",
+          mcp([bash(oq, confirm.replace(SHA, SHA[:8]) + "\n" + line())])[0])
+    check("#5959 waiver: denies out-of-quota with a NOT fully clean veto",
+          mcp([bash(oq, "PR is NOT fully clean:\n" + confirm + "\n" + line())])[0])
     # ai-config#6724: tolerate a cp1252-degraded '?' marker only on the last
     # line of an allowlisted unpiped checker run; never accept an unprefixed
     # line or a piped/chained command.

@@ -51,6 +51,10 @@ and requiring consensus clean verdicts at the current HEAD.
   Rerun the checker with `--reviewer-out-of-quota <name>` (for example `copilot`):
   the quota-blocked reviewer's stale not-clean verdict then stops vetoing and a NOTE names the substitute,
   but its not-clean verdict on the live head itself still vetoes.
+  Such a run also needs a clean adversarial self-review of the exact head posted on the PR (Ezra, 2026-12-16, ai-config#5959): the adversarial-reviewer subagent's report, titled like `## Adversarial review at <sha8>`, with `Reviewed-Commit: <full 40-hex head sha>`, `### Verdict: Clean` and the agent disclosure footer.
+  Without one the checker reports NOT fully clean, and the merge hook credits the run's FULLY CLEAN line only beside the checker's `out-of-quota waiver` confirmation line.
+- **Don't:** merge on a run with `--quorum 0` or `--from-json`.
+  The merge hook never credits either run's FULLY CLEAN line (Ezra, 2026-12-16, ai-config#5959): one waives the review, the other scores a payload the agent supplied.
 - **Do:** require consensus clean verdicts across all reviewers evaluating the current head.
 - **Don't:** declare a PR clean or merge under MWC when one reviewer has posted clean but another review is still in flight.
 - **Don't:** assume an empty `reviewRequests` list means a bot review has completed ---
@@ -168,6 +172,7 @@ python3 scripts/check-pr-fully-clean.py N -R OWNER/REPO --from-json out.json
 In a cloud container (`CLAUDE_CODE_REMOTE=true` with `GITHUB_TOKEN` or `GH_TOKEN` set) the checker does both steps itself when given `-R`:
 `python3 scripts/check-pr-fully-clean.py N -R OWNER/REPO` is the whole command.
 Any thread can run it, so a checker run needs no Remote Control hop to another machine.
+Use that `-R` form for a merge: a run with `--from-json` reports status but never counts toward a merge (Ezra, 2026-12-16, ai-config#5959).
 
 `scripts/build-pr-payload.py` (ai-config#2908) assembles the whole payload
 from plain REST, which a remote session's proxy does reach even where its

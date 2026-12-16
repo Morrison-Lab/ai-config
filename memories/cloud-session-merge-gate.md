@@ -103,6 +103,7 @@ Do not retry or work around a denial.
 - In a cloud session GraphQL is blocked, and the checker falls back to the CCR `review_threads` REST route by itself, so the bare run gives a verdict (ai-config#4830).
   If it still exits 1 with a traceback and no finding bullets, that is a data failure, not a verdict.
   Run `python3 scripts/build-pr-payload.py OWNER/REPO N OUT.json`, then `python3 scripts/check-pr-fully-clean.py -R OWNER/REPO --from-json OUT.json N`, and read the exit status unpiped (0 clean, 1 not clean, other is a data problem).
+  That run diagnoses only: the merge hook never credits a `--from-json` run (ai-config#5959), so merge on a bare `-R` run.
   Build the payload only after the `build` job finishes, since an in-progress build is itself a failure.
 - Re-run it on the current head after any push or branch update.
   A `check_run.completed` failure wake carries `head_sha`;
@@ -189,7 +190,9 @@ Learned on [ai-config#5023](https://github.com/Morrison-Lab/ai-config/pull/5023)
 - Run `check-pr-fully-clean.py` as its own Bash call, with no `&&` and no pipe.
   Pass `--annotations-read=all` after `-R` only once you have read every listed annotation and posted a comment beginning `Annotation dispositions for head <sha7>:`, which the checker requires (ai-config#4893).
   The merge hook does not credit a compound or piped run, or one whose output is redirected to a file (ai-config#6186, 2026-11-28).
-  After posting the dispositions comment, rebuild the `--from-json` payload with `build-pr-payload.py` before rerunning the checker.
+  After posting the dispositions comment, rerun the checker.
+  A bare `-R` run in a cloud container builds a fresh payload itself.
+  A `--from-json` run is never merge evidence (ai-config#5959), so rebuild a payload you built before a diagnostic rerun.
   A payload built before the comment does not hold it,
   so the checker still fails on #4893
   (ai-config#6166, 2026-11-27;

@@ -7327,10 +7327,14 @@ def offending(command: str, payload: dict | None = None):
                 and check_mwc_active(payload)):
             continue  # Allowed via active MWC session grant
         # A typed "merge PR N" grants that PR (ai-config#5703); not --auto,
-        # which merges whatever the PR holds once checks pass.
-        if not arms_auto_merge(orig_seg, inert_command[start:end]) and transcript_named_grant(
+        # which merges whatever the PR holds once checks pass. Nor when a
+        # heredoc body was masked: the masker can blank lines bash runs (a
+        # `# <<EOF` comment), hiding a second merge (ai-config#6819).
+        heredoc_hid = heredoc_masked != norm_command
+        if (not heredoc_hid and not arms_auto_merge(orig_seg, inert_command[start:end])
+                and transcript_named_grant(
                 payload, granted_merge_target(masked_command[start:end], inert_command[start:end]),
-                merge_pr_number(inert_command[start:end])):
+                merge_pr_number(inert_command[start:end]))):
             continue
         # No mwr grant on this route (round 12): a typed `mwr`/`mwrs` grants
         # the MCP merge tool only (check_mcp_merge), whose input is strict.
@@ -7340,7 +7344,8 @@ def offending(command: str, payload: dict | None = None):
         # it is denied as if no grant existed.
         if standing_grant_target(masked_command[start:end], inert_command[start:end]):
             continue  # Allowed via the standing per-repository grant
-        if standing_infra_grant(masked_command[start:end], inert_command[start:end], orig_seg):
+        if not heredoc_hid and standing_infra_grant(
+                masked_command[start:end], inert_command[start:end], orig_seg):
             continue  # Allowed via the standing infra-PR grant
         # Report every interpretation this segment matches, not just the
         # first: `hit` alone can name the wrong merge type when a segment

@@ -4253,6 +4253,10 @@ _NG_CASES = [
      _ng_bash('A="$(gh pr merge 113 -t {a,--auto})" gh pr merge 113 -R Morrison-Lab/mcsg --squash'), "BLOCK"),
     ("an escaped quote moves where a quoted value ends", [_tg_user("merge PR 113")],
      _ng_bash('gh pr merge 113 -R Morrison-Lab/mcsg --squash -b "P\\"abc" $V \\"def" tail"'), "BLOCK"),
+    ("a heredoc introducer in a comment hides a later --auto (ai-config#6819)",
+     [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash\n# <<EOF\n"
+              "gh pr merge 113 -R Morrison-Lab/mcsg --auto\nEOF"), "BLOCK"),
     ("a tilde expansion such as ~- can be --auto", [_tg_user("merge PR 113")],
      _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash ~-"), "BLOCK"),
     ("a quoted body with braces and a dollar sign", [_tg_user("merge PR 113")],

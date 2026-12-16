@@ -11,7 +11,8 @@ A preview host your network blocks is not a reason to hand the check to the user
 (Ezra, 2026-12-15: "not a valid excuse; ask for access").
 Read the `gh-pages` branch,
 open the page in the user's built-in browser if the session has one,
-and only then ask for the specific host to be allowed.
+and only then ask for the specific host to be allowed
+([`allow-a-host-in-cloud-sessions`](allow-a-host-in-cloud-sessions.md)).
 
 - **Do:** open the preview in a browser or read `gh-pages`, then report what the page shows.
 - **Don't:** write "the preview host can't be reached from here" and ask the user to look.

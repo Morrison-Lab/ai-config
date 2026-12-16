@@ -36,9 +36,14 @@ The rule and its warning landed in #4417, and agents have hedged less since, so 
 Set before any scores exist:
 
 - The hook may block at a threshold only if, on this set, that threshold makes no wrong block among the 36 negatives and catches at least half of the 10 positives, with and without the borderline rows.
+  If the two tables disagree, the threshold fails.
 - Because 10 positives cannot pin precision near 1, a pass makes blocking a candidate, not a decision.
   The hook should then log its firings with the score for a month and block only if no wrong block shows up there either.
 - Otherwise the hook stays warn-only.
+
+The labels were made with the whole comment in view, so a sentence alone can lack the antecedent a label rested on.
+Run the evaluation twice, with and without `--with-context`, so low recall from missing context is not read as the model's limit.
+The rule must hold in the run whose input matches what the hook would send at the time it fires.
 
 ## Running it
 

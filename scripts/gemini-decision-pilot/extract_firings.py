@@ -26,6 +26,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
 from sibling import load_sibling  # noqa: E402
 
+# load_sibling reads only the directory of its first argument, so a name that
+# need not exist inside hooks/ is enough to point it there.
 HOOK = load_sibling(os.path.join(ROOT, "hooks", "_anchor"), "warn-hedged-checkable-claim.py",
                     required=True)
 

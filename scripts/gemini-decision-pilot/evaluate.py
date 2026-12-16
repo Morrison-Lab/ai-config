@@ -27,6 +27,7 @@ Usage:
 import argparse
 import json
 import os
+import subprocess
 import sys
 
 QUESTION_ID = "checkable_hedge"
@@ -62,7 +63,30 @@ def load_labels(path):
     return rows
 
 
-def score_with_gemini(rows, model):
+def fetch_comment(url):
+    """The body of the public comment a firing came from."""
+    repo = "/".join(url.split("/")[3:5])
+    comment_id = url.rsplit("issuecomment-", 1)[1]
+    out = subprocess.run(
+        ["gh", "api", f"repos/{repo}/issues/comments/{comment_id}", "--jq", ".body"],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    return out
+
+
+def model_input(row, with_context):
+    """The text sent to the model: the sentence alone, or the comment around it.
+
+    The hand labels were made with the whole comment in view, so a sentence
+    alone can lack the antecedent a label rested on.
+    """
+    if not with_context:
+        return row["sentence"]
+    return (f"Comment:\n{fetch_comment(row['url'])}\n\n"
+            f"Sentence to judge:\n{row['sentence']}")
+
+
+def score_with_gemini(rows, model, with_context=False):
     try:
         from google import genai
     except ImportError:
@@ -74,7 +98,7 @@ def score_with_gemini(rows, model):
     for row in rows:
         response = client.decisions.create(
             model=model,
-            input=row["sentence"],
+            input=model_input(row, with_context),
             questions={QUESTION_ID: {
                 "type": "noul",
                 "instructions": INSTRUCTIONS,
@@ -131,11 +155,13 @@ def main():
     ap.add_argument("--labels", required=True)
     ap.add_argument("--scores", required=True, help="scores JSON to write or read")
     ap.add_argument("--model", help="Decision 2 model id; omit to only read --scores")
+    ap.add_argument("--with-context", action="store_true",
+                    help="send the whole comment, not only the flagged sentence")
     args = ap.parse_args()
 
     rows = load_labels(args.labels)
     if args.model:
-        scores = score_with_gemini(rows, args.model)
+        scores = score_with_gemini(rows, args.model, args.with_context)
         with open(args.scores, "w", encoding="utf-8") as fh:
             json.dump(scores, fh, indent=1)
     else:

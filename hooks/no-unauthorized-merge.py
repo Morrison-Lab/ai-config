@@ -6442,7 +6442,7 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
 
 
 # The only Bash merge commands the named and infra grants cover
-# (ai-config#5959): one of the exact forms `fixed_form_merge` reads, as the
+# (ai-config#5959): the exact REST form `fixed_form_merge` reads, as the
 # whole command, every word plain. Nine review rounds on a free-form reader
 # each found a new way for bash to hand gh an `--auto`, another PR number or
 # another program; an exact match of plain words leaves bash nothing to
@@ -6453,7 +6453,6 @@ _FIXED_NUMBER = re.compile(r"[1-9][0-9]{0,8}")
 _FIXED_SHA = re.compile(r"[0-9a-fA-F]{40}")
 _FIXED_API_PATH = re.compile(rf"repos/({_FIXED_REPO})/pulls/({_FIXED_NUMBER.pattern})/merge")
 _FIXED_API_FIELDS = {"merge_method": re.compile(r"squash|merge|rebase"), "sha": _FIXED_SHA}
-_FIXED_PR_FLAGS = frozenset({"--squash", "--merge", "--rebase", "--delete-branch"})
 
 
 def _fixed_api_merge(words: list) -> tuple | None:
@@ -6473,43 +6472,22 @@ def _fixed_api_merge(words: list) -> tuple | None:
     return path.group(1).lower(), int(path.group(2)), fields.get("sha")
 
 
-def _fixed_pr_merge(words: list) -> tuple | None:
-    """`gh pr merge N -R O/R` plus a method flag, `--delete-branch`, `--match-head-commit S`."""
-    if words[:3] != ["gh", "pr", "merge"]:
-        return None
-    number = target = sha = None
-    seen, rest = set(), words[3:]
-    while rest:
-        word = rest.pop(0)
-        if number is None and _FIXED_NUMBER.fullmatch(word):
-            number = int(word)
-        elif word == "-R" and target is None and rest and re.fullmatch(_FIXED_REPO, rest[0]):
-            target = rest.pop(0).lower()
-        elif word == "--match-head-commit" and sha is None and rest and _FIXED_SHA.fullmatch(rest[0]):
-            sha = rest.pop(0)
-        elif word in _FIXED_PR_FLAGS and word not in seen:
-            seen.add(word)
-        else:
-            return None
-    if number is None or target is None:
-        return None
-    return target, number, sha
-
-
 def fixed_form_merge(command: str) -> tuple | None:
-    """(owner/repo, PR number, pinned SHA or None) when `command` is an exact merge form.
+    """(owner/repo, PR number, pinned SHA or None) when `command` is the exact merge form.
 
-    The forms are `gh api -X PUT repos/O/R/pulls/N/merge` with optional
-    `-f merge_method=squash|merge|rebase` and `-f sha=<40 hex>`, and
-    `gh pr merge N -R O/R` with optional `--squash`, `--merge`, `--rebase`,
-    `--delete-branch` and `--match-head-commit <40 hex>`, each at most once.
+    The form is `gh api -X PUT repos/O/R/pulls/N/merge` (or `--method PUT`)
+    with optional `-f merge_method=squash|merge|rebase` and `-f sha=<40 hex>`,
+    each at most once. Not `gh pr merge`: on a branch that requires a merge
+    queue it turns on auto-merge with no `--auto` in the command (gh
+    `pkg/cmd/pr/merge/merge.go`, `shouldAddToMergeQueue`), and the REST
+    merge never does.
     Words are split at single spaces; anything else, a second statement, a
     redirect, a quote or an `--auto` included, gives None.
     """
     words = command.strip().split(" ")
     if not all(_FIXED_WORD.fullmatch(w) for w in words):
         return None
-    return _fixed_api_merge(words) or _fixed_pr_merge(words)
+    return _fixed_api_merge(words)
 
 
 def sanitize(name: str) -> str:

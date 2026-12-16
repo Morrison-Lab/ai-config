@@ -493,6 +493,21 @@ def _session_id(payload: dict):
     return None
 
 
+def _grant_text(prompt: str) -> str:
+    """`prompt` with the parts no user wrote removed, before a grant is read from it.
+
+    In a harness-written prompt (a wake, a relay, a task notification), another
+    agent's `<message>` body and a `<command-name>` tag are text an agent
+    controls, so a `/mwc` tag or a literal `<cited author="user">` inside them
+    must not record a grant. The principal's own message and a server
+    `<cited author="user">` entry outside any message stay.
+    """
+    if not (HARNESS_WRAPPER.search(prompt) or HARNESS_TAGGED.match(REMINDER_BLOCK.sub("", prompt))):
+        return prompt
+    kept = MESSAGE_TAG.sub(lambda m: m.group(0) if _principal_attrs(m.group(1)) else " ", prompt)
+    return SLASH_COMMAND.sub(" ", kept)
+
+
 def record_grant_event(payload: dict, prompt: str) -> None:
     """Append "grant" or "revoke" for this prompt to the session's ledger; never raises."""
     try:
@@ -501,7 +516,7 @@ def record_grant_event(payload: dict, prompt: str) -> None:
             return
         if revokes(prompt):
             event = "revoke"
-        elif merge_word(prompt, strict=True):
+        elif merge_word(_grant_text(prompt), strict=True):
             event = "grant"
         else:
             return

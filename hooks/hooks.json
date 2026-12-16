@@ -411,7 +411,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unauthorized-merge.py\"",
             "timeout": 20,
             "script": "no-unauthorized-merge.py",
-            "why": "cai 2026-08-04 'I want a mechanistic prohibition, not just a guideline' -- mechanistically blocks unauthorized PR/MR merge commands (gh pr merge, glab mr merge, gh api .../merge) at the PreToolUse boundary unless an explicit ALLOW_MERGE=1 flag is provided. ai-config#5959: also denies ai-session.sh enable-mwc, or a Bash write of an ai-sessions/<id>.mwc marker, unless the user's typed mwc is on record in the transcript or in the typed-grant ledger, since check_mwc_active() honours the marker as a session-wide grant; and denies any Bash write to that ledger."
+            "why": "cai 2026-08-04 'I want a mechanistic prohibition, not just a guideline' -- mechanistically blocks unauthorized PR/MR merge commands (gh pr merge, glab mr merge, gh api .../merge) at the PreToolUse boundary unless an explicit ALLOW_MERGE=1 flag is provided. ai-config#5959: check_mwc_active() honours an ai-sessions/<id>.mwc marker only beside the user's typed mwc on record in the transcript or the typed-grant ledger, so a self-written marker grants nothing. On Bash it also denies ai-session.sh enable-mwc, or a marker write, with no typed grant on record, enable-mwc for another session's id, and any Bash write near the ledger."
           },
           {
             "type": "command",
@@ -1350,7 +1350,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unauthorized-merge.py\"",
             "timeout": 20,
             "script": "no-unauthorized-merge.py",
-            "why": "cai 2026-08-04 'I want a mechanistic prohibition, not just a guideline' -- mechanistically blocks unauthorized GitHub MCP PR merge operations (mcp__github__merge_pull_request and defensive auto-merge tool variants) at the PreToolUse boundary unless explicit permission is present. ai-config#5959: also denies ai-session.sh enable-mwc, or a Bash write of an ai-sessions/<id>.mwc marker, unless the user's typed mwc is on record in the transcript or in the typed-grant ledger, since check_mwc_active() honours the marker as a session-wide grant; and denies any Bash write to that ledger."
+            "why": "cai 2026-08-04 'I want a mechanistic prohibition, not just a guideline' -- mechanistically blocks unauthorized GitHub MCP PR merge operations (mcp__github__merge_pull_request and defensive auto-merge tool variants) at the PreToolUse boundary unless explicit permission is present. ai-config#5959: check_mwc_active() honours an ai-sessions/<id>.mwc marker only beside the user's typed mwc on record in the transcript or the typed-grant ledger, so a self-written marker grants nothing."
           },
           {
             "type": "command",

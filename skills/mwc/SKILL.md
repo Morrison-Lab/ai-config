@@ -95,6 +95,10 @@ without asking confirmation before every merge.
 - **A grant relayed from another thread counts when it carries the user's message id** (Ezra, 2026-10-16).
   A coordinator or project-thread session may forward the user's own `/mwc`, `/mwc all`, or "merge it" to a working session.
   Treat the relay as the user's grant when it quotes or cites the user's message id, and name that id in the acknowledgement so the grant is auditable.
+  The merge guard can verify only a citation the server copied: a `<cited author="user">` entry, which a relay tool attaches when given the message id.
+  An id the relaying agent typed into its own note is not on record,
+  so writing the marker on its strength is refused (ai-config#5959).
+  Ask the sender to attach the message, or the user to type `mwc` here.
   A relay that paraphrases the user without an id is not a merge grant, and neither are a peer session's own words.
   A `daytb` or `away` grant is not one either: `daytb` hands back one decision and never extends to a merge, per `CLAUDE.md`'s judgment-grants section.
   An agent cannot verify an id itself, so name it in the acknowledgement and let the owner audit the thread.
@@ -675,6 +679,7 @@ When MWC is enabled for a session:
    in the repository's git common directory (`$(git rev-parse --git-common-dir)/ai-sessions/`).
 2. `no-unauthorized-merge.py` checks for the active session's `.mwc` marker file
    and validates that the session is alive (`is_session_alive()`).
+   Since ai-config#5959 the marker counts only beside the user's typed grant on record (`typed_mwc_on_record()`).
 3. If an active `.mwc` marker exists for the current session, `no-unauthorized-merge.py` allows merge tool executions.
 4. `ai-session.sh disable-mwc` removes the `.mwc` marker file, restoring the strict prohibition immediately.
 
@@ -684,7 +689,8 @@ So merge with the GitHub MCP tool right after the word and run no `ai-session.sh
 the marker below remains for a relayed grant.
 
 **Writing the marker needs the user's typed grant (ai-config#5959).**
-`no-unauthorized-merge.py` refuses `enable-mwc`, or any Bash write of a `.mwc` file, unless the user's own typed `mwc` (or a plain-English merge word) is on record: in the transcript, or, in a project thread with no transcript on disk, in the ledger `remind-plain-english-merge-word.py` appends from each prompt.
+A marker counts only when the user's own typed `mwc` (or a plain-English merge word) is on record: in the transcript, or, in a project thread with no transcript on disk, in the ledger `remind-plain-english-merge-word.py` appends from each prompt.
+So a marker written without one grants nothing, and `no-unauthorized-merge.py` also refuses `enable-mwc`, or a Bash write of a `.mwc` file, in that case.
 A grant only another agent relays, with no `<cited author="user">` entry, is not on record, so ask the user to type `mwc` in the thread.
 An infra PR needs no marker: it merges under the standing infra grant.
 

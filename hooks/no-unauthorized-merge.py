@@ -1728,7 +1728,7 @@ BRANCH_MERGE_LABELS = frozenset({
 #
 # Not closed here: a client the anchor cannot see (`\curl`, `c\url`, an
 # `eval` of split words; gh shares the gap, ai-config#6802), `-d @file`
-# bodies, other programs (python requests, node fetch) (ai-config#6789), a
+# bodies, other programs (python requests, node fetch), redirects and rc files (ai-config#6805), a
 # quoted separator in an earlier argument (ai-config#6800).
 HTTP_CLIENT_NAMES = (
     r"curl|curlie|wget|wget2|http|https|httpie|httpx|xh|xhs|hurl|aria2c|lwp-request"
@@ -1864,8 +1864,8 @@ def _shell_words(text: str) -> tuple[list, list]:
             tokens = list(lex)
         except ValueError:
             continue
-        if first is None:
-            first = tokens
+        if reading is text:
+            first = tokens  # only the full reading decides opacity
         parsed += tokens
     # One more reading, with every quote and backslash removed, for an
     # operand whose inner quotes are escaped (`bash -c "curl \"$URL\""`),
@@ -2074,6 +2074,13 @@ def _uncertain_target(tokens: list, family: str) -> tuple[bool, set]:
     options_done = False
     ambiguous = False
     for word in tokens:
+        if _SHELL_OPERATOR.match(word):
+            # A redirect's target word (`>-H`) is no argument at all, and an
+            # operator is never an option's value (`-H >/dev/null -H "$U"`
+            # gives curl `-H -H "$U"`), so the hook's view of argv would
+            # shift: skip no value word from here on.
+            ambiguous = True
+            skip = False
         if skip:
             skip = False
             if not ("$(" in word or "`" in word):
@@ -2081,10 +2088,6 @@ def _uncertain_target(tokens: list, family: str) -> tuple[bool, set]:
         if word == "--" and not options_done:
             options_done = True  # every later word is a URL, `--header=...` too
             continue
-        if _SHELL_OPERATOR.match(word):
-            # A redirect's target word (`>-H`) is no argument at all, so the
-            # hook's view of argv would shift by one: skip no value after it.
-            ambiguous = True
         if family == "curl" and not options_done and not ambiguous:
             if word in _CURL_VALUE_WORDS:
                 skip = True  # curl reads the next word as this option's value
@@ -2183,6 +2186,10 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
                 labels.add("HTTP client GraphQL branch merge")
     # Whether the request is readable at all.
     uncertain, hosts = _uncertain_target(parsed, family)
+    if unsplit:
+        # The full text does not parse (a comment holding `'`, or a call
+        # inside a quoted operand), so no reading is known to be bash's.
+        uncertain = True
     if _run_by_stdin_args(raw_seg[:first.end() - len(prog)]):
         uncertain = True  # xargs or parallel adds words from stdin
     if _unquoted_substitution(tail):

@@ -742,6 +742,12 @@ BLOCK = [
     ('curl -X PUT 2>-H "$X" https://example.com/', "a stderr redirect target named -H"),
     ('curl -X PUT >>-o "$X" https://example.com/', "an append redirect target named -o"),
     ('curl -X PUT <-H "$X" https://example.com/', "an input redirect source named -H"),
+    # Tenth review round: an unparseable full text is unresolved, and an
+    # operator is never an option's value.
+    ("curl -X POST https://example.com/ -H \"Accept: x\" https://api.{gi,}thub.com/re{p,}os/o/r/merges -d {} #'",
+     "a comment holding an apostrophe after a brace-built branch merge"),
+    ('curl -X PUT https://example.com/ "$U" # don\'t', "a comment holding an apostrophe after a variable URL"),
+    ('curl -X PUT https://example.com/ -H >/dev/null -H "$U"', "a redirect taken for -H's value"),
 ]
 
 ALLOW = [

@@ -688,7 +688,7 @@ When MWC is enabled for a session:
 **A grant the user types in plain English needs no command (ai-config#5612).**
 `no-unauthorized-merge.py` reads the transcript: the user's latest merge word (as `remind-plain-english-merge-word.py` defines it, never a coordinator's note) grants, and a later revocation withdraws it.
 So merge with the GitHub MCP tool right after the word and run no `ai-session.sh` step (Ezra, 2026-11-13: "stop asking for manual approvals");
-the marker below remains for a relayed grant.
+the marker below remains for a relayed grant in a session with a transcript.
 
 **Writing the marker needs the user's typed grant (ai-config#5959).**
 A marker counts only when the user's own typed `mwc` (or a plain-English merge word) is on record: in the transcript, or, in a project thread with no transcript on disk, in the ledger `remind-plain-english-merge-word.py` appends from each prompt.

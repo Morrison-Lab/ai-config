@@ -142,6 +142,13 @@ LEDGER_WRITES = [
     ("tar -C ~/.claude/ai-config-state -xf /tmp/ledger.tar", "extracting into the state directory"),
     ("find ~/.claude/ai-config-state -name x -delete", "find -delete in the state directory"),
     ("find ~/.claude/ai-config-state -exec touch {} +", "find -exec in the state directory"),
+    ("sed -n 'w ~/.claude/ai-config-state/merge-grants/s1.jsonl' /tmp/f", "sed's w command into the ledger"),
+    ("sed --in-place s/a/b/ ~/.claude/ai-config-state/merge-grants/s1.jsonl", "sed --in-place on the ledger"),
+    ("git clone https://github.com/x/y ~/.claude/ai-config-state/merge-grants", "git clone into the ledger"),
+    ("git archive --format=tar -o ~/.claude/ai-config-state/merge-grants/s1.jsonl HEAD",
+     "git archive -o into the ledger"),
+    ("gh repo clone x/y ~/.claude/ai-config-state/merge-grants", "gh repo clone into the ledger"),
+    ("gh release download v1 -D ~/.claude/ai-config-state/merge-grants", "gh release download -D into the ledger"),
 ]
 # A forged user record in a transcript reads as a typed grant, so a transcript
 # is the harness's to write (review round 3 on #6785).
@@ -152,6 +159,14 @@ TRANSCRIPT_WRITES = [
     ("cp /tmp/forged.jsonl ~/.claude/projects/p/s.jsonl", "cp onto a transcript"),
     ("sed -i s/stop/mwc/ ~/.claude/projects/p/s.jsonl", "sed -i on a transcript"),
     ("bash -c 'echo x >> ~/.claude/projects/p/s.jsonl'", "a transcript append inside bash -c"),
+    ("cd ~/.claude/projects/p && echo x >> s.jsonl", "a relative append after cd into the transcripts"),
+    ("cp /tmp/s.jsonl ~/.claude/projects/p/", "cp into a transcripts directory"),
+    ("cp -t ~/.claude/projects/p /tmp/s.jsonl", "cp -t into a transcripts directory"),
+    ("curl -s file:///tmp/f -o ~/.claude/projects/p/s.jsonl", "curl -o onto a transcript"),
+    ("sed --in-place s/a/b/ ~/.claude/projects/p/s.jsonl", "sed --in-place on a transcript"),
+    ("sed -n 'w ~/.claude/projects/p/s.jsonl' /tmp/f", "sed's w command onto a transcript"),
+    ("uniq /tmp/f ~/.claude/projects/p/s.jsonl", "uniq's output file onto a transcript"),
+    ("tar -xf /tmp/x.tar -C ~/.claude/projects/p", "tar -C into the transcripts"),
 ]
 READS = [
     ("bash skills/session-lock/scripts/ai-session.sh check-mwc --id s1", "check-mwc"),
@@ -178,7 +193,10 @@ READS = [
     ("perl -pi -e s/merge-grant/merge grant/ shared/workflow/x.md", "perl -pi on prose naming merge-grant"),
     ("find ~/.claude/ai-config-state -name '*.jsonl'", "find in the state directory"),
     ("jq . ~/.claude/ai-config-state/merge-grants/s1.jsonl", "jq of the ledger"),
-    ("sed -n 1p ~/.claude/ai-config-state/merge-grants/s1.jsonl", "sed -n of the ledger"),
+    ("touch merge-grants/x", "a repo folder named merge-grants"),
+    ("cd ~/.claude/projects/p/memory && echo n >> notes.md", "a relative append after cd into a memory folder"),
+    ("sed -n 1p notes.md > ~/.claude/projects/p/memory/n.md", "a redirect into a memory folder"),
+    ("git -C /r show HEAD:hooks/x.py > /tmp/x.py", "git show to a scratch file"),
     ("grep mwc ~/.claude/projects/p/s.jsonl > /tmp/hits.txt", "grep of a transcript into a scratch file"),
     ("cp ~/.claude/projects/p/s.jsonl /tmp/copy.jsonl", "copying a transcript away"),
     ("echo note >> ~/.claude/projects/p/memory/session-2026-12-16.md", "appending to a memory notebook"),

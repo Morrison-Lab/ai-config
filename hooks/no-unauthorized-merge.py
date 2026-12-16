@@ -6594,16 +6594,28 @@ _READ_ONLY_WORDS = frozenset({
     "find", "diff",
 })
 # Commands that only read, so naming the ledger directory with one of them writes nothing.
-# Names of the typed-grant ledger's parent directory and of the ledger directory
-# as a path component. A bare `merge-gr` stem is too common a word (merge-group,
-# merge-grant) to refuse on; an obfuscated or computed name is a known limit.
-_LEDGER_NAMES = ("ai-config-state", "merge-grants/")
+# The name of the typed-grant ledger's parent directory. `merge-grants` alone is
+# too common a word (merge-group, merge-grant, a repo's merge-grants/ folder) to
+# refuse on; an obfuscated or computed name is a known limit.
+_LEDGER_NAMES = ("ai-config-state",)
 # Commands that may name the ledger in a segment and still write nothing there
-# (with no redirect onto it, and no in-place or -o write `_writes_path` sees):
+# (with no redirect onto it, and no output option `_writes_path` sees):
 # readers, searches, and git or gh, whose arguments are messages and queries.
+# Not sed, whose `w` command writes.
 _LEDGER_MENTIONERS = frozenset({"ls", "cat", "head", "tail", "wc", "grep", "egrep", "fgrep",
                                 "rg", "stat", "file", "less", "diff", "echo", "printf", "test",
-                                "[", "git", "gh", "jq", "sed", "find"})
+                                "[", "git", "gh", "jq", "find"})
+# Options whose value is a path the command writes, by command.
+_OUTPUT_OPTIONS = {
+    "curl": ("-o", "--output"),
+    "wget": ("-O", "--output-document", "-P", "--directory-prefix"),
+    "tar": ("-C", "--directory", "-f", "--file"),
+    "git": ("-o", "--output", "--output-directory"),
+    "gh": ("-o", "--output", "-D", "--dir"),
+    "unzip": ("-d",),
+}
+# A sed script's `w FILE` command or `s///w FILE` flag.
+_SED_WRITE = re.compile(r"(?:^|[;{}\s/])w\s*(\S+)")
 # `find` actions that write or run something.
 _FIND_ACTIONS = frozenset({"-delete", "-exec", "-execdir", "-ok", "-okdir",
                            "-fprint", "-fprint0", "-fprintf", "-fls"})
@@ -6700,10 +6712,28 @@ def _writes_path(segment: str, words: list, predicate) -> bool:
     if head == "sort":
         return any(predicate(words[i + 1]) for i, w in enumerate(words[:-1]) if w == "-o") \
             or any(w.startswith("-o") and len(w) > 2 and predicate(w[2:]) for w in words)
-    if head in _IN_PLACE_EDITORS and any(w.startswith("-i") or (w.startswith("-") and "i" in w[1:]
-                                                                 and not w.startswith("--"))
+    if head in _IN_PLACE_EDITORS and any(w.startswith("-i") or w.startswith("--in-place")
+                                         or (w.startswith("-") and "i" in w[1:]
+                                             and not w.startswith("--"))
                                          for w in words[1:]):
         return any(predicate(w) for w in args)
+    if head == "sed" and any(predicate(m.group(1)) for w in words[1:] for m in _SED_WRITE.finditer(w)):
+        return True
+    if head == "uniq" and len(args) >= 2:
+        return predicate(args[1])
+    opts = _OUTPUT_OPTIONS.get(head, ())
+    for i, w in enumerate(words[1:], start=1):
+        for opt in opts:
+            if w == opt and i + 1 < len(words) and predicate(words[i + 1]):
+                return True
+            if w.startswith(opt + "=") and predicate(w[len(opt) + 1:]):
+                return True
+            if len(opt) == 2 and w.startswith(opt) and len(w) > 2 and not w.startswith("--") \
+                    and predicate(w[2:]):
+                return True
+    # A clone writes its last argument.
+    if head in ("git", "gh") and "clone" in words[1:4] and args and predicate(args[-1]):
+        return True
     return False
 
 
@@ -6744,11 +6774,17 @@ def _transcript_predicate(transcript):
     own = os.path.realpath(transcript) if isinstance(transcript, str) and transcript.strip() else None
 
     def is_transcript(path: str) -> bool:
-        low = path.lower()
-        if _TRANSCRIPT_DIR in low and ".jsonl" in low:
-            return True
+        low = path.lower().rstrip("/") + "/"
+        # Anything under ~/.claude/projects but a memory folder: a directory
+        # destination (`cp f ~/.claude/projects/p/`, `tar -C`) writes transcripts too.
+        if _TRANSCRIPT_DIR in low or low.endswith(_TRANSCRIPT_DIR[:-1] + "/"):
+            return "/memory/" not in low.split(_TRANSCRIPT_DIR[:-1], 1)[-1]
         return bool(own) and os.path.realpath(os.path.expanduser(path)) == own
     return is_transcript
+
+
+def _is_relative_path(path: str) -> bool:
+    return not path.startswith(("/", "~", "$"))
 
 
 def self_grant_problem(command: str, session=None, depth: int = 0, transcript=None):
@@ -6761,13 +6797,22 @@ def self_grant_problem(command: str, session=None, depth: int = 0, transcript=No
     flat = _QUOTE_CHARS.sub("", command).lower()
     own_name = os.path.basename(transcript).lower() if isinstance(transcript, str) and transcript.strip() else None
     if "mwc" not in flat and not any(n in flat for n in _LEDGER_NAMES) \
-            and _TRANSCRIPT_DIR not in flat and not (own_name and own_name in flat):
+            and _TRANSCRIPT_DIR[:-1] not in flat and not (own_name and own_name in flat):
         return None
     body = mask_heredocs(re.sub(r"\\\n", "", command))
     segments = [s.strip() for s in _split_segments(body)]
     is_transcript = _transcript_predicate(transcript)
+    # After a `cd` into the transcripts' directory, a relative path names a transcript too.
+    in_projects = False
     for seg in segments:
-        if seg and _writes_path(seg, _segment_words(seg), is_transcript):
+        if not seg:
+            continue
+        words = _segment_words(seg)
+        if words and words[0] == "cd":
+            in_projects = len(words) > 1 and is_transcript(words[-1])
+            continue
+        pred = (lambda p: is_transcript(p) or _is_relative_path(p)) if in_projects else is_transcript
+        if _writes_path(seg, words, pred):
             return "transcript", seg
     for seg in segments:
         if not _names_ledger(_QUOTE_CHARS.sub("", seg)):
@@ -6884,8 +6929,9 @@ def file_tool_denial(payload: dict):
             return LEDGER_WRITE_TEXT.format(segment=f"{payload.get('tool_name')}({raw[:200]})")
         transcript = payload.get("transcript_path") or payload.get("transcriptPath")
         projects = os.path.realpath(os.path.expanduser("~/.claude/projects"))
-        if (path.startswith(projects + os.sep) and path.lower().endswith(".jsonl")) \
-                or _transcript_predicate(transcript)(path):
+        if (path.startswith(projects + os.sep) and path.lower().endswith(".jsonl")
+                and "/memory/" not in path[len(projects):]) \
+                or (path.lower().endswith(".jsonl") and _transcript_predicate(transcript)(path)):
             return TRANSCRIPT_WRITE_TEXT.format(segment=f"{payload.get('tool_name')}({raw[:200]})")
         if _is_mwc_marker(path) and not typed_mwc_on_record(payload):
             return _self_grant_text(f"{payload.get('tool_name')}({raw[:200]})", "")

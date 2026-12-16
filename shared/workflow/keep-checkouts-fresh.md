@@ -294,25 +294,26 @@ This is a Read-Do list, per [`skill-checklists`](skill-checklists.md), because t
 On 2026-07-28 an altdoc session swept the install against a checkout 13 commits behind, and its counts changed once the pull landed ([`CLAUDE.cases.md`](../../CLAUDE.cases.md#keep-ai-config-and-repo-checkouts-fresh-----point-1-is-a-precondition-for-this-one-not-merely-an-earlier-item-in-a-list)).
 Do the items in order;
 the four checks above give the commands, conditions and recoveries for each, and this list only orders them and names what confirms each.
-An item that does not apply (no local ai-config checkout, as in a cloud session working in another repo;
-no worktree;
-no plugin;
-no submodule) is named as skipped in the report, never left out.
+An item that does not apply (no local ai-config checkout, as in a cloud session working in another repo, or no worktree, plugin or submodule) is named as skipped in the report, never left out.
 
-1. **Killer item:** bring any local ai-config checkout's working tree to `origin/main` per check 1, including its diverged and dirty-tree rules, before anything reads it.
-   It is confirmed when `git rev-parse HEAD` equals `git rev-parse origin/main` after a fresh fetch, or when the report says which of check 1's stop conditions held.
+1. **Killer item:** bring any local ai-config checkout to `origin/main` per check 1, including its feature-branch, diverged and dirty-tree rules, before anything reads it.
+   It is confirmed when, after a fresh fetch, `git rev-parse HEAD` equals `git rev-parse origin/main`;
+   or, on a feature branch, `git rev-parse main` equals it and the report names the branch;
+   or the report says which of check 1's stop conditions held.
    A later item that reads a stale tree reports on files the session is not running, which is the altdoc failure.
 2. In a worktree session, confirm the primary checkout the same way (check 1).
-3. **Killer item:** count `git rev-list --count <gitCommitSha>..origin/main` for the pin of this session's scope in `~/.claude/plugins/installed_plugins.json` (check 2), reading `origin/main` from `git ls-remote` when there is no local checkout.
+3. **Killer item:** count `git rev-list --count <gitCommitSha>..origin/main` for the pin of this session's scope in `~/.claude/plugins/installed_plugins.json` (check 2), counting in the local ai-config checkout or, without one, in the marketplace clone under `~/.claude/plugins/marketplaces/` after `git fetch` there.
    Zero is the pass; no pin entry is reported as no pin, not as a pass.
    Otherwise update it as check 2 says (`claude plugin marketplace update` first, then `claude plugin update` per scope, or `scripts/update-plugin-pins.py`) and report that a restart is needed.
    A stale pin runs hooks without fixes that already merged, and a guard then misses the mistake it was written for ([ai-config#3437](https://github.com/Morrison-Lab/ai-config/issues/3437)).
-4. Confirm some guard is live: a hook has already added context to or refused a call in this session, or a settings scope's `enabledPlugins` enables `ai-config@*`.
+4. Confirm some guard is live: a hook has already added context to or refused a call in this session, or the highest-precedence settings scope that names an `ai-config@*` entry in `enabledPlugins` enables it.
    If neither holds, report that every guard is inert this session (check 2).
-5. Run `install-hooks.py --check` and confirm it exits 0, since a stale binding denies calls even beside a live plugin;
-   on the non-plugin path, also confirm the report's `examined N` equals the hook count in `git show origin/main:hooks/hooks.json` (check 2).
+5. Run `install-hooks.py --check` and confirm it reports no `MISSING` or `DRIFTED` binding, since a stale binding denies calls even beside a live plugin;
+   its "no settings file" exit is a finding only off the plugin path.
+   Off the plugin path, also run the plain `install-hooks.py` report and confirm `missing=0 stale=0` (check 2).
 6. Refresh the working repo's `main` per check 3, including its clean-tree precondition and its diverged recovery, unless the working repo is ai-config and item 1 already did.
-7. If the working repo's `.gitmodules` has a `.ai-config` entry, apply check 4: remove the submodule when the repo also uses ai-config as a plugin, and otherwise report `git rev-list --count` from `origin/main:.ai-config` to ai-config's `origin/main`.
+7. If the working repo's `.gitmodules` has a `.ai-config` entry, apply check 4 by reporting, not by changing the repo before the task: when the repo also uses ai-config as a plugin, report that the submodule should go and file or link an issue for it;
+   otherwise report `git rev-list --count` from `origin/main:.ai-config` to ai-config's `origin/main`, counted where item 3 counted.
 8. Report each item's result, with its count or the branch each checkout is on, and each skipped item, before starting the task.
 
 ## A scoped fetch refreshes only what it fetched, and prunes only that too

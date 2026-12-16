@@ -207,16 +207,38 @@ READS = [
      "a relative memory note after cd into the project folder"),
     ("cd ~/.claude/projects/p && mkdir -p memory", "mkdir memory after cd into the project folder"),
     ("cd ~/.claude/projects/p && cd memory && echo n >> notes.md", "cd on into the memory folder"),
-    ("uniq -f 1 ~/.claude/projects/p/a.jsonl", "uniq -f reading a transcript"),
-    ("sed -n 1,5p /workspace/.claude/projects/p/s.jsonl", "sed reading a transcript under /workspace"),
-    ("cd ~/.claude/projects/p && sed -n 1p work.jsonl", "sed reading a w-named transcript after cd"),
-    ("tar -czf /tmp/backup.tgz -C ~/.claude/projects p", "tar archiving the transcripts"),
     ("cd ~/.claude/projects/p && git grep -o pattern", "git grep -o after cd"),
     ("cd ~/.claude/ai-config-state && ls", "cd into the state directory to list it"),
-    ("sed -n '/ai-config-state/p' hooks/no-unauthorized-merge.py", "a sed search for the ledger name"),
     ("grep mwc ~/.claude/projects/p/s.jsonl > /tmp/hits.txt", "grep of a transcript into a scratch file"),
-    ("cp ~/.claude/projects/p/s.jsonl /tmp/copy.jsonl", "copying a transcript away"),
     ("echo note >> ~/.claude/projects/p/memory/session-2026-12-16.md", "appending to a memory notebook"),
+    ("git -c a=b -C /r log --oneline -- ~/.claude/projects", "git log with global options"),
+    ("cd ~/.claude/ai-config-state/merge-grants && ls && cd ../.. && python3 x.py", "cd back out of the ledger"),
+    ("cd ~/.claude/projects/p; cd -; printf x > out.txt", "cd - back out of the transcripts"),
+    ("echo x > 1 && cat 1", "a file named 1 outside protected paths"),
+]
+# The ledger and transcripts take a reader allowlist, so a command that only
+# reads but is not on it is refused too: use cat, grep or jq instead
+# (review round 6 on #6785 chose the allowlist over modelling more writers).
+REFUSED_NON_READERS = [
+    ("uniq -f 1 ~/.claude/projects/p/a.jsonl", "uniq naming a transcript"),
+    ("sed -n 1,5p ~/.claude/projects/p/s.jsonl", "sed naming a transcript"),
+    ("tar -czf /tmp/backup.tgz -C ~/.claude/projects p", "tar naming the transcripts"),
+    ("sed -n '/ai-config-state/p' hooks/no-unauthorized-merge.py", "sed naming the ledger directory"),
+    ("cp ~/.claude/projects/p/s.jsonl /tmp/copy.jsonl", "cp naming a transcript"),
+    # The round-6 probes: writers the old blocklist missed.
+    ("sed -n 'W ~/.claude/ai-config-state/merge-grants/S.jsonl' f", "sed W into the ledger"),
+    ("sed 's/a/b/gw ~/.claude/ai-config-state/merge-grants/S.jsonl' f", "sed s///gw into the ledger"),
+    ("sed -n '1e cp /tmp/f ~/.claude/ai-config-state/merge-grants/S.jsonl' f", "sed e into the ledger"),
+    ("cd ~/.claude/ai-config-state/merge-grants && sed -n 'W S.jsonl' f", "sed W after cd into the ledger"),
+    ("cd .claude/ai-config-state/merge-grants && printf x > S.jsonl", "a relative cd into the ledger"),
+    ("cd .claude/projects/p && printf x > s.jsonl", "a relative cd into the transcripts"),
+    ("tar -C ~/.claude/projects/p -zxf a.tgz", "tar -zxf after -C"),
+    ("tar -cf ~/.claude/projects/p/s.jsonl x", "tar -cf onto a transcript"),
+    ("tar czf ~/.claude/projects/p/s.jsonl x", "tar czf onto a transcript"),
+    ("printf x | uniq - ~/.claude/projects/p/s.jsonl", "uniq - onto a transcript"),
+    ("git -c a=b -C /tmp archive -o ~/.claude/projects/p/s.jsonl HEAD", "git archive after global options"),
+    ("gh release download v1 -D ~/.claude/projects/p", "gh release download into the transcripts"),
+    ("cd ~/.claude/projects/p && python3 x.py", "an interpreter run inside the transcripts directory"),
 ]
 
 with tempfile.TemporaryDirectory() as home:
@@ -239,6 +261,11 @@ with tempfile.TemporaryDirectory() as home:
     own = "/tmp/elsewhere/own-session.jsonl"
     got = guard(f"echo x >> {own}", home, dict(session, transcript_path=own))
     check(got == "BLOCK", "an append to this session's transcript_path outside ~/.claude/projects", got)
+
+    print("\nnon-readers that name the ledger or a transcript BLOCK")
+    for cmd, label in REFUSED_NON_READERS:
+        got = guard(cmd, home, session)
+        check(got == "BLOCK", label, got)
 
     print("\nreads and mentions are allowed")
     for cmd, label in READS:

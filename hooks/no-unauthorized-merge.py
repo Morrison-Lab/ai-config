@@ -6598,28 +6598,22 @@ _READ_ONLY_WORDS = frozenset({
 # too common a word (merge-group, merge-grant, a repo's merge-grants/ folder) to
 # refuse on; an obfuscated or computed name is a known limit.
 _LEDGER_NAMES = ("ai-config-state",)
-# Commands that may name the ledger in a segment and still write nothing there
-# (with no redirect onto it, and no output option `_writes_path` sees):
-# readers, searches, cd, and git or gh, whose arguments are messages and
-# queries. sed counts because `_writes_path` models its -i and `w` writes.
-_LEDGER_MENTIONERS = frozenset({"ls", "cat", "head", "tail", "wc", "grep", "egrep", "fgrep",
+# The ledger and the transcripts are guarded by an allowlist, not a list of
+# writers: five review rounds on #6785 each found writers the list missed
+# (sed W and e, tar bundles, uniq -, git global options). A segment that names
+# one of them (directly, or relative to a `cd` into one) passes only when its
+# command is a pure reader below and nothing redirects or outputs onto it.
+_PROTECTED_READERS = frozenset({"ls", "cat", "head", "tail", "wc", "grep", "egrep", "fgrep",
                                 "rg", "stat", "file", "less", "diff", "echo", "printf", "test",
-                                "[", "git", "gh", "jq", "find", "sed", "cd"})
-# Options whose value is a path the command writes, by command (tar and git's
-# format-patch are handled apart, since their options write only in some modes).
-_OUTPUT_OPTIONS = {
-    "curl": ("-o", "--output"),
-    "wget": ("-O", "--output-document", "-P", "--directory-prefix"),
-    "git": ("--output",),
-    "gh": ("-o", "--output", "-D", "--dir"),
-    "unzip": ("-d",),
-}
-# A sed script's `w FILE` command or `s///w FILE` flag.
-_SED_WRITE = re.compile(r"(?:^|[;{}\s/])w\s*(\S+)")
-# uniq options that take a value.
-_UNIQ_VALUE_OPTIONS = frozenset({"-f", "-s", "-w", "--skip-fields", "--skip-chars", "--check-chars"})
-# A redirect target that names a file descriptor (`2>&1`, `>&2`, `>&-`), not a file.
-_FD_TARGET = re.compile(r"^(?:\d+|-)$")
+                                "[", "jq", "find", "git", "gh"})
+# git subcommands that write no file but an --output one.
+_GIT_READ_SUBCOMMANDS = frozenset({"log", "show", "diff", "status", "grep", "blame", "ls-files",
+                                   "rev-parse", "commit", "shortlog", "cat-file", "branch"})
+# git global options that take a value, skipped when finding the subcommand.
+_GIT_GLOBAL_VALUE_OPTIONS = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace",
+                                       "--exec-path", "--config-env"})
+# Options through which a reader writes a file.
+_READER_OUTPUT_OPTIONS = {"git": ("--output",), "gh": ("-o", "--output", "-D", "--dir")}
 # `find` actions that write or run something.
 _FIND_ACTIONS = frozenset({"-delete", "-exec", "-execdir", "-ok", "-okdir",
                            "-fprint", "-fprint0", "-fprintf", "-fls"})
@@ -6628,7 +6622,8 @@ _TRANSCRIPT_DIR = ".claude/projects/"
 TRANSCRIPT_WRITE_TEXT = (
     "MECHANISTIC PROHIBITION: a session transcript (`~/.claude/projects/**/*.jsonl`) is "
     "written only by the harness, since the merge guard reads typed grants from it "
-    "(ai-config#5959).\n\n    Offending segment: {segment}\n\nRead it, never write it."
+    "(ai-config#5959).\n\n    Offending segment: {segment}\n\nA Bash command that names "
+    "one may only read it, with a reader such as `cat`, `grep`, `jq` or `git log`."
 )
 # `... | bash`: a shell reading its script from a pipe.
 _PIPE_INTO_SHELL = re.compile(r"\|\s*(?:\S*/)?(?:bash|sh|zsh|dash|ksh)\b(?:\s+-\S+)*\s*(?:$|[;&|)\n])")
@@ -6639,7 +6634,7 @@ _SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh"})
 _PREFIX_WORDS = frozenset({"sudo", "env", "command", "exec", "nohup", "time", "nice",
                            "timeout", "stdbuf", "!", "builtin"})
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-_REDIRECT_TARGET = re.compile(r"(?:^|[^<0-9])\d*(?:&>>?|>>?[|&]?)\s*(\S+)")
+_REDIRECT_TARGET = re.compile(r"(?:^|[^<0-9])\d*(&>>?|>>?[|&]?)\s*(\S+)")
 _SHELL_C = re.compile(r"^-[A-Za-z]*c[A-Za-z]*$")
 _QUOTE_CHARS = re.compile(r"['\"\\]")
 SELF_GRANT_MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
@@ -6674,7 +6669,8 @@ LEDGER_WRITE_TEXT = (
     "MECHANISTIC PROHIBITION: the typed-grant ledger (`~/.claude/ai-config-state/merge-grants/`) "
     "is written only by remind-plain-english-merge-word.py, from the user's own prompts "
     "(ai-config#5959).\n\n    Offending segment: {segment}\n\nA Bash command that names "
-    "that directory may only read it (a reader such as `ls`, `cat`, `grep`, `jq` or `sed -n`, with no redirect or output option onto it). If the user "
+    "that directory may only read it, with a reader such as `ls`, `cat`, `grep` or `jq` "
+    "and no redirect onto it. If the user "
     "granted `mwc` and it was not recorded, say so and ask them to type it again."
 )
 
@@ -6693,18 +6689,14 @@ def _segment_words(segment: str) -> list:
 
 
 def _redirect_targets(segment: str) -> list:
-    targets = [_QUOTE_CHARS.sub("", m.group(1)) for m in _REDIRECT_TARGET.finditer(segment)]
-    return [t for t in targets if not _FD_TARGET.match(t)]
-
-
-def _sed_scripts(words: list) -> list:
-    """A sed command's script words: its -e/--expression values, else its first operand."""
-    scripts = [words[i + 1] for i, w in enumerate(words[:-1]) if w in ("-e", "--expression")]
-    scripts += [w.split("=", 1)[1] for w in words if w.startswith("--expression=")]
-    if scripts or any(w in ("-f", "--file") or w.startswith("--file=") for w in words):
-        return scripts
-    operands = [w for w in words[1:] if not w.startswith("-")]
-    return operands[:1]
+    """The files a segment redirects into; a descriptor after `>&` (`2>&1`, `>&-`) is not a file."""
+    targets = []
+    for m in _REDIRECT_TARGET.finditer(segment):
+        operator, target = m.group(1), _QUOTE_CHARS.sub("", m.group(2))
+        if operator.endswith("&") and re.fullmatch(r"\d+|-", target):
+            continue
+        targets.append(target)
+    return targets
 
 
 def _option_value(words: list, opts) -> list:
@@ -6721,24 +6713,26 @@ def _option_value(words: list, opts) -> list:
     return values
 
 
-def _tar_mode(words: list) -> set:
-    """tar's mode letters (c, x, r, u, t) from its first bundled word and its options."""
-    long_modes = {"--extract": "x", "--get": "x", "--create": "c", "--append": "r", "--update": "u"}
-    modes = set()
-    first = words[1] if len(words) > 1 else ""
-    if first and not first.startswith("--"):
-        modes |= set(first.lstrip("-")) & set("cxrut")
-    for w in words[1:]:
-        # A bundled short-option word that leads with a mode letter (-xzf, -c).
-        if w.startswith("-") and not w.startswith("--") and len(w) > 1 and w[1] in "cxrut":
-            modes |= set(w[1:]) & set("cxrut")
-        if w in long_modes:
-            modes.add(long_modes[w])
-    return modes
+def _git_subcommand(words: list) -> str:
+    """git's subcommand, past its global options; "" when there is none."""
+    i = 1
+    while i < len(words):
+        w = words[i]
+        if w in _GIT_GLOBAL_VALUE_OPTIONS:
+            i += 2
+        elif w.startswith("-"):
+            i += 1
+        else:
+            return w
+    return ""
 
 
 def _writes_path(segment: str, words: list, predicate) -> bool:
-    """Whether the segment writes a path `predicate` accepts."""
+    """Whether the segment writes a path `predicate` accepts, through a redirect or a common writer.
+
+    Used for the mwc marker, which the read side also guards; the ledger and
+    transcripts use the reader allowlist in `_protected_problem` instead.
+    """
     if any(predicate(t) for t in _redirect_targets(segment)):
         return True
     if not words:
@@ -6755,40 +6749,11 @@ def _writes_path(segment: str, words: list, predicate) -> bool:
     if head == "dd":
         return any(w.startswith("of=") and predicate(w[3:]) for w in words[1:])
     if head == "sort":
-        return any(predicate(words[i + 1]) for i, w in enumerate(words[:-1]) if w == "-o") \
-            or any(w.startswith("-o") and len(w) > 2 and predicate(w[2:]) for w in words)
-    if head in _IN_PLACE_EDITORS and any(w.startswith("-i") or w.startswith("--in-place")
-                                         or (w.startswith("-") and "i" in w[1:]
-                                             and not w.startswith("--"))
+        return any(predicate(v) for v in _option_value(words, ("-o", "--output")))
+    if head in _IN_PLACE_EDITORS and any(w.startswith("--in-place")
+                                         or (w.startswith("-") and not w.startswith("--") and "i" in w[1:])
                                          for w in words[1:]):
         return any(predicate(w) for w in args)
-    if head == "sed" and any(predicate(m.group(1)) for s in _sed_scripts(words)
-                             for m in _SED_WRITE.finditer(s)):
-        return True
-    if head == "uniq":
-        operands, skip = [], False
-        for w in words[1:]:
-            if skip:
-                skip = False
-            elif w in _UNIQ_VALUE_OPTIONS:
-                skip = True
-            elif not w.startswith("-"):
-                operands.append(w)
-        return len(operands) >= 2 and predicate(operands[1])
-    if head == "tar":
-        modes = _tar_mode(words)
-        if "x" in modes and any(predicate(v) for v in _option_value(words, ("-C", "--directory"))):
-            return True
-        if modes & set("cru") and any(predicate(v) for v in _option_value(words, ("-f", "--file"))):
-            return True
-    if head == "git" and any(w in ("format-patch", "archive") for w in words[1:4]) \
-            and any(predicate(v) for v in _option_value(words, ("-o", "--output-directory"))):
-        return True
-    if any(predicate(v) for v in _option_value(words, _OUTPUT_OPTIONS.get(head, ()))):
-        return True
-    # A clone writes its last argument.
-    if head in ("git", "gh") and "clone" in words[1:4] and args and predicate(args[-1]):
-        return True
     return False
 
 
@@ -6820,7 +6785,7 @@ def _runs_enable_mwc(words: list) -> bool:
 
 
 def _names_ledger(path: str) -> bool:
-    low = path.lower()
+    low = os.path.normpath(path).lower() if path else ""
     return any(n in low for n in _LEDGER_NAMES)
 
 
@@ -6829,10 +6794,12 @@ def _transcript_predicate(transcript):
     own = os.path.realpath(transcript) if isinstance(transcript, str) and transcript.strip() else None
 
     def is_transcript(path: str) -> bool:
+        if not path:
+            return False
         # normpath first, so `memory/../s.jsonl` is judged where it lands.
         low = os.path.normpath(path).lower().rstrip("/") + "/"
         # Anything under ~/.claude/projects but a memory folder: a directory
-        # destination (`cp f ~/.claude/projects/p/`, `tar -C`) writes transcripts too.
+        # destination (`cp f ~/.claude/projects/p/`) writes transcripts too.
         if _TRANSCRIPT_DIR in low or low.endswith(_TRANSCRIPT_DIR[:-1] + "/"):
             return "/memory/" not in low.split(_TRANSCRIPT_DIR[:-1], 1)[-1]
         return bool(own) and os.path.realpath(os.path.expanduser(path)) == own
@@ -6846,8 +6813,9 @@ def _is_relative_path(path: str) -> bool:
 def _cwd_walk(segments: list) -> list:
     """(segment, words, cwd) for each non-`cd` segment, following the `cd`s before it.
 
-    cwd is the directory the segments have `cd`'d into, or None where unknown,
-    so a relative path after `cd ~/.claude/projects/p` is judged where it lands.
+    cwd is the directory the `cd`s lead to, normalised, or None where unknown
+    (`cd -`, or no `cd`). A relative `cd` from an unknown place keeps the
+    relative path, since the ledger and transcript tests match on substrings.
     """
     walk, cwd = [], None
     for seg in segments:
@@ -6855,11 +6823,13 @@ def _cwd_walk(segments: list) -> list:
             continue
         words = _segment_words(seg)
         if words and words[0] == "cd":
-            target = words[-1] if len(words) > 1 else "~"
-            if _is_relative_path(target):
-                cwd = os.path.join(cwd, target) if cwd else None
+            target = next((w for w in words[1:] if not w.startswith("-") or w == "-"), "~")
+            if target == "-":
+                cwd = None
+            elif _is_relative_path(target) and cwd:
+                cwd = os.path.normpath(os.path.join(cwd, target))
             else:
-                cwd = target
+                cwd = os.path.normpath(target)
             continue
         walk.append((seg, words, cwd))
     return walk
@@ -6874,8 +6844,45 @@ def _at(here, predicate):
     return resolved
 
 
+def _is_pure_read(words: list, segment: str, protected) -> bool:
+    """Whether a segment that names a protected path only reads: an allowlisted
+    reader, with no redirect and no output option onto a protected path."""
+    if not words:
+        return False
+    head = os.path.basename(words[0])
+    if head not in _PROTECTED_READERS:
+        return False
+    if any(protected(t) for t in _redirect_targets(segment)):
+        return False
+    if any(protected(v) for v in _option_value(words, _READER_OUTPUT_OPTIONS.get(head, ()))):
+        return False
+    if head == "find" and any(w in _FIND_ACTIONS for w in words[1:]):
+        return False
+    if head == "git" and _git_subcommand(words) not in _GIT_READ_SUBCOMMANDS:
+        return False
+    if head == "gh" and any(w in ("clone", "download") for w in words[1:4]):
+        return False
+    return True
+
+
+def _protected_problem(walk: list, is_transcript):
+    """("transcript" | "ledger", segment) for a segment that names a transcript or
+    the ledger, directly or after a `cd` into one, with anything but a pure read."""
+    for seg, words, here in walk:
+        flat_words = words[1:] + _redirect_targets(seg) + [_QUOTE_CHARS.sub("", seg)]
+        # A relative word counts only when a `cd` put us inside a protected place.
+        for kind, test in (("ledger", _names_ledger), ("transcript", is_transcript)):
+            protected = _at(here, test)
+            inside = bool(here) and test(here)
+            operands = [w for w in words[1:] if not w.startswith("-")] + _redirect_targets(seg)
+            named = any(test(w) for w in flat_words) or (inside and any(protected(w) for w in operands))
+            if named and not _is_pure_read(words, seg, protected):
+                return kind, seg
+    return None
+
+
 def self_grant_problem(command: str, session=None, depth: int = 0, transcript=None):
-    """(kind, segment) for a command that enables mwc, writes a marker, a transcript, or touches the ledger.
+    """(kind, segment) for a command that enables mwc, writes a marker, or touches a transcript or the ledger.
 
     kind is "marker", "other-id", "transcript" or "ledger"; None when the command does none of these.
     """
@@ -6888,19 +6895,9 @@ def self_grant_problem(command: str, session=None, depth: int = 0, transcript=No
         return None
     body = mask_heredocs(re.sub(r"\\\n", "", command))
     segments = [s.strip() for s in _split_segments(body)]
-    is_transcript = _transcript_predicate(transcript)
-    walk = _cwd_walk(segments)
-    for seg, words, here in walk:
-        if _writes_path(seg, words, _at(here, is_transcript)):
-            return "transcript", seg
-    for seg, words, here in walk:
-        in_ledger = bool(here) and _names_ledger(here)
-        if not in_ledger and not _names_ledger(_QUOTE_CHARS.sub("", seg)):
-            continue
-        head = os.path.basename(words[0]) if words else ""
-        if _writes_path(seg, words, _at(here, _names_ledger)) or head not in _LEDGER_MENTIONERS \
-                or (head == "find" and any(w in _FIND_ACTIONS for w in words[1:])):
-            return "ledger", seg
+    found = _protected_problem(_cwd_walk(segments), _transcript_predicate(transcript))
+    if found:
+        return found
     if "enable-mwc" in flat and _PIPE_INTO_SHELL.search(body):
         return "marker", body.strip()
     for seg in segments:

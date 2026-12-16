@@ -1703,13 +1703,16 @@ BRANCH_MERGE_LABELS = frozenset({
 # non-GitHub (or a GitHub host with no API, such as github.com release
 # downloads), "github" nowhere else in the call, and no word that could add
 # a target (`_uncertain_target`): every expansion double-quoted, since an
-# unquoted one can split into a second URL, and sitting in the argument of
-# an option known to take one (`-o "$F"`, `-u "$U:$P"`), or in the path of
-# a URL whose host is literal and not GitHub's API; no xargs or parallel,
-# no file or stdin of URLs (`-i`, `-K`), no process substitution. A fourth
-# review round found that a single literal host had cleared a second,
-# obfuscated GitHub URL. This denies GitHub reads that use a variable too
-# (`pulls/$N`); `gh api` serves those.
+# unquoted one can split into a second URL, and sitting in the `--name=value`
+# word of a value-only option (`--output="$F"`, `--user="$U:$P"`) or an
+# httpie item after the URL; never in a URL, whatever its host, since
+# GitLab and GitHub Enterprise hosts have merge endpoints too; no xargs or
+# parallel, no file or stdin of URLs (`-i`, `-K`), no process substitution.
+# No word is skipped as a separate option argument: rounds four and five
+# found that a literal host had cleared a second, obfuscated GitHub URL, and
+# that per-client tables of argument-taking options misread clusters
+# (`-Qo`), a quoted `>` and two clients in one segment. This denies GitHub
+# reads that use a variable too (`pulls/$N`); `gh api` serves those.
 #
 # Labels: the PR and MR forms are PR merges, which an active mwc grant
 # covers as it covers `gh api ... pulls/N/merge`. The branch forms and the
@@ -1777,7 +1780,8 @@ HTTP_UNRESOLVED_TEXT = (
     "`--variable`/`--expand-*`/`-K` option, or a URL from stdin), so the guard "
     "cannot tell whether it merges. Use `gh api` for GitHub requests. For "
     "another host, write the URL literally and keep each expansion in double "
-    "quotes inside an option's argument (`-o \"$F\"`)."
+    "quotes inside a `--name=value` option word (`--output=\"$F\"`, "
+    "`--header=\"Authorization: Bearer $T\"`, `--data=\"$BODY\"`)."
 )
 
 
@@ -1899,14 +1903,20 @@ def _unquoted_substitution(text: str) -> bool:
 
     Bash splits the result of an unquoted expansion into words, so
     `-o $OUT` can hand the client a second URL; a double-quoted one
-    (`-o "$OUT"`) stays one word.
+    (`--output="$OUT"`) stays one word. A `$( )` inside double quotes is
+    skipped whole, with its own quoting, so `"$(jq --arg a "$A" ...)"`
+    reads as quoted.
     """
     quote = None
     i = 0
-    while i < len(text):
+    n = len(text)
+    while i < n:
         c = text[i]
         if c == "\\" and quote != "'":
             i += 2
+            continue
+        if quote == '"' and text.startswith("$(", i):
+            i = _skip_substitution(text, i + 2)
             continue
         if quote:
             if c == quote:
@@ -1919,56 +1929,73 @@ def _unquoted_substitution(text: str) -> bool:
     return False
 
 
-# Options whose next word is an argument that cannot name the request's
-# target, per client family, so an expansion there (`-o "$TMPDIR/x"`,
-# `-u "$USER:$PASS"`, `-d "$BODY"`) leaves a literal URL literal. Only
-# options that take an argument in that client are listed: a no-argument
-# option listed here would hide the next word, a URL, from the check.
-# Options that change where a request goes (`--url`, `-x`/`--proxy`,
-# `--connect-to`, `--resolve`) are deliberately absent.
-_CURL_ARG_SHORT = set("oudHAebcwmEFTXrCU")
-_CURL_ARG_LONG = {
-    "output", "user", "data", "data-raw", "data-binary", "data-urlencode",
-    "data-ascii", "json", "header", "user-agent", "referer", "cookie",
-    "cookie-jar", "write-out", "max-time", "form", "form-string", "upload-file",
-    "request", "cert", "key", "cacert", "oauth2-bearer", "connect-timeout",
-    "retry", "output-dir", "limit-rate", "range", "continue-at",
-}
-_WGET_ARG_SHORT = set("OoaPUtTwARl")
-_WGET_ARG_LONG = {
-    "output-document", "output-file", "append-output", "directory-prefix",
-    "user-agent", "header", "user", "password", "http-user", "http-password",
-    "post-data", "post-file", "body-data", "body-file", "method", "referer",
-    "load-cookies", "save-cookies", "timeout", "tries", "wait",
-}
-_HTTPIE_ARG_SHORT = set("aAops")
-_HTTPIE_ARG_LONG = {
-    "auth", "auth-type", "output", "session", "verify", "cert", "cert-key",
-    "print", "pretty", "style", "timeout", "max-redirects",
+def _skip_substitution(text: str, i: int) -> int:
+    """The index just past the `)` that closes a `$(` whose body starts at `i`.
+
+    Tracks quotes inside the body, so a `)` in a quoted string does not close
+    it. An unclosed body runs to the end of the text. Callers resume after
+    the returned index, so the whole scan stays one pass.
+    """
+    depth = 1
+    quote = None
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote:
+            if c == quote:
+                quote = None
+        elif c in "'\"":
+            quote = c
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return n
+
+
+# Long options whose `--name=value` word may hold a double-quoted expansion
+# in a call to a literal non-GitHub host: their value is a file name, a
+# credential, a header or a body, never a request target, in every client
+# that has them. Only the `=` form counts: a separate argument word would
+# need per-client tables of which options take one, and a fifth review
+# round found three ways those tables misread argv (clusters such as
+# `-Qo`, a quoted `>` read as a redirect, two clients in one segment).
+# `--url`, `--proxy`, `--connect-to`, `--resolve`, `--config` and
+# `--input-file` are deliberately absent.
+_SAFE_VALUE_OPTIONS = {
+    "output", "output-document", "output-file", "output-dir", "directory-prefix",
+    "user", "password", "http-user", "http-password", "auth", "oauth2-bearer",
+    "data", "data-raw", "data-binary", "data-urlencode", "data-ascii", "json",
+    "form", "form-string", "post-data", "body-data", "raw",
+    "header", "user-agent", "referer", "cookie", "cookie-jar", "write-out",
 }
 _HTTP_CLIENT_FAMILY = {
     "curl": "curl", "curlie": "curl", "wget": "wget", "wget2": "wget",
     "http": "httpie", "https": "httpie", "httpie": "httpie", "xh": "httpie",
     "xhs": "httpie",
 }
-_ARG_OPTIONS = {
-    "curl": (_CURL_ARG_SHORT, _CURL_ARG_LONG),
-    "wget": (_WGET_ARG_SHORT, _WGET_ARG_LONG),
-    "httpie": (_HTTPIE_ARG_SHORT, _HTTPIE_ARG_LONG),
-}
-# An httpie request item (`Header:value`, `field=value`, `q==v`, `f@file`):
-# its key is literal and cannot be a host, since a host holds a dot.
+# An httpie request item (`Header:value`, `field=value`, `q==v`, `f@file`)
+# after the URL: its key is literal and cannot be a host, since a host
+# holds a dot.
 _HTTPIE_ITEM = re.compile(r"^[A-Za-z0-9_-]+(?::=@|:=|==|=@|=|:(?!//)|@)")
 # Options that read URLs or settings from a file or stdin: wget and aria2c
 # `-i`/`--input-file`, wget `-e`/`--execute` (a wgetrc line such as `input=`).
+# curl's `-i` and `-e` only print headers and set a referer, so a curl-only
+# segment skips this; any other segment, one with two clients included,
+# applies it.
 _INPUT_OPTION = re.compile(r"^(?:--input-file|--execute|--config)(?:=|$)|^-[A-Za-z]*[ie]")
 # A client run by xargs or parallel takes further words, URLs included,
 # from stdin.
 _STDIN_ARGS_PREFIX = re.compile(
     r"(?:^|[\s;&|(])(?:[/\w.-]*/)?(?:xargs|parallel)(?:\s[^;&|]*)?$", re.IGNORECASE)
-# GitHub hosts that serve no API, so no merge endpoint: an expansion in a
-# release download's path (`github.com/o/r/releases/download/v${V}/x.tgz`)
-# cannot make it a merge.
+# GitHub hosts that serve no API, so no merge endpoint, for a fully
+# literal URL in a call whose expansions all sit in safe option values.
 _GITHUB_WEB_HOSTS = {
     "github.com", "codeload.github.com", "raw.githubusercontent.com",
     "objects.githubusercontent.com", "gist.githubusercontent.com",
@@ -1977,75 +2004,48 @@ _GITHUB_WEB_HOST_TEXT = re.compile(
     r"(?<![\w.-])(?:" + "|".join(re.escape(h) for h in _GITHUB_WEB_HOSTS) + r")(?![\w.-])",
     re.IGNORECASE)
 _SHELL_OPERATOR = re.compile(r"^[()<>&|;]+$")
+_SAFE_VALUE_WORD = re.compile(r"^--([\w-]+)=")
 
 
 def _uncertain_target(tokens: list, family: str) -> tuple[bool, set]:
     """Whether any word of the call could supply a request target unseen.
 
-    Returns that flag and the literal hosts of the URL words. A word is a
-    possible target unless it is the argument of an option known to take
-    one (`_ARG_OPTIONS`) or an httpie request item; such a word holding a
-    `$` or backtick is unresolved. An option that reads URLs from a file
-    or stdin, or a process substitution, is unresolved too.
+    Returns that flag and the literal hosts of the URL words. A word holding
+    a `$` or backtick is unresolved unless it is a `--name=value` word of a
+    `_SAFE_VALUE_OPTIONS` option, or an httpie request item after a literal
+    URL. A URL word with any expansion is unresolved whatever its host: a
+    GitLab or GitHub Enterprise host has merge endpoints too. An option that
+    reads URLs from a file or stdin, or a process substitution, is
+    unresolved as well. No word is skipped as an option's argument.
     """
-    short, long_ = _ARG_OPTIONS.get(family, (set(), set()))
     uncertain = False
     hosts = set()
-    skip = False
-    options_done = False
+    seen_url = False
     for word in tokens:
-        if skip:
-            skip = False
-            continue
         if _SHELL_OPERATOR.match(word):
             if re.search(r"[<>]\(", word):
                 uncertain = True  # a process substitution: `-i <(...)`
-            elif re.match(r"^[<>]", word):
-                skip = True  # the redirect's target file
             continue
-        if not options_done and word == "--":
-            options_done = True
-            continue
-        if not options_done and word.startswith("-") and len(word) > 1:
+        expanded = "$" in word or "`" in word
+        if word.startswith("-") and len(word) > 1:
             if _OPAQUE_OPTION.search(word) or (
                     family != "curl" and _INPUT_OPTION.search(word)):
                 uncertain = True
-            if word.startswith("--"):
-                name, eq, _ = word[2:].partition("=")
-                if name in long_:
-                    skip = not eq
-                    continue
-            else:
-                cluster = word[1:]
-                for k, ch in enumerate(cluster):
-                    if ch in short:
-                        if k == len(cluster) - 1:
-                            skip = True
-                        break
-                else:
-                    if "$" in word or "`" in word:
-                        uncertain = True
-                    continue
-                continue
-            if "$" in word or "`" in word:
-                uncertain = True  # `--url=$X`, or an option this table lacks
+            m = _SAFE_VALUE_WORD.match(word)
+            if expanded and not (m and m.group(1) in _SAFE_VALUE_OPTIONS):
+                uncertain = True  # `--url=$X`, `-o$F`, or an unlisted option
             continue
         if _URL_WORD.search(word):
             m = _LITERAL_HOST.search(word)
-            if not m:
-                uncertain = True  # an expansion in the scheme or host
-                continue
-            host = m.group(1).lower()
-            hosts.add(host)
-            # An expansion in the path or query of a URL whose host is
-            # literal cannot leave that host; only a GitHub API host has a
-            # merge endpoint for it to reach.
-            if ("$" in word or "`" in word) and "github" in host and host not in _GITHUB_WEB_HOSTS:
+            if m:
+                hosts.add(m.group(1).lower())
+                seen_url = True
+            if expanded or not m:
                 uncertain = True
             continue
-        if family == "httpie" and _HTTPIE_ITEM.match(word):
+        if family == "httpie" and seen_url and _HTTPIE_ITEM.match(word):
             continue
-        if "$" in word or "`" in word:
+        if expanded:
             uncertain = True
     return uncertain, hosts
 
@@ -2068,6 +2068,8 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
     first = min(matches, key=lambda m: m.end())
     prog = re.search(r"[^\s/]*$", first.group(0)).group(0).lower()
     family = _HTTP_CLIENT_FAMILY.get(prog, "")
+    if len({m.end() for m in matches}) > 1:
+        family = ""  # two clients in one segment (`wget ... & curl ...`)
     tail = raw_seg[first.end():]
     parsed, words = _shell_words(tail)
     unsplit = not parsed
@@ -2083,13 +2085,21 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
         if _HTTP_MR_MERGE.search(path):
             labels.add("HTTP client MR merge")
     # GraphQL: the body may be split over several words (curl joins repeated
-    # `--json` values), so the mutation names are read across all of them.
+    # `--json` values with nothing between them), so the mutation names are
+    # read across the words joined, and again with the option words dropped
+    # and each `--name=` prefix cut, so `--json 'mutation{merge' --json
+    # 'PullRequest(...)'` reads as one name.
     joined = "\n".join(words)
+    values = "".join(
+        w.partition("=")[2] if w.startswith("--")
+        else ("" if w.startswith("-") else w)
+        for w in parsed + words)
     if re.search("graphql", joined, re.IGNORECASE):
-        if _HTTP_GRAPHQL_PR_MERGE.search(joined.replace("\n", "")):
-            labels.add("HTTP client GraphQL PR merge")
-        if _HTTP_GRAPHQL_BRANCH_MERGE.search(joined.replace("\n", "")):
-            labels.add("HTTP client GraphQL branch merge")
+        for text in (joined.replace("\n", ""), values):
+            if _HTTP_GRAPHQL_PR_MERGE.search(text):
+                labels.add("HTTP client GraphQL PR merge")
+            if _HTTP_GRAPHQL_BRANCH_MERGE.search(text):
+                labels.add("HTTP client GraphQL branch merge")
     # Whether the request is readable at all.
     uncertain, hosts = _uncertain_target(parsed, family)
     if _STDIN_ARGS_PREFIX.search(raw_seg[:first.end() - len(prog)]):

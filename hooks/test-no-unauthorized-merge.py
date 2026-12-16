@@ -661,7 +661,8 @@ BLOCK = [
     ('curl -H "Authorization: token $(gh auth token)" https://api.github.com/repos/o/r/pulls/1',
      "a GitHub read with a substitution in a header"),
     ("curl -s ${GITHUB_API_URL}/repos/o/r/pulls/1/files", "a GitHub read through a host variable"),
-    ("curl -s https://api.github.com/repos/$OWNER/$REPO/pulls/$N", "a GitHub read through variables"),    # A standing-grant gh merge in the same segment must not lend its grant
+    ("curl -s https://api.github.com/repos/$OWNER/$REPO/pulls/$N", "a GitHub read through variables"),
+    # A standing-grant gh merge in the same segment must not lend its grant
     # to the curl branch merge beside it.
     ('curl -X POST https://api.github.com/repos/O/R/merges -d "$(gh pr merge 1 -R morrison-lab/ai-config)"',
      "a curl branch merge carrying a granted gh merge in a substitution"),
@@ -688,6 +689,21 @@ BLOCK = [
     ("curl -X PUT -O $U https://example.com/", "curl -O takes no argument"),
     ("wget -d $U https://example.com/", "wget -d takes no argument"),
     ("curl -o $OUT https://example.com/f", "an unquoted expansion can split into a second URL"),
+    # Fifth review round: no word is skipped as an option's argument, and an
+    # expansion in any URL is unresolved.
+    ("curl https://api.github.com/graphql --json '{\"query\":\"mutation{merge' --json 'PullRequest(input:{}){x}}\"}'",
+     "a GraphQL mutation name split over repeated --json"),
+    ("curl https://api.github.com/graphql --json '{\"query\":\"mutation{mergeBr' --json 'anch(input:{})}\"}'",
+     "a mergeBranch name split over repeated --json"),
+    ('curl -X PUT -Qo "$U" https://example.com/', "an argument-taking -Q at the head of a cluster"),
+    ('wget --method=PUT -Do "$U" https://example.com/', "an argument-taking wget -D at the head of a cluster"),
+    ("curl -X PUT https://example.com/ '>' \"$U\"", "a quoted > is an argument, not a redirect"),
+    ('curl -X PUT https://example.com/ \\> "$U"', "an escaped > is an argument, not a redirect"),
+    ('wget -q https://example.com/ & curl -X PUT -l "$U"', "a second client in the segment"),
+    ('curl -X PUT -H "PRIVATE-TOKEN: $T" "https://gitlab.com/api/v4/$P"', "an expansion in a GitLab API path"),
+    ('curl -o "$F" https://example.com/x', "a separate option argument is not read as one"),
+    ('curl -fsSL "https://github.com/cli/cli/releases/download/v${V}/gh_${V}_linux_amd64.tar.gz" -o gh.tgz',
+     "ACCEPTED OVER-BLOCK: an expansion in any URL, a release download included"),
 ]
 
 ALLOW = [
@@ -705,7 +721,7 @@ ALLOW = [
     ("curl -sL https://raw.githubusercontent.com/O/R/main/docs/pulls/how-to/merge.md", "a docs file named merge.md"),
     ("curl -s https://api.github.com/search/issues?q=mergePullRequest", "a search for a mutation name"),
     ("curl https://api.github.com/graphql -d '{\"query\":\"query{viewer{login}}\"}'", "a GraphQL query"),
-    ('curl -H "X: $(date)" https://example.com/x', "a substitution in a call to a literal non-GitHub host"),
+    ('curl --header="X: $(date)" https://example.com/x', "a substitution in a call to a literal non-GitHub host"),
     ("curl -X POST https://api.github.com/repos/o/r/issues/1/comments -d '{\"body\":\"see pulls/12 for context\"}'",
      "a literal comment body mentioning pulls/"),
     ("curl -X POST https://api.github.com/graphql -d '{\"query\":\"mutation{resolveReviewThread(input:{}){thread{id,isResolved}}}\"}'",
@@ -717,16 +733,16 @@ ALLOW = [
     ("curl -s https://api.github.com/graphql -d '{\"query\":\"mutation{addComment(input:{subjectId:\\\"x\\\",body:\\\"hi\\\"}){clientMutationId}}\"}'",
      "a GraphQL mutation that is not a merge"),
     ("curl -s https://api.github.com/repos/o/r/pulls/1/reviews -d '{\"event\":\"COMMENT\"}'", "a PR review POST"),
-    # Fourth review round: a quoted expansion in an option's argument leaves
-    # a call to a literal non-GitHub host readable.
-    ('curl -fsSL -o "$TMPDIR/x.tgz" https://example.com/x.tgz', "a quoted output path"),
-    ('wget -O "$HOME/x" https://example.com/f', "a quoted wget output path"),
-    ('curl -u "$USER:$PASS" https://example.com/api', "quoted credentials"),
-    ('curl -d "$BODY" https://api.openai.com/v1/x', "a quoted body to another API"),
-    ('curl -sSo "$F" https://example.com/x', "a quoted argument to the last option of a cluster"),
-    ('curl -fsSL "https://github.com/cli/cli/releases/download/v${V}/gh_${V}_linux_amd64.tar.gz" -o gh.tgz',
-     "a GitHub release download, a host with no API"),
-    ('http POST https://example.com/ Authorization:"Bearer $T" x="$Y"', "httpie request items"),
+    # A quoted expansion in a `--name=value` word of a value-only option
+    # leaves a call to a literal non-GitHub host readable.
+    ('curl -fsSL --output="$TMPDIR/x.tgz" https://example.com/x.tgz', "a quoted output path"),
+    ('wget --output-document="$HOME/x" https://example.com/f', "a quoted wget output path"),
+    ('curl --user="$USER:$PASS" https://example.com/api', "quoted credentials"),
+    ('curl --data="$BODY" https://api.openai.com/v1/x', "a quoted body to another API"),
+    ('curl -s https://example.com/x --data="$(jq -n --arg a "$A" \'{a:$a}\')"',
+     "a quoted substitution with its own quoted expansion"),
+    ('curl -fsSL --header="PRIVATE-TOKEN: $T" https://gitlab.com/api/v4/projects/1', "a token header to a literal GitLab URL"),
+    ('http POST https://example.com/ Authorization:"Bearer $T" x="$Y"', "httpie request items after the URL"),
     ("curl -sS https://example.com/x > out.txt", "a redirect after a literal call"),
     ("curl -s https://api.github.com/repos/o/r/pulls?state=open", "an unquoted ?key= query is not a glob"),
     # An https URL is not the httpie `https` program: the standing grant

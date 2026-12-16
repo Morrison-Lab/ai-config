@@ -849,7 +849,7 @@ _ledger_dir = Path(_ledger_home) / ".claude" / "ai-config-state" / "merge-grants
 _ledger_dir.mkdir(parents=True)
 for _sid in (session_a, session_b, session_c):
     (_ledger_dir / (re.sub(r"[^A-Za-z0-9._-]", "_", _sid) + ".jsonl")).write_text(
-        json.dumps({"event": "grant", "time": 0}) + "\n")
+        json.dumps({"event": "grant", "time": 0}) + "\n", encoding="utf-8")
 os.environ["HOME"] = _ledger_home
 
 try:

@@ -6615,20 +6615,26 @@ _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 _REDIRECT_TARGET = re.compile(r"(?:^|[^<0-9])\d*(?:&>>?|>>?[|&]?)\s*(\S+)")
 _SHELL_C = re.compile(r"^-[A-Za-z]*c[A-Za-z]*$")
 _QUOTE_CHARS = re.compile(r"['\"\\]")
-SELF_GRANT_TEXT = (
+SELF_GRANT_MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                                  "messages", "no-unauthorized-merge-self-grant.md")
+SELF_GRANT_FALLBACK = (
     "MECHANISTIC PROHIBITION: writing the mwc marker requires the user's own typed grant "
-    "(ai-config#5959).\n\n"
-    "    Offending segment: {segment}\n\n"
-    "`ai-session.sh enable-mwc`, or a write of an `ai-sessions/<id>.mwc` file, stands for "
-    "a merge grant for the whole session, and no typed `mwc` (or plain-English merge word) "
-    "from the user is on record in this session: none in the transcript, and none in the "
-    "typed-grant ledger. The user's own words count when they reach this session, typed "
-    "or quoted by the server as a `<cited author=\"user\">` entry in a relay; an agent's "
-    "paraphrase, a standing infra grant and an `mwr` do not. An infra PR merges under its "
-    "standing grant with no marker; anything else needs the user to type `mwc` here. "
-    "Ask the user; a marker written another way grants nothing, since the merge guard "
-    "also checks for the typed grant.{ledger_note}"
+    "(ai-config#5959).\n\n    Offending segment: {segment}\n\n"
+    "No typed `mwc` from the user is on record in this session. Ask the user.{ledger_note}"
 )
+
+
+def _self_grant_text(segment: str, ledger_note: str) -> str:
+    """The self-grant deny reason, read from hooks/messages/ (a short fallback if unreadable)."""
+    try:
+        with open(SELF_GRANT_MESSAGE, encoding="utf-8") as fh:
+            template = fh.read().rstrip("\n")
+    except OSError:
+        template = SELF_GRANT_FALLBACK
+    return template.replace("{segment}", segment).replace("{ledger_note}", ledger_note)
+
+
+
 OTHER_ID_TEXT = (
     "MECHANISTIC PROHIBITION: `enable-mwc` may only record this session's own grant "
     "(ai-config#5959).\n\n    Offending segment: {segment}\n\n"
@@ -6820,7 +6826,7 @@ def self_grant_denial(command: str, payload: dict | None):
     if os.environ.get("CLAUDE_CODE_PROJECTS_SESSION") == "1":
         ledger_note = (" In a project thread the grant is read from the typed-grant ledger, "
                        "which records only messages sent after this hook version loaded.")
-    return SELF_GRANT_TEXT.format(segment=segment[:300], ledger_note=ledger_note)
+    return _self_grant_text(segment[:300], ledger_note)
 
 
 _FILE_TOOLS = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit"})
@@ -6840,8 +6846,7 @@ def file_tool_denial(payload: dict):
         if path == state_dir or path.startswith(state_dir + os.sep) or any(n in low for n in _LEDGER_NAMES):
             return LEDGER_WRITE_TEXT.format(segment=f"{payload.get('tool_name')}({raw[:200]})")
         if _is_mwc_marker(path) and not typed_mwc_on_record(payload):
-            return SELF_GRANT_TEXT.format(segment=f"{payload.get('tool_name')}({raw[:200]})",
-                                          ledger_note="")
+            return _self_grant_text(f"{payload.get('tool_name')}({raw[:200]})", "")
     except Exception as exc:
         return f"no-unauthorized-merge: the mwc marker check failed ({type(exc).__name__}); refusing."
     return None

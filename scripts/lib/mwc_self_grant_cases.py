@@ -184,16 +184,17 @@ with tempfile.TemporaryDirectory() as home:
     tdir = Path(home) / "t"
     tdir.mkdir()
     stub = tdir / "stub.jsonl"
-    stub.write_text(json.dumps({"type": "pr-link", "prNumber": 1}) + "\n")
+    stub.write_text(json.dumps({"type": "pr-link", "prNumber": 1}) + "\n", encoding="utf-8")
     got = guard(enable("t0"), home, {"session_id": "t0", "transcript_path": str(stub)})
     check(got == "BLOCK", "a stub transcript with no user record is no grant", got)
     typed = tdir / "typed.jsonl"
-    typed.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": "mwc"}}) + "\n")
+    typed.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": "mwc"}}) + "\n",
+                     encoding="utf-8")
     got = guard(enable("t1"), home, {"session_id": "t1", "transcript_path": str(typed)})
     check(got == "allow", "a typed mwc in the transcript", got)
     got = guard(enable("other"), home, {"session_id": "t1", "transcript_path": str(typed)})
     check(got == "BLOCK", "enable-mwc for another session id, even with a grant", got)
-    with open(typed, "a") as fh:
+    with open(typed, "a", encoding="utf-8") as fh:
         fh.write(json.dumps({"type": "user", "message": {"role": "user", "content": "stop merging"}}) + "\n")
     got = guard(enable("t1"), home, {"session_id": "t1", "transcript_path": str(typed)})
     check(got == "BLOCK", "a later revocation in the transcript", got)
@@ -248,7 +249,8 @@ with tempfile.TemporaryDirectory() as home:
     both = tdir / "both.jsonl"
     both.write_text(
         json.dumps({"type": "user", "message": {"role": "user", "content": "mwc"}}) + "\n"
-        + json.dumps({"type": "user", "message": {"role": "user", "content": "stop merging"}}) + "\n")
+        + json.dumps({"type": "user", "message": {"role": "user", "content": "stop merging"}}) + "\n",
+        encoding="utf-8")
     record(wake("mwc"), home, "b1")
     got = guard(enable("b1"), home, {"session_id": "b1", "transcript_path": str(both)})
     check(got == "BLOCK", "a transcript revocation beats a ledger grant", got)

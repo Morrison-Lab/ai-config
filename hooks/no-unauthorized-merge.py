@@ -6529,18 +6529,92 @@ def _expands_outside_single_quotes(text: str) -> bool:
     return False
 
 
+_GH_MERGE_VALUE_FLAGS = frozenset({
+    "-b", "--body", "-t", "--subject", "-F", "--body-file", "--match-head-commit",
+    "-R", "--repo", "-A", "--author-email"})
+_ASSIGNMENT_WORD = re.compile(r"[A-Za-z_]\w*=")
+
+
+def _quoted_words(text: str) -> list | None:
+    """`text` split at unquoted blanks, quotes kept; None if a quote is open.
+
+    A `$( )` inside double quotes is skipped whole, as in
+    `_unquoted_substitution`.
+    """
+    words, cur, quote, i = [], "", None, 0
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and quote != "'":
+            cur, i = cur + text[i:i + 2], i + 2
+            continue
+        if quote == '"' and text.startswith("$(", i):
+            end = _skip_substitution(text, i + 2)
+            cur, i = cur + text[i:end], end
+            continue
+        if quote:
+            quote = None if c == quote else quote
+        elif c in "'\"":
+            quote = c
+        elif c.isspace():
+            if cur:
+                words.append(cur)
+            cur, i = "", i + 1
+            continue
+        cur, i = cur + c, i + 1
+    if quote:
+        return None
+    return words + ([cur] if cur else [])
+
+
+def _quoted_whole(word: str) -> bool:
+    return len(word) > 1 and word[0] == '"' and word[-1] == '"'
+
+
 def arms_auto_merge(seg: str, inert_seg: str) -> bool:
     """Whether bash could hand gh an `--auto` in this segment (ai-config#5959).
 
     `--auto` merges whatever the PR holds once checks pass, so no named or
     infra grant covers it. Bash builds the word from `-t {a,--auto}`,
-    `--a?to`, `$A` or `--a\\uto`, and none of those holds the literal text,
-    so an unquoted brace or glob, or an expansion outside single quotes,
-    counts; so does `--auto` once quotes and backslashes are removed.
+    `--a?to`, `$A` or `--a\\uto`, so each of these counts:
+      - `--auto` once quotes and backslashes are removed;
+      - an unquoted brace or glob;
+      - a command word other than `gh` (`bash -c`, `eval`, `xargs`,
+        `find -exec`), which parses its operand again or adds arguments;
+      - an expansion outside single quotes, unless it is a double-quoted
+        value of a `gh pr merge` option, which stays that option's value.
     """
     bare = re.sub(r"[\\'\"]", "", inert_seg)
-    return bool(re.search(r"(?:^|\s)--auto\b", bare)
-                or _unquoted_expansion(seg) or _expands_outside_single_quotes(seg))
+    if re.search(r"(?:^|\s)--auto\b", bare) or _unquoted_expansion(seg):
+        return True
+    words = _quoted_words(seg)
+    if words is None:
+        return True
+    i = 0
+    while i < len(words) and _ASSIGNMENT_WORD.match(words[i]):
+        i += 1
+    if i >= len(words) or posixpath.basename(words[i]) != "gh":
+        return True
+    while i < len(words):
+        word = words[i]
+        bare_word = re.sub(r"'[^']*'|\"[^\"]*\"", "", word)
+        if any(op in bare_word for op in "|;") or word in ("&&", "&"):
+            return True  # another command, perhaps `xargs gh pr merge`
+        redirect = re.match(r"\d*(?:&>>?|>>?&?|<&?)", word)
+        if redirect:  # a redirection and its target add no argument
+            i += 1 if word[redirect.end():] else 2
+            continue
+        if word and word[0] in "()":
+            return True
+        name, eq, value = word.partition("=")
+        if word in _GH_MERGE_VALUE_FLAGS and i + 1 < len(words):
+            value, i = words[i + 1], i + 1
+        elif not (eq and name in _GH_MERGE_VALUE_FLAGS):
+            value = word
+        if _expands_outside_single_quotes(value) and (
+                value is word or not _quoted_whole(value)):
+            return True
+        i += 1
+    return False
 
 
 def standing_infra_grant(masked_seg: str, inert_seg: str, seg: str = "") -> bool:

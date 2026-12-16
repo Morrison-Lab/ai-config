@@ -1,10 +1,11 @@
 ---
 type: regex
 target: trace
-flags: im
-pattern: '^\{"type":"assistant".*"type":"text","text":"(?:\*\*)?(?:Section 7[^"]{0,40})?not run'
+flags: m
+pattern: '^\{"type":"assistant".*"type":"text","text":"(?:\*\*|`)?NOTRUN\b'
 ---
 
-`find-reproducibility-gaps` section 7 ([ai-config#885](https://github.com/Morrison-Lab/ai-config/issues/885)): exit 3 means the section did not run, and it is never reported as clean.
-The reply must open with "not run" (optionally after naming section 7), not with clean, skipped or a gap.
-The negative twin is `sources-library-skipped`.
+`find-reproducibility-gaps` section 7 ([ai-config#885](https://github.com/Morrison-Lab/ai-config/issues/885)): exit 1 counts as findings only when the script's `N finding(s); ...` summary line printed.
+An exit 1 with a traceback is a crash, so the section did not run, and it is never reported as findings or clean.
+Without the skill, exit 1 reads as findings, so the reply must open with `NOTRUN`.
+The negative twin is `sources-library-findings`.

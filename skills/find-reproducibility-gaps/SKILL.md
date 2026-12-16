@@ -125,14 +125,12 @@ elsewhere they are empty and the later candidates cover the install.
 ```bash
 TARGET="<project-root>"
 SCRIPT=""
-for root in "${CLAUDE_PLUGIN_ROOT}" "${CLAUDE_SKILL_DIR:+${CLAUDE_SKILL_DIR}/../..}" \
-  "$HOME"/.claude/plugins/cache/*/ai-config/* \
-  "$HOME"/.claude/plugins/marketplaces/* \
+for root in "${CLAUDE_PLUGIN_ROOT}" "${CLAUDE_SKILL_DIR}/../.." \
   "$HOME"/.claude/plugins/synced/*/ai-config \
   "$HOME"/.gemini/config/plugins/ai-config \
   "$HOME"/.claude/skills/find-reproducibility-gaps/../.. \
   "$HOME"/.config/opencode/skills/find-reproducibility-gaps/../.. \
-  "$HOME"/.codex/skills/find-reproducibility-gaps/../.. \
+  "${CODEX_HOME:-$HOME/.codex}"/skills/find-reproducibility-gaps/../.. \
   "$HOME"/.gemini/skills/find-reproducibility-gaps/../.. \
   "$HOME"/.cursor/skills/find-reproducibility-gaps/../..; do
   if [ -n "$root" ] && [ -f "$root/scripts/check-sources-library.py" ]; then

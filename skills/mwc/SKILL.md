@@ -683,6 +683,11 @@ When MWC is enabled for a session:
 So merge with the GitHub MCP tool right after the word and run no `ai-session.sh` step (Ezra, 2026-11-13: "stop asking for manual approvals");
 the marker below remains for a relayed grant.
 
+**Writing the marker needs the user's typed grant (ai-config#5959).**
+`no-unauthorized-merge.py` refuses `enable-mwc`, or any Bash write of a `.mwc` file, unless the user's own typed `mwc` (or a plain-English merge word) is on record: in the transcript, or, in a project thread with no transcript on disk, in the ledger `remind-plain-english-merge-word.py` appends from each prompt.
+A grant only another agent relays, with no `<cited author="user">` entry, is not on record, so ask the user to type `mwc` in the thread.
+An infra PR needs no marker: it merges under the standing infra grant.
+
 **The session id has to match on both sides, and that is the part that breaks.**
 The guard resolves which session it is running under from the hook payload's own
 `session_id` field, then the transcript filename stem, then `AI_SESSION_ID` /

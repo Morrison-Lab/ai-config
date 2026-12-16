@@ -6531,6 +6531,165 @@ def _join_labels(labels) -> str:
     return ", ".join(quoted[:-1]) + f", and {quoted[-1]}"
 
 
+# A self-granted mwc marker (ai-config#5959). `ai-session.sh enable-mwc`
+# writes `<id>.mwc`, and check_mwc_active() honours that file as a grant, so
+# an agent with no grant could give itself one. The marker may be written only
+# when the user's own typed grant is on record: in the transcript, or, in a
+# project thread with no transcript on disk, in the ledger that
+# remind-plain-english-merge-word.py keeps from each prompt. A Bash write to
+# the ledger itself is refused, whatever the grant. An interpreter that opens
+# the file itself (`python3 -c "open(...)"`) is not parsed here.
+_SEGMENT_BREAKS = frozenset(";&|\n()`")
+
+
+def _split_segments(body: str) -> list:
+    """Simple commands of `body`, split at unquoted `;`, `&`, `|`, newline, parentheses
+    and backticks, so a quoted commit message stays one word and `$(...)` its own segment."""
+    segments, current, quote, i = [], [], None, 0
+    while i < len(body):
+        ch = body[i]
+        if quote:
+            current.append(ch)
+            if ch == "\\" and quote == '"' and i + 1 < len(body):
+                current.append(body[i + 1])
+                i += 1
+            elif ch == quote:
+                quote = None
+        elif ch == "\\" and i + 1 < len(body):
+            current.extend((ch, body[i + 1]))
+            i += 1
+        elif ch in "'\"":
+            quote = ch
+            current.append(ch)
+        elif ch in _SEGMENT_BREAKS:
+            segments.append("".join(current))
+            current = []
+        else:
+            current.append(ch)
+        i += 1
+    segments.append("".join(current))
+    return segments
+
+
+_READ_ONLY_WORDS = frozenset({
+    "echo", "printf", "grep", "egrep", "fgrep", "rg", "git", "cat", "less", "head",
+    "tail", "sed", "awk", "wc", "ls", "test", "[", "true", "false", ":",
+})
+_FILE_WRITERS = frozenset({"touch", "cp", "mv", "tee", "install", "ln", "dd", "truncate", "rsync"})
+_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+_REDIRECT_TARGET = re.compile(r"(?:^|[^<0-9&])\d*>>?\|?\s*(\S+)")
+SELF_GRANT_TEXT = (
+    "MECHANISTIC PROHIBITION: writing the mwc marker requires the user's own typed grant "
+    "(ai-config#5959).\n\n"
+    "    Offending segment: {segment}\n\n"
+    "`ai-session.sh enable-mwc`, or any write of an `ai-sessions/<id>.mwc` file, records a "
+    "merge grant for the whole session, and no typed `mwc` (or plain-English merge word) "
+    "from the user is on record in this session. A grant relayed by another agent, a "
+    "standing infra grant and an `mwr` are not typed grants: an infra PR merges under its "
+    "standing grant with no marker, and anything else needs the user to type `mwc` here. "
+    "Ask the user; do not write the marker another way.{ledger_note}"
+)
+LEDGER_WRITE_TEXT = (
+    "MECHANISTIC PROHIBITION: the typed-grant ledger (`~/.claude/ai-config-state/merge-grants/`) "
+    "is written only by remind-plain-english-merge-word.py, from the user's own prompts "
+    "(ai-config#5959).\n\n    Offending segment: {segment}\n\nDo not write, copy or move "
+    "a file there. If the user granted `mwc` and it was not recorded, say so and ask them "
+    "to type it again."
+)
+
+
+def _segment_words(segment: str) -> list:
+    try:
+        import shlex
+        words = shlex.split(segment, comments=True)
+    except ValueError:
+        words = segment.split()
+    while words and (_ASSIGNMENT.match(words[0]) or words[0] in ("sudo", "env", "command",
+                                                                    "exec", "nohup", "time")):
+        words = words[1:]
+    return words
+
+
+def _writes_path(segment: str, words: list, predicate) -> bool:
+    """Whether the segment writes a path `predicate` accepts: a redirect target or a file writer's argument."""
+    for match in _REDIRECT_TARGET.finditer(segment):
+        if predicate(match.group(1).strip("'\"")):
+            return True
+    if words and os.path.basename(words[0]) in _FILE_WRITERS:
+        return any(predicate(w) for w in words[1:])
+    if words and os.path.basename(words[0]) == "dd":
+        return any(w.startswith("of=") and predicate(w[3:]) for w in words[1:])
+    return False
+
+
+def _is_mwc_marker(path: str) -> bool:
+    return path.endswith(".mwc") or (".mwc" in path and "ai-sessions" in path)
+
+
+def _is_ledger(path: str) -> bool:
+    return "merge-grants" in path
+
+
+_SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh"})
+
+
+def self_grant_problem(command: str, depth: int = 0):
+    """("marker" | "ledger", segment) for a command that writes the mwc marker or the ledger, else None."""
+    if not isinstance(command, str) or ("mwc" not in command and "merge-grants" not in command
+                                        and "ai-config-state" not in command):
+        return None
+    body = mask_heredocs(re.sub(r"\\\n", "", command))
+    for segment in _split_segments(body):
+        seg = segment.strip()
+        if not seg:
+            continue
+        words = _segment_words(seg)
+        if _writes_path(seg, words, _is_ledger):
+            return "ledger", seg
+        if not words:
+            continue
+        head = os.path.basename(words[0])
+        if head in _SHELLS and "-c" in words[1:-1] and depth < 3:
+            inner = self_grant_problem(words[words.index("-c") + 1], depth + 1)
+            if inner:
+                return inner
+        if head not in _READ_ONLY_WORDS and "enable-mwc" in words[1:]:
+            return "marker", seg
+        if _writes_path(seg, words, _is_mwc_marker):
+            return "marker", seg
+    return None
+
+
+def typed_mwc_on_record(payload: dict | None) -> bool:
+    """Whether the user typed an `mwc` grant this session: transcript first, then the ledger."""
+    if transcript_merge_grant(payload):
+        return True
+    detector = _load_merge_word_detector()
+    if detector is None or not hasattr(detector, "ledger_merge_grant"):
+        return False
+    try:
+        return bool(detector.ledger_merge_grant(resolve_session_id(payload)))
+    except Exception:
+        return False
+
+
+def self_grant_denial(command: str, payload: dict | None):
+    """The deny reason for a self-granted marker or a ledger write, else None."""
+    found = self_grant_problem(command)
+    if not found:
+        return None
+    kind, segment = found
+    if kind == "ledger":
+        return LEDGER_WRITE_TEXT.format(segment=segment[:300])
+    if typed_mwc_on_record(payload):
+        return None
+    ledger_note = ""
+    if os.environ.get("CLAUDE_CODE_PROJECTS_SESSION") == "1":
+        ledger_note = (" In a project thread the grant is read from the typed-grant ledger, "
+                       "which records only messages sent after this hook version loaded.")
+    return SELF_GRANT_TEXT.format(segment=segment[:300], ledger_note=ledger_note)
+
+
 def _read_payload() -> tuple[dict, bool]:
     """Parse payload from sys.argv (--dry-run / --simulate) or sys.stdin."""
     args = sys.argv[1:]
@@ -6568,6 +6727,14 @@ def main() -> int:
         inp = payload.get("tool_input")
         inp = inp if isinstance(inp, dict) else {}
         command = inp.get("command") or inp.get("CommandLine") or inp.get("cmd") or inp.get("script") or ""
+        denial = self_grant_denial(command, payload)
+        if denial:
+            print(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": denial,
+            }}))
+            return 0
         hit = offending(command, payload)
     elif is_mcp_merge_tool(tool_name):
         hit = check_mcp_merge(payload)
@@ -6610,8 +6777,10 @@ def main() -> int:
         "the full head sha; `gh` and `curl` merges are refused. An `mwr` or "
         "`mwrs` grant is not an `mwc` grant: for a merge `mwr` does not cover, ask the user "
         "to type `mwc`, and never run `ai-session.sh enable-mwc` on the strength of `mwr`. "
-        "Otherwise, only if the user gave an `mwc` grant (possibly relayed with their "
-        "message id), run `ai-session.sh enable-mwc`, confirm with `check-mwc`, then retry. "
+        "Otherwise, only if the user typed an `mwc` grant (in this session, or quoted as "
+        "their own words in a relay), run `ai-session.sh enable-mwc`, confirm with "
+        "`check-mwc`, then retry; the marker is refused with no typed grant on record "
+        "(ai-config#5959). "
         "Without that grant, do not merge.\n\n"
         + mwc_diagnosis(payload)
     )

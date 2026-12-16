@@ -790,6 +790,21 @@ BLOCK = [
      "a percent-encoded GraphQL endpoint with a body in a variable"),
     ('http POST https://ghe.corp.example/api/graphq%6c query="$Q" "Authorization:bearer $T"',
      "an httpie percent-encoded GraphQL endpoint with a query in a variable"),
+    # Fourteenth review round: curl's set escapes, and -T appending a file name.
+    ("curl -X PUT 'https://ghe.example.com/api/v3/repos/o/r/pulls/1/{m\\erge}'",
+     "a backslash inside a set is dropped by curl"),
+    ("curl -X PUT 'https://ghe.example.com/api/v3/repos/o/r/pulls/1/{x,m\\erge}'",
+     "an escaped member of a two-way set"),
+    ("curl -X PUT 'https://gitlab.example.com/api/v4/projects/1/merge_requests/2/{m\\erge}'",
+     "an escaped set in a GitLab MR merge path"),
+    ("curl -T merge https://api.github.com/repos/o/r/pulls/1/", "-T appends the file name to the path"),
+    ("curl -sT merge https://api.github.com/repos/o/r/pulls/1/", "-T at the end of a cluster"),
+    ("curl -sTmerge https://api.github.com/repos/o/r/pulls/1/", "-T with its value in the cluster"),
+    ("curl --upload-file ./merge https://api.github.com/repos/o/r/pulls/1/", "--upload-file with a path"),
+    ('curl -T "$F" https://ghe.example.com/api/v3/repos/o/r/pulls/1/', "-T with a file name in a variable"),
+    ("curl -T '{a,merge}' https://gitlab.example.com/api/v4/projects/1/merge_requests/2/",
+     "-T with a glob of file names"),
+    ("curl -T merges https://ghe.example.com/api/v3/repos/o/r/", "-T making a GHE branch merge"),
 ]
 
 ALLOW = [
@@ -828,6 +843,12 @@ ALLOW = [
     ("curl -sS --connect-timeout 5 -H 'Content-Type: application/json' -d '{\"a\":1}' https://example.com/api",
      "--connect-timeout before a JSON body"),
     ("curl -s 'https://ghe.corp.example/api/v3/repos/o/r/pulls/{1,2}'", "a set glob over PR reads on GHE"),
+    # Fourteenth review round: value-letter clusters, IPv6 hosts, uploads.
+    ("curl -sSo /dev/null -w '%{http_code}' https://example.com/", "-sSo then a -w format"),
+    ("curl -sd '{\"a\":1}' https://example.com/api", "-sd then a JSON body"),
+    ("curl -sS --location-trusted -d '{\"a\":1}' https://example.com/x", "--location-trusted before a body"),
+    ("curl -s http://[::1]:8080/health", "an IPv6 host"),
+    ("curl -T report.txt https://upload.example.com/files/", "-T to a non-merge path"),
     # A quoted expansion in a `--name=value` word of a value-only option
     # leaves a call to a literal non-GitHub host readable.
     ('curl -fsSL --output="$TMPDIR/x.tgz" https://example.com/x.tgz', "a quoted output path"),

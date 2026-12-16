@@ -1758,6 +1758,10 @@ HTTP_CLIENT_ANCHORS = (_http_client_anchor(LEAD), _http_client_anchor(PERMISSIVE
 # read as what they are. `repositories/<id>/...` is GitHub's id-addressed
 # form of `repos/<o>/<r>/...`.
 # `pull/<n>/merge` (singular) is the github.com web form's merge action.
+# The path is labelled whatever the method: a GET of `pulls/N/merge` (the
+# merge-status read) is denied too, since curl's method can come from
+# `-X`, a body, `-T`, `--json` or a config file, and reading it from the
+# text would be one more parser to get wrong. `gh api` serves that read.
 _HTTP_PR_MERGE = re.compile(r"(?:^|/)pulls?/[^/]+/merge/*$", re.IGNORECASE)
 _HTTP_BRANCH_MERGE = re.compile(
     r"(?:^|/)(?:repos/[^/]+/[^/]+|repositories/[^/]+)/merges/*$", re.IGNORECASE)
@@ -1777,7 +1781,8 @@ _HTTP_GRAPHQL_BRANCH_MERGE = re.compile(r"mergeBranch", re.IGNORECASE)
 _JSON_ESCAPE = re.compile(r"\\u([0-9A-Fa-f]{4})")
 # A word that is a URL: a scheme, or a host-like first segment.
 _URL_WORD = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*://|[\w-]+(?:\.[\w-]+)+(?::\d+)?/)")
-_LITERAL_HOST = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*://)?([\w.-]+)(?::\d+)?(?:/|$)")
+_LITERAL_HOST = re.compile(
+    r"^(?:[A-Za-z][A-Za-z0-9+.-]*://)?(\[[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*\]|[\w.-]+)(?::\d+)?(?:/|$)")
 # Client options that build the request from text the hook cannot read.
 # Case-sensitive, as curl's options are: `-k` is not `-K`.
 _OPAQUE_OPTION = re.compile(
@@ -2005,9 +2010,16 @@ _CURL_VALUE_WORDS = {
     "-F", "--form", "--oauth2-bearer", "-w", "--write-out", "-X", "--request",
     "-m", "--max-time", "--retry", "--retry-delay", "--retry-max-time",
     "--connect-timeout", "--max-redirs", "--cacert", "--capath", "-E", "--cert",
-    "--key", "-x", "--proxy", "-r", "--range", "-Y", "--speed-limit", "-y",
-    "--speed-time", "--limit-rate", "-T", "--upload-file",
+    "--key", "-r", "--range", "-Y", "--speed-limit", "-y",
+    "--speed-time", "--limit-rate",
 }
+# Deliberately absent: `-x`/`--proxy` (as in `_SAFE_VALUE_OPTIONS`), and
+# `-T`/`--upload-file`, whose file name curl appends to a URL ending in `/`
+# (`-T merge .../pulls/1/` is `PUT .../pulls/1/merge`); `_upload_targets`
+# reads that case.
+# Short options that take a value, for a cluster such as `-sSo` or `-sd`
+# whose last letter takes the next word.
+_CURL_VALUE_LETTERS = set("HoudAebcFwXmEryY")
 # curl options known to take no value. The value-word skip above holds
 # only while every earlier option word is a value word or one of these:
 # an unknown option may take the next word as its value (`--noproxy -H
@@ -2019,6 +2031,7 @@ _CURL_FLAG_WORDS = {
     "--globoff", "--get", "--remote-name", "--no-buffer", "--http1.1",
     "--http2", "--no-progress-meter", "--fail-early", "--create-dirs",
     "--retry-connrefused", "--retry-all-errors", "--tcp-nodelay",
+    "--location-trusted",
 }
 _HTTP_CLIENT_FAMILY = {
     "curl": "curl", "curlie": "curl", "wget": "wget", "wget2": "wget",
@@ -2063,7 +2076,11 @@ _SAFE_VALUE_WORD = re.compile(r"^--([\w-]+)=")
 _CURL_GLOB_WORD = re.compile(r"[{}\[\]]")
 # A URL whose scheme and host are literal: a glob after the host only
 # changes the path, so the host test decides the call.
-_LITERAL_AUTHORITY_URL = re.compile(r"^[A-Za-z][\w+.-]*://[^/?#{}\[\]\s]+(?:[/?#]|$)")
+_IPV6_LITERAL = r"\[[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*\]"
+_LITERAL_AUTHORITY_URL = re.compile(
+    r"^[A-Za-z][\w+.-]*://(?:[^/?#{}\[\]\s@]*@)?(?:" + _IPV6_LITERAL
+    + r"|[^/?#{}\[\]\s]+)(?::\d+)?(?:[/?#]|$)")
+_IPV6_BRACKET = re.compile(_IPV6_LITERAL)
 
 
 def _curl_glob_word(words: list) -> tuple:
@@ -2108,6 +2125,11 @@ def _curl_glob_word(words: list) -> tuple:
                 globoff = False
             elif not word.startswith("--") and set(word[1:]) <= _CURL_FLAG_LETTERS:
                 globoff = globoff or "g" in word
+            elif (not word.startswith("--") and word[-1] in _CURL_VALUE_LETTERS
+                  and set(word[1:-1]) <= _CURL_FLAG_LETTERS):
+                # `-sSo`, `-sd`: flag letters, then one that takes the next word
+                globoff = globoff or "g" in word[1:-1]
+                skip = True
             elif word not in _CURL_FLAG_WORDS:
                 ambiguous = True  # may take the next word; stop skipping
             continue
@@ -2128,10 +2150,76 @@ _GLOB_EXPANSION_CAP = 512
 _GLOB_RANGE = re.compile(r"(\d+)-(\d+)(?::(\d+))?|([A-Za-z])-([A-Za-z])(?::(\d+))?")
 
 
+def _upload_targets(words: list, url_words: list) -> tuple:
+    """The URLs a curl `-T`/`--upload-file` call PUTs to, and whether unread.
+
+    curl appends the uploaded file's base name to a URL that ends in `/`
+    or has no path (`-T merge .../pulls/1/` is `PUT .../pulls/1/merge`).
+    The value is the next word after `-T`, the rest of a cluster after its
+    `T` (`-sTmerge`), or the next word after a cluster ending in `T`. A
+    value holding `$` or a backtick, or a glob too large to expand, is
+    unread, so the caller treats the call as unresolved.
+    """
+    values = []
+    for i, word in enumerate(words):
+        after = words[i + 1] if i + 1 < len(words) else ""
+        if word in ("-T", "--upload-file"):
+            values.append(after)
+        elif word.startswith("--upload-file="):
+            values.append(word.partition("=")[2])
+        elif word.startswith("-") and not word.startswith("--"):
+            for k, letter in enumerate(word[1:], start=1):
+                if letter == "T":
+                    values.append(word[k + 1:] or after)
+                    break
+                if letter not in _CURL_FLAG_LETTERS:
+                    break
+    targets = []
+    for value in values:
+        if "$" in value or "`" in value:
+            return [], True
+        names = _curl_glob_expansions(value) if _CURL_GLOB_WORD.search(value) else [value]
+        if names is None or len(names) * max(len(url_words), 1) > _GLOB_EXPANSION_CAP:
+            return [], True
+        for name in names:
+            base = name.rstrip("/").rsplit("/", 1)[-1]
+            for url in url_words:
+                if url.endswith("/"):
+                    targets.append(url + base)
+                elif not _url_path(url).strip("/"):
+                    targets.append(url + "/" + base)
+    return targets, False
+
+
+def _glob_set(word: str, start: int):
+    """The members of the curl set opened just before `start`, and the index
+    after its `}`; (None, start) if it is nested or never closed. A
+    backslash makes the next character literal, a comma among them."""
+    members = []
+    current = []
+    i = start
+    while i < len(word):
+        c = word[i]
+        if c == chr(92) and i + 1 < len(word):
+            current.append(word[i + 1])
+            i += 2
+            continue
+        if c == "}":
+            members.append("".join(current))
+            return members, i + 1
+        if c in "{[]":
+            return None, start
+        if c == ",":
+            members.append("".join(current))
+            current = []
+        else:
+            current.append(c)
+        i += 1
+    return None, start
+
+
 def _glob_alternatives(opener: str, body: str):
-    """The alternatives of one curl set or range body, or None if unread."""
-    if opener == "{":
-        return body.split(",")
+    """The alternatives of one curl range body, or None if unread."""
     m = _GLOB_RANGE.fullmatch(body)
     if not m:
         return None
@@ -2150,20 +2238,29 @@ def _glob_alternatives(opener: str, body: str):
 def _curl_glob_expansions(word: str):
     """The URLs curl makes from a glob word, or None past the cap or unread.
 
-    curl's globs are `{a,b,c}` sets and `[x-y]` or `[x-y:step]` ranges of
-    digits or of single letters; they do not nest, and a backslash makes
-    the next character literal. Anything else (a nested or unbalanced
-    bracket, more than `_GLOB_EXPANSION_CAP` URLs in all) is None, so the
-    caller treats the call as unresolved.
+    curl's globs (lib/urlapi's glob parser, checked against curl 8.5.0) are
+    `{a,b,c}` sets and `[x-y]` or `[x-y:step]` ranges of digits or of
+    single letters, and do not nest. Outside a glob a backslash makes only
+    a following `{`, `[`, `}` or `]` literal and is otherwise kept; inside a
+    set a backslash makes any next character literal (`{m\\erge}` is
+    `merge`, `{a\\,b}` one member). A bracketed IPv6 address is copied
+    as it is. Anything else (a nested or unbalanced bracket, more than
+    `_GLOB_EXPANSION_CAP` URLs in all) is None, so the caller treats the
+    call as unresolved.
     """
+    backslash = chr(92)
     parts = []
     literal = []
     i = 0
     while i < len(word):
         c = word[i]
-        if c == chr(92) and i + 1 < len(word):
-            literal.append(word[i + 1])
-            i += 2
+        if c == backslash:
+            if i + 1 < len(word) and word[i + 1] in "{[}]":
+                literal.append(word[i + 1])
+                i += 2
+            else:
+                literal.append(c)
+                i += 1
             continue
         if c in "}]":
             return None
@@ -2171,17 +2268,27 @@ def _curl_glob_expansions(word: str):
             literal.append(c)
             i += 1
             continue
-        j = word.find("}" if c == "{" else "]", i + 1)
-        body = word[i + 1:j] if j >= 0 else ""
-        if j < 0 or any(ch in body for ch in "{}[]"):
-            return None
-        alts = _glob_alternatives(c, body)
-        if alts is None:
-            return None
+        if c == "[":
+            m = _IPV6_BRACKET.match(word, i)
+            if m:
+                literal.append(m.group(0))
+                i = m.end()
+                continue
+            j = word.find("]", i + 1)
+            body = word[i + 1:j] if j >= 0 else ""
+            if j < 0 or any(ch in body for ch in "{}["):
+                return None
+            alts = _glob_alternatives(c, body)
+            if alts is None:
+                return None
+            i = j + 1
+        else:
+            alts, i = _glob_set(word, i + 1)
+            if alts is None:
+                return None
         parts.append(["".join(literal)])
         parts.append(alts)
         literal = []
-        i = j + 1
     parts.append(["".join(literal)])
     total = 1
     for alts in parts:
@@ -2312,6 +2419,11 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
             glob_unread = True  # too many URLs to read in bounded time
             break
         words.extend(_decode_http_word(w) for w in expansions)
+    upload_unread = False
+    if family in ("curl", ""):
+        uploads, upload_unread = _upload_targets(
+            parsed, [w for w in words if _URL_WORD.search(w)])
+        words.extend(uploads)
     labels = set()
     for word in words:
         path = _url_path(word)
@@ -2339,6 +2451,8 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
                 labels.add("HTTP client GraphQL branch merge")
     # Whether the request is readable at all.
     uncertain, hosts = _uncertain_target(parsed, family)
+    if upload_unread:
+        uncertain = True  # `-T "$F"`: the path curl PUTs to is not in the text
     if glob_unread:
         # A curl URL glob that is not a literal-host URL, or one too large
         # or malformed to expand: `[a-a]pi.github.com/...` and `{h}ttps://...`

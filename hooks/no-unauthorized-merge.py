@@ -6525,8 +6525,6 @@ _GH_MERGE_VALUE_FLAGS = frozenset({
 _PLAIN_WORD = r"[\w./:@%+,=^#-]+"
 _SAFE_WORD = re.compile(
     rf"{_PLAIN_WORD}|'[^']*'|\"(?:[^\"\\`$]|\$(?:[A-Za-z_]\w*|\{{[A-Za-z_]\w*\}}|\d))*\"")
-# A `NAME=value` prefix before gh, with a value bash expands to nothing else.
-_ASSIGNMENT_WORD = re.compile(rf"[A-Za-z_]\w*=(?:{_PLAIN_WORD}|'[^']*')?")
 _REDIRECT = re.compile(r"\d*(?:&>>?|>>?&?|<&?)")
 
 
@@ -6565,15 +6563,17 @@ def arms_auto_merge(seg: str, inert_seg: str) -> bool:
     """Whether bash could hand gh an `--auto` in this segment (ai-config#5959).
 
     `--auto` merges whatever the PR holds once checks pass, so no named or
-    infra grant covers it. False only when the segment is `gh` itself,
-    after plain `NAME=value` assignments, and every word has a shape in
-    `_SAFE_WORD`, so bash hands gh exactly those words. A double-quoted
-    span is allowed only as the value of a known option, where it stays
-    that option's value. `bash -c`, `eval`, `xargs`, `find -exec`, a second
-    command and any other shape count as a possible `--auto`.
+    infra grant covers it. False only when the segment is the bare word `gh`
+    with no assignment in front (`PATH=` or `LD_PRELOAD=` can swap the
+    program), and every word has a shape in `_SAFE_WORD`, so bash hands gh
+    exactly those words. A double-quoted span is allowed only as the value
+    of a known option, where it stays that option's value. `bash -c`,
+    `eval`, `xargs`, `find -exec`, a second command and any other shape
+    count as a possible `--auto`, and so does any GraphQL call, whose
+    `enablePullRequestAutoMerge` or node id no flag check can read.
     """
     bare = re.sub(r"[\\'\"]", "", inert_seg)
-    if re.search(r"(?:^|\s)--auto\b", bare):
+    if re.search(r"(?:^|\s)--auto\b", bare) or re.search(r"(?i)graphql", seg):
         return True
     # `seg` has been through `unquote_words`, which can pair an escaped
     # quote with a real one (`-b "P\"abc" $V \"d"`) and so move where a
@@ -6584,12 +6584,9 @@ def arms_auto_merge(seg: str, inert_seg: str) -> bool:
     words = _quoted_words(seg)
     if words is None:
         return True
-    i = 0
-    while i < len(words) and _ASSIGNMENT_WORD.fullmatch(words[i]):
-        i += 1
-    if i >= len(words) or posixpath.basename(words[i]) != "gh":
+    if not words or words[0] != "gh":
         return True
-    i += 1
+    i = 1
     while i < len(words):
         word = words[i]
         redirect = _REDIRECT.match(word)
@@ -7331,8 +7328,11 @@ def offending(command: str, payload: dict | None = None):
         # pass before SPLIT rewrote the text: the heredoc masker can blank a
         # line bash runs (after a `# <<EOF` comment), and joining a `\`
         # newline inside a comment hides the next line in it (ai-config#6819).
-        heredoc_hid = heredoc_masked != command
-        if (not heredoc_hid and not arms_auto_merge(orig_seg, inert_command[start:end])
+        # Nor when the merge shares the command with another statement, which
+        # can redefine `gh` as a function, an alias or a wrapper on PATH.
+        grant_unsafe = heredoc_masked != command or sum(
+            1 for s, e in zip(starts, ends) if masked_command[s:e].strip()) > 1
+        if (not grant_unsafe and not arms_auto_merge(orig_seg, inert_command[start:end])
                 and transcript_named_grant(
                 payload, granted_merge_target(masked_command[start:end], inert_command[start:end]),
                 merge_pr_number(inert_command[start:end]))):
@@ -7345,7 +7345,7 @@ def offending(command: str, payload: dict | None = None):
         # it is denied as if no grant existed.
         if standing_grant_target(masked_command[start:end], inert_command[start:end]):
             continue  # Allowed via the standing per-repository grant
-        if not heredoc_hid and standing_infra_grant(
+        if not grant_unsafe and standing_infra_grant(
                 masked_command[start:end], inert_command[start:end], orig_seg):
             continue  # Allowed via the standing infra-PR grant
         # Report every interpretation this segment matches, not just the

@@ -3581,6 +3581,9 @@ for _name, _tail in (("a brace-built --auto", "-t {a,--auto}"), ("a glob-built -
                      ("a backslash-built --auto", "--a\\uto"), ("a variable", "$A")):
     _infra_case(f"{_name} is an auto-merge (ai-config#5959)", "BLOCK", INFRA_FILES,
                 f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {TEST_HEAD_SHA} {_tail}")
+_infra_case("a gh function defined in the same command can add --auto", "BLOCK", INFRA_FILES,
+            'gh(){ command gh "$@" --auto; }; '
+            f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a single-quoted body with braces is not an auto-merge", "allow", INFRA_FILES,
             f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {TEST_HEAD_SHA} -b 'x {{a,b}} $5'")
 _infra_case("a repository BRANCH merge is never a PR merge", "BLOCK", INFRA_FILES,
@@ -4264,6 +4267,19 @@ _NG_CASES = [
      _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash ~-"), "BLOCK"),
     ("a quoted body with braces and a dollar sign", [_tg_user("merge PR 113")],
      _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash -b 'cost $5 {a,b} --auto'"), "allow"),
+    # Round 8: another statement in the command can change what `gh` runs.
+    ("a gh function defined first adds --auto", [_tg_user("merge PR 113")],
+     _ng_bash('gh(){ command gh "$@" --auto; }; gh pr merge 113 -R Morrison-Lab/mcsg --squash'), "BLOCK"),
+    ("an alias chain defined on an earlier line", [_tg_user("merge PR 113")],
+     _ng_bash('alias gh="gh " pr="pr " merge="merge --auto"\n'
+              "gh pr merge 113 -R Morrison-Lab/mcsg --squash"), "BLOCK"),
+    ("a PATH prefix can run a wrapper", [_tg_user("merge PR 113")],
+     _ng_bash("PATH=/tmp/w gh pr merge 113 -R Morrison-Lab/mcsg --squash"), "BLOCK"),
+    ("a wrapper called by path", [_tg_user("merge PR 113")],
+     _ng_bash("/tmp/w/gh pr merge 113 -R Morrison-Lab/mcsg --squash"), "BLOCK"),
+    ("a GraphQL auto-merge mutation with a decoy PR path", [_tg_user("merge PR 113")],
+     _ng_bash("gh api graphql -f query='mutation{enablePullRequestAutoMerge(input:"
+              "{pullRequestId:\"PR_x\"}){clientMutationId}}' -H X-A:/pulls/113/merge"), "BLOCK"),
 ]
 
 

@@ -11974,14 +11974,14 @@ def _test_out_of_quota_needs_self_review():
             "authorAssociation": "OWNER",
         }
 
-    def run(comments, extra):
+    def run(comments, extra, reviews=()):
         payload = {
             "repo": TEST_REPO,
             "pr": {
                 "headRefOid": head_sha, "headRefName": "feat/quota",
                 "state": "OPEN", "reviewDecision": "",
                 "commits": [{"committedDate": "2026-12-14T00:00:00Z"}],
-                "reviews": [], "comments": comments,
+                "reviews": list(reviews), "comments": comments,
             },
             "check_runs": [{"name": "validate", "status": "completed",
                             "conclusion": "success",
@@ -12007,19 +12007,33 @@ def _test_out_of_quota_needs_self_review():
     confirm = checker.OUT_OF_QUOTA_CONFIRM.format(repo=TEST_REPO, num=7, sha=head_sha)
     quota = ["--reviewer-out-of-quota", "copilot"]
 
+    passed = "is FULLY CLEAN"
     code, lines, _ = run([bot_clean], [])
     check("#5959: no out-of-quota flag needs no self-review and prints no confirmation",
           code == 0 and confirm not in lines)
+    check("#5959: a caller's --from-json pass line does not match the merge gate's pattern",
+          code == 0 and checker.PAYLOAD_PASS_NOTE in lines[-1]
+          and "is FULLY CLEAN on HEAD" not in lines[-1])
     code, _, text = run([bot_clean], quota)
     check("#5959: --reviewer-out-of-quota with no self-review is NOT fully clean",
-          code == 1 and "FULLY CLEAN on HEAD" not in text and "none was found" in text)
+          code == 1 and passed not in text and "none was found" in text)
     code, lines, _ = run([bot_clean, self_review()], quota)
     check("#5959: a clean self-review of the full head prints the confirmation last but one",
-          code == 0 and len(lines) >= 2 and lines[-2] == confirm
-          and "FULLY CLEAN on HEAD" in lines[-1])
+          code == 0 and len(lines) >= 2 and lines[-2] == confirm and passed in lines[-1])
+    code, _, text = run([bot_clean, self_review(verdict="Ready for merge")], quota)
+    check("#5959: the persona's `Verdict: Ready for merge` counts as clean",
+          code == 0 and confirm in text)
+    named = dict(self_review(), body=self_review()["body"].replace(
+        "No defects.", "Copilot is out of quota. No defects."))
+    code, _, text = run([bot_clean, named], quota)
+    check("#5959: a self-review that names the waived reviewer still counts",
+          code == 0 and confirm in text)
+    code, _, text = run([bot_clean, dict(self_review(), authorAssociation="NONE")], quota)
+    check("#5959: a self-review from a non-maintainer does not count",
+          code == 1 and passed not in text and "none was found" in text)
     code, _, text = run([bot_clean, self_review(commit=head_sha[:8])], quota)
     check("#5959: a self-review naming only a short sha does not count",
-          code == 1 and "none was found" in text)
+          code == 1 and "not the full head SHA" in text)
     code, _, text = run([bot_clean, self_review(commit="0" * 40)], quota)
     check("#5959: a self-review of another head does not count",
           code == 1 and "none was found" in text)
@@ -12027,14 +12041,30 @@ def _test_out_of_quota_needs_self_review():
                          self_review(verdict="Needs more work", at="2026-12-14T00:07:00Z")],
                         quota)
     check("#5959: a later not-clean self-review of the head replaces the clean one",
-          code == 1 and "the latest one is not clean" in text)
+          code == 1 and "verdict is not clean" in text)
+    code, _, text = run([bot_clean, self_review(),
+                         self_review(commit=head_sha[:8], verdict="Needs more work",
+                                     at="2026-12-14T00:07:00Z")], quota)
+    check("#5959: a later not-clean self-review naming a short sha replaces the clean one",
+          code == 1 and passed not in text)
+    later_review = {"state": "COMMENTED", "body": self_review(verdict="Needs more work")["body"],
+                    "author": {"login": "d-morrison"}, "submittedAt": "2026-12-14T00:07:00Z",
+                    "commit": {"oid": head_sha}, "authorAssociation": "OWNER"}
+    code, _, text = run([bot_clean, self_review()], quota, reviews=[later_review])
+    check("#5959: a later not-clean self-review posted as a PR review replaces the clean one",
+          code == 1 and passed not in text)
+    code, _, text = run([bot_clean, self_review(at="2026-12-14T00:07:00.500Z"),
+                         self_review(verdict="Needs more work", at="2026-12-14T00:07:01Z")],
+                        quota)
+    check("#5959: comment times are compared as times, not strings",
+          code == 1 and "verdict is not clean" in text)
     no_footer = dict(self_review(), body=self_review()["body"].replace(footer, ""))
     code, _, text = run([bot_clean, no_footer], quota)
     check("#5959: a self-review without the agent disclosure footer does not count",
-          code == 1 and "FULLY CLEAN on HEAD" not in text)
-    code, _, text = run([bot_clean, self_review()], quota + ["--mwr"])
-    check("#5959: --mwr does not print the confirmation",
-          confirm not in text)
+          code == 1 and passed not in text and "disclosure footer" in text)
+    code, lines, text = run([bot_clean, self_review()], quota + ["--mwr"])
+    check("#5959: --mwr passes without printing the confirmation",
+          code == 0 and "MERGE-READY" in lines[-1] and confirm not in text)
 
 
 if __name__ == "__main__":

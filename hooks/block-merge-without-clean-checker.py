@@ -56,8 +56,10 @@ AGENTS.md, and both sessions knew it. It had happened before (ai-config#4399,
    a `--quorum` below 1, and one with `--reviewer-out-of-quota` only when the
    line before its FULLY CLEAN line is the checker's confirmation that a clean
    adversarial self-review of the full head SHA is posted on the PR. A relayed
-   line carries no command, so this condition cannot read it; that residual
-   stays open in ai-config#5959.
+   line carries no command, so the hook cannot read its flags; the checker
+   closes that route itself, since under these flags it prints no line the
+   FULLY CLEAN pattern matches. A relayed line from an older checker copy is
+   the remaining residual.
 
 No escape variable: a gate with a reflex escape stops being a gate
 (`feedback-fix-wrong-gate-never-override`). A checker that looks wrong is
@@ -291,8 +293,10 @@ RX_WAIVER_CONFIRM_LINE = re.compile(
     r"([\w.-]+/[\w.-]+)#(\d+) HEAD ([0-9a-f]{40}) is posted on the PR \(ai-config#5959\)")
 # The checker's options that waive or replace evidence (ai-config#5959;
 # Ezra's card, 2026-12-16). A run with `--from-json` scores a payload the agent
-# supplied, and one with `--quorum 0` waives the clean review, so neither run's
-# FULLY CLEAN line ever counts. argparse accepts any unambiguous prefix and
+# supplied, and a `--quorum` below 1 asks to waive the clean review, so neither
+# run's FULLY CLEAN line ever counts. The current checker fails closed on such
+# a quorum and prints a non-matching pass line under `--from-json`; refusing
+# the flags here also covers an older or edited checker copy. argparse accepts any unambiguous prefix and
 # `--flag=VALUE`, so an option token is matched as a prefix of the full name.
 WAIVER_PAYLOAD_FLAG = "--from-json"
 WAIVER_QUORUM_FLAG = "--quorum"

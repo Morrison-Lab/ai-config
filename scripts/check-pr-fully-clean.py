@@ -5912,12 +5912,14 @@ def check_out_of_quota_self_review(pr) -> Tuple[Optional[str], List[str]]:
     reviewer out of quota counts toward a merge only when a clean adversarial
     self-review of that exact head SHA is posted on the PR.
 
-    The self-review is the latest comment whose title is an own-review title
-    (``_OWN_REVIEW_TITLE_RE``: "Adversarial review", "Self-review", ...) and
-    whose every ``Reviewed-Commit:`` line is the full 40-hex head SHA, not a
-    prefix. It must pass ``_is_own_head_clean_review``: the disclosure
-    footer, a clean verdict line, and nothing left open. A later self-review
-    of the same head that is not clean replaces an earlier clean one.
+    The self-review is the latest PR comment or review that a maintainer
+    posted (``SELF_REVIEW_ASSOCIATIONS``), whose title is an own-review title
+    (``_OWN_REVIEW_TITLE_RE``: "Adversarial review", "Self-review", ...), and
+    that names the head by any prefix, in its title or a ``Reviewed-Commit:``
+    line. So a later self-review of the head that is not clean, or that
+    names it only by a short SHA, replaces an earlier clean one. That latest
+    one must pass ``_self_review_problem``. Times are parsed, not compared as
+    strings, and an unreadable time fails closed.
 
     Returns (the confirmation line, or None; blocking issues). With no
     reviewer declared out of quota it returns (None, []).
@@ -5925,27 +5927,74 @@ def check_out_of_quota_self_review(pr) -> Tuple[Optional[str], List[str]]:
     if not _OUT_OF_QUOTA:
         return None, []
     head = (pr.head_sha or "").lower()
-    latest = None
-    for c in sorted(pr.get_comments(), key=lambda c: c.created_at or ""):
-        body = c.body or ""
+    items = ([(c.created_at, c.body, c.author_login, c.author_association)
+              for c in pr.get_comments()]
+             + [(r.submitted_at, r.body, r.author_login, r.author_association)
+                for r in pr.get_reviews()])
+    latest, latest_at, problem = None, None, "none was found"
+    for when, body, login, assoc in items:
+        body = body or ""
+        if (assoc or "").upper() not in SELF_REVIEW_ASSOCIATIONS:
+            continue
         first_line = next((ln for ln in body.splitlines() if ln.strip()), "")
+        if not _OWN_REVIEW_TITLE_RE.match(first_line):
+            continue
         commits = [s.lower() for s in _REVIEWED_COMMIT_SHA_RE.findall(body)]
-        if (_OWN_REVIEW_TITLE_RE.match(first_line) and commits
-                and all(s == head for s in commits)):
-            latest = c
-    if latest is not None and _is_own_head_clean_review(
-            latest.body or "", latest.author_login or "", head):
-        return OUT_OF_QUOTA_CONFIRM.format(repo=pr.repo, num=pr.pr_num, sha=head), []
-    found = ("the latest one is not clean" if latest is not None
-             else "none was found")
+        if not (any(head.startswith(s) for s in commits)
+                or _body_names_head(first_line, head)):
+            continue
+        at = _comment_time({"createdAt": when})
+        if at is None:
+            latest, problem = None, "one has a time this check cannot read"
+            break
+        if latest_at is None or at >= latest_at:
+            latest, latest_at = (body, login or ""), at
+    if latest is not None:
+        why = _self_review_problem(latest[0], latest[1], head)
+        if why is None:
+            return OUT_OF_QUOTA_CONFIRM.format(repo=pr.repo, num=pr.pr_num, sha=head), []
+        problem = f"the latest one does not count: {why}"
     names = ", ".join(sorted(_OUT_OF_QUOTA))
     return None, [
         f"--reviewer-out-of-quota ({names}) waives a reviewer, so a clean "
-        f"adversarial self-review of HEAD {head} must be posted on the PR, and "
-        f"{found}. Post the adversarial-reviewer subagent's report with a title "
-        f"such as `## Adversarial review at {head[:8]}`, a `Reviewed-Commit: "
-        f"{head}` line with the full SHA, `### Verdict: Clean` and the agent "
+        f"adversarial self-review of HEAD {head} must be posted on the PR by a "
+        f"maintainer, and {problem}. Post the adversarial-reviewer subagent's "
+        f"report with a title such as `## Adversarial review at {head[:8]}`, "
+        "Summary, Findings and Verdict headings, a clean verdict, a "
+        f"`Reviewed-Commit: {head}` line with the full SHA, and the agent "
         "disclosure footer (ai-config#5959)"]
+
+
+# Inserted between "is FULLY CLEAN" and "on HEAD" when the caller passed
+# --from-json, so the line never matches the merge gate's FULLY CLEAN pattern
+# (`is FULLY CLEAN on HEAD <sha>`) on any channel (ai-config#5959).
+PAYLOAD_PASS_NOTE = "(scored from a --from-json payload; not merge evidence)"
+
+
+# Who may post the self-review an out-of-quota waiver needs: the repository's
+# own people, never a drive-by commenter or a bot (ai-config#5959).
+SELF_REVIEW_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
+
+
+def _self_review_problem(body: str, login: str, head: str) -> Optional[str]:
+    """Why *body* is not a clean adversarial self-review of full sha *head*, or None.
+
+    It needs the agent disclosure footer, report structure
+    (``_is_structured_review_body``), every ``Reviewed-Commit:`` line equal
+    to the full head SHA, and a clean verdict by ``classify_verdict``, which
+    reads the persona's "Ready for merge" as well as "Clean". A mention of
+    the waived reviewer does not disqualify it.
+    """
+    if not _AGENT_REPLY_FOOTER_RE.search(body):
+        return "it does not end with the agent disclosure footer"
+    if not _is_structured_review_body(body):
+        return "it is not a structured review report"
+    commits = [s.lower() for s in _REVIEWED_COMMIT_SHA_RE.findall(body)]
+    if not commits or any(s != head for s in commits):
+        return f"its Reviewed-Commit line is not the full head SHA {head}"
+    if classify_verdict(body, "", login) != "clean":
+        return "its verdict is not clean"
+    return None
 
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
@@ -6121,6 +6170,10 @@ def _auto_build_payload(repo: str, pr_number: str) -> str:
 def main():
     global _FETCHER
     args = parse_args()
+    # A payload the caller supplied (not the cloud auto-build below) is never
+    # merge evidence (ai-config#5959), so its pass line must not match the
+    # FULLY CLEAN pattern on any channel, a relayed one included.
+    caller_payload = bool(args.from_json)
 
     # A cloud container's proxy refuses GraphQL, so `gh pr view --json` always
     # fails there (ai-config#4220, #4722). Build the REST payload here instead
@@ -6265,6 +6318,10 @@ def main():
     if waiver_line:
         # Directly before the FULLY CLEAN line, where the merge hook reads it.
         print(f"\n{waiver_line}")
+    if caller_payload:
+        print(f"\n\u2705 {repo}#{pr_num} is FULLY CLEAN {PAYLOAD_PASS_NOTE} on HEAD "
+              f"{sha[:8]}! [stale-base rule]")
+        sys.exit(0)
     print(f"\n\u2705 {repo}#{pr_num} is FULLY CLEAN on HEAD {sha[:8]}! [stale-base rule]")
     sys.exit(0)
 

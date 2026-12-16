@@ -552,7 +552,7 @@ cookieconsent.run({
 </tr>
 <tr class="even">
 <td style="text-align: left;">covers</td>
-<td style="text-align: left;">any merge command run from that checkout</td>
+<td style="text-align: left;">any PR merge command run from that checkout, never a branch merge (<code>repos/O/R/merges</code>, GraphQL <code>mergeBranch</code>; ai-config#5959)</td>
 <td style="text-align: left;"><code>gh pr merge</code> / <code>gh api .../pulls/N/merge</code> only</td>
 </tr>
 <tr class="odd">

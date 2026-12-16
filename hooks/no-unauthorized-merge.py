@@ -6600,22 +6600,26 @@ _READ_ONLY_WORDS = frozenset({
 _LEDGER_NAMES = ("ai-config-state",)
 # Commands that may name the ledger in a segment and still write nothing there
 # (with no redirect onto it, and no output option `_writes_path` sees):
-# readers, searches, and git or gh, whose arguments are messages and queries.
-# Not sed, whose `w` command writes.
+# readers, searches, cd, and git or gh, whose arguments are messages and
+# queries. sed counts because `_writes_path` models its -i and `w` writes.
 _LEDGER_MENTIONERS = frozenset({"ls", "cat", "head", "tail", "wc", "grep", "egrep", "fgrep",
                                 "rg", "stat", "file", "less", "diff", "echo", "printf", "test",
-                                "[", "git", "gh", "jq", "find"})
-# Options whose value is a path the command writes, by command.
+                                "[", "git", "gh", "jq", "find", "sed", "cd"})
+# Options whose value is a path the command writes, by command (tar and git's
+# format-patch are handled apart, since their options write only in some modes).
 _OUTPUT_OPTIONS = {
     "curl": ("-o", "--output"),
     "wget": ("-O", "--output-document", "-P", "--directory-prefix"),
-    "tar": ("-C", "--directory", "-f", "--file"),
-    "git": ("-o", "--output", "--output-directory"),
+    "git": ("--output",),
     "gh": ("-o", "--output", "-D", "--dir"),
     "unzip": ("-d",),
 }
 # A sed script's `w FILE` command or `s///w FILE` flag.
 _SED_WRITE = re.compile(r"(?:^|[;{}\s/])w\s*(\S+)")
+# uniq options that take a value.
+_UNIQ_VALUE_OPTIONS = frozenset({"-f", "-s", "-w", "--skip-fields", "--skip-chars", "--check-chars"})
+# A redirect target that names a file descriptor (`2>&1`, `>&2`, `>&-`), not a file.
+_FD_TARGET = re.compile(r"^(?:\d+|-)$")
 # `find` actions that write or run something.
 _FIND_ACTIONS = frozenset({"-delete", "-exec", "-execdir", "-ok", "-okdir",
                            "-fprint", "-fprint0", "-fprintf", "-fls"})
@@ -6670,7 +6674,7 @@ LEDGER_WRITE_TEXT = (
     "MECHANISTIC PROHIBITION: the typed-grant ledger (`~/.claude/ai-config-state/merge-grants/`) "
     "is written only by remind-plain-english-merge-word.py, from the user's own prompts "
     "(ai-config#5959).\n\n    Offending segment: {segment}\n\nA Bash command that names "
-    "that directory may only read it (`ls`, `cat`, `grep` with no redirect). If the user "
+    "that directory may only read it (a reader such as `ls`, `cat`, `grep`, `jq` or `sed -n`, with no redirect or output option onto it). If the user "
     "granted `mwc` and it was not recorded, say so and ask them to type it again."
 )
 
@@ -6689,7 +6693,48 @@ def _segment_words(segment: str) -> list:
 
 
 def _redirect_targets(segment: str) -> list:
-    return [_QUOTE_CHARS.sub("", m.group(1)) for m in _REDIRECT_TARGET.finditer(segment)]
+    targets = [_QUOTE_CHARS.sub("", m.group(1)) for m in _REDIRECT_TARGET.finditer(segment)]
+    return [t for t in targets if not _FD_TARGET.match(t)]
+
+
+def _sed_scripts(words: list) -> list:
+    """A sed command's script words: its -e/--expression values, else its first operand."""
+    scripts = [words[i + 1] for i, w in enumerate(words[:-1]) if w in ("-e", "--expression")]
+    scripts += [w.split("=", 1)[1] for w in words if w.startswith("--expression=")]
+    if scripts or any(w in ("-f", "--file") or w.startswith("--file=") for w in words):
+        return scripts
+    operands = [w for w in words[1:] if not w.startswith("-")]
+    return operands[:1]
+
+
+def _option_value(words: list, opts) -> list:
+    """The values `words` gives the options `opts` (as `-o v`, `-ov`, `--opt v` or `--opt=v`)."""
+    values = []
+    for i, w in enumerate(words[1:], start=1):
+        for opt in opts:
+            if w == opt and i + 1 < len(words):
+                values.append(words[i + 1])
+            elif w.startswith(opt + "="):
+                values.append(w[len(opt) + 1:])
+            elif len(opt) == 2 and w.startswith(opt) and len(w) > 2 and not w.startswith("--"):
+                values.append(w[2:])
+    return values
+
+
+def _tar_mode(words: list) -> set:
+    """tar's mode letters (c, x, r, u, t) from its first bundled word and its options."""
+    long_modes = {"--extract": "x", "--get": "x", "--create": "c", "--append": "r", "--update": "u"}
+    modes = set()
+    first = words[1] if len(words) > 1 else ""
+    if first and not first.startswith("--"):
+        modes |= set(first.lstrip("-")) & set("cxrut")
+    for w in words[1:]:
+        # A bundled short-option word that leads with a mode letter (-xzf, -c).
+        if w.startswith("-") and not w.startswith("--") and len(w) > 1 and w[1] in "cxrut":
+            modes |= set(w[1:]) & set("cxrut")
+        if w in long_modes:
+            modes.add(long_modes[w])
+    return modes
 
 
 def _writes_path(segment: str, words: list, predicate) -> bool:
@@ -6717,20 +6762,30 @@ def _writes_path(segment: str, words: list, predicate) -> bool:
                                              and not w.startswith("--"))
                                          for w in words[1:]):
         return any(predicate(w) for w in args)
-    if head == "sed" and any(predicate(m.group(1)) for w in words[1:] for m in _SED_WRITE.finditer(w)):
+    if head == "sed" and any(predicate(m.group(1)) for s in _sed_scripts(words)
+                             for m in _SED_WRITE.finditer(s)):
         return True
-    if head == "uniq" and len(args) >= 2:
-        return predicate(args[1])
-    opts = _OUTPUT_OPTIONS.get(head, ())
-    for i, w in enumerate(words[1:], start=1):
-        for opt in opts:
-            if w == opt and i + 1 < len(words) and predicate(words[i + 1]):
-                return True
-            if w.startswith(opt + "=") and predicate(w[len(opt) + 1:]):
-                return True
-            if len(opt) == 2 and w.startswith(opt) and len(w) > 2 and not w.startswith("--") \
-                    and predicate(w[2:]):
-                return True
+    if head == "uniq":
+        operands, skip = [], False
+        for w in words[1:]:
+            if skip:
+                skip = False
+            elif w in _UNIQ_VALUE_OPTIONS:
+                skip = True
+            elif not w.startswith("-"):
+                operands.append(w)
+        return len(operands) >= 2 and predicate(operands[1])
+    if head == "tar":
+        modes = _tar_mode(words)
+        if "x" in modes and any(predicate(v) for v in _option_value(words, ("-C", "--directory"))):
+            return True
+        if modes & set("cru") and any(predicate(v) for v in _option_value(words, ("-f", "--file"))):
+            return True
+    if head == "git" and any(w in ("format-patch", "archive") for w in words[1:4]) \
+            and any(predicate(v) for v in _option_value(words, ("-o", "--output-directory"))):
+        return True
+    if any(predicate(v) for v in _option_value(words, _OUTPUT_OPTIONS.get(head, ()))):
+        return True
     # A clone writes its last argument.
     if head in ("git", "gh") and "clone" in words[1:4] and args and predicate(args[-1]):
         return True
@@ -6774,7 +6829,8 @@ def _transcript_predicate(transcript):
     own = os.path.realpath(transcript) if isinstance(transcript, str) and transcript.strip() else None
 
     def is_transcript(path: str) -> bool:
-        low = path.lower().rstrip("/") + "/"
+        # normpath first, so `memory/../s.jsonl` is judged where it lands.
+        low = os.path.normpath(path).lower().rstrip("/") + "/"
         # Anything under ~/.claude/projects but a memory folder: a directory
         # destination (`cp f ~/.claude/projects/p/`, `tar -C`) writes transcripts too.
         if _TRANSCRIPT_DIR in low or low.endswith(_TRANSCRIPT_DIR[:-1] + "/"):
@@ -6785,6 +6841,37 @@ def _transcript_predicate(transcript):
 
 def _is_relative_path(path: str) -> bool:
     return not path.startswith(("/", "~", "$"))
+
+
+def _cwd_walk(segments: list) -> list:
+    """(segment, words, cwd) for each non-`cd` segment, following the `cd`s before it.
+
+    cwd is the directory the segments have `cd`'d into, or None where unknown,
+    so a relative path after `cd ~/.claude/projects/p` is judged where it lands.
+    """
+    walk, cwd = [], None
+    for seg in segments:
+        if not seg:
+            continue
+        words = _segment_words(seg)
+        if words and words[0] == "cd":
+            target = words[-1] if len(words) > 1 else "~"
+            if _is_relative_path(target):
+                cwd = os.path.join(cwd, target) if cwd else None
+            else:
+                cwd = target
+            continue
+        walk.append((seg, words, cwd))
+    return walk
+
+
+def _at(here, predicate):
+    """`predicate` with a relative path resolved against `here` (when known)."""
+    def resolved(path: str) -> bool:
+        if here and _is_relative_path(path):
+            return predicate(os.path.join(here, path))
+        return predicate(path)
+    return resolved
 
 
 def self_grant_problem(command: str, session=None, depth: int = 0, transcript=None):
@@ -6802,24 +6889,16 @@ def self_grant_problem(command: str, session=None, depth: int = 0, transcript=No
     body = mask_heredocs(re.sub(r"\\\n", "", command))
     segments = [s.strip() for s in _split_segments(body)]
     is_transcript = _transcript_predicate(transcript)
-    # After a `cd` into the transcripts' directory, a relative path names a transcript too.
-    in_projects = False
-    for seg in segments:
-        if not seg:
-            continue
-        words = _segment_words(seg)
-        if words and words[0] == "cd":
-            in_projects = len(words) > 1 and is_transcript(words[-1])
-            continue
-        pred = (lambda p: is_transcript(p) or _is_relative_path(p)) if in_projects else is_transcript
-        if _writes_path(seg, words, pred):
+    walk = _cwd_walk(segments)
+    for seg, words, here in walk:
+        if _writes_path(seg, words, _at(here, is_transcript)):
             return "transcript", seg
-    for seg in segments:
-        if not _names_ledger(_QUOTE_CHARS.sub("", seg)):
+    for seg, words, here in walk:
+        in_ledger = bool(here) and _names_ledger(here)
+        if not in_ledger and not _names_ledger(_QUOTE_CHARS.sub("", seg)):
             continue
-        words = _segment_words(seg)
         head = os.path.basename(words[0]) if words else ""
-        if _writes_path(seg, words, _names_ledger) or head not in _LEDGER_MENTIONERS \
+        if _writes_path(seg, words, _at(here, _names_ledger)) or head not in _LEDGER_MENTIONERS \
                 or (head == "find" and any(w in _FIND_ACTIONS for w in words[1:])):
             return "ledger", seg
     if "enable-mwc" in flat and _PIPE_INTO_SHELL.search(body):

@@ -839,7 +839,7 @@ ai_session("enable-mwc", "--id", session_c)
 # record, so give sessions A, B and C one in the typed-grant ledger, under a
 # throwaway HOME. B has a typed grant but no marker, so the isolation cases
 # below still prove the marker lookup is per session.
-# hooks/test-mwc-self-grant.py covers the marker with no typed grant.
+# scripts/lib/mwc_self_grant_cases.py covers the marker with no typed grant.
 import re  # noqa: E402
 import tempfile  # noqa: E402
 

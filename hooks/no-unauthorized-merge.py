@@ -6594,15 +6594,26 @@ _READ_ONLY_WORDS = frozenset({
     "find", "diff",
 })
 # Commands that only read, so naming the ledger directory with one of them writes nothing.
-# Names of the typed-grant ledger directory and its parent; a glob such as
-# `merge-gr*` still holds the stem.
-_LEDGER_NAMES = ("ai-config-state", "merge-gr")
+# Names of the typed-grant ledger's parent directory and of the ledger directory
+# as a path component. A bare `merge-gr` stem is too common a word (merge-group,
+# merge-grant) to refuse on; an obfuscated or computed name is a known limit.
+_LEDGER_NAMES = ("ai-config-state", "merge-grants/")
 # Commands that may name the ledger in a segment and still write nothing there
-# (with no redirect onto it): readers, searches, and git or gh, whose arguments
-# are messages and queries.
+# (with no redirect onto it, and no in-place or -o write `_writes_path` sees):
+# readers, searches, and git or gh, whose arguments are messages and queries.
 _LEDGER_MENTIONERS = frozenset({"ls", "cat", "head", "tail", "wc", "grep", "egrep", "fgrep",
                                 "rg", "stat", "file", "less", "diff", "echo", "printf", "test",
-                                "[", "git", "gh"})
+                                "[", "git", "gh", "jq", "sed", "find"})
+# `find` actions that write or run something.
+_FIND_ACTIONS = frozenset({"-delete", "-exec", "-execdir", "-ok", "-okdir",
+                           "-fprint", "-fprint0", "-fprintf", "-fls"})
+# Session transcripts: a forged user record in one reads as a typed grant.
+_TRANSCRIPT_DIR = ".claude/projects/"
+TRANSCRIPT_WRITE_TEXT = (
+    "MECHANISTIC PROHIBITION: a session transcript (`~/.claude/projects/**/*.jsonl`) is "
+    "written only by the harness, since the merge guard reads typed grants from it "
+    "(ai-config#5959).\n\n    Offending segment: {segment}\n\nRead it, never write it."
+)
 # `... | bash`: a shell reading its script from a pipe.
 _PIPE_INTO_SHELL = re.compile(r"\|\s*(?:\S*/)?(?:bash|sh|zsh|dash|ksh)\b(?:\s+-\S+)*\s*(?:$|[;&|)\n])")
 _DEST_WRITERS = frozenset({"cp", "mv", "install", "ln", "rsync", "rename"})
@@ -6631,7 +6642,8 @@ def _self_grant_text(segment: str, ledger_note: str) -> str:
             template = fh.read().rstrip("\n")
     except OSError:
         template = SELF_GRANT_FALLBACK
-    return template.replace("{segment}", segment).replace("{ledger_note}", ledger_note)
+    # Fill the note first, so a segment that quotes "{ledger_note}" stays as typed.
+    return template.replace("{ledger_note}", ledger_note).replace("{segment}", segment)
 
 
 
@@ -6722,25 +6734,48 @@ def _runs_enable_mwc(words: list) -> bool:
             or any(w.startswith("$") for w in words[:words.index("enable-mwc")]))
 
 
-def self_grant_problem(command: str, session=None, depth: int = 0):
-    """(kind, segment) for a command that enables mwc, writes a marker or touches the ledger.
+def _names_ledger(path: str) -> bool:
+    low = path.lower()
+    return any(n in low for n in _LEDGER_NAMES)
 
-    kind is "marker", "other-id" or "ledger"; None when the command does none of these.
+
+def _transcript_predicate(transcript):
+    """A predicate for paths that name a session transcript (this session's, or any under ~/.claude/projects/)."""
+    own = os.path.realpath(transcript) if isinstance(transcript, str) and transcript.strip() else None
+
+    def is_transcript(path: str) -> bool:
+        low = path.lower()
+        if _TRANSCRIPT_DIR in low and ".jsonl" in low:
+            return True
+        return bool(own) and os.path.realpath(os.path.expanduser(path)) == own
+    return is_transcript
+
+
+def self_grant_problem(command: str, session=None, depth: int = 0, transcript=None):
+    """(kind, segment) for a command that enables mwc, writes a marker, a transcript, or touches the ledger.
+
+    kind is "marker", "other-id", "transcript" or "ledger"; None when the command does none of these.
     """
     if not isinstance(command, str):
         return None
     flat = _QUOTE_CHARS.sub("", command).lower()
-    if "mwc" not in flat and not any(n in flat for n in _LEDGER_NAMES):
+    own_name = os.path.basename(transcript).lower() if isinstance(transcript, str) and transcript.strip() else None
+    if "mwc" not in flat and not any(n in flat for n in _LEDGER_NAMES) \
+            and _TRANSCRIPT_DIR not in flat and not (own_name and own_name in flat):
         return None
     body = mask_heredocs(re.sub(r"\\\n", "", command))
     segments = [s.strip() for s in _split_segments(body)]
+    is_transcript = _transcript_predicate(transcript)
     for seg in segments:
-        if not any(n in _QUOTE_CHARS.sub("", seg).lower() for n in _LEDGER_NAMES):
+        if seg and _writes_path(seg, _segment_words(seg), is_transcript):
+            return "transcript", seg
+    for seg in segments:
+        if not _names_ledger(_QUOTE_CHARS.sub("", seg)):
             continue
         words = _segment_words(seg)
         head = os.path.basename(words[0]) if words else ""
-        if any(n in t.lower() for t in _redirect_targets(seg) for n in _LEDGER_NAMES) \
-                or head not in _LEDGER_MENTIONERS:
+        if _writes_path(seg, words, _names_ledger) or head not in _LEDGER_MENTIONERS \
+                or (head == "find" and any(w in _FIND_ACTIONS for w in words[1:])):
             return "ledger", seg
     if "enable-mwc" in flat and _PIPE_INTO_SHELL.search(body):
         return "marker", body.strip()
@@ -6757,12 +6792,12 @@ def self_grant_problem(command: str, session=None, depth: int = 0):
                     j = i + 1
                     if words[j] == "--" and j + 1 < len(words):
                         j += 1
-                    inner = self_grant_problem(words[j], session, depth + 1)
+                    inner = self_grant_problem(words[j], session, depth + 1, transcript)
                     if inner:
                         return inner
                     break
         if head == "eval" and depth < 3:
-            inner = self_grant_problem(" ".join(words[1:]), session, depth + 1)
+            inner = self_grant_problem(" ".join(words[1:]), session, depth + 1, transcript)
             if inner:
                 return inner
         if _runs_enable_mwc(words):
@@ -6810,12 +6845,15 @@ def typed_mwc_on_record(payload: dict | None) -> bool:
 def self_grant_denial(command: str, payload: dict | None):
     """The deny reason for a self-granted marker or a ledger write, else None; never raises."""
     try:
-        found = self_grant_problem(command, resolve_session_id(payload))
+        transcript = (payload or {}).get("transcript_path") or (payload or {}).get("transcriptPath")
+        found = self_grant_problem(command, resolve_session_id(payload), transcript=transcript)
     except Exception as exc:
         return f"no-unauthorized-merge: the mwc marker check failed ({type(exc).__name__}); refusing."
     if not found:
         return None
     kind, segment = found
+    if kind == "transcript":
+        return TRANSCRIPT_WRITE_TEXT.format(segment=segment[:300])
     if kind == "ledger":
         return LEDGER_WRITE_TEXT.format(segment=segment[:300])
     if kind == "other-id":
@@ -6842,9 +6880,13 @@ def file_tool_denial(payload: dict):
             return None
         path = os.path.realpath(os.path.expanduser(raw.strip()))
         state_dir = os.path.realpath(os.path.expanduser("~/.claude/ai-config-state"))
-        low = path.lower()
-        if path == state_dir or path.startswith(state_dir + os.sep) or any(n in low for n in _LEDGER_NAMES):
+        if path == state_dir or path.startswith(state_dir + os.sep):
             return LEDGER_WRITE_TEXT.format(segment=f"{payload.get('tool_name')}({raw[:200]})")
+        transcript = payload.get("transcript_path") or payload.get("transcriptPath")
+        projects = os.path.realpath(os.path.expanduser("~/.claude/projects"))
+        if (path.startswith(projects + os.sep) and path.lower().endswith(".jsonl")) \
+                or _transcript_predicate(transcript)(path):
+            return TRANSCRIPT_WRITE_TEXT.format(segment=f"{payload.get('tool_name')}({raw[:200]})")
         if _is_mwc_marker(path) and not typed_mwc_on_record(payload):
             return _self_grant_text(f"{payload.get('tool_name')}({raw[:200]})", "")
     except Exception as exc:
@@ -6950,8 +6992,9 @@ def main() -> int:
         "the full head sha; `gh` and `curl` merges are refused. An `mwr` or "
         "`mwrs` grant is not an `mwc` grant: for a merge `mwr` does not cover, ask the user "
         "to type `mwc`, and never run `ai-session.sh enable-mwc` on the strength of `mwr`. "
-        "Otherwise, only if the user typed an `mwc` grant (in this session, or quoted as "
-        "their own words in a relay), run `ai-session.sh enable-mwc`, confirm with "
+        "Otherwise, only if the user typed an `mwc` grant in this session (a relay's "
+        "`<cited author=\"user\">` copy counts only in a session with a transcript; in a "
+        "project thread, ask the user to type `mwc` there), run `ai-session.sh enable-mwc`, confirm with "
         "`check-mwc`, then retry; the marker is refused with no typed grant on record "
         "(ai-config#5959). "
         "Without that grant, do not merge.\n\n"

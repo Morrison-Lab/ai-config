@@ -770,6 +770,26 @@ BLOCK = [
      "--next resets -g, so the glob is back on"),
     ("curl -g --noproxy --no-globoff -X PUT '{a}pi.github.com/repos/o/r/pulls/1/merg{e}' https://example.com",
      "an unknown option may hide a later --no-globoff"),
+    # Thirteenth review round: a glob in the path of a literal host that has
+    # merge endpoints but no "github" in its name.
+    ("curl -X PUT 'https://gitlab.com/api/v4/projects/1/merge_requests/2/mer{g}e'",
+     "a glob in a GitLab MR merge path"),
+    ("curl -X PUT 'https://ghe.corp.example/api/v3/repos/o/r/pulls/1/mer{g}e'",
+     "a set glob in a GHE PR merge path"),
+    ("curl -X PUT 'https://ghe.corp.example/api/v3/repos/o/r/pulls/[1-1]/mer[g-g]e'",
+     "range globs in a GHE PR merge path"),
+    ("curl -X PUT 'https://ghe.corp.example/api/v3/repos/o/r/pulls/1/mer{g,}e'",
+     "a two-way set that makes the merge path"),
+    ("curl -X POST 'https://ghe.corp.example/api/v3/repos/o/r/merge[s-s]' -d '{\"base\":\"main\",\"head\":\"x\"}'",
+     "a glob in a GHE branch merge path"),
+    ("curl -X POST -d '{\"query\":\"mutation{mergePullRequest(input:{}){x}}\"}' 'https://ghe.corp.example/api/gr[a-a]phql'",
+     "a glob hiding a GHE GraphQL endpoint"),
+    ("curl -X PUT 'https://ghe.corp.example/api/v3/repos/o/r/pulls/[1-99999]/merge'",
+     "a range past the expansion cap"),
+    ('curl -X POST -H "Authorization: bearer $T" -d "$BODY" https://ghe.corp.example/api/graphq%6c',
+     "a percent-encoded GraphQL endpoint with a body in a variable"),
+    ('http POST https://ghe.corp.example/api/graphq%6c query="$Q" "Authorization:bearer $T"',
+     "an httpie percent-encoded GraphQL endpoint with a query in a variable"),
 ]
 
 ALLOW = [
@@ -803,6 +823,11 @@ ALLOW = [
     ("curl --globoff 'https://example.com/x?a[]=1'", "curl --globoff turns globbing off"),
     ("curl https://example.com/[1-3].txt", "a glob in the path of a literal host"),
     ("curl -s 'https://example.com/a?fields={id,name}'", "a brace in the query of a literal host"),
+    # Thirteenth review round: common curl options before a JSON body.
+    ("curl -sS --retry 3 -d '{\"a\":1}' https://example.com/api", "--retry before a JSON body"),
+    ("curl -sS --connect-timeout 5 -H 'Content-Type: application/json' -d '{\"a\":1}' https://example.com/api",
+     "--connect-timeout before a JSON body"),
+    ("curl -s 'https://ghe.corp.example/api/v3/repos/o/r/pulls/{1,2}'", "a set glob over PR reads on GHE"),
     # A quoted expansion in a `--name=value` word of a value-only option
     # leaves a call to a literal non-GitHub host readable.
     ('curl -fsSL --output="$TMPDIR/x.tgz" https://example.com/x.tgz', "a quoted output path"),

@@ -1793,9 +1793,11 @@ HTTP_UNRESOLVED_LABEL = "HTTP client unresolved merge"
 HTTP_UNRESOLVED_TEXT = (
     "This HTTP client call can reach GitHub and builds part of its request at "
     "run time (a `$` expansion, a backtick, a brace or bracket glob, a curl "
-    "`--variable`/`--expand-*`/`-K` option, or a URL from stdin), so the guard "
-    "cannot tell whether it merges. Use `gh api` for GitHub requests. For "
-    "another host, write the URL literally, use no `$( )` or backtick, and "
+    "`--variable`/`--expand-*`/`-K` option, or a URL from stdin), or holds a "
+    "curl option the guard does not know before a value it then cannot place, "
+    "so the guard cannot tell whether it merges. Use `gh api` for GitHub "
+    "requests. For another host, move an unknown option after the URL and "
+    "bodies, write the URL literally, use no `$( )` or backtick, and "
     "keep each `$VAR` in double quotes in an option's value: for curl a "
     "separate `-H`, `-o`, `-u` or `-d` word (`-H \"Authorization: Bearer $T\"`), "
     "for wget or httpie a `--name=value` word (`--header=\"...$T\"`)."
@@ -2001,7 +2003,10 @@ _CURL_VALUE_WORDS = {
     "--data-raw", "--data-binary", "--data-urlencode", "--json", "-A",
     "--user-agent", "-e", "--referer", "-b", "--cookie", "-c", "--cookie-jar",
     "-F", "--form", "--oauth2-bearer", "-w", "--write-out", "-X", "--request",
-    "-m", "--max-time",
+    "-m", "--max-time", "--retry", "--retry-delay", "--retry-max-time",
+    "--connect-timeout", "--max-redirs", "--cacert", "--capath", "-E", "--cert",
+    "--key", "-x", "--proxy", "-r", "--range", "-Y", "--speed-limit", "-y",
+    "--speed-time", "--limit-rate", "-T", "--upload-file",
 }
 # curl options known to take no value. The value-word skip above holds
 # only while every earlier option word is a value word or one of these:
@@ -2011,7 +2016,9 @@ _CURL_FLAG_LETTERS = set("sSfLkiIvgGNqRjJlOZ#")
 _CURL_FLAG_WORDS = {
     "--silent", "--show-error", "--fail", "--fail-with-body", "--location",
     "--insecure", "--include", "--head", "--verbose", "--compressed",
-    "--globoff", "--get", "--remote-name", "--no-buffer",
+    "--globoff", "--get", "--remote-name", "--no-buffer", "--http1.1",
+    "--http2", "--no-progress-meter", "--fail-early", "--create-dirs",
+    "--retry-connrefused", "--retry-all-errors", "--tcp-nodelay",
 }
 _HTTP_CLIENT_FAMILY = {
     "curl": "curl", "curlie": "curl", "wget": "wget", "wget2": "wget",
@@ -2059,23 +2066,26 @@ _CURL_GLOB_WORD = re.compile(r"[{}\[\]]")
 _LITERAL_AUTHORITY_URL = re.compile(r"^[A-Za-z][\w+.-]*://[^/?#{}\[\]\s]+(?:[/?#]|$)")
 
 
-def _curl_glob_word(words: list) -> bool:
-    """Whether a word curl could read as a URL holds a glob character.
+def _curl_glob_word(words: list) -> tuple:
+    """The URL globs curl would expand: (an unreadable glob, literal-host globs).
 
     Options are read with `_uncertain_target`'s rules: the word after a
     standalone value option is that option's value (curl never globs it),
     but only while every earlier option is known, no shell operator has
     been seen, and no `--` has ended the options; past `--` every word is a
     URL. `-g`/`--globoff` read the same way turn globbing off, if no
-    option of the call is unknown. A URL whose
-    scheme and host are literal is left to the host test. No other word is
-    exempt, a JSON-looking one included (`{1,a}pi.github.com` is a glob).
+    option of the call is unknown. A URL whose scheme and host are literal
+    is returned in the second list, for its expansions to be matched
+    against the endpoints (`https://ghe.example/.../mer{g}e`). Any other
+    word with a glob character sets the first flag, a JSON-looking one
+    included (`{1,a}pi.github.com` is a glob).
     """
     skip = False
     options_done = False
     ambiguous = False
     globoff = False
     found = False
+    literal = []
     for word in words:
         if _SHELL_OPERATOR.match(word):
             ambiguous = True
@@ -2101,12 +2111,87 @@ def _curl_glob_word(words: list) -> bool:
             elif word not in _CURL_FLAG_WORDS:
                 ambiguous = True  # may take the next word; stop skipping
             continue
-        if _CURL_GLOB_WORD.search(word) and not _LITERAL_AUTHORITY_URL.match(word):
-            found = True
+        if _CURL_GLOB_WORD.search(word):
+            if _LITERAL_AUTHORITY_URL.match(word):
+                literal.append(word)
+            else:
+                found = True
     # globoff counts only when every option was read: past an unknown option
     # (`--next`, which resets options, or one hiding a later `--no-globoff`)
     # globbing may be back on.
-    return found and not (globoff and not ambiguous)
+    if globoff and not ambiguous:
+        return False, []
+    return found, literal
+
+
+_GLOB_EXPANSION_CAP = 512
+_GLOB_RANGE = re.compile(r"(\d+)-(\d+)(?::(\d+))?|([A-Za-z])-([A-Za-z])(?::(\d+))?")
+
+
+def _glob_alternatives(opener: str, body: str):
+    """The alternatives of one curl set or range body, or None if unread."""
+    if opener == "{":
+        return body.split(",")
+    m = _GLOB_RANGE.fullmatch(body)
+    if not m:
+        return None
+    if m.group(1) is not None:
+        lo, hi, step = int(m.group(1)), int(m.group(2)), int(m.group(3) or 1)
+        if step < 1 or hi < lo or (hi - lo) // step >= _GLOB_EXPANSION_CAP:
+            return None
+        width = len(m.group(1))
+        return [str(n).zfill(width) for n in range(lo, hi + 1, step)]
+    lo, hi, step = ord(m.group(4)), ord(m.group(5)), int(m.group(6) or 1)
+    if step < 1 or hi < lo:
+        return None
+    return [chr(n) for n in range(lo, hi + 1, step)]
+
+
+def _curl_glob_expansions(word: str):
+    """The URLs curl makes from a glob word, or None past the cap or unread.
+
+    curl's globs are `{a,b,c}` sets and `[x-y]` or `[x-y:step]` ranges of
+    digits or of single letters; they do not nest, and a backslash makes
+    the next character literal. Anything else (a nested or unbalanced
+    bracket, more than `_GLOB_EXPANSION_CAP` URLs in all) is None, so the
+    caller treats the call as unresolved.
+    """
+    parts = []
+    literal = []
+    i = 0
+    while i < len(word):
+        c = word[i]
+        if c == chr(92) and i + 1 < len(word):
+            literal.append(word[i + 1])
+            i += 2
+            continue
+        if c in "}]":
+            return None
+        if c not in "{[":
+            literal.append(c)
+            i += 1
+            continue
+        j = word.find("}" if c == "{" else "]", i + 1)
+        body = word[i + 1:j] if j >= 0 else ""
+        if j < 0 or any(ch in body for ch in "{}[]"):
+            return None
+        alts = _glob_alternatives(c, body)
+        if alts is None:
+            return None
+        parts.append(["".join(literal)])
+        parts.append(alts)
+        literal = []
+        i = j + 1
+    parts.append(["".join(literal)])
+    total = 1
+    for alts in parts:
+        total *= len(alts)
+        if total > _GLOB_EXPANSION_CAP:
+            return None
+    out = [""]
+    for alts in parts:
+        out = [o + a for o in out for a in alts]
+    return out
 _PLAIN_PARAMETER = re.compile(r"\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\})")
 
 
@@ -2213,6 +2298,20 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
     unsplit = not parsed
     parsed = [_decode_http_word(w) for w in parsed] or [_decode_http_word(w) for w in tail.split()]
     words = [_decode_http_word(w) for w in words if w]
+    # curl URL globs. A glob in a word that is not a literal-host URL
+    # (`[a-a]pi.github.com/...`, `{h}ttps://...`) makes the call unresolved;
+    # one in the path of a literal host (`https://ghe.example/.../mer{g}e`)
+    # is expanded, and each URL it makes is matched like any other word.
+    glob_unread, glob_literal = (
+        _curl_glob_word(parsed) if family in ("curl", "") else (False, []))
+    expanded_count = 0
+    for word in glob_literal:
+        expansions = _curl_glob_expansions(word)
+        expanded_count += len(expansions or ())
+        if expansions is None or expanded_count > _GLOB_EXPANSION_CAP:
+            glob_unread = True  # too many URLs to read in bounded time
+            break
+        words.extend(_decode_http_word(w) for w in expansions)
     labels = set()
     for word in words:
         path = _url_path(word)
@@ -2240,12 +2339,12 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
                 labels.add("HTTP client GraphQL branch merge")
     # Whether the request is readable at all.
     uncertain, hosts = _uncertain_target(parsed, family)
-    if family in ("curl", "") and _curl_glob_word(parsed):
-        # A curl URL glob in any word, URL-shaped or not: `[a-a]pi.github.com/...`
-        # and `{h}ttps://...` are URLs to curl, and `graph{q}l` hides the
-        # GraphQL endpoint from the name scan above. The value of a known
-        # value option (`-d '{"query":...}'`, `-H`) is not a URL, so curl
-        # never globs it.
+    if glob_unread:
+        # A curl URL glob that is not a literal-host URL, or one too large
+        # or malformed to expand: `[a-a]pi.github.com/...` and `{h}ttps://...`
+        # are URLs to curl, and `graph{q}l` hides the GraphQL endpoint from
+        # the name scan above. The value of a known value option
+        # (`-d '{"query":...}'`, `-H`) is not a URL, so curl never globs it.
         uncertain = True
     if unsplit:
         # The full text does not parse (a comment holding `'`, or a call
@@ -2264,8 +2363,11 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
         # `"$@"` and `"${A[@]}"` expand to several words (a second URL,
         # `-X PUT`), and `"${V@P}"` runs the command substitutions in V.
         uncertain = True
-    if "$" in tail and "graphql" in tail.lower():
-        uncertain = True  # a GraphQL body in a variable hides its mutation
+    if "$" in tail and ("graphql" in tail.lower()
+                        or re.search("graphql", joined, re.IGNORECASE)):
+        # A GraphQL body in a variable hides its mutation. The decoded words
+        # are read too, so `graphq%6c` counts.
+        uncertain = True
     if re.search(r"--url(?:=|\s+)['\"]?@", tail):
         uncertain = True  # curl `--url @file` reads URLs from a file
     opaque = (

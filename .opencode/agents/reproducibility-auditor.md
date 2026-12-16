@@ -1,5 +1,5 @@
 ---
-description: Read-only audit pass for find-reproducibility-gaps, the forked audit phase of reproducibility-audit --- surveys a project for hidden/undocumented dependencies, hardcoded absolute paths, undocumented prerequisites, environment assumptions, and output traceability, scoped per project type (R package, Quarto book/site, general script repo). Has no Edit or Write tool access, so it cannot touch any file it finds a gap in.
+description: Read-only audit pass for find-reproducibility-gaps, the forked audit phase of reproducibility-audit --- surveys a project for hidden/undocumented dependencies, hardcoded absolute paths, undocumented prerequisites, environment assumptions, and output traceability, plus a `sources/` library audit, scoped per project type (R package, Quarto book/site, general script repo). Has no Edit or Write tool access, so it cannot touch any file it finds a gap in.
 mode: subagent
 permission:
   edit: deny
@@ -42,6 +42,10 @@ section:
 6. **Hidden dependencies** (all types) --- code that runs only because of
    something present in the current environment but never declared in the
    project's manifest.
+7. **Sources library** (projects with `sources/references.bib`) --- run
+   ai-config's `scripts/check-sources-library.py` as the skill's section 7
+   says; a script that cannot be found means the section did not run, never
+   that it is clean.
 
 For every gap, note its check category, its exact location (file:line where
 possible), the evidence, and a severity (blocking / minor / nit) mirroring the

@@ -117,15 +117,33 @@ This is the same diff-the-manifest-against-actual-usage method as section 1's `D
 ### 7. Sources library (projects with a `sources/` tree)
 
 A project that files its cited sources as `sources/md/<key>.md`, keyed by `sources/references.bib`, makes each citation checkable with a local `grep` ([ai-config#885](https://github.com/Morrison-Lab/ai-config/issues/885)).
-When the project has `sources/references.bib`, run the audit script from ai-config:
+The script lives in ai-config, not in the audited project, so find it first and stop if it is missing.
+In the block below, set the target variable to the project root chosen in Step 1, and the skill-directory variable to this skill's base directory (the harness names it when the skill loads):
 
 ```bash
-AI_CONFIG="${CLAUDE_PLUGIN_ROOT:-$(git -C ~/.claude/skills/find-reproducibility-gaps rev-parse --show-toplevel 2>/dev/null || pwd)}"
-python3 "$AI_CONFIG/scripts/check-sources-library.py" .
+SCRIPT=""
+for root in "${CLAUDE_PLUGIN_ROOT:-}" "${SKILL_DIR:+$SKILL_DIR/../..}" \
+  "$(git -C ~/.claude/skills/find-reproducibility-gaps rev-parse --show-toplevel 2>/dev/null)"; do
+  if [ -n "$root" ] && [ -f "$root/scripts/check-sources-library.py" ]; then
+    SCRIPT="$root/scripts/check-sources-library.py"
+    break
+  fi
+done
+if [ ! -f "$TARGET/sources/references.bib" ]; then
+  echo "section 7 skipped: no sources/references.bib"
+elif [ -z "$SCRIPT" ]; then
+  echo "section 7 NOT RUN: ai-config's scripts/check-sources-library.py not found" >&2
+else
+  python3 "$SCRIPT" "$TARGET"
+fi
 ```
 
-Report each printed finding as a row: `unfiled-key` (a cited key with no filed source) is blocking, and `orphan-md`, `unconverted` and `naming` are minor.
-Exit 2 means the project has no `sources/references.bib`: skip the section and say so, rather than reporting the absence as a gap.
+A project with no `sources/references.bib` skips the section;
+say so in the report rather than listing the absence as a gap.
+"NOT RUN", or any exit code other than 0 (clean) or 1 (findings), is a tool failure: report the section as not run, never as clean.
+Report each printed finding as a row.
+`unfiled-key` is a bibliography key with no `sources/md/<key>.md`: it is blocking when the project's text cites the key (`grep -rn "@<key>"`), and minor otherwise.
+`orphan-md`, `unconverted` and `naming` are minor.
 
 ## Step 3 --- Return the report
 

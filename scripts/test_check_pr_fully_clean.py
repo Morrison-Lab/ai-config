@@ -12099,6 +12099,21 @@ def _test_out_of_quota_needs_self_review():
     code, _, text = run([bot_clean, claude_titled], quota)
     check("#5959: an own review not titled `Adversarial review` does not unlock the waiver",
           code == 1 and "Adversarial review" in text and confirm not in text)
+    later_clean = dict(claude_titled, createdAt="2026-12-14T00:07:00Z")
+    code, _, text = run([bot_clean, self_review(), later_clean], quota)
+    check("#5959: a later clean non-adversarial own review does not cancel the waiver",
+          code == 0 and confirm in text)
+    later_open = dict(claude_titled, createdAt="2026-12-14T00:07:00Z",
+                      body=claude_titled["body"].replace("Verdict: Clean", "Verdict: Needs more work"))
+    code, _, text = run([bot_clean, self_review(), later_open], quota)
+    check("#5959: a later not-clean non-adversarial own review cancels the waiver",
+          code == 1 and "is not clean" in text and confirm not in text)
+    body_only = self_review(verdict="Needs more work", at="2026-12-14T00:07:00Z")
+    body_only["body"] = ("## Adversarial review\n\nRe-read of " + head_sha + ".\n\n"
+                         "### Verdict: Needs more work" + footer)
+    code, _, text = run([bot_clean, self_review(), body_only], quota)
+    check("#5959: a later not-clean adversarial review naming the head only in its body cancels",
+          code == 1 and "the latest one does not count" in text and confirm not in text)
     # The credited path: a cloud run whose payload the checker built itself.
     gate_line = f"✅ {TEST_REPO}#7 is FULLY CLEAN on HEAD {head_sha[:8]}! [stale-base rule]"
     code, lines = run_cloud([bot_clean], [])

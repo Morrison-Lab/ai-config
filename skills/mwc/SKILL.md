@@ -135,10 +135,8 @@ without asking confirmation before every merge.
   Checking the axes by hand is unauditable and unreproducible, and it is
   exactly the multi-signal judgment where the axis you are least expecting is
   the one dropped.
-  In a remote/web session, where the `gh` CLI does not exist, gather the PR's
-  state via MCP and pass it to `--from-json`, rather than treating the
-  instrument as unavailable --- see
-  [`fully-clean`](../../shared/workflow/fully-clean.md) for the payload keys.
+  In a cloud session, run `check-pr-fully-clean.py N -R OWNER/REPO` with a token set, and the checker builds its own payload from REST, rather than treating the instrument as unavailable.
+  A run you hand `--from-json` reports status only, and the merge hook never credits it (ai-config#5959) --- see [`fully-clean`](../../shared/workflow/fully-clean.md).
   A later all-clear from a different reviewer does not supersede a standing
   not-clean; only a later clean from the same reviewer does.
   On GitHub, use `check-pr-fully-clean.py`; on GitLab, use

@@ -5912,14 +5912,14 @@ def check_out_of_quota_self_review(pr) -> Tuple[Optional[str], List[str]]:
     reviewer out of quota counts toward a merge only when a clean adversarial
     self-review of that exact head SHA is posted on the PR.
 
-    The self-review is the latest PR comment or review that a maintainer
-    posted (``SELF_REVIEW_ASSOCIATIONS``), whose title is an own-review title
-    (``_OWN_REVIEW_TITLE_RE``: "Adversarial review", "Self-review", ...), and
-    that names the head by any prefix, in its title or a ``Reviewed-Commit:``
-    line. So a later self-review of the head that is not clean, or that
-    names it only by a short SHA, replaces an earlier clean one. That latest
-    one must pass ``_self_review_problem``. Times are parsed, not compared as
-    strings, and an unreadable time fails closed.
+    Only PR comments and reviews a maintainer posted
+    (``SELF_REVIEW_ASSOCIATIONS``) under an own-review title
+    (``_OWN_REVIEW_TITLE_RE``) that name the head by any prefix anywhere in
+    the body are read. The latest of them titled "Adversarial review" must
+    pass ``_self_review_problem``. Any of them posted after it that does not
+    read as clean, whatever its title, cancels the waiver; a later clean one
+    does not. Times are parsed, not compared as strings, and an unreadable
+    time fails closed.
 
     Returns (the confirmation line, or None; blocking issues). With no
     reviewer declared out of quota it returns (None, []).
@@ -5931,28 +5931,31 @@ def check_out_of_quota_self_review(pr) -> Tuple[Optional[str], List[str]]:
               for c in pr.get_comments()]
              + [(r.submitted_at, r.body, r.author_login, r.author_association)
                 for r in pr.get_reviews()])
-    latest, latest_at, problem = None, None, "none was found"
+    reviews, problem = [], "none was found"
     for when, body, login, assoc in items:
         body = body or ""
         if (assoc or "").upper() not in SELF_REVIEW_ASSOCIATIONS:
             continue
         first_line = next((ln for ln in body.splitlines() if ln.strip()), "")
-        if not _OWN_REVIEW_TITLE_RE.match(first_line):
-            continue
-        commits = [s.lower() for s in _REVIEWED_COMMIT_SHA_RE.findall(body)]
-        if not (any(head.startswith(s) for s in commits)
-                or _body_names_head(first_line, head)):
+        if not _OWN_REVIEW_TITLE_RE.match(first_line) or not _body_names_head(body, head):
             continue
         at = _comment_time({"createdAt": when})
         if at is None:
-            latest, problem = None, "one has a time this check cannot read"
+            reviews, problem = [], "one has a time this check cannot read"
             break
-        if latest_at is None or at >= latest_at:
-            latest, latest_at = (body, login or ""), at
-    if latest is not None:
-        why = _self_review_problem(latest[0], latest[1], head)
-        if why is None:
+        reviews.append((at, body, login or "", first_line))
+    reviews.sort(key=lambda r: r[0])
+    adversarial = [r for r in reviews if _ADVERSARIAL_TITLE_RE.match(r[3])]
+    if adversarial:
+        at, body, login, _ = adversarial[-1]
+        why = _self_review_problem(body, login, head)
+        later_open = [r for r in reviews
+                      if r[0] > at and classify_verdict(r[1], "", r[2]) != "clean"]
+        if why is None and not later_open:
             return OUT_OF_QUOTA_CONFIRM.format(repo=pr.repo, num=pr.pr_num, sha=head), []
+        if why is None:
+            why = (f"a later self-review of the head ({later_open[-1][3].strip()!r}) "
+                   "is not clean")
         problem = f"the latest one does not count: {why}"
     names = ", ".join(sorted(_OUT_OF_QUOTA))
     return None, [
@@ -5977,8 +5980,8 @@ PAYLOAD_PASS_NOTE = "(scored from a --from-json payload; not merge evidence)"
 # own people, never a drive-by commenter or a bot (ai-config#5959).
 SELF_REVIEW_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
 # The waiver needs an ADVERSARIAL self-review (Ezra's card, 2026-12-16), so
-# of the own-review titles only "Adversarial review" counts. Any own-review
-# title still competes for "latest", so a later not-clean one cancels it.
+# of the own-review titles only "Adversarial review" counts. A later
+# own review of the head under any of those titles cancels it unless clean.
 _ADVERSARIAL_TITLE_RE = re.compile(
     r"\A\s*(?:#{1,6}[ \t]+)?(?:\*\*)?[ \t]*Adversarial[ \t-]*(?:re-?)?review\b",
     re.IGNORECASE)

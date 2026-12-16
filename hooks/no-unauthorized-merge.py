@@ -7328,9 +7328,10 @@ def offending(command: str, payload: dict | None = None):
             continue  # Allowed via active MWC session grant
         # A typed "merge PR N" grants that PR (ai-config#5703); not --auto,
         # which merges whatever the PR holds once checks pass. Nor when a
-        # heredoc body was masked: the masker can blank lines bash runs (a
-        # `# <<EOF` comment), hiding a second merge (ai-config#6819).
-        heredoc_hid = heredoc_masked != norm_command
+        # pass before SPLIT rewrote the text: the heredoc masker can blank a
+        # line bash runs (after a `# <<EOF` comment), and joining a `\`
+        # newline inside a comment hides the next line in it (ai-config#6819).
+        heredoc_hid = heredoc_masked != command
         if (not heredoc_hid and not arms_auto_merge(orig_seg, inert_command[start:end])
                 and transcript_named_grant(
                 payload, granted_merge_target(masked_command[start:end], inert_command[start:end]),

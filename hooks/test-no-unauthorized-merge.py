@@ -4257,6 +4257,9 @@ _NG_CASES = [
      [_tg_user("merge PR 113")],
      _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash\n# <<EOF\n"
               "gh pr merge 113 -R Morrison-Lab/mcsg --auto\nEOF"), "BLOCK"),
+    ("a line continuation inside a comment hides the next line", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash # -t '\\\n"
+              "gh pr merge 113 -R Morrison-Lab/mcsg --squash --auto -b \"it' -b \" #\""), "BLOCK"),
     ("a tilde expansion such as ~- can be --auto", [_tg_user("merge PR 113")],
      _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash ~-"), "BLOCK"),
     ("a quoted body with braces and a dollar sign", [_tg_user("merge PR 113")],

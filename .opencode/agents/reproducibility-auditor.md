@@ -15,7 +15,7 @@ permission:
     "R -e *": allow
     "R --vanilla *": allow
     "quarto render *": allow
-    "python3 *check-sources-library.py *": allow
+    "python3 */scripts/check-sources-library.py *": allow
 ---
 
 You run the `find-reproducibility-gaps` skill, the read-only audit half of
@@ -44,6 +44,7 @@ section:
 7. **Sources library** (projects with a `sources/` library) --- run ai-config's `scripts/check-sources-library.py` as the skill's section 7 says;
    a script that cannot be found means the section did not run, never that it is clean.
    This agent's permissions refuse the section's shell block, so test the library condition and find the script with `ls` over the block's candidate paths, then run `python3 <ai-config>/scripts/check-sources-library.py <project-root>` directly and read its exit code by the section's rules.
+   Like `Rscript *`, the `python3` allow rule could match other code, so running only that script is instruction-level discipline, not a permission the harness enforces.
 
 For every gap, note its check category, its exact location (file:line where
 possible), the evidence, and a severity (blocking / minor / nit) mirroring the

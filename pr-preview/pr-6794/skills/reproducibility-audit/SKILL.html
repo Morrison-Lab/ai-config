@@ -383,7 +383,7 @@ cookieconsent.run({
 </section>
 <section id="step-1-audit-forked" class="level2">
 <h2 class="anchored" data-anchor-id="step-1-audit-forked">Step 1 — Audit (forked)</h2>
-<p>Run the <code>find-reproducibility-gaps</code> skill on the project the user named. It runs forked as the read-only <code>reproducibility-auditor</code> agent: it detects the project’s type, runs the checklist sections that apply (R package, Quarto book/site, general script repo, then output traceability, environment assumptions and hidden dependencies for every project, and the sources-library audit for a project with a <code>sources/</code> directory), and returns one table row per gap with its check, location, evidence and severity. The checklist and the command for each check live in that skill’s file, not here.</p>
+<p>Run the <code>find-reproducibility-gaps</code> skill on the project the user named. It runs forked as the read-only <code>reproducibility-auditor</code> agent: it detects the project’s type, runs the checklist sections that apply (R package, Quarto book/site, general script repo, then output traceability, environment assumptions and hidden dependencies for every project, and the sources-library audit for a project with a <code>sources/</code> library), and returns one table row per gap with its check, location, evidence and severity. The checklist and the command for each check live in that skill’s file, not here.</p>
 </section>
 <section id="step-2-follow-through" class="level2">
 <h2 class="anchored" data-anchor-id="step-2-follow-through">Step 2 — Follow through</h2>

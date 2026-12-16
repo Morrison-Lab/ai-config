@@ -1683,7 +1683,8 @@ BRANCH_MERGE_LABELS = frozenset({
 #
 # The arguments are split into shell words by `shlex`, which joins and
 # removes quotes and backslashes as bash does (`"https://.../pulls/1/"merge`
-# is one word). Each word is then decoded (JSON `\uXXXX` escapes, percent-
+# is one word) and ends a word at `( ) < > & | ;` as bash does
+# (`.../merges>/dev/null`). Each word is then decoded (JSON `\uXXXX` escapes, percent-
 # encoding), and a URL's path is matched after its query and fragment are
 # dropped and its dot segments resolved. Matching ignores case.
 #
@@ -1695,13 +1696,20 @@ BRANCH_MERGE_LABELS = frozenset({
 # substitutions, repeated `--json` bodies and curl `--variable`. So the rule
 # is per CALL: an HTTP client call that can reach GitHub must be fully
 # literal. If it holds any run-time expansion (`$`, a backtick, an unquoted
-# bash brace expansion, a curl URL glob, a curl `--variable`/`--expand-*`
-# or `-K`/`--config` option), or it writes with no URL in sight (`xargs
-# curl -X PUT`), it is denied as HTTP_UNRESOLVED_LABEL. It "can reach
-# GitHub" unless it names a literal URL whose host is not GitHub and no
-# word could supply another host (no word starts with an expansion). That
-# denies GitHub reads that use a variable too (`pulls/$N`); `gh api` serves
-# those.
+# bash brace expansion or pathname glob, a curl URL glob, a curl
+# `--variable`/`--expand-*` or `-K`/`--config` option), or it writes with no
+# URL in sight (`xargs curl -X PUT`), it is denied as HTTP_UNRESOLVED_LABEL,
+# unless it cannot reach GitHub. That needs every literal URL's host to be
+# non-GitHub (or a GitHub host with no API, such as github.com release
+# downloads), "github" nowhere else in the call, and no word that could add
+# a target (`_uncertain_target`): every expansion double-quoted, since an
+# unquoted one can split into a second URL, and sitting in the argument of
+# an option known to take one (`-o "$F"`, `-u "$U:$P"`), or in the path of
+# a URL whose host is literal and not GitHub's API; no xargs or parallel,
+# no file or stdin of URLs (`-i`, `-K`), no process substitution. A fourth
+# review round found that a single literal host had cleared a second,
+# obfuscated GitHub URL. This denies GitHub reads that use a variable too
+# (`pulls/$N`); `gh api` serves those.
 #
 # Labels: the PR and MR forms are PR merges, which an active mwc grant
 # covers as it covers `gh api ... pulls/N/merge`. The branch forms and the
@@ -1767,8 +1775,9 @@ HTTP_UNRESOLVED_TEXT = (
     "This HTTP client call can reach GitHub and builds part of its request at "
     "run time (a `$` expansion, a backtick, a brace or bracket glob, a curl "
     "`--variable`/`--expand-*`/`-K` option, or a URL from stdin), so the guard "
-    "cannot tell whether it merges. Use `gh api` for GitHub requests, or write "
-    "the URL and body literally."
+    "cannot tell whether it merges. Use `gh api` for GitHub requests. For "
+    "another host, write the URL literally and keep each expansion in double "
+    "quotes inside an option's argument (`-o \"$F\"`)."
 )
 
 
@@ -1822,25 +1831,75 @@ def _shell_words(text: str) -> tuple[list, list]:
         if cut:
             readings.append(text[:cut.start()])
     parsed = []
+    first = None
     for reading in readings:
+        # Bash ends a word at `( ) < > & | ;` as well as at whitespace, so
+        # `.../merges>/dev/null` and `(curl .../merge)` hand the client a
+        # clean URL; plain shlex.split would leave the operator attached.
+        lex = shlex.shlex(reading, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        lex.commenters = ""
         try:
-            parsed += shlex.split(reading, posix=True)
+            tokens = list(lex)
         except ValueError:
             continue
+        if first is None:
+            first = tokens
+        parsed += tokens
     # One more reading, with every quote and backslash removed, for an
     # operand whose inner quotes are escaped (`bash -c "curl \"$URL\""`),
     # which neither reading above splits into the words bash runs. It is
     # only ever searched for merges: its split is no evidence of an opaque
     # word, since it breaks `-H "X: $(date)"` apart.
-    return parsed, parsed + re.sub(r"[\"'\\]", "", text).split()
+    stripped = re.split(r"[\s()<>&|;]+", re.sub(r"[\"'\\]", "", text))
+    return first or [], parsed + stripped
 
 
-def _unquoted_brace_expansion(text: str) -> bool:
-    """Whether bash would brace-expand anything in `text`.
+_QUERY_START = re.compile(r"[\w.%-]+=")
 
-    Only an unquoted `{a,b}` or `{a..b}` expands, so quoting is tracked here,
-    on the raw text, rather than read after shlex has removed it: a JSON
-    body in single quotes (`'{"a":1,"b":2}'`) is literal.
+
+def _unquoted_expansion(text: str) -> bool:
+    """Whether bash would brace-expand or glob anything in `text`.
+
+    Only an unquoted `{a,b}`, `{a..b}`, `*`, `?` or `[` expands, so quoting
+    is tracked here, on the raw text, rather than read after shlex has
+    removed it: a JSON body in single quotes (`'{"a":1,"b":2}'`) is literal.
+    One pass with a stack of open braces, so the scan is linear.
+    """
+    quote = None
+    braces = []  # per open `{`: whether a `,` or `..` sits inside it
+    i = 0
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote:
+            if c == quote:
+                quote = None
+        elif c in "'\"":
+            quote = c
+        elif c.isspace():
+            braces.clear()
+        elif c in "*[" or (c == "?" and not _QUERY_START.match(text, i + 1)):
+            return True  # a glob; `?key=` starts a URL query instead
+        elif c == "{":
+            braces.append(False)
+        elif c == "}" and braces:
+            if braces.pop():
+                return True
+        elif braces and (c == "," or text.startswith("..", i)):
+            braces[-1] = True
+        i += 1
+    return False
+
+
+def _unquoted_substitution(text: str) -> bool:
+    """Whether `text` holds a `$` or backtick outside double or single quotes.
+
+    Bash splits the result of an unquoted expansion into words, so
+    `-o $OUT` can hand the client a second URL; a double-quoted one
+    (`-o "$OUT"`) stays one word.
     """
     quote = None
     i = 0
@@ -1854,18 +1913,141 @@ def _unquoted_brace_expansion(text: str) -> bool:
                 quote = None
         elif c in "'\"":
             quote = c
-        elif c == "{":
-            depth, j = 0, i
-            while j < len(text) and not text[j].isspace() and text[j] not in "'\"":
-                depth += {"{": 1, "}": -1}.get(text[j], 0)
-                if depth == 0:
-                    break
-                j += 1
-            body = text[i + 1:j]
-            if depth == 0 and ("," in body or ".." in body):
-                return True
+        elif c in "$`":
+            return True
         i += 1
     return False
+
+
+# Options whose next word is an argument that cannot name the request's
+# target, per client family, so an expansion there (`-o "$TMPDIR/x"`,
+# `-u "$USER:$PASS"`, `-d "$BODY"`) leaves a literal URL literal. Only
+# options that take an argument in that client are listed: a no-argument
+# option listed here would hide the next word, a URL, from the check.
+# Options that change where a request goes (`--url`, `-x`/`--proxy`,
+# `--connect-to`, `--resolve`) are deliberately absent.
+_CURL_ARG_SHORT = set("oudHAebcwmEFTXrCU")
+_CURL_ARG_LONG = {
+    "output", "user", "data", "data-raw", "data-binary", "data-urlencode",
+    "data-ascii", "json", "header", "user-agent", "referer", "cookie",
+    "cookie-jar", "write-out", "max-time", "form", "form-string", "upload-file",
+    "request", "cert", "key", "cacert", "oauth2-bearer", "connect-timeout",
+    "retry", "output-dir", "limit-rate", "range", "continue-at",
+}
+_WGET_ARG_SHORT = set("OoaPUtTwARl")
+_WGET_ARG_LONG = {
+    "output-document", "output-file", "append-output", "directory-prefix",
+    "user-agent", "header", "user", "password", "http-user", "http-password",
+    "post-data", "post-file", "body-data", "body-file", "method", "referer",
+    "load-cookies", "save-cookies", "timeout", "tries", "wait",
+}
+_HTTPIE_ARG_SHORT = set("aAops")
+_HTTPIE_ARG_LONG = {
+    "auth", "auth-type", "output", "session", "verify", "cert", "cert-key",
+    "print", "pretty", "style", "timeout", "max-redirects",
+}
+_HTTP_CLIENT_FAMILY = {
+    "curl": "curl", "curlie": "curl", "wget": "wget", "wget2": "wget",
+    "http": "httpie", "https": "httpie", "httpie": "httpie", "xh": "httpie",
+    "xhs": "httpie",
+}
+_ARG_OPTIONS = {
+    "curl": (_CURL_ARG_SHORT, _CURL_ARG_LONG),
+    "wget": (_WGET_ARG_SHORT, _WGET_ARG_LONG),
+    "httpie": (_HTTPIE_ARG_SHORT, _HTTPIE_ARG_LONG),
+}
+# An httpie request item (`Header:value`, `field=value`, `q==v`, `f@file`):
+# its key is literal and cannot be a host, since a host holds a dot.
+_HTTPIE_ITEM = re.compile(r"^[A-Za-z0-9_-]+(?::=@|:=|==|=@|=|:(?!//)|@)")
+# Options that read URLs or settings from a file or stdin: wget and aria2c
+# `-i`/`--input-file`, wget `-e`/`--execute` (a wgetrc line such as `input=`).
+_INPUT_OPTION = re.compile(r"^(?:--input-file|--execute|--config)(?:=|$)|^-[A-Za-z]*[ie]")
+# A client run by xargs or parallel takes further words, URLs included,
+# from stdin.
+_STDIN_ARGS_PREFIX = re.compile(
+    r"(?:^|[\s;&|(])(?:[/\w.-]*/)?(?:xargs|parallel)(?:\s[^;&|]*)?$", re.IGNORECASE)
+# GitHub hosts that serve no API, so no merge endpoint: an expansion in a
+# release download's path (`github.com/o/r/releases/download/v${V}/x.tgz`)
+# cannot make it a merge.
+_GITHUB_WEB_HOSTS = {
+    "github.com", "codeload.github.com", "raw.githubusercontent.com",
+    "objects.githubusercontent.com", "gist.githubusercontent.com",
+}
+_GITHUB_WEB_HOST_TEXT = re.compile(
+    r"(?<![\w.-])(?:" + "|".join(re.escape(h) for h in _GITHUB_WEB_HOSTS) + r")(?![\w.-])",
+    re.IGNORECASE)
+_SHELL_OPERATOR = re.compile(r"^[()<>&|;]+$")
+
+
+def _uncertain_target(tokens: list, family: str) -> tuple[bool, set]:
+    """Whether any word of the call could supply a request target unseen.
+
+    Returns that flag and the literal hosts of the URL words. A word is a
+    possible target unless it is the argument of an option known to take
+    one (`_ARG_OPTIONS`) or an httpie request item; such a word holding a
+    `$` or backtick is unresolved. An option that reads URLs from a file
+    or stdin, or a process substitution, is unresolved too.
+    """
+    short, long_ = _ARG_OPTIONS.get(family, (set(), set()))
+    uncertain = False
+    hosts = set()
+    skip = False
+    options_done = False
+    for word in tokens:
+        if skip:
+            skip = False
+            continue
+        if _SHELL_OPERATOR.match(word):
+            if re.search(r"[<>]\(", word):
+                uncertain = True  # a process substitution: `-i <(...)`
+            elif re.match(r"^[<>]", word):
+                skip = True  # the redirect's target file
+            continue
+        if not options_done and word == "--":
+            options_done = True
+            continue
+        if not options_done and word.startswith("-") and len(word) > 1:
+            if _OPAQUE_OPTION.search(word) or (
+                    family != "curl" and _INPUT_OPTION.search(word)):
+                uncertain = True
+            if word.startswith("--"):
+                name, eq, _ = word[2:].partition("=")
+                if name in long_:
+                    skip = not eq
+                    continue
+            else:
+                cluster = word[1:]
+                for k, ch in enumerate(cluster):
+                    if ch in short:
+                        if k == len(cluster) - 1:
+                            skip = True
+                        break
+                else:
+                    if "$" in word or "`" in word:
+                        uncertain = True
+                    continue
+                continue
+            if "$" in word or "`" in word:
+                uncertain = True  # `--url=$X`, or an option this table lacks
+            continue
+        if _URL_WORD.search(word):
+            m = _LITERAL_HOST.search(word)
+            if not m:
+                uncertain = True  # an expansion in the scheme or host
+                continue
+            host = m.group(1).lower()
+            hosts.add(host)
+            # An expansion in the path or query of a URL whose host is
+            # literal cannot leave that host; only a GitHub API host has a
+            # merge endpoint for it to reach.
+            if ("$" in word or "`" in word) and "github" in host and host not in _GITHUB_WEB_HOSTS:
+                uncertain = True
+            continue
+        if family == "httpie" and _HTTPIE_ITEM.match(word):
+            continue
+        if "$" in word or "`" in word:
+            uncertain = True
+    return uncertain, hosts
 
 
 def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> set:
@@ -1879,15 +2061,18 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
     the words after any later one are a subset of its words, so reading one
     tail keeps this linear in the segment's length.
     """
-    starts = [m.end() for seg, anchor in zip((masked_seg, inert_seg), HTTP_CLIENT_ANCHORS)
-              for m in anchor.finditer(seg)]
-    if not starts:
+    matches = [m for seg, anchor in zip((masked_seg, inert_seg), HTTP_CLIENT_ANCHORS)
+               for m in anchor.finditer(seg)]
+    if not matches:
         return set()
-    tail = raw_seg[min(starts):]
+    first = min(matches, key=lambda m: m.end())
+    prog = re.search(r"[^\s/]*$", first.group(0)).group(0).lower()
+    family = _HTTP_CLIENT_FAMILY.get(prog, "")
+    tail = raw_seg[first.end():]
     parsed, words = _shell_words(tail)
     unsplit = not parsed
     parsed = [_decode_http_word(w) for w in parsed] or [_decode_http_word(w) for w in tail.split()]
-    words = [_decode_http_word(w) for w in words]
+    words = [_decode_http_word(w) for w in words if w]
     labels = set()
     for word in words:
         path = _url_path(word)
@@ -1906,10 +2091,15 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
         if _HTTP_GRAPHQL_BRANCH_MERGE.search(joined.replace("\n", "")):
             labels.add("HTTP client GraphQL branch merge")
     # Whether the request is readable at all.
+    uncertain, hosts = _uncertain_target(parsed, family)
+    if _STDIN_ARGS_PREFIX.search(raw_seg[:first.end() - len(prog)]):
+        uncertain = True  # xargs or parallel adds words from stdin
+    if _unquoted_substitution(tail):
+        uncertain = True  # word splitting can add a URL anywhere
     opaque = (
-        unsplit
+        unsplit or uncertain
         or "$" in tail or "`" in tail
-        or _unquoted_brace_expansion(tail)
+        or _unquoted_expansion(tail)
         or any(_OPAQUE_OPTION.search(w) for w in parsed)
         or any(_URL_WORD.search(w) and re.search(r"[{}\[\]]", w) for w in parsed)
     )
@@ -1917,12 +2107,13 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
     if not url_words and any(_WRITE_WORD.search(w) for w in parsed):
         opaque = True  # a write whose URL comes from somewhere else
     if opaque:
-        hosts = {m.group(1).lower() for w in url_words
-                 for m in [_LITERAL_HOST.search(w)] if m}
-        starts_opaque = any(w[:1] in ("$", "`") for w in parsed)
-        names_github = "github" in tail.lower()
-        literal_elsewhere = bool(hosts) and not any("github" in h for h in hosts)
-        if names_github or starts_opaque or not literal_elsewhere:
+        # "github" anywhere outside a web-only host's name: in the raw text,
+        # and in the shell words, where quotes no longer split it (`git''hub`).
+        text = _GITHUB_WEB_HOST_TEXT.sub("", tail + "\n" + "\n".join(words))
+        names_github = "github" in text.lower()
+        literal_elsewhere = bool(hosts) and not any(
+            "github" in h and h not in _GITHUB_WEB_HOSTS for h in hosts)
+        if names_github or uncertain or not literal_elsewhere:
             labels.add(HTTP_UNRESOLVED_LABEL)
     return labels
 

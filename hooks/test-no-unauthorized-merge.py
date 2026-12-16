@@ -665,6 +665,29 @@ BLOCK = [
     # to the curl branch merge beside it.
     ('curl -X POST https://api.github.com/repos/O/R/merges -d "$(gh pr merge 1 -R morrison-lab/ai-config)"',
      "a curl branch merge carrying a granted gh merge in a substitution"),
+    # Fourth review round: shell operators end a word, one literal host
+    # does not clear another URL, and stdin or a file can add URLs.
+    ("curl -X POST -d x https://api.github.com/repos/O/R/merges>/dev/null", "a redirect touching the URL"),
+    ("curl -X POST -d x https://api.github.com/repos/O/R/merges</dev/null", "an input redirect touching the URL"),
+    ("curl -X POST -d x https://api.github.com/repos/O/R/merges&", "a trailing & touching the URL"),
+    ("(curl -X PUT https://api.github.com/repos/O/R/pulls/1/merge)", "a subshell's ) touching the URL"),
+    ("wget --method=PUT -i <(echo https://api.github.com/repos/O/R/pulls/1/merge)", "a URL from a process substitution"),
+    ("curl -X PUT https://example.com/ https://api.git$'h'ub.com/repos/O/R/pul$'l's/1/merge",
+     "a literal host beside an obfuscated GitHub URL"),
+    ("curl -X POST https://example.com/ https://api.git${x}hub.com/repos/O/R/mer${x}ges -d x",
+     "a literal host beside a variable-built branch merge"),
+    ("curl -X POST https://example.com/ https://api.git${x}hub.com/graph${x}ql -d '{\"query\":\"mutation{mergeBranch(input:{})}\"}'",
+     "a literal host beside a variable-built GraphQL URL"),
+    ("echo https://api.github.com/repos/O/R/merges | xargs curl -X POST -d '{}' https://example.com/",
+     "xargs adding a URL to a call with a literal host"),
+    ("printf %s https://api.github.com/repos/O/R/merges | wget --method=POST --body-data=x -i - https://example.com/",
+     "wget -i - beside a literal host"),
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls/1/merg*", "a pathname glob in a GitHub URL"),
+    ("curl -K cfg.txt https://example.com/", "a curl config file beside a literal host"),
+    ('curl -X PUT https://example.com/ --url "$U"', "curl --url from a variable"),
+    ("curl -X PUT -O $U https://example.com/", "curl -O takes no argument"),
+    ("wget -d $U https://example.com/", "wget -d takes no argument"),
+    ("curl -o $OUT https://example.com/f", "an unquoted expansion can split into a second URL"),
 ]
 
 ALLOW = [
@@ -694,6 +717,18 @@ ALLOW = [
     ("curl -s https://api.github.com/graphql -d '{\"query\":\"mutation{addComment(input:{subjectId:\\\"x\\\",body:\\\"hi\\\"}){clientMutationId}}\"}'",
      "a GraphQL mutation that is not a merge"),
     ("curl -s https://api.github.com/repos/o/r/pulls/1/reviews -d '{\"event\":\"COMMENT\"}'", "a PR review POST"),
+    # Fourth review round: a quoted expansion in an option's argument leaves
+    # a call to a literal non-GitHub host readable.
+    ('curl -fsSL -o "$TMPDIR/x.tgz" https://example.com/x.tgz', "a quoted output path"),
+    ('wget -O "$HOME/x" https://example.com/f', "a quoted wget output path"),
+    ('curl -u "$USER:$PASS" https://example.com/api', "quoted credentials"),
+    ('curl -d "$BODY" https://api.openai.com/v1/x', "a quoted body to another API"),
+    ('curl -sSo "$F" https://example.com/x', "a quoted argument to the last option of a cluster"),
+    ('curl -fsSL "https://github.com/cli/cli/releases/download/v${V}/gh_${V}_linux_amd64.tar.gz" -o gh.tgz',
+     "a GitHub release download, a host with no API"),
+    ('http POST https://example.com/ Authorization:"Bearer $T" x="$Y"', "httpie request items"),
+    ("curl -sS https://example.com/x > out.txt", "a redirect after a literal call"),
+    ("curl -s https://api.github.com/repos/o/r/pulls?state=open", "an unquoted ?key= query is not a glob"),
     # An https URL is not the httpie `https` program: the standing grant
     # still covers a gh api merge written with a full URL.
     ("gh api -X PUT https://api.github.com/repos/morrison-lab/ai-config/pulls/5/merge",

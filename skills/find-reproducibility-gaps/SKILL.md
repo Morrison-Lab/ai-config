@@ -119,19 +119,23 @@ This is the same diff-the-manifest-against-actual-usage method as section 1's `D
 A project that files its cited sources as `sources/md/<key>.md`, keyed by `sources/references.bib`, makes each citation checkable with a local `grep` ([ai-config#885](https://github.com/Morrison-Lab/ai-config/issues/885)).
 The script lives in ai-config, not in the audited project, so the block below looks for it in the places a harness installs ai-config and fails if none has it.
 Replace `<project-root>` with the project root chosen in Step 1.
-`${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SKILL_DIR}` are filled in by Claude Code when it loads the skill, and are empty elsewhere.
+Claude Code fills in `${CLAUDE_SKILL_DIR}` when it loads the skill, and `${CLAUDE_PLUGIN_ROOT}` when the skill comes from a plugin;
+elsewhere they are empty and the later candidates cover the install.
 
 ```bash
 TARGET="<project-root>"
 SCRIPT=""
-for root in "${CLAUDE_PLUGIN_ROOT}" "${CLAUDE_SKILL_DIR}/../.." \
-  "$HOME"/.claude/plugins/*/*/ai-config "$HOME"/.claude/plugins/*/ai-config \
+for root in "${CLAUDE_PLUGIN_ROOT}" "${CLAUDE_SKILL_DIR:+${CLAUDE_SKILL_DIR}/../..}" \
+  "$HOME"/.claude/plugins/cache/*/ai-config/* \
+  "$HOME"/.claude/plugins/marketplaces/* \
+  "$HOME"/.claude/plugins/synced/*/ai-config \
+  "$HOME"/.gemini/config/plugins/ai-config \
   "$HOME"/.claude/skills/find-reproducibility-gaps/../.. \
   "$HOME"/.config/opencode/skills/find-reproducibility-gaps/../.. \
   "$HOME"/.codex/skills/find-reproducibility-gaps/../.. \
   "$HOME"/.gemini/skills/find-reproducibility-gaps/../.. \
   "$HOME"/.cursor/skills/find-reproducibility-gaps/../..; do
-  if [ -f "$root/scripts/check-sources-library.py" ]; then
+  if [ -n "$root" ] && [ -f "$root/scripts/check-sources-library.py" ]; then
     SCRIPT="$root/scripts/check-sources-library.py"
     break
   fi
@@ -148,7 +152,9 @@ python3 "$SCRIPT" "$TARGET"
 
 A project with no `sources/` directory skips the section;
 say so in the report rather than listing the absence as a gap.
-Exit 0 is clean and exit 1 means findings.
+Exit 0 is clean.
+Exit 1 means findings only when the output ends with the script's `N finding(s); ...` summary line;
+an exit 1 with a Python traceback instead is a crash, so report the section as not run.
 Exit 2 means `sources/` exists with no `references.bib`: report that as a minor gap, since the library has nothing that maps keys to filed sources.
 Exit 3, or any other code, means the section did not run: report it as not run, never as clean.
 Report each printed finding as a minor row.

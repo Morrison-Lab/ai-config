@@ -45,6 +45,8 @@ Answer each criterion from live state (the thread's latest message, its open PRs
      A new ask goes to the intake thread, never to a busy execution thread, which takes work only as a filed issue.
      Start a P2 or P3 item only when no work is in progress and nothing open outranks or ties it.
      Otherwise file it and leave it queued ([`require-intake-line.py`](../../hooks/require-intake-line.py) enforces the line).
+     In a project whose memory names core repos, add `; Tier: 1|2|3`, and for tier 3 `; Tier-1-clear: <the open core PRs and threads you checked>`.
+     Answer questions at once, and start side-repo (tier 3) work only when no tier 1 item waits ([tiers](../../shared/workflow/triage-new-asks.md#rank-change-work-by-tier-in-a-project-with-core-repos)).
 
 Never choose Fable without the user's explicit permission for that launch ([`no-fable-subagents`](../../shared/workflow/no-fable-subagents.md)).
 

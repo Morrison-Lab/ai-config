@@ -6513,17 +6513,20 @@ _GH_MERGE_VALUE_FLAGS = frozenset({
     "-R", "--repo", "-A", "--author-email",
     "-f", "--field", "--raw-field", "-H", "--header", "-X", "--method", "-q", "--jq",
     "--input"})
-_ASSIGNMENT_WORD = re.compile(r"[A-Za-z_]\w*=")
-# The word shapes `arms_auto_merge` can read (ai-config#5959). Three review
+# The word shapes `arms_auto_merge` can read (ai-config#5959). Four review
 # rounds each found a new way to build `--auto` (indirect `${!X}`, ANSI-C
-# `$'...'`, a split expansion), so only these pass and any other word counts:
-#   - a plain word with no quote, expansion, escape, brace or glob;
+# `$'...'`, `~-`, a second merge run by `$( )`), so only these pass and any
+# other word counts:
+#   - a plain word with no quote, expansion, escape, brace, glob or tilde;
 #   - a single-quoted span with no quote inside (literal to bash);
-#   - a double-quoted span whose `$` each start `$NAME`, `${NAME}` or `$(`
-#     and which holds no other quote, backslash or backtick.
-_PLAIN_WORD = r"[\w./:@%+,=^~#-]+"
+#   - a double-quoted span whose every `$` starts `$NAME`, `${NAME}` or a
+#     positional `$1`, and which holds no backtick and no `$( )`, since a
+#     substitution can run any command, another merge included.
+_PLAIN_WORD = r"[\w./:@%+,=^#-]+"
 _SAFE_WORD = re.compile(
-    rf"{_PLAIN_WORD}|'[^']*'|\"(?:[^\"\\`$]|\$(?:[A-Za-z_]\w*|\{{[A-Za-z_]\w*\}}|\([^\"\\`]*\)))*\"")
+    rf"{_PLAIN_WORD}|'[^']*'|\"(?:[^\"\\`$]|\\[^\n]|\$(?:[A-Za-z_]\w*|\{{[A-Za-z_]\w*\}}|\d))*\"")
+# A `NAME=value` prefix before gh, with a value bash expands to nothing else.
+_ASSIGNMENT_WORD = re.compile(rf"[A-Za-z_]\w*=(?:{_PLAIN_WORD}|'[^']*')?")
 _REDIRECT = re.compile(r"\d*(?:&>>?|>>?&?|<&?)")
 
 
@@ -6576,7 +6579,7 @@ def arms_auto_merge(seg: str, inert_seg: str) -> bool:
     if words is None:
         return True
     i = 0
-    while i < len(words) and _ASSIGNMENT_WORD.match(words[i]):
+    while i < len(words) and _ASSIGNMENT_WORD.fullmatch(words[i]):
         i += 1
     if i >= len(words) or posixpath.basename(words[i]) != "gh":
         return True

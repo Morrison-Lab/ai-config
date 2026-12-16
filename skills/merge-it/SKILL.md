@@ -35,7 +35,7 @@ an `mwr`-only grant follows the `mwr` skill instead.
 This is a Read-Do list, per [`skill-checklists`](../../shared/workflow/skill-checklists.md): a merge cannot be undone, so nothing after it is a confirmation, and the order matters because each check is tied to the head and base recorded in item 1.
 Do the items in order; the procedure below gives the detail for each.
 When an item fails, apply the remedy the procedure gives for it (the render review done now, or a branch update only where step 2 calls for one) and restart at item 1, since a remedy that moves the head voids every later check.
-On a restart where the head is unchanged, items 3 to 5 stand when their posts already name that head.
+On a restart where the head is unchanged, items 3 and 5 stand when their posts already name that head, and item 4 stands only when no check run has completed since its comment was posted.
 
 1. Read the PR fresh and record its full head SHA and its base branch name.
 2. Read the base's branch rules;

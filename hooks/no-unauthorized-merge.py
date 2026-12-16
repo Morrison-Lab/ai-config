@@ -6531,8 +6531,21 @@ def _expands_outside_single_quotes(text: str) -> bool:
 
 _GH_MERGE_VALUE_FLAGS = frozenset({
     "-b", "--body", "-t", "--subject", "-F", "--body-file", "--match-head-commit",
-    "-R", "--repo", "-A", "--author-email"})
+    "-R", "--repo", "-A", "--author-email",
+    "-f", "--field", "--raw-field", "-H", "--header", "-X", "--method", "-q", "--jq",
+    "--input"})
 _ASSIGNMENT_WORD = re.compile(r"[A-Za-z_]\w*=")
+# The word shapes `arms_auto_merge` can read (ai-config#5959). Three review
+# rounds each found a new way to build `--auto` (indirect `${!X}`, ANSI-C
+# `$'...'`, a split expansion), so only these pass and any other word counts:
+#   - a plain word with no quote, expansion, escape, brace or glob;
+#   - a single-quoted span with no quote inside (literal to bash);
+#   - a double-quoted span whose `$` each start `$NAME`, `${NAME}` or `$(`
+#     and which holds no other quote, backslash or backtick.
+_PLAIN_WORD = r"[\w./:@%+,=^~#-]+"
+_SAFE_WORD = re.compile(
+    rf"{_PLAIN_WORD}|'[^']*'|\"(?:[^\"\\`$]|\$(?:[A-Za-z_]\w*|\{{[A-Za-z_]\w*\}}|\([^\"\\`]*\)))*\"")
+_REDIRECT = re.compile(r"\d*(?:&>>?|>>?&?|<&?)")
 
 
 def _quoted_words(text: str) -> list | None:
@@ -6570,17 +6583,15 @@ def arms_auto_merge(seg: str, inert_seg: str) -> bool:
     """Whether bash could hand gh an `--auto` in this segment (ai-config#5959).
 
     `--auto` merges whatever the PR holds once checks pass, so no named or
-    infra grant covers it. Bash builds the word from `-t {a,--auto}`,
-    `--a?to`, `$A` or `--a\\uto`, so each of these counts:
-      - `--auto` once quotes and backslashes are removed;
-      - an unquoted brace or glob;
-      - a command word other than `gh` (`bash -c`, `eval`, `xargs`,
-        `find -exec`), which parses its operand again or adds arguments;
-      - an expansion outside single quotes, unless it is a double-quoted
-        value of a `gh pr merge` option, which stays that option's value.
+    infra grant covers it. False only when the segment is `gh` itself,
+    after plain `NAME=value` assignments, and every word has a shape in
+    `_SAFE_WORD`, so bash hands gh exactly those words. A double-quoted
+    span is allowed only as the value of a known option, where it stays
+    that option's value. `bash -c`, `eval`, `xargs`, `find -exec`, a second
+    command and any other shape count as a possible `--auto`.
     """
     bare = re.sub(r"[\\'\"]", "", inert_seg)
-    if re.search(r"(?:^|\s)--auto\b", bare) or _unquoted_expansion(seg):
+    if re.search(r"(?:^|\s)--auto\b", bare):
         return True
     words = _quoted_words(seg)
     if words is None:
@@ -6590,29 +6601,33 @@ def arms_auto_merge(seg: str, inert_seg: str) -> bool:
         i += 1
     if i >= len(words) or posixpath.basename(words[i]) != "gh":
         return True
+    i += 1
     while i < len(words):
         word = words[i]
-        bare_word = re.sub(r"'[^']*'|\"[^\"]*\"", "", word)
-        if any(op in bare_word for op in "|;") or word in ("&&", "&"):
-            return True  # another command, perhaps `xargs gh pr merge`
-        redirect = re.match(r"\d*(?:&>>?|>>?&?|<&?)", word)
-        if redirect:  # a redirection and its target add no argument
-            i += 1 if word[redirect.end():] else 2
+        redirect = _REDIRECT.match(word)
+        if redirect:  # a redirection adds no argument; its target must be plain
+            target = word[redirect.end():]
+            if not target:
+                i += 1
+                target = words[i] if i < len(words) else ""
+            if not re.fullmatch(rf"&?{_PLAIN_WORD}", target):
+                return True
+            i += 1
             continue
-        if word and word[0] in "()":
-            return True
         name, eq, value = word.partition("=")
         if word in _GH_MERGE_VALUE_FLAGS and i + 1 < len(words):
-            value, i = words[i + 1], i + 1
+            i += 1
+            value = words[i]
         elif not (eq and name in _GH_MERGE_VALUE_FLAGS):
-            value = word
-            if re.sub(r"[\\'\"]", "", word).startswith("--auto"):
-                return True  # `"--auto=true"`: pflag reads a bool value
-        # A value is one word only when every expansion in it is quoted and
-        # none is a list (`"$@"`, `"${A[@]}"`, `"${!A@}"`).
-        if _expands_outside_single_quotes(value) and (
-                value is word or _unquoted_substitution(value)
-                or re.search(r"\$\{?[!#]?@|\[[@*]\]|\$\{![A-Za-z_]\w*[@*]", value)):
+            # A standalone word: no double-quoted span, which could hold
+            # `"--auto"` built by an expansion, and not `--auto` itself.
+            if (not _SAFE_WORD.fullmatch(word) or word.startswith('"')
+                    or re.sub(r"'", "", word).startswith("--auto")):
+                return True
+            i += 1
+            continue
+        # `-f key="$T"`: a field's key may sit in front of the quoted value.
+        if not _SAFE_WORD.fullmatch(re.sub(r"^[\w.-]+=(?=['\"])", "", value)):
             return True
         i += 1
     return False

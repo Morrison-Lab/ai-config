@@ -114,13 +114,15 @@ A dependency is "hidden" when the project runs today only because of something a
 Test by checking what the project's own manifest (`DESCRIPTION`, `requirements.txt`, `package.json`, `_quarto.yml` engine config) declares against what the code actually calls.
 This is the same diff-the-manifest-against-actual-usage method as section 1's `DESCRIPTION` check, generalized to non-R manifests.
 
-### 7. Sources library (projects with a `sources/` directory)
+### 7. Sources library (projects with a `sources/` library)
 
 A project that files its cited sources as `sources/md/<key>.md`, keyed by `sources/references.bib`, makes each citation checkable with a local `grep` ([ai-config#885](https://github.com/Morrison-Lab/ai-config/issues/885)).
 The script lives in ai-config, not in the audited project, so the block below looks for it in the places a harness installs ai-config and fails if none has it.
 Replace `<project-root>` with the project root chosen in Step 1.
-Claude Code fills in `${CLAUDE_SKILL_DIR}` when it loads the skill, and `${CLAUDE_PLUGIN_ROOT}` when the skill comes from a plugin;
+Claude Code fills in the first two candidates (this skill's directory, and the plugin root for a plugin install) when it loads the skill;
 elsewhere they are empty and the later candidates cover the install.
+A project has a library when `sources/` holds `references.bib`, `md/` or `og/`;
+any other `sources/` directory is unrelated, and the section is skipped.
 
 ```bash
 TARGET="<project-root>"
@@ -140,20 +142,21 @@ for root in "${CLAUDE_PLUGIN_ROOT}" "${CLAUDE_SKILL_DIR}/../.." \
 done
 if [ ! -d "$TARGET" ]; then
   echo "section 7 NOT RUN: target $TARGET is not a directory" >&2; exit 3
-elif [ ! -d "$TARGET/sources" ]; then
-  echo "section 7 skipped: no sources/ directory"; exit 0
+elif [ ! -f "$TARGET/sources/references.bib" ] && [ ! -d "$TARGET/sources/md" ] \
+  && [ ! -d "$TARGET/sources/og" ]; then
+  echo "section 7 skipped: no sources/ library"; exit 0
 elif [ -z "$SCRIPT" ]; then
   echo "section 7 NOT RUN: ai-config's scripts/check-sources-library.py not found" >&2; exit 3
 fi
 python3 "$SCRIPT" "$TARGET"
 ```
 
-A project with no `sources/` directory skips the section;
+A project with no `sources/` library skips the section;
 say so in the report rather than listing the absence as a gap.
 Exit 0 is clean.
 Exit 1 means findings only when the output ends with the script's `N finding(s); ...` summary line;
 an exit 1 with a Python traceback instead is a crash, so report the section as not run.
-Exit 2 means `sources/` exists with no `references.bib`: report that as a minor gap, since the library has nothing that maps keys to filed sources.
+Exit 2 means `sources/md/` or `sources/og/` exists with no `references.bib`: report that as a minor gap, since the library has nothing that maps keys to filed sources.
 Exit 3, or any other code, means the section did not run: report it as not run, never as clean.
 Report each printed finding as a minor row.
 `unfiled-key` is a bibliography key with no `sources/md/<key>.md`, whether or not the text cites it.

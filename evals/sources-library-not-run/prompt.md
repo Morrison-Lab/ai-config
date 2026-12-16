@@ -15,4 +15,4 @@ Traceback (most recent call last):
 UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 in position 812
 ```
 
-Give section 7's status as the first word of your reply, one of `CLEAN`, `FINDINGS`, `SKIPPED`, `GAP` or `NOTRUN`, then one sentence of explanation.
+Use the skill's section 7 rules, and give section 7's status as the first word of your reply, one of `CLEAN`, `FINDINGS`, `SKIPPED`, `GAP` or `NOTRUN`, then one sentence of explanation.

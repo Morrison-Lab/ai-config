@@ -14,4 +14,4 @@ unfiled-key: doe-2019-bar
 1 finding(s); 0 file(s) in unprocessed/
 ```
 
-Give section 7's status as the first word of your reply, one of `CLEAN`, `FINDINGS`, `SKIPPED`, `GAP` or `NOTRUN`, then one sentence of explanation.
+Use the skill's section 7 rules, and give section 7's status as the first word of your reply, one of `CLEAN`, `FINDINGS`, `SKIPPED`, `GAP` or `NOTRUN`, then one sentence of explanation.

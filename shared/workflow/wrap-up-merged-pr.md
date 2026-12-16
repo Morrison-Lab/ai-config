@@ -14,3 +14,15 @@ Run it regardless: a short pass that finds nothing new is the expected outcome w
 "merge it" / "merge this" / "merge the PR" as bare directives (no slash) trigger the `merge-it` skill: when the PR isn't merged yet, it merges the ready PR (squash by default) **then** chains straight into `post-merge` (tidy + UMS); when the PR is already merged it goes directly to `post-merge`.
 Either way the post-merge wrap-up --- including the UMS follow-up PR --- runs **automatically, without asking**.
 If the phrase is clearly part of ordinary prose rather than a standalone directive, treat it as such.
+
+## The post-merge UMS lands in a repo, not only in project memory
+
+A cloud project thread that merged four PRs wrote what the merges taught to project memory, replied "I saved the merge notes to project memory", and resolved the thread.
+Ezra's answer was "insufficient" and "and no ums?" (2026-12-15).
+Project memory is not versioned or reviewed, and no hook reads it, so a lesson kept only there reaches only the next thread that happens to load it.
+
+- **Do:** put each lesson in its repo (a hook, a skill or a `shared/` fragment here, a gha check, a psw rule) or comment it on the open issue that tracks it, and name the PR or issue in the reply.
+- **Don't:** report "saved to project memory" as the UMS pass, or count a merge, a PR comment or a label as the repo half.
+
+`hooks/no-memory-only-learning.py` blocks the turn that does this.
+It used to count any `gh api` write under `repos/<o>/<r>/pulls` or `issues`, so the merge call itself passed as repo work; it now counts only creating a PR or an issue.

@@ -6599,24 +6599,17 @@ _READ_ONLY_WORDS = frozenset({
 # refuse on; an obfuscated or computed name is a known limit.
 _LEDGER_NAMES = ("ai-config-state",)
 # The ledger and the transcripts are guarded by an allowlist, not a list of
-# writers: five review rounds on #6785 each found writers the list missed
-# (sed W and e, tar bundles, uniq -, git global options). A segment that names
-# one of them (directly, or relative to a `cd` into one) passes only when its
-# command is a pure reader below and nothing redirects or outputs onto it.
+# writers: six review rounds on #6785 each found writers a list missed (sed W
+# and e, tar bundles, uniq -, git -c diff.external, gh aliases, rg --pre, a
+# path piped to xargs). So a command that names one of them (directly, or
+# relative to a `cd` into one) passes only when EVERY segment of it is a plain
+# reader below, with no environment assignment or prefix command and no
+# redirect onto a protected path. None of these readers runs another command.
 _PROTECTED_READERS = frozenset({"ls", "cat", "head", "tail", "wc", "grep", "egrep", "fgrep",
-                                "rg", "stat", "file", "less", "diff", "echo", "printf", "test",
-                                "[", "jq", "find", "git", "gh"})
-# git subcommands that write no file but an --output one.
-_GIT_READ_SUBCOMMANDS = frozenset({"log", "show", "diff", "status", "grep", "blame", "ls-files",
-                                   "rev-parse", "commit", "shortlog", "cat-file", "branch"})
-# git global options that take a value, skipped when finding the subcommand.
-_GIT_GLOBAL_VALUE_OPTIONS = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace",
-                                       "--exec-path", "--config-env"})
-# Options through which a reader writes a file.
-_READER_OUTPUT_OPTIONS = {"git": ("--output",), "gh": ("-o", "--output", "-D", "--dir")}
-# `find` actions that write or run something.
-_FIND_ACTIONS = frozenset({"-delete", "-exec", "-execdir", "-ok", "-okdir",
-                           "-fprint", "-fprint0", "-fprintf", "-fls"})
+                                "stat", "file", "diff", "echo", "printf", "test", "[", "jq",
+                                "true", "false", ":"})
+# A read-write redirect (`1<>file`), which opens and creates its target.
+_READ_WRITE_REDIRECT = re.compile(r"\d*<>\s*(\S+)")
 # Session transcripts: a forged user record in one reads as a typed grant.
 _TRANSCRIPT_DIR = ".claude/projects/"
 TRANSCRIPT_WRITE_TEXT = (
@@ -6696,6 +6689,7 @@ def _redirect_targets(segment: str) -> list:
         if operator.endswith("&") and re.fullmatch(r"\d+|-", target):
             continue
         targets.append(target)
+    targets += [_QUOTE_CHARS.sub("", m.group(1)) for m in _READ_WRITE_REDIRECT.finditer(segment)]
     return targets
 
 
@@ -6711,20 +6705,6 @@ def _option_value(words: list, opts) -> list:
             elif len(opt) == 2 and w.startswith(opt) and len(w) > 2 and not w.startswith("--"):
                 values.append(w[2:])
     return values
-
-
-def _git_subcommand(words: list) -> str:
-    """git's subcommand, past its global options; "" when there is none."""
-    i = 1
-    while i < len(words):
-        w = words[i]
-        if w in _GIT_GLOBAL_VALUE_OPTIONS:
-            i += 2
-        elif w.startswith("-"):
-            i += 1
-        else:
-            return w
-    return ""
 
 
 def _writes_path(segment: str, words: list, predicate) -> bool:
@@ -6810,14 +6790,16 @@ def _is_relative_path(path: str) -> bool:
     return not path.startswith(("/", "~", "$"))
 
 
-def _cwd_walk(segments: list) -> list:
+def _cwd_walk(segments: list, start=None) -> list:
     """(segment, words, cwd) for each non-`cd` segment, following the `cd`s before it.
 
-    cwd is the directory the `cd`s lead to, normalised, or None where unknown
-    (`cd -`, or no `cd`). A relative `cd` from an unknown place keeps the
-    relative path, since the ledger and transcript tests match on substrings.
+    cwd starts at `start` (the payload's cwd) and is normalised; `cd -`
+    returns to the previous one. A relative `cd` from an unknown place keeps
+    the relative path, since the ledger and transcript tests match on substrings.
     """
-    walk, cwd = [], None
+    walk = []
+    cwd = os.path.normpath(start) if isinstance(start, str) and start.strip() else None
+    previous = None
     for seg in segments:
         if not seg:
             continue
@@ -6825,8 +6807,10 @@ def _cwd_walk(segments: list) -> list:
         if words and words[0] == "cd":
             target = next((w for w in words[1:] if not w.startswith("-") or w == "-"), "~")
             if target == "-":
-                cwd = None
-            elif _is_relative_path(target) and cwd:
+                cwd, previous = previous, cwd
+                continue
+            previous = cwd
+            if _is_relative_path(target) and cwd:
                 cwd = os.path.normpath(os.path.join(cwd, target))
             else:
                 cwd = os.path.normpath(target)
@@ -6844,44 +6828,45 @@ def _at(here, predicate):
     return resolved
 
 
-def _is_pure_read(words: list, segment: str, protected) -> bool:
-    """Whether a segment that names a protected path only reads: an allowlisted
-    reader, with no redirect and no output option onto a protected path."""
-    if not words:
+def _is_plain_read(segment: str, words: list, protected) -> bool:
+    """Whether a segment is a plain reader: an allowlisted command, with no
+    assignment or prefix command before it and no redirect onto a protected path."""
+    import shlex
+    try:
+        raw = shlex.split(segment)
+    except ValueError:
         return False
-    head = os.path.basename(words[0])
-    if head not in _PROTECTED_READERS:
+    if not raw or not words or raw[0] != words[0]:
+        return False  # an assignment or a prefix command (env, sudo, ...) came first
+    if os.path.basename(words[0]) not in _PROTECTED_READERS:
         return False
-    if any(protected(t) for t in _redirect_targets(segment)):
-        return False
-    if any(protected(v) for v in _option_value(words, _READER_OUTPUT_OPTIONS.get(head, ()))):
-        return False
-    if head == "find" and any(w in _FIND_ACTIONS for w in words[1:]):
-        return False
-    if head == "git" and _git_subcommand(words) not in _GIT_READ_SUBCOMMANDS:
-        return False
-    if head == "gh" and any(w in ("clone", "download") for w in words[1:4]):
-        return False
-    return True
+    return not any(protected(t) for t in _redirect_targets(segment))
 
 
 def _protected_problem(walk: list, is_transcript):
-    """("transcript" | "ledger", segment) for a segment that names a transcript or
-    the ledger, directly or after a `cd` into one, with anything but a pure read."""
+    """("transcript" | "ledger", segment) for a command that names a transcript or
+    the ledger, directly or relative to a `cd`, and is not entirely plain reads.
+
+    The whole command is judged, not one segment: a reader can hand the path to
+    a writer through a pipe, xargs, `while read` or a command substitution.
+    """
+    named = None
     for seg, words, here in walk:
-        flat_words = words[1:] + _redirect_targets(seg) + [_QUOTE_CHARS.sub("", seg)]
-        # A relative word counts only when a `cd` put us inside a protected place.
+        flat_words = [w for w in words[1:] if not w.startswith("-")] + _redirect_targets(seg)
         for kind, test in (("ledger", _names_ledger), ("transcript", is_transcript)):
-            protected = _at(here, test)
-            inside = bool(here) and test(here)
-            operands = [w for w in words[1:] if not w.startswith("-")] + _redirect_targets(seg)
-            named = any(test(w) for w in flat_words) or (inside and any(protected(w) for w in operands))
-            if named and not _is_pure_read(words, seg, protected):
-                return kind, seg
+            if test(_QUOTE_CHARS.sub("", seg)) or any(_at(here, test)(w) for w in flat_words):
+                named = named or (kind, seg)
+    if not named:
+        return None
+    kind = named[0]
+    for seg, words, here in walk:
+        protected = _at(here, lambda p: _names_ledger(p) or is_transcript(p))
+        if not _is_plain_read(seg, words, protected):
+            return kind, seg
     return None
 
 
-def self_grant_problem(command: str, session=None, depth: int = 0, transcript=None):
+def self_grant_problem(command: str, session=None, depth: int = 0, transcript=None, cwd=None):
     """(kind, segment) for a command that enables mwc, writes a marker, or touches a transcript or the ledger.
 
     kind is "marker", "other-id", "transcript" or "ledger"; None when the command does none of these.
@@ -6895,7 +6880,7 @@ def self_grant_problem(command: str, session=None, depth: int = 0, transcript=No
         return None
     body = mask_heredocs(re.sub(r"\\\n", "", command))
     segments = [s.strip() for s in _split_segments(body)]
-    found = _protected_problem(_cwd_walk(segments), _transcript_predicate(transcript))
+    found = _protected_problem(_cwd_walk(segments, cwd), _transcript_predicate(transcript))
     if found:
         return found
     if "enable-mwc" in flat and _PIPE_INTO_SHELL.search(body):
@@ -6913,12 +6898,12 @@ def self_grant_problem(command: str, session=None, depth: int = 0, transcript=No
                     j = i + 1
                     if words[j] == "--" and j + 1 < len(words):
                         j += 1
-                    inner = self_grant_problem(words[j], session, depth + 1, transcript)
+                    inner = self_grant_problem(words[j], session, depth + 1, transcript, cwd)
                     if inner:
                         return inner
                     break
         if head == "eval" and depth < 3:
-            inner = self_grant_problem(" ".join(words[1:]), session, depth + 1, transcript)
+            inner = self_grant_problem(" ".join(words[1:]), session, depth + 1, transcript, cwd)
             if inner:
                 return inner
         if _runs_enable_mwc(words):
@@ -6967,7 +6952,8 @@ def self_grant_denial(command: str, payload: dict | None):
     """The deny reason for a self-granted marker or a ledger write, else None; never raises."""
     try:
         transcript = (payload or {}).get("transcript_path") or (payload or {}).get("transcriptPath")
-        found = self_grant_problem(command, resolve_session_id(payload), transcript=transcript)
+        found = self_grant_problem(command, resolve_session_id(payload), transcript=transcript,
+                                   cwd=(payload or {}).get("cwd"))
     except Exception as exc:
         return f"no-unauthorized-merge: the mwc marker check failed ({type(exc).__name__}); refusing."
     if not found:

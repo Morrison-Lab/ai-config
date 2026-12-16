@@ -6520,11 +6520,11 @@ _GH_MERGE_VALUE_FLAGS = frozenset({
 #   - a plain word with no quote, expansion, escape, brace, glob or tilde;
 #   - a single-quoted span with no quote inside (literal to bash);
 #   - a double-quoted span whose every `$` starts `$NAME`, `${NAME}` or a
-#     positional `$1`, and which holds no backtick and no `$( )`, since a
+#     positional `$1`, and which holds no backslash, backtick or `$( )`, as a
 #     substitution can run any command, another merge included.
 _PLAIN_WORD = r"[\w./:@%+,=^#-]+"
 _SAFE_WORD = re.compile(
-    rf"{_PLAIN_WORD}|'[^']*'|\"(?:[^\"\\`$]|\\[^\n]|\$(?:[A-Za-z_]\w*|\{{[A-Za-z_]\w*\}}|\d))*\"")
+    rf"{_PLAIN_WORD}|'[^']*'|\"(?:[^\"\\`$]|\$(?:[A-Za-z_]\w*|\{{[A-Za-z_]\w*\}}|\d))*\"")
 # A `NAME=value` prefix before gh, with a value bash expands to nothing else.
 _ASSIGNMENT_WORD = re.compile(rf"[A-Za-z_]\w*=(?:{_PLAIN_WORD}|'[^']*')?")
 _REDIRECT = re.compile(r"\d*(?:&>>?|>>?&?|<&?)")
@@ -6574,6 +6574,12 @@ def arms_auto_merge(seg: str, inert_seg: str) -> bool:
     """
     bare = re.sub(r"[\\'\"]", "", inert_seg)
     if re.search(r"(?:^|\s)--auto\b", bare):
+        return True
+    # `seg` has been through `unquote_words`, which can pair an escaped
+    # quote with a real one (`-b "P\"abc" $V \"d"`) and so move where a
+    # quoted span ends. Without a backslash its stripped pairs never change
+    # the word structure, so any backslash counts.
+    if "\\" in seg:
         return True
     words = _quoted_words(seg)
     if words is None:

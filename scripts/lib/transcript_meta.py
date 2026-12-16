@@ -196,8 +196,20 @@ def is_real_user_turn(entry: dict) -> bool:
 # hook cannot see.
 
 
+def is_project_session() -> bool:
+    """True in a claude.ai project thread, the one place measured to keep no transcript."""
+    return (os.environ.get("CLAUDE_CODE_PROJECTS_SESSION") == "1"
+            or os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "remote_projects")
+
+
 def transcript_readable(path) -> bool:
-    """True when `path` names a transcript file this process can open."""
+    """False only in a project thread whose `path` names no file this process can open.
+
+    Anywhere else a missing transcript is a fault, not the known gap, so a
+    gate there stays as strict as before.
+    """
+    if not is_project_session():
+        return True
     if not isinstance(path, str) or not path:
         return False
     try:

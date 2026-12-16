@@ -14,6 +14,12 @@ import subprocess
 import sys
 import tempfile
 
+# A project-thread marker in the environment running these tests would turn on
+# the no-transcript pass (ai-config#6755); the blind cases set it themselves.
+os.environ.pop("CLAUDE_CODE_PROJECTS_SESSION", None)
+os.environ.pop("CLAUDE_CODE_ENTRYPOINT", None)
+PROJECT_ENV = dict(os.environ, CLAUDE_CODE_PROJECTS_SESSION="1")
+
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-unfetched-pr-state-claim.py")
 
@@ -268,8 +274,8 @@ def write(events):
     return path
 
 
-def run(payload, tmpdir=None):
-    env = dict(os.environ, TMPDIR=tmpdir or tempfile.mkdtemp())
+def run(payload, tmpdir=None, base=None):
+    env = dict(base or os.environ, TMPDIR=tmpdir or tempfile.mkdtemp())
     return subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
                           capture_output=True, text=True, env=env)
 
@@ -391,13 +397,16 @@ def main():
             ("mcp__hearthbot__post_message", LDS3251, "", True, "ready claim, empty path"),
             ("mcp__hearthbot__message_coordinator", LDS3251, gone, True, "relayed ready claim"),
             ("mcp__hearthbot__post_message", "The tests pass.", gone, False, "no claim")):
-        out = run({"transcript_path": path, "tool_name": tool, "tool_input": {"text": text}}).stdout
+        out = run({"transcript_path": path, "tool_name": tool, "tool_input": {"text": text}},
+                  base=PROJECT_ENV).stdout
         spec = json.loads(out)["hookSpecificOutput"] if out.strip() else {}
         got_notice = "ai-config#6755" in str(spec.get("additionalContext") or "")
         check(spec.get("permissionDecision") != "deny" and got_notice == want_notice,
               f"missing transcript: {label} passes, notice={want_notice}")
-    out = run({"transcript_path": gone, "hook_event_name": "Stop"}).stdout
-    check(not out.strip(), "missing transcript: Stop stays quiet")
+    # Outside a project thread a missing transcript is a fault, not the known gap: still strict.
+    out = run({"transcript_path": gone, "tool_name": "mcp__hearthbot__post_message",
+               "tool_input": {"text": LDS3251}}).stdout
+    check('"deny"' in out, "not a project thread: missing transcript still refuses a ready claim")
 
     bad = subprocess.run([sys.executable, HOOK], input="not json",
                          capture_output=True, text=True)

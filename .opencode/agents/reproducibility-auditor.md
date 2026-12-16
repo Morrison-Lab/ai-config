@@ -43,7 +43,7 @@ section:
 6. **Hidden dependencies** (all types) --- code that runs only because of something present in the current environment but never declared in the project's manifest.
 7. **Sources library** (projects with a `sources/` library) --- run ai-config's `scripts/check-sources-library.py` as the skill's section 7 says;
    a script that cannot be found means the section did not run, never that it is clean.
-   This agent's permissions refuse the section's shell block, so test the library condition and find the script with one `ls -d` per candidate path in the block's list (never one `ls` over several wildcard paths, which zsh aborts when any matches nothing), then run `python3 <ai-config>/scripts/check-sources-library.py <project-root>` directly and classify its exit code and output by the section's table.
+   This agent's permissions refuse the section's shell block, so test the library condition and find the script with one `ls -d <candidate>/scripts/check-sources-library.py` per candidate in the block's list, skipping the first two, which only Claude Code fills in (never one `ls` over several wildcard paths, which zsh aborts when any matches nothing), then run `python3 <ai-config>/scripts/check-sources-library.py <project-root>` directly and classify its exit code and output by the section's table.
    Like `Rscript *`, the `python3` allow rule could match other code, so running only that script is instruction-level discipline, not a permission the harness enforces.
 
 For every gap, note its check category, its exact location (file:line where

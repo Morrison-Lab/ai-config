@@ -124,27 +124,35 @@ elsewhere they expand to an empty string or the filesystem root, hold no script,
 A project has a library when `sources/` holds `references.bib`, `md/`, `og/` or `unprocessed/`;
 any other `sources/` directory is unrelated, and the section is skipped.
 
+The candidates are quoted and Python expands their wildcards, so the block behaves the same in bash and in zsh, where an unmatched shell glob would abort the command.
+
 ```bash
 TARGET="<project-root>"
-SCRIPT=""
-for root in "${CLAUDE_PLUGIN_ROOT}" "${CLAUDE_SKILL_DIR}/../.." \
-  "$HOME"/.claude/plugins/synced/*/ai-config \
-  "${GEMINI_CONFIG_HOME:-${GEMINI_HOME:-$HOME/.gemini}/config}"/plugins/ai-config \
-  "$HOME"/.claude/skills/find-reproducibility-gaps/../.. \
-  "$HOME"/.config/opencode/skills/find-reproducibility-gaps/../.. \
-  "${CODEX_HOME:-$HOME/.codex}"/skills/find-reproducibility-gaps/../.. \
-  "$HOME"/.cursor/plugins/local/ai-config \
-  "$HOME"/.cursor/plugins/cache/*/ai-config \
-  "$HOME"/.cursor/plugins/cache/*/ai-config/*; do
-  if [ -n "$root" ] && [ -f "$root/scripts/check-sources-library.py" ]; then
-    SCRIPT="$root/scripts/check-sources-library.py"
-    break
-  fi
-done
+CANDIDATES=(
+  "${CLAUDE_PLUGIN_ROOT}"
+  "${CLAUDE_SKILL_DIR}/../.."
+  "$HOME/.claude/plugins/synced/*/ai-config"
+  "${GEMINI_CONFIG_HOME:-${GEMINI_HOME:-$HOME/.gemini}/config}/plugins/ai-config"
+  "$HOME/.claude/skills/find-reproducibility-gaps/../.."
+  "$HOME/.config/opencode/skills/find-reproducibility-gaps/../.."
+  "${CODEX_HOME:-$HOME/.codex}/skills/find-reproducibility-gaps/../.."
+  "$HOME/.cursor/plugins/local/ai-config"
+  "$HOME/.cursor/plugins/cache/*/ai-config"
+  "$HOME/.cursor/plugins/cache/*/ai-config/*"
+)
+SCRIPT=$(python3 -c '
+import glob, os, sys
+for pattern in sys.argv[1:]:
+    for root in sorted(glob.glob(pattern)) if pattern else []:
+        path = os.path.join(root, "scripts", "check-sources-library.py")
+        if os.path.isfile(path):
+            print(path)
+            sys.exit(0)
+' "${CANDIDATES[@]}")
+LIB="$TARGET/sources"
 if [ ! -d "$TARGET" ]; then
   echo "section 7 NOT RUN: target $TARGET is not a directory" >&2; exit 3
-elif [ ! -f "$TARGET/sources/references.bib" ] && [ ! -d "$TARGET/sources/md" ] \
-  && [ ! -d "$TARGET/sources/og" ] && [ ! -d "$TARGET/sources/unprocessed" ]; then
+elif [ ! -f "$LIB/references.bib" ] && [ ! -d "$LIB/md" ] && [ ! -d "$LIB/og" ] && [ ! -d "$LIB/unprocessed" ]; then
   echo "section 7 skipped: no sources/ library"; exit 0
 elif [ -z "$SCRIPT" ]; then
   echo "section 7 NOT RUN: ai-config's scripts/check-sources-library.py not found" >&2; exit 3

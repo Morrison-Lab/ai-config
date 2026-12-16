@@ -350,8 +350,8 @@ def _merge_patterns(lead: str) -> list:
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + OPT_FLAGS + DELIM + r"mr\b" + OPT_FLAGS + DELIM + r"merge\b", "glab mr merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])pulls/[^\n]+/merge\b", "gh api PR merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*(?:^|[\s/])pulls/[^\n]+/merge\b[^\n]*" + API_WRITE_FLAG, "gh api PR merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])repos/[^\n]+/merges\b", "gh api repository merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*(?:^|[\s/])repos/[^\n]+/merges\b[^\n]*" + API_WRITE_FLAG, "gh api repository merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])repos(?:itories)?/[^\n]+/merges\b", "gh api repository merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*(?:^|[\s/])repos(?:itories)?/[^\n]+/merges\b[^\n]*" + API_WRITE_FLAG, "gh api repository merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"(?:\s+[^\n]+)?\s+api\b[^\n]*graphql\b[^\n]*(?:mergePullRequest|enablePullRequestAutoMerge|disablePullRequestAutoMerge)", "gh api GraphQL PR merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"(?:\s+[^\n]+)?\s+api\b[^\n]*graphql\b[^\n]*mergeBranch", "gh api GraphQL branch merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])merge_requests/[^\n]+/merge\b", "glab api MR merge"),
@@ -1677,9 +1677,12 @@ BRANCH_MERGE_LABELS = frozenset({
 #     endpoints (GET pulls/N/merge, "is it merged?") is rare and `gh api`
 #     serves it, so it is blocked too; ALLOW_MERGE=1 clears a real one.
 #
-# Arguments are decoded before matching: backslashes that bash removes, and
-# percent-encoding, which GitHub decodes in the path (`pulls/1/%6Derge`).
-# Matching ignores case, which only fails closed.
+# Arguments are decoded before matching: JSON `\uXXXX` escapes, backslashes
+# that bash removes, percent-encoding, which GitHub decodes in the path
+# (`pulls/1/%6Derge`), and dot segments. Run-time expansions inside the one
+# statement (`{merge,x}`, `$'\x6derge'`, `${x:-merge}`, `$(echo merge)`,
+# curl's `[e-e]` and `{{var}}`) are each tried as the values they could take;
+# see _expanded_variants. Matching ignores case, which only fails closed.
 #
 # Labels: the PR forms are PR merges, which an active mwc grant covers as it
 # covers `gh api ... pulls/N/merge`. The branch forms are in
@@ -1691,8 +1694,12 @@ BRANCH_MERGE_LABELS = frozenset({
 # another statement, a `-K`/`--config` file, `-d @file`, and any other
 # program (python requests, node fetch) that sends the same request.
 HTTP_CLIENT_PROG = (
-    r"(?:[/\w.-]+/)?(?:curl|wget|wget2|http|https|httpie|xh|xhs|aria2c"
-    r"|\$\{?(?:CURL|WGET|HTTP)\}?)(?![\w.-])"
+    r"(?:[/\w.-]+/)?(?:curl|curlie|wget|wget2|http|https|httpie|xh|xhs|aria2c"
+    r"|lwp-request"
+    r"|\$\{?(?:CURL|WGET|HTTP)\}?)"
+    # `https://...` is a URL, not the httpie program: a program name ends at
+    # whitespace or the end of the text, never at `:` or `/`.
+    r"(?![\w.:/-])"
 )
 
 
@@ -1701,30 +1708,145 @@ def _http_client_anchor(lead: str) -> re.Pattern:
 
 
 HTTP_CLIENT_ANCHORS = (_http_client_anchor(LEAD), _http_client_anchor(PERMISSIVE_LEAD))
-# Within one URL word: a `$(...)` may hold spaces, nothing else may, so a
-# later `-o /tmp/merge` is not read as the path. Dot segments
-# (`pulls/5/../5/merge`), which curl resolves, stay inside the word.
-_URL_TOKEN = r"{0}/+(?:\$\([^)]*\)|\S)*?/+{1}\b"
-_HTTP_PR_MERGE = re.compile(_URL_TOKEN.format("pulls", "merge"), re.IGNORECASE)
-_HTTP_BRANCH_MERGE = re.compile(_URL_TOKEN.format("repos", "merges"), re.IGNORECASE)
+# The endpoint shapes, segment by segment: `pulls/<n>/merge`,
+# `repos/<o>/<r>/merges`, and `repositories/<id>/merges`, GitHub's
+# id-addressed form. One segment never holds a `/` or whitespace, so
+# `pulls/5 -o /tmp/merge` is not the endpoint, and `(?![\w.-])` ends the last
+# one, so `merges.json` or `merge.md` is a file. Dot segments
+# (`pulls/5/../5/merge`), which curl resolves, are resolved before matching.
+_SEG = r"[^/\s]+"
+_HTTP_PR_MERGE = re.compile(rf"pulls/+{_SEG}/+merge(?![\w.-])", re.IGNORECASE)
+_HTTP_BRANCH_MERGE = re.compile(
+    rf"(?:repos/+{_SEG}/+{_SEG}|repositories/+{_SEG})/+merges(?![\w.-])", re.IGNORECASE)
 _HTTP_GRAPHQL_PR_MERGE = re.compile(
     r"mergePullRequest|enablePullRequestAutoMerge|disablePullRequestAutoMerge", re.IGNORECASE)
 _HTTP_GRAPHQL_BRANCH_MERGE = re.compile(r"mergeBranch", re.IGNORECASE)
+# A mutation name counts only in a call that names the GraphQL endpoint and
+# the `mutation` keyword, which every GraphQL mutation needs (the anonymous
+# `{...}` shorthand is a query). So a search for `q=mergePullRequest` is not
+# a merge. Both are read from the expanded text, like the name.
+_HTTP_GRAPHQL_CONTEXT = re.compile(r"graphql", re.IGNORECASE)
+_HTTP_MUTATION = re.compile(r"mutation", re.IGNORECASE)
+_DOT_SEGMENT = re.compile(r"/[^/\s]+/+\.\.(?=[/?#\s]|$)|/\.(?=[/?#\s]|$)")
+
+# Text that bash or the client expands at run time, within the one statement
+# (ai-config#6799 review): ANSI-C quoting, parameter and command
+# substitution, bash brace expansion and curl URL globs (`{a,b}`, `[e-e]`),
+# and curl's `{{var}}` (`--expand-url`). Each becomes a WILDCARD whose
+# candidate values are tried in turn.
+_EXPANSION = re.compile(
+    r"\$'(?P<ansi>(?:\\.|[^'\\])*)'"
+    r"|\$\{[A-Za-z_][A-Za-z0-9_]*:?[-=+?](?P<default>[^}]*)\}"
+    r"|\$\{[^}]*\}|\$\([^)]*\)|`[^`]*`|\$[A-Za-z_][A-Za-z0-9_]*|\$[0-9@*#?$!-]"
+    r"|\{\{[^{}]*\}\}"
+    r"|\{(?P<brace>[^{}]*)\}"
+    r"|\[(?P<cls>[^\]\s]*)\]"
+)
+# What an unknown expansion is tried as: nothing, and each word the merge
+# endpoints and mutations need. A value holding a `/` is not tried, so
+# `pulls/$N` (a PR read) is not read as `pulls/1/merge`.
+_EXPANSION_GUESSES = ("", "merge", "merges", "mergePullRequest", "mergeBranch",
+                      "enablePullRequestAutoMerge")
+_ANSI_C = re.compile(r"\\(x[0-9A-Fa-f]{1,2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|[0-7]{1,3}|.)")
+_ANSI_C_SIMPLE = {"n": "\n", "t": "\t", "r": "\r", "a": "\a", "b": "\b", "e": "\x1b",
+                  "E": "\x1b", "f": "\f", "v": "\v"}
+
+
+def _ansi_c(body: str) -> str:
+    """The text bash makes of `$'body'`."""
+    def one(m):
+        esc = m.group(1)
+        if esc[0] in "xuU":
+            return chr(int(esc[1:], 16))
+        if esc[0] in "01234567":
+            return chr(int(esc, 8))
+        return _ANSI_C_SIMPLE.get(esc, esc)
+    return _ANSI_C.sub(one, body)
+
+
+def _class_chars(cls: str) -> list:
+    """The characters a bracket class or curl range `[a-z]` can stand for."""
+    chars = []
+    i = 0
+    while i < len(cls):
+        if i + 2 < len(cls) and cls[i + 1] == "-":
+            lo, hi = ord(cls[i]), ord(cls[i + 2])
+            chars += [chr(c) for c in range(lo, min(hi, lo + 128) + 1)]
+            i += 3
+        else:
+            chars.append(cls[i])
+            i += 1
+    return chars
+
+
+def _expansion_candidates(m: re.Match) -> list:
+    """Every value tried for one expansion, its literal text first."""
+    literal = m.group(0)
+    if m.group("ansi") is not None:
+        return [_ansi_c(m.group("ansi"))]
+    if m.group("brace") is not None:
+        return [literal, *m.group("brace").split(",")]
+    if m.group("cls") is not None:
+        return [literal, *_class_chars(m.group("cls"))]
+    values = [literal, *_EXPANSION_GUESSES]
+    if m.group("default") is not None:
+        values.append(m.group("default"))
+    return values
+
+
+def _expanded_variants(text: str):
+    """The argument text with its expansions replaced, one way at a time.
+
+    Yields the literal text; then each expansion set in turn to each of its
+    values, the others left literal; then every expansion set at once to its
+    first non-literal value (`{mer}{ge}`, `[m-m]erg[e-e]`). Linear in the
+    number of expansions, so a JSON body full of braces stays cheap.
+    """
+    matches = list(_EXPANSION.finditer(text))
+    yield text
+    if not matches:
+        return
+    cands = [_expansion_candidates(m) for m in matches]
+
+    def build(choice: dict) -> str:
+        out, pos = [], 0
+        for i, m in enumerate(matches):
+            out.append(text[pos:m.start()])
+            out.append(choice.get(i, m.group(0)))
+            pos = m.end()
+        out.append(text[pos:])
+        return "".join(out)
+
+    for i, values in enumerate(cands):
+        for v in values:
+            yield build({i: v})
+    yield build({i: (c[1] if len(c) > 1 else c[0]) for i, c in enumerate(cands)})
+
+
+_JSON_ESCAPE = re.compile(r"\\u([0-9A-Fa-f]{4})")
 
 
 def _decode_http_args(text: str) -> str:
     """The argument text as the client and the server read it.
 
-    Drops the backslashes bash removes from an unquoted word (`pul\\ls`), then
+    Decodes JSON `\\uXXXX` escapes, which GitHub's JSON parser resolves in a
+    GraphQL body before GraphQL reads the query. Then drops the backslashes
+    bash removes from an unquoted word (`pul\\ls`) and JSON's `\\/`. Then
     percent-decodes until stable, since a doubly encoded `%256D` can still be
     decoded by a proxy on the way. Decoding only ever adds matches.
     """
+    text = _JSON_ESCAPE.sub(lambda m: chr(int(m.group(1), 16)), text)
     text = re.sub(r"\\(.)", r"\1", text)
     for _ in range(4):
         decoded = urllib.parse.unquote(text)
         if decoded == text:
             break
         text = decoded
+    for _ in range(16):
+        resolved = _DOT_SEGMENT.sub("", text)
+        if resolved == text:
+            break
+        text = resolved
     return text
 
 
@@ -1734,22 +1856,26 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
     The client's command position is found in either masked view (the same
     two passes the gh patterns use), and the text after it is read from
     `raw_seg`, the segment before payload masking. All three are slices of
-    length-preserving transforms, so one offset indexes each.
+    length-preserving transforms, so one offset indexes each. Each run-time
+    expansion in the arguments is tried as each value it could take.
     """
     starts = []
     for seg, anchor in zip((masked_seg, inert_seg), HTTP_CLIENT_ANCHORS):
         starts += [m.end() for m in anchor.finditer(seg)]
     labels = set()
-    for start in starts:
-        args = _decode_http_args(raw_seg[start:])
-        if _HTTP_PR_MERGE.search(args):
-            labels.add("HTTP client PR merge")
-        if _HTTP_BRANCH_MERGE.search(args):
-            labels.add("HTTP client repository merge")
-        if _HTTP_GRAPHQL_PR_MERGE.search(args):
-            labels.add("HTTP client GraphQL PR merge")
-        if _HTTP_GRAPHQL_BRANCH_MERGE.search(args):
-            labels.add("HTTP client GraphQL branch merge")
+    for start in set(starts):
+        raw_args = raw_seg[start:]
+        for variant in _expanded_variants(raw_args):
+            args = _decode_http_args(variant)
+            graphql = bool(_HTTP_GRAPHQL_CONTEXT.search(args) and _HTTP_MUTATION.search(args))
+            if _HTTP_PR_MERGE.search(args):
+                labels.add("HTTP client PR merge")
+            if _HTTP_BRANCH_MERGE.search(args):
+                labels.add("HTTP client repository merge")
+            if graphql and _HTTP_GRAPHQL_PR_MERGE.search(args):
+                labels.add("HTTP client GraphQL PR merge")
+            if graphql and _HTTP_GRAPHQL_BRANCH_MERGE.search(args):
+                labels.add("HTTP client GraphQL branch merge")
     return labels
 BRANCH_MERGE_TEXT = (
     "A branch merge (`repos/<owner>/<name>/merges`, or GraphQL `mergeBranch`) has no "

@@ -602,6 +602,25 @@ BLOCK = [
     ('bash -c "curl -X PUT https://api.github.com/repos/O/R/pulls/5/merge"', "curl inside bash -c"),
     ('echo "curl -X PUT https://api.github.com/repos/O/R/pulls/5/merge" | bash', "curl piped into bash"),
     ("CURL=curl; $CURL -X PUT https://api.github.com/repos/O/R/pulls/5/merge", "curl through $CURL"),
+    # Review of #6799: other spellings of the same endpoints.
+    ("curl -X POST https://api.github.com/repositories/123/merges -d x", "curl branch merge by repository id"),
+    ("gh api -X POST repositories/123/merges -f base=main -f head=x", "gh api branch merge by repository id"),
+    ("curl https://api.github.com/graphql -d '{\"query\":\"mutation{merge\\u0050ullRequest(input:{}){x}}\"}'",
+     "a JSON \\u escape inside mergePullRequest"),
+    ("curl https://api.github.com/graphql -d '{\"query\":\"mutation{\\u006dergeBranch(input:{}){x}}\"}'",
+     "a JSON \\u escape inside mergeBranch"),
+    # Expansions bash or curl perform inside the one statement.
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls/5/{merge,x}", "bash brace expansion"),
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls/5/$'\\x6derge'", "ANSI-C quoting"),
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls/5/${x:-merge}", "a parameter default"),
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls/5/$(echo merge)", "command substitution"),
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls/5/`echo merge`", "backtick substitution"),
+    ("curl -X PUT 'https://api.github.com/repos/O/R/pulls/5/{merge}'", "a curl URL glob"),
+    ("curl -X PUT 'https://api.github.com/repos/O/R/pulls/5/merg[e-e]'", "a curl range glob"),
+    ("curl -X PUT 'https://api.github.com/repos/O/R/pulls/5/{mer}{ge}'", "two curl globs at once"),
+    ("curl --variable m=merge --expand-url 'https://api.github.com/repos/O/R/pulls/5/{{m}}' -X PUT",
+     "a curl --expand-url variable"),
+    ("curlie PUT api.github.com/repos/O/R/pulls/5/merge", "curlie PUT merge"),
     # A standing-grant gh merge in the same segment must not lend its grant
     # to the curl branch merge beside it.
     ('curl -X POST https://api.github.com/repos/O/R/merges -d "$(gh pr merge 1 -R morrison-lab/ai-config)"',
@@ -618,6 +637,16 @@ ALLOW = [
     ('gh pr comment 5 --body "curl -X PUT https://api.github.com/repos/O/R/pulls/5/merge"',
      "a curl merge quoted in a comment body"),
     ('git commit -m "block curl; curl -X PUT .../pulls/5/merge"', "a curl merge quoted in a commit message"),
+    ("curl -s https://api.github.com/repos/O/R/pulls/5 -o /tmp/repos/x/merges.json",
+     "an output file under a repos/ path named merges.json"),
+    ("curl -sL https://raw.githubusercontent.com/O/R/main/docs/pulls/how-to/merge.md", "a docs file named merge.md"),
+    ("curl -s https://api.github.com/search/issues?q=mergePullRequest", "a search for a mutation name"),
+    ("curl -s https://api.github.com/repos/$OWNER/$REPO/pulls/$N", "a PR read through variables"),
+    ("curl https://api.github.com/graphql -d '{\"query\":\"query{viewer{login}}\"}'", "a GraphQL query"),
+    # An https URL is not the httpie `https` program: the standing grant
+    # still covers a gh api merge written with a full URL.
+    ("gh api -X PUT https://api.github.com/repos/morrison-lab/ai-config/pulls/5/merge",
+     "a standing-grant gh api merge with a full https URL"),
     # ai-config#5959: the attached `-f`/`-F` match must not fire inside a long
     # flag. A GET of the merges path with a `--f...` flag writes nothing.
     ("gh api repos/owner/repo/merges --flag-x", "a --f long flag is not an attached -f field"),

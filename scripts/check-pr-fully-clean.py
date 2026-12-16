@@ -5966,8 +5966,10 @@ def check_out_of_quota_self_review(pr) -> Tuple[Optional[str], List[str]]:
 
 
 # Inserted between "is FULLY CLEAN" and "on HEAD" when the caller passed
-# --from-json, so the line never matches the merge gate's FULLY CLEAN pattern
-# (`is FULLY CLEAN on HEAD <sha>`) on any channel (ai-config#5959).
+# --from-json, and the line drops its `! [stale-base rule]` tail, so it
+# matches none of the hooks' FULLY CLEAN patterns: the merge gate's
+# `is FULLY CLEAN on HEAD <sha>` and warn-merge-without-fully-clean.py's
+# `is FULLY CLEAN ... [stale-base rule]` (ai-config#5959).
 PAYLOAD_PASS_NOTE = "(scored from a --from-json payload; not merge evidence)"
 
 
@@ -6320,7 +6322,7 @@ def main():
         print(f"\n{waiver_line}")
     if caller_payload:
         print(f"\n\u2705 {repo}#{pr_num} is FULLY CLEAN {PAYLOAD_PASS_NOTE} on HEAD "
-              f"{sha[:8]}! [stale-base rule]")
+              f"{sha[:8]}")
         sys.exit(0)
     print(f"\n\u2705 {repo}#{pr_num} is FULLY CLEAN on HEAD {sha[:8]}! [stale-base rule]")
     sys.exit(0)

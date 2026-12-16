@@ -1108,8 +1108,15 @@ def main():
               mcp([bash(f"{chk354} {flags}", line())])[0])
     check("#5959 waiver: allows `--quorum 1`",
           not mcp([bash(f"{chk354} --quorum 1", line())])[0])
-    confirm = ("✓ out-of-quota waiver: clean adversarial self-review of "
-               f"{REPO}#354 HEAD {SHA} is posted on the PR (ai-config#5959)")
+    # The checker's own template, so a change to its wording or glyph that the
+    # hook's RX_WAIVER_CONFIRM_LINE does not follow fails here.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "_checker_5959", os.path.join(os.path.dirname(HOOKS_DIR), "scripts",
+                                      "check-pr-fully-clean.py"))
+    checker_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker_mod)
+    confirm = checker_mod.OUT_OF_QUOTA_CONFIRM.format(repo=REPO, num=354, sha=SHA)
     for flags in ("--reviewer-out-of-quota copilot", "--reviewer-out-of-quota=copilot",
                   "--rev copilot"):
         check(f"#5959 waiver: denies `{flags}` with no self-review confirmation",
@@ -1129,8 +1136,8 @@ def main():
           mcp([bash(oq, confirm.replace("#354 ", "#355 ") + "\n" + line())])[0])
     check("#5959 waiver: denies a confirmation for another repository",
           mcp([bash(oq, confirm.replace(REPO, "Morrison-Lab/other") + "\n" + line())])[0])
-    payload_line = (f"✅ {REPO}#354 is FULLY CLEAN (scored from a --from-json payload; "
-                    f"not merge evidence) on HEAD {SHA[:8]}! [stale-base rule]")
+    payload_line = (f"✅ {REPO}#354 is FULLY CLEAN {checker_mod.PAYLOAD_PASS_NOTE} "
+                    f"on HEAD {SHA[:8]}")
     check("#5959 waiver: denies the checker's --from-json pass line relayed by a read tool",
           mcp([relay_tool("mcp__hearthbot__read_thread", payload_line)])[0])
     check("#5959 waiver: denies the --from-json pass line typed by the user",

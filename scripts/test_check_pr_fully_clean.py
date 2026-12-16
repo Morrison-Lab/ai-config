@@ -12013,7 +12013,8 @@ def _test_out_of_quota_needs_self_review():
           code == 0 and confirm not in lines)
     check("#5959: a caller's --from-json pass line does not match the merge gate's pattern",
           code == 0 and checker.PAYLOAD_PASS_NOTE in lines[-1]
-          and "is FULLY CLEAN on HEAD" not in lines[-1])
+          and "is FULLY CLEAN on HEAD" not in lines[-1]
+          and "[stale-base rule]" not in lines[-1])
     code, _, text = run([bot_clean], quota)
     check("#5959: --reviewer-out-of-quota with no self-review is NOT fully clean",
           code == 1 and passed not in text and "none was found" in text)

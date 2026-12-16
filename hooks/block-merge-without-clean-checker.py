@@ -56,10 +56,13 @@ AGENTS.md, and both sessions knew it. It had happened before (ai-config#4399,
    a `--quorum` below 1, and one with `--reviewer-out-of-quota` only when the
    line before its FULLY CLEAN line is the checker's confirmation that a clean
    adversarial self-review of the full head SHA is posted on the PR. A relayed
-   line carries no command, so the hook cannot read its flags; the checker
-   closes that route itself, since under these flags it prints no line the
-   FULLY CLEAN pattern matches. A relayed line from an older checker copy is
-   the remaining residual.
+   line carries no command, so the hook cannot read its flags. The current
+   checker prints no matching line under `--from-json` or a quorum below 1,
+   and no FULLY CLEAN line at all for an out-of-quota run without the
+   self-review, so a relayed copy of a real run cannot carry one. A relayed
+   line is still read anywhere in the relayed text, though, so text the
+   session wrote and reads back, or an older checker copy's output, is the
+   open residual ("relayed lines" in ai-config#5959).
 
 No escape variable: a gate with a reflex escape stops being a gate
 (`feedback-fix-wrong-gate-never-override`). A checker that looks wrong is
@@ -296,9 +299,10 @@ RX_WAIVER_CONFIRM_LINE = re.compile(
 # supplied, and a `--quorum` below 1 asks to waive the clean review, so neither
 # run's FULLY CLEAN line ever counts. The current checker fails closed on such
 # a quorum and prints a non-matching pass line under `--from-json`; refusing
-# the flags here also covers an older or edited checker copy. argparse accepts any unambiguous prefix and
-# `--flag=VALUE`, so an option token is matched as a prefix of the full name.
-WAIVER_PAYLOAD_FLAG = "--from-json"
+# the flags here also covers an older checker copy. argparse accepts any
+# unambiguous prefix and `--flag=VALUE`, so an option token is matched as a
+# prefix of the full name. The payload flag is MWR_PAYLOAD_FLAGS, shared with
+# the mwr path.
 WAIVER_QUORUM_FLAG = "--quorum"
 WAIVER_OUT_OF_QUOTA_FLAG = "--reviewer-out-of-quota"
 RX_POSITIVE_INT = re.compile(r"\A[1-9]\d*\Z")
@@ -924,8 +928,9 @@ def checker_waivers(args):
         name, eq, value = tok.partition("=")
         if len(name) <= 2 or not name.startswith("--"):
             continue
-        if WAIVER_PAYLOAD_FLAG.startswith(name):
-            refusal = WAIVER_PAYLOAD_FLAG
+        payload = [flag for flag in MWR_PAYLOAD_FLAGS if flag.startswith(name)]
+        if payload:
+            refusal = payload[0]
         elif WAIVER_QUORUM_FLAG.startswith(name):
             if not eq:
                 value = tokens[i + 1] if i + 1 < len(tokens) else ""

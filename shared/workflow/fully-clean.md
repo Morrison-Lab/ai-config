@@ -54,7 +54,9 @@ and requiring consensus clean verdicts at the current HEAD.
   Such a run also needs a clean adversarial self-review of the exact head posted on the PR by a maintainer (Ezra, 2026-12-16, ai-config#5959).
   Post the adversarial-reviewer subagent's report, titled like `## Adversarial review at <sha8>`, with Summary, Findings and Verdict headings, a clean verdict, `Reviewed-Commit: <full 40-hex head sha>` and the agent disclosure footer.
   The latest such self-review of the head decides, so a later not-clean one cancels the waiver.
-  Without a clean one the checker reports NOT fully clean, and the merge hook credits the run's FULLY CLEAN line only beside the checker's `out-of-quota waiver` confirmation line.
+  Without a clean one the checker reports NOT fully clean.
+  The merge hook credits a Bash run's FULLY CLEAN line only beside the checker's `out-of-quota waiver` confirmation line;
+  a relayed line carries no flags to read, which stays open in ai-config#5959.
 - **Don't:** merge on a run with `--quorum 0` or `--from-json` (Ezra, 2026-12-16, ai-config#5959).
   The checker fails closed on a quorum below 1, and under `--from-json` it scores a payload the caller supplied, so its pass line there says it is not merge evidence.
   The merge hook refuses both flags as well, in case an older checker copy ran.

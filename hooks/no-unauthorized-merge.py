@@ -1843,6 +1843,10 @@ INFRA_PATH_PATTERNS = tuple(re.compile(p) for p in (
     r"(?:.+/)?\.claude/.+",
     r"(?:.+/)?(?:CLAUDE|AGENTS|GEMINI)\.md",
     r"(?:.+/)?\.gitignore",
+    # A changelog fragment in the root `news.d/` (Ezra, 2026-12-16: "yes, news
+    # fragments are infra"; bcs's CLAUDE.md lists them as tracking). Flat
+    # files only; the collated NEWS.md stays content.
+    r"news\.d/[^/]+\.md",
     r"(?:.+/)?\.cursorrules",
     r"(?:.+/)?\.cursor/rules/.+",
     # A repo's own authoring or contributing instructions, at the root only

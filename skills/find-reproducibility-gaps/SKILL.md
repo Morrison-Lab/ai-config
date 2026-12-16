@@ -34,7 +34,8 @@ run every section that applies.
 
 Run the checks that apply to the project's type.
 Sections 1-3 are project-type-specific;
-sections 4-6 apply to every project.
+sections 4-6 apply to every project;
+section 7 applies to a project with a `sources/` library.
 
 ### 1. R package
 
@@ -112,6 +113,19 @@ Look for OS-specific path separators, shell-specific syntax (`bash`-only constru
 A dependency is "hidden" when the project runs today only because of something already present in the current environment that the manifest doesn't declare: a globally-installed CLI tool, a system library, a package loaded via a side-effect (`require()` inside another package's code) rather than a direct import.
 Test by checking what the project's own manifest (`DESCRIPTION`, `requirements.txt`, `package.json`, `_quarto.yml` engine config) declares against what the code actually calls.
 This is the same diff-the-manifest-against-actual-usage method as section 1's `DESCRIPTION` check, generalized to non-R manifests.
+
+### 7. Sources library (projects with a `sources/` tree)
+
+A project that files its cited sources as `sources/md/<key>.md`, keyed by `sources/references.bib`, makes each citation checkable with a local `grep` ([ai-config#885](https://github.com/Morrison-Lab/ai-config/issues/885)).
+When the project has `sources/references.bib`, run the audit script from ai-config:
+
+```bash
+AI_CONFIG="${CLAUDE_PLUGIN_ROOT:-$(git -C ~/.claude/skills/find-reproducibility-gaps rev-parse --show-toplevel 2>/dev/null || pwd)}"
+python3 "$AI_CONFIG/scripts/check-sources-library.py" .
+```
+
+Report each printed finding as a row: `unfiled-key` (a cited key with no filed source) is blocking, and `orphan-md`, `unconverted` and `naming` are minor.
+Exit 2 means the project has no `sources/references.bib`: skip the section and say so, rather than reporting the absence as a gap.
 
 ## Step 3 --- Return the report
 

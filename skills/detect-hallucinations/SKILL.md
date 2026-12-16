@@ -72,6 +72,7 @@ Match the tool to the reference type:
   **A 404/410 is fabricated;
   a timeout, 403, 429, or DNS failure is *unverifiable*** --- distinguish them.
 - **Citation / package** --- CRAN: `https://cran.r-project.org/package=<pkg>`; installed: `Rscript -e 'find.package("<pkg>")'`; dep: check `DESCRIPTION`; DOI / `.bib`: `python3 scripts/check_doi_bib.py <path-to-.bib>` (or `--root <dir> --cited-only`).
+  When the target repo has `sources/references.bib`, also run `python3 scripts/check-sources-library.py <repo-root>`: an `unfiled-key` finding is a cite key with no filed source, which is ❓ Unverifiable against the local library, not ❌ Fabricated ([ai-config#885](https://github.com/Morrison-Lab/ai-config/issues/885)).
 - **Flag / option / config key** --- grep the tool's `--help`, its schema, or its source;
   for a YAML key, the consuming code/schema.
 - **API / SDK method or model id** --- check the SDK source/docs.

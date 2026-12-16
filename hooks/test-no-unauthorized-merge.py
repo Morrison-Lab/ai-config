@@ -701,9 +701,25 @@ BLOCK = [
     ('curl -X PUT https://example.com/ \\> "$U"', "an escaped > is an argument, not a redirect"),
     ('wget -q https://example.com/ & curl -X PUT -l "$U"', "a second client in the segment"),
     ('curl -X PUT -H "PRIVATE-TOKEN: $T" "https://gitlab.com/api/v4/$P"', "an expansion in a GitLab API path"),
-    ('curl -o "$F" https://example.com/x', "a separate option argument is not read as one"),
     ('curl -fsSL "https://github.com/cli/cli/releases/download/v${V}/gh_${V}_linux_amd64.tar.gz" -o gh.tgz',
      "ACCEPTED OVER-BLOCK: an expansion in any URL, a release download included"),
+    ('wget -q https://example.com/ & curl -o "$U"', "curl's value words do not apply beside a second client"),
+    ('curl -sH "$U" https://example.com/', "a cluster is never read as taking a value"),
+    # Sixth review round: a command substitution is a command bash runs
+    # first, whatever option value it sits in.
+    ("curl https://example.com --data=\"$(curl -X PUT https://api.git$'h'ub.com/repos/o/r/pulls/1/mer$'g'e)\"",
+     "an inner curl merge in a command substitution"),
+    ("wget https://example.com --post-data=\"$(curl -X POST https://api.git$'h'ub.com/re$'p'os/o/r/mer$'g'es)\"",
+     "an inner curl branch merge in a wget option value"),
+    ("curl https://example.com -d \"`curl -X PUT https://api.git$'h'ub.com/repos/o/r/pulls/1/mer$'g'e`\"",
+     "an inner curl merge in a backtick substitution"),
+    ('curl --header="X: $(date)" https://example.com/x', "ACCEPTED OVER-BLOCK: any command substitution"),
+    ('curl -s https://example.com/x -d "$(jq -n --arg a "$A" \'{a:$a}\')"',
+     "ACCEPTED OVER-BLOCK: a substitution building a body"),
+    ("curl -X POST https://api.github.com/graphql -d '{\"query\":\"mutation{enqueuePullRequest(input:{pullRequestId:\\\"x\\\"}){clientMutationId}}\"}'",
+     "a GraphQL merge-queue enqueue"),
+    ('curl -X POST https://github.com/o/r/pull/1/merge -H "Cookie: user_session=abc" -d "authenticity_token=xyz"',
+     "the github.com web form's merge action"),
 ]
 
 ALLOW = [
@@ -721,7 +737,6 @@ ALLOW = [
     ("curl -sL https://raw.githubusercontent.com/O/R/main/docs/pulls/how-to/merge.md", "a docs file named merge.md"),
     ("curl -s https://api.github.com/search/issues?q=mergePullRequest", "a search for a mutation name"),
     ("curl https://api.github.com/graphql -d '{\"query\":\"query{viewer{login}}\"}'", "a GraphQL query"),
-    ('curl --header="X: $(date)" https://example.com/x', "a substitution in a call to a literal non-GitHub host"),
     ("curl -X POST https://api.github.com/repos/o/r/issues/1/comments -d '{\"body\":\"see pulls/12 for context\"}'",
      "a literal comment body mentioning pulls/"),
     ("curl -X POST https://api.github.com/graphql -d '{\"query\":\"mutation{resolveReviewThread(input:{}){thread{id,isResolved}}}\"}'",
@@ -739,8 +754,10 @@ ALLOW = [
     ('wget --output-document="$HOME/x" https://example.com/f', "a quoted wget output path"),
     ('curl --user="$USER:$PASS" https://example.com/api', "quoted credentials"),
     ('curl --data="$BODY" https://api.openai.com/v1/x', "a quoted body to another API"),
-    ('curl -s https://example.com/x --data="$(jq -n --arg a "$A" \'{a:$a}\')"',
-     "a quoted substitution with its own quoted expansion"),
+    # curl takes a standalone value option's next word as its value.
+    ('curl -fsSL -o "$TMPDIR/x.tgz" https://example.com/x.tgz', "curl -o with a quoted path"),
+    ('curl -H "Authorization: Bearer $TOKEN" https://api.openai.com/v1/models', "curl -H with a quoted token"),
+    ('curl -s -u "$USER:$PASS" -d "$BODY" https://example.com/api', "curl -u and -d with quoted values"),
     ('curl -fsSL --header="PRIVATE-TOKEN: $T" https://gitlab.com/api/v4/projects/1', "a token header to a literal GitLab URL"),
     ('http POST https://example.com/ Authorization:"Bearer $T" x="$Y"', "httpie request items after the URL"),
     ("curl -sS https://example.com/x > out.txt", "a redirect after a literal call"),

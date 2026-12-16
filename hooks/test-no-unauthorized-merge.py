@@ -823,6 +823,14 @@ BLOCK = [
     ("curl -T merge https://api.github.com/repos/o/r/pulls/1/%23/..", "an encoded # in a -T target"),
     ("curl -X PUT 'https://ghe.example.com/api/v3/repos/o/r/pulls/1/%3F/../mer{g}e'",
      "an encoded ? in a glob URL"),
+    # Seventeenth review round: bash brace expansion, and a split JSON escape.
+    ("curl -X PUT https://ghe.corp.example/api/v3/repos/o/r/pulls/1/mer{g..g}e", "a bash sequence brace"),
+    ("curl -X POST https://ghe.corp.example/api/v3/repos/o/r/merge{s..s}", "a bash sequence brace on a branch merge"),
+    ("curl -g -X PUT https://ghe.corp.example/api/v3/repos/o/r/pulls/1/mer{g,}e", "a bash brace under curl -g"),
+    ("wget --method=PUT https://ghe.corp.example/api/v3/repos/o/r/pulls/1/mer{g,}e", "a bash brace for wget"),
+    ("http PUT https://ghe.corp.example/api/v3/repos/o/r/pulls/1/mer{g,}e", "a bash brace for httpie"),
+    ("curl -X POST https://api.github.com/graphql --json '{\"query\":\"mutation{merge\\u00' --json '50ullRequest(input:{pullRequestId:\\\"X\\\"}){clientMutationId}}\"}'",
+     "a JSON escape split across two --json words"),
 ]
 
 ALLOW = [
@@ -867,6 +875,9 @@ ALLOW = [
     ("curl -sS --location-trusted -d '{\"a\":1}' https://example.com/x", "--location-trusted before a body"),
     ("curl -s http://[::1]:8080/health", "an IPv6 host"),
     ("curl -T report.txt https://upload.example.com/files/", "-T to a non-merge path"),
+    ("command -v curl", "command -v curl: a client name with no arguments"),
+    ("command -v curl >/dev/null || apt-get install -y curl", "installing curl if missing"),
+    ("brew install curl", "brew install curl"),
     # A quoted expansion in a `--name=value` word of a value-only option
     # leaves a call to a literal non-GitHub host readable.
     ('curl -fsSL --output="$TMPDIR/x.tgz" https://example.com/x.tgz', "a quoted output path"),

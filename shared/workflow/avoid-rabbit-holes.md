@@ -12,7 +12,7 @@ the ways bash can build a word, the ways a free-form command can name a target, 
 
 Ask one question at that point:
 could any finite list of fixes end this family?
-If the honest answer is no, more rounds only buy more of the same.
+If the honest answer is no, more rounds only find more members of the same family.
 
 This differs from the questions in [`adversarial-self-review`](adversarial-self-review.md#ask-it-whether-another-round-earns-its-place-which-is-a-different-question).
 That section asks whether another round is worth its risk once the findings are about the previous round's fix.

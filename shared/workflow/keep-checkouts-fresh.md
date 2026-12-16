@@ -309,8 +309,11 @@ An item that does not apply (no local ai-config checkout, as in a cloud session 
    A stale pin runs hooks without fixes that already merged, and a guard then misses the mistake it was written for ([ai-config#3437](https://github.com/Morrison-Lab/ai-config/issues/3437)).
 4. Confirm some guard is live: a hook has already added context to a call in this session or refused one with a guard's own message (one naming a rule or hook, not an interpreter or file-not-found error), or the highest-precedence settings scope that names an `ai-config@*` entry in `enabledPlugins` enables it.
    If neither holds, report that every guard is inert this session (check 2).
+   A refusal that carries an interpreter or file-not-found error is itself a finding to report, since it means every guard may be denying calls, whatever the settings branch shows.
 5. Run `install-hooks.py --check` and confirm it exits 0 (`Every registered hook path resolves.`), since a stale binding or a `BLIND` interpreter in the user settings files denies calls even beside a live plugin.
-   It reads only `~/.claude/settings.json` and `settings.local.json`, so `examined 0` means it checked nothing: report that, and on the plugin path rely on item 4's guard output as the evidence that the plugin's own interpreter runs.
+   It reads only `~/.claude/settings.json` and `settings.local.json`, so `examined 0` means it checked nothing: report that.
+   On the plugin path, only item 4's guard output shows that the plugin's own interpreter runs;
+   when item 4 passed on the settings branch alone, report the plugin interpreter as unconfirmed.
    Its "no settings file" exit is a finding only off the plugin path.
    Off the plugin path, also run the plain `install-hooks.py` report and confirm `missing=0 stale=0` (check 2).
 6. Refresh the working repo's `main` per check 3, including its clean-tree precondition and its diverged recovery, unless the working repo is ai-config and item 1 already did.

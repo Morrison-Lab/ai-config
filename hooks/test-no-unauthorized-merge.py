@@ -814,6 +814,15 @@ BLOCK = [
     ("curl --upl merge https://ghe.example.com/api/v3/repos/o/r/pulls/1/", "a short prefix of --upload-file"),
     ("curl --conf ./req.cfg https://api.github.com/", "a prefix of --config"),
     ("curl --conf ./req.cfg https://example.com/", "a prefix of --config to another host"),
+    # Sixteenth review round: an encoded ? or # is a path character to curl.
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/%3F/../merge", "an encoded ? before a dot-dot"),
+    ("curl -X POST https://api.github.com/repos/o/r/%3F/../merges", "an encoded ? hiding a branch merge"),
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/%23/../merge", "an encoded # before a dot-dot"),
+    ("curl -X PUT https://gitlab.com/api/v4/projects/1/merge_requests/2/%3F/../merge",
+     "an encoded ? hiding a GitLab MR merge"),
+    ("curl -T merge https://api.github.com/repos/o/r/pulls/1/%23/..", "an encoded # in a -T target"),
+    ("curl -X PUT 'https://ghe.example.com/api/v3/repos/o/r/pulls/1/%3F/../mer{g}e'",
+     "an encoded ? in a glob URL"),
 ]
 
 ALLOW = [

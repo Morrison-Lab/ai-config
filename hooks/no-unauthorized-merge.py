@@ -1772,12 +1772,9 @@ _LITERAL_HOST = re.compile(
 # Case-sensitive, as curl's options are: `-k` is not `-K`.
 _OPAQUE_OPTION = re.compile(
     r"^(?:--variable|--expand-[\w-]+|--config|--url-query)(?:=|$)|^-[A-Za-z]*K")
-# curl accepts any unambiguous prefix of a long option (`--conf` is
-# `--config`, `--upl` is `--upload-file`). A prefix of one of these, at
-# least two letters long, is read as the option it abbreviates before any
-# test. Options whose prefix could only loosen the check (`--globoff`, a
-# value option whose next word would then be skipped) are left out, so
-# their prefixes stay unknown options.
+# curl takes any unique prefix of a long option (`--conf`, `--upl`); these
+# are written out. Options whose prefix would loosen the check (`--globoff`,
+# value options) stay out, so their prefixes stay unknown options.
 _CURL_PREFIXED_LONG = ("--config", "--variable", "--url-query", "--upload-file")
 
 
@@ -2092,16 +2089,10 @@ _IPV6_BRACKET = re.compile(_IPV6_LITERAL)
 def _curl_glob_word(words: list) -> tuple:
     """The URL globs curl would expand: (an unreadable glob, literal-host globs).
 
-    Options are read with `_uncertain_target`'s rules: the word after a
-    standalone value option is that option's value (curl never globs it),
-    but only while every earlier option is known, no shell operator has
-    been seen, and no `--` has ended the options; past `--` every word is a
-    URL. `-g`/`--globoff` read the same way turn globbing off, if no
-    option of the call is unknown. A URL whose scheme and host are literal
-    is returned in the second list, for its expansions to be matched
-    against the endpoints (`https://ghe.example/.../mer{g}e`). Any other
-    word with a glob character sets the first flag, a JSON-looking one
-    included (`{1,a}pi.github.com` is a glob).
+    Options are read as `_uncertain_target` reads them (a value option's
+    next word is skipped only while every option is known, before any
+    operator or `--`), and `-g`/`--globoff` count only then. A literal-host
+    URL goes in the list, to be expanded; any other glob word sets the flag.
     """
     skip = False
     options_done = False
@@ -2159,13 +2150,10 @@ _GLOB_RANGE = re.compile(r"(\d+)-(\d+)(?::(\d+))?|([A-Za-z])-([A-Za-z])(?::(\d+)
 def _upload_targets(words: list, url_words: list) -> tuple:
     """The URLs a curl `-T`/`--upload-file` call PUTs to, and whether unread.
 
-    curl appends the uploaded file's base name to a URL whose normalized
-    path ends in `/` (`-T merge .../pulls/1/` is `PUT .../pulls/1/merge`);
-    every URL's path is given the name here, which can only add labels.
-    The value is the next word after `-T`, the rest of a cluster after its
-    `T` (`-sTmerge`), or the next word after a cluster ending in `T`. A
-    value holding `$` or a backtick, or a glob too large to expand, is
-    unread, so the caller treats the call as unresolved.
+    curl appends the file's base name to a path ending in `/` (`-T merge
+    .../pulls/1/` is `PUT .../pulls/1/merge`); here every URL's path gets
+    it, which can only add labels. A value with `$`, a backtick or an
+    unexpandable glob is unread.
     """
     values = []
     for i, word in enumerate(words):
@@ -2246,15 +2234,10 @@ def _glob_alternatives(opener: str, body: str):
 def _curl_glob_expansions(word: str):
     """The URLs curl makes from a glob word, or None past the cap or unread.
 
-    curl's globs (lib/urlapi's glob parser, checked against curl 8.5.0) are
-    `{a,b,c}` sets and `[x-y]` or `[x-y:step]` ranges of digits or of
-    single letters, and do not nest. Outside a glob a backslash makes only
-    a following `{`, `[`, `}` or `]` literal and is otherwise kept; inside a
-    set a backslash makes any next character literal (`{m\\erge}` is
-    `merge`, `{a\\,b}` one member). A bracketed IPv6 address is copied
-    as it is. Anything else (a nested or unbalanced bracket, more than
-    `_GLOB_EXPANSION_CAP` URLs in all) is None, so the caller treats the
-    call as unresolved.
+    As curl 8.5.0 reads them: `{a,b}` sets, `[x-y:step]` ranges, no nesting;
+    a backslash escapes any character in a set (`{m\\erge}` is `merge`) and
+    only `{[}]` outside one; an IPv6 bracket is literal. Anything else is
+    None, so the caller treats the call as unresolved.
     """
     backslash = chr(92)
     parts = []
@@ -2411,16 +2394,22 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
     tail = raw_seg[first.end():]
     parsed, words = _shell_words(tail)
     unsplit = not parsed
-    parsed = [_decode_http_word(w) for w in parsed] or [_decode_http_word(w) for w in tail.split()]
-    words = [_decode_http_word(w) for w in words if w]
+    raw_parsed = parsed or tail.split()
+    raw_words = [w for w in words if w]
+    parsed = [_decode_http_word(w) for w in raw_parsed]
+    words = [_decode_http_word(w) for w in raw_words]
     if family in ("curl", ""):
         parsed = [_curl_long_option(w) for w in parsed]
+        raw_parsed = [_curl_long_option(w) for w in raw_parsed]
     # curl URL globs. A glob in a word that is not a literal-host URL
     # (`[a-a]pi.github.com/...`, `{h}ttps://...`) makes the call unresolved;
     # one in the path of a literal host (`https://ghe.example/.../mer{g}e`)
     # is expanded, and each URL it makes is matched like any other word.
     glob_unread, glob_literal = (
         _curl_glob_word(parsed) if family in ("curl", "") else (False, []))
+    if family in ("curl", ""):
+        # The raw words' globs too, so an encoded `%3F` stays in the path.
+        glob_literal = glob_literal + _curl_glob_word(raw_parsed)[1]
     expanded_count = 0
     for word in glob_literal:
         expansions = _curl_glob_expansions(word)
@@ -2428,21 +2417,26 @@ def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> s
         if expansions is None or expanded_count > _GLOB_EXPANSION_CAP:
             glob_unread = True  # too many URLs to read in bounded time
             break
+        raw_words.extend(expansions)
         words.extend(_decode_http_word(w) for w in expansions)
+    # Each path is read decoded-then-split (`merg%65`) and split-then-decoded,
+    # as curl resolves `..` on the raw path (`pulls/1/%3F/../merge`).
+    candidates = words + raw_words
     upload_unread = False
     if family in ("curl", ""):
         uploads, upload_unread = _upload_targets(
-            parsed, [w for w in words if _URL_WORD.search(w)])
-        words.extend(uploads)
+            parsed, [w for w in candidates if _URL_WORD.search(w)])
+        candidates = candidates + uploads
     labels = set()
-    for word in words:
-        path = _url_path(word)
-        if _HTTP_PR_MERGE.search(path):
-            labels.add("HTTP client PR merge")
-        if _HTTP_BRANCH_MERGE.search(path):
-            labels.add("HTTP client repository merge")
-        if _HTTP_MR_MERGE.search(path):
-            labels.add("HTTP client MR merge")
+    for word in candidates:
+        for path in (_url_path(_decode_http_word(word)),
+                     _decode_http_word(_url_path(word))):
+            if _HTTP_PR_MERGE.search(path):
+                labels.add("HTTP client PR merge")
+            if _HTTP_BRANCH_MERGE.search(path):
+                labels.add("HTTP client repository merge")
+            if _HTTP_MR_MERGE.search(path):
+                labels.add("HTTP client MR merge")
     # GraphQL: the body may be split over several words (curl joins repeated
     # `--json` values with nothing between them), so the mutation names are
     # read across the words joined, and again with the option words dropped

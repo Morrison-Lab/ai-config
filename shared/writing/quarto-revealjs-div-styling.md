@@ -41,10 +41,12 @@ Check the rendered deck in the light and dark palettes: sweep every slide with
 
 `scrollable: true` is a fallback for a slide that could not be shortened, not a way to fit more on one.
 The audience sees one screen at a time, so a slide that scrolls hides its lower half while the speaker talks about the upper half.
-Where a slide runs past the bottom of the screen, put a `{{</* slidebreak */>}}` between two of its blocks,
+Where a slide runs past the bottom of the screen, put a `{{< slidebreak >}}` between two of its blocks,
 or split a long box into two boxes, or into a short box plus a speaker-notes remark (`::: {#rem-name .remark .notes}`).
-gha's `check-slide-overflow` measures each slide of the rendered decks in a headless browser and reports the ones taller than the frame;
-psw states the rule in [Structure slides for the reader](https://morrison-lab.github.io/psw/chapters/teaching.html#structure-slides-for-the-reader).
+As of 2026-12-16, gha's `check-slide-overflow` is not yet merged:
+[gha#2478](https://github.com/Morrison-Lab/gha/pull/2478) proposes it, to measure each slide of the rendered decks in a headless browser and report the ones taller than the frame.
+psw states the rule in [Structure slides for the reader](https://morrison-lab.github.io/psw/chapters/teaching.html#structure-slides-for-the-reader),
+added by the still-open [psw#832](https://github.com/Morrison-Lab/psw/pull/832).
 
 - **Do:** after adding content to a page, look at each of its slides in the rendered deck, and split any that scrolls.
 - **Don't:** rely on `scrollable: true` to show a slide that is taller than the screen.

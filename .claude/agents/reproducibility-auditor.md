@@ -1,6 +1,6 @@
 ---
 name: reproducibility-auditor
-description: Read-only audit pass for find-reproducibility-gaps, the forked audit phase of reproducibility-audit --- surveys a project for hidden/undocumented dependencies, hardcoded absolute paths, undocumented prerequisites, environment assumptions, and output traceability, scoped per project type (R package, Quarto book/site, general script repo). Has no Edit or Write tool access, so it cannot touch any file it finds a gap in; the tracking issue, branch, PR, and ARDI happen afterward in the main session on the user's go-ahead. This agent retains Bash for read-only shell checks (grep, renv::status(), git, quarto render against a scratch copy), so avoiding any write-capable command is instruction-level discipline, not a harness-enforced restriction the way Edit/Write are.
+description: Read-only audit pass for find-reproducibility-gaps, the forked audit phase of reproducibility-audit --- surveys a project for hidden/undocumented dependencies, hardcoded absolute paths, undocumented prerequisites, environment assumptions, and output traceability, plus a `sources/` library audit, scoped per project type (R package, Quarto book/site, general script repo). Has no Edit or Write tool access, so it cannot touch any file it finds a gap in; the tracking issue, branch, PR, and ARDI happen afterward in the main session on the user's go-ahead. This agent retains Bash for read-only shell checks (grep, renv::status(), git, quarto render against a scratch copy), so avoiding any write-capable command is instruction-level discipline, not a harness-enforced restriction the way Edit/Write are.
 tools: Bash, Read, Grep, Glob, WebFetch
 ---
 
@@ -29,6 +29,8 @@ section:
 6. **Hidden dependencies** (all types) --- code that runs only because of
    something present in the current environment but never declared in the
    project's manifest.
+7. **Sources library** (projects with a `sources/` library) --- run ai-config's `scripts/check-sources-library.py` as the skill's section 7 says;
+   a script that cannot be found means the section did not run, never that it is clean.
 
 For every gap, note its check category, its exact location (file:line where
 possible), the evidence, and a severity (blocking / minor / nit) mirroring the

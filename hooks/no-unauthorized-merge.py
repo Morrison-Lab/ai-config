@@ -6619,8 +6619,6 @@ _DEST_WRITERS = frozenset({"cp", "mv", "install", "ln", "rsync", "rename"})
 _ALL_ARG_WRITERS = frozenset({"touch", "tee", "truncate", "mkdir", "mkfifo"})
 _IN_PLACE_EDITORS = frozenset({"sed", "perl"})
 _SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh"})
-_INTERPRETERS = _SHELLS | {"python", "python3", "node", "perl", "ruby", "php", "Rscript", "R",
-                           "julia", "lua", "tclsh", "awk", "osascript"}
 _PREFIX_WORDS = frozenset({"sudo", "env", "command", "exec", "nohup", "time", "nice",
                            "timeout", "stdbuf", "!", "builtin"})
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
@@ -6804,18 +6802,25 @@ def _cwd_walk(segments: list, start=None) -> list:
     """
     walk = []
     cwd = os.path.normpath(os.path.expanduser(start)) if isinstance(start, str) and start.strip() else None
-    previous = None
+    previous, cdpath = None, None
     for seg in segments:
         if not seg:
             continue
+        # `CDPATH=dir cd x` and `export CDPATH=dir` make a relative cd land under dir.
+        m = re.search(r"(?:^|\s)CDPATH=['\"]?([^\s:'\"]+)", seg)
+        if m:
+            cdpath = m.group(1)
         words = _segment_words(seg)
-        if words and words[0] == "cd":
-            target = next((w for w in words[1:] if not w.startswith("-") or w == "-"), "~")
+        if words and words[0] in ("cd", "pushd", "popd"):
+            target = "-" if words[0] == "popd" else \
+                next((w for w in words[1:] if not w.startswith("-") or w == "-"), "~")
             if target == "-":
                 cwd, previous = previous, cwd
                 continue
             previous = cwd
-            if _is_relative_path(target) and cwd:
+            if _is_relative_path(target) and cdpath and not target.startswith("."):
+                cwd = os.path.normpath(os.path.join(cdpath, target))
+            elif _is_relative_path(target) and cwd:
                 cwd = os.path.normpath(os.path.join(cwd, target))
             else:
                 cwd = os.path.normpath(target)
@@ -6862,8 +6867,16 @@ def _is_plain_read(segment: str, words: list, protected) -> bool:
         return False
     if not raw or not words or raw[0] != words[0]:
         return False  # an assignment or a prefix command (env, sudo, ...) came first
-    if "/" in words[0] or words[0] not in _PROTECTED_READERS:
+    if "/" in words[0]:
         return False  # `/tmp/cat` or `./cat` can be anything
+    # `sort` with no output option, `uniq` with at most one file, and `cut` only read.
+    # (sort's long options include --compress-program, which runs a program.)
+    filters = (words[0] == "sort" and not any(w.startswith("--") or (w.startswith("-") and "o" in w)
+                                              for w in words[1:])) \
+        or (words[0] == "uniq" and sum(w == "-" or not w.startswith("-") for w in words[1:]) <= 1) \
+        or words[0] == "cut"
+    if words[0] not in _PROTECTED_READERS and not filters:
+        return False
     return _safe_redirects(segment, protected)
 
 
@@ -6903,7 +6916,8 @@ def _argument_words(segment: str) -> list:
     while i < len(rest):
         w = rest[i]
         nxt = rest[i + 1] if i + 1 < len(rest) else ""
-        if w in prose or (cmd == "gh" and w in _GH_FIELD_OPTIONS
+        if w in prose or (cmd == "git" and re.fullmatch(r"-[a-zA-Z]+m", w)) \
+                or (cmd == "gh" and w in _GH_FIELD_OPTIONS
                           and nxt.split("=", 1)[0] in ("body", "title")):
             if _SUBSTITUTION.search(nxt):
                 kept.append(nxt)
@@ -6927,6 +6941,24 @@ def _argument_words(segment: str) -> list:
         kept.append(w)
         i += 1
     return kept
+
+
+_QUOTED_CAT_HEREDOC = re.compile(r"\$\(\s*cat\s+<<-?\s*(['\"])(\w+)\1[ \t]*\n.*?\n\s*\2\s*\n\s*\)", re.DOTALL)
+# The message option a `git`/`gh` segment gives that heredoc to; anywhere else it could hide a path.
+_MESSAGE_OPTION = re.compile(r"(?:^|[;&|(\n])\s*(?:git|gh)\s[^;&|\n]*?(?:-a?m|--message=?|-b|--body=?|--title=?)\s*\"?$")
+
+
+def _message_heredoc(m) -> str:
+    return "MSG" if _MESSAGE_OPTION.search(m.string[:m.start()]) else m.group(0)
+
+
+def _is_claude_ancestor(path: str) -> bool:
+    """Whether a path is the home directory or ~/.claude itself."""
+    if not path or _unresolved(path):
+        return False
+    real = os.path.realpath(os.path.expanduser(path))
+    home = os.path.realpath(os.path.expanduser("~"))
+    return real in (home, os.path.join(home, ".claude"))
 
 
 def _ledger_token(token: str, here) -> bool:
@@ -6953,10 +6985,16 @@ def _protected_problem(walk: list, is_transcript, body: str = ""):
     for seg, words, here in walk:
         tokens = [t for w in _argument_words(seg) + _redirect_targets(seg)
                   for t in _ARG_PATH_TOKEN.findall(w)]
+        # A path glued to a short option (`sort -o/abs`, `cp -t~/x`) counts from its first / ~ or $.
+        tokens += [t[m.start():] for t in tokens if t.startswith("-")
+                   for m in [re.search(r"[/~$]", t)] if m]
         if any(_ledger_token(t, here) for t in tokens):
             named = named or ("ledger", seg)
         if any(_at(here, is_transcript)(t) for t in tokens):
             named = named or ("transcript", seg)
+        # `~` or `~/.claude` itself: a recursive copy, an archive or a symlink there reaches both trees.
+        if any(_at(here, _is_claude_ancestor)(t) for t in tokens):
+            named = named or ("ledger", seg)
         # A link, copy or move into a memory folder can plant a symlink
         # (`memory/up -> ..`) that a later path through it would follow.
         if words and os.path.basename(words[0]) in _DEST_WRITERS \
@@ -6990,6 +7028,8 @@ def self_grant_problem(command: str, session=None, depth: int = 0, transcript=No
     if "mwc" not in flat and not any(n in flat for n in _LEDGER_NAMES) \
             and ".claude" not in flat + str(cwd) and not (own_name and own_name in flat):
         return None
+    # `"$(cat <<'EOF' ... EOF)"`, the usual commit-message idiom, is inert prose.
+    command = _QUOTED_CAT_HEREDOC.sub(_message_heredoc, command)
     body = mask_heredocs(re.sub(r"\\\n", "", command))
     segments = [s.strip() for s in _split_segments(body)]
     walk = _cwd_walk(segments, cwd)
@@ -6999,8 +7039,10 @@ def self_grant_problem(command: str, session=None, depth: int = 0, transcript=No
         return found
     # A heredoc fed to an interpreter is a script the walk above cannot see,
     # so a protected path written anywhere in it counts.
-    if body != command and any(words and os.path.basename(words[0]) in _INTERPRETERS
-                               for _, words, _ in walk):
+    # Any consumer but a reader or git/gh (whose heredoc is a message) may run it.
+    if body != command and any("<<" in seg and words and os.path.basename(words[0]) not in ("git", "gh")
+                               and not _is_plain_read(seg, words, lambda p: False)
+                               for seg, words, _ in walk):
         for t in _ARG_PATH_TOKEN.findall(command):
             if _ledger_token(t, cwd) or _at(cwd, is_transcript)(t):
                 return ("ledger" if _ledger_token(t, cwd) else "transcript"), t

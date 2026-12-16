@@ -70,7 +70,7 @@ Without a coordinator (a single session), the same agent does both jobs, and the
 ## Rank change work by tier in a project with core repos
 
 A project whose memory names **core repos** ranks its work in tiers, ahead of the intake pass's `P1`/`P2`/`P3` order ([#6774](https://github.com/Morrison-Lab/ai-config/issues/6774)).
-The rule is the CSCI 201 coordinator's choice after Ezra answered its question on ranking work with `daytb` (2026-12-15, 5:19 PM PST), and Ezra questioned keeping it only in project memory ("insufficient?"), which coordinators of other projects never read.
+The rule is the CSCI 201 coordinator's choice after Ezra answered its question on ranking work with `daytb` (2026-12-15, as the CSCI 201 project memory records it), and Ezra questioned keeping it only in project memory ("insufficient?"), which coordinators of other projects never read.
 
 - **Questions are answered at once.**
   A question never waits in a queue behind change work, whatever its tier.
@@ -79,7 +79,8 @@ The rule is the CSCI 201 coordinator's choice after Ezra answered its question o
 - **Tier 2: new changes in the core repos.**
 - **Tier 3: side repos.**
   Work in a side repo starts only when no tier 1 item is waiting on a thread.
-  A side-repo fix that a tier 1 item needs (a gha check blocking a core PR) takes that item's tier, not tier 3.
+  The rule as stated does not cover a side-repo fix that a tier 1 item needs (a gha check blocking a core PR).
+  This fragment reads such a fix as part of the tier 1 item, since the core PR cannot merge without it, but no hook checks that claim.
 
 Within a tier, the `P1`/`P2`/`P3` order and the age rule of step 4 still decide.
 A thread start in such a project names its tier on the `Intake:` line, as [Mechanism](#mechanism) shows, so the thread knows when to yield.

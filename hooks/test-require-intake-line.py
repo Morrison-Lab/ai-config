@@ -140,6 +140,10 @@ check("Tier-1-clear before Tier still read",
       verdict(ST, BL + "; Tier-1-clear: list_threads shows every core PR owned; Tier: 3"), None)
 check("tier 3 on a not-an-issue start still needs Tier-1-clear",
       verdict(ST, NOT_ISSUE + "; Tier: 3"), "deny")
+check("a Tier field does not pad a thin not-an-issue reason",
+      verdict(ST, "x\nIntake: not an issue -- ab cd; Tier: 1"), "deny")
+check("Tier-1-clear with no Tier allowed (nothing to check it against)",
+      verdict(ST, BL + "; Tier-1-clear: every core PR has an owner"), None)
 check("tier 3 does not excuse a missing Starts-now",
       verdict(ST, "x\nIntake: backlog -- #12, P3; Tier: 3; Tier-1-clear: every core PR "
                   "has an active owner thread"), "deny")

@@ -202,8 +202,9 @@ def _form_problems(body, forward):
     for form, label in ((NOT_ISSUE, "not an issue"), (TO_INTAKE, "to intake")):
         if not form.match(body):
             continue
-        head, sep, why = body.partition("--")
-        if not sep or FIELD.search(head) or _words(why) < MIN_WORDS:
+        head, sep, _ = body.partition("--")
+        # Count only the reason, cut at the first field, so `; Tier: 1` adds no words.
+        if not sep or FIELD.search(head) or _words(parse(body)["why"]) < MIN_WORDS:
             return [f"`Intake: {label}` needs `-- <what the ask is>` "
                     f"(at least {MIN_WORDS} words)"]
         return []

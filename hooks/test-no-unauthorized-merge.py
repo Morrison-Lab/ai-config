@@ -582,6 +582,9 @@ BLOCK = [
 ]
 
 ALLOW = [
+    # ai-config#5959: the attached `-f`/`-F` match must not fire inside a long
+    # flag. A GET of the merges path with a `--f...` flag writes nothing.
+    ("gh api repos/owner/repo/merges --flag-x", "a --f long flag is not an attached -f field"),
     # Keeping an executor's operand live must not leak into the NEXT command.
     # A command separator ends the simple command, so a quote after one is
     # prose again however many executors preceded it -- without this bound,

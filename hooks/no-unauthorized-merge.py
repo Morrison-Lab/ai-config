@@ -6566,10 +6566,6 @@ def _quoted_words(text: str) -> list | None:
     return words + ([cur] if cur else [])
 
 
-def _quoted_whole(word: str) -> bool:
-    return len(word) > 1 and word[0] == '"' and word[-1] == '"'
-
-
 def arms_auto_merge(seg: str, inert_seg: str) -> bool:
     """Whether bash could hand gh an `--auto` in this segment (ai-config#5959).
 
@@ -6610,8 +6606,13 @@ def arms_auto_merge(seg: str, inert_seg: str) -> bool:
             value, i = words[i + 1], i + 1
         elif not (eq and name in _GH_MERGE_VALUE_FLAGS):
             value = word
+            if re.sub(r"[\\'\"]", "", word).startswith("--auto"):
+                return True  # `"--auto=true"`: pflag reads a bool value
+        # A value is one word only when every expansion in it is quoted and
+        # none is a list (`"$@"`, `"${A[@]}"`, `"${!A@}"`).
         if _expands_outside_single_quotes(value) and (
-                value is word or not _quoted_whole(value)):
+                value is word or _unquoted_substitution(value)
+                or re.search(r"\$\{?[!#]?@|\[[@*]\]|\$\{![A-Za-z_]\w*[@*]", value)):
             return True
         i += 1
     return False

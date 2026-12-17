@@ -979,7 +979,7 @@ The fragment also covers where media links go and the plain, literal prose that 
 [`shared/workflow/survey-open-materials.md`](shared/workflow/survey-open-materials.md)
 
 Before a new course, a new module or chapter, or a yearly refresh, survey openly licensed materials, read each license from the work itself, and record each work in the notes repo's `data/sources.csv`.
-gha's `check-sources-record` fails a PR that adds a page no row covers.
+gha's `check-sources-record` ([gha#2509](https://github.com/Morrison-Lab/gha/issues/2509)) fails a PR that adds a page no row covers, in each repo that calls it.
 
 ## Exams: room to write sized to the key
 

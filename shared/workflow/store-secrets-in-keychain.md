@@ -25,7 +25,10 @@ A dotfile line that reads the value from the keychain at run time (`export NAME=
 
 `hooks/no-plaintext-secret-storage.py` denies a message, decision card or GitHub comment that tells the user to keep a secret in a plain-text dotfile without naming a keychain or password manager.
 It also denies a Bash command that writes a secret-named assignment into such a file, unless the value is read from a keychain.
-Override in Bash: `ALLOW_PLAINTEXT_SECRET=1`, only when the person asked for the plain-text file after being offered the keychain.
+Override in Bash: `ALLOW_PLAINTEXT_SECRET=1`.
+The hook cannot check why the flag was set, so using it only when the person asked for the plain-text file after being offered the keychain is an honor rule.
+It catches `>`, `>>`, `tee`, `sed -i`, `perl -i` and a heredoc into the file.
+It misses wording it cannot parse, such as "your shell profile", a write through a variable holding the path, or a script that writes the file itself.
 The [adversarial reviewer](../../.claude/agents/adversarial-reviewer.md#secret-steered-into-a-plain-text-file) checks for the miss in prose the hook cannot parse.
 
 - **Do:** give the keychain command first, and the run-time read beside it.

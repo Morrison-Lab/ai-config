@@ -40,7 +40,8 @@ OVERRIDE = "ALLOW_PLAINTEXT_SECRET=1"
 
 RC_FILE = re.compile(
     r"(?:~|\$HOME|\$\{HOME\})?/?\.(?:zshrc|bashrc|bash_profile|profile|zprofile|"
-    r"zshenv|zlogin|envrc)\b|config\.fish\b|(?<![\w.])\.env(?:\.local)?\b", re.I)
+    r"zshenv|zlogin|envrc)\b|config\.fish\b|(?<![\w.])\.env(?:\.local)?(?![\w.])",
+    re.I)
 SECRET_NAME = re.compile(
     r"\b(?:[A-Z0-9_]*(?:API_?KEY|ACCESS_KEY|TOKEN|SECRET|PASSWORD|PASSWD|"
     r"CREDENTIALS?)[A-Z0-9_]*|[A-Z0-9_]+_PAT)\b")
@@ -48,7 +49,8 @@ SECRET_WORD = re.compile(
     r"\b(?:(?:api|access|secret|private)[- ]?keys?|tokens?|secrets?|"
     r"passwords?|credentials?|passphrases?)\b", re.I)
 SECRET_ASSIGN = re.compile(
-    r"\b(?:export\s+|set\s+-gx\s+)?" + SECRET_NAME.pattern + r"\s*=", re.I)
+    r"\b(?:export\s+|set\s+-gx\s+)?" + SECRET_NAME.pattern + r"\s*=")
+# Case-sensitive on purpose: `tokenizer=1` is not a secret name.
 STORE_VERB = re.compile(
     r"\b(?:put|add|save|store|paste|append|set|keep|write|place|export)\b", re.I)
 SAFE_STORE = re.compile(
@@ -60,7 +62,9 @@ NEGATION = re.compile(
     r"no\s+longer)\b", re.I)
 SENT = re.compile(r"(?<=[.!?])\s+|\n+")
 WRITE_TO_RC = re.compile(
-    r"(?:>>?|\btee\b(?:\s+-a)?)\s*[\"']?(" + RC_FILE.pattern + r")", re.I)
+    r"(?:>>?|\btee\b(?:\s+-a)?|\b(?:sed|perl)\s+-\w*i[^|;&\n]*?\s)"
+    r"\s*[\"']?(" + RC_FILE.pattern + r")", re.I)
+HEREDOC = re.compile(r"<<-?\s*[\"']?\w+")
 
 # The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
 REASON_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
@@ -123,6 +127,13 @@ def check_bash(command):
         if SAFE_STORE.search(seg):
             continue  # value read from a keychain at run time
         return "This command writes a secret into a plain-text dotfile"
+    # A heredoc into the file carries the assignment on later lines.
+    for line_match in re.finditer(r"[^\n]*", command):
+        line = line_match.group(0)
+        if WRITE_TO_RC.search(line) and HEREDOC.search(line):
+            body = command[line_match.end():]
+            if SECRET_ASSIGN.search(body) and not SAFE_STORE.search(body):
+                return "This command writes a secret into a plain-text dotfile"
     return None
 
 

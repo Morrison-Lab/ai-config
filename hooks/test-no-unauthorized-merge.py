@@ -5296,6 +5296,8 @@ try:
            not _guard.transcript_named_grant(_pay, "Morrison-Lab/lads", 21))
     _check("the ledger grant does not cover the same number in another repository",
            not _guard.transcript_named_grant(_pay, "Morrison-Lab/mds", 20))
+    _check("a bare repository name matches that repository under any owner, as in a transcript",
+           _guard.transcript_named_grant(_pay, "other-org/lads", 20))
     _check("another session sees no grant",
            not _guard.transcript_named_grant({"session_id": "other"}, "Morrison-Lab/lads", 20))
     _det.record_grant_event({"session_id": "forged"},

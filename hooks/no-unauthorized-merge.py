@@ -1655,6 +1655,9 @@ STANDING_MERGE_GRANT_REPOS = frozenset(
         # Ezra, 2026-12-10: "add racket-doc-links to the standing merge-grant
         # list".
         "morrison-lab/racket-doc-links",
+        # The lab's shared Quarto extension (Ezra, 2026-12-17: swapping in or
+        # bumping it is infra).
+        "morrison-lab/qwx",
     }
 )
 
@@ -3346,6 +3349,9 @@ _YAML_FILTER_ENTRY = re.compile(r"( *)- (?:quarto|[\w-]+/[\w-]+|" + _YAML_LUA + 
 # an added entry may sit beside but which is never itself a changed line.
 _YAML_FILTER_MAP_ITEM = re.compile(r"( *)- (?:path|at|type): [\w./-]+" + _YAML_END)
 _YAML_FILTER_MAP_KEY = re.compile(r"( *)(?:path|at|type): [\w./-]+" + _YAML_END)
+# The `- path: x.lua` line that opens such a mapping entry, which is a changed
+# line when a PR repoints the filter at an extension's copy (ai-config#6871).
+_YAML_FILTER_PATH_ITEM = re.compile(r"( *)- path: " + _YAML_LUA + _YAML_END)
 
 
 def _indent(line: str) -> int:
@@ -3378,7 +3384,7 @@ def _filter_entry_in_list(lines: list, i: int) -> bool:
     is a sibling entry or a key of a mapping entry, and the key's holders are
     plain keys (`_plain_key_chain`). A line in a block scalar or a multi-line
     quoted value meets a line of another shape on the way up, and denies."""
-    m = _YAML_FILTER_ENTRY.fullmatch(lines[i])
+    m = _YAML_FILTER_ENTRY.fullmatch(lines[i]) or _YAML_FILTER_PATH_ITEM.fullmatch(lines[i])
     if not m:
         return False
     k = len(m.group(1))
@@ -3401,7 +3407,7 @@ def _filter_entry_in_list(lines: list, i: int) -> bool:
 def _filter_list_line(lines: list, i: int) -> bool:
     """True when line `i` is a filter entry in a filter list, or a comment
     whose nearest line of YAML above or below is one."""
-    if _YAML_FILTER_ENTRY.fullmatch(lines[i]):
+    if _YAML_FILTER_ENTRY.fullmatch(lines[i]) or _YAML_FILTER_PATH_ITEM.fullmatch(lines[i]):
         return _filter_entry_in_list(lines, i)
     if not _YAML_COMMENT.fullmatch(lines[i]):
         return False

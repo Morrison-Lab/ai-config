@@ -2180,6 +2180,22 @@ _qf_case("an extension added to a filter list is infra", "allow",
          _qf_diff(["       - filters/unlink-pages.lua", "+      - Morrison-Lab/callouty-theorem",
                    "       # Escapes `#` in a math link (#3515)."], start=7),
          head=_QF_HEAD[:7] + ["      - Morrison-Lab/callouty-theorem"] + _QF_HEAD[7:], paths=(_QF_P,))
+_QF_REPOINT = _QF_HEAD[:10] + ["      - path: _extensions/Morrison-Lab/qwx/label-first.lua"] + _QF_HEAD[11:]
+_qf_case("a mapping entry repointed at an extension's filter is infra (ai-config#6871)", "allow",
+         _qf_diff(["       - filters/rule-table-rows.lua",
+                   "-      - path: filters/breakable-code-figures.lua",
+                   "+      - path: _extensions/Morrison-Lab/qwx/label-first.lua",
+                   "         at: post-render"], start=10),
+         head=_QF_REPOINT, paths=(_QF_P,))
+_qf_case("a mapping entry repointed at a non-Lua file is not infra", "BLOCK",
+         _qf_diff(["       - filters/rule-table-rows.lua",
+                   "-      - path: filters/breakable-code-figures.lua",
+                   "+      - path: filters/x.py",
+                   "         at: post-render"], start=10),
+         head=_QF_HEAD[:10] + ["      - path: filters/x.py"] + _QF_HEAD[11:], paths=(_QF_P,))
+_qf_case("a path line outside a filter list is not infra", "BLOCK",
+         _qf_diff(["   render:", "+    - path: x.lua", "     - index.qmd"], start=2),
+         head=_QF_HEAD[:2] + ["    - path: x.lua"] + _QF_HEAD[2:], paths=(_QF_P,))
 _qf_case("a render-list entry is not infra", "BLOCK",
          _qf_diff(["   render:", "     - index.qmd", "+    - secret.qmd", " format:"], start=2),
          head=_QF_HEAD[:3] + ["    - secret.qmd"] + _QF_HEAD[3:], paths=(_QF_P,))

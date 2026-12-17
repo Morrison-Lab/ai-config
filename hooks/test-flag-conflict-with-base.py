@@ -151,7 +151,7 @@ REPO_UPSTREAM = build_upstream_remote()
 # mutation harness runs every case once per mutation. Left uncorrected, the
 # negative control (S8) and the positive case (W5) both silently stop
 # depending on the fetch, which is precisely the coincident-fixture failure
-# `shared/coding/fact-check-code-logic.md` names. Caught here by the mutation
+# `shared/coding/fact-check-tests.md` names. Caught here by the mutation
 # run, not by reading the suite.
 STALE_BASE_SHA = _git(REPO_STALE, "rev-parse", "refs/remotes/origin/main")
 
@@ -366,7 +366,7 @@ def test_main():
 # Each entry mutates ONE documented clause out of the hook and states which
 # cases must flip. A clause whose mutation flips nothing is a clause no test
 # depends on -- which is the whole point of running these rather than reading
-# the suite. See `shared/coding/fact-check-code-logic.md`, "Mutate the fix,
+# the suite. See `shared/coding/fact-check-tests.md`, "Mutate the fix,
 # not only the test".
 MUTATIONS = {
     "M5 exit status": (

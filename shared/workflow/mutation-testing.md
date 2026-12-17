@@ -844,7 +844,7 @@ the check and, worse, can end in deleting a test that was fine.
 (Measured 2026-08-21 on `Morrison-Lab/gha#576`: this exact
 misdiagnosis recurred three times in one review session, on one PR
 --- outcomes nine and ten above, plus a third case recorded in
-[`fact-check-code-logic.md`](../coding/fact-check-code-logic.md)'s
+[`fact-check-tests.md`](../coding/fact-check-tests.md#a-predicate-a-fix-adds-needs-mutation-in-both-directions-not-just-reversion)'s
 "A predicate a fix adds needs mutation in both directions" section.
 Each time the mutation, not the test, turned out to be at fault.)
 

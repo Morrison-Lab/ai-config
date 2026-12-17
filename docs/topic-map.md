@@ -271,6 +271,7 @@ its description does not use (ai-config#949).
 | `shared/coding/decompose-to-functions.md` | Complex code belongs in named functions, not inline in a Quarto `.qmd`'s R chunks. An analysis `.qmd` should read as narrative plus orchestration: each chunk... |  |
 | `shared/coding/errexit-is-not-uniform.md` | `set -e` does not apply everywhere, and the places it stops applying are not obvious. A failing command aborts the script in most positions, but bash suppres... |  |
 | `shared/coding/fact-check-code-logic.md` | When reviewing code that implements an algorithm, computation, math, or statistics, check whether it's *right* --- not just styled well. Use domain knowledge... |  |
+| `shared/coding/fact-check-tests.md` | A test is code, so it gets the correctness scrutiny that `fact-check-code-logic.md` asks of the code it guards. This fragment holds that rule and its cases,... |  |
 | `shared/coding/function-signature-style.md` | When an R function signature doesn't fit on one line, format the argument list with **single-indent** style: nothing after `function(`, each argument on its... |  |
 | `shared/coding/heredoc-backslash-collapse.md` | Moved out of the auto-loaded `CLAUDE.md` (ai-config#3568), which keeps a short summary of the rule and links here for the pattern/anti-pattern pairs, the mec... |  |
 | `shared/coding/least-flexible-tool.md` | Use the least-flexible construct that does the job. When two constructs both work, prefer the one that can do less, because a narrower construct announces it... |  |

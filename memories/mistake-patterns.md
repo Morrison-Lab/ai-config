@@ -582,7 +582,7 @@ A clean automated review from every available provider evaluating the current HE
   (3) in round 3 (`cfdedd9c`), generated payload bodies carried a prose `## Verdict:` line that decided before `payload_is_clean` was ever reached (reached 0 of 32 times), fixed in that round by generating payload-only bodies;
   (4) in round 4 (`3a7648a7`), the arm still reported 0/0 because `--limit`'s strided sample skipped the first-yielded payload bodies.
   Fixed in round 5 (`fbf50a69`) by appending the arm after `--limit`, revealing 1 widening and 5 narrowings previously hidden.
-- **Canonical Rule**: [`fact-check-code-logic.md`](../shared/coding/fact-check-code-logic.md) ("A sampling instrument's zero is a coverage statement unless the new arm's reach is reported") and [`fail-fast.md`](../shared/principles/fail-fast.md).
+- **Canonical Rule**: [`fact-check-tests.md`](../shared/coding/fact-check-tests.md#a-sampling-instruments-zero-is-a-coverage-statement-unless-the-new-arms-reach-is-reported) ("A sampling instrument's zero is a coverage statement unless the new arm's reach is reported") and [`fail-fast.md`](../shared/principles/fail-fast.md).
 - **Fix**: Measure and report reach counts (e.g. "reached M of N times") on every arm of a sampling instrument, and ensure new arms are appended after sampling limits.
 - **Algorithmatizable?**
   Yes --- test runners asserting non-zero generator arm execution counts
@@ -610,7 +610,7 @@ A clean automated review from every available provider evaluating the current HE
 - **Don't**: Delete a parser disjunct or term as "provably dead" based on a raw-text subsumption proof that assumes the parsed value appears byte-for-byte in the unparsed body.
 - **Example**: 2026-08-31, `Morrison-Lab/ai-config` PR [#2736](https://github.com/Morrison-Lab/ai-config/pull/2736): In round 4 (`3a7648a7`), the structured `commit_sha` check in `scripts/check-pr-fully-clean.py` was deleted as "provably inert" under the belief that `payload.get("commit_sha") == head_sha` was subsumed by raw substring checks on `head_sha` in the body.
   In round 5 (`fbf50a69`), this had to be restored: `json.loads` resolves Unicode escapes (e.g. `"commit_sha": "\u0061bc1234..."`), so a payload with escaped characters matches the parsed SHA while escaping the raw substring disjuncts.
-- **Canonical Rule**: [`fact-check-code-logic.md`](../shared/coding/fact-check-code-logic.md) ("A subsumption proof over raw text must account for every transformation before claiming a disjunct is dead").
+- **Canonical Rule**: [`fact-check-tests.md`](../shared/coding/fact-check-tests.md#a-subsumption-proof-over-raw-text-must-account-for-every-transformation) ("A subsumption proof over raw text must account for every transformation before claiming a disjunct is dead").
 - **Fix**: Construct adversarial test fixtures with escaped, decoded, or transformed representations to test whether raw text matching and structured value matching can diverge before deleting extraction logic.
 
 ## Pattern 34b: Unbounded Subset Overlap in Fuzzy Matching Defeating Negative Controls

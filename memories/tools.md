@@ -358,7 +358,7 @@ re-verified on ai-config#611, 2026-07-18.)
 
 Measured 2026-09-04 on `ucdavis/hac.sap` PR #37: six review rounds, and every round after the first found a false claim in comment prose the session had written, never in the mechanics.
 Each was a one-query-checkable repo-state claim: a locale probe documented as "verify the PROPERTY, not the name" that verified neither (it measured bash's own fallback, so a nonexistent locale still passed;
-see `fact-check-code-logic.md`'s "proof step has its own vacuous mode");
+see [`fact-check-tests.md`](../shared/coding/fact-check-tests.md#the-proof-step-has-its-own-vacuous-mode)'s "proof step has its own vacuous mode");
 a cited "negative control below" that did not exist;
 a claim that `git grep X` "returns that line and nothing else," false and self-referentially so, since the comment itself was a second match;
 a wrong issue-number citation;

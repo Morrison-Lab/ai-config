@@ -102,7 +102,7 @@ What does not: the Mistake, Canonical Rule, Fix, or Do/Don't lines, which are wh
   The three counts are not a one-to-one mapping and should not be read as one: the fourth design alone broke several passes, and one broken pass can fail open on more than one shape.
   What matters is that the failures were *unrelated*, which makes them one fact restated four times rather than four bugs --- namely that many character-and-offset-sensitive consumers read the buffer being edited.
   The design that shipped leaves the scan byte-identical and carries a parallel citation mask, making the class unreachable rather than patched member by member, and giving parity by identity rather than by proof.
-  Canonical rule: [`fail-fast.md`](../shared/principles/fail-fast.md)'s "Where many consumers key on a shared buffer, filter the matches rather than editing the buffer".
+  Canonical rule: [`fail-fast-guards.md`](../shared/principles/fail-fast-guards.md)'s "Where many consumers key on a shared buffer, filter the matches rather than editing the buffer".
 - **3rd occurrence, 2026-08-28** (ai-config#2538 / PR #2539, after #2409 in [`mistake-patterns.md`](mistake-patterns.md) and #2449), which is the same pattern run to its conclusion and worth recording for what finally stopped it.
   **Twelve** designs, **twelve** certification fail-opens on a fail-closed instrument, **none** caught by a green suite --- every one found by an adversarial round.
   The arc: classification on exclusions alone, then on the harness's `origin.kind` label, then per record, then per block, then per non-envelope region, then against a four-name tag list, then against a structural opener test.

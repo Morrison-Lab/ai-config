@@ -194,7 +194,7 @@ at once, and each subsequent round surfaced the one path still unguarded: the
 shell-command parser underlying them, then the `open` path (`open_ident`), then
 the `self` discharge.
 The per-path *discharge* mechanics of that same PR are in
-[`fail-fast.md`](fail-fast.md)'s "A combined result cannot attribute a
+[`fail-fast-guards.md`](fail-fast-guards.md)'s "A combined result cannot attribute a
 per-step outcome" section.)
 
 ## "When the siblings are members of one pattern" --- the `grep` word boundary

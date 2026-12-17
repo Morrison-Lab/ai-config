@@ -314,7 +314,7 @@ A clean automated review from every available provider evaluating the current HE
   resolved on `PATH` (only `codex` was absent), so the documented stronger
   fallback --- `delegate-to-opencode` --- was available the whole time and
   simply never tried.
-- **Canonical Rule**: [`adversarial-self-review.md`](../shared/workflow/adversarial-self-review.md)
+- **Canonical Rule**: [`separate-reviewer-dispatch.md`](../shared/workflow/separate-reviewer-dispatch.md)
   ("No Agent tool, or no reviewer registered here?
   A separate CLI is the same move and a stronger one ---
   `delegate-to-codex` or `delegate-to-opencode`.").

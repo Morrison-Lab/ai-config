@@ -92,6 +92,10 @@ def rewrite(command):
         return None
     if any(len(argv) < 2 or argv[0] != "git" for argv in rest):
         return None
+    # shlex.join quotes a word holding a tilde or glob character, which stops the
+    # shell expanding it, so the suggestion would not be the same command.
+    if any(ch in tok for argv in cmds for tok in argv for ch in "~*?[{"):
+        return None
     return " && ".join(shlex.join(["git", "-C", first[1], *argv[1:]]) for argv in rest)
 
 

@@ -84,7 +84,9 @@ def reason(command):
     payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": "/"}
     proc = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
                           capture_output=True, text=True, env=env, timeout=30)
-    return json.loads(proc.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+    if not proc.stdout.strip():
+        return ""  # no deny: the SUGGEST loop reports it as a missing suggestion
+    return json.loads(proc.stdout)["hookSpecificOutput"].get("permissionDecisionReason", "")
 
 
 # (command, suggested rewrite or None) -- ai-config#6815
@@ -99,6 +101,10 @@ SUGGEST = [
     ("cd /tmp/wt && python3 x.py && git status", None),
     ("git status; cd /tmp", None),
     ("cd $D && git status", None),
+    # A quoted tilde or glob would not expand, so no suggestion (review of #6836).
+    ("cd ~/wt && git status", None),
+    ("cd /a && git add *.md", None),
+    ("cd /a && git log -1 --format=%s", "git -C /a log -1 --format=%s"),
 ]
 for cmd, want in SUGGEST:
     text = reason(cmd)

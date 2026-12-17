@@ -184,7 +184,7 @@ Who may trigger the bot, and which comments count as a mention, live in
   comparing file paths literally. The `selfmod` step in `claude-code-review.yml` uses
   `grep -qxF` for this reason.
 - **`is_error=true, subtype=success` in review execution output — two distinct causes:**
-  - **Quota/auth exhaustion** (`total_cost_usd=0`, `num_turns=1`, `duration_ms` < 2000):
+  - **Quota/auth exhaustion** (`total_cost_usd=0`, `num_turns=1`, `duration_ms` < 2000): <!-- dynamic-note: allow -->
     the API rejected the request before Claude did any work. Fixed in gha#102 (`@v1`):
     the guard step exits 0 and posts a `[!WARNING]` PR comment naming `CLAUDE_CODE_OAUTH_TOKEN`
     as the account whose quota is exhausted. Further fixed in gha#104: a second `require-review`

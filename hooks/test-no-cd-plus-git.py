@@ -108,6 +108,10 @@ SUGGEST = [
 ]
 for cmd, want in SUGGEST:
     text = reason(cmd)
+    if not text:
+        failures += 1
+        print(f"FAIL expected a deny for {cmd!r}, got none")
+        continue
     got = text.split("Run instead: `", 1)[1][:-1] if "Run instead: `" in text else None
     if got != want:
         failures += 1

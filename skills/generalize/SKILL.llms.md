@@ -15,7 +15,7 @@ It asks one question of the specific case in front of you: what is the general r
 4.  **Propose, do not sweep.**
     - A rule exists but is narrower than the case: propose widening it, with the exact new wording.
     - No rule exists: propose adding one in the home that fits best.
-    - The case is a one-off: say so, and name what makes it one ([`ad-hoc-choices-are-not-conventions`](../../shared/workflow/ad-hoc-choices-are-not-conventions.md)). Applying the rule to other existing content is a separate request: file an issue instead ([`no-sweeps-by-default`](../../shared/workflow/no-sweeps-by-default.md)).
+    - The case is a one-off: say so, and name what makes it one ([`ad-hoc-choices-are-not-conventions`](../../shared/workflow/ad-hoc-choices-are-not-conventions.md)). Applying the rule to other existing content is a separate request: file the sweep as an issue in the same turn, with each known instance as a sub-issue, and start none of it ([`no-sweeps-by-default`](../../shared/workflow/no-sweeps-by-default.md#file-every-sweep-you-identify-and-its-instances-as-sub-issues)).
 5.  **Ask before codifying a style rule.** Style decisions in psw and psc are Ezra’s, so put the proposed rule in front of him once, with a recommendation, before editing either guide. A workflow rule for agents in ai-config needs no such ask: write it, with its gate and audit layers ([`layer-every-correction`](../../shared/workflow/layer-every-correction.md)).
 6.  **Report.** Lead with the verdict (existing rule widened, new rule added, or one-off), link the PR or issue, and name the case it came from.
 

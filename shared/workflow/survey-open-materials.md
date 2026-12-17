@@ -42,12 +42,12 @@ Each work gets one outcome:
 | --- | --- |
 | no license, all rights reserved, or any ND license | `link-only` |
 | CC BY, CC BY-SA, CC BY-NC, CC BY-NC-SA, CC0, or a permissive code license | `adapt-public`, with visible attribution; an NC or SA item also carries its own license line |
-| any license, when the adapted item would reveal an answer to graded work | `adapt-private` (only in the private grading repo) |
+| a license the rows above let you adapt, when the adapted item would reveal an answer to graded work | `adapt-private` (only in the private grading repo) |
 | a copyleft code license, such as GPL or AGPL | as [`scout-peers`](../../skills/scout-peers/SKILL.md)' license gate decides; `link-only` when it says not to vendor |
 | a license you cannot find or read | `link-only`, with `license` set to `none` and a note saying what was searched |
 | not useful for this course | `skip` |
 
-A NonCommercial license does not bar free public course notes (CC BY-NC-SA 4.0, section 1(i)).
+A NonCommercial license does not bar free public course notes ([CC BY-NC-SA 4.0, section 1(k)](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.en)).
 The constraint is that our notes' own prose is CC BY 4.0, and an adapted NC or SA item keeps its source's terms.
 So each adapted NC or SA item gets its own credit and license line, such as "Adapted from *Title* by Author, CC BY-NC-SA 4.0", and CC BY stays the license of our own writing (Ezra, 2026-12-17).
 Check the target repo's own license before choosing `adapt-public`, and name the item's license whenever it differs from the repo's.

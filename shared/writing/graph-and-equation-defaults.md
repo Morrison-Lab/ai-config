@@ -27,6 +27,7 @@ A CDF is right-continuous, so its closed dot is at the top of each jump;
 a quantile function is left-continuous, so its closed dot is at the bottom.
 Build the segments and dots from the same probabilities the figure's pmf uses, not from typed numbers, and make the caption and alt text say which end is closed.
 `geom_step()`, `stat_ecdf()` and `line_shape = "hv"` draw the vertical connectors, so they are the tells.
+The worked example is the coin-flip panels of the [pmf, CDF and quantile figure](https://morrison-lab.github.io/pds/random-variables.html#fig-pmf-cdf-quantile) in pds.
 No check exists yet: [ai-config#6734](https://github.com/Morrison-Lab/ai-config/issues/6734) tracks a gha check that flags them on added lines, and reviewers check a discrete CDF or quantile figure until it lands.
 
 - **Do:** `geom_segment()` per flat piece, plus `geom_point(shape = 21, fill = "white")` for each open dot and `geom_point()` for each closed one.

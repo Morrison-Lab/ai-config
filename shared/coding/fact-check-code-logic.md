@@ -77,7 +77,9 @@ Worked-example case records for the rules below live in
 
 ## Check tests the same way, especially for assertions that cannot fail
 
-Moved to [`fact-check-tests.md`](fact-check-tests.md#check-tests-the-same-way-especially-for-assertions-that-cannot-fail) (ai-config#6821).
+Vacuous assertions, mutation testing of a fix, and negative controls are covered in
+[`fact-check-tests.md`](fact-check-tests.md#check-tests-the-same-way-especially-for-assertions-that-cannot-fail),
+moved out of this file (ai-config#6821).
 
 ## When the runtime is available, run the claim instead of reasoning about it
 

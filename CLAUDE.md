@@ -974,6 +974,13 @@ The `use-preferred-style` skill (alias `style`) spells out the procedure, the PS
 Lecture notes pair each exercise with its solution, keep one unit per subfile, and state notation with its alternatives.
 The fragment also covers where media links go and the plain, literal prose that all lecture text uses.
 
+## Survey open materials before writing course content
+
+[`shared/workflow/survey-open-materials.md`](shared/workflow/survey-open-materials.md)
+
+Before a new course, a new module or chapter, or a yearly refresh, survey openly licensed materials, read each license from the work itself, and record each work in the notes repo's `data/sources.csv`.
+gha's `check-sources-record` ([gha#2509](https://github.com/Morrison-Lab/gha/issues/2509)) fails a PR that adds a page no row covers, in each repo that calls it.
+
 ## Exams: room to write sized to the key
 
 [`shared/writing/exam-answer-space.md`](shared/writing/exam-answer-space.md)

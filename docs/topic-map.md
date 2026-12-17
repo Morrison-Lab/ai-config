@@ -390,6 +390,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/manage-quota.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/measure-cpu-not-wall-clock.md` | A timing assertion is a claim about work done. These rules cover measuring CPU time rather than wall clock, choosing ratios that cancel noise, and telling a... |  |
 | `shared/workflow/merge-queue.md` | A GitHub merge queue eliminates the O(N^2) review and CI churn that occurs when landing multiple pull requests under strict branch protection. By decoupling... |  |
+| `shared/workflow/metacognitive-instruments.md` | Split out of `metacognitive-monitoring.md` (ai-config#6821). Read that fragment first: it states why claims are monitored by type at composition time. |  |
 | `shared/workflow/metacognitive-monitoring.md` | Monitor your own claims as you make them. |  |
 | `shared/workflow/migrate-referenced-assets.md` | When moving or removing content that references local files by relative path --- images, data files, other assets a document embeds rather than links to exte... |  |
 | `shared/workflow/monitor-pushed-heads.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |

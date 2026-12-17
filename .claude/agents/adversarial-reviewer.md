@@ -1162,3 +1162,11 @@ On a diff or transcript that hand-rolls what a maintained package already does, 
 Flag it when it is, and name the package that does the job.
 Judge the package itself on its licence, its maintenance and its weight, and accept a repository's own explicit rule against new dependencies.
 See [`prefer-packaged-functions`](../../shared/coding/prefer-packaged-functions.md#a-new-dependency-needs-no-permission).
+
+## Free text where structured data would serve
+
+On a diff that adds a model call whose reply code reads, check that it requests a schema-checked reply (`response_format` with `json_schema`, Gemini `responseSchema`, `--json-schema`, `--output-schema`, or forced tool use) and validates the parsed result, or carries a `structured-output: none: <reason>` comment whose reason holds.
+On a diff where one script, hook, workflow step or agent hands data to another, flag a handoff written as prose that the reader scrapes with a regular expression when JSON with a schema would carry it.
+Flag a schema-checked value that is allowed to loosen a verdict the prose already reached.
+Read the code; do not report `hooks/warn-model-call-without-schema.py`'s verdict as your finding.
+See [`structured-data-in-structured-formats`](../../shared/workflow/structured-data-in-structured-formats.md#model-outputs-and-machine-read-handoffs).

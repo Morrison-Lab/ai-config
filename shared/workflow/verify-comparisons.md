@@ -7,6 +7,7 @@ Split out of [`verify-the-right-artifact.md`](verify-the-right-artifact.md) (ai-
 Read that fragment first: it defines the four shapes and the falsifying test.
 Where these sections say "the shapes above", "the seventh shape" or "The test above",
 they mean the sections of [`verify-the-right-artifact.md`](verify-the-right-artifact.md) in their order there.
+
 ## A comparison's base is an artifact too, and it moves the scope in both directions
 
 Every shape above concerns an artifact you **read**.

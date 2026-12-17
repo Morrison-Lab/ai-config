@@ -3,7 +3,7 @@
 
 Prohibits commands or MCP tool calls attempting to merge PRs/MRs (e.g. `gh pr merge`,
 `glab mr merge`, `gh api .../merge`, `glab api .../merge`, GraphQL `mergePullRequest` /
-`enablePullRequestAutoMerge`, or GitHub MCP `mcp__github__merge_pull_request` and
+`enablePullRequestAutoMerge` / `enqueuePullRequest`, or GitHub MCP `mcp__github__merge_pull_request` and
 defensive auto-merge tool variants)
 unless explicit authorization is present via ALLOW_MERGE=1, --allow-merge, active /mwc,
 a standing per-repository grant, or the standing infra-PR grant.
@@ -353,7 +353,7 @@ def _merge_patterns(lead: str) -> list:
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*(?:^|[\s/])pulls/[^\n]+/merge\b[^\n]*" + API_WRITE_FLAG, "gh api PR merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])repos(?:itories)?/[^\n]+/merges\b", "gh api repository merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*(?:^|[\s/])repos(?:itories)?/[^\n]+/merges\b[^\n]*" + API_WRITE_FLAG, "gh api repository merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"(?:\s+[^\n]+)?\s+api\b[^\n]*graphql\b[^\n]*(?:mergePullRequest|enablePullRequestAutoMerge|disablePullRequestAutoMerge)", "gh api GraphQL PR merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"(?:\s+[^\n]+)?\s+api\b[^\n]*graphql\b[^\n]*(?:mergePullRequest|enablePullRequestAutoMerge|disablePullRequestAutoMerge|enqueuePullRequest)", "gh api GraphQL PR merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"(?:\s+[^\n]+)?\s+api\b[^\n]*graphql\b[^\n]*mergeBranch", "gh api GraphQL branch merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])merge_requests/[^\n]+/merge\b", "glab api MR merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + r"[^\n]*\s+api\b[^\n]*(?:^|[\s/])merge_requests/[^\n]+/merge\b[^\n]*" + API_WRITE_FLAG, "glab api MR merge"),

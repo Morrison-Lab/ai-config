@@ -674,7 +674,11 @@ def _argv_merge(rest):
             return (_gh_pr_number(args), _known_repo(repo), pin)
         if rest[i:i + 1] == ["api"]:
             args = rest[i + 1:]
-            if "graphql" in args and any("mergePullRequest" in t for t in args):
+            # enqueuePullRequest adds the PR to a merge queue, which merges it
+            # once checks pass, so it is a merge too (ai-config#6803).
+            if "graphql" in args and any(
+                    m in t for t in args
+                    for m in ("mergePullRequest", "enqueuePullRequest")):
                 return (None, None, None)
             if _is_put(args):
                 hit = _gh_api_target(args)

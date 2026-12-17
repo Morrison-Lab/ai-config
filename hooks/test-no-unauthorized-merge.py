@@ -27,6 +27,10 @@ if not os.path.isfile(HOOK):
 os.environ["NO_UNAUTHORIZED_MERGE_DISABLE_INFRA_GRANT"] = "1"
 
 BLOCK = [
+    # ai-config#6803: enqueuePullRequest adds a PR to a merge queue, which
+    # merges it once its checks pass.
+    ("gh api graphql -f query='mutation{enqueuePullRequest(input:{pullRequestId:\"PR_x\"}){clientMutationId}}'",
+     "gh api GraphQL enqueuePullRequest (merge queue)"),
     # The macros entries in STANDING_MERGE_GRANT_REPOS are exact names.
     ("gh pr merge 12 -R d-morrison/macros-fork", "a repo whose name merely starts with macros"),
     ("gh pr merge 12 -R Other-Owner/macros", "the macros name under an ungranted owner"),
@@ -834,6 +838,9 @@ BLOCK = [
 ]
 
 ALLOW = [
+    # ai-config#6803: dequeuePullRequest only removes a PR from the queue.
+    ("gh api graphql -f query='mutation{dequeuePullRequest(input:{id:\"PR_x\"}){clientMutationId}}'",
+     "gh api GraphQL dequeuePullRequest"),
     # ai-config#6779: curl reads of other PR endpoints, and the words merge
     # and curl in prose or in another argument, are not merges.
     ("curl -s https://api.github.com/repos/O/R/pulls/5", "curl GET of a PR"),

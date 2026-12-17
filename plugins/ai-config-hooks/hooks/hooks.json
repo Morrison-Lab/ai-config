@@ -2320,6 +2320,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-settings-handoff-after-403.py\"'",
+            "timeout": 10,
+            "script": "no-settings-handoff-after-403.py",
+            "why": "Ezra, 2026-12-17, after a thread could not add a ruleset check from the cloud (403): 'do it for me, using local if needed', then 'remember this option' (ai-config#5408). Denies a hearthbot text post that names a refusal (403, forbidden, refused, not permitted, permission denied), mentions settings, and asks the reader to add, enable, set, change or configure something, unless the post mentions Remote Control. Run the step on his computer via Remote Control instead. See shared/workflow/lab-operating-rules.md#remote-control. Fails open."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-macro-claim-without-definition.py\"'",
             "timeout": 10,
             "script": "no-macro-claim-without-definition.py",

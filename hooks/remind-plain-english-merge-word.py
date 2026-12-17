@@ -522,17 +522,34 @@ def record_grant_event(payload: dict, prompt: str) -> None:
         sid = _session_id(payload)
         if not sid:
             return
+        record = {"time": time.time()}
         if revokes(prompt):
-            event = "revoke"
+            record["event"] = "revoke"
         elif ledger_grant(prompt):
-            event = "grant"
+            record["event"] = "grant"
         else:
-            return
+            named = ledger_named_grants_in(prompt)
+            if not named:
+                return
+            record["event"] = "named"
+            record["grants"] = sorted([repo, number] for repo, number in named)
         GRANT_LEDGER_DIR.mkdir(parents=True, exist_ok=True)
         with open(_ledger_file(sid), "a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"event": event, "time": time.time()}) + "\n")
+            fh.write(json.dumps(record) + "\n")
     except Exception:
         return
+
+
+def ledger_named_grants_in(prompt: str) -> set:
+    """The (repo, number) pairs a principal's own wake names, as "merge lads#20" does.
+
+    Read only from the principal's wake, as `ledger_grant` is, so agent text
+    that carries a forged wake or a `<cited author="user">` tag grants nothing.
+    """
+    named = set()
+    for body in sdk_principal_bodies(prompt):
+        named |= named_merge_grants(body)
+    return named
 
 
 def ledger_merge_grant(session_id) -> bool:
@@ -551,6 +568,34 @@ def ledger_merge_grant(session_id) -> bool:
                     granted = rec["event"] == "grant"
     except Exception:
         return False
+    return granted
+
+
+def ledger_named_grants(session_id) -> set:
+    """The (repo, number) pairs the session's ledger grants by name; empty on any trouble.
+
+    A revocation clears every named grant before it, as it does in a transcript.
+    """
+    if not isinstance(session_id, str) or not session_id.strip():
+        return set()
+    granted = set()
+    try:
+        with open(_ledger_file(session_id.strip()), encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(rec, dict):
+                    continue
+                if rec.get("event") == "revoke":
+                    granted = set()
+                elif rec.get("event") == "named":
+                    for pair in rec.get("grants") or []:
+                        if isinstance(pair, list) and len(pair) == 2 and isinstance(pair[1], int):
+                            granted.add((pair[0], pair[1]))
+    except Exception:
+        return set()
     return granted
 
 

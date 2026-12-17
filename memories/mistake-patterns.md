@@ -182,7 +182,7 @@ When a new entry lands after `main` has appended one of its own, take the next n
   but auto-merge fires the instant CI finishes,
   before any reviewer can evaluate the new head.
 - **Example**: see [`mistake-patterns.cases.md`](mistake-patterns.cases.md) Pattern 12 for the 2026-08-26 (`ai-config#2226`) and 2026-08-28 (`ai-config#2556`) cases.
-- **Canonical Rule**: [`fully-clean.md`](../shared/workflow/fully-clean.md).
+- **Canonical Rule**: [`clean-is-a-snapshot.md`](../shared/workflow/clean-is-a-snapshot.md) (split out of [`fully-clean.md`](../shared/workflow/fully-clean.md)).
   See also [`check-before-pushing.md`](../shared/workflow/check-before-pushing.md)
   and [`sync-with-main.md`](../shared/workflow/sync-with-main.md):
   the remote can act between your commands,
@@ -370,7 +370,7 @@ A clean automated review from every available provider evaluating the current HE
   only a prompt-level fix (a "Verdict semantics" addendum to `claude-review.yml`, shipped in PR #2486, merged) closed it.
   Tracked as [ai-config#2475](https://github.com/Morrison-Lab/ai-config/issues/2475), which #2486 closed.
   Pattern 20 below is a second, independent stuck-verdict mechanism from the same PR (#2341) --- the two do not share a fix.
-- **Canonical Rule**: [`review-verdict-pitfalls.md`](../shared/workflow/review-verdict-pitfalls.md)'s reconciliation paragraph (shipped in PR #2486, merged) and [`fully-clean.md`](../shared/workflow/fully-clean.md)'s three-way exit-status read.
+- **Canonical Rule**: [`review-verdict-pitfalls.md`](../shared/workflow/review-verdict-pitfalls.md)'s reconciliation paragraph (shipped in PR #2486, merged) and [`review-finding-surfaces.md`](../shared/workflow/review-finding-surfaces.md)'s three-way exit-status read.
 - **Fix**: When a "Needs more work" verdict recurs across rounds with no new content finding, check whether it cites (a) its own run's in-flight sibling checks or (b) the checker's exit status before assuming a re-run will converge --- loop (b) does not resolve on its own even once CI is fully green.
   A steering comment restating the reviewer's own words is not a reliable fix for either loop;
   the actual fix has to change what future rounds are told to condition on.

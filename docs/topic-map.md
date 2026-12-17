@@ -346,6 +346,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/choose-issue-or-discussion.md` | `issue-first` governs *whether* something is tracked before work starts. It does not settle *where*, and defaulting everything to the issue tracker misfiles... |  |
 | `shared/workflow/cite-style-rules-in-review.md` | Ezra, 2026-12-09 (cai): "when you refer to the lab style guide in review comments, always hyperlink to the specific location in the style guide. and simultan... |  |
 | `shared/workflow/claim-pr.md` | Before starting a work session on a GitHub PR or issue --- i.e. before fetching the branch, making edits, posting a review, or invoking an automated review c... |  |
+| `shared/workflow/clean-is-a-snapshot.md` | A clean CI run and a clean review verdict describe one head against one base, at one time. These rules cover what can change after that reading, and when a m... |  |
 | `shared/workflow/commit-reusable-work.md` | Potentially-reusable work produced incidentally in any medium must be committed, pushed, and PRed into an owning repository. |  |
 | `shared/workflow/context-budget.md` | Keep always-loaded instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) compact and budgeted. |  |
 | `shared/workflow/cursor-cloud-instructions.md` | This repo has no compiled app or long-running service. The "product" is three things: a Quarto documentation website, a suite of Python validators/tests unde... |  |
@@ -426,6 +427,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/restructure-for-efficiency.md` | Treat token cost as a property of a workflow's **shape**, not only of the choices made inside one session. When a procedure is structurally wasteful --- it l... |  |
 | `shared/workflow/revert-merge.md` | When you run `git revert` on a merge commit that was merged prematurely or incorrectly, the issue it originally closed is NOT automatically reopened by GitHub. |  |
 | `shared/workflow/revert-premature-merge.md` | When a Pull Request is prematurely or incorrectly merged (e.g. merged before external review completion, merged over open findings, or merged without authori... |  |
+| `shared/workflow/review-finding-surfaces.md` | Criterion 2 of `fully-clean.md` asks whether every reviewer's latest verdict is clean. These rules cover where findings hide, how to consume the checker's ve... |  |
 | `shared/workflow/review-rendered-documents.md` | A PR or MR that changes a rendered document is not ready, and is not mergeable under any grant, until someone has opened the rendered output at the current h... |  |
 | `shared/workflow/review-verdict-pitfalls.md` | Continuation of `fully-clean.md`'s criterion 2: the several distinct ways a review job's check color, or the presence and content of a posted comment, can di... |  |
 | `shared/workflow/route-to-agy.md` | Ezra's request (2026-10-26): move work off the Claude subscription onto Antigravity (`agy`) to save Claude quota. Subscription-only: `agy` uses the Antigravi... |  |

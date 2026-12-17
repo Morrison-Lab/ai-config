@@ -47,7 +47,7 @@ The rule covers CTAN mirrors and `tlmgr` only: no other downloaded script, no pi
 The 2026-12-17 prompt came from one `cd ~ && curl ... tinytex-releases ... && tar ... && tlmgr ...` chain, which matches no allow rule.
 - **Do:** with TinyTeX missing, fetch `install-tl-unx.tar.gz` from `ctan.math.illinois.edu` into a scratch directory and run its `install-tl` with a `scheme-basic` profile (16 seconds), as separate commands;
   `quarto render` then adds packages on demand.
-- **Don't:** chain `cd`, `curl`, `tar` and `tlmgr` in one command, or fetch TinyTeX from the GitHub release API, which is rate-limited and outside a session's repository scope.
+- **Don't:** chain `cd`, `curl`, `tar` and `tlmgr` in one command, or fetch TinyTeX from the GitHub release API, which is rate-limited and outside a session's repository scope (measured 2026-12-17, expires 2027-03-17).
 
 ## Requesting an edit to the cloud setup script
 

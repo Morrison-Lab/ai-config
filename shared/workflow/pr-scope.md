@@ -31,7 +31,7 @@ Every review you post or produce --- a forge comment, a local report, or one
 composed in-transcript --- carries both representations of its verdict, whoever
 asked for it and whether or not anything dispatched it: the human-readable
 Markdown report, and the machine-readable `review-data` JSON payload, per
-[`adversarial-self-review.md`](adversarial-self-review.md)'s "Structured review data" section.
+[`self-review-verdict-mechanics.md`](self-review-verdict-mechanics.md#structured-review-data-json-payload)'s "Structured review data" section.
 
 ## Fail closed
 

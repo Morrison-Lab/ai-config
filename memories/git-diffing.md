@@ -142,7 +142,7 @@ The next review round retracted the finding once `main` was merged in.)
 
 ## A diff-scoped check's default base goes stale, and neither range form catches it
 
-[`verify-the-right-artifact.md`](../shared/workflow/verify-the-right-artifact.md)'s
+[`verify-comparisons.md`](../shared/workflow/verify-comparisons.md)'s
 "A comparison's base is an artifact too" section already carries the general
 rule: a base ref is a cached copy, the three-dot form computes its merge base
 from whatever ref you fed it, and a base behind its remote widens the diff

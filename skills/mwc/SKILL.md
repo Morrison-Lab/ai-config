@@ -788,6 +788,7 @@ When the user gives an MWC grant (e.g. `/mwc` or "merge when confident"):
 
 An mwc line covers the PRs it names.
 Both forms are lines: `mwc lds 2910`, with no SHA, and `mwc lds 2910 <sha>` (Ezra, 2026-11-19, on a project decision card, ai-config#5967).
+`mwc pr 14` names PR 14 in whatever repository the merge targets, since "pr" is a noun and not a repository (ai-config#6882).
 The approved head is the SHA the line names, or for a line without one, the head named in the post the line answers (`scripts/mwc-batch.py` prints it beside each line).
 An `mwc <repo> <pr>` line without a SHA that answers no post naming a head approves no head of that PR (a bare `mwc` is the separate session grant): ask for the line again in a post that names one.
 The line carries to a new head of a named PR when the content is unchanged beyond a main merge, and `python3 scripts/check-mwc-carry.py --pr <N> --approved-sha <approved head>`, run in a full clone of the PR's repository, decides that.

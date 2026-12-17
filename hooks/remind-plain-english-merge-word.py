@@ -164,7 +164,16 @@ NAMED = re.compile(
 # lines"): `mwc lds 2910`, `mwc lds 2910 <sha>`, also `mwc lds#2910`. It
 # grants that one PR, so it is read with NAMED, never as a bare `mwc`.
 MWC_LINE = re.compile(
-    r"^[^\w/\n]*/?mwc[ \t]+(?:[\w.-]+/)?(?P<repo>[A-Za-z][\w.-]*)(?:[ \t]+#?|#)(?P<num>\d+)"
+    r"^[^\w/\n]*/?mwc[ \t]+(?:[\w.-]+/)?(?!(?:PRs?|pull)\b)(?P<repo>[A-Za-z][\w.-]*)"
+    r"(?:[ \t]+#?|#)(?P<num>\d+)"
+    r"(?:[ \t]+[0-9a-f]{7,40})?[^\w?\n]*$",
+    re.I | re.M,
+)
+# `mwc pr 14` names a PR and no repository (ai-config#6882): "pr" is a noun
+# here, not a repo name, so it grants that number in any repository, as
+# "merge PR 14" does.
+MWC_PR_LINE = re.compile(
+    r"^[^\w/\n]*/?mwc[ \t]+(?:PR|pull[ \t]+request)[ \t]*#?(?P<num>\d+)"
     r"(?:[ \t]+[0-9a-f]{7,40})?[^\w?\n]*$",
     re.I | re.M,
 )
@@ -192,6 +201,8 @@ def named_merge_grants(prompt: str) -> set:
             grants |= {((repo or "").lower() or None, int(n)) for n in re.findall(r"\d+", nums)}
         for match in MWC_LINE.finditer(text):
             grants.add((match.group("repo").lower(), int(match.group("num"))))
+        for match in MWC_PR_LINE.finditer(text):
+            grants.add((None, int(match.group("num"))))
     return grants
 
 

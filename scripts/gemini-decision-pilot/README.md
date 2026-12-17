@@ -84,7 +84,7 @@ The hook sees the whole reply when it fires, so the with-context run is the one 
 By the rule, blocking at 0.70 is now a candidate, not a decision.
 The next step is a second offline run a month from now, not live scoring in the hook.
 A live hook would send each firing's text to the free tier from every session, including sessions that handle restricted data, which the data rule below forbids.
-So replay the hook over the public agent comments posted since this run, score them the same way, and block at 0.70 only if that fresh set also shows no wrong block.
+So replay the hook with `extract_firings.py` over the public agent comments posted since this run, score them the same way, and block at 0.70 only if that fresh set also shows no wrong block.
 
 The Decisions endpoint is served under the `v1beta` API version.
 google-genai 3.11.1 defaults to `v1`, where the call returns 404, so `evaluate.py` sets `v1beta` explicitly.

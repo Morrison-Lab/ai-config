@@ -460,7 +460,7 @@ status" rule exists to prevent.
 - **Don't:** adopt a reviewer's own "suggestions/nits, not blockers"
   classification as this corpus's merge bar.
 
-See [`fully-clean.cases.md`](fully-clean.cases.md), "A prose 'Ready for
+See [`current-head.cases.md`](current-head.cases.md), "A prose 'Ready for
 merge' over a structured `NOT_CLEAN` payload".
 
 **Calling the checker is not consuming it: grepping its PROSE instead of
@@ -870,7 +870,7 @@ head as a verdict on an unknown commit.
 - **Don't:** read the two repositories' agreement or disagreement as a
   property of the repository; it is a property of the trigger.
 
-See [`fully-clean.cases.md`](fully-clean.cases.md),
+See [`current-head.cases.md`](current-head.cases.md),
 "The review JSON's `commit_sha` named the synthetic merge commit".
 
 **`check-pr-fully-clean.py` uses the same unreliable body-text surface, and
@@ -902,4 +902,4 @@ A round with more than one commit --- a fix plus a later `Merge origin/main` on 
   a bare SHA mismatch does not.
 - **Don't:** re-push a fix already present in the cited commit because the SHA did not match what you expected.
 
-See [`fully-clean.cases.md`](fully-clean.cases.md), "A review cited the fix commit, not the round's merge-topped head".
+See [`current-head.cases.md`](current-head.cases.md), "A review cited the fix commit, not the round's merge-topped head".

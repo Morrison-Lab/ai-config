@@ -269,7 +269,7 @@ but the new HEAD commit ref is completely unreviewed until a fresh review round 
 - **Don't:** assume GitHub auto-merge will wait for review comments ---
   it gates only on native branch protection checks.
 
-See [`fully-clean.cases.md`](fully-clean.cases.md),
+See [`current-head.cases.md`](current-head.cases.md),
 "Auto-merge armed after a sync-only push, having verified the previous head (#2556)".
 
 **Re-check version parity in that same sweep, not only conflict-freedom.**

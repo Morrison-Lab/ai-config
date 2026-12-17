@@ -23,7 +23,9 @@ thread or the thread is waiting on someone else:
      this turn;
   3. a PR subscription (`subscribe_pr_activity`) not since unsubscribed:
      its events wake the thread (`no-idle-stop-with-open-pr.py` covers a
-     subscribed PR with nothing running on its head);
+     subscribed PR with nothing running on its head). A subscription to a PR
+     that has since merged or closed still counts: reading live PR state
+     here would add a network read to every stop, and the hook fails open;
   4. a background task started this turn (a Bash or Agent call with
      `run_in_background`), whose completion notice wakes the thread;
   5. a decision card (`request_decision`) or a message to the coordinator
@@ -83,9 +85,11 @@ OPEN_STEP = ("○", "✱")
 # appear in most reports, so they would exempt nearly every message.
 WAITING_RX = re.compile(
     r"\b(?:blocked|blocker|blocking|waiting|waits? (?:on|for)|awaiting|"
-    r"pending|until|once)\b|\?",
+    r"pending|until|once)\b|\?(?=[\s)*_\"']|$)",
     re.I,
 )
+# A link's query string ("?thread=cmsg_...") is no question, so URLs go first.
+URL_RX = re.compile(r"https?://[^\s)>\]]+|\]\(#[^)]*\)")
 
 MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages", f"{HOOK}.md")
 
@@ -186,7 +190,7 @@ def scan(path):
                 last_post = text
     if subscribed:
         covered = True
-    if last_post is not None and WAITING_RX.search(strip_code(last_post)):
+    if last_post is not None and WAITING_RX.search(URL_RX.sub(" ", strip_code(last_post))):
         covered = True
     return open_steps(checklist), covered
 

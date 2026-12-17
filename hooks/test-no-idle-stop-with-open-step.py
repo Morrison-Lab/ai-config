@@ -104,6 +104,15 @@ CASES = [
     ("closing asks a question", turn(OPEN, closing="Should the rest go in one PR or two?"), False),
     ("a blocker word inside code does not count", turn(OPEN, closing="Next is `blocked` cleanup in lds#3843."),
      True),
+    ("a link's query string is no question", turn(
+        OPEN, closing="Next is the rest of lds#3843, from "
+                      "[the thread](https://claude.ai/code/project/chan_1?thread=cmsg_2)."), True),
+    ("a question that ends in a link still counts", turn(
+        OPEN, closing="Should the rest go in [lds#3843](https://github.com/Morrison-Lab/lds/pull/3843)?"),
+     False),
+    # Accepted false negative: "once" also opens past-tense reports.
+    ("a past-tense 'once' report passes (accepted gap)", turn(
+        OPEN, closing="Once lds#3842 merged, I opened lds#3843."), False),
     ("'when' and 'after' are not waits", turn(
         OPEN, closing="I opened lds#3844 after the render passed, as when lds#3843 did."), True),
 ]

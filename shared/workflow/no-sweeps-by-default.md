@@ -27,7 +27,7 @@ Ezra had not asked for that.
 - "And X generally?", "and similarly whenever ...", "going forward", and a question about a pattern are not that word.
   Answer the question, fix the instance, record a standing rule if one is due, and offer the wider pass.
 - When unsure whether he wants a sweep, ask on a decision card, with the narrow reading as the recommendation, and keep working on the narrow reading while you wait.
-- Filing an issue for the other instances stays allowed.
+- Filing an issue for the other instances stays allowed, and is required ([file every sweep you identify](#file-every-sweep-you-identify-and-its-instances-as-sub-issues)).
 
 - **Do:** fix the instance he named, file an issue for the rest, and ask "sweep the rest?" when a pattern question could mean it.
 - **Don't:** read "generally?" or "whenever" as an instruction to edit every page.
@@ -37,7 +37,25 @@ Ezra had not asked for that.
 - Fixing the same defect in the PR you are already working on, including sibling files that PR touches and the divs it includes or follows (`notes-pre-review-pass`, `address-every-comment`) ([`learn-from-review-findings`](learn-from-review-findings.md)).
 - Classification work on ai-config's own hooks and scripts, such as [#1967](https://github.com/Morrison-Lab/ai-config/issues/1967) and [#1449](https://github.com/Morrison-Lab/ai-config/issues/1449).
 - A one-off audit whose output is a list in an issue, with no content changed.
-  Do not file one for a rule that just landed, though: leftover violations are fixed when someone next edits that passage.
+  Filing the sweep's issue is always allowed and required (next section);
+  only executing it needs the word "sweep".
+
+## File every sweep you identify, and its instances as sub-issues
+
+Ezra, 2026-12-17 (cai): "when you identify motivation for a sweep, always file it, even if I don't tell you to start executing it."
+Then: "when you are aware of specific instances to sweep, should you file them as subissues of the overall issue?"
+He had just been told that removing about 22 "moved here from" notes in lds, and rewriting about 110 "adapted from" credits across the notes repos, "would be a sweep" and were left unfiled.
+A sweep named only in chat is an empty promise: no later session can find it.
+
+- When a rule, a correction or an edit shows that existing content elsewhere has the same defect, file a sweep issue in the same turn, in the repository that owns the content (or its parent rule issue), and link it in the reply.
+- File each known instance (a page, a repository) as a GitHub sub-issue of the sweep issue (`POST /repos/{owner}/{repo}/issues/{n}/sub_issues` with the child's `id`, not its number), so the parent shows progress.
+- Say in the issue that nothing has changed and that it starts only when Ezra writes "sweep".
+- Filing is not executing: do not edit the existing content, open a PR for it, or brief a sweep until he does.
+- Search all issue states first and extend an existing sweep issue rather than filing a second.
+
+- **Do:** write "I filed lds#4097 with eight sub-issues;
+  I'll start it when you say sweep."
+- **Don't:** write "that would be a sweep, so I left it out" with no issue link, or file the issue and then start the edits.
 
 ## Approving a check is not approving a sweep
 

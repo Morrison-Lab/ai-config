@@ -2827,6 +2827,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-idle-stop-with-open-step.py\"'",
+            "timeout": 10,
+            "script": "no-idle-stop-with-open-step.py",
+            "why": "ai-config#6899. On 2026-12-17 a project thread closed on 'Next is the rest of lds#3843, and then the remaining per-site issues.', ended its turn with that step unstarted on its checklist, and sat idle for an hour; the phrase hooks missed the impersonal wording, an open class. Keys on state instead: blocks a stop, once per turn, while the latest update_progress_checklist has an unstarted or in-progress step, unless a send_later is still pending, a trigger, decision card, coordinator or thread message, or background task was started this turn, a PR subscription is live, or the turn's last post names a blocker or wait or asks a question. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-offer-to-file.py\"'",
             "timeout": 10,
             "script": "no-offer-to-file.py",

@@ -1053,7 +1053,7 @@ Dispatch directly with an explicit `pr_number` input and `ref: <PR-branch>`.
 - **Do:** dispatch the review workflow directly rather than relying on a mention comment to relay through the listener.
 - **Do:** avoid writing an unescaped `@claude` substring into a PR comment on a repo whose bot gates on `contains()`.
 - **Don't:** re-derive "the review workflow is broken repo-wide" from one PR's comments without checking `list_workflow_runs` first.
-- **Don't:** count a listener's own error as one of the retries in [`review-verdict-pitfalls`](../shared/workflow/review-verdict-pitfalls.md)'s "retry once, then treat as unreachable" rule.
+- **Don't:** count a listener's own error as one of the retries in [`review-run-failures`](../shared/workflow/review-run-failures.md)'s "retry once, then treat as unreachable" rule.
 (2026-08-07, `Morrison-Lab/ai-config#1238`.)
 
 ## A job log's findings ride on `##[error]` annotation lines --- filtering annotations deletes the findings

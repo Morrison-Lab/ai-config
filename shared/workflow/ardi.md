@@ -1344,7 +1344,7 @@ This is the remaining one, and it is the only one of the three that ends in a gr
 A pass following your change is consistent with the change having fixed it.
 It is equally consistent with an intermittent failure that did not fire this time, with something else having moved in the base, and with the failing condition never being reached on this run.
 Applying a plausible remedy and observing success is not a controlled test, because no run of the unchanged head exists to compare against.
-[`review-verdict-pitfalls`](review-verdict-pitfalls.md) states the complementary half, and its wording is the discriminator: a retry is a genuine negative control "because nothing changed between the two runs".
+[`review-run-failures`](review-run-failures.md) states the complementary half, and its wording is the discriminator: a retry is a genuine negative control "because nothing changed between the two runs".
 Change something and you have spent that control.
 
 Three things make this harder to catch than either neighbour.

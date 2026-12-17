@@ -39,7 +39,7 @@ The paragraph above is right that a push on such a repo owes a dispatch, and the
 push -> dispatch -> push -> dispatch   # the second dispatch kills the first
 ```
 
-[`review-verdict-pitfalls`](review-verdict-pitfalls.md)'s "A `cancelled` review is the one case where retrying is the cause rather than the remedy" supplies the half that turns the advice against itself: the reusable review workflow carries a job-level `concurrency` group keyed on the PR number with `cancel-in-progress: true`, so a second dispatch for the same PR kills whatever is running.
+[`review-run-failures`](review-run-failures.md)'s "A `cancelled` review is the one case where retrying is the cause rather than the remedy" supplies the half that turns the advice against itself: the reusable review workflow carries a job-level `concurrency` group keyed on the PR number with `cancel-in-progress: true`, so a second dispatch for the same PR kills whatever is running.
 
 The two rules are not redundant, and neither names the conflict.
 That fragment governs the **retry** you make after noticing a cancellation, which is reactive and fires once you already have a symptom.
@@ -55,7 +55,7 @@ A cancelled review then fails its own review gate on a commit the PR does not di
 Both instruments [`fully-clean`](fully-clean.md) prescribes miss it: a check-runs query answers for the PR's head SHA, and a comment scan finds nothing because a cancelled run posts no comment --- so "no findings" and "no verdict" present identically, which that file already warns about in the abstract.
 
 The remedy is not new, and its **incomplete application** is the part worth recording.
-[`review-verdict-pitfalls`](review-verdict-pitfalls.md) already establishes that `--ref` decides this and reports the corpus's manual dispatch commands fixed.
+[`review-run-failures`](review-run-failures.md) already establishes that `--ref` decides this and reports the corpus's manual dispatch commands fixed.
 That fix reached the **recovery** command, run after you notice a cancellation, and not the **routine** command above, run every round --- so the flag was present on the path taken rarely and absent on the path taken always.
 This is [`fail-fast`](../principles/fail-fast.md)'s partial guard exactly: a reader who finds `--ref` on the recovery command reasonably concludes the hazard is handled.
 

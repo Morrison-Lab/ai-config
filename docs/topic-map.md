@@ -443,6 +443,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/search-library-before-saying-book-unavailable.md` | Before a reply says a reference book cannot be reached, is unavailable, or was not checked, search both places that hold the lab's books: |  |
 | `shared/workflow/self-review-fallback.md` | When a PR you're managing has its `@claude` review workflow fail to produce a usable verdict --- whether because it was **skipped for quota** or because it *... |  |
 | `shared/workflow/self-review-verdict-mechanics.md` | These sections cover the guard that admits a dispatched reviewer's verdict, the verdict line forms it parses, and the structured payload every review carries. |  |
+| `shared/workflow/separate-reviewer-dispatch.md` | Split out of `adversarial-self-review.md` (ai-config#6821). That file says every self-review goes to a separate, adversarial reviewer. This one holds what ma... |  |
 | `shared/workflow/session-lab-notebook.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/shared-git-state.md` | Worktrees isolate a branch, its index and its working tree. They do not isolate everything git keeps per repository, and parallel sessions in one repository... |  |
 | `shared/workflow/skill-checklists.md` | Use checklists in skills deliberately, not by default. |  |

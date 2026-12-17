@@ -83,7 +83,19 @@ LEAD = CMD_POS + KEYWORD_PREFIX + VAR_PREFIX
 # fixed. See the note above PERMISSIVE_MERGE_PATTERNS for why the permissive
 # form exists at all, and HEREDOC_EXECUTOR for why the masking decision wants
 # this one rather than the narrow one.
-PERMISSIVE_LEAD = r"""(?:^|[;&`()\n\s]|\$\()\s*""" + KEYWORD_PREFIX + VAR_PREFIX
+#
+# The anchor is a one-character LOOKBEHIND, not a consumed delimiter plus
+# `\s*`. The consumed form made every space a start position whose `\s*` then
+# ran to the end of the space run before failing, so a long run of spaces
+# (what mask_payloads leaves where a quoted body was) cost quadratic time in
+# every pattern built on this lead: 43 s for a 7.6 KB `curl -d '<json>'`,
+# past the hook's 20 s timeout (ai-config#6801). The positions accepted are
+# the same: a word starts at the text's start, or right after one of
+# `;&\`()` or whitespace, which covers `$(` and `; ` too. Nothing built on this
+# lead can start with whitespace, and every consumer reads only a match's END
+# or whether there is one, so dropping the delimiter from the match changes
+# no result.
+PERMISSIVE_LEAD = r"""(?:^|(?<=[;&`()\s]))""" + KEYWORD_PREFIX + VAR_PREFIX
 ENV_WRAP = r"""(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)\s+)*"""
 # Programs that RUN text handed to them, rather than consuming it as data.
 #
@@ -1564,7 +1576,12 @@ def mask_payloads(text: str) -> str:
         r"(?:-f|-F|--field|--raw-field|--input)\s+"
         r"(?:body|title|subject|comment|message|commit_title|commit_message|reason|notes|description|text|summary)\b)"
     )
-    hspace = r"[ \t]*"
+    # The spaces, an optional `=`, and the spaces after it. Written so the
+    # second run of spaces can only follow an `=`: the plain
+    # `[ \t]*=?[ \t]*` splits one run of spaces between its two halves in
+    # every possible way, which is quadratic on the long run of spaces left
+    # where a masked quoted body was (3 s for a 28 KB command, ai-config#6801).
+    assign = r"[ \t]*(?:=[ \t]*)?"
 
     def repl_double(m):
         return m.group(1) + mask_subexpressions(m.group(2))
@@ -1576,10 +1593,10 @@ def mask_payloads(text: str) -> str:
     def repl_unquoted(m):
         return m.group(1) + mask_subexpressions(m.group(2))
 
-    text = re.sub(rf"({flag_pattern}{hspace}=?{hspace})(\"(?:\\.|[^\"])*\")", repl_double, text, flags=re.DOTALL)
-    text = re.sub(rf"({flag_pattern}{hspace}=?{hspace})(\'(?:\\.|[^\'])*\')", repl_single, text, flags=re.DOTALL)
+    text = re.sub(rf"({flag_pattern}{assign})(\"(?:\\.|[^\"])*\")", repl_double, text, flags=re.DOTALL)
+    text = re.sub(rf"({flag_pattern}{assign})(\'(?:\\.|[^\'])*\')", repl_single, text, flags=re.DOTALL)
     text = mask_trailing_comments(text)
-    text = re.sub(rf"({flag_pattern}{hspace}=?{hspace})(`[^`]*`|\$\([^)]*\)|[^-;\s&|\n][^;\s&|\n]*)", repl_unquoted, text)
+    text = re.sub(rf"({flag_pattern}{assign})(`[^`]*`|\$\([^)]*\)|[^-;\s&|\n][^;\s&|\n]*)", repl_unquoted, text)
     return text
 
 

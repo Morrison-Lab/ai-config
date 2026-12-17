@@ -1411,6 +1411,19 @@ check(report_growth("chained substitutions", chained_substitutions))
 check(report_growth("quoted spans", quoted_spans))
 
 
+# ai-config#6801: a long quoted `-d` body. mask_payloads blanks it to a run of
+# spaces, and two patterns read that run quadratically: PERMISSIVE_LEAD's
+# consumed delimiter plus `\s*`, and mask_payloads' `[ \t]*=?[ \t]*`. Before
+# the fix, 500 repetitions (7.6 KB) took about 43 s, past the 20 s hook
+# timeout.
+def curl_json_body(n):
+    body = ",".join(['{"a":{"b":1}}'] * n)
+    return "curl -s https://api.github.com/repos/o/r/issues -d '[" + body + "]'"
+
+
+check(report_growth("curl JSON body", curl_json_body))
+
+
 # The hyperlink reader's comment stripping (ai-config#6063) runs on every
 # changed line of a PR's diff. Its unbalanced input is a run of `<!--` with no
 # `-->`; the lazy regex it replaced took 8.7s on 8000 of them. Baseline sized

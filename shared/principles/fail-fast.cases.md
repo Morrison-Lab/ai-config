@@ -387,7 +387,7 @@ Two cross-references rather than new rules.
 The suite had contained
 `check("a not-found message is a harness failure whatever the status", ...)` at
 line 166, a regression test asserting the defect, which is
-[`ardi`](../workflow/ardi.md)'s "a regression test written alongside a fix can
+[`ardi-verify-fixes`](../workflow/ardi-verify-fixes.md)'s "a regression test written alongside a fix can
 lock the bug in" rather than anything this section adds.
 And the deviation was flagged in the agent's own report, which is where the
 review should have started, per

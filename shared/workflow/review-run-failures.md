@@ -45,7 +45,7 @@ Two pieces of evidence beat arguing about it, and both are cheap:
   that posted verdicts minutes earlier is not using an invalid key.
 - **A retry with no code change.** If it passes, the failure was transient by
   construction.
-  This is the mirror of [`ardi`](ardi.md)'s "a symptom that stops reproducing
+  This is the mirror of [`ardi-verify-fixes`](ardi-verify-fixes.md)'s "a symptom that stops reproducing
   is a fix having landed" --- there, silence after a merge needs the merge
   ruled out before you may call it flaky; here the retry is a genuine
   negative control, because nothing changed between the two runs.

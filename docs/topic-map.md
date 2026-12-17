@@ -451,6 +451,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/start-or-file.md` | When the user asks whether to do something, or how to do it, answer with a recommendation, then choose start-now or file-for-later yourself, say which you ch... |  |
 | `shared/workflow/state-check-in-time.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/status-requests-act.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
+| `shared/workflow/store-secrets-in-keychain.md` | When you tell anyone where to keep a secret, such as an API key, token or password, point them to the operating system's keychain or a password manager first... |  |
 | `shared/workflow/strict-merge-policy.md` | Merging a Pull Request or Merge Request is strictly controlled across all agents and harnesses. |  |
 | `shared/workflow/structured-data-in-structured-formats.md` | Ezra (d-morrison), 2026-10-13 (DATA 571 project, "Track every course resource" thread): store structured data in structured formats where feasible, and rende... |  |
 | `shared/workflow/subagent-core-rules.md` | `hooks/inject-subagent-rules.py` prints this file into every subagent's context at SubagentStart. A dispatched agent otherwise starts with only its brief, so... |  |

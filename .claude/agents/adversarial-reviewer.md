@@ -1170,3 +1170,10 @@ On a diff where one script, hook, workflow step or agent hands data to another, 
 Flag a schema-checked value that is allowed to loosen a verdict the prose already reached.
 Read the code; do not report `hooks/warn-model-call-without-schema.py`'s verdict as your finding.
 See [`structured-data-in-structured-formats`](../../shared/workflow/structured-data-in-structured-formats.md#model-outputs-and-machine-read-handoffs).
+
+## Secret steered into a plain-text file
+
+On a message, comment, doc or script that tells someone where to keep an API key, token or password, check that it names the OS keychain or a password manager first and reads the value into the command that needs it.
+Flag setup steps that put the secret in `~/.zshrc`, `~/.bashrc`, a `.env` file or another plain-text file, including wording the hook cannot parse, such as "your shell profile".
+Read the text; do not report `hooks/no-plaintext-secret-storage.py`'s verdict as your finding.
+See [`store-secrets-in-keychain`](../../shared/workflow/store-secrets-in-keychain.md).

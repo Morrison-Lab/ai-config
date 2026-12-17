@@ -2742,6 +2742,13 @@
             "timeout": 10,
             "script": "no-status-line-answer-to-question.py",
             "why": "Ezra, 2026-11-25 00:46 PST, after he asked \"why haven't you merged 2196?\" and the first reply was \"Running the clean check on gha#2196 now, then merging it\": \"cai: always answer my questions directly and immediately\" (ai-config#6129). DENIES the first mcp__hearthbot__post_message after a user question (a sentence ending in ?, or a line starting with why/what/did/have/has/is/are/can/how and similar) when the reply's first sentence is only a status or plan line (a gerund, I'll, I will, I'm going to, Let me) with no answer word (because, yes, no, not, never, hadn't, didn't, already...). Polite requests (can/could/would/will you, please) and later replies pass. ALLOW_STATUS_FIRST_REPLY=1 overrides. See shared/workflow/answer-questions-directly.md. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-plaintext-secret-storage.py\"",
+            "timeout": 10,
+            "script": "no-plaintext-secret-storage.py",
+            "why": "Ezra, 2026-12-17, after a thread told him to put a Gemini API key in ~/.zshrc: \"why didn't you give me a more secure way to save it\". Denies a message, decision card or GitHub comment that tells the user to keep a secret in a plain-text dotfile (~/.zshrc, ~/.bashrc, ~/.profile, .env, config.fish) without naming a keychain or password manager, and a Bash command that writes a secret-named assignment into such a file unless the value is read from a keychain. Override in Bash: ALLOW_PLAINTEXT_SECRET=1. Fails open on parse trouble. shared/workflow/store-secrets-in-keychain.md."
           }
         ]
       },

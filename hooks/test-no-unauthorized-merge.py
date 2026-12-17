@@ -2196,6 +2196,29 @@ _qf_case("a mapping entry repointed at a non-Lua file is not infra", "BLOCK",
 _qf_case("a path line outside a filter list is not infra", "BLOCK",
          _qf_diff(["   render:", "+    - path: x.lua", "     - index.qmd"], start=2),
          head=_QF_HEAD[:2] + ["    - path: x.lua"] + _QF_HEAD[2:], paths=(_QF_P,))
+_qf_case("a mapping entry repointed at a quoted Lua path is infra", "allow",
+         _qf_diff(["       - filters/rule-table-rows.lua",
+                   "-      - path: filters/breakable-code-figures.lua",
+                   '+      - path: "_extensions/Morrison-Lab/qwx/label-first.lua"',
+                   "         at: post-render"], start=10),
+         head=_QF_HEAD[:10] + ['      - path: "_extensions/Morrison-Lab/qwx/label-first.lua"'] + _QF_HEAD[11:],
+         paths=(_QF_P,))
+# Any Lua path counts, as for a plain `- x.lua` entry; the Lua file is judged by its own path.
+_qf_case("a mapping entry repointed at a Lua path outside _extensions/ is infra", "allow",
+         _qf_diff(["       - filters/rule-table-rows.lua",
+                   "-      - path: filters/breakable-code-figures.lua",
+                   "+      - path: ../shared/x.lua",
+                   "         at: post-render"], start=10),
+         head=_QF_HEAD[:10] + ["      - path: ../shared/x.lua"] + _QF_HEAD[11:], paths=(_QF_P,))
+_qf_case("a whole mapping entry added with its at: line is not infra", "BLOCK",
+         _qf_diff(["       - filters/rule-table-rows.lua",
+                   "+      - path: filters/new.lua", "+        at: pre-render",
+                   "       - path: filters/breakable-code-figures.lua"], start=10),
+         head=_QF_HEAD[:10] + ["      - path: filters/new.lua", "        at: pre-render"] + _QF_HEAD[10:],
+         paths=(_QF_P,))
+_qf_case("a path line under a plain key that is not filters: is not infra", "BLOCK",
+         _qf_diff(["   html:", "+    extras:", "+      - path: x.lua", "     toc: true"], start=13),
+         head=_QF_HEAD[:13] + ["    extras:", "      - path: x.lua"] + _QF_HEAD[13:], paths=(_QF_P,))
 _qf_case("a render-list entry is not infra", "BLOCK",
          _qf_diff(["   render:", "     - index.qmd", "+    - secret.qmd", " format:"], start=2),
          head=_QF_HEAD[:3] + ["    - secret.qmd"] + _QF_HEAD[3:], paths=(_QF_P,))

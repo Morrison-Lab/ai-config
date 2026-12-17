@@ -3332,7 +3332,8 @@ def submodule_bump_applies(target: str, number: int, paths: set) -> bool:
 # INFRA_PATH_PATTERNS. A Quarto config file holds the render list, the navbar
 # and format settings too, which change what readers see, so a change to one
 # counts only when every changed line is an entry of a block `filters:` list
-# (a Lua path or `quarto`) or a comment beside one. The YAML is read line by
+# (a Lua path, `quarto`, an extension's `owner/name`, or the `- path: x.lua`
+# line of a mapping entry) or a comment beside one. The YAML is read line by
 # line, not parsed: any shape the reading below does not know denies.
 
 QUARTO_FILTERS_FETCH_BUDGET_S = 6.0
@@ -3346,11 +3347,14 @@ _YAML_FILTERS_KEY = re.compile(r"( *)filters:" + _YAML_END)
 # `owner/name`, which has no dot, so `- filters/x.py` is none of them.
 _YAML_FILTER_ENTRY = re.compile(r"( *)- (?:quarto|[\w-]+/[\w-]+|" + _YAML_LUA + ")" + _YAML_END)
 # A filter given as a mapping (`- path: x.lua` then `at: post-render`), which
-# an added entry may sit beside but which is never itself a changed line.
+# an added entry may sit beside. Its `at:` and `type:` lines never count as
+# infra when changed; its `- path:` line may (below).
 _YAML_FILTER_MAP_ITEM = re.compile(r"( *)- (?:path|at|type): [\w./-]+" + _YAML_END)
 _YAML_FILTER_MAP_KEY = re.compile(r"( *)(?:path|at|type): [\w./-]+" + _YAML_END)
 # The `- path: x.lua` line that opens such a mapping entry, which is a changed
 # line when a PR repoints the filter at an extension's copy (ai-config#6871).
+# Like a plain `- x.lua` entry, any Lua path counts, quoted or not and in or out
+# of `_extensions/`: the Lua file itself is judged by its own path rules.
 _YAML_FILTER_PATH_ITEM = re.compile(r"( *)- path: " + _YAML_LUA + _YAML_END)
 
 
@@ -3379,8 +3383,8 @@ def _plain_key_chain(lines: list, j: int) -> bool:
 
 
 def _filter_entry_in_list(lines: list, i: int) -> bool:
-    """True when line `i` of YAML `lines` is a filter entry (`- x.lua` or
-    `- quarto`) of a block list under a `filters:` key, each line between them
+    """True when line `i` of YAML `lines` is a filter entry (`- x.lua`,
+    `- quarto`, `- owner/name` or `- path: x.lua`) of a block list under a `filters:` key, each line between them
     is a sibling entry or a key of a mapping entry, and the key's holders are
     plain keys (`_plain_key_chain`). A line in a block scalar or a multi-line
     quoted value meets a line of another shape on the way up, and denies."""

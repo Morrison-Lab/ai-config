@@ -6,7 +6,7 @@ Claude Code session, and the corpus's own research briefs
 [`community-demand-scout`](../.claude/agents/community-demand-scout.md)
 agent) named "the Reddit `.json` endpoints" as a preferred data source ---
 so a workflow brief written from those files sends every scout into a wall.
-The one route that worked was Claude in Chrome driving the user's real Chrome, and it is retired (see "Retired route" below).
+The earlier route that worked was Claude in Chrome driving the user's real Chrome, and it is retired (see "Retired route" below).
 Measured 2026-08-23/24 on a Windows 11 local session; tracked as
 [ai-config#2046](https://github.com/Morrison-Lab/ai-config/issues/2046).
 
@@ -41,6 +41,8 @@ Recognize which wall you hit from its signature rather than re-deriving it:
    browser's --- so UA spoofing does not help.
 5. **Public redlib/teddit/libreddit mirrors and generic proxies**: dead DNS,
    connection refused, or they surface Reddit's own 403.
+
+The Chrome extension's own refusal ("Claude cannot access this site") is recorded under "A route that worked on 2026-12-17" below.
 
 ## Route 1 in detail: what is measured, and what is inferred
 
@@ -130,6 +132,7 @@ Retired 2026-10-22: Ezra's rule is "no chrome ever", which covers the Claude in 
 Do not use it; the measurements below stay as history.
 When Reddit matters, try a headless browser in your own container first (untested against Reddit as of 2026-11-19);
 if that is blocked too, report the surface as blocked and ask the user for a non-Chrome route.
+If the user asks for their own browser, see "A route that worked on 2026-12-17" below.
 
 The `mcp__claude-in-chrome__*` tools drive the user's real Chrome, which has
 a real TLS fingerprint and a logged-in Reddit session.
@@ -159,9 +162,25 @@ Five mechanics, each measured working:
 - **Pace the fetches** at ~1s apart; logged-in Reddit allows roughly 100
   requests per 10 minutes.
 
+## A route that worked on 2026-12-17: read a tab the user opened
+
+Measured 2026-12-17 (PT) on a Mac.
+Ezra had asked in the project thread to use his browser ("can't you use my browser?") and then opened the post in Chrome himself ("it's open").
+A user's own request to use their browser for a named post is an exception to "no chrome ever" above, and it covers the posts they ask about.
+On 2026-12-17, `mcp__claude-in-chrome__navigate` to the post URL returned "Claude cannot access this site" and said not to retry.
+That refusal is a second, independent reason, besides "no chrome ever", not to rely on the extension for Reddit.
+`mcp__computer-use__request_access` for Google Chrome returned a warning on the first call and the grant dialog on a second call in the same turn (observed once, not documented), and Chrome was granted at the read tier.
+`app_screenshot` of the open tab then showed the first screen of the post, including its code block.
+`app_scroll` was refused at the read tier, so only what is on screen can be read.
+
+- **Do:** when Reddit matters and the user has asked for their own browser, ask them to open the post in Chrome, request read access, and screenshot the tab, or take pasted text.
+- **Don't:** call `mcp__claude-in-chrome__*` tools or `app_click` and `app_scroll` on Chrome for Reddit, even with that request.
+- **Don't:** report comments below the fold, or text cut off at the screen edge, as read.
+
 ## Do and Don't
 
 - **Do:** report Reddit as blocked and ask the user for a non-Chrome route.
+When the user has asked for their own browser, take a tab they open themselves instead (previous section).
   The Chrome in-page fetch is retired.
 - **Do:** describe route 1's block as a client-side gate, probably the
   WebFetch domain safety preflight, and say which part is measured and

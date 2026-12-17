@@ -84,6 +84,10 @@ def rewrite(command):
     on the line (another program, a pipe, `;`, a redirect) gets no suggestion."""
     if any(ch in command for ch in "|;<>\n`$()"):
         return None
+    # A lone `&` backgrounds a command; the tokenizer drops it, so the
+    # suggestion would run in the foreground instead.
+    if "&" in command.replace("&&", ""):
+        return None
     cmds = simple_commands(command)
     if not cmds or len(cmds) < 2 or command.count("&&") != len(cmds) - 1:
         return None

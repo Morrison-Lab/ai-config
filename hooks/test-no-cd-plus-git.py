@@ -101,6 +101,8 @@ SUGGEST = [
     ("cd /tmp/wt && python3 x.py && git status", None),
     ("git status; cd /tmp", None),
     ("cd $D && git status", None),
+    ("cd /tmp/wt && git status &", None),
+    ('cd /tmp/wt && git commit -m "a && b"', None),
     # A quoted tilde or glob would not expand, so no suggestion (review of #6836).
     ("cd ~/wt && git status", None),
     ("cd /a && git add *.md", None),

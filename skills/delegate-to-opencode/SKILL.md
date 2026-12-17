@@ -52,6 +52,8 @@ There is no per-agent hook for a third-party endpoint, so the only route to open
   Do it inline, in this session, so progress does not block on a round-trip.
 - **The result must conform to a schema and you have no cheap validator.**
   `opencode run` has no schema flag, so conformance is asked for in the prompt and checked on the way back rather than enforced at the boundary.
+  When code reads the result, call OpenRouter's API directly with `response_format` of type `json_schema` and `provider.require_parameters: true` instead
+  ([`structured-data-in-structured-formats`](../../shared/workflow/structured-data-in-structured-formats.md#model-outputs-and-machine-read-handoffs)).
 - **The destination tier is unavailable or exhausted.**
   OpenCode Go operates on **dollar** caps rather than request counts.
   As of 2026-10-15 each model has its own monthly dollar limit.

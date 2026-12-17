@@ -80,13 +80,24 @@ a value one program hands to another is read by code, so it should arrive in a f
   Codex `--output-schema`,
   or forced tool use where none of those exists.
   Validate the parsed reply against the same schema before acting on it.
-  gha's `claude-code-review.yml` `structured-verdict` input is the model ([gha#2495](https://github.com/Morrison-Lab/gha/pull/2495)).
+  [gha#2495](https://github.com/Morrison-Lab/gha/pull/2495) proposes a `structured-verdict` input to gha's `claude-code-review.yml` as a worked example.
+- **JSON mode is not a schema.**
+  `response_format: {type: json_object}` only promises valid JSON, and `tool_choice: auto` lets the model skip the tool,
+  so neither counts.
+  A CLI with no schema flag (as of 2026-12-17, `gemini -p` and `opencode run`) needs the opt-out comment below, or a call through an API that takes one.
 - **A schema-checked value may not loosen a check that free text already decided.**
   When a checked value and the prose disagree, take the stricter one;
   the model can still put a wrong value in a valid shape.
 - **Pass data between tools, scripts and agents as JSON (or YAML, CSV) with a stated schema,**
   not as prose that the next program scrapes with a regular expression.
-  This covers a script's output that another script reads, a hook's ledger, a subagent's report that a caller parses, and a workflow step's output.
+  This covers:
+
+  - a script's output that another script reads;
+  - a hook's ledger;
+  - a subagent's report that a caller parses;
+  - a workflow step's output.
+
+  
   Prose stays right for anything only a person reads.
 - **Prefer a form over free text for input a program will read,**
   such as a GitHub issue form (`.github/ISSUE_TEMPLATE/*.yml`) for issues a script triages.

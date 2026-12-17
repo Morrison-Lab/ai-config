@@ -11,15 +11,19 @@ Codex `--output-schema`, or forced tool use) instead of parsing free text.
 
 It fires on Write and Edit of a code or workflow file when the added text
 holds a model API endpoint, an SDK call, or a headless agent CLI call, and
-neither the added text nor the file on disk holds a schema marker or an
-opt-out comment `structured-output: none: <reason>`. It warns, never blocks:
+no schema marker or opt-out comment `structured-output: none: <reason>` is in
+the written content (Write) or in the file as it will read after the edit
+(Edit). JSON mode (`json_object`) and `tool_choice: auto` are not markers,
+since neither constrains the reply to a schema. It warns, never blocks:
 a reply meant for a person, such as a review posted as prose, needs no schema,
 and the schema may land in a later edit of the same turn.
 
 Deliberate limits:
   - The call and marker lists are lexical. A wrapper that hides the endpoint
-    behind a helper is not seen, and a marker anywhere in the file counts for
-    every call in it.
+    behind a helper is not seen, a marker anywhere in the file counts for
+    every call in it, and a call named in a comment counts as a call.
+    `messages.create(` also matches non-model SDKs (Twilio); the warning is
+    advisory, so that costs only noise.
   - Only the file being edited is read; a schema built in another module and
     passed in is not seen, so the opt-out comment exists for that case.
   - Fails open on any parse trouble.
@@ -30,7 +34,7 @@ import re
 import sys
 
 CODE_EXT = (".py", ".sh", ".bash", ".r", ".js", ".mjs", ".cjs", ".ts",
-            ".yml", ".yaml")
+            ".tsx", ".jsx", ".jl", ".qmd", ".rmd", ".yml", ".yaml")
 
 CALL_PATTERNS = [
     r"chat/completions",
@@ -42,17 +46,21 @@ CALL_PATTERNS = [
     r"\bresponses\.create\(",
     r"\bmessages\.create\(",
     r"\bgenerate_content\(",
-    r"\bclaude\s+(?:-p|--print)\b",
-    r"\bcodex\s+exec\b",
-    r"\bopencode\s+run\b",
-    r"\bgemini\s+(?:-p|--prompt)\b",
+    # A CLI call may put other flags before the print flag.
+    r"\bclaude\b[^\n|;&]{0,120}?\s(?:-p|--print)\b",
+    r"\bcodex\b[^\n|;&]{0,120}?\sexec\b",
+    r"\bopencode\b[^\n|;&]{0,120}?\srun\b",
+    r"\bgemini\b[^\n|;&]{0,120}?\s(?:-p|--prompt)\b",
 ]
 CALL = re.compile("|".join(CALL_PATTERNS), re.I)
 
 SCHEMA_PATTERNS = [
-    r"response_format", r"json_schema", r"responseSchema", r"response_schema",
+    r"json_schema", r"responseSchema", r"response_schema",
     r"responseJsonSchema", r"--json-schema", r"--output-schema",
-    r"output_schema", r"tool_choice", r"structured-output:[ \t]*none:[ \t]*\S",
+    r"output_schema",
+    # Forced tool use only: tool_choice naming a tool, "any" or "required".
+    r"tool_choice[^\n]{0,80}?(?:\bname\b|\bany\b|\brequired\b|\bfunction\b|[\"']tool[\"'])",
+    r"structured-output:[ \t]*none:[ \t]*\S",
 ]
 SCHEMA = re.compile("|".join(SCHEMA_PATTERNS), re.I)
 
@@ -104,8 +112,12 @@ def decide(payload):
         return None
     if SCHEMA.search(new):
         return None
-    if name == "Edit" and SCHEMA.search(on_disk(path)):
-        return None
+    if name == "Edit":
+        # Judge the file as it will read after the edit, so an edit that
+        # deletes the file's only marker does not count that marker.
+        after = on_disk(path).replace(old, new, 1) if old else on_disk(path)
+        if SCHEMA.search(after):
+            return None
     return note()
 
 

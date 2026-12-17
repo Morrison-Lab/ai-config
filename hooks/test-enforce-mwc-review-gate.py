@@ -753,6 +753,10 @@ def main():
     check("GraphQL merge denies", out.get("decision") == "deny" and
           "GraphQL mutation is not allowed" in out.get("reason", ""))
 
+    out = run_main({"tool_name": "Bash", "tool_input": {"command": "gh api graphql -f query='mutation { enqueuePullRequest(input: {}) }'"}})
+    check("#6803: GraphQL enqueuePullRequest denies", out.get("decision") == "deny" and
+          "GraphQL mutation is not allowed" in out.get("reason", ""))
+
     out = run_main({"tool_name": "Bash", "tool_input": {"command": "echo 'checking'; gh pr merge 123 --squash"}})
     check("Chained merge denies", out.get("decision") == "deny" and
           "must be executed on their own" in out.get("reason", ""))

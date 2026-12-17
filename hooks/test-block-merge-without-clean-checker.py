@@ -663,6 +663,9 @@ def main():
     check("denies a GraphQL mergePullRequest even after a clean run",
           gh("gh api graphql -f query='mutation { mergePullRequest(input: "
              "{pullRequestId: \"X\"}) { clientMutationId } }'", [checker()])[0])
+    check("#6803: denies a GraphQL enqueuePullRequest even after a clean run",
+          gh("gh api graphql -f query='mutation { enqueuePullRequest(input: "
+             "{pullRequestId: \"X\"}) { clientMutationId } }'", [checker()])[0])
     check("a merge in a gh -R global flag position is parsed",
           gh(f"gh -R {REPO} pr merge 354 --match-head-commit {SHA}",
              [checker()])[0] is False)

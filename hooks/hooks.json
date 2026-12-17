@@ -190,7 +190,7 @@
               "'A reminder guard's discharge condition is a second matcher').",
               "It also requires a command that RAN: prose asserting the check",
               "happened is the claim under suspicion, not evidence for it",
-              "(fail-fast, 'A guard's discharge fires on positive success')."
+              "(fail-fast-guards, 'A guard's discharge fires on positive success')."
             ]
           },
           {

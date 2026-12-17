@@ -191,7 +191,7 @@ second clause's half of it as the guard not having fired.
 
 The two rules this most resembles are scoped elsewhere, and the difference
 decides the remedy.
-[`fail-fast`](../principles/fail-fast.md)'s "A guard's discharge fires on
+[`fail-fast-guards`](../principles/fail-fast-guards.md)'s "A guard's discharge fires on
 positive success, not the absence of failure" and
 [`algorithmatize-checks`](algorithmatize-checks.md)'s "A reminder guard's
 discharge condition is a second matcher" both govern a guard you **ship** ---

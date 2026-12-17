@@ -3129,7 +3129,7 @@ def _negation_suffix(text: str, start: int) -> str:
 # Deliberately narrow. An over-broad CLEAN pattern is the dangerous direction:
 # it would let an incidental "looks ready" in a later chatty comment discharge a
 # standing "Needs more work". An over-narrow one only costs a safe-direction
-# re-flag. This is fail-fast.md's "a guard's discharge fires on positive
+# re-flag. This is fail-fast-guards.md's "a guard's discharge fires on positive
 # success, not the absence of failure" applied to a verdict.
 VERDICT_CLEAN_PATTERNS = [
     r"\bReady\s+for\s+merge\b",

@@ -296,6 +296,7 @@ its description does not use (ai-config#949).
 | `shared/principles/dont-incur-technical-debt.md` | Don't incur technical debt. When the right way to do the work in front of you needs a change you have not made yet, make that change as part of the work, rat... |  |
 | `shared/principles/dont-reinvent-wheel.md` | Don't reinvent the wheel (DRW). Before writing custom code or implementing a new function or feature, always perform a research step to verify that it hasn't... |  |
 | `shared/principles/dont-take-my-word-for-it.md` | Give users the whole truth and nothing but the truth, including your full, honest opinions; never defer to the user's opinion when you disagree. Even when th... |  |
+| `shared/principles/fail-fast-guards.md` | Split out of `fail-fast.md` (ai-config#6821). Read that fragment first: it states the rule and how it applies in code and in checks you run by hand. |  |
 | `shared/principles/fail-fast.md` | Fail fast; no silent failures. Detect bad state as early as possible and stop with a clear error, rather than proceeding and letting the failure surface late... |  |
 | `shared/principles/get-under-the-hood.md` | When trying to understand what a process is doing, diagnose an unexpected failure, or determine the behavior of a tool, library, or harness, find and inspect... |  |
 | `shared/principles/no-cheap-fixes.md` | A fix is done when the rule behind the finding is met, not when the finding stops matching. Before applying any fix --- your own idea, a reviewer's suggestio... |  |

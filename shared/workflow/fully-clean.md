@@ -316,7 +316,7 @@ Worked-example case records for the rules below live in
    - **Don't:** infer from `status: in_progress` alone that the check is merely slow;
      read the step list before concluding either way.
 
-   See [`fully-clean.cases.md`](fully-clean.cases.md), "A hung retry step, not a crashed one".
+   See [`current-head.cases.md`](current-head.cases.md), "A hung retry step, not a crashed one".
 
    **`gh pr checks` is not a complete enumeration of a head's check runs, so
    read the commit check-runs endpoint before deciding that everything has
@@ -392,7 +392,7 @@ Worked-example case records for the rules below live in
 
    See [`fully-clean.cases.md`](fully-clean.cases.md), "A paginated sweep with inconsistent page size skipped 8 of 30 items and read as complete".
 
-   See [`fully-clean.cases.md`](fully-clean.cases.md),
+   See [`current-head.cases.md`](current-head.cases.md),
    "A `check_suite.completed` wake at a superseded head".
 
    **A polling loop needs the same negative control a sweep does, because an
@@ -431,7 +431,7 @@ Worked-example case records for the rules below live in
    - **Don't:** treat a single zero-pending reading as terminal, however large
      the population was when you took it.
 
-   See [`fully-clean.cases.md`](fully-clean.cases.md),
+   See [`current-head.cases.md`](current-head.cases.md),
    "A poller exited on an empty check list".
 
    **The population also grows LATE, from a job PASSING rather than from
@@ -469,7 +469,7 @@ Worked-example case records for the rules below live in
    - **Don't:** generalize the two-poll rule's success here; it depended on
      the spawner sitting inside the polled set.
 
-   See [`fully-clean.cases.md`](fully-clean.cases.md),
+   See [`current-head.cases.md`](current-head.cases.md),
    "A passing job spawned three more checks".
 
    **A bot comment on the PR is not evidence that the job posting it has
@@ -496,7 +496,7 @@ Worked-example case records for the rules below live in
      only for what it measured.
    - **Don't:** date a job's completion from a comment that job posted.
 
-   See [`fully-clean.cases.md`](fully-clean.cases.md),
+   See [`current-head.cases.md`](current-head.cases.md),
    "A preview comment read as a finished docs job".
 
    **A check-run NAME is not unique across workflows, so a name alone does not

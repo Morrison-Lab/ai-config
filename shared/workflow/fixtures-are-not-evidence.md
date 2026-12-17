@@ -841,7 +841,7 @@ is why the two have to be told apart rather than treated as one symptom.
   opposite changes.
   The discriminator is whether an admissible input reaches the arm alone:
   if one exists, write the test, as
-  [`fact-check-code-logic`](../coding/fact-check-code-logic.md#a-misleading-test-label-also-licenses-a-deletion-which-is-the-direction-with-no-mutation-available)
+  [`fact-check-tests`](../coding/fact-check-tests.md#a-misleading-test-label-also-licenses-a-deletion-which-is-the-direction-with-no-mutation-available)
   prescribes; if the domain rules one out, delete or restate the arm.
   ([ai-config#2174](https://github.com/Morrison-Lab/ai-config/issues/2174)
   found the two entries prescribing opposite changes with neither naming

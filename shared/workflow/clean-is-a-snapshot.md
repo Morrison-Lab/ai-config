@@ -273,3 +273,6 @@ See [`fully-clean.cases.md`](fully-clean.cases.md),
 "Auto-merge armed after a sync-only push, having verified the previous head (#2556)".
 
 **Re-check version parity in that same sweep, not only conflict-freedom.**
+[`fully-clean.rationale.md`](fully-clean.rationale.md) gives the case:
+`main` can advance onto the branch's exact package version with no merge at all,
+which turns a `version-check` job red with nothing in the diff to point at.

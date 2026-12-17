@@ -698,8 +698,8 @@ esac
 - **Do:** branch on the checker's exit status, treating 0 as clean, 1 as a
   verdict of not-clean, and anything else as the check having failed to answer.
 - **Do:** re-verify the agent and the head yourself before reporting ready,
-  since the exit status is necessary and this file's own SHA-surface caveats
-  still apply.
+  since the exit status is necessary and the stale-SHA caveats at the end of
+  this fragment still apply.
 - **Do:** pass `-R OWNER/REPO` from any poller or script, since the repo comes
   from the working directory otherwise and a background loop inherits whatever
   cwd the session happened to be in.
@@ -773,7 +773,7 @@ The fix went to [`ard`](../../skills/ard/SKILL.md)'s summary step instead (#2448
 See [`fully-clean.cases.md`](fully-clean.cases.md), "A driver-comment classifier drops a Copilot finding it has no guard for".
 
 **Dropping an item from the verdict scan is a distinct fail-open route from misreading one that IS scanned, and it leaves no trace in the output at all.**
-Every case in this file up to here is about an item that entered the scan and was then misread -- a stale SHA, a truncated body, a wrong author filter.
+Every case in this fragment up to here is about an item that entered the scan and was then misread -- a stale SHA, a truncated body, a wrong author filter.
 A dropped item never enters the scan, so the "examined N items" line the checker prints simply reads one lower, which is indistinguishable from a PR that genuinely received one fewer review comment.
 
 - **Do:** when a verdict scan reports fewer items than the PR thread has comments, ask what was dropped and why, not just what the scanned items said.
@@ -898,7 +898,7 @@ A round with more than one commit --- a fix plus a later `Merge origin/main` on 
 
 - **Do:** run `git cat-file -t <sha> && git show -s --format='%h %an %s' <sha>` on a cited SHA that does not match the head before concluding it is fabricated.
 - **Do:** read a resolvable SHA that sits in the branch's own history as a legitimate citation of an intermediate commit, not a hallucination.
-- **Don't:** treat a claim about **PR state** ("this was already merged", "CI already passed") the same as a claim about **which commit** did something --- the former still deserves the API check this file opens with;
+- **Don't:** treat a claim about **PR state** ("this was already merged", "CI already passed") the same as a claim about **which commit** did something --- the former still deserves the API check [`fully-clean.md`](fully-clean.md) opens with;
   a bare SHA mismatch does not.
 - **Don't:** re-push a fix already present in the cited commit because the SHA did not match what you expected.
 

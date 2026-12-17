@@ -218,7 +218,7 @@ Who may trigger the bot, and which comments count as a mention, live in
     `gh api repos/<owner>/<repo>/actions/secrets --jq '.secrets[] | "\(.name) \(.updated_at)"'`
     to pick which repo to rewrite --- a token written long before a working repo's is a rotation
     that plausibly missed it --- but treat that as triage, not evidence.
-    See [`review-verdict-pitfalls`](../shared/workflow/review-verdict-pitfalls.md) for the full statement.
+    See [`review-run-failures`](../shared/workflow/review-run-failures.md) for the full statement.
   - **Intermittent upstream bug** (`total_cost_usd > 0`, `duration_ms` ~192 s): the
     `claude-code-action` completes a real review but exits with `is_error=true` anyway.
     The guard step fails the check ❌. The prior clean review on the same diff is still
@@ -232,7 +232,7 @@ Who may trigger the bot, and which comments count as a mention, live in
     The no-op re-run is also the better evidence, because nothing changed between
     the two attempts.
     A pass therefore proves the failure was transient by construction, which is the
-    negative control `shared/workflow/review-verdict-pitfalls.md`'s eighth case prizes.
+    negative control `shared/workflow/review-run-failures.md`'s eighth case prizes.
     A push cannot show that, since it changes the code.
     Fall back to a trivial commit only if the re-run fails too.
     Observed on gha#92 run #28034977099.

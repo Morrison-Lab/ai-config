@@ -244,7 +244,8 @@ retracted in `709bc612`'s body on the same PR.)
 
 ## An elapsed-time claim is a computation, not a memory
 
-The section on claims inherited from upstream discussion covers a figure you
+[`fact-check-prose.md`](fact-check-prose.md#a-superlative-you-inherited-is-one-you-are-now-asserting)'s
+section on claims inherited from upstream discussion covers a figure you
 took from somewhere.
 This covers the figure you took from nowhere: "an hour ago", "earlier today",
 "four hours later".

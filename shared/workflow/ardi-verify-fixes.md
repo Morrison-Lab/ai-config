@@ -205,7 +205,7 @@ Where the passing run does not show that observation, you have a green check and
 See [`ardi.cases.md`](ardi.cases.md), "A green check credited to a timeout raise that never ran".
 
 **Verify a command, path, or flag *you* write into a doc, with the same rigor
-[`address-every-comment`](address-every-comment.md) demands for one a reviewer
+[`address-every-comment-verify-findings`](address-every-comment-verify-findings.md) demands for one a reviewer
 suggests.**
 
 - **Do:** confirm every literal you invent against the tool's own source or

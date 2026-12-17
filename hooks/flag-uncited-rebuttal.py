@@ -25,7 +25,7 @@ The wrong rebuttal read:
     "I'm not changing this claim -- the direct bundle read supports it as
     written."
 
-`shared/workflow/address-every-comment.md`'s "read the cited source" rule
+`shared/workflow/address-every-comment-verify-findings.md`'s "read the cited source" rule
 already exists in prose -- `shared/workflow/self-review-fallback.md` states
 it as "a citation gets read against what the cited source actually says"
 -- but nothing enforced it at the moment it mattered: before posting a

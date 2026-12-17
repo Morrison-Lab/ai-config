@@ -97,7 +97,9 @@ def score_with_gemini(rows, model, with_context=False):
         sys.exit("google-genai is not installed: pip install 'google-genai>=3.2'")
     if not os.environ.get("GEMINI_API_KEY"):
         sys.exit("GEMINI_API_KEY is not set")
-    client = genai.Client()
+    # The Decisions endpoint is served under v1beta (and v1alpha) only;
+    # google-genai 3.11.1 defaults to v1, where it returns 404 (2026-12-17).
+    client = genai.Client(http_options=genai.types.HttpOptions(api_version="v1beta"))
     scores = {}
     for row in rows:
         response = client.decisions.create(

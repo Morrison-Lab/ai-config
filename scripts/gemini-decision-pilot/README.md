@@ -45,11 +45,57 @@ The labels were made with the whole comment in view, so a sentence alone can lac
 Run the evaluation twice, with and without `--with-context`, so low recall from missing context is not read as the model's limit.
 The rule must hold in the run whose input matches what the hook would send at the time it fires.
 
+## Results (2026-12-17)
+
+Scored on 2026-12-17 with `gemini-decision-2` through the Gemini API free tier, google-genai 3.11.1, on all 46 firings.
+The scores are in [`scores-sentence.json`](scores-sentence.json) (the flagged sentence alone) and [`scores-context.json`](scores-context.json) (`--with-context`, the whole comment).
+"Blocks" counts firings at or above the threshold, "wrong" counts blocks on a negative, and "missed" counts positives below it.
+
+Sentence only:
+
+| thresh | blocks | wrong | missed | precision | recall | | blocks (no borderline) | wrong | missed | precision | recall |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.50 | 5 | 0 | 5 | 1.00 | 0.50 | | 5 | 0 | 1 | 1.00 | 0.83 |
+| 0.60 | 5 | 0 | 5 | 1.00 | 0.50 | | 5 | 0 | 1 | 1.00 | 0.83 |
+| 0.70 | 5 | 0 | 5 | 1.00 | 0.50 | | 5 | 0 | 1 | 1.00 | 0.83 |
+| 0.80 | 4 | 0 | 6 | 1.00 | 0.40 | | 4 | 0 | 2 | 1.00 | 0.67 |
+| 0.90 | 2 | 0 | 8 | 1.00 | 0.20 | | 2 | 0 | 4 | 1.00 | 0.33 |
+| 0.95 | 0 | 0 | 10 | n/a | 0.00 | | 0 | 0 | 6 | n/a | 0.00 |
+| 0.99 | 0 | 0 | 10 | n/a | 0.00 | | 0 | 0 | 6 | n/a | 0.00 |
+
+With the whole comment (`--with-context`):
+
+| thresh | blocks | wrong | missed | precision | recall | | blocks (no borderline) | wrong | missed | precision | recall |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.50 | 7 | 0 | 3 | 1.00 | 0.70 | | 5 | 0 | 1 | 1.00 | 0.83 |
+| 0.60 | 7 | 0 | 3 | 1.00 | 0.70 | | 5 | 0 | 1 | 1.00 | 0.83 |
+| 0.70 | 7 | 0 | 3 | 1.00 | 0.70 | | 5 | 0 | 1 | 1.00 | 0.83 |
+| 0.80 | 4 | 0 | 6 | 1.00 | 0.40 | | 4 | 0 | 2 | 1.00 | 0.67 |
+| 0.90 | 2 | 0 | 8 | 1.00 | 0.20 | | 2 | 0 | 4 | 1.00 | 0.33 |
+| 0.95 | 0 | 0 | 10 | n/a | 0.00 | | 0 | 0 | 6 | n/a | 0.00 |
+| 0.99 | 0 | 0 | 10 | n/a | 0.00 | | 0 | 0 | 6 | n/a | 0.00 |
+
+Neither run blocked a negative at any threshold.
+Against the decision rule above, thresholds 0.50, 0.60 and 0.70 pass in both runs, with and without the borderline rows.
+At 0.80 recall falls to 0.40 with all labels, so 0.80 and above fail.
+Adding the comment raises recall with all labels from 0.50 to 0.70 at those thresholds, and leaves the no-borderline table unchanged.
+The hook sees the whole reply when it fires, so the with-context run is the one whose input matches the hook's.
+
+By the rule, blocking at 0.70 is now a candidate, not a decision.
+The next step is for the hook to log each firing with its score for a month, and to block only if no wrong block shows up there either.
+
+The Decisions endpoint is served under the `v1beta` API version.
+google-genai 3.11.1 defaults to `v1`, where the call returns 404, so `evaluate.py` sets `v1beta` explicitly.
+
 ## Running it
 
 ```bash
 pip install 'google-genai>=3.2'
-export GEMINI_API_KEY=...   # a free-tier key is fine: the inputs are public comments
+# Keep the key in the macOS Keychain, not in a shell startup file;
+# this prompts for it without echoing (a free-tier key is fine: the inputs are public comments).
+security add-generic-password -a "$USER" -s GEMINI_API_KEY -w
+# Read it only into this one command's environment.
+GEMINI_API_KEY="$(security find-generic-password -s GEMINI_API_KEY -w)" \
 python3 scripts/gemini-decision-pilot/evaluate.py \
   --labels scripts/gemini-decision-pilot/labeled-firings.jsonl \
   --scores scores.json --model gemini-decision-2

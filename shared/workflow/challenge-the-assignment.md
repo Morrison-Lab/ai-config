@@ -820,7 +820,7 @@ the author had already read the same file twice without finding it.)
   governs proposing better technical mechanisms for a valid goal,
   whereas this fragment interrogates whether the assignment's premises
   and instructions are sound.
-- [`ardi`](ardi.md)'s "an instruction's own suggested code is not exempt" is
+- [`ardi-verify-fixes`](ardi-verify-fixes.md)'s "an instruction's own suggested code is not exempt" is
   the narrow case: a code snippet inside an issue, checked against project
   conventions before pushing.
   This is the general one, covering the prose directive that snippet sat in,

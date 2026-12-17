@@ -112,7 +112,7 @@ Either of two, and both are PATH- or COMMIT-scoped by construction. An
 over-broad discharge produces silence, and silence is indistinguishable from
 compliance (`shared/workflow/algorithmatize-checks.md`, "A reminder guard's
 discharge condition is a second matcher, and its failure is silence"). Both
-require a command that RAN, per `shared/principles/fail-fast.md`'s "A guard's
+require a command that RAN, per `shared/principles/fail-fast-guards.md`'s "A guard's
 discharge fires on positive success, not the absence of failure" -- prose
 asserting the checkout was verified is the very claim under suspicion.
 

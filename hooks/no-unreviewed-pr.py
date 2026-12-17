@@ -42,7 +42,7 @@ more than the gap it closes.
 
 Arming is the SAFE direction (an over-warn), so unlike every discharge path it
 does not wait for a result and does not read `is_error`. Only releasing changes
-need positive evidence of success -- see shared/principles/fail-fast.md, "A
+need positive evidence of success -- see shared/principles/fail-fast-guards.md, "A
 guard's discharge fires on positive success".
 
 Correlation is by tool_use identity, not by position or by a scalar

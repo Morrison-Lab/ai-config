@@ -439,7 +439,7 @@ Note what this does *not* license.
 The finding is usually right, and its number usually wrong only in scale --- so
 the response is to re-derive the bound and say which reading killed the proposed
 one, never to discard the finding because its expected value did not hold up.
-That is [`address-every-comment`](address-every-comment.md)'s rule that a
+That is [`address-every-comment-verify-findings`](address-every-comment-verify-findings.md)'s rule that a
 finding can be right while its suggested fix is wrong, arriving on the assertion
 rather than on the code.
 

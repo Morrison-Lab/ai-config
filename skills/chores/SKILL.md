@@ -220,9 +220,9 @@ Safe patch, minor, and submodule bumps merge on green CI alone.
 
 ### 4. Safe bumps (patch / minor / submodule + green) → merge
 
-First read whether the base requires a merge queue (the rules probe in `fully-clean`'s stop bullet).
+First read whether the base requires a merge queue (the rules probe in `clean-is-a-snapshot`'s stop bullet).
 On a base that requires a merge queue, stop and report the bump as blocked: the queue form of the gate is [#3030](https://github.com/Morrison-Lab/ai-config/issues/3030) and is out of scope until it lands.
-Otherwise run the base-currency check from [`fully-clean`](../../shared/workflow/fully-clean.md)'s stale-base rule (the Do bullets beginning "for a direct merge"), since a green head can still break the base when the base gained a check after the head's CI ran.
+Otherwise run the base-currency check from [`clean-is-a-snapshot`](../../shared/workflow/clean-is-a-snapshot.md)'s stale-base rule (the Do bullets beginning "for a direct merge"), since a green head can still break the base when the base gained a check after the head's CI ran.
 That check's one-liner prints the tested base tip.
 Record the printed literal as `TIP` the same way.
 Immediately before the merge command, require the live head to equal `$PINNED`, the live base name to equal `$BASE`, the live title to equal `$TITLE`, and the live base tip to equal `$TIP`, and if the tip moved, rerun `check-pr-fully-clean.py` and re-read GitHub's mergeable state (the moved base can add a gate or a conflict), or restart from step 2 if anything else did.

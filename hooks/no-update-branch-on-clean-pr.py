@@ -34,7 +34,7 @@ working directory. So a commit message, a comment, or a body passed to
 another command that quotes either form is not denied.
 
 Not covered, so these fail open and the prose rule in
-shared/workflow/fully-clean.md carries them:
+shared/workflow/clean-is-a-snapshot.md carries them:
 - `git merge origin/main` followed by `git push`, since the push names no PR
   number to match against a clean line;
 - a `gh api` path built from shell variables (`repos/$REPO/pulls/$N/...`),

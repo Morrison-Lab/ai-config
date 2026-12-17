@@ -551,7 +551,7 @@ Moved to [`measure-cpu-not-wall-clock.md`](measure-cpu-not-wall-clock.md) (ai-co
 
 ## Reading an instrument's PROSE instead of its exit status, generalized past the PR checker
 
-[`fully-clean`](fully-clean.md)'s "Calling the checker is not consuming it"
+[`review-finding-surfaces`](review-finding-surfaces.md)'s "Calling the checker is not consuming it"
 section states this rule for `check-pr-fully-clean.py` and states it well: the
 script answers twice, in prose for a human and in an exit status for a program,
 and only the second is a stable interface.

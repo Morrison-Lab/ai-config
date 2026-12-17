@@ -117,7 +117,7 @@ Fetch files in a sandbox: a sandboxed local session only downloads, and the clou
 
 ## Store structured data in structured formats
 
-Keep structured data (lists of courses, resources, channels, terms) in CSV, YAML or JSON files that documents read and render, not as hand-written tables, wherever feasible.
+Prefer structured data wherever possible: CSV, YAML or JSON files that documents render (not hand-written tables), schema-checked model replies, and JSON handoffs between tools.
 Detail: [`structured-data-in-structured-formats`](shared/workflow/structured-data-in-structured-formats.md).
 ## Don't get sidetracked from your primary task
 

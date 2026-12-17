@@ -6758,19 +6758,23 @@ def transcript_named_grant(payload: dict | None, target: str | None, number: int
     """
     if number is None:
         return False
-    path = (payload or {}).get("transcript_path") or (payload or {}).get("transcriptPath")
-    if not isinstance(path, str) or not path.strip() or not os.path.isfile(path.strip()):
-        return False
     detector = _load_merge_word_detector()
     if detector is None or not hasattr(detector, "named_merge_grants"):
         return False
+    path = (payload or {}).get("transcript_path") or (payload or {}).get("transcriptPath")
     granted = set()
     try:
-        for prompt in _user_prompts(path.strip(), detector):
-            if detector.revokes(prompt):
-                granted = set()
-            else:
-                granted |= detector.named_merge_grants(prompt)
+        if _transcript_has_prompts(payload):
+            for prompt in _user_prompts(path.strip(), detector):
+                if detector.revokes(prompt):
+                    granted = set()
+                else:
+                    granted |= detector.named_merge_grants(prompt)
+        elif hasattr(detector, "ledger_named_grants"):
+            # A project thread has no transcript with prompts; the ledger the
+            # UserPromptSubmit hook wrote from the principal's wake stands in,
+            # as it does for the session-wide grant.
+            granted = set(detector.ledger_named_grants(resolve_session_id(payload)))
     except Exception as exc:
         # Fails closed, but not silently: a detector bug would otherwise look
         # like a grant that never applies.

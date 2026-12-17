@@ -1036,7 +1036,7 @@ A finding that quotes a concrete value is handing you its own acceptance
 criterion, so use that value rather than one shaped like it.
 Where the report quotes no input, derive the discriminator instead: name what
 the reviewer's case would show if your fix were incomplete, per
-[`ardi`](ardi.md)'s "name the observation that would differ if your change were
+[`ardi-verify-fixes`](ardi-verify-fixes.md)'s "name the observation that would differ if your change were
 the cause".
 
 - **Do:** run the reviewer's quoted input, unmodified, against the fixed code

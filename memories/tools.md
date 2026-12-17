@@ -1174,7 +1174,7 @@ Neither error leads to the other, and `ubuntu-latest` CI does not hit the panic,
   So adding one `@shared/...` line turns `validate` red with a message naming a count, and the script itself says nothing about it either way.
   Bump the pin in the same commit, and record the bump in the annotation style the pin's own comment already uses (each past bump names the PR and the import that caused it).
   The pin is a magic number on purpose: deriving it from `CLAUDE.md` would make it agree with whatever the file says and stop guarding anything.
-- **This is the exact-count instance of the general rule in [ardi](../shared/workflow/ardi.md), "Running a script is not running its tests, and an 'advisory' check can have a hard-gating twin".**
+- **This is the exact-count instance of the general rule in [ardi-verify-fixes](../shared/workflow/ardi-verify-fixes.md), "Running a script is not running its tests, and an 'advisory' check can have a hard-gating twin".**
   The other live-corpus assertions in `scripts/test_*.py` are bounds or thresholds that ordinary growth does not break, so this is the only one an unrelated edit invalidates outright.
   Do not read the count off this bullet: it is stated once, in the assertion, and repeating it here would be a second copy to go stale.
 

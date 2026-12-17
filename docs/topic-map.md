@@ -321,6 +321,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/always-reply.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/answer-briefly-link-the-record.md` | Ezra, 2026-11-12 (#5591): "when I ask you a question that we have a recorded answer for, give me a brief direct answer and refer me to our recorded answer fo... |  |
 | `shared/workflow/answer-questions-directly.md` | Ezra, 2026-11-25 00:46 PST (#6129): "cai: always answer my questions directly and immediately". |  |
+| `shared/workflow/ardi-verify-fixes.md` | Split out of `ardi.md`. Read that fragment first: it states the ARDI loop and the pre-push checklist. |  |
 | `shared/workflow/ardi.md` | Whenever you are working a PR/MR, run the full **ARDI** loop by default, without being asked: **A**ddress every flagged item, **R**ebut findings that are wro... |  |
 | `shared/workflow/ask-for-manual-approval.md` | Applies to every agent that runs under a permission classifier or approval mode. The measured case is Claude Code's auto mode. Codex approval modes, Gemini,... |  |
 | `shared/workflow/ask-to-codify-patterns.md` | Ezra, 2026-12-04, cai: "whenever you notice a pattern in existing content that isn't codified in psw, psc, etc, ask whether it should be codified." Tracked i... |  |

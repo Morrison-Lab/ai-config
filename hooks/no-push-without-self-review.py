@@ -98,7 +98,7 @@ arrives later as a task notification, not as that `SendMessage` call's result,
 so this guard still sees only the earlier verdict it already cached from the
 original foreground call and blocks the push -- even though the session that
 sent the message may believe the re-review already happened and came back
-clean. See `shared/workflow/adversarial-self-review.md`'s "Freshly dispatched,
+clean. See `shared/workflow/separate-reviewer-dispatch.md`'s "Freshly dispatched,
 not resumed" section for why a resumed reviewer also converges on its own
 prior verdict, independent of this guard's visibility gap.
 
@@ -358,7 +358,7 @@ TASK_OUTPUT_TOOLS = {"taskoutput", "task_output", "manage_task"}
 # only from reviewer dispatch results.
 #
 # `agentId` is in the tuple because it is the ONE spelling this repository
-# has actually observed in a live session: `shared/workflow/adversarial-self-review.md`
+# has actually observed in a live session: `shared/workflow/separate-reviewer-dispatch.md`
 # records a Claude Code CLI result reading `agentId: a29a955ac15b38f72`, four
 # genuine reviews refused on the strength of it, and a one-line widening
 # proposed on ai-config#3045. The first revision of this constant rewrote both

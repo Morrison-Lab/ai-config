@@ -1404,6 +1404,13 @@ Detail, rationale, and cases: [`shared/workflow/encode-reusable-feedback.md`](sh
 Never pass backtick-carrying text inside a double-quoted string in any shell: use `--body-file`, `-F body=@<file>`, or `git commit -F <file>`.
 Detail, rationale, and cases: [`shared/coding/powershell-cli-safety.md`](shared/coding/powershell-cli-safety.md).
 
+## Store secrets in a keychain, not a plain-text dotfile
+
+When telling anyone where to keep an API key, token or password, give the OS keychain (`security add-generic-password` on macOS, `secret-tool store` on Linux) or a password manager first, and read the value into the one command that needs it.
+Never steer it into `~/.zshrc`, `~/.bashrc` or a `.env` file (Ezra, 2026-12-17).
+`hooks/no-plaintext-secret-storage.py` denies the miss.
+Detail: [`shared/workflow/store-secrets-in-keychain.md`](shared/workflow/store-secrets-in-keychain.md).
+
 ## Tool transport collapses doubled backslashes
 
 On some transports a doubled `\\` inside a Bash-tool heredoc arrives as a single `\`, even with a quoted delimiter, and it fails silently (a corrupted regex under a green suite).

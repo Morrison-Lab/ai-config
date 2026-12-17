@@ -1671,6 +1671,13 @@
             "timeout": 10,
             "script": "warn-example-without-figure.py",
             "why": "ai-config#4851 follow-up. Ezra, 2026-10-23: nearly every #exm- div gets a figure, or a <!-- no-figure: reason --> comment. The strict rule sat in psw teaching.qmd, which agents do not load while drafting, and no notes repo called gha check-exm-figures, so agents wrote bare examples. WARNS, never blocks, when a Write or Edit of a .qmd under a notes repo (lds, mds, pds, sds, mcs, rme, cds, ids, win, cie) adds an #exm- div holding no image, fig- label, @fig- reference, _fig include or no-figure comment. See shared/writing/visuals-everywhere.md. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/warn-model-call-without-schema.py\"'",
+            "timeout": 10,
+            "script": "warn-model-call-without-schema.py",
+            "why": "Ezra, 2026-12-17: prefer structured data over unstructured wherever possible; when code reads a model's reply, ask the API or CLI for a schema-checked reply (response_format json_schema, Gemini responseSchema, Claude Code --json-schema, Codex --output-schema, forced tool use) instead of parsing free text. The miss is made at composition time inside a Write or Edit. WARNS, never blocks, when a code or workflow file gains a model API endpoint, SDK call or headless agent CLI call and neither the edit nor the file holds a schema marker or a structured-output: none: <reason> comment. See shared/workflow/structured-data-in-structured-formats.md. Fails open on parse trouble."
           }
         ]
       },
@@ -1733,6 +1740,13 @@
             "timeout": 10,
             "script": "warn-example-without-figure.py",
             "why": "ai-config#4851 follow-up. Ezra, 2026-10-23: nearly every #exm- div gets a figure, or a <!-- no-figure: reason --> comment. The strict rule sat in psw teaching.qmd, which agents do not load while drafting, and no notes repo called gha check-exm-figures, so agents wrote bare examples. WARNS, never blocks, when a Write or Edit of a .qmd under a notes repo (lds, mds, pds, sds, mcs, rme, cds, ids, win, cie) adds an #exm- div holding no image, fig- label, @fig- reference, _fig include or no-figure comment. See shared/writing/visuals-everywhere.md. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/warn-model-call-without-schema.py\"'",
+            "timeout": 10,
+            "script": "warn-model-call-without-schema.py",
+            "why": "Ezra, 2026-12-17: prefer structured data over unstructured wherever possible; when code reads a model's reply, ask the API or CLI for a schema-checked reply (response_format json_schema, Gemini responseSchema, Claude Code --json-schema, Codex --output-schema, forced tool use) instead of parsing free text. The miss is made at composition time inside a Write or Edit. WARNS, never blocks, when a code or workflow file gains a model API endpoint, SDK call or headless agent CLI call and neither the edit nor the file holds a schema marker or a structured-output: none: <reason> comment. See shared/workflow/structured-data-in-structured-formats.md. Fails open on parse trouble."
           }
         ]
       },

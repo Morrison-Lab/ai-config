@@ -368,7 +368,9 @@ def _calls(payload):
 def _repeat(payload):
     """The repeat-read deny sentence for this tool call, else None."""
     calls = _calls(payload)
-    return repeat_violation(calls[0], calls[1], time.time()) if calls else None
+    if not calls or calls[2]:
+        return None  # a call that also writes clears the log once it runs, as before
+    return repeat_violation(calls[0], calls[1], time.time())
 
 
 def _deny_repeat(why):

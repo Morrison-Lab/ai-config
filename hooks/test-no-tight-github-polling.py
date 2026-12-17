@@ -150,6 +150,10 @@ checks += [
     ("same read after the other deny passes", denied("Bash", "gh pr view 5 -R a/b", session=s5),
      False),
     ("then a real repeat is denied", denied("Bash", "gh pr view 5 -R a/b", session=s5), True),
+    # A command that also writes passes, as when the log was cleared in PreToolUse.
+    ("a repeat read joined to a write passes",
+     denied("Bash", "gh pr view 5 -R a/b && gh api repos/a/b/issues/5/comments -f body=x",
+            session=s5), False),
 ]
 fails = [f"{label}: expected {'deny' if want else 'pass'}"
          for label, got, want in checks if got != want]

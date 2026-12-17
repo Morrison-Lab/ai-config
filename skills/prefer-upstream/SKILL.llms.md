@@ -53,6 +53,8 @@ This skill is the search procedure for the don’t-reinvent-the-wheel (DRW) prin
 
 Most of those rows are facts about the world, but two are choices: “Upstream has heavy dependencies you don’t want” and “Learning exercise / pedagogical code”. A choice is a fine reason when it is the point of the work — pedagogical code is written in order to be written — and not when it exists only to rule the upstream out. So ask where the choice came from before either row decides anything. A constraint your own change authored — “this script runs with no packages installed”, “this PR decided not to add a dependency” — is the case that fails that test, because the change it would justify is what created it. Relax it (add the dependency, fix the CI job) and re-read the table against the relaxed environment. See the DRW fragment’s “A constraint your own change authored is not evidence against an upstream”.
 
+The count of dependencies is never a reason on its own. Adding a dependency needs no permission ([`prefer-packaged-functions`](../../shared/coding/prefer-packaged-functions.md#a-new-dependency-needs-no-permission), Ezra, 2026-12-17), so the “heavy dependencies” row applies only to a package that is heavy for what it replaces, or to a repository whose own instructions rule out new dependencies.
+
 ## Process
 
 1.  **Identify the generic problem** — separate project-specific logic from the reusable utility layer

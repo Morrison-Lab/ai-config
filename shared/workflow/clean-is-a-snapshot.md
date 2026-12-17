@@ -4,7 +4,9 @@ A clean CI run and a clean review verdict describe one head against one base, at
 These rules cover what can change after that reading,
 and when a moved base does or does not need an update before merging.
 
-Split out of [`fully-clean.md`](fully-clean.md) (ai-config#6821); read that fragment for the two criteria these apply.
+Split out of [`fully-clean.md`](fully-clean.md) (ai-config#6821).
+Read that fragment for the two criteria these apply.
+
 **A clean CI run and a clean review verdict are a snapshot, not a standing
 guarantee of mergeability.** `main` can advance after your last check ---
 including gaining its own independent addition that collides with yours

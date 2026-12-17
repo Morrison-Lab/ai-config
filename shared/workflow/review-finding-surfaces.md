@@ -4,7 +4,9 @@ Criterion 2 of [`fully-clean.md`](fully-clean.md) asks whether every reviewer's 
 These rules cover where findings hide, how to consume the checker's verdict rather than its prose,
 and which commit a review actually read.
 
-Split out of [`fully-clean.md`](fully-clean.md) (ai-config#6821); read that fragment for the two criteria these apply.
+Split out of [`fully-clean.md`](fully-clean.md) (ai-config#6821).
+Read that fragment for the two criteria these apply.
+
 **Findings hide on several surfaces,
 and no single check sees all of them --- so read the verdict body,
 any suppressed-comments block,

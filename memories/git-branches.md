@@ -399,7 +399,7 @@ The false correction read as more careful than the claim it replaced, which
 is what let it pass two rounds of adversarial review and spread into a
 merged workflow-prompt addendum, two merged PR bodies, and a second
 repository's addendum before a fourth review round caught it.
-[`metacognitive-monitoring`](../shared/workflow/metacognitive-monitoring.md)'s
+[`metacognitive-instruments`](../shared/workflow/metacognitive-instruments.md)'s
 "A correction inherits its instrument, so a second reading is not a check"
 section names this pattern in general; this is the case that motivated
 recording it here too, because the instrument for a reachability claim is

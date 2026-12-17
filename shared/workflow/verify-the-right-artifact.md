@@ -19,7 +19,7 @@ moved out of the auto-loaded context.
 Three fragments already name a *particular* adjacent artifact,
 and each is worth reading on its own terms:
 
-- [`metacognitive-monitoring`](metacognitive-monitoring.md)'s
+- [`metacognitive-instruments`](metacognitive-instruments.md)'s
   "Read the artifact that failed, not the one beside it"
   governs the **cause of a failure** read off a neighbouring step,
   a sibling job, or the log line above the error.
@@ -47,7 +47,7 @@ in exactly the same shape.
 Every shape here begins with a substitution: you read A and the claim is about B.
 The neighbouring failure has no substitution in it at all --- the artifact is the right one, it is read correctly, and the sentence after the reading answers a question that artifact does not address.
 Nothing in this fragment fires on that, because there is no wrong object to name.
-[`metacognitive-monitoring`](metacognitive-monitoring.md)'s "A sound measurement does not license the claim standing next to it" is the rule for it.
+[`metacognitive-instruments`](metacognitive-instruments.md)'s "A sound measurement does not license the claim standing next to it" is the rule for it.
 So when a check of yours came back clean and the claim still feels under-supported, ask which of the two is happening: whether you read the wrong thing, or read the right thing and then took a step.
 
 - **Do:** send a claim to that section instead of this one when the artifact is the correct one and the doubt is about the step taken from it.
@@ -326,7 +326,7 @@ Two are substitutions as well --- a build path the system never uses, and a base
 Two are not: the display-math and `microtype` cases read exactly the right document, and only the sentence overreached.
 What they share is the tell, not the mechanism: a scope decision made once during setup, and never repeated in the sentence that reports the result.
 
-[`metacognitive-monitoring`](metacognitive-monitoring.md)'s "A sound measurement does not license the claim standing next to it" already names the general gap between a measurement and a neighbouring claim, including cases where the claim is about a different proposition entirely.
+[`metacognitive-instruments`](metacognitive-instruments.md)'s "A sound measurement does not license the claim standing next to it" already names the general gap between a measurement and a neighbouring claim, including cases where the claim is about a different proposition entirely.
 What follows is the narrow case where the claim is about the *same* proposition as the measurement, just at a wider scope along one identifiable axis --- build path, ref, math subset, package set --- so the fix is naming that one axis rather than restating the whole claim.
 
 Four instances from one session, all against the same PR, none of which felt like a guess at the time:

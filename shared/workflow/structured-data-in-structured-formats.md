@@ -97,7 +97,6 @@ a value one program hands to another is read by code, so it should arrive in a f
   - a subagent's report that a caller parses;
   - a workflow step's output.
 
-  
   Prose stays right for anything only a person reads.
 - **Prefer a form over free text for input a program will read,**
   such as a GitHub issue form (`.github/ISSUE_TEMPLATE/*.yml`) for issues a script triages.

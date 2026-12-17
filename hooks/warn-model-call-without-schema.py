@@ -59,7 +59,10 @@ SCHEMA_PATTERNS = [
     r"responseJsonSchema", r"--json-schema", r"--output-schema",
     r"output_schema",
     # Forced tool use only: tool_choice naming a tool, "any" or "required".
-    r"tool_choice[^\n]{0,80}?(?:\bname\b|\bany\b|\brequired\b|\bfunction\b|[\"']tool[\"'])",
+    # The value itself must force a tool: "any"/"required", or a dict naming
+    # one, so a later `tools=[{"name": ...}]` on the line does not count.
+    r"tool_choice[\"']?\s*[=:]\s*(?:[\"'](?:any|required)[\"']"
+    r"|\{[^}\n]{0,80}?(?:\bname\b|[\"'](?:any|tool|function)[\"']))",
     r"structured-output:[ \t]*none:[ \t]*\S",
 ]
 SCHEMA = re.compile("|".join(SCHEMA_PATTERNS), re.I)
@@ -124,12 +127,12 @@ def decide(payload):
 def main():
     try:
         payload = json.load(sys.stdin)
-        note = decide(payload) if isinstance(payload, dict) else None
+        message = decide(payload) if isinstance(payload, dict) else None
     except Exception:
         return 0
-    if note:
+    if message:
         print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": "PreToolUse", "additionalContext": note}}))
+            "hookEventName": "PreToolUse", "additionalContext": message}}))
     return 0
 
 

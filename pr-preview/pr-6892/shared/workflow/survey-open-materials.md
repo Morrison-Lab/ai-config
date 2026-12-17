@@ -43,6 +43,8 @@ Each work gets one outcome:
 | no license, all rights reserved, or any ND license | `link-only` |
 | a NC license | `adapt-private` (only in a private repo, such as a grading repo), and link it from public pages |
 | CC BY, CC BY-SA, CC0, or a permissive code license | `adapt-public`, with visible attribution, and SA flagged when the target repo's license differs |
+| a copyleft code license, such as GPL or AGPL | as [`scout-peers`](../../skills/scout-peers/SKILL.md)' license gate decides; `link-only` when it says not to vendor |
+| a license you cannot find or read | `link-only`, with `license` set to `none` and a note saying what was searched |
 | not useful for this course | `skip` |
 
 Check the target repo's own license before choosing `adapt-public`:
@@ -73,12 +75,13 @@ Credit every adapted source visibly, per [`visible-attributions`](../writing/vis
 3. **PDFs** of openly licensed works go to the lab's private reading shelf (`Morrison-Lab/mlr`).
 4. **A survey summary**, such as a published Artifact or doc, when the survey informs a decision Ezra makes (which textbook to assign, what to adapt).
 
-The next step for an `adapt-*` work is the `port-source-exercises` skill, which copies the source item by item before changing it.
+The next step for an `adapt-*` work is Ezra's account skill `port-source-exercises` (listed as `anthropic-skills:port-source-exercises`, not a skill in this repo), which copies the source item by item before changing it.
 
 ## Enforcement
 
 A deny hook cannot see whether a survey happened, since searching leaves no trace in a command.
-The deny form is a CI check instead: it fails a PR that adds a new chapter page when `data/sources.csv` has no row whose `covers` names that page ([gha#2509](https://github.com/Morrison-Lab/gha/issues/2509)).
+The deny form is a CI check instead: it fails a PR that adds a new chapter page when `data/sources.csv` has no row whose `covers` names that page: gha's `check-sources-record` ([gha#2509](https://github.com/Morrison-Lab/gha/issues/2509), built in [gha#2511](https://github.com/Morrison-Lab/gha/pull/2511)).
+It enforces nothing in a repo until that repo calls it with a seeded `data/sources.csv`.
 The check cannot tell whether the search was thorough, which stays the writer's job and the reviewer's.
 
 ## Worked example

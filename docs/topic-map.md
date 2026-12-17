@@ -370,6 +370,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/going-public.md` | Making a repository public is hard to undo: the contents can be cached and indexed even if the repository is later made private. Follow this order, and chang... |  |
 | `shared/workflow/grep-is-not-coverage.md` | A grep matches strings. Coverage is a claim about concepts. So a grep that returns nothing never entails that the corpus does not cover something, and the st... |  |
 | `shared/workflow/growth-mindset.md` | Treat limitations as a starting point to work past, not a fixed constraint to accept. When something can't currently be done --- a missing tool, an awkward m... |  |
+| `shared/workflow/guard-discharge-conditions.md` | A reminder or deny guard has a trigger and a discharge. These rules cover anchoring the discharge as carefully as the trigger, and the ways your own command'... |  |
 | `shared/workflow/hook-first-push.md` | ai-config#5117 took four pushes because scripts that decide each miss ran only in CI and review (2026-11-08). |  |
 | `shared/workflow/idle-thread-sweep.md` | Ezra, 2026-11-17: "all 37 are in this project". The coordinator had resolved "Add psw rule for choosing result div types" in a sweep while its PR (lds#2623)... |  |
 | `shared/workflow/improve-your-subagents.md` | Part of an orchestrator's job is to find ways for its subagents to improve over time. Correcting each output as it arrives keeps the work moving and leaves t... |  |
@@ -385,11 +386,13 @@ its description does not use (ai-config#949).
 | `shared/workflow/learn-from-review-findings.md` | A reviewer's valid finding is a mistake that reached the reviewer, so treat every one you accept as a first-push miss to learn from --- not merely an item to... |  |
 | `shared/workflow/live-state-over-notes.md` | A note records what was true when someone wrote it. Quota, availability, runner state, outages, CI state and a PR's state change. Decide such a condition fro... |  |
 | `shared/workflow/manage-quota.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
+| `shared/workflow/measure-cpu-not-wall-clock.md` | A timing assertion is a claim about work done. These rules cover measuring CPU time rather than wall clock, choosing ratios that cancel noise, and telling a... |  |
 | `shared/workflow/merge-queue.md` | A GitHub merge queue eliminates the O(N^2) review and CI churn that occurs when landing multiple pull requests under strict branch protection. By decoupling... |  |
 | `shared/workflow/metacognitive-monitoring.md` | Monitor your own claims as you make them. |  |
 | `shared/workflow/migrate-referenced-assets.md` | When moving or removing content that references local files by relative path --- images, data files, other assets a document embeds rather than links to exte... |  |
 | `shared/workflow/monitor-pushed-heads.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/monitor-scoped-open-prs.md` | Continuously derive and monitor open pull requests and merge requests in repositories the agent is actively working in. |  |
+| `shared/workflow/mutation-testing.md` | A mutation sweep shows whether a test can fail. These rules cover confirming a mutation reached the file, reading a survivor, and the outcomes a sweep can pr... |  |
 | `shared/workflow/name-what-the-user-must-do.md` | Whenever a message says a thread, PR or task is waiting on the user, it names the action the user has to take. Ezra, 2026-12-04, after the coordinator posted... |  |
 | `shared/workflow/never-send-email.md` | Ezra's standing rule, 2026-11-04: "never send emails for me". |  |
 | `shared/workflow/no-cant-from-session-excuses.md` | Never answer "I can't do that from this session" when a way exists to do it. |  |
@@ -459,6 +462,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/use-plugins.md` | Search for and install plugins proactively. When a task would benefit from specialized domain tooling, external service integrations, linters, or workflow au... |  |
 | `shared/workflow/use-subagents.md` | When available, use subagents for helpful sidecar work: independent investigation, verification, or disjoint implementation slices. Keep immediate blocking c... |  |
 | `shared/workflow/user-profanity-signal.md` | Profanity, exasperation, or intense frustration from the user is almost always a high-signal indicator that an agent made a severe mistake, regressed previou... |  |
+| `shared/workflow/validate-instruments.md` | An instrument is only as good as the inputs it was tested on. These rules cover testing a new check against the incident that prompted it, against a corpus o... |  |
 | `shared/workflow/verify-changes-before-pushing.md` | The checks to run before pushing to `ai-config`: the three fast checks and the full test suite when shared tools or scripts change. |  |
 | `shared/workflow/verify-merge-commit-ci.md` | A PR's own CI is not the whole story once it merges. A repo can run a workflow on `push` that it never runs on `pull_request` --- a full or PDF render, a dep... |  |
 | `shared/workflow/verify-running-model.md` | A session cannot report its own model or effort by introspection, so a claim such as "I am on Opus at high effort" is a guess until an instrument reads it. `... |  |

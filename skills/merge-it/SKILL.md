@@ -42,6 +42,8 @@ On a restart where the head is unchanged, items 3 and 5 stand when their posts a
    if they require a merge queue, stop and report (step 2).
 3. If the PR changes a rendered document, view every page of the render at that head and post the evidence and an independent referee read on the PR.
 4. Read every check run's annotations and post a PR comment beginning `Annotation dispositions for head <sha7>:` that covers each one.
+   Each disposition is fixed or false positive.
+   Fix a true-positive warning, warn-only ones included, before this item, and never defer it to the maintainer ([`fully-clean`](../../shared/workflow/fully-clean.md)).
 5. Post a clean cross-harness verdict for that head on the PR, or, under the waiver in step 1.5, post every route's probe result and the waiver note alongside a clean Claude review and green CI.
 6. Run the base-currency check from step 2 and record the base tip it prints, so the checker in item 7 reads the same tip;
    where neither a fetch nor the compare endpoint is available, do not merge.

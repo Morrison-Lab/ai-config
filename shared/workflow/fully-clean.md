@@ -41,6 +41,9 @@ and requiring consensus clean verdicts at the current HEAD.
 - **Do:** in cloud, read annotations with `ALLOW_BASH_OVER_MCP=1 gh api repos/<owner>/<repo>/check-runs/<id>/annotations`, since the GitHub MCP server has no annotation reader.
 - **Don't:** call a PR clean from a Clean review comment plus MCP `get_check_runs`, which sees neither a queued build nor an unread annotation.
 - **Don't:** judge a warning a false positive and merge with the reason written nowhere, as mds#770 did: `--annotations-read` is only your word that you read it.
+- **Don't:** give a true-positive warning a third disposition such as "deferred to the maintainer" or "warn-only, the job still passes".
+  The only dispositions are fixed and false positive, so fix it (Ezra, 2026-12-17, on cie#98's `check-def-wiktionary` warnings: "why are you ignoring these annotations?").
+  A check's warn-only default says the job may pass while you fix it, not that the finding is optional.
 - **Do:** when you compare a head's annotations with the base branch's tip, run `scripts/diff-annotations-vs-base.py --repo <owner/repo> --base <sha> --head <sha>` (ai-config#5281).
   It reads every page of check runs and annotations on both commits, compares per check-run name after normalizing temp paths, shas and run ids, exits 1 on any difference you have not traced and named with `--explained <run name>`, and exits 2 until every run on both commits has finished.
 - **Don't:** report a bare annotation total, or a total from the first page of `commits/<sha>/check-runs`, as evidence that a head adds nothing (gha#1825 counted 174 against 168 that way, but over every page both had 249).

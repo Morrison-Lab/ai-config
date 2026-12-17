@@ -368,7 +368,8 @@ The checker fix ai-config#6415 merged was therefore absent for the gha#2291 gate
 - **Do:** redirect `batch-read-annotations.py` output to a scratchpad file and search that, because an identical re-read is refused for 1800 s.
 - **Do:** fetch a branch with an explicit refspec (`git fetch origin +refs/heads/B:refs/remotes/origin/B`), run `git fetch --unshallow origin` before a merge in a shallow clone, and push alone with no pipe or redirect.
   A bare `git fetch origin B` leaves no remote-tracking ref.
-- **Do:** read a file with the Read tool and search with Grep, not `tail`, `grep` or a `cat >` heredoc (`prefer-dedicated-tools-over-bash` denies them).
+- **Do:** prefer the Read tool and Grep to `tail`, `grep` or a `cat >` heredoc when they are as simple.
+  In a cloud session `prefer-dedicated-tools-over-bash` only advises, since 2026-12-17 (ai-config#6815).
 - **Do:** read the PR live before writing "open" or "pending" in a post, and write each `repo#N` as a markdown link (`no-unfetched-pr-state-claim`, `no-unlinked-session-mention`).
 - **Do:** after dispatching `slide-major-tag.yml`, read the run and `git ls-remote origin refs/tags/v3 refs/tags/v3^{}` in the same turn.
   A scheduled check can arrive late, and `check-unread-ci-job` blocks ending the turn first.

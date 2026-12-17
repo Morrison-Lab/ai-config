@@ -17,7 +17,9 @@ annotations endpoint, `batch-read-annotations.py`, `summarize-pr-annotations.sh`
 get `AI_CONFIG_GH_ANNOTATION_COOLDOWN` (1800 s), since a completed run's
 annotations never change; the runner saw them re-read several times per head.
 Any GitHub write, or `git push`, clears the log, so a read after a write
-passes. `ALLOW_REPEAT_GITHUB_READ=1` overrides a Bash read; an MCP read has no
+passes. PreToolUse only checks the log; the PostToolUse registration writes
+it, so a call that another hook denied, which never ran, starts no cooldown
+(ai-config#6648). `ALLOW_REPEAT_GITHUB_READ=1` overrides a Bash read; an MCP read has no
 prefix and passes once the cooldown has run.
 """
 import hashlib
@@ -300,10 +302,13 @@ def bash_reads(command, depth=0):
     return reads, wrote
 
 
-def repeat_violation(session, reads, wrote, now):
-    """A sentence naming a too-soon identical read, else None; updates the session's log."""
-    cooldown = float(os.environ.get("AI_CONFIG_GH_REPEAT_COOLDOWN", "120"))
-    ann_cooldown = float(os.environ.get("AI_CONFIG_GH_ANNOTATION_COOLDOWN", "1800"))
+def _cooldowns():
+    return (float(os.environ.get("AI_CONFIG_GH_REPEAT_COOLDOWN", "120")),
+            float(os.environ.get("AI_CONFIG_GH_ANNOTATION_COOLDOWN", "1800")))
+
+
+def _load(session, now):
+    """`(path, log)` for the session's read log, entries past every cooldown dropped."""
     digest = hashlib.sha256(session.encode()).hexdigest()[:16]
     path = os.path.join(tempfile.gettempdir(), f".claude-github-reads-{digest}.json")
     try:
@@ -311,25 +316,42 @@ def repeat_violation(session, reads, wrote, now):
             log = json.load(fh)
     except (FileNotFoundError, ValueError):  # no log yet, or a torn one: start fresh
         log = {}
-    horizon = max(cooldown, ann_cooldown)
-    log = {} if wrote or not isinstance(log, dict) else {
+    horizon = max(_cooldowns())
+    log = {} if not isinstance(log, dict) else {
         k: t for k, t in log.items() if isinstance(t, (int, float)) and now - t < horizon}
+    return path, log
+
+
+def repeat_violation(session, reads, now):
+    """A sentence naming a too-soon identical read, else None. Reads the log only."""
+    cooldown, ann_cooldown = _cooldowns()
+    _path, log = _load(session, now)
     for key, annotation in reads:
         limit = ann_cooldown if annotation else cooldown
         if key in log and now - log[key] < limit:
             kind = "check-run annotation read" if annotation else "GitHub read"
             return (f"this identical {kind} ran {now - log[key]:.0f} s ago in this session "
                     f"(cooldown {limit:g} s): `{key[:200]}`")
+    return None
+
+
+def record(session, reads, wrote, now):
+    """Log the reads of a call that ran; a write clears the log first.
+
+    Called from PostToolUse, which fires only for a call that ran, so a call
+    another hook denied never starts a cooldown (ai-config#6648)."""
+    path, log = _load(session, now)
+    if wrote:
+        log = {}
     log.update({key: now for key, _annotation in reads})
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(log, fh)
     os.replace(tmp, path)
-    return None
 
 
-def _repeat(payload):
-    """The repeat-read deny sentence for this tool call, else None."""
+def _calls(payload):
+    """`(session, reads, wrote)` for this tool call, or None when it touches no GitHub."""
     tool, inp = payload.get("tool_name") or "", payload.get("tool_input") or {}
     session = str(payload.get("session_id") or "no-session")
     if tool == "Bash" and isinstance(inp.get("command"), str):
@@ -340,9 +362,13 @@ def _repeat(payload):
         reads, wrote = [], True
     else:
         return None
-    if not reads and not wrote:
-        return None
-    return repeat_violation(session, reads, wrote, time.time())
+    return (session, reads, wrote) if reads or wrote else None
+
+
+def _repeat(payload):
+    """The repeat-read deny sentence for this tool call, else None."""
+    calls = _calls(payload)
+    return repeat_violation(calls[0], calls[1], time.time()) if calls else None
 
 
 def _deny_repeat(why):
@@ -364,6 +390,11 @@ def main() -> int:
         return 0
     try:
         payload = json.load(sys.stdin)
+        if payload.get("hook_event_name") == "PostToolUse":
+            calls = _calls(payload)
+            if calls:
+                record(*calls, time.time())
+            return 0
         floor = float(os.environ.get("AI_CONFIG_GH_POLL_FLOOR", "120"))
         command = (payload.get("tool_input") or {}).get("command")
         why = (payload.get("tool_name") in ("Bash", "Monitor") and isinstance(command, str)

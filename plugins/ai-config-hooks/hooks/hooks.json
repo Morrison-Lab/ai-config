@@ -2756,6 +2756,18 @@
         ]
       },
       {
+        "matcher": "mcp__github__.*|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-tight-github-polling.py\"'",
+            "timeout": 10,
+            "script": "no-tight-github-polling.py",
+            "why": "ai-config#6648: the PreToolUse registration logged a GitHub read before it ran, so a call that another hook then denied started the 120 s repeat cooldown, and the corrected retry was refused for a read that never reached GitHub. This registration writes the read log only after a call has run (a write or git push clears it); the PreToolUse one only checks it. Records only, never blocks. Fails open."
+          }
+        ]
+      },
+      {
         "matcher": "mcp__hearthbot__start_remote_control",
         "hooks": [
           {

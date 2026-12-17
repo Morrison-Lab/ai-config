@@ -58,8 +58,11 @@ CASES = [  # (command, denied)
 ]
 
 
-def call(tool, tool_input, session=None, env_extra=None):
-    """Whether the hook denies; each call has a fresh session unless one is given."""
+def call(tool, tool_input, session=None, env_extra=None, ran=True):
+    """Whether the hook denies; each call has a fresh session unless one is given.
+
+    A call the hook passes then gets its PostToolUse event, as a call that ran
+    does, unless `ran` is False (another hook denied it, ai-config#6648)."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("AI_CONFIG_")}
     env.update(TMPDIR=TMP, **(env_extra or {}))
     payload = {"tool_name": tool, "tool_input": tool_input,
@@ -67,7 +70,13 @@ def call(tool, tool_input, session=None, env_extra=None):
     proc = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
                           capture_output=True, text=True, env=env, timeout=30)
     assert proc.returncode == 0 and not proc.stderr, proc.stderr
-    return bool(proc.stdout.strip())
+    was_denied = bool(proc.stdout.strip())
+    if ran and not was_denied:
+        post = dict(payload, hook_event_name="PostToolUse")
+        done = subprocess.run([sys.executable, HOOK], input=json.dumps(post),
+                              capture_output=True, text=True, env=env, timeout=30)
+        assert done.returncode == 0 and not done.stderr and not done.stdout, done.stderr
+    return was_denied
 
 
 def denied(tool, command, env_extra=None, session=None):
@@ -132,6 +141,15 @@ checks += [
      [denied("Bash", "gh pr view 7 -R a/b", session=s4),
       denied("Bash", "gh api -fbody=x repos/a/b/issues/3/comments", session=s4),
       denied("Bash", "gh pr view 7 -R a/b", session=s4)][2], False),
+]
+# ai-config#6648: a call another hook denied never ran, so it starts no cooldown.
+s5 = str(uuid.uuid4())
+checks += [
+    ("read denied elsewhere", call("Bash", {"command": "gh pr view 5 -R a/b"}, s5, ran=False),
+     False),
+    ("same read after the other deny passes", denied("Bash", "gh pr view 5 -R a/b", session=s5),
+     False),
+    ("then a real repeat is denied", denied("Bash", "gh pr view 5 -R a/b", session=s5), True),
 ]
 fails = [f"{label}: expected {'deny' if want else 'pass'}"
          for label, got, want in checks if got != want]

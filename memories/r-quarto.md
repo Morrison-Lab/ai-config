@@ -965,7 +965,7 @@ checking what `num_cores` those calls actually ran under in CI.
 They used the multi-core default and forked, so the leak the PR fixed never
 reached them, and the prediction --- sound reasoning applied to an
 unchecked population --- did not hold.
-See [`metacognitive-monitoring`](../shared/workflow/metacognitive-monitoring.md)'s
+See [`metacognitive-instruments`](../shared/workflow/metacognitive-instruments.md)'s
 "A sound measurement does not license the claim standing next to it".)
 
 **A third, adjacent trap in the same package-loading machinery: `load_all()` and `library()` produce differently-locked bindings, and a patch or mutation harness that patches a package's own functions is sensitive to which one it got.**

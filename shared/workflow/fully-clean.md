@@ -133,7 +133,7 @@ The defect reached `main` and needed a follow-up PR.)
 naming a cause the signal never confirmed, and reporting that to a human.**
 The trap above needs a real, checked cause before it closes.
 This one needs none.
-[`metacognitive-monitoring`](metacognitive-monitoring.md)'s "Read the artifact that failed, not the one beside it" and "A story that fits the evidence is not a finding" own the mechanism and the remedy:
+[`metacognitive-instruments`](metacognitive-instruments.md)'s "Read the artifact that failed, not the one beside it" and [`metacognitive-monitoring`](metacognitive-monitoring.md)'s "A story that fits the evidence is not a finding" own the mechanism and the remedy:
 proximity is not evidence,
 and a cause no experiment discriminates is reported as not established rather than as the likeliest candidate.
 One thing here is local to a rollup.

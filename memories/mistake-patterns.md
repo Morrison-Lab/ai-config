@@ -339,7 +339,7 @@ A clean automated review from every available provider evaluating the current HE
   `git merge-base --is-ancestor` puts `5a45e7fd` and `629cca1b` on `fix/2409-driver-comments` and `446fa0ee` and `cf08d05f` on `ums-2409-fail-open-lessons`, so the four dispatches spanned two branches --- and the guard holds ONE global latest verdict rather than one per branch, so a review of either branch displaces the other's regardless of format.
   Fixing the format alone would not have made those pushes independent.
   The near-miss is that the format explanation is sufficient for the observed refusal, arrives first, and is confirmable --- which is exactly when [`metacognitive-monitoring`](../shared/workflow/metacognitive-monitoring.md)'s cause check is owed and feels least necessary.
-- **Canonical Rule**: [`adversarial-self-review.md`](../shared/workflow/adversarial-self-review.md), "A verdict phrase separated from its heading by a line break is no verdict."
+- **Canonical Rule**: [`self-review-verdict-mechanics.md`](../shared/workflow/self-review-verdict-mechanics.md#a-verdict-phrase-separated-from-its-heading-by-a-line-break-is-no-verdict), "A verdict phrase separated from its heading by a line break is no verdict."
 - **Fix**: When a guard's refusal contradicts your own read of the session, run the guard's own parsing function against the actual artifact it reads (the transcript, a file, a comment body) and print its result per input, before writing down a mechanism-level explanation.
   State `Verdict: <phrase>` on one line in every review brief, whatever is dispatching it.
 

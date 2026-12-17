@@ -323,7 +323,6 @@ echo "==> Installing Quarto"
 # GitHub API (api.github.com is rate-limited/blocked). BEST-EFFORT: if it still
 # fails, finish the build with a warning (R + renv are already usable) instead of
 # aborting. VERIFY against https://github.com/quarto-dev/quarto-cli/releases.
-quarto_ok=true
 if ! command -v quarto >/dev/null 2>&1; then
   arch="$(dpkg --print-architecture)"
   tmp_deb="$(mktemp --suffix=.deb)"
@@ -349,7 +348,6 @@ if ! command -v quarto >/dev/null 2>&1; then
      && $SUDO apt-get install -y --no-install-recommends "$tmp_deb"; then
     :
   else
-    quarto_ok=false
     echo "WARNING: Could not install Quarto from github.com. R + renv are" >&2
     echo "         installed and usable; PDF rendering needs Quarto. Ensure" >&2
     echo "         github.com + release-assets.githubusercontent.com are" >&2
@@ -384,7 +382,7 @@ find_tlmgr() {
   return 1
 }
 
-if [ "$quarto_ok" = true ] && command -v quarto >/dev/null 2>&1; then
+if [ -n "${HOME:-}" ]; then
   GH_TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-${GITHUB_PAT:-}}}"
   export GH_TOKEN
   if [ -n "$GH_TOKEN" ]; then
@@ -399,14 +397,45 @@ if [ "$quarto_ok" = true ] && command -v quarto >/dev/null 2>&1; then
     tinytex_ok=true
     echo "    (TinyTeX already installed; skipping reinstall)"
   else
-    for attempt in 1 2 3 4 5; do
-      if quarto install tinytex; then
-        tinytex_ok=true
-        break
-      fi
-      echo "    TinyTeX attempt ${attempt} failed (likely a shared-IP GitHub API rate limit); retrying..." >&2
-      if [ "$attempt" -lt 5 ]; then sleep $(( attempt * 3 )); fi
-    done
+    # Primary route: TeX Live's own installer from CTAN. It needs no GitHub API,
+    # so the shared-IP rate limit cannot fail it; tested 2026-12-17 (about 1 min).
+    # Quarto finds ~/.TinyTeX and installs missing packages on demand.
+    CTAN_REPO="${CTAN_REPO:-https://ctan.math.illinois.edu/systems/texlive/tlnet}"
+    tl_dir="$(mktemp -d)"
+    cat > "$tl_dir/tl.profile" <<EOF
+selected_scheme scheme-basic
+TEXDIR $HOME/.TinyTeX
+TEXMFLOCAL $HOME/.TinyTeX/texmf-local
+TEXMFSYSCONFIG $HOME/.TinyTeX/texmf-config
+TEXMFSYSVAR $HOME/.TinyTeX/texmf-var
+TEXMFCONFIG $HOME/.TinyTeX/texmf-config
+TEXMFVAR $HOME/.TinyTeX/texmf-var
+option_doc 0
+option_src 0
+option_autobackup 0
+option_path 0
+EOF
+    if curl -fsSL "$CTAN_REPO/install-tl-unx.tar.gz" -o "$tl_dir/install-tl.tar.gz" \
+       && tar -xzf "$tl_dir/install-tl.tar.gz" -C "$tl_dir" \
+       && perl "$tl_dir"/install-tl-*/install-tl --profile "$tl_dir/tl.profile" \
+            --repository "$CTAN_REPO" --no-interaction >"$tl_dir/install.log" 2>&1; then
+      tinytex_ok=true
+      # Put tlmgr, lualatex and the rest on PATH, and add the engines PDF handouts use.
+      "$HOME/.TinyTeX/bin/x86_64-linux/tlmgr" option repository "$CTAN_REPO" || true
+      "$HOME/.TinyTeX/bin/x86_64-linux/tlmgr" install collection-latexrecommended \
+        collection-fontsrecommended collection-xetex collection-luatex || true
+      $SUDO "$HOME/.TinyTeX/bin/x86_64-linux/tlmgr" path add || true
+    elif command -v quarto >/dev/null 2>&1; then
+      # Fallback: Quarto's installer, which resolves the release via the GitHub API.
+      for attempt in 1 2 3 4 5; do
+        if quarto install tinytex; then
+          tinytex_ok=true
+          break
+        fi
+        echo "    TinyTeX attempt ${attempt} failed (likely a shared-IP GitHub API rate limit); retrying..." >&2
+        if [ "$attempt" -lt 5 ]; then sleep $(( attempt * 3 )); fi
+      done
+    fi
     [ "$tinytex_ok" = true ] && tlmgr_bin="$(find_tlmgr || true)"
   fi
   if [ "$tinytex_ok" = true ]; then

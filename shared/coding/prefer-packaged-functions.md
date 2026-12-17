@@ -86,7 +86,8 @@ Review still judges the package itself:
 its licence, whether it is maintained, and whether it is heavy for what it replaces.
 A repository's own instruction against new dependencies is more specific than this rule and still governs that repository
 (see [specific beats general](../principles/specific-beats-general.md)).
-The lab's qwt-based repositories list new dependencies "without a clear reason" under things to avoid,
+The lab's qwt-based repositories list new dependencies "without a clear reason" under things to avoid
+(the "Things to avoid" section of [qwt's `CLAUDE.md`](https://github.com/Morrison-Lab/qwt/blob/main/CLAUDE.md#things-to-avoid), copied into each repository made from it),
 so a dependency there needs a clear reason in the PR description.
 
 - **Do:** add the package that does the job best,

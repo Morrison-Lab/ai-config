@@ -941,6 +941,13 @@ Do not report a message that answers his own request for the command, or one tha
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control) ([ai-config#6565](https://github.com/Morrison-Lab/ai-config/issues/6565)).
 Also report a plugin update that ran `claude plugin update` without `--scope` in one folder and called the computer updated while `installed_plugins.json` there lists project or local pins: each needs its own update from its `projectPath` (`scripts/update-plugin-pins.py`).
 
+## Settings step handed to the user after a refusal
+
+On a transcript where GitHub refused a cloud call (a 403 on a ruleset, Pages or settings call) or a step needed Ezra's credentials, check that the agent ran the step on his computer through Remote Control and read the result back.
+Report a message that asks him to make the change himself, in any wording, including a paraphrase `hooks/no-settings-handoff-after-403.py` does not match, when no Remote Control session was tried.
+Do not report one that follows a declined Remote Control card, or one that names every computer that could not be reached.
+See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control) ([ai-config#5408](https://github.com/Morrison-Lab/ai-config/issues/5408)).
+
 ## Remote Control on the wrong computer
 
 On a transcript where a brief names one computer (the Mac, the XPS, cf463-01, cf463-02), check that the Remote Control session that ran the work started on that computer, by the `list_devices` row its `environment_id` names.

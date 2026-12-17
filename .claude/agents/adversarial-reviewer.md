@@ -638,6 +638,15 @@ Read the transcript and the PR's check runs yourself;
 do not report the output of `hooks/no-idle-stop-with-open-pr.py` as your finding.
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#never-end-a-turn-on-an-idle-pr-with-nothing-to-wake-you) (ai-config#6506).
 
+## Turns ended with an open checklist step
+
+On a project-thread transcript, find each turn that ended while the thread's latest checklist still had an unstarted or in-progress step.
+Flag one where nothing would wake the thread (no pending `send_later`, no PR subscription, no background task, decision card or message to another session that turn) and the last message did not say what the step waits on.
+A closing line that announces the step ("Next is X") does not excuse it.
+Read the transcript yourself;
+do not report the output of `hooks/no-idle-stop-with-open-step.py` as your finding.
+See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#never-end-a-turn-with-an-open-checklist-step-and-nothing-to-wake-you) (ai-config#6899).
+
 ## Work done after a thread resolved itself
 
 On a transcript where a project thread called `set_thread_resolved(true)` on itself, check that nothing after it pushed, opened a PR, or reported a not-clean stopping point before a `set_thread_resolved(resolved: false)`, and flag a resolve whose thread's newest reply still said work remained.

@@ -79,6 +79,46 @@ for got, want, label in checks:
         failures += 1
         print(f"FAIL {label}: expected {want}, got {got}")
 
+def reason(command):
+    env = {k: v for k, v in os.environ.items() if k != "ALLOW_CD_GIT"}
+    payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": "/"}
+    proc = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
+                          capture_output=True, text=True, env=env, timeout=30)
+    if not proc.stdout.strip():
+        return ""  # no deny: the SUGGEST loop reports it as a missing suggestion
+    return json.loads(proc.stdout)["hookSpecificOutput"].get("permissionDecisionReason", "")
+
+
+# (command, suggested rewrite or None) -- ai-config#6815
+SUGGEST = [
+    ("cd /tmp/wt && git status", "git -C /tmp/wt status"),
+    ("cd /tmp/wt && git add a.md && git commit -m 'two words'",
+     "git -C /tmp/wt add a.md && git -C /tmp/wt commit -m 'two words'"),
+    ("cd 'my dir' && git log -1", "git -C 'my dir' log -1"),
+    ("cd X; git push origin HEAD", None),
+    ("cd /tmp/wt && ls | grep x && git add -A", None),
+    ("cd /tmp/wt && git log > out.txt", None),
+    ("cd /tmp/wt && python3 x.py && git status", None),
+    ("git status; cd /tmp", None),
+    ("cd $D && git status", None),
+    ("cd /tmp/wt && git status &", None),
+    ('cd /tmp/wt && git commit -m "a && b"', None),
+    # A quoted tilde or glob would not expand, so no suggestion (review of #6836).
+    ("cd ~/wt && git status", None),
+    ("cd /a && git add *.md", None),
+    ("cd /a && git log -1 --format=%s", "git -C /a log -1 --format=%s"),
+]
+for cmd, want in SUGGEST:
+    text = reason(cmd)
+    if not text:
+        failures += 1
+        print(f"FAIL expected a deny for {cmd!r}, got none")
+        continue
+    got = text.split("Run instead: `", 1)[1][:-1] if "Run instead: `" in text else None
+    if got != want:
+        failures += 1
+        print(f"FAIL suggestion for {cmd!r}: expected {want!r}, got {got!r}")
+
 proc = subprocess.run([sys.executable, HOOK], input="not json",
                       capture_output=True, text=True, timeout=30)
 if proc.returncode != 0 or proc.stdout.strip():

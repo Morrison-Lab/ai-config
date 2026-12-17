@@ -120,6 +120,14 @@ The rest are prose because no condition in the transcript can decide them.
   Enforced by `hooks/no-cloud-unreachable-excuse.py` on hearthbot replies, the send_message relay, and forge comments, PR and issue bodies.
   A host blocked by the session's own network policy comes first: request access to it ([`standing-habits-from-ezra`](standing-habits-from-ezra.md#request-access-to-a-blocked-host);
   Ezra, 2026-12-10: "always request domain access"), and use another computer only when the site's own server refuses the page.
+- When GitHub refuses a step from the cloud (a 403 on a ruleset, Pages or repository-settings call) or the step needs Ezra's own credentials, run it on his computer through Remote Control instead of handing it to him
+  (Ezra, 2026-12-17: "do it for me, using local if needed", then "remember this option").
+  Start the session yourself on the Mac or another approved computer, with a brief that names the exact call, its target and the read-back to report.
+  Hand him the settings steps only after Remote Control is unavailable on every computer or he declines the approval card, and say which.
+  First use: the annotation-gate rulesets of ai-config#5408, whose cloud PUT got 403.
+  Enforced by `hooks/no-settings-handoff-after-403.py` on hearthbot replies and relays.
+  - **Do:** "The cloud call got 403, so I made the change with `gh` on your Mac and read it back."
+  - **Don't:** "The ruleset PUT is refused here, so please add the check in Settings, Rules."
 - When one computer is unavailable, try another before reporting a blocker (Ezra, 2026-12-04: "when one computer is unavailable try another").
   "Unavailable" means offline, asleep, not serving, failing to pick up after the retry above, unable to reach the host the work needs, or missing a tool or credential the work needs.
   "Computer" means any machine that can run the step: a Remote Control device (the Mac, the XPS, cf463-01, cf463-02), a cloud session, a runner in another pool, or another cluster head.

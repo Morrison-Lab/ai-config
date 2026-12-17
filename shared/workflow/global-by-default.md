@@ -28,7 +28,7 @@ A prose rule is read by the agents that load it, and a subagent loads almost non
 - **Do:** make the check blocking from its first PR.
   A warn-only check is how sds#444 shipped four divs in one subfile.
   A check that reads only the lines a PR adds can always block, since each finding is one the PR made and a judgment call takes an allow comment with its reason.
-  Ship it warn-only only when detection is too noisy even on added lines, and say why in the script's docstring (gha#2507 first shipped warn-only "because short runs are judgment calls", 2026-12-17).
+  Ship it warn-only only when detection is too noisy even on added lines, and say why in the script's docstring ([gha#2507](https://github.com/Morrison-Lab/gha/pull/2507) first shipped warn-only on the argument that short runs are judgment calls, 2026-12-17).
 - **Do:** add the prose only as the explanation the hook's message links to.
 - **Do:** where no mechanism can work, say why in the prose and file the issue that would make one possible.
 - **Don't:** record a rule as a paragraph in `AGENTS.md`, a fragment or memory and call it done.

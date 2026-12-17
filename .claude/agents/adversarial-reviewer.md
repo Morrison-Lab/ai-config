@@ -1155,3 +1155,10 @@ See [`avoid-rabbit-holes`](../../shared/workflow/avoid-rabbit-holes.md).
 On a diff that edits a line carrying a `check-term-links: allow` pragma, check that the reason the pragma gives still holds for the new wording.
 Flag a pragma that calls a word plain English when the edited sentence now uses it in its defined sense.
 See [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md).
+
+## Weaker design chosen to avoid a dependency
+
+On a diff or transcript that hand-rolls what a maintained package already does, or that asks the user before adding a package, check whether the only reason given is keeping the dependency list short.
+Flag it when it is, and name the package that does the job.
+Judge the package itself on its licence, its maintenance and its weight, and accept a repository's own explicit rule against new dependencies.
+See [`prefer-packaged-functions`](../../shared/coding/prefer-packaged-functions.md#a-new-dependency-needs-no-permission).

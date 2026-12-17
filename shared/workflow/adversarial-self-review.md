@@ -1025,10 +1025,6 @@ Moved to [`self-review-verdict-mechanics.md`](self-review-verdict-mechanics.md#t
 
 Moved to [`self-review-verdict-mechanics.md`](self-review-verdict-mechanics.md#a-verdict-phrase-separated-from-its-heading-by-a-line-break-is-no-verdict) (ai-config#6821).
 
-## Verdict
-
-Moved to [`self-review-verdict-mechanics.md`](self-review-verdict-mechanics.md#verdict) (ai-config#6821).
-
 ## Structured review data (JSON payload)
 
 Moved to [`self-review-verdict-mechanics.md`](self-review-verdict-mechanics.md#structured-review-data-json-payload) (ai-config#6821).

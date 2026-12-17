@@ -142,7 +142,7 @@ In every session --- at session start, and again periodically during long sessio
    **Don't rely on it in the other direction either --- to spot a copy that has gone stale.**
    A file copied once and never needing to change carries an old mtime and current contents, which is the reading a genuinely stale file also gives, so the proxy discriminates nothing.
    Run a direct content comparison instead.
-   See [`verify-the-right-artifact`](verify-the-right-artifact.md), "A drift claim is relational, so one read cannot settle it".
+   See [`verify-comparisons`](verify-comparisons.md), "A drift claim is relational, so one read cannot settle it".
    **Whether a hook's script is present and whether it is *registered* are two different questions, and `install-hooks.py` answers only the second.**
    `install-hooks.py` compares **bindings**: it asks whether `~/.claude/settings.json` actually invokes a script on an event, and its `stale` status names a registered script that is not on disk.
    A hook can be perfectly present and never run, so a report that finds it present is not evidence about registration.

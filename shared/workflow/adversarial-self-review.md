@@ -717,7 +717,7 @@ Scope is not rationale: which branch, which base, where the tests live, and what
 The sentence above names the base as a fact the reviewer must be told, and stops there.
 A base you resolve from a *local* branch name silently widens the diff whenever that branch is behind, so the reviewer spends its attention on already-merged work and returns findings against code this change never touched.
 Resolve it from a remote-tracking ref after fetching that remote, and state the merge-base SHA and the file and insertion counts in the brief so the scope is checkable rather than asserted.
-[`verify-the-right-artifact`](verify-the-right-artifact.md)'s "A comparison's base is an artifact too" carries the direction of the error and the forge cross-check that settles it.
+[`verify-comparisons`](verify-comparisons.md)'s "A comparison's base is an artifact too" carries the direction of the error and the forge cross-check that settles it.
 
 - **Do:** hand over `git diff <base>...HEAD`, the applicable rules, and the question.
 - **Do:** resolve `<base>` from a fetched remote-tracking ref, and state the merge-base SHA and the diff's counts alongside it.
@@ -1214,7 +1214,7 @@ Three explanations fit, and the sweep as run distinguishes none of them:
 3. The concatenation is a render artifact that never reaches storage at all.
 
 If the third holds, the zero is a **true** negative and the hazard does not reach the guard, because the guard reads storage: `read_latest_review` opens the transcript file and `_result_text` flattens its stored content blocks.
-Under the first two the zero is uninformative, and reading it as confirmation would be the failure [`verify-the-right-artifact`](verify-the-right-artifact.md) names --- "running the thing and seeing no complaint feels like a test", and is not one, because a surface that silently ignores what it cannot see is quiet for the same reason a working one is.
+Under the first two the zero is uninformative, and reading it as confirmation would be the failure [`verify-comparisons`](verify-comparisons.md) names --- "running the thing and seeing no complaint feels like a test", and is not one, because a surface that silently ignores what it cannot see is quiet for the same reason a working one is.
 
 So the two counts carry different weight.
 The **334** establishes that the own-block form is common **in stored transcripts**, which is a lower bound rather than a ratio.

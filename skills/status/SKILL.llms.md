@@ -54,7 +54,7 @@ python3 scripts/audit-thread-model-choice.py
 
 It exits 1 on a launch with no `model`, an incomplete `Model-fit:` line, or a reason another launch shares word for word, and 2 when it found no launch to examine. In a project, also read the root message of each thread started since the last audit (`list_threads`, then `read_thread`) for the same line, since a launch from another session is not in this transcript. Report each problem, and fix the launch side (the brief template, the skill or the hook) rather than the one thread.
 
-Before calling another thread stalled, idle or blocked, or nudging it, read its session transcript with `list_events` (`kinds` `system`, `result`, `other`), and cite the event that shows the cause ([`status-requests-act`](../../shared/workflow/status-requests-act.md#read-a-threads-transcript-before-nudging-it); ai-config#6753).
+Before calling another thread stalled, idle or blocked, or nudging it, read its session transcript with `list_events` (`kinds` `system`, `result`, `other`), and cite the event that shows the cause ([`status-requests-act`](../../shared/workflow/status-requests-act.md#read-a-threads-transcript-before-nudging-it); ai-config#6753). A status report that links a thread `list_threads` showed as `blocked` is refused until that read is done (ai-config#6910), so read first, then write the report.
 
 ### 3b. Find asked-for work whose blocker cleared
 

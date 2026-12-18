@@ -420,4 +420,5 @@ If you read `null`, say the filter didn't match a reviewer login — don't repor
 A PR without a clean review verdict on the latest commit is not merge-ready.
 Do not describe it as merge-ready.
 Report it as blocked on review.
+When a report must quote an earlier status, use the past-tense form `The "fully clean" I reported earlier was about #N`, which `hooks/no-stale-pr-status.py` reads as a mention rather than a claim (ai-config#2016).
 Extended operational rationale and empirical measurement histories live in [`pr-status-all.rationale.md`](../pr-status-all/pr-status-all.rationale.md).

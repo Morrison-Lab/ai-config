@@ -1191,27 +1191,25 @@ def _last_match_before(rx, text, start, pos, index=None):
 # ai-config#2016: a message REPORTING what it said earlier quotes the trigger
 # phrase without asserting it ('The "fully clean" I reported earlier was about
 # #2013.'). Option 2 of that issue, kept narrow because this guard gates a
-# claim someone may merge on and a false negative is the dangerous direction:
-# the phrase must sit INSIDE a pair of double quotes AND be tied to a first- or
-# second-person speech verb in the same breath, either right after the closing
-# quote ("fully clean" I reported) or right before the opening one (I said
-# "fully clean"). A bare quoted phrase ('the PR is "fully clean"') and an
-# unquoted report ("I reported #5 is fully clean") both still fire.
-_SPEECH = r"(?:reported|said|wrote|stated|claimed|flagged|called|marked|posted)"
-_SPEAKER = r"(?:I|we|you|they)"
+# claim someone may merge on and a false negative is the dangerous direction.
+# Only the relative-clause form passes: the phrase sits inside double quotes,
+# the closing quote is followed by a speaker and a speech verb, and the clause
+# continues with a PAST copula ("was"/"were"), which makes the sentence about
+# the earlier report rather than the present state. The adversarial review of
+# the first draft found that tying the phrase to a speech verb BEFORE it
+# (`I said "fully clean" is true for #5.`) lets a reassertion through, so that
+# form is not exempted. A bare quoted phrase and an unquoted report still fire.
+_SPEECH = r"(?:reported|said|wrote|stated|claimed|flagged|called|posted)"
 RX_MENTION_AFTER = re.compile(
-    rf"[\"\u201d]\s+{_SPEAKER}\s+(?:\w+\s+)?{_SPEECH}\b", re.I)
-RX_MENTION_BEFORE = re.compile(
-    rf"\b{_SPEAKER}\s+(?:\w+\s+)?{_SPEECH}\s+(?:\w+\s+)?[\"\u201c]$", re.I)
+    rf"[\"\u201d]\s+(?:I|we|you|they)\s+{_SPEECH}\s+(?:\w+\s+)?(?:was|were)\b",
+    re.I)
 
 
 def _is_quoted_mention(text, hit):
     """True if the ASSERT match is a double-quoted mention of an earlier report."""
     if hit.start() == 0 or text[hit.start() - 1] not in "\"\u201c":
         return False
-    if RX_MENTION_AFTER.match(text, hit.end()):
-        return True
-    return bool(RX_MENTION_BEFORE.search(text[max(0, hit.start() - 64):hit.start()]))
+    return bool(RX_MENTION_AFTER.match(text, hit.end()))
 
 
 def _is_negated(text, hit, starts=None, index=None):

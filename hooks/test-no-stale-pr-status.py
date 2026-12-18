@@ -894,8 +894,10 @@ CASES = [
     # but a quoted phrase with no speech verb, and an unquoted report, still are.
     ([QUERY, PUSH, say('The "fully clean" I reported earlier was about #2013.')], False,
      "quoted phrase followed by 'I reported' is a mention"),
-    ([QUERY, PUSH, say('Earlier I said "fully clean" about #2013.')], False,
-     "'I said' before the quoted phrase is a mention"),
+    ([QUERY, PUSH, say('I said "fully clean" is true for #5.')], True,
+     "negative control: 'I said' before the phrase can carry a reassertion"),
+    ([QUERY, PUSH, say('The "fully clean" I reported is still true for #5.')], True,
+     "negative control: a present-tense clause after the report still fires"),
     ([QUERY, PUSH, say('PR #2013 is "fully clean" and ready.')], True,
      "negative control: a scare-quoted claim with no speech verb still fires"),
     ([QUERY, PUSH, say("I reported that #2013 is fully clean.")], True,

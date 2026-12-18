@@ -1201,8 +1201,16 @@ def _last_match_before(rx, text, start, pos, index=None):
 # form is not exempted. A bare quoted phrase and an unquoted report still fire.
 _SPEECH = r"(?:reported|said|wrote|stated|claimed|flagged|called|posted)"
 RX_MENTION_AFTER = re.compile(
-    rf"[\"\u201d]\s+(?:I|we|you|they)\s+{_SPEECH}\s+(?:\w+\s+)?(?:was|were)\b",
+    rf"[\"\u201d]\s+(?:I|we|you|they)\s+{_SPEECH}\s+(?:\w+\s+)?(?:was|were)\s+"
+    r"(?:about|for|on)\s+(?:(?:PR|issue)\s+)?#?\w+(?:\s*(?:,|and)\s*#\w+)*"
+    r"(?:[.!?](?:\s|$)|$)",
     re.I)
+# The clause must END after the object it was about. An OpenCode Go review
+# (kimi-k3, 2026-12-18) found that checking only `was` let `The "fully clean" I
+# reported earlier was correct and remains true for #5.` through, so the object
+# is now a closed form and anything else in the sentence means the guard fires.
+# A reassertion in a LATER sentence ("It still is.") holds no trigger phrase and
+# is outside what a per-phrase guard can see.
 
 
 def _is_quoted_mention(text, hit):

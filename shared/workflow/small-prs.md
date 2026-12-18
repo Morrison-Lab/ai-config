@@ -13,7 +13,8 @@ do them in minimal batches", and "every PR should be as small and focused as it 
   A committed generator output counts until the repo's `.gitattributes` marks it `linguist-generated`;
   then neither the push hook nor gha's `check-pr-size` counts it, and GitHub folds it in review
   ([ai-config#5288](https://github.com/Morrison-Lab/ai-config/issues/5288), [gha#1959](https://github.com/Morrison-Lab/gha/issues/1959)).
-  A file the PR deletes whole is not counted when `.gitignore` at the PR's tip ignores its path, as when render output stops being tracked;
+  A file the PR deletes whole is not counted when `.gitignore` ignores its path, as when render output stops being tracked
+  (the hook reads the ignore rules from the working tree being pushed, and CI from its checkout of the PR head);
   every other deletion counts, since a large deletion of real code can still hide mistakes
   (Ezra, 2026-12-17, [ai-config#6914](https://github.com/Morrison-Lab/ai-config/issues/6914), [gha#2522](https://github.com/Morrison-Lab/gha/issues/2522)).
   The lines of a newly added `_fig-*` subfile are not counted either, but the file still counts toward the file cap

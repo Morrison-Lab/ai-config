@@ -3509,9 +3509,10 @@ def quarto_filters_applies(target: str, number: int, paths: set, head_sha: str) 
 # hyperlink change only line for line: each run of deleted lines is replaced
 # by as many added lines, each reading the same as its partner, none indented
 # four spaces or more, and none inside a fenced code block or a `$$` display
-# block of the head file (read with scripts/lib/fences.py). A rewrap, a joined
+# block of the head file (read with scripts/lib/fences.py). A joined
 # paragraph, an indentation change or a link-shaped edit in code all deny,
-# except a run that only turns prose into a list or back (list_reformat).
+# except a run that only turns prose into a list or back (list_reformat), and
+# a run that only rewraps its exact text (rewrap_only, ai-config#6919).
 # Nothing else is normalized: any other edit, a new line, an image change, a
 # binary file or a mode-only change denies. A line that opens or closes a
 # multi-line comment passes only inside a block moved whole: the same lines, in
@@ -3778,8 +3779,8 @@ def xref_renames_consistent(subs: list) -> bool:
 # into bullet or numbered items, or back, and changes nothing a reader reads:
 # with each line's list marker dropped, its indentation stripped, and a colon
 # that only introduces the list dropped, the run's deleted and added lines
-# join to the same text. At least one side must hold a list item, so a plain
-# rewrap, which stays content, still denies.
+# join to the same text. At least one side must hold a list item; a plain
+# rewrap is rewrap_only's case.
 _LIST_MARKER = re.compile(r"(?:[-*+]|\d{1,9}[.)])(?:\s+|$)")
 
 
@@ -3832,6 +3833,41 @@ def citation_only(line: str) -> bool:
     return not re.search(r"\w", visible_text(line, drop_citations=True))
 
 
+# A line that opens with one of these can start a block of its own (a heading,
+# list item, quote, table row, fence, div, HTML block or footnote), so a
+# rewrap that moves text to or from the start of a line can change structure.
+_BLOCK_START = re.compile(
+    r"\s*(?:[#>*+|=:`~<{\[$@^-]|\d+[.)](?:\s|$)|\(?[A-Za-z]\)(?:\s|$)"
+    r"|[A-Za-z][.](?:\s|$)|[ivxlcdmIVXLCDM]+[.)](?:\s|$))")
+
+
+def rewrap_only(minus: list, plus: list) -> bool:
+    """True when a run's deleted lines and added lines hold the same text
+    once each run of whitespace, line breaks included, reads as one space
+    (ai-config#6919). Fails closed on what whitespace can change: a blank
+    line (a paragraph break), a line indented four spaces or a tab (a code
+    block), a hard line break (two trailing spaces or a backslash), and a
+    continuation line that opens like a block (a heading, list item, quote,
+    fence or the like). The first lines of both sides must open alike."""
+    if not minus or not plus or minus == plus:
+        return False
+    for side in (minus, plus):
+        for i, line in enumerate(side):
+            if not line.strip() or line.startswith(("    ", "\t")):
+                return False
+            if i < len(side) - 1 and (line.endswith("  ") or line.rstrip().endswith("\\")):
+                return False
+            if i and _BLOCK_START.match(line):
+                return False
+    first_old, first_new = _BLOCK_START.match(minus[0]), _BLOCK_START.match(plus[0])
+    if (first_old.group(0).strip() if first_old else None) != (
+            first_new.group(0).strip() if first_new else None):
+        return False
+    if minus[0][:len(minus[0]) - len(minus[0].lstrip())] != plus[0][:len(plus[0]) - len(plus[0].lstrip())]:
+        return False
+    return " ".join(" ".join(minus).split()) == " ".join(" ".join(plus).split())
+
+
 def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, list, list] | None:
     """Split a file's changed runs into in-place edits and the rest.
 
@@ -3851,6 +3887,12 @@ def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, lis
         # A list-only formatting change keeps every word; its added lines
         # still go through the caller's code and math check (pds#538).
         if list_reformat(minus, plus):
+            numbers.extend(no for no, _ in plus)
+            continue
+        # A rewrap keeps the run's exact text and moves only its line breaks
+        # and spacing (Ezra, 2026-12-17, ai-config#6919); its added lines
+        # still go through the caller's code and math check.
+        if rewrap_only(minus, [new for _, new in plus]):
             numbers.extend(no for no, _ in plus)
             continue
         pending = {}

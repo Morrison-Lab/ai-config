@@ -3311,6 +3311,39 @@ _link_case("an @-line changed inside fenced code is not infra", "BLOCK",
            ["@property"], ["@staticmethod"], file_text=_CODE, start=5)
 _link_case("a bracketed citation added inside fenced code is not infra", "BLOCK",
            ["x"], ["x [@a]"], file_text=_CODE, start=5)
+# A rewrap that keeps the exact text is infra (Ezra, 2026-12-17, answering
+# "Count a rewrap that keeps the exact text as infra?": "Yes, identical text
+# is infra"; ai-config#6919).
+_link_case("a sentence split onto semantic line breaks is infra", "allow",
+           ["Ridge shrinks the coefficients. Lasso sets some of them to zero."],
+           ["Ridge shrinks the coefficients.", "Lasso sets some of them to zero."])
+_link_case("two lines joined into one is infra", "allow",
+           ["Ridge shrinks the coefficients", "toward zero."],
+           ["Ridge shrinks the coefficients toward zero."])
+_link_case("a list item rewrapped with an indented continuation is infra", "allow",
+           ["- Ridge shrinks the coefficients toward zero."],
+           ["- Ridge shrinks the coefficients", "  toward zero."])
+_link_case("a rewrap that drops a comma is not infra", "BLOCK",
+           ["Ridge, in short, shrinks the coefficients."],
+           ["Ridge in short", "shrinks the coefficients."])
+_link_case("a rewrap that starts a line with a list marker is not infra", "BLOCK",
+           ["Costs fell - 3 points in all."],
+           ["Costs fell", "- 3 points in all."])
+_link_case("a rewrap that starts a line with a heading marker is not infra", "BLOCK",
+           ["Use the # sign for a heading."],
+           ["Use the", "# sign for a heading."])
+_link_case("a rewrap that removes a paragraph break is not infra", "BLOCK",
+           ["Ridge shrinks.", "", "Lasso selects."],
+           ["Ridge shrinks. Lasso selects."])
+_link_case("a rewrap that adds a hard line break is not infra", "BLOCK",
+           ["Ridge shrinks the coefficients."],
+           ["Ridge shrinks  ", "the coefficients."])
+_link_case("a rewrap into an indented code block is not infra", "BLOCK",
+           ["Ridge shrinks the coefficients."],
+           ["Ridge shrinks", "    the coefficients."])
+_link_case("a rewrap inside fenced code is not infra", "BLOCK",
+           ["a b", "c"], ["a", "b c"],
+           file_text="---\ntitle: x\n---\n```{r}\na\nb c\n```\nprose\n", start=5)
 _SUB = "chapters/_subfiles/trees/_bart-lab.qmd"
 _move_case("a link added in a subfile is infra", "allow", [_SUB],
            {(_L, 15, "diff"): _edit(_SUB, ["Fit Bayesian trees to the data."],
@@ -3349,7 +3382,8 @@ _link_case("a list change that adds a colon mid-sentence is not infra", "BLOCK",
            ["Fit it.", "Then score."], ["Fit: it.", "", "- Then score."])
 _link_case("a list nested four spaces deep is not infra", "BLOCK",
            ["Fit the model, then score it."], ["- Fit the model,", "    - then score it."])
-_link_case("a plain rewrap with no list item is still not infra", "BLOCK",
+# Since ai-config#6919 a rewrap that keeps the exact text is infra.
+_link_case("a plain rewrap with no list item is infra", "allow",
            ["Report the error of the fit", "on the test set."],
            ["Report the error", "of the fit on the test set."])
 _link_case("a list made inside a fenced code block is not infra", "BLOCK",

@@ -1202,7 +1202,7 @@ def _last_match_before(rx, text, start, pos, index=None):
 _SPEECH = r"(?:reported|said|wrote|stated|claimed|flagged|called|posted)"
 RX_MENTION_AFTER = re.compile(
     rf"[\"\u201d]\s+(?:I|we|you|they)\s+{_SPEECH}\s+(?:\w+\s+)?(?:was|were)\s+"
-    r"(?:about|for|on)\s+(?:(?:PR|issue)\s+)?#?\w+(?:\s*(?:,|and)\s*#\w+)*"
+    r"(?:about|for|on)\s+(?:(?:PR|issue)\s+#?\d+|#\d+)(?:\s*(?:,|and)\s*#\d+)*"
     r"(?:[.!?](?:\s|$)|$)",
     re.I)
 # The clause must END after the object it was about. An OpenCode Go review

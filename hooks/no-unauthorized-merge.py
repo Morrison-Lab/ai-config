@@ -3883,8 +3883,9 @@ def rewrap_only(minus: list, plus: list, cited: bool = False) -> bool:
             return False
     for side, other in ((minus, plus), (plus, minus)):
         # A line that continues the paragraph on both sides was not moved to
-        # or from a line start, so its opener changes nothing.
-        kept = set(other[1:])
+        # or from a line start, so its opener changes nothing. A blank line
+        # never takes this shortcut: where it sits decides the paragraphs.
+        kept = {line for line in other[1:] if line.strip()}
         for i, line in enumerate(side):
             if i and line in kept:
                 continue

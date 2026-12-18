@@ -3396,6 +3396,12 @@ _link_case("a rewrap into an indented code block is not infra", "BLOCK",
 _link_case("a rewrap inside fenced code is not infra", "BLOCK",
            ["a b", "c"], ["a", "b c"],
            file_text="---\ntitle: x\n---\n```{r}\na\nb c\n```\nprose\n", start=5)
+_link_case("a link-reference definition made by a rewrap is not infra", "BLOCK",
+           ["Ridge shrinks [x]: https://example.org/a"],
+           ["Ridge shrinks", "[x]: https://example.org/a"])
+_link_case("a footnote definition made by a rewrap is not infra", "BLOCK",
+           ["Ridge shrinks [^1]: the coefficients."],
+           ["Ridge shrinks", "[^1]: the coefficients."])
 # Pragma comments added on their own lines, with blank lines beside them, are
 # infra unless a blank line splits a paragraph (ai-config#6921).
 _PRAGMA = "<!-- check-literal-math-letters: allow -->"
@@ -4247,6 +4253,15 @@ def _check(label, ok):
     checks += 1
     wrong += not ok
     print(f"  {'ok' if ok else 'WRONG':<6} {label}")
+
+
+# rewrap_only keeps a moved blank line closed even where the line it trades
+# places with continues the paragraph on both sides (ai-config#6922 review).
+for _cited in (False, True):
+    _check(f"rewrap_only: a blank line moved within a run is not a rewrap (cited={_cited})",
+           not _guard.rewrap_only(["x", "", "y"], ["x", "y", ""], cited=_cited))
+_check("rewrap_only: an unchanged footnote line inside a rewrapped paragraph passes",
+       _guard.rewrap_only(["a b", "^[note]"], ["a", "b", "^[note]"]))
 
 
 _rng = random.Random(3989)

@@ -141,8 +141,14 @@ A reworded sentence, an added or removed sentence, or edited math is content.
 Adding references and citations counts as infrastructure too (Ezra, 2026-12-08: "adding references and citations counts as infra").
 A reference or citation change adds a further-reading entry, a bibliography entry (a `references.bib` item), a citation (`[@key]`) to an existing sentence, a source credit (the collapsed "Source" callout of [`visible-attributions`](../writing/visible-attributions.md)), or a cross-reference link, and changes no other word a reader sees.
 A further-reading entry or source credit may carry its own short description of the source, since that text describes the source rather than teaching the topic.
-Repointing an existing citation to a different key, removing one, or a new sentence that states what the source says is content, since it changes what the page claims.
-`hooks/no-unauthorized-merge.py` does not yet decide this itself ([ai-config#6572](https://github.com/Morrison-Lab/ai-config/issues/6572)), so read the diff to classify it, and the fully-clean review judges that the page's claims did not change.
+Ezra widened the rule on 2026-12-17: "citations and references are infra;
+only prose, code, and math are content" ([ai-config#6916](https://github.com/Morrison-Lab/ai-config/issues/6916)).
+So adding, changing, repointing or removing a citation or a cross-reference is infra on any path, as is any edit to a `.bib` file or to `references.qmd`.
+A new sentence that states what the source says is still content, since its words are prose.
+`hooks/no-unauthorized-merge.py` decides the line-level cases itself (ai-config#6916): `.bib` files and `references.qmd` are in `INFRA_PATH_PATTERNS`, and a changed line passes in place when it reads the same as its partner once citations (`[@key, p. 3; @key2]`, `@key`, `-@key`) and cross-references (`@def-x`) are dropped from both, along with the space before each and any parentheses left empty.
+A line holding only a bracketed citation, added or deleted, passes too.
+Code spans and `$` math are compared as written, and a changed line inside fenced code or `$$` math denies, where `@` starts a decorator or a macro.
+A citation that moves a sentence's period, or a new further-reading bullet, still reads as new words to the guard, so read the diff to classify it ([ai-config#6572](https://github.com/Morrison-Lab/ai-config/issues/6572)), and the fully-clean review judges that no prose, code or math changed.
 A pure move counts as infrastructure too, within one repo or between repos (Ezra, 2026-11-28: "pure moves count as infra, even between repos").
 Ezra restated it on 2026-12-13 for the content-repo split: "pure content moves are infra".
 A pure move deletes lines in one place and adds them unchanged in another: a split, a reorder, or a move from lds to dds.
@@ -291,9 +297,9 @@ apart from a page split's renamed headings and reworded overview, a changed word
   Code spans and `$` math are compared as written, and a changed line inside a fenced code block, a `$$` display block, or indented four spaces denies.
   Fixing a cross-reference counts too (Ezra, 2026-11-28: "fixing hyperlinks and/or crossrefs counts as infra";
   [ai-config#6197](https://github.com/Morrison-Lab/ai-config/issues/6197)).
-  The guard passes a changed Quarto cross-reference (`@def-x`) or label (`{#def-x}`) when it follows a label rename the same PR makes, one to one, so every reference still cites the same div.
-  Repointing a reference between two labels that both stay, swapping two labels, changing a type, adding or dropping one, or changing a citation key is content, since it can change which result a sentence cites.
-  The guard cannot yet tell that a repointed reference was broken before, so read the diff to classify a broken-reference fix ([ai-config#6199](https://github.com/Morrison-Lab/ai-config/issues/6199)).
+  The guard passes a changed label (`{#def-x}`) when it follows a label rename the same PR makes, one to one.
+  Swapping two labels or changing a label's type is content to the guard.
+  Since Ezra's 2026-12-17 rule ("citations and references are infra"), a cross-reference (`@def-x`) or citation key added, dropped or repointed is infra wherever it points, as the reference-and-citation paragraph above describes.
   An image or a comment holding a shortcode is not unwrapped, so changing one is content too.
   So a hyperlink-only or crossref-fix PR whose edits do not rewrap its lines merges through the merge tool with its head SHA pinned and no override.
   The guard cannot yet see a new id or a render-identical LaTeX change, so read the diff to classify those.

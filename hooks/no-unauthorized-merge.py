@@ -16,6 +16,8 @@ grant for PRs in an INFRA_GRANT_OWNERS repo whose every changed path matches
 INFRA_PATH_PATTERNS, or whose every other changed line is a pure move, within
 the PR or pooled with a cross-repo companion PR (pure_move_applies,
 ai-config#6189), or that is a page split (reworded_split_applies), or that
+moves blocks into new subfiles included where they stood
+(subfile_extraction_applies, ai-config#6916), or that
 changes only Quarto filter lists besides (quarto_filters_applies,
 ai-config#6309).
 """
@@ -2769,6 +2771,12 @@ INFRA_PATH_PATTERNS = tuple(re.compile(p) for p in (
     # review gate still binds.
     r"(?:.+/)?_extensions/.+",
     r"tools/install-extensions\.py",
+    # Bibliography files and the references page, at any depth (Ezra,
+    # 2026-12-17: "citations and references are infra; only prose, code, and
+    # math are content"; ai-config#6916). A `.bib` entry is what a citation
+    # key resolves to, and `references.qmd` only prints the list.
+    r"(?:.+/)?[^/]+\.bib",
+    r"(?:.+/)?references\.qmd",
 ))
 
 # Setting this only ever DENIES (the infra grant stops firing), so unlike an
@@ -3633,12 +3641,44 @@ def _unwrap_links(text: str) -> str:
         text)
 
 
-def visible_text(line: str) -> str:
+# Citations and cross-references are infra (Ezra, 2026-12-17: "citations and
+# references are infra; only prose, code, and math are content";
+# ai-config#6916). A Pandoc citation key, `@key` or `-@key`, is also how a
+# Quarto cross-reference (`@thm-x`) is written. Inner punctuation counts only
+# when a word character follows, as Pandoc reads keys. A bracketed citation
+# holds only keys and their locators (`[@a, p. 3; @b]`); one with prefix
+# words (`[see @a]`) keeps them, since a reader sees them.
+_CITE_KEY = r"-?@\w(?:\w|[:.#$%&+?<>~/-](?=\w))*"
+_BARE_CITE = re.compile(r"(?<![\w@\\])" + _CITE_KEY)
+_BRACKET_CITE = re.compile(
+    r"\[\s*" + _CITE_KEY + r"(?:\s*,[^\[\]@;]*)?"
+    r"(?:\s*;\s*" + _CITE_KEY + r"(?:\s*,[^\[\]@;]*)?)*\s*\]")
+_CITE_MARK = "\x01"
+
+
+def _drop_citations(text: str) -> str:
+    """`text`, prose with math already masked, with every citation and
+    cross-reference removed, along with the space before it and any
+    parentheses left holding nothing else. Unchanged when it holds the
+    marker character itself, so the caller's comparison fails closed."""
+    if _CITE_MARK in text:
+        return text
+    t = _BRACKET_CITE.sub(_CITE_MARK, text)
+    t = _BARE_CITE.sub(_CITE_MARK, t)
+    t = re.sub(r"\(\s*" + _CITE_MARK + r"[\s" + _CITE_MARK + r",;]*\)", _CITE_MARK, t)
+    t = re.sub(r"^\s*" + _CITE_MARK + r"\s*", "", t)
+    return re.sub(r"[ \t]*" + _CITE_MARK, "", t)
+
+
+def visible_text(line: str, drop_citations: bool = False) -> str:
     """A changed line's reader-visible text (ai-config#6063): outside code spans
     and `$` math, one-line HTML comments dropped, link-shaped inline links
     unwrapped to their text and runs of whitespace collapsed. Leading
     indentation is kept exactly, and trailing whitespace dropped, except that
-    two or more trailing spaces (a Markdown hard break) leave a marker."""
+    two or more trailing spaces (a Markdown hard break) leave a marker. With
+    `drop_citations`, citations and cross-references outside code spans and
+    math are dropped too (ai-config#6916); the line's head position must still
+    be checked against fenced code, where `@` starts a decorator or a macro."""
     body = line.lstrip()
     lead = line[:len(line) - len(body)]
     parts = []
@@ -3657,7 +3697,10 @@ def visible_text(line: str) -> str:
             else:
                 masked.append(f"\x00{len(maths)}\x00")
                 maths.append(piece)
-        text = re.sub(r"\s+", " ", _unwrap_links(strip_comments("".join(masked))))
+        text = _unwrap_links(strip_comments("".join(masked)))
+        if drop_citations:
+            text = _drop_citations(text)
+        text = re.sub(r"\s+", " ", text)
         parts.append(re.sub(r"\x00(\d+)\x00", lambda m: maths[int(m.group(1))], text))
     hard_break = "  <hard break>" if line.endswith("  ") and line.strip() else ""
     return (lead + "".join(parts)).rstrip() + hard_break
@@ -3777,6 +3820,18 @@ def list_reformat(minus: list, plus: list) -> bool:
     return _list_joined(minus) == _list_joined(added)
 
 
+def citation_only(line: str) -> bool:
+    """True when `line` holds a bracketed citation and, with its citations
+    dropped, no word, code span or math: a line such as `[@a, Chapter 3].`
+    (ai-config#6916). Not indented four spaces, which can make a code block;
+    the bracket is required so a decorator such as `@property` never counts."""
+    if not line.strip() or line.startswith(("    ", "\t")):
+        return False
+    if "`" in line or "$" in line or not _BRACKET_CITE.search(line):
+        return False
+    return not re.search(r"\w", visible_text(line, drop_citations=True))
+
+
 def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, list, list] | None:
     """Split a file's changed runs into in-place edits and the rest.
 
@@ -3811,6 +3866,30 @@ def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, lis
                 numbers.append(no)
             else:
                 left.append((no, new, key))
+        # A line that differs from a deleted partner only in its citations and
+        # cross-references pairs in place, and so does a line that holds
+        # nothing but a bracketed citation, added or deleted (ai-config#6916).
+        # Added lines still go through the caller's code and math check.
+        by_cite = {}
+        for k, olds in pending.items():
+            for old in olds:
+                by_cite.setdefault(visible_text(old, drop_citations=True), []).append((k, old))
+        unpaired = []
+        for no, new, key in left:
+            cands = by_cite.get(visible_text(new, drop_citations=True))
+            if cands:
+                k, old = cands.pop()
+                pending[k].remove(old)
+                if new.startswith(("    ", "\t")) or old.startswith(("    ", "\t")):
+                    return None
+                numbers.append(no)
+            elif citation_only(new):
+                numbers.append(no)
+            else:
+                unpaired.append((no, new, key))
+        left = unpaired
+        for k in list(pending):
+            pending[k] = [old for old in pending[k] if not citation_only(old)]
         by_xref = {}
         if xref_subs is not None:
             for k, olds in pending.items():
@@ -6316,6 +6395,94 @@ def relevel_headings(files: dict, diff_text: str, head_text) -> dict | None:
     return out
 
 
+# --- Blocks extracted into new subfiles, each include in their place --------
+#
+# rme#1534 and rme#1545 (2026-12-17) cut blocks out of a subfile into new
+# subfiles and put an include of each where the block stood. That is a pure
+# move, but the two split checks above deny it: drop_split_scaffolding takes
+# only pieces cut off a subfile's end and loaded after its include, and
+# reworded_split_applies needs a new page (ai-config#6916). This check reads
+# the text Quarto assembles: with each include of a new subfile replaced by
+# that subfile's head text, every old file the PR changes must read, line for
+# line, as its base did. One-line HTML comments aside, which no page renders,
+# nothing is normalized. Everything else fails closed: a rename, a deleted
+# file, a file that is not `.qmd`, a new file that is not a subfile, a new
+# subfile loaded other than exactly once, an include that could load two
+# files, one in front matter, or a line that names a new subfile other than
+# as a standalone include.
+def _comment_only(line: str) -> bool:
+    return "<!--" in line and not strip_comments(line).strip()
+
+
+def subfile_extraction_applies(text: str, head_text, self_link=None) -> bool:
+    """True when the PR only moves blocks of old `.qmd` files into new
+    subfiles, each loaded by an include where the block stood (ai-config#6916).
+    `head_text(path)` returns a file's head text, or None."""
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            m = _DIFF_HEADER.fullmatch(line)
+            if not m or m.group(1) != m.group(2):
+                return False
+    status = {p: s for p, (s, _h) in _file_hunks(text).items() if not is_infra_path(p)}
+    new = {p for p, s in status.items() if s == "new"}
+    old = {p for p, s in status.items() if s == "changed"}
+    if not new or set(status) != new | old:
+        return False
+    if any(not p.endswith(".qmd") for p in status):
+        return False
+    if any(not os.path.basename(p).startswith("_") for p in new):
+        return False
+    names = {os.path.basename(p) for p in new}
+    cache, used = {}, Counter()
+
+    def lines_of(path):
+        if path not in cache:
+            got = head_text(path)
+            cache[path] = None if got is None else got.split("\n")
+        return cache[path]
+
+    def exists(path):
+        return path in status or lines_of(path) is not None
+
+    def expand(path, depth):
+        lines = lines_of(path)
+        if lines is None or depth > SPLIT_EXPAND_ROUNDS:
+            raise ValueError(path)
+        fm = front_matter_len(lines)
+        out = []
+        for i, line in enumerate(lines):
+            if _may_include(line, names):
+                raise ValueError(path)
+            ref = _include_ref(line)
+            cands = _include_candidates(path, ref, self_link) if ref is not None else set()
+            hit = cands & new
+            if not hit:
+                out.append(line)
+                continue
+            if i < fm or sum(map(exists, cands)) != 1:
+                raise ValueError(path)
+            sub = hit.pop()
+            used[sub] += 1
+            body = expand(sub, depth + 1)
+            out += body[:-1] if body and body[-1] == "" else body
+        return out
+
+    try:
+        for p in sorted(old):
+            head = lines_of(p)
+            if head is None:
+                return False
+            rebuilt = _base_ordered(text, p, head)
+            if rebuilt is None:
+                return False
+            base = [t for t in rebuilt[0] if not _comment_only(t)]
+            if [t for t in expand(p, 0) if not _comment_only(t)] != base:
+                return False
+    except ValueError:
+        return False
+    return all(used[p] == 1 for p in new)
+
+
 def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") -> bool:
     """True when PR `number` in `target`, alone or pooled with a companion that
     names it back, changes nothing outside infra paths but moved lines and
@@ -6419,6 +6586,8 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
 
     split = drop_split_scaffolding(own_text, own, own_head, self_link, find_includers)
     if split is not None and all_moved(split):
+        return True
+    if subfile_extraction_applies(own_text, own_head, self_link):
         return True
 
     def read_many(paths):

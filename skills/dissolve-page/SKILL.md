@@ -78,6 +78,9 @@ never ask ([`start-or-file`](../../shared/workflow/start-or-file.md)).
 
 - Move includes, not text: the subfile stays where it is and the destination page includes it, so every `#id` survives.
   Renaming the subfile folder is a later, separate PR.
+- Group a moved section's includes in one section subfile (`_sec-<topic>.qmd`), and include that single file from the destination page (Ezra, 2026-12-17, lds#4112: "why not group those inclusion lines in a subfile").
+  Moving the section, or moving it back, is then one line, so the move is easy to reverse.
+  A nested include inside the section subfile resolves from the main document's directory, so its paths need no change.
 - Keep a heading's explicit id when its section moves (`# The anatomy of a learning system {#sec-anatomy}`).
 - Add the ids this PR moves to the redirect script's map and its hidden `<span id>` list.
   Retarget the links that name those ids (`<page>.qmd#fig-x` to `<new-page>.qmd#fig-x`), which are few because the ids are new to the map.

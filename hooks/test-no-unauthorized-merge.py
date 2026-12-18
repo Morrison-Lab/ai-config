@@ -2396,6 +2396,51 @@ def _hunks(path, hunks):
     return out
 
 
+# A block cut out of a subfile into a new subfile, with an include of it where
+# it stood, is a pure move (ai-config#6916). Shaped on rme#1545.
+_R = "morrison-lab/rme"
+_XS = "_subfiles/glm/_sec.qmd"
+_XN = "_subfiles/glm/_def-family.qmd"
+_XN2 = "_subfiles/glm/_def-scale.qmd"
+_XBLOCK = ["::: {#def-family}", "#### Exponential family", "",
+           "A family whose density is written in this form.", ":::"]
+_XBLOCK2 = ["::: {#def-scale}", "#### Scale", "", "The scale parameter is positive.", ":::"]
+_XHEAD = ["Intro prose.", "", "{{< slidebreak >}}", ""]
+
+
+def _x_case(desc, want, sub=None, includes=None, extra_files=None, sub_head=None):
+    sub = _XBLOCK if sub is None else sub
+    includes = [f"{{{{< include {_XN} >}}}}"] if includes is None else includes
+    old_lines = _XHEAD + _XBLOCK + ["", "Closing prose."]
+    new_lines = _XHEAD + includes + ["", "Closing prose."]
+    diff = _hunks(_XS, [(5, 5, _XBLOCK, includes)]) + _born_diff(_XN, sub)
+    files = [_XS, _XN]
+    texts = {(_R, 15, "diff"): diff,
+             (_R, _XS, TEST_HEAD_SHA): "\n".join(new_lines) + "\n",
+             (_R, _XN, TEST_HEAD_SHA): "\n".join(sub if sub_head is None else sub_head) + "\n",
+             (_R, "_subfiles/glm/_subfiles/glm/_def-family.qmd", TEST_HEAD_SHA): None,
+             (_R, "_subfiles/glm/_subfiles/glm/_def-scale.qmd", TEST_HEAD_SHA): None}
+    assert len(old_lines) == len(new_lines) - len(includes) + len(_XBLOCK)
+    for path, lines in (extra_files or {}).items():
+        texts[(_R, 15, "diff")] += _born_diff(path, lines)
+        texts[(_R, path, TEST_HEAD_SHA)] = "\n".join(lines) + "\n"
+        files.append(path)
+    _move_case(desc, want, files, texts, repo="rme")
+
+
+_x_case("a block extracted into a new subfile, included where it stood, is infra", "allow")
+_x_case("an extracted block that gains a comment line is infra", "allow",
+        sub=_XBLOCK[:2] + ["<!-- check-informal-definitions: allow -->"] + _XBLOCK[2:])
+_x_case("an extracted block whose words change is not infra", "BLOCK",
+        sub=_XBLOCK[:3] + ["A family whose density takes this form."] + _XBLOCK[4:])
+_x_case("an extracted block included twice is not infra", "BLOCK",
+        includes=[f"{{{{< include {_XN} >}}}}", "", f"{{{{< include {_XN} >}}}}"])
+_x_case("an include that could load two files is not infra", "BLOCK",
+        includes=["{{< include _def-family.qmd >}}"])
+_x_case("a new subfile beside the extraction that nothing includes is not infra", "BLOCK",
+        extra_files={_XN2: _XBLOCK2})
+
+
 def _split_case(desc, want, page=None, pointer=None, nav=None, stub=None,
                 src_fm=None, head=True):
     page = _NEW_PAGE if page is None else page
@@ -3193,7 +3238,10 @@ _link_case("a link-shaped span inside math is compared as written", "BLOCK",
            [r"the set $[x](#def-x)$ here."])
 # Cross-reference fixes are infra (Ezra, 2026-11-28: "fixing hyperlinks and/or
 # crossrefs counts as infra"; ai-config#6197).
-_link_case("a reference repointed between two labels that both stay is not infra", "BLOCK",
+# Since Ezra's 2026-12-17 rule ("citations and references are infra; only prose,
+# code, and math are content"; ai-config#6916), a repointed, added or changed
+# reference or citation is infra too, wherever it points.
+_link_case("a reference repointed between two labels that both stay is infra", "allow",
            ["As @def-risk-old shows, the loss is convex."],
            ["As @def-risk shows, the loss is convex."])
 for _desc, _old, _new in (
@@ -3202,7 +3250,7 @@ for _desc, _old, _new in (
         ("a table", "@tbl-ridge shows that ridge has the lowest test error.",
          "@tbl-lasso shows that ridge has the lowest test error."),
         ("a solution", "The answer is in @sol-q1.", "The answer is in @sol-hw3-q2.")):
-    _link_case(f"a sentence that now cites a different {_desc} is not infra", "BLOCK",
+    _link_case(f"a sentence that now cites a different {_desc} is infra", "allow",
                [_old], [_new])
 _link_case("a renamed label of the same type is infra", "allow",
            ["::: {#def-risk-old}"], ["::: {#def-risk}"])
@@ -3215,15 +3263,17 @@ _move_case("a label rename and the references that follow it are infra", "allow"
 _move_case("two labels swapped are not infra", "BLOCK", [_Q],
            {(_L, 15, "diff"): _hunks(_Q, [(4, 4, ["::: {#thm-unique}", "::: {#thm-not-unique}"],
                                            ["::: {#thm-not-unique}", "::: {#thm-unique}"])])})
-_move_case("a reference that does not follow the label's rename is not infra", "BLOCK", [_Q],
+_move_case("a reference that does not follow the label's rename is infra", "allow", [_Q],
            {(_L, 15, "diff"): _RENAME.replace("+As @def-risk shows", "+As @def-loss shows")})
 _link_case("a broken cross-reference fixed by a link is infra", "allow",
            ["See [the risk](#def-risk-old)."], ["See [the risk](#def-risk)."])
 _link_case("a cross-reference that changes type is not infra", "BLOCK",
            ["::: {#exm-ridge}"], ["::: {#sol-ridge}"])
-_link_case("an added cross-reference is not infra", "BLOCK",
+_link_case("an added cross-reference is infra", "allow",
+           ["The loss is convex."], ["The loss is convex (@thm-convex)."])
+_link_case("a cross-reference added with words around it is not infra", "BLOCK",
            ["The loss is convex."], ["The loss is convex, as @thm-convex shows."])
-_link_case("a changed citation key is not infra", "BLOCK",
+_link_case("a changed citation key is infra", "allow",
            ["The method of @chipman2010bart."], ["The method of @hastie2009elements."])
 _link_case("a cross-reference change in a code span is not infra", "BLOCK",
            ["Write `@def-risk-old` here."], ["Write `@def-risk` here."])
@@ -3233,6 +3283,48 @@ _link_case("a link change whose head file cannot be read denies", "BLOCK",
 _link_case("a link change that rewraps the lines is not infra", "BLOCK",
            ["Report the mean squared error of the fit", "on the test set."],
            ["Report the [mean squared error](#def-mse) of the fit on the", "[test set](#def-test-set)."])
+# Citations, cross-references and bibliography files (ai-config#6916).
+_link_case("a bracketed citation added to a sentence is infra", "allow",
+           ["Ridge shrinks the coefficients."],
+           ["Ridge shrinks the coefficients [@hastie2009elements, Chapter 3; @james2021islr]."])
+_link_case("a citation removed from a sentence is infra", "allow",
+           ["Ridge shrinks the coefficients [@hastie2009elements]."],
+           ["Ridge shrinks the coefficients."])
+_link_case("a line holding only a citation, added, is infra", "allow",
+           ["Ridge shrinks the coefficients"],
+           ["Ridge shrinks the coefficients", "[@hastie2009elements, Chapter 3]."])
+_link_case("a line holding only a citation, deleted, is infra", "allow",
+           ["Ridge shrinks the coefficients", "[@hastie2009elements, Chapter 3]."],
+           ["Ridge shrinks the coefficients"])
+_link_case("a citation-only line that moves the period off the sentence is not infra", "BLOCK",
+           ["Ridge shrinks the coefficients."],
+           ["Ridge shrinks the coefficients", "[@hastie2009elements, Chapter 3]."])
+_link_case("a citation added beside a reworded sentence is not infra", "BLOCK",
+           ["Ridge shrinks the coefficients."],
+           ["Ridge shrinks every coefficient [@hastie2009elements]."])
+_link_case("a link added beside a prose edit is not infra", "BLOCK",
+           ["Ridge shrinks the coefficients."],
+           ["Ridge shrinks the [coefficients](#def-coef) toward zero."])
+_link_case("a citation-shaped edit in math is not infra", "BLOCK",
+           [r"The slot $x@a$ here."], [r"The slot $x@b$ here."])
+_link_case("an @-line changed inside fenced code is not infra", "BLOCK",
+           ["@property"], ["@staticmethod"], file_text=_CODE, start=5)
+_link_case("a bracketed citation added inside fenced code is not infra", "BLOCK",
+           ["x"], ["x [@a]"], file_text=_CODE, start=5)
+_SUB = "chapters/_subfiles/trees/_bart-lab.qmd"
+_move_case("a link added in a subfile is infra", "allow", [_SUB],
+           {(_L, 15, "diff"): _edit(_SUB, ["Fit Bayesian trees to the data."],
+                                    ["Fit [Bayesian trees](#def-bart) to the data."])})
+_move_case("a citation added in a subfile is infra", "allow", [_SUB],
+           {(_L, 15, "diff"): _edit(_SUB, ["Fit Bayesian trees to the data."],
+                                    ["Fit Bayesian trees to the data [@chipman2010bart]."])})
+_move_case("a bibliography-only PR is infra", "allow", ["references.bib"], {})
+_move_case("a bibliography in a subfolder and the references page are infra", "allow",
+           ["bib/extra.bib", "references.qmd"], {})
+_move_case("a bibliography entry beside a prose edit is not infra", "BLOCK",
+           ["references.bib", _Q],
+           {(_L, 15, "diff"): _edit("references.bib", ["@book{a,"], ["@book{b,"])
+            + _edit(_Q, ["The loss is convex."], ["The loss is concave."])})
 
 
 # List-only formatting is infra (Ezra, 2026-11-29: "list-only formatting should

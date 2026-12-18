@@ -1188,6 +1188,49 @@ def _last_match_before(rx, text, start, pos, index=None):
     return None
 
 
+# ai-config#2016: a message REPORTING what it said earlier quotes the trigger
+# phrase without asserting it ('The "fully clean" I reported earlier was about
+# #2013.'). Option 2 of that issue, kept narrow because this guard gates a
+# claim someone may merge on and a false negative is the dangerous direction.
+# Only the relative-clause form passes: the phrase sits inside double quotes,
+# the closing quote is followed by a speaker and a speech verb, and the clause
+# continues with a PAST copula ("was"/"were"), which makes the sentence about
+# the earlier report rather than the present state. The adversarial review of
+# the first draft found that tying the phrase to a speech verb BEFORE it
+# (`I said "fully clean" is true for #5.`) lets a reassertion through, so that
+# form is not exempted. A bare quoted phrase and an unquoted report still fire.
+_SPEECH = r"(?:reported|said|wrote|stated|claimed|flagged|called|posted)"
+RX_MENTION_AFTER = re.compile(
+    rf"[\"\u201d]\s+(?:I|we|you|they)\s+{_SPEECH}\s+(?:\w+\s+)?(?:was|were)\s+"
+    r"(?:about|for|on)\s+(?:(?:PR|issue)\s+#?\d+|#\d+)(?:\s*(?:,|and)\s*#\d+)*"
+    r"(?:[.!?](?:\s|$)|$)",
+    re.I)
+# The clause must END after the object it was about. An OpenCode Go review
+# (kimi-k3, 2026-12-18) found that checking only `was` let `The "fully clean" I
+# reported earlier was correct and remains true for #5.` through, so the object
+# is now a closed form and anything else in the sentence means the guard fires.
+# A reassertion in a LATER sentence ("It still is.") holds no trigger phrase and
+# is outside what a per-phrase guard can see.
+
+
+# What may precede the opening quote: a determiner, or sentence punctuation
+# (so a sentence-initial quote and "...; the "fully clean"..." both qualify).
+RX_MENTION_LEAD = re.compile(r"(?:\b(?:the|that|this|my|our|your|their)|[.!?;:,(\n])\s*$", re.I)
+
+
+def _is_quoted_mention(text, hit):
+    """True if the ASSERT match is a double-quoted mention of an earlier report."""
+    if hit.start() == 0 or text[hit.start() - 1] not in "\"\u201c":
+        return False
+    # The opening quote must start a noun phrase ("The "fully clean" I
+    # reported"), not follow a present copula ('PR #5 is "fully clean" I
+    # reported earlier was about #6.'), which is a live claim.
+    before = text[max(0, hit.start() - 16):hit.start() - 1]
+    if before.strip() and not RX_MENTION_LEAD.search(before):
+        return False
+    return bool(RX_MENTION_AFTER.match(text, hit.end()))
+
+
 def _is_negated(text, hit, starts=None, index=None):
     """True if the ASSERT match is negated or retracted within its sentence.
 
@@ -1197,6 +1240,8 @@ def _is_negated(text, hit, starts=None, index=None):
     trailing negation is about something else entirely. Only the retraction
     vocabulary reads in both directions, and only when it attaches.
     """
+    if _is_quoted_mention(text, hit):
+        return True
     start = _sentence_start(text, hit, starts)
     if _first_match_after(RX_NEGATION, text, start, hit.start(), index):
         return True

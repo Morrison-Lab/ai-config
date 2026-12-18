@@ -3851,18 +3851,43 @@ def _lead_ws(line: str) -> str:
     return line[:len(line) - len(line.lstrip())]
 
 
-def rewrap_only(minus: list, plus: list) -> bool:
+def comment_only(line: str) -> bool:
+    """True when `line` holds one complete one-line HTML comment and nothing
+    else, such as a lint pragma: it renders nothing."""
+    s = line.strip()
+    # Quarto expands a shortcode even inside a comment, so one is not inert.
+    return (s.startswith("<!--") and s.endswith("-->") and s.count("<!--") == 1
+            and "{{<" not in s
+            and s.count("-->") == 1 and not line.startswith(("    ", "\t")))
+
+
+def rewrap_only(minus: list, plus: list, cited: bool = False) -> bool:
     """True when a run's deleted lines and added lines hold the same text
     once each run of whitespace, line breaks included, reads as one space
     (ai-config#6919). Fails closed on what whitespace can change: a blank
     line (a paragraph break), a line indented four spaces or a tab (a code
     block), a hard line break (two trailing spaces or a backslash), and a
     continuation line that opens like a block (a heading, list item, quote,
-    fence or the like). The first lines of both sides must open alike."""
+    fence or the like). The first lines of both sides must open alike.
+
+    With `cited`, the two sides are compared by their visible text, joined,
+    with citations dropped (visible_text), so a citation may take a
+    sentence's closing punctuation onto a line of its own; an added line
+    that is only a comment is skipped, and a continuation line that is only
+    a citation may open with its bracket (ai-config#6921)."""
     if not minus or not plus or minus == plus:
         return False
-    for side in (minus, plus):
+    if cited:
+        plus = [line for line in plus if not comment_only(line)]
+        if not plus:
+            return False
+    for side, other in ((minus, plus), (plus, minus)):
+        # A line that continues the paragraph on both sides was not moved to
+        # or from a line start, so its opener changes nothing.
+        kept = set(other[1:])
         for i, line in enumerate(side):
+            if i and line in kept:
+                continue
             if not line.strip() or line.startswith(("    ", "\t")):
                 return False
             # Two trailing spaces end even a run's last line in a hard break
@@ -3871,10 +3896,13 @@ def rewrap_only(minus: list, plus: list) -> bool:
                 return False
             if i < len(side) - 1 and line.rstrip().endswith("\\"):
                 return False
-            if i and _BLOCK_START.match(line):
+            if i and _BLOCK_START.match(line) and not (cited and citation_only(line)):
                 return False
     if _opener(minus[0]) != _opener(plus[0]) or _lead_ws(minus[0]) != _lead_ws(plus[0]):
         return False
+    if cited:
+        return (visible_text(" ".join(minus), drop_citations=True)
+                == visible_text(" ".join(plus), drop_citations=True))
     return " ".join(" ".join(minus).split()) == " ".join(" ".join(plus).split())
 
 
@@ -3902,8 +3930,19 @@ def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, lis
         # A rewrap keeps the run's exact text and moves only its line breaks
         # and spacing (Ezra, 2026-12-17, ai-config#6919); its added lines
         # still go through the caller's code and math check.
-        if rewrap_only(minus, [new for _, new in plus]):
+        texts = [new for _, new in plus]
+        if rewrap_only(minus, texts) or rewrap_only(minus, texts, cited=True):
             numbers.extend(no for no, _ in plus)
+            continue
+        # Added lint-pragma comments, with blank lines between them, render
+        # nothing (ai-config#6921). A blank line could split a paragraph, so
+        # such a run is handed back as a ("gap", first, last) entry, and the
+        # caller passes it only where the head already breaks a block there.
+        if (not minus and plus and any(comment_only(t) for t in texts)
+                and all(comment_only(t) or not t.strip() for t in texts)):
+            numbers.extend(no for no, t in plus if t.strip())
+            if any(not t.strip() for t in texts):
+                numbers.append(("gap", plus[0][0], plus[-1][0]))
             continue
         pending = {}
         for old in minus:
@@ -6149,8 +6188,25 @@ def links_outside_code(target: str, links: dict, sha: str, deadline: float,
         if text is None:
             return False
         blocked = code_or_math_lines(text)
-        if blocked is None or any(n - 1 in blocked for n in numbers):
+        if blocked is None:
             return False
+        lines = text.split("\n")
+        for n in numbers:
+            if isinstance(n, tuple):
+                # A ("gap", first, last) run of added comments and blank lines
+                # passes only beside a blank line, an ATX heading, a div fence
+                # or the file's edge, where a block already breaks, so it
+                # cannot split a paragraph (split_in_place, ai-config#6921).
+                _tag, first, last = n
+                if any(i - 1 in blocked for i in range(first, last + 1)):
+                    return False
+                before = lines[first - 2] if first >= 2 else ""
+                after = lines[last] if last < len(lines) else ""
+                if not any(not s.strip() or _heading(s) or _DIV_FENCE.fullmatch(s)
+                           for s in (before, after)):
+                    return False
+            elif n - 1 in blocked:
+                return False
     return True
 
 
@@ -6462,13 +6518,64 @@ def relevel_headings(files: dict, diff_text: str, head_text) -> dict | None:
 # subfile loaded other than exactly once, an include that could load two
 # files, one in front matter, or a line that names a new subfile other than
 # as a standalone include.
-def _comment_only(line: str) -> bool:
-    return "<!--" in line and not strip_comments(line).strip()
+def _source_blocks(lines: list) -> list:
+    """`lines` (an expanded page) as a list of blocks for comparing two
+    renders' sources: ("raw", lines) for each run of front matter, fenced
+    code or `$$` math, compared as written, and ("para", lines) for each run
+    of other non-blank lines, with one-line comments dropped; each ATX
+    heading and div fence is a raw block of one line. Blank lines
+    only separate blocks, so their number does not matter. Raises
+    ValueError when the fences cannot be read."""
+    blocked = code_or_math_lines("\n".join(lines))
+    if blocked is None:
+        raise ValueError("fences")
+    blocked = set(blocked) | set(range(front_matter_len(lines)))
+    blocks, para, raw = [], [], []
+
+    def flush():
+        if para:
+            blocks.append(("para", tuple(para)))
+            para.clear()
+        if raw:
+            blocks.append(("raw", tuple(raw)))
+            raw.clear()
+
+    for i, line in enumerate(lines):
+        if i in blocked:
+            if para:
+                flush()
+            raw.append(line)
+            continue
+        if raw:
+            flush()
+        if comment_only(line):
+            continue
+        if not line.strip():
+            flush()
+            continue
+        # An ATX heading or a div fence is a block of its own with or without
+        # blank lines around it, so a blank line added beside one changes
+        # nothing; it is compared as written.
+        if _heading(line) or _DIV_FENCE.fullmatch(line):
+            flush()
+            blocks.append(("raw", (line,)))
+            continue
+        para.append(line)
+    flush()
+    return blocks
 
 
 def subfile_extraction_applies(text: str, head_text, self_link=None) -> bool:
-    """True when the PR only moves blocks of old `.qmd` files into new
-    subfiles, each loaded by an include where the block stood (ai-config#6916).
+    """True when the PR moves blocks of `.qmd` files into new subfiles, each
+    loaded by an include, and every page reads the same at base and head
+    (ai-config#6916, ai-config#6921). Each touched file that no touched file
+    includes is expanded through the includes of touched files at base and
+    at head; the two are compared block by block (_source_blocks): front
+    matter, code and math as written, and each paragraph either unchanged or
+    a rewrap whose visible text, citations dropped, is the same
+    (rewrap_only with `cited`). So a block may move into a new subfile
+    loaded where it stood or just before the include of the file it left,
+    while its file also takes link, citation and pragma-comment edits.
     `head_text(path)` returns a file's head text, or None."""
     for line in text.splitlines():
         if line.startswith("diff --git "):
@@ -6485,19 +6592,26 @@ def subfile_extraction_applies(text: str, head_text, self_link=None) -> bool:
     if any(not os.path.basename(p).startswith("_") for p in new):
         return False
     names = {os.path.basename(p) for p in new}
-    cache, used = {}, Counter()
+    cache, used, included = {}, Counter(), set()
 
-    def lines_of(path):
-        if path not in cache:
+    def lines_of(path, side):
+        key = (path, side)
+        if key not in cache:
             got = head_text(path)
-            cache[path] = None if got is None else got.split("\n")
-        return cache[path]
+            lines = None if got is None else got.split("\n")
+            if side == "base" and path in old and lines is not None:
+                rebuilt = _base_ordered(text, path, lines)
+                lines = None if rebuilt is None else rebuilt[0]
+            cache[key] = lines
+        return cache[key]
 
-    def exists(path):
-        return path in status or lines_of(path) is not None
+    def exists(path, side):
+        if side == "base" and path in new:
+            return False
+        return path in status or lines_of(path, side) is not None
 
-    def expand(path, depth):
-        lines = lines_of(path)
+    def expand(path, side, depth):
+        lines = lines_of(path, side)
         if lines is None or depth > SPLIT_EXPAND_ROUNDS:
             raise ValueError(path)
         fm = front_matter_len(lines)
@@ -6507,29 +6621,34 @@ def subfile_extraction_applies(text: str, head_text, self_link=None) -> bool:
                 raise ValueError(path)
             ref = _include_ref(line)
             cands = _include_candidates(path, ref, self_link) if ref is not None else set()
-            hit = cands & new
+            hit = cands & (old if side == "base" else new | old)
             if not hit:
                 out.append(line)
                 continue
-            if i < fm or sum(map(exists, cands)) != 1:
+            if i < fm or sum(exists(c, side) for c in cands) != 1:
                 raise ValueError(path)
             sub = hit.pop()
-            used[sub] += 1
-            body = expand(sub, depth + 1)
+            included.add(sub)
+            if side == "head" and sub in new:
+                used[sub] += 1
+            body = expand(sub, side, depth + 1)
             out += body[:-1] if body and body[-1] == "" else body
         return out
 
     try:
+        sides = {p: (expand(p, "base", 0), expand(p, "head", 0)) for p in sorted(old)}
         for p in sorted(old):
-            head = lines_of(p)
-            if head is None:
+            if p in included:
+                continue
+            base_blocks = _source_blocks(sides[p][0])
+            head_blocks = _source_blocks(sides[p][1])
+            if len(base_blocks) != len(head_blocks):
                 return False
-            rebuilt = _base_ordered(text, p, head)
-            if rebuilt is None:
-                return False
-            base = [t for t in rebuilt[0] if not _comment_only(t)]
-            if [t for t in expand(p, 0) if not _comment_only(t)] != base:
-                return False
+            for (kind_b, b), (kind_h, h) in zip(base_blocks, head_blocks):
+                if kind_b != kind_h:
+                    return False
+                if b != h and (kind_b == "raw" or not rewrap_only(list(b), list(h), cited=True)):
+                    return False
     except ValueError:
         return False
     return all(used[p] == 1 for p in new)

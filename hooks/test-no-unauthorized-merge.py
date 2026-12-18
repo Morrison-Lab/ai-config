@@ -2441,6 +2441,48 @@ _x_case("a new subfile beside the extraction that nothing includes is not infra"
         extra_files={_XN2: _XBLOCK2})
 
 
+# A lead-in block moved out of a definition subfile into a new subfile that
+# the section includes just before it, while the definition takes a link, a
+# citation that carries the period onto its own line, and a lint pragma.
+# Every page reads the same (ai-config#6921). Shaped on rme#1550.
+_ODS = "_subfiles/lr/_sec_odds.qmd"
+_ODD = "_subfiles/lr/_def-odds.qmd"
+_ODN = "_subfiles/lr/_note_lead.qmd"
+_OD_LEAD = ["::: notes", "Lead-in prose about odds.", ":::"]
+_OD_OLD = ["The **odds** of an event,", "divided by the probability that it fails."]
+_OD_NEW = ["The **[odds](https://example.org/p.html#def-odds)** of an event,",
+           "divided by the probability that it fails", "[@wiktionary_odds]."]
+
+
+def _odds_case(desc, want, def_new=None, lead_new=None):
+    def_new = _OD_NEW if def_new is None else def_new
+    lead_new = _OD_LEAD if lead_new is None else lead_new
+    pragma = ["<!-- local-definition-ok: rme names omega here -->", ""]
+    def_head = [":::{#def-odds}", "#### Odds", ""] + pragma + def_new + [":::"]
+    sec_head = ["Intro.", "", f"{{{{< include {_ODN} >}}}}", "", "{{< slidebreak >}}", "",
+                f"{{{{< include {_ODD} >}}}}"]
+    diff = (_hunks(_ODD, [(1, 0, _OD_LEAD + ["", "{{< slidebreak >}}", ""], []),
+                          (9, 4, [], pragma),
+                          (10, 6, _OD_OLD, def_new)])
+            + _hunks(_ODS, [(2, 3, [], [f"{{{{< include {_ODN} >}}}}", "", "{{< slidebreak >}}", ""])])
+            + _born_diff(_ODN, lead_new + [""]))
+    texts = {(_R, 15, "diff"): diff,
+             (_R, _ODD, TEST_HEAD_SHA): "\n".join(def_head) + "\n",
+             (_R, _ODS, TEST_HEAD_SHA): "\n".join(sec_head) + "\n",
+             (_R, _ODN, TEST_HEAD_SHA): "\n".join(lead_new + [""]) + "\n",
+             (_R, "_subfiles/lr/_subfiles/lr/_def-odds.qmd", TEST_HEAD_SHA): None,
+             (_R, "_subfiles/lr/_subfiles/lr/_note_lead.qmd", TEST_HEAD_SHA): None}
+    _move_case(desc, want, [_ODD, _ODS, _ODN], texts, repo="rme")
+
+
+_odds_case("a lead-in moved to a new subfile while its file takes links, citations "
+           "and a pragma is infra", "allow")
+_odds_case("the same move with a reworded definition is not infra", "BLOCK",
+           def_new=[_OD_NEW[0], "divided by the chance that it fails", "[@wiktionary_odds]."])
+_odds_case("the same move with the lead-in's words changed is not infra", "BLOCK",
+           lead_new=["::: notes", "Lead-in prose about the odds ratio.", ":::"])
+
+
 def _split_case(desc, want, page=None, pointer=None, nav=None, stub=None,
                 src_fm=None, head=True):
     page = _NEW_PAGE if page is None else page
@@ -3296,7 +3338,8 @@ _link_case("a line holding only a citation, added, is infra", "allow",
 _link_case("a line holding only a citation, deleted, is infra", "allow",
            ["Ridge shrinks the coefficients", "[@hastie2009elements, Chapter 3]."],
            ["Ridge shrinks the coefficients"])
-_link_case("a citation-only line that moves the period off the sentence is not infra", "BLOCK",
+# Since ai-config#6921 (rme#1550) a citation may take the period onto its own line.
+_link_case("a citation-only line that takes the period off the sentence is infra", "allow",
            ["Ridge shrinks the coefficients."],
            ["Ridge shrinks the coefficients", "[@hastie2009elements, Chapter 3]."])
 _link_case("a citation added beside a reworded sentence is not infra", "BLOCK",
@@ -3353,6 +3396,21 @@ _link_case("a rewrap into an indented code block is not infra", "BLOCK",
 _link_case("a rewrap inside fenced code is not infra", "BLOCK",
            ["a b", "c"], ["a", "b c"],
            file_text="---\ntitle: x\n---\n```{r}\na\nb c\n```\nprose\n", start=5)
+# Pragma comments added on their own lines, with blank lines beside them, are
+# infra unless a blank line splits a paragraph (ai-config#6921).
+_PRAGMA = "<!-- check-literal-math-letters: allow -->"
+_move_case("a pragma comment line added inside a paragraph is infra", "allow", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(4, 5, [], [_PRAGMA])]),
+            _PROSE_FILE: "---\ntitle: x\n---\nprose\n" + _PRAGMA + "\nprose\n"})
+_move_case("a pragma comment and blank line added after a blank line are infra", "allow", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(5, 6, [], [_PRAGMA, ""])]),
+            _PROSE_FILE: "---\ntitle: x\n---\nprose\n\n" + _PRAGMA + "\n\nprose\n"})
+_move_case("a blank line and pragma that split a paragraph are not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(4, 5, [], ["", _PRAGMA])]),
+            _PROSE_FILE: "---\ntitle: x\n---\nprose\n\n" + _PRAGMA + "\nprose\n"})
+_move_case("a comment holding an include shortcode is not a pragma", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(4, 5, [], ["<!-- {{< include _x.qmd >}} -->"])]),
+            _PROSE_FILE: "---\ntitle: x\n---\nprose\n<!-- {{< include _x.qmd >}} -->\nprose\n"})
 _SUB = "chapters/_subfiles/trees/_bart-lab.qmd"
 _move_case("a link added in a subfile is infra", "allow", [_SUB],
            {(_L, 15, "diff"): _edit(_SUB, ["Fit Bayesian trees to the data."],

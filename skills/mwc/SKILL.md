@@ -644,6 +644,9 @@ and a block moved into a new subfile with an include of it where it stood
 ([ai-config#6916](https://github.com/Morrison-Lab/ai-config/issues/6916)),
 and a rewrap that keeps the exact text (Ezra, 2026-12-17: "Yes, identical text is infra";
 [ai-config#6919](https://github.com/Morrison-Lab/ai-config/issues/6919)),
+a citation that takes the closing punctuation onto its own line, an added lint-pragma comment line,
+and a block moved into a new subfile while its old file takes those edits
+([ai-config#6921](https://github.com/Morrison-Lab/ai-config/issues/6921)),
 so try the pinned merge without the override first.
 
 The grant is decided by what the PR changes,

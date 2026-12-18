@@ -298,6 +298,9 @@ apart from a page split's renamed headings and reworded overview, a changed word
   [ai-config#6919](https://github.com/Morrison-Lab/ai-config/issues/6919)).
   The guard passes a run whose deleted and added lines read the same once every run of whitespace, line breaks included, is one space.
   It still denies a run that adds or removes a blank line, a hard line break or a four-space indent, and a run whose continuation line opens like a block (a heading, list item, quote, fence or the like).
+  A citation may also take a sentence's closing punctuation onto a line of its own, and a lint-pragma comment may sit on a line of its own,
+  with blank lines beside it where they split no paragraph ([ai-config#6921](https://github.com/Morrison-Lab/ai-config/issues/6921), shaped on rme#1550).
+  A block moved into a new subfile also passes when its old file takes such edits too, as long as each page, expanded through its includes, reads the same at base and head.
   Code spans and `$` math are compared as written, and a changed line inside a fenced code block, a `$$` display block, or indented four spaces denies.
   Fixing a cross-reference counts too (Ezra, 2026-11-28: "fixing hyperlinks and/or crossrefs counts as infra";
   [ai-config#6197](https://github.com/Morrison-Lab/ai-config/issues/6197)).

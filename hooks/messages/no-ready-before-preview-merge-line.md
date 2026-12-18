@@ -5,6 +5,6 @@ Ezra, 2026-12-09: "don't give me merge lines when the up-to-date preview build i
 Run `python3 scripts/check-preview-deployed.py N -R OWNER/REPO` (or check-pr-fully-clean.py, which runs it) for each PR now.
 PREVIEW DEPLOYED or PREVIEW EXEMPT clears it;
 a preview URL alone does not, since the preview comment keeps its URL across pushes.
-Where the hook payload carries no transcript (a cloud project thread can send an empty `transcript_path`, ai-config#6882), it cannot see that stamp, so it runs the same check itself for each PR the line names with its repository, as in `merge OWNER/REPO N` or `merge REPO N`.
+Where the hook payload carries no transcript (a cloud project thread can send an empty `transcript_path`, ai-config#6882), it cannot see that stamp, so it runs the same check itself for each PR the line names with its repository, as in `merge REPO N`, checked under Morrison-Lab whatever owner the line spells.
 A bare `merge N` is never checked that way, since the line does not say which repository it means: name the repository in the line.
 On PREVIEW NOT DEPLOYED, leave the merge line out, say the preview for this head is still deploying, and set a wake to re-check.

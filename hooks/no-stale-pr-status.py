@@ -1213,9 +1213,20 @@ RX_MENTION_AFTER = re.compile(
 # is outside what a per-phrase guard can see.
 
 
+# What may precede the opening quote: a determiner, or sentence punctuation
+# (so a sentence-initial quote and "...; the "fully clean"..." both qualify).
+RX_MENTION_LEAD = re.compile(r"(?:\b(?:the|that|this|my|our|your|their)|[.!?;:,(\n])\s*$", re.I)
+
+
 def _is_quoted_mention(text, hit):
     """True if the ASSERT match is a double-quoted mention of an earlier report."""
     if hit.start() == 0 or text[hit.start() - 1] not in "\"\u201c":
+        return False
+    # The opening quote must start a noun phrase ("The "fully clean" I
+    # reported"), not follow a present copula ('PR #5 is "fully clean" I
+    # reported earlier was about #6.'), which is a live claim.
+    before = text[max(0, hit.start() - 16):hit.start() - 1]
+    if before.strip() and not RX_MENTION_LEAD.search(before):
         return False
     return bool(RX_MENTION_AFTER.match(text, hit.end()))
 

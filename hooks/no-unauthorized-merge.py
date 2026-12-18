@@ -3837,8 +3837,18 @@ def citation_only(line: str) -> bool:
 # list item, quote, table row, fence, div, HTML block or footnote), so a
 # rewrap that moves text to or from the start of a line can change structure.
 _BLOCK_START = re.compile(
-    r"\s*(?:[#>*+|=:`~<{\[$@^-]|\d+[.)](?:\s|$)|\(?[A-Za-z]\)(?:\s|$)"
-    r"|[A-Za-z][.](?:\s|$)|[ivxlcdmIVXLCDM]+[.)](?:\s|$))")
+    r"\s*(?:[#>*+|=:`~<{\[$@^_-]|\d+[.)](?:\s|$)|\(?[A-Za-z]\)(?:\s|$)"
+    r"|[A-Za-z][.](?:\s|$)|\(?[ivxlcdmIVXLCDM]+[.)](?:\s|$))")
+
+
+def _opener(line: str):
+    """The block opener `line` starts with, stripped, or None."""
+    m = _BLOCK_START.match(line)
+    return m.group(0).strip() if m else None
+
+
+def _lead_ws(line: str) -> str:
+    return line[:len(line) - len(line.lstrip())]
 
 
 def rewrap_only(minus: list, plus: list) -> bool:
@@ -3855,15 +3865,15 @@ def rewrap_only(minus: list, plus: list) -> bool:
         for i, line in enumerate(side):
             if not line.strip() or line.startswith(("    ", "\t")):
                 return False
-            if i < len(side) - 1 and (line.endswith("  ") or line.rstrip().endswith("\\")):
+            # Two trailing spaces end even a run's last line in a hard break
+            # before the unchanged line after it, so every line is checked.
+            if line.endswith("  "):
+                return False
+            if i < len(side) - 1 and line.rstrip().endswith("\\"):
                 return False
             if i and _BLOCK_START.match(line):
                 return False
-    first_old, first_new = _BLOCK_START.match(minus[0]), _BLOCK_START.match(plus[0])
-    if (first_old.group(0).strip() if first_old else None) != (
-            first_new.group(0).strip() if first_new else None):
-        return False
-    if minus[0][:len(minus[0]) - len(minus[0].lstrip())] != plus[0][:len(plus[0]) - len(plus[0].lstrip())]:
+    if _opener(minus[0]) != _opener(plus[0]) or _lead_ws(minus[0]) != _lead_ws(plus[0]):
         return False
     return " ".join(" ".join(minus).split()) == " ".join(" ".join(plus).split())
 

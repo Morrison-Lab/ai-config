@@ -3338,6 +3338,15 @@ _link_case("a rewrap that removes a paragraph break is not infra", "BLOCK",
 _link_case("a rewrap that adds a hard line break is not infra", "BLOCK",
            ["Ridge shrinks the coefficients."],
            ["Ridge shrinks  ", "the coefficients."])
+_link_case("a rewrap that adds a hard line break on its last line is not infra", "BLOCK",
+           ["Ridge shrinks the coefficients."],
+           ["Ridge shrinks", "the coefficients.  "])
+_link_case("a rewrap that starts a line with a parenthesized roman marker is not infra", "BLOCK",
+           ["Case (ii) holds here."],
+           ["Case", "(ii) holds here."])
+_link_case("a rewrap that starts a line with an underscore rule is not infra", "BLOCK",
+           ["A rule ___ here."],
+           ["A rule", "___ here."])
 _link_case("a rewrap into an indented code block is not infra", "BLOCK",
            ["Ridge shrinks the coefficients."],
            ["Ridge shrinks", "    the coefficients."])

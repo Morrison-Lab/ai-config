@@ -1188,6 +1188,32 @@ def _last_match_before(rx, text, start, pos, index=None):
     return None
 
 
+# ai-config#2016: a message REPORTING what it said earlier quotes the trigger
+# phrase without asserting it ('The "fully clean" I reported earlier was about
+# #2013.'). Option 2 of that issue, kept narrow because this guard gates a
+# claim someone may merge on and a false negative is the dangerous direction:
+# the phrase must sit INSIDE a pair of double quotes AND be tied to a first- or
+# second-person speech verb in the same breath, either right after the closing
+# quote ("fully clean" I reported) or right before the opening one (I said
+# "fully clean"). A bare quoted phrase ('the PR is "fully clean"') and an
+# unquoted report ("I reported #5 is fully clean") both still fire.
+_SPEECH = r"(?:reported|said|wrote|stated|claimed|flagged|called|marked|posted)"
+_SPEAKER = r"(?:I|we|you|they)"
+RX_MENTION_AFTER = re.compile(
+    rf"[\"\u201d]\s+{_SPEAKER}\s+(?:\w+\s+)?{_SPEECH}\b", re.I)
+RX_MENTION_BEFORE = re.compile(
+    rf"\b{_SPEAKER}\s+(?:\w+\s+)?{_SPEECH}\s+(?:\w+\s+)?[\"\u201c]$", re.I)
+
+
+def _is_quoted_mention(text, hit):
+    """True if the ASSERT match is a double-quoted mention of an earlier report."""
+    if hit.start() == 0 or text[hit.start() - 1] not in "\"\u201c":
+        return False
+    if RX_MENTION_AFTER.match(text, hit.end()):
+        return True
+    return bool(RX_MENTION_BEFORE.search(text[max(0, hit.start() - 64):hit.start()]))
+
+
 def _is_negated(text, hit, starts=None, index=None):
     """True if the ASSERT match is negated or retracted within its sentence.
 
@@ -1197,6 +1223,8 @@ def _is_negated(text, hit, starts=None, index=None):
     trailing negation is about something else entirely. Only the retraction
     vocabulary reads in both directions, and only when it attaches.
     """
+    if _is_quoted_mention(text, hit):
+        return True
     start = _sentence_start(text, hit, starts)
     if _first_match_after(RX_NEGATION, text, start, hit.start(), index):
         return True

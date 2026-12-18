@@ -629,11 +629,20 @@ The path list cannot see a hyperlink-only, id-only, reference-only or render-ide
 [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant) (Ezra, 2026-11-21, 2026-11-22 and 2026-12-08)
 although its files are content.
 Read the diff, confirm that every changed line only adds, fixes, repoints or removes a link, adds, renames or deduplicates an id,
-adds a reference or citation (a further-reading entry, a bibliography entry, a `[@key]` citation or a source credit),
+adds, changes, repoints or removes a reference or citation (a further-reading entry, a bibliography entry, a `[@key]` citation,
+  an `@id` cross-reference or a source credit),
 or changes LaTeX without changing the rendered math (such as a macro swapped in for the raw LaTeX it expands to),
 or bumps a version: the project's own version field, or the version constraint of a dependency already named (Ezra, 2026-12-13: "version bumps are infra too",
   [ai-config#6698](https://github.com/Morrison-Lab/ai-config/issues/6698)),
 and clear the guard with `ALLOW_MERGE=1` on that one pinned merge command, as that section says.
+Ezra widened the citation case on 2026-12-17:
+"citations and references are infra;
+only prose, code, and math are content".
+The guard itself passes a citation or cross-reference added, changed or dropped in place,
+a line holding only a bracketed citation, any `.bib` file or `references.qmd`,
+and a block moved into a new subfile with an include of it where it stood
+([ai-config#6916](https://github.com/Morrison-Lab/ai-config/issues/6916)),
+so try the pinned merge without the override first.
 
 The grant is decided by what the PR changes,
 so the guard reads the PR's file list from GitHub (`gh api .../pulls/N/files`,

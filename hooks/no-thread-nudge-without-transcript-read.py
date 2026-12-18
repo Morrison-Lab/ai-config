@@ -26,6 +26,16 @@ shared/workflow/status-requests-act.md#read-a-threads-transcript-before-nudging-
     or a relay carries `No-new-work:`. A nudge cannot slip through with a fake
     `Intake:` line cheaply: require-intake-line.py denies one that lacks a
     filed issue and evidence, or a `to intake` forward of the ask.
+  - `mcp__hearthbot__post_message` or `edit_message` that links a thread
+    (`(#cmsg_...)` or `thread=cmsg_...`, outside code) whose latest `state` in
+    a `list_threads` result is `blocked` -> DENY unless a qualifying
+    `list_events` call on that thread's session appears since the last user
+    message (ai-config#6910). Ezra, 2026-12-14, AMR project: the coordinator
+    told him two threads "show as waiting, but neither has asked you
+    anything" from their thread posts, while both sessions had every call
+    refused. The state and the read are both tool data in this transcript, so
+    no wording is judged. A linked thread with no listing, or one whose state
+    is not `blocked`, passes: nothing shows the post is about a stall.
   - Everything else -> silent. Never emits `allow`.
 
 Keyed to state, not wording: whether the transcript was read is a tool call
@@ -36,8 +46,11 @@ not once per turn.
 
 It cannot tell whether the session acted on what the transcript showed;
 the adversarial reviewer's "Thread nudged without its transcript" section
-checks that. A report in `post_message` that calls a thread stalled is
-wording, so no hook here judges it. Any user-text record, a harness
+checks that. A report that calls a thread stalled without linking it, or
+before any listing showed it `blocked`, passes; that residue is wording, and
+the same reviewer section covers it. A blocked thread that did post a
+question still needs the one read before a post names it, since its state
+cannot tell a question from refused calls. Any user-text record, a harness
 notification included, starts a new turn and clears earlier reads, so a
 mid-turn notification can cost one extra read; never a false pass.
 
@@ -61,6 +74,17 @@ REASON_FALLBACK = ("[hook: no-thread-nudge-without-transcript-read] Read thread 
                    "transcript with list_events ({where}) before messaging it. "
                    "shared/workflow/status-requests-act.md.")
 DECODER = json.JSONDecoder()
+# The report half (ai-config#6910).
+REPORT_SUFFIXES = ("mcp__hearthbot__post_message", "mcp__hearthbot__edit_message")
+REPORT_STATES = {"blocked"}
+# `[title](#cmsg_A)`, `(#cmsg_A/cmsg_B)` (A is the thread) or a URL `?thread=cmsg_A`.
+THREAD_LINK = re.compile(r"(?:\(#|[?&]thread=)(cmsg_[A-Za-z0-9]+)")
+CODE = re.compile(r"```.*?```|`[^`\n]*`", re.S)
+REPORT_REASON_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages",
+                                  "no-thread-report-without-transcript-read.md")
+REPORT_REASON_FALLBACK = ("[hook: no-thread-nudge-without-transcript-read] Read the transcript "
+                          "of each blocked thread this post names with list_events before "
+                          "reporting on it: {threads}. shared/workflow/status-requests-act.md.")
 
 
 def norm(session_id):
@@ -114,9 +138,13 @@ def _is_user_text(rec):
                and (b.get("text") or "").strip() for b in _blocks(rec))
 
 
-def scan(path, thread_id):
-    """(session of thread_id or None, set of sessions read by list_events since the last user text)."""
-    session, read = None, set()
+def scan(path):
+    """({thread_id: (session, latest state)}, set of sessions read by list_events since the last user text).
+
+    A thread's state is the `state` of the last listing object naming it, or
+    None when no listing gave one.
+    """
+    threads, read = {}, set()
     with open(path, encoding="utf-8", errors="ignore") as fh:
         for line in fh:
             try:
@@ -138,9 +166,15 @@ def scan(path, thread_id):
                 elif b.get("type") == "tool_result":
                     for text in _strings(b.get("content")):
                         for obj in _json_dicts(text):
-                            if obj.get("thread_id") == thread_id and obj.get("session_id"):
-                                session = norm(obj["session_id"])
-    return session, read
+                            tid = obj.get("thread_id")
+                            if isinstance(tid, str) and obj.get("session_id"):
+                                # A result naming the thread without a state (a
+                                # get_session read) keeps the last listed state.
+                                state = obj.get("state")
+                                prior = threads.get(tid, (None, None))[1]
+                                threads[tid] = (norm(obj["session_id"]),
+                                                str(state).strip().lower() if state else prior)
+    return threads, read
 
 
 def reads_harness_events(kinds):
@@ -177,35 +211,61 @@ def _json_dicts(text):
 def decide(payload):
     if os.environ.get(OVERRIDE):
         return None
-    if not str(payload.get("tool_name") or "").endswith(MESSAGE_SUFFIX):
-        return None
+    tool = str(payload.get("tool_name") or "")
     inp = payload.get("tool_input")
-    if not isinstance(inp, dict):
+    path = payload.get("transcript_path") or ""
+    if not isinstance(inp, dict) or not isinstance(path, str) or not os.path.isfile(path):
         return None
+    if tool.endswith(MESSAGE_SUFFIX):
+        return _nudge(inp, path)
+    if tool.endswith(REPORT_SUFFIXES):
+        return _report(inp, path)
+    return None
+
+
+def _nudge(inp, path):
+    """A message_thread needs a read of its target's session."""
     if INTAKE_LINE.search("\n".join(_strings(inp))):
         return None
     thread_id = str(inp.get("thread_id") or "").strip()
-    path = payload.get("transcript_path") or ""
-    if not thread_id or not isinstance(path, str) or not os.path.isfile(path):
+    if not thread_id:
         return None
-    session, read = scan(path, thread_id)
+    threads, read = scan(path)
+    session = threads.get(thread_id, (None, None))[0]
     if session and session in read:
         return None
     where = (f"its session (session_{session})" if session else
              "its session (no list_threads result in this transcript "
              "maps the thread to one yet)")
-    return reason().replace("{thread}", thread_id).replace("{where}", where)
+    return reason(REASON_FILE, REASON_FALLBACK).replace("{thread}", thread_id).replace(
+        "{where}", where)
 
 
-def reason():
-    """The deny text, read from REASON_FILE; REASON_FALLBACK if it cannot be read."""
+def _report(inp, path):
+    """A user-visible post linking a thread a listing showed blocked needs a read of its session."""
+    text = "\n".join(_strings(inp))
+    linked = list(dict.fromkeys(THREAD_LINK.findall(CODE.sub(" ", text))))
+    if not linked:
+        return None
+    threads, read = scan(path)
+    unread = [f"{tid} (session_{threads[tid][0]})" for tid in linked
+              if tid in threads and threads[tid][1] in REPORT_STATES
+              and threads[tid][0] not in read]
+    if not unread:
+        return None
+    return reason(REPORT_REASON_FILE, REPORT_REASON_FALLBACK).replace(
+        "{threads}", ", ".join(unread))
+
+
+def reason(path, fallback):
+    """The deny text, read from path; fallback if it cannot be read."""
     try:
-        with open(REASON_FILE, encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:
             return fh.read().strip()
     except OSError as exc:
-        print(f"no-thread-nudge-without-transcript-read: cannot read {REASON_FILE} ({exc}); "
+        print(f"no-thread-nudge-without-transcript-read: cannot read {path} ({exc}); "
               "using the short message", file=sys.stderr)
-        return REASON_FALLBACK
+        return fallback
 
 
 def main():

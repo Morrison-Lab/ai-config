@@ -2359,6 +2359,16 @@
             "timeout": 10,
             "script": "no-unspecified-wait-on-user.py",
             "why": "Ezra, 2026-12-04, cai: the coordinator posted 'waiting on you for mds#960 and pds#569' and he asked 'waiting on me to do what?'; another thread was said to wait on him when it did not. Denies a hearthbot reply, post_message, update_message, edit_message, message_thread or message_coordinator call whose paragraph says something is waiting on the user unless the paragraph names the action (a merge word, a decision card, a named question, a preview to check) or says nothing is waiting. Quoted text and code are skipped. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-thread-nudge-without-transcript-read.py\"",
+            "timeout": 10,
+            "script": "no-thread-nudge-without-transcript-read.py",
+            "why": "ai-config#6753 (Ezra, 2026-12-15: \"always look under the hood\"): three project threads sat nine hours in `blocked` with every tool call refused, and the coordinator nudged them twice from their thread posts alone; the cause showed only in each session's transcript. Denies a message_thread with no `Intake:` line unless a list_events call on the target thread's session (mapped from a list_threads result) appears since the last user message, and (ai-config#6910) a post_message or edit_message that links a thread a list_threads result showed `blocked` until list_events read that thread's session. Rule: shared/workflow/status-requests-act.md.",
+            "_note_blocks": [
+              "Emits `permissionDecision: deny` when a message_thread without an `Intake:` line targets a thread whose session no list_events call read since the last user message, or when a post_message/edit_message links a thread last listed as `blocked` whose session no such call read. Never emits `allow`."
+            ]
           }
         ]
       },
@@ -2639,16 +2649,6 @@
             "why": "ai-config#6677 (Ezra, 2026-12-11): every issue the user gives an agent is checked for accuracy, filed, triaged against the open issues, and worked in priority order, starting a new one only if it is high priority. Routing an issue into work happens at a thread start or a message that gives a thread new work, so the hook denies one with no `Intake:` line recording the verdict and evidence, the filed issues, the priority, and, for P2/P3, why it starts now. Rule: shared/workflow/triage-new-asks.md.",
             "_note_blocks": [
               "Emits `permissionDecision: deny` when a start_thread, or a message_thread with no `No-new-work:` line, has no valid `Intake:` line. Never emits `allow`."
-            ]
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-thread-nudge-without-transcript-read.py\"",
-            "timeout": 10,
-            "script": "no-thread-nudge-without-transcript-read.py",
-            "why": "ai-config#6753 (Ezra, 2026-12-15: \"always look under the hood\"): three project threads sat nine hours in `blocked` with every tool call refused, and the coordinator nudged them twice from their thread posts alone; the cause showed only in each session's transcript. Denies a message_thread with no `Intake:` line unless a list_events call on the target thread's session (mapped from a list_threads result) appears since the last user message. Rule: shared/workflow/status-requests-act.md.",
-            "_note_blocks": [
-              "Emits `permissionDecision: deny` when a message_thread without an `Intake:` line targets a thread whose session no list_events call read since the last user message. Never emits `allow`."
             ]
           }
         ]

@@ -300,6 +300,9 @@ def main():
     os.environ["AI_CONFIG_PREVIEW_LIVE"] = "0"
     check(hook.live_verifier(fake_check("deployed")) is None, "AI_CONFIG_PREVIEW_LIVE=0 turns the live check off")
 
+    check("transcript_path" in text and "`merge REPO N`" in text and "bare `merge N`" in text,
+          "the deny text tells the writer to name the repository when the transcript is empty (ai-config#6882)")
+
     fallback = hook.merge_reason("merge 7", ["7"], message="/nonexistent/x.md")
     check("check-preview-deployed.py" in fallback and "#7" in fallback,
           "a missing message file falls back to a short deny text")

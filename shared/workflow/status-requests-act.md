@@ -43,6 +43,8 @@ A session whose tool calls are all refused cannot be nudged back to work: replac
 
 Gate: [`hooks/no-thread-nudge-without-transcript-read.py`](../../hooks/no-thread-nudge-without-transcript-read.py) denies a `message_thread` without an `Intake:` line unless `list_events` read the target thread's session since the last user message.
 A message carrying an `Intake:` line hands the thread new work and is exempt.
+The same hook denies a `post_message` or `edit_message` that links a thread a `list_threads` result last showed as `blocked` until `list_events` read that thread's session ([ai-config#6910](https://github.com/Morrison-Lab/ai-config/issues/6910)).
+A report that names a stalled thread without linking it is wording, and only the reviewer below catches it.
 Reviewer: [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#thread-nudged-without-its-transcript) flags a stall report or nudge that cites no transcript event, and one that ignored what the transcript showed.
 
 ## Examine the transcript for stalls, freezes, and dropped balls

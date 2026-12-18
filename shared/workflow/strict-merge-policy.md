@@ -293,7 +293,11 @@ apart from a page split's renamed headings and reworded overview, a changed word
   If every path matches `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py` (`.github/`, AI instruction files such as `.claude/` and `CLAUDE.md`/`AGENTS.md`, `.gitignore` files, lint, spell and link-check configuration, the `latex-macros` submodule pin, Quarto `_extensions/`) or the repo is in `STANDING_MERGE_GRANT_REPOS` (gha, macros, ai-config, the templates, the Quarto extension repos), report it as merging under the infra grant, not as waiting on the user (Ezra, 2026-11-07, about lds#2009: "it's infra and shouldn't need my word").
   A PR in a content file whose every changed line is a hyperlink, id, render-identical LaTeX, formatting-only, or reference or citation change, as defined above, is infra too;
   `hooks/no-unauthorized-merge.py` decides the hyperlink case itself ([ai-config#6063](https://github.com/Morrison-Lab/ai-config/issues/6063)): a line swapped in place for one that reads the same, once each inline link `[text](target)` with a link-shaped target (`#id`, a URL, a page path) is unwrapped to its text and one-line HTML comments are dropped, is a hyperlink change.
-  The comparison is line for line, and it keeps indentation: a rewrap, a joined paragraph or an indentation change is content to the guard.
+  The comparison is line for line, and it keeps indentation: a joined paragraph or an indentation change is content to the guard.
+  A rewrap that keeps the exact text is infra (Ezra, 2026-12-17, answering "Count a rewrap that keeps the exact text as infra?": "Yes, identical text is infra";
+  [ai-config#6919](https://github.com/Morrison-Lab/ai-config/issues/6919)).
+  The guard passes a run whose deleted and added lines read the same once every run of whitespace, line breaks included, is one space.
+  It still denies a run that adds or removes a blank line, a hard line break or a four-space indent, and a run whose continuation line opens like a block (a heading, list item, quote, fence or the like).
   Code spans and `$` math are compared as written, and a changed line inside a fenced code block, a `$$` display block, or indented four spaces denies.
   Fixing a cross-reference counts too (Ezra, 2026-11-28: "fixing hyperlinks and/or crossrefs counts as infra";
   [ai-config#6197](https://github.com/Morrison-Lab/ai-config/issues/6197)).
@@ -301,7 +305,7 @@ apart from a page split's renamed headings and reworded overview, a changed word
   Swapping two labels or changing a label's type is content to the guard.
   Since Ezra's 2026-12-17 rule ("citations and references are infra"), a cross-reference (`@def-x`) or citation key added, dropped or repointed is infra wherever it points, as the reference-and-citation paragraph above describes.
   An image or a comment holding a shortcode is not unwrapped, so changing one is content too.
-  So a hyperlink-only or crossref-fix PR whose edits do not rewrap its lines merges through the merge tool with its head SHA pinned and no override.
+  So a hyperlink-only, crossref-fix or rewrap-only PR merges through the merge tool with its head SHA pinned and no override.
   The guard cannot yet see a new id or a render-identical LaTeX change, so read the diff to classify those.
   `hooks/no-mwc-ask-for-infra-pr.py` denies a reply that asks otherwise (ai-config#5097), including a reply that asks the user to type a merge line such as `merge gha 2152 <sha>` for one (ai-config#6021).
   It also denies a decision card or a coordinator relay that asks to merge infra PRs, such as "Merge the six caller PRs?",

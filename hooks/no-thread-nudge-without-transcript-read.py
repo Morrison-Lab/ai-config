@@ -168,9 +168,12 @@ def scan(path):
                         for obj in _json_dicts(text):
                             tid = obj.get("thread_id")
                             if isinstance(tid, str) and obj.get("session_id"):
+                                # A result naming the thread without a state (a
+                                # get_session read) keeps the last listed state.
                                 state = obj.get("state")
+                                prior = threads.get(tid, (None, None))[1]
                                 threads[tid] = (norm(obj["session_id"]),
-                                                str(state).strip().lower() if state else None)
+                                                str(state).strip().lower() if state else prior)
     return threads, read
 
 

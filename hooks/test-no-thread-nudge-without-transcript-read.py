@@ -123,6 +123,10 @@ CASES = [
         '{"sessions":[{"session_id":"cse_BBB","state":"working","thread_id":"cmsg_AAA"}]}')],
          name=POST, inp=REPORT), False,
      "the latest listing wins: a thread now working passes"),
+    (run(ASK + [tool("mcp__claude-code-remote__get_session", {}), result(
+        '{"session_id":"cse_BBB","thread_id":"cmsg_AAA","title":"Drive PRs"}')],
+         name=POST, inp=REPORT), True,
+     "a later result without a state keeps the listed blocked state"),
     (run(ASK, name=POST, inp=REPORT, env={"ALLOW_UNREAD_THREAD_NUDGE": "1"}), False,
      "the override clears the report too"),
 ]

@@ -49,3 +49,18 @@ then "(in other words, don't rely on your neural memory)" ([#5588](https://githu
 
 No hook: whether a sentence is a factual claim is not lexically decidable,
 so this rests on the rule, as [#5215](https://github.com/Morrison-Lab/ai-config/issues/5215) concluded for its sibling.
+
+## Claims about how code or a statistical method works
+
+A claim about what a function, package, or method does needs more than a link, because a wrong default or assumption runs without an error and returns a plausible number.
+The lab teaches students to demand this of agents in wai's [Require a source for every factual claim](https://morrison-lab.github.io/wai/chapters/applied-stats-with-agents.html#sec-stats-agents-sources), so our own agents meet the same bar (Ezra, 2026-12-16).
+
+- **Do:** link the primary source: the package's reference manual or help page, its source code, or the paper that introduced the method.
+- **Do:** quote the passage that supports the claim, so a reader can check it without re-reading the whole source.
+- **Do:** cite the version that is installed or pinned.
+  Read it with `packageVersion("<pkg>")` or `sessionInfo()` in R, or the lockfile, and link the docs or source at that version's tag, since defaults change between versions.
+- **Do:** for a statistical method, cite the original paper or a standard textbook.
+- **Don't:** make the claim when no source turns up.
+  Say what you searched and that you found no source, instead of stating the claim and marking it unverified.
+  For these claims this replaces the "say the claim is unverified" fallback above, which still covers other claims.
+- **Don't:** cite a blog post or a forum answer for how a method works when a primary source exists.

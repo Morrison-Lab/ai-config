@@ -16,11 +16,15 @@ inside a quoted `"$(...)"` or backticks.
 when no git runs on the line. `ALLOW_CD_GIT=1` (in the environment or as a
 prefix on any command of the line) clears this deny only; Claude Code's own
 permission prompt still appears. Fails open when shellcmd cannot load or the
-line does not parse.
+line does not parse. For the plain shape `cd <dir> && git ... [&& git ...]`
+the deny quotes the `git -C <dir> ...` line to run instead (ai-config#6815).
+It denies rather than rewriting the call, since a hook's rewrite needs an
+`allow` decision, which would skip the auto-mode classifier.
 """
 
 import json
 import os
+import shlex
 import sys
 
 _HERE = os.path.dirname(os.path.realpath(__file__))
@@ -73,6 +77,32 @@ def scan(command, depth=0):
     return cd_word, has_git, overridden
 
 
+def rewrite(command):
+    """`git -C <dir> ...` for the common shape `cd <dir> && git ... [&& git ...]`,
+    or None. The deny quotes it so the retry is a copy, not a re-derivation
+    (ai-config#6815: 18 cd-plus-git denials in a two-week sample). Anything else
+    on the line (another program, a pipe, `;`, a redirect) gets no suggestion."""
+    if any(ch in command for ch in "|;<>\n`$()"):
+        return None
+    # A lone `&` backgrounds a command; the tokenizer drops it, so the
+    # suggestion would run in the foreground instead.
+    if "&" in command.replace("&&", ""):
+        return None
+    cmds = simple_commands(command)
+    if not cmds or len(cmds) < 2 or command.count("&&") != len(cmds) - 1:
+        return None
+    first, rest = cmds[0], cmds[1:]
+    if len(first) != 2 or first[0] != "cd" or first[1].startswith("-"):
+        return None
+    if any(len(argv) < 2 or argv[0] != "git" for argv in rest):
+        return None
+    # shlex.join quotes a word holding a tilde or glob character, which stops the
+    # shell expanding it, so the suggestion would not be the same command.
+    if any(ch in tok for argv in cmds for tok in argv for ch in "~*?[{"):
+        return None
+    return " && ".join(shlex.join(["git", "-C", first[1], *argv[1:]]) for argv in rest)
+
+
 def evaluate(command, environ=None):
     """The deny reason, or None."""
     environ = os.environ if environ is None else environ
@@ -83,7 +113,11 @@ def evaluate(command, environ=None):
         return None
     cd_word, has_git, overridden = found
     if cd_word and has_git and not overridden:
-        return DENY.format(cd=cd_word)
+        reason = DENY.format(cd=cd_word)
+        suggestion = rewrite(command)
+        if suggestion:
+            reason += f" Run instead: `{suggestion}`"
+        return reason
     return None
 
 

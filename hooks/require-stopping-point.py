@@ -8,6 +8,10 @@ scripts/lib/agent_notice.py's stop_notice, so the agent reads the warning and
 adds the statement. #4322 had made it warn through systemMessage only, which the
 user sees and the agent never does, so the miss recurred unchanged (#4796).
 Handles streamed assistant chunk concatenation (#2500).
+Skips a missing declaration on a GitHub Actions runner and in a Claude project
+thread (a transcript that calls an mcp__hearthbot__ tool), whose checklist and
+resolved state already show whether the work is done (#6815); a false
+"session done" claim is still flagged in both.
 """
 from __future__ import annotations
 
@@ -450,6 +454,28 @@ def _in_ci() -> bool:
     return (os.environ.get("GITHUB_ACTIONS") or "").strip().lower() == "true"
 
 
+PROJECT_THREAD_TOOL = re.compile(r'"name"\s*:\s*"mcp__hearthbot__')
+
+
+def _in_project_thread(payload) -> bool:
+    """True when the transcript calls a Claude project-thread tool (mcp__hearthbot__*).
+
+    A project thread shows the user its state in a checklist card and the
+    thread's resolved flag, and the coordinator summarizes its replies, so a
+    per-reply declaration duplicates what the user already sees. In the
+    2026-12 gate-cost audit this hook was the most frequent Stop block (15 of
+    62) in project threads (ai-config#6815).
+    """
+    tpath = payload.get("transcript_path") or payload.get("transcriptPath") or ""
+    if not isinstance(tpath, str) or not tpath:
+        return False
+    try:
+        with open(tpath, encoding="utf-8", errors="ignore") as fh:
+            return any(PROJECT_THREAD_TOOL.search(line) for line in fh)
+    except OSError:
+        return False
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -476,7 +502,7 @@ def main() -> int:
 
     if has_decl and not disqualification:
         return 0
-    if in_ci and not disqualification:
+    if (in_ci or _in_project_thread(payload)) and not disqualification:
         return 0
 
     # Scope sentinel deduplication to current session and turn so identical replies

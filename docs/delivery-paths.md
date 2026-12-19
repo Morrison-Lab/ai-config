@@ -40,6 +40,9 @@ Status as of 2026-11-12.
   The Setup script runs once per container, and `refresh-stale-plugin-pin-cloud.py` keeps the plugin current in the sessions that reuse the container.
   As of 2026-12-14, the lab's Setup stub ([#6729](https://github.com/Morrison-Lab/ai-config/pull/6729)) runs `cloud-setup.sh` and then uninstalls the marketplace copy when `claude` is on the path and the uninstall succeeds.
   Once that uninstall succeeds, no marketplace copy remains for `refresh-stale-plugin-pin-cloud.py` to keep current ([#6730](https://github.com/Morrison-Lab/ai-config/issues/6730) tracks rewriting this bullet).
+  The stub runs only when a container is built, so a marketplace install already in a container's user state stayed, and on 2026-12-15 threads broke when a worker restart loaded it beside the synced copy ([#6752](https://github.com/Morrison-Lab/ai-config/issues/6752)).
+  [#6752](https://github.com/Morrison-Lab/ai-config/issues/6752) makes `refresh-stale-plugin-pin-cloud.py` uninstall the marketplace copy at session start whenever a synced ai-config copy with a hook list is present, unless `AI_CONFIG_KEEP_MARKETPLACE_COPY=1`.
+  A session runs it only from a copy that contains the change: an older marketplace pin first refreshes itself and uninstalls at the next start, and under `AI_CONFIG_NO_AUTO_REFRESH` needs one manual `claude plugin uninstall ai-config@Morrison-Lab`.
 - **The claude.ai account plugin sync failed from 2026-09-02 until a manual Sync on 2026-11-12** ([#3948](https://github.com/Morrison-Lab/ai-config/issues/3948)).
   Until 2026-12-14 an environment with a current Setup script got its plugin install from the marketplace, not from the sync.
   Where both copies are installed, the synced copy loads beside the marketplace plugin.

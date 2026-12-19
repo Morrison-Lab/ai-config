@@ -107,27 +107,43 @@ CASES = [
 ]
 
 
-def run(command):
+def run(command, remote=""):
     payload = {"tool_name": "Bash", "tool_input": {"command": command}}
+    env = {**os.environ, "CLAUDE_CODE_REMOTE": remote}
     p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, env=env)
     out = json.loads(p.stdout) if p.stdout.strip() else {}
-    decision = out.get("hookSpecificOutput", {}).get("permissionDecision")
-    return p.returncode, decision == "deny"
+    spec = out.get("hookSpecificOutput", {})
+    return p.returncode, spec.get("permissionDecision") == "deny", "advisory" in str(
+        spec.get("additionalContext", ""))
+
+
+# Cloud sessions (ai-config#6815): (command, advised). Nothing is ever denied.
+CLOUD_CASES = [
+    ("cat README.md", True),
+    ("grep -rn 'foo' hooks/", True),
+    ("sed -i 's/a/b/' f.txt", True),
+    ("git log --oneline | head -5", False),
+]
 
 
 def main():
     fails = 0
     for command, want in CASES:
-        rc, denied = run(command)
+        rc, denied, _ = run(command)
         ok = rc == 0 and denied == want
         fails += 0 if ok else 1
         print(f"  {'ok' if ok else 'FAIL':<6} {'deny' if denied else 'pass':<6} {command!r}")
+    for command, want in CLOUD_CASES:
+        rc, denied, advised = run(command, remote="true")
+        ok = rc == 0 and not denied and advised == want
+        fails += 0 if ok else 1
+        print(f"  {'ok' if ok else 'FAIL':<6} cloud {'advise' if advised else 'pass':<6} {command!r}")
     p = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, text=True)
     ok = p.returncode == 0 and not p.stdout
     fails += 0 if ok else 1
     print(f"  {'ok' if ok else 'FAIL':<6} fails open on garbage stdin")
-    total = len(CASES) + 1
+    total = len(CASES) + len(CLOUD_CASES) + 1
     print(f"\n{total - fails}/{total} correct")
     return 1 if fails else 0
 

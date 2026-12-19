@@ -36,6 +36,11 @@ It does not lift the prohibited-action rules.
 1. **Name the step** in one clause: the exact command or action.
    When the step is a fetch that the session's network policy blocked (the agent proxy's 403 names the policy), a retry cannot pass and a mode switch does not lift it: request access to the host instead, with the built-in browser's `request_access` or an `update_environment` card, then retry the fetch ([`standing-habits-from-ezra`](../../shared/workflow/standing-habits-from-ezra.md#request-access-to-a-blocked-host);
    Ezra, 2026-12-10: "always request domain access").
+   When GitHub refused the step from a cloud session (a 403 on a ruleset, Pages or repository-settings call) or it needs Ezra's own credentials, a retry here cannot pass either:
+   run it on his computer instead, by starting Remote Control yourself with a brief that names the exact call, its target and the read-back to report
+   ([`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control);
+   Ezra, 2026-12-17: "do it for me, using local if needed").
+   Hand him settings steps only after every computer was tried or he declined the approval card.
 2. **Run it as one command, exactly as before.**
    A classifier denial is a sample, not a wall.
    The mechanics and limits are in

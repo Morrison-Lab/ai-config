@@ -85,6 +85,18 @@ A promise to link next time is not a fix: the hook is the fix.
 `hooks/no-view-ask-without-link.py` blocks a project post that asks the user to look at an artifact in a paragraph with no link and no not-yet-up note.
 (Ezra, 2026-12-03: "why no hyperlink?", "should you have said that explicitly?", then "empty promise?" about the promise to link next time.)
 
+## Name and link the CI job you mean
+
+When a reply mentions a CI job, check run or workflow run, name the job and link its page.
+Two jobs often share a name on one head, because a push run and a pull_request run both run `validate`, so also say which one.
+A link to the PR does not say which job.
+
+- **Do:** write `` [validate](https://github.com/O/R/actions/runs/N/job/M), in the pull_request run on head abc1234, is on its last steps. ``
+- **Don't:** write "one `validate` job is just finishing" or "two check runs are still going" with nothing to click.
+
+`hooks/no-unlinked-ci-job-mention.py` blocks a project post that names one job without a link to that run or job, or mentions CI jobs or checks in general with neither that nor the PR's checks page.
+(Ezra, 2026-12-15: "cai: always say which one and link to it", [ai-config#6781](https://github.com/Morrison-Lab/ai-config/issues/6781).)
+
 ## Link other threads, never your own
 
 These thread and session links point the reader at somewhere else.

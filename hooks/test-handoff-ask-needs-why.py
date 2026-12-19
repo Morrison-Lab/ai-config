@@ -10,6 +10,12 @@ import sys
 import tempfile
 import uuid
 
+# A project-thread marker in the environment running these tests would turn on
+# the no-transcript pass (ai-config#6755); the blind cases set it themselves.
+os.environ.pop("CLAUDE_CODE_PROJECTS_SESSION", None)
+os.environ.pop("CLAUDE_CODE_ENTRYPOINT", None)
+PROJECT_ENV = dict(os.environ, CLAUDE_CODE_PROJECTS_SESSION="1")
+
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "handoff-ask-needs-why.py")
 POST = "mcp__hearthbot__post_message"
@@ -456,14 +462,72 @@ INPUT_CASES = [
 
 def run_with(tool, tool_input, entries) -> bool:
     payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input}
-    path = transcript([USER] + entries) if entries is not None else ""
-    if path:
-        payload["transcript_path"] = path
+    # None is a turn with nothing in it, which is a readable transcript; a
+    # missing transcript is its own case (ai-config#6755, blind_cases below).
+    path = transcript([USER] + (entries or []))
+    payload["transcript_path"] = path
     try:
         return denied(run(payload))
     finally:
+        os.unlink(path)
+
+
+def notice(out: str) -> str:
+    """The additionalContext of a PreToolUse output, or ""."""
+    if not out.strip():
+        return ""
+    return str(json.loads(out).get("hookSpecificOutput", {}).get("additionalContext") or "")
+
+
+def blind_cases() -> int:
+    """ai-config#6755, #6760: a session with no transcript on disk.
+
+    The two checks that read the turn let the call through with a notice;
+    the text-only checks still refuse.
+    """
+    failures = 0
+    gone = os.path.join(tempfile.gettempdir(), "no-such-transcript-" + uuid.uuid4().hex + ".jsonl")
+    merge_card = {"question": "Can I merge Morrison-Lab/ai-config#6754?",
+                  "options": [{"label": "Merge it", "consequence": "I merge Morrison-Lab/ai-config#6754."},
+                              {"label": "Not now", "consequence": "It stays open."}]}
+    handoff_card = {"question": "Can you press merge on #6066?",
+                    "options": [{"label": "Done", "consequence": "The thread goes on."},
+                                {"label": "Leave it", "consequence": "It stays open."}]}
+    for name, tool, tool_input, path, want_denied, want_notice in (
+            ("blind: merge card, missing file", DECIDE, merge_card, gone, False, True),
+            ("blind: merge card, empty path", DECIDE, merge_card, "", False, True),
+            ("blind: hand-off card", DECIDE, handoff_card, gone, False, True),
+            ("blind: needs-input message", POST, {"text": "lds#12 needs your mwc."}, gone, False, True),
+            ("blind: relay naming Ezra", "mcp__hearthbot__message_coordinator", {"text": "lds#12 is waiting on Ezra's approval."},
+             gone, False, True),
+            ("blind: hand-off without why still refused", POST,
+             {"text": "Please press merge on #6066."}, gone, True, False),
+            ("blind: can't-commit claim still refused", POST,
+             {"text": "There is no other way to commit this."}, gone, True, False),
+            ("blind: plain message, no notice", POST, {"text": "The tests pass."}, gone, False, False)):
+        payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input}
         if path:
-            os.unlink(path)
+            payload["transcript_path"] = path
+        out = run(payload, PROJECT_ENV)
+        got_denied, got_notice = denied(out), "ai-config#6755" in notice(out)
+        if (got_denied, got_notice) != (want_denied, want_notice):
+            failures += 1
+            print(f"FAIL {name}: denied={got_denied}, notice={got_notice}, "
+                  f"want {want_denied}, {want_notice}")
+    with tempfile.TemporaryDirectory() as tmp:
+        out = run({"hook_event_name": "Stop", "session_id": "test-handoff-" + uuid.uuid4().hex,
+                   "cwd": tmp, "transcript_path": gone, "last_assistant_message": "lds#12 needs your mwc."},
+                  PROJECT_ENV)
+        if out.strip() and json.loads(out).get("decision") == "block":
+            failures += 1
+            print(f"FAIL blind: stop needs-input claim blocked: {out!r}")
+    # Outside a project thread a missing transcript is a fault, not the known gap: still strict.
+    out = run({"hook_event_name": "PreToolUse", "tool_name": DECIDE, "tool_input": merge_card,
+               "transcript_path": gone})
+    if not denied(out):
+        failures += 1
+        print(f"FAIL not a project thread: missing transcript let the card through: {out!r}")
+    return failures
 
 
 def main() -> int:
@@ -541,7 +605,9 @@ def main() -> int:
         failures += 1
         print("FAIL malformed payload did not fail open")
 
-    total = len(CASES) + len(CLAIM_CASES) + len(INPUT_CASES) + 8
+    failures += blind_cases()
+
+    total = len(CASES) + len(CLAIM_CASES) + len(INPUT_CASES) + 8 + 10
     print(f"{total - failures}/{total} passed")
     return 1 if failures else 0
 

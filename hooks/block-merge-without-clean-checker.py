@@ -42,15 +42,19 @@ AGENTS.md, and both sessions knew it. It had happened before (ai-config#4399,
 3. The line is in a RESULT, not in the model's own words. Accepted sources:
    * a Bash result whose command RAN the instrument (command word or an
      interpreter's first operand), with no `echo`/`printf`/`cat`/`tee` in the
-     same command able to print it, and not a subagent's;
-   * a RELAYED result: a user-role message (the coordinator or Ezra relays
-     the Remote Control run's output), or the result of a message-reading
-     tool (`ReadNotifications`, `mcp__hearthbot__read_*`,
-     `mcp__claude-code-remote__get_event|list_events`). This is the cloud
-     path: the session cannot run the checker, a Remote Control session does,
-     and its output line comes back with the SHA in it.
-   The assistant's own prose, and tool INPUTS, never count.
+     same command able to print it, and not a subagent's.
+   A RELAYED line (user-role text, or the result of a message-reading tool
+   such as `ReadNotifications` or `mcp__hearthbot__read_*`) is never credited
+   (ai-config#6831): it carries no command whose flags the hook can read, and
+   a peer session can write any text. A cloud session runs the checker
+   itself (ai-config#4746). The assistant's own prose, and tool INPUTS,
+   never count either.
 4. A "NOT fully clean" line in the same Bash result vetoes it.
+5. A Bash run whose arguments waive evidence is not credited
+   (ai-config#5959; Ezra's card, 2026-12-16): never one with `--from-json` or
+   a `--quorum` below 1, and one with `--reviewer-out-of-quota` only when the
+   line before its FULLY CLEAN line is the checker's confirmation that a clean
+   adversarial self-review of the full head SHA is posted on the PR.
 
 No escape variable: a gate with a reflex escape stops being a gate
 (`feedback-fix-wrong-gate-never-override`). A checker that looks wrong is
@@ -143,9 +147,6 @@ LIMITS
   `trust=peer`. Both limits refuse a merge and never allow one.
 * A wake `<message>` with neither a `trust` nor a `from` attribute is read, as
   it was before those attributes were checked.
-* A relayed line is trusted as relayed: a session that forges a message-reading
-  result is outside what a transcript can show. The sha tie still means the
-  line must name the exact head being merged.
 * `mcp__github__enable_pr_auto_merge` merges later with no sha and is not
   covered here; `no-unauthorized-merge.py` still gates it.
 * GitHub web UI merges and merges by another session or the `@claude` agent
@@ -211,11 +212,6 @@ except Exception as _exc:  # no tap parser: a tapped waiver is never read
 SHELL_TOOLS = frozenset({"Bash", "bash", "PowerShell", "run_command",
                          "execute_command", "terminal", "shell"})
 MCP_MERGE_TOOL = "mcp__github__merge_pull_request"
-RELAY_TOOLS = frozenset({
-    "ReadNotifications", "mcp__claude-code-remote__get_event",
-    "mcp__claude-code-remote__list_events",
-})
-RELAY_PREFIXES = ("mcp__hearthbot__read_",)
 INSTRUMENT = "check-pr-fully-clean.py"
 # The only Bash command whose output can supply the `--mwr` MERGE-READY line
 # (ai-config#3946): the checker run alone, with plain arguments (no quotes,
@@ -269,11 +265,31 @@ RX_MWR_EVIDENCE = re.compile(
     r"([\w.-]+/[\w.-]+)#(\d+) is MERGE-READY under mwr \(review not evaluated\) "
     r"on HEAD ([0-9a-f]{40})! \[stale-base rule\]")
 # The same line as the run's whole last line, opening with the checker's
-# success marker (U+2705), as `check-pr-fully-clean.py --mwr` prints it last
-# (round 5, finding 2).
-RX_MWR_LAST_LINE = re.compile(chr(0x2705) + " " + RX_MWR_EVIDENCE.pattern)
-# The FULLY CLEAN line as the checker prints it, last (ai-config#5959).
-RX_FULLY_CLEAN_LAST_LINE = re.compile(chr(0x2705) + " " + RX_EVIDENCE.pattern)
+# success marker (U+2705) or its cp1252 replacement `?` when a piped stdout
+# degraded U+2705 (ai-config#6724), as `check-pr-fully-clean.py --mwr`
+# prints it last (round 5, finding 2).
+RX_MWR_LAST_LINE = re.compile(rf"(?:{chr(0x2705)}|\?) " + RX_MWR_EVIDENCE.pattern)
+# The FULLY CLEAN line as the checker prints it, last (ai-config#5959, #6724).
+RX_FULLY_CLEAN_LAST_LINE = re.compile(rf"(?:{chr(0x2705)}|\?) " + RX_EVIDENCE.pattern)
+# The checker's confirmation, printed just before its FULLY CLEAN line, that a
+# run with `--reviewer-out-of-quota` found a clean adversarial self-review of
+# the full head SHA posted on the PR (ai-config#5959; Ezra's card,
+# 2026-12-16). A piped stdout can degrade U+2713 to `?` as it does U+2705.
+RX_WAIVER_CONFIRM_LINE = re.compile(
+    rf"(?:{chr(0x2713)}|\?) out-of-quota waiver: clean adversarial self-review of "
+    r"([\w.-]+/[\w.-]+)#(\d+) HEAD ([0-9a-f]{40}) is posted on the PR \(ai-config#5959\)")
+# The checker's options that waive or replace evidence (ai-config#5959;
+# Ezra's card, 2026-12-16). A run with `--from-json` scores a payload the agent
+# supplied, and a `--quorum` below 1 asks to waive the clean review, so neither
+# run's FULLY CLEAN line ever counts. The current checker fails closed on such
+# a quorum and prints a non-matching pass line under `--from-json`; refusing
+# the flags here also covers an older checker copy. argparse accepts any
+# unambiguous prefix and `--flag=VALUE`, so an option token is matched as a
+# prefix of the full name. The payload flag is MWR_PAYLOAD_FLAGS, shared with
+# the mwr path.
+WAIVER_QUORUM_FLAG = "--quorum"
+WAIVER_OUT_OF_QUOTA_FLAG = "--reviewer-out-of-quota"
+RX_POSITIVE_INT = re.compile(r"\A[1-9]\d*\Z")
 RX_NOT_CLEAN = re.compile(r"NOT fully clean", re.IGNORECASE)
 RX_SHA40 = re.compile(r"^[0-9a-fA-F]{40}$")
 RX_API_MERGE = re.compile(
@@ -296,10 +312,10 @@ DENY_TEXT = (
     "exit 0 with the line `{repo}#{num} is FULLY CLEAN on HEAD <sha8>! [stale-base rule]`.\n"
     "   The same command works in a cloud session: with CLAUDE_CODE_REMOTE=true "
     "and a GITHUB_TOKEN or GH_TOKEN set, `-R` makes the checker build its own REST "
-    "payload (older checkouts: run `scripts/build-pr-payload.py` first and "
-    "pass `--from-json`). Run it in THIS session so its line is in this "
-    "transcript; a Remote Control run is a fallback, and its output line "
-    "must be relayed back into this session.\n"
+    "payload (an older checkout lacks this: update it, since a `--from-json` run "
+    "is not credited). Run it in THIS session so its line is in this "
+    "transcript; a line relayed by message is never credited "
+    "(ai-config#6831).\n"
     "   Run the checker on its own with literal arguments: only a command "
     "that is the checker alone is credited, optionally after one `cd <path> &&`, "
     "under `timeout <secs>`, with `2>&1`, or followed by `; echo \"exit=$?\"`. "
@@ -308,6 +324,11 @@ DENY_TEXT = (
     "Anything else in the command (a pipe, `$(...)` such as "
     "`--annotations-read $(cat ids.txt)`, a second command) is not credited, "
     "and only the run's last line, naming the command's own PR, counts.\n"
+    "   A run with `--from-json` or `--quorum 0` is never credited. A run with "
+    "`--reviewer-out-of-quota` is credited only when a clean adversarial "
+    "self-review of the full head SHA is posted on the PR and the checker "
+    "prints its `out-of-quota waiver` confirmation just before the FULLY CLEAN "
+    "line (ai-config#5959).\n"
     "3. Retry the merge with the full head SHA pinned "
     "(`expectedHeadSha` / `--match-head-commit`). A run made while a check "
     "was pending, or before the last push, names the wrong state and does "
@@ -637,7 +658,11 @@ def _argv_merge(rest):
             return (_gh_pr_number(args), _known_repo(repo), pin)
         if rest[i:i + 1] == ["api"]:
             args = rest[i + 1:]
-            if "graphql" in args and any("mergePullRequest" in t for t in args):
+            # enqueuePullRequest adds the PR to a merge queue, which merges it
+            # once checks pass, so it is a merge too (ai-config#6803).
+            if "graphql" in args and any(
+                    m in t for t in args
+                    for m in ("mergePullRequest", "enqueuePullRequest")):
                 return (None, None, None)
             if _is_put(args):
                 hit = _gh_api_target(args)
@@ -786,10 +811,6 @@ def _result_text(block):
     return ""
 
 
-def _is_relay_tool(name):
-    return name in RELAY_TOOLS or (name or "").startswith(RELAY_PREFIXES)
-
-
 def mwr_command_target(cmd):
     """(repo_lower, num) that checker command `cmd` names with `-R` and its PR number, or None.
 
@@ -873,6 +894,37 @@ def fully_clean_command_target(cmd):
     return _args_target(match.group("args"))
 
 
+def checker_waivers(args):
+    """(refusal, out_of_quota) for the checker's argument string `args`.
+
+    `refusal` names the option when the run can never supply merge evidence:
+    `--from-json`, or a `--quorum` whose value is not a plain positive
+    integer (`0`, a missing value, anything this parser cannot read). It is
+    None otherwise. `out_of_quota` is True when the run passes
+    `--reviewer-out-of-quota`, so its line counts only beside the checker's
+    self-review confirmation (ai-config#5959). Every `--` token is read as an
+    option, as argparse reads it; `--r` and `--re` also abbreviate `--repo`,
+    and `_args_target` refuses those runs already.
+    """
+    tokens = args.split()
+    refusal, out_of_quota = None, False
+    for i, tok in enumerate(tokens):
+        name, eq, value = tok.partition("=")
+        if len(name) <= 2 or not name.startswith("--"):
+            continue
+        payload = [flag for flag in MWR_PAYLOAD_FLAGS if flag.startswith(name)]
+        if payload:
+            refusal = payload[0]
+        elif WAIVER_QUORUM_FLAG.startswith(name):
+            if not eq:
+                value = tokens[i + 1] if i + 1 < len(tokens) else ""
+            if not RX_POSITIVE_INT.match(value):
+                refusal = f"{WAIVER_QUORUM_FLAG} {value}".rstrip()
+        elif WAIVER_OUT_OF_QUOTA_FLAG.startswith(name):
+            out_of_quota = True
+    return refusal, out_of_quota
+
+
 def _fully_clean_last_line(text, cmd):
     """{(repo_lower, num, sha)} from the run's last line, or an empty set.
 
@@ -884,11 +936,19 @@ def _fully_clean_last_line(text, cmd):
     and RX_FULLY_CLEAN_CMD admits no pipe that could reorder or drop lines,
     so text the agent controls that the checker echoes in a NOTE cannot
     carry a line.
+
+    A run with `--from-json` or `--quorum 0` is never credited, and a run
+    with `--reviewer-out-of-quota` only when the line before the FULLY CLEAN
+    line is the checker's self-review confirmation for the same PR and head
+    (`checker_waivers`, RX_WAIVER_CONFIRM_LINE; ai-config#5959).
     """
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     match = _fully_clean_match(cmd)
     target = fully_clean_command_target(cmd)
     if not lines or target is None:
+        return set()
+    refusal, out_of_quota = checker_waivers(match.group("args"))
+    if refusal is not None:
         return set()
     if match.group("status"):
         status = RX_EXIT_LINE.match(lines[-1])
@@ -902,6 +962,12 @@ def _fully_clean_last_line(text, cmd):
         return set()
     if target[0] is not None and m.group(1).lower() != target[0]:
         return set()
+    if out_of_quota:
+        w = RX_WAIVER_CONFIRM_LINE.fullmatch(lines[-2]) if len(lines) > 1 else None
+        if (not w or w.group(1).lower() != m.group(1).lower()
+                or int(w.group(2)) != target[1]
+                or not w.group(3).startswith(m.group(3).lower())):
+            return set()
     return {(m.group(1).lower(), target[1], m.group(3).lower())}
 
 
@@ -924,32 +990,25 @@ def _mwr_last_line(text, cmd):
     return {(target[0], target[1], m.group(3).lower())}
 
 
-def evidence(path, pattern=RX_EVIDENCE, alone=False):
-    """{(repo_lower, num, sha)} of `pattern` lines (FULLY CLEAN by default) from accepted sources.
+def evidence(path, alone=False):
+    """{(repo_lower, num, sha)} of the checker's pass lines, from this session's own Bash runs.
 
-    With `alone` (the MERGE-READY line), only a Bash result counts, and only
-    when its command is the checker run alone from the plugin root's copy
+    By default the FULLY CLEAN line, read as the last line of a checker run
+    (`_fully_clean_last_line`). With `alone` (the MERGE-READY line), only
+    when the command is the checker run alone from the plugin root's copy
     (`trusted_mwr_checker`, read with the record's own `cwd`); only its last
-    line is read (`_mwr_last_line`). A relay tool result and user-role text
-    never supply that line (round 3, finding 3).
+    line is read (`_mwr_last_line`).
     """
     found = set()
-    bash_ids, relay_ids = {}, set()
+    bash_ids = {}
 
-    def take(text, veto):
-        if veto and RX_NOT_CLEAN.search(text):
-            return
-        # Only relay-tool results and user-role text reach here, and they
-        # are still read anywhere in the text: a relayed run carries no
-        # command to anchor its last line to. That residual is
-        # ai-config#5959; Bash runs use `_fully_clean_last_line`.
-        for repo, num, sha in pattern.findall(text):
-            found.add((repo.lower(), int(num), sha.lower()))
-
+    # A relayed line (a message-reading tool's result, or user-role text) is
+    # never credited (ai-config#6831): it carries no command, so its flags
+    # (`--quorum 0`, `--from-json`) cannot be read, and a peer session can
+    # write any text. A cloud session runs the checker itself (ai-config#4746).
     for rec in _records(path):
         if rec.get("isSidechain"):
             continue
-        role = rec.get("type") or (rec.get("message") or {}).get("role")
         for b in _blocks(rec):
             kind = b.get("type")
             if kind == "tool_use":
@@ -969,8 +1028,6 @@ def evidence(path, pattern=RX_EVIDENCE, alone=False):
                             bash_ids[b.get("id")] = cmd
                     except Exception:
                         pass
-                elif _is_relay_tool(name) and not alone:
-                    relay_ids.add(b.get("id"))
             elif kind == "tool_result":
                 tid = b.get("tool_use_id")
                 # `take()` only adds positive evidence to `found`; skipping
@@ -986,10 +1043,6 @@ def evidence(path, pattern=RX_EVIDENCE, alone=False):
                         found |= _fully_clean_last_line(text, bash_ids[tid])
                     else:
                         found |= _mwr_last_line(text, bash_ids[tid])
-                elif tid in relay_ids:
-                    take(_result_text(b), veto=False)
-            elif kind == "text" and role in ("user", "USER_INPUT") and not alone:
-                take(b.get("text") or "", veto=False)
     return found
 
 
@@ -1233,10 +1286,9 @@ def other_merge_authority(payload, repo, num, sha=None):
     there: the typed `mwc` (`mwc_granted`), a typed "merge ... PR N" naming
     this PR (`transcript_named_grant`), the standing per-repository grant
     (`STANDING_MERGE_GRANT_REPOS`, the test `standing_grant_target` ends
-    with) and the standing infra-PR grant (`infra_grant_applies`, the core of
-    `standing_infra_grant`, which reads the PR's files from GitHub and needs
-    the pinned `sha`). As there, neither the named nor the infra grant covers
-    an auto-merge. `ALLOW_MERGE=1` never counts, since the agent can type it,
+    with) and the standing infra-PR grant (`infra_grant_applies`, which reads
+    the PR's files from GitHub and needs the pinned `sha`). As there,
+    neither the named nor the infra grant covers an auto-merge. `ALLOW_MERGE=1` never counts, since the agent can type it,
     and neither does the `.mwc` marker. Fails toward False, so a failed read,
     the infra grant's network read included, leaves the merge mwr-only.
     """
@@ -1420,7 +1472,7 @@ def mwr_clears(payload, repo, num, sha):
         sha = sha.lower()
         # Equality with the pinned sha, never a prefix match (round 6).
         return any(r == repo.lower() and n == num and sha == s
-                   for r, n, s in evidence(path, RX_MWR_EVIDENCE, alone=True))
+                   for r, n, s in evidence(path, alone=True))
     except Exception as exc:
         print(f"block-merge-without-clean-checker: MERGE-READY read failed ({exc}); "
               "not credited", file=sys.stderr)
@@ -1598,7 +1650,7 @@ def main() -> int:
             print(json.dumps(_refuse(
                 target, f"a `{INSTRUMENT}` pass on head {sha[:8]}",
                 f"No `{repo}#{num} is FULLY CLEAN on HEAD {sha[:8]}! [stale-base rule]` line is "
-                "in this session's checker results or relayed messages. "
+                "in this session's own checker results. "
                 "Under the user's typed `mwr` or `mwrs` grant, a `--mwr` run's "
                 f"`{repo}#{num} is MERGE-READY under mwr (review not evaluated) "
                 f"on HEAD {sha}! [stale-base rule]` line (the full head sha) serves instead, "

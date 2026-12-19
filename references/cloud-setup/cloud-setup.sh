@@ -323,7 +323,6 @@ echo "==> Installing Quarto"
 # GitHub API (api.github.com is rate-limited/blocked). BEST-EFFORT: if it still
 # fails, finish the build with a warning (R + renv are already usable) instead of
 # aborting. VERIFY against https://github.com/quarto-dev/quarto-cli/releases.
-quarto_ok=true
 if ! command -v quarto >/dev/null 2>&1; then
   arch="$(dpkg --print-architecture)"
   tmp_deb="$(mktemp --suffix=.deb)"
@@ -349,7 +348,6 @@ if ! command -v quarto >/dev/null 2>&1; then
      && $SUDO apt-get install -y --no-install-recommends "$tmp_deb"; then
     :
   else
-    quarto_ok=false
     echo "WARNING: Could not install Quarto from github.com. R + renv are" >&2
     echo "         installed and usable; PDF rendering needs Quarto. Ensure" >&2
     echo "         github.com + release-assets.githubusercontent.com are" >&2
@@ -358,12 +356,12 @@ if ! command -v quarto >/dev/null 2>&1; then
 fi
 
 echo "==> Installing TinyTeX"
-# TinyTeX is the LaTeX engine for PDF rendering. `quarto install tinytex`
-# resolves the release via the GitHub API (api.github.com), which rate-limits
-# UNauthenticated requests from shared cloud egress IPs (60/hr) and returns 403
-# (verified in real cloud sessions, issue #284; CI sidesteps it with GITHUB_PAT).
-# Authenticate with a token if one is present, otherwise retry -- successive
-# attempts hit different egress IPs. Best-effort either way.
+# TinyTeX is the LaTeX engine for PDF rendering. The primary route is TeX Live's
+# own installer from CTAN, which needs no GitHub API. The fallback is
+# `quarto install tinytex`, which resolves the release via api.github.com;
+# that rate-limits UNauthenticated requests from shared cloud egress IPs
+# (60/hr) and returns 403 (issue #284), so it authenticates with a token if
+# one is present and retries -- successive attempts hit different egress IPs.
 #
 # [review] locate an existing tlmgr (system PATH or ~/.TinyTeX) once, reused
 # both to skip a redundant reinstall and to pin the CTAN mirror afterwards.
@@ -384,54 +382,88 @@ find_tlmgr() {
   return 1
 }
 
-if [ "$quarto_ok" = true ] && command -v quarto >/dev/null 2>&1; then
-  GH_TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-${GITHUB_PAT:-}}}"
-  export GH_TOKEN
-  if [ -n "$GH_TOKEN" ]; then
-    echo "    (authenticating Quarto's GitHub API requests with a token)"
-  fi
-  tinytex_ok=false
-  tlmgr_bin="$(find_tlmgr || true)"
-  if [ -n "$tlmgr_bin" ]; then
-    # [review] Idempotent: TinyTeX is already installed (e.g. a rebuild on the
-    # cached image), so skip the slow, rate-limit-prone reinstall but still
-    # re-pin the CTAN mirror below.
+tinytex_ok=false
+tlmgr_bin="$(find_tlmgr || true)"
+if [ -n "$tlmgr_bin" ]; then
+  # [review] Idempotent: TinyTeX is already installed (e.g. a rebuild on the
+  # cached image), so skip the slow reinstall but still re-pin the CTAN mirror below.
+  tinytex_ok=true
+  echo "    (TinyTeX already installed; skipping reinstall)"
+else
+  # Primary route: TeX Live's own installer from CTAN. It needs no GitHub API,
+  # so the shared-IP rate limit cannot fail it; tested 2026-12-17 (about 1 min).
+  # Quarto finds ~/.TinyTeX and installs missing packages on demand.
+  CTAN_REPO="${CTAN_REPO:-https://ctan.math.illinois.edu/systems/texlive/tlnet}"
+  tl_dir="$(mktemp -d)"
+  cat > "$tl_dir/tl.profile" <<EOF
+selected_scheme scheme-basic
+TEXDIR $HOME/.TinyTeX
+TEXMFLOCAL $HOME/.TinyTeX/texmf-local
+TEXMFSYSCONFIG $HOME/.TinyTeX/texmf-config
+TEXMFSYSVAR $HOME/.TinyTeX/texmf-var
+TEXMFCONFIG $HOME/.TinyTeX/texmf-config
+TEXMFVAR $HOME/.TinyTeX/texmf-var
+option_doc 0
+option_src 0
+option_autobackup 0
+option_path 0
+EOF
+  if curl -fsSL "$CTAN_REPO/install-tl-unx.tar.gz" -o "$tl_dir/install-tl.tar.gz" \
+     && tar -xzf "$tl_dir/install-tl.tar.gz" -C "$tl_dir" \
+     && perl "$tl_dir"/install-tl-*/install-tl --profile "$tl_dir/tl.profile" \
+          --repository "$CTAN_REPO" --no-interaction >"$tl_dir/install.log" 2>&1; then
     tinytex_ok=true
-    echo "    (TinyTeX already installed; skipping reinstall)"
+    # The binary directory is named for the host (x86_64-linux, aarch64-linux), so find tlmgr.
+    tlmgr_bin="$(find_tlmgr || true)"
+    # Add the engines PDF handouts use, and put tlmgr and lualatex on PATH.
+    "$tlmgr_bin" install collection-latexrecommended collection-fontsrecommended \
+      collection-xetex collection-luatex \
+      || echo "WARNING: could not install the LaTeX collections; PDF renders will fetch packages on demand." >&2
+    $SUDO "$tlmgr_bin" path add \
+      || echo "WARNING: could not put TinyTeX on PATH; add ~/.TinyTeX/bin/*/ to PATH." >&2
   else
-    for attempt in 1 2 3 4 5; do
-      if quarto install tinytex; then
-        tinytex_ok=true
-        break
-      fi
-      echo "    TinyTeX attempt ${attempt} failed (likely a shared-IP GitHub API rate limit); retrying..." >&2
-      if [ "$attempt" -lt 5 ]; then sleep $(( attempt * 3 )); fi
-    done
-    [ "$tinytex_ok" = true ] && tlmgr_bin="$(find_tlmgr || true)"
-  fi
-  if [ "$tinytex_ok" = true ]; then
-    # Pin tlmgr to ONE CTAN mirror so render-time LaTeX-package installs hit a
-    # single allowlistable host -- the default mirror.ctan.org rotates across
-    # mirrors, which is awkward for a custom allowlist. Override CTAN_REPO if
-    # your network requires a different mirror; verified single-host tlnet
-    # mirrors include ctan.math.illinois.edu, mirrors.rit.edu/CTAN, and
-    # mirror.math.princeton.edu/pub/CTAN.
-    CTAN_REPO="${CTAN_REPO:-https://ctan.math.illinois.edu/systems/texlive/tlnet}"
-    if [ -n "$tlmgr_bin" ]; then
-      "$tlmgr_bin" option repository "$CTAN_REPO" \
-        || echo "WARNING: could not pin tlmgr to ${CTAN_REPO}; render-time LaTeX installs will use the default mirror." >&2
-      # [lds] lds's PDF handouts need these two LaTeX packages.
-      # [macros] koma-script is what tools/check_latex.py needs (https://github.com/Morrison-Lab/ai-config/issues/6441).
-      "$tlmgr_bin" install koma-script luacolor lua-ul \
-        || echo "WARNING: could not install koma-script, luacolor and lua-ul; lds PDF handouts and macros checks will fail to build." >&2
-    else
-      echo "WARNING: tlmgr not found after TinyTeX install; cannot pin the CTAN mirror." >&2
+    echo "WARNING: the CTAN TinyTeX install failed; last lines of its log:" >&2
+    tail -n 5 "$tl_dir/install.log" >&2 || true
+    # A failed run can leave a partial ~/.TinyTeX that would shadow the fallback.
+    rm -rf "$HOME/.TinyTeX"
+    if command -v quarto >/dev/null 2>&1; then
+      # Fallback: Quarto's installer, which resolves the release via the GitHub API.
+      GH_TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-${GITHUB_PAT:-}}}"
+      export GH_TOKEN
+      for attempt in 1 2 3 4 5; do
+        if quarto install tinytex; then
+          tinytex_ok=true
+          break
+        fi
+        echo "    TinyTeX attempt ${attempt} failed (likely a shared-IP GitHub API rate limit); retrying..." >&2
+        if [ "$attempt" -lt 5 ]; then sleep $(( attempt * 3 )); fi
+      done
     fi
-  else
-    echo "WARNING: 'quarto install tinytex' failed after 5 attempts (GitHub API rate" >&2
-    echo "         limit?). PDF rendering needs TinyTeX -- set GH_TOKEN/GITHUB_TOKEN in" >&2
-    echo "         the environment, or rerun 'quarto install tinytex' later." >&2
   fi
+  [ "$tinytex_ok" = true ] && tlmgr_bin="$(find_tlmgr || true)"
+fi
+if [ "$tinytex_ok" = true ]; then
+  # Pin tlmgr to ONE CTAN mirror so render-time LaTeX-package installs hit a
+  # single allowlistable host -- the default mirror.ctan.org rotates across
+  # mirrors, which is awkward for a custom allowlist. Override CTAN_REPO if
+  # your network requires a different mirror; verified single-host tlnet
+  # mirrors include ctan.math.illinois.edu, mirrors.rit.edu/CTAN, and
+  # mirror.math.princeton.edu/pub/CTAN.
+  CTAN_REPO="${CTAN_REPO:-https://ctan.math.illinois.edu/systems/texlive/tlnet}"
+  if [ -n "$tlmgr_bin" ]; then
+    "$tlmgr_bin" option repository "$CTAN_REPO" \
+      || echo "WARNING: could not pin tlmgr to ${CTAN_REPO}; render-time LaTeX installs will use the default mirror." >&2
+    # [lds] lds's PDF handouts need these two LaTeX packages.
+    # [macros] koma-script is what tools/check_latex.py needs (https://github.com/Morrison-Lab/ai-config/issues/6441).
+    "$tlmgr_bin" install koma-script luacolor lua-ul \
+      || echo "WARNING: could not install koma-script, luacolor and lua-ul; lds PDF handouts and macros checks will fail to build." >&2
+  else
+    echo "WARNING: tlmgr not found after TinyTeX install; cannot pin the CTAN mirror." >&2
+  fi
+else
+  echo "WARNING: TinyTeX did not install from CTAN or with 'quarto install tinytex'." >&2
+  echo "         PDF rendering needs it: see the CTAN log lines above, set GH_TOKEN/GITHUB_TOKEN" >&2
+  echo "         for the Quarto fallback, or rerun the install later." >&2
 fi
 
 # [lds] The `typos` spell checker, which lds's pre-commit checklist runs.

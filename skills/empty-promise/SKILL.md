@@ -109,6 +109,10 @@ Scan for signal phrases:
   In a project thread, a reply that announces next work while every checklist step is `✓`
   is one too: put the announced work on the checklist as `✱` or `○` first
   (`hooks/no-announced-work-in-post-message.py`, ai-config#6710).
+- **Open checklist steps**: whatever the wording ("Next is X", "X is next"), a turn that ends
+  while the latest checklist still has a `○` or `✱` step, with no wake armed and no named wait,
+  is an empty promise: start the step, update the checklist, or name the wait and arm `send_later`
+  (`hooks/no-idle-stop-with-open-step.py`, ai-config#6899).
 
 ### 2. Audit same-turn mechanism delivery
 

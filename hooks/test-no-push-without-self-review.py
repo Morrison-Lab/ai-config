@@ -2564,11 +2564,22 @@ def verdict_map_cases() -> tuple[int, int]:
           PUSH, verdicts((clean, HEAD), (clean, FEATURE), ("Looks fine", FEATURE)),
           True)
     wrap = tempfile.mkdtemp(prefix="npwsr-git-")
+    real_git = shutil.which("git")
     with open(os.path.join(wrap, "git"), "w", encoding="utf-8") as f:
-        f.write(f'#!/bin/sh\ncase " $* " in *" merge-base "*|*eeeeeeee*) exit 128;; esac\n'
-                f'exec {shutil.which("git")} "$@"\n')
+        f.write(
+            "#!/bin/sh\n"
+            'case " $* " in\n'
+            '  *" merge-base "*|*eeeeeeee*) exit 128;;\n'
+            '  *" cat-file "*)\n'
+            '    buf=$(cat)\n'
+            '    case "$buf" in *eeeeeeee*) exit 128;; esac\n'
+            f'    printf "%s\\n" "$buf" | exec {real_git} "$@"\n'
+            "    ;;\n"
+            "esac\n"
+            f'exec {real_git} "$@"\n'
+        )
     os.chmod(os.path.join(wrap, "git"), 0o755)
-    if os.name != "nt":  # a shell-script git stands in for a failing merge-base or rev-parse
+    if os.name != "nt":  # a shell-script git stands in for a failing merge-base or cat-file/rev-parse
         for step, events in (("ancestor", verdicts((clean, FEATURE), (nmw, HEAD), (clean, OTHER_HEAD))),
                              ("fingerprint", verdicts((clean, FEATURE), (nmw, "e" * 40)))):
             out = run_hook(f"PATH={wrap}:{os.environ['PATH']} git -C {REPO} push origin feature", events)[1]
@@ -4620,6 +4631,277 @@ def deny_resilience_cases() -> tuple[int, int]:
     return failures, ran
 
 
+def batched_verdict_map_cases() -> tuple[int, int]:
+    """Batched SHA resolution, --independent pre-filtering, and 60-report O(1) tests (ai-config#6719)."""
+    failures = 0
+    ran = 0
+
+    def check(label, ok, detail=""):
+        nonlocal failures, ran
+        ran += 1
+        if ok:
+            print(f"PASS: {label}")
+        else:
+            print(f"FAIL: {label}{' - ' + detail if detail else ''}")
+            failures += 1
+
+    spec = importlib.util.spec_from_file_location("_npwsr_batch_test", HOOK)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod._DEADLINE[0] = time.monotonic() + 30.0
+
+    # 1. _batch_resolve_commits parity against single rev-parse calls
+    tag_oid = _git(REPO, "rev-parse", "refs/tags/v1")
+    blob_oid = _git(REPO, "rev-parse", "HEAD:two.txt")
+    missing_oid = "0" * 40
+    probes = [HEAD, HEAD[:7], tag_oid, blob_oid, missing_oid, "not-a-sha", HEAD]
+    got_batch = mod._batch_resolve_commits(REPO, [], probes)
+    want_batch = {
+        ref: (mod._rev_parse(REPO, [], f"{ref}^{{commit}}")
+              if re.fullmatch(r"[0-9a-fA-F]{4,40}", ref) else None)
+        for ref in probes
+    }
+    check("_batch_resolve_commits matches _rev_parse on full, prefix, tag, blob, missing, malformed",
+          got_batch == want_batch,
+          f"got={got_batch!r} want={want_batch!r}")
+    check("_batch_resolve_commits handles empty input without calling git",
+          mod._batch_resolve_commits(REPO, [], []) == {})
+
+    # 2. 60-report session: stacked blocking commits on side branch, unrelated commits,
+    # foreign SHAs, shared ancestor detection, and linked worktree / non-FF pushes.
+    tmp = tempfile.mkdtemp(prefix="npwsr-6719-")
+    wt_dir = tempfile.mkdtemp(prefix="npwsr-6719-wt-")
+    shutil.rmtree(wt_dir)
+    tpath = None
+    try:
+        _git(tmp, "init", "-q", "-b", "main")
+        with open(os.path.join(tmp, "base.txt"), "w", encoding="utf-8") as fh:
+            fh.write("base\n")
+        _git(tmp, "add", "-A")
+        _git(tmp, "commit", "-qm", "base")
+        base_sha = _git(tmp, "rev-parse", "HEAD")
+
+        # Shared ancestor on a branch `shared`
+        _git(tmp, "checkout", "-q", "-b", "shared")
+        with open(os.path.join(tmp, "shared.txt"), "w", encoding="utf-8") as fh:
+            fh.write("shared\n")
+        _git(tmp, "add", "-A")
+        _git(tmp, "commit", "-qm", "shared-anc")
+        s_shared = _git(tmp, "rev-parse", "HEAD")
+
+        # Ship branch off shared ancestor
+        _git(tmp, "checkout", "-q", "-b", "ship")
+        with open(os.path.join(tmp, "ship.txt"), "w", encoding="utf-8") as fh:
+            fh.write("ship\n")
+        _git(tmp, "add", "-A")
+        _git(tmp, "commit", "-qm", "ship-tip")
+        c_sub = _git(tmp, "rev-parse", "HEAD")
+
+        # Child commit of c_sub (descendant blocking test)
+        _git(tmp, "checkout", "-q", "-b", "ship-desc")
+        with open(os.path.join(tmp, "desc.txt"), "w", encoding="utf-8") as fh:
+            fh.write("desc\n")
+        _git(tmp, "add", "-A")
+        _git(tmp, "commit", "-qm", "desc")
+        desc_c = _git(tmp, "rev-parse", "HEAD")
+
+        # Side branch with 16 stacked commits off shared ancestor (`s_shared`)
+        _git(tmp, "checkout", "-q", "-b", "side", s_shared)
+        side_shas = []
+        for idx in range(16):
+            with open(os.path.join(tmp, f"side_{idx}.txt"), "w", encoding="utf-8") as fh:
+                fh.write(f"side {idx}\n")
+            _git(tmp, "add", "-A")
+            _git(tmp, "commit", "-qm", f"side-{idx}")
+            side_shas.append(_git(tmp, "rev-parse", "HEAD"))
+
+        # Independent unrelated branch off base_sha
+        _git(tmp, "checkout", "-q", "-b", "other", base_sha)
+        with open(os.path.join(tmp, "other.txt"), "w", encoding="utf-8") as fh:
+            fh.write("other\n")
+        _git(tmp, "add", "-A")
+        _git(tmp, "commit", "-qm", "other")
+        other_tip = _git(tmp, "rev-parse", "HEAD")
+        _git(tmp, "checkout", "-q", "ship")
+
+        # Linked worktree at ship
+        _git(tmp, "worktree", "add", "--detach", wt_dir, c_sub)
+
+        # Build a 65-report transcript: foreign reports first, then clean on c_sub,
+        # followed by 16 stacked blocking verdicts on `side`, blocking verdicts on
+        # `other_tip` and `desc_c`, and 30 later foreign-repo clean reports (leaving
+        # c_sub's clean verdict at seq < every later blocking verdict so `--independent`
+        # and `rev-list` must evaluate all 18 candidates non-vacuously).
+        events = []
+        for idx in range(16):
+            fake_sha = f"{idx + 10:040x}"
+            verdict_str = "Needs more work" if idx % 3 == 0 else "Ready for merge"
+            events.extend(reviewed(text=body(verdict_str, fake_sha)))
+        events.extend(reviewed(text=body("Ready for merge", c_sub)))
+        for s_sha in side_shas:
+            events.extend(reviewed(text=body("Needs more work", s_sha)))
+        events.extend(reviewed(text=body("Needs more work", other_tip)))
+        events.extend(reviewed(text=body("Needs more work", desc_c)))
+        for idx in range(16, 46):
+            fake_sha = f"{idx + 10:040x}"
+            events.extend(reviewed(text=body("Ready for merge", fake_sha)))
+
+        tf = tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl", delete=False)
+        for ev in events:
+            tf.write(json.dumps(ev) + "\n")
+        tf.close()
+        tpath = tf.name
+
+        orig_run_git = mod._run_git
+        git_calls = []
+
+        def spy_run_git(directory, env, *args, **kwargs):
+            git_calls.append(args)
+            return orig_run_git(directory, env, *args, **kwargs)
+
+        mod._run_git = spy_run_git
+        try:
+            mod._DEADLINE[0] = time.monotonic() + 6.0
+            t0 = time.monotonic()
+            ok, msg = mod.verify_review(
+                tpath, tmp, ["git", "push", "origin", "ship"], []
+            )
+            elapsed = time.monotonic() - t0
+        finally:
+            mod._run_git = orig_run_git
+
+        check("65-report long session allows clean push within < 2s",
+              ok is True and elapsed < 2.0,
+              f"ok={ok} elapsed={elapsed:.3f}s msg={msg[:160]}")
+        check("65-report long session stays O(1) git calls (<= 10 calls total) and uses batched helpers",
+              len(git_calls) <= 10
+              and any(a and a[0] == "cat-file" for a in git_calls)
+              and any(a[:2] == ("merge-base", "--independent") for a in git_calls)
+              and any(a[:2] == ("rev-list", "-n") for a in git_calls),
+              f"count={len(git_calls)} calls={git_calls}")
+
+        # Shared ancestor: c_sub was clean first, THEN a later blocking verdict named
+        # s_shared (ancestor of both c_sub and side_shas[-1]) and another named side_shas[-1].
+        # `--independent` drops s_shared because side_shas[-1] dominates it, so the guard
+        # MUST still keep s_shared and deny via ancestry!
+        shared_events = (
+            reviewed(text=body("Ready for merge", c_sub))
+            + reviewed(text=body("Needs more work", s_shared))
+            + reviewed(text=body("Needs more work", side_shas[-1]))
+        )
+        sf = tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl", delete=False)
+        for ev in shared_events:
+            sf.write(json.dumps(ev) + "\n")
+        sf.close()
+        try:
+            mod._DEADLINE[0] = time.monotonic() + 6.0
+            s_ok, s_msg = mod.verify_review(
+                sf.name, tmp, ["git", "push", "origin", "ship"], []
+            )
+        finally:
+            os.remove(sf.name)
+        check("blocking shared ancestor of pushed commit and another blocking branch still denies",
+              s_ok is False and s_shared[:12] in s_msg,
+              f"ok={s_ok} msg={s_msg[:180]}")
+
+        # Stacked rev-list ancestor-denial path: >= 3 remaining candidates after --independent
+        # (s_shared + side_shas[0] + side_shas[1], while side_shas[-1] was dropped) MUST hit
+        # rev-list -n 10000 and deny via s_shared in anc_set without falling through to is-ancestor.
+        stacked_deny_events = (
+            reviewed(text=body("Ready for merge", c_sub))
+            + reviewed(text=body("Needs more work", side_shas[0]))
+            + reviewed(text=body("Needs more work", side_shas[1]))
+            + reviewed(text=body("Needs more work", s_shared))
+            + reviewed(text=body("Needs more work", side_shas[-1]))
+        )
+        sd_file = tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl", delete=False)
+        for ev in stacked_deny_events:
+            sd_file.write(json.dumps(ev) + "\n")
+        sd_file.close()
+        sd_calls = []
+
+        def spy_sd(directory, env, *args, **kwargs):
+            sd_calls.append(args)
+            return orig_run_git(directory, env, *args, **kwargs)
+
+        mod._run_git = spy_sd
+        try:
+            mod._DEADLINE[0] = time.monotonic() + 6.0
+            sd_ok, sd_msg = mod.verify_review(
+                sd_file.name, tmp, ["git", "push", "origin", "ship"], []
+            )
+        finally:
+            mod._run_git = orig_run_git
+            os.remove(sd_file.name)
+        check("blocking shared ancestor caught inside rev-list batch (>=3 remaining candidates) without --is-ancestor",
+              sd_ok is False
+              and s_shared[:12] in sd_msg
+              and any(a[:2] == ("rev-list", "-n") for a in sd_calls)
+              and not any(a[:2] == ("merge-base", "--is-ancestor") for a in sd_calls),
+              f"ok={sd_ok} calls={sd_calls} msg={sd_msg[:180]}")
+
+        # Multi-commit report fallback when cat-file raises LookupError (`per_commit=False`).
+        multi_fp_events = reviewed(
+            text=f"### Summary\nChecked.\n\n### Verdict: Ready for merge\n\nReviewed-Commit: {base_sha}\nReviewed-Commit: {c_sub}"
+        )
+        mf = tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl", delete=False)
+        for ev in multi_fp_events:
+            mf.write(json.dumps(ev) + "\n")
+        mf.close()
+        orig_batch = mod._batch_resolve_commits
+
+        def failing_batch(_dir, _env, _shas):
+            raise LookupError("simulated cat-file failure")
+
+        mod._batch_resolve_commits = failing_batch
+        try:
+            mod._DEADLINE[0] = time.monotonic() + 6.0
+            fb_ok, fb_msg = mod.verify_review(
+                mf.name, tmp, ["git", "push", "origin", "ship"], [], per_commit=False
+            )
+        finally:
+            mod._batch_resolve_commits = orig_batch
+            os.remove(mf.name)
+        check("verify_review falls back to _rev_parse when batched lookup raises LookupError",
+              fb_ok is True,
+              f"ok={fb_ok} msg={fb_msg[:180]}")
+
+        # End-to-end subprocess checks with 65-report history: explicit refspec, --force-with-lease, linked worktree
+        for desc, push_cmd in (
+            ("explicit <sha>:refs/heads/<new> push in 65-report session",
+             f"git -C {tmp} push origin {c_sub}:refs/heads/new-ship"),
+            ("push -u origin <new-branch> in 65-report session",
+             f"git -C {tmp} push -u origin ship"),
+            ("--force-with-lease push in 65-report session",
+             f"git -C {tmp} push --force-with-lease=ship:{base_sha} origin ship"),
+            ("linked worktree push in 65-report session",
+             f"git -C {wt_dir} push origin {c_sub}:refs/heads/ship"),
+        ):
+            payload = {"tool_name": "Bash", "tool_input": {"command": push_cmd},
+                       "transcript_path": tpath}
+            t_sub = time.monotonic()
+            res = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
+                                 capture_output=True, text=True, cwd=tmp, env=os.environ)
+            dt_sub = time.monotonic() - t_sub
+            out = {}
+            if res.stdout.strip():
+                try:
+                    out = json.loads(res.stdout)
+                except Exception:
+                    pass
+            denied = (out.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny"
+            check(f"{desc} allows under budget ({dt_sub:.2f}s)",
+                  res.returncode == 0 and not denied and dt_sub < 5.0,
+                  f"rc={res.returncode} out={out}")
+    finally:
+        if tpath and os.path.exists(tpath):
+            os.remove(tpath)
+        shutil.rmtree(wt_dir, ignore_errors=True)
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    return failures, ran
+
+
 def main():
     failed = 0
     extra = 0
@@ -4652,7 +4934,8 @@ def main():
                    structured_payload_cases, transcript_scoping_cases,
                    cd_tracking_cases, fallback_cases,
                    fingerprint_guidance_cases, fingerprint_resolution_cases,
-                   verdict_map_cases, omo_cases, handback_cases, subagent_push_cases,
+                   verdict_map_cases, batched_verdict_map_cases, omo_cases,
+                   handback_cases, subagent_push_cases,
                    codex_cases, external_reviewer_cases,
                    symlinked_plugin_root_cases, exempt_repo_cases,
                    alias_cases, deny_resilience_cases):

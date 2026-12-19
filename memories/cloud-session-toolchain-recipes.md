@@ -44,6 +44,30 @@ The rule covers CTAN mirrors and `tlmgr` only: no other downloaded script, no pi
 - **Do:** run `tlmgr option repository https://ctan.math.illinois.edu/systems/texlive/tlnet`, then `tlmgr install koma-script luacolor lua-ul`; fetch the mirror's `update-tlmgr-latest.sh` first when `tlmgr` refuses across releases.
 - **Don't:** widen the grant to a general `curl | sh` to save a prompt.
 
+The 2026-12-17 prompt came from one `cd ~ && curl ... tinytex-releases ... && tar ... && tlmgr ...` chain, which matches no allow rule.
+- **Do:** with TinyTeX missing, fetch `install-tl-unx.tar.gz` from `ctan.math.illinois.edu` into a scratch directory and run its `install-tl` with a `scheme-basic` profile (16 seconds), as separate commands;
+  `quarto render` then adds packages on demand.
+- **Don't:** chain `cd`, `curl`, `tar` and `tlmgr` in one command, or fetch TinyTeX from the GitHub release API, which is rate-limited and outside a session's repository scope (measured 2026-12-17, expires 2027-03-17).
+
+## Requesting an edit to the cloud setup script
+
+Measured 2026-12-17 ([#6867](https://github.com/Morrison-Lab/ai-config/issues/6867)), when Ezra asked how to stop TinyTeX install prompts.
+A session edits the environment it runs in with `update_environment`;
+the setup script runs only in a freshly built container, so the edit helps the next session, not this one.
+
+1. `get_environment` on the current environment (`is_current: true`) returns its live `setup_script`.
+   It can differ from `references/cloud-setup/cloud-setup.sh`: the live copy lacked `typos` and the koma-script packages on 2026-12-17.
+   Start from the live text, not from this repo's copy.
+2. Run every line you add in the session and watch it work, as the tool requires.
+   Test an install section from a clean state: move the old install aside (a `rm -rf` outside the working directory is denied), then run the section alone.
+3. The tool takes the whole script, at most 100 lines of at most 200 bytes, so trim comments and join short lines to fit.
+   Check with `wc -l` and `awk 'length>200'`, then `bash -n`.
+4. Say in one sentence what changes and why, then call `update_environment` with `reason`, `setup_script` and `script_change` ("replaces the existing setup script").
+   The call itself raises the approval prompt, which shows the exact change but not the `reason`;
+   do not ask in chat first.
+5. If the service rejects the call or the user declines, do not re-ask.
+   Put the change in a PR to `references/cloud-setup/cloud-setup.sh` and say what remains blocked.
+
 ## Checks that need a particular environment
 
 - The macros repo `macros-table.qmd` reports every macro as "Missing interpretation" under the C locale.

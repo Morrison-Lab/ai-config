@@ -1,6 +1,6 @@
 ---
 name: "wrap-up"
-description: "End-of-session verification and UMS. Aliases: done, merged."
+description: "End-of-session verification and UMS. Aliases: done, merged, resolve."
 ---
 
 # wrap-up (Codex wrapper)

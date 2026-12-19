@@ -29,8 +29,10 @@ on a Skill name, a subagent brief, or a shell command, or a write under an
 ai-config memory or shared path (tool spellings in scripts/lib/tool_names.py).
 Prose saying "I ran UMS" does not count: the tool call is the evidence.
 
-Fails OPEN and SILENT on any parse trouble. The deny is the only blocking
-path in this file. If
+Fails OPEN and SILENT on any parse trouble. A missing or unreadable
+transcript is not parse trouble: it denies the first resolve once per session
+and thread, since a silent pass there let threads resolve with no UMS. The
+denies are the only blocking paths in this file. If
 scripts/lib/tool_names.py cannot load, the deny is off: the hook writes the
 reason to stderr, and says so to the user and the model on each resolve and
 in the merge-event reminder, since stderr from a hook exiting 0 reaches nobody.
@@ -271,6 +273,15 @@ DENY_OTHER = (
     "to run `ums` and resolve itself (ai-config#6027)."
 )
 
+DENY_UNREADABLE = (
+    "Run UMS before resolving this thread. This check cannot read the session "
+    "transcript (no readable transcript_path, as in cloud project threads), so it "
+    "cannot see whether UMS ran. If you have not run `ums` (or `wrap-up` / "
+    "`post-merge` when a PR merged) since the last user message, run it now and end "
+    "your reply with a `UMS executed:` line, then call set_thread_resolved again. "
+    "The retry is allowed: this reminder fires once per session and thread."
+)
+
 MERGE_REMINDER = (
     "[hook: require-ums-before-resolve] A GitHub event reports a merged pull request. "
     "Run the wrap-up for it before this thread is resolved or reported done: verify "
@@ -296,6 +307,16 @@ def handle_pre_tool_use(payload):
         return 0
     path = payload.get("transcript_path") or ""
     if not isinstance(path, str) or not os.path.isfile(path):
+        # No transcript to read (a cloud project thread, ai-config#6763): the check
+        # cannot see a UMS pass, so it must not pass silently. Deny the FIRST resolve
+        # per session and thread with the reminder; a retry passes, so it never loops.
+        key = "unreadable:%s:%s" % (payload.get("session_id") or "", inp.get("thread_id") or "")
+        if first_time(key):
+            print(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": DENY_UNREADABLE,
+            }}))
         return 0
     thread = inp.get("thread_id")
     if isinstance(thread, str) and thread:

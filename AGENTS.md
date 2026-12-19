@@ -117,7 +117,7 @@ Fetch files in a sandbox: a sandboxed local session only downloads, and the clou
 
 ## Store structured data in structured formats
 
-Keep structured data (lists of courses, resources, channels, terms) in CSV, YAML or JSON files that documents read and render, not as hand-written tables, wherever feasible.
+Prefer structured data wherever possible: CSV, YAML or JSON files that documents render (not hand-written tables), schema-checked model replies, and JSON handoffs between tools.
 Detail: [`structured-data-in-structured-formats`](shared/workflow/structured-data-in-structured-formats.md).
 ## Don't get sidetracked from your primary task
 
@@ -153,7 +153,7 @@ Never use a pay-per-use API anywhere (Ezra, 2026-10-17).
 ## Keep ai-config and repo checkouts fresh
 
 Before starting work, update the current checkout and relevant submodules (`git pull --ff-only`, `git submodule update --init --recursive`).
-[`keep-checkouts-fresh`](shared/workflow/keep-checkouts-fresh.md) gives the four checks (the ai-config checkout, the consumer install, the working repo's `main`, the `.ai-config` pin), how to run each, how each fails, and the cases behind them.
+[`keep-checkouts-fresh`](shared/workflow/keep-checkouts-fresh.md) gives the four checks (ai-config, the install, the repo, the `.ai-config` pin), how each fails, and the Read-Do checklist to run before a session's first edit.
 
 ## Remove redundant submodules when using native plugins
 
@@ -196,8 +196,9 @@ Worktrees still share the stash stack and other repository state: see [`shared-g
 Apply a new rule only to the lines you edit.
 Sweep only if Ezra says "sweep" (`Sweep authorized:` in the PR body);
 checks default to changed lines.
-A brief never widens the ask: brief the asked step and offer the rest.
+A brief never widens the ask.
 A one-page pass counts.
+File each sweep you spot, with sub-issues; start none.
 See [`no-sweeps-by-default`](shared/workflow/no-sweeps-by-default.md).
 
 ## Timestamp recaps in local time
@@ -307,7 +308,7 @@ Read a request for everything it plainly asks, do every safe step it covers, and
 - **A purely infrastructure PR carries a standing `mwc` grant** in pushable repos once fully clean (Ezra, 2026-11-21: "infra has permanent mwc in all repos");
   never ask about one, even on a card.
   Handle it yourself through the merge (Ezra, 2026-11-20).
-  Link, id, formatting-only, reference, citation, render-identical LaTeX, pure-move and dependency-bump changes are infra, in any file or repo;
+  Link, id, formatting, reference, citation, render-identical LaTeX, pure-move, dependency-bump and memory changes are infra, in any file or repo;
   the test is in [`strict-merge-policy`](shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant).
 - **Slide an infra repo's floating tag yourself** once [`slide-tag`](skills/slide-tag/SKILL.md)'s gates pass;
   never ask first or leave it to another thread (Ezra, 2026-11-20).

@@ -305,7 +305,7 @@ Four of `scripts/check-rendered-page.py`'s five detectors read through `_visible
 `_katex_error` could not use it --- the signal it needs is a `class=` attribute, which `_visible_text` discards by design --- so it read raw HTML directly, and with that call went the `<code>`/`<pre>` exclusion nobody had asked it to give up.
 A page documenting the checker's own patterns, with a sample error quoted inside a code block, scored itself broken.
 The fix was a second, narrow parser (`_StripCode`) that strips only `<code>`/`<pre>` and nothing else --- reusing the full `SKIP_CLASS` would have reintroduced a version of the original bug, since it also excludes `katex`/`math`, the very wrappers a real error sits inside.
-See [`fact-check-code-logic`](../coding/fact-check-code-logic.md)'s "predicate needs mutation in both directions" section for how the replacement itself was verified, from the same review.)
+See [`fact-check-tests`](../coding/fact-check-tests.md#a-predicate-a-fix-adds-needs-mutation-in-both-directions-not-just-reversion)'s "predicate needs mutation in both directions" section for how the replacement itself was verified, from the same review.)
 
 ## Reusing a CLAIM: its truth conditions travel with the question, not the sentence
 

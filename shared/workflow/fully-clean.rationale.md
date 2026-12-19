@@ -273,7 +273,7 @@ Re-derive the groups rather than the total.
 Arriving at the right number says nothing about which groups the parts came
 from, and that is exactly the error a table that balances conceals.
 
-Read it as the mirror of [`ardi`](ardi.md)'s "A systematic audit done by
+Read it as the mirror of [`ardi-verify-fixes`](ardi-verify-fixes.md)'s "A systematic audit done by
 skimming is worse than the one-at-a-time version it replaces".
 That entry governs an audit *you* produce; this one governs an audit arriving
 *as evidence*.

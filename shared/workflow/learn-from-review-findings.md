@@ -122,7 +122,7 @@ This one fires on the **first**, and asks a different question.
 Where is the next instance going to be?
 The answer is the fix.
 
-[`ardi`](ardi.md)'s "Run that check over your own fix, too" already states the code half, and asks whether the fix's own new code instantiates the class it just closed.
+[`ardi-verify-fixes`](ardi-verify-fixes.md)'s "Run that check over your own fix, too" already states the code half, and asks whether the fix's own new code instantiates the class it just closed.
 That is posed per fix and answered yes or no.
 The increment here is that the same exposure reaches **prose**, that the fix's new lines are members of a **population** rather than the subject of a yes-or-no question, that a residual you *name* asserts a survey nobody ran, and that the exposure runs in **both directions** --- a fix can silently remove a capability as easily as it can leave a bypass.
 
@@ -215,7 +215,7 @@ The population is the session's own transcript, which is short, so the sweep cos
 **Two neighbours bound this, and neither covers it.**
 [`metacognitive-monitoring`](metacognitive-monitoring.md)'s "A claim written to SUPPORT an argument gets checked less" section ends with the *forward* form --- hours of practice catching a class in other people's work is no protection against writing a fresh instance yourself in the same sitting.
 That governs what you write next.
-[`ardi`](ardi.md)'s "Run that check over your own fix, too" and the section above govern the fix's own new lines.
+[`ardi-verify-fixes`](ardi-verify-fixes.md)'s "Run that check over your own fix, too" and the section above govern the fix's own new lines.
 Neither reaches an artifact that was complete before the class was ever named.
 
 - **Do:** ask, when you close a defect class, what else this session produced that shares the class's **mechanism**, and re-run the check against it.

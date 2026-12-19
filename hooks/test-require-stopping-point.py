@@ -83,7 +83,7 @@ def reply_transcript(reply_text, narration_text=None, env=None):
         blocks.append(
             {
                 "type": "tool_use",
-                "name": "mcp__hearthbot__reply",
+                "name": "mcp__chat__reply",
                 "input": {"text": reply_text},
             }
         )
@@ -227,7 +227,7 @@ direct_cases = [
             "message": {
                 "content": [
                     {"type": "text", "text": MISSING_DECL},
-                    {"type": "tool_use", "name": "mcp__hearthbot__reply", "input": {"text": CLEAN_DECL}},
+                    {"type": "tool_use", "name": "mcp__chat__reply", "input": {"text": CLEAN_DECL}},
                 ]
             }
         },
@@ -239,7 +239,7 @@ direct_cases = [
             "message": {
                 "content": [
                     {"type": "text", "text": CLEAN_DECL},
-                    {"type": "tool_use", "name": "mcp__hearthbot__reply", "input": {"text": MISSING_DECL}},
+                    {"type": "tool_use", "name": "mcp__chat__reply", "input": {"text": MISSING_DECL}},
                 ]
             }
         },
@@ -288,7 +288,7 @@ def multi_turn_transcript(turn1_reply, turn2_text, env=None):
             "type": "assistant",
             "message": {"content": [{
                 "type": "tool_use",
-                "name": "mcp__hearthbot__reply",
+                "name": "mcp__chat__reply",
                 "input": {"text": turn1_reply},
             }]},
         }) + "\n")
@@ -331,7 +331,7 @@ def tool_result_transcript(reply_text, env=None):
             "type": "assistant",
             "message": {"content": [{
                 "type": "tool_use",
-                "name": "mcp__hearthbot__reply",
+                "name": "mcp__chat__reply",
                 "input": {"text": reply_text},
             }]},
         }) + "\n")
@@ -378,7 +378,7 @@ def meta_mid_turn_transcript(reply_text):
             "type": "assistant",
             "message": {"content": [{
                 "type": "tool_use",
-                "name": "mcp__hearthbot__reply",
+                "name": "mcp__chat__reply",
                 "input": {"text": reply_text},
             }]},
         }) + "\n")
@@ -462,7 +462,7 @@ def scheduled_continuation_transcript(reply_text, env=None):
             "type": "assistant",
             "message": {"content": [{
                 "type": "tool_use",
-                "name": "mcp__hearthbot__reply",
+                "name": "mcp__chat__reply",
                 "input": {"text": reply_text},
             }]},
         }) + "\n")
@@ -1341,6 +1341,38 @@ payload_not_done = {
     "cwd": dirty_repo,
     "text": "**Stopping Point**: Not a clean stopping point / work remains queued: session not done; uncommitted changes in working tree.",
 }
+# Test: a Claude project thread (a transcript calling an mcp__hearthbot__ tool)
+# is not asked for the declaration, but a false "session done" is still
+# flagged there (ai-config#6815).
+def project_thread_payload(reply_text, cwd=""):
+    fd, path = tempfile.mkstemp(suffix=".jsonl")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(json.dumps({"type": "assistant", "message": {"content": [{
+            "type": "tool_use", "name": "mcp__hearthbot__post_message",
+            "input": {"text": reply_text}}]}}) + "\n")
+    return {"transcript_path": path, "cwd": cwd}
+
+
+if run_direct_payload(project_thread_payload("Opened the PR and subscribed to it.")):
+    print("FAIL: project-thread reply missing the declaration warned (#6815)")
+    failed += 1
+else:
+    print("PASS: project-thread reply missing the declaration does not warn (#6815)")
+
+if not run_direct_payload(project_thread_payload(
+        "**Stopping Point**: Clean stopping point reached --- session done; UMS executed; "
+        "no follow-up items pending.", cwd=dirty_repo)):
+    print("FAIL: false session-done claim in a project thread did not warn (#6815)")
+    failed += 1
+else:
+    print("PASS: false session-done claim in a project thread still warns (#6815)")
+
+if not reply_transcript("Opened the PR."):
+    print("FAIL: a non-project reply tool missing the declaration did not warn (#6815)")
+    failed += 1
+else:
+    print("PASS: a non-project reply tool missing the declaration still warns (#6815)")
+
 if run_direct_payload(payload_not_done):
     print("FAIL: not-done declaration over dirty working tree warned (#4328)")
     failed += 1

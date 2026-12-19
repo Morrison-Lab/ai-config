@@ -60,4 +60,6 @@ Never link an unauthorized copy, and never commit paywalled text.
 - **Don't:** leave a useful resource only in a chat reply or session transcript.
 - **Don't:** link an unauthorized copy, or commit paywalled text.
 
+Before writing course content, survey open materials and record them in `data/sources.csv`: [`survey-open-materials`](survey-open-materials.md).
+
 See [`course-repos`](../../memories/course-repos.md) for how the course repositories divide material.

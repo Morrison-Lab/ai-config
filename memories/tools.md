@@ -358,7 +358,7 @@ re-verified on ai-config#611, 2026-07-18.)
 
 Measured 2026-09-04 on `ucdavis/hac.sap` PR #37: six review rounds, and every round after the first found a false claim in comment prose the session had written, never in the mechanics.
 Each was a one-query-checkable repo-state claim: a locale probe documented as "verify the PROPERTY, not the name" that verified neither (it measured bash's own fallback, so a nonexistent locale still passed;
-see `fact-check-code-logic.md`'s "proof step has its own vacuous mode");
+see [`fact-check-tests.md`](../shared/coding/fact-check-tests.md#the-proof-step-has-its-own-vacuous-mode)'s "proof step has its own vacuous mode");
 a cited "negative control below" that did not exist;
 a claim that `git grep X` "returns that line and nothing else," false and self-referentially so, since the comment itself was a second match;
 a wrong issue-number citation;
@@ -921,7 +921,7 @@ error underneath whatever the regex got wrong, per
 **Run it only against committed state --- it is diff-scoped against `<base>...HEAD`.**
 The false-clean-on-an-uncommitted-tree trap and its commit-first remedy are already recorded twice:
 in [`memories/git-diffing.md`](git-diffing.md)'s `check-new-line-breaks` entry,
-and in [`semantic-line-breaks`](../shared/writing/semantic-line-breaks.md)'s dirty-tree section,
+and in [`semantic-line-breaks-local-runs`](../shared/writing/semantic-line-breaks-local-runs.md)'s dirty-tree section,
 which carries the precise mechanism (line numbers from `<base>...HEAD`, line content from the working tree),
 the occurrence record,
 and the tracked guard (ai-config#2382).
@@ -1174,7 +1174,7 @@ Neither error leads to the other, and `ubuntu-latest` CI does not hit the panic,
   So adding one `@shared/...` line turns `validate` red with a message naming a count, and the script itself says nothing about it either way.
   Bump the pin in the same commit, and record the bump in the annotation style the pin's own comment already uses (each past bump names the PR and the import that caused it).
   The pin is a magic number on purpose: deriving it from `CLAUDE.md` would make it agree with whatever the file says and stop guarding anything.
-- **This is the exact-count instance of the general rule in [ardi](../shared/workflow/ardi.md), "Running a script is not running its tests, and an 'advisory' check can have a hard-gating twin".**
+- **This is the exact-count instance of the general rule in [ardi-verify-fixes](../shared/workflow/ardi-verify-fixes.md), "Running a script is not running its tests, and an 'advisory' check can have a hard-gating twin".**
   The other live-corpus assertions in `scripts/test_*.py` are bounds or thresholds that ordinary growth does not break, so this is the only one an unrelated edit invalidates outright.
   Do not read the count off this bullet: it is stated once, in the assertion, and repeating it here would be a second copy to go stale.
 

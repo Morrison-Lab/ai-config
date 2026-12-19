@@ -72,6 +72,9 @@ The tell is that nothing about the session resembles a terminal recap: no human 
 - **Do:** leave it out of an automated review comment, which no session follows up on.
   `hooks/require-stopping-point.py` skips the missing-declaration check when `GITHUB_ACTIONS` is true,
   and still flags a false "session done" there ([mds#591](https://github.com/Morrison-Lab/mds/pull/591)).
+- **Do:** leave it out of a Claude project thread's replies when you choose, since the thread's checklist card and resolved state already show whether the work is done.
+  `hooks/require-stopping-point.py` skips the missing-declaration check in a transcript that calls an `mcp__hearthbot__` tool,
+  and still flags a false "session done" there ([ai-config#6815](https://github.com/Morrison-Lab/ai-config/issues/6815)).
 - **Don't:** assume the harness concatenates your turn.
   The common implementation takes one message.
 

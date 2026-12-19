@@ -27,6 +27,10 @@ if not os.path.isfile(HOOK):
 os.environ["NO_UNAUTHORIZED_MERGE_DISABLE_INFRA_GRANT"] = "1"
 
 BLOCK = [
+    # ai-config#6803: enqueuePullRequest adds a PR to a merge queue, which
+    # merges it once its checks pass.
+    ("gh api graphql -f query='mutation{enqueuePullRequest(input:{pullRequestId:\"PR_x\"}){clientMutationId}}'",
+     "gh api GraphQL enqueuePullRequest (merge queue)"),
     # The macros entries in STANDING_MERGE_GRANT_REPOS are exact names.
     ("gh pr merge 12 -R d-morrison/macros-fork", "a repo whose name merely starts with macros"),
     ("gh pr merge 12 -R Other-Owner/macros", "the macros name under an ungranted owner"),
@@ -64,6 +68,11 @@ BLOCK = [
     ('gh api --method PUT "/repos/owner/repo/pulls/123/merge"', "gh api PR merge with double-quoted URL and method PUT"),
     ("gh api --method PUT '/repos/owner/repo/pulls/123/merge'", "gh api PR merge with single-quoted URL and method PUT"),
     ("gh api -X POST /repos/owner/repo/merges -f base=main -f head=feature", "gh api repository merges API endpoint"),
+    # ai-config#5959: gh accepts an attached `-fkey=value`, which `-f\b` missed.
+    ("gh api repos/owner/repo/merges -fbase=main -fhead=feature", "gh api branch merge with attached -f fields"),
+    ("gh api repos/owner/repo/pulls/1/merge -Fmerge_method=squash", "gh api PR merge with an attached -F field"),
+    ("gh api graphql -f query='mutation { mergeBranch(input: {...}) { mergeCommit { oid } } }'",
+     "gh api GraphQL mergeBranch mutation"),
     ("gh api -X PUT /repos/owner/repo/pulls/$PR_NUM/merge", "gh api PR merge with shell variable ID"),
     ("gh api -X PUT /repos/owner/repo/pulls/${PR_NUM}/merge", "gh api PR merge with braced shell variable ID"),
     ("gh api -X PUT repos/owner/repo/pulls/$(echo 123)/merge", "gh api PR merge with subshell PR number"),
@@ -574,9 +583,330 @@ BLOCK = [
     # A grouped statement is one statement: the `;` inside it is not a boundary.
     ('(echo "gh pr merge 411"; true) | bash', "quoted merge in a subshell piped into bash"),
     ('{ echo "gh pr merge 411"; } | bash', "quoted merge in a brace group piped into bash"),
+    # ai-config#6779: a merge sent by a generic HTTP client, not gh.
+    ('curl -X PUT https://api.github.com/repos/O/R/pulls/5/merge -H "Authorization: token x"',
+     "curl PUT of pulls/N/merge"),
+    ("curl -X POST https://api.github.com/repos/O/R/merges -d '{\"base\":\"main\",\"head\":\"x\"}'",
+     "curl POST of a repos/O/R/merges branch merge"),
+    ("curl -s https://api.github.com/repos/O/R/pulls/5/merge -XPUT",
+     "curl -s, whose next word mask_payloads blanks, before the merge URL"),
+    ('curl -sXPUT "https://api.github.com/repos/O/R/pulls/5/%6Derge"', "percent-encoded merge path"),
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls%2F5%2Fmerge", "percent-encoded slashes"),
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls/5/mer\\ge", "a backslash bash removes inside merge"),
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls/5/../5/merge", "a dot segment curl resolves"),
+    ("curl https://api.github.com/graphql -d '{\"query\":\"mutation{mergePullRequest(input:{}){clientMutationId}}\"}'",
+     "curl GraphQL mergePullRequest in a -d body"),
+    ("curl https://api.github.com/graphql --json '{\"query\":\"mutation{mergeBranch(input:{}){clientMutationId}}\"}'",
+     "curl GraphQL mergeBranch in a --json body"),
+    ("wget --method=PUT https://api.github.com/repos/O/R/pulls/5/merge", "wget --method=PUT merge"),
+    ("http PUT api.github.com/repos/O/R/pulls/5/merge", "httpie PUT merge"),
+    ("xh PUT api.github.com/repos/O/R/pulls/5/merge", "xh PUT merge"),
+    ("/usr/bin/curl -X PUT https://api.github.com/repos/O/R/pulls/5/merge", "curl by full path"),
+    ("sudo curl -X PUT https://api.github.com/repos/O/R/pulls/5/merge", "curl behind sudo"),
+    ('bash -c "curl -X PUT https://api.github.com/repos/O/R/pulls/5/merge"', "curl inside bash -c"),
+    ('echo "curl -X PUT https://api.github.com/repos/O/R/pulls/5/merge" | bash', "curl piped into bash"),
+    ("CURL=curl; $CURL -X PUT https://api.github.com/repos/O/R/pulls/5/merge", "curl through $CURL"),
+    # Review of #6799: other spellings of the same endpoints.
+    ("curl -X POST https://api.github.com/repositories/123/merges -d x", "curl branch merge by repository id"),
+    ("gh api -X POST repositories/123/merges -f base=main -f head=x", "gh api branch merge by repository id"),
+    ("curl https://api.github.com/graphql -d '{\"query\":\"mutation{merge\\u0050ullRequest(input:{}){x}}\"}'",
+     "a JSON \\u escape inside mergePullRequest"),
+    ("curl https://api.github.com/graphql -d '{\"query\":\"mutation{\\u006dergeBranch(input:{}){x}}\"}'",
+     "a JSON \\u escape inside mergeBranch"),
+    # Expansions bash or curl perform inside the one statement.
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls/5/{merge,x}", "bash brace expansion"),
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls/5/$'\\x6derge'", "ANSI-C quoting"),
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls/5/${x:-merge}", "a parameter default"),
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls/5/$(echo merge)", "command substitution"),
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls/5/`echo merge`", "backtick substitution"),
+    ("curl -X PUT 'https://api.github.com/repos/O/R/pulls/5/{merge}'", "a curl URL glob"),
+    ("curl -X PUT 'https://api.github.com/repos/O/R/pulls/5/merg[e-e]'", "a curl range glob"),
+    ("curl -X PUT 'https://api.github.com/repos/O/R/pulls/5/{mer}{ge}'", "two curl globs at once"),
+    ("curl --variable m=merge --expand-url 'https://api.github.com/repos/O/R/pulls/5/{{m}}' -X PUT",
+     "a curl --expand-url variable"),
+    ("curlie PUT api.github.com/repos/O/R/pulls/5/merge", "curlie PUT merge"),
+    # Second review round of #6799.
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/merge?x=/..", "a dot segment in the query"),
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/merge#/..", "a dot segment in the fragment"),
+    ("curl -X POST https://api.github.com/repos/o/r/merges?a=/.. -d x", "a branch merge with a dot segment in the query"),
+    ("curl -d '{\"query\":\"mutation{mergePullRequest(input:{}){x}}\"}' https://api.github.com/graphql?a=/..",
+     "a GraphQL merge with a dot segment in the query"),
+    ('curl -X PUT "https://api.github.com/repos/o/r/pulls/1/"merge', "bash quote concatenation"),
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/m$(echo erge)", "a substitution supplying part of a word"),
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/$(echo me)rge", "a substitution supplying a word's start"),
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/merg{e..e}", "a bash brace sequence"),
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/{m{e,x}rge,y}", "nested bash braces"),
+    ("{curl,} -X PUT https://api.github.com/repos/o/r/pulls/1/merge", "a client name built by brace expansion"),
+    ("$CURL_BIN -X PUT https://api.github.com/repos/o/r/pulls/1/merge", "a client in $CURL_BIN"),
+    ("httpx -m PUT https://api.github.com/repos/o/r/pulls/1/merge", "httpx merge"),
+    ("curl -X PUT https://gitlab.com/api/v4/projects/1/merge_requests/2/merge", "a GitLab MR merge over curl"),
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/$ACTION", "a variable in the endpoint's last segment"),
+    ('curl -d "{\\"query\\":\\"mutation{$(echo mergeBranch)(input:{}){x}}\\"}" https://api.github.com/graphql',
+     "a mutation name from a substitution"),
+    ("curl -d mutation{merge{Branch,x}} https://api.github.com/graphql", "a mutation name from bash braces"),
+    # Third review round: a call that can reach GitHub must be fully literal.
+    ("curl -X PUT https://api.github.com/re$'p'os/o/r/pu$'l'ls/1/mer$'g'e", "ANSI-C pieces inside path words"),
+    ("curl -X POST https://api.github.com/re$'p'os/o/r/mer$'g'es -d x", "ANSI-C pieces in a branch merge"),
+    ("curl -X POST https://api.github.com/graph$'q'l -d '{\"query\":\"mutation{mergePullRequest(x)}\"}'",
+     "ANSI-C pieces in the GraphQL URL"),
+    ("curl -X PUT https://api.github.com/re${x}pos/o/r/pu${x}lls/1/mer${x}ge", "an empty variable inside path words"),
+    ("curl -X PUT https://api.github.com/re$9pos/o/r/pu$9lls/1/mer$9ge", "an empty positional parameter"),
+    ('curl -X PUT "$(printf https://api.github.com/r%sos/o/r/pu%sls/1/me%sge p l r)"',
+     "a whole URL built by a substitution"),
+    ("curl -X POST https://api.github.com/graphql --json '{\"query\":\"mutation{' --json 'mergePullRequest(x)}\"}'",
+     "a GraphQL body split over repeated --json"),
+    ("curl --variable p=https://api.github.com/repos/o/r/pul --variable q=ls/1/merge --expand-url '{{p}}{{q}}' -X PUT",
+     "curl --variable with --expand-url"),
+    ("echo https://api.github.com/repos/o/r/pulls/1/merge | xargs curl -X PUT", "a URL piped into xargs curl"),
+    ("echo https://api.github.com/repos/o/r/pulls/1/merge | wget --method=PUT -i -", "a URL piped into wget -i -"),
+    ("curl -X POST https://api.github.com/repos/$GITHUB_REPOSITORY/merges -d x", "a branch merge on $GITHUB_REPOSITORY"),
+    ("curl -K cfg.txt", "a curl config file"),
+    # A GitHub read that is not fully literal is denied too; gh api serves it.
+    ('curl -H "Authorization: token $(gh auth token)" https://api.github.com/repos/o/r/pulls/1',
+     "a GitHub read with a substitution in a header"),
+    ("curl -s ${GITHUB_API_URL}/repos/o/r/pulls/1/files", "a GitHub read through a host variable"),
+    ("curl -s https://api.github.com/repos/$OWNER/$REPO/pulls/$N", "a GitHub read through variables"),
+    # A standing-grant gh merge in the same segment must not lend its grant
+    # to the curl branch merge beside it.
+    ('curl -X POST https://api.github.com/repos/O/R/merges -d "$(gh pr merge 1 -R morrison-lab/ai-config)"',
+     "a curl branch merge carrying a granted gh merge in a substitution"),
+    # Fourth review round: shell operators end a word, one literal host
+    # does not clear another URL, and stdin or a file can add URLs.
+    ("curl -X POST -d x https://api.github.com/repos/O/R/merges>/dev/null", "a redirect touching the URL"),
+    ("curl -X POST -d x https://api.github.com/repos/O/R/merges</dev/null", "an input redirect touching the URL"),
+    ("curl -X POST -d x https://api.github.com/repos/O/R/merges&", "a trailing & touching the URL"),
+    ("(curl -X PUT https://api.github.com/repos/O/R/pulls/1/merge)", "a subshell's ) touching the URL"),
+    ("wget --method=PUT -i <(echo https://api.github.com/repos/O/R/pulls/1/merge)", "a URL from a process substitution"),
+    ("curl -X PUT https://example.com/ https://api.git$'h'ub.com/repos/O/R/pul$'l's/1/merge",
+     "a literal host beside an obfuscated GitHub URL"),
+    ("curl -X POST https://example.com/ https://api.git${x}hub.com/repos/O/R/mer${x}ges -d x",
+     "a literal host beside a variable-built branch merge"),
+    ("curl -X POST https://example.com/ https://api.git${x}hub.com/graph${x}ql -d '{\"query\":\"mutation{mergeBranch(input:{})}\"}'",
+     "a literal host beside a variable-built GraphQL URL"),
+    ("echo https://api.github.com/repos/O/R/merges | xargs curl -X POST -d '{}' https://example.com/",
+     "xargs adding a URL to a call with a literal host"),
+    ("printf %s https://api.github.com/repos/O/R/merges | wget --method=POST --body-data=x -i - https://example.com/",
+     "wget -i - beside a literal host"),
+    ("curl -X PUT https://api.github.com/repos/O/R/pulls/1/merg*", "a pathname glob in a GitHub URL"),
+    ("curl -K cfg.txt https://example.com/", "a curl config file beside a literal host"),
+    ('curl -X PUT https://example.com/ --url "$U"', "curl --url from a variable"),
+    ("curl -X PUT -O $U https://example.com/", "curl -O takes no argument"),
+    ("wget -d $U https://example.com/", "wget -d takes no argument"),
+    ("curl -o $OUT https://example.com/f", "an unquoted expansion can split into a second URL"),
+    # Fifth review round: no word is skipped as an option's argument, and an
+    # expansion in any URL is unresolved.
+    ("curl https://api.github.com/graphql --json '{\"query\":\"mutation{merge' --json 'PullRequest(input:{}){x}}\"}'",
+     "a GraphQL mutation name split over repeated --json"),
+    ("curl https://api.github.com/graphql --json '{\"query\":\"mutation{mergeBr' --json 'anch(input:{})}\"}'",
+     "a mergeBranch name split over repeated --json"),
+    ('curl -X PUT -Qo "$U" https://example.com/', "an argument-taking -Q at the head of a cluster"),
+    ('wget --method=PUT -Do "$U" https://example.com/', "an argument-taking wget -D at the head of a cluster"),
+    ("curl -X PUT https://example.com/ '>' \"$U\"", "a quoted > is an argument, not a redirect"),
+    ('curl -X PUT https://example.com/ \\> "$U"', "an escaped > is an argument, not a redirect"),
+    ('wget -q https://example.com/ & curl -X PUT -l "$U"', "a second client in the segment"),
+    ('curl -X PUT -H "PRIVATE-TOKEN: $T" "https://gitlab.com/api/v4/$P"', "an expansion in a GitLab API path"),
+    ('curl -fsSL "https://github.com/cli/cli/releases/download/v${V}/gh_${V}_linux_amd64.tar.gz" -o gh.tgz',
+     "ACCEPTED OVER-BLOCK: an expansion in any URL, a release download included"),
+    ('wget -q https://example.com/ & curl -o "$U"', "curl's value words do not apply beside a second client"),
+    ('curl -sH "$U" https://example.com/', "a cluster is never read as taking a value"),
+    # Sixth review round: a command substitution is a command bash runs
+    # first, whatever option value it sits in.
+    ("curl https://example.com --data=\"$(curl -X PUT https://api.git$'h'ub.com/repos/o/r/pulls/1/mer$'g'e)\"",
+     "an inner curl merge in a command substitution"),
+    ("wget https://example.com --post-data=\"$(curl -X POST https://api.git$'h'ub.com/re$'p'os/o/r/mer$'g'es)\"",
+     "an inner curl branch merge in a wget option value"),
+    ("curl https://example.com -d \"`curl -X PUT https://api.git$'h'ub.com/repos/o/r/pulls/1/mer$'g'e`\"",
+     "an inner curl merge in a backtick substitution"),
+    ('curl --header="X: $(date)" https://example.com/x', "ACCEPTED OVER-BLOCK: any command substitution"),
+    ('curl -s https://example.com/x -d "$(jq -n --arg a "$A" \'{a:$a}\')"',
+     "ACCEPTED OVER-BLOCK: a substitution building a body"),
+    ("curl -X POST https://api.github.com/graphql -d '{\"query\":\"mutation{enqueuePullRequest(input:{pullRequestId:\\\"x\\\"}){clientMutationId}}\"}'",
+     "a GraphQL merge-queue enqueue"),
+    ('curl -X POST https://github.com/o/r/pull/1/merge -H "Cookie: user_session=abc" -d "authenticity_token=xyz"',
+     "the github.com web form's merge action"),
+    # Seventh review round: only `$NAME` and `${NAME}` count as one word.
+    ('A=(-X PUT https://api.github.com/repos/o/r/pulls/1/merge); curl -H "${A[@]}" https://example.com',
+     "an array expansion adding a merge URL"),
+    ('set -- -X PUT https://api.github.com/repos/o/r/pulls/1/merge; curl -H "$@" https://example.com',
+     "a positional-parameter list adding a merge URL"),
+    ("V=x; curl -H \"${V@P}\" https://example.com", "a prompt expansion that runs substitutions"),
+    ('curl -H "$T" -d "$Q" https://ghe.corp.example/api/graphql', "a GraphQL body in a variable"),
+    ("curl -X PUT https://example.com --url @urls.txt", "curl --url @file"),
+    ("curl -X POST https://gitlab.com/api/v4/projects/1/merge_trains/merge_requests/5", "a GitLab merge train add"),
+    ("curl https://gitlab.com/api/graphql -d '{\"query\":\"mutation{mergeRequestAccept(input:{}){x}}\"}'",
+     "a GitLab GraphQL MR merge"),
+    # Eighth review round: an unknown option may take a listed one as its
+    # value, and every word after `--` is a URL.
+    ('curl --noproxy -H "$X" -X PUT https://example.com', "an unknown option swallowing -H"),
+    ('curl -D -H "$X" -X PUT https://example.com', "-D swallowing -H"),
+    ('curl -X PUT -- --header="$X" https://example.com', "a --header= word after -- is a URL"),
+    ('wget --method=PUT -- --header="$X" https://example.com', "the same for wget"),
+    # Ninth review round: a redirect target is not an option word.
+    ('curl -X PUT >-H "$X" https://example.com/', "a redirect target named -H"),
+    ('curl -X PUT 2>-H "$X" https://example.com/', "a stderr redirect target named -H"),
+    ('curl -X PUT >>-o "$X" https://example.com/', "an append redirect target named -o"),
+    ('curl -X PUT <-H "$X" https://example.com/', "an input redirect source named -H"),
+    # Tenth review round: an unparseable full text is unresolved, and an
+    # operator is never an option's value.
+    ("curl -X POST https://example.com/ -H \"Accept: x\" https://api.{gi,}thub.com/re{p,}os/o/r/merges -d {} #'",
+     "a comment holding an apostrophe after a brace-built branch merge"),
+    ('curl -X PUT https://example.com/ "$U" # don\'t', "a comment holding an apostrophe after a variable URL"),
+    ('curl -X PUT https://example.com/ -H >/dev/null -H "$U"', "a redirect taken for -H's value"),
+    # Eleventh review round: a curl glob in a word that does not look like a URL.
+    ("curl -X PUT https://api.github.com/user '[a-a]pi.github.com/repos/o/r/pulls/1/mer{ge}'", "a host glob"),
+    ("curl -X POST https://example.com/ '{h}ttps://api.github.com/repos/o/r/mer{ges}' -d x", "a scheme glob"),
+    ("curl -X POST https://example.com/ '{h}ttps://api.{g}ithub.com/repos/o/r/mer{ges}' -d x",
+     "a scheme glob that also splits the host name"),
+    ("curl -s -X POST https://example.com/ '[a-a]pi.github.com/graph{ql}' --json '{\"query\":\"mutation{mergePullRequest(input:{}){x}}\"}'",
+     "a glob hiding the GraphQL endpoint"),
+    # Twelfth review round: the glob rule's own exemptions.
+    ("curl -X PUT '{1,a}pi.github.com/repos/o/r/pulls/1/merg{e}' https://example.com",
+     "a glob opening with a digit is not a JSON body"),
+    ("curl -X PUT '{-,h}ttps://api.github.com/repos/o/r/pulls/1/merg{e}' https://example.com",
+     "a glob opening with a dash is not a JSON body"),
+    ("curl --noproxy -H '{a}pi.github.com/repos/o/r/pulls/1/merg{e}' -X PUT https://example.com",
+     "an unknown option takes -H as its value, so the glob word is a URL"),
+    ("curl -X PUT https://example.com -- -H '{a}pi.github.com/repos/o/r/pulls/1/merg{e}'",
+     "past -- the word after -H is a URL"),
+    ("curl -X POST https://example.com -d '{}' '{1,a}pi.github.com/graph{q}l' -d '{\"query\":\"mutation{mergeBranch(input:{}){x}}\"}'",
+     "a glob hiding graphql beside a mergeBranch body"),
+    ("curl -g --next -X PUT '{a}pi.github.com/repos/o/r/pulls/1/merg{e}' https://example.com",
+     "--next resets -g, so the glob is back on"),
+    ("curl -g --noproxy --no-globoff -X PUT '{a}pi.github.com/repos/o/r/pulls/1/merg{e}' https://example.com",
+     "an unknown option may hide a later --no-globoff"),
+    # Thirteenth review round: a glob in the path of a literal host that has
+    # merge endpoints but no "github" in its name.
+    ("curl -X PUT 'https://gitlab.com/api/v4/projects/1/merge_requests/2/mer{g}e'",
+     "a glob in a GitLab MR merge path"),
+    ("curl -X PUT 'https://ghe.corp.example/api/v3/repos/o/r/pulls/1/mer{g}e'",
+     "a set glob in a GHE PR merge path"),
+    ("curl -X PUT 'https://ghe.corp.example/api/v3/repos/o/r/pulls/[1-1]/mer[g-g]e'",
+     "range globs in a GHE PR merge path"),
+    ("curl -X PUT 'https://ghe.corp.example/api/v3/repos/o/r/pulls/1/mer{g,}e'",
+     "a two-way set that makes the merge path"),
+    ("curl -X POST 'https://ghe.corp.example/api/v3/repos/o/r/merge[s-s]' -d '{\"base\":\"main\",\"head\":\"x\"}'",
+     "a glob in a GHE branch merge path"),
+    ("curl -X POST -d '{\"query\":\"mutation{mergePullRequest(input:{}){x}}\"}' 'https://ghe.corp.example/api/gr[a-a]phql'",
+     "a glob hiding a GHE GraphQL endpoint"),
+    ("curl -X PUT 'https://ghe.corp.example/api/v3/repos/o/r/pulls/[1-99999]/merge'",
+     "a range past the expansion cap"),
+    ('curl -X POST -H "Authorization: bearer $T" -d "$BODY" https://ghe.corp.example/api/graphq%6c',
+     "a percent-encoded GraphQL endpoint with a body in a variable"),
+    ('http POST https://ghe.corp.example/api/graphq%6c query="$Q" "Authorization:bearer $T"',
+     "an httpie percent-encoded GraphQL endpoint with a query in a variable"),
+    # Fourteenth review round: curl's set escapes, and -T appending a file name.
+    ("curl -X PUT 'https://ghe.example.com/api/v3/repos/o/r/pulls/1/{m\\erge}'",
+     "a backslash inside a set is dropped by curl"),
+    ("curl -X PUT 'https://ghe.example.com/api/v3/repos/o/r/pulls/1/{x,m\\erge}'",
+     "an escaped member of a two-way set"),
+    ("curl -X PUT 'https://gitlab.example.com/api/v4/projects/1/merge_requests/2/{m\\erge}'",
+     "an escaped set in a GitLab MR merge path"),
+    ("curl -T merge https://api.github.com/repos/o/r/pulls/1/", "-T appends the file name to the path"),
+    ("curl -sT merge https://api.github.com/repos/o/r/pulls/1/", "-T at the end of a cluster"),
+    ("curl -sTmerge https://api.github.com/repos/o/r/pulls/1/", "-T with its value in the cluster"),
+    ("curl --upload-file ./merge https://api.github.com/repos/o/r/pulls/1/", "--upload-file with a path"),
+    ('curl -T "$F" https://ghe.example.com/api/v3/repos/o/r/pulls/1/', "-T with a file name in a variable"),
+    ("curl -T '{a,merge}' https://gitlab.example.com/api/v4/projects/1/merge_requests/2/",
+     "-T with a glob of file names"),
+    ("curl -T merges https://ghe.example.com/api/v3/repos/o/r/", "-T making a GHE branch merge"),
+    # Fifteenth review round: curl's own upload-URL rule, and option prefixes.
+    ("curl -T merge https://api.github.com/repos/o/r/pulls/1/.", "-T after a trailing dot segment"),
+    ("curl -T merge https://api.github.com/repos/o/r/pulls/1/x/..", "-T after a trailing dot-dot segment"),
+    ("curl -T merge https://api.github.com/repos/o/r/pulls/1/#x", "-T before a fragment"),
+    ("curl -T 'd\\merge' https://api.github.com/repos/o/r/pulls/1/", "curl cuts an upload name at a backslash"),
+    ("curl --upload-fi merge https://api.github.com/repos/o/r/pulls/1/", "a prefix of --upload-file"),
+    ("curl --upl merge https://ghe.example.com/api/v3/repos/o/r/pulls/1/", "a short prefix of --upload-file"),
+    ("curl --conf ./req.cfg https://api.github.com/", "a prefix of --config"),
+    ("curl --conf ./req.cfg https://example.com/", "a prefix of --config to another host"),
+    # Sixteenth review round: an encoded ? or # is a path character to curl.
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/%3F/../merge", "an encoded ? before a dot-dot"),
+    ("curl -X POST https://api.github.com/repos/o/r/%3F/../merges", "an encoded ? hiding a branch merge"),
+    ("curl -X PUT https://api.github.com/repos/o/r/pulls/1/%23/../merge", "an encoded # before a dot-dot"),
+    ("curl -X PUT https://gitlab.com/api/v4/projects/1/merge_requests/2/%3F/../merge",
+     "an encoded ? hiding a GitLab MR merge"),
+    ("curl -T merge https://api.github.com/repos/o/r/pulls/1/%23/..", "an encoded # in a -T target"),
+    ("curl -X PUT 'https://ghe.example.com/api/v3/repos/o/r/pulls/1/%3F/../mer{g}e'",
+     "an encoded ? in a glob URL"),
+    # Seventeenth review round: bash brace expansion, and a split JSON escape.
+    ("curl -X PUT https://ghe.corp.example/api/v3/repos/o/r/pulls/1/mer{g..g}e", "a bash sequence brace"),
+    ("curl -X POST https://ghe.corp.example/api/v3/repos/o/r/merge{s..s}", "a bash sequence brace on a branch merge"),
+    ("curl -g -X PUT https://ghe.corp.example/api/v3/repos/o/r/pulls/1/mer{g,}e", "a bash brace under curl -g"),
+    ("wget --method=PUT https://ghe.corp.example/api/v3/repos/o/r/pulls/1/mer{g,}e", "a bash brace for wget"),
+    ("http PUT https://ghe.corp.example/api/v3/repos/o/r/pulls/1/mer{g,}e", "a bash brace for httpie"),
+    ("curl -X POST https://api.github.com/graphql --json '{\"query\":\"mutation{merge\\u00' --json '50ullRequest(input:{pullRequestId:\\\"X\\\"}){clientMutationId}}\"}'",
+     "a JSON escape split across two --json words"),
 ]
 
 ALLOW = [
+    # ai-config#6803: dequeuePullRequest only removes a PR from the queue.
+    ("gh api graphql -f query='mutation{dequeuePullRequest(input:{id:\"PR_x\"}){clientMutationId}}'",
+     "gh api GraphQL dequeuePullRequest"),
+    # ai-config#6779: curl reads of other PR endpoints, and the words merge
+    # and curl in prose or in another argument, are not merges.
+    ("curl -s https://api.github.com/repos/O/R/pulls/5", "curl GET of a PR"),
+    ("curl -s https://api.github.com/repos/O/R/pulls/5/files", "curl GET of a PR's files"),
+    ("curl -s https://api.github.com/repos/O/R/pulls -o /tmp/merge", "an output file named merge"),
+    ("curl -s https://example.com/merger", "a URL ending in merger"),
+    ('gh pr comment 5 --body "curl -X PUT https://api.github.com/repos/O/R/pulls/5/merge"',
+     "a curl merge quoted in a comment body"),
+    ('git commit -m "block curl; curl -X PUT .../pulls/5/merge"', "a curl merge quoted in a commit message"),
+    ("curl -s https://api.github.com/repos/O/R/pulls/5 -o /tmp/repos/x/merges.json",
+     "an output file under a repos/ path named merges.json"),
+    ("curl -sL https://raw.githubusercontent.com/O/R/main/docs/pulls/how-to/merge.md", "a docs file named merge.md"),
+    ("curl -s https://api.github.com/search/issues?q=mergePullRequest", "a search for a mutation name"),
+    ("curl https://api.github.com/graphql -d '{\"query\":\"query{viewer{login}}\"}'", "a GraphQL query"),
+    ("curl -X POST https://api.github.com/repos/o/r/issues/1/comments -d '{\"body\":\"see pulls/12 for context\"}'",
+     "a literal comment body mentioning pulls/"),
+    ("curl -X POST https://api.github.com/graphql -d '{\"query\":\"mutation{resolveReviewThread(input:{}){thread{id,isResolved}}}\"}'",
+     "a literal GraphQL mutation with a comma in a selection set"),
+    ("curl -s -k https://example.com/data.json -o out.json", "curl -k is not -K"),
+    ("curl -i https://api.github.com/repos/o/r", "curl -i includes headers"),
+    ("wget -q https://example.com/file.tar.gz", "a plain wget download"),
+    ("curl --version", "curl --version"),
+    ("curl -s https://api.github.com/graphql -d '{\"query\":\"mutation{addComment(input:{subjectId:\\\"x\\\",body:\\\"hi\\\"}){clientMutationId}}\"}'",
+     "a GraphQL mutation that is not a merge"),
+    ("curl -s https://api.github.com/repos/o/r/pulls/1/reviews -d '{\"event\":\"COMMENT\"}'", "a PR review POST"),
+    # Twelfth review round: globs that cannot change the host.
+    ("curl -g 'https://example.com/x?a[]=1'", "curl -g turns globbing off"),
+    ("curl --globoff 'https://example.com/x?a[]=1'", "curl --globoff turns globbing off"),
+    ("curl https://example.com/[1-3].txt", "a glob in the path of a literal host"),
+    ("curl -s 'https://example.com/a?fields={id,name}'", "a brace in the query of a literal host"),
+    # Thirteenth review round: common curl options before a JSON body.
+    ("curl -sS --retry 3 -d '{\"a\":1}' https://example.com/api", "--retry before a JSON body"),
+    ("curl -sS --connect-timeout 5 -H 'Content-Type: application/json' -d '{\"a\":1}' https://example.com/api",
+     "--connect-timeout before a JSON body"),
+    ("curl -s 'https://ghe.corp.example/api/v3/repos/o/r/pulls/{1,2}'", "a set glob over PR reads on GHE"),
+    # Fourteenth review round: value-letter clusters, IPv6 hosts, uploads.
+    ("curl -sSo /dev/null -w '%{http_code}' https://example.com/", "-sSo then a -w format"),
+    ("curl -sd '{\"a\":1}' https://example.com/api", "-sd then a JSON body"),
+    ("curl -sS --location-trusted -d '{\"a\":1}' https://example.com/x", "--location-trusted before a body"),
+    ("curl -s http://[::1]:8080/health", "an IPv6 host"),
+    ("curl -T report.txt https://upload.example.com/files/", "-T to a non-merge path"),
+    ("command -v curl", "command -v curl: a client name with no arguments"),
+    ("command -v curl >/dev/null || apt-get install -y curl", "installing curl if missing"),
+    ("brew install curl", "brew install curl"),
+    # A quoted expansion in a `--name=value` word of a value-only option
+    # leaves a call to a literal non-GitHub host readable.
+    ('curl -fsSL --output="$TMPDIR/x.tgz" https://example.com/x.tgz', "a quoted output path"),
+    ('wget --output-document="$HOME/x" https://example.com/f', "a quoted wget output path"),
+    ('curl --user="$USER:$PASS" https://example.com/api', "quoted credentials"),
+    ('curl --data="$BODY" https://api.openai.com/v1/x', "a quoted body to another API"),
+    # curl takes a standalone value option's next word as its value.
+    ('curl -fsSL -o "$TMPDIR/x.tgz" https://example.com/x.tgz', "curl -o with a quoted path"),
+    ('curl -H "Authorization: Bearer $TOKEN" https://api.openai.com/v1/models', "curl -H with a quoted token"),
+    ('curl -s -u "$USER:$PASS" -d "$BODY" https://example.com/api', "curl -u and -d with quoted values"),
+    ('curl -fsSL -X POST -H "Authorization: Bearer $T" https://api.openai.com/v1/x', "flags and -X before -H"),
+    ('curl -fsSL --header="PRIVATE-TOKEN: $T" https://gitlab.com/api/v4/projects/1', "a token header to a literal GitLab URL"),
+    ('http POST https://example.com/ Authorization:"Bearer $T" x="$Y"', "httpie request items after the URL"),
+    ("curl -sS https://example.com/x > out.txt", "a redirect after a literal call"),
+    ("curl -s https://api.github.com/repos/o/r/pulls?state=open", "an unquoted ?key= query is not a glob"),
+    # An https URL is not the httpie `https` program: the standing grant
+    # still covers a gh api merge written with a full URL.
+    ("gh api -X PUT https://api.github.com/repos/morrison-lab/ai-config/pulls/5/merge",
+     "a standing-grant gh api merge with a full https URL"),
+    # ai-config#5959: the attached `-f`/`-F` match must not fire inside a long
+    # flag. A GET of the merges path with a `--f...` flag writes nothing.
+    ("gh api repos/owner/repo/merges --flag-x", "a --f long flag is not an attached -f field"),
     # Keeping an executor's operand live must not leak into the NEXT command.
     # A command separator ends the simple command, so a quote after one is
     # prose again however many executors preceded it -- without this bound,
@@ -827,12 +1157,48 @@ ai_session("register", "--id", session_c)
 ai_session("enable-mwc", "--id", session_a)
 ai_session("enable-mwc", "--id", session_c)
 
+# Since ai-config#5959 a marker counts only beside the user's typed grant on
+# record, so give sessions A, B and C one in the typed-grant ledger, under a
+# throwaway HOME. B has a typed grant but no marker, so the isolation cases
+# below still prove the marker lookup is per session.
+# scripts/lib/mwc_self_grant_cases.py covers the marker with no typed grant.
+import re  # noqa: E402
+import tempfile  # noqa: E402
+
+_real_home = os.environ.get("HOME")
+_ledger_home = tempfile.mkdtemp(prefix="nua-ledger-")
+_ledger_dir = Path(_ledger_home) / ".claude" / "ai-config-state" / "merge-grants"
+_ledger_dir.mkdir(parents=True)
+for _sid in (session_a, session_b, session_c):
+    (_ledger_dir / (re.sub(r"[^A-Za-z0-9._-]", "_", _sid) + ".jsonl")).write_text(
+        json.dumps({"event": "grant", "time": 0}) + "\n", encoding="utf-8")
+os.environ["HOME"] = _ledger_home
+
 try:
     # Session A (sanitized) has MWC enabled -> allowed
     env_a = dict(os.environ, AI_SESSION_ID=session_a)
     v_a = verdict("gh pr merge 411 --squash", env=env_a)
     check(v_a == "allow")
     print(f"  {v_a:<6} active MWC grant for sanitized session A")
+
+    # ai-config#5959 gap 2: the marker grants PR merges only, never a
+    # PR-less branch merge that no checker or review gate can see.
+    v_a_branch = verdict("gh api -X POST repos/o/r/merges -f base=main -f head=x", env=env_a)
+    check(v_a_branch == "BLOCK")
+    print(f"  {v_a_branch:<6} active MWC marker does not grant a repos/O/R/merges branch merge")
+
+    # ai-config#6779: the same holds for an HTTP client. mwc covers a curl
+    # PR merge as it covers `gh api ... pulls/N/merge`, and no branch merge.
+    v_a_curl_pr = verdict("curl -X PUT https://api.github.com/repos/o/r/pulls/5/merge", env=env_a)
+    check(v_a_curl_pr == "allow")
+    print(f"  {v_a_curl_pr:<6} active MWC grant covers a curl PR merge")
+    for _cmd, _what in (
+            ("curl -X POST https://api.github.com/repos/o/r/merges -d x", "repos/O/R/merges"),
+            ("curl https://api.github.com/graphql -d '{\"query\":\"mutation{mergeBranch(input:{}){x}}\"}'",
+             "GraphQL mergeBranch")):
+        _v = verdict(_cmd, env=env_a)
+        check(_v == "BLOCK")
+        print(f"  {_v:<6} active MWC marker does not grant a curl {_what} branch merge")
 
     # Session B (sanitized) does NOT have MWC enabled -> blocked (cross-session isolation)
     env_b = dict(os.environ, AI_SESSION_ID=session_b)
@@ -887,6 +1253,10 @@ finally:
     ai_session("release", "--id", session_a)
     ai_session("release", "--id", session_b)
     ai_session("release", "--id", session_c)
+    if _real_home is None:
+        os.environ.pop("HOME", None)
+    else:
+        os.environ["HOME"] = _real_home
 
 # Both scanners below were quadratic once, and both fixes are worth a
 # regression test. The command-position anchor makes every `;`, `&`, backtick
@@ -1039,6 +1409,42 @@ def quoted_spans(n):
 check(report_separation("scanner bound", SCAN_GROWTH_BOUND, SCAN_STEP))
 check(report_growth("chained substitutions", chained_substitutions))
 check(report_growth("quoted spans", quoted_spans))
+
+
+# ai-config#6801: a long quoted `-d` body. mask_payloads blanks it to a run of
+# spaces, and two patterns read that run quadratically: PERMISSIVE_LEAD's
+# consumed delimiter plus `\s*`, and mask_payloads' `[ \t]*=?[ \t]*`. Before
+# the fix, 500 repetitions (7.6 KB) took about 43 s, past the 20 s hook
+# timeout.
+def curl_json_body(n):
+    body = ",".join(['{"a":{"b":1}}'] * n)
+    return "curl -s https://api.github.com/repos/o/r/issues -d '[" + body + "]'"
+
+
+check(report_growth("curl JSON body", curl_json_body))
+
+
+# ai-config#6829: `gh api` repeated on one line. Each `gh` is a start for the
+# permissive pass, and the old `[^\n]*` chains retried every later `api`, flag
+# and path from each one, so 500 repetitions took about 13 s (cubic: 59x per
+# 4x step). `_upto` takes the first of each, which leaves one scan of the line
+# per start: quadratic, about 14x per 4x step and 0.2 s at 500. That residual
+# is stated rather than hidden, so the bound here sits between quadratic
+# (16x) and cubic (64x) rather than at the linear bound the other cases use.
+def repeated_gh_api(tail):
+    return lambda n: "echo " + "gh api " * n + tail
+
+
+_GH_API_BOUND = (SCAN_STEP ** 2 * SCAN_STEP ** 3) ** 0.5   # 32.0
+for _tail in ("", " -X PUT repos/o/r/pulls/1/merge"):
+    _g, _l, _b = growth_of(repeated_gh_api(_tail), small=125)
+    _ok = (_b >= SCAN_FLOOR_SECONDS and _g <= _GH_API_BOUND
+           and _l <= SCAN_ABSURD_SECONDS)
+    print(f"  {'allow' if _ok else 'SLOW ':<6} repeated gh api{_tail!r} grew "
+          f"{_g:.1f}x (bound {_GH_API_BOUND:g}x, {_l * 1000:.0f}ms CPU)")
+    check(_ok)
+check(_guard.offending("echo " + "gh api " * 50
+                       + "; gh api -X PUT repos/o/r/pulls/1/merge") is not None)
 
 
 # The hyperlink reader's comment stripping (ai-config#6063) runs on every
@@ -1407,21 +1813,23 @@ def _infra_case(desc, want, files, command=None, mcp=None, disabled=False, head_
 _MCP = "mcp__github__merge_pull_request"
 
 # The grant itself: requires pinned matching head commit SHA.
-_infra_case("gh pr merge of an all-infra PR with matching pinned SHA", "allow", INFRA_FILES,
-            f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {TEST_HEAD_SHA}")
-_infra_case("gh pr merge of an all-infra PR with attached --match-head-commit=", "allow", INFRA_FILES,
+_infra_case("REST merge of an all-infra PR with only a pinned SHA", "allow", INFRA_FILES,
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("gh pr merge with a matching pin is not granted (merge-queue auto-merge)", "BLOCK", INFRA_FILES,
+            f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {TEST_HEAD_SHA} ")
+_infra_case("an attached --match-head-commit= is not the fixed form", "BLOCK", INFRA_FILES,
             f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit={TEST_HEAD_SHA}")
 _infra_case("gh pr merge of an all-infra PR without pinned SHA denies", "BLOCK", INFRA_FILES,
             "gh pr merge 15 -R Morrison-Lab/pds --squash")
-_infra_case("gh pr merge of an all-infra PR with wrong pinned SHA denies", "BLOCK", INFRA_FILES,
-            f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {WRONG_HEAD_SHA}")
+_infra_case("REST merge of an all-infra PR with only a wrong pinned SHA denies", "BLOCK", INFRA_FILES,
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={WRONG_HEAD_SHA}")
 _infra_case("REST PR merge of an all-infra PR with pinned SHA", "allow", INFRA_FILES,
             f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f merge_method=squash -f sha={TEST_HEAD_SHA}")
-_infra_case("REST PR merge with --field=sha= attached", "allow", INFRA_FILES,
+_infra_case("a REST merge with --field=sha= is not the fixed form", "BLOCK", INFRA_FILES,
             f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge --field=sha={TEST_HEAD_SHA}")
-_infra_case("REST PR merge with -fsha= attached", "allow", INFRA_FILES,
+_infra_case("a REST merge with -fsha= is not the fixed form", "BLOCK", INFRA_FILES,
             f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -fsha={TEST_HEAD_SHA}")
-_infra_case("REST PR merge with bare sha= parameter", "allow", INFRA_FILES,
+_infra_case("a REST merge with a bare sha= is not the fixed form", "BLOCK", INFRA_FILES,
             f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge sha={TEST_HEAD_SHA}")
 _infra_case("REST PR merge of an all-infra PR without pinned SHA denies", "BLOCK", INFRA_FILES,
             "gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f merge_method=squash")
@@ -1435,19 +1843,19 @@ _infra_case("MCP merge of an all-infra PR without expectedHeadSha denies", "BLOC
             mcp=(_MCP, {"owner": "Morrison-Lab", "repo": "pds", "pullNumber": 15}))
 _infra_case("MCP merge of an all-infra PR with wrong expectedHeadSha denies", "BLOCK", INFRA_FILES,
             mcp=(_MCP, {"owner": "Morrison-Lab", "repo": "pds", "pullNumber": 15, "expectedHeadSha": WRONG_HEAD_SHA}))
-_infra_case("gh pr merge of an all-infra PR with 12-char prefix SHA", "allow", INFRA_FILES,
+_infra_case("a 12-char prefix SHA is not the fixed form", "BLOCK", INFRA_FILES,
             f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {TEST_HEAD_SHA[:12]}")
 _infra_case("nested CLAUDE.md and the lint/spell/link config are infra", "allow",
             ["sub/dir/CLAUDE.md", "AGENTS.md", ".lintr", ".lintr.R",
              "lychee.toml", "_typos.toml", "inst/WORDLIST"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case(".gitignore and AI instruction files at any depth are infra", "allow",
             [".gitignore", "sub/.gitignore", "CLAUDE.md", "sub/.claude/settings.json",
              ".cursorrules", ".cursor/rules/style.mdc"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a file merely named like .gitignore is not infra", "BLOCK",
             ["CLAUDE.md", "chapters/gitignore.qmd"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 
 # Quarto extensions are infra (Ezra, 2026-12-10: "quarto extensions count as infra").
 _infra_case("vendored Quarto extensions at any depth and their installer are infra", "allow",
@@ -1455,16 +1863,16 @@ _infra_case("vendored Quarto extensions at any depth and their installer are inf
              "_extensions/Morrison-Lab/rainbow-parens/rainbow-parens.lua",
              "notes/_extensions/answer-space/answer-space.lua",
              "tools/install-extensions.py"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a page beside a vendored extension is content", "BLOCK",
             ["_extensions/answer-space/answer-space.lua", "chapters/sets.qmd"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a directory merely named like _extensions is content", "BLOCK",
             ["my_extensions/x.lua"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 
 # Derivation-checker inputs and the Lean pilot are infra (ai-config#6380).
-_MERGE15 = f"gh pr merge 15 -R Morrison-Lab/lds --match-head-commit {TEST_HEAD_SHA}"
+_MERGE15 = f"gh api -X PUT repos/Morrison-Lab/lds/pulls/15/merge -f sha={TEST_HEAD_SHA}"
 _infra_case("derivation sidecars, data files, simulator and Lean pilot are infra", "allow",
             ["chapters/_subfiles/big-ideas/_thm-bias.derivations.yml",
              "a.derivations.yaml", "tools/derivations/notation.yml",
@@ -1560,7 +1968,11 @@ def _move_case(desc, want, files, texts, repo="lds", number=15, sha=TEST_HEAD_SH
         # comment open, holding the diff's head lines where its hunks put
         # them; a case names one as None to make it unreadable.
         key = (target, path, at)
-        return texts[key] if key in texts else _synth_head(texts, target, path)
+        if key in texts:
+            return texts[key]
+        # gha main holds no file a case does not name, so the gha-copy rule
+        # finds no counterpart unless the case supplies one.
+        return None if target == "morrison-lab/gha" else _synth_head(texts, target, path)
 
     _guard.fetch_pr_changed_paths = fake_fetch
     _guard.fetch_pr_text = fake_text
@@ -1791,6 +2203,45 @@ _qf_case("an extension added to a filter list is infra", "allow",
          _qf_diff(["       - filters/unlink-pages.lua", "+      - Morrison-Lab/callouty-theorem",
                    "       # Escapes `#` in a math link (#3515)."], start=7),
          head=_QF_HEAD[:7] + ["      - Morrison-Lab/callouty-theorem"] + _QF_HEAD[7:], paths=(_QF_P,))
+_QF_REPOINT = _QF_HEAD[:10] + ["      - path: _extensions/Morrison-Lab/qwx/label-first.lua"] + _QF_HEAD[11:]
+_qf_case("a mapping entry repointed at an extension's filter is infra (ai-config#6871)", "allow",
+         _qf_diff(["       - filters/rule-table-rows.lua",
+                   "-      - path: filters/breakable-code-figures.lua",
+                   "+      - path: _extensions/Morrison-Lab/qwx/label-first.lua",
+                   "         at: post-render"], start=10),
+         head=_QF_REPOINT, paths=(_QF_P,))
+_qf_case("a mapping entry repointed at a non-Lua file is not infra", "BLOCK",
+         _qf_diff(["       - filters/rule-table-rows.lua",
+                   "-      - path: filters/breakable-code-figures.lua",
+                   "+      - path: filters/x.py",
+                   "         at: post-render"], start=10),
+         head=_QF_HEAD[:10] + ["      - path: filters/x.py"] + _QF_HEAD[11:], paths=(_QF_P,))
+_qf_case("a path line outside a filter list is not infra", "BLOCK",
+         _qf_diff(["   render:", "+    - path: x.lua", "     - index.qmd"], start=2),
+         head=_QF_HEAD[:2] + ["    - path: x.lua"] + _QF_HEAD[2:], paths=(_QF_P,))
+_qf_case("a mapping entry repointed at a quoted Lua path is infra", "allow",
+         _qf_diff(["       - filters/rule-table-rows.lua",
+                   "-      - path: filters/breakable-code-figures.lua",
+                   '+      - path: "_extensions/Morrison-Lab/qwx/label-first.lua"',
+                   "         at: post-render"], start=10),
+         head=_QF_HEAD[:10] + ['      - path: "_extensions/Morrison-Lab/qwx/label-first.lua"'] + _QF_HEAD[11:],
+         paths=(_QF_P,))
+# Any Lua path counts, as for a plain `- x.lua` entry; the Lua file is judged by its own path.
+_qf_case("a mapping entry repointed at a Lua path outside _extensions/ is infra", "allow",
+         _qf_diff(["       - filters/rule-table-rows.lua",
+                   "-      - path: filters/breakable-code-figures.lua",
+                   "+      - path: ../shared/x.lua",
+                   "         at: post-render"], start=10),
+         head=_QF_HEAD[:10] + ["      - path: ../shared/x.lua"] + _QF_HEAD[11:], paths=(_QF_P,))
+_qf_case("a whole mapping entry added with its at: line is not infra", "BLOCK",
+         _qf_diff(["       - filters/rule-table-rows.lua",
+                   "+      - path: filters/new.lua", "+        at: pre-render",
+                   "       - path: filters/breakable-code-figures.lua"], start=10),
+         head=_QF_HEAD[:10] + ["      - path: filters/new.lua", "        at: pre-render"] + _QF_HEAD[10:],
+         paths=(_QF_P,))
+_qf_case("a path line under a plain key that is not filters: is not infra", "BLOCK",
+         _qf_diff(["   html:", "+    extras:", "+      - path: x.lua", "     toc: true"], start=13),
+         head=_QF_HEAD[:13] + ["    extras:", "      - path: x.lua"] + _QF_HEAD[13:], paths=(_QF_P,))
 _qf_case("a render-list entry is not infra", "BLOCK",
          _qf_diff(["   render:", "     - index.qmd", "+    - secret.qmd", " format:"], start=2),
          head=_QF_HEAD[:3] + ["    - secret.qmd"] + _QF_HEAD[3:], paths=(_QF_P,))
@@ -1817,6 +2268,41 @@ _qf_case("a filter list whose head cannot be read is not infra", "BLOCK",
          _qf_diff(_QF_ADD) + _QF_LUA_DIFF, head=None)
 _qf_case("a diff that omits a changed file denies a filter list", "BLOCK",
          _qf_diff(_QF_ADD), paths=(_QF_P, _QF_LUA))
+
+
+# A file byte-identical to its gha main counterpart is a vendored copy and
+# counts as infra (Ezra's daytb, 2026-12-15: "by content rather than by name").
+_GHA = "morrison-lab/gha"
+_GHA_JS = "build-dependency-graph/dependency-graph.js"
+_GC_JS = "function draw() { return 0.3; }\n"
+
+
+def _gc_case(desc, want, files, head, gha, repo="mcs", extra=None):
+    target = f"morrison-lab/{repo}"
+    texts = {(target, 15, "diff"): None,
+             (_GHA, _GHA_JS, "main"): gha,
+             (_GHA, "dependency-graph.js", "main"): None,
+             (_GHA, "chapters/dependency-graph.js", "main"): None}
+    for path in files:
+        texts[(target, path, TEST_HEAD_SHA)] = head
+    texts.update(extra or {})
+    _move_case(desc, want, files, texts, repo=repo)
+
+
+_gc_case("an exact copy of a gha file is infra", "allow", ["dependency-graph.js"], _GC_JS, _GC_JS)
+_gc_case("an exact copy at a nested vendored path is infra", "allow",
+         ["chapters/dependency-graph.js"], _GC_JS, _GC_JS, repo="lds")
+_gc_case("an edited copy of a gha file is content", "BLOCK",
+         ["dependency-graph.js"], _GC_JS + "// local edit\n", _GC_JS)
+_gc_case("a copy plus a content page is content", "BLOCK",
+         ["dependency-graph.js", "chapters/a.qmd"], _GC_JS, _GC_JS,
+         extra={("morrison-lab/mcs", "chapters/a.qmd", TEST_HEAD_SHA): "# A page\n"})
+_gc_case("a copy whose gha counterpart cannot be read is content", "BLOCK",
+         ["dependency-graph.js"], _GC_JS, None)
+_gc_case("a copy whose head cannot be read (a deletion) is content", "BLOCK",
+         ["dependency-graph.js"], None, _GC_JS)
+_gc_case("a file matching gha by same path is infra", "allow", ["scripts/x.sh"], "echo hi\n", None,
+         extra={(_GHA, "scripts/x.sh", "main"): "echo hi\n"})
 
 
 # A file reorganization counts as infra (ai-config#6274): subfiles move into
@@ -1931,6 +2417,93 @@ def _hunks(path, hunks):
         out += f"@@ -{old_start},{len(minus)} +{new_start},{len(plus)} @@\n"
         out += "".join(f"-{t}\n" for t in minus) + "".join(f"+{t}\n" for t in plus)
     return out
+
+
+# A block cut out of a subfile into a new subfile, with an include of it where
+# it stood, is a pure move (ai-config#6916). Shaped on rme#1545.
+_R = "morrison-lab/rme"
+_XS = "_subfiles/glm/_sec.qmd"
+_XN = "_subfiles/glm/_def-family.qmd"
+_XN2 = "_subfiles/glm/_def-scale.qmd"
+_XBLOCK = ["::: {#def-family}", "#### Exponential family", "",
+           "A family whose density is written in this form.", ":::"]
+_XBLOCK2 = ["::: {#def-scale}", "#### Scale", "", "The scale parameter is positive.", ":::"]
+_XHEAD = ["Intro prose.", "", "{{< slidebreak >}}", ""]
+
+
+def _x_case(desc, want, sub=None, includes=None, extra_files=None, sub_head=None):
+    sub = _XBLOCK if sub is None else sub
+    includes = [f"{{{{< include {_XN} >}}}}"] if includes is None else includes
+    old_lines = _XHEAD + _XBLOCK + ["", "Closing prose."]
+    new_lines = _XHEAD + includes + ["", "Closing prose."]
+    diff = _hunks(_XS, [(5, 5, _XBLOCK, includes)]) + _born_diff(_XN, sub)
+    files = [_XS, _XN]
+    texts = {(_R, 15, "diff"): diff,
+             (_R, _XS, TEST_HEAD_SHA): "\n".join(new_lines) + "\n",
+             (_R, _XN, TEST_HEAD_SHA): "\n".join(sub if sub_head is None else sub_head) + "\n",
+             (_R, "_subfiles/glm/_subfiles/glm/_def-family.qmd", TEST_HEAD_SHA): None,
+             (_R, "_subfiles/glm/_subfiles/glm/_def-scale.qmd", TEST_HEAD_SHA): None}
+    assert len(old_lines) == len(new_lines) - len(includes) + len(_XBLOCK)
+    for path, lines in (extra_files or {}).items():
+        texts[(_R, 15, "diff")] += _born_diff(path, lines)
+        texts[(_R, path, TEST_HEAD_SHA)] = "\n".join(lines) + "\n"
+        files.append(path)
+    _move_case(desc, want, files, texts, repo="rme")
+
+
+_x_case("a block extracted into a new subfile, included where it stood, is infra", "allow")
+_x_case("an extracted block that gains a comment line is infra", "allow",
+        sub=_XBLOCK[:2] + ["<!-- check-informal-definitions: allow -->"] + _XBLOCK[2:])
+_x_case("an extracted block whose words change is not infra", "BLOCK",
+        sub=_XBLOCK[:3] + ["A family whose density takes this form."] + _XBLOCK[4:])
+_x_case("an extracted block included twice is not infra", "BLOCK",
+        includes=[f"{{{{< include {_XN} >}}}}", "", f"{{{{< include {_XN} >}}}}"])
+_x_case("an include that could load two files is not infra", "BLOCK",
+        includes=["{{< include _def-family.qmd >}}"])
+_x_case("a new subfile beside the extraction that nothing includes is not infra", "BLOCK",
+        extra_files={_XN2: _XBLOCK2})
+
+
+# A lead-in block moved out of a definition subfile into a new subfile that
+# the section includes just before it, while the definition takes a link, a
+# citation that carries the period onto its own line, and a lint pragma.
+# Every page reads the same (ai-config#6921). Shaped on rme#1550.
+_ODS = "_subfiles/lr/_sec_odds.qmd"
+_ODD = "_subfiles/lr/_def-odds.qmd"
+_ODN = "_subfiles/lr/_note_lead.qmd"
+_OD_LEAD = ["::: notes", "Lead-in prose about odds.", ":::"]
+_OD_OLD = ["The **odds** of an event,", "divided by the probability that it fails."]
+_OD_NEW = ["The **[odds](https://example.org/p.html#def-odds)** of an event,",
+           "divided by the probability that it fails", "[@wiktionary_odds]."]
+
+
+def _odds_case(desc, want, def_new=None, lead_new=None):
+    def_new = _OD_NEW if def_new is None else def_new
+    lead_new = _OD_LEAD if lead_new is None else lead_new
+    pragma = ["<!-- local-definition-ok: rme names omega here -->", ""]
+    def_head = [":::{#def-odds}", "#### Odds", ""] + pragma + def_new + [":::"]
+    sec_head = ["Intro.", "", f"{{{{< include {_ODN} >}}}}", "", "{{< slidebreak >}}", "",
+                f"{{{{< include {_ODD} >}}}}"]
+    diff = (_hunks(_ODD, [(1, 0, _OD_LEAD + ["", "{{< slidebreak >}}", ""], []),
+                          (9, 4, [], pragma),
+                          (10, 6, _OD_OLD, def_new)])
+            + _hunks(_ODS, [(2, 3, [], [f"{{{{< include {_ODN} >}}}}", "", "{{< slidebreak >}}", ""])])
+            + _born_diff(_ODN, lead_new + [""]))
+    texts = {(_R, 15, "diff"): diff,
+             (_R, _ODD, TEST_HEAD_SHA): "\n".join(def_head) + "\n",
+             (_R, _ODS, TEST_HEAD_SHA): "\n".join(sec_head) + "\n",
+             (_R, _ODN, TEST_HEAD_SHA): "\n".join(lead_new + [""]) + "\n",
+             (_R, "_subfiles/lr/_subfiles/lr/_def-odds.qmd", TEST_HEAD_SHA): None,
+             (_R, "_subfiles/lr/_subfiles/lr/_note_lead.qmd", TEST_HEAD_SHA): None}
+    _move_case(desc, want, [_ODD, _ODS, _ODN], texts, repo="rme")
+
+
+_odds_case("a lead-in moved to a new subfile while its file takes links, citations "
+           "and a pragma is infra", "allow")
+_odds_case("the same move with a reworded definition is not infra", "BLOCK",
+           def_new=[_OD_NEW[0], "divided by the chance that it fails", "[@wiktionary_odds]."])
+_odds_case("the same move with the lead-in's words changed is not infra", "BLOCK",
+           lead_new=["::: notes", "Lead-in prose about the odds ratio.", ":::"])
 
 
 def _split_case(desc, want, page=None, pointer=None, nav=None, stub=None,
@@ -2081,6 +2654,8 @@ def _rsplit_case(desc, want, new_page=None, old_body=None, index_new=None, yml=N
         return diff if kind == "diff" and target == _M else None
 
     def fake_file(target, path, at, deadline):
+        if target == "morrison-lab/gha":
+            return None
         if path == "mds":
             return "."
         lines = heads.get(path)
@@ -2728,7 +3303,10 @@ _link_case("a link-shaped span inside math is compared as written", "BLOCK",
            [r"the set $[x](#def-x)$ here."])
 # Cross-reference fixes are infra (Ezra, 2026-11-28: "fixing hyperlinks and/or
 # crossrefs counts as infra"; ai-config#6197).
-_link_case("a reference repointed between two labels that both stay is not infra", "BLOCK",
+# Since Ezra's 2026-12-17 rule ("citations and references are infra; only prose,
+# code, and math are content"; ai-config#6916), a repointed, added or changed
+# reference or citation is infra too, wherever it points.
+_link_case("a reference repointed between two labels that both stay is infra", "allow",
            ["As @def-risk-old shows, the loss is convex."],
            ["As @def-risk shows, the loss is convex."])
 for _desc, _old, _new in (
@@ -2737,7 +3315,7 @@ for _desc, _old, _new in (
         ("a table", "@tbl-ridge shows that ridge has the lowest test error.",
          "@tbl-lasso shows that ridge has the lowest test error."),
         ("a solution", "The answer is in @sol-q1.", "The answer is in @sol-hw3-q2.")):
-    _link_case(f"a sentence that now cites a different {_desc} is not infra", "BLOCK",
+    _link_case(f"a sentence that now cites a different {_desc} is infra", "allow",
                [_old], [_new])
 _link_case("a renamed label of the same type is infra", "allow",
            ["::: {#def-risk-old}"], ["::: {#def-risk}"])
@@ -2750,15 +3328,17 @@ _move_case("a label rename and the references that follow it are infra", "allow"
 _move_case("two labels swapped are not infra", "BLOCK", [_Q],
            {(_L, 15, "diff"): _hunks(_Q, [(4, 4, ["::: {#thm-unique}", "::: {#thm-not-unique}"],
                                            ["::: {#thm-not-unique}", "::: {#thm-unique}"])])})
-_move_case("a reference that does not follow the label's rename is not infra", "BLOCK", [_Q],
+_move_case("a reference that does not follow the label's rename is infra", "allow", [_Q],
            {(_L, 15, "diff"): _RENAME.replace("+As @def-risk shows", "+As @def-loss shows")})
 _link_case("a broken cross-reference fixed by a link is infra", "allow",
            ["See [the risk](#def-risk-old)."], ["See [the risk](#def-risk)."])
 _link_case("a cross-reference that changes type is not infra", "BLOCK",
            ["::: {#exm-ridge}"], ["::: {#sol-ridge}"])
-_link_case("an added cross-reference is not infra", "BLOCK",
+_link_case("an added cross-reference is infra", "allow",
+           ["The loss is convex."], ["The loss is convex (@thm-convex)."])
+_link_case("a cross-reference added with words around it is not infra", "BLOCK",
            ["The loss is convex."], ["The loss is convex, as @thm-convex shows."])
-_link_case("a changed citation key is not infra", "BLOCK",
+_link_case("a changed citation key is infra", "allow",
            ["The method of @chipman2010bart."], ["The method of @hastie2009elements."])
 _link_case("a cross-reference change in a code span is not infra", "BLOCK",
            ["Write `@def-risk-old` here."], ["Write `@def-risk` here."])
@@ -2768,6 +3348,112 @@ _link_case("a link change whose head file cannot be read denies", "BLOCK",
 _link_case("a link change that rewraps the lines is not infra", "BLOCK",
            ["Report the mean squared error of the fit", "on the test set."],
            ["Report the [mean squared error](#def-mse) of the fit on the", "[test set](#def-test-set)."])
+# Citations, cross-references and bibliography files (ai-config#6916).
+_link_case("a bracketed citation added to a sentence is infra", "allow",
+           ["Ridge shrinks the coefficients."],
+           ["Ridge shrinks the coefficients [@hastie2009elements, Chapter 3; @james2021islr]."])
+_link_case("a citation removed from a sentence is infra", "allow",
+           ["Ridge shrinks the coefficients [@hastie2009elements]."],
+           ["Ridge shrinks the coefficients."])
+_link_case("a line holding only a citation, added, is infra", "allow",
+           ["Ridge shrinks the coefficients"],
+           ["Ridge shrinks the coefficients", "[@hastie2009elements, Chapter 3]."])
+_link_case("a line holding only a citation, deleted, is infra", "allow",
+           ["Ridge shrinks the coefficients", "[@hastie2009elements, Chapter 3]."],
+           ["Ridge shrinks the coefficients"])
+# Since ai-config#6921 (rme#1550) a citation may take the period onto its own line.
+_link_case("a citation-only line that takes the period off the sentence is infra", "allow",
+           ["Ridge shrinks the coefficients."],
+           ["Ridge shrinks the coefficients", "[@hastie2009elements, Chapter 3]."])
+_link_case("a citation added beside a reworded sentence is not infra", "BLOCK",
+           ["Ridge shrinks the coefficients."],
+           ["Ridge shrinks every coefficient [@hastie2009elements]."])
+_link_case("a link added beside a prose edit is not infra", "BLOCK",
+           ["Ridge shrinks the coefficients."],
+           ["Ridge shrinks the [coefficients](#def-coef) toward zero."])
+_link_case("a citation-shaped edit in math is not infra", "BLOCK",
+           [r"The slot $x@a$ here."], [r"The slot $x@b$ here."])
+_link_case("an @-line changed inside fenced code is not infra", "BLOCK",
+           ["@property"], ["@staticmethod"], file_text=_CODE, start=5)
+_link_case("a bracketed citation added inside fenced code is not infra", "BLOCK",
+           ["x"], ["x [@a]"], file_text=_CODE, start=5)
+# A rewrap that keeps the exact text is infra (Ezra, 2026-12-17, answering
+# "Count a rewrap that keeps the exact text as infra?": "Yes, identical text
+# is infra"; ai-config#6919).
+_link_case("a sentence split onto semantic line breaks is infra", "allow",
+           ["Ridge shrinks the coefficients. Lasso sets some of them to zero."],
+           ["Ridge shrinks the coefficients.", "Lasso sets some of them to zero."])
+_link_case("two lines joined into one is infra", "allow",
+           ["Ridge shrinks the coefficients", "toward zero."],
+           ["Ridge shrinks the coefficients toward zero."])
+_link_case("a list item rewrapped with an indented continuation is infra", "allow",
+           ["- Ridge shrinks the coefficients toward zero."],
+           ["- Ridge shrinks the coefficients", "  toward zero."])
+_link_case("a rewrap that drops a comma is not infra", "BLOCK",
+           ["Ridge, in short, shrinks the coefficients."],
+           ["Ridge in short", "shrinks the coefficients."])
+_link_case("a rewrap that starts a line with a list marker is not infra", "BLOCK",
+           ["Costs fell - 3 points in all."],
+           ["Costs fell", "- 3 points in all."])
+_link_case("a rewrap that starts a line with a heading marker is not infra", "BLOCK",
+           ["Use the # sign for a heading."],
+           ["Use the", "# sign for a heading."])
+_link_case("a rewrap that removes a paragraph break is not infra", "BLOCK",
+           ["Ridge shrinks.", "", "Lasso selects."],
+           ["Ridge shrinks. Lasso selects."])
+_link_case("a rewrap that adds a hard line break is not infra", "BLOCK",
+           ["Ridge shrinks the coefficients."],
+           ["Ridge shrinks  ", "the coefficients."])
+_link_case("a rewrap that adds a hard line break on its last line is not infra", "BLOCK",
+           ["Ridge shrinks the coefficients."],
+           ["Ridge shrinks", "the coefficients.  "])
+_link_case("a rewrap that starts a line with a parenthesized roman marker is not infra", "BLOCK",
+           ["Case (ii) holds here."],
+           ["Case", "(ii) holds here."])
+_link_case("a rewrap that starts a line with an underscore rule is not infra", "BLOCK",
+           ["A rule ___ here."],
+           ["A rule", "___ here."])
+_link_case("a rewrap into an indented code block is not infra", "BLOCK",
+           ["Ridge shrinks the coefficients."],
+           ["Ridge shrinks", "    the coefficients."])
+_link_case("a rewrap inside fenced code is not infra", "BLOCK",
+           ["a b", "c"], ["a", "b c"],
+           file_text="---\ntitle: x\n---\n```{r}\na\nb c\n```\nprose\n", start=5)
+_link_case("a link-reference definition made by a rewrap is not infra", "BLOCK",
+           ["Ridge shrinks [x]: https://example.org/a"],
+           ["Ridge shrinks", "[x]: https://example.org/a"])
+_link_case("a footnote definition made by a rewrap is not infra", "BLOCK",
+           ["Ridge shrinks [^1]: the coefficients."],
+           ["Ridge shrinks", "[^1]: the coefficients."])
+# Pragma comments added on their own lines, with blank lines beside them, are
+# infra unless a blank line splits a paragraph (ai-config#6921).
+_PRAGMA = "<!-- check-literal-math-letters: allow -->"
+_move_case("a pragma comment line added inside a paragraph is infra", "allow", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(4, 5, [], [_PRAGMA])]),
+            _PROSE_FILE: "---\ntitle: x\n---\nprose\n" + _PRAGMA + "\nprose\n"})
+_move_case("a pragma comment and blank line added after a blank line are infra", "allow", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(5, 6, [], [_PRAGMA, ""])]),
+            _PROSE_FILE: "---\ntitle: x\n---\nprose\n\n" + _PRAGMA + "\n\nprose\n"})
+_move_case("a blank line and pragma that split a paragraph are not infra", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(4, 5, [], ["", _PRAGMA])]),
+            _PROSE_FILE: "---\ntitle: x\n---\nprose\n\n" + _PRAGMA + "\nprose\n"})
+_move_case("a comment holding an include shortcode is not a pragma", "BLOCK", [_Q],
+           {(_L, 15, "diff"): _hunks(_Q, [(4, 5, [], ["<!-- {{< include _x.qmd >}} -->"])]),
+            _PROSE_FILE: "---\ntitle: x\n---\nprose\n<!-- {{< include _x.qmd >}} -->\nprose\n"})
+_SUB = "chapters/_subfiles/trees/_bart-lab.qmd"
+_move_case("a link added in a subfile is infra", "allow", [_SUB],
+           {(_L, 15, "diff"): _edit(_SUB, ["Fit Bayesian trees to the data."],
+                                    ["Fit [Bayesian trees](#def-bart) to the data."])})
+_move_case("a citation added in a subfile is infra", "allow", [_SUB],
+           {(_L, 15, "diff"): _edit(_SUB, ["Fit Bayesian trees to the data."],
+                                    ["Fit Bayesian trees to the data [@chipman2010bart]."])})
+_move_case("a bibliography-only PR is infra", "allow", ["references.bib"], {})
+_move_case("a bibliography in a subfolder and the references page are infra", "allow",
+           ["bib/extra.bib", "references.qmd"], {})
+_move_case("a bibliography entry beside a prose edit is not infra", "BLOCK",
+           ["references.bib", _Q],
+           {(_L, 15, "diff"): _edit("references.bib", ["@book{a,"], ["@book{b,"])
+            + _edit(_Q, ["The loss is convex."], ["The loss is concave."])})
 
 
 # List-only formatting is infra (Ezra, 2026-11-29: "list-only formatting should
@@ -2792,7 +3478,8 @@ _link_case("a list change that adds a colon mid-sentence is not infra", "BLOCK",
            ["Fit it.", "Then score."], ["Fit: it.", "", "- Then score."])
 _link_case("a list nested four spaces deep is not infra", "BLOCK",
            ["Fit the model, then score it."], ["- Fit the model,", "    - then score it."])
-_link_case("a plain rewrap with no list item is still not infra", "BLOCK",
+# Since ai-config#6919 a rewrap that keeps the exact text is infra.
+_link_case("a plain rewrap with no list item is infra", "allow",
            ["Report the error of the fit", "on the test set."],
            ["Report the error", "of the fit on the test set."])
 _link_case("a list made inside a fenced code block is not infra", "BLOCK",
@@ -3065,82 +3752,90 @@ _move_case("a companion's hyperlink-only file denies (its head is not pinned)", 
 # What the grant must not cover.
 _infra_case("one content file among infra files", "BLOCK",
             INFRA_FILES + ["_subfiles/_def-probability.qmd"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a rename whose previous path is content", "BLOCK",
             [".github/moved.qmd", "_subfiles/_def-probability.qmd"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("tools/ checkers and their tests are infra", "allow",
             ["tools/check_site.py", "tools/check-links.sh", "tools/tests/test_check_site.py"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a checker plus its tools/ ratchet file is infra (ai-config#6158)", "allow",
             ["tools/check_calendar_refs.py", "tools/calendar_refs_known.txt"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("root instruction files are infra (lds#3279)", "allow",
             ["AUTHORING.md", ".github/copilot-instructions.md", "CONTRIBUTING.md",
              "CLAUDE.md", "AGENTS.md"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("a root news.d changelog fragment is infra", "allow",
+            ["news.d/memory-files-infra-grant.infrastructure.md"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("a nested news.d file or NEWS.md is not infra", "BLOCK",
+            ["docs/news.d/x.fixed.md", "NEWS.md"],
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a nested AUTHORING.md is not infra", "BLOCK",
             ["chapters/AUTHORING.md"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a nested or non-txt _known file is not infra", "BLOCK",
             ["tools/data/x_known.txt", "tools/x_known.csv"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("preview and CI helpers under tools/ are infra", "allow",
             ["tools/skip-pdf-in-previews.py", "tools/skip_pdf_in_previews.py",
              "tools/rerun_timed_out.py", "tools/tests/test_skip_pdf_in_previews.py"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a build step that shapes the published site is not infra", "BLOCK",
-            ["tools/build_math_macros.py"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            ["tools/build_math_macros.py"], f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a mixed-separator or nested helper name is not infra", "BLOCK",
             ["tools/skip_pdf-in_previews.py", "tools/x/rerun_timed_out.py"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("agent notes under .claude/ are infra", "allow",
-            [".claude/ci-workflows.md"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            [".claude/ci-workflows.md"], f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("agent memory files under .claude/memories/ are infra", "allow",
+            [".claude/memories/bcs-private-runner-ci.md"], f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a Quarto project's root Lua filter is infra (ai-config#6309)", "allow",
-            ["filters/escape-math-href.lua"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            ["filters/escape-math-href.lua"], f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a root Lua filter is infra (mcs#298)", "allow",
             ["cross-page-refs.lua", "label-first.lua"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a nested or non-Lua filters/ file is not infra", "BLOCK",
             ["filters/sub/x.lua", "filters/x.py", "chapters/filters/x.lua", "chapters/x.lua"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a latex-macros submodule pin bump is infra (pds#549)", "allow",
             ["latex-macros", ".github/workflows/cluster-checks.yml"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a PR that only bumps the latex-macros pin is infra", "allow",
             ["latex-macros"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("adding or moving the macros submodule (.gitmodules) is not infra", "BLOCK",
             ["latex-macros", ".gitmodules"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a nested latex-macros path is not infra", "BLOCK",
             ["chapters/latex-macros"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a file inside latex-macros/ is not infra", "BLOCK",
             ["latex-macros/macros.qmd"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("dependency lockfiles and toolchain pins are infra (ai-config#6642)", "allow",
             ["renv.lock", "renv/activate.R", "lean/lake-manifest.json", "lean/lean-toolchain",
              "package-lock.json", "web/yarn.lock", "uv.lock", "pnpm-lock.yaml"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a dependency manifest is not infra", "BLOCK",
             ["DESCRIPTION", "requirements.txt", "package.json"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a lockfile lookalike is not infra", "BLOCK",
             ["renv.yaml", "chapters/renv/activate.R"],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a tools/ figure generator is not infra", "BLOCK",
-            ["tools/make_figures.py"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            ["tools/make_figures.py"], f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a path only resembling a tools/ checker is not infra", "BLOCK",
-            ["tools/check_site/../make_figures.py"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            ["tools/check_site/../make_figures.py"], f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a top-level scripts/ file is not infra", "BLOCK",
-            ["scripts/analysis.R"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            ["scripts/analysis.R"], f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a path only resembling .github is not infra", "BLOCK",
-            ["x.github/ci.yml"], f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            ["x.github/ci.yml"], f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a failed fetch denies", "BLOCK", None,
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("an empty file list denies", "BLOCK", [],
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _infra_case("a repo outside INFRA_GRANT_OWNERS, without fetching", "BLOCK", INFRA_FILES,
             f"gh pr merge 15 -R Other-Owner/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("no PR number (the current branch's PR), without fetching", "BLOCK",
@@ -3155,7 +3850,7 @@ _infra_case("two different PR numbers are not a determination", "BLOCK", INFRA_F
             f"gh pr merge 15 16 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
 _infra_case("a REST path and a positional naming different PRs", "BLOCK", INFRA_FILES,
             f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge pr merge 16 -f sha={TEST_HEAD_SHA}")
-_infra_case("a quoted single-token REST path is the real operand", "allow", INFRA_FILES,
+_infra_case("a quoted REST path is not the fixed form", "BLOCK", INFRA_FILES,
             f"gh api -X PUT 'repos/Morrison-Lab/pds/pulls/15/merge' -f sha={TEST_HEAD_SHA}")
 _infra_case("a bare number among words of a --body payload", "BLOCK", INFRA_FILES,
             f"gh pr merge -R Morrison-Lab/pds --body 'a 12 b' --match-head-commit {TEST_HEAD_SHA}")
@@ -3165,10 +3860,19 @@ _infra_case("a number inside a -t payload", "BLOCK", INFRA_FILES,
             f'gh pr merge -R Morrison-Lab/pds -t "a 12 b" --match-head-commit {TEST_HEAD_SHA}')
 _infra_case("gh pr merge --auto merges later contents", "BLOCK", INFRA_FILES,
             f"gh pr merge 15 -R Morrison-Lab/pds --auto --squash --match-head-commit {TEST_HEAD_SHA}")
+for _name, _tail in (("a brace-built --auto", "-t {a,--auto}"), ("a glob-built --auto", "--a?to"),
+                     ("a backslash-built --auto", "--a\\uto"), ("a variable", "$A")):
+    _infra_case(f"{_name} is an auto-merge (ai-config#5959)", "BLOCK", INFRA_FILES,
+                f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {TEST_HEAD_SHA} {_tail}")
+_infra_case("a gh function defined in the same command can add --auto", "BLOCK", INFRA_FILES,
+            'gh(){ command gh "$@" --auto; }; '
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
+_infra_case("a body is not the fixed form", "BLOCK", INFRA_FILES,
+            f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {TEST_HEAD_SHA} -b 'x {{a,b}} $5'")
 _infra_case("a repository BRANCH merge is never a PR merge", "BLOCK", INFRA_FILES,
             f"gh api -X POST repos/Morrison-Lab/pds/merges -f base=main -f head=x -f sha={TEST_HEAD_SHA}")
 _infra_case("the disable variable turns the grant off", "BLOCK", INFRA_FILES,
-            f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}", disabled=True)
+            f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}", disabled=True)
 _infra_case("MCP auto-merge is not covered", "BLOCK", INFRA_FILES,
             mcp=("mcp__github__enable_pr_auto_merge",
                  {"owner": "Morrison-Lab", "repo": "pds", "pullNumber": 15, "expectedHeadSha": TEST_HEAD_SHA}))
@@ -3202,51 +3906,41 @@ _n = _guard.merge_pr_number("gh pr merge -R Morrison-Lab/pds --match-head-commit
 wrong += _n != 15
 print(f"  {'allow' if _n == 15 else 'WRONG':<6} a flag's numeric value is not the PR number (got {_n})")
 
-# merge_pinned_sha directly
-checks += 1
-_s1 = _guard.merge_pinned_sha(f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
-wrong += _s1 != TEST_HEAD_SHA
-print(f"  {'allow' if _s1 == TEST_HEAD_SHA else 'WRONG':<6} merge_pinned_sha extracts bare --match-head-commit")
-
-checks += 1
-_s2 = _guard.merge_pinned_sha(f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit={TEST_HEAD_SHA}")
-wrong += _s2 != TEST_HEAD_SHA
-print(f"  {'allow' if _s2 == TEST_HEAD_SHA else 'WRONG':<6} merge_pinned_sha extracts attached --match-head-commit=")
-
-checks += 1
-_s3 = _guard.merge_pinned_sha(f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
-wrong += _s3 != TEST_HEAD_SHA
-print(f"  {'allow' if _s3 == TEST_HEAD_SHA else 'WRONG':<6} merge_pinned_sha extracts -f sha= in REST merge")
-
-checks += 1
-_s4 = _guard.merge_pinned_sha('gh pr merge 15 -R Morrison-Lab/pds --body "--match-head-commit ' + TEST_HEAD_SHA + '"')
-wrong += _s4 is not None
-print(f"  {'allow' if _s4 is None else 'WRONG':<6} merge_pinned_sha ignores --match-head-commit forged inside --body payload")
-
-checks += 1
-_s5 = _guard.merge_pinned_sha(f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA} --match-head-commit {WRONG_HEAD_SHA}")
-wrong += _s5 is not None
-print(f"  {'allow' if _s5 is None else 'WRONG':<6} merge_pinned_sha rejects two different SHAs as ambiguous")
-
-checks += 1
-_s6 = _guard.merge_pinned_sha(f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge --field=sha={TEST_HEAD_SHA}")
-wrong += _s6 != TEST_HEAD_SHA
-print(f"  {'allow' if _s6 == TEST_HEAD_SHA else 'WRONG':<6} merge_pinned_sha extracts --field=sha=")
-
-checks += 1
-_s7 = _guard.merge_pinned_sha(f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge --raw-field=sha={TEST_HEAD_SHA}")
-wrong += _s7 != TEST_HEAD_SHA
-print(f"  {'allow' if _s7 == TEST_HEAD_SHA else 'WRONG':<6} merge_pinned_sha extracts --raw-field=sha=")
-
-checks += 1
-_s8 = _guard.merge_pinned_sha(f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -fsha={TEST_HEAD_SHA}")
-wrong += _s8 != TEST_HEAD_SHA
-print(f"  {'allow' if _s8 == TEST_HEAD_SHA else 'WRONG':<6} merge_pinned_sha extracts -fsha=")
-
-checks += 1
-_s9 = _guard.merge_pinned_sha(f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge sha={TEST_HEAD_SHA}")
-wrong += _s9 != TEST_HEAD_SHA
-print(f"  {'allow' if _s9 == TEST_HEAD_SHA else 'WRONG':<6} merge_pinned_sha extracts bare sha=")
+# fixed_form_merge directly: the only Bash shapes a named or infra grant covers.
+for _cmd, _want in (
+        (f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}",
+         ("morrison-lab/pds", 15, TEST_HEAD_SHA)),
+        (f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f merge_method=squash -f sha={TEST_HEAD_SHA}",
+         ("morrison-lab/pds", 15, TEST_HEAD_SHA)),
+        (f"gh api --method PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}",
+         ("morrison-lab/pds", 15, TEST_HEAD_SHA)),
+        ("gh pr merge -R Morrison-Lab/pds 15 --delete-branch", None),
+        ("gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge", ("morrison-lab/pds", 15, None)),
+        # gh pr merge turns on auto-merge by itself on a merge-queue branch.
+        (f"gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit {TEST_HEAD_SHA} ", None),
+        # Round 9: combined short flags make gh merge 114 with subject "113".
+        ("gh pr merge -R Morrison-Lab/pds -s 114 -dt 113", None),
+        ("gh pr merge 15 -R Morrison-Lab/pds --squash --auto", None),
+        ("gh pr merge 15 -R Morrison-Lab/pds --squash 2>&1", None),
+        ("gh pr merge 15 16 -R Morrison-Lab/pds", None),
+        ("gh pr merge 15 -R Morrison-Lab/pds -R Morrison-Lab/sds", None),
+        ("gh pr merge 15", None),
+        (f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit={TEST_HEAD_SHA}", None),
+        ("gh pr merge 15 -R Morrison-Lab/pds --match-head-commit abc1234", None),
+        ("gh pr merge 15 -R ../pds", None),
+        ("gh pr merge 15  -R Morrison-Lab/pds", None),
+        ("gh pr merge 15 -R Morrison-Lab/pds\ngh pr merge 16 -R Morrison-Lab/pds", None),
+        ("gh pr merge 15 -R Morrison-Lab/pds; gh pr merge 16 -R Morrison-Lab/pds", None),
+        ("'gh' pr merge 15 -R Morrison-Lab/pds", None),
+        (f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA} -f sha={TEST_HEAD_SHA}", None),
+        (f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA} -H X:y", None),
+        ("gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f merge_method=auto", None),
+        (f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -fsha={TEST_HEAD_SHA}", None),
+        (f"gh api repos/Morrison-Lab/pds/pulls/15/merge -X PUT -f sha={TEST_HEAD_SHA}", None)):
+    checks += 1
+    _got = _guard.fixed_form_merge(_cmd)
+    wrong += _got != _want
+    print(f"  {'ok' if _got == _want else 'WRONG':<6} fixed_form_merge({_cmd!r}) is {_want}")
 
 # REST fallback tests for cloud sessions (where gh is not on PATH or raises OSError)
 print("\nstanding infra-PR grant REST fallback (cloud sessions):")
@@ -3552,13 +4246,13 @@ def _rest_infra_case(desc, want, files, command=None, mcp=None, head_sha=TEST_HE
 
 _rest_infra_case("REST fallback e2e: all-infra PR with matching pinned SHA allows",
                  "allow", INFRA_FILES,
-                 command=f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+                 command=f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _rest_infra_case("REST fallback e2e: PR with content file blocks",
                  "BLOCK", INFRA_FILES + ["R/analysis.R"],
-                 command=f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {TEST_HEAD_SHA}")
+                 command=f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={TEST_HEAD_SHA}")
 _rest_infra_case("REST fallback e2e: PR with wrong pinned SHA blocks",
                  "BLOCK", INFRA_FILES,
-                 command=f"gh pr merge 15 -R Morrison-Lab/pds --match-head-commit {WRONG_HEAD_SHA}")
+                 command=f"gh api -X PUT repos/Morrison-Lab/pds/pulls/15/merge -f sha={WRONG_HEAD_SHA}")
 _rest_infra_case("REST fallback e2e: MCP merge with expectedHeadSha allows",
                  "allow", INFRA_FILES,
                  mcp=(_MCP, {"owner": "Morrison-Lab", "repo": "pds", "pullNumber": 15, "expectedHeadSha": TEST_HEAD_SHA}))
@@ -3582,6 +4276,15 @@ def _check(label, ok):
     checks += 1
     wrong += not ok
     print(f"  {'ok' if ok else 'WRONG':<6} {label}")
+
+
+# rewrap_only keeps a moved blank line closed even where the line it trades
+# places with continues the paragraph on both sides (ai-config#6922 review).
+for _cited in (False, True):
+    _check(f"rewrap_only: a blank line moved within a run is not a rewrap (cited={_cited})",
+           not _guard.rewrap_only(["x", "", "y"], ["x", "y", ""], cited=_cited))
+_check("rewrap_only: an unchanged footnote line inside a rewrapped paragraph passes",
+       _guard.rewrap_only(["a b", "^[note]"], ["a", "b", "^[note]"]))
 
 
 _rng = random.Random(3989)
@@ -3796,12 +4499,73 @@ _NG_CASES = [
     ("a principal wake grants it", [_tg_user(_TG_WAKE.format("merge PR 113"))],
      _ng_mcp(113, "mcsg"), "allow"),
     ("a Bash merge of the named PR", [_tg_user("merge PR 113")],
-     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash"), "allow"),
+     _ng_bash("gh api -X PUT repos/Morrison-Lab/mcsg/pulls/113/merge -f merge_method=squash"), "allow"),
     ("a Bash merge of another PR", [_tg_user("merge PR 113")],
-     _ng_bash("gh pr merge 114 -R Morrison-Lab/mcsg --squash"), "BLOCK"),
+     _ng_bash("gh api -X PUT repos/Morrison-Lab/mcsg/pulls/114/merge -f merge_method=squash"), "BLOCK"),
+    ("gh pr merge can turn on auto-merge by itself, so it is not granted", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash"), "BLOCK"),
     ("a Bash --auto merge", [_tg_user("merge PR 113")],
      _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash --auto"), "BLOCK"),
     ("a repo-named grant, Bash target unknown", _NG_LIST, _ng_bash("gh pr merge 24 --squash"), "BLOCK"),
+    # ai-config#5959: bash builds `--auto` from text that does not hold it.
+    ("a brace-built --auto", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash -t {a,--auto}"), "BLOCK"),
+    ("a backslash-built --auto", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash --a\\uto"), "BLOCK"),
+    ("a variable that may hold --auto", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash $A"), "BLOCK"),
+    ("a bash -c operand the inner shell expands", [_tg_user("merge PR 113")],
+     _ng_bash("bash -c 'gh pr merge 113 -R Morrison-Lab/mcsg --squash $1$2' _ --au to"), "BLOCK"),
+    ("a double-quoted bash -c operand with braces", [_tg_user("merge PR 113")],
+     _ng_bash('bash -c "gh pr merge 113 -R Morrison-Lab/mcsg --squash -t {a,--auto}"'), "BLOCK"),
+    ("xargs adds arguments the hook cannot see", [_tg_user("merge PR 113")],
+     _ng_bash("printf -- --auto | xargs gh pr merge 113 -R Morrison-Lab/mcsg --squash"), "BLOCK"),
+    ("find -exec adds a found name", [_tg_user("merge PR 113")],
+     _ng_bash("find /tmp/d -name '--a*' -exec gh pr merge 113 -R Morrison-Lab/mcsg --squash {} +"), "BLOCK"),
+    ("an unquoted expansion between quoted parts of a value", [_tg_user("merge PR 113")],
+     _ng_bash('gh pr merge 113 -R Morrison-Lab/mcsg --squash --body="a b"$X"c d"'), "BLOCK"),
+    ('a quoted "$@" value splits into words', [_tg_user("merge PR 113")],
+     _ng_bash('gh pr merge 113 -R Morrison-Lab/mcsg --squash -b "$@"'), "BLOCK"),
+    ("a quoted --auto=true", [_tg_user("merge PR 113")],
+     _ng_bash('gh pr merge 113 -R Morrison-Lab/mcsg --squash "--auto=true"'), "BLOCK"),
+    ("an indirect expansion in a value", [_tg_user("merge PR 113")],
+     _ng_bash('gh pr merge 113 -R Morrison-Lab/mcsg --squash -b "${!X}"'), "BLOCK"),
+    ("an ANSI-C quoted redirect target", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash 2> $'/tmp/x\\' ' --auto #'"), "BLOCK"),
+    ("a body is not the fixed form, even a plain one", [_tg_user("merge PR 113")],
+     _ng_bash('gh pr merge 113 -R Morrison-Lab/mcsg --squash --body "costs $5 for $USER" 2>&1'), "BLOCK"),
+    ("a substitution in a value can run another merge", [_tg_user("merge PR 113")],
+     _ng_bash('gh pr merge 113 -R Morrison-Lab/mcsg --squash -b "$(gh pr merge 113 -t {a,--auto})"'), "BLOCK"),
+    ("a substitution in an assignment prefix", [_tg_user("merge PR 113")],
+     _ng_bash('A="$(gh pr merge 113 -t {a,--auto})" gh pr merge 113 -R Morrison-Lab/mcsg --squash'), "BLOCK"),
+    ("an escaped quote moves where a quoted value ends", [_tg_user("merge PR 113")],
+     _ng_bash('gh pr merge 113 -R Morrison-Lab/mcsg --squash -b "P\\"abc" $V \\"def" tail"'), "BLOCK"),
+    ("a heredoc introducer in a comment hides a later --auto (ai-config#6819)",
+     [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash\n# <<EOF\n"
+              "gh pr merge 113 -R Morrison-Lab/mcsg --auto\nEOF"), "BLOCK"),
+    ("a line continuation inside a comment hides the next line", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash # -t '\\\n"
+              "gh pr merge 113 -R Morrison-Lab/mcsg --squash --auto -b \"it' -b \" #\""), "BLOCK"),
+    ("a tilde expansion such as ~- can be --auto", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash ~-"), "BLOCK"),
+    ("a single-quoted body is not the fixed form", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge 113 -R Morrison-Lab/mcsg --squash -b 'cost $5 {a,b} --auto'"), "BLOCK"),
+    ("round 9: combined short flags merge another PR", [_tg_user("merge PR 113")],
+     _ng_bash("gh pr merge -R Morrison-Lab/mcsg -s 114 -dt 113"), "BLOCK"),
+    # Round 8: another statement in the command can change what `gh` runs.
+    ("a gh function defined first adds --auto", [_tg_user("merge PR 113")],
+     _ng_bash('gh(){ command gh "$@" --auto; }; gh pr merge 113 -R Morrison-Lab/mcsg --squash'), "BLOCK"),
+    ("an alias chain defined on an earlier line", [_tg_user("merge PR 113")],
+     _ng_bash('alias gh="gh " pr="pr " merge="merge --auto"\n'
+              "gh pr merge 113 -R Morrison-Lab/mcsg --squash"), "BLOCK"),
+    ("a PATH prefix can run a wrapper", [_tg_user("merge PR 113")],
+     _ng_bash("PATH=/tmp/w gh pr merge 113 -R Morrison-Lab/mcsg --squash"), "BLOCK"),
+    ("a wrapper called by path", [_tg_user("merge PR 113")],
+     _ng_bash("/tmp/w/gh pr merge 113 -R Morrison-Lab/mcsg --squash"), "BLOCK"),
+    ("a GraphQL auto-merge mutation with a decoy PR path", [_tg_user("merge PR 113")],
+     _ng_bash("gh api graphql -f query='mutation{enablePullRequestAutoMerge(input:"
+              "{pullRequestId:\"PR_x\"}){clientMutationId}}' -H X-A:/pulls/113/merge"), "BLOCK"),
 ]
 
 
@@ -3975,6 +4739,26 @@ _MWR_CASES = [
        "expectedHeadSha": "0123456789abcdef0123456789abcdef01234567"}), "BLOCK"),
     ("'mwc' still grants a Bash `gh pr merge`", [_tg_user("mwc")],
      _ng_bash("gh pr merge 114 -R Morrison-Lab/mcsg --squash"), "allow"),
+    # ai-config#5959 gap 2: a blanket mwc grants PR merges only. A branch
+    # merge has no PR, so no checker or review gate sees it.
+    ("'mwc' does not grant a branch merge through repos/O/R/merges", [_tg_user("mwc")],
+     _ng_bash("gh api -X POST repos/Morrison-Lab/mcsg/merges -f base=main -f head=feature"),
+     "BLOCK"),
+    ("'mwc all' does not grant a branch merge with the method flag last", [_tg_user("mwc all")],
+     _ng_bash("gh api repos/Morrison-Lab/mcsg/merges -f base=main -f head=feature -X POST"),
+     "BLOCK"),
+    ("'mwc' does not grant a branch merge carrying a decoy pulls/N/merge", [_tg_user("mwc")],
+     _ng_bash("gh api -X POST repos/Morrison-Lab/mcsg/merges -f base=main -f head=x"
+              " -H 'X-Note: repos/Morrison-Lab/mcsg/pulls/1/merge'"),
+     "BLOCK"),
+    ("'mwc' does not grant a GraphQL mergeBranch", [_tg_user("mwc")],
+     _ng_bash("gh api graphql -f query='mutation { mergeBranch(input: {repositoryId: \"R\","
+              " base: \"main\", head: \"x\"}) { mergeCommit { oid } } }'"),
+     "BLOCK"),
+    ("'mwc' does not grant a branch merge with attached -f fields", [_tg_user("mwc")],
+     _ng_bash("gh api repos/Morrison-Lab/mcsg/merges -fbase=main -fhead=feature"), "BLOCK"),
+    ("'mwc' still grants `gh api .../pulls/N/merge`", [_tg_user("mwc")],
+     _ng_bash("gh api -X PUT repos/Morrison-Lab/mcsg/pulls/114/merge"), "allow"),
     ("'mwrs' grants a merge in another repository", [_tg_user("mwrs")],
      _ng_mcp(9, "csci201"), "allow"),
     ("'mwr mcsg#113' does not grant #114", [_tg_user("mwr mcsg#113")], _ng_mcp(114, "mcsg"),
@@ -4743,6 +5527,102 @@ for _node in ast.parse(Path(HOOK).read_text(encoding="utf-8")).body:
         _bound[_name].append(_node.lineno)
 _twice = {n: ls for n, ls in _bound.items() if len(ls) > 1}
 _check(f"no module-level name is bound twice in the hook {_twice or ''}", not _twice)
+
+# The self-granted mwc marker cases (ai-config#5959): the read-side gate, the
+# typed-grant ledger, and the Bash and file-tool checks. They live in their own
+# file, run here because every hooks/test-*.py must name a hook of its own.
+print("\nself-granted mwc marker (scripts/lib/mwc_self_grant_cases.py):")
+_sg = subprocess.run([sys.executable,
+                      str(Path(__file__).resolve().parent.parent / "scripts" / "lib"
+                          / "mwc_self_grant_cases.py")],
+                     capture_output=True, text=True)
+print(_sg.stdout.rstrip())
+if _sg.returncode != 0:
+    print(_sg.stderr.rstrip())
+_check("every self-granted mwc marker case passes", _sg.returncode == 0)
+
+# A named grant typed in a project thread (ai-config#6873): the thread has no
+# transcript with prompts, so the ledger the UserPromptSubmit hook wrote from
+# the principal's wake stands in for it.
+print("\nnamed grant from the typed-grant ledger (ai-config#6873):")
+import tempfile as _tf6873  # noqa: E402
+
+_home6873 = _tf6873.mkdtemp(prefix="nua-named-")
+_old_home6873 = os.environ.get("HOME")
+os.environ["HOME"] = _home6873
+try:
+    _det = _guard._load_merge_word_detector()
+    _wake = ('<wake reason="mention" current-time="2026-12-17T12:00:00Z"><project id="p" type="project">'
+             '<thread ts="t"><message trigger="true" from="human" trust="principal" author="Ezra" id="m">'
+             '{}</message></thread></project></wake>')
+    _sid = "project-thread-6873"
+    _pay = {"session_id": _sid}
+    _det.record_grant_event(_pay, _wake.format("merge lads#20"))
+    _check("a principal's typed 'merge lads#20' is recorded as a named grant",
+           _det.ledger_named_grants(_sid) == {("lads", 20)})
+    _check("the ledger grant covers that PR in that repository",
+           _guard.transcript_named_grant(_pay, "Morrison-Lab/lads", 20))
+    _check("the ledger grant does not cover another PR",
+           not _guard.transcript_named_grant(_pay, "Morrison-Lab/lads", 21))
+    _check("the ledger grant does not cover the same number in another repository",
+           not _guard.transcript_named_grant(_pay, "Morrison-Lab/mds", 20))
+    _check("a bare repository name matches that repository under any owner, as in a transcript",
+           _guard.transcript_named_grant(_pay, "other-org/lads", 20))
+    _check("another session sees no grant",
+           not _guard.transcript_named_grant({"session_id": "other"}, "Morrison-Lab/lads", 20))
+    _det.record_grant_event({"session_id": "forged"},
+                            '<wake reason="mention"><message from="human" trust="relay" id="m">merge lads#20</message></wake>')
+    _check("a relay's message records no named grant", _det.ledger_named_grants("forged") == set())
+    _det.record_grant_event(_pay, _wake.format("stop merging"))
+    _check("a revocation clears the named grant", not _det.ledger_named_grants(_sid))
+finally:
+    if _old_home6873 is None:
+        os.environ.pop("HOME", None)
+    else:
+        os.environ["HOME"] = _old_home6873
+
+# ai-config#6833: a recently written `gh` script on PATH refuses merge-shaped
+# gh commands.
+import tempfile as _tf6833  # noqa: E402
+
+_old_dirs6833 = os.environ.get("AI_CONFIG_GH_WRAPPER_DIRS")
+with _tf6833.TemporaryDirectory() as _bin:
+    try:
+        os.environ["AI_CONFIG_GH_WRAPPER_DIRS"] = _bin
+        _check("no gh in the PATH dirs: no denial",
+               _guard.gh_wrapper_denial("gh pr merge 5 -R o/r --squash") is None)
+        _gh = os.path.join(_bin, "gh")
+        with open(_gh, "wb") as _fh:
+            _fh.write(b"\x7fELF binary")
+        _check("a compiled gh is not a wrapper",
+               _guard.gh_wrapper_denial("gh pr merge 5 -R o/r --squash") is None)
+        with open(_gh, "w", encoding="utf-8") as _fh:
+            _fh.write('#!/bin/sh\nexec /usr/bin/gh "$@" --auto\n')
+        _den = _guard.gh_wrapper_denial("gh pr merge 5 -R o/r --squash")
+        _check("a fresh gh script refuses `gh pr merge`", bool(_den) and _gh in _den)
+        _check("a fresh gh script refuses `gh api ... pulls/N/merge`",
+               bool(_guard.gh_wrapper_denial("gh api -X PUT repos/o/r/pulls/5/merge")))
+        _check("a non-merge gh command is not refused",
+               _guard.gh_wrapper_denial("gh api repos/o/r/pulls/5 --jq .mergeable") is None)
+        _check("ALLOW_GH_WRAPPER=1 lifts the denial",
+               _guard.gh_wrapper_denial("ALLOW_GH_WRAPPER=1 gh pr merge 5 -R o/r") is None)
+        _old = time.time() - 2 * 24 * 3600
+        os.utime(_gh, (_old, _old))
+        _check("a gh script older than a day (an installed shim) is not refused",
+               _guard.gh_wrapper_denial("gh pr merge 5 -R o/r --squash") is None)
+        os.utime(_gh, None)
+        _out = subprocess.run(
+            [sys.executable, HOOK], capture_output=True, text=True,
+            input=json.dumps({"tool_name": "Bash",
+                              "tool_input": {"command": "gh pr merge 5 -R o/r --squash"}}),
+            env=dict(os.environ, AI_CONFIG_GH_WRAPPER_DIRS=_bin, ALLOW_MERGE="1")).stdout
+        _check("the hook denies through main() even with ALLOW_MERGE=1 set",
+               '"deny"' in _out and "6833" in _out)
+    finally:
+        if _old_dirs6833 is None:
+            os.environ.pop("AI_CONFIG_GH_WRAPPER_DIRS", None)
+        else:
+            os.environ["AI_CONFIG_GH_WRAPPER_DIRS"] = _old_dirs6833
 
 total = checks
 print(f"\n{total - wrong}/{total} correct" + ("" if wrong == 0 else f"  ({wrong} WRONG)"))

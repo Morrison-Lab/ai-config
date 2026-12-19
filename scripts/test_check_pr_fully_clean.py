@@ -11577,6 +11577,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     # the agent has read them.
     annotated = json.dumps({"check_runs": [
         {"id": 77, "name": "lint", "status": "completed", "conclusion": "success",
+         "completed_at": "2026-11-12T22:02:00Z",
          "html_url": "https://github.com/o/r/actions/runs/9/job/9",
          "output": {"annotations_count": 2}},
         {"id": 78, "name": "build", "status": "completed", "conclusion": "success",
@@ -11628,6 +11629,14 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         glued_ok, _ = checker.check_ci_runs(
             "sha1234abc", TEST_REPO, comments=glued, commit_date=head_date)
         check("the sha must follow the marker after one space", not glued_ok)
+        # ai-config#6808: a comment posted before a marked run completed
+        # (same head) could not have read that run's annotations.
+        early = [dict(dispo[0], createdAt="2026-11-12T22:01:00Z")]
+        early_ok, early_issues = checker.check_ci_runs(
+            "sha1234abc", TEST_REPO, comments=early, commit_date=head_date)
+        check("a disposition comment older than a marked run's completion does not count "
+              "(ai-config#6808)",
+              not early_ok and any("ai-config#6808" in i for i in early_issues))
         checker._ANNOTATIONS_READ.discard(77)
         checker._ANNOTATIONS_READ.add("all")
         all_ok, _ = checker.check_ci_runs(
@@ -11880,9 +11889,261 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
           "dismissed review" not in text)
 
     _test_preview_live_branch()
+    _test_cp1252_stdout_utf8_glyph()
+    _test_out_of_quota_needs_self_review()
 
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0
+
+
+def _test_cp1252_stdout_utf8_glyph():
+    """U+2705 survives piped stdout even when PYTHONIOENCODING=cp1252 (ai-config#6724)."""
+    import subprocess
+    import tempfile
+
+    head_sha = "abcdef1234567890abcdef1234567890abcdef12"
+    payload = {
+        "repo": TEST_REPO,
+        "pr": {
+            "headRefOid": head_sha,
+            "headRefName": "feat/utf8-glyph",
+            "state": "OPEN",
+            "reviewDecision": "",
+            "commits": [{"committedDate": "2026-12-14T00:00:00Z"}],
+            "reviews": [],
+            "comments": [
+                {
+                    "body": "**Claude finished review**\n\n### Verdict\n"
+                            f"**Ready for merge**\n\nReviewed commit: {head_sha}",
+                    "author": {"login": "github-actions"},
+                    "createdAt": "2026-12-14T00:05:00Z",
+                    "authorAssociation": "NONE",
+                }
+            ],
+        },
+        "check_runs": [
+            {"name": "validate", "status": "completed",
+             "conclusion": "success", "html_url": "https://example.invalid/1"},
+        ],
+        "review_threads": [],
+        "merge_blockers": [],
+        "pr_files": ["README.md"],
+        "preview_deploy": {"status": "exempt",
+                           "stamp": f"PREVIEW EXEMPT: {TEST_REPO}#7 head 0000000 (no preview)"},
+    }
+    script = Path(__file__).resolve().parent / "check-pr-fully-clean.py"
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONUTF8"}
+    env["PYTHONIOENCODING"] = "cp1252"
+    expected_prefix = "\u2705 ".encode("utf-8")
+
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".json", delete=False) as fh:
+        json.dump(payload, fh)
+        payload_path = fh.name
+    try:
+        for label, extra in (("standard", []), ("--mwr", ["--mwr"])):
+            proc = subprocess.run(
+                [sys.executable, str(script), "7", "-R", TEST_REPO,
+                 "--from-json", payload_path, *extra],
+                capture_output=True, text=False, env=env, check=False,
+            )
+            lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+            last = lines[-1] if lines else b""
+            check(f"ai-config#6724: {label} mode prints UTF-8 U+2705 last under PYTHONIOENCODING=cp1252",
+                  proc.returncode == 0
+                  and last.startswith(expected_prefix)
+                  and not last.startswith(b"? "),
+                  )
+    finally:
+        Path(payload_path).unlink(missing_ok=True)
+
+
+def _test_out_of_quota_needs_self_review():
+    """--reviewer-out-of-quota passes only beside a clean adversarial
+    self-review of the full head SHA (ai-config#5959; Ezra's card, 2026-12-16)."""
+    import subprocess
+    import tempfile
+
+    head_sha = "abcdef1234567890abcdef1234567890abcdef12"
+    footer = "\n\n_Posted by Claude Code (AI agent) --- not written by a human._"
+    bot_clean = {
+        "body": "**Claude finished review**\n\n### Verdict\n"
+                f"**Ready for merge**\n\nReviewed commit: {head_sha}",
+        "author": {"login": "github-actions"},
+        "createdAt": "2026-12-14T00:05:00Z",
+        "authorAssociation": "NONE",
+    }
+
+    def self_review(commit=head_sha, verdict="Clean", at="2026-12-14T00:06:00Z"):
+        return {
+            "body": f"## Adversarial review at {commit[:8]}\n\n### Summary\n\nNo defects.\n\n"
+                    f"### Findings\n\nNone.\n\n### Verdict: {verdict}\n\n"
+                    f"Reviewed-Commit: {commit}" + footer,
+            "author": {"login": "d-morrison"},
+            "createdAt": at,
+            "authorAssociation": "OWNER",
+        }
+
+    def run(comments, extra, reviews=()):
+        payload = payload_for(comments, reviews)
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".json",
+                                         delete=False) as fh:
+            json.dump(payload, fh)
+            path = fh.name
+        try:
+            proc = subprocess.run(
+                [sys.executable, str(Path(__file__).resolve().parent / "check-pr-fully-clean.py"),
+                 "7", "-R", TEST_REPO, "--from-json", path, *extra],
+                capture_output=True, text=True, encoding="utf-8", check=False)
+        finally:
+            Path(path).unlink(missing_ok=True)
+        lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+        return proc.returncode, lines, proc.stdout
+
+    def run_cloud(comments, extra):
+        """main() in a cloud container: no --from-json in argv, and the
+        auto-build (stubbed here) supplies the payload."""
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".json",
+                                         delete=False) as fh:
+            json.dump(payload_for(comments, ()), fh)
+            path = fh.name
+        # A fresh interpreter, since this test file rebinds checker functions
+        # in place; only the network-bound auto-build is stubbed.
+        wrapper = (
+            "import importlib.util, sys\n"
+            "script, payload = sys.argv[1], sys.argv[2]\n"
+            "spec = importlib.util.spec_from_file_location('checker_cloud', script)\n"
+            "mod = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(mod)\n"
+            "mod._auto_build_payload = lambda repo, num: payload\n"
+            "sys.argv = ['check-pr-fully-clean.py'] + sys.argv[3:]\n"
+            "mod.main()\n")
+        script = str(Path(__file__).resolve().parent / "check-pr-fully-clean.py")
+        env = dict(os.environ, CLAUDE_CODE_REMOTE="true", GH_TOKEN="x")
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-c", wrapper, script, path, "7", "-R", TEST_REPO, *extra],
+                capture_output=True, text=True, encoding="utf-8", env=env, check=False)
+        finally:
+            Path(path).unlink(missing_ok=True)
+        return proc.returncode, [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+
+    def payload_for(comments, reviews):
+        return {
+            "repo": TEST_REPO,
+            "pr": {
+                "headRefOid": head_sha, "headRefName": "feat/quota",
+                "state": "OPEN", "reviewDecision": "",
+                "commits": [{"committedDate": "2026-12-14T00:00:00Z"}],
+                "reviews": list(reviews), "comments": comments,
+            },
+            "check_runs": [{"name": "validate", "status": "completed",
+                            "conclusion": "success",
+                            "html_url": "https://example.invalid/1"}],
+            "review_threads": [], "merge_blockers": [], "pr_files": ["README.md"],
+            "preview_deploy": {"status": "exempt",
+                               "stamp": f"PREVIEW EXEMPT: {TEST_REPO}#7 head 0000000 (no preview)"},
+        }
+
+    confirm = checker.OUT_OF_QUOTA_CONFIRM.format(repo=TEST_REPO, num=7, sha=head_sha)
+    quota = ["--reviewer-out-of-quota", "copilot"]
+
+    passed = "is FULLY CLEAN"
+    code, lines, _ = run([bot_clean], [])
+    check("#5959: no out-of-quota flag needs no self-review and prints no confirmation",
+          code == 0 and confirm not in lines)
+    check("#5959: a caller's --from-json pass line does not match the merge gate's pattern",
+          code == 0 and checker.PAYLOAD_PASS_NOTE in lines[-1]
+          and "is FULLY CLEAN on HEAD" not in lines[-1]
+          and "[stale-base rule]" not in lines[-1])
+    code, _, text = run([bot_clean], quota)
+    check("#5959: --reviewer-out-of-quota with no self-review is NOT fully clean",
+          code == 1 and passed not in text and "none was found" in text)
+    code, lines, _ = run([bot_clean, self_review()], quota)
+    check("#5959: a clean self-review of the full head prints the confirmation last but one",
+          code == 0 and len(lines) >= 2 and lines[-2] == confirm and passed in lines[-1])
+    code, _, text = run([bot_clean, self_review(verdict="Ready for merge")], quota)
+    check("#5959: the persona's `Verdict: Ready for merge` counts as clean",
+          code == 0 and confirm in text)
+    named = dict(self_review(), body=self_review()["body"].replace(
+        "No defects.", "Copilot is out of quota. No defects."))
+    code, _, text = run([bot_clean, named], quota)
+    check("#5959: a self-review that names the waived reviewer still counts",
+          code == 0 and confirm in text)
+    code, _, text = run([bot_clean, dict(self_review(), authorAssociation="NONE")], quota)
+    check("#5959: a self-review from a non-maintainer does not count",
+          code == 1 and passed not in text and "none was found" in text)
+    code, _, text = run([bot_clean, self_review(commit=head_sha[:8])], quota)
+    check("#5959: a self-review naming only a short sha does not count",
+          code == 1 and "not the full head SHA" in text)
+    code, _, text = run([bot_clean, self_review(commit="0" * 40)], quota)
+    check("#5959: a self-review of another head does not count",
+          code == 1 and "none was found" in text)
+    code, _, text = run([bot_clean, self_review(),
+                         self_review(verdict="Needs more work", at="2026-12-14T00:07:00Z")],
+                        quota)
+    check("#5959: a later not-clean self-review of the head replaces the clean one",
+          code == 1 and "verdict is not clean" in text)
+    code, _, text = run([bot_clean, self_review(),
+                         self_review(commit=head_sha[:8], verdict="Needs more work",
+                                     at="2026-12-14T00:07:00Z")], quota)
+    check("#5959: a later not-clean self-review naming a short sha replaces the clean one",
+          code == 1 and passed not in text)
+    later_review = {"state": "COMMENTED", "body": self_review(verdict="Needs more work")["body"],
+                    "author": {"login": "d-morrison"}, "submittedAt": "2026-12-14T00:07:00Z",
+                    "commit": {"oid": head_sha}, "authorAssociation": "OWNER"}
+    code, _, text = run([bot_clean, self_review()], quota, reviews=[later_review])
+    check("#5959: a later not-clean self-review posted as a PR review replaces the clean one",
+          code == 1 and passed not in text)
+    code, _, text = run([bot_clean, self_review(at="2026-12-14T00:07:00.500Z"),
+                         self_review(verdict="Needs more work", at="2026-12-14T00:07:01Z")],
+                        quota)
+    check("#5959: comment times are compared as times, not strings",
+          code == 1 and "verdict is not clean" in text)
+    no_footer = dict(self_review(), body=self_review()["body"].replace(footer, ""))
+    code, _, text = run([bot_clean, no_footer], quota)
+    check("#5959: a self-review without the agent disclosure footer does not count",
+          code == 1 and passed not in text and "disclosure footer" in text)
+    claude_titled = dict(self_review(), body=self_review()["body"].replace(
+        "## Adversarial review", "### Claude review"))
+    code, _, text = run([bot_clean, claude_titled], quota)
+    check("#5959: an own review not titled `Adversarial review` does not unlock the waiver",
+          code == 1 and "Adversarial review" in text and confirm not in text)
+    later_clean = dict(claude_titled, createdAt="2026-12-14T00:07:00Z")
+    code, _, text = run([bot_clean, self_review(), later_clean], quota)
+    check("#5959: a later clean non-adversarial own review does not cancel the waiver",
+          code == 0 and confirm in text)
+    later_open = dict(claude_titled, createdAt="2026-12-14T00:07:00Z",
+                      body=claude_titled["body"].replace("Verdict: Clean", "Verdict: Needs more work"))
+    code, _, text = run([bot_clean, self_review(), later_open], quota)
+    check("#5959: a later not-clean non-adversarial own review cancels the waiver",
+          code == 1 and "is not clean" in text and confirm not in text)
+    body_only = self_review(verdict="Needs more work", at="2026-12-14T00:07:00Z")
+    body_only["body"] = ("## Adversarial review\n\nRe-read of " + head_sha + ".\n\n"
+                         "### Verdict: Needs more work" + footer)
+    code, _, text = run([bot_clean, self_review(), body_only], quota)
+    check("#5959: a later not-clean adversarial review naming the head only in its body cancels",
+          code == 1 and "the latest one does not count" in text and confirm not in text)
+    tie_review = {"state": "COMMENTED", "body": self_review()["body"],
+                  "author": {"login": "d-morrison"}, "submittedAt": "2026-12-14T00:06:00Z",
+                  "commit": {"oid": head_sha}, "authorAssociation": "OWNER"}
+    code, _, text = run([bot_clean, self_review(verdict="Needs more work")], quota,
+                        reviews=[tie_review])
+    check("#5959: a not-clean self-review in the same second as a clean one fails closed",
+          code == 1 and confirm not in text)
+    code, _, text = run([bot_clean], ["--quorum", "0"])
+    check("#5959: --quorum 0 exits 1 with no FULLY CLEAN line (relayed-line safety rests on it)",
+          code == 1 and passed not in text and "Failing closed" in text)
+    # The credited path: a cloud run whose payload the checker built itself.
+    gate_line = f"✅ {TEST_REPO}#7 is FULLY CLEAN on HEAD {head_sha[:8]}! [stale-base rule]"
+    code, lines = run_cloud([bot_clean], [])
+    check("#5959: a cloud -R run (auto-built payload) prints the line the merge gate credits",
+          code == 0 and lines and lines[-1] == gate_line)
+    code, lines = run_cloud([bot_clean, self_review()], quota)
+    check("#5959: a cloud out-of-quota run prints the confirmation just before the credited line",
+          code == 0 and len(lines) >= 2 and lines[-1] == gate_line and lines[-2] == confirm)
+    code, lines, text = run([bot_clean, self_review()], quota + ["--mwr"])
+    check("#5959: --mwr passes without printing the confirmation",
+          code == 0 and "MERGE-READY" in lines[-1] and confirm not in text)
 
 
 if __name__ == "__main__":

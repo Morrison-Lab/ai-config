@@ -2,7 +2,7 @@ Drop any review finding you are about to post if it cannot quote the passage it 
 
 ## Why this is worth having next to the reviewer-verification rules
 
-[`address-every-comment`](address-every-comment.md) already establishes a family of checks for findings you **receive**: verify a reviewer's premise, their suggested literal, their cited source, before acting on any of them.
+[`address-every-comment-verify-findings`](address-every-comment-verify-findings.md) already establishes a family of checks for findings you **receive**: verify a reviewer's premise, their suggested literal, their cited source, before acting on any of them.
 This is the same discipline applied in the other direction, to findings **you** produce, before you post them.
 
 The adversarial-verify pattern (a `Workflow` spawning skeptics prompted to refute a finding, keeping it on a majority vote) is a **judgment** filter -- it costs N model calls per finding and returns a probability.

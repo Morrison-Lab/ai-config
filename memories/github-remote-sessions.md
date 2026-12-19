@@ -85,6 +85,8 @@ Split out of [`github.md`](github.md) (ai-config#694 pattern) at the 1200-line g
   python3 scripts/build-pr-payload.py OWNER/REPO N out.json
   python3 scripts/check-pr-fully-clean.py N -R OWNER/REPO --from-json out.json
   ```
+  That run reports status only: the merge hook never credits a `--from-json` run (ai-config#5959).
+  In a cloud container with a token set, `check-pr-fully-clean.py N -R OWNER/REPO` builds the payload itself, and that run does count.
 - Consequence: you CANNOT poll PR review/CI state from a background Monitor.
   Rely on `mcp__github__subscribe_pr_activity`, which delivers review comments and CI *failures* --- but NOT CI success, new pushes, or merge-conflict transitions.
   A self-check-in scheduler may be absent: rme's instructions reference `send_later` (from the `claude-code-remote` MCP server), and the harness may expose its own (e.g. `ScheduleWakeup`) --- but in this remote rme session ToolSearch surfaced neither, so you can't arm the safety re-poll the watch-guidance suggests.

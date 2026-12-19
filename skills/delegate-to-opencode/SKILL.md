@@ -78,7 +78,7 @@ Here they point the same way: authoring and judgment work is exactly what the fr
 ## Which work goes to a free-tier model
 
 The two lists above say what a free tier must not carry.
-This section says what it should carry, so a free model gets used for its fit rather than whenever quota feels short.
+This section says what it should carry, so a free model gets used for its fit rather than whenever quota is low.
 A free tier here means an OpenRouter id ending in `:free` or an `opencode/*-free` id on OpenCode Zen.
 Ezra handed this split to agent judgment with `daytb` on 2026-12-19 ([ai-config#6941](https://github.com/Morrison-Lab/ai-config/issues/6941)).
 

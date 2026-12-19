@@ -75,6 +75,81 @@ The first two transfer from `delegate-to-codex`, but for a reason that skill doe
 There, work shape and model capability were independent.
 Here they point the same way: authoring and judgment work is exactly what the free tier is worst at.
 
+## Which work goes to a free-tier model
+
+The two lists above say what a free tier must not carry.
+This section says what it should carry, so a free model gets used for its fit rather than whenever quota is low.
+A free tier here means an OpenRouter id ending in `:free` or an `opencode/*-free` id on OpenCode Zen.
+Ezra handed this split to agent judgment with `daytb` on 2026-12-19 ([ai-config#6941](https://github.com/Morrison-Lab/ai-config/issues/6941)).
+
+Send a task to a free tier when it is bulk, low-stakes, and cheap to check:
+
+| Task kind | Example | How the result gets checked |
+|---|---|---|
+| Tagging and triage | Label a batch of issues, sort notes into folders, flag spam | Spot-check a sample, below |
+| Field extraction | Pull dates, names or ids out of text into a fixed set of fields | Validate each record against the fields; spot-check values |
+| Short summaries | One-paragraph summaries of many files or threads | Spot-check a sample against the source |
+| First-pass or second-opinion review | A cheap review before Claude's own, as in [`adv`](../adv/SKILL.md) | Claude verifies each finding before acting on it |
+| Drafts someone vets | Draft practice questions for a course | A person or Claude reviews every item before use |
+
+Keep these on Claude:
+
+- **Code changes.**
+  The one exception is the measured one in the next section, where a mechanical test decides correctness.
+- **Grading**, including [`grade-work`](../grade-work/SKILL.md).
+  A wrong grade reaches a student, and no cheap check catches one.
+- **Anything published or sent**: notes pages, PR comments, review verdicts of record, emails.
+- **Work on a deadline.**
+  Free routes hit rate limits and daily caps without warning, so they cannot promise a finish time.
+- **Restricted data**, on any hosted route, per the "Hosted-only routing rule" below.
+  The local-model ban in this skill's opening stands, so no local model fills this gap either.
+
+### Spot-check every batch
+
+A free model's output is a draft until a check accepts it.
+Where a deterministic check exists (a field list, a label set, a byte comparison), run it on every item.
+For the rest, check a random sample of at least 10 items, or 10% of the batch if that is larger, against the source.
+If more than 1 sampled item in 10 is wrong, discard the batch and redo it on a Claude subagent.
+These two numbers are a starting setting chosen on 2026-12-19, not a measurement, so revise them when a real batch shows they are too loose or too strict.
+
+### Budget the caps before a batch
+
+OpenRouter limits `:free` ids to 20 requests a minute.
+Its daily limit is 50 requests for an account that has bought fewer than 10 credits, and 1,000 otherwise ([OpenRouter limits docs](https://openrouter.ai/docs/api/reference/limits), fetched 2026-12-19).
+The lab's key had bought no credits and had a $0 credit limit on 2026-12-19, so only `:free` ids worked, at 50 requests a day.
+Read the day's remaining count before a batch:
+
+```bash
+curl -s https://openrouter.ai/api/v1/key \
+  | python3 -c "import json,sys; print(json.load(sys.stdin)['data']['free_model_daily_requests'])"
+```
+
+At 50 requests a day, put many items in each request rather than one item per call.
+The `:free` roster changes, so list it on each use (14 ids on 2026-12-19):
+
+```bash
+curl -s https://openrouter.ai/api/v1/models \
+  | python3 -c "import json,sys; [print(m['id']) for m in json.load(sys.stdin)['data'] if m['id'].endswith(':free')]"
+```
+
+In a cloud session where the proxy injects the OpenRouter key, `curl` to `https://openrouter.ai/api/v1/chat/completions` needs no `Authorization` header.
+
+### Fall back when a free route is capped
+
+1. **HTTP 429 (rate limit or upstream busy):** wait as the `Retry-After` or `X-RateLimit-*` headers say, then retry the same id up to twice.
+2. **Still 429, or an `UnknownError` from one id:** retry the identical prompt on a different free id, per Troubleshooting below.
+3. **Daily cap reached, HTTP 402, or a Zen usage cap:** stop using free routes for this batch.
+   Run the rest on a Claude subagent (Haiku for tagging and extraction, Sonnet for review), and say in the report that the free route was capped.
+
+Never top up a balance or switch to a paid id to get past a cap.
+The subscriptions-only rule in [`memories/delegation.md`](../../memories/delegation.md) still applies.
+
+- **Do:** send bulk tagging, extraction, spot-checkable summaries, first-pass reviews and vetted drafts to a free tier, and spot-check the result.
+- **Do:** read the remaining daily count before a batch, and batch items per request.
+- **Don't:** send code changes, grading, published text or deadline work to a free tier because quota is short.
+- **Don't:** retry a capped free route in a loop.
+  Move the rest of the batch to a Claude subagent.
+
 ## The one measured exception: authoring work a mechanical test can accept
 
 The "needs strong reasoning, judgment, or long-context synthesis" bullet above rests on two grounds at once.

@@ -43,12 +43,18 @@ Check the rendered deck in the light and dark palettes: sweep every slide with
 The audience sees one screen at a time, so a slide that scrolls hides its lower half while the speaker talks about the upper half.
 Where a slide runs past the bottom of the screen, put a `{{< slidebreak >}}` between two of its blocks,
 or split a long box into two boxes, or into a short box plus a speaker-notes remark (`::: {#rem-name .remark .notes}`).
-As of 2026-12-16, gha's `check-slide-overflow` is not yet merged:
-[gha#2478](https://github.com/Morrison-Lab/gha/pull/2478) proposes it, to measure each slide of the rendered decks in a headless browser and report the ones taller than the frame.
-psw states the rule in [Structure slides for the reader](https://morrison-lab.github.io/psw/chapters/teaching.html#structure-slides-for-the-reader),
-added by the still-open [psw#832](https://github.com/Morrison-Lab/psw/pull/832).
+gha's `check-slide-overflow` ([gha#2478](https://github.com/Morrison-Lab/gha/pull/2478), merged 2026-12-15) measures each slide of a PR's preview decks in a headless browser,
+and its sticky PR comment lists the slides that newly run past the frame.
+psw states the rule in [Structure slides for the reader](https://morrison-lab.github.io/psw/chapters/teaching.html#structure-slides-for-the-reader)
+([psw#832](https://github.com/Morrison-Lab/psw/pull/832)).
 
-- **Do:** after adding content to a page, look at each of its slides in the rendered deck, and split any that scrolls.
+A slide break inside a div does nothing, so a figure added inside an example cannot be split from the example's text.
+Leave the example as it was, and put the figure in a new example of its own, after a `{{< slidebreak >}}`, whose prose cites the figure and the first example.
+Set wide strip subfigures side by side (`layout-ncol=2`) rather than stacked, and move a drawing of the answer into the solution div.
+On [dsc#63](https://github.com/Morrison-Lab/dsc/pull/63) (2026-12-19), figures added inside four examples made those slides 1,302 to 2,027px tall against the 700px frame, and this layout brought all four under the frame.
+
+- **Do:** after adding content to a page, read the `check-slide-overflow` comment for the current head, and split any slide it lists.
+- **Do:** give a figure that does not fit beside its example's text an example and slide of its own.
 - **Don't:** rely on `scrollable: true` to show a slide that is taller than the screen.
 
 (Ezra, 2026-12-15: "even in formats with scrolling-slide options, try to keep each slide to a single screen?";

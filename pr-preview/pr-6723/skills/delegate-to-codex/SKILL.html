@@ -86,9 +86,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-cb61c712ca1a7fe70a83faed8e4da2d7.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-b348d5b559a602027a1f18095d1d555f.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-cb61c712ca1a7fe70a83faed8e4da2d7.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-eda6d349c1577040fd99b649042f7ccb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-9e64b39255f63df88307ea218a11abe6.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-eda6d349c1577040fd99b649042f7ccb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -471,7 +471,7 @@ cookieconsent.run({
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">-</span> <span class="op">&lt;</span> <span class="st">"</span><span class="va">$WORK</span><span class="st">/prompt_&lt;id&gt;.txt"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <ul>
 <li><code>-s read-only</code> for read/analyze/verify (codex can still run <code>rg</code>/<code>cat</code> to explore); drop to a writable sandbox only for a task that must edit.</li>
-<li><code>-o &lt;file&gt;</code> captures the final message; <code>--output-schema &lt;file&gt;</code> forces JSON.</li>
+<li><code>-o &lt;file&gt;</code> captures the final message; <code>--output-schema &lt;file&gt;</code> forces JSON. Pass it whenever code reads the result (<a href="../../shared/workflow/structured-data-in-structured-formats.md#model-outputs-and-machine-read-handoffs"><code>structured-data-in-structured-formats</code></a>).</li>
 <li>stdin <code>-</code> feeds a long prompt.</li>
 </ul>
 <p><strong>Redirect stdin, always — <code>codex exec</code> waits on it, and says so once and then blocks.</strong> The <code>-</code> form above does that by construction. The obvious alternative does not: <code>codex exec "&lt;prompt&gt;"</code> with the brief as a positional argument prints <code>Reading additional input from stdin...</code> and hangs until something kills it.</p>

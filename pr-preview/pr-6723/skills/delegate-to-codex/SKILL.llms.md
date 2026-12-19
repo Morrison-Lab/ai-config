@@ -69,7 +69,7 @@ codex exec -C <repo> -s read-only --skip-git-repo-check \
 ```
 
 - `-s read-only` for read/analyze/verify (codex can still run `rg`/`cat` to explore); drop to a writable sandbox only for a task that must edit.
-- `-o <file>` captures the final message; `--output-schema <file>` forces JSON.
+- `-o <file>` captures the final message; `--output-schema <file>` forces JSON. Pass it whenever code reads the result ([`structured-data-in-structured-formats`](../../shared/workflow/structured-data-in-structured-formats.md#model-outputs-and-machine-read-handoffs)).
 - stdin `-` feeds a long prompt.
 
 **Redirect stdin, always — `codex exec` waits on it, and says so once and then blocks.** The `-` form above does that by construction. The obvious alternative does not: `codex exec "<prompt>"` with the brief as a positional argument prints `Reading additional input from stdin...` and hangs until something kills it.

@@ -587,6 +587,8 @@ embedded directly in PR issue comments and formal reviews via
    MCP tools (`pull_request_read`) into a JSON payload for
    `python3 scripts/check-pr-fully-clean.py --from-json <file>`
    ([`shared/workflow/fully-clean.md`](../shared/workflow/fully-clean.md)).
+   Such a run reports status only and is never merge evidence (ai-config#5959);
+   for a merge, a cloud session runs the checker with `-R` and a token set, and it builds its own payload.
    Reading PR comments is a single GraphQL/REST query.
    Downloading GHA zip artifacts would require run discovery, binary archive
    downloads, zip extraction, and disk cleanup.

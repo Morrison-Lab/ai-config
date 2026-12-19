@@ -86,9 +86,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-cb61c712ca1a7fe70a83faed8e4da2d7.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-b348d5b559a602027a1f18095d1d555f.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-cb61c712ca1a7fe70a83faed8e4da2d7.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-eda6d349c1577040fd99b649042f7ccb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-9e64b39255f63df88307ea218a11abe6.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-eda6d349c1577040fd99b649042f7ccb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -602,7 +602,7 @@ cookieconsent.run({
 <li><label><input type="checkbox">Every finding is captured exactly once in the ARD table (after deduping summary + inline duplicates).</label></li>
 <li><label><input type="checkbox">Every table row has exactly one disposition (A/R/D/K), and no change request is labeled K.</label></li>
 <li><label><input type="checkbox">Every Address row points to a pushed commit SHA.</label></li>
-<li><label><input type="checkbox">Every Address row whose finding quoted a concrete input re-ran <strong>that</strong> input against the fixed code, with the result in the reply — see <a href="../../shared/workflow/address-every-comment.md"><code>address-every-comment</code></a>’s “The same reviewer’s case, never run at all”.</label></li>
+<li><label><input type="checkbox">Every Address row whose finding quoted a concrete input re-ran <strong>that</strong> input against the fixed code, with the result in the reply — see <a href="../../shared/workflow/address-every-comment-verify-findings.md"><code>address-every-comment</code></a>’s “The same reviewer’s case, never run at all”.</label></li>
 <li><label><input type="checkbox">Every Defer row links a filed tracking issue.</label></li>
 <li><label><input type="checkbox"><strong>Killer item:</strong> every inline thread has a reply; settled Address/Defer/Acknowledge threads are <strong>resolved</strong>; unresolved rebuttals stay open. Marked because addressing and resolving are separate actions and only the second clears <a href="../../shared/workflow/fully-clean.md"><code>fully-clean</code></a>’s criterion — an addressed-but-unresolved thread reads as outstanding work to every later reviewer. Sweep by thread id, not by finding: a re-raise usually opens a <em>second</em> thread on the same line, often already marked outdated.</label></li>
 <li><label><input type="checkbox">The summary comment is posted from a body file (not inline), and no accidental review-trigger mention is present unless this round must explicitly re-request review.</label></li>

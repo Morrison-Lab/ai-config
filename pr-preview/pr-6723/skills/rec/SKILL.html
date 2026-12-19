@@ -86,9 +86,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-cb61c712ca1a7fe70a83faed8e4da2d7.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-b348d5b559a602027a1f18095d1d555f.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-cb61c712ca1a7fe70a83faed8e4da2d7.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-eda6d349c1577040fd99b649042f7ccb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-9e64b39255f63df88307ea218a11abe6.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-eda6d349c1577040fd99b649042f7ccb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -394,6 +394,7 @@ cookieconsent.run({
   <li><a href="#visual-tagging-in-chat-output" id="toc-visual-tagging-in-chat-output" class="nav-link" data-scroll-target="#visual-tagging-in-chat-output">3. Visual tagging in chat output</a></li>
   <li><a href="#do-not-offer-authorized-work-as-an-optional-choice" id="toc-do-not-offer-authorized-work-as-an-optional-choice" class="nav-link" data-scroll-target="#do-not-offer-authorized-work-as-an-optional-choice">4. Do not offer authorized work as an optional choice</a></li>
   <li><a href="#open-ended-prompts-status-lines-and-whether-or-how-questions" id="toc-open-ended-prompts-status-lines-and-whether-or-how-questions" class="nav-link" data-scroll-target="#open-ended-prompts-status-lines-and-whether-or-how-questions">5. Open-ended prompts, status lines, and whether-or-how questions</a></li>
+  <li><a href="#state-what-the-recommendation-costs-not-only-what-it-gains" id="toc-state-what-the-recommendation-costs-not-only-what-it-gains" class="nav-link" data-scroll-target="#state-what-the-recommendation-costs-not-only-what-it-gains">6. State what the recommendation costs, not only what it gains</a></li>
   </ul></li>
   <li><a href="#procedure" id="toc-procedure" class="nav-link" data-scroll-target="#procedure">Procedure</a>
   <ul class="collapse">
@@ -434,7 +435,7 @@ cookieconsent.run({
 <h2 class="anchored" data-anchor-id="core-rules">Core Rules</h2>
 <section id="always-include-a-concrete-recommendation" class="level3">
 <h3 class="anchored" data-anchor-id="always-include-a-concrete-recommendation">1. Always include a concrete recommendation</h3>
-<p>Never leave a decision or question open-ended without a recommended option. State the specific recommendation clearly (e.g., “Recommendation: Proceed with Option A because…”).</p>
+<p>Never leave a decision or question open-ended without a recommended option. State the specific recommendation clearly (e.g., “Recommendation: Proceed with Option A because …, at the cost of …”).</p>
 </section>
 <section id="interactive-tools-format-put-recommendation-first" class="level3">
 <h3 class="anchored" data-anchor-id="interactive-tools-format-put-recommendation-first">2. Interactive tools format: put recommendation first</h3>
@@ -443,7 +444,7 @@ cookieconsent.run({
 <section id="visual-tagging-in-chat-output" class="level3">
 <h3 class="anchored" data-anchor-id="visual-tagging-in-chat-output">3. Visual tagging in chat output</h3>
 <p>In conversational responses, format recommendations using the standard category box:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>🧭 **RECOMMENDATION:** <span class="dt">&lt;</span><span class="kw">action</span><span class="dt">&gt;</span>. <span class="dt">&lt;</span><span class="kw">concise</span><span class="ot"> rationale</span><span class="dt">&gt;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>🧭 **RECOMMENDATION:** <span class="dt">&lt;</span><span class="kw">action</span><span class="dt">&gt;</span>. <span class="dt">&lt;</span><span class="kw">concise</span><span class="ot"> rationale</span><span class="dt">&gt;</span>; it costs &lt;cost, counted where it can be&gt;.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Lead with the specific action, followed by the trade-off rationale.</p>
 </section>
 <section id="do-not-offer-authorized-work-as-an-optional-choice" class="level3">
@@ -454,7 +455,15 @@ cookieconsent.run({
 <h3 class="anchored" data-anchor-id="open-ended-prompts-status-lines-and-whether-or-how-questions">5. Open-ended prompts, status lines, and whether-or-how questions</h3>
 <p>A soft, open-ended prompt that presents choices is a decision point too, and carries a concrete recommendation. Repeat the recommendation in one line whenever a status list restates a decision item. A user’s whether-or-how question gets a recommendation, then your own choice of start now or file, said aloud and acted on in the same turn, never asked (<a href="../../shared/workflow/start-or-file.md"><code>start-or-file</code></a>).</p>
 <ul>
-<li><strong>Do:</strong> write every pending-decision line as “decide X — I recommend Y, because Z”.</li>
+<li><strong>Do:</strong> write every pending-decision line as “decide X — I recommend Y, because Z, at the cost of C”.</li>
+</ul>
+</section>
+<section id="state-what-the-recommendation-costs-not-only-what-it-gains" class="level3">
+<h3 class="anchored" data-anchor-id="state-what-the-recommendation-costs-not-only-what-it-gains">6. State what the recommendation costs, not only what it gains</h3>
+<p>Every recommendation names what it costs as well as what it gains, measured where the cost is measurable. Ezra, 2026-12-14, after a coordinator recommended moving the lds K-nearest-neighbors section to a later chapter by topic fit alone, asked “did you consider how that move affects the number of forward references and narrative flow through the notes?”, then “are there broader principles to learn?”. This rule is the general principle recorded in answer to that second question; his words named the move case, not this wording. A recommendation that lists only benefits reads as checked when the costs were never looked for. For a move of notes content, the cost is the forward references the move adds, set against those it removes; count them as <a href="../../shared/writing/reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages"><code>reorganize-prose</code></a> describes.</p>
+<ul>
+<li><strong>Do:</strong> write “I recommend Y: it gains A, and costs B (counted: N forward references added, M removed)”.</li>
+<li><strong>Don’t:</strong> recommend a destination or design by its fit alone, with no cost named or a cost waved off as “minor” without a count.</li>
 </ul>
 </section>
 </section>
@@ -469,7 +478,7 @@ cookieconsent.run({
 </section>
 <section id="step-2-evaluate-trade-offs" class="level3">
 <h3 class="anchored" data-anchor-id="step-2-evaluate-trade-offs">Step 2 — Evaluate trade-offs</h3>
-<p>Weigh the alternatives across: - <strong>Simplicity and minimal blast radius</strong>: least complex change that solves the issue. - <strong>Project conventions</strong>: alignment with existing codebase patterns and rules. - <strong>Safety and reversibility</strong>: lower operational and maintenance risk. - <strong>Token and execution efficiency</strong>: avoiding unnecessary overhead.</p>
+<p>Weigh the alternatives across: - <strong>Simplicity and minimal blast radius</strong>: least complex change that solves the issue. - <strong>Project conventions</strong>: alignment with existing codebase patterns and rules. - <strong>Safety and reversibility</strong>: lower operational and maintenance risk. - <strong>Token and execution efficiency</strong>: avoiding unnecessary overhead. - <strong>Cost to the reader or user</strong>: what each option breaks or makes harder, counted where it can be (rule 6).</p>
 <p>Select the single strongest path as the recommendation.</p>
 </section>
 <section id="step-3-present-the-recommendation" class="level3">
@@ -484,7 +493,7 @@ cookieconsent.run({
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Option A**: <span class="dt">&lt;</span><span class="kw">summary</span><span class="ot"> of option A and trade-offs</span><span class="dt">&gt;</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Option B**: <span class="dt">&lt;</span><span class="kw">summary</span><span class="ot"> of option B and trade-offs</span><span class="dt">&gt;</span></span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>🧭 **RECOMMENDATION:** Proceed with Option A because <span class="dt">&lt;</span><span class="kw">rationale</span><span class="dt">&gt;</span>.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>🧭 **RECOMMENDATION:** Proceed with Option A because <span class="dt">&lt;</span><span class="kw">rationale</span><span class="dt">&gt;</span>; it costs &lt;cost, counted where it can be&gt;.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
 </section>
 <section id="relationship-to-other-skills-and-rules" class="level2">

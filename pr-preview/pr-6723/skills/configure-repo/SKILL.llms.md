@@ -23,6 +23,10 @@ Use two checkouts: an up-to-date ai-config checkout, which supplies the scripts,
 7.  **Write what is specific to this repository** in its own `AGENTS.md` or `CLAUDE.md`, outside the managed block: how to build and test, what the directories hold, and any rule that applies only here. Leave cross-project rules to ai-config, which the block already points at.
 8.  **Open one PR** with all of it, and drive it to clean ([`ardi`](../../skills/ardi/SKILL.llms.md)). The PR’s own CI is the first run of the new workflows, so read each new check’s log rather than trusting a green badge.
 
+## Changing the cloud environment’s setup script
+
+A cloud session changes the environment it runs in with `update_environment`, which takes the whole script (100 lines, 200 bytes a line at most) and raises the approval prompt itself. Start from `get_environment`’s live script, which can lag `references/cloud-setup/cloud-setup.sh`, and run each added line first. The steps and the 2026-12-17 TinyTeX case are in [`cloud-session-toolchain-recipes`](../../memories/cloud-session-toolchain-recipes.md#requesting-an-edit-to-the-cloud-setup-script) ([ai-config#6867](https://github.com/Morrison-Lab/ai-config/issues/6867)). If the service rejects the call, put the change in a PR to the reference script and say what remains blocked.
+
 ## Checks before calling it done
 
 - `python3 scripts/wire-repo-config.py --check <repo-dir>` exits 0.

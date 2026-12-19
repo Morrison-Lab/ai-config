@@ -379,7 +379,7 @@
   (Learned on sparta 2026-07-01 merging the movement cluster.)
   Beyond same-file collisions: after ANY merge that advances the base (`main`), proactively re-sync EVERY trailing open PR branch that passes `memories/reviewing-prs.md`'s scope test and resolve conflicts (an out-of-scope branch is reported to the user and left untouched) --- don't wait for a branch to show DIRTY or for the next review trigger.
   **Except a PR that is already fully clean and about to merge** (Ezra, 2026-11-14, [#5675](https://github.com/Morrison-Lab/ai-config/issues/5675)): content-only drift does not re-sync it;
-  merge it on its current head per `shared/workflow/fully-clean.md`'s content-only rule, and re-sync only on a conflict, a base-drift failure, or a base that requires an up-to-date branch.
+  merge it on its current head per `shared/workflow/clean-is-a-snapshot.md`'s content-only rule, and re-sync only on a conflict, a base-drift failure, or a base that requires an up-to-date branch.
   In R packages the recurring conflicts are DESCRIPTION `Version:` (bump above main) and NEWS.md (union-merge, keeping both sides' bullets and one subsection per heading); the `@claude` bot auto-syncs non-conflicting branches but does NOT resolve these real DESCRIPTION/NEWS conflicts.
   Sequential merges cascade version-check reds and NEWS/DESCRIPTION conflicts down the whole stack of trailing PRs, so keeping them all synced after each merge keeps the queue mergeable;
   parallelize with worktree-isolated workers, capped at ~3 concurrent to respect shared CI runners.
@@ -689,7 +689,7 @@
   Attribute in-flight runs to a PR from each run's own `gather-context` log.
   `gh run list` reports `main` as the branch for every dispatched review.
   Always pass `--ref`: a dispatch without it runs against the default branch, so the run's check runs land on `main`'s tip rather than the PR head --- which leaves the PR's own review check stale and makes a check-runs query at that head a vacuous all-clear about whether a review is in flight.
-  See [`review-verdict-pitfalls`](../shared/workflow/review-verdict-pitfalls.md)'s "A `cancelled` review is the one case where retrying is the cause rather than the remedy".
+  See [`review-run-failures`](../shared/workflow/review-run-failures.md)'s "A `cancelled` review is the one case where retrying is the cause rather than the remedy".
 - During ARDI loops: when waiting for long-running review workflows (`claude-review.yml`, `@claude` review, or CI checks), set a background timer (`schedule` tool with `DurationSeconds=180` or `300`) before ending the turn so you automatically wake up to check for review completion rather than sitting idle until the next user message.
 - During ARDI loops: always ANTICIPATE what the reviewer will flag next and fix those issues preemptively in the same commit.
   Don't wait for each round to surface issues one at a time --- read the code holistically, think about what patterns the reviewer has flagged in prior rounds (documentation gaps, coupling without cross-references, missing edge-case guards, inconsistent accounting), and fix analogous issues elsewhere in the same file before pushing.

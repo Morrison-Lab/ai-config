@@ -91,6 +91,7 @@
   `-R` alone cannot substitute for it, but the GitHub CLI is not required: score a JSON payload instead. `build-pr-payload.py` assembles one from plain REST, and needs GITHUB_TOKEN or GH_TOKEN set:
     python3 <scripts>/build-pr-payload.py OWNER/REPO N /tmp/pr.json
     python3 <scripts>/check-pr-fully-clean.py N -R OWNER/REPO --from-json /tmp/pr.json
+  A --from-json run reports status but is never merge evidence (ai-config#5959). For a merge, run with `-R` in a cloud container (CLAUDE_CODE_REMOTE=true and a token set), where the checker builds the payload itself, or where `gh` works.
   ```
 
   The two commands print as absolute paths derived from the script's own
@@ -1101,3 +1102,20 @@ see [`antigravity.md`](antigravity.md).
 Adding a PR to an issue's blocked-by or blocking list answers `422`;
 the endpoints accept issues only.
 Record a PR's merge order in its body instead, per [`surface-merge-order`](../shared/workflow/surface-merge-order.md) ([ai-config#5227](https://github.com/Morrison-Lab/ai-config/issues/5227)).
+
+## A `--body-file` post batched with the Write that fills the body file can post stale text
+
+In Claude Code, the Write tool fails on an existing file the session has not Read ("File has not been read yet").
+On 2026-12-14 a `gh pr comment --body-file` Bash call sent in the same message as such a failed Write still ran, and posted whatever the file held before.
+That call re-posted a superseded merge-gate record on [ai-config#6736](https://github.com/Morrison-Lab/ai-config/pull/6736#issuecomment-7716933294), which needed [a correcting comment](https://github.com/Morrison-Lab/ai-config/pull/6736#issuecomment-7716939398).
+
+- **Do:** send the Write and the post in separate messages, and post only after the Write reports success;
+  a new file name per body is extra safety, not a substitute.
+- **Don't:** put a Write and a `--body-file` post that reads the file the Write targets in the same message.
+
+## `gh pr view --comments` and `--json` cannot be combined
+
+`gh pr view N --comments --json comments` exits 1 with "specify only one of --comments or --json" (gh, 2026-12-16).
+
+- **Do:** read comments as JSON with `gh pr view N --json comments,reviews --jq ...`, and inline review comments with `gh api repos/O/R/pulls/N/comments`.
+- **Don't:** add `--comments` to a `--json` call.

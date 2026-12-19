@@ -100,6 +100,7 @@ Don’t restructure the repo unprompted. Present the ranked list and ask which i
 
 ## Relationship to other skills
 
+- **Course materials** — for textbooks, course sites, slides and problem banks rather than code, follow [`survey-open-materials`](../../shared/workflow/survey-open-materials.md): the same license-first gate, with outcomes `link-only`, `adapt-private` and `adapt-public`, recorded in the notes repo’s `data/sources.csv`.
 - **`opposition-research`** (alias `oppo`) — the mirror image. `scout-peers` reads a competitor’s **code / repo** to borrow license-checked *implementations*; `oppo` reads its **users’ discourse** (issue trackers, feature-request boards, subreddits, reviews) for *demanded features*, regardless of whether anyone built them. Use `oppo` to learn *what* to build, `scout-peers` to learn *how* others built it.
 - **`deep-research`** — the general multi-source web-research harness; `scout-peers` is the repo-survey-and-adapt specialization.
 - **`prefer-upstream`** — before hand-rolling something, both skills push toward reusing what the ecosystem already maintains.

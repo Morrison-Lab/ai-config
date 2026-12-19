@@ -86,9 +86,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-cb61c712ca1a7fe70a83faed8e4da2d7.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-b348d5b559a602027a1f18095d1d555f.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-cb61c712ca1a7fe70a83faed8e4da2d7.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-eda6d349c1577040fd99b649042f7ccb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-9e64b39255f63df88307ea218a11abe6.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-eda6d349c1577040fd99b649042f7ccb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -452,7 +452,7 @@ cookieconsent.run({
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> <span class="at">-C</span> <span class="st">"</span><span class="va">$repo</span><span class="st">"</span> push origin HEAD   <span class="co"># current branch; not HEAD:main -- that would push a feature branch's commits onto main</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The push targets the ai-config repo’s <strong>current branch</strong>, so run memorize from a checkout on <code>main</code> (the normal case) — that’s where shared memory belongs. In an ephemeral cloud session the push is mandatory: an unpushed commit dies with the container.</p>
 <p><strong>Worktree session / occupied main checkout (legacy symlink machines).</strong> Where <code>~/.claude/memories</code> and <code>~/.claude/CLAUDE.md</code> are still symlinked to the <strong>main</strong> checkout, <code>git -C ~/.claude/memories rev-parse --show-toplevel</code> resolves to the main checkout — <em>not</em> your worktree. If that checkout is on a non-<code>main</code> branch (e.g.&nbsp;another session is working there, possibly with uncommitted edits), committing through the symlink lands your memory on the wrong branch and can tangle with that session’s work. In that case don’t commit through the symlink: edit the memory file at its path inside <strong>your</strong> worktree, commit on your worktree branch, and land it via branch + PR + merge. It only reaches the live symlinked memory once it merges to <code>main</code> and the main checkout updates. (See the worktree-isolation and no-<code>cd</code>-in-worktree bullets in <code>memories/preferences.md</code>, and the <code>session-lock</code> skill.)</p></li>
-<li><p><strong>Confirm</strong>: one sentence — what was stored, where, and that it was pushed.</p></li>
+<li><p><strong>Confirm</strong>: one sentence — what was stored, where, and that it was pushed. “Where” is a place the reader can open: the file path and the PR or commit link, never “memory” or “the memory index” alone (<a href="../../shared/workflow/global-by-default.md#say-where-you-recorded-it"><code>global-by-default</code></a>; <code>hooks/no-unplaced-rule-claim-in-chat.py</code> denies the vague form).</p></li>
 </ol>
 </section>
 <section id="dont" class="level2">

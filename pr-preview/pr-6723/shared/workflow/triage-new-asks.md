@@ -67,6 +67,34 @@ Without a coordinator (a single session), the same agent does both jobs, and the
    It starts at once only when no work is in progress and nothing open outranks or ties it.
    Report the issue links, their priorities, and what runs first.
 
+## Rank change work by tier in a project with core repos
+
+A project whose memory names **core repos** ranks its work in tiers, ahead of the intake pass's `P1`/`P2`/`P3` order ([#6774](https://github.com/Morrison-Lab/ai-config/issues/6774)).
+The rule is the CSCI 201 coordinator's choice after Ezra answered its question on ranking work with `daytb` (2026-12-15, as the CSCI 201 project memory records it), and Ezra questioned keeping it only in project memory ("insufficient?"), which coordinators of other projects never read.
+
+- **Questions are answered at once.**
+  A question never waits in a queue behind change work, whatever its tier.
+- **Tier 1: unblocking open PRs and merges in the core repos.**
+  A review round, a failing check, a merge word to ask for, or a conflict on an open PR comes before any new change.
+- **Tier 2: new changes in the core repos.**
+- **Tier 3: side repos.**
+  Work in a side repo starts only when no tier 1 item is waiting on a thread.
+  The rule as stated does not cover a side-repo fix that a tier 1 item needs (a gha check blocking a core PR).
+  This fragment reads such a fix as part of the tier 1 item, since the core PR cannot merge without it, but no hook checks that claim.
+
+Within a tier, the `P1`/`P2`/`P3` order and the age rule of step 4 still decide.
+A thread start in such a project names its tier on the `Intake:` line, as [Mechanism](#mechanism) shows, so the thread knows when to yield.
+
+The recorded instance, CSCI 201:
+
+| Tier | Repos |
+| --- | --- |
+| Core (tiers 1 and 2) | csci201, mcs, mcsg, dsc, ifp |
+| Side (tier 3) | lds, acc, gha, psw, ai-config, qwt, and every other repo |
+
+- **Do:** answer a question in the turn it arrives, and before starting side-repo work, check the core repos' open PRs and the live threads for a waiting tier 1 item.
+- **Don't:** start a psw or gha thread while a core PR waits on a review round or a merge word that nobody has taken up.
+
 ## Why the order matters
 
 Without step 1, an agent "fixes" a page that was already right, or copies the user's mistaken premise into the notes.
@@ -92,6 +120,16 @@ Intake: backlog -- <the existing issue link>, P2; Starts-now: nothing open outra
 Intake: not an issue -- <what the ask is, such as a draft or a lookup>
 Intake: to intake -- <the ask, forwarded unchecked to the standing intake thread>
 ```
+
+In a project that ranks by tier, the line also carries `; Tier: 1`, `2` or `3`.
+A tier 3 start adds `; Tier-1-clear: <the query you ran and what it showed>`, the evidence that no tier 1 item waits:
+
+```text
+Intake: backlog -- Morrison-Lab/psw#880, P2; Starts-now: nothing open outranks or ties it -- <query>; Tier: 3; Tier-1-clear: <the open core PRs and threads you checked>
+```
+
+The hook denies a `Tier:` that is not 1, 2 or 3, and a tier 3 start with no `Tier-1-clear:` evidence.
+It cannot tell which project a start belongs to, so a start that leaves out `Tier:` in a tiered project passes, and the `adversarial-reviewer`'s intake section checks for it.
 
 The `to intake` form is the coordinator's forward of a raw ask to the intake thread, which runs the pass itself.
 It is the only form that routes an unfiled ask, and only the intake thread may receive it.

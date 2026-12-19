@@ -29,6 +29,8 @@ Check each factual claim against domain knowledge first. Where it is checkable a
 
 Separately from accuracy, check that the claim is **defended**: does the surrounding text give reasoning for it, or does it carry a citation?
 
+For a claim about how a function, package, or statistical method works, apply [`check-sources-over-recall`](../../shared/workflow/check-sources-over-recall.md#claims-about-how-code-or-a-statistical-method-works)’s bar: the citation is a primary source, a quoted passage supports the claim, and the source matches the version the project installs or pins. Report a claim that misses any of these as undefended.
+
 When prose documents how to configure a protection or security control, verify four dimensions against the upstream source docs:
 
 - **Modes:** what happens in non-default modes (bypass, prompt, strict).
@@ -40,7 +42,7 @@ When prose documents how to configure a protection or security control, verify f
 
 Walk each reasoning chain step by step:
 
-- **Formal math** — re-derive or spot-check each step; confirm dimensions and units are consistent at every operation; check boundary and edge cases the claim implies; confirm a cited theorem’s hypotheses actually hold in this application (don’t apply a result that requires independence to correlated data without noting it).
+- **Formal math** — re-derive or spot-check each step; confirm dimensions and units are consistent at every operation; check boundary and edge cases the claim implies; confirm a cited theorem’s hypotheses actually hold in this application (don’t apply a result that requires independence to correlated data without noting it); report a named theorem or lemma that is neither cited to a primary source nor proved in place, per [`no-llm-algorithmic-thinking`](../../shared/principles/no-llm-algorithmic-thinking.md#check-estimators-by-simulation-and-never-lean-on-an-unverified-named-result).
 - **Informal arguments** — does the stated reasoning support the conclusion drawn, or is there a gap (an unstated assumption doing the real work, a non sequitur, an overgeneralization from one example)?
 
 ## Step 5 — Cross-check computed values and figures against the rendered output

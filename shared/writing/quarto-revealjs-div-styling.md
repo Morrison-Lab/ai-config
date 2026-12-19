@@ -48,13 +48,21 @@ and its sticky PR comment lists the slides that newly run past the frame.
 psw states the rule in [Structure slides for the reader](https://morrison-lab.github.io/psw/chapters/teaching.html#structure-slides-for-the-reader)
 ([psw#832](https://github.com/Morrison-Lab/psw/pull/832)).
 
-A slide break inside a div does nothing, so a figure added inside an example cannot be split from the example's text.
-Leave the example as it was, and put the figure in a new example of its own, after a `{{< slidebreak >}}`, whose prose cites the figure and the first example.
-Set wide strip subfigures side by side (`layout-ncol=2`) rather than stacked, and move a drawing of the answer into the solution div.
-On [dsc#63](https://github.com/Morrison-Lab/dsc/pull/63) (2026-12-19), figures added inside four examples made those slides run past the frame, and this layout brought all four under it.
+Don't overdo the splitting (Ezra, 2026-12-19 06:25 PST: "don't overdo it with breaking up long slides").
+A deck cut into many short slides loses the thread between them, so fit the content first, and split only what still does not fit:
 
-- **Do:** after adding content to a page, read the `check-slide-overflow` comment for the current head, and split any slide it lists.
-- **Do:** give a figure that does not fit beside its example's text an example and slide of its own.
+1. Shrink the figure (a smaller `height` or `width`), and set wide subfigures side by side (`layout-ncol=2`) rather than stacked.
+2. Trim prose the figure already shows, and move commentary into a speaker-notes remark (`::: {#rem-name .remark .notes}`), which the page still shows.
+3. Only then add a `{{< slidebreak >}}`, at most one per overflowing slide.
+
+A slide break inside a div does nothing, so when a figure added inside an example still does not fit,
+leave the example as it was and put the figure in a new example of its own, after a `{{< slidebreak >}}`, whose prose cites the figure and the first example,
+and move a drawing of the answer into the solution div.
+On [dsc#63](https://github.com/Morrison-Lab/dsc/pull/63) (2026-12-19), figures added inside four examples made those slides run past the frame, and this layout brought all four under it.
+No check can tell a needed split from an excessive one, since a short slide is sometimes right, so this part is a writer and reviewer judgment.
+
+- **Do:** after adding content to a page, read the `check-slide-overflow` comment for the current head, and fit each slide it lists by shrinking and trimming first.
+- **Don't:** answer an overflow by adding slide breaks before trying a smaller figure and fewer words.
 - **Don't:** rely on `scrollable: true` to show a slide that is taller than the screen.
 
 (Ezra, 2026-12-15: "even in formats with scrolling-slide options, try to keep each slide to a single screen?";

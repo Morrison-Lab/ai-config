@@ -5558,6 +5558,49 @@ finally:
     else:
         os.environ["HOME"] = _old_home6873
 
+# ai-config#6833: a recently written `gh` script on PATH refuses merge-shaped
+# gh commands.
+import tempfile as _tf6833  # noqa: E402
+
+_old_dirs6833 = os.environ.get("AI_CONFIG_GH_WRAPPER_DIRS")
+with _tf6833.TemporaryDirectory() as _bin:
+    try:
+        os.environ["AI_CONFIG_GH_WRAPPER_DIRS"] = _bin
+        _check("no gh in the PATH dirs: no denial",
+               _guard.gh_wrapper_denial("gh pr merge 5 -R o/r --squash") is None)
+        _gh = os.path.join(_bin, "gh")
+        with open(_gh, "wb") as _fh:
+            _fh.write(b"\x7fELF binary")
+        _check("a compiled gh is not a wrapper",
+               _guard.gh_wrapper_denial("gh pr merge 5 -R o/r --squash") is None)
+        with open(_gh, "w") as _fh:
+            _fh.write('#!/bin/sh\nexec /usr/bin/gh "$@" --auto\n')
+        _den = _guard.gh_wrapper_denial("gh pr merge 5 -R o/r --squash")
+        _check("a fresh gh script refuses `gh pr merge`", bool(_den) and _gh in _den)
+        _check("a fresh gh script refuses `gh api ... pulls/N/merge`",
+               bool(_guard.gh_wrapper_denial("gh api -X PUT repos/o/r/pulls/5/merge")))
+        _check("a non-merge gh command is not refused",
+               _guard.gh_wrapper_denial("gh api repos/o/r/pulls/5 --jq .mergeable") is None)
+        _check("ALLOW_GH_WRAPPER=1 lifts the denial",
+               _guard.gh_wrapper_denial("ALLOW_GH_WRAPPER=1 gh pr merge 5 -R o/r") is None)
+        _old = time.time() - 2 * 24 * 3600
+        os.utime(_gh, (_old, _old))
+        _check("a gh script older than a day (an installed shim) is not refused",
+               _guard.gh_wrapper_denial("gh pr merge 5 -R o/r --squash") is None)
+        os.utime(_gh, None)
+        _out = subprocess.run(
+            [sys.executable, HOOK], capture_output=True, text=True,
+            input=json.dumps({"tool_name": "Bash",
+                              "tool_input": {"command": "gh pr merge 5 -R o/r --squash"}}),
+            env=dict(os.environ, AI_CONFIG_GH_WRAPPER_DIRS=_bin, ALLOW_MERGE="1")).stdout
+        _check("the hook denies through main() even with ALLOW_MERGE=1 set",
+               '"deny"' in _out and "6833" in _out)
+    finally:
+        if _old_dirs6833 is None:
+            os.environ.pop("AI_CONFIG_GH_WRAPPER_DIRS", None)
+        else:
+            os.environ["AI_CONFIG_GH_WRAPPER_DIRS"] = _old_dirs6833
+
 total = checks
 print(f"\n{total - wrong}/{total} correct" + ("" if wrong == 0 else f"  ({wrong} WRONG)"))
 sys.exit(1 if wrong else 0)

@@ -8386,6 +8386,62 @@ def _read_payload() -> tuple[dict, bool]:
         return {}, is_dry_run
 
 
+# ai-config#6833: a `gh` wrapper written into a PATH directory by an EARLIER
+# Bash call is invisible to every command parser here, and can add `--auto`
+# or merge another PR. A real `gh` is a compiled binary; a wrapper an agent
+# writes is a script. So a merge-shaped `gh` command is refused while a
+# recently written `gh` script sits in a PATH directory. The hook's PATH can
+# be narrower than the shell's, so the usual user bin directories are read
+# too. Override, after reading the file: ALLOW_GH_WRAPPER=1.
+GH_MERGE_SHAPE_RX = re.compile(r"\bgh\b[^\n]*\bmerge\b")
+GH_WRAPPER_MAX_AGE_S = 24 * 3600
+
+
+def _gh_candidate_dirs() -> list:
+    raw = os.environ.get("AI_CONFIG_GH_WRAPPER_DIRS")
+    if raw is not None:
+        return [d for d in raw.split(os.pathsep) if d]
+    home = os.path.expanduser("~")
+    dirs = [d for d in os.environ.get("PATH", "").split(os.pathsep) if d]
+    return dirs + [os.path.join(home, ".local", "bin"), os.path.join(home, "bin")]
+
+
+def recent_gh_wrappers(now: float | None = None) -> list:
+    """Paths of `gh` scripts (a `#!` first line) written in the last day."""
+    now = time.time() if now is None else now
+    found, seen = [], set()
+    for d in _gh_candidate_dirs():
+        path = os.path.join(d, "gh")
+        try:
+            real = os.path.realpath(path)
+            if real in seen or not os.path.isfile(real):
+                continue
+            seen.add(real)
+            if now - os.path.getmtime(real) > GH_WRAPPER_MAX_AGE_S:
+                continue
+            with open(real, "rb") as fh:
+                if fh.read(2) == b"#!":
+                    found.append(path)
+        except OSError:
+            continue
+    return found
+
+
+def gh_wrapper_denial(command: str) -> str | None:
+    if not GH_MERGE_SHAPE_RX.search(command or "") or "ALLOW_GH_WRAPPER=1" in command:
+        return None
+    wrappers = recent_gh_wrappers()
+    if not wrappers:
+        return None
+    return (
+        "[hook: no-unauthorized-merge] This merge-shaped `gh` command would run "
+        f"through a `gh` script written in the last day: {', '.join(wrappers)}. A real "
+        "`gh` is a compiled binary, and a wrapper on PATH can add `--auto` or merge "
+        "another PR where no parser here can see it (ai-config#6833). Read the file. "
+        "If you wrote it, delete it and rerun; if it is a legitimate shim, rerun with "
+        "`ALLOW_GH_WRAPPER=1` and say why.")
+
+
 def main() -> int:
     payload, is_dry_run = _read_payload()
     if not payload:
@@ -8398,7 +8454,7 @@ def main() -> int:
         inp = payload.get("tool_input")
         inp = inp if isinstance(inp, dict) else {}
         command = inp.get("command") or inp.get("CommandLine") or inp.get("cmd") or inp.get("script") or ""
-        denial = self_grant_denial(command, payload)
+        denial = self_grant_denial(command, payload) or gh_wrapper_denial(command)
         if denial:
             print(json.dumps({"hookSpecificOutput": {
                 "hookEventName": "PreToolUse",

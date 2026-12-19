@@ -48,6 +48,9 @@ There is no per-agent hook for a third-party endpoint, so the only route to open
   where a wrong answer costs more to detect than the quota saved.
   When delegating judgment-bearing work,
   route explicitly to OpenRouter stealth/frontier models or capable OpenCode Go tiers.
+- **The work only needs a frontier model, and a Claude subagent would do.**
+  An `Agent` call with `model` set runs Claude with no key or credit, so use it for a "big model" baseline or answer set before asking the user to fund an external route ([`research-before-asking`](../../shared/workflow/research-before-asking.md#count-claude-among-the-models-you-can-run)).
+  Delegate here when the task needs a model Claude cannot stand in for, such as a small model under test.
 - **The critical-path edit the rest of the work waits on.**
   Do it inline, in this session, so progress does not block on a round-trip.
 - **The result must conform to a schema and you have no cheap validator.**

@@ -363,3 +363,19 @@ Its refusal said the command "requires explicit approval and cannot be auto-allo
 - **Do:** empty a directory with `find` on its absolute path and `-mindepth 1 -delete`, or remove named files.
 - **Don't:** retry the glob in another shape,
   since the check exists to stop exactly that.
+
+## Safety Net denies `rm -rf` outside the working folder, even with the owner's OK
+
+On a Mac session on 2026-12-14, Ezra approved removing a 16 GB cache under `~/Library/Caches`.
+CC Safety Net denied `rm -rf <path>` with rule `rm.recursive-force-outside-cwd`,
+the same rule [`git-worktrees.md`](git-worktrees.md) records for cloud sessions.
+Moving the folder into `~/.Trash` with `mv` was allowed.
+Ezra then emptied the Trash himself, which freed the space.
+The move is not a route around the guard:
+it can be undone, and the owner performs the irreversible step.
+No other deleting command was tried.
+
+- **Do:** for an approved delete outside the working folder, `mv` the target into `~/.Trash`.
+  Then ask the owner to empty the Trash, saying the hook blocked `rm -rf`.
+- **Don't:** run a different command that deletes the same path outside the working folder after the denial,
+  since that defeats the guard rather than respecting it.

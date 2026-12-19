@@ -482,8 +482,8 @@ def main():
     check("...naming the repo, PR and the checker command",
           out and f"{REPO}#354" in out["hookSpecificOutput"]["permissionDecisionReason"]
           and "check-pr-fully-clean.py 354" in out["hookSpecificOutput"]["permissionDecisionReason"])
-    check("...and pointing the cloud case at Remote Control",
-          out and "Remote Control" in out["hookSpecificOutput"]["permissionDecisionReason"])
+    check("...and saying a relayed line is never credited",
+          out and "ai-config#6831" in out["hookSpecificOutput"]["permissionDecisionReason"])
     check("denies when the only run was for a DIFFERENT head (psw#354 case)",
           mcp([bash(f"python3 scripts/check-pr-fully-clean.py 354 -R {REPO}",
                     line(OTHER))])[0])
@@ -589,8 +589,8 @@ def main():
           not gh(GH_OK, [agy_checker()])[0])
     check("denies an Antigravity checker run with status=ERROR",
           gh(GH_OK, [agy_checker(status="ERROR")])[0])
-    check("allows a RELAYED line in an Antigravity USER_INPUT record",
-          not gh(GH_OK, [agy_user_text("RC result:\n" + line())])[0])
+    check("denies a RELAYED line in an Antigravity USER_INPUT record (#6831)",
+          gh(GH_OK, [agy_user_text("RC result:\n" + line())])[0])
     # Fallback reader when sibling is unavailable:
     import importlib.util as _ilu
     _spec = _ilu.spec_from_file_location("_bm_test", HOOK)
@@ -623,13 +623,15 @@ def main():
         check("without the sibling, _records falls back to _raw_records",
               _probe.stdout.strip() == "True True")
 
-    # --- allows: relayed evidence (cloud) ---------------------------------
-    check("allows a RELAYED line in a user-role message (RC session output)",
-          not mcp([user_text("RC result:\n" + line())])[0])
-    check("allows a RELAYED line from ReadNotifications",
-          not mcp([relay_tool("ReadNotifications", line())])[0])
-    check("allows a RELAYED line from a hearthbot read",
-          not mcp([relay_tool("mcp__hearthbot__read_thread", line())])[0])
+    # --- denies: relayed evidence is never credited (ai-config#6831) -----
+    check("denies a RELAYED line in a user-role message (RC session output)",
+          mcp([user_text("RC result:\n" + line())])[0])
+    check("denies a RELAYED line from ReadNotifications",
+          mcp([relay_tool("ReadNotifications", line())])[0])
+    check("denies a RELAYED line from a hearthbot read",
+          mcp([relay_tool("mcp__hearthbot__read_thread", line())])[0])
+    check("a relayed line does not mask the session's own checker run",
+          not mcp([relay_tool("ReadNotifications", line(OTHER)), checker()])[0])
     check("a relayed line for another head still denies",
           mcp([user_text(line(OTHER))])[0])
     check("a line in an unrelated tool's result does not count",

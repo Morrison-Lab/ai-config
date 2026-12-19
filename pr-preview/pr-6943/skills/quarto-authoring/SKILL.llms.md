@@ -284,7 +284,7 @@ Content here.
 More content.
 ```
 
-Fit each slide on one screen, even when the deck sets `scrollable: true`. After adding content, look at each slide of the rendered deck. Where one runs past the bottom, put `{{< slidebreak >}}` between two of its blocks, or split a long box into two ([quarto-revealjs-div-styling](../../shared/writing/quarto-revealjs-div-styling.md#each-slide-fits-one-screen-even-in-a-scrolling-deck)). A slide break inside a div does nothing, so give a figure that does not fit beside its example’s text a new example of its own, after a `{{< slidebreak >}}`, with wide subfigures side by side (`layout-ncol=2`).
+Fit each slide on one screen, even when the deck sets `scrollable: true`. After adding content, look at each slide of the rendered deck. Where one runs past the bottom, put `{{< slidebreak >}}` between two of its blocks, or split a long box into two ([quarto-revealjs-div-styling](../../shared/writing/quarto-revealjs-div-styling.md#each-slide-fits-one-screen-even-in-a-scrolling-deck)). Fit before you split: shrink the figure, set wide subfigures side by side (`layout-ncol=2`), and move commentary into a speaker-notes remark, and add a slide break only for what still does not fit (Ezra, 2026-12-19: “don’t overdo it with breaking up long slides”). A slide break inside a div does nothing, so a figure that still does not fit beside its example’s text gets a new example of its own, after a `{{< slidebreak >}}`.
 
 ### Setting Up a Quarto Project
 

@@ -1246,7 +1246,7 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
         and cr.get("conclusion") in ("success", "neutral", "skipped")
         and cr.get("annotations_count")
         and ("all" in _ANNOTATIONS_READ or cr.get("id") in _ANNOTATIONS_READ)]
-    if marked_read and not _has_disposition_comment(pr):
+    if marked_read and not _has_disposition_comment(pr, marked_read):
         issues.append(_missing_disposition_issue(len(marked_read), sha))
     return all(i.startswith("NOTE: ") for i in issues), issues
 
@@ -1255,7 +1255,7 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
 DISPOSITION_MARKER = "Annotation dispositions for head"
 
 
-def _has_disposition_comment(pr) -> bool:
+def _has_disposition_comment(pr, runs=()) -> bool:
     """True when a PR comment records the head's annotation dispositions.
 
     `--annotations-read` alone is the agent's word that it read the
@@ -1264,12 +1264,22 @@ def _has_disposition_comment(pr) -> bool:
     with the reason written nowhere (ai-config#4893). The comment must name
     this head (its first 7 characters) after the marker, and must be newer
     than the head commit, so a disposition of an earlier head never counts.
+
+    It must also be newer than the completion of every run in `runs` (the
+    runs --annotations-read marks read), so a run that finished after the
+    comment was posted, on the same head, is not credited to a comment that
+    could not have read it (ai-config#6808).
     """
     sha7 = (pr.head_sha or "")[:7].lower()
     head_date = pr.commit_date or ""
     # Fail closed: without the head's date, no comment can be shown newer.
     if not sha7 or not head_date:
         return False
+    finished = [cr.get("completed_at") or "" for cr in runs]
+    # Fail closed: a marked run with no completion time cannot be shown older.
+    if not all(finished):
+        return False
+    floor = max([head_date] + finished)
     opening = f"{DISPOSITION_MARKER} {sha7}"
     for comment in pr.get_comments():
         # The comment must BEGIN with the marker and this head: a quote of it
@@ -1281,7 +1291,7 @@ def _has_disposition_comment(pr) -> bool:
         # ISO 8601 UTC timestamps from one API compare correctly as strings;
         # "newer" is strict, so a comment stamped with the head's own second
         # does not count.
-        if (comment.created_at or "") <= head_date:
+        if (comment.created_at or "") <= floor:
             continue
         return True
     return False
@@ -1291,7 +1301,9 @@ def _missing_disposition_issue(count: int, sha: str) -> str:
     return (
         f"{count} passing run(s) with annotations were marked read by "
         "--annotations-read, but no PR comment newer than the head commit "
-        "records what was done about them: post a comment beginning "
+        "and than each of those runs' completion records what was done "
+        "about them (a run that finished after the last dispositions "
+        "comment needs a new one, ai-config#6808): post a comment beginning "
         f"`{DISPOSITION_MARKER} {sha[:7]}:` that names each warning or "
         "failure annotation as fixed or as a false positive, with the reason, "
         "and may group routine notices, then rerun (ai-config#4893)")

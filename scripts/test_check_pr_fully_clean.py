@@ -11577,6 +11577,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     # the agent has read them.
     annotated = json.dumps({"check_runs": [
         {"id": 77, "name": "lint", "status": "completed", "conclusion": "success",
+         "completed_at": "2026-11-12T22:02:00Z",
          "html_url": "https://github.com/o/r/actions/runs/9/job/9",
          "output": {"annotations_count": 2}},
         {"id": 78, "name": "build", "status": "completed", "conclusion": "success",
@@ -11628,6 +11629,14 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         glued_ok, _ = checker.check_ci_runs(
             "sha1234abc", TEST_REPO, comments=glued, commit_date=head_date)
         check("the sha must follow the marker after one space", not glued_ok)
+        # ai-config#6808: a comment posted before a marked run completed
+        # (same head) could not have read that run's annotations.
+        early = [dict(dispo[0], createdAt="2026-11-12T22:01:00Z")]
+        early_ok, early_issues = checker.check_ci_runs(
+            "sha1234abc", TEST_REPO, comments=early, commit_date=head_date)
+        check("a disposition comment older than a marked run's completion does not count "
+              "(ai-config#6808)",
+              not early_ok and any("ai-config#6808" in i for i in early_issues))
         checker._ANNOTATIONS_READ.discard(77)
         checker._ANNOTATIONS_READ.add("all")
         all_ok, _ = checker.check_ci_runs(

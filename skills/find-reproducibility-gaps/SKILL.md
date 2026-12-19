@@ -34,7 +34,8 @@ run every section that applies.
 
 Run the checks that apply to the project's type.
 Sections 1-3 are project-type-specific;
-sections 4-6 apply to every project.
+sections 4-6 apply to every project;
+section 7 applies to a project with a `sources/` library.
 
 ### 1. R package
 
@@ -112,6 +113,69 @@ Look for OS-specific path separators, shell-specific syntax (`bash`-only constru
 A dependency is "hidden" when the project runs today only because of something already present in the current environment that the manifest doesn't declare: a globally-installed CLI tool, a system library, a package loaded via a side-effect (`require()` inside another package's code) rather than a direct import.
 Test by checking what the project's own manifest (`DESCRIPTION`, `requirements.txt`, `package.json`, `_quarto.yml` engine config) declares against what the code actually calls.
 This is the same diff-the-manifest-against-actual-usage method as section 1's `DESCRIPTION` check, generalized to non-R manifests.
+
+### 7. Sources library (projects with a `sources/` library)
+
+A project that files its cited sources as `sources/md/<key>.md`, keyed by `sources/references.bib`, makes each citation checkable with a local `grep` ([ai-config#885](https://github.com/Morrison-Lab/ai-config/issues/885)).
+The script lives in ai-config, not in the audited project, so the block below looks for it in the places a harness installs ai-config and fails if none has it.
+Replace `<project-root>` with the project root chosen in Step 1.
+Claude Code fills in the first two candidates (the plugin root for a plugin install, then this skill's directory) when it loads the skill;
+elsewhere they expand to an empty string or the filesystem root, hold no script, and the later candidates cover the install.
+A project has a library when `sources/` holds `references.bib`, `md/`, `og/` or `unprocessed/`;
+any other `sources/` directory is unrelated, and the section is skipped.
+
+The candidates are quoted and Python expands their wildcards, so the block behaves the same in bash and in zsh, where an unmatched shell glob would abort the command.
+
+```bash
+TARGET="<project-root>"
+CANDIDATES=(
+  "${CLAUDE_PLUGIN_ROOT}"
+  "${CLAUDE_SKILL_DIR}/../.."
+  "$HOME/.claude/plugins/synced/*/ai-config"
+  "${GEMINI_CONFIG_HOME:-${GEMINI_HOME:-$HOME/.gemini}/config}/plugins/ai-config"
+  "$HOME/.claude/skills/find-reproducibility-gaps/../.."
+  "$HOME/.config/opencode/skills/find-reproducibility-gaps/../.."
+  "${CODEX_HOME:-$HOME/.codex}/skills/find-reproducibility-gaps/../.."
+  "$HOME/.cursor/plugins/local/ai-config"
+  "$HOME/.cursor/plugins/cache/*/ai-config"
+  "$HOME/.cursor/plugins/cache/*/ai-config/*"
+)
+SCRIPT=$(python3 -c '
+import glob, os, sys
+for pattern in sys.argv[1:]:
+    for root in sorted(glob.glob(pattern)) if pattern else []:
+        path = os.path.join(root, "scripts", "check-sources-library.py")
+        if os.path.isfile(path):
+            print(path)
+            sys.exit(0)
+' "${CANDIDATES[@]}")
+LIB="$TARGET/sources"
+if [ ! -d "$TARGET" ]; then
+  echo "section 7 NOT RUN: target $TARGET is not a directory" >&2; exit 3
+elif [ ! -f "$LIB/references.bib" ] && [ ! -d "$LIB/md" ] && [ ! -d "$LIB/og" ] && [ ! -d "$LIB/unprocessed" ]; then
+  echo "section 7 skipped: no sources/ library"; exit 0
+elif [ -z "$SCRIPT" ]; then
+  echo "section 7 NOT RUN: ai-config's scripts/check-sources-library.py not found" >&2; exit 3
+fi
+python3 "$SCRIPT" "$TARGET"
+```
+
+A project with no `sources/` library skips the section;
+say so in the report rather than listing the absence as a gap.
+Classify the result by its exit code and its output together, and only these four pairs count:
+
+| Exit | Output | Result |
+|---|---|---|
+| 0 | `section 7 skipped: ...` | skipped |
+| 0 | ends with `0 finding(s); ...` | clean |
+| 1 | ends with `N finding(s); ...` | findings |
+| 2 | only `no sources/references.bib under ...` | a minor gap: the library has `md/`, `og/` or `unprocessed/`, but nothing maps keys to filed sources |
+
+Any other pair means the section did not run: a traceback, a `SyntaxError`, Python's `can't open file`, a usage error, an exit 3 from the block, or any other code.
+Report it as not run, never as clean.
+Report each printed finding as a minor row.
+`unfiled-key` is a bibliography key with no `sources/md/<key>.md`, whether or not the text cites it.
+`orphan-md` is a filed source with no bibliography entry, `unconverted` is a PDF in `sources/og/` with no Markdown copy, and `naming` is a file stem that is not `author-year-slug`.
 
 ## Step 3 --- Return the report
 

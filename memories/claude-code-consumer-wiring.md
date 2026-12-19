@@ -118,7 +118,7 @@ actively maintained*, never the class it claims to catch.
 That is the same gap the residual risk above names, arrived at from the other
 direction, and it is why the query is worth reporting to a human rather than
 trusting.
-[`ardi.md`](../shared/workflow/ardi.md)'s "test the class it distinguishes"
+[`ardi-verify-fixes.md`](../shared/workflow/ardi-verify-fixes.md)'s "test the class it distinguishes"
 bullet is the review-time counterpart to this entry: this one says why a
 history query fails on a truncated clone, that one says to confirm a true
 positive of the class exists in what you tested before claiming the mechanism

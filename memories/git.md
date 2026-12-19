@@ -540,7 +540,7 @@ read anywhere from 0 to 3N, not N.
 (Morrison-Lab/ai-config#3647, which closed #3624, merged 2026-09-14: `check_executable_bits` in `scripts/check-hook-catalog.py`
 read `git ls-files -s` output as one row per path, and a conflicted index
 produced three rows for one path -- see the aggregate-count entry this same
-PR taught, in `shared/principles/fail-fast.md`'s "An aggregate failure count
+PR taught, in `shared/principles/fail-fast-guards.md`'s "An aggregate failure count
 must never go NEGATIVE".)
 
 ## Windows Git Bash: MSYS path conversion mangles a colon-refspec that contains a slash

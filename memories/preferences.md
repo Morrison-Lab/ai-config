@@ -379,7 +379,7 @@
   (Learned on sparta 2026-07-01 merging the movement cluster.)
   Beyond same-file collisions: after ANY merge that advances the base (`main`), proactively re-sync EVERY trailing open PR branch that passes `memories/reviewing-prs.md`'s scope test and resolve conflicts (an out-of-scope branch is reported to the user and left untouched) --- don't wait for a branch to show DIRTY or for the next review trigger.
   **Except a PR that is already fully clean and about to merge** (Ezra, 2026-11-14, [#5675](https://github.com/Morrison-Lab/ai-config/issues/5675)): content-only drift does not re-sync it;
-  merge it on its current head per `shared/workflow/fully-clean.md`'s content-only rule, and re-sync only on a conflict, a base-drift failure, or a base that requires an up-to-date branch.
+  merge it on its current head per `shared/workflow/clean-is-a-snapshot.md`'s content-only rule, and re-sync only on a conflict, a base-drift failure, or a base that requires an up-to-date branch.
   In R packages the recurring conflicts are DESCRIPTION `Version:` (bump above main) and NEWS.md (union-merge, keeping both sides' bullets and one subsection per heading); the `@claude` bot auto-syncs non-conflicting branches but does NOT resolve these real DESCRIPTION/NEWS conflicts.
   Sequential merges cascade version-check reds and NEWS/DESCRIPTION conflicts down the whole stack of trailing PRs, so keeping them all synced after each merge keeps the queue mergeable;
   parallelize with worktree-isolated workers, capped at ~3 concurrent to respect shared CI runners.
@@ -689,7 +689,7 @@
   Attribute in-flight runs to a PR from each run's own `gather-context` log.
   `gh run list` reports `main` as the branch for every dispatched review.
   Always pass `--ref`: a dispatch without it runs against the default branch, so the run's check runs land on `main`'s tip rather than the PR head --- which leaves the PR's own review check stale and makes a check-runs query at that head a vacuous all-clear about whether a review is in flight.
-  See [`review-verdict-pitfalls`](../shared/workflow/review-verdict-pitfalls.md)'s "A `cancelled` review is the one case where retrying is the cause rather than the remedy".
+  See [`review-run-failures`](../shared/workflow/review-run-failures.md)'s "A `cancelled` review is the one case where retrying is the cause rather than the remedy".
 - During ARDI loops: when waiting for long-running review workflows (`claude-review.yml`, `@claude` review, or CI checks), set a background timer (`schedule` tool with `DurationSeconds=180` or `300`) before ending the turn so you automatically wake up to check for review completion rather than sitting idle until the next user message.
 - During ARDI loops: always ANTICIPATE what the reviewer will flag next and fix those issues preemptively in the same commit.
   Don't wait for each round to surface issues one at a time --- read the code holistically, think about what patterns the reviewer has flagged in prior rounds (documentation gaps, coupling without cross-references, missing edge-case guards, inconsistent accounting), and fix analogous issues elsewhere in the same file before pushing.
@@ -905,7 +905,7 @@
 - **General principle behind the worktree case above: when writing instructions for a subagent (or any delegated brief), state both what to do and what NOT to do --- don't rely on the reader to infer a forbidden path from what the instruction simply never mentioned.** A brief that only describes the desired positive action leaves every unmentioned path unconstrained; an agent under time/task pressure will happily take a technically-unmentioned-but-obviously-wrong action rather than stall on ambiguity (the worktree case: the brief named the *expected* path but never said the conductor's own path was off-limits, so a loose search matched it anyway).
   Apply this especially for anything scope- or safety-sensitive --- target paths (worktrees, branches, files), destructive operations, credentials, merge/self-approval authority --- pair the positive instruction with an explicit negative constraint ("do X on branch Y; never touch branch Z or the conductor's own worktree") rather than a single-sided one. (the repository owner, ai-config#462 review, 2026-07-03.)
 - A conductor cannot post its own "Ready for merge" / positive-verdict comment on a PR authored by its own dispatched subagent, even when the automated review bot is broken and the conductor has independently verified the diff is correct.
-  This is self-approval --- the conductor and the PR's author are the same principal --- and the harness's auto-mode classifier blocks it outright, regardless of how solid the verification behind it is.
+  This is self-approval --- the conductor and the PR's author are the same principal --- and the harness's auto-mode classifier blocks it outright, regardless of how solid the verification behind it is (a cross-model verdict relayed verbatim is not self-approval, and `VERDICT_POST_AUTO_MODE_RULE` in `scripts/wire-user-config.py` pre-allows posting it, ai-config#5853).
   When the intended independent reviewer isn't functioning (bot outage, quota exhaustion, a stub/no-verdict failure), the right moves are: get an independent review to actually run (retry the bot, or wait for a fix), or escalate the specific PR to the user for their own call --- never self-declare readiness to route around a missing reviewer. (Learned on sparta, 2026-07-02: attempting to post a "Ready for merge" summary on a PR whose review job had failed twice was blocked with an explicit self-approval reason.)
 - A dispatched subagent that ends its own turn with "waiting for the background task/monitor to notify me" has NOT set up anything that will actually resume it --- a subagent's own background wait (a `Monitor` call, a `ScheduleWakeup`, a described intent to "check back later") does not survive past that turn ending, and no one will follow up on its behalf automatically.
   The conductor must poll the real external state itself (CI checks, PR comments) and use `SendMessage` with the agent's id to resume it once something is actually ready --- treat "I'll wait for X" in a subagent's final message as a signal that *you* need to come back to it, not that it's still working.
@@ -1122,74 +1122,9 @@ safer/preferred choice merely because the repo has external consumers.
   so an elapsed date (like October 2025) is recognized as past rather than future.
   (Learned on gha#412, 2026-08-05.)
 
-## A "how to restore this" note must not pin a copy of an upstream default
+## More standing rules
 
-- **When disabling a third-party feature by overriding its config, document the
-  reversal as "delete the override" --- never by writing down what the upstream
-  defaults were.**
-  A pinned copy is a second source of truth for a value you do not own, cannot
-  verify locally, and do not control, so it rots silently.
-  Deleting the overriding block instead lets whatever the product default *is at
-  that time* apply.
-  Quote today's values as context if that helps a reader, never as the
-  instruction.
-  Verify a third-party default against that vendor's own documentation before
-  writing it down at all --- and prefer not writing it down.
-  The pull-request description carries the same claim the files do, so fixing the
-  config while leaving the description asserting the old values just relocates the
-  stale copy to somewhere a reader still finds it.
-  This is `shared/coding/avoid-hardcoding-external-data.md` applied to a reversal
-  note: an upstream product default is data with an external source of truth, and
-  the note is a hand-maintained prose copy of it.
-  - **Do:** write the reversal as the deletion of your own override, so the
-    product default applies whatever it has become by then.
-  - **Do:** check a quoted third-party default against that vendor's own docs, and
-    mark it as today's value rather than as the instruction.
-  - **Don't:** transcribe upstream defaults into a comment, a README, or a
-    pull-request description as the restore step.
-  - **Don't:** answer a reviewer's correction by fixing only the number, since
-    adopting the corrected value keeps the mechanism and re-arms the same trap for
-    the next drift.
-  (Learned on `Lacaedemon/sparta`#1214, 2026-08-06: the reversal note as first
-  pushed claimed `pull_request_opened` defaults of `help: false, summary: true,
-  code_review: true`, so the copy was already wrong in the commit that introduced
-  it.
-  Google's own Gemini Code Assist documentation gives `summary` as `false`,
-  re-confirmed 2026-08-06 at a page that now 301-redirects from
-  `developers.google.com/gemini-code-assist/docs/customize-gemini-behavior-github`
-  to `docs.cloud.google.com/gemini/docs/code-review/customize-repo-review` ---
-  the vendor moved the documentation out from under the citation too, which is
-  the same not-yours-to-pin problem one level up.
-  Review caught the value, and the reviewer's own `suggestion` block corrected it
-  while leaving the pinned copy intact; the fix that shipped replaced the pinned
-  copy with a delete-the-override instruction instead, which is why only the
-  mechanism change reached `main`.)
-
-## Re-attempt or explicitly track a failed edit before committing
-
-- **When an Edit call fails (oldString not found) or is abandoned mid-task, the
-  intended change does not exist --- re-attempt it against the real current
-  text, or file it as an explicit tracked item, before committing anything
-  else in the task.**
-  A noticed failure is not a handled failure: the next steps proceed, the
-  commit goes in without the change, and the summary then narrates work that
-  never landed.
-  The tell to watch for is writing a report line in the past tense about
-  something whose only artifact was a tool error.
-  - **Do:** after any failed edit, immediately re-derive the anchor from the
-    live file (the failure usually means the premise --- a row, a section, a
-    sibling change --- is not on this branch yet), and either land it or write
-    down that it is deferred and why.
-  - **Do:** make every summary claim match a diff you can name.
-  - **Don't:** let a grep that "confirmed" the absence double as permission to
-    skip the change; absence of the anchor is the reason the edit failed, not
-    evidence it was unnecessary.
-  (Learned on `Lacaedemon/sparta`#1375, 2026-08-24: the demo-catalog DEMOS-row
-  edit failed because the branch predates main's fighting_withdrawal entry.
-  I registered the failure via grep, committed anyway, and then told the
-  reviewer the row existed.
-  The next review round found the gap and the top-level reply needed a public
-  correction.)
+- **Edits and reversal notes** moved to [`edits-and-reversals.md`](edits-and-reversals.md) at the 1250-line gate ([ai-config#1306](https://github.com/Morrison-Lab/ai-config/issues/1306)): a restore note deletes the override instead of pinning an upstream default, and a failed edit is re-attempted or tracked before anything else is committed.
 
 - **Never hardcode usernames in instructions/prose:**
   When writing instructions, skills, or agent memories, use generic role-based descriptors (e.g. "the repository owner", "a human reviewer") rather than hardcoding a specific username (e.g. `octocat`).

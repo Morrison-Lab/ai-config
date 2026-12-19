@@ -27,7 +27,8 @@ A preview workflow is one whose name says preview, or one a pull request
 starts that runs rossjrw/pr-preview-action or calls a gha preview workflow:
 mcsg deploys from the `pages` job of check-student-copy.yml (ai-config#6615).
 A repo with no preview workflow, whose build for this head was skipped, or
-whose build logged that Pages is not enabled (grt, a template), is exempt:
+whose build logged that Pages is not enabled (grt, a template), or whose
+build took an infra-only "Bypass render" step and nothing else (rme), is exempt:
 there is no preview to wait for.
 
 Only the preview action's own comment counts, and a run the build skipped
@@ -171,6 +172,27 @@ def pages_disabled(repo: str, run_id, fetch: Fetch, fetch_text: Callable[[str], 
     return False
 
 
+BYPASS_STEP_RX = re.compile(r"^bypass render\b", re.I)
+BUILD_STEP_RX = re.compile(r"render|deploy|preview|publish", re.I)
+
+
+def render_bypassed(repo: str, run_id, fetch: Fetch) -> bool:
+    """True when the build run took its infra-only bypass and built nothing.
+
+    rme's preview.yml routes a PR that changes no rendered file to a job whose
+    only step is "Bypass render for infra-only PRs", so no preview comment
+    ever comes (rme#1532, 2026-12-14). Any other successful step that renders,
+    deploys or publishes means a real build ran, and the run is not exempt.
+    """
+    jobs = (fetch(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100") or {}).get("jobs", [])
+    steps = [s for j in jobs if j.get("conclusion") == "success" for s in j.get("steps") or []
+             if s.get("conclusion") == "success"]
+    bypass = [s for s in steps if BYPASS_STEP_RX.search(s.get("name", ""))]
+    built = [s for s in steps if BUILD_STEP_RX.search(s.get("name", ""))
+             and not BYPASS_STEP_RX.search(s.get("name", ""))]
+    return bool(bypass) and not built
+
+
 def deploy_unchanged(repo: str, run_id, fetch: Fetch, fetch_text: Callable[[str], str]) -> bool:
     """True when a successful job of the build run deployed nothing new."""
     jobs = (fetch(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100") or {}).get("jobs", [])
@@ -259,6 +281,23 @@ def _pr_triggered(text: str) -> bool:
     return "?" in events or any(event in events for event in PR_EVENTS)
 
 
+def _mark_non_pr(named: List[dict], repo: Optional[str], fetch: Optional[Fetch],
+                 ref: Optional[str]) -> List[dict]:
+    """Mark a named workflow that no pull request event starts `deploy_only`.
+
+    A workflow_run workflow named like preview ("Website Preview Equation
+    Check") has no paths filter, so counting it as the build left a PR whose
+    real build its filter skipped "missing" for good (ai-config#6633). One
+    read per named workflow; a file absent at `ref` stays as listed.
+    """
+    if fetch is None or not repo:
+        return named
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        texts = list(pool.map(lambda w: _workflow_text(repo, w["path"], fetch, ref), named))
+    return [w if not text or _pr_triggered(text) else dict(w, deploy_only=True)
+            for w, text in zip(named, texts)]
+
+
 def _owes_run(text: str) -> bool:
     """Whether a PR could start the workflow: by a pull request or after one.
 
@@ -280,9 +319,11 @@ def preview_workflows(workflows: List[dict], repo: Optional[str] = None,
     active = [w for w in workflows if w.get("state", "active") == "active"
               and not NOT_PREVIEW_RX.search(f"{w.get('name', '')} {w.get('path', '')}")]
     named = [w for w in active if PREVIEW_RX.search(f"{w.get('name', '')} {w.get('path', '')}")]
-    # A repo whose preview workflows are named so needs no file reads, which
-    # keeps the check inside a hook's timeout (ai-config#6619).
-    if named or fetch is None or not repo:
+    # A repo whose preview workflows are named so reads only those few files,
+    # which keeps the check inside a hook's timeout (ai-config#6619).
+    if named:
+        return _mark_non_pr(named, repo, fetch, ref)
+    if fetch is None or not repo:
         return named
     rest = [w for w in active if w.get("path", "").startswith(".github/workflows/")]
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
@@ -534,6 +575,10 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
     # An unreadable comment time counts as stale, so it cannot pass the gate.
     fresh = [c for c in marks if (_time(c.get("updated_at")) or datetime.min.replace(tzinfo=since.tzinfo)) >= since]
     if not fresh:
+        # Read the jobs only here, so a deployed head costs no extra call.
+        if render_bypassed(repo, run.get("id"), fetch):
+            return Result("exempt", repo, number, head,
+                          "the preview build took its infra-only bypass and rendered nothing")
         return Result("missing", repo, number, head,
                       f"no preview comment updated since {since.strftime('%Y-%m-%d %H:%M UTC')}; "
                       "the deploy for this head has not finished")

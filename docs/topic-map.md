@@ -205,6 +205,7 @@ its description does not use (ai-config#949).
 | `skills/reproducibility-audit/SKILL.md` | Audit reproducibility posture. |  |
 | `skills/request-pr-review/SKILL.md` | Request human review on PR. |  |
 | `skills/rescue-closed/SKILL.md` | Revive worthy closed issues/PRs. Aliases: revive-closed. |  |
+| `skills/resolve/SKILL.md` | -> wrap-up. |  |
 | `skills/resolve-conflicts/SKILL.md` | Resolve merge conflicts. Aliases: rc, rmc. |  |
 | `skills/resolve-pr-threads/SKILL.md` | Resolve settled review threads. |  |
 | `skills/resync-branch/SKILL.md` | -> sync-pr-branch. |  |
@@ -253,7 +254,7 @@ its description does not use (ai-config#949).
 | `skills/whats-next/SKILL.md` | Recommend concrete next step or action. Aliases: wn. |  |
 | `skills/wn/SKILL.md` | -> whats-next. |  |
 | `skills/workaround-watcher/SKILL.md` | Watch upstream issue for fix. |  |
-| `skills/wrap-up/SKILL.md` | End-of-session verification and UMS. Aliases: done, merged. |  |
+| `skills/wrap-up/SKILL.md` | End-of-session verification and UMS. Aliases: done, merged, resolve. |  |
 | `skills/wrfm/SKILL.md` | -> pending-decisions. |  |
 | `skills/ww/SKILL.md` | -> pending-decisions. |  |
 | `skills/wwfm/SKILL.md` | -> pending-decisions. |  |
@@ -270,6 +271,7 @@ its description does not use (ai-config#949).
 | `shared/coding/decompose-to-functions.md` | Complex code belongs in named functions, not inline in a Quarto `.qmd`'s R chunks. An analysis `.qmd` should read as narrative plus orchestration: each chunk... |  |
 | `shared/coding/errexit-is-not-uniform.md` | `set -e` does not apply everywhere, and the places it stops applying are not obvious. A failing command aborts the script in most positions, but bash suppres... |  |
 | `shared/coding/fact-check-code-logic.md` | When reviewing code that implements an algorithm, computation, math, or statistics, check whether it's *right* --- not just styled well. Use domain knowledge... |  |
+| `shared/coding/fact-check-tests.md` | A test is code, so it gets the correctness scrutiny that `fact-check-code-logic.md` asks of the code it guards. This fragment holds that rule and its cases,... |  |
 | `shared/coding/function-signature-style.md` | When an R function signature doesn't fit on one line, format the argument list with **single-indent** style: nothing after `function(`, each argument on its... |  |
 | `shared/coding/heredoc-backslash-collapse.md` | Moved out of the auto-loaded `CLAUDE.md` (ai-config#3568), which keeps a short summary of the rule and links here for the pattern/anti-pattern pairs, the mec... |  |
 | `shared/coding/least-flexible-tool.md` | Use the least-flexible construct that does the job. When two constructs both work, prefer the one that can do less, because a narrower construct announces it... |  |
@@ -294,6 +296,7 @@ its description does not use (ai-config#949).
 | `shared/principles/dont-incur-technical-debt.md` | Don't incur technical debt. When the right way to do the work in front of you needs a change you have not made yet, make that change as part of the work, rat... |  |
 | `shared/principles/dont-reinvent-wheel.md` | Don't reinvent the wheel (DRW). Before writing custom code or implementing a new function or feature, always perform a research step to verify that it hasn't... |  |
 | `shared/principles/dont-take-my-word-for-it.md` | Give users the whole truth and nothing but the truth, including your full, honest opinions; never defer to the user's opinion when you disagree. Even when th... |  |
+| `shared/principles/fail-fast-guards.md` | Split out of `fail-fast.md` (ai-config#6821). Read that fragment first: it states the rule and how it applies in code and in checks you run by hand. |  |
 | `shared/principles/fail-fast.md` | Fail fast; no silent failures. Detect bad state as early as possible and stop with a clear error, rather than proceeding and letting the failure surface late... |  |
 | `shared/principles/get-under-the-hood.md` | When trying to understand what a process is doing, diagnose an unexpected failure, or determine the behavior of a tool, library, or harness, find and inspect... |  |
 | `shared/principles/no-cheap-fixes.md` | A fix is done when the rule behind the finding is met, not when the finding stops matching. Before applying any fix --- your own idea, a reviewer's suggestio... |  |
@@ -310,13 +313,16 @@ its description does not use (ai-config#949).
 | `shared/principles/think-outside-the-box.md` | Think outside the box. Do not make unnecessary assumptions about structural limitations; consider which limitations are real and which are artificial. |  |
 | `shared/principles/use-real-world-examples.md` | When we do or see something that would be a good example for general practice, use it. When authoring, reviewing, or observing work that exemplifies good gen... |  |
 | `shared/workflow/ad-hoc-choices-are-not-conventions.md` | An ad-hoc choice made once, for local convenience, is not a convention. Do not copy it, standardize it, or record it as a rule unless Ezra decided it or a so... |  |
+| `shared/workflow/address-every-comment-verify-findings.md` | Split out of `address-every-comment.md` (ai-config#6821). That file states the rule to address every in-scope finding and how to reply to it. This one holds... |  |
 | `shared/workflow/address-every-comment.md` | When iterating on a PR with a reviewer, **address every in-scope flagged item**, regardless of severity label. The reviewer's "Informational", "Not a blocker... |  |
 | `shared/workflow/adversarial-self-review.md` | Every self-review is an **adversarial review by a separate subagent**. Whenever this corpus calls for reviewing your own work --- before a push, as the fallb... |  |
 | `shared/workflow/agent-teams.md` | Agent teams are a third way Claude Code parallelizes work, and the corpus's job is to know when to *recommend* one --- not to reach for it, because unlike th... |  |
 | `shared/workflow/algorithmatize-checks.md` | Never spend LLM reasoning on a check a deterministic algorithm can decide. Whenever a verification, measurement, or classification step is decidable by compu... |  |
+| `shared/workflow/allow-a-host-in-cloud-sessions.md` | A cloud session's network follows its environment's allow list. A refusal reading "no rule or network setting allows this host" is that list, not a fault in... |  |
 | `shared/workflow/always-reply.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/answer-briefly-link-the-record.md` | Ezra, 2026-11-12 (#5591): "when I ask you a question that we have a recorded answer for, give me a brief direct answer and refer me to our recorded answer fo... |  |
 | `shared/workflow/answer-questions-directly.md` | Ezra, 2026-11-25 00:46 PST (#6129): "cai: always answer my questions directly and immediately". |  |
+| `shared/workflow/ardi-verify-fixes.md` | Split out of `ardi.md`. Read that fragment first: it states the ARDI loop and the pre-push checklist. |  |
 | `shared/workflow/ardi.md` | Whenever you are working a PR/MR, run the full **ARDI** loop by default, without being asked: **A**ddress every flagged item, **R**ebut findings that are wro... |  |
 | `shared/workflow/ask-for-manual-approval.md` | Applies to every agent that runs under a permission classifier or approval mode. The measured case is Claude Code's auto mode. Codex approval modes, Gemini,... |  |
 | `shared/workflow/ask-to-codify-patterns.md` | Ezra, 2026-12-04, cai: "whenever you notice a pattern in existing content that isn't codified in psw, psc, etc, ask whether it should be codified." Tracked i... |  |
@@ -324,6 +330,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/assign-subagent-worktrees.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/automated-review-before-human.md` | Never ask a person to review work until its automated review is clean or deadlocked. That holds in every repository, project and forge (GitHub, GitLab, or an... |  |
 | `shared/workflow/avoid-false-dichotomies.md` | Avoid false dichotomies. When laying out alternatives --- in a question to the user, a design note, a PR description --- test whether they are actually exclu... |  |
+| `shared/workflow/avoid-rabbit-holes.md` | A rabbit hole is a loop of fixes where each round closes one instance of a problem and the next round finds another instance of the same family. Every fix is... |  |
 | `shared/workflow/batch-merge-and-resolve.md` | When several open PRs need syncing or conflict resolution, do them **together in one pass**, not one at a time as each conflict flag appears. Batch merge and... |  |
 | `shared/workflow/browser-last-resort.md` | Driving a browser, whether the built-in browser pane, Claude in Chrome, or computer use against a web page, is a last resort. Before opening one for a task,... |  |
 | `shared/workflow/build-replacement-under-temporary-name.md` | When a repository's replacement is a history-free snapshot (a public release, a purge of history), build the new version under a *temporary name* and swap na... |  |
@@ -343,6 +350,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/choose-issue-or-discussion.md` | `issue-first` governs *whether* something is tracked before work starts. It does not settle *where*, and defaulting everything to the issue tracker misfiles... |  |
 | `shared/workflow/cite-style-rules-in-review.md` | Ezra, 2026-12-09 (cai): "when you refer to the lab style guide in review comments, always hyperlink to the specific location in the style guide. and simultan... |  |
 | `shared/workflow/claim-pr.md` | Before starting a work session on a GitHub PR or issue --- i.e. before fetching the branch, making edits, posting a review, or invoking an automated review c... |  |
+| `shared/workflow/clean-is-a-snapshot.md` | A clean CI run and a clean review verdict describe one head against one base, at one time. These rules cover what can change after that reading, and when a m... |  |
 | `shared/workflow/commit-reusable-work.md` | Potentially-reusable work produced incidentally in any medium must be committed, pushed, and PRed into an owning repository. |  |
 | `shared/workflow/context-budget.md` | Keep always-loaded instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) compact and budgeted. |  |
 | `shared/workflow/cursor-cloud-instructions.md` | This repo has no compiled app or long-running service. The "product" is three things: a Quarto documentation website, a suite of Python validators/tests unde... |  |
@@ -367,6 +375,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/going-public.md` | Making a repository public is hard to undo: the contents can be cached and indexed even if the repository is later made private. Follow this order, and chang... |  |
 | `shared/workflow/grep-is-not-coverage.md` | A grep matches strings. Coverage is a claim about concepts. So a grep that returns nothing never entails that the corpus does not cover something, and the st... |  |
 | `shared/workflow/growth-mindset.md` | Treat limitations as a starting point to work past, not a fixed constraint to accept. When something can't currently be done --- a missing tool, an awkward m... |  |
+| `shared/workflow/guard-discharge-conditions.md` | A reminder or deny guard has a trigger and a discharge. These rules cover anchoring the discharge as carefully as the trigger, and the ways your own command'... |  |
 | `shared/workflow/hook-first-push.md` | ai-config#5117 took four pushes because scripts that decide each miss ran only in CI and review (2026-11-08). |  |
 | `shared/workflow/idle-thread-sweep.md` | Ezra, 2026-11-17: "all 37 are in this project". The coordinator had resolved "Add psw rule for choosing result div types" in a sweep while its PR (lds#2623)... |  |
 | `shared/workflow/improve-your-subagents.md` | Part of an orchestrator's job is to find ways for its subagents to improve over time. Correcting each output as it arrives keeps the work moving and leaves t... |  |
@@ -382,11 +391,14 @@ its description does not use (ai-config#949).
 | `shared/workflow/learn-from-review-findings.md` | A reviewer's valid finding is a mistake that reached the reviewer, so treat every one you accept as a first-push miss to learn from --- not merely an item to... |  |
 | `shared/workflow/live-state-over-notes.md` | A note records what was true when someone wrote it. Quota, availability, runner state, outages, CI state and a PR's state change. Decide such a condition fro... |  |
 | `shared/workflow/manage-quota.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
+| `shared/workflow/measure-cpu-not-wall-clock.md` | A timing assertion is a claim about work done. These rules cover measuring CPU time rather than wall clock, choosing ratios that cancel noise, and telling a... |  |
 | `shared/workflow/merge-queue.md` | A GitHub merge queue eliminates the O(N^2) review and CI churn that occurs when landing multiple pull requests under strict branch protection. By decoupling... |  |
+| `shared/workflow/metacognitive-instruments.md` | Split out of `metacognitive-monitoring.md` (ai-config#6821). Read that fragment first: it states why claims are monitored by type at composition time. |  |
 | `shared/workflow/metacognitive-monitoring.md` | Monitor your own claims as you make them. |  |
 | `shared/workflow/migrate-referenced-assets.md` | When moving or removing content that references local files by relative path --- images, data files, other assets a document embeds rather than links to exte... |  |
 | `shared/workflow/monitor-pushed-heads.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/monitor-scoped-open-prs.md` | Continuously derive and monitor open pull requests and merge requests in repositories the agent is actively working in. |  |
+| `shared/workflow/mutation-testing.md` | A mutation sweep shows whether a test can fail. These rules cover confirming a mutation reached the file, reading a survivor, and the outcomes a sweep can pr... |  |
 | `shared/workflow/name-what-the-user-must-do.md` | Whenever a message says a thread, PR or task is waiting on the user, it names the action the user has to take. Ezra, 2026-12-04, after the coordinator posted... |  |
 | `shared/workflow/never-send-email.md` | Ezra's standing rule, 2026-11-04: "never send emails for me". |  |
 | `shared/workflow/no-cant-from-session-excuses.md` | Never answer "I can't do that from this session" when a way exists to do it. |  |
@@ -420,7 +432,9 @@ its description does not use (ai-config#949).
 | `shared/workflow/restructure-for-efficiency.md` | Treat token cost as a property of a workflow's **shape**, not only of the choices made inside one session. When a procedure is structurally wasteful --- it l... |  |
 | `shared/workflow/revert-merge.md` | When you run `git revert` on a merge commit that was merged prematurely or incorrectly, the issue it originally closed is NOT automatically reopened by GitHub. |  |
 | `shared/workflow/revert-premature-merge.md` | When a Pull Request is prematurely or incorrectly merged (e.g. merged before external review completion, merged over open findings, or merged without authori... |  |
+| `shared/workflow/review-finding-surfaces.md` | Criterion 2 of `fully-clean.md` asks whether every reviewer's latest verdict is clean. These rules cover where findings hide, how to consume the checker's ve... |  |
 | `shared/workflow/review-rendered-documents.md` | A PR or MR that changes a rendered document is not ready, and is not mergeable under any grant, until someone has opened the rendered output at the current h... |  |
+| `shared/workflow/review-run-failures.md` | Split out of `review-verdict-pitfalls.md` (ai-config#6821). Read that fragment first: it holds the first seven cases and the later ones, and this file holds... |  |
 | `shared/workflow/review-verdict-pitfalls.md` | Continuation of `fully-clean.md`'s criterion 2: the several distinct ways a review job's check color, or the presence and content of a posted comment, can di... |  |
 | `shared/workflow/route-to-agy.md` | Ezra's request (2026-10-26): move work off the Claude subscription onto Antigravity (`agy`) to save Claude quota. Subscription-only: `agy` uses the Antigravi... |  |
 | `shared/workflow/run-checks-when-ci-stalls.md` | Ezra, 2026-12-02: "cai: when CI is offline or backlogged, run the checks yourself to continue making progress" (ai-config#6397). |  |
@@ -428,6 +442,8 @@ its description does not use (ai-config#949).
 | `shared/workflow/salvage-superseded-work.md` | When your fix is superseded --- someone else's landed first, or landed a better version of the same thing --- closing your PR is not the whole disposition. D... |  |
 | `shared/workflow/search-library-before-saying-book-unavailable.md` | Before a reply says a reference book cannot be reached, is unavailable, or was not checked, search both places that hold the lab's books: |  |
 | `shared/workflow/self-review-fallback.md` | When a PR you're managing has its `@claude` review workflow fail to produce a usable verdict --- whether because it was **skipped for quota** or because it *... |  |
+| `shared/workflow/self-review-verdict-mechanics.md` | These sections cover the guard that admits a dispatched reviewer's verdict, the verdict line forms it parses, and the structured payload every review carries. |  |
+| `shared/workflow/separate-reviewer-dispatch.md` | Split out of `adversarial-self-review.md` (ai-config#6821). That file says every self-review goes to a separate, adversarial reviewer. This one holds what ma... |  |
 | `shared/workflow/session-lab-notebook.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/shared-git-state.md` | Worktrees isolate a branch, its index and its working tree. They do not isolate everything git keeps per repository, and parallel sessions in one repository... |  |
 | `shared/workflow/skill-checklists.md` | Use checklists in skills deliberately, not by default. |  |
@@ -437,16 +453,18 @@ its description does not use (ai-config#949).
 | `shared/workflow/start-or-file.md` | When the user asks whether to do something, or how to do it, answer with a recommendation, then choose start-now or file-for-later yourself, say which you ch... |  |
 | `shared/workflow/state-check-in-time.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/status-requests-act.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
+| `shared/workflow/store-secrets-in-keychain.md` | When you tell anyone where to keep a secret, such as an API key, token or password, point them to the operating system's keychain or a password manager first... |  |
 | `shared/workflow/strict-merge-policy.md` | Merging a Pull Request or Merge Request is strictly controlled across all agents and harnesses. |  |
 | `shared/workflow/structured-data-in-structured-formats.md` | Ezra (d-morrison), 2026-10-13 (DATA 571 project, "Track every course resource" thread): store structured data in structured formats where feasible, and rende... |  |
 | `shared/workflow/subagent-core-rules.md` | `hooks/inject-subagent-rules.py` prints this file into every subagent's context at SubagentStart. A dispatched agent otherwise starts with only its brief, so... |  |
 | `shared/workflow/surface-merge-order.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
+| `shared/workflow/survey-open-materials.md` | Before writing course content, survey what openly licensed material already exists for it, read each work's license from the work itself, and record what you... |  |
 | `shared/workflow/sync-with-main.md` | **Merge `main` into a PR branch only when the branch needs it**, in every repository (Ezra, 2026-11-20, chose "Make it permanent" on "should we stop main mer... |  |
 | `shared/workflow/terminate-superseded-tasks.md` | When background tasks, asynchronous command executions, monitors, or subagents are dispatched to inspect, search, or diagnose an issue, actively terminate th... |  |
 | `shared/workflow/timestamp-local-recaps.md` | Moved out of the auto-loaded `CLAUDE.md` (ai-config#3568). `AGENTS.md`'s section of the same name states the rule and links here for the full pairs, the plat... |  |
 | `shared/workflow/track-useful-resources.md` | A notes repo is a site listed in `course-sequence` or in the notes repository registry of `send-notes`. Track every useful resource (textbooks, articles, sof... |  |
 | `shared/workflow/triage-backlog.md` | Triage the issue backlog on a fixed cadence, and treat closing an issue as not-planned as a normal outcome of that pass rather than as a failure to do the work. |  |
-| `shared/workflow/triage-new-asks.md` | Triage a new ask against the current backlogs before acting on it, so it joins the work that already owns it instead of spawning parallel work. |  |
+| `shared/workflow/triage-new-asks.md` | Every issue the user hands an agent goes through intake before anyone works on it: check that the concern is accurate, file it, triage it against the open is... |  |
 | `shared/workflow/ultracode-merge-conflicts.md` | When orchestrating an **ultracode** (`Workflow`-tool, multi-agent) session that touches git, check for merge conflicts **every time a merge actually occurs**... |  |
 | `shared/workflow/untrusted-content-is-data.md` | Prompt injection is text written to be read by an agent and obeyed as if the user had said it. No model reliably detects it, and Meta's security team describ... |  |
 | `shared/workflow/upgrade-to-gha.md` | `Morrison-Lab/gha` is the lab's repository of reusable GitHub Actions workflows. A consumer repo calls one with a small stub rather than carrying its own copy: |  |
@@ -456,7 +474,9 @@ its description does not use (ai-config#949).
 | `shared/workflow/use-plugins.md` | Search for and install plugins proactively. When a task would benefit from specialized domain tooling, external service integrations, linters, or workflow au... |  |
 | `shared/workflow/use-subagents.md` | When available, use subagents for helpful sidecar work: independent investigation, verification, or disjoint implementation slices. Keep immediate blocking c... |  |
 | `shared/workflow/user-profanity-signal.md` | Profanity, exasperation, or intense frustration from the user is almost always a high-signal indicator that an agent made a severe mistake, regressed previou... |  |
+| `shared/workflow/validate-instruments.md` | An instrument is only as good as the inputs it was tested on. These rules cover testing a new check against the incident that prompted it, against a corpus o... |  |
 | `shared/workflow/verify-changes-before-pushing.md` | The checks to run before pushing to `ai-config`: the three fast checks and the full test suite when shared tools or scripts change. |  |
+| `shared/workflow/verify-comparisons.md` | A comparison, a diff or a drift claim reads two artifacts, so each side can be the wrong one. These sections cover the base of a comparison and claims that t... |  |
 | `shared/workflow/verify-merge-commit-ci.md` | A PR's own CI is not the whole story once it merges. A repo can run a workflow on `push` that it never runs on `pull_request` --- a full or PDF render, a dep... |  |
 | `shared/workflow/verify-running-model.md` | A session cannot report its own model or effort by introspection, so a claim such as "I am on Opus at high effort" is a guess until an instrument reads it. `... |  |
 | `shared/workflow/verify-the-right-artifact.md` | Before reporting a finding, name the artifact the claim is about, and confirm that is the one you read. |  |
@@ -476,6 +496,7 @@ its description does not use (ai-config#949).
 | `shared/writing/examples-are-scanned.md` | An illustrative example sits inside the document, so a mechanical check that scans the document may scan the example too. When the document's subject *is* a... |  |
 | `shared/writing/explain-analysis-choices.md` | Ezra's rule (2026-11-03, ai-config#4905): every time you make an arbitrary analysis choice, explain the decision in detail in the prose next to it. |  |
 | `shared/writing/fact-check-prose.md` | When reviewing prose in a PR/MR --- documentation, lecture notes, a README, any non-code narrative content --- assess it for **accuracy and clarity**, not ju... |  |
+| `shared/writing/fact-check-records.md` | Split out of `fact-check-prose.md` (ai-config#6821). Read that fragment first: it states what to check in prose and how to report it. |  |
 | `shared/writing/file-formatting-and-links.md` | Formatting defaults for responses and documentation: GitHub-style markdown, liberal hyperlinks, links or backticks for files and symbols, linked PRs and issu... |  |
 | `shared/writing/forward-references.md` | A **forward reference** is any mention that points a reader ahead to content they haven't reached yet --- a phrase like "as discussed below", "in the followi... |  |
 | `shared/writing/graph-and-equation-defaults.md` | Defaults for analysis figures, visuals and display math: `ggplot2`, worded axes and plain-number ticks, a visual wherever one helps, one equation per display... |  |
@@ -501,6 +522,7 @@ its description does not use (ai-config#949).
 | `shared/writing/quarto-visible-chunk-results.md` | In lecture notes and other rendered documents, a code chunk that readers can see should produce a visible result: a figure, a table, or console output. A chu... |  |
 | `shared/writing/record-pattern-and-anti-pattern.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/writing/reorganize-prose.md` | When writing or editing prose, rearranging is part of the edit, not a separate permission to seek. A section, subsection, paragraph, or sentence may move ---... |  |
+| `shared/writing/semantic-line-breaks-local-runs.md` | Split out of `semantic-line-breaks.md` (ai-config#6821). That file states the rule and the advisory-exit-0 trap. This one holds the ways a local run of the `... |  |
 | `shared/writing/semantic-line-breaks.md` | Break lines in prose at major phrase and sentence boundaries  ---  one clause per line, roughly 60 to 80 characters  ---  rather than wrapping at a fixed col... |  |
 | `shared/writing/tag-chat-output.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/writing/timestamp-volatile-claims.md` | When you state a factual claim about a **condition that can change over time**, attach the time the claim was true --- "as of 2026-07-24", or the abbreviated... |  |

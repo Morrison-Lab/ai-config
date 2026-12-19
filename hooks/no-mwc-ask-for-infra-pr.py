@@ -26,6 +26,11 @@ the pull URL or owner/repo#N). A standing grant does not clear a classifier deni
 refuses the retry until the user taps the card or names the PR, so this card is
 the only way forward. Any other card or message is judged as usual. The check
 is that hook's `is_denied_merge_card`, so both hooks agree on what is live.
+
+In a claude.ai project thread, which keeps no transcript on disk, when
+`transcript_path` names no readable file (transcript_meta.transcript_readable;
+elsewhere a missing transcript is still judged strictly), no denial can be seen, so the fixed-form card passes with
+a notice instead (ai-config#6760, #6755).
 """
 import json
 import os
@@ -127,6 +132,36 @@ def is_denied_merge_card(card, path):
         _REDO_HOOK = load_sibling(__file__, "block-redo-denied-write-via-other-tool.py",
                                   "_sib_redo")
     return bool(_REDO_HOOK and _REDO_HOOK.is_denied_merge_card(card, path))
+
+
+def blind_fixed_card(card, path):
+    """True, after printing a notice, when *card* is the fixed-form merge card and no
+    transcript is readable, so the classifier denial that licenses it cannot be seen.
+
+    A claude.ai project thread keeps no transcript on disk; there the release
+    above can never fire, and an infra merge the classifier refused could be
+    neither retried nor asked about (ai-config#6760, #6755). Only the fixed
+    form passes: any other card or message is judged as usual.
+    """
+    global _REDO_HOOK
+    if load_sibling is None:
+        return False
+    try:
+        from transcript_meta import missing_transcript_context, transcript_readable
+    except Exception:
+        return False
+    if transcript_readable(path):
+        return False
+    if _REDO_HOOK is None:
+        _REDO_HOOK = load_sibling(__file__, "block-redo-denied-write-via-other-tool.py",
+                                  "_sib_redo")
+    if not (_REDO_HOOK and _REDO_HOOK.card_ref(card)):
+        return False
+    print(missing_transcript_context(
+        "no-mwc-ask-for-infra-pr", "the auto-mode classifier refused this merge",
+        "post this card only for an infra merge the classifier refused; otherwise merge it "
+        "yourself under the infra grant once the fully-clean checker exits 0.", path))
+    return True
 
 
 def refs(sentence):
@@ -263,6 +298,8 @@ def main() -> int:
         # The fixed-form card about a PR whose merge the classifier refused is the
         # ask the classifier-denial guard requires (ai-config#6263).
         if is_card and is_denied_merge_card(tool_input, path):
+            return 0
+        if is_card and blind_fixed_card(tool_input, path):
             return 0
 
         if is_card and MERGE_WORD.search(text):

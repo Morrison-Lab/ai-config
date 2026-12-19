@@ -648,6 +648,14 @@ This is not an argument against reuse; it is the check that makes reuse safe.
 
 [`shared/workflow/check-purpose-before-reusing.md`](shared/workflow/check-purpose-before-reusing.md)
 
+## Avoid rabbit holes
+
+When a second review round finds a new member of the same open-ended family (another way bash can build a word, another spelling of the same input), stop patching.
+Ask whether a finite list of fixes could end the family.
+If none could, accept one exact input form, move the check to where the family is closed, or stop and file the residue.
+Post the user a decision card before a third round (Ezra, 2026-12-16).
+Detail: [`shared/workflow/avoid-rabbit-holes.md`](shared/workflow/avoid-rabbit-holes.md).
+
 ## Avoid false dichotomies
 
 When laying out alternatives, test whether they are actually exclusive before
@@ -966,6 +974,13 @@ The `use-preferred-style` skill (alias `style`) spells out the procedure, the PS
 Lecture notes pair each exercise with its solution, keep one unit per subfile, and state notation with its alternatives.
 The fragment also covers where media links go and the plain, literal prose that all lecture text uses.
 
+## Survey open materials before writing course content
+
+[`shared/workflow/survey-open-materials.md`](shared/workflow/survey-open-materials.md)
+
+Before a new course, a new module or chapter, or a yearly refresh, survey openly licensed materials, read each license from the work itself, and record each work in the notes repo's `data/sources.csv`.
+gha's `check-sources-record` ([gha#2509](https://github.com/Morrison-Lab/gha/issues/2509)) fails a PR that adds a page no row covers, in each repo that calls it.
+
 ## Exams: room to write sized to the key
 
 [`shared/writing/exam-answer-space.md`](shared/writing/exam-answer-space.md)
@@ -1215,6 +1230,8 @@ Write its prediction as `\hat{y}_i`, not `\hat{y}(i)` (Ezra, 2026-11-29);
 gha's `check-index-parens` enforces it on added lines.
 Write `\nonnegints` (ℤ≥0) or `\posints` (ℤ>0), never ℕ in any form or ℤ⁺, since sources disagree about whether those hold 0 (Ezra, 2026-12-01);
 gha's `check-number-sets` enforces it on added lines.
+Write a set of reals given by inequalities on one variable as an interval, `\Prf{X \in \sb{a, b}}` not `\Pr(a \le X \le b)` (Ezra, 2026-12-14);
+`hooks/warn-raw-math-notation.py` warns on added lines.
 
 When running `code-review` or the `ard`/`ardi` loop on a diff that touches
 math, apply this in addition to the fact-check above.
@@ -1232,7 +1249,7 @@ A model is never "Bayesian"; only how it is fitted is.
 The lab's course sites run mcs -> mds -> lads -> vcods -> pds -> sds
 (as of 2026-12-10, lads and vcods are being split out of mds, mds#1008),
 which branches into lds (prediction) and rme (model inference);
-win and cie (causal inference) feed rme; ids and cds feed lds.
+win and cie (causal inference) feed rme; ids and acc feed lds.
 Define content in the earliest site that needs it, and link to later or sibling sites only as further reading on advanced topics.
 
 ## Hyperlink liberally: make it easy for readers to find more information
@@ -1355,7 +1372,7 @@ When running `code-review`, `ard`/`ardi`, or any prose review (`use-preferred-st
 
 [shared/workflow/quotable-findings.md](shared/workflow/quotable-findings.md)
 
-A mechanical pre-filter on findings you produce, not findings you receive --- the mirror of `address-every-comment.md`'s reviewer-verification checks.
+A mechanical pre-filter on findings you produce, not findings you receive --- the mirror of `address-every-comment-verify-findings.md`'s reviewer-verification checks.
 Applies wherever this corpus produces or verifies review-shaped findings: `ard`/`ardi`'s self-review step, `code-review`, the prose-review skills, `grade-work`, and any `Workflow` adversarial-verify pattern, ahead of its expensive judgment vote.
 An absence finding (a missing test, an uncited claim) is exempt from quoting and instead names the location the missing thing belongs.
 
@@ -1393,6 +1410,13 @@ Detail, rationale, and cases: [`shared/workflow/encode-reusable-feedback.md`](sh
 
 Never pass backtick-carrying text inside a double-quoted string in any shell: use `--body-file`, `-F body=@<file>`, or `git commit -F <file>`.
 Detail, rationale, and cases: [`shared/coding/powershell-cli-safety.md`](shared/coding/powershell-cli-safety.md).
+
+## Store secrets in a keychain, not a plain-text dotfile
+
+When telling anyone where to keep an API key, token or password, give the OS keychain (`security add-generic-password` on macOS, `secret-tool store` on Linux) or a password manager first, and read the value into the one command that needs it.
+Never steer it into `~/.zshrc`, `~/.bashrc` or a `.env` file (Ezra, 2026-12-17).
+`hooks/no-plaintext-secret-storage.py` denies the miss.
+Detail: [`shared/workflow/store-secrets-in-keychain.md`](shared/workflow/store-secrets-in-keychain.md).
 
 ## Tool transport collapses doubled backslashes
 

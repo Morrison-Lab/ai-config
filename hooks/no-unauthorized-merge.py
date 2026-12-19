@@ -3,18 +3,21 @@
 
 Prohibits commands or MCP tool calls attempting to merge PRs/MRs (e.g. `gh pr merge`,
 `glab mr merge`, `gh api .../merge`, `glab api .../merge`, GraphQL `mergePullRequest` /
-`enablePullRequestAutoMerge`, or GitHub MCP `mcp__github__merge_pull_request` and
+`enablePullRequestAutoMerge` / `enqueuePullRequest`, or GitHub MCP `mcp__github__merge_pull_request` and
 defensive auto-merge tool variants)
 unless explicit authorization is present via ALLOW_MERGE=1, --allow-merge, active /mwc,
 a standing per-repository grant, or the standing infra-PR grant.
 
 Four authorization paths: the per-command ALLOW_MERGE=1 / --allow-merge
-override, an active session `/mwc` grant, a STANDING per-repository grant for
+override, an active session `/mwc` grant (PR merges only: never a PR-less
+`repos/O/R/merges` branch merge, ai-config#5959), a STANDING per-repository grant for
 PRs targeting a repo in STANDING_MERGE_GRANT_REPOS, and a STANDING infra-PR
 grant for PRs in an INFRA_GRANT_OWNERS repo whose every changed path matches
 INFRA_PATH_PATTERNS, or whose every other changed line is a pure move, within
 the PR or pooled with a cross-repo companion PR (pure_move_applies,
 ai-config#6189), or that is a page split (reworded_split_applies), or that
+moves blocks into new subfiles included where they stood
+(subfile_extraction_applies, ai-config#6916), or that
 changes only Quarto filter lists besides (quarto_filters_applies,
 ai-config#6309).
 """
@@ -27,11 +30,13 @@ import os
 import platform
 import posixpath
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import Counter
 from pathlib import Path
@@ -80,7 +85,19 @@ LEAD = CMD_POS + KEYWORD_PREFIX + VAR_PREFIX
 # fixed. See the note above PERMISSIVE_MERGE_PATTERNS for why the permissive
 # form exists at all, and HEREDOC_EXECUTOR for why the masking decision wants
 # this one rather than the narrow one.
-PERMISSIVE_LEAD = r"""(?:^|[;&`()\n\s]|\$\()\s*""" + KEYWORD_PREFIX + VAR_PREFIX
+#
+# The anchor is a one-character LOOKBEHIND, not a consumed delimiter plus
+# `\s*`. The consumed form made every space a start position whose `\s*` then
+# ran to the end of the space run before failing, so a long run of spaces
+# (what mask_payloads leaves where a quoted body was) cost quadratic time in
+# every pattern built on this lead: 43 s for a 7.6 KB `curl -d '<json>'`,
+# past the hook's 20 s timeout (ai-config#6801). The positions accepted are
+# the same: a word starts at the text's start, or right after one of
+# `;&\`()` or whitespace, which covers `$(` and `; ` too. Nothing built on this
+# lead can start with whitespace, and every consumer reads only a match's END
+# or whether there is one, so dropping the delimiter from the match changes
+# no result.
+PERMISSIVE_LEAD = r"""(?:^|(?<=[;&`()\s]))""" + KEYWORD_PREFIX + VAR_PREFIX
 ENV_WRAP = r"""(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)\s+)*"""
 # Programs that RUN text handed to them, rather than consuming it as data.
 #
@@ -327,29 +344,54 @@ COMMAND_SEPARATOR = re.compile(r"[;&|\n`()]")
 OPT_VAL = r"""(?:="[^"]*"|='[^']*'|=[^\s;&|`()]+|\s+"[^"]*"|\s+'[^']*'|\s+[^\s;&|`()]+|\$\{IFS\}[^\s;&|`()]+)"""
 OPT_FLAGS = rf"(?:\s+-[A-Za-z0-9_-]+(?:{OPT_VAL})?)*"
 HTTP_METHOD = r"(?:[pP][uU][tT]|[pP][oO][sS][tT]|[pP][aA][tT][cC][hH])"
-API_WRITE_FLAG = rf"(?:-X\s*=?\s*{HTTP_METHOD}|--method\s*=?\s*{HTTP_METHOD}|-f\b|-F\b|--field\b|--raw-field\b|--input\b)"
+# `(?<![\w-])-[fF]` has no trailing boundary on purpose: gh accepts an attached
+# `-fkey=value` field, which `-f\b` missed (ai-config#5959). It also reads any
+# other `-f...` short-flag token as a write, which only fails closed.
+API_WRITE_FLAG = rf"(?:-X\s*=?\s*{HTTP_METHOD}|--method\s*=?\s*{HTTP_METHOD}|(?<![\w-])-[fF]|--field\b|--raw-field\b|--input\b)"
 
 DELIM = r"(?:\s+|\$\{IFS\}|\$IFS\b|\$\([^)]*\)|\$[A-Za-z0-9_]+)+"
 GH_PROG = r"(?:[/\w.-]+/)?(?:gh|\$GH|\$\{GH\})\b"
 GLAB_PROG = r"(?:[/\w.-]+/)?(?:glab|\$GLAB|\$\{GLAB\})\b"
 
+def _upto(token: str) -> str:
+    """Match a line's characters up to and including the FIRST `token`.
+
+    `[^\\n]*X` tries every later X on backtracking, so a chain of them from
+    each `gh` on a long line grows polynomially (13 s for `gh api` repeated
+    500 times, ai-config#6829). Taking the first X loses no match in these
+    patterns: each stage after it is another run over the rest of the line,
+    so anything a later X would reach, the first X reaches too.
+    """
+    return rf"(?:(?!{token})[^\n])*(?:{token})"
+
+
+API_WORD = r"\s+api\b"
+# Each path form is "up to the first path prefix, one character, then up to
+# the first merge suffix": the original `pulls/[^\n]+/merge\b`, with no run
+# left to retry every later prefix or suffix.
+PULLS_MERGE = _upto(r"(?:^|[\s/])pulls/") + r"[^\n]" + _upto(r"/merge\b")
+REPO_MERGES = _upto(r"(?:^|[\s/])repos(?:itories)?/") + r"[^\n]" + _upto(r"/merges\b")
+MR_MERGE = _upto(r"(?:^|[\s/])merge_requests/") + r"[^\n]" + _upto(r"/merge\b")
+
+
 def _merge_patterns(lead: str) -> list:
     """Build the merge-command patterns against a given command-position LEAD.
 
-    Parameterized so the same nine patterns can run twice: once with the narrow
+    Parameterized so the same patterns can run twice: once with the narrow
     LEAD over raw text, and once with PERMISSIVE_LEAD over quote-masked text.
     See the two-pass note on `offending`.
     """
     return [
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + OPT_FLAGS + DELIM + r"pr\b" + OPT_FLAGS + DELIM + r"merge\b", "gh pr merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + OPT_FLAGS + DELIM + r"mr\b" + OPT_FLAGS + DELIM + r"merge\b", "glab mr merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])pulls/[^\n]+/merge\b", "gh api PR merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*(?:^|[\s/])pulls/[^\n]+/merge\b[^\n]*" + API_WRITE_FLAG, "gh api PR merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])repos/[^\n]+/merges\b", "gh api repository merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*(?:^|[\s/])repos/[^\n]+/merges\b[^\n]*" + API_WRITE_FLAG, "gh api repository merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"(?:\s+[^\n]+)?\s+api\b[^\n]*graphql\b[^\n]*(?:mergePullRequest|enablePullRequestAutoMerge|disablePullRequestAutoMerge)", "gh api GraphQL PR merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])merge_requests/[^\n]+/merge\b", "glab api MR merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + r"[^\n]*\s+api\b[^\n]*(?:^|[\s/])merge_requests/[^\n]+/merge\b[^\n]*" + API_WRITE_FLAG, "glab api MR merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + _upto(API_WORD) + _upto(API_WRITE_FLAG) + PULLS_MERGE, "gh api PR merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + _upto(API_WORD) + PULLS_MERGE + _upto(API_WRITE_FLAG), "gh api PR merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + _upto(API_WORD) + _upto(API_WRITE_FLAG) + REPO_MERGES, "gh api repository merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + _upto(API_WORD) + REPO_MERGES + _upto(API_WRITE_FLAG), "gh api repository merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"(?=\s)" + _upto(API_WORD) + _upto(r"graphql\b") + _upto(r"mergePullRequest|enablePullRequestAutoMerge|disablePullRequestAutoMerge|enqueuePullRequest"), "gh api GraphQL PR merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"(?=\s)" + _upto(API_WORD) + _upto(r"graphql\b") + _upto(r"mergeBranch"), "gh api GraphQL branch merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + _upto(API_WORD) + _upto(API_WRITE_FLAG) + MR_MERGE, "glab api MR merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + _upto(API_WORD) + MR_MERGE + _upto(API_WRITE_FLAG), "glab api MR merge"),
     ]
 
 
@@ -1557,7 +1599,12 @@ def mask_payloads(text: str) -> str:
         r"(?:-f|-F|--field|--raw-field|--input)\s+"
         r"(?:body|title|subject|comment|message|commit_title|commit_message|reason|notes|description|text|summary)\b)"
     )
-    hspace = r"[ \t]*"
+    # The spaces, an optional `=`, and the spaces after it. Written so the
+    # second run of spaces can only follow an `=`: the plain
+    # `[ \t]*=?[ \t]*` splits one run of spaces between its two halves in
+    # every possible way, which is quadratic on the long run of spaces left
+    # where a masked quoted body was (3 s for a 28 KB command, ai-config#6801).
+    assign = r"[ \t]*(?:=[ \t]*)?"
 
     def repl_double(m):
         return m.group(1) + mask_subexpressions(m.group(2))
@@ -1569,10 +1616,10 @@ def mask_payloads(text: str) -> str:
     def repl_unquoted(m):
         return m.group(1) + mask_subexpressions(m.group(2))
 
-    text = re.sub(rf"({flag_pattern}{hspace}=?{hspace})(\"(?:\\.|[^\"])*\")", repl_double, text, flags=re.DOTALL)
-    text = re.sub(rf"({flag_pattern}{hspace}=?{hspace})(\'(?:\\.|[^\'])*\')", repl_single, text, flags=re.DOTALL)
+    text = re.sub(rf"({flag_pattern}{assign})(\"(?:\\.|[^\"])*\")", repl_double, text, flags=re.DOTALL)
+    text = re.sub(rf"({flag_pattern}{assign})(\'(?:\\.|[^\'])*\')", repl_single, text, flags=re.DOTALL)
     text = mask_trailing_comments(text)
-    text = re.sub(rf"({flag_pattern}{hspace}=?{hspace})(`[^`]*`|\$\([^)]*\)|[^-;\s&|\n][^;\s&|\n]*)", repl_unquoted, text)
+    text = re.sub(rf"({flag_pattern}{assign})(`[^`]*`|\$\([^)]*\)|[^-;\s&|\n][^;\s&|\n]*)", repl_unquoted, text)
     return text
 
 
@@ -1631,6 +1678,9 @@ STANDING_MERGE_GRANT_REPOS = frozenset(
         # Ezra, 2026-12-10: "add racket-doc-links to the standing merge-grant
         # list".
         "morrison-lab/racket-doc-links",
+        # The lab's shared Quarto extension (Ezra, 2026-12-17: swapping in or
+        # bumping it is infra).
+        "morrison-lab/qwx",
     }
 )
 
@@ -1643,6 +1693,856 @@ STANDING_MERGE_GRANT_REPOS = frozenset(
 #   - the two glab forms are GitLab; this repository is on GitHub.
 # Each of those three keeps the baseline prohibition.
 STANDING_GRANT_LABELS = frozenset({"gh pr merge", "gh api PR merge"})
+# The labels of a direct branch merge (REST `repos/O/R/merges` or GraphQL
+# `mergeBranch`). No grant read from the transcript or the mwc marker covers
+# one; only the per-command override does (ai-config#5959).
+BRANCH_MERGE_LABELS = frozenset({
+    "gh api repository merge", "gh api GraphQL branch merge",
+    "HTTP client repository merge", "HTTP client GraphQL branch merge",
+    # An HTTP client call the guard cannot read is denied whatever grant
+    # is active, like a branch merge (ai-config#6799).
+    "HTTP client unresolved merge",
+})
+
+# --- Merges sent by a generic HTTP client (ai-config#6779) -----------------
+#
+# `curl -X PUT https://api.github.com/repos/O/R/pulls/N/merge` and
+# `curl -X POST .../repos/O/R/merges` reach the same REST endpoints as
+# `gh api`, and no pattern above names curl, so both passed with no grant.
+#
+# Not folded into _merge_patterns, for two reasons:
+#   - mask_payloads blanks the word after `-d` and `-s`, which for curl are a
+#     request body and the silent flag. So the masked views can hide the URL
+#     (`curl -s https://.../merge`) or a GraphQL body
+#     (`-d '{"query":"mutation{mergePullRequest...}"}'`). Only the client's
+#     COMMAND POSITION is read from the masked views; its arguments are read
+#     from the unmasked segment.
+#   - The method is not read at all. Every write flag a client takes (curl
+#     -X/--request/-d/--data*/--json/-F/-T, a combined `-sXPUT`, a `-K`
+#     config, wget --method/--post-data, httpie's positional PUT) would be
+#     another enumeration, and each miss fails open. A read of these
+#     endpoints (GET pulls/N/merge, "is it merged?") is rare and `gh api`
+#     serves it, so it is blocked too; ALLOW_MERGE=1 clears a real one.
+#
+# The arguments are split into shell words by `shlex`, which joins and
+# removes quotes and backslashes as bash does (`"https://.../pulls/1/"merge`
+# is one word) and ends a word at `( ) < > & | ;` as bash does
+# (`.../merges>/dev/null`). Each word is then decoded (JSON `\uXXXX` escapes, percent-
+# encoding), and a URL's path is matched after its query and fragment are
+# dropped and its dot segments resolved. Matching ignores case.
+#
+# Run-time expansions are NOT evaluated, and no word-level rule decides
+# whether one hides a merge. Review of ai-config#6799 showed word-level rules keep missing shapes
+# (split path words such as `re$'p'os`, whole-URL substitutions, curl
+# `--variable`), so the rule is per CALL. A call holding any run-time
+# expansion (`$`, a backtick, an unquoted bash brace or pathname glob, a
+# curl URL glob it cannot expand, `--variable`/`--expand-*`/`-K`), or a
+# write with no URL in sight (`xargs curl -X PUT`), is HTTP_UNRESOLVED_LABEL
+# unless it cannot reach GitHub: every literal host non-GitHub (or a
+# GitHub web host), "github" nowhere else, and each expansion a plain
+# double-quoted `$NAME` in a value-only option's value (`--output="$F"`, or
+# the word after a curl `_CURL_VALUE_WORDS` option, `-H "$H"`) or an
+# httpie item after the URL. Never in a command substitution, beside
+# "graphql", or in a URL whatever its host (GitLab and GitHub Enterprise
+# have merge endpoints too); no xargs, parallel, file or stdin of URLs, or
+# process substitution. GitHub reads with a variable (`pulls/$N`) are
+# denied too; `gh api` serves those.
+#
+# Labels: the PR and MR forms are PR merges, which an active mwc grant
+# covers as it covers `gh api ... pulls/N/merge`. The branch forms and the
+# unresolved label are in BRANCH_MERGE_LABELS, so no grant covers them. None
+# is in STANDING_GRANT_LABELS, so the standing, named and infra grants,
+# which read the target from gh's own flags, never apply to an HTTP client.
+#
+# Not closed here: ai-config#6802 (`\curl`, `eval`), #6805 (files, rc
+# files, redirects, other programs), #6800 (a quoted separator).
+HTTP_CLIENT_NAMES = (
+    r"curl|curlie|wget|wget2|http|https|httpie|httpx|xh|xhs|hurl|aria2c|lwp-request"
+)
+HTTP_CLIENT_PROG = (
+    r"(?:(?:[/\w.-]+/)?(?:" + HTTP_CLIENT_NAMES + r")"
+    r"|\$\{?(?:CURL|WGET|HTTP)\w*\}?"
+    # A brace expansion that yields a client name: `{curl,}` runs curl.
+    # Bounded, so a run of `{curl` cannot make the scan quadratic.
+    r"|\{[^{}\s]{0,64}?(?<![\w-])(?:" + HTTP_CLIENT_NAMES + r")(?![\w-])[^{}\s]{0,64}\})"
+    # `https://...` is a URL, not the httpie `https` program: a program name
+    # ends at whitespace or the end of the text, never at `:` or `/`.
+    r"(?![\w.:/-])"
+)
+
+
+def _http_client_anchor(lead: str) -> re.Pattern:
+    return re.compile(lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + HTTP_CLIENT_PROG,
+                      re.IGNORECASE)
+
+
+HTTP_CLIENT_ANCHORS = (_http_client_anchor(LEAD), _http_client_anchor(PERMISSIVE_LEAD))
+
+# The endpoint shapes, matched against a word's normalized path (scheme,
+# host, query and fragment removed; `.`/`..` and `//` resolved, as curl and
+# GitHub do), so `-o /tmp/merge`, `merge.md` and `pulls/5/merge?x=/..` all
+# read as what they are. `repositories/<id>/...` is GitHub's id-addressed
+# form of `repos/<o>/<r>/...`.
+# `pull/<n>/merge` (singular) is the github.com web form's merge action.
+# The path is labelled whatever the method: a GET of `pulls/N/merge` (the
+# merge-status read) is denied too, since curl's method can come from
+# `-X`, a body, `-T`, `--json` or a config file, and reading it from the
+# text would be one more parser to get wrong. `gh api` serves that read.
+_HTTP_PR_MERGE = re.compile(r"(?:^|/)pulls?/[^/]+/merge/*$", re.IGNORECASE)
+_HTTP_BRANCH_MERGE = re.compile(
+    r"(?:^|/)(?:repos/[^/]+/[^/]+|repositories/[^/]+)/merges/*$", re.IGNORECASE)
+# GitLab: `merge_requests/<iid>/merge`, and adding an MR to a merge train
+# (`merge_trains/merge_requests/<iid>`), which merges it.
+_HTTP_MR_MERGE = re.compile(
+    r"(?:^|/)(?:merge_requests/[^/]+/merge|merge_trains/merge_requests/[^/]+)/*$", re.IGNORECASE)
+_URL_PREFIX = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/]*")
+_HTTP_GRAPHQL_PR_MERGE = re.compile(
+    # enqueuePullRequest adds a PR to a merge queue, which merges it once
+    # its checks pass, as auto-merge does.
+    # mergeRequestAccept is GitLab's GraphQL MR merge.
+    r"mergePullRequest|enablePullRequestAutoMerge|disablePullRequestAutoMerge|enqueuePullRequest"
+    r"|mergeRequestAccept",
+    re.IGNORECASE)
+_HTTP_GRAPHQL_BRANCH_MERGE = re.compile(r"mergeBranch", re.IGNORECASE)
+_JSON_ESCAPE = re.compile(r"\\u([0-9A-Fa-f]{4})")
+# A word that is a URL: a scheme, or a host-like first segment.
+_URL_WORD = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*://|[\w-]+(?:\.[\w-]+)+(?::\d+)?/)")
+_LITERAL_HOST = re.compile(
+    r"^(?:[A-Za-z][A-Za-z0-9+.-]*://)?(\[[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*\]|[\w.-]+)(?::\d+)?(?:/|$)")
+# Client options that build the request from text the hook cannot read.
+# Case-sensitive, as curl's options are: `-k` is not `-K`.
+_OPAQUE_OPTION = re.compile(
+    r"^(?:--variable|--expand-[\w-]+|--config|--url-query)(?:=|$)|^-[A-Za-z]*K")
+# curl takes any unique prefix of a long option (`--conf`, `--upl`); these
+# are written out. Options whose prefix would loosen the check (`--globoff`,
+# value options) stay out, so their prefixes stay unknown options.
+_CURL_PREFIXED_LONG = ("--config", "--variable", "--url-query", "--upload-file")
+
+
+def _curl_long_option(word: str) -> str:
+    """`word` with a prefix of a `_CURL_PREFIXED_LONG` option written out."""
+    name, eq, value = word.partition("=")
+    if (not name.startswith("--") or len(name) < 4 or name in _CURL_PREFIXED_LONG
+            or name == "--url"):  # a whole option of its own, not a prefix
+        return word
+    for option in _CURL_PREFIXED_LONG:
+        if option.startswith(name):
+            return option + eq + value
+    return word
+
+
+# Options and words that make a call a write, for a call that names no URL
+# (`xargs curl -X PUT`, `wget --method=PUT -i -`).
+_WRITE_WORD = re.compile(
+    r"^(?:--request|--method|--data[\w-]*|--json|--form[\w-]*|--upload-file"
+    r"|--post-data|--post-file|--body-data|--body-file|PUT|POST|PATCH|DELETE)(?:=|$)"
+    r"|^-[A-Za-z]*[XdFT]")
+
+HTTP_UNRESOLVED_LABEL = "HTTP client unresolved merge"
+HTTP_UNRESOLVED_TEXT = (
+    "This HTTP client call can reach GitHub and builds part of its request at run time "
+    "(`$`, a backtick, a glob or brace, `--variable`/`--expand-*`/`-K`, stdin URLs) or has "
+    "an unknown curl option before a value, so the guard cannot tell whether it merges. "
+    "Use `gh api` for GitHub. For another host, write the URL literally, put unknown "
+    "options after it, and keep each `$VAR` double-quoted in an option value "
+    "(curl `-H \"Authorization: Bearer $T\"`; wget or httpie `--header=\"...$T\"`)."
+)
+
+
+def _decode_http_word(word: str) -> str:
+    """A shell word as the client and the server read it.
+
+    The shell's own quote and backslash removal is done by `shlex` before
+    this. Decodes JSON `\\uXXXX` escapes, which GitHub's JSON parser resolves
+    in a GraphQL body before GraphQL reads the query, then percent-encoding
+    until stable, since a doubly encoded `%256D` can still be decoded by a
+    proxy on the way.
+    """
+    word = _JSON_ESCAPE.sub(lambda m: chr(int(m.group(1), 16)), word)
+    for _ in range(4):
+        decoded = urllib.parse.unquote(word)
+        if decoded == word:
+            break
+        word = decoded
+    return word
+
+
+def _url_path(word: str) -> str:
+    """The path part of a URL-like word, with dot segments resolved.
+
+    Query and fragment go first, so a `/..` in either cannot reach back
+    into the path; curl leaves the query alone and never sends the fragment.
+    """
+    word = _URL_PREFIX.sub("", word)
+    word = re.split(r"[?#]", word, maxsplit=1)[0]
+    if not word:
+        return ""
+    lead = "/" if word.startswith("/") else ""
+    return lead + posixpath.normpath(word).lstrip("/")
+
+
+def _shell_words(text: str) -> tuple[list, list]:
+    """The shell words of `text`, quotes joined and removed as bash does.
+
+    `"https://.../pulls/1/"merge` is one word, `.../pulls/1/merge`. Returns
+    the words of the readings shlex parsed (empty when none did, and the
+    call is then unreadable), and those plus a quote-stripped reading.
+    """
+    # The anchor can sit inside a quoted operand (`bash -c "curl ..."`,
+    # `echo "curl ..." | bash`), where the first quote in this text CLOSES
+    # the operand. Which reading is right depends on text before the anchor,
+    # so every reading that parses is kept, and their words are pooled:
+    # more words can only add matches.
+    readings = [text]
+    for quote in ('"', "'"):
+        cut = re.search(r'(?<!\\)' + quote, text)
+        if cut:
+            readings.append(text[:cut.start()])
+    parsed = []
+    first = None
+    for reading in readings:
+        # Bash ends a word at `( ) < > & | ;` as well as at whitespace, so
+        # `.../merges>/dev/null` and `(curl .../merge)` hand the client a
+        # clean URL; plain shlex.split would leave the operator attached.
+        lex = shlex.shlex(reading, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        lex.commenters = ""
+        try:
+            tokens = list(lex)
+        except ValueError:
+            continue
+        if reading is text:
+            first = tokens  # only the full reading decides opacity
+        parsed += tokens
+    # One more reading, with every quote and backslash removed, for an
+    # operand whose inner quotes are escaped (`bash -c "curl \"$URL\""`),
+    # which neither reading above splits into the words bash runs. It is
+    # only ever searched for merges: its split is no evidence of an opaque
+    # word, since it breaks `-H "X: $(date)"` apart.
+    stripped = re.split(r"[\s()<>&|;]+", re.sub(r"[\"'\\]", "", text))
+    return first or [], parsed + stripped
+
+
+_QUERY_START = re.compile(r"[\w.%-]+=")
+
+
+def _unquoted_expansion(text: str, braces_only: bool = False) -> bool:
+    """Whether bash would brace-expand (or, unless `braces_only`, glob) in `text`.
+
+    Only an unquoted `{a,b}`, `{a..b}`, `*`, `?` or `[` expands, so quoting
+    is tracked here, on the raw text, rather than read after shlex has
+    removed it: a JSON body in single quotes (`'{"a":1,"b":2}'`) is literal.
+    One pass with a stack of open braces, so the scan is linear.
+    """
+    quote = None
+    braces = []  # per open `{`: whether a `,` or `..` sits inside it
+    i = 0
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote:
+            if c == quote:
+                quote = None
+        elif c in "'\"":
+            quote = c
+        elif c.isspace():
+            braces.clear()
+        elif not braces_only and (
+                c in "*[" or (c == "?" and not _QUERY_START.match(text, i + 1))):
+            return True  # a glob; `?key=` starts a URL query instead
+        elif c == "{":
+            braces.append(False)
+        elif c == "}" and braces:
+            if braces.pop():
+                return True
+        elif braces and (c == "," or text.startswith("..", i)):
+            braces[-1] = True
+        i += 1
+    return False
+
+
+def _unquoted_substitution(text: str) -> bool:
+    """Whether `text` holds a `$` or backtick outside double or single quotes.
+
+    Bash splits the result of an unquoted expansion into words, so
+    `-o $OUT` can hand the client a second URL; a double-quoted one
+    (`--output="$OUT"`) stays one word. A `$( )` inside double quotes is
+    skipped whole, with its own quoting, so `"$(jq --arg a "$A" ...)"`
+    reads as quoted.
+    """
+    quote = None
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote == '"' and text.startswith("$(", i):
+            i = _skip_substitution(text, i + 2)
+            continue
+        if quote:
+            if c == quote:
+                quote = None
+        elif c in "'\"":
+            quote = c
+        elif c in "$`":
+            return True
+        i += 1
+    return False
+
+
+def _skip_substitution(text: str, i: int) -> int:
+    """The index just past the `)` that closes a `$(` whose body starts at `i`.
+
+    Tracks quotes inside the body, so a `)` in a quoted string does not close
+    it. An unclosed body runs to the end of the text. Callers resume after
+    the returned index, so the whole scan stays one pass.
+    """
+    depth = 1
+    quote = None
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote:
+            if c == quote:
+                quote = None
+        elif c in "'\"":
+            quote = c
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return n
+
+
+# Long options whose `--name=value` word may hold a double-quoted expansion
+# to a literal non-GitHub host: the value is never a request target. Only
+# the `=` form counts. `--url`, `--proxy`, `--connect-to`, `--resolve`,
+# `--config` and `--input-file` are deliberately absent.
+_SAFE_VALUE_OPTIONS = {
+    "output", "output-document", "output-file", "output-dir", "directory-prefix",
+    "user", "password", "http-user", "http-password", "auth", "oauth2-bearer",
+    "data", "data-raw", "data-binary", "data-urlencode", "data-ascii", "json",
+    "form", "form-string", "post-data", "body-data", "raw",
+    "header", "user-agent", "referer", "cookie", "cookie-jar", "write-out",
+}
+# curl takes no `--name=value` form: these standalone words take the next
+# word as their value, which may hold a double-quoted expansion.
+_CURL_VALUE_WORDS = {
+    "-H", "--header", "-o", "--output", "-u", "--user", "-d", "--data",
+    "--data-raw", "--data-binary", "--data-urlencode", "--json", "-A",
+    "--user-agent", "-e", "--referer", "-b", "--cookie", "-c", "--cookie-jar",
+    "-F", "--form", "--oauth2-bearer", "-w", "--write-out", "-X", "--request",
+    "-m", "--max-time", "--retry", "--retry-delay", "--retry-max-time",
+    "--connect-timeout", "--max-redirs", "--cacert", "--capath", "-E", "--cert",
+    "--key", "-r", "--range", "-Y", "--speed-limit", "-y",
+    "--speed-time", "--limit-rate",
+}
+# Absent: `-x`/`--proxy`, and `-T`, whose name curl appends to the path
+# (`_upload_targets`).
+_CURL_VALUE_LETTERS = set("HoudAebcFwXmEryY")  # a cluster's last letter: `-sSo`
+# curl options with no value. After any unknown option no word is skipped:
+# it may take the next word (`--noproxy -H "$X"` makes `"$X"` a URL).
+_CURL_FLAG_LETTERS = set("sSfLkiIvgGNqRjJlOZ#")
+_CURL_FLAG_WORDS = {
+    "--silent", "--show-error", "--fail", "--fail-with-body", "--location",
+    "--insecure", "--include", "--head", "--verbose", "--compressed",
+    "--globoff", "--get", "--remote-name", "--no-buffer", "--http1.1",
+    "--http2", "--no-progress-meter", "--fail-early", "--create-dirs",
+    "--retry-connrefused", "--retry-all-errors", "--tcp-nodelay",
+    "--location-trusted",
+}
+_HTTP_CLIENT_FAMILY = {
+    "curl": "curl", "curlie": "curl", "wget": "wget", "wget2": "wget",
+    "http": "httpie", "https": "httpie", "httpie": "httpie", "xh": "httpie",
+    "xhs": "httpie",
+}
+# An httpie request item (`Header:value`, `field=value`, `q==v`, `f@file`)
+# after the URL: its key is literal and cannot be a host, since a host
+# holds a dot.
+_HTTPIE_ITEM = re.compile(r"^[A-Za-z0-9_-]+(?::=@|:=|==|=@|=|:(?!//)|@)")
+# Options that read URLs or settings from a file or stdin (wget/aria2c `-i`,
+# wget `-e`). curl's `-i`/`-e` are harmless, so a curl-only segment skips it.
+_INPUT_OPTION = re.compile(r"^(?:--input-file|--execute|--config)(?:=|$)|^-[A-Za-z]*[ie]")
+def _run_by_stdin_args(prefix: str) -> bool:
+    """Whether the client after `prefix` is run by xargs or parallel.
+
+    Such a client takes further words, URLs included, from stdin. One pass
+    over the whitespace-split words: a separator word ends the command, and
+    a redirect such as `2>&1` does not.
+    """
+    found = False
+    for word in prefix.split():
+        if re.fullmatch(r"[;&|]+|.*[;|]", word):
+            found = False
+        elif word.rsplit("/", 1)[-1].lstrip("(").lower() in ("xargs", "parallel"):
+            found = True
+    return found
+# GitHub hosts that serve no API, so no merge endpoint, for a fully
+# literal URL in a call whose expansions all sit in safe option values.
+_GITHUB_WEB_HOSTS = {
+    "github.com", "codeload.github.com", "raw.githubusercontent.com",
+    "objects.githubusercontent.com", "gist.githubusercontent.com",
+}
+_GITHUB_WEB_HOST_TEXT = re.compile(
+    r"(?<![\w.-])(?:" + "|".join(re.escape(h) for h in _GITHUB_WEB_HOSTS) + r")(?![\w.-])",
+    re.IGNORECASE)
+_SHELL_OPERATOR = re.compile(r"^[()<>&|;]+$")
+_SAFE_VALUE_WORD = re.compile(r"^--([\w-]+)=")
+_CURL_GLOB_WORD = re.compile(r"[{}\[\]]")
+# A URL whose scheme and host are literal: a glob after the host only
+# changes the path, so the host test decides the call.
+_IPV6_LITERAL = r"\[[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*\]"
+_LITERAL_AUTHORITY_URL = re.compile(
+    r"^[A-Za-z][\w+.-]*://(?:[^/?#{}\[\]\s@]*@)?(?:" + _IPV6_LITERAL
+    + r"|[^/?#{}\[\]\s]+)(?::\d+)?(?:[/?#]|$)")
+_IPV6_BRACKET = re.compile(_IPV6_LITERAL)
+
+
+def _curl_glob_word(words: list) -> tuple:
+    """The URL globs curl would expand: (an unreadable glob, literal-host globs).
+
+    Options are read as `_uncertain_target` reads them (a value option's
+    next word is skipped only while every option is known, before any
+    operator or `--`), and `-g`/`--globoff` count only then. A literal-host
+    URL goes in the list, to be expanded; any other glob word sets the flag.
+    """
+    skip = False
+    options_done = False
+    ambiguous = False
+    globoff = False
+    found = False
+    literal = []
+    for word in words:
+        if _SHELL_OPERATOR.match(word):
+            ambiguous = True
+            skip = False
+            continue
+        if skip:
+            skip = False
+            continue
+        if word == "--" and not options_done:
+            options_done = True
+            continue
+        if not options_done and word.startswith("-") and len(word) > 1:
+            if ambiguous:
+                continue  # an option, or an unknown option's value: no URL
+            if word in _CURL_VALUE_WORDS:
+                skip = True
+            elif word == "--globoff":
+                globoff = True
+            elif word == "--no-globoff":
+                globoff = False
+            elif not word.startswith("--") and set(word[1:]) <= _CURL_FLAG_LETTERS:
+                globoff = globoff or "g" in word
+            elif (not word.startswith("--") and word[-1] in _CURL_VALUE_LETTERS
+                  and set(word[1:-1]) <= _CURL_FLAG_LETTERS):
+                # `-sSo`, `-sd`: flag letters, then one that takes the next word
+                globoff = globoff or "g" in word[1:-1]
+                skip = True
+            elif word not in _CURL_FLAG_WORDS:
+                ambiguous = True  # may take the next word; stop skipping
+            continue
+        if _CURL_GLOB_WORD.search(word):
+            if _LITERAL_AUTHORITY_URL.match(word):
+                literal.append(word)
+            else:
+                found = True
+    # globoff counts only when every option was read: past an unknown option
+    # (`--next`, which resets options, or one hiding a later `--no-globoff`)
+    # globbing may be back on.
+    if globoff and not ambiguous:
+        return False, []
+    return found, literal
+
+
+_GLOB_EXPANSION_CAP = 512
+_GLOB_RANGE = re.compile(r"(\d+)-(\d+)(?::(\d+))?|([A-Za-z])-([A-Za-z])(?::(\d+))?")
+
+
+def _upload_targets(words: list, url_words: list) -> tuple:
+    """The URLs a curl `-T`/`--upload-file` call PUTs to, and whether unread.
+
+    curl appends the file's base name to a path ending in `/` (`-T merge
+    .../pulls/1/` is `PUT .../pulls/1/merge`); here every URL's path gets
+    it, which can only add labels. A value with `$`, a backtick or an
+    unexpandable glob is unread.
+    """
+    values = []
+    for i, word in enumerate(words):
+        after = words[i + 1] if i + 1 < len(words) else ""
+        if word in ("-T", "--upload-file"):
+            values.append(after)
+        elif word.startswith("--upload-file="):
+            values.append(word.partition("=")[2])
+        elif word.startswith("-") and not word.startswith("--"):
+            for k, letter in enumerate(word[1:], start=1):
+                if letter == "T":
+                    values.append(word[k + 1:] or after)
+                    break
+                if letter not in _CURL_FLAG_LETTERS:
+                    break
+    targets = []
+    for value in values:
+        if "$" in value or "`" in value:
+            return [], True
+        names = _curl_glob_expansions(value) if _CURL_GLOB_WORD.search(value) else [value]
+        if names is None or len(names) * max(len(url_words), 1) > _GLOB_EXPANSION_CAP:
+            return [], True
+        for name in names:
+            # curl cuts the name at its last `/` or backslash, on any OS.
+            base = re.split(r"[/\\]", name.rstrip("/"))[-1]
+            for url in url_words:
+                # Every URL's normalized path gets the name, not only one
+                # ending in `/`: curl appends after `/.`, `/x/..` and `/#f`
+                # too, and an extra candidate only adds a label.
+                targets.append(_url_path(url).rstrip("/") + "/" + base)
+    return targets, False
+
+
+def _glob_set(word: str, start: int):
+    """The members of the curl set opened just before `start`, and the index
+    after its `}`; (None, start) if it is nested or never closed. A
+    backslash makes the next character literal, a comma among them."""
+    members = []
+    current = []
+    i = start
+    while i < len(word):
+        c = word[i]
+        if c == chr(92) and i + 1 < len(word):
+            current.append(word[i + 1])
+            i += 2
+            continue
+        if c == "}":
+            members.append("".join(current))
+            return members, i + 1
+        if c in "{[]":
+            return None, start
+        if c == ",":
+            members.append("".join(current))
+            current = []
+        else:
+            current.append(c)
+        i += 1
+    return None, start
+
+
+def _glob_alternatives(opener: str, body: str):
+    """The alternatives of one curl range body, or None if unread."""
+    m = _GLOB_RANGE.fullmatch(body)
+    if not m:
+        return None
+    if m.group(1) is not None:
+        lo, hi, step = int(m.group(1)), int(m.group(2)), int(m.group(3) or 1)
+        if step < 1 or hi < lo or (hi - lo) // step >= _GLOB_EXPANSION_CAP:
+            return None
+        width = len(m.group(1))
+        return [str(n).zfill(width) for n in range(lo, hi + 1, step)]
+    lo, hi, step = ord(m.group(4)), ord(m.group(5)), int(m.group(6) or 1)
+    if step < 1 or hi < lo:
+        return None
+    return [chr(n) for n in range(lo, hi + 1, step)]
+
+
+def _curl_glob_expansions(word: str):
+    """The URLs curl makes from a glob word, or None past the cap or unread.
+
+    As curl 8.5.0 reads them: `{a,b}` sets, `[x-y:step]` ranges, no nesting;
+    a backslash escapes any character in a set (`{m\\erge}` is `merge`) and
+    only `{[}]` outside one; an IPv6 bracket is literal. Anything else is
+    None, so the caller treats the call as unresolved.
+    """
+    backslash = chr(92)
+    parts = []
+    literal = []
+    i = 0
+    while i < len(word):
+        c = word[i]
+        if c == backslash:
+            if i + 1 < len(word) and word[i + 1] in "{[}]":
+                literal.append(word[i + 1])
+                i += 2
+            else:
+                literal.append(c)
+                i += 1
+            continue
+        if c in "}]":
+            return None
+        if c not in "{[":
+            literal.append(c)
+            i += 1
+            continue
+        if c == "[":
+            m = _IPV6_BRACKET.match(word, i)
+            if m:
+                literal.append(m.group(0))
+                i = m.end()
+                continue
+            j = word.find("]", i + 1)
+            body = word[i + 1:j] if j >= 0 else ""
+            if j < 0 or any(ch in body for ch in "{}["):
+                return None
+            alts = _glob_alternatives(c, body)
+            if alts is None:
+                return None
+            i = j + 1
+        else:
+            alts, i = _glob_set(word, i + 1)
+            if alts is None:
+                return None
+        parts.append(["".join(literal)])
+        parts.append(alts)
+        literal = []
+    parts.append(["".join(literal)])
+    total = 1
+    for alts in parts:
+        total *= len(alts)
+        if total > _GLOB_EXPANSION_CAP:
+            return None
+    out = [""]
+    for alts in parts:
+        out = [o + a for o in out for a in alts]
+    return out
+_PLAIN_PARAMETER = re.compile(r"\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\})")
+
+
+def _uncertain_target(tokens: list, family: str) -> tuple[bool, set]:
+    """Whether any word of the call could supply a request target unseen.
+
+    Returns that flag and the literal hosts of the URL words; the rules are
+    in the comment above HTTP_CLIENT_NAMES.
+    """
+    uncertain = False
+    hosts = set()
+    seen_url = False
+    skip = False
+    options_done = False
+    ambiguous = False
+    for word in tokens:
+        if _SHELL_OPERATOR.match(word):
+            # A redirect's target word (`>-H`) is no argument at all, and an
+            # operator is never an option's value (`-H >/dev/null -H "$U"`
+            # gives curl `-H -H "$U"`), so the hook's view of argv would
+            # shift: skip no value word from here on.
+            ambiguous = True
+            skip = False
+        if skip:
+            skip = False
+            if not ("$(" in word or "`" in word):
+                continue
+        if word == "--" and not options_done:
+            options_done = True  # every later word is a URL, `--header=...` too
+            continue
+        if family == "curl" and not options_done and not ambiguous:
+            if word in _CURL_VALUE_WORDS:
+                skip = True  # curl reads the next word as this option's value
+                continue
+            if word.startswith("-") and not (
+                    word in _CURL_FLAG_WORDS
+                    or (not word.startswith("--") and set(word[1:]) <= _CURL_FLAG_LETTERS)):
+                ambiguous = True  # may take the next word; stop skipping
+        if options_done:
+            if "$" in word or "`" in word:
+                uncertain = True
+            if _URL_WORD.search(word):
+                m = _LITERAL_HOST.search(word)
+                if m:
+                    hosts.add(m.group(1).lower())
+                else:
+                    uncertain = True
+            continue
+        if _SHELL_OPERATOR.match(word):
+            if re.search(r"[<>]\(", word):
+                uncertain = True  # a process substitution: `-i <(...)`
+            continue
+        expanded = "$" in word or "`" in word
+        if word.startswith("-") and len(word) > 1:
+            if _OPAQUE_OPTION.search(word) or (
+                    family != "curl" and _INPUT_OPTION.search(word)):
+                uncertain = True
+            m = _SAFE_VALUE_WORD.match(word)
+            if expanded and not (m and m.group(1) in _SAFE_VALUE_OPTIONS):
+                uncertain = True  # `--url=$X`, `-o$F`, or an unlisted option
+            continue
+        if _URL_WORD.search(word):
+            m = _LITERAL_HOST.search(word)
+            if m:
+                hosts.add(m.group(1).lower())
+                seen_url = True
+            if expanded or not m:
+                uncertain = True
+            continue
+        if family == "httpie" and seen_url and _HTTPIE_ITEM.match(word):
+            continue
+        if expanded:
+            uncertain = True
+    return uncertain, hosts
+
+
+def http_client_merge_labels(raw_seg: str, masked_seg: str, inert_seg: str) -> set:
+    """The merge labels of an HTTP client call in this segment, or an empty set.
+
+    The client's command position is found in either masked view (the same
+    two passes the gh patterns use), and the words after it are read from
+    `raw_seg`, the segment before payload masking, since that blanks the word
+    after curl's `-d` and `-s`. All three are slices of length-preserving
+    transforms, so one offset indexes each. Only the EARLIEST anchor is read:
+    the words after any later one are a subset of its words, so reading one
+    tail keeps this linear in the segment's length.
+    """
+    matches = [m for seg, anchor in zip((masked_seg, inert_seg), HTTP_CLIENT_ANCHORS)
+               for m in anchor.finditer(seg)]
+    if not matches:
+        return set()
+    first = min(matches, key=lambda m: m.end())
+    prog = re.search(r"[^\s/]*$", first.group(0)).group(0).lower()
+    family = _HTTP_CLIENT_FAMILY.get(prog, "")
+    if len({m.end() for m in matches}) > 1:
+        family = ""  # two clients in one segment (`wget ... & curl ...`)
+    tail = raw_seg[first.end():]
+    parsed, words = _shell_words(tail)
+    unsplit = not parsed and bool(tail.strip())  # `command -v curl` has no tail
+    raw_parsed = parsed or tail.split()
+    raw_words = [w for w in words if w]
+    parsed = [_decode_http_word(w) for w in raw_parsed]
+    words = [_decode_http_word(w) for w in raw_words]
+    if family in ("curl", ""):
+        parsed = [_curl_long_option(w) for w in parsed]
+        raw_parsed = [_curl_long_option(w) for w in raw_parsed]
+    # curl URL globs. A glob in a word that is not a literal-host URL
+    # (`[a-a]pi.github.com/...`, `{h}ttps://...`) makes the call unresolved;
+    # one in the path of a literal host (`https://ghe.example/.../mer{g}e`)
+    # is expanded, and each URL it makes is matched like any other word.
+    glob_unread, glob_literal = (
+        _curl_glob_word(parsed) if family in ("curl", "") else (False, []))
+    if family in ("curl", ""):
+        # The raw words' globs too, so an encoded `%3F` stays in the path.
+        glob_literal = glob_literal + _curl_glob_word(raw_parsed)[1]
+    expanded_count = 0
+    for word in glob_literal:
+        expansions = _curl_glob_expansions(word)
+        expanded_count += len(expansions or ())
+        if expansions is None or expanded_count > _GLOB_EXPANSION_CAP:
+            glob_unread = True  # too many URLs to read in bounded time
+            break
+        raw_words.extend(expansions)
+        words.extend(_decode_http_word(w) for w in expansions)
+    # Each path is read decoded-then-split (`merg%65`) and split-then-decoded,
+    # as curl resolves `..` on the raw path (`pulls/1/%3F/../merge`).
+    candidates = words + raw_words
+    upload_unread = False
+    if family in ("curl", ""):
+        uploads, upload_unread = _upload_targets(
+            parsed, [w for w in candidates if _URL_WORD.search(w)])
+        candidates = candidates + uploads
+    labels = set()
+    for word in candidates:
+        for path in (_url_path(_decode_http_word(word)),
+                     _decode_http_word(_url_path(word))):
+            if _HTTP_PR_MERGE.search(path):
+                labels.add("HTTP client PR merge")
+            if _HTTP_BRANCH_MERGE.search(path):
+                labels.add("HTTP client repository merge")
+            if _HTTP_MR_MERGE.search(path):
+                labels.add("HTTP client MR merge")
+    # GraphQL: the body may be split over several words (curl joins repeated
+    # `--json` values with nothing between them), so the mutation names are
+    # read across the words joined, and again with the option words dropped
+    # and each `--name=` prefix cut, so `--json 'mutation{merge' --json
+    # 'PullRequest(...)'` reads as one name.
+    joined = "\n".join(words)
+
+    def option_values(items):
+        return "".join(
+            w.partition("=")[2] if w.startswith("--")
+            else ("" if w.startswith("-") else w)
+            for w in items)
+
+    values = option_values(parsed + words)
+    # The raw words are joined BEFORE decoding too: an escape split across
+    # two `--json` words (`merge\u00` + `50ullRequest`) is one to the server.
+    raw_texts = [_decode_http_word("".join(raw_words)),
+                 _decode_http_word(option_values(raw_parsed + raw_words))]
+    if re.search("graphql", joined + "".join(raw_texts), re.IGNORECASE):
+        for text in [joined.replace("\n", ""), values] + raw_texts:
+            if _HTTP_GRAPHQL_PR_MERGE.search(text):
+                labels.add("HTTP client GraphQL PR merge")
+            if _HTTP_GRAPHQL_BRANCH_MERGE.search(text):
+                labels.add("HTTP client GraphQL branch merge")
+    # Whether the request is readable at all.
+    uncertain, hosts = _uncertain_target(parsed, family)
+    if upload_unread:
+        uncertain = True  # `-T "$F"`: the path curl PUTs to is not in the text
+    if glob_unread:
+        # A curl URL glob that is not a literal-host URL, or one too large
+        # or malformed to expand: `[a-a]pi.github.com/...` and `{h}ttps://...`
+        # are URLs to curl, and `graph{q}l` hides the GraphQL endpoint from
+        # the name scan above. The value of a known value option
+        # (`-d '{"query":...}'`, `-H`) is not a URL, so curl never globs it.
+        uncertain = True
+    if unsplit:
+        # The full text does not parse (a comment holding `'`, or a call
+        # inside a quoted operand), so no reading is known to be bash's.
+        uncertain = True
+    if _run_by_stdin_args(raw_seg[:first.end() - len(prog)]):
+        uncertain = True  # xargs or parallel adds words from stdin
+    if _unquoted_substitution(tail):
+        uncertain = True  # word splitting can add a URL anywhere
+    if "$(" in tail or "`" in tail:
+        # A command substitution is a whole command that bash runs first,
+        # even inside a quoted option value: `--data="$(curl -X PUT ...)"`.
+        uncertain = True
+    if any(not _PLAIN_PARAMETER.match(tail, m.start()) for m in re.finditer(r"\$", tail)):
+        # Only `$NAME` and `${NAME}` stay one word with no side effect.
+        # `"$@"` and `"${A[@]}"` expand to several words (a second URL,
+        # `-X PUT`), and `"${V@P}"` runs the command substitutions in V.
+        uncertain = True
+    if "$" in tail and ("graphql" in tail.lower()
+                        or re.search("graphql", joined, re.IGNORECASE)):
+        # A GraphQL body in a variable hides its mutation. The decoded words
+        # are read too, so `graphq%6c` counts.
+        uncertain = True
+    if re.search(r"--url(?:=|\s+)['\"]?@", tail):
+        uncertain = True  # curl `--url @file` reads URLs from a file
+    if _unquoted_expansion(tail, braces_only=True):
+        uncertain = True  # bash expands `mer{g..g}e` before any client runs
+    opaque = (
+        unsplit or uncertain
+        or "$" in tail or "`" in tail
+        or _unquoted_expansion(tail)
+        or any(_OPAQUE_OPTION.search(w) for w in parsed)
+        or any(_URL_WORD.search(w) and re.search(r"[{}\[\]]", w) for w in parsed)
+    )
+    url_words = [w for w in parsed if _URL_WORD.search(w)]
+    if not url_words and any(_WRITE_WORD.search(w) for w in parsed):
+        opaque = True  # a write whose URL comes from somewhere else
+    if opaque:
+        # "github" anywhere outside a web-only host's name: in the raw text,
+        # and in the shell words, where quotes no longer split it (`git''hub`).
+        text = _GITHUB_WEB_HOST_TEXT.sub("", tail + "\n" + "\n".join(words))
+        names_github = "github" in text.lower()
+        literal_elsewhere = bool(hosts) and not any(
+            "github" in h and h not in _GITHUB_WEB_HOSTS for h in hosts)
+        if names_github or uncertain or not literal_elsewhere:
+            labels.add(HTTP_UNRESOLVED_LABEL)
+    return labels
+
+
+BRANCH_MERGE_TEXT = (
+    "A branch merge (`repos/<owner>/<name>/merges`, or GraphQL `mergeBranch`) has no "
+    "pull request, so no PR, CI check or review gate covers it, and no grant (`mwc`, "
+    "`mwr`, a named PR, or a standing grant) extends to it: the `mwc` steps below do "
+    "not apply. Open a PR for the branch and merge that instead."
+)
 
 NWO = r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+"
 # `-R x/y`, `-Rx/y`, `-R=x/y`, `--repo x/y`, `--repo=x/y`. Anchored so a longer
@@ -1760,8 +2660,8 @@ def granted_merge_target(masked_seg: str, inert_seg: str) -> str | None:
     Known gap (ai-config#5959): this reads the command text, not gh's own
     argument parsing, so a decoy `repos/O/R/pulls/N/merge` in a field or a
     repeated `--repo` can name another target than gh merges. The mwr grant
-    no longer reads this route (round 12); the named, standing and infra
-    grants still do.
+    no longer reads this route (round 12), nor do the named and infra grants,
+    which read `fixed_form_merge` instead; the standing grant still does.
     """
     labels = matched_merge_labels(masked_seg, inert_seg)
     if not labels or not labels <= STANDING_GRANT_LABELS:
@@ -1828,6 +2728,10 @@ INFRA_PATH_PATTERNS = tuple(re.compile(p) for p in (
     r"(?:.+/)?\.claude/.+",
     r"(?:.+/)?(?:CLAUDE|AGENTS|GEMINI)\.md",
     r"(?:.+/)?\.gitignore",
+    # A changelog fragment in the root `news.d/` (Ezra, 2026-12-16: "yes, news
+    # fragments are infra"; bcs's CLAUDE.md lists them as tracking). Flat
+    # files only; the collated NEWS.md stays content.
+    r"news\.d/[^/]+\.md",
     r"(?:.+/)?\.cursorrules",
     r"(?:.+/)?\.cursor/rules/.+",
     # A repo's own authoring or contributing instructions, at the root only
@@ -1888,6 +2792,12 @@ INFRA_PATH_PATTERNS = tuple(re.compile(p) for p in (
     # review gate still binds.
     r"(?:.+/)?_extensions/.+",
     r"tools/install-extensions\.py",
+    # Bibliography files and the references page, at any depth (Ezra,
+    # 2026-12-17: "citations and references are infra; only prose, code, and
+    # math are content"; ai-config#6916). A `.bib` entry is what a citation
+    # key resolves to, and `references.qmd` only prints the list.
+    r"(?:.+/)?[^/]+\.bib",
+    r"(?:.+/)?references\.qmd",
 ))
 
 # Setting this only ever DENIES (the infra grant stops firing), so unlike an
@@ -1978,73 +2888,6 @@ def merge_pr_number(inert_seg: str) -> int | None:
     if len(numbers) != 1:
         return None
     return int(next(iter(numbers)))
-
-
-def merge_pinned_sha(inert_seg: str) -> str | None:
-    """The one commit SHA this segment's merge pins, or None.
-
-    Read from the quote-masked segment. A pinned commit SHA is read from
-    `--match-head-commit <sha>` or `--match-head-commit=<sha>` in `gh pr merge`,
-    or `-f sha=<sha>`, `-F sha=<sha>`, `--field sha=<sha>`, `--raw-field sha=<sha>`,
-    or bare `sha=<sha>` in `gh api .../pulls/N/merge`.
-
-    Any value forged inside `--body` or `--subject` has been blanked out in
-    `inert_seg`. Only a valid hex SHA (7 to 64 chars) counts.
-    Multiple different pinned SHAs or an unparseable/missing value denies.
-    """
-    shas = set()
-    tail = pr_merge_tail(inert_seg)
-    if tail is not None:
-        tokens = tail.split()
-        for i, tok in enumerate(tokens):
-            if tok == "--match-head-commit":
-                if i > 0 and tokens[i - 1] in _GH_PR_MERGE_VALUE_FLAGS:
-                    continue
-                if i + 1 < len(tokens):
-                    val = tokens[i + 1].strip('"\'')
-                    if re.fullmatch(r"[0-9a-fA-F]{7,64}", val):
-                        shas.add(val)
-                    else:
-                        return None
-                else:
-                    return None
-            elif tok.startswith("--match-head-commit="):
-                if i > 0 and tokens[i - 1] in _GH_PR_MERGE_VALUE_FLAGS:
-                    continue
-                val = tok.split("=", 1)[1].strip('"\'')
-                if re.fullmatch(r"[0-9a-fA-F]{7,64}", val):
-                    shas.add(val)
-                else:
-                    return None
-
-    if _PULLS_MERGE_NUMBER.search(inert_seg):
-        tokens = inert_seg.split()
-        for i, tok in enumerate(tokens):
-            if tok in ("-f", "-F", "--field", "--raw-field"):
-                if i + 1 < len(tokens):
-                    field_arg = tokens[i + 1].strip('"\'')
-                    if field_arg.startswith("sha="):
-                        val = field_arg.split("=", 1)[1].strip('"\'')
-                        if re.fullmatch(r"[0-9a-fA-F]{7,64}", val):
-                            shas.add(val)
-                        else:
-                            return None
-            elif any(tok.startswith(prefix) for prefix in ("-fsha=", "-Fsha=", "--field=sha=", "--raw-field=sha=")):
-                val = tok.partition("sha=")[2].strip('"\'')
-                if re.fullmatch(r"[0-9a-fA-F]{7,64}", val):
-                    shas.add(val)
-                else:
-                    return None
-            elif tok.startswith("sha=") and not (i > 0 and tokens[i - 1] in ("-f", "-F", "--field", "--raw-field", *list(_GH_PR_MERGE_VALUE_FLAGS))):
-                val = tok.split("=", 1)[1].strip('"\'')
-                if re.fullmatch(r"[0-9a-fA-F]{7,64}", val):
-                    shas.add(val)
-                else:
-                    return None
-
-    if len(shas) != 1:
-        return None
-    return next(iter(shas))
 
 
 def _fetch_pr_via_rest(target: str, number: int, deadline: float) -> tuple[list[str], str] | None:
@@ -2247,9 +3090,66 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
             return True
         if quarto_filters_applies(target.lower(), number, set(paths), head_sha):
             return True
+        if gha_copy_applies(target.lower(), number, set(paths), head_sha):
+            return True
         return pure_move_applies(target.lower(), number, set(paths), head_sha)
     except Exception:
         return False
+
+
+# --- A byte-identical copy of a Morrison-Lab/gha file counts as infra -------
+#
+# Ezra, 2026-12-15, on the dependency-graph re-sync PRs (mcs#346, lds#4043 and
+# four more): "shouldn't these be infra?", then "should we generalize the list
+# to all of gha?" and "daytb" on "do it by content rather than by name". A
+# notes repo vendors some gha files (the dependency-graph script and its
+# builder) because a local pre-render step needs a copy. A PR whose only
+# non-infra files are exact copies of the matching file on gha main changes
+# nothing gha has not already merged under its own standing grant.
+#
+# The gha counterpart is the file at the same path on gha main, or, for a
+# known vendored file, the path GHA_VENDORED_SOURCES names for its basename.
+# Any byte that differs, an unreadable file at either end, a deleted or
+# renamed file (its old path reads as unreadable at the head), an empty file,
+# or too many files makes the PR content. Every fetch shares one budget under
+# the hook's timeout, and a timeout reads as unreadable.
+GHA_COPY_REPO = "morrison-lab/gha"
+GHA_COPY_REF = "main"
+GHA_COPY_MAX_FILES = 6
+GHA_COPY_FETCH_BUDGET_S = 6.0
+GHA_VENDORED_SOURCES = {
+    "dependency-graph.js": "build-dependency-graph/dependency-graph.js",
+    "build_dependency_graph.py": "build-dependency-graph/build_dependency_graph.py",
+}
+
+
+def _gha_copy_candidates(path: str) -> list[str]:
+    """The gha paths `path` may be a copy of: its vendored source, then itself."""
+    out = []
+    source = GHA_VENDORED_SOURCES.get(path.rsplit("/", 1)[-1])
+    if source:
+        out.append(source)
+    if path not in out:
+        out.append(path)
+    return out
+
+
+def gha_copy_applies(target: str, number: int, paths: set, head_sha: str = "") -> bool:
+    """True when every non-infra path is byte-identical to its gha main copy."""
+    if target == GHA_COPY_REPO or not head_sha:
+        return False
+    rest = sorted(p for p in paths if not is_infra_path(p))
+    if not rest or len(rest) > GHA_COPY_MAX_FILES:
+        return False
+    deadline = time.monotonic() + GHA_COPY_FETCH_BUDGET_S
+    for path in rest:
+        head_text = fetch_file_text(target, path, head_sha, deadline)
+        if not head_text:
+            return False
+        if not any(fetch_file_text(GHA_COPY_REPO, src, GHA_COPY_REF, deadline) == head_text
+                   for src in _gha_copy_candidates(path)):
+            return False
+    return True
 
 
 # --- Loading the shared math macros counts as infra (ai-config#6287) --------
@@ -2461,7 +3361,8 @@ def submodule_bump_applies(target: str, number: int, paths: set) -> bool:
 # INFRA_PATH_PATTERNS. A Quarto config file holds the render list, the navbar
 # and format settings too, which change what readers see, so a change to one
 # counts only when every changed line is an entry of a block `filters:` list
-# (a Lua path or `quarto`) or a comment beside one. The YAML is read line by
+# (a Lua path, `quarto`, an extension's `owner/name`, or the `- path: x.lua`
+# line of a mapping entry) or a comment beside one. The YAML is read line by
 # line, not parsed: any shape the reading below does not know denies.
 
 QUARTO_FILTERS_FETCH_BUDGET_S = 6.0
@@ -2475,9 +3376,15 @@ _YAML_FILTERS_KEY = re.compile(r"( *)filters:" + _YAML_END)
 # `owner/name`, which has no dot, so `- filters/x.py` is none of them.
 _YAML_FILTER_ENTRY = re.compile(r"( *)- (?:quarto|[\w-]+/[\w-]+|" + _YAML_LUA + ")" + _YAML_END)
 # A filter given as a mapping (`- path: x.lua` then `at: post-render`), which
-# an added entry may sit beside but which is never itself a changed line.
+# an added entry may sit beside. Its `at:` and `type:` lines never count as
+# infra when changed; its `- path:` line may (below).
 _YAML_FILTER_MAP_ITEM = re.compile(r"( *)- (?:path|at|type): [\w./-]+" + _YAML_END)
 _YAML_FILTER_MAP_KEY = re.compile(r"( *)(?:path|at|type): [\w./-]+" + _YAML_END)
+# The `- path: x.lua` line that opens such a mapping entry, which is a changed
+# line when a PR repoints the filter at an extension's copy (ai-config#6871).
+# Like a plain `- x.lua` entry, any Lua path counts, quoted or not and in or out
+# of `_extensions/`: the Lua file itself is judged by its own path rules.
+_YAML_FILTER_PATH_ITEM = re.compile(r"( *)- path: " + _YAML_LUA + _YAML_END)
 
 
 def _indent(line: str) -> int:
@@ -2505,12 +3412,12 @@ def _plain_key_chain(lines: list, j: int) -> bool:
 
 
 def _filter_entry_in_list(lines: list, i: int) -> bool:
-    """True when line `i` of YAML `lines` is a filter entry (`- x.lua` or
-    `- quarto`) of a block list under a `filters:` key, each line between them
+    """True when line `i` of YAML `lines` is a filter entry (`- x.lua`,
+    `- quarto`, `- owner/name` or `- path: x.lua`) of a block list under a `filters:` key, each line between them
     is a sibling entry or a key of a mapping entry, and the key's holders are
     plain keys (`_plain_key_chain`). A line in a block scalar or a multi-line
     quoted value meets a line of another shape on the way up, and denies."""
-    m = _YAML_FILTER_ENTRY.fullmatch(lines[i])
+    m = _YAML_FILTER_ENTRY.fullmatch(lines[i]) or _YAML_FILTER_PATH_ITEM.fullmatch(lines[i])
     if not m:
         return False
     k = len(m.group(1))
@@ -2533,7 +3440,7 @@ def _filter_entry_in_list(lines: list, i: int) -> bool:
 def _filter_list_line(lines: list, i: int) -> bool:
     """True when line `i` is a filter entry in a filter list, or a comment
     whose nearest line of YAML above or below is one."""
-    if _YAML_FILTER_ENTRY.fullmatch(lines[i]):
+    if _YAML_FILTER_ENTRY.fullmatch(lines[i]) or _YAML_FILTER_PATH_ITEM.fullmatch(lines[i]):
         return _filter_entry_in_list(lines, i)
     if not _YAML_COMMENT.fullmatch(lines[i]):
         return False
@@ -2623,9 +3530,10 @@ def quarto_filters_applies(target: str, number: int, paths: set, head_sha: str) 
 # hyperlink change only line for line: each run of deleted lines is replaced
 # by as many added lines, each reading the same as its partner, none indented
 # four spaces or more, and none inside a fenced code block or a `$$` display
-# block of the head file (read with scripts/lib/fences.py). A rewrap, a joined
+# block of the head file (read with scripts/lib/fences.py). A joined
 # paragraph, an indentation change or a link-shaped edit in code all deny,
-# except a run that only turns prose into a list or back (list_reformat).
+# except a run that only turns prose into a list or back (list_reformat), and
+# a run that only rewraps its exact text (rewrap_only, ai-config#6919).
 # Nothing else is normalized: any other edit, a new line, an image change, a
 # binary file or a mode-only change denies. A line that opens or closes a
 # multi-line comment passes only inside a block moved whole: the same lines, in
@@ -2755,12 +3663,44 @@ def _unwrap_links(text: str) -> str:
         text)
 
 
-def visible_text(line: str) -> str:
+# Citations and cross-references are infra (Ezra, 2026-12-17: "citations and
+# references are infra; only prose, code, and math are content";
+# ai-config#6916). A Pandoc citation key, `@key` or `-@key`, is also how a
+# Quarto cross-reference (`@thm-x`) is written. Inner punctuation counts only
+# when a word character follows, as Pandoc reads keys. A bracketed citation
+# holds only keys and their locators (`[@a, p. 3; @b]`); one with prefix
+# words (`[see @a]`) keeps them, since a reader sees them.
+_CITE_KEY = r"-?@\w(?:\w|[:.#$%&+?<>~/-](?=\w))*"
+_BARE_CITE = re.compile(r"(?<![\w@\\])" + _CITE_KEY)
+_BRACKET_CITE = re.compile(
+    r"\[\s*" + _CITE_KEY + r"(?:\s*,[^\[\]@;]*)?"
+    r"(?:\s*;\s*" + _CITE_KEY + r"(?:\s*,[^\[\]@;]*)?)*\s*\]")
+_CITE_MARK = "\x01"
+
+
+def _drop_citations(text: str) -> str:
+    """`text`, prose with math already masked, with every citation and
+    cross-reference removed, along with the space before it and any
+    parentheses left holding nothing else. Unchanged when it holds the
+    marker character itself, so the caller's comparison fails closed."""
+    if _CITE_MARK in text:
+        return text
+    t = _BRACKET_CITE.sub(_CITE_MARK, text)
+    t = _BARE_CITE.sub(_CITE_MARK, t)
+    t = re.sub(r"\(\s*" + _CITE_MARK + r"[\s" + _CITE_MARK + r",;]*\)", _CITE_MARK, t)
+    t = re.sub(r"^\s*" + _CITE_MARK + r"\s*", "", t)
+    return re.sub(r"[ \t]*" + _CITE_MARK, "", t)
+
+
+def visible_text(line: str, drop_citations: bool = False) -> str:
     """A changed line's reader-visible text (ai-config#6063): outside code spans
     and `$` math, one-line HTML comments dropped, link-shaped inline links
     unwrapped to their text and runs of whitespace collapsed. Leading
     indentation is kept exactly, and trailing whitespace dropped, except that
-    two or more trailing spaces (a Markdown hard break) leave a marker."""
+    two or more trailing spaces (a Markdown hard break) leave a marker. With
+    `drop_citations`, citations and cross-references outside code spans and
+    math are dropped too (ai-config#6916); the line's head position must still
+    be checked against fenced code, where `@` starts a decorator or a macro."""
     body = line.lstrip()
     lead = line[:len(line) - len(body)]
     parts = []
@@ -2779,7 +3719,10 @@ def visible_text(line: str) -> str:
             else:
                 masked.append(f"\x00{len(maths)}\x00")
                 maths.append(piece)
-        text = re.sub(r"\s+", " ", _unwrap_links(strip_comments("".join(masked))))
+        text = _unwrap_links(strip_comments("".join(masked)))
+        if drop_citations:
+            text = _drop_citations(text)
+        text = re.sub(r"\s+", " ", text)
         parts.append(re.sub(r"\x00(\d+)\x00", lambda m: maths[int(m.group(1))], text))
     hard_break = "  <hard break>" if line.endswith("  ") and line.strip() else ""
     return (lead + "".join(parts)).rstrip() + hard_break
@@ -2857,8 +3800,8 @@ def xref_renames_consistent(subs: list) -> bool:
 # into bullet or numbered items, or back, and changes nothing a reader reads:
 # with each line's list marker dropped, its indentation stripped, and a colon
 # that only introduces the list dropped, the run's deleted and added lines
-# join to the same text. At least one side must hold a list item, so a plain
-# rewrap, which stays content, still denies.
+# join to the same text. At least one side must hold a list item; a plain
+# rewrap is rewrap_only's case.
 _LIST_MARKER = re.compile(r"(?:[-*+]|\d{1,9}[.)])(?:\s+|$)")
 
 
@@ -2899,6 +3842,92 @@ def list_reformat(minus: list, plus: list) -> bool:
     return _list_joined(minus) == _list_joined(added)
 
 
+def citation_only(line: str) -> bool:
+    """True when `line` holds a bracketed citation and, with its citations
+    dropped, no word, code span or math: a line such as `[@a, Chapter 3].`
+    (ai-config#6916). Not indented four spaces, which can make a code block;
+    the bracket is required so a decorator such as `@property` never counts."""
+    if not line.strip() or line.startswith(("    ", "\t")):
+        return False
+    if "`" in line or "$" in line or not _BRACKET_CITE.search(line):
+        return False
+    return not re.search(r"\w", visible_text(line, drop_citations=True))
+
+
+# A line that opens with one of these can start a block of its own (a heading,
+# list item, quote, table row, fence, div, HTML block or footnote), so a
+# rewrap that moves text to or from the start of a line can change structure.
+_BLOCK_START = re.compile(
+    r"\s*(?:[#>*+|=:`~<{\[$@^_-]|\d+[.)](?:\s|$)|\(?[A-Za-z]\)(?:\s|$)"
+    r"|[A-Za-z][.](?:\s|$)|\(?[ivxlcdmIVXLCDM]+[.)](?:\s|$))")
+
+
+def _opener(line: str):
+    """The block opener `line` starts with, stripped, or None."""
+    m = _BLOCK_START.match(line)
+    return m.group(0).strip() if m else None
+
+
+def _lead_ws(line: str) -> str:
+    return line[:len(line) - len(line.lstrip())]
+
+
+def comment_only(line: str) -> bool:
+    """True when `line` holds one complete one-line HTML comment and nothing
+    else, such as a lint pragma: it renders nothing."""
+    s = line.strip()
+    # Quarto expands a shortcode even inside a comment, so one is not inert.
+    return (s.startswith("<!--") and s.endswith("-->") and s.count("<!--") == 1
+            and "{{<" not in s
+            and s.count("-->") == 1 and not line.startswith(("    ", "\t")))
+
+
+def rewrap_only(minus: list, plus: list, cited: bool = False) -> bool:
+    """True when a run's deleted lines and added lines hold the same text
+    once each run of whitespace, line breaks included, reads as one space
+    (ai-config#6919). Fails closed on what whitespace can change: a blank
+    line (a paragraph break), a line indented four spaces or a tab (a code
+    block), a hard line break (two trailing spaces or a backslash), and a
+    continuation line that opens like a block (a heading, list item, quote,
+    fence or the like). The first lines of both sides must open alike.
+
+    With `cited`, the two sides are compared by their visible text, joined,
+    with citations dropped (visible_text), so a citation may take a
+    sentence's closing punctuation onto a line of its own; an added line
+    that is only a comment is skipped, and a continuation line that is only
+    a citation may open with its bracket (ai-config#6921)."""
+    if not minus or not plus or minus == plus:
+        return False
+    if cited:
+        plus = [line for line in plus if not comment_only(line)]
+        if not plus:
+            return False
+    for side, other in ((minus, plus), (plus, minus)):
+        # A line that continues the paragraph on both sides was not moved to
+        # or from a line start, so its opener changes nothing. A blank line
+        # never takes this shortcut: where it sits decides the paragraphs.
+        kept = {line for line in other[1:] if line.strip()}
+        for i, line in enumerate(side):
+            if i and line in kept:
+                continue
+            if not line.strip() or line.startswith(("    ", "\t")):
+                return False
+            # Two trailing spaces end even a run's last line in a hard break
+            # before the unchanged line after it, so every line is checked.
+            if line.endswith("  "):
+                return False
+            if i < len(side) - 1 and line.rstrip().endswith("\\"):
+                return False
+            if i and _BLOCK_START.match(line) and not (cited and citation_only(line)):
+                return False
+    if _opener(minus[0]) != _opener(plus[0]) or _lead_ws(minus[0]) != _lead_ws(plus[0]):
+        return False
+    if cited:
+        return (visible_text(" ".join(minus), drop_citations=True)
+                == visible_text(" ".join(plus), drop_citations=True))
+    return " ".join(" ".join(minus).split()) == " ".join(" ".join(plus).split())
+
+
 def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, list, list] | None:
     """Split a file's changed runs into in-place edits and the rest.
 
@@ -2920,6 +3949,23 @@ def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, lis
         if list_reformat(minus, plus):
             numbers.extend(no for no, _ in plus)
             continue
+        # A rewrap keeps the run's exact text and moves only its line breaks
+        # and spacing (Ezra, 2026-12-17, ai-config#6919); its added lines
+        # still go through the caller's code and math check.
+        texts = [new for _, new in plus]
+        if rewrap_only(minus, texts) or rewrap_only(minus, texts, cited=True):
+            numbers.extend(no for no, _ in plus)
+            continue
+        # Added lint-pragma comments, with blank lines between them, render
+        # nothing (ai-config#6921). A blank line could split a paragraph, so
+        # such a run is handed back as a ("gap", first, last) entry, and the
+        # caller passes it only where the head already breaks a block there.
+        if (not minus and plus and any(comment_only(t) for t in texts)
+                and all(comment_only(t) or not t.strip() for t in texts)):
+            numbers.extend(no for no, t in plus if t.strip())
+            if any(not t.strip() for t in texts):
+                numbers.append(("gap", plus[0][0], plus[-1][0]))
+            continue
         pending = {}
         for old in minus:
             pending.setdefault(visible_text(old), []).append(old)
@@ -2933,6 +3979,30 @@ def split_in_place(runs: list, xref_subs: list | None = None) -> tuple[list, lis
                 numbers.append(no)
             else:
                 left.append((no, new, key))
+        # A line that differs from a deleted partner only in its citations and
+        # cross-references pairs in place, and so does a line that holds
+        # nothing but a bracketed citation, added or deleted (ai-config#6916).
+        # Added lines still go through the caller's code and math check.
+        by_cite = {}
+        for k, olds in pending.items():
+            for old in olds:
+                by_cite.setdefault(visible_text(old, drop_citations=True), []).append((k, old))
+        unpaired = []
+        for no, new, key in left:
+            cands = by_cite.get(visible_text(new, drop_citations=True))
+            if cands:
+                k, old = cands.pop()
+                pending[k].remove(old)
+                if new.startswith(("    ", "\t")) or old.startswith(("    ", "\t")):
+                    return None
+                numbers.append(no)
+            elif citation_only(new):
+                numbers.append(no)
+            else:
+                unpaired.append((no, new, key))
+        left = unpaired
+        for k in list(pending):
+            pending[k] = [old for old in pending[k] if not citation_only(old)]
         by_xref = {}
         if xref_subs is not None:
             for k, olds in pending.items():
@@ -5140,8 +6210,25 @@ def links_outside_code(target: str, links: dict, sha: str, deadline: float,
         if text is None:
             return False
         blocked = code_or_math_lines(text)
-        if blocked is None or any(n - 1 in blocked for n in numbers):
+        if blocked is None:
             return False
+        lines = text.split("\n")
+        for n in numbers:
+            if isinstance(n, tuple):
+                # A ("gap", first, last) run of added comments and blank lines
+                # passes only beside a blank line, an ATX heading, a div fence
+                # or the file's edge, where a block already breaks, so it
+                # cannot split a paragraph (split_in_place, ai-config#6921).
+                _tag, first, last = n
+                if any(i - 1 in blocked for i in range(first, last + 1)):
+                    return False
+                before = lines[first - 2] if first >= 2 else ""
+                after = lines[last] if last < len(lines) else ""
+                if not any(not s.strip() or _heading(s) or _DIV_FENCE.fullmatch(s)
+                           for s in (before, after)):
+                    return False
+            elif n - 1 in blocked:
+                return False
     return True
 
 
@@ -5438,6 +6525,157 @@ def relevel_headings(files: dict, diff_text: str, head_text) -> dict | None:
     return out
 
 
+# --- Blocks extracted into new subfiles, each include in their place --------
+#
+# rme#1534 and rme#1545 (2026-12-17) cut blocks out of a subfile into new
+# subfiles and put an include of each where the block stood. That is a pure
+# move, but the two split checks above deny it: drop_split_scaffolding takes
+# only pieces cut off a subfile's end and loaded after its include, and
+# reworded_split_applies needs a new page (ai-config#6916). This check reads
+# the text Quarto assembles: with each include of a new subfile replaced by
+# that subfile's head text, every old file the PR changes must read, line for
+# line, as its base did. One-line HTML comments aside, which no page renders,
+# nothing is normalized. Everything else fails closed: a rename, a deleted
+# file, a file that is not `.qmd`, a new file that is not a subfile, a new
+# subfile loaded other than exactly once, an include that could load two
+# files, one in front matter, or a line that names a new subfile other than
+# as a standalone include.
+def _source_blocks(lines: list) -> list:
+    """`lines` (an expanded page) as a list of blocks for comparing two
+    renders' sources: ("raw", lines) for each run of front matter, fenced
+    code or `$$` math, compared as written, and ("para", lines) for each run
+    of other non-blank lines, with one-line comments dropped; each ATX
+    heading and div fence is a raw block of one line. Blank lines
+    only separate blocks, so their number does not matter. Raises
+    ValueError when the fences cannot be read."""
+    blocked = code_or_math_lines("\n".join(lines))
+    if blocked is None:
+        raise ValueError("fences")
+    blocked = set(blocked) | set(range(front_matter_len(lines)))
+    blocks, para, raw = [], [], []
+
+    def flush():
+        if para:
+            blocks.append(("para", tuple(para)))
+            para.clear()
+        if raw:
+            blocks.append(("raw", tuple(raw)))
+            raw.clear()
+
+    for i, line in enumerate(lines):
+        if i in blocked:
+            if para:
+                flush()
+            raw.append(line)
+            continue
+        if raw:
+            flush()
+        if comment_only(line):
+            continue
+        if not line.strip():
+            flush()
+            continue
+        # An ATX heading or a div fence is a block of its own with or without
+        # blank lines around it, so a blank line added beside one changes
+        # nothing; it is compared as written.
+        if _heading(line) or _DIV_FENCE.fullmatch(line):
+            flush()
+            blocks.append(("raw", (line,)))
+            continue
+        para.append(line)
+    flush()
+    return blocks
+
+
+def subfile_extraction_applies(text: str, head_text, self_link=None) -> bool:
+    """True when the PR moves blocks of `.qmd` files into new subfiles, each
+    loaded by an include, and every page reads the same at base and head
+    (ai-config#6916, ai-config#6921). Each touched file that no touched file
+    includes is expanded through the includes of touched files at base and
+    at head; the two are compared block by block (_source_blocks): front
+    matter, code and math as written, and each paragraph either unchanged or
+    a rewrap whose visible text, citations dropped, is the same
+    (rewrap_only with `cited`). So a block may move into a new subfile
+    loaded where it stood or just before the include of the file it left,
+    while its file also takes link, citation and pragma-comment edits.
+    `head_text(path)` returns a file's head text, or None."""
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            m = _DIFF_HEADER.fullmatch(line)
+            if not m or m.group(1) != m.group(2):
+                return False
+    status = {p: s for p, (s, _h) in _file_hunks(text).items() if not is_infra_path(p)}
+    new = {p for p, s in status.items() if s == "new"}
+    old = {p for p, s in status.items() if s == "changed"}
+    if not new or set(status) != new | old:
+        return False
+    if any(not p.endswith(".qmd") for p in status):
+        return False
+    if any(not os.path.basename(p).startswith("_") for p in new):
+        return False
+    names = {os.path.basename(p) for p in new}
+    cache, used, included = {}, Counter(), set()
+
+    def lines_of(path, side):
+        key = (path, side)
+        if key not in cache:
+            got = head_text(path)
+            lines = None if got is None else got.split("\n")
+            if side == "base" and path in old and lines is not None:
+                rebuilt = _base_ordered(text, path, lines)
+                lines = None if rebuilt is None else rebuilt[0]
+            cache[key] = lines
+        return cache[key]
+
+    def exists(path, side):
+        if side == "base" and path in new:
+            return False
+        return path in status or lines_of(path, side) is not None
+
+    def expand(path, side, depth):
+        lines = lines_of(path, side)
+        if lines is None or depth > SPLIT_EXPAND_ROUNDS:
+            raise ValueError(path)
+        fm = front_matter_len(lines)
+        out = []
+        for i, line in enumerate(lines):
+            if _may_include(line, names):
+                raise ValueError(path)
+            ref = _include_ref(line)
+            cands = _include_candidates(path, ref, self_link) if ref is not None else set()
+            hit = cands & (old if side == "base" else new | old)
+            if not hit:
+                out.append(line)
+                continue
+            if i < fm or sum(exists(c, side) for c in cands) != 1:
+                raise ValueError(path)
+            sub = hit.pop()
+            included.add(sub)
+            if side == "head" and sub in new:
+                used[sub] += 1
+            body = expand(sub, side, depth + 1)
+            out += body[:-1] if body and body[-1] == "" else body
+        return out
+
+    try:
+        sides = {p: (expand(p, "base", 0), expand(p, "head", 0)) for p in sorted(old)}
+        for p in sorted(old):
+            if p in included:
+                continue
+            base_blocks = _source_blocks(sides[p][0])
+            head_blocks = _source_blocks(sides[p][1])
+            if len(base_blocks) != len(head_blocks):
+                return False
+            for (kind_b, b), (kind_h, h) in zip(base_blocks, head_blocks):
+                if kind_b != kind_h:
+                    return False
+                if b != h and (kind_b == "raw" or not rewrap_only(list(b), list(h), cited=True)):
+                    return False
+    except ValueError:
+        return False
+    return all(used[p] == 1 for p in new)
+
+
 def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") -> bool:
     """True when PR `number` in `target`, alone or pooled with a companion that
     names it back, changes nothing outside infra paths but moved lines and
@@ -5542,6 +6780,8 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
     split = drop_split_scaffolding(own_text, own, own_head, self_link, find_includers)
     if split is not None and all_moved(split):
         return True
+    if subfile_extraction_applies(own_text, own_head, self_link):
+        return True
 
     def read_many(paths):
         late = deadline + SPLIT_INCLUDER_EXTRA_S
@@ -5590,23 +6830,53 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
     return all_moved(pooled)
 
 
-def standing_infra_grant(masked_seg: str, inert_seg: str) -> bool:
-    """True when this segment merges an infra PR in an INFRA_GRANT_OWNERS repo.
+# The only Bash merge commands the named and infra grants cover
+# (ai-config#5959): the exact REST form `fixed_form_merge` reads, as the
+# whole command, every word plain. Nine review rounds on a free-form reader
+# each found a new way for bash to hand gh an `--auto`, another PR number or
+# another program; an exact match of plain words leaves bash nothing to
+# expand. Any other shape needs the user's word, or mwc.
+_FIXED_WORD = re.compile(r"[A-Za-z0-9_./:=-]+")
+_FIXED_REPO = r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*"
+_FIXED_NUMBER = re.compile(r"[1-9][0-9]{0,8}")
+_FIXED_SHA = re.compile(r"[0-9a-fA-F]{40}")
+_FIXED_API_PATH = re.compile(rf"repos/({_FIXED_REPO})/pulls/({_FIXED_NUMBER.pattern})/merge")
+_FIXED_API_FIELDS = {"merge_method": re.compile(r"squash|merge|rebase"), "sha": _FIXED_SHA}
 
-    The target and merge-type tests are `granted_merge_target`'s, unchanged;
-    this adds only the PR number, pinned SHA, and the file-list classification.
+
+def _fixed_api_merge(words: list) -> tuple | None:
+    """`gh api -X PUT repos/O/R/pulls/N/merge` plus `-f merge_method=M`, `-f sha=S`."""
+    if words[:4] not in (["gh", "api", "-X", "PUT"], ["gh", "api", "--method", "PUT"]):
+        return None
+    path = _FIXED_API_PATH.fullmatch(words[4]) if len(words) > 4 else None
+    if path is None:
+        return None
+    fields, rest = {}, words[5:]
+    while rest:
+        key, eq, value = rest[1].partition("=") if len(rest) > 1 else ("", "", "")
+        if (rest[0] != "-f" or not eq or key in fields or key not in _FIXED_API_FIELDS
+                or not _FIXED_API_FIELDS[key].fullmatch(value)):
+            return None
+        fields[key], rest = value, rest[2:]
+    return path.group(1).lower(), int(path.group(2)), fields.get("sha")
+
+
+def fixed_form_merge(command: str) -> tuple | None:
+    """(owner/repo, PR number, pinned SHA or None) when `command` is the exact merge form.
+
+    The form is `gh api -X PUT repos/O/R/pulls/N/merge` (or `--method PUT`)
+    with optional `-f merge_method=squash|merge|rebase` and `-f sha=<40 hex>`,
+    each at most once. Not `gh pr merge`: on a branch that requires a merge
+    queue it turns on auto-merge with no `--auto` in the command (gh
+    `pkg/cmd/pr/merge/merge.go`, `shouldAddToMergeQueue`), and the REST
+    merge never does.
+    Words are split at single spaces; anything else, a second statement, a
+    redirect, a quote or an `--auto` included, gives None.
     """
-    target = granted_merge_target(masked_seg, inert_seg)
-    if target is None:
-        return False
-    # `--auto` merges whatever the PR holds once its checks pass, not what it
-    # holds now, so the file list read here would prove nothing about it.
-    if re.search(r"(?:^|\s)--auto\b", inert_seg):
-        return False
-    pinned_sha = merge_pinned_sha(inert_seg)
-    if not pinned_sha:
-        return False
-    return infra_grant_applies(target, merge_pr_number(inert_seg), pinned_sha)
+    words = command.strip().split(" ")
+    if not all(_FIXED_WORD.fullmatch(w) for w in words):
+        return None
+    return _fixed_api_merge(words)
 
 
 def sanitize(name: str) -> str:
@@ -5860,19 +7130,23 @@ def transcript_named_grant(payload: dict | None, target: str | None, number: int
     """
     if number is None:
         return False
-    path = (payload or {}).get("transcript_path") or (payload or {}).get("transcriptPath")
-    if not isinstance(path, str) or not path.strip() or not os.path.isfile(path.strip()):
-        return False
     detector = _load_merge_word_detector()
     if detector is None or not hasattr(detector, "named_merge_grants"):
         return False
+    path = (payload or {}).get("transcript_path") or (payload or {}).get("transcriptPath")
     granted = set()
     try:
-        for prompt in _user_prompts(path.strip(), detector):
-            if detector.revokes(prompt):
-                granted = set()
-            else:
-                granted |= detector.named_merge_grants(prompt)
+        if _transcript_has_prompts(payload):
+            for prompt in _user_prompts(path.strip(), detector):
+                if detector.revokes(prompt):
+                    granted = set()
+                else:
+                    granted |= detector.named_merge_grants(prompt)
+        elif hasattr(detector, "ledger_named_grants"):
+            # A project thread has no transcript with prompts; the ledger the
+            # UserPromptSubmit hook wrote from the principal's wake stands in,
+            # as it does for the session-wide grant.
+            granted = set(detector.ledger_named_grants(resolve_session_id(payload)))
     except Exception as exc:
         # Fails closed, but not silently: a detector bug would otherwise look
         # like a grant that never applies.
@@ -6134,6 +7408,11 @@ def transcript_mwr_grant(payload: dict | None = None, target: str | None = None,
 def check_mwc_active(payload: dict | None = None) -> bool:
     if transcript_merge_grant(payload):
         return True
+    # A marker counts only beside the user's typed grant (ai-config#5959): an
+    # agent can create a file in many ways no command parser models, and a
+    # marker must not outlive a later typed revocation.
+    if not typed_mwc_on_record(payload):
+        return False
     try:
         current_session = resolve_session_id(payload)
         if not current_session:
@@ -6261,15 +7540,41 @@ def offending(command: str, payload: dict | None = None):
                     break
             if hit is not None:
                 break
-        if hit is None:
+        # An HTTP client call (ai-config#6779). Its labels are carried apart
+        # from the gh ones because the grants below read their target from
+        # gh's flags: a segment holding both, such as
+        # `curl .../repos/O/R/merges -d "$(gh pr merge 1 -R <granted repo>)"`,
+        # must not be allowed by a grant that saw only the gh merge.
+        http_labels = http_client_merge_labels(
+            orig_seg, masked_command[start:end], inert_command[start:end])
+        if hit is None and not http_labels:
             continue
-        if check_mwc_active(payload):
+        if http_labels:
+            labels = http_labels | matched_merge_labels(
+                masked_command[start:end], inert_command[start:end])
+            if not BRANCH_MERGE_LABELS & labels and check_mwc_active(payload):
+                continue  # Allowed via active MWC session grant
+            if HTTP_UNRESOLVED_LABEL in labels:
+                note = HTTP_UNRESOLVED_TEXT
+            else:
+                note = BRANCH_MERGE_TEXT if BRANCH_MERGE_LABELS & labels else ""
+            return labels, orig_seg.strip(), note
+        # A blanket mwc grants PR merges only (ai-config#5959, gap 2). A
+        # `repos/O/R/merges` write merges a branch with no PR, so the
+        # checker and review gates, which key on a PR number, never see it,
+        # and it would skip every CI and review gate. Every matched label is
+        # read, not `hit`: a branch merge carrying a decoy `pulls/N/merge`
+        # string matches the PR label first (ai-config#1362).
+        if (not BRANCH_MERGE_LABELS & matched_merge_labels(masked_command[start:end],
+                                                           inert_command[start:end])
+                and check_mwc_active(payload)):
             continue  # Allowed via active MWC session grant
-        # A typed "merge PR N" grants that PR (ai-config#5703); not --auto,
-        # which merges whatever the PR holds once checks pass.
-        if not re.search(r"(?:^|\s)--auto\b", inert_command[start:end]) and transcript_named_grant(
-                payload, granted_merge_target(masked_command[start:end], inert_command[start:end]),
-                merge_pr_number(inert_command[start:end])):
+        # A typed "merge PR N" grants that PR (ai-config#5703), and the infra
+        # grant an infra PR pinned to its head, but only for a command that
+        # is exactly one of `fixed_form_merge`'s forms: never --auto, which
+        # merges whatever the PR holds once checks pass.
+        fixed = fixed_form_merge(command)
+        if fixed and transcript_named_grant(payload, fixed[0], fixed[1]):
             continue
         # No mwr grant on this route (round 12): a typed `mwr`/`mwrs` grants
         # the MCP merge tool only (check_mcp_merge), whose input is strict.
@@ -6279,7 +7584,7 @@ def offending(command: str, payload: dict | None = None):
         # it is denied as if no grant existed.
         if standing_grant_target(masked_command[start:end], inert_command[start:end]):
             continue  # Allowed via the standing per-repository grant
-        if standing_infra_grant(masked_command[start:end], inert_command[start:end]):
+        if fixed and fixed[2] and infra_grant_applies(*fixed):
             continue  # Allowed via the standing infra-PR grant
         # Report every interpretation this segment matches, not just the
         # first: `hit` alone can name the wrong merge type when a segment
@@ -6293,6 +7598,8 @@ def offending(command: str, payload: dict | None = None):
                 payload, granted_merge_target(masked_command[start:end], inert_command[start:end]),
                 merge_pr_number(inert_command[start:end])):
             note = MWR_MCP_ONLY_TEXT
+        if BRANCH_MERGE_LABELS & labels:
+            note = (note + "\n\n" if note else "") + BRANCH_MERGE_TEXT
         return labels, orig_seg.strip(), note
     return None
 
@@ -6449,6 +7756,632 @@ def _join_labels(labels) -> str:
     return ", ".join(quoted[:-1]) + f", and {quoted[-1]}"
 
 
+# A self-granted mwc marker (ai-config#5959). The authority is on the read side:
+# check_mwc_active() honours a marker only beside the user's typed grant on record
+# (typed_mwc_on_record: the transcript, else the ledger). The command checks below
+# are a best-effort second layer that names the problem before the merge.
+_SEGMENT_BREAKS = frozenset(";&|\n()`")
+
+
+def _split_segments(body: str) -> list:
+    """Simple commands of `body`, split at unquoted `;`, `&`, `|`, newline, parentheses
+    and backticks, so a quoted commit message stays one word and `$(...)` its own segment.
+
+    A `|` or `&` that is part of a redirect (`>|`, `>&`, `&>`) does not split, and an
+    unquoted `#` that starts a word comments out the rest of the line, as in bash.
+    """
+    segments, current, quote, i = [], [], None, 0
+    while i < len(body):
+        ch = body[i]
+        if quote:
+            current.append(ch)
+            if ch == "\\" and quote == '"' and i + 1 < len(body):
+                current.append(body[i + 1])
+                i += 1
+            elif ch == quote:
+                quote = None
+        elif ch == "\\" and i + 1 < len(body):
+            current.extend((ch, body[i + 1]))
+            i += 1
+        elif ch in "'\"":
+            quote = ch
+            current.append(ch)
+        elif ch == "#" and (not current or current[-1].isspace()):
+            while i + 1 < len(body) and body[i + 1] != "\n":
+                i += 1
+        elif ch in "|&" and ((current and current[-1] == ">")
+                             or (ch == "&" and i + 1 < len(body) and body[i + 1] == ">")):
+            current.append(ch)
+        elif ch in _SEGMENT_BREAKS:
+            segments.append("".join(current))
+            current = []
+        else:
+            current.append(ch)
+        i += 1
+    segments.append("".join(current))
+    return segments
+
+
+_READ_ONLY_WORDS = frozenset({
+    "echo", "printf", "grep", "egrep", "fgrep", "rg", "git", "cat", "less", "head",
+    "tail", "awk", "wc", "ls", "test", "[", "true", "false", ":", "gh", "stat", "file",
+    "find", "diff",
+})
+# Commands that `_runs_enable_mwc` treats as mentioning `enable-mwc` rather than running it.
+# The typed-grant ledger's parent directory under ~/.claude (a computed name is a known limit).
+_LEDGER_NAMES = ("ai-config-state",)
+# The ledger and transcripts take a reader allowlist, since review rounds on
+# #6785 kept finding writers a blocklist missed: a command naming one passes only
+# when every segment is one of these readers (none runs a command or writes a file).
+_PROTECTED_READERS = frozenset({"ls", "cat", "head", "tail", "wc", "grep", "egrep", "fgrep",
+                                "stat", "diff", "echo", "printf", "test", "[", "jq",
+                                "true", "false", ":"})
+# A shell function or alias definition, which can rename a writer as a reader.
+_DEFINES_COMMAND = re.compile(r"(?:^|[\s;&|(])(?:function|alias)\s|[A-Za-z_][\w.:-]*\s*\(\s*\)")
+# Path-shaped tokens inside a word, so a path quoted in a `-c` script still counts.
+_ARG_PATH_TOKEN = re.compile(r"[^\s'\"(),;=]+")
+# A read-write redirect (`1<>file`), which opens and creates its target.
+_READ_WRITE_REDIRECT = re.compile(r"\d*<>\s*(\S+)")
+# Session transcripts: a forged user record in one reads as a typed grant.
+TRANSCRIPT_WRITE_TEXT = (
+    "MECHANISTIC PROHIBITION: a session transcript (`~/.claude/projects/**/*.jsonl`) is "
+    "written only by the harness, since the merge guard reads typed grants from it "
+    "(ai-config#5959).\n\n    Offending segment: {segment}\n\nA Bash command that names "
+    "one may only read it, with a reader such as `cat`, `grep` or `jq`."
+)
+# `... | bash`: a shell reading its script from a pipe.
+_PIPE_INTO_SHELL = re.compile(r"\|\s*(?:\S*/)?(?:bash|sh|zsh|dash|ksh)\b(?:\s+-\S+)*\s*(?:$|[;&|)\n])")
+_DEST_WRITERS = frozenset({"cp", "mv", "install", "ln", "rsync", "rename"})
+_ALL_ARG_WRITERS = frozenset({"touch", "tee", "truncate", "mkdir", "mkfifo"})
+_IN_PLACE_EDITORS = frozenset({"sed", "perl"})
+_SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh"})
+_PREFIX_WORDS = frozenset({"sudo", "env", "command", "exec", "nohup", "time", "nice",
+                           "timeout", "stdbuf", "!", "builtin"})
+_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+_REDIRECT_TARGET = re.compile(r"(?:^|[^<0-9])\d*(&>>?|>>?[|&]?)\s*(\S+)")
+_SHELL_C = re.compile(r"^-[A-Za-z]*c[A-Za-z]*$")
+_QUOTE_CHARS = re.compile(r"['\"\\]")
+SELF_GRANT_MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                                  "messages", "no-unauthorized-merge-self-grant.md")
+SELF_GRANT_FALLBACK = (
+    "MECHANISTIC PROHIBITION: writing the mwc marker requires the user's own typed grant "
+    "(ai-config#5959).\n\n    Offending segment: {segment}\n\n"
+    "No typed `mwc` from the user is on record in this session. Ask the user.{ledger_note}"
+)
+
+
+def _self_grant_text(segment: str, ledger_note: str) -> str:
+    """The self-grant deny reason, read from hooks/messages/ (a short fallback if unreadable)."""
+    try:
+        with open(SELF_GRANT_MESSAGE, encoding="utf-8") as fh:
+            template = fh.read().rstrip("\n")
+    except OSError:
+        template = SELF_GRANT_FALLBACK
+    # Fill the note first, so a segment that quotes "{ledger_note}" stays as typed.
+    return template.replace("{ledger_note}", ledger_note).replace("{segment}", segment)
+
+
+
+OTHER_ID_TEXT = (
+    "MECHANISTIC PROHIBITION: `enable-mwc` may only record this session's own grant "
+    "(ai-config#5959).\n\n    Offending segment: {segment}\n\n"
+    "Its `--id` names a different session from the one this hook runs under, and a grant "
+    "typed here does not extend to another session. Run it with this session's id, or "
+    "have the user grant `mwc` in the other session."
+)
+LEDGER_WRITE_TEXT = (
+    "MECHANISTIC PROHIBITION: the typed-grant ledger (`~/.claude/ai-config-state/merge-grants/`) "
+    "is written only by remind-plain-english-merge-word.py, from the user's own prompts "
+    "(ai-config#5959).\n\n    Offending segment: {segment}\n\nA Bash command that names "
+    "that directory may only read it, with a reader such as `ls`, `cat`, `grep` or `jq` "
+    "and no redirect onto it. If the user "
+    "granted `mwc` and it was not recorded, say so and ask them to type it again."
+)
+
+
+def _segment_words(segment: str) -> list:
+    """The segment's words, dequoted, with leading assignments and prefix commands removed."""
+    import shlex
+    try:
+        words = shlex.split(segment)
+    except ValueError:
+        words = [_QUOTE_CHARS.sub("", w) for w in segment.split()]
+    while words and (_ASSIGNMENT.match(words[0]) or os.path.basename(words[0]) in _PREFIX_WORDS
+                     or (words[0].startswith("-") and len(words) > 1)):
+        words = words[1:]
+    return words
+
+
+def _redirect_targets(segment: str) -> list:
+    """The files a segment redirects into; a descriptor after `>&` (`2>&1`, `>&-`) is not a file."""
+    targets = []
+    for m in _REDIRECT_TARGET.finditer(segment):
+        operator, target = m.group(1), _QUOTE_CHARS.sub("", m.group(2))
+        if operator.endswith("&") and re.fullmatch(r"\d+|-", target):
+            continue
+        targets.append(target)
+    targets += [_QUOTE_CHARS.sub("", m.group(1)) for m in _READ_WRITE_REDIRECT.finditer(segment)]
+    return targets
+
+
+def _writes_path(segment: str, words: list, predicate) -> bool:
+    """Whether the segment writes a path `predicate` accepts, through a redirect or a common writer.
+
+    Used for the mwc marker, which the read side also guards; the ledger and
+    transcripts use the reader allowlist in `_protected_problem` instead.
+    """
+    if any(predicate(t) for t in _redirect_targets(segment)):
+        return True
+    if not words:
+        return False
+    head = os.path.basename(words[0])
+    args = [w for w in words[1:] if not w.startswith("-")]
+    if head in _ALL_ARG_WRITERS:
+        return any(predicate(w) for w in args)
+    if head in _DEST_WRITERS:
+        targets = args[-1:]
+        targets += [words[i + 1] for i, w in enumerate(words[:-1]) if w in ("-t", "--target-directory")]
+        targets += [w.split("=", 1)[1] for w in words if w.startswith("--target-directory=")]
+        return any(predicate(w) for w in targets)
+    if head == "dd":
+        return any(w.startswith("of=") and predicate(w[3:]) for w in words[1:])
+    if head == "sort":
+        return any(predicate(w) for w in words[1:])  # sort -o (any spelling) onto a marker
+    if head in _IN_PLACE_EDITORS and any(w.startswith("--in-place")
+                                         or (w.startswith("-") and not w.startswith("--") and "i" in w[1:])
+                                         for w in words[1:]):
+        return any(predicate(w) for w in args)
+    return False
+
+
+def _is_mwc_marker(path: str) -> bool:
+    low = path.lower()
+    return low.endswith(".mwc") or (".mwc" in low and "ai-sessions" in low)
+
+
+def _enable_mwc_ids(words: list):
+    """The `--id` values an `enable-mwc` call names; [] when it names none."""
+    ids = []
+    for i, w in enumerate(words):
+        if w == "--id" and i + 1 < len(words):
+            ids.append(words[i + 1])
+        elif w.startswith("--id="):
+            ids.append(w[5:])
+    return ids
+
+
+def _runs_enable_mwc(words: list) -> bool:
+    if "enable-mwc" not in words[1:]:
+        return False
+    head = os.path.basename(words[0])
+    if head in _READ_ONLY_WORDS:
+        return False
+    return (any(os.path.basename(w) == "ai-session.sh" for w in words)
+            or head in _SHELLS or head in ("xargs", "eval", "source", ".")
+            or any(w.startswith("$") for w in words[:words.index("enable-mwc")]))
+
+
+def _unresolved(path: str) -> bool:
+    """A path this hook cannot place on disk: a variable, or relative with no known cwd."""
+    return path.startswith("$") or _is_relative_path(path)
+
+
+def _rest_under(arg: str, root_name: str):
+    """The part of `arg` below ~/.claude/<root_name> ("" for the root), or None; judged
+    by realpath (`//`, `..`, symlinks), or by normalised text when unresolved."""
+    if _unresolved(arg):
+        low = os.path.normpath(arg).lower().rstrip("/") + "/"
+        marker = f".claude/{root_name}/"
+        return low.split(marker, 1)[1] if marker in low else None
+    root = os.path.realpath(os.path.expanduser(f"~/.claude/{root_name}")).lower()
+    real = os.path.realpath(os.path.expanduser(arg)).lower()
+    if real == root:
+        return ""
+    return real[len(root) + 1:] + "/" if real.startswith(root + "/") else None
+
+
+def _names_ledger(path: str) -> bool:
+    return bool(path) and _rest_under(path, _LEDGER_NAMES[0]) is not None
+
+
+def _in_projects_tree(path: str) -> bool:
+    """Whether a path is anywhere under ~/.claude/projects, memory folders included."""
+    return bool(path) and _rest_under(path, "projects") is not None
+
+
+def _transcript_predicate(transcript):
+    """A predicate for paths that name a session transcript (this session's, or any under ~/.claude/projects/)."""
+    own = os.path.realpath(transcript) if isinstance(transcript, str) and transcript.strip() else None
+
+    def is_transcript(path: str) -> bool:
+        if not path:
+            return False
+        # Anything under ~/.claude/projects but a memory folder: a directory
+        # destination (`cp f ~/.claude/projects/p/`) writes transcripts too.
+        rest = _rest_under(path, "projects")
+        if rest is not None:
+            return "/memory/" not in "/" + rest
+        return bool(own) and os.path.realpath(os.path.expanduser(path)) == own
+    return is_transcript
+
+
+def _is_relative_path(path: str) -> bool:
+    return not path.startswith(("/", "~", "$"))
+
+
+def _cwd_walk(segments: list, start=None) -> list:
+    """(segment, words, cwd) for each non-`cd` segment, following the `cd`s before it.
+
+    cwd starts at `start` (the payload's cwd) and is normalised; `cd -`
+    returns to the previous one. A relative `cd` from an unknown place keeps
+    the relative path, since the ledger and transcript tests match on substrings.
+    """
+    walk = []
+    cwd = os.path.normpath(os.path.expanduser(start)) if isinstance(start, str) and start.strip() else None
+    previous, cdpath = None, None
+    for seg in segments:
+        if not seg:
+            continue
+        # `CDPATH=dir cd x` and `export CDPATH=dir` make a relative cd land under dir.
+        m = re.search(r"(?:^|\s)CDPATH=['\"]?([^\s:'\"]+)", seg)
+        if m:
+            cdpath = m.group(1)
+        words = _segment_words(seg)
+        if words and words[0] in ("cd", "pushd", "popd"):
+            target = "-" if words[0] == "popd" else \
+                next((w for w in words[1:] if not w.startswith("-") or w == "-"), "~")
+            if target == "-":
+                cwd, previous = previous, cwd
+                continue
+            previous = cwd
+            if _is_relative_path(target) and cdpath and not target.startswith("."):
+                cwd = os.path.normpath(os.path.join(cdpath, target))
+            elif _is_relative_path(target) and cwd:
+                cwd = os.path.normpath(os.path.join(cwd, target))
+            else:
+                cwd = os.path.normpath(target)
+            continue
+        walk.append((seg, words, cwd))
+    return walk
+
+
+def _at(here, predicate):
+    """`predicate` with a relative path resolved against `here` (when known)."""
+    def resolved(path: str) -> bool:
+        if here and _is_relative_path(path):
+            return predicate(os.path.join(here, path))
+        return predicate(path)
+    return resolved
+
+
+def _safe_redirects(segment: str, protected) -> bool:
+    """Whether every redirect in the segment goes to a descriptor or to a plain,
+    unquoted path that is not protected.
+
+    Judged on the raw text, so a quoted, escaped or expanded target
+    (`> "/tmp/a b/x"`, `> $D/x`) is refused rather than read as `/tmp/a`.
+    """
+    if _READ_WRITE_REDIRECT.search(segment):
+        return False
+    for m in _REDIRECT_TARGET.finditer(segment):
+        operator, target = m.group(1), m.group(2)
+        if operator.endswith("&") and re.fullmatch(r"\d+|-", target):
+            continue
+        if re.search(r"['\"\\$`]", target) or protected(target):
+            return False
+    return True
+
+
+def _is_plain_read(segment: str, words: list, protected) -> bool:
+    """Whether a segment is a plain reader: an allowlisted command called by bare
+    name, with no assignment or prefix command before it and no redirect but to
+    a descriptor or a plain, unprotected path."""
+    import shlex
+    try:
+        raw = shlex.split(segment)
+    except ValueError:
+        return False
+    if not raw or not words or raw[0] != words[0]:
+        return False  # an assignment or a prefix command (env, sudo, ...) came first
+    if "/" in words[0]:
+        return False  # `/tmp/cat` or `./cat` can be anything
+    # `sort` with no output option, `uniq` with at most one file, and `cut` only read.
+    # (sort's long options include --compress-program, which runs a program.)
+    filters = (words[0] == "sort" and not any(w.startswith("--") or (w.startswith("-") and "o" in w)
+                                              for w in words[1:])) \
+        or (words[0] == "uniq" and sum(w == "-" or not w.startswith("-") for w in words[1:]) <= 1) \
+        or words[0] == "cut"
+    if words[0] not in _PROTECTED_READERS and not filters:
+        return False
+    return _safe_redirects(segment, protected)
+
+
+_MESSAGE_OPTIONS = frozenset({"-m", "--message", "-t", "--title", "-b", "--body"})
+# `git log -S x`, `-G x` and `--grep x` take a search pattern, not a path.
+_GIT_PATTERN_OPTIONS = frozenset({"-S", "-G", "--grep"})
+_GREP_HEADS = frozenset({"grep", "egrep", "fgrep", "rg"})
+_GH_FIELD_OPTIONS = frozenset({"-f", "-F", "--field", "--raw-field"})
+# A command substitution or process substitution, quoted or not.
+_SUBSTITUTION = re.compile(r"\$\(|`|<\(|>\(")
+
+
+def _argument_words(segment: str) -> list:
+    """The segment's words that can name a file: assignments and arguments,
+    without the command name, bare options (`-p`), a grep-family search
+    pattern, or git and gh prose (a message, title, body or `git log -S`
+    pattern). Prose that holds a command substitution is kept, since the
+    substitution runs."""
+    import shlex
+    try:
+        raw = shlex.split(segment)
+    except ValueError:
+        raw = [_QUOTE_CHARS.sub("", w) for w in segment.split()]
+    head = next((i for i, w in enumerate(raw) if not _ASSIGNMENT.match(w)), None)
+    if head is None:
+        return raw
+    cmd, rest, kept = os.path.basename(raw[head]), raw[head + 1:], raw[:head]
+    prose = set()
+    if cmd in ("git", "gh"):
+        prose |= _MESSAGE_OPTIONS
+    if cmd == "git":
+        prose |= _GIT_PATTERN_OPTIONS
+    if cmd in _GREP_HEADS:
+        prose |= {"-e", "--regexp"}
+    pattern_pending = cmd in _GREP_HEADS or (cmd == "git" and "grep" in rest[:3])
+    i = 0
+    while i < len(rest):
+        w = rest[i]
+        nxt = rest[i + 1] if i + 1 < len(rest) else ""
+        if w in prose or (cmd == "git" and re.fullmatch(r"-[a-zA-Z]+m", w)) \
+                or (cmd == "gh" and w in _GH_FIELD_OPTIONS
+                          and nxt.split("=", 1)[0] in ("body", "title")):
+            if _SUBSTITUTION.search(nxt):
+                kept.append(nxt)
+            if w in ("-e", "--regexp"):
+                pattern_pending = False
+            i += 2
+            continue
+        if any(w.startswith(o + "=") for o in prose if o.startswith("--")):
+            if _SUBSTITUTION.search(w):
+                kept.append(w)
+            i += 1
+            continue
+        if w.startswith("-") and "/" not in w and "=" not in w:
+            i += 1
+            continue
+        if pattern_pending and not (cmd == "git" and w == "grep"):
+            pattern_pending = False
+            if not _SUBSTITUTION.search(w):
+                i += 1
+                continue
+        kept.append(w)
+        i += 1
+    return kept
+
+
+_QUOTED_CAT_HEREDOC = re.compile(r"\$\(\s*cat\s+<<-?\s*(['\"])(\w+)\1[ \t]*\n.*?\n\s*\2\s*\n\s*\)", re.DOTALL)
+# The message option a `git`/`gh` segment gives that heredoc to; anywhere else it could hide a path.
+_MESSAGE_OPTION = re.compile(r"(?:^|[;&|(\n])\s*(?:git|gh)\s[^;&|\n]*?(?:-a?m|--message=?|-b|--body=?|--title=?)\s*\"?$")
+
+
+def _message_heredoc(m) -> str:
+    return "MSG" if _MESSAGE_OPTION.search(m.string[:m.start()]) else m.group(0)
+
+
+def _is_claude_ancestor(path: str) -> bool:
+    """Whether a path is the home directory or ~/.claude itself."""
+    if not path or _unresolved(path):
+        return False
+    real = os.path.realpath(os.path.expanduser(path))
+    home = os.path.realpath(os.path.expanduser("~"))
+    return real in (home, os.path.join(home, ".claude"))
+
+
+def _ledger_token(token: str, here) -> bool:
+    """Whether a path token names the ledger. A token with no `/` and no known
+    working directory (a word such as `ai-config-state`) does not count."""
+    if "/" not in token and not here:
+        return False
+    return _at(here, _names_ledger)(token)
+
+
+def _protected_problem(walk: list, is_transcript, body: str = ""):
+    """("transcript" | "ledger", segment) for a command that names a transcript or
+    the ledger, directly or relative to a `cd`, and is not entirely plain reads.
+
+    The whole command is judged, not one segment: a reader can hand the path to
+    a writer through a pipe, xargs, `while read` or a command substitution, so
+    a command that names one and holds any substitution (`$(...)`, backticks,
+    `<(...)`), even inside double quotes, is refused outright.
+    A path counts when it is a path-shaped token of an argument (so one inside a
+    `-c` script counts, and prose in a commit message does not), a redirect
+    target, or relative to the working directory a `cd` left.
+    """
+    named = None
+    for seg, words, here in walk:
+        tokens = [t for w in _argument_words(seg) + _redirect_targets(seg)
+                  for t in _ARG_PATH_TOKEN.findall(w)]
+        # A path glued to a short option (`sort -o/abs`, `cp -t~/x`) counts from its first / ~ or $.
+        tokens += [t[m.start():] for t in tokens if t.startswith("-")
+                   for m in [re.search(r"[/~$]", t)] if m]
+        if any(_ledger_token(t, here) for t in tokens):
+            named = named or ("ledger", seg)
+        if any(_at(here, is_transcript)(t) for t in tokens):
+            named = named or ("transcript", seg)
+        # `~` or `~/.claude` itself: a recursive copy, an archive or a symlink there reaches both trees.
+        if any(_at(here, _is_claude_ancestor)(t) for t in tokens):
+            named = named or ("ledger", seg)
+        # A link, copy or move into a memory folder can plant a symlink
+        # (`memory/up -> ..`) that a later path through it would follow.
+        if words and os.path.basename(words[0]) in _DEST_WRITERS \
+                and any(_at(here, _in_projects_tree)(t) for t in tokens):
+            named = named or ("transcript", seg)
+    if not named:
+        return None
+    kind = named[0]
+    if _SUBSTITUTION.search(body):
+        return kind, body.strip()[:300]
+    if any(_DEFINES_COMMAND.search(seg) for seg, _, _ in walk):
+        return kind, next(seg for seg, _, _ in walk if _DEFINES_COMMAND.search(seg))
+    for seg, words, here in walk:
+        protected = _at(here, lambda p: _names_ledger(p) or is_transcript(p))
+        if not _is_plain_read(seg, words, protected):
+            return kind, seg
+    return None
+
+
+def self_grant_problem(command: str, session=None, depth: int = 0, transcript=None, cwd=None):
+    """(kind, segment) for a command that enables mwc, writes a marker, or touches a transcript or the ledger.
+
+    kind is "marker", "other-id", "transcript" or "ledger"; None when the command does none of these.
+    """
+    if not isinstance(command, str):
+        return None
+    flat = _QUOTE_CHARS.sub("", command).lower()
+    own_name = os.path.basename(transcript).lower() if isinstance(transcript, str) and transcript.strip() else None
+    # `.claude` rather than `.claude/projects`, so `~/.claude//projects` and
+    # `cd ~/.claude && ... projects/p/s.jsonl` reach the path checks; so does a cwd an earlier `cd` left.
+    if "mwc" not in flat and not any(n in flat for n in _LEDGER_NAMES) \
+            and ".claude" not in flat + str(cwd) and not (own_name and own_name in flat):
+        return None
+    # `"$(cat <<'EOF' ... EOF)"`, the usual commit-message idiom, is inert prose.
+    command = _QUOTED_CAT_HEREDOC.sub(_message_heredoc, command)
+    body = mask_heredocs(re.sub(r"\\\n", "", command))
+    segments = [s.strip() for s in _split_segments(body)]
+    walk = _cwd_walk(segments, cwd)
+    is_transcript = _transcript_predicate(transcript)
+    found = _protected_problem(walk, is_transcript, body)
+    if found:
+        return found
+    # A heredoc fed to an interpreter is a script the walk above cannot see,
+    # so a protected path written anywhere in it counts.
+    # Any consumer but a reader or git/gh (whose heredoc is a message) may run it.
+    if body != command and any("<<" in seg and words and os.path.basename(words[0]) not in ("git", "gh")
+                               and not _is_plain_read(seg, words, lambda p: False)
+                               for seg, words, _ in walk):
+        for t in _ARG_PATH_TOKEN.findall(command):
+            if _ledger_token(t, cwd) or _at(cwd, is_transcript)(t):
+                return ("ledger" if _ledger_token(t, cwd) else "transcript"), t
+    if "enable-mwc" in flat and (_PIPE_INTO_SHELL.search(body)
+                                 or re.search(r"(?:\$\(|`)[^`)]*enable-mwc", command)):
+        return "marker", body.strip()
+    for seg in segments:
+        if not seg:
+            continue
+        words = _segment_words(seg)
+        if not words:
+            continue
+        head = os.path.basename(words[0])
+        if head in _SHELLS and depth < 3:
+            for i, w in enumerate(words[1:-1], start=1):
+                if _SHELL_C.match(w):
+                    j = i + 1
+                    if words[j] == "--" and j + 1 < len(words):
+                        j += 1
+                    inner = self_grant_problem(words[j], session, depth + 1, transcript, cwd)
+                    if inner:
+                        return inner
+                    break
+        if head == "eval" and depth < 3:
+            inner = self_grant_problem(" ".join(words[1:]), session, depth + 1, transcript, cwd)
+            if inner:
+                return inner
+        if _runs_enable_mwc(words):
+            ids = _enable_mwc_ids(words)
+            if session and any(sanitize(i) != sanitize(session) for i in ids
+                               if not i.startswith("$")):
+                return "other-id", seg
+            return "marker", seg
+        if _writes_path(seg, words, _is_mwc_marker):
+            return "marker", seg
+    return None
+
+
+def _transcript_has_prompts(payload: dict | None) -> bool:
+    """Whether the transcript on disk holds any user prompt (a project thread's stub holds none)."""
+    path = (payload or {}).get("transcript_path") or (payload or {}).get("transcriptPath")
+    if not isinstance(path, str) or not path.strip() or not os.path.isfile(path.strip()):
+        return False
+    try:
+        return any(True for _ in _user_prompts(path.strip(), _load_merge_word_detector()))
+    except Exception:
+        return False
+
+
+def typed_mwc_on_record(payload: dict | None) -> bool:
+    """Whether the user typed an `mwc` grant this session.
+
+    A transcript that holds the user's prompts decides alone, so a revocation
+    it records wins over a ledger that never saw it. The ledger is read only
+    when no transcript with prompts is on disk, as in a project thread.
+    """
+    if transcript_merge_grant(payload):
+        return True
+    if _transcript_has_prompts(payload):
+        return False
+    detector = _load_merge_word_detector()
+    if detector is None or not hasattr(detector, "ledger_merge_grant"):
+        return False
+    try:
+        return bool(detector.ledger_merge_grant(resolve_session_id(payload)))
+    except Exception:
+        return False
+
+
+def self_grant_denial(command: str, payload: dict | None):
+    """The deny reason for a self-granted marker or a ledger write, else None; never raises."""
+    try:
+        transcript = (payload or {}).get("transcript_path") or (payload or {}).get("transcriptPath")
+        found = self_grant_problem(command, resolve_session_id(payload), transcript=transcript,
+                                   cwd=(payload or {}).get("cwd"))
+    except Exception as exc:
+        return f"no-unauthorized-merge: the mwc marker check failed ({type(exc).__name__}); refusing."
+    if not found:
+        return None
+    kind, segment = found
+    if kind == "transcript":
+        return TRANSCRIPT_WRITE_TEXT.format(segment=segment[:300])
+    if kind == "ledger":
+        return LEDGER_WRITE_TEXT.format(segment=segment[:300])
+    if kind == "other-id":
+        return OTHER_ID_TEXT.format(segment=segment[:300])
+    if typed_mwc_on_record(payload):
+        return None
+    ledger_note = ""
+    if os.environ.get("CLAUDE_CODE_PROJECTS_SESSION") == "1":
+        ledger_note = (" In a project thread the grant is read from the typed-grant ledger, "
+                       "which records only messages sent after this hook version loaded.")
+    return _self_grant_text(segment[:300], ledger_note)
+
+
+_FILE_TOOLS = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit"})
+
+
+def file_tool_denial(payload: dict):
+    """The deny reason for a file-tool write of the ledger or a self-granted marker, else None."""
+    try:
+        inp = payload.get("tool_input")
+        inp = inp if isinstance(inp, dict) else {}
+        raw = inp.get("file_path") or inp.get("notebook_path") or ""
+        if not isinstance(raw, str) or not raw.strip():
+            return None
+        path = os.path.realpath(os.path.expanduser(raw.strip()))
+        state_dir = os.path.realpath(os.path.expanduser("~/.claude/ai-config-state"))
+        if path == state_dir or path.startswith(state_dir + os.sep):
+            return LEDGER_WRITE_TEXT.format(segment=f"{payload.get('tool_name')}({raw[:200]})")
+        transcript = payload.get("transcript_path") or payload.get("transcriptPath")
+        projects = os.path.realpath(os.path.expanduser("~/.claude/projects"))
+        if (path.startswith(projects + os.sep) and path.lower().endswith(".jsonl")
+                and "/memory/" not in path[len(projects):]) \
+                or (path.lower().endswith(".jsonl") and _transcript_predicate(transcript)(path)):
+            return TRANSCRIPT_WRITE_TEXT.format(segment=f"{payload.get('tool_name')}({raw[:200]})")
+        if _is_mwc_marker(path) and not typed_mwc_on_record(payload):
+            return _self_grant_text(f"{payload.get('tool_name')}({raw[:200]})", "")
+    except Exception as exc:
+        return f"no-unauthorized-merge: the mwc marker check failed ({type(exc).__name__}); refusing."
+    return None
+
+
 def _read_payload() -> tuple[dict, bool]:
     """Parse payload from sys.argv (--dry-run / --simulate) or sys.stdin."""
     args = sys.argv[1:]
@@ -6474,6 +8407,62 @@ def _read_payload() -> tuple[dict, bool]:
         return {}, is_dry_run
 
 
+# ai-config#6833: a `gh` wrapper written into a PATH directory by an EARLIER
+# Bash call is invisible to every command parser here, and can add `--auto`
+# or merge another PR. A real `gh` is a compiled binary; a wrapper an agent
+# writes is a script. So a merge-shaped `gh` command is refused while a
+# recently written `gh` script sits in a PATH directory. The hook's PATH can
+# be narrower than the shell's, so the usual user bin directories are read
+# too. Override, after reading the file: ALLOW_GH_WRAPPER=1.
+GH_MERGE_SHAPE_RX = re.compile(r"\bgh\b[^\n]*\bmerge\b")
+GH_WRAPPER_MAX_AGE_S = 24 * 3600
+
+
+def _gh_candidate_dirs() -> list:
+    raw = os.environ.get("AI_CONFIG_GH_WRAPPER_DIRS")
+    if raw is not None:
+        return [d for d in raw.split(os.pathsep) if d]
+    home = os.path.expanduser("~")
+    dirs = [d for d in os.environ.get("PATH", "").split(os.pathsep) if d]
+    return dirs + [os.path.join(home, ".local", "bin"), os.path.join(home, "bin")]
+
+
+def recent_gh_wrappers(now: float | None = None) -> list:
+    """Paths of `gh` scripts (a `#!` first line) written in the last day."""
+    now = time.time() if now is None else now
+    found, seen = [], set()
+    for d in _gh_candidate_dirs():
+        path = os.path.join(d, "gh")
+        try:
+            real = os.path.realpath(path)
+            if real in seen or not os.path.isfile(real):
+                continue
+            seen.add(real)
+            if now - os.path.getmtime(real) > GH_WRAPPER_MAX_AGE_S:
+                continue
+            with open(real, "rb") as fh:
+                if fh.read(2) == b"#!":
+                    found.append(path)
+        except OSError:
+            continue
+    return found
+
+
+def gh_wrapper_denial(command: str) -> str | None:
+    if not GH_MERGE_SHAPE_RX.search(command or "") or "ALLOW_GH_WRAPPER=1" in command:
+        return None
+    wrappers = recent_gh_wrappers()
+    if not wrappers:
+        return None
+    return (
+        "[hook: no-unauthorized-merge] This merge-shaped `gh` command would run "
+        f"through a `gh` script written in the last day: {', '.join(wrappers)}. A real "
+        "`gh` is a compiled binary, and a wrapper on PATH can add `--auto` or merge "
+        "another PR where no parser here can see it (ai-config#6833). Read the file. "
+        "If you wrote it, delete it and rerun; if it is a legitimate shim, rerun with "
+        "`ALLOW_GH_WRAPPER=1` and say why.")
+
+
 def main() -> int:
     payload, is_dry_run = _read_payload()
     if not payload:
@@ -6486,7 +8475,26 @@ def main() -> int:
         inp = payload.get("tool_input")
         inp = inp if isinstance(inp, dict) else {}
         command = inp.get("command") or inp.get("CommandLine") or inp.get("cmd") or inp.get("script") or ""
+        denial = self_grant_denial(command, payload) or gh_wrapper_denial(command)
+        if denial:
+            print(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": denial,
+            }}))
+            return 0
         hit = offending(command, payload)
+    elif tool_name in _FILE_TOOLS:
+        denial = file_tool_denial(payload)
+        if denial:
+            print(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": denial,
+            }}))
+        elif is_dry_run:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse"}}))
+        return 0
     elif is_mcp_merge_tool(tool_name):
         hit = check_mcp_merge(payload)
     else:
@@ -6528,8 +8536,11 @@ def main() -> int:
         "the full head sha; `gh` and `curl` merges are refused. An `mwr` or "
         "`mwrs` grant is not an `mwc` grant: for a merge `mwr` does not cover, ask the user "
         "to type `mwc`, and never run `ai-session.sh enable-mwc` on the strength of `mwr`. "
-        "Otherwise, only if the user gave an `mwc` grant (possibly relayed with their "
-        "message id), run `ai-session.sh enable-mwc`, confirm with `check-mwc`, then retry. "
+        "Otherwise, only if the user typed an `mwc` grant in this session (a relay's "
+        "`<cited author=\"user\">` copy counts only in a session with a transcript; in a "
+        "project thread, ask the user to type `mwc` there), run `ai-session.sh enable-mwc`, confirm with "
+        "`check-mwc`, then retry; the marker is refused with no typed grant on record "
+        "(ai-config#5959). "
         "Without that grant, do not merge.\n\n"
         + mwc_diagnosis(payload)
     )

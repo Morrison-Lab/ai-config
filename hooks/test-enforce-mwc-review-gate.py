@@ -602,13 +602,22 @@ def round10_checks(clean_line):
         old = os.getcwd()
         os.chdir(repo)
         try:
-            with patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": repo}):
+            with patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": repo,
+                                         "HOME": os.path.join(repo, "home")}):
                 nua_spec = importlib.util.spec_from_file_location(
                     "_t_nua", str(Path(HOOK).parent / "no-unauthorized-merge.py"))
                 nua = importlib.util.module_from_spec(nua_spec)
                 nua_spec.loader.exec_module(nua)
+                # Since ai-config#5959 the marker counts only beside a typed
+                # grant on record; stand one in, so the control still shows
+                # that check_mwc_active finds this marker file.
+                real_typed = nua.typed_mwc_on_record
+                nua.typed_mwc_on_record = lambda payload: True
                 check("marker control: check_mwc_active reads the marker",
                       nua.check_mwc_active({"transcript_path": "/x/transcript-mwr.jsonl"}))
+                nua.typed_mwc_on_record = real_typed
+                check("marker control: the marker alone is no grant (ai-config#5959)",
+                      not nua.check_mwc_active({"transcript_path": "/x/transcript-mwr.jsonl"}))
                 for route, bash in (("MCP", False), ("gh pr merge", True)):
                     check(f"mwc marker, no typed mwc, mwrs: FULLY CLEAN with a live .github/ "
                           f"change denies on the {route} route",
@@ -742,6 +751,10 @@ def main():
 
     out = run_main({"tool_name": "Bash", "tool_input": {"command": "gh api graphql -f query='mutation { mergePullRequest(input: {}) }'"}})
     check("GraphQL merge denies", out.get("decision") == "deny" and
+          "GraphQL mutation is not allowed" in out.get("reason", ""))
+
+    out = run_main({"tool_name": "Bash", "tool_input": {"command": "gh api graphql -f query='mutation { enqueuePullRequest(input: {}) }'"}})
+    check("#6803: GraphQL enqueuePullRequest denies", out.get("decision") == "deny" and
           "GraphQL mutation is not allowed" in out.get("reason", ""))
 
     out = run_main({"tool_name": "Bash", "tool_input": {"command": "echo 'checking'; gh pr merge 123 --squash"}})

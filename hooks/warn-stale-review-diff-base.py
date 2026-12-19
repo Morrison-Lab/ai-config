@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PreToolUse reminder: a diff range whose base is a bare local ref.
 
-`shared/workflow/verify-the-right-artifact.md`'s "A comparison's base is an
+`shared/workflow/verify-comparisons.md`'s "A comparison's base is an
 artifact too" says to resolve a review diff's base from a *remote-tracking*
 ref after fetching that remote.
 `shared/workflow/adversarial-self-review.md` names the same thing at the point
@@ -204,7 +204,7 @@ SUMMARY = ("warn-stale-review-diff-base: diff base {bases} is a bare local "
 NOTE = """\
 A diff range in this call names a bare local branch as its base: {bases}
 
-`verify-the-right-artifact.md`'s "A comparison's base is an artifact too"
+`verify-comparisons.md`'s "A comparison's base is an artifact too"
 covers why that is a claim rather than a label. A local branch is a cached copy
 of a remote one, so both range forms inherit whatever revision it is parked at:
 `A..B` reads the base you named, and `A...B` computes a merge-base FROM the

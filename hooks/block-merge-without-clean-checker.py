@@ -42,15 +42,19 @@ AGENTS.md, and both sessions knew it. It had happened before (ai-config#4399,
 3. The line is in a RESULT, not in the model's own words. Accepted sources:
    * a Bash result whose command RAN the instrument (command word or an
      interpreter's first operand), with no `echo`/`printf`/`cat`/`tee` in the
-     same command able to print it, and not a subagent's;
-   * a RELAYED result: a user-role message (the coordinator or Ezra relays
-     the Remote Control run's output), or the result of a message-reading
-     tool (`ReadNotifications`, `mcp__hearthbot__read_*`,
-     `mcp__claude-code-remote__get_event|list_events`). This is the cloud
-     path: the session cannot run the checker, a Remote Control session does,
-     and its output line comes back with the SHA in it.
-   The assistant's own prose, and tool INPUTS, never count.
+     same command able to print it, and not a subagent's.
+   A RELAYED line (user-role text, or the result of a message-reading tool
+   such as `ReadNotifications` or `mcp__hearthbot__read_*`) is never credited
+   (ai-config#6831): it carries no command whose flags the hook can read, and
+   a peer session can write any text. A cloud session runs the checker
+   itself (ai-config#4746). The assistant's own prose, and tool INPUTS,
+   never count either.
 4. A "NOT fully clean" line in the same Bash result vetoes it.
+5. A Bash run whose arguments waive evidence is not credited
+   (ai-config#5959; Ezra's card, 2026-12-16): never one with `--from-json` or
+   a `--quorum` below 1, and one with `--reviewer-out-of-quota` only when the
+   line before its FULLY CLEAN line is the checker's confirmation that a clean
+   adversarial self-review of the full head SHA is posted on the PR.
 
 No escape variable: a gate with a reflex escape stops being a gate
 (`feedback-fix-wrong-gate-never-override`). A checker that looks wrong is
@@ -143,9 +147,6 @@ LIMITS
   `trust=peer`. Both limits refuse a merge and never allow one.
 * A wake `<message>` with neither a `trust` nor a `from` attribute is read, as
   it was before those attributes were checked.
-* A relayed line is trusted as relayed: a session that forges a message-reading
-  result is outside what a transcript can show. The sha tie still means the
-  line must name the exact head being merged.
 * `mcp__github__enable_pr_auto_merge` merges later with no sha and is not
   covered here; `no-unauthorized-merge.py` still gates it.
 * GitHub web UI merges and merges by another session or the `@claude` agent
@@ -158,6 +159,7 @@ import json
 import os
 import re
 import sys
+import urllib.parse
 
 _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
                     "scripts", "lib")
@@ -210,33 +212,46 @@ except Exception as _exc:  # no tap parser: a tapped waiver is never read
 SHELL_TOOLS = frozenset({"Bash", "bash", "PowerShell", "run_command",
                          "execute_command", "terminal", "shell"})
 MCP_MERGE_TOOL = "mcp__github__merge_pull_request"
-RELAY_TOOLS = frozenset({
-    "ReadNotifications", "mcp__claude-code-remote__get_event",
-    "mcp__claude-code-remote__list_events",
-})
-RELAY_PREFIXES = ("mcp__hearthbot__read_",)
 INSTRUMENT = "check-pr-fully-clean.py"
-RUNNERS = frozenset({"python", "python3", "py", "python3.11", "python3.12",
-                     "python3.13", "uv", "uvx", "poetry", "pdm", "hatch",
-                     "pipenv", "rye", "pixi"})
-NOT_A_FILE = frozenset({"-c", "--command", "-m", "--module", "-h", "--help",
-                        "-V", "--version"})
-PRINTERS = frozenset({"echo", "printf", "cat", "tee"})
-RX_DURATION = re.compile(r"^\d+(\.\d+)?[smhd]?$")
-WRAPPERS = frozenset({"timeout", "time", "nice", "nohup", "command", "stdbuf"})
-RX_FORGE = re.compile(r"clean|ready|\$(?!\?)|`", re.IGNORECASE)
 # The only Bash command whose output can supply the `--mwr` MERGE-READY line
 # (ai-config#3946): the checker run alone, with plain arguments (no quotes,
 # braces, expansions, globs, pipes or redirects but `2>&1`). A printer
 # denylist cannot be completed (brace expansion, `python3 -c`, `awk`), so the
 # MERGE-READY line uses this allowlist instead. No trailing `echo` is
 # allowed, since only the run's last line is credited (round 5, finding 2).
-# The FULLY CLEAN line keeps `_runs_instrument`.
+# The FULLY CLEAN line uses the wider allowlist RX_FULLY_CLEAN_CMD below.
 RX_INSTRUMENT_ALONE = re.compile(
     r"\A[ \t]*(?:(?:python3?|py)[ \t]+)?(?P<script>(?:[\w./-]*/)?check-pr-fully-clean\.py)"
     r"(?P<args>(?:[ \t]+[\w./:=,@+-][\w./#:=,@+-]*)*)(?:[ \t]+2>&1)?[ \t]*\n?\Z")
-# An echo option cluster that turns on escape reading: `-e`, `-ne`, `-en`.
-RX_ECHO_E = re.compile(r"^-[a-zA-Z]*e[a-zA-Z]*$")
+# The Bash commands whose output can supply the FULLY CLEAN line
+# (ai-config#5959). A printer denylist cannot be completed (brace expansion,
+# `python3 -c`, `awk` each printed a forged line beside a real run), so this
+# is an allowlist of the shapes agents actually use: the checker with plain
+# arguments, optionally after one `cd <path> &&`, optionally under a
+# duration wrapper (`timeout 300`, `timeout -k 10 -s KILL 300`), optionally
+# with `2>&1`, and optionally followed by the fixed status print
+# `; echo "exit=$?"`. The script may be named through `$CLAUDE_PLUGIN_ROOT`
+# (consumer repositories have no `scripts/` of their own) or by a Windows
+# path. Nothing else may share the command: no pipe, since `| head -3` or
+# `| tail -1` can make an agent-controlled NOTE line the last line and cut
+# the "NOT fully clean" block the veto reads.
+# The `cd` and the wrapper are stripped by `_fully_clean_core` first, so no
+# pattern repeats an alternation (scripts/check_regex_patterns.py).
+RX_FULLY_CLEAN_CD = re.compile(r"\A[ \t]*cd[ \t]+(?:-P[ \t]+)?[\w./~+-]+[ \t]*&&[ \t]*")
+FULLY_CLEAN_WRAPPERS = frozenset({"timeout", "nice", "nohup", "stdbuf", "time", "command"})
+# A wrapper option that takes the next token as its value.
+WRAPPER_VALUE_OPTS = frozenset({"-k", "-s", "-n", "--kill-after", "--signal"})
+RX_WRAPPER_ARG = re.compile(r"\A(?:--?[\w-]+(?:=\w+)?|\d+(?:\.\d+)?[smhd]?)\Z")
+RX_FULLY_CLEAN_CMD = re.compile(
+    r"\A(?:(?:python(?:3(?:\.\d+)?)?|py(?:[ \t]+-3(?:\.\d+)?)?)[ \t]+)?"
+    r"(?P<script>(?:\"?\$\{?CLAUDE_PLUGIN_ROOT\}?\"?/|[A-Za-z]:)?"
+    r"(?:[\w./~\\-]*[/\\])?check-pr-fully-clean\.py\"?)"
+    r"(?P<args>(?:[ \t]+[\w./:=,@+-][\w./#:=,@+-]*)*)(?:[ \t]+2>&1)?"
+    r"(?P<status>[ \t]*(?:;|&&|\|\|)[ \t]*echo[ \t]+(?P<q>[\"']?)exit[=:][ \t]?\$\?(?P=q))?"
+    r"[ \t]*\n?\Z")
+# The line `; echo "exit=$?"` prints after the checker's own last line; only
+# a zero status is dropped, since the echo hides the checker's exit code.
+RX_EXIT_LINE = re.compile(r"\Aexit[=:] ?(\d+)\Z")
 RX_EVIDENCE = re.compile(
     r"([\w.-]+/[\w.-]+)#(\d+) is FULLY CLEAN on HEAD ([0-9a-f]{7,40})!? \[stale-base rule\]")
 # The checker's pass line under `--mwr` (ai-config#3946): review verdicts and
@@ -250,13 +265,42 @@ RX_MWR_EVIDENCE = re.compile(
     r"([\w.-]+/[\w.-]+)#(\d+) is MERGE-READY under mwr \(review not evaluated\) "
     r"on HEAD ([0-9a-f]{40})! \[stale-base rule\]")
 # The same line as the run's whole last line, opening with the checker's
-# success marker (U+2705), as `check-pr-fully-clean.py --mwr` prints it last
-# (round 5, finding 2).
-RX_MWR_LAST_LINE = re.compile(chr(0x2705) + " " + RX_MWR_EVIDENCE.pattern)
+# success marker (U+2705) or its cp1252 replacement `?` when a piped stdout
+# degraded U+2705 (ai-config#6724), as `check-pr-fully-clean.py --mwr`
+# prints it last (round 5, finding 2).
+RX_MWR_LAST_LINE = re.compile(rf"(?:{chr(0x2705)}|\?) " + RX_MWR_EVIDENCE.pattern)
+# The FULLY CLEAN line as the checker prints it, last (ai-config#5959, #6724).
+RX_FULLY_CLEAN_LAST_LINE = re.compile(rf"(?:{chr(0x2705)}|\?) " + RX_EVIDENCE.pattern)
+# The checker's confirmation, printed just before its FULLY CLEAN line, that a
+# run with `--reviewer-out-of-quota` found a clean adversarial self-review of
+# the full head SHA posted on the PR (ai-config#5959; Ezra's card,
+# 2026-12-16). A piped stdout can degrade U+2713 to `?` as it does U+2705.
+RX_WAIVER_CONFIRM_LINE = re.compile(
+    rf"(?:{chr(0x2713)}|\?) out-of-quota waiver: clean adversarial self-review of "
+    r"([\w.-]+/[\w.-]+)#(\d+) HEAD ([0-9a-f]{40}) is posted on the PR \(ai-config#5959\)")
+# The checker's options that waive or replace evidence (ai-config#5959;
+# Ezra's card, 2026-12-16). A run with `--from-json` scores a payload the agent
+# supplied, and a `--quorum` below 1 asks to waive the clean review, so neither
+# run's FULLY CLEAN line ever counts. The current checker fails closed on such
+# a quorum and prints a non-matching pass line under `--from-json`; refusing
+# the flags here also covers an older checker copy. argparse accepts any
+# unambiguous prefix and `--flag=VALUE`, so an option token is matched as a
+# prefix of the full name. The payload flag is MWR_PAYLOAD_FLAGS, shared with
+# the mwr path.
+WAIVER_QUORUM_FLAG = "--quorum"
+WAIVER_OUT_OF_QUOTA_FLAG = "--reviewer-out-of-quota"
+RX_POSITIVE_INT = re.compile(r"\A[1-9]\d*\Z")
 RX_NOT_CLEAN = re.compile(r"NOT fully clean", re.IGNORECASE)
 RX_SHA40 = re.compile(r"^[0-9a-fA-F]{40}$")
 RX_API_MERGE = re.compile(
     r"repos/([^/\s]+/[^/\s]+)/pulls/(\d+)/merge/?(?:\?.*)?$")
+# gh api options that take a value, so the endpoint is the first token that
+# is neither an option nor one of these options' values.
+GH_API_VALUE_OPTS = frozenset({
+    "-X", "--method", "-F", "--field", "-f", "--raw-field", "-H", "--header",
+    "--input", "-q", "--jq", "-t", "--template", "--hostname", "--cache",
+    "-p", "--preview"})
+RX_LOOSE_MERGE = re.compile(r"pulls/\S*/merge")
 RX_BODY_SHA = re.compile(r"""["']?sha["']?\s*[:=]\s*["']?([0-9a-fA-F]{7,40})""")
 
 DENY_TEXT = (
@@ -268,16 +312,23 @@ DENY_TEXT = (
     "exit 0 with the line `{repo}#{num} is FULLY CLEAN on HEAD <sha8>! [stale-base rule]`.\n"
     "   The same command works in a cloud session: with CLAUDE_CODE_REMOTE=true "
     "and a GITHUB_TOKEN or GH_TOKEN set, `-R` makes the checker build its own REST "
-    "payload (older checkouts: run `scripts/build-pr-payload.py` first and "
-    "pass `--from-json`). Run it in THIS session so its line is in this "
-    "transcript; a Remote Control run is a fallback, and its output line "
-    "must be relayed back into this session.\n"
-    "   Pass arguments literally: a run whose command also holds `cat`, "
-    "`printf`, `tee`, or an `echo` that could print the line (any argument "
-    "holding \"clean\", \"ready\", a backslash or an expansion other than `$?`, or an "
-    "`-e` flag), even inside `$(...)` "
-    "such as `--annotations-read $(cat ids.txt)`, is not credited. A "
-    "trailing `echo \"exit=$?\"` is fine.\n"
+    "payload (an older checkout lacks this: update it, since a `--from-json` run "
+    "is not credited). Run it in THIS session so its line is in this "
+    "transcript; a line relayed by message is never credited "
+    "(ai-config#6831).\n"
+    "   Run the checker on its own with literal arguments: only a command "
+    "that is the checker alone is credited, optionally after one `cd <path> &&`, "
+    "under `timeout <secs>`, with `2>&1`, or followed by `; echo \"exit=$?\"`. "
+    "Outside ai-config, name the plugin's copy: "
+    "`python3 \"$CLAUDE_PLUGIN_ROOT/scripts/{inst}\" ...`. "
+    "Anything else in the command (a pipe, `$(...)` such as "
+    "`--annotations-read $(cat ids.txt)`, a second command) is not credited, "
+    "and only the run's last line, naming the command's own PR, counts.\n"
+    "   A run with `--from-json` or `--quorum 0` is never credited. A run with "
+    "`--reviewer-out-of-quota` is credited only when a clean adversarial "
+    "self-review of the full head SHA is posted on the PR and the checker "
+    "prints its `out-of-quota waiver` confirmation just before the FULLY CLEAN "
+    "line (ai-config#5959).\n"
     "3. Retry the merge with the full head SHA pinned "
     "(`expectedHeadSha` / `--match-head-commit`). A run made while a check "
     "was pending, or before the last push, names the wrong state and does "
@@ -307,42 +358,236 @@ def _known_repo(value):
 
 
 def _is_put(args):
+    """True when *args* set the method to PUT as `-X PUT`, `-XPUT`, `-X=PUT`,
+    `--method=PUT`, or `-X` inside a short-flag cluster such as `-iXPUT` or
+    `-iX PUT` (ai-config#5959). curl's `-T` upload, also a PUT, is read by
+    the curl branch of `_argv_merge`."""
     for i, tok in enumerate(args):
-        if tok in ("-X", "--request", "--method") and i + 1 < len(args):
-            if args[i + 1].upper() == "PUT":
+        nxt = args[i + 1] if i + 1 < len(args) else ""
+        name, eq, val = tok.partition("=")
+        # curl takes a unique prefix of a long option (`--upload-fi` is one;
+        # `--req` is ambiguous with `--request-target` and curl refuses it),
+        # so any prefix is read as the option, which only adds denies.
+        if name.startswith("--"):
+            if len(name) >= 5 and ("--request".startswith(name)
+                                   or "--method".startswith(name)):
+                if (val if eq else nxt).upper() == "PUT":
+                    return True
+        elif tok == "-X":
+            if nxt.upper() == "PUT":
                 return True
-        elif tok.startswith(("--method=", "--request=")):
-            if tok.split("=", 1)[1].upper() == "PUT":
+        elif tok.startswith("-") and "X" in tok:
+            value = tok[tok.index("X") + 1:].lstrip("=") or nxt
+            if value.upper() == "PUT":
                 return True
-        elif tok.startswith("-X") and tok[2:].upper() == "PUT":
-            return True
     return False
 
 
+def _is_upload(tok):
+    """True for curl's `--upload-file` (or an abbreviation curl accepts, such
+    as `--upload-fi`), and for a short cluster holding `T` before any option
+    that takes a value (`-T`, `-sT`, `-4T`, `-#T`, `-Tbody.json`): curl sends
+    that as a PUT. `-HAuthorization: Token x` and `-o/tmp/OUT.TXT` are not
+    uploads: the `T` is inside the value (#5959 review)."""
+    name = tok.split("=", 1)[0]
+    if name.startswith("--"):
+        return len(name) >= 5 and "--upload-file".startswith(name)
+    if not tok.startswith("-"):
+        return False
+    for ch in tok[1:]:
+        if ch == "T":
+            return True
+        if ch in CURL_SHORT_VALUE_OPTS:
+            return False
+    return False
+
+
+# curl short options that take a value: the rest of a cluster is that value.
+# Checked against `curl --help all` (8.5.0); `-a` (--append) is boolean.
+CURL_SHORT_VALUE_OPTS = frozenset("AbcCdDeEFhHKmoPQrtuUwxXyYz")
+
+
 def _api_target(args):
-    """(num, repo) of the `.../pulls/N/merge` URL in *args*, else None."""
-    for tok in args:
+    """(num, repo) of the `.../pulls/N/merge` URL in *args*, else None.
+
+    Two tokens naming different merges, such as a decoy URL in a `-f` field
+    beside the real endpoint, leave the target unknown, `(None, None)`, so
+    the merge is denied rather than credited to the decoy (ai-config#5959).
+    """
+    hits, unread = [], False
+    for raw in args:
+        # Percent-decoded, so `%6Derge` or `pull%73` is still read as a merge.
+        tok = urllib.parse.unquote(raw)
         m = RX_API_MERGE.search(tok.strip("'\""))
         if m:
-            return int(m.group(2)), _known_repo(m.group(1))
+            hits.append((int(m.group(2)), _known_repo(m.group(1))))
+        elif RX_LOOSE_MERGE.search(tok):
+            # A merge URL the strict pattern cannot read (a `#fragment`, a
+            # curl glob `[355-355]`) may still be sent (#5959 review).
+            unread = True
+    if not hits:
+        return (None, None) if unread else None
+    return hits[0] if len(set(hits)) == 1 and not unread else (None, None)
+
+
+def _gh_api_target(args):
+    """(num, repo) when gh api's endpoint, its first positional argument, is
+    a `pulls/N/merge` URL; (None, None) when a merge URL appears elsewhere
+    (a field value) and so cannot be tied to the endpoint; else None."""
+    i, positional, field = 0, [], []
+    while i < len(args):
+        tok = args[i]
+        # A value-taking option, alone or ending a short cluster (`-iX PUT`),
+        # takes the next token as its value.
+        takes_value = tok in GH_API_VALUE_OPTS or (
+            tok.startswith("-") and not tok.startswith("--") and len(tok) > 2
+            and tok[1:].isalpha() and "-" + tok[-1] in GH_API_VALUE_OPTS)
+        if takes_value:
+            field.append(tok)
+            if i + 1 < len(args):
+                field.append(args[i + 1])
+            i += 2
+            continue
+        (field if tok.startswith("-") else positional).append(tok)
+        i += 1
+    endpoint = positional[0] if positional else None
+    # Strict merge URLs anywhere (a decoy field included) must agree with
+    # the endpoint; an unreadable one counts only outside field values, so a
+    # commit message that mentions a merge URL is not a second merge.
+    hits = [h for h in (_api_target([t]) for t in positional + field
+                        if RX_API_MERGE.search(t.strip("'\""))) if h]
+    loose = _api_target(positional)
+    if not hits and loose is None:
+        return None
+    own = _api_target([endpoint]) if endpoint else None
+    agree = own is not None and own[0] is not None and all(h == own for h in hits)
+    return own if agree and loose == own else (None, None)
+
+
+def _flag_values(args, names):
+    """Every value given to any of *names* in *args*, in order.
+
+    A token that is itself the value of a preceding value-taking option
+    (`-b -Rx/y`, `-t -sRx/y`) is that option's text, not a flag, so it is
+    skipped (#5959 review).  A short cluster is read as pflag reads it: in
+    `-bRx/y`, `-b` takes `Rx/y` as its value, so it gives no repo."""
+    out, skip = [], False
+    for i, tok in enumerate(args):
+        if skip:
+            skip = False
+            continue
+        skip = _takes_value(tok)
+        for name in names:
+            if tok == name and i + 1 < len(args):
+                out.append(args[i + 1])
+            elif tok.startswith(name + "="):
+                out.append(tok[len(name) + 1:])
+            elif (len(name) == 2 and tok.startswith(name)
+                  and len(tok) > 2):
+                # pflag's attached shorthand, `-Rowner/repo` (#5959 review).
+                out.append(tok[2:])
+            elif (len(name) == 2 and tok.startswith("-")
+                  and not tok.startswith("--") and name[1] in tok[2:]):
+                # A cluster such as `-sR x/y` or `-sRx/y`: the shorthand
+                # counts only as the cluster's first value-taking letter.
+                at = _cluster_value_at(tok)
+                if at is not None and tok[at] == name[1]:
+                    out.append(tok[at + 1:] or
+                               (args[i + 1] if i + 1 < len(args) else ""))
+    return out
+
+
+# Host-agnostic, as gh's own URL parser is: any scheme case, host, or port.
+RX_PR_URL_REPO = re.compile(r"(?i)^['\"]?https?://[^/\s]+/([^/\s]+/[^/\s]+)/pull/\d+")
+# gh pr merge options that take a value, so their values are not selectors.
+GH_PR_MERGE_VALUE_OPTS = ("-R", "--repo", "-t", "--subject", "-b", "--body",
+                          "-F", "--body-file", "--match-head-commit", "-A",
+                          "--author-email")
+# gh pr merge's boolean shorthands: --delete-branch, --merge, --rebase,
+# --squash, and cobra's --help.
+GH_PR_MERGE_BOOL_SHORT = frozenset("dmrsh")
+
+
+def _cluster_value_at(tok):
+    """Index in short cluster *tok* of its first letter that is not a boolean
+    shorthand of gh pr merge, as pflag walks it, or None.  pflag gives that
+    letter the rest of the cluster, or the next token when it is last."""
+    if not tok.startswith("-") or tok.startswith("--"):
+        return None
+    for at, ch in enumerate(tok[1:], 1):
+        if ch not in GH_PR_MERGE_BOOL_SHORT:
+            return at
     return None
+
+
+def _gh_pr_url_repos(args):
+    """owner/repo of every PR URL selector in *args*: gh merges in the URL's
+    repository whatever `-R` says, so it joins the repos compared. Option
+    values (a `--body` that mentions a PR URL) are skipped."""
+    out, skip = [], False
+    for tok in args:
+        if skip:
+            skip = False
+            continue
+        if _takes_value(tok):
+            skip = True
+            continue
+        m = None if tok.startswith("-") else RX_PR_URL_REPO.search(tok)
+        if m:
+            out.append(m.group(1))
+    return out
 
 
 def _field_sha(args):
-    """sha from `-f sha=X`, `-F sha=X`, `--field sha=X`, or a JSON body."""
+    """sha from `-f sha=X`, `-F sha=X`, `--field sha=X`, or a JSON body.
+
+    gh keeps the LAST value of a repeated field, so the last sha is the pin;
+    two different shas leave it unknown (None), which the caller refuses.
+    Attached forms (`-fsha=X`, `--field=sha=X`) are read too (#5959 review).
+    """
+    found = []
     for i, tok in enumerate(args):
-        cand = None
+        cand, body = None, False
         if tok in ("-f", "-F", "--field", "--raw-field") and i + 1 < len(args):
             cand = args[i + 1]
         elif tok in ("-d", "--data", "--data-raw", "--json") and i + 1 < len(args):
-            cand = args[i + 1]
+            cand, body = args[i + 1], True
+        elif tok.startswith(("--field=", "--raw-field=")):
+            cand = tok.split("=", 1)[1]
+        elif tok.startswith(("--data=", "--data-raw=")):
+            cand, body = tok.split("=", 1)[1], True
+        elif tok.startswith(("-f", "-F")) and len(tok) > 2:
+            cand = tok[2:]
+        elif tok.startswith("-d") and len(tok) > 2:
+            cand, body = tok[2:], True
         elif tok.startswith("sha="):
             cand = tok
         if cand:
-            m = RX_BODY_SHA.search(cand)
-            if m:
-                return m.group(1)
-    return None
+            # gh sends a field literally, so only a body is decoded as JSON.
+            if body and "\\" in cand:
+                # A JSON escape can spell a hidden `sha` key or value that
+                # the server decodes and the pattern does not (#5959 review).
+                return None
+            # Every sha in the candidate: a JSON body with a duplicate key
+            # keeps the last, so two different values leave the pin unknown.
+            found.extend(RX_BODY_SHA.findall(cand))
+    if not found or len(set(found)) > 1:
+        return None
+    return found[-1]
+
+
+def _takes_value(tok):
+    """True when gh pr merge reads the next token as *tok*'s value: a
+    value-taking option, or a short cluster ending in one (`-sb 9`)."""
+    if tok in GH_PR_MERGE_VALUE_OPTS:
+        return True
+    if len(tok) < 3:
+        return False
+    # The cluster's first value letter takes the next token only when it is
+    # the last letter (`-bt` is `--body t`, #5959 review).  An unknown letter
+    # makes gh refuse the command, so nothing is consumed.
+    at = _cluster_value_at(tok)
+    return (at == len(tok) - 1 and "-" + tok[at] in GH_PR_MERGE_VALUE_OPTS)
 
 
 def _gh_pr_number(args):
@@ -351,15 +596,21 @@ def _gh_pr_number(args):
         if skip:
             skip = False
             continue
-        if tok in ("-R", "--repo", "-t", "--subject", "-b", "--body", "-F",
-                   "--body-file", "--match-head-commit", "-A", "--author-email"):
+        if _takes_value(tok):
             skip = True
             continue
         if tok.startswith("-"):
             continue
         if tok.isdigit():
             return int(tok)
-        m = re.search(r"/pull/(\d+)(?:[/?#].*)?$", tok)
+        # Only a URL with a scheme is a PR URL to gh; `github.com/o/r/pull/9`
+        # without one is a branch name (#5959 review).
+        # Anchored like gh's pullURLRE: the FIRST `/o/r/pull/N` of the path,
+        # so a second `/pull/N` later in the URL is never the number.  This
+        # reads the raw token; gh decodes the path first, so an encoded `%2F`
+        # can split the readings (the repo then reads as garbage and fails
+        # closed).
+        m = re.search(r"(?i)^['\"]?https?://[^/\s]+/[^/\s]+/[^/\s]+/pull/(\d+)", tok)
         if m:
             return int(m.group(1))
     return None
@@ -371,12 +622,16 @@ def _argv_merge(rest):
     num None means the merge cannot be tied to a PR; "graphql" in the third
     slot of the returned tuple's num marks a GraphQL merge.
 
-    Known gaps (ai-config#5959): this reads argv, not gh's own parsing, so a
-    decoy `repos/O/R/pulls/N/merge` in a `-f` field can be read in place of
-    the endpoint, a repeated `--repo` can name another repository than gh
-    merges in, and a sha in a field the server ignores is read as a pin. An
-    mwr-only merge no longer takes this route (round 12); ordinary and mwc
-    merges still do.
+    This reads argv, not gh's own parsing. Where the two could disagree in
+    the ways found so far, the merge is left untied and denied: a merge URL
+    anywhere but gh api's endpoint, two different or unreadable merge URLs,
+    two different repositories among `-R`/`--repo` (attached `-RX` too) and
+    a PR URL selector, two different `sha` values or `--match-head-commit`
+    pins, and a curl `-T` upload's unreadable body (ai-config#5959).
+    Merge URLs are percent-decoded before they are read.
+    Known gap: a sha in a field the server ignores is read as a pin.
+    An mwr-only merge no longer takes this route (round 12); ordinary and
+    mwc merges still do.
     """
     if not rest:
         return None
@@ -388,21 +643,39 @@ def _argv_merge(rest):
         sub = rest[i:i + 2]
         if sub == ["pr", "merge"]:
             args = rest[i + 2:]
-            repo = (_flag_value(args, ("-R", "--repo"))
-                    or _flag_value(rest[1:i], ("-R", "--repo")))
-            return (_gh_pr_number(args), _known_repo(repo),
-                    _flag_value(args, ("--match-head-commit",)))
+            repos = (_flag_values(rest[1:i], ("-R", "--repo"))
+                     + _flag_values(args, ("-R", "--repo"))
+                     + _gh_pr_url_repos(args))
+            if len({r.lower() for r in repos}) > 1:
+                # gh merges in one of them; which one is gh's parsing, not
+                # ours, so the merge cannot be tied to a repo (#5959).
+                return (None, None, None)
+            repo = repos[-1] if repos else None
+            # pflag keeps the last of a repeated flag; two different pins
+            # leave the pin unknown, which the caller refuses.
+            pins = _flag_values(args, ("--match-head-commit",))
+            pin = pins[-1] if len(set(pins)) == 1 else None
+            return (_gh_pr_number(args), _known_repo(repo), pin)
         if rest[i:i + 1] == ["api"]:
             args = rest[i + 1:]
-            if "graphql" in args and any("mergePullRequest" in t for t in args):
+            # enqueuePullRequest adds the PR to a merge queue, which merges it
+            # once checks pass, so it is a merge too (ai-config#6803).
+            if "graphql" in args and any(
+                    m in t for t in args
+                    for m in ("mergePullRequest", "enqueuePullRequest")):
                 return (None, None, None)
             if _is_put(args):
-                hit = _api_target(args)
+                hit = _gh_api_target(args)
                 if hit:
                     return hit[0], hit[1], _field_sha(args)
     elif head == "curl":
         args = rest[1:]
         hit = _api_target(args)
+        # `-T`/`--upload-file` sends a PUT whose body this cannot read, so
+        # the merge is gated with its pin unknown (#5959 review).
+        upload = any(_is_upload(t) for t in args)
+        if hit and upload:
+            return hit[0], hit[1], None
         if hit and _is_put(args):
             return hit[0], hit[1], _field_sha(args)
     return None
@@ -447,69 +720,6 @@ def merge_targets(tool, tool_input):
             if hit:
                 out.append(hit)
     return out
-
-
-def _skip_wrapper_args(rest):
-    """Drop the flags and duration `strip_env` leaves before a wrapped command:
-    `timeout 300`, `30s`, `0.5`, `-k 10 300`, `--signal=KILL 300`."""
-    while rest:
-        tok = rest[0]
-        if tok in ("-k", "-s", "--kill-after", "--signal") and len(rest) > 1:
-            rest = rest[2:]
-        elif tok.startswith("-") or RX_DURATION.match(tok):
-            rest = rest[1:]
-        else:
-            break
-    return rest
-
-
-def _echo_could_forge(token):
-    """Whether one `echo` argument could print a checker line.
-
-    True for "clean", "ready", an expansion other than `$?` or a backtick
-    (RX_FORGE), for any backslash, which an escape-reading echo turns into
-    any character, and for an option cluster holding `e` (`-e`, `-ne`).
-    """
-    return bool(RX_FORGE.search(token) or "\\" in token or RX_ECHO_E.match(token))
-
-
-def _runs_instrument(command):
-    """True when *command* runs the instrument and cannot print its own line."""
-    ran = False
-    for line in shell_c_expansions(command):
-        for argv in simple_commands(line) or []:
-            rest = strip_env(argv)[1]
-            if not rest:
-                continue
-            rest = _skip_wrapper_args(rest)
-            while rest and _basename(rest[0]) in WRAPPERS:
-                rest = _skip_wrapper_args(rest[1:])
-            if not rest:
-                continue
-            head = _basename(rest[0])
-            if head in PRINTERS:
-                # `; echo "exit=$?"` is the usual way to read an exit status
-                # and cannot print the evidence line: allow an `echo` whose
-                # arguments hold no "clean" and no expansion but `$?`.
-                # A backslash or an `-e` flag can spell the line in escapes
-                # (`echo -e "MERGE-RE\x41DY"`, and dash's echo reads escapes
-                # with no flag at all), so either one counts as a forgery.
-                if head == "echo" and not any(_echo_could_forge(t)
-                                              for t in rest[1:]):
-                    continue
-                return False
-            if head == INSTRUMENT:
-                ran = True
-            elif head in RUNNERS:
-                for tok in rest[1:]:
-                    if tok in NOT_A_FILE or tok[:2] in ("-c", "-m"):
-                        break
-                    if tok.startswith("-") or tok in ("run", "exec"):
-                        continue
-                    if _basename(tok) == INSTRUMENT:
-                        ran = True
-                    break
-    return ran
 
 
 def _blocks(rec):
@@ -601,10 +811,6 @@ def _result_text(block):
     return ""
 
 
-def _is_relay_tool(name):
-    return name in RELAY_TOOLS or (name or "").startswith(RELAY_PREFIXES)
-
-
 def mwr_command_target(cmd):
     """(repo_lower, num) that checker command `cmd` names with `-R` and its PR number, or None.
 
@@ -617,7 +823,18 @@ def mwr_command_target(cmd):
     match = RX_INSTRUMENT_ALONE.match(cmd or "")
     if not match:
         return None
-    tokens = match.group("args").split()
+    target = _args_target(match.group("args"))
+    if target is None or target[0] is None:
+        return None
+    return target
+
+
+def _args_target(args):
+    """(repo_lower or None, num) from the checker's argument string, or None.
+
+    The rules of `mwr_command_target`, except that `-R` may be absent (the
+    checker then reads the current checkout's repository)."""
+    tokens = args.split()
     repo, positional = None, []
     i = 0
     while i < len(tokens):
@@ -639,9 +856,119 @@ def mwr_command_target(cmd):
             continue
         positional.append(tok)
         i += 1
-    if not repo or len(positional) != 1 or not positional[0].isdigit():
+    if len(positional) != 1 or not positional[0].isdigit():
         return None
-    return repo.lower(), int(positional[0])
+    return (repo.lower() if repo else None), int(positional[0])
+
+
+def _fully_clean_core(cmd):
+    """`cmd` without one leading `cd <path> &&` and one duration wrapper.
+
+    The wrapper's own options and duration are consumed token by token
+    (`timeout -k 10 -s KILL 300`); what follows is the command it runs."""
+    cmd = RX_FULLY_CLEAN_CD.sub("", cmd or "", count=1).lstrip(" \t")
+    tokens = cmd.split(None, 1)
+    if not tokens or tokens[0] not in FULLY_CLEAN_WRAPPERS:
+        return cmd
+    rest = tokens[1] if len(tokens) > 1 else ""
+    while True:
+        parts = rest.split(None, 1)
+        if not parts or not RX_WRAPPER_ARG.match(parts[0]):
+            return rest
+        rest = parts[1] if len(parts) > 1 else ""
+        if parts[0] in WRAPPER_VALUE_OPTS:
+            value = rest.split(None, 1)
+            rest = value[1] if len(value) > 1 else ""
+
+
+def _fully_clean_match(cmd):
+    return RX_FULLY_CLEAN_CMD.match(_fully_clean_core(cmd))
+
+
+def fully_clean_command_target(cmd):
+    """(repo_lower or None, num) when Bash command `cmd` is an allowed checker
+    run (RX_FULLY_CLEAN_CMD), else None (ai-config#5959)."""
+    match = _fully_clean_match(cmd)
+    if not match:
+        return None
+    return _args_target(match.group("args"))
+
+
+def checker_waivers(args):
+    """(refusal, out_of_quota) for the checker's argument string `args`.
+
+    `refusal` names the option when the run can never supply merge evidence:
+    `--from-json`, or a `--quorum` whose value is not a plain positive
+    integer (`0`, a missing value, anything this parser cannot read). It is
+    None otherwise. `out_of_quota` is True when the run passes
+    `--reviewer-out-of-quota`, so its line counts only beside the checker's
+    self-review confirmation (ai-config#5959). Every `--` token is read as an
+    option, as argparse reads it; `--r` and `--re` also abbreviate `--repo`,
+    and `_args_target` refuses those runs already.
+    """
+    tokens = args.split()
+    refusal, out_of_quota = None, False
+    for i, tok in enumerate(tokens):
+        name, eq, value = tok.partition("=")
+        if len(name) <= 2 or not name.startswith("--"):
+            continue
+        payload = [flag for flag in MWR_PAYLOAD_FLAGS if flag.startswith(name)]
+        if payload:
+            refusal = payload[0]
+        elif WAIVER_QUORUM_FLAG.startswith(name):
+            if not eq:
+                value = tokens[i + 1] if i + 1 < len(tokens) else ""
+            if not RX_POSITIVE_INT.match(value):
+                refusal = f"{WAIVER_QUORUM_FLAG} {value}".rstrip()
+        elif WAIVER_OUT_OF_QUOTA_FLAG.startswith(name):
+            out_of_quota = True
+    return refusal, out_of_quota
+
+
+def _fully_clean_last_line(text, cmd):
+    """{(repo_lower, num, sha)} from the run's last line, or an empty set.
+
+    The last non-empty line must be the checker's whole FULLY CLEAN line,
+    success marker first, naming the command's own PR number and, when the
+    command passes `-R`, its repository (ai-config#5959). When the command
+    ends in the `echo "exit=$?"` status print, the last line must be
+    `exit=0` and the line before it is read. Earlier lines are never read,
+    and RX_FULLY_CLEAN_CMD admits no pipe that could reorder or drop lines,
+    so text the agent controls that the checker echoes in a NOTE cannot
+    carry a line.
+
+    A run with `--from-json` or `--quorum 0` is never credited, and a run
+    with `--reviewer-out-of-quota` only when the line before the FULLY CLEAN
+    line is the checker's self-review confirmation for the same PR and head
+    (`checker_waivers`, RX_WAIVER_CONFIRM_LINE; ai-config#5959).
+    """
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    match = _fully_clean_match(cmd)
+    target = fully_clean_command_target(cmd)
+    if not lines or target is None:
+        return set()
+    refusal, out_of_quota = checker_waivers(match.group("args"))
+    if refusal is not None:
+        return set()
+    if match.group("status"):
+        status = RX_EXIT_LINE.match(lines[-1])
+        if not status or status.group(1) != "0":
+            return set()
+        lines.pop()
+        if not lines:
+            return set()
+    m = RX_FULLY_CLEAN_LAST_LINE.fullmatch(lines[-1])
+    if not m or int(m.group(2)) != target[1]:
+        return set()
+    if target[0] is not None and m.group(1).lower() != target[0]:
+        return set()
+    if out_of_quota:
+        w = RX_WAIVER_CONFIRM_LINE.fullmatch(lines[-2]) if len(lines) > 1 else None
+        if (not w or w.group(1).lower() != m.group(1).lower()
+                or int(w.group(2)) != target[1]
+                or not w.group(3).startswith(m.group(3).lower())):
+            return set()
+    return {(m.group(1).lower(), target[1], m.group(3).lower())}
 
 
 def _mwr_last_line(text, cmd):
@@ -663,31 +990,25 @@ def _mwr_last_line(text, cmd):
     return {(target[0], target[1], m.group(3).lower())}
 
 
-def evidence(path, pattern=RX_EVIDENCE, alone=False):
-    """{(repo_lower, num, sha)} of `pattern` lines (FULLY CLEAN by default) from accepted sources.
+def evidence(path, alone=False):
+    """{(repo_lower, num, sha)} of the checker's pass lines, from this session's own Bash runs.
 
-    With `alone` (the MERGE-READY line), only a Bash result counts, and only
-    when its command is the checker run alone from the plugin root's copy
+    By default the FULLY CLEAN line, read as the last line of a checker run
+    (`_fully_clean_last_line`). With `alone` (the MERGE-READY line), only
+    when the command is the checker run alone from the plugin root's copy
     (`trusted_mwr_checker`, read with the record's own `cwd`); only its last
-    line is read (`_mwr_last_line`). A relay tool result and user-role text
-    never supply that line (round 3, finding 3).
+    line is read (`_mwr_last_line`).
     """
     found = set()
-    bash_ids, relay_ids = {}, set()
+    bash_ids = {}
 
-    def take(text, veto):
-        if veto and RX_NOT_CLEAN.search(text):
-            return
-        # The FULLY CLEAN line is still read anywhere in the output, so a
-        # forged line in a NOTE (a review thread's path) can name another
-        # PR. That mwc-side gap is tracked in ai-config#5959.
-        for repo, num, sha in pattern.findall(text):
-            found.add((repo.lower(), int(num), sha.lower()))
-
+    # A relayed line (a message-reading tool's result, or user-role text) is
+    # never credited (ai-config#6831): it carries no command, so its flags
+    # (`--quorum 0`, `--from-json`) cannot be read, and a peer session can
+    # write any text. A cloud session runs the checker itself (ai-config#4746).
     for rec in _records(path):
         if rec.get("isSidechain"):
             continue
-        role = rec.get("type") or (rec.get("message") or {}).get("role")
         for b in _blocks(rec):
             kind = b.get("type")
             if kind == "tool_use":
@@ -696,15 +1017,17 @@ def evidence(path, pattern=RX_EVIDENCE, alone=False):
                     cmd = _shell_command(b.get("input") or {})
                     try:
                         # The FULLY CLEAN line still trusts any script named
-                        # check-pr-fully-clean.py; that mwc-side gap is
-                        # ai-config#5959. The MERGE-READY line does not.
-                        if cmd and _runs_instrument(cmd) and (
-                                not alone or trusted_mwr_checker(cmd, rec.get("cwd"))):
+                        # check-pr-fully-clean.py, checkout copies included;
+                        # that residual is ai-config#5959. The MERGE-READY
+                        # line does not.
+                        if alone:
+                            ok = trusted_mwr_checker(cmd, rec.get("cwd"))
+                        else:
+                            ok = fully_clean_command_target(cmd) is not None
+                        if cmd and ok:
                             bash_ids[b.get("id")] = cmd
                     except Exception:
                         pass
-                elif _is_relay_tool(name) and not alone:
-                    relay_ids.add(b.get("id"))
             elif kind == "tool_result":
                 tid = b.get("tool_use_id")
                 # `take()` only adds positive evidence to `found`; skipping
@@ -714,14 +1037,12 @@ def evidence(path, pattern=RX_EVIDENCE, alone=False):
                 # line.
                 if tid in bash_ids and not b.get("is_error"):
                     text = _result_text(b)
-                    if not alone:
-                        take(text, veto=True)
-                    elif not RX_NOT_CLEAN.search(text):
+                    if RX_NOT_CLEAN.search(text):
+                        pass
+                    elif not alone:
+                        found |= _fully_clean_last_line(text, bash_ids[tid])
+                    else:
                         found |= _mwr_last_line(text, bash_ids[tid])
-                elif tid in relay_ids:
-                    take(_result_text(b), veto=False)
-            elif kind == "text" and role in ("user", "USER_INPUT") and not alone:
-                take(b.get("text") or "", veto=False)
     return found
 
 
@@ -965,10 +1286,9 @@ def other_merge_authority(payload, repo, num, sha=None):
     there: the typed `mwc` (`mwc_granted`), a typed "merge ... PR N" naming
     this PR (`transcript_named_grant`), the standing per-repository grant
     (`STANDING_MERGE_GRANT_REPOS`, the test `standing_grant_target` ends
-    with) and the standing infra-PR grant (`infra_grant_applies`, the core of
-    `standing_infra_grant`, which reads the PR's files from GitHub and needs
-    the pinned `sha`). As there, neither the named nor the infra grant covers
-    an auto-merge. `ALLOW_MERGE=1` never counts, since the agent can type it,
+    with) and the standing infra-PR grant (`infra_grant_applies`, which reads
+    the PR's files from GitHub and needs the pinned `sha`). As there,
+    neither the named nor the infra grant covers an auto-merge. `ALLOW_MERGE=1` never counts, since the agent can type it,
     and neither does the `.mwc` marker. Fails toward False, so a failed read,
     the infra grant's network read included, leaves the merge mwr-only.
     """
@@ -1152,7 +1472,7 @@ def mwr_clears(payload, repo, num, sha):
         sha = sha.lower()
         # Equality with the pinned sha, never a prefix match (round 6).
         return any(r == repo.lower() and n == num and sha == s
-                   for r, n, s in evidence(path, RX_MWR_EVIDENCE, alone=True))
+                   for r, n, s in evidence(path, alone=True))
     except Exception as exc:
         print(f"block-merge-without-clean-checker: MERGE-READY read failed ({exc}); "
               "not credited", file=sys.stderr)
@@ -1330,7 +1650,7 @@ def main() -> int:
             print(json.dumps(_refuse(
                 target, f"a `{INSTRUMENT}` pass on head {sha[:8]}",
                 f"No `{repo}#{num} is FULLY CLEAN on HEAD {sha[:8]}! [stale-base rule]` line is "
-                "in this session's checker results or relayed messages. "
+                "in this session's own checker results. "
                 "Under the user's typed `mwr` or `mwrs` grant, a `--mwr` run's "
                 f"`{repo}#{num} is MERGE-READY under mwr (review not evaluated) "
                 f"on HEAD {sha}! [stale-base rule]` line (the full head sha) serves instead, "

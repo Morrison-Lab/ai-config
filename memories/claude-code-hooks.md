@@ -165,7 +165,7 @@ The transferable half is not about hooks.
 **A tool that succeeds at its own narrow job can leave the system worse than before it ran, and its success message reports the narrow job.**
 `--fix` did exactly what it promised and said so.
 The operation the operator wanted was composite, it needs two tools, and half of it is worse than none.
-That is [`fail-fast`](../shared/principles/fail-fast.md)'s "partial is worse than absent" one layer out: there the guard is partially *written*, here the guard is complete, correct, and partially *installed*.
+That is [`fail-fast-guards`](../shared/principles/fail-fast-guards.md#in-a-guard-you-ship-partial-is-worse-than-absent)'s "partial is worse than absent" one layer out: there the guard is partially *written*, here the guard is complete, correct, and partially *installed*.
 
 - **Do:** confirm `~/.claude/hooks/<script>` exists before running `install-hooks.py --fix` for it --- there is no automated placement instrument for this any more (see the top of this file), so verify by hand or use the Claude Code plugin path instead, which needs no placement at all: the loader serves and binds every declared hook from the plugin root. (Inferred from the incident, not given as a user directive.)
 - **Do:** read a tool's success line as covering that tool's own scope, and name the other half of a composite operation yourself.

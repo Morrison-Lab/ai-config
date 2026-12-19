@@ -240,6 +240,14 @@ def run_one_suite(test_path, subject, timeout):
     # (1a835e69, 2026-10-28). TEMP and TMP are what Windows reads.
     suite_tmp = tempfile.mkdtemp(prefix="hook-suite-")
     env.update(TMPDIR=suite_tmp, TEMP=suite_tmp, TMP=suite_tmp)
+    # A suite must never reach the checkout it is run from (ai-config#6556).
+    # A ground-truth pass that really runs `cd - && git commit -am "fix"`
+    # went to the inherited OLDPWD, the caller's checkout, and committed its
+    # dirty tree there. OLDPWD points into the suite's scratch directory, and
+    # no git location variable is inherited.
+    env["OLDPWD"] = suite_tmp
+    for name in GIT_LOCATION_VARS:
+        env.pop(name, None)
     try:
         return _run_in_env(test_path, subject, timeout, rel_test, env)
     finally:
@@ -408,11 +416,59 @@ def check_coverage():
     return failures, tested, len(subs)
 
 
+GIT_LOCATION_VARS = (
+    "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_NAMESPACE", "GIT_PREFIX",
+)
+
+
+def checkout_state(root):
+    """HEAD, branch, index and branch/tag refs of the checkout at root, or
+    None when root is not a git checkout (a tarball install).
+
+    The stash and the work tree are left out: both change under concurrent
+    work by another session in the same repository, which is not a defect
+    of the suites."""
+    env = {k: v for k, v in os.environ.items() if k not in GIT_LOCATION_VARS}
+
+    def git(*args):
+        return subprocess.run(["git", "-C", root, *args], capture_output=True,
+                              text=True, env=env)
+
+    head = git("rev-parse", "HEAD")
+    if head.returncode != 0:
+        return None
+    return {
+        "HEAD": head.stdout.strip(),
+        "branch": git("symbolic-ref", "-q", "HEAD").stdout.strip(),
+        "index": git("ls-files", "-s").stdout,
+        "refs": git("for-each-ref", "--format=%(refname) %(objectname)",
+                    "refs/heads", "refs/tags").stdout,
+    }
+
+
+def checkout_changes(before, after):
+    """The names of the checkout_state fields that differ."""
+    if before is None or after is None:
+        return [] if before == after else ["HEAD"]
+    return [k for k in before if before[k] != after.get(k)]
+
+
 def main() -> int:
+    before = checkout_state(ROOT)
     suite_failures, n_suites = run_suites(changed=changed_from_env())
     if n_suites == 0:
         print("no hooks/test-*.py found -- nothing to run")
         return 1
+    # A test must never write to the repository it is run from
+    # (ai-config#6556): a suite once committed the caller's dirty tree.
+    changed = checkout_changes(before, checkout_state(ROOT))
+    if changed:
+        print(f"FAIL: the hook suites changed this checkout's {', '.join(changed)}; "
+              "a suite ran git against the caller's repository instead of its "
+              "fixture, or another session worked in this checkout meanwhile "
+              "(check `git reflog`)")
     cov_failures, tested, total = check_coverage()
 
     if _SELECTED is None:
@@ -422,7 +478,7 @@ def main() -> int:
     print(f"\n{tally}; "
           f"{tested}/{total} hooks have a test "
           f"({len(KNOWN_UNTESTED)} known untested)")
-    return 1 if (suite_failures or cov_failures) else 0
+    return 1 if (suite_failures or cov_failures or changed) else 0
 
 
 if __name__ == "__main__":

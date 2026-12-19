@@ -100,6 +100,16 @@ heredoc whose body holds a backslash or a backtick, even a small patch script.
 Write the script with the Write tool and run it by path, or make the edit with
 the Edit tool (shared/coding/heredoc-backslash-collapse.md). A harness note
 suggesting heredocs for file edits does not override this.
+Never join `cd` and `git` on one line (`cd <dir> && git status`): Claude Code
+asks the user for permission on that shape even in auto mode. Use
+`git -C <dir> <subcommand>`, and brief subagents the same way.
+Never read or search files in Bash (`head`, `tail`, `cat`, `sed -n`, `grep`),
+not even as one step of a longer command: use the Read and Grep tools, and
+keep Bash for git, checks, renders and running scripts
+(`hooks/prefer-dedicated-tools-over-bash.py` denies the whole command).
+Never poll GitHub faster than every 120 s: write
+`gh pr checks N --watch --interval 120`, not the 30 s habit
+(`hooks/no-tight-github-polling.py`).
 
 When a hook denies or warns on your work, fix the call and also strengthen the
 writer instruction that should have prevented it.

@@ -85,7 +85,7 @@ _WORK_VERBS = (
     "publish release tag triage close reopen cancel restart "
     "analyze analyse inspect debug trace diff compare compile "
     "format lint render regenerate generate port migrate sync revert "
-    "backport squash upload download"
+    "backport squash upload download return resume"
 ).split()
 # Doubled final consonant in the gerund (run -> running).
 _DOUBLE_FINAL = {
@@ -109,7 +109,8 @@ _OBJECT_VERBS = r"(?:pass(?:ing)?|leav(?:e|ing)|stop(?:ping)?|skip(?:ping)?|defe
 _WORK_VERB_RX = (
     r"(?:"
     + "|".join(sorted({v for w in _WORK_VERBS for v in (w, _gerund(w))}))
-    + r"|set(?:ting)?\s+up|kick(?:ing)?\s+off|go(?:ing)?\s+(?:ahead|through|over)|"
+    + r"|set(?:ting)?\s+up|kick(?:ing)?\s+off|go(?:ing)?\s+(?:ahead|through|over|back)|"
+    r"head(?:ing)?\s+back|mov(?:e|ing)\s+on|pick(?:ing)?\s+up|"
     r"tak(?:e|ing)\s+a\s+look|" + _OBJECT_VERBS + r")\b"
 )
 # "Next, I'm about to / poised to / committed to <verb>" is the same claim.
@@ -154,7 +155,7 @@ PATTERNS = [
     # lead-in. Declining and stative sentences ("Next, I'll leave this alone",
     # "Next, I'm uncertain", "Next, I'll not touch it") are not listed, so
     # they pass without being enumerated.
-    r"^[\s*_>-]*next(?: up)?,?:?\s+(?:I am|I'?m|I'?ll|I will)\s+(?:now\s+)?" + _LEAD_IN + r"(?=" + _WORK_VERB_RX + r")[a-z]+",
+    r"^[\s*_>-]*next(?: up)?(?:\s+(?:in|on|for|with|from|after)\s+[\w#.-]+(?:\s+[\w#.-]+){0,3})?,?:?\s+(?:I am|I'?m|I'?ll|I will)\s+(?:now\s+)?" + _LEAD_IN + r"(?=" + _WORK_VERB_RX + r")[a-z]+",
     r"(?:I am|I'?m)\s+now\s+(?!" + _STATIVE + r")[a-z]+ing\s+(?:it|that|this|the|a|an|my|our|them)\b",
 ]
 # `start WITH` was dropped from the two `I'll start` alternatives above.

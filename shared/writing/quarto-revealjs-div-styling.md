@@ -27,7 +27,7 @@ commentary begins", stated as a general principle for every project.)
 Do not shrink the base font of a `revealjs` deck (for example with
 `smaller: true`).
 A shrunken base leaves most of a short slide empty, as on the lds big-ideas deck.
-Keep the default size, and let `scrollable: true` handle the few dense slides.
+Keep the default size, and split a dense slide rather than shrinking the font.
 Check the rendered deck in the light and dark palettes: sweep every slide with
 `Reveal.next()`, count the slides that scroll, and look at the densest ones
 (long solutions, figures, code).
@@ -36,6 +36,23 @@ Check the rendered deck in the light and dark palettes: sweep every slide with
 - **Don't:** set `smaller: true` to avoid scrolling on a few dense slides.
 
 (Directive from the user, 2026-10-02: "can we make the default font size bigger in revealjs format? ... most of the slide is empty", stated as a general principle for every project.)
+
+## Each slide fits one screen, even in a scrolling deck
+
+`scrollable: true` is a fallback for a slide that could not be shortened, not a way to fit more on one.
+The audience sees one screen at a time, so a slide that scrolls hides its lower half while the speaker talks about the upper half.
+Where a slide runs past the bottom of the screen, put a `{{< slidebreak >}}` between two of its blocks,
+or split a long box into two boxes, or into a short box plus a speaker-notes remark (`::: {#rem-name .remark .notes}`).
+As of 2026-12-16, gha's `check-slide-overflow` is not yet merged:
+[gha#2478](https://github.com/Morrison-Lab/gha/pull/2478) proposes it, to measure each slide of the rendered decks in a headless browser and report the ones taller than the frame.
+psw states the rule in [Structure slides for the reader](https://morrison-lab.github.io/psw/chapters/teaching.html#structure-slides-for-the-reader),
+added by the still-open [psw#832](https://github.com/Morrison-Lab/psw/pull/832).
+
+- **Do:** after adding content to a page, look at each of its slides in the rendered deck, and split any that scrolls.
+- **Don't:** rely on `scrollable: true` to show a slide that is taller than the screen.
+
+(Ezra, 2026-12-15: "even in formats with scrolling-slide options, try to keep each slide to a single screen?";
+a sweep that day measured 350 of about 2,000 slides in ifp, mcs, dsc and csci201 taller than the frame.)
 
 ## A section header gets its own slide
 

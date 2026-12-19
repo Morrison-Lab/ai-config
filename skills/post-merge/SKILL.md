@@ -878,6 +878,8 @@ the printed `examined N` against the current `hooks/hooks.json` before
 believing a clean report, and say that hooks connect at session start so a
 mid-session `--fix` arms nothing until a restart.
 
+A merge into ai-config is also one of the pause points of that fragment's [session-start checklist](../../shared/workflow/keep-checkouts-fresh.md#session-start-checklist-read-do): run its items in order, from item 1, before the next edit or freshness claim.
+
 **`--fix` binds the manifest, not every hook file on disk.**
 A hook whose authoring PR left it in the catalog allowlist of
 documented-but-inert hooks is absent from `hooks/hooks.json`, so this
@@ -1026,6 +1028,10 @@ Do-Confirm; per
       delaying them.
       Naming what UMS changed (or that nothing durable emerged) is the
       evidence; "ran UMS" on its own is not.
+      A note saved only to project memory is not a UMS pass:
+      name the repo PR or issue the lessons went to
+      ([`wrap-up-merged-pr`](../../shared/workflow/wrap-up-merged-pr.md#the-post-merge-ums-lands-in-a-repo-not-only-in-project-memory);
+      Ezra, 2026-12-15).
 
 Then a linked summary: the merged PR, the auto-closed issue, any deferred
 follow-up issues, what UMS updated, and a Pacific-time timestamp

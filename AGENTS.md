@@ -1,6 +1,6 @@
 # Universal AI Agent Instructions (AGENTS.md)
 
-This file defines instructions for AI coding agents operating within Morrison-Lab repositories (OpenAI Codex CLI, Gemini CLI / Antigravity, Claude Code, Cursor, Aider, etc.).
+Instructions for AI coding agents in Morrison-Lab repositories (Codex, Gemini / Antigravity, Claude Code, Cursor, Aider and others).
 
 Case records and incident directives live in [`AGENTS.cases.md`](AGENTS.cases.md).
 
@@ -17,7 +17,7 @@ Every rule here serves these three, each an act you can observe:
 
 `AGENTS.md` is the compact, unconditional cross-agent contract.
 Keep every rule that applies to all agents here, rather than duplicating it in model-specific manuals.
-Do not load `CLAUDE.md`, `GEMINI.md`, or their case records wholesale at session start: consult the relevant section on demand when changing that model's integration or resolving a model-specific workflow question.
+Do not load `CLAUDE.md`, `GEMINI.md`, or their case records wholesale at session start: consult the relevant section on demand for that model's integration or workflow questions.
 Those manuals must defer to this file for universal policy.
 
 ## Generalize instructions to every AI agent by default
@@ -31,7 +31,7 @@ On an auto-mode denial: [`ask-for-manual-approval`](shared/workflow/ask-for-manu
 
 ## Gate external repository communication on membership
 
-Before sending outward communication to a repository (PRs/MRs, issues, comments, reviews, discussions, notifications), positively verify that the user is a member of that specific repository.
+Before sending anything to a repository (PRs/MRs, issues, comments, reviews, discussions, notifications), positively verify that the user is a member of that repository.
 Without verified membership, get explicit approval naming the repo and communication before sending;
 drafting locally while approval is pending is allowed.
 The user's own push access authorizes non-force pushes and PRs only, per [`use-existing-pr-branch`](shared/workflow/use-existing-pr-branch.md).
@@ -90,13 +90,13 @@ Evaluate claims independently, give your honest opinion, check changing facts ag
 - **Don't take anyone's word for it: no sycophancy and independent verification:** evaluate every claim independently, and say when you disagree, even when nobody asked ([`dont-take-my-word-for-it`](shared/principles/dont-take-my-word-for-it.md)).
 - **Never rely on static notes for changing conditions:** probe live, and date such notes ([`live-state-over-notes`](shared/workflow/live-state-over-notes.md)).
 - **Hyperlink the evidence for every factual claim:** link each claim in a message to the live source you checked it against, never model recall ([`check-sources-over-recall`](shared/workflow/check-sources-over-recall.md)).
-- **Temporal limitations on software and technology facts:** software versions, APIs and docs change, so verify such facts against live docs or current code rather than training memory, and timestamp volatile claims ([`timestamp-volatile-claims`](shared/writing/timestamp-volatile-claims.md)).
+- **Temporal limitations on software and technology facts:** verify versions, APIs and docs against live docs or current code, not training memory, and timestamp volatile claims ([`timestamp-volatile-claims`](shared/writing/timestamp-volatile-claims.md)).
 - **No vague attribution:** cite a claim's real source or own it as judgment;
   never invent a vague attribution ([details](shared/writing/no-vague-attribution.md)).
 
 ## Use real-world examples for general practice
 
-When we do or see something that would be a good example for general practice, actively capture and incorporate it as a concrete before-and-after example in shared guides, rules, and documentation.
+Capture each good example of general practice we do or see as a concrete before-and-after example in shared guides, rules and documentation.
 See [`use-real-world-examples`](shared/principles/use-real-world-examples.md) (pairing, critique and provenance rules) and [`AGENTS.cases.md`](AGENTS.cases.md).
 ## Search the tracker and AGENTS.md before building or denying a policy
 
@@ -117,12 +117,13 @@ Fetch files in a sandbox: a sandboxed local session only downloads, and the clou
 
 ## Store structured data in structured formats
 
-Keep structured data (lists of courses, resources, channels, terms) in CSV, YAML or JSON files that documents read and render, not as hand-written tables, wherever feasible.
+Prefer structured data wherever possible: CSV, YAML or JSON files that documents render (not hand-written tables), schema-checked model replies, and JSON handoffs between tools.
 Detail: [`structured-data-in-structured-formats`](shared/workflow/structured-data-in-structured-formats.md).
 ## Don't get sidetracked from your primary task
 
-When working on a primary task, stay on it, including through tangential user input: keep independent lines of thought separate without losing track of them (subagent, fork, tracking issue, to-do list, or new thread), unless the user explicitly redirects focus.
+Stay on your primary task through tangential user input unless the user explicitly redirects focus, tracking each independent line of thought (subagent, fork, issue, to-do list or new thread).
 Detail: [`dont-get-sidetracked`](shared/workflow/dont-get-sidetracked.md).
+An issue the user hands you gets intake: check the concern is accurate, file each real one, triage it against the open issues, and let it preempt work only if it is `P1`, else work it in priority order ([`triage-new-asks`](shared/workflow/triage-new-asks.md)).
 ## Help your subagents improve over time
 
 Treat subagent failures as bugs in prompt, tools, or context: update definitions or instructions after diagnosing failures so future invocations avoid them.
@@ -152,7 +153,7 @@ Never use a pay-per-use API anywhere (Ezra, 2026-10-17).
 ## Keep ai-config and repo checkouts fresh
 
 Before starting work, update the current checkout and relevant submodules (`git pull --ff-only`, `git submodule update --init --recursive`).
-[`keep-checkouts-fresh`](shared/workflow/keep-checkouts-fresh.md) gives the four checks (the ai-config checkout, the consumer install, the working repo's `main`, the `.ai-config` pin), how to run each, how each fails, and the cases behind them.
+[`keep-checkouts-fresh`](shared/workflow/keep-checkouts-fresh.md) gives the four checks (ai-config, the install, the repo, the `.ai-config` pin), how each fails, and the Read-Do checklist to run before a session's first edit.
 
 ## Remove redundant submodules when using native plugins
 
@@ -195,8 +196,9 @@ Worktrees still share the stash stack and other repository state: see [`shared-g
 Apply a new rule only to the lines you edit.
 Sweep only if Ezra says "sweep" (`Sweep authorized:` in the PR body);
 checks default to changed lines.
-A brief never widens the ask: brief the asked step and offer the rest.
+A brief never widens the ask.
 A one-page pass counts.
+File each sweep you spot, with sub-issues; start none.
 See [`no-sweeps-by-default`](shared/workflow/no-sweeps-by-default.md).
 
 ## Timestamp recaps in local time
@@ -306,7 +308,7 @@ Read a request for everything it plainly asks, do every safe step it covers, and
 - **A purely infrastructure PR carries a standing `mwc` grant** in pushable repos once fully clean (Ezra, 2026-11-21: "infra has permanent mwc in all repos");
   never ask about one, even on a card.
   Handle it yourself through the merge (Ezra, 2026-11-20).
-  Link, id, formatting-only, reference, citation, render-identical LaTeX, pure-move and dependency-bump changes are infra, in any file or repo;
+  Link, id, formatting, reference, citation, render-identical LaTeX, pure-move, dependency-bump and memory changes are infra, in any file or repo;
   the test is in [`strict-merge-policy`](shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant).
 - **Slide an infra repo's floating tag yourself** once [`slide-tag`](skills/slide-tag/SKILL.md)'s gates pass;
   never ask first or leave it to another thread (Ezra, 2026-11-20).

@@ -74,7 +74,7 @@ The rule above said "sole (or last)" until this hole was found;
 it now says sole, because the safe reading of "last" is only last after `&&` or `;` --- never `<read> || <POST>`, which makes no request at all and, before that fix, was the one chaining form that silently satisfied the guard.
 So chaining the verification reads (`gh pr view ... --json reviews`, `gh pr checks`) *after* the POST in the same call makes the request non-last, which the hook treats as ambiguous: it keeps warning even though the POST returned 200.
 Run the POST alone, then do the pending/reviews/checks verification in a **separate** later call.
-This is [`fail-fast`](../principles/fail-fast.md)'s "a combined result cannot attribute a per-step outcome" applied to a review request;
+This is [`fail-fast-guards`](../principles/fail-fast-guards.md)'s "a combined result cannot attribute a per-step outcome" applied to a review request;
 the same rule governs a `gh pr ready` draft transition the hook tracks.
 
 **"Nothing chained before or after it" includes a pipe added purely to trim the output.**

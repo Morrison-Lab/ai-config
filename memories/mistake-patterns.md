@@ -182,7 +182,7 @@ When a new entry lands after `main` has appended one of its own, take the next n
   but auto-merge fires the instant CI finishes,
   before any reviewer can evaluate the new head.
 - **Example**: see [`mistake-patterns.cases.md`](mistake-patterns.cases.md) Pattern 12 for the 2026-08-26 (`ai-config#2226`) and 2026-08-28 (`ai-config#2556`) cases.
-- **Canonical Rule**: [`fully-clean.md`](../shared/workflow/fully-clean.md).
+- **Canonical Rule**: [`clean-is-a-snapshot.md`](../shared/workflow/clean-is-a-snapshot.md) (split out of [`fully-clean.md`](../shared/workflow/fully-clean.md)).
   See also [`check-before-pushing.md`](../shared/workflow/check-before-pushing.md)
   and [`sync-with-main.md`](../shared/workflow/sync-with-main.md):
   the remote can act between your commands,
@@ -314,7 +314,7 @@ A clean automated review from every available provider evaluating the current HE
   resolved on `PATH` (only `codex` was absent), so the documented stronger
   fallback --- `delegate-to-opencode` --- was available the whole time and
   simply never tried.
-- **Canonical Rule**: [`adversarial-self-review.md`](../shared/workflow/adversarial-self-review.md)
+- **Canonical Rule**: [`separate-reviewer-dispatch.md`](../shared/workflow/separate-reviewer-dispatch.md)
   ("No Agent tool, or no reviewer registered here?
   A separate CLI is the same move and a stronger one ---
   `delegate-to-codex` or `delegate-to-opencode`.").
@@ -339,7 +339,7 @@ A clean automated review from every available provider evaluating the current HE
   `git merge-base --is-ancestor` puts `5a45e7fd` and `629cca1b` on `fix/2409-driver-comments` and `446fa0ee` and `cf08d05f` on `ums-2409-fail-open-lessons`, so the four dispatches spanned two branches --- and the guard holds ONE global latest verdict rather than one per branch, so a review of either branch displaces the other's regardless of format.
   Fixing the format alone would not have made those pushes independent.
   The near-miss is that the format explanation is sufficient for the observed refusal, arrives first, and is confirmable --- which is exactly when [`metacognitive-monitoring`](../shared/workflow/metacognitive-monitoring.md)'s cause check is owed and feels least necessary.
-- **Canonical Rule**: [`adversarial-self-review.md`](../shared/workflow/adversarial-self-review.md), "A verdict phrase separated from its heading by a line break is no verdict."
+- **Canonical Rule**: [`self-review-verdict-mechanics.md`](../shared/workflow/self-review-verdict-mechanics.md#a-verdict-phrase-separated-from-its-heading-by-a-line-break-is-no-verdict), "A verdict phrase separated from its heading by a line break is no verdict."
 - **Fix**: When a guard's refusal contradicts your own read of the session, run the guard's own parsing function against the actual artifact it reads (the transcript, a file, a comment body) and print its result per input, before writing down a mechanism-level explanation.
   State `Verdict: <phrase>` on one line in every review brief, whatever is dispatching it.
 
@@ -370,7 +370,7 @@ A clean automated review from every available provider evaluating the current HE
   only a prompt-level fix (a "Verdict semantics" addendum to `claude-review.yml`, shipped in PR #2486, merged) closed it.
   Tracked as [ai-config#2475](https://github.com/Morrison-Lab/ai-config/issues/2475), which #2486 closed.
   Pattern 20 below is a second, independent stuck-verdict mechanism from the same PR (#2341) --- the two do not share a fix.
-- **Canonical Rule**: [`review-verdict-pitfalls.md`](../shared/workflow/review-verdict-pitfalls.md)'s reconciliation paragraph (shipped in PR #2486, merged) and [`fully-clean.md`](../shared/workflow/fully-clean.md)'s three-way exit-status read.
+- **Canonical Rule**: [`review-verdict-pitfalls.md`](../shared/workflow/review-verdict-pitfalls.md)'s reconciliation paragraph (shipped in PR #2486, merged) and [`review-finding-surfaces.md`](../shared/workflow/review-finding-surfaces.md)'s three-way exit-status read.
 - **Fix**: When a "Needs more work" verdict recurs across rounds with no new content finding, check whether it cites (a) its own run's in-flight sibling checks or (b) the checker's exit status before assuming a re-run will converge --- loop (b) does not resolve on its own even once CI is fully green.
   A steering comment restating the reviewer's own words is not a reliable fix for either loop;
   the actual fix has to change what future rounds are told to condition on.
@@ -582,7 +582,7 @@ A clean automated review from every available provider evaluating the current HE
   (3) in round 3 (`cfdedd9c`), generated payload bodies carried a prose `## Verdict:` line that decided before `payload_is_clean` was ever reached (reached 0 of 32 times), fixed in that round by generating payload-only bodies;
   (4) in round 4 (`3a7648a7`), the arm still reported 0/0 because `--limit`'s strided sample skipped the first-yielded payload bodies.
   Fixed in round 5 (`fbf50a69`) by appending the arm after `--limit`, revealing 1 widening and 5 narrowings previously hidden.
-- **Canonical Rule**: [`fact-check-code-logic.md`](../shared/coding/fact-check-code-logic.md) ("A sampling instrument's zero is a coverage statement unless the new arm's reach is reported") and [`fail-fast.md`](../shared/principles/fail-fast.md).
+- **Canonical Rule**: [`fact-check-tests.md`](../shared/coding/fact-check-tests.md#a-sampling-instruments-zero-is-a-coverage-statement-unless-the-new-arms-reach-is-reported) ("A sampling instrument's zero is a coverage statement unless the new arm's reach is reported") and [`fail-fast.md`](../shared/principles/fail-fast.md).
 - **Fix**: Measure and report reach counts (e.g. "reached M of N times") on every arm of a sampling instrument, and ensure new arms are appended after sampling limits.
 - **Algorithmatizable?**
   Yes --- test runners asserting non-zero generator arm execution counts
@@ -610,7 +610,7 @@ A clean automated review from every available provider evaluating the current HE
 - **Don't**: Delete a parser disjunct or term as "provably dead" based on a raw-text subsumption proof that assumes the parsed value appears byte-for-byte in the unparsed body.
 - **Example**: 2026-08-31, `Morrison-Lab/ai-config` PR [#2736](https://github.com/Morrison-Lab/ai-config/pull/2736): In round 4 (`3a7648a7`), the structured `commit_sha` check in `scripts/check-pr-fully-clean.py` was deleted as "provably inert" under the belief that `payload.get("commit_sha") == head_sha` was subsumed by raw substring checks on `head_sha` in the body.
   In round 5 (`fbf50a69`), this had to be restored: `json.loads` resolves Unicode escapes (e.g. `"commit_sha": "\u0061bc1234..."`), so a payload with escaped characters matches the parsed SHA while escaping the raw substring disjuncts.
-- **Canonical Rule**: [`fact-check-code-logic.md`](../shared/coding/fact-check-code-logic.md) ("A subsumption proof over raw text must account for every transformation before claiming a disjunct is dead").
+- **Canonical Rule**: [`fact-check-tests.md`](../shared/coding/fact-check-tests.md#a-subsumption-proof-over-raw-text-must-account-for-every-transformation) ("A subsumption proof over raw text must account for every transformation before claiming a disjunct is dead").
 - **Fix**: Construct adversarial test fixtures with escaped, decoded, or transformed representations to test whether raw text matching and structured value matching can diverge before deleting extraction logic.
 
 ## Pattern 34b: Unbounded Subset Overlap in Fuzzy Matching Defeating Negative Controls

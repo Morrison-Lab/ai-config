@@ -78,6 +78,15 @@ the specific calculation, transformation, or verification at hand:
 Never excuse in-context calculation on the grounds that the problem looks simple.
 A simple calculation is the easiest kind to write a one-line script or test for.
 
+## Check estimators by simulation, and never lean on an unverified named result
+
+Two checks from wai's [Practical Guidance for Mathematics and Statistics](https://morrison-lab.github.io/wai/chapters/ai-for-math.html#sec-ai-math-guidance) apply to our own agents too (Ezra, 2026-12-16).
+
+- **Do:** when you derive or implement an unfamiliar estimator or distribution, write a Monte Carlo simulation that checks its bias, its variance, and its asymptotic normality against what the derivation claims, and report the Monte Carlo standard error beside each check.
+- **Do:** for every named theorem or lemma a derivation invokes, either cite its primary source (with the statement quoted, per [`check-sources-over-recall`](../workflow/check-sources-over-recall.md#claims-about-how-code-or-a-statistical-method-works)) or prove it in place.
+- **Don't:** appeal to a named result you have not looked up.
+  Language models state non-existent lemmas with the same confidence as real ones.
+
 ## Relationship to sibling principles
 
 This principle works alongside the broader engineering principles in this catalog:

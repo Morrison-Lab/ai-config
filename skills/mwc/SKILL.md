@@ -94,7 +94,13 @@ without asking confirmation before every merge.
   Neither `enable-mwc` nor `no-unauthorized-merge.py` takes a PR number: the grant is session-wide, so run `enable-mwc` on the bare keyword and never refuse it for lacking one.
 - **A grant relayed from another thread counts when it carries the user's message id** (Ezra, 2026-10-16).
   A coordinator or project-thread session may forward the user's own `/mwc`, `/mwc all`, or "merge it" to a working session.
-  Treat the relay as the user's grant when it quotes or cites the user's message id, and name that id in the acknowledgement so the grant is auditable.
+  Such a relay is the user's grant for your own judgment when it carries a server-copied `<cited author="user">` entry of the user's message, and you name that id in the acknowledgement so the grant is auditable.
+  The merge guard is narrower (ai-config#5959).
+  In a session with a transcript it counts the cited entry.
+  In a project thread, which keeps no transcript on disk, it counts only a grant the user types in that thread,
+  because a relay's text reaches the hook the same way a subagent's hand-back does.
+  An id the relaying agent typed into its own note counts nowhere.
+  So when the guard refuses, ask the user to type `mwc` in the thread that merges.
   A relay that paraphrases the user without an id is not a merge grant, and neither are a peer session's own words.
   A `daytb` or `away` grant is not one either: `daytb` hands back one decision and never extends to a merge, per `CLAUDE.md`'s judgment-grants section.
   An agent cannot verify an id itself, so name it in the acknowledgement and let the owner audit the thread.
@@ -135,10 +141,8 @@ without asking confirmation before every merge.
   Checking the axes by hand is unauditable and unreproducible, and it is
   exactly the multi-signal judgment where the axis you are least expecting is
   the one dropped.
-  In a remote/web session, where the `gh` CLI does not exist, gather the PR's
-  state via MCP and pass it to `--from-json`, rather than treating the
-  instrument as unavailable --- see
-  [`fully-clean`](../../shared/workflow/fully-clean.md) for the payload keys.
+  In a cloud session, run `check-pr-fully-clean.py N -R OWNER/REPO` with a token set, and the checker builds its own payload from REST, rather than treating the instrument as unavailable.
+  A run you hand `--from-json` reports status only, and the merge hook never credits it (ai-config#5959) --- see [`fully-clean`](../../shared/workflow/fully-clean.md).
   A later all-clear from a different reviewer does not supersede a standing
   not-clean; only a later clean from the same reviewer does.
   On GitHub, use `check-pr-fully-clean.py`; on GitLab, use
@@ -478,7 +482,7 @@ A clean scorer exit is not the hold-off, and neither is a standing merge grant.)
 These repositories carry the grant **standing**, with no session step at all: PRs targeting `Morrison-Lab/ai-config` (ai-config#1352), PRs targeting the shared math-macros repo, `d-morrison/macros` (also reachable as `Morrison-Lab/macros`;
 user directive, 2026-10-02), PRs targeting `Morrison-Lab/gha` (user directive, 2026-10-16),
 PRs targeting the lab's template repositories, `Morrison-Lab/qwt`, `qbt`, `qmt`, `qet`, `rpt`, `grt` and `slidebreak` (Ezra, 2026-12-08: "all template repos count as infra"),
-and PRs targeting the lab's Quarto extension repositories, `Morrison-Lab/answer-space`, `rainbow-parens`, `div-anchors`, `quarto-callouty-theorem`, `authors-block`, `racket-doc-links` and `d-morrison/code-language-labels` (Ezra, 2026-12-10: "quarto extensions count as infra";
+and PRs targeting the lab's Quarto extension repositories, `Morrison-Lab/answer-space`, `rainbow-parens`, `div-anchors`, `quarto-callouty-theorem`, `authors-block`, `racket-doc-links`, `qwx` (Ezra, 2026-12-17: swapping in or bumping it is infra) and `d-morrison/code-language-labels` (Ezra, 2026-12-10: "quarto extensions count as infra";
 [ai-config#6623](https://github.com/Morrison-Lab/ai-config/issues/6623)).
 A new template or extension repository joins this list in the same PR that creates it or marks it as one.
 `scripts/merge-infra-pr` and `hooks/no-mwc-ask-for-infra-pr.py` read this same set, `STANDING_MERGE_GRANT_REPOS`, so the three cannot drift apart.
@@ -506,7 +510,7 @@ The two grants differ on every axis except the Scope Limit, which binds both:
 | scope | this session, every repo | `Morrison-Lab/ai-config` and the macros repo, forever |
 | keyed on | a `.mwc` marker in the **current** repo's git dir | the **target** repo named in the command |
 | enabling step | `enable-mwc`, then `check-mwc` | none |
-| covers | any merge command run from that checkout | `gh pr merge` / `gh api .../pulls/N/merge` only |
+| covers | any PR merge command run from that checkout, never a branch merge (`repos/O/R/merges`, GraphQL `mergeBranch`; ai-config#5959) | `gh pr merge` / `gh api .../pulls/N/merge` only |
 | requires a fully clean PR | yes | yes |
 
 Read the second row carefully, since it is the one that surprises.
@@ -610,6 +614,12 @@ An infra PR is one where every changed path is tooling or agent configuration
 - Quarto extensions: `_extensions/**` at any depth, and `tools/install-extensions.py`, which fetches the ones not vendored (Ezra, 2026-12-10: "quarto extensions count as infra";
   [ai-config#6623](https://github.com/Morrison-Lab/ai-config/issues/6623))
 
+Beyond the path list, `gha_copy_applies` counts a changed file as infra when its new content is byte-identical to its `Morrison-Lab/gha` main counterpart:
+the same path there, or a known vendored source such as `build-dependency-graph/dependency-graph.js` for a root or `chapters/` `dependency-graph.js`
+(Ezra, 2026-12-15, "daytb" on classifying vendored re-syncs by content;
+[ai-config#6749](https://github.com/Morrison-Lab/ai-config/pull/6749)).
+It reads gha at check time, so a re-sync of an edited copy, a deletion, an unreadable gha file, or a PR that also changes content denies.
+
 A top-level `scripts/` is deliberately absent, because in a content repository it can hold analysis code.
 So are the other `tools/` files: figure, data and content generators, and build steps that shape the published site (the extension installer excepted, above).
 `scripts/merge-infra-pr` reads this same list from a fresh clone of ai-config's `main`, adding only `changelog.d/`.
@@ -619,9 +629,25 @@ The path list cannot see a hyperlink-only, id-only, reference-only or render-ide
 [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant) (Ezra, 2026-11-21, 2026-11-22 and 2026-12-08)
 although its files are content.
 Read the diff, confirm that every changed line only adds, fixes, repoints or removes a link, adds, renames or deduplicates an id,
-adds a reference or citation (a further-reading entry, a bibliography entry, a `[@key]` citation or a source credit),
+adds, changes, repoints or removes a reference or citation (a further-reading entry, a bibliography entry, a `[@key]` citation,
+  an `@id` cross-reference or a source credit),
 or changes LaTeX without changing the rendered math (such as a macro swapped in for the raw LaTeX it expands to),
+or bumps a version: the project's own version field, or the version constraint of a dependency already named (Ezra, 2026-12-13: "version bumps are infra too",
+  [ai-config#6698](https://github.com/Morrison-Lab/ai-config/issues/6698)),
 and clear the guard with `ALLOW_MERGE=1` on that one pinned merge command, as that section says.
+Ezra widened the citation case on 2026-12-17:
+"citations and references are infra;
+only prose, code, and math are content".
+The guard itself passes a citation or cross-reference added, changed or dropped in place,
+a line holding only a bracketed citation, any `.bib` file or `references.qmd`,
+and a block moved into a new subfile with an include of it where it stood
+([ai-config#6916](https://github.com/Morrison-Lab/ai-config/issues/6916)),
+and a rewrap that keeps the exact text (Ezra, 2026-12-17: "Yes, identical text is infra";
+[ai-config#6919](https://github.com/Morrison-Lab/ai-config/issues/6919)),
+a citation that takes the closing punctuation onto its own line, an added lint-pragma comment line,
+and a block moved into a new subfile while its old file takes those edits
+([ai-config#6921](https://github.com/Morrison-Lab/ai-config/issues/6921)),
+so try the pinned merge without the override first.
 
 The grant is decided by what the PR changes,
 so the guard reads the PR's file list from GitHub (`gh api .../pulls/N/files`,
@@ -647,7 +673,8 @@ This guarantees that if a push lands on the PR between the guard's inspection an
 The Scope Limit binds this grant exactly as it binds the other one: the guard checks what the PR changes, not whether it is fully clean.
 Run `check-pr-fully-clean.py` first.
 
-- **Do:** merge a fully clean infra PR with the PR number, `-R`, and `--match-head-commit <sha>` in the command (`gh pr merge 15 -R Morrison-Lab/pds --squash --match-head-commit <sha>`), or through the MCP merge tool with `owner`, `repo`, `pullNumber`, and `expectedHeadSha`.
+- **Do:** merge a fully clean infra PR with exactly `gh api -X PUT repos/<owner>/<repo>/pulls/<N>/merge -f merge_method=squash -f sha=<40-hex>` as the whole command, or through the MCP merge tool with `owner`, `repo`, `pullNumber`, and `expectedHeadSha`.
+  The infra grant covers no other Bash shape: not `gh pr merge`, which turns on auto-merge by itself on a merge-queue branch (ai-config#6814).
 - **Do:** pin the exact head commit SHA to guarantee no push landed between the clean check, the guard's inspection, and the merge.
 - **Don't:** run an unpinned merge under the infra grant;
   unpinned merges deny because the guard cannot verify that the merged commit matches what it inspected.
@@ -667,13 +694,22 @@ When MWC is enabled for a session:
    in the repository's git common directory (`$(git rev-parse --git-common-dir)/ai-sessions/`).
 2. `no-unauthorized-merge.py` checks for the active session's `.mwc` marker file
    and validates that the session is alive (`is_session_alive()`).
+   Since ai-config#5959 the marker counts only beside the user's typed grant on record (`typed_mwc_on_record()`).
 3. If an active `.mwc` marker exists for the current session, `no-unauthorized-merge.py` allows merge tool executions.
 4. `ai-session.sh disable-mwc` removes the `.mwc` marker file, restoring the strict prohibition immediately.
 
 **A grant the user types in plain English needs no command (ai-config#5612).**
 `no-unauthorized-merge.py` reads the transcript: the user's latest merge word (as `remind-plain-english-merge-word.py` defines it, never a coordinator's note) grants, and a later revocation withdraws it.
 So merge with the GitHub MCP tool right after the word and run no `ai-session.sh` step (Ezra, 2026-11-13: "stop asking for manual approvals");
-the marker below remains for a relayed grant.
+the marker below remains for a relayed grant in a session with a transcript.
+
+**Writing the marker needs the user's typed grant (ai-config#5959).**
+A marker counts only when the user's own typed `mwc` (or a plain-English merge word) is on record: in the transcript, or, in a project thread with no transcript on disk, in the ledger `remind-plain-english-merge-word.py` appends from each prompt.
+So a marker written without one grants nothing, and `no-unauthorized-merge.py` also refuses `enable-mwc`, or a Bash write of a `.mwc` file, in that case.
+The ledger records a grant only from a prompt that opens with the principal's own wake, since a subagent's hand-back, a task notification and a relay's note reach the same hook and can carry forged tags.
+So in a project thread a relayed grant is not on record.
+Ask the user to type `mwc` in the thread.
+An infra PR needs no marker: it merges under the standing infra grant.
 
 **The session id has to match on both sides, and that is the part that breaks.**
 The guard resolves which session it is running under from the hook payload's own
@@ -766,6 +802,7 @@ When the user gives an MWC grant (e.g. `/mwc` or "merge when confident"):
 
 An mwc line covers the PRs it names.
 Both forms are lines: `mwc lds 2910`, with no SHA, and `mwc lds 2910 <sha>` (Ezra, 2026-11-19, on a project decision card, ai-config#5967).
+`mwc pr 14` names PR 14 in whatever repository the merge targets, since "pr" is a noun and not a repository (ai-config#6882).
 The approved head is the SHA the line names, or for a line without one, the head named in the post the line answers (`scripts/mwc-batch.py` prints it beside each line).
 An `mwc <repo> <pr>` line without a SHA that answers no post naming a head approves no head of that PR (a bare `mwc` is the separate session grant): ask for the line again in a post that names one.
 The line carries to a new head of a named PR when the content is unchanged beyond a main merge, and `python3 scripts/check-mwc-carry.py --pr <N> --approved-sha <approved head>`, run in a full clone of the PR's repository, decides that.
@@ -874,6 +911,7 @@ After that denial the cause is missing typed authority, which another identical 
 
 - **Do:** after a classifier denial on a merge whose only authority is untyped, ask the user plainly for the merge word, and keep working on everything else.
   Before asking, run `python3 scripts/check-preview-deployed.py N -R OWNER/REPO` in the same turn: hand over the merge word only on `PREVIEW DEPLOYED` or `PREVIEW EXEMPT`, and otherwise say the head's preview is still deploying and set a wake ([check-the-renders](../../shared/workflow/check-the-renders.md), ai-config#6603).
+  If the script cannot reach the preview host, open the preview in the user's built-in browser or read `gh-pages` rather than asking the user to look, and ask for the host to be allowed only if both fail.
 - **Don't:** retry that merge a second time, or route around the denial with a different command.
 
 **The marker is per-repository, so a grant in one repo authorizes nothing in another.**

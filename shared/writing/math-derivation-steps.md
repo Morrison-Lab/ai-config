@@ -11,7 +11,7 @@ That second axis applies to any displayed equation, a standalone definition
 included, not only to a line inside a running derivation, and its remedy
 reaches document scope even though the defect shows up in one line.
 The third is **whether** a line is displayed at all: display versus inline, a decision that is usually never made on purpose rather than made wrongly.
-The last sections cover parentheses that make operator precedence explicit, index and number-set notation, how a derivation is laid out in teaching material, and prose that describes a formula: keeping a function apart from its value.
+The last sections cover parentheses that make operator precedence explicit, index and number-set notation, defining notation before its first use, how a derivation is laid out in teaching material, and prose that describes a formula: keeping a function apart from its value.
 
 ## Writing: don't skip steps
 
@@ -659,6 +659,39 @@ this section is the agent's writer and reviewer instruction for it.
 The deterministic half is gha's [`check-number-sets`](https://github.com/Morrison-Lab/gha/tree/main/check-number-sets), which fails a pull request adding any of those forms.
 Per the no-sweeps rule, existing lines change only when they are edited anyway or when Ezra says "sweep".
 A line that names ℕ on purpose, such as a sentence that compares notations, carries `<!-- check-number-sets: allow: <reason> -->`.
+
+## Write a set of reals given by inequalities on one variable as an interval
+
+A set such as `{x : a <= x <= b}`, or the event in `Pr(a <= X <= b)`, is an interval, and an interval has its own notation (Ezra, 2026-12-14, asking for [pds#616](https://github.com/Morrison-Lab/pds/pull/616)'s display to use it).
+
+- **Do:** write `\Prf{X \in \sb{a, b}}` for the closed interval and `\paren{a, b}` for an open one, built from the shared `\sb` and `\paren` macros.
+- **Don't:** write a two-sided chain such as `a \le X \le b` inside a probability, or a set-builder set whose condition is only inequalities on one variable, such as `\set{x : x > 0}`.
+  A one-sided event such as `\Pr(X \le x)` is the distribution function's own form and stays.
+  A condition on several variables, such as `0 \le a \le b \le 1`, is not a set of reals and stays.
+- **Reviewer:** flag each such chain or set in a math diff, quoting it and the interval that replaces it.
+
+The deterministic half is the interval rule in `scripts/lib/raw_math.py`, which `hooks/warn-raw-math-notation.py` applies as a file is written and `scripts/check-raw-math.py` applies to a tree.
+It warns and does not block, because a chain can be deliberate, such as a sentence comparing notations.
+Per the no-sweeps rule, existing lines change only when they are edited anyway or when Ezra says "sweep".
+The macros repository has no macro for a half-open interval yet, so a half-open set stays in set-builder notation until one exists.
+
+## Define every notation before you use it
+
+A symbol or notation form is a technical term written in math.
+It needs a definition the reader has already met, just as a word does.
+AGENTS.md states the rule for words in its [definitions section](../../AGENTS.md#define-technical-terms-never-dodge-them).
+Morrison-Lab/pds wrote `\Pr(X \in dx)` in its definition of expectation and four other places without ever saying what `dx` stands for, and every check and review passed it (Ezra, 2026-12-11: "how did the checks and reviews miss this?").
+The term checks read words, not symbols, and the first use sat on the right of `\eqdef`, where it looked like part of a definition.
+
+- **Do:** introduce each new notation where it first appears, by putting it left of `\eqdef` in a definition, in a `.notation` div or the site's notation page, or in a sentence that says "we write ... for ...".
+  Where the definition lives on an earlier site, link it there.
+- **Don't:** use a notation on the right of `\eqdef`, or in a theorem, as though the reader already knows it, because the definition it sits in does not define it.
+- **Reviewer:** for each symbol or notation form a math diff adds, find where the reader first meets its meaning.
+  Quote the use and name the definition, or report it as undefined.
+
+The deterministic half is gha's [`check-undefined-notation`](https://github.com/Morrison-Lab/gha/tree/main/check-undefined-notation), which fails a pull request adding a use of a listed form (such as `X \in dx` or `\mu(dx)`) that no file introduces.
+Its list of forms is a ratchet: a form a review finds undefined joins it.
+Per the no-sweeps rule, existing uses change only when they are edited anyway or when Ezra says "sweep".
 
 ## Teaching material: exercise, solution, theorem, proof
 

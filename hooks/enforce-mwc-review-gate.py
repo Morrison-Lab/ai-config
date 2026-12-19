@@ -1,7 +1,7 @@
 """PreToolUse gate for Antigravity & Claude Code: deny PR merges that lack a clean review.
 
 Fires on merge commands and MCP tools (`gh pr merge`, `gh api .../pulls/N/merge`,
-GraphQL `mergePullRequest` / `enablePullRequestAutoMerge`, GitLab `glab mr merge`,
+GraphQL `mergePullRequest` / `enablePullRequestAutoMerge` / `enqueuePullRequest`, GitLab `glab mr merge`,
 or GitHub MCP `mcp__github__merge_pull_request`). Denies unless the PR carries an
 affirmative approval: a human APPROVED review, a human review whose body affirmatively
 approves (bounded per the reviews bullet below), or a verdict-bearing bot comment
@@ -83,7 +83,7 @@ import shlex
 # ("gh pr -R o/r merge 5"), so the trigger is token-based, not a literal.
 GRAPHQL_MERGE_RE = re.compile(
     r"\bgh api\b(?=.*\bgraphql\b)"
-    r"(?=.*\b(mergePullRequest|enablePullRequestAutoMerge)\b)",
+    r"(?=.*\b(mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest)\b)",
     re.DOTALL,
 )
 GH_API_MERGE_RE = re.compile(
@@ -1335,7 +1335,10 @@ def evaluate_verdict(comments, head_oid):
     (e.g. a human self-review) denies, but an untrusted clean or ambiguous
     comment never supersedes the trusted state, so a stray `### Verdict`
     heading in an ARD reply cannot launder a standing veto (nor block a
-    legitimately clean merge).
+    legitimately clean merge). One exception, which retires no veto: a stale
+    untrusted verdict that read clean on its own commit stops denying once
+    the same login posts a later clean verdict whose `Reviewed commit:` names
+    the current head (ai-config#5698).
     """
     trusted_state, trusted_idx = None, -1
     untrusted = []
@@ -1368,19 +1371,43 @@ def evaluate_verdict(comments, head_oid):
                 trusted_state = classify_verdict_body(blanked, head_oid, stripped)
                 trusted_idx = idx
             else:
-                untrusted.append(
-                    (idx, classify_verdict_body(blanked, head_oid, stripped)))
+                state = classify_verdict_body(blanked, head_oid, stripped)
+                # What a stale verdict said about the commit it names, and
+                # whether a clean one explicitly names the head: only those
+                # two let a re-review retire an old verdict (#5698).
+                said = (classify_verdict_body(blanked, None, stripped)
+                        if state == "stale" else state)
+                shas = REVIEWED_COMMIT_RE.findall(blanked)
+                names_head = bool(shas and head_oid
+                                  and head_oid.startswith(shas[-1]))
+                untrusted.append((idx, login, state, said, names_head))
         elif trusted and VERDICT_MARKER_RE.search(unquoted):
             # The reviewer's own verdict heading was swallowed by a fence
             # (e.g. an unclosed code block): unreadable, so fail toward
             # ambiguity rather than treating the round as verdict-free.
             trusted_state, trusted_idx = "ambiguous", idx
-    for idx, state in untrusted:
-        if idx > trusted_idx and state in ("not-clean", "stale"):
-            return state
+    # A stale untrusted verdict that read CLEAN on its own commit is
+    # superseded by a later CLEAN verdict from the same login whose
+    # `Reviewed commit:` names the current head: that login reviewed again,
+    # so the old one adds nothing. Without this, a fallback self-review on an
+    # earlier head denied every later head until someone deleted the comment
+    # (ai-config#5698, lds#2565). A stale not-clean or ambiguous verdict still
+    # binds, since its findings may apply to code still in the head, and an
+    # ambiguous or commit-less re-review never supersedes anything.
+    rereviewed = {}
+    for idx, login, state, _said, names_head in untrusted:
+        if state == "clean" and names_head:
+            rereviewed[login] = idx
+    for idx, login, state, said, _names_head in untrusted:
+        if idx <= trusted_idx or state not in ("not-clean", "stale"):
+            continue
+        if (state == "stale" and said == "clean"
+                and rereviewed.get(login, -1) > idx):
+            continue
+        return state
     if trusted_state:
         return trusted_state
-    if any(state == "clean" for _, state in untrusted):
+    if any(entry[2] == "clean" for entry in untrusted):
         return "untrusted-clean"
     return "none"
 

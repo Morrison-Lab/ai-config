@@ -186,6 +186,11 @@ items to implement (mirror `tidy`'s close-out). For each item the user greenligh
 
 ## Relationship to other skills
 
+- **Course materials** --- for textbooks, course sites, slides and problem banks
+  rather than code, follow
+  [`survey-open-materials`](../../shared/workflow/survey-open-materials.md):
+  the same license-first gate, with outcomes `link-only`, `adapt-private` and
+  `adapt-public`, recorded in the notes repo's `data/sources.csv`.
 - **`opposition-research`** (alias `oppo`) — the mirror image. `scout-peers`
   reads a competitor's **code / repo** to borrow license-checked
   *implementations*; `oppo` reads its **users' discourse** (issue trackers,

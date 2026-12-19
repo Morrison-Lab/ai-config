@@ -32,6 +32,25 @@ re-trigger), and it may carry findings the old one missed.
   and never opened the PR thread, so a Needs more work review sat
   unanswered.)
 
+## Start with the script
+
+Run [`scripts/pr-status.py`](../../scripts/pr-status.py) first:
+
+```bash
+python3 scripts/pr-status.py <N> -R <owner>/<repo>   # add --maintainer <login> to mark self-authored PRs
+```
+
+It reads everything below over REST only, so it works in a cloud session where `gh pr view` and `gh api graphql` are refused.
+It prints the *Output* table row, with the Next Step computed from this skill's matrix in its order, then every review to read in full.
+It does not judge whether a review body carries findings.
+When no mechanical blocker remains, its Next Step names [`scripts/check-pr-fully-clean.py`](../../scripts/check-pr-fully-clean.py), which owns that verdict.
+The sections below are what the script implements and why;
+use their commands only to check a result the script printed.
+
+- **Do:** run the script, read every review it lists, then run the checker it names.
+- **Don't:** report a PR ready from the script's row alone;
+  it never prints "ready" on its own authority.
+
 Commands below are annotated with their abstract operation token (e.g.
 `VIEW_PR`, `PR_CHECKS`) — resolve to your model's tool via
 [`tool-mappings.md`](../../tool-mappings.md) instead of the `gh` command shown
@@ -401,4 +420,5 @@ If you read `null`, say the filter didn't match a reviewer login — don't repor
 A PR without a clean review verdict on the latest commit is not merge-ready.
 Do not describe it as merge-ready.
 Report it as blocked on review.
+When a report must quote an earlier status, use the past-tense form `The "fully clean" I reported earlier was about #N`, which `hooks/no-stale-pr-status.py` reads as a mention rather than a claim (ai-config#2016).
 Extended operational rationale and empirical measurement histories live in [`pr-status-all.rationale.md`](../pr-status-all/pr-status-all.rationale.md).

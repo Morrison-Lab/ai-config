@@ -310,7 +310,7 @@ and the action's logs mask the value as `***`.
 So the only instrument is behavioural,
 and the only positive evidence is a run that reached the model.
 This is the failure recorded in
-[`review-verdict-pitfalls`](../../shared/workflow/review-verdict-pitfalls.md)'s
+[`review-run-failures`](../../shared/workflow/review-run-failures.md)'s
 eighth case and its cross-repo variant:
 seven `claude-review` runs on `d-morrison/altdoc` #95 and #96
 failing in the 26-to-35-second band

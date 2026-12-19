@@ -346,11 +346,26 @@ def round10_checks():
     ci_edit = live(files=["src/a.py", ".github/workflows/ci.yml"])
     with tempfile.TemporaryDirectory() as tmp:
         marker = mwc_marker_session(tmp, "round10-marker")
-        # Positive control: the marker alone satisfies no-unauthorized-merge.
-        check("marker control: no-unauthorized-merge allows on the marker alone",
-              not mcp([], hook=NUA_HOOK, **marker)[0])
+        # Positive control: the marker satisfies no-unauthorized-merge. Since
+        # ai-config#5959 it counts only beside a typed grant on record, so the
+        # control adds one in the typed-grant ledger under a throwaway HOME;
+        # the cases below keep the marker with no typed grant.
+        ledger_home = os.path.join(tmp, "home")
+        ledger_dir = os.path.join(ledger_home, ".claude", "ai-config-state", "merge-grants")
+        os.makedirs(ledger_dir)
+        for sid in ("round10-marker", "round10-none"):
+            with open(os.path.join(ledger_dir, f"{sid}.jsonl"), "w", encoding="utf-8") as fh:
+                fh.write('{"event": "grant", "time": 0}\n')
+        granted = dict(marker, env_extra=dict(marker["env_extra"], HOME=ledger_home))
+        check("marker control: no-unauthorized-merge allows on the marker beside a typed grant",
+              not mcp([], hook=NUA_HOOK, **granted)[0])
+        check("marker control: no-unauthorized-merge denies on the marker alone (ai-config#5959)",
+              mcp([], hook=NUA_HOOK, **marker)[0])
+        # round10-none has a typed grant but no marker: the deny proves the
+        # marker lookup, not the missing grant.
         check("marker control: no-unauthorized-merge denies without the marker",
-              mcp([], hook=NUA_HOOK, cwd=tmp, env_extra={"CLAUDE_PROJECT_DIR": tmp},
+              mcp([], hook=NUA_HOOK, cwd=tmp,
+                  env_extra={"CLAUDE_PROJECT_DIR": tmp, "HOME": ledger_home},
                   extra={"session_id": "round10-none"})[0])
         for route, call in [("MCP", lambda steps, **kw: mcp(steps, **kw)),
                             ("gh pr merge", lambda steps, **kw: gh(GH_OK, steps, **kw))]:
@@ -467,8 +482,8 @@ def main():
     check("...naming the repo, PR and the checker command",
           out and f"{REPO}#354" in out["hookSpecificOutput"]["permissionDecisionReason"]
           and "check-pr-fully-clean.py 354" in out["hookSpecificOutput"]["permissionDecisionReason"])
-    check("...and pointing the cloud case at Remote Control",
-          out and "Remote Control" in out["hookSpecificOutput"]["permissionDecisionReason"])
+    check("...and saying a relayed line is never credited",
+          out and "ai-config#6831" in out["hookSpecificOutput"]["permissionDecisionReason"])
     check("denies when the only run was for a DIFFERENT head (psw#354 case)",
           mcp([bash(f"python3 scripts/check-pr-fully-clean.py 354 -R {REPO}",
                     line(OTHER))])[0])
@@ -548,8 +563,10 @@ def main():
           not mcp([bash(f"cd /home/user/ai-config && python3 "
                         f"scripts/check-pr-fully-clean.py 354 -R {REPO}",
                         line())])[0])
-    check("allows when the checker ran with --from-json (cloud payload)",
-          not mcp([bash(f"python3 scripts/check-pr-fully-clean.py "
+    # ai-config#5959 (Ezra's card, 2026-12-16): a payload the agent built is
+    # not merge evidence; cloud runs use `-R`, which builds its own payload.
+    check("denies when the checker ran with --from-json (agent-built payload)",
+          mcp([bash(f"python3 scripts/check-pr-fully-clean.py "
                         f"--from-json /tmp/p.json -R {REPO} 354",
                         line())])[0])
     # 2026-10-31 (mds#561): once #4862 made the deny take effect, a checker
@@ -557,7 +574,7 @@ def main():
     # credited, so a genuinely clean PR could not be merged.
     chk = f"python3 scripts/check-pr-fully-clean.py 354 -R {REPO}"
     check("allows a checker run followed by `; echo exit=$?`",
-          not mcp([bash(chk + '; echo "exit=$?"', line())])[0])
+          not mcp([bash(chk + '; echo "exit=$?"', line() + "\nexit=0")])[0])
     check("allows a checker run under `timeout 300`",
           not mcp([bash("timeout 300 " + chk, line())])[0])
     for pre in ("timeout 30s ", "timeout 0.5 ", "timeout -k 10 300 ",
@@ -572,8 +589,8 @@ def main():
           not gh(GH_OK, [agy_checker()])[0])
     check("denies an Antigravity checker run with status=ERROR",
           gh(GH_OK, [agy_checker(status="ERROR")])[0])
-    check("allows a RELAYED line in an Antigravity USER_INPUT record",
-          not gh(GH_OK, [agy_user_text("RC result:\n" + line())])[0])
+    check("denies a RELAYED line in an Antigravity USER_INPUT record (#6831)",
+          gh(GH_OK, [agy_user_text("RC result:\n" + line())])[0])
     # Fallback reader when sibling is unavailable:
     import importlib.util as _ilu
     _spec = _ilu.spec_from_file_location("_bm_test", HOOK)
@@ -606,13 +623,15 @@ def main():
         check("without the sibling, _records falls back to _raw_records",
               _probe.stdout.strip() == "True True")
 
-    # --- allows: relayed evidence (cloud) ---------------------------------
-    check("allows a RELAYED line in a user-role message (RC session output)",
-          not mcp([user_text("RC result:\n" + line())])[0])
-    check("allows a RELAYED line from ReadNotifications",
-          not mcp([relay_tool("ReadNotifications", line())])[0])
-    check("allows a RELAYED line from a hearthbot read",
-          not mcp([relay_tool("mcp__hearthbot__read_thread", line())])[0])
+    # --- denies: relayed evidence is never credited (ai-config#6831) -----
+    check("denies a RELAYED line in a user-role message (RC session output)",
+          mcp([user_text("RC result:\n" + line())])[0])
+    check("denies a RELAYED line from ReadNotifications",
+          mcp([relay_tool("ReadNotifications", line())])[0])
+    check("denies a RELAYED line from a hearthbot read",
+          mcp([relay_tool("mcp__hearthbot__read_thread", line())])[0])
+    check("a relayed line does not mask the session's own checker run",
+          not mcp([relay_tool("ReadNotifications", line(OTHER)), checker()])[0])
     check("a relayed line for another head still denies",
           mcp([user_text(line(OTHER))])[0])
     check("a line in an unrelated tool's result does not count",
@@ -646,9 +665,153 @@ def main():
     check("denies a GraphQL mergePullRequest even after a clean run",
           gh("gh api graphql -f query='mutation { mergePullRequest(input: "
              "{pullRequestId: \"X\"}) { clientMutationId } }'", [checker()])[0])
+    check("#6803: denies a GraphQL enqueuePullRequest even after a clean run",
+          gh("gh api graphql -f query='mutation { enqueuePullRequest(input: "
+             "{pullRequestId: \"X\"}) { clientMutationId } }'", [checker()])[0])
     check("a merge in a gh -R global flag position is parsed",
           gh(f"gh -R {REPO} pr merge 354 --match-head-commit {SHA}",
              [checker()])[0] is False)
+    # ai-config#5959 residuals: where argv and gh could disagree, deny.
+    check("#5959: denies a gh api merge whose endpoint is another PR than a decoy field",
+          gh(f"gh api -X PUT repos/{REPO}/pulls/355/merge "
+             f"-f note=repos/{REPO}/pulls/354/merge -f sha={SHA}", [checker()])[0])
+    check("#5959: denies a gh api merge URL that sits only in a field value",
+          gh(f"gh api -X PUT repos/{REPO}/pulls/355 "
+             f"-f note=repos/{REPO}/pulls/354/merge -f sha={SHA}", [checker()])[0])
+    check("#5959: allows a gh api merge with the endpoint after options",
+          not gh(f"gh api -H 'Accept: x' --method PUT repos/{REPO}/pulls/354/merge "
+                 f"-f sha={SHA}", [checker()])[0])
+    check("#5959: denies `gh pr merge` with two different --repo values",
+          gh(f"gh pr merge 354 -R {REPO} -R Morrison-Lab/other "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: denies a global -R and a different subcommand -R",
+          gh(f"gh -R Morrison-Lab/other pr merge 354 -R {REPO} "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: allows the same --repo given twice",
+          not gh(f"gh pr merge 354 -R {REPO} --repo {REPO} "
+                 f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: denies an attached -RX that differs from -R",
+          gh(f"gh pr merge 354 -R {REPO} -RMorrison-Lab/other "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: denies a global attached -RX that differs from -R",
+          gh(f"gh -RMorrison-Lab/other pr merge 354 -R {REPO} "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: denies a PR URL selector in another repo than -R",
+          gh(f"gh pr merge https://github.com/Morrison-Lab/other/pull/354 -R {REPO} "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959: allows a PR URL selector in the -R repo",
+          not gh(f"gh pr merge https://github.com/{REPO}/pull/354 -R {REPO} "
+                 f"--match-head-commit {SHA}", [checker()])[0])
+    for put in ("-X=PUT", "-iXPUT", "-iX PUT"):
+        check(f"#5959: treats `gh api {put}` as a merge needing evidence",
+              gh(f"gh api {put} repos/{REPO}/pulls/354/merge -f sha={SHA}", [])[0])
+        check(f"#5959: allows `gh api {put}` with evidence (endpoint read right)",
+              not gh(f"gh api {put} repos/{REPO}/pulls/354/merge -f sha={SHA}",
+                     [checker()])[0])
+    for url in (f"HTTPS://GITHUB.COM/Morrison-Lab/other/pull/354",
+                f"https://github.com:443/Morrison-Lab/other/pull/354",
+                f"https://Github.com/Morrison-Lab/other/pull/354"):
+        check(f"#5959: denies a URL selector `{url}` in another repo than -R",
+              gh(f"gh pr merge {url} -R {REPO} --match-head-commit {SHA}",
+                 [checker()])[0])
+    check("#5959: allows a --body mentioning another repo's PR URL",
+          not gh(f"gh pr merge 354 -R {REPO} --match-head-commit {SHA} "
+                 f"--body 'Supersedes https://github.com/Morrison-Lab/other/pull/3'",
+                 [checker()])[0])
+    check("#5959: denies two different --match-head-commit pins",
+          gh(f"gh pr merge 354 -R {REPO} --match-head-commit {SHA} "
+             f"--match-head-commit={'b' * 40}", [checker()])[0])
+    check("#5959: denies a JSON body with two different sha keys",
+          gh(f"curl -X PUT https://api.github.com/repos/{REPO}/pulls/354/merge "
+             f"-d '{{\"sha\":\"{SHA}\",\"sha\":\"{'b' * 40}\"}}'", [checker()])[0])
+    for up in ("-4T body.json", "-#T body.json", "-0T body.json",
+               "--upload-fil body.json", "--upload-file=body.json"):
+        check(f"#5959 r3: denies a curl `{up}` merge with evidence (pin unknown)",
+              gh(f"curl {up} https://api.github.com/repos/{REPO}/pulls/354/merge",
+                 [checker()])[0])
+    check("#5959 r3: denies a curl `--upload-fi` merge with evidence (pin unknown)",
+          gh(f"curl --upload-fi body.json "
+             f"https://api.github.com/repos/{REPO}/pulls/354/merge", [checker()])[0])
+    for path in ("pull/355/x/pull/354", "pull/355#/pull/354", "pull/355?q=/pull/354"):
+        check(f"#5959 r4: ties `{path}` to the first PR number, as gh does",
+              gh(f"gh pr merge https://github.com/{REPO}/{path} "
+                 f"--match-head-commit {SHA}", [checker()])[0])
+    check("#5959 r4: allows a gh api merge whose commit_title holds a backslash",
+          not gh(f"gh api -X PUT repos/{REPO}/pulls/354/merge -f sha={SHA} "
+                 f"-f 'commit_title=Use \\condE'", [checker()])[0])
+    for extra in ("'-HAuthorization: Token abc'", "-o/tmp/OUT.TXT"):
+        check(f"#5959 r4: allows a curl merge with `{extra}` (T inside a value)",
+              not gh(f"curl -X PUT {extra} "
+                     f"https://api.github.com/repos/{REPO}/pulls/354/merge "
+                     f"-d '{{\"sha\":\"{SHA}\"}}'", [checker()])[0])
+    check("#5959 r4: denies `-sR x/y` that differs from -R",
+          gh(f"gh pr merge -R {REPO} -sR Morrison-Lab/other 354 "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    for flags in (f"-bR{REPO}", f"-bR {REPO}", f"-t -sR{REPO}", f"-b -R{REPO}",
+                  f"-A -R {REPO}"):
+        check(f"#5959 r5: denies `{flags}`, where -R is another option's value",
+              gh(f"gh pr merge {flags} 354 --match-head-commit {SHA}",
+                 [checker()])[0])
+    for flags in ("-bt", "-sbt", "-bb"):
+        check(f"#5959 r6: denies `{flags}` before a second, different pin",
+              gh(f"gh pr merge 354 -R {REPO} --match-head-commit {SHA} {flags} "
+                 f"--match-head-commit {'b' * 40}", [checker()])[0])
+        check(f"#5959 r6: denies `{flags}` before a second, different -R",
+              gh(f"gh pr merge 354 -R {REPO} {flags} -R Morrison-Lab/other "
+                 f"--match-head-commit {SHA}", [checker()])[0])
+    for cmd in (f"gh pr merge -bt 354 -R {REPO} --match-head-commit {SHA}",
+                f"gh pr merge 354 -R {REPO} -tb --match-head-commit {SHA}",
+                f"gh pr merge 354 -R {REPO} -s '-bFix README' "
+                f"--match-head-commit {SHA}"):
+        check(f"#5959 r7: allows `{cmd[12:40]}...` (cluster value read as pflag does)",
+              not gh(cmd, [checker()])[0])
+    check("#5959 r7: denies `-b -t -R other` after -R",
+          gh(f"gh pr merge 354 -R {REPO} -b -t -R Morrison-Lab/other "
+             f"--match-head-commit {SHA}", [checker()])[0])
+    for flags in (f"-dR{REPO}", f"-smR {REPO}"):
+        check(f"#5959 r5: allows `{flags}` (boolean flags before R)",
+              not gh(f"gh pr merge {flags} 354 --match-head-commit {SHA}",
+                     [checker()])[0])
+    check("#5959 r5: denies a curl `-aT` merge (-a is boolean --append)",
+          gh(f"curl -aT body.json https://api.github.com/repos/{REPO}/pulls/354/merge",
+             [checker()])[0])
+    check("#5959 r5: allows a curl merge whose -A user agent holds a T",
+          not gh(f"curl -ATool/1 -X PUT "
+                 f"https://api.github.com/repos/{REPO}/pulls/354/merge "
+                 f"-d '{{\"sha\":\"{SHA}\"}}'", [checker()])[0])
+    check("#5959 r3: denies a JSON body with an escaped sha key",
+          gh(f"curl -X PUT https://api.github.com/repos/{REPO}/pulls/354/merge "
+             f"-d '{{\"sha\":\"{SHA}\",\"s\\u0068a\":\"{'b' * 40}\"}}'",
+             [checker()])[0])
+    check("#5959 r3: denies `-sb 9 354`, where gh merges 354 and argv once read 9",
+          gh(f"gh pr merge -R {REPO} -sb 9 355 --match-head-commit {SHA}",
+             [checker()])[0])
+    check("#5959 r3: allows `-sb 9 354` when the evidence is for 354",
+          not gh(f"gh pr merge -R {REPO} -sb 9 354 --match-head-commit {SHA}",
+                 [checker()])[0])
+    for up in ("-T body.json", "--upload-file body.json", "-sT body.json"):
+        check(f"#5959: denies a curl `{up}` merge (a PUT with an unread body)",
+              gh(f"curl {up} https://api.github.com/repos/{REPO}/pulls/354/merge",
+                 [checker()])[0])
+    check("#5959: allows a commit_message field that mentions a merge URL with a fragment",
+          not gh(f"gh api -X PUT repos/{REPO}/pulls/354/merge -f sha={SHA} "
+                 f"-f commit_message=see/pulls/4/merge#x", [checker()])[0])
+    check("#5959: denies a percent-encoded merge path with no evidence",
+          gh(f"gh api -X PUT repos/{REPO}/pulls/354/%6Derge -f sha={SHA}", [])[0])
+    check("#5959: denies two different sha fields (gh sends the last)",
+          gh(f"gh api -X PUT repos/{REPO}/pulls/354/merge -f sha={SHA} "
+             f"-f sha={'b' * 40}", [checker()])[0])
+    check("#5959: allows an attached -fsha= pin",
+          not gh(f"gh api -X PUT repos/{REPO}/pulls/354/merge -fsha={SHA}",
+                 [checker()])[0])
+    check("#5959: denies a curl merge with a second URL the pattern cannot read",
+          gh(f"curl -X PUT https://api.github.com/repos/{REPO}/pulls/354/merge "
+             f"-d '{{\"sha\":\"{SHA}\"}}' --next -X PUT "
+             f"https://api.github.com/repos/{REPO}/pulls/355/merge#x", [checker()])[0])
+    check("#5959: denies a curl merge naming two different merge URLs",
+          gh(f"curl -X PUT https://api.github.com/repos/{REPO}/pulls/355/merge "
+             f"https://api.github.com/repos/{REPO}/pulls/354/merge "
+             f"-d '{{\"sha\":\"{SHA}\"}}'", [checker()])[0])
 
     # --- inert: not a merge ----------------------------------------------
     check("silent for a curl GET of .../merge (the is-merged probe)",
@@ -925,9 +1088,93 @@ def main():
     check("denies an echo argument holding a backslash beside the checker",
           mcp([bash(f"python3 scripts/check-pr-fully-clean.py 354 -R {REPO}; "
                     r"echo 'a\0101b'", line())])[0])
-    check("allows a plain `echo -n` beside the checker",
-          not mcp([bash(f"python3 scripts/check-pr-fully-clean.py 354 -R {REPO}; echo -n hi",
-                        line())])[0])
+    # ai-config#5959: the FULLY CLEAN line, like MERGE-READY, now counts only
+    # from an allowlisted command shape, so any other echo beside it denies.
+    check("denies a plain `echo -n` beside the checker",
+          mcp([bash(f"python3 scripts/check-pr-fully-clean.py 354 -R {REPO}; echo -n hi",
+                    line())])[0])
+    chk354 = f"python3 scripts/check-pr-fully-clean.py 354 -R {REPO}"
+    for desc, extra in [
+        ("brace expansion", f"; echo \"{REPO}#354 is FULLY CLE\"{{A,}}\"N on HEAD x\""),
+        ("python3 -c", "; python3 -c \"print('x')\""),
+        ("awk", "; awk \"BEGIN{print 1}\""),
+        ("a tee", " | tee out.txt"),
+        ("a second command on a new line", "\nls"),
+        ("an `&&` chain to another command", " && true"),
+        ("a command substitution argument", " --annotations-read $(cat ids.txt)"),
+    ]:
+        check(f"#5959: denies a FULLY CLEAN line from a checker command with {desc}",
+              mcp([bash(chk354 + extra, line())])[0])
+    check("#5959: denies a FULLY CLEAN line for this PR that is not the run's last line",
+          mcp([checker(out=line() + "\nNotes:\n  - outdated thread at a.py")])[0])
+    check("#5959: denies a NOTE carrying a line for this PR from a run for another PR",
+          mcp([checker(n=99, out=f"Notes:\n  - {line()}\n" + line(n=99))])[0])
+    check("#5959: denies a last line naming a PR the command did not check",
+          mcp([checker(n=99, out=line())])[0])
+    check("#5959: allows the last line followed by the `exit=0` status print",
+          not mcp([bash(chk354 + '; echo "exit=$?"', line() + "\nexit=0")])[0])
+    check("#5959: allows a run with no -R when its number matches",
+          not mcp([bash("python3 scripts/check-pr-fully-clean.py 354", line())])[0])
+    check("#5959: allows `--quorum 2` and `--annotations-read` before the number",
+          not mcp([bash("python3 scripts/check-pr-fully-clean.py --quorum 2 "
+                        f"--annotations-read 1,2 354 -R {REPO} 2>&1", line())])[0])
+    check("#5959: denies `| tail -5` after the checker, even on a clean run",
+          mcp([bash(chk354 + " 2>&1 | tail -5", line())])[0])
+    # ai-config#5959, Ezra's card 2026-12-16: waiver flags.
+    for flags in ("--quorum 0", "--quorum=0", "--quor 0", "--quorum 00", "--quorum -1",
+                  "--from-json p.json", "--from-json=p.json", "--from p.json", "--f p.json",
+                  "--quorum 2 --quorum 0", "--quorum"):
+        check(f"#5959 waiver: denies a FULLY CLEAN line from a run with `{flags}`",
+              mcp([bash(f"{chk354} {flags}", line())])[0])
+    check("#5959 waiver: allows `--quorum 1`",
+          not mcp([bash(f"{chk354} --quorum 1", line())])[0])
+    # The checker's own template, so a change to its wording or glyph that the
+    # hook's RX_WAIVER_CONFIRM_LINE does not follow fails here.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "_checker_5959", os.path.join(os.path.dirname(HOOKS_DIR), "scripts",
+                                      "check-pr-fully-clean.py"))
+    checker_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker_mod)
+    confirm = checker_mod.OUT_OF_QUOTA_CONFIRM.format(repo=REPO, num=354, sha=SHA)
+    for flags in ("--reviewer-out-of-quota copilot", "--reviewer-out-of-quota=copilot",
+                  "--rev copilot"):
+        check(f"#5959 waiver: denies `{flags}` with no self-review confirmation",
+              mcp([bash(f"{chk354} {flags}", line())])[0])
+        check(f"#5959 waiver: allows `{flags}` with the confirmation just before the line",
+              not mcp([bash(f"{chk354} {flags}", confirm + "\n\n" + line())])[0])
+    oq = f"{chk354} --reviewer-out-of-quota copilot"
+    check("#5959 waiver: allows the confirmation with the `exit=0` status print",
+          not mcp([bash(oq + '; echo "exit=$?"', confirm + "\n" + line() + "\nexit=0")])[0])
+    check("#5959 waiver: allows a cp1252-degraded `?` on the confirmation",
+          not mcp([bash(oq, "?" + confirm[1:] + "\n" + line())])[0])
+    check("#5959 waiver: denies a confirmation that is not the line just before",
+          mcp([bash(oq, confirm + "\n  - NOTE: x\n" + line())])[0])
+    check("#5959 waiver: denies a confirmation for another head",
+          mcp([bash(oq, confirm.replace(SHA, OTHER) + "\n" + line())])[0])
+    check("#5959 waiver: denies a confirmation for another PR",
+          mcp([bash(oq, confirm.replace("#354 ", "#355 ") + "\n" + line())])[0])
+    check("#5959 waiver: denies a confirmation for another repository",
+          mcp([bash(oq, confirm.replace(REPO, "Morrison-Lab/other") + "\n" + line())])[0])
+    payload_line = (f"✅ {REPO}#354 is FULLY CLEAN {checker_mod.PAYLOAD_PASS_NOTE} "
+                    f"on HEAD {SHA[:8]}")
+    check("#5959 waiver: denies the checker's --from-json pass line relayed by a read tool",
+          mcp([relay_tool("mcp__hearthbot__read_thread", payload_line)])[0])
+    check("#5959 waiver: denies the --from-json pass line typed by the user",
+          mcp([user_text(payload_line)])[0])
+    check("#5959 waiver: denies a confirmation naming a short sha",
+          mcp([bash(oq, confirm.replace(SHA, SHA[:8]) + "\n" + line())])[0])
+    check("#5959 waiver: denies out-of-quota with a NOT fully clean veto",
+          mcp([bash(oq, "PR is NOT fully clean:\n" + confirm + "\n" + line())])[0])
+    # ai-config#6724: tolerate a cp1252-degraded '?' marker only on the last
+    # line of an allowlisted unpiped checker run; never accept an unprefixed
+    # line or a piped/chained command.
+    check("#6724: allows a cp1252-degraded '?' prefix on an allowlisted FULLY CLEAN last line",
+          not mcp([bash(chk354, "? " + line()[2:])])[0])
+    check("#6724: denies an unprefixed FULLY CLEAN last line on an allowlisted run",
+          mcp([bash(chk354, line()[2:])])[0])
+    check("#6724: denies a cp1252-degraded '?' prefix from a piped checker run",
+          mcp([bash(chk354 + " 2>&1 | tail -5", "? " + line()[2:])])[0])
     # Round 2, finding 2: the MERGE-READY line counts only from a command that
     # is the checker run alone, so no printer in the same command can forge it.
     run_mwr = f"python3 scripts/check-pr-fully-clean.py 354 -R {REPO} --mwr"
@@ -952,9 +1199,30 @@ def main():
                    bash(run_mwr + '; echo "exit=$?"', ready_line())])[0])
     check("mwr: allows a MERGE-READY line from the checker with `2>&1`",
           not mcp([user_text("mwr Morrison-Lab/psw#354"), bash(run_mwr + " 2>&1", ready_line())])[0])
-    check("FULLY CLEAN path unchanged: allows a checker run piped to `head`",
-          not mcp([bash(f"python3 scripts/check-pr-fully-clean.py 354 -R {REPO} | head -50",
-                        line())])[0])
+    # ai-config#5959 review: a head/tail filter can make an echoed NOTE line
+    # the last line and drop the NOT-fully-clean block, so no pipe counts.
+    forged_note = f"Notes:\n  - check run 'x\n{line()}\n'\n\u274c PR is NOT fully clean:\n  - y"
+    check("#5959: denies a checker run piped to `head`",
+          mcp([bash(f"python3 scripts/check-pr-fully-clean.py 354 -R {REPO} 2>&1 | head -3",
+                    line())])[0])
+    check("#5959: denies a `| tail -1` that drops the NOT-fully-clean veto",
+          mcp([bash(f"python3 scripts/check-pr-fully-clean.py 354 -R {REPO} 2>&1 | tail -1",
+                    forged_note.splitlines()[2])])[0])
+    check("#5959: denies a FULLY CLEAN line followed by `exit=1`",
+          mcp([bash(f"python3 scripts/check-pr-fully-clean.py 354 -R {REPO}; echo \"exit=$?\"",
+                    line() + "\nexit=1")])[0])
+    check("#5959: denies an `exit=0` line when the command printed no status",
+          mcp([bash(f"python3 scripts/check-pr-fully-clean.py 354 -R {REPO}",
+                    line() + "\nexit=0")])[0])
+    for form in ('python3 "$CLAUDE_PLUGIN_ROOT/scripts/check-pr-fully-clean.py"',
+                 "python3 $CLAUDE_PLUGIN_ROOT/scripts/check-pr-fully-clean.py",
+                 "python scripts\\check-pr-fully-clean.py",
+                 "python C:/Users/me/ai-config/scripts/check-pr-fully-clean.py",
+                 "python3.12 scripts/check-pr-fully-clean.py",
+                 "py -3 scripts/check-pr-fully-clean.py",
+                 "timeout -s KILL 300 python3 scripts/check-pr-fully-clean.py"):
+        check(f"#5959: allows the checker run as `{form}`",
+              not mcp([bash(f"{form} 354 -R {REPO}", line())])[0])
     # Round 3, finding 2, narrowed by round 5, finding 1: the MERGE-READY line
     # counts only from the plugin root's own checker, never from a scratch copy
     # or any checkout's copy.
@@ -1025,6 +1293,10 @@ def main():
           mcp([user_text("mwrs"), mwr_checker(repo="Morrison-Lab/gha", out=ready_line())])[0])
     check("mwr: denies a last line without the checker's success marker",
           mcp([grant, mwr_checker(out=ready_line()[2:])])[0])
+    check("mwr #6724: allows a cp1252-degraded '?' prefix on an allowlisted MERGE-READY last line",
+          not mcp([grant, mwr_checker(out="? " + ready_line()[2:])])[0])
+    check("mwr #6724: denies a cp1252-degraded '?' prefix on a piped MERGE-READY command",
+          mcp([grant, bash(run_mwr + " 2>&1 | tail -5", "? " + ready_line()[2:])])[0])
     check("mwr: allows a valid last line after notes and blank lines",
           not mcp([grant, mwr_checker(out="Checking...\nNOTE: x\n\n" + ready_line() + "\n\n")])[0])
     check("mwr: allows a last line whose repository differs from `-R` only in case",

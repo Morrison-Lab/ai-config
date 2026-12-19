@@ -81,6 +81,14 @@ ai-config#6370 (2026-12-02), three false refusals in a project coordinator:
     user's input unless it names the user. Explicit claims ("needs Ezra's
     sign-off") still count.
 
+ai-config#6755, #6760 (2026-12-15): a claude.ai project thread keeps no
+transcript on disk, so the two checks that read the turn (an adversarial
+subagent ran; an earlier message gave the why and the tries) saw an empty turn
+and refused every card, however many checks had run. In a project thread
+whose `transcript_path` names no readable file, those two checks let the call through with a notice
+naming what they could not see (transcript_meta.missing_transcript_context).
+The text-only checks still run.
+
 ALLOW_HANDOFF_WITHOUT_WHY=1 overrides. Fails open on parse trouble.
 """
 import json
@@ -95,11 +103,14 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
     from agent_notice import stop_notice
-    from transcript_meta import is_real_user_turn, strip_injected_text
+    from transcript_meta import (is_real_user_turn, missing_transcript_context,
+                                 strip_injected_text, transcript_readable)
     from tool_names import is_subagent_tool, subagent_brief
 except Exception:  # broken install: fail open
     stop_notice = None
     is_real_user_turn = None
+    missing_transcript_context = None
+    transcript_readable = None
     strip_injected_text = None
     is_subagent_tool = None
     subagent_brief = None
@@ -172,7 +183,7 @@ ROUTE_BRIEF = re.compile(
 # a person pasting a wake into their own message, errs toward a stricter hook.
 HARNESS_RECORD = re.compile(
     r"\A\s*(?:A\s+message\s+arrived\s+in\s+the\s+bound\s+thread[^<\n]{0,80}\n\s*)?"
-    r"<(?:wake|coordinator-relay|relay|session-context)\b", re.I)
+    r"<(?:wake|coordinator-relay|relay|session-context|agent-message)\b", re.I)
 HUMAN_WORDS = re.compile(
     r"<message\b(?![^>]*\btrigger\s*=\s*[\"']false[\"'])[^>]*\bfrom\s*=\s*[\"']human[\"']"
     r"|<cited\b[^>]*\bauthor\s*=\s*[\"']user[\"']", re.I)
@@ -393,6 +404,15 @@ def person_turn(entry: dict) -> bool:
     origin = entry.get("origin")
     if isinstance(origin, dict) and origin.get("kind") == "human":
         return True
+    # A peer's message, a subagent's hand-back included, is never the
+    # person's turn (ai-config#6510, #6667): the harness marks it
+    # origin.kind "peer" (measured, ai-config#3045), and its text opens with
+    # <agent-message>, which HARNESS_RECORD did not list, so every finished
+    # adversarial check was forgotten before the card it cleared. A peer
+    # thread's message is an agent's words too; a person's words reach a
+    # thread only as a wake or a cited relay, which carry no peer origin.
+    if isinstance(origin, dict) and origin.get("kind") == "peer":
+        return False
     if not (entry.get("promptSource") or origin):
         return True  # typed in the CLI, whatever it says
     text = record_text(entry)
@@ -632,7 +652,10 @@ def main() -> int:
         if not isinstance(text, str) or stop_notice is None:
             return 0
         path = str(payload.get("transcript_path") or "")
-        reason = handoff_reason(text) or claim_reason(text) or input_claim_reason(text, "", path)
+        reason = handoff_reason(text) or claim_reason(text)
+        # No transcript, no evidence either way: the input check stays quiet (ai-config#6755).
+        if not reason and transcript_readable is not None and transcript_readable(path):
+            reason = input_claim_reason(text, "", path)
         if reason:
             print(stop_notice(payload, reason, "handoff-ask-needs-why"))
         return 0
@@ -641,17 +664,31 @@ def main() -> int:
     if not isinstance(tool_input, dict) or not (TOOL.search(tool) or RELAY_TOOL.search(tool)):
         return 0
     text = user_text(tool_input)
+    path = str(payload.get("transcript_path") or "")
+    # With no transcript the turn's evidence is invisible, so the two checks
+    # that read it would refuse every attempt (ai-config#6755, #6760).
+    blind = transcript_readable is not None and not transcript_readable(path)
     reason = ""
     if TOOL.search(tool):
         reason = handoff_reason(text)
-        if reason and tool.endswith("request_decision") and explained_earlier_this_turn(
-                str(payload.get("transcript_path") or "")):
-            reason = ""
+        if reason and tool.endswith("request_decision"):
+            if blind:
+                print(missing_transcript_context(
+                    "handoff-ask-needs-why", "a message earlier this turn gave the why and the tries",
+                    "post why no other way works and every way you tried before this card.", path))
+                return 0
+            if explained_earlier_this_turn(path):
+                reason = ""
     if not reason and not tool.endswith("request_decision"):
         reason = claim_reason(text)
     if not reason:
-        reason = input_claim_reason(text, tool, str(payload.get("transcript_path") or ""),
-                                    tool_input)
+        if blind and input_claim(text, tool):
+            print(missing_transcript_context(
+                "handoff-ask-needs-why", "an adversarially briefed subagent",
+                "a claim that the user's input is needed must survive a subagent briefed to refute "
+                "it adversarially by finding a route without the user; say what it checked.", path))
+            return 0
+        reason = input_claim_reason(text, tool, path, tool_input)
     if reason:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",

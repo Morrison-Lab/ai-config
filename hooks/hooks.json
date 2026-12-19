@@ -44,14 +44,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/refresh-stale-plugin-pin-cloud.py\"",
             "timeout": 120,
             "script": "refresh-stale-plugin-pin-cloud.py",
-            "why": "A cloud container installs the plugin once at setup and a thread session reuses it for days; a repo's own refresh hook runs only when the session starts in that repo, and warn-stale-plugin-pin.py compares against a marketplace clone that is equally old. Measured 2026-11-04: a pin from 2026-11-03T19:43Z lacked block-project-memory-write.py (#4931), so the memory write it refuses went through. In CLAUDE_CODE_REMOTE sessions, updates the marketplace and, when the user-scope pin lags, runs claude plugin update and reports the move. Opt out with AI_CONFIG_NO_AUTO_REFRESH=1."
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/refresh-synced-plugin-copy.py\"",
-            "timeout": 180,
-            "script": "refresh-synced-plugin-copy.py",
-            "why": "ai-config#6004. Every claude.ai cloud or project session loads the account-synced copy under ~/.claude/plugins/synced/, which is only as fresh as the last Sync, and a deny from any copy wins. On 2026-11-20 the synced guard-slide-major-tag.py predated #5414 and blocked the gha v3 slides after gha#2174 and gha#2177, so they waited on Ezra. In CLAUDE_CODE_REMOTE sessions, copies the marketplace plugin's files over each synced ai-config copy (keeping files only it has), installing ai-config@Morrison-Lab first when the environment never did, so the synced hooks run current code from the next tool call. Opt out with AI_CONFIG_NO_SYNCED_REFRESH=1, or of the install alone with AI_CONFIG_NO_SYNCED_INSTALL=1."
+            "why": "A cloud container installs the plugin once at setup and a thread session reuses it for days; a repo's own refresh hook runs only when the session starts in that repo, and warn-stale-plugin-pin.py compares against a marketplace clone that is equally old. Measured 2026-11-04: a pin from 2026-11-03T19:43Z lacked block-project-memory-write.py (#4931), so the memory write it refuses went through. In CLAUDE_CODE_REMOTE sessions, updates the marketplace and, when the user-scope pin lags, runs claude plugin update and reports the move. Opt out with AI_CONFIG_NO_AUTO_REFRESH=1. When the claude.ai-synced copy is present it uninstalls the marketplace copy instead: both load at a resume, exceed the hook-list cap and refuse every tool call (#6752); keep it with AI_CONFIG_KEEP_MARKETPLACE_COPY=1."
           },
           {
             "type": "command",
@@ -197,7 +190,7 @@
               "'A reminder guard's discharge condition is a second matcher').",
               "It also requires a command that RAN: prose asserting the check",
               "happened is the claim under suspicion, not evidence for it",
-              "(fail-fast, 'A guard's discharge fires on positive success')."
+              "(fail-fast-guards, 'A guard's discharge fires on positive success')."
             ]
           },
           {
@@ -337,7 +330,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/remind-plain-english-merge-word.py\"",
             "timeout": 10,
             "script": "remind-plain-english-merge-word.py",
-            "why": "ai-config#4698. Ezra, 2026-10-23: a typed 'merge when ready' was not recognized as a merge word and he had to retype 'mwc'. skills/mwc/SKILL.md listed fixed phrases and a model does not generalize a list. Injects, never grants: when the user's typed message is a merge instruction in plain English ('merge when ready', 'merge them all', 'merge', 'go ahead and merge', 'mwc them all'), tells the agent to treat it as a bare mwc (mwc all) and not ask for a retype or PR numbers. A question, quoted or code text, or a system reminder is ignored. The merge guards still decide. Since ai-config#5612 no-unauthorized-merge.py reads the grant from the transcript with this file's merge_word() and revokes(), so the reminder asks for no Bash step: in a cloud session enable-mwc prompted for approval on every call and its marker still did not reach the guard for an MCP merge."
+            "why": "ai-config#4698. Ezra, 2026-10-23: a typed 'merge when ready' was not recognized as a merge word and he had to retype 'mwc'. skills/mwc/SKILL.md listed fixed phrases and a model does not generalize a list. Injects, never grants: when the user's typed message is a merge instruction in plain English ('merge when ready', 'merge them all', 'merge', 'go ahead and merge', 'mwc them all'), tells the agent to treat it as a bare mwc (mwc all) and not ask for a retype or PR numbers. A question, quoted or code text, or a system reminder is ignored. The merge guards still decide. Since ai-config#5612 no-unauthorized-merge.py reads the grant from the transcript with this file's merge_word() and revokes(), so the reminder asks for no Bash step: in a cloud session enable-mwc prompted for approval on every call and its marker still did not reach the guard for an MCP merge. ai-config#5959: also appends each grant typed in the principal's own wake (a prompt that opens with <wake and a strict human-principal <message>; agent text such as a hand-back or task notification never grants) and each revocation to ~/.claude/ai-config-state/merge-grants/<session>.jsonl, because a claude.ai project thread keeps no transcript on disk and no-unauthorized-merge.py must still tell a typed mwc from a self-granted marker."
           }
         ]
       }
@@ -418,7 +411,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unauthorized-merge.py\"",
             "timeout": 20,
             "script": "no-unauthorized-merge.py",
-            "why": "cai 2026-08-04 'I want a mechanistic prohibition, not just a guideline' -- mechanistically blocks unauthorized PR/MR merge commands (gh pr merge, glab mr merge, gh api .../merge) at the PreToolUse boundary unless an explicit ALLOW_MERGE=1 flag is provided."
+            "why": "cai 2026-08-04 'I want a mechanistic prohibition, not just a guideline' -- mechanistically blocks unauthorized PR/MR merge commands (gh pr merge, glab mr merge, gh api .../merge) at the PreToolUse boundary unless an explicit ALLOW_MERGE=1 flag is provided. ai-config#5959: check_mwc_active() honours an ai-sessions/<id>.mwc marker only beside the user's typed mwc on record in the transcript or the typed-grant ledger, so a self-written marker grants nothing. On Bash it also denies ai-session.sh enable-mwc, or a marker write, with no typed grant on record, enable-mwc for another session's id, and a command that names the ledger directory or a session transcript (directly or relative to a cd) unless every segment of it is a plain reader called by bare name (ls, cat, head, tail, wc, grep, jq, stat, diff, echo, printf, test) with no assignment, prefix command, or redirect onto the path or to a quoted or expanded target, and it defines no shell function or alias. Paths are judged through symlinks, and a link, copy or move into ~/.claude/projects is refused."
           },
           {
             "type": "command",
@@ -658,6 +651,13 @@
           },
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-cd-plus-git.py\"",
+            "timeout": 15,
+            "script": "no-cd-plus-git.py",
+            "why": "ai-config#6681: Claude Code asks the user for permission on any line joining `cd` and `git` (a bare-repository guard no allow rule matches), even in auto mode, and Ezra wants no Bash approval prompts. DENIES a command line where cd, pushd or popd and git both run as commands, including inside { }, subshells and sh -c lines (not xargs, find -exec, eval, ssh, watch or a quoted $(...)); `git -C <dir>` is the covered form, and `cd <dir> && <cmd>` with no git stays allowed. Override: ALLOW_CD_GIT=1. Fails open when shellcmd cannot load or the line does not parse."
+          },
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-add-sweeping-scratch.py\"",
             "timeout": 20,
             "script": "no-add-sweeping-scratch.py",
@@ -840,7 +840,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/flag-uncited-rebuttal.py\"",
             "timeout": 15,
             "script": "flag-uncited-rebuttal.py",
-            "why": "shared/workflow/address-every-comment.md's 'read the cited source' rule, from Morrison-Lab/ai-config#2070 (2026-08-24): a rebuttal disputing a finding that cited an external URL was posted using only local grep evidence, never fetching the URL the reviewer named -- and the rebuttal was wrong. Warns, never blocks, when a PR/issue comment about to be posted disputes a finding whose most recently fetched citation named an external URL that no earlier WebFetch/WebSearch in the transcript touched."
+            "why": "shared/workflow/address-every-comment-verify-findings.md's 'read the cited source' rule, from Morrison-Lab/ai-config#2070 (2026-08-24): a rebuttal disputing a finding that cited an external URL was posted using only local grep evidence, never fetching the URL the reviewer named -- and the rebuttal was wrong. Warns, never blocks, when a PR/issue comment about to be posted disputes a finding whose most recently fetched citation named an external URL that no earlier WebFetch/WebSearch in the transcript touched."
           },
           {
             "type": "command",
@@ -944,7 +944,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/warn-stale-review-diff-base.py\"",
             "timeout": 10,
             "script": "warn-stale-review-diff-base.py",
-            "why": "verify-the-right-artifact 'A comparison's base is an artifact too' -- a bare local branch as a diff's base widens the range when it is behind, and narrows it when it is ahead of or diverged from its remote in commits the head branch also carries, so a review runs on already-merged work or silently skips part of the change; this names the base and the remote-tracking form.",
+            "why": "verify-comparisons 'A comparison's base is an artifact too' -- a bare local branch as a diff's base widens the range when it is behind, and narrows it when it is ahead of or diverged from its remote in commits the head branch also carries, so a review runs on already-merged work or silently skips part of the change; this names the base and the remote-tracking form.",
             "_note_warn_only": [
               "Reminder only: emits hookSpecificOutput.additionalContext and never a",
               "decision. The hook cannot tell a review diff from an ordinary local",
@@ -1102,7 +1102,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/block-merge-without-clean-checker.py\"",
             "timeout": 20,
             "script": "block-merge-without-clean-checker.py",
-            "why": "Morrison-Lab/ai-config, 2026-10-26: psw#354 (6ebf005) and gha#1239 (f450d6f) were merged under a standing mwc without a check-pr-fully-clean.py exit 0 on the merged head, although the rule was in memory and AGENTS.md. warn-merge-without-fully-clean.py only warned, tied a run to the PR number rather than the head sha, and credited only a Bash run, which a cloud session cannot produce. DENIES a merge (MCP merge tool, gh pr merge, gh api PUT, curl PUT, GraphQL mergePullRequest) unless it pins the full head sha and the transcript holds the checker's own '<repo>#<N> is FULLY CLEAN on HEAD <sha8>' line for that repo, PR and sha, from a checker run or a relayed Remote Control result. No escape variable."
+            "why": "Morrison-Lab/ai-config, 2026-10-26: psw#354 (6ebf005) and gha#1239 (f450d6f) were merged under a standing mwc without a check-pr-fully-clean.py exit 0 on the merged head, although the rule was in memory and AGENTS.md. warn-merge-without-fully-clean.py only warned, tied a run to the PR number rather than the head sha, and credited only a Bash run, which a cloud session cannot produce. DENIES a merge (MCP merge tool, gh pr merge, gh api PUT, curl PUT, GraphQL mergePullRequest) unless it pins the full head sha and the transcript holds the checker's own '<repo>#<N> is FULLY CLEAN on HEAD <sha8>' line for that repo, PR and sha, from this session's own checker run; a relayed line is never credited (ai-config#6831). No escape variable."
           },
           {
             "type": "command",
@@ -1350,7 +1350,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unauthorized-merge.py\"",
             "timeout": 20,
             "script": "no-unauthorized-merge.py",
-            "why": "cai 2026-08-04 'I want a mechanistic prohibition, not just a guideline' -- mechanistically blocks unauthorized GitHub MCP PR merge operations (mcp__github__merge_pull_request and defensive auto-merge tool variants) at the PreToolUse boundary unless explicit permission is present."
+            "why": "cai 2026-08-04 'I want a mechanistic prohibition, not just a guideline' -- mechanistically blocks unauthorized GitHub MCP PR merge operations (mcp__github__merge_pull_request and defensive auto-merge tool variants) at the PreToolUse boundary unless explicit permission is present. ai-config#5959: check_mwc_active() honours an ai-sessions/<id>.mwc marker only beside the user's typed mwc on record in the transcript or the typed-grant ledger, so a self-written marker grants nothing."
           },
           {
             "type": "command",
@@ -1371,7 +1371,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/block-merge-without-clean-checker.py\"",
             "timeout": 20,
             "script": "block-merge-without-clean-checker.py",
-            "why": "Morrison-Lab/ai-config, 2026-10-26: psw#354 (6ebf005) and gha#1239 (f450d6f) were merged under a standing mwc without a check-pr-fully-clean.py exit 0 on the merged head, although the rule was in memory and AGENTS.md. warn-merge-without-fully-clean.py only warned, tied a run to the PR number rather than the head sha, and credited only a Bash run, which a cloud session cannot produce. DENIES a merge (MCP merge tool, gh pr merge, gh api PUT, curl PUT, GraphQL mergePullRequest) unless it pins the full head sha and the transcript holds the checker's own '<repo>#<N> is FULLY CLEAN on HEAD <sha8>' line for that repo, PR and sha, from a checker run or a relayed Remote Control result. No escape variable."
+            "why": "Morrison-Lab/ai-config, 2026-10-26: psw#354 (6ebf005) and gha#1239 (f450d6f) were merged under a standing mwc without a check-pr-fully-clean.py exit 0 on the merged head, although the rule was in memory and AGENTS.md. warn-merge-without-fully-clean.py only warned, tied a run to the PR number rather than the head sha, and credited only a Bash run, which a cloud session cannot produce. DENIES a merge (MCP merge tool, gh pr merge, gh api PUT, curl PUT, GraphQL mergePullRequest) unless it pins the full head sha and the transcript holds the checker's own '<repo>#<N> is FULLY CLEAN on HEAD <sha8>' line for that repo, PR and sha, from this session's own checker run; a relayed line is never credited (ai-config#6831). No escape variable."
           },
           {
             "type": "command",
@@ -1502,6 +1502,13 @@
       {
         "matcher": "Write|Edit|MultiEdit",
         "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unauthorized-merge.py\"",
+            "timeout": 20,
+            "script": "no-unauthorized-merge.py",
+            "why": "ai-config#5959: a Write, Edit or MultiEdit could create the typed-grant ledger that check_mwc_active() trusts beside an mwc marker, or the marker itself, where the Bash registration never looks; a forged user record in a session transcript would read as a typed grant. DENIES a file-tool write whose path is under ~/.claude/ai-config-state/, of a transcript (~/.claude/projects/**/*.jsonl or the session's transcript_path), and a write of an ai-sessions/<id>.mwc marker with no typed mwc on record."
+          },
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/require-wwu-it-instructions.py\"",
@@ -1671,6 +1678,13 @@
             "timeout": 10,
             "script": "warn-example-without-figure.py",
             "why": "ai-config#4851 follow-up. Ezra, 2026-10-23: nearly every #exm- div gets a figure, or a <!-- no-figure: reason --> comment. The strict rule sat in psw teaching.qmd, which agents do not load while drafting, and no notes repo called gha check-exm-figures, so agents wrote bare examples. WARNS, never blocks, when a Write or Edit of a .qmd under a notes repo (lds, mds, pds, sds, mcs, rme, cds, ids, win, cie) adds an #exm- div holding no image, fig- label, @fig- reference, _fig include or no-figure comment. See shared/writing/visuals-everywhere.md. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/warn-model-call-without-schema.py\"",
+            "timeout": 10,
+            "script": "warn-model-call-without-schema.py",
+            "why": "Ezra, 2026-12-17: prefer structured data over unstructured wherever possible; when code reads a model's reply, ask the API or CLI for a schema-checked reply (response_format json_schema, Gemini responseSchema, Claude Code --json-schema, Codex --output-schema, forced tool use) instead of parsing free text. The miss is made at composition time inside a Write or Edit. WARNS, never blocks, when a code or workflow file gains a model API endpoint, SDK call or headless agent CLI call and neither the edit nor the file holds a schema marker or a structured-output: none: <reason> comment. See shared/workflow/structured-data-in-structured-formats.md. Fails open on parse trouble."
           }
         ]
       },
@@ -1733,12 +1747,26 @@
             "timeout": 10,
             "script": "warn-example-without-figure.py",
             "why": "ai-config#4851 follow-up. Ezra, 2026-10-23: nearly every #exm- div gets a figure, or a <!-- no-figure: reason --> comment. The strict rule sat in psw teaching.qmd, which agents do not load while drafting, and no notes repo called gha check-exm-figures, so agents wrote bare examples. WARNS, never blocks, when a Write or Edit of a .qmd under a notes repo (lds, mds, pds, sds, mcs, rme, cds, ids, win, cie) adds an #exm- div holding no image, fig- label, @fig- reference, _fig include or no-figure comment. See shared/writing/visuals-everywhere.md. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/warn-model-call-without-schema.py\"",
+            "timeout": 10,
+            "script": "warn-model-call-without-schema.py",
+            "why": "Ezra, 2026-12-17: prefer structured data over unstructured wherever possible; when code reads a model's reply, ask the API or CLI for a schema-checked reply (response_format json_schema, Gemini responseSchema, Claude Code --json-schema, Codex --output-schema, forced tool use) instead of parsing free text. The miss is made at composition time inside a Write or Edit. WARNS, never blocks, when a code or workflow file gains a model API endpoint, SDK call or headless agent CLI call and neither the edit nor the file holds a schema marker or a structured-output: none: <reason> comment. See shared/workflow/structured-data-in-structured-formats.md. Fails open on parse trouble."
           }
         ]
       },
       {
         "matcher": "NotebookEdit",
         "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unauthorized-merge.py\"",
+            "timeout": 20,
+            "script": "no-unauthorized-merge.py",
+            "why": "ai-config#5959: NotebookEdit writes whatever notebook_path names, so it could write the typed-grant ledger, a session transcript or an mwc marker, as Write and Edit could. DENIES the same paths the Write|Edit|MultiEdit registration denies."
+          },
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/warn-stale-issue-edit.py\"",
@@ -1823,7 +1851,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/warn-stale-review-diff-base.py\"",
             "timeout": 10,
             "script": "warn-stale-review-diff-base.py",
-            "why": "verify-the-right-artifact 'A comparison's base is an artifact too' -- a bare local branch as a diff's base widens the range when it is behind, and narrows it when it is ahead of or diverged from its remote in commits the head branch also carries, so a review runs on already-merged work or silently skips part of the change; this names the base and the remote-tracking form.",
+            "why": "verify-comparisons 'A comparison's base is an artifact too' -- a bare local branch as a diff's base widens the range when it is behind, and narrows it when it is ahead of or diverged from its remote in commits the head branch also carries, so a review runs on already-merged work or silently skips part of the change; this names the base and the remote-tracking form.",
             "_note_see_bash_entry": "Design notes live on this hook's Bash entry, per this file's precedent (require-agent-disclosure.py, warn-stale-issue-edit.py). Repeating them per matcher guarantees sibling divergence on the next correction."
           }
         ]
@@ -1836,7 +1864,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/warn-stale-review-diff-base.py\"",
             "timeout": 10,
             "script": "warn-stale-review-diff-base.py",
-            "why": "verify-the-right-artifact 'A comparison's base is an artifact too' -- a bare local branch as a diff's base widens the range when it is behind, and narrows it when it is ahead of or diverged from its remote in commits the head branch also carries, so a review runs on already-merged work or silently skips part of the change; this names the base and the remote-tracking form.",
+            "why": "verify-comparisons 'A comparison's base is an artifact too' -- a bare local branch as a diff's base widens the range when it is behind, and narrows it when it is ahead of or diverged from its remote in commits the head branch also carries, so a review runs on already-merged work or silently skips part of the change; this names the base and the remote-tracking form.",
             "_note_see_bash_entry": "Design notes live on this hook's Bash entry, per this file's precedent (require-agent-disclosure.py, warn-stale-issue-edit.py). Repeating them per matcher guarantees sibling divergence on the next correction."
           }
         ]
@@ -1849,7 +1877,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/warn-stale-review-diff-base.py\"",
             "timeout": 10,
             "script": "warn-stale-review-diff-base.py",
-            "why": "verify-the-right-artifact 'A comparison's base is an artifact too' -- a bare local branch as a diff's base widens the range when it is behind, and narrows it when it is ahead of or diverged from its remote in commits the head branch also carries, so a review runs on already-merged work or silently skips part of the change; this names the base and the remote-tracking form.",
+            "why": "verify-comparisons 'A comparison's base is an artifact too' -- a bare local branch as a diff's base widens the range when it is behind, and narrows it when it is ahead of or diverged from its remote in commits the head branch also carries, so a review runs on already-merged work or silently skips part of the change; this names the base and the remote-tracking form.",
             "_note_see_bash_entry": "Design notes live on this hook's Bash entry, per this file's precedent (require-agent-disclosure.py, warn-stale-issue-edit.py). Repeating them per matcher guarantees sibling divergence on the next correction."
           }
         ]
@@ -2026,6 +2054,13 @@
           },
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unlinked-ci-job-mention.py\"",
+            "timeout": 10,
+            "script": "no-unlinked-ci-job-mention.py",
+            "why": "Ezra, 2026-12-15 (ai-config#6781): a thread said a PR was clean 'except for one `validate` job that is just finishing', with two validate jobs on that head and no link; Ezra: 'cai: always say which one and link to it'. link-forge-artifacts.md already asks for a link on every run and check, but nothing enforced it. DENIES a user-visible reply tool call (reply, post_message, update_message, edit_message) whose paragraph or list item names one CI job ('one `validate` job', 'the lint-markdown check') with no github.com link to that run or job (/actions/runs/N, /runs/N, ?check_run_id=N), or mentions CI jobs in general ('check runs', 'workflow run', 'CI jobs', 'all checks', a bare 'job' not after background/scheduled/nice) with neither that nor a PR or commit checks page. Fenced code is ignored. ALLOW_UNLINKED_CI_MENTION=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-self-thread-link.py\"",
             "timeout": 10,
             "script": "no-self-thread-link.py",
@@ -2078,7 +2113,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-announced-work-in-post-message.py\"",
             "timeout": 10,
             "script": "no-announced-work-in-post-message.py",
-            "why": "ai-config#5053, layer 2 of the defense-in-depth rule (#5051). The Stop hook no-announced-start-without-starting.py fires after post_message has already sent the claim (#4830); this hook denies the post_message itself when its closing sentences unconditionally announce next work ('Next I'm opening the PR') while the latest update_progress_checklist still has an unstarted step. Reuses the Stop hook's matchers so the two cannot drift, runs with the Stop hook off, and requires the checklist because mid-turn 'I'm opening the PR' is often true and a deny on true narration gets switched off. Fails open on parse trouble."
+            "why": "ai-config#5053, layer 2 of the defense-in-depth rule (#5051). The Stop hook no-announced-start-without-starting.py fires after post_message has already sent the claim (#4830); this hook denies the post_message itself when its closing sentences unconditionally announce next work ('Next I'm opening the PR') while the latest update_progress_checklist still has an unstarted step, or every step is done so the announced work is on no checklist line (ai-config#6710). Reuses the Stop hook's matchers so the two cannot drift, runs with the Stop hook off, and requires the checklist because mid-turn 'I'm opening the PR' is often true and a deny on true narration gets switched off. Fails open on parse trouble."
           },
           {
             "type": "command",
@@ -2306,6 +2341,13 @@
           },
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-settings-handoff-after-403.py\"",
+            "timeout": 10,
+            "script": "no-settings-handoff-after-403.py",
+            "why": "Ezra, 2026-12-17, after a thread could not add a ruleset check from the cloud (403): 'do it for me, using local if needed', then 'remember this option' (ai-config#5408). Denies a hearthbot text post that names a refusal (403, forbidden, refused, not permitted, permission denied), mentions settings, and asks the reader to add, enable, set, change or configure something, unless the post mentions Remote Control. Run the step on his computer via Remote Control instead. See shared/workflow/lab-operating-rules.md#remote-control. Fails open."
+          },
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-macro-claim-without-definition.py\"",
             "timeout": 10,
             "script": "no-macro-claim-without-definition.py",
@@ -2317,6 +2359,16 @@
             "timeout": 10,
             "script": "no-unspecified-wait-on-user.py",
             "why": "Ezra, 2026-12-04, cai: the coordinator posted 'waiting on you for mds#960 and pds#569' and he asked 'waiting on me to do what?'; another thread was said to wait on him when it did not. Denies a hearthbot reply, post_message, update_message, edit_message, message_thread or message_coordinator call whose paragraph says something is waiting on the user unless the paragraph names the action (a merge word, a decision card, a named question, a preview to check) or says nothing is waiting. Quoted text and code are skipped. Fails open."
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-thread-nudge-without-transcript-read.py\"",
+            "timeout": 10,
+            "script": "no-thread-nudge-without-transcript-read.py",
+            "why": "ai-config#6753 (Ezra, 2026-12-15: \"always look under the hood\"): three project threads sat nine hours in `blocked` with every tool call refused, and the coordinator nudged them twice from their thread posts alone; the cause showed only in each session's transcript. Denies a message_thread with no `Intake:` line unless a list_events call on the target thread's session (mapped from a list_threads result) appears since the last user message, and (ai-config#6910) a post_message or edit_message that links a thread a list_threads result showed `blocked` until list_events read that thread's session. Rule: shared/workflow/status-requests-act.md.",
+            "_note_blocks": [
+              "Emits `permissionDecision: deny` when a message_thread without an `Intake:` line targets a thread whose session no list_events call read since the last user message, or when a post_message/edit_message links a thread last listed as `blocked` whose session no such call read. Never emits `allow`."
+            ]
           }
         ]
       },
@@ -2587,6 +2639,21 @@
         ]
       },
       {
+        "matcher": "mcp__hearthbot__start_thread|mcp__hearthbot__message_thread",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/require-intake-line.py\"",
+            "timeout": 10,
+            "script": "require-intake-line.py",
+            "why": "ai-config#6677 (Ezra, 2026-12-11): every issue the user gives an agent is checked for accuracy, filed, triaged against the open issues, and worked in priority order, starting a new one only if it is high priority. Routing an issue into work happens at a thread start or a message that gives a thread new work, so the hook denies one with no `Intake:` line recording the verdict and evidence, the filed issues, the priority, and, for P2/P3, why it starts now. Rule: shared/workflow/triage-new-asks.md.",
+            "_note_blocks": [
+              "Emits `permissionDecision: deny` when a start_thread, or a message_thread with no `No-new-work:` line, has no valid `Intake:` line. Never emits `allow`."
+            ]
+          }
+        ]
+      },
+      {
         "matcher": ".*",
         "hooks": [
           {
@@ -2675,6 +2742,13 @@
             "timeout": 10,
             "script": "no-status-line-answer-to-question.py",
             "why": "Ezra, 2026-11-25 00:46 PST, after he asked \"why haven't you merged 2196?\" and the first reply was \"Running the clean check on gha#2196 now, then merging it\": \"cai: always answer my questions directly and immediately\" (ai-config#6129). DENIES the first mcp__hearthbot__post_message after a user question (a sentence ending in ?, or a line starting with why/what/did/have/has/is/are/can/how and similar) when the reply's first sentence is only a status or plan line (a gerund, I'll, I will, I'm going to, Let me) with no answer word (because, yes, no, not, never, hadn't, didn't, already...). Polite requests (can/could/would/will you, please) and later replies pass. ALLOW_STATUS_FIRST_REPLY=1 overrides. See shared/workflow/answer-questions-directly.md. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-plaintext-secret-storage.py\"",
+            "timeout": 10,
+            "script": "no-plaintext-secret-storage.py",
+            "why": "Ezra, 2026-12-17, after a thread told him to put a Gemini API key in ~/.zshrc: \"why didn't you give me a more secure way to save it\". Denies a message, decision card or GitHub comment that tells the user to keep a secret in a plain-text dotfile (~/.zshrc, ~/.bashrc, ~/.profile, .env, config.fish) without naming a keychain or password manager, and a Bash command that writes a secret-named assignment into such a file unless the value is read from a keychain. Override in Bash: ALLOW_PLAINTEXT_SECRET=1. Fails open on parse trouble. shared/workflow/store-secrets-in-keychain.md."
           }
         ]
       },
@@ -2717,6 +2791,18 @@
         ]
       },
       {
+        "matcher": "mcp__github__.*|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-tight-github-polling.py\"",
+            "timeout": 10,
+            "script": "no-tight-github-polling.py",
+            "why": "ai-config#6648: the PreToolUse registration logged a GitHub read before it ran, so a call that another hook then denied started the 120 s repeat cooldown, and the corrected retry was refused for a read that never reached GitHub. This registration writes the read log only after a call has run (a write or git push clears it); the PreToolUse one only checks it. Records only, never blocks. Fails open."
+          }
+        ]
+      },
+      {
         "matcher": "mcp__hearthbot__start_remote_control",
         "hooks": [
           {
@@ -2745,6 +2831,13 @@
             "timeout": 30,
             "script": "no-idle-stop-with-open-pr.py",
             "why": "ai-config#6506. On 2026-12-04 lds#3710 and macros#477 stalled: each thread ended its turn with its PR open, nothing running on the head, no FINAL report and no scheduled wake, so its PR subscription had no event to deliver. Blocks a stop, once per turn, when a live read shows such a PR among those the session subscribed to or created, unless a send_later is still pending, a trigger was armed or a decision card posted this turn, or the latest post naming the PR says FINAL with no push after it. Fails open on an unknown read."
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-idle-stop-with-open-step.py\"",
+            "timeout": 10,
+            "script": "no-idle-stop-with-open-step.py",
+            "why": "ai-config#6899. On 2026-12-17 a project thread closed on 'Next is the rest of lds#3843, and then the remaining per-site issues.', ended its turn with that step unstarted on its checklist, and sat idle for an hour; the phrase hooks missed the impersonal wording, an open class. Keys on state instead: blocks a stop, once per turn, while the latest update_progress_checklist has an unstarted or in-progress step, unless a send_later is still pending, a trigger, decision card, coordinator or thread message, or background task was started this turn, a PR subscription is live, or the turn's last post names a blocker or wait or asks a question. Fails open on parse trouble."
           },
           {
             "type": "command",

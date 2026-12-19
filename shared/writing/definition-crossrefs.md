@@ -29,6 +29,20 @@ every mention:
   carries `<!-- check-result-definition-links: allow: reason -->`.
   gha's `check-result-definition-links` warns on a result div a PR edits that links no definition
   (Ezra, 2026-11-09).
+- **A definition restated in local notation goes in a recall div.**
+  When a page restates, in its own notation, a definition whose `#def-` div lives on another page or site,
+  put the restatement in a `::: {.recall title="Recall: <term>"}` div
+  and link the original `#def-` div from inside it (Ezra, 2026-12-14).
+  A recall div is not numbered and adds no `#def-` id,
+  so the original stays the one definition of the term.
+  psw states the rule in
+  [Defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#restate-a-definition-in-a-recall-div),
+  and its custom-callout block holds the reference styling that each site copies.
+  gha's `check-recall-links` fails a recall div that a PR adds or edits when it links no `#def-` id.
+  The rule carries no sweep: convert an existing restatement only when an edit touches it.
+  - **Do:** wrap "In this chapter's notation, a hyperplane is ..." in a recall div that links `def-hyperplane`.
+  - **Don't:** leave the restatement as plain prose, or give it a new `#def-` id of its own,
+    which makes a second definition that drifts from the first.
 - **No hand-written type word in front of the crossref.**
   Quarto emits the type name as part of a theorem-family crossref, so
   `@def-hessian` already renders as "Definition 5".
@@ -48,12 +62,14 @@ every mention:
   or, when it has to stay where it is, keep the crossref and signpost it,
   per [keep the crossref](forward-references.md#keep-the-crossref).
 
-Scope note: "same document" means the single rendered file this checklist
-runs against. In a multi-file Quarto book, a term defined in a later
-chapter and referenced from an earlier one is a forward reference from the
-reader's perspective too, but checking reading order across chapter files
-is out of scope here --- flag that case manually when reviewing a book-level
-diff.
+Scope note: "same document" means the single rendered file this checklist runs against.
+In a multi-file Quarto book, a term defined in a later chapter and referenced from an earlier one is a forward reference from the reader's perspective too.
+This checklist does not cover it, so when reviewing a diff to a multi-page site, flag by hand any added reference or plain mention of a term or label that a later page defines.
+For content that moves between pages, follow [Check the reading path before moving content between pages](reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages),
+which counts plain mentions of a term before its definition as well as crossrefs.
+gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454), not yet merged and with no callers as of 2026-12-14) warns, in a repository that calls it, on a citation of a label on a later page, on a citation inside an exercise, example, solution, definition or result div of a label later on its own page, and on a plain mention of a term of two or more words defined later.
+It cannot see a same-page citation in prose outside those divs, and by default it matches only terms of two or more words, once per page, so its findings are leads for a hand count rather than the count.
+Where such a reference has to stay, [keep the crossref](forward-references.md#keep-the-crossref) and signpost it.
 
 ## What to check
 
@@ -99,6 +115,11 @@ one of:
   ("defined later in this section (@def-x)"), per
   [keep the crossref](forward-references.md#keep-the-crossref);
   never delete the link or add `<!-- check-term-links: allow -->` to hide the forward reference from a dependency-graph check.
+- **Allow pragma on an edited line** --- when an edit changes a line that carries a `check-term-links: allow` pragma,
+  reread the reason the pragma gives against the new wording.
+  If a term it excuses is now used in its defined sense, link the term and drop it from the pragma.
+  The checker cannot tell: a pragma that still suppresses a finding passes even when its reason has become false
+  ([lds#3966](https://github.com/Morrison-Lab/lds/pull/3966), Ezra, 2026-12-12: "isnt train a technical term here?").
 - **Flagged term** --- `check-term-links` flags a term as unlinked or undefined;
   link it to its definition, and write the definition first if none exists.
   Never delete or swap out the term to quiet the check (Ezra, 2026-11-20:

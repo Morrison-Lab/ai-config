@@ -70,6 +70,12 @@ jobs:
       - name: Run check-pr-section-links tests
         # ai-config#6291: a notes-repo PR description links each changed preview section.
         run: python3 scripts/test_check_pr_section_links.py
+      - name: Run cancel-superseded tests
+        # ai-config#6693, #4889: cancel superseded GitHub runs and GitLab pipelines.
+        run: python3 scripts/test_cancel_superseded.py
+      - name: Run pr-status tests
+        # ai-config#6694: the pr-status skill's status row and next step, over REST only.
+        run: python3 scripts/test_pr_status.py
       - name: Run preview-deploy tests
         # ai-config#6603: a merge line waits for the preview of the PR's current head.
         run: python3 scripts/test_preview_deploy.py
@@ -381,6 +387,10 @@ jobs:
       - name: Run check-rendered-references tests
         # ai-config#2879: verify broken rendered reference checking and footnote isolation.
         run: python3 scripts/test_check_rendered_references.py
+      - name: Run check-definition-divs tests
+        # ai-config#894: the definition-div operator count and repeated-display
+        # lister that informal-definitions.md used to ship as hand-run one-liners.
+        run: python3 scripts/test_check_definition_divs.py
       - name: Run local-validation runner tests
         # ai-config#1940 / #1262: scripts/run-local-validation.py derives the
         # pre-push check list from THIS file; its dogfood case asserts the
@@ -405,6 +415,14 @@ jobs:
       - name: Run thread model-choice audit tests
         # ai-config#6328: the review layer behind require-model-choice.py.
         run: python3 scripts/test_audit_thread_model_choice.py
+      - name: Check hooks.json stays within the hook-list budget
+        # ai-config#6752: a cloud session whose hook list is over the
+        # harness's unpublished cap refuses every tool call. One copy of
+        # ai-config's hooks loads and two do not; keep one copy near the
+        # size known to load.
+        run: |
+          python3 scripts/check-hook-budget.py
+          python3 scripts/test_check_hook_budget.py
       - name: Check that all scripts/test_*.py test suites are gated
         # ai-config#2540: verify every test suite in scripts/ is gated in CI.
         run: python3 scripts/check-test-suites-covered.py

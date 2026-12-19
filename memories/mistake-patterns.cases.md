@@ -78,7 +78,7 @@ What does not: the Mistake, Canonical Rule, Fix, or Do/Don't lines, which are wh
   The `0` for the shipped design re-runs from any clone.
   The 3,924 / 108 / 270 / non-zero off-axis figures were taken against the four designs rejected on the PR branch, which the squash merge as `07847b9` left off `main`;
   recover them with `git fetch origin 'refs/pull/2515/head:refs/remotes/pr/2515'` (`c7ff646`, `4f9d3fc`, `68a14b9`, `a3251bf`) rather than treating them as lost.
-  Canonical rule for the general shape: [`verify-the-right-artifact.md`](../shared/workflow/verify-the-right-artifact.md)'s "what a change TRANSFORMS, standing in for what it CONCLUDES".
+  Canonical rule for the general shape: [`verify-comparisons.md`](../shared/workflow/verify-comparisons.md)'s "what a change TRANSFORMS, standing in for what it CONCLUDES".
 - **3rd occurrence, 2026-10-12** ([ai-config#4471](https://github.com/Morrison-Lab/ai-config/issues/4471) / PR [#4477](https://github.com/Morrison-Lab/ai-config/pull/4477)):
   added conversational verdict heading to `check-pr-fully-clean.py` using `Verdict:[^\n]*\b(?:no\s+new\s+issues|nothing\s+to\s+flag)\b` to catch `### Verdict: Confirming prior review --- still looks good, no new issues`.
   The open `[^\n]*` wildcard bridged across same-line sentence boundaries without checking preceding text,
@@ -102,7 +102,7 @@ What does not: the Mistake, Canonical Rule, Fix, or Do/Don't lines, which are wh
   The three counts are not a one-to-one mapping and should not be read as one: the fourth design alone broke several passes, and one broken pass can fail open on more than one shape.
   What matters is that the failures were *unrelated*, which makes them one fact restated four times rather than four bugs --- namely that many character-and-offset-sensitive consumers read the buffer being edited.
   The design that shipped leaves the scan byte-identical and carries a parallel citation mask, making the class unreachable rather than patched member by member, and giving parity by identity rather than by proof.
-  Canonical rule: [`fail-fast.md`](../shared/principles/fail-fast.md)'s "Where many consumers key on a shared buffer, filter the matches rather than editing the buffer".
+  Canonical rule: [`fail-fast-guards.md`](../shared/principles/fail-fast-guards.md)'s "Where many consumers key on a shared buffer, filter the matches rather than editing the buffer".
 - **3rd occurrence, 2026-08-28** (ai-config#2538 / PR #2539, after #2409 in [`mistake-patterns.md`](mistake-patterns.md) and #2449), which is the same pattern run to its conclusion and worth recording for what finally stopped it.
   **Twelve** designs, **twelve** certification fail-opens on a fail-closed instrument, **none** caught by a green suite --- every one found by an adversarial round.
   The arc: classification on exclusions alone, then on the harness's `origin.kind` label, then per record, then per block, then per non-envelope region, then against a four-name tag list, then against a structural opener test.

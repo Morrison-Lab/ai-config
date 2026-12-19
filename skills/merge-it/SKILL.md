@@ -27,6 +27,40 @@ standing yes (see `preferences.md`).
 - If the PR is **already merged**, skip steps 2–3 and go straight to step 4
   (`post-merge`).
 
+## Pre-merge checklist (Read-Do)
+
+**Pause point:** for a GitHub PR that is still open, the user's merge word or a standing `mwc` grant covering it has arrived, and no merge call has been made yet.
+A GitLab MR follows the procedure below, whose gate is `check-mr-fully-clean.py`;
+an `mwr`-only grant follows the `mwr` skill instead.
+This is a Read-Do list, per [`skill-checklists`](../../shared/workflow/skill-checklists.md): a merge cannot be undone, so nothing after it is a confirmation, and the order matters because each check is tied to the head and base recorded in item 1.
+Do the items in order; the procedure below gives the detail for each.
+When an item fails, apply the remedy the procedure gives for it (the render review done now, or a branch update only where step 2 calls for one) and restart at item 1, since a remedy that moves the head voids every later check.
+On a restart where the head is unchanged, items 3 and 5 stand when their posts already name that head, and item 4 stands only when no check run has completed since its comment was posted.
+
+1. Read the PR fresh and record its full head SHA and its base branch name.
+2. Read the base's branch rules;
+   if they require a merge queue, stop and report (step 2).
+3. If the PR changes a rendered document, view every page of the render at that head and post the evidence and an independent referee read on the PR.
+4. Read every check run's annotations and post a PR comment beginning `Annotation dispositions for head <sha7>:` that covers each one.
+   Each disposition is fixed or false positive.
+   Fix a true-positive warning, warn-only ones included, before this item, and never defer it to the maintainer ([`fully-clean`](../../shared/workflow/fully-clean.md)).
+   Read the warn-only checks' PR comments too, such as a slide-overflow report.
+   A regression the PR newly causes is fixed in this PR or one it stacks on, not filed as a follow-up.
+5. Post a clean cross-harness verdict for that head on the PR, or, under the waiver in step 1.5, post every route's probe result and the waiver note alongside a clean Claude review and green CI.
+6. Run the base-currency check from step 2 and record the base tip it prints, so the checker in item 7 reads the same tip;
+   where neither a fetch nor the compare endpoint is available, do not merge.
+7. **Killer item:** run `check-pr-fully-clean.py <N> -R <owner>/<repo>` alone and unpiped, with any `--annotations-read` ids written out, and confirm the checker's last line reads `FULLY CLEAN on HEAD` followed by the first 8 characters of the SHA from item 1 (then `exit=0`, if you echo the status as step 1 shows).
+   Skipped, the merge gate refuses the merge;
+   piped, the gate refuses it too ([psw#766](https://github.com/Morrison-Lab/psw/pull/766), 2026-12-03).
+   The exception is the user's own waiver of this check, typed or tapped, in the forms [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#the-users-waiver-of-the-fully-clean-check) lists.
+8. **Killer item:** immediately before the merge call, re-read the live head SHA, base name and base tip, and confirm each equals what items 1 and 6 recorded.
+   A head or base that moved means the merge would ship code the gate never saw.
+   For a moved head, settle ownership per `claim-pr` first;
+   for a base that moved once, restart at item 1 without updating the branch;
+   for a base that moved twice, use strict up-to-date protection (step 2).
+9. Call the merge with the head pinned (`sha=`, `--match-head-commit` or `expectedHeadSha`), a commit title, and `Closes #N` in the body when the PR closes an issue;
+   re-read the PR and confirm it shows as merged, then run `post-merge`.
+
 ## Procedure
 
 ### 1. Identify the PR and confirm it's ready — never assume
@@ -66,6 +100,9 @@ standing yes (see `preferences.md`).
 
 - Run the GitHub checker in the form the merge gate credits: `python3 scripts/check-pr-fully-clean.py <N> -R <owner>/<repo>`, with any `--annotations-read` ids written out literally, alone in its command, ending at most with `; echo "exit=$?"`.
   `block-merge-without-clean-checker.py` reads the `FULLY CLEAN on HEAD` line from that command's own output.
+  It credits only the run's last line, after an `exit=0` from that echo, naming the command's own PR, so never pipe the run through `head` or `tail` ([#5959](https://github.com/Morrison-Lab/ai-config/issues/5959)).
+  Outside ai-config, name the plugin's copy, `python3 "$CLAUDE_PLUGIN_ROOT/scripts/check-pr-fully-clean.py"`.
+  An optional leading `cd <path> &&` or `timeout <secs>` is also credited.
   On psw#766 (2026-12-03), a run piped through `| tail -3; echo exit=${PIPESTATUS[0]}` printed the line, and the merge was still refused until the same run was repeated without the pipe.
   - **Do:** redirect long output to a scratch file in a separate run when you need to read it, then make the credited run unpiped.
   - **Don't:** pipe the credited run through `tail` or `grep`, or build `--annotations-read` from `$(cat ...)`.
@@ -217,6 +254,8 @@ so run it in this order instead of rediscovering it:
 
 1. Do not retry, and do not hand the merge to another thread or the coordinator.
    `hooks/block-redo-denied-write-via-other-tool.py` refuses even the identical call until the user answers.
+   When the user clears the refusal by editing the project instructions, run the merge in a session started after the edit,
+   since a running session read those instructions at its start.
 2. Launch a separate subagent briefed to refute **adversarially** that the user's input is needed,
    by finding a route without the user
    (`hooks/handoff-ask-needs-why.py` reads the turn for that brief).

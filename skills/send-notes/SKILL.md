@@ -41,7 +41,7 @@ Morrison-Lab maintains focused notes repositories, each with a standardized 3-le
 | `pdv` (old name `vds`) | `Morrison-Lab/pdv` | Principles of Data Visualization | Figure rules: colors, interactive figures (sliders, fixed axes, control placement, layer toggles), plots for binary outcomes |
 | `mcs` | `Morrison-Lab/mcs` | Math for Computer Science | Logic and proof writing, sets, functions, number systems, relations, induction, growth rates, algorithms, notation |
 | `ids` | `Morrison-Lab/ids` | Information Theory for Data Science | Entropy, cross-entropy, Kullback--Leibler divergence, mutual information |
-| `ccds` | `Morrison-Lab/ccds` | Computational Complexity for Data Science | Running time, big-O growth rates, the cost of fitting and prediction algorithms |
+| `acc` (old name `ccds`) | `Morrison-Lab/acc` | Algorithmic Computability and Complexity | Models of computation, computability, running time and big-O growth rates, P vs NP and reductions |
 | `dds` | `Morrison-Lab/dds` | Deep Learning | Neural networks, backpropagation, training deep models |
 | `cie` | `Morrison-Lab/cie` | Causal Inference in Epidemiology | Causal inference for epidemiology, the complement of `win` |
 
@@ -53,6 +53,10 @@ The rest hold course content.
 *(Note: `cai` / `config-ai` routes AI configuration and agent policies to `ai-config`.)*
 
 ## Procedure
+
+### 0. Intake a reported concern
+
+When the request reports a problem in a notes repo (a wrong claim, a confusing passage, a broken figure) rather than sending new content, run the intake pass in [`triage-new-asks`](../../shared/workflow/triage-new-asks.md) before editing: check the concern against the rendered page and its source, file each real concern as an issue in that repo, triage it against the repo's open issues and PRs, and let it preempt work in progress only if it is `P1`.
 
 ### 1. Identify Target Repository and Topic
 
@@ -98,6 +102,10 @@ Follow the shared Morrison-Lab writing and technical standards:
 - **Unstated patterns**: If the target page shows a pattern no style guide states, ask Ezra whether to codify it and do not copy it meanwhile ([`ask-to-codify-patterns`](../../shared/workflow/ask-to-codify-patterns.md)).
 - **Narrative around the insertion**: Read the target page's paragraph before and after the new content, and make the text on both sides lead into and follow from it.
   When the content moves out of another page, give each example it leaves behind there a linked lead-in to what it applies ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#keep-the-narrative-intact-around-every-insertion-and-removal)).
+  Then read the source page's render (the PR preview or a local render) from the heading above the first cut to the heading below the last.
+  Green checks are not that read.
+- **New example placement**: Insert a new example directly after the div it illustrates, before any later div, never after the block's existing examples ([`lecture-conventions`](../../shared/writing/lecture-conventions.md)).
+- **Allow pragmas on edited lines**: When an edit changes a line carrying a `check-term-links: allow` pragma, reread the pragma's reason and link any term it no longer excuses ([`definition-crossrefs`](../../shared/writing/definition-crossrefs.md)).
 - **Pre-review pass**: Before the PR goes to a person, run the checklist in [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md) with a separate subagent, and answer every review comment by sweeping its whole class, not the commented line.
 
 ### 4. Deliver on a Dedicated Branch and PR

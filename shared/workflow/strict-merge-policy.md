@@ -83,6 +83,8 @@ A PR whose diff is only infrastructure --- CI workflows, tooling and scripts, co
 The exact path list the merge guard accepts is `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py`.
 `scripts/merge-infra-pr` reads that same list from a fresh ai-config clone, so the wrapper and the hook cannot drift apart (ai-config#5293).
 Agent configuration is infra in every repo, content repos included (Ezra, 2026-11-11: "the infra grant should cover agent-config files").
+So are agent memory files, such as a repo's `.claude/memories/` notes, whether the PR adds or edits them (Ezra, 2026-12-16: "memory files are infra"), and a repo's own CLAUDE.md that lists infrastructure for its own merge grant should list them too.
+So is a changelog fragment in a repo's root `news.d/` folder (Ezra, 2026-12-16: "yes, news fragments are infra").
 So are `.gitignore` files and AI instruction files such as `CLAUDE.md`, at any depth (Ezra, 2026-11-29: "edits to .gitignore files and ai files like claude.md count as infra";
 ai-config#6227).
 So is a bump of the root `latex-macros` submodule pin, the lab's shared macros (Ezra, 2026-12-01: "count a macros pin bump as infra";
@@ -96,6 +98,11 @@ So is any other dependency bump (Ezra, 2026-12-10: "bumping submodules and other
 - a GitHub Actions version bump, through `.github/`, and a vendored Quarto extension update, through `_extensions/`.
 
 A manifest that declares dependencies (`DESCRIPTION`, `package.json`, `requirements.txt`) is not on the list, since an edit there can add a dependency rather than bump one.
+So is a version bump (Ezra, 2026-12-13: "version bumps are infra too"):
+a change to a project's own version field (`Version:` in `DESCRIPTION`, `version` in `package.json` or `pyproject.toml`, a `NEWS.md` version heading),
+or to the version constraint of a dependency the manifest already names.
+Adding or removing a dependency in a manifest is still not infra.
+The guard cannot see a manifest version bump yet, so read the diff to classify one.
 Dependabot's submodule, Actions and lockfile PRs therefore merge under the grant once fully clean.
 So does a Quarto project's own Lua filter at the root, such as mcs's `cross-page-refs.lua`, beside the `filters/*.lua` ones (Ezra, 2026-12-10, of [mcs#298](https://github.com/Morrison-Lab/mcs/pull/298), the filter fix the mds bump needed: "mcs 298 counts as infra, right?").
 So are Quarto extensions: a vendored `_extensions/` directory at any depth, the `tools/install-extensions.py` step that fetches unvendored ones, and every PR in the lab's extension repositories, such as `answer-space`, `rainbow-parens` and `quarto-callouty-theorem` (Ezra, 2026-12-10: "quarto extensions count as infra";
@@ -134,9 +141,16 @@ A reworded sentence, an added or removed sentence, or edited math is content.
 Adding references and citations counts as infrastructure too (Ezra, 2026-12-08: "adding references and citations counts as infra").
 A reference or citation change adds a further-reading entry, a bibliography entry (a `references.bib` item), a citation (`[@key]`) to an existing sentence, a source credit (the collapsed "Source" callout of [`visible-attributions`](../writing/visible-attributions.md)), or a cross-reference link, and changes no other word a reader sees.
 A further-reading entry or source credit may carry its own short description of the source, since that text describes the source rather than teaching the topic.
-Repointing an existing citation to a different key, removing one, or a new sentence that states what the source says is content, since it changes what the page claims.
-`hooks/no-unauthorized-merge.py` does not yet decide this itself ([ai-config#6572](https://github.com/Morrison-Lab/ai-config/issues/6572)), so read the diff to classify it, and the fully-clean review judges that the page's claims did not change.
+Ezra widened the rule on 2026-12-17: "citations and references are infra;
+only prose, code, and math are content" ([ai-config#6916](https://github.com/Morrison-Lab/ai-config/issues/6916)).
+So adding, changing, repointing or removing a citation or a cross-reference is infra on any path, as is any edit to a `.bib` file or to `references.qmd`.
+A new sentence that states what the source says is still content, since its words are prose.
+`hooks/no-unauthorized-merge.py` decides the line-level cases itself (ai-config#6916): `.bib` files and `references.qmd` are in `INFRA_PATH_PATTERNS`, and a changed line passes in place when it reads the same as its partner once citations (`[@key, p. 3; @key2]`, `@key`, `-@key`) and cross-references (`@def-x`) are dropped from both, along with the space before each and any parentheses left empty.
+A line holding only a bracketed citation, added or deleted, passes too.
+Code spans and `$` math are compared as written, and a changed line inside fenced code or `$$` math denies, where `@` starts a decorator or a macro.
+A citation that moves a sentence's period, or a new further-reading bullet, still reads as new words to the guard, so read the diff to classify it ([ai-config#6572](https://github.com/Morrison-Lab/ai-config/issues/6572)), and the fully-clean review judges that no prose, code or math changed.
 A pure move counts as infrastructure too, within one repo or between repos (Ezra, 2026-11-28: "pure moves count as infra, even between repos").
+Ezra restated it on 2026-12-13 for the content-repo split: "pure content moves are infra".
 A pure move deletes lines in one place and adds them unchanged in another: a split, a reorder, or a move from lds to dds.
 A link the move had to add, repoint or remove is allowed, since a hyperlink change is infrastructure on its own;
 any other edit to a moved line, a new line, a binary file, or a changed word of a link's text makes it content.
@@ -279,20 +293,28 @@ apart from a page split's renamed headings and reworded overview, a changed word
   If every path matches `INFRA_PATH_PATTERNS` in `hooks/no-unauthorized-merge.py` (`.github/`, AI instruction files such as `.claude/` and `CLAUDE.md`/`AGENTS.md`, `.gitignore` files, lint, spell and link-check configuration, the `latex-macros` submodule pin, Quarto `_extensions/`) or the repo is in `STANDING_MERGE_GRANT_REPOS` (gha, macros, ai-config, the templates, the Quarto extension repos), report it as merging under the infra grant, not as waiting on the user (Ezra, 2026-11-07, about lds#2009: "it's infra and shouldn't need my word").
   A PR in a content file whose every changed line is a hyperlink, id, render-identical LaTeX, formatting-only, or reference or citation change, as defined above, is infra too;
   `hooks/no-unauthorized-merge.py` decides the hyperlink case itself ([ai-config#6063](https://github.com/Morrison-Lab/ai-config/issues/6063)): a line swapped in place for one that reads the same, once each inline link `[text](target)` with a link-shaped target (`#id`, a URL, a page path) is unwrapped to its text and one-line HTML comments are dropped, is a hyperlink change.
-  The comparison is line for line, and it keeps indentation: a rewrap, a joined paragraph or an indentation change is content to the guard.
+  The comparison is line for line, and it keeps indentation: a joined paragraph or an indentation change is content to the guard.
+  A rewrap that keeps the exact text is infra (Ezra, 2026-12-17, answering "Count a rewrap that keeps the exact text as infra?": "Yes, identical text is infra";
+  [ai-config#6919](https://github.com/Morrison-Lab/ai-config/issues/6919)).
+  The guard passes a run whose deleted and added lines read the same once every run of whitespace, line breaks included, is one space.
+  It still denies a run that adds or removes a blank line, a hard line break or a four-space indent, and a run whose continuation line opens like a block (a heading, list item, quote, fence or the like).
+  A citation may also take a sentence's closing punctuation onto a line of its own, and a lint-pragma comment may sit on a line of its own,
+  with blank lines beside it where they split no paragraph ([ai-config#6921](https://github.com/Morrison-Lab/ai-config/issues/6921), shaped on rme#1550).
+  A block moved into a new subfile also passes when its old file takes such edits too, as long as each page, expanded through its includes, reads the same at base and head.
   Code spans and `$` math are compared as written, and a changed line inside a fenced code block, a `$$` display block, or indented four spaces denies.
   Fixing a cross-reference counts too (Ezra, 2026-11-28: "fixing hyperlinks and/or crossrefs counts as infra";
   [ai-config#6197](https://github.com/Morrison-Lab/ai-config/issues/6197)).
-  The guard passes a changed Quarto cross-reference (`@def-x`) or label (`{#def-x}`) when it follows a label rename the same PR makes, one to one, so every reference still cites the same div.
-  Repointing a reference between two labels that both stay, swapping two labels, changing a type, adding or dropping one, or changing a citation key is content, since it can change which result a sentence cites.
-  The guard cannot yet tell that a repointed reference was broken before, so read the diff to classify a broken-reference fix ([ai-config#6199](https://github.com/Morrison-Lab/ai-config/issues/6199)).
+  The guard passes a changed label (`{#def-x}`) when it follows a label rename the same PR makes, one to one.
+  Swapping two labels or changing a label's type is content to the guard.
+  Since Ezra's 2026-12-17 rule ("citations and references are infra"), a cross-reference (`@def-x`) or citation key added, dropped or repointed is infra wherever it points, as the reference-and-citation paragraph above describes.
   An image or a comment holding a shortcode is not unwrapped, so changing one is content too.
-  So a hyperlink-only or crossref-fix PR whose edits do not rewrap its lines merges through the merge tool with its head SHA pinned and no override.
+  So a hyperlink-only, crossref-fix or rewrap-only PR merges through the merge tool with its head SHA pinned and no override.
   The guard cannot yet see a new id or a render-identical LaTeX change, so read the diff to classify those.
   `hooks/no-mwc-ask-for-infra-pr.py` denies a reply that asks otherwise (ai-config#5097), including a reply that asks the user to type a merge line such as `merge gha 2152 <sha>` for one (ai-config#6021).
   It also denies a decision card or a coordinator relay that asks to merge infra PRs, such as "Merge the six caller PRs?",
   because Ezra answered that card with "infra has permanent mwc in all repos" (2026-11-21, ai-config#6054).
-- **Do:** merge a caller, workflow or other infra PR with its number and head SHA written literally (`pulls/2174/merge -f sha=<40-hex>`, `gh pr merge 2174 --match-head-commit <40-hex>`).
+- **Do:** merge a caller, workflow or other infra PR with its number and head SHA written literally, as exactly `gh api -X PUT repos/<owner>/<repo>/pulls/2174/merge -f merge_method=squash -f sha=<40-hex>` and nothing else in the command.
+  The infra grant covers no other Bash shape (ai-config#6814).
   The merge guard reads both to fetch the changed paths and pin the head, so a loop over `pulls/$n/merge`, or `sha=$(...)`, fails closed and reads as a missing grant
   (rme#1510, 2026-11-21: refused with `sha=$(gh api ...)`, merged with the SHA spelled out).
 - **Don't:** post a decision card asking whether to merge an infra PR, or enable session `mwc` to get past a guard refusal you caused by hiding the PR number.

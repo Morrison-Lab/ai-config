@@ -51,8 +51,14 @@ FILE_TOOLS = {"Write", "Edit", "NotebookEdit"}
 MEMORY_TOOLS = re.compile(r"^mcp__memory__memory_(?:write|append|str_replace)$")
 MEMORY_FOLDER = re.compile(r"^/(?:channel_private|channel_public)/")
 # A PR or issue created through the REST API, which cloud sessions use
-# where no `mcp__github__` tool exists.
-GH_API_WRITE = re.compile(r"\bgh\s+api\b[^|;&\n]*\brepos/[^\s/]+/[^\s/]+/(?:pulls|issues)\b")
+# where no `mcp__github__` tool exists. Only the collection endpoint creates
+# one: a merge (`pulls/N/merge`), a comment (`issues/N/comments`) or a label
+# also takes `-f`, and counting those let a turn that merged PRs and saved
+# its lessons only to project memory pass as repo work (Ezra, 2026-12-15,
+# on a CSCI 201 thread: "I saved the merge notes to project memory" was
+# "insufficient", "and no ums?").
+GH_API_WRITE = re.compile(
+    r"\bgh\s+api\b[^|;&\n]*\brepos/[^\s/]+/[^\s/]+/(?:pulls|issues)(?![\w/-])")
 
 
 def human_text(record):

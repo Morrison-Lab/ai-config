@@ -61,13 +61,18 @@ read it before running this skill; the steps below are the short version.
    Is it part of a deliberately informal list?
    Is it actually cited downstream?
    Drop anything that fails the "new, theoretical, not-a-list, worth-citing" bar.
+   A candidate that restates, in this page's notation, a term that another page or site already defines is not new:
+   put it in a recall div that links the original `#def-` div, not in a new definition div
+   ([`definition-crossrefs`](../../shared/writing/definition-crossrefs.md), gha's `check-recall-links`).
    Then check each definition div's display, and its Source callout,
    per [the display must define the term](../../shared/writing/informal-definitions.md#the-display-must-define-the-term-and-only-the-term):
    one defined quantity per definition div
    (a second defining operator or a defining "where" clause is a second one),
    a display of the defined object rather than of a use of it,
    and no example, usage rule or rationale inside the div.
-   Check, too, that the bolded defined word links to its Wiktionary entry, or, for a defined phrase, that each longest run of its words with a Wiktionary entry or Wikipedia article does, so a phrase with an entry of its own gets one link: [`informal-definitions`](../../shared/writing/informal-definitions.md#link-a-defined-phrases-meaningful-parts-to-wiktionary).
+   Two of these are mechanical, so run the instrument rather than reading for them: `python3 scripts/check-definition-divs.py operators <file>` lists definition divs with more than one defining operator, and `python3 scripts/check-definition-divs.py repeated-displays _site/<page>.html` lists display math repeated on the rendered page.
+   Each prints what it examined, and each hit is a candidate to read, not a finding.
+   Check, too, that the definition cites the Wiktionary entry of the bolded defined word as a `[@key]` citation, not a link on the bold, or, for a defined phrase, the entry of each longest run of its words with a Wiktionary entry or Wikipedia article, so a phrase with an entry of its own gets one citation: [`informal-definitions`](../../shared/writing/informal-definitions.md#cite-the-wiktionary-entries-of-a-defined-phrases-meaningful-parts).
 5. **Fix each confirmed finding**, per the fragment's fix menu:
    - Wrap it in its own formal-definition div, with its own id and
      heading.

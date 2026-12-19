@@ -9,6 +9,24 @@ Where a visual helps:
 - a result whose statement a picture makes obvious (a bound, a convergence rate, a bias-variance tradeoff);
 - a procedure with steps or a structure (a flowchart or a network diagram).
 
+## Try hard to add figures
+
+Treat a figure as part of every notes task, not an extra (Ezra, 2026-12-19: "let's try harder to add figures").
+When you work any notes issue, look for a passage in the content you touch that a figure would make clearer, and add the figure in the same PR.
+Draw it with code from the page's real data where the page has data.
+
+When a figure's source is hard to reach (a blocked host, an HTTP 429, an image that will not download), try every other route before dropping it:
+
+- draw an equivalent figure yourself in a code chunk;
+- fetch the source through the linked computer's built-in browser, or in a Remote Control session;
+- ask Ezra on a card for the one step no other route covers.
+
+If a figure still cannot be made, file an issue for it in the same turn, naming every route you tried.
+
+- **Do:** add a figure to the passage you edit, and try each route above when a source will not fetch.
+- **Don't:** skip an issue, or ship it without its figure, because the first fetch failed.
+  lds#413's school emblems sat unfetched for weeks after Wikimedia returned 429 to the cloud.
+
 Draw graphs with plotly where feasible (Ezra, 2026-10-14: "use plotly graphs where feasible, including 3d graphs where relevant"):
 an interactive widget on the website and slides, and a 3D plotly surface or scatter where a third dimension shows the idea, such as a risk surface over two parameters.
 Keep a static fallback for PDF and Word, which cannot show a widget;

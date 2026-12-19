@@ -77,6 +77,7 @@ This fragment is the agent-facing copy: follow the rules, and link to psw instea
   This holds for lectures and for the prerequisite sites (`mds`, `pds`, `sds`), not only for one deck.
   Do not leave a page that is only definitions and algebra.
   The wording is canonical in psw's "Show each idea applied and in a figure".
+  Try hard to add one: see [`visuals-everywhere`](visuals-everywhere.md#try-hard-to-add-figures).
 - **Follow every abstract div with its own concrete `#exm-` div.**
   This covers each definition, theorem, lemma, corollary and any other abstract div (Ezra, 2026-10-08).
   Place the example directly after the div it illustrates.

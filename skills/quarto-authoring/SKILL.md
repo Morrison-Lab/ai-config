@@ -308,6 +308,7 @@ or split a long box into two
 Fit before you split: shrink the figure, set wide subfigures side by side (`layout-ncol=2`), and move commentary into a speaker-notes remark,
 and add a slide break only for what still does not fit (Ezra, 2026-12-19: "don't overdo it with breaking up long slides").
 A slide break inside a div does nothing, so a figure that still does not fit beside its example's text gets a new example of its own, after a `{{< slidebreak >}}`.
+When neither splitting nor shrinking makes sense (a proof read as one unit, a figure unreadable any smaller), leave the slide long and say why on the PR (Ezra, 2026-12-19).
 
 ### Setting Up a Quarto Project
 

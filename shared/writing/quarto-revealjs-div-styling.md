@@ -39,7 +39,7 @@ Check the rendered deck in the light and dark palettes: sweep every slide with
 
 ## Each slide fits one screen, even in a scrolling deck
 
-`scrollable: true` is a fallback for a slide that could not be shortened, not a way to fit more on one.
+`scrollable: true` is a fallback for a slide that could not sensibly be shortened, not a way to fit more on one.
 The audience sees one screen at a time, so a slide that scrolls hides its lower half while the speaker talks about the upper half.
 Where a slide runs past the bottom of the screen, put a `{{< slidebreak >}}` between two of its blocks,
 or split a long box into two boxes, or into a short box plus a speaker-notes remark (`::: {#rem-name .remark .notes}`).
@@ -61,9 +61,16 @@ and move a drawing of the answer into the solution div.
 On [dsc#63](https://github.com/Morrison-Lab/dsc/pull/63) (2026-12-19), figures added inside four examples made those slides run past the frame, and this layout brought all four under it.
 No check can tell a needed split from an excessive one, since a short slide is sometimes right, so this part is a writer and reviewer judgment.
 
+A slide may run longer than one screen when neither fix makes sense (Ezra, 2026-12-19 06:29 PST:
+"it's ok for slides to be longer than one screen, when it doesn't make sense to split the content between slides or shrink it").
+Examples are a proof or a derivation the audience must follow as one unit, and a figure that would be unreadable any smaller.
+Leave such a slide long, and say why on the PR when `check-slide-overflow` lists it.
+The check only warns.
+
 - **Do:** after adding content to a page, read the `check-slide-overflow` comment for the current head, and fit each slide it lists by shrinking and trimming first.
+- **Do:** leave a slide long, with a reason on the PR, when splitting or shrinking it would hurt the content.
 - **Don't:** answer an overflow by adding slide breaks before trying a smaller figure and fewer words.
-- **Don't:** rely on `scrollable: true` to show a slide that is taller than the screen.
+- **Don't:** rely on `scrollable: true` to fit more on a slide that could sensibly be split or shrunk.
 
 (Ezra, 2026-12-15: "even in formats with scrolling-slide options, try to keep each slide to a single screen?";
 a sweep that day measured 350 of about 2,000 slides in ifp, mcs, dsc and csci201 taller than the frame.)

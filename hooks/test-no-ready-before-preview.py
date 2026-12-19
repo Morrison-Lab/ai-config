@@ -300,6 +300,25 @@ def main():
     os.environ["AI_CONFIG_PREVIEW_LIVE"] = "0"
     check(hook.live_verifier(fake_check("deployed")) is None, "AI_CONFIG_PREVIEW_LIVE=0 turns the live check off")
 
+    # ai-config#6882: a readiness claim that names its repo is checked live too.
+    os.environ.pop("AI_CONFIG_PREVIEW_LIVE", None)
+    calls.clear()
+    check(hook.find_claim(CLAIM, set(), hook.live_verifier(fake_check("deployed"))) is None
+          and calls == [("Morrison-Lab/lds", "3130")],
+          "a live DEPLOYED check clears a repo-named readiness claim with no transcript")
+    url_claim = "[#3130](https://github.com/Morrison-Lab/lds/pull/3130) is ready for review."
+    calls.clear()
+    check(hook.find_claim(url_claim, set(), hook.live_verifier(fake_check("deployed"))) is None
+          and calls == [("Morrison-Lab/lds", "3130")],
+          "a PR URL names the repo for the live check")
+    check(hook.find_claim(CLAIM, set(), hook.live_verifier(fake_check("missing"))) is not None,
+          "a live NOT DEPLOYED check still denies a readiness claim")
+    calls.clear()
+    check(hook.find_claim("PR #3130 is ready for review.", set(),
+                          hook.live_verifier(fake_check("deployed"))) is not None
+          and calls == [], "a readiness claim with no repo is never checked live")
+    os.environ["AI_CONFIG_PREVIEW_LIVE"] = "0"
+
     check("transcript_path" in text and "`merge REPO N`" in text and "bare `merge N`" in text,
           "the deny text tells the writer to name the repository when the transcript is empty (ai-config#6882)")
 

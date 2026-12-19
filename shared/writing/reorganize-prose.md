@@ -70,6 +70,49 @@ A file left in the image directory with no reference hides the loss, because not
 - **Don't:** leave an unreferenced image in the tree because deleting it feels risky.
   Git history keeps it, and an outtakes file keeps it where a reader can see.
 
+## Restored content is deleted from the outtakes
+
+Ezra, 2026-12-14: "when we return removed content to a repo do we check for duplicate content in outtakes" ([#6722](https://github.com/Morrison-Lab/ai-config/issues/6722)).
+The section above sends content to an outtakes file.
+This section covers the trip back.
+A block of text must not sit both on a live page and in an outtakes file.
+A block left in both places forks the next time either copy is edited, and nothing renders the outtakes copy to show that it has gone stale.
+
+There are two ways to restore content.
+Enabling the disabled include, by unescaping and uncommenting it as [`course-repos`](../../memories/course-repos.md#format-outtakes-with-per-file-escaped-includes-directly-at-removal-sites) describes, renders the outtakes file itself, so no copy exists and nothing needs trimming.
+Copying text out of the outtakes file into a live page makes a second copy, and this rule applies to that copy-restore.
+
+The gate is gha's `check-outtakes-duplicates`, being built in [gha#2445](https://github.com/Morrison-Lab/gha/issues/2445) (not yet merged on 2026-12-14).
+By default it fails a PR when a run of added lines on one side shares, with one file on the other side, a run of 15 or more consecutive verbatim words, or at least 60% and at least 10 of its 6-word sequences.
+It counts only new duplication.
+In a changed file, a 6-word sequence is not scored when that file held it at the merge base outside an opted-out paragraph, or when it moved: some changed file on the same side lost it from text outside an opted-out paragraph, and no more changed files there newly hold it outside an opted-out paragraph than lost it.
+Files are counted, not copies.
+So editing, reflowing, or moving an existing duplicate passes, while copying a passage into a file that did not hold it is scored in full, one file's deletion does not cover new copies in two other files, and deleting an opted-out copy covers no new copy elsewhere.
+`<!-- outtakes-duplicate-ok: reason -->` in the paragraph of either copy keeps a duplicate on purpose.
+Put it on the added copy, where the reviewer sees it in the diff.
+Its reason says why both copies must stay, such as an outtakes file kept as a verbatim record of a retired lecture.
+The check misses a copy reworded enough to fall under both thresholds, a run of added text under 15 words, an outtakes file left empty, a disabled include left pointing at an empty or deleted outtakes file, a second copy added to a file that already held the text outside an opted-out paragraph, and any change that adds no line of a duplicate.
+That last case covers a restore made by deleting or moving only the comment markers around a commented-out copy on a live page, and deleting an opt-out comment that sits on its own line.
+The reviewer covers these cases.
+
+- **Writer:** in the PR description of a copy-restore, name the outtakes file and the text deleted from it, or, when an opt-out keeps the outtakes copy, the outtakes file and the opt-out's reason.
+- **Reviewer:** for each block a diff adds to a live page, search the outtakes files for it, and for each block a diff adds to an outtakes file, search the live pages for it.
+  Search by a distinctive phrase, then by the idea.
+  A block still on the other side is a finding that quotes both copies, even when `check-outtakes-duplicates` passes, unless the paragraph of either copy carries an opt-out whose reason holds.
+  With the same opt-out exception, so are a copied run under 15 words that the other side still holds, comment markers removed from around a passage that an outtakes file still holds, and a second copy added to a file that already held the text, while the other side still holds it.
+  None of these duplicate cases covers an uncommented block the diff only edits, reflows, or moves, within its file or from another file on the same side, deleting it there: that duplicate already existed, and existing duplicates are not swept.
+  Removing the comment markers from a commented-out copy is a restore, not an edit.
+  Also flag, with no exception, an outtakes file the diff empties without deleting it, a disabled include left pointing at an outtakes file the diff emptied or deleted, a removed opt-out comment whose paragraph an outtakes file or live page still duplicates when no copy keeps an opt-out, a copy-restore whose PR description does not name what the Writer line asks for, and an added opt-out whose reason does not say why both copies must stay (such as "cleanup later").
+- **Do:** delete the outtakes copy in the PR that copies the content back, and delete the file and its disabled include once the file is empty.
+- **Do:** delete a passage from the live page in the PR that sends it to the outtakes.
+- **Don't:** copy a passage out of the outtakes and leave the outtakes copy for a later cleanup.
+- **Don't:** copy a passage into the outtakes and leave it on the live page.
+
+Existing duplicates are not swept, per [No sweeps for new rules by default](../../AGENTS.md#no-sweeps-for-new-rules-by-default).
+A `whole-tree` run on 2026-12-14 counted 35 paragraphs in 24 of lds's live files that 16 outtakes files still hold.
+Reproduce it from an lds checkout with `OTD_WHOLE_TREE=true OTD_FAIL=false python3 <gha>/check-outtakes-duplicates/check-outtakes-duplicates.py`.
+The check reports one of them only when a PR copies its text, past either threshold, into a file that did not hold that text at the merge base.
+
 ## Keep the narrative intact around every insertion and removal
 
 Ezra, 2026-12-10, after the car-data hyperplane examples on lds's linear-functions page read as non sequiturs once the results they applied had moved to lads: "when you extract content, make sure what's left behind still has a coherent narrative flow", "likewise, when you insert content, make sure not to disrupt narrative flow", and "reviewers should check for coherence not only in changed lines but also the content around them".

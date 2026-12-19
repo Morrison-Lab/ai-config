@@ -188,6 +188,8 @@ This ensures restoring original slidebreaks, exercises, or derivations requires 
 (The Do side is the user's, 2026-09-23, documented in `CLAUDE.md`: "When good content is removed, move it to an outtakes file rather than deleting it... with its include left disabled where the content used to be, escaped as well as commented out: `<!-- {{</* include outtakes/_name.qmd */>}} -->`";
 the Don't side is inferred from the automated review on lds#273, 2026-09-29.)
 
+The trip back has its own rule: enabling the include needs no trim, but content copied out of an outtakes file into a live page is deleted from that file in the same PR, with the file and its disabled include deleted once nothing is left ([`reorganize-prose`](../shared/writing/reorganize-prose.md#restored-content-is-deleted-from-the-outtakes), Ezra, 2026-12-14).
+
 ## Sequence cross-repository content migrations recipient-first
 
 When migrating content across repositories (e.g. migrating math refreshers from `lds` to `mds`/`pds`):

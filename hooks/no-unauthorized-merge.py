@@ -353,6 +353,27 @@ DELIM = r"(?:\s+|\$\{IFS\}|\$IFS\b|\$\([^)]*\)|\$[A-Za-z0-9_]+)+"
 GH_PROG = r"(?:[/\w.-]+/)?(?:gh|\$GH|\$\{GH\})\b"
 GLAB_PROG = r"(?:[/\w.-]+/)?(?:glab|\$GLAB|\$\{GLAB\})\b"
 
+def _upto(token: str) -> str:
+    """Match a line's characters up to and including the FIRST `token`.
+
+    `[^\\n]*X` tries every later X on backtracking, so a chain of them from
+    each `gh` on a long line grows polynomially (13 s for `gh api` repeated
+    500 times, ai-config#6829). Taking the first X loses no match in these
+    patterns: each stage after it is another run over the rest of the line,
+    so anything a later X would reach, the first X reaches too.
+    """
+    return rf"(?:(?!{token})[^\n])*(?:{token})"
+
+
+API_WORD = r"\s+api\b"
+# Each path form is "up to the first path prefix, one character, then up to
+# the first merge suffix": the original `pulls/[^\n]+/merge\b`, with no run
+# left to retry every later prefix or suffix.
+PULLS_MERGE = _upto(r"(?:^|[\s/])pulls/") + r"[^\n]" + _upto(r"/merge\b")
+REPO_MERGES = _upto(r"(?:^|[\s/])repos(?:itories)?/") + r"[^\n]" + _upto(r"/merges\b")
+MR_MERGE = _upto(r"(?:^|[\s/])merge_requests/") + r"[^\n]" + _upto(r"/merge\b")
+
+
 def _merge_patterns(lead: str) -> list:
     """Build the merge-command patterns against a given command-position LEAD.
 
@@ -363,14 +384,14 @@ def _merge_patterns(lead: str) -> list:
     return [
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + OPT_FLAGS + DELIM + r"pr\b" + OPT_FLAGS + DELIM + r"merge\b", "gh pr merge"),
         (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + OPT_FLAGS + DELIM + r"mr\b" + OPT_FLAGS + DELIM + r"merge\b", "glab mr merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])pulls/[^\n]+/merge\b", "gh api PR merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*(?:^|[\s/])pulls/[^\n]+/merge\b[^\n]*" + API_WRITE_FLAG, "gh api PR merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])repos(?:itories)?/[^\n]+/merges\b", "gh api repository merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"[^\n]*\s+api\b[^\n]*(?:^|[\s/])repos(?:itories)?/[^\n]+/merges\b[^\n]*" + API_WRITE_FLAG, "gh api repository merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"(?:\s+[^\n]+)?\s+api\b[^\n]*graphql\b[^\n]*(?:mergePullRequest|enablePullRequestAutoMerge|disablePullRequestAutoMerge|enqueuePullRequest)", "gh api GraphQL PR merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"(?:\s+[^\n]+)?\s+api\b[^\n]*graphql\b[^\n]*mergeBranch", "gh api GraphQL branch merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + r"[^\n]*\s+api\b[^\n]*" + API_WRITE_FLAG + r"[^\n]*(?:^|[\s/])merge_requests/[^\n]+/merge\b", "glab api MR merge"),
-        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + r"[^\n]*\s+api\b[^\n]*(?:^|[\s/])merge_requests/[^\n]+/merge\b[^\n]*" + API_WRITE_FLAG, "glab api MR merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + _upto(API_WORD) + _upto(API_WRITE_FLAG) + PULLS_MERGE, "gh api PR merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + _upto(API_WORD) + PULLS_MERGE + _upto(API_WRITE_FLAG), "gh api PR merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + _upto(API_WORD) + _upto(API_WRITE_FLAG) + REPO_MERGES, "gh api repository merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + _upto(API_WORD) + REPO_MERGES + _upto(API_WRITE_FLAG), "gh api repository merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"(?=\s)" + _upto(API_WORD) + _upto(r"graphql\b") + _upto(r"mergePullRequest|enablePullRequestAutoMerge|disablePullRequestAutoMerge|enqueuePullRequest"), "gh api GraphQL PR merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GH_PROG + r"(?=\s)" + _upto(API_WORD) + _upto(r"graphql\b") + _upto(r"mergeBranch"), "gh api GraphQL branch merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + _upto(API_WORD) + _upto(API_WRITE_FLAG) + MR_MERGE, "glab api MR merge"),
+        (lead + ENV_WRAP + r"(?:" + EXEC_WRAP + r")?" + GLAB_PROG + _upto(API_WORD) + MR_MERGE + _upto(API_WRITE_FLAG), "glab api MR merge"),
     ]
 
 

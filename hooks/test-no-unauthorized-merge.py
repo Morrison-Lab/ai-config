@@ -1424,6 +1424,29 @@ def curl_json_body(n):
 check(report_growth("curl JSON body", curl_json_body))
 
 
+# ai-config#6829: `gh api` repeated on one line. Each `gh` is a start for the
+# permissive pass, and the old `[^\n]*` chains retried every later `api`, flag
+# and path from each one, so 500 repetitions took about 13 s (cubic: 59x per
+# 4x step). `_upto` takes the first of each, which leaves one scan of the line
+# per start: quadratic, about 14x per 4x step and 0.2 s at 500. That residual
+# is stated rather than hidden, so the bound here sits between quadratic
+# (16x) and cubic (64x) rather than at the linear bound the other cases use.
+def repeated_gh_api(tail):
+    return lambda n: "echo " + "gh api " * n + tail
+
+
+_GH_API_BOUND = (SCAN_STEP ** 2 * SCAN_STEP ** 3) ** 0.5   # 32.0
+for _tail in ("", " -X PUT repos/o/r/pulls/1/merge"):
+    _g, _l, _b = growth_of(repeated_gh_api(_tail), small=125)
+    _ok = (_b >= SCAN_FLOOR_SECONDS and _g <= _GH_API_BOUND
+           and _l <= SCAN_ABSURD_SECONDS)
+    print(f"  {'allow' if _ok else 'SLOW ':<6} repeated gh api{_tail!r} grew "
+          f"{_g:.1f}x (bound {_GH_API_BOUND:g}x, {_l * 1000:.0f}ms CPU)")
+    check(_ok)
+check(_guard.offending("echo " + "gh api " * 50
+                       + "; gh api -X PUT repos/o/r/pulls/1/merge") is not None)
+
+
 # The hyperlink reader's comment stripping (ai-config#6063) runs on every
 # changed line of a PR's diff. Its unbalanced input is a run of `<!--` with no
 # `-->`; the lazy regex it replaced took 8.7s on 8000 of them. Baseline sized

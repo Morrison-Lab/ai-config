@@ -35,6 +35,14 @@ So it works only on a machine where Antigravity is signed in.
 
 From a cloud session, ask Ezra to start a Remote Control session on the Linux box and run the dispatch there, or fall back to OpenCode Go (`delegate-to-opencode`).
 Do not look for a token, paste a credential, or switch to an API key to get around this.
+The login reaches only what `agy` itself does: chat and agent work.
+It is not a credential for a Gemini API that requires an API key, such as the Decisions API (`gemini-decision-2`, which as of 2026-12-16 takes only an `x-goog-api-key` header).
+`agy`'s text answers do not stand in for such an API's output either: they give no calibrated probabilities.
+When a task needs one of those APIs, say that the API needs a key and ask Ezra for one, since the subscription-only rule above covers delegation, not APIs that have no subscription route.
+
+- **Do:** report "this API needs a key, and agy's login can't provide one", ask Ezra for a key, and stop until he answers.
+- **Don't:** run the task through `agy` chat and call its answers the API's scores.
+
 This skill is scoped to the Linux and macOS behaviour recorded in the memory.
 For Windows, read its "agy on Windows" section first, since the shell and command-line limits differ.
 

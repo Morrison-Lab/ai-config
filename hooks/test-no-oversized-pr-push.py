@@ -279,7 +279,37 @@ def main():
 
     server_stack = single_branch_stack()
 
+    def untrack_repo(ignore, partial=False):
+        """methods_manuscript#22 shape: delete committed render output, with
+        `ignore` written to `.gitignore` on the branch (ai-config#6914)."""
+        render = {"paper.html": L + 100, "abstract_files/libs/quarto.js": 200,
+                  **{f"abstract_files/libs/x{i}.css": 1 for i in range(F)}}
+        d = make_repo(render)
+        git(d, "update-ref", "refs/remotes/origin/main", "HEAD")
+        git(d, "rm", "-q", "-r", "paper.html", "abstract_files")
+        if partial:  # a partial edit of an ignored file is not a deletion
+            git(d, "reset", "-q", "HEAD", "paper.html")
+            git(d, "checkout", "-q", "HEAD", "paper.html")
+            with open(os.path.join(d, "paper.html"), "w", encoding="utf-8") as f:
+                f.write("short\n")
+            git(d, "add", "-f", "paper.html")
+        with open(os.path.join(d, ".gitignore"), "w", encoding="utf-8") as f:
+            f.write(ignore)
+        git(d, "add", ".gitignore")
+        git(d, "commit", "-q", "-m", "untrack render output")
+        return d
+
+    untracked_render = untrack_repo("*.html\n*_files/\n")
+    unignored_delete = untrack_repo("*.docx\n")
+    partly_ignored = untrack_repo("*.html\n*_files/\n", partial=True)
+
     cases = [
+        ("deleting git-ignored render output is not counted (ai-config#6914)",
+         run("git push", untracked_render), False),
+        ("deleting files that stay unignored still counts",
+         run("git push", unignored_delete), True),
+        ("a partial edit of an ignored file still counts its lines",
+         run("git push", partly_ignored), True),
         ("a split of one page into subfiles is not counted (lds#2885)",
          run("git push", split), False),
         ("a split's blank lines and fences move with it",

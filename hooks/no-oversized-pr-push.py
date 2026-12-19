@@ -9,7 +9,9 @@ gha's `check-pr-size` (gha#1188); this hook stops the push before CI is spent.
 Measures the branch against the merge base with the remote default branch:
 files changed and added plus deleted lines, not counting generated, lock,
 image and data paths, nor a path `.gitattributes` marks `linguist-generated`
-(a committed generator output, ai-config#5288), and not counting the lines of a newly added `_fig-*`
+(a committed generator output, ai-config#5288), nor a file the branch deletes
+whole whose path `.gitignore` ignores (untracked render output, ai-config#6914;
+any other deletion counts), and not counting the lines of a newly added `_fig-*`
 subfile (it still counts as a file), and not counting a pure rename (no line
 changed). A line deleted in one place and added unchanged in another, in the
 same file or another one (a move or split), does not count, and neither does a
@@ -122,6 +124,29 @@ def generated(cwd, paths):
         return set()
     f = p.stdout.split("\0")
     return {f[i] for i in range(0, len(f) - 2, 3) if f[i + 2] in ("set", "true")}
+
+
+def ignored_deletions(cwd, mb, tip):
+    """Paths the diff deletes whole that `.gitignore` now ignores.
+
+    Untracking render output, such as a Quarto `.html` and its `_files/libs`,
+    deletes thousands of lines a reviewer need not read (Ezra, 2026-12-17,
+    ai-config#6914; methods_manuscript#22 deleted about 5,300). Any other
+    deletion still counts. The ignore rules are read from the working tree,
+    with `--no-index` so the index does not hide a match. Keep in step with
+    ignored_deletions in gha's check-pr-size.
+    """
+    out = git(cwd, "diff", "--name-only", "-z", "--diff-filter=D", "-M", mb, tip)
+    paths = [p for p in (out or "").split("\0") if p]
+    if not paths:
+        return set()
+    p = subprocess.run(["git", "check-ignore", "--no-index", "-z", "--stdin"],
+                       cwd=cwd, input="\0".join(paths) + "\0",
+                       capture_output=True, text=True, timeout=15)
+    # Exit 1 means no path is ignored; anything else is an error.
+    if p.returncode not in (0, 1):
+        return set()
+    return {q for q in p.stdout.split("\0") if q}
 
 
 def registration_paths(added):
@@ -254,6 +279,8 @@ def measure(cwd, base, tip="HEAD"):
     rows = [r.split("\t", 2) for r in out.splitlines()]
     rows = [r for r in rows if len(r) == 3]
     gen = generated(cwd, [new_path(r[2]) for r in rows])
+    # A deleted file that is now git-ignored counts as neither a file nor lines.
+    gen |= ignored_deletions(cwd, mb, tip)
     # Ignored and generated paths are not counted, so their lines must not
     # pay for a counted file's lines as moves either.
     rows = [r for r in rows if not skipped(new_path(r[2]), gen)]

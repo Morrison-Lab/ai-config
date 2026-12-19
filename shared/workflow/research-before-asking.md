@@ -46,3 +46,14 @@ A route found by trial in the session is not the whole list: ai-config records r
 
 - **Do:** grep ai-config for the blocked action (a tag, a merge, a push) and try what it documents, then report what you tried, the documented routes included.
 - **Don't:** list "every route I tried" from session trial and error alone.
+
+## Count Claude among the models you can run
+
+When a task needs a model to answer, compare against or grade with, the session's own model is already available: an `Agent` call with `model` set runs Claude with no key, credit or network change.
+Try it before asking the user for an external route such as an OpenRouter key, provider credit or a new allowed host (Ezra, 2026-12-19: "why not use claude as a big model?").
+For a comparison, brief the subagent with the prompts only, never the answer key, so its answers are blind.
+An external route is still the right ask when the task needs a model Claude cannot stand in for, such as the small model under test.
+The gate and audit for this rule are filed in [ai-config#6938](https://github.com/Morrison-Lab/ai-config/issues/6938).
+
+- **Do:** run the "big model" baseline as a Claude subagent with `model` set and no answer key, then report it beside the external models.
+- **Don't:** ask the user to add a key or buy credit for a frontier model when a Claude subagent answers the same prompts.

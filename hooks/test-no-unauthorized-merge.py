@@ -5573,7 +5573,7 @@ with _tf6833.TemporaryDirectory() as _bin:
             _fh.write(b"\x7fELF binary")
         _check("a compiled gh is not a wrapper",
                _guard.gh_wrapper_denial("gh pr merge 5 -R o/r --squash") is None)
-        with open(_gh, "w") as _fh:
+        with open(_gh, "w", encoding="utf-8") as _fh:
             _fh.write('#!/bin/sh\nexec /usr/bin/gh "$@" --auto\n')
         _den = _guard.gh_wrapper_denial("gh pr merge 5 -R o/r --squash")
         _check("a fresh gh script refuses `gh pr merge`", bool(_den) and _gh in _den)

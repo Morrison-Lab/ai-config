@@ -720,7 +720,7 @@ The prediction was withdrawn once `grep`-ing the test file for its
 The mechanism was verified.
 The instance was asserted.
 Those are the two different propositions
-["A sound measurement does not license the claim standing next to it"](metacognitive-monitoring.md#a-sound-measurement-does-not-license-the-claim-standing-next-to-it)
+["A sound measurement does not license the claim standing next to it"](metacognitive-instruments.md#a-sound-measurement-does-not-license-the-claim-standing-next-to-it)
 names: a claim about how `RNGseq_seed()` branches, and a claim about which
 recorded test calls take that branch, standing in one paragraph as though
 verifying the first settled the second.
@@ -760,7 +760,7 @@ Only asking what kind of claim a sentence is arms it, and "the two sections abov
 ## One session, five wrong conclusions drawn from artifacts that were all real
 
 `Morrison-Lab/ai-config` and `ucdavis/rampp`, 2026-09-02/04.
-Five instances, four of them spanning ["A sound measurement does not license the claim standing next to it"](metacognitive-monitoring.md#a-sound-measurement-does-not-license-the-claim-standing-next-to-it) and [`verify-the-right-artifact`](verify-the-right-artifact.md) and one falling under neither, and worth recording as a set rather than as five bullets --- not because they share a taxonomy, since they do not, but because what they share is invisible in any one of them.
+Five instances, four of them spanning ["A sound measurement does not license the claim standing next to it"](metacognitive-instruments.md#a-sound-measurement-does-not-license-the-claim-standing-next-to-it) and [`verify-the-right-artifact`](verify-the-right-artifact.md) and one falling under neither, and worth recording as a set rather than as five bullets --- not because they share a taxonomy, since they do not, but because what they share is invisible in any one of them.
 
 **They do not fall under one rule, and saying so is the first thing this record has to get right.**
 Instances 1 and 2 are substitutions: each artifact was real and was not the one the claim was about, and both are filed that way by their own sources --- ai-config[#3039](https://github.com/Morrison-Lab/ai-config/issues/3039) says `verify-the-right-artifact` "names this exact substitution", and [`keep-checkouts-fresh`](keep-checkouts-fresh.md) says the same of instance 2 by name.

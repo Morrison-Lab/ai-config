@@ -1,7 +1,7 @@
 """PreToolUse gate for Antigravity & Claude Code: deny PR merges that lack a clean review.
 
 Fires on merge commands and MCP tools (`gh pr merge`, `gh api .../pulls/N/merge`,
-GraphQL `mergePullRequest` / `enablePullRequestAutoMerge`, GitLab `glab mr merge`,
+GraphQL `mergePullRequest` / `enablePullRequestAutoMerge` / `enqueuePullRequest`, GitLab `glab mr merge`,
 or GitHub MCP `mcp__github__merge_pull_request`). Denies unless the PR carries an
 affirmative approval: a human APPROVED review, a human review whose body affirmatively
 approves (bounded per the reviews bullet below), or a verdict-bearing bot comment
@@ -83,7 +83,7 @@ import shlex
 # ("gh pr -R o/r merge 5"), so the trigger is token-based, not a literal.
 GRAPHQL_MERGE_RE = re.compile(
     r"\bgh api\b(?=.*\bgraphql\b)"
-    r"(?=.*\b(mergePullRequest|enablePullRequestAutoMerge)\b)",
+    r"(?=.*\b(mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest)\b)",
     re.DOTALL,
 )
 GH_API_MERGE_RE = re.compile(

@@ -63,6 +63,57 @@ because an agent's edit cannot show whether a typed value repeats a fact held el
 The CI checks above are the mechanism.
 The prose rule for code is psc's DRY section ([psc#205](https://github.com/Morrison-Lab/psc/pull/205)).
 
+## Model outputs and machine-read handoffs
+
+Ezra asked on 2026-12-17, in the Infra project,
+"should we put a rule into ai-config to prefer structured data over unstructured wherever possible?",
+after asking whether to use OpenRouter's structured outputs ([gha#2494](https://github.com/Morrison-Lab/gha/issues/2494), [ai-config#6847](https://github.com/Morrison-Lab/ai-config/issues/6847)).
+The rule above covers data at rest.
+The same reasoning covers data in motion:
+a value one program hands to another is read by code, so it should arrive in a form code can check.
+
+- **When code reads a model's reply, ask for a schema-checked reply** whenever the API or CLI supports one:
+  OpenRouter and OpenAI `response_format` with `type: json_schema`
+  (on OpenRouter also send `provider.require_parameters: true`, so a provider that cannot honour the schema is skipped rather than ignoring it),
+  Gemini `responseSchema` with `responseMimeType: application/json`,
+  the Claude Code CLI's `--json-schema` (claude-code-action's `structured_output` output),
+  Codex `--output-schema`,
+  or forced tool use where none of those exists.
+  Validate the parsed reply against the same schema before acting on it.
+  [gha#2495](https://github.com/Morrison-Lab/gha/pull/2495) proposes a `structured-verdict` input to gha's `claude-code-review.yml` as a worked example.
+- **JSON mode is not a schema.**
+  `response_format: {type: json_object}` only promises valid JSON, and `tool_choice: auto` lets the model skip the tool,
+  so neither counts.
+  A CLI with no schema flag (as of 2026-12-17, `gemini -p` and `opencode run`) needs the opt-out comment below, or a call through an API that takes one.
+- **A schema-checked value may not loosen a check that free text already decided.**
+  When a checked value and the prose disagree, take the stricter one;
+  the model can still put a wrong value in a valid shape.
+- **Pass data between tools, scripts and agents as JSON (or YAML, CSV) with a stated schema,**
+  not as prose that the next program scrapes with a regular expression.
+  This covers:
+
+  - a script's output that another script reads;
+  - a hook's ledger;
+  - a subagent's report that a caller parses;
+  - a workflow step's output.
+
+  Prose stays right for anything only a person reads.
+- **Prefer a form over free text for input a program will read,**
+  such as a GitHub issue form (`.github/ISSUE_TEMPLATE/*.yml`) for issues a script triages.
+
+A reply or report meant only for a person needs no schema.
+Mark such a call with a `structured-output: none: <reason>` comment, so the hook below and a reviewer can see the choice was made.
+
+The gate is `hooks/warn-model-call-without-schema.py`:
+it warns when a Write or Edit adds a model API, SDK or headless agent CLI call to a code or workflow file that asks for no schema and has no such comment.
+It cannot see a handoff between tools, since nothing lexical marks text that another program will parse;
+the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md) checklist covers that.
+
+- **Do:** send `response_format` with a JSON schema (or the CLI's schema flag) on a model call whose reply code reads, and validate the result.
+- **Don't:** ask a model for JSON in the prompt alone and parse its reply with a regular expression.
+- **Do:** emit a handoff between scripts as JSON and read it with a JSON parser.
+- **Don't:** have one script print prose that another script greps for a verdict.
+
 ## Exceptions
 
 A one-off list of a few items that no other page will read can stay as prose.
@@ -75,3 +126,5 @@ Do not force tabular data into a format that hides it from review, such as a bin
 - **Do:** give each fact the project owns one home in a data file, generate every other copy, and fail CI on stale output.
 - **Don't:** type a date, weight or setting into a page or config file when a data file already holds it.
   Use its variable or generated include.
+- **Do:** request a schema-checked reply from any model whose reply code reads, and pass data between programs as JSON with a schema.
+- **Don't:** parse a model's free-text reply, or another script's prose, for a value a schema could have carried.

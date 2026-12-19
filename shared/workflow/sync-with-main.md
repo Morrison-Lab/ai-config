@@ -37,6 +37,7 @@ The branch takes `main` in exactly five cases:
 It checks (a) with `git merge-tree`, (c) with a diff of `.github/workflows/`, and (b) by finding the named commit or PR on `main` and missing from the branch.
 It checks (d) with `git ls-remote`, which must find no such branch on the remote, and by finding a `Merge pull request #N from <owner>/<branch>` commit on `main` that the branch lacks, or a stale remote-tracking ref for the base whose tip is on `main`, with `main` ahead of the branch.
 A squash-merged base leaves neither trace, so the hook denies it.
+When a squash-merged base leaves the stacked PR's required checks unstarted, name the squash commit as the fix under (b): `MERGE_MAIN_FOR=<squash sha> git merge origin/main` (psw#823 after psw#822, 2026-12-15, where `base:` and `no-pr-ci` were both refused).
 It checks (e) itself with `gh api`: the head's commit time, an open PR whose head is that commit and whose update time is old enough, a workflow at HEAD with no filter that could skip the push, and a count of the head's `pull_request` runs.
 It denies when any read fails, and the prefix claims nothing the hook does not verify.
 Merge stacked PRs with a merge commit.

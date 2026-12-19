@@ -136,7 +136,7 @@ condition is a second matcher, and its failure is silence").
 
 Discharge also requires POSITIVE evidence -- a tool_use that actually ran a
 deserialization naming that path. Prose asserting the check happened does not
-count, per `shared/principles/fail-fast.md`'s "A guard's discharge fires on
+count, per `shared/principles/fail-fast-guards.md`'s "A guard's discharge fires on
 positive success, not the absence of failure". A sentence claiming a file was
 compared is the very claim under suspicion.
 

@@ -26,6 +26,9 @@ transpose (`^\\top`), the natural numbers or an integer set with a `+` script
 (`\\mathbb{N}`, `\\Nat`, `\\mathbb{Z}^+`), a font command used as a symbol (`\\mathbb{R}`,
 `\\mathcal{L}`), and a bare conditioning, set-builder or divisibility bar (`\\mid`),
 naming the macros that replace each.
+It also flags a set of reals given by inequalities on one variable, a two-sided
+chain inside `\\Pr` or an inequality in set-builder notation, which is an interval
+(`\\sb{a, b}`, `\\paren{a, b}`).
 """
 from __future__ import annotations
 
@@ -57,6 +60,22 @@ _BBB_N = _BBB + r"(?:\{\s*N\s*\}|N(?![A-Za-z]))"
 _INTS = (r"(?:" + _BBB + r"(?:\{\s*Z\s*\}|Z(?![A-Za-z]))|" + _BS
          + r"(?:bbZ|Z|integers)(?![A-Za-z])|\u2124)")
 _ONE_SCRIPT = r"\s*[_^]\s*(?:\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}|" + _BS + r"[A-Za-z]+|[^\s{}\\])"
+# A set of reals given by inequalities on one variable: a two-sided chain in
+# a probability, or an inequality in set-builder notation. Each is an
+# interval (Ezra, 2026-12-14, pds#616). A one-sided Pr(X <= x) is the CDF's
+# own form and is not flagged, nor is a chain on an index letter (i to n).
+_REL = (r"(?:<|>|" + _BS + r"(?:lt|gt)(?![A-Za-z])|" + _BS
+        + r"(?:le|ge)(?:q|qslant)?(?![A-Za-z]))")
+_OPND = (r"(?:-?\s*\d+(?:\.\d+)?|-?\s*" + _BS + r"infty(?![A-Za-z])|"
+         + _BS + r"?[A-Za-z]+(?:_\{?[A-Za-z0-9]+\}?)?)")
+_VAR = r"(?![i-n](?![A-Za-z]))[A-Za-z](?![A-Za-z_])"
+_CHAIN = _OPND + r"\s*" + _REL + r"\s*" + _VAR + r"\s*" + _REL + r"\s*" + _OPND
+_ONE_IQ = r"(?:" + _VAR + r"\s*" + _REL + r"\s*" + _OPND + r"|" + _OPND + r"\s*" + _REL + r"\s*" + _VAR + r")"
+_PROB_OPEN = (_BS + r"(?:Pr|P)f?(?![A-Za-z])\s*(?:\(|\{|" + _BS + r"paren\s*\{|"
+              + _BS + r"left\s*\()\s*")
+_SETB_OPEN = (r"(?:" + _BS + r"setbuild\s*\{\s*[A-Za-z]\s*\}\s*\{|(?:" + _BS + r"(?:set|cb)\s*\{|"
+              + _BS + r"\{)\s*[A-Za-z]\s*(?:" + _BS + r"in\s*" + _BS + r"reals\s*)?(?::|" + _BS
+              + r"mid(?![A-Za-z]))\s*)")
 SYMBOL_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(_BS + r"ell(?![A-Za-z])"),
      r"\llik (log-likelihood), \obsloss{i} (loss on one observation), "
@@ -101,6 +120,12 @@ SYMBOL_RULES: list[tuple[re.Pattern[str], str]] = [
                 r"\s*(?:\{[^{}]*\}|[A-Za-z])"),
      r"a concept macro: \reals, \nonnegints, \Lik, \Ep, ... (search macros.qmd; add one "
      r"named for the concept if none exists)"),
+    # A set of reals given by inequalities on one variable is an interval.
+    (re.compile(_PROB_OPEN + _CHAIN),
+     r"interval notation: \Prf{X \in \sb{a, b}} for a closed interval ([a, b]), "
+     r"\paren{a, b} for an open one"),
+    (re.compile(_SETB_OPEN + r"(?:" + _CHAIN + r"|" + _ONE_IQ + r")\s*" + r"(?:" + _BS + r"\}|\})"),
+     r"interval notation: \sb{a, b} for a closed interval ([a, b]), \paren{a, b} for an open one"),
 ]
 
 # A single letter in bold or sans-serif, or inside \text, is usually a

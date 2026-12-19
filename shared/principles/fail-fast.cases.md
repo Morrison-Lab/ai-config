@@ -194,7 +194,7 @@ at once, and each subsequent round surfaced the one path still unguarded: the
 shell-command parser underlying them, then the `open` path (`open_ident`), then
 the `self` discharge.
 The per-path *discharge* mechanics of that same PR are in
-[`fail-fast.md`](fail-fast.md)'s "A combined result cannot attribute a
+[`fail-fast-guards.md`](fail-fast-guards.md)'s "A combined result cannot attribute a
 per-step outcome" section.)
 
 ## "When the siblings are members of one pattern" --- the `grep` word boundary
@@ -387,7 +387,7 @@ Two cross-references rather than new rules.
 The suite had contained
 `check("a not-found message is a harness failure whatever the status", ...)` at
 line 166, a regression test asserting the defect, which is
-[`ardi`](../workflow/ardi.md)'s "a regression test written alongside a fix can
+[`ardi-verify-fixes`](../workflow/ardi-verify-fixes.md)'s "a regression test written alongside a fix can
 lock the bug in" rather than anything this section adds.
 And the deviation was flagged in the agent's own report, which is where the
 review should have started, per

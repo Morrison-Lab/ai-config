@@ -144,3 +144,15 @@ In both, the PR subscription had nothing to deliver: it wakes a thread only on a
 - **Don't:** end the turn on a subscription alone when no check is running on the head, or mark every checklist step done while the PR is open and not FINAL.
 
 `hooks/no-idle-stop-with-open-pr.py` blocks such a stop once per turn, by a live read of the PR and its head's check runs.
+
+## Never end a turn with an open checklist step and nothing to wake you
+
+[ai-config#6899](https://github.com/Morrison-Lab/ai-config/issues/6899).
+On 2026-12-17 a thread posted "Next is the rest of lds#3843, and then the remaining per-site issues.", ended its turn, and sat idle for about an hour until Ezra asked whether it was working.
+Its checklist still had that step unstarted.
+A checklist lists only the agent's own steps, so an open step at the end of a turn is owed work, whatever the closing sentence says.
+
+- **Do:** end a turn only when every checklist step is done, or when the closing message names what the open step waits on and something will wake the thread (a pending `send_later`, a PR subscription, a background task, a decision card, or a question to the person or coordinator).
+- **Don't:** close on an announcement of the next step ("Next is X", "X is next", "Still to do: X") and end the turn with that step open.
+
+`hooks/no-idle-stop-with-open-step.py` blocks such a stop once per turn, from the latest checklist in the transcript, whatever the closing wording.

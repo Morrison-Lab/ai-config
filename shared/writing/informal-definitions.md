@@ -210,21 +210,14 @@ wherever it is nested and with any number of colons in its fence.
 Lines inside any div nested within a definition div are skipped,
 callout or not, such as the Source callout;
 a nested definition div is counted on its own.
-`OPS` is the operator set, a regular expression:
-extend it to whatever the project writes for "is defined as".
+`--ops` sets the operator set, a regular expression: extend it to whatever the project writes for "is defined as".
 
 ```bash
-OPS='\\eqdef|\\triangleq|:=|\\coloneqq' awk '
-  FNR == 1 { d = 0; split("", id); split("", n); split("", at) }
-  /^:::+ *$/ { if (d > 0 && id[d] != "" && n[d] > 1) print FILENAME ":" at[d] ": " id[d] ": " n[d] " definitions"; if (d > 0) d--; next }
-  /^:::+/ { d++; id[d] = ""; n[d] = 0; if (match($0, /#def-[A-Za-z0-9_-]+/)) { id[d] = substr($0, RSTART + 1, RLENGTH - 1); at[d] = FNR }; next }
-  d > 0 && id[d] != "" { t = $0; n[d] += gsub(ENVIRON["OPS"], "", t) }
-' <files>
+python3 scripts/check-definition-divs.py operators [--ops '<regex>'] <files>
 ```
 
-It is plain POSIX awk, tested under mawk.
-It counts an operator anywhere in the div's own lines,
-so `:=` in a code chunk inside a definition div is a false hit.
+The script skips fenced code blocks by CommonMark's rules, so `:=` in a code chunk inside a definition div is not a hit, and it warns on an unclosed fence.
+`scripts/test_check_definition_divs.py` tests it in CI ([ai-config#894](https://github.com/Morrison-Lab/ai-config/issues/894)).
 Then read each definition div's "where" clauses by hand,
 since a "where" that only names a symbol already defined is fine.
 
@@ -256,18 +249,7 @@ so a source file cannot see a repeat across includes,
 and the render has already separated math from code, so a `$$` in a code chunk cannot pair wrongly.
 
 ```bash
-python3 -c '
-import collections, html, re, sys
-for path in sys.argv[1:]:
-    page = open(path, encoding="utf-8").read()
-    seen = collections.Counter()
-    for m in re.finditer(r"<span class=.math display.>(.*?)</span>", page, re.S):
-        body = re.sub(r"\\tag\{[^}]*\}", "", html.unescape(m.group(1)))
-        seen[re.sub(r"\s+", "", body)] += 1
-    for body, count in seen.items():
-        if count > 1:
-            print(f"{path}: {count}x {body[:70]}")
-' _site/<page>.html
+python3 scripts/check-definition-divs.py repeated-displays _site/<page>.html
 ```
 
 Quarto appends `\tag{N}` to every labelled display,
@@ -342,14 +324,15 @@ Morrison-Lab/mln's [`AUTHORING.md`](https://github.com/Morrison-Lab/mln/blob/mai
 is the canonical statement.
 This skill is how that rule is checked.
 
-## Link a defined phrase's meaningful parts to Wiktionary
+## Cite the Wiktionary entries of a defined phrase's meaningful parts
 
-- **Do:** in a `#def-` div, link the bolded defined name to its Wiktionary entry.
-  When the name is a phrase, work from its first word: link the longest run of words that has a Wiktionary entry or a Wikipedia article, preferring Wiktionary when both have one, then repeat from the next word (Ezra, 2026-12-09).
-  So "**[equivalence relation](https://en.wiktionary.org/wiki/equivalence_relation)**" gets one link, and "**[breadth-first search](https://en.wiktionary.org/wiki/breadth-first_search) [tree](https://en.wiktionary.org/wiki/tree)**" gets two.
-- **Don't:** split a phrase that has an entry of its own into its words, link a prefix or a root by itself (no "con-" for *congruent*), or leave a phrase unlinked because the whole phrase has no entry.
-- PSW's [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) carry the canonical statement, as of [psw#796](https://github.com/Morrison-Lab/psw/pull/796).
-- Which parts of a phrase are meaningful, and whether an entry fits the sense, are judgments about language a script cannot make, so this is a reviewer instruction, not a hook.
+- **Do:** in a `#def-` div, cite the Wiktionary entry of the bolded defined name as an ordinary `[@key]` citation at the end of the defining sentence, with a `@misc` bibliography entry keyed `wiktionary_<entry>` or `wikipedia_<article>` (Ezra, 2026-12-16: "instead of hyperlinking definitions to Wiktionary/Wikipedia, let's just cite them normally").
+  When the name is a phrase, work from its first word: cite the longest run of words that has a Wiktionary entry or a Wikipedia article, preferring Wiktionary when both have one, then repeat from the next word (Ezra, 2026-12-09).
+  So a definition of a **breadth-first search tree** cites two entries, `@wiktionary_breadth_first_search` and `@wiktionary_tree`, and one of an **equivalence relation** cites one.
+- **Don't:** hyperlink the bolded name to Wiktionary or Wikipedia, split a phrase that has an entry of its own into its words, cite a prefix or a root by itself (no "con-" for *congruent*), or leave a phrase uncited because the whole phrase has no entry.
+- PSW's [Cite the Wiktionary or Wikipedia entries for a defined name](https://morrison-lab.github.io/psw/chapters/defining-terms.html#cite-defined-name-entries) carries the canonical statement, as of [psw#835](https://github.com/Morrison-Lab/psw/pull/835).
+- gha's [`check-def-wiktionary`](https://github.com/Morrison-Lab/gha/blob/main/website/reference/check-def-wiktionary.qmd) checks which entries exist and whether they are cited ([gha#2489](https://github.com/Morrison-Lab/gha/pull/2489)).
+  Whether an entry fits the sense is a judgment it leaves to the reviewer (`wrong-sense` comments).
 
 ## A misnomer is explained where it is defined
 

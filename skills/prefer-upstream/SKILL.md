@@ -80,6 +80,13 @@ the relaxed environment.
 See the DRW fragment's "A constraint your own change authored is not evidence
 against an upstream".
 
+The count of dependencies is never a reason on its own.
+Adding a dependency needs no permission
+([`prefer-packaged-functions`](../../shared/coding/prefer-packaged-functions.md#a-new-dependency-needs-no-permission),
+Ezra, 2026-12-17), so the "heavy dependencies" row applies only to a
+package that is heavy for what it replaces, or to a repository whose own
+instructions rule out new dependencies.
+
 ## Process
 
 1. **Identify the generic problem** — separate project-specific logic from

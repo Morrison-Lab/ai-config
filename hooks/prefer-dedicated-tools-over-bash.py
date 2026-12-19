@@ -3,7 +3,9 @@
 
 ai-config#6065 (Ezra, 2026-11-21: "can you use tools instead of bash"). A
 Bash call can stop on an approval prompt, which Ezra answers from his phone;
-Read, Grep, Glob, Edit and Write never do. DENIES, in every session:
+Read, Grep, Glob, Edit and Write never do. DENIES, in every local session
+(a cloud session, CLAUDE_CODE_REMOTE=true, runs in auto mode with no such
+prompt, so there it only adds an advisory note; ai-config#6815):
 
   - a pipeline whose first stage reads or searches files and whose every
     later stage only filters text: `cat FILE` (no flags), `head`/`tail FILE`
@@ -334,6 +336,18 @@ def main() -> int:
     kind, what = hit
     if len(what) > 120:
         what = what[:117] + "..."
+    if os.environ.get("CLAUDE_CODE_REMOTE", "").lower() == "true":
+        # Cloud sessions run in auto mode, where a Bash file read raises no approval
+        # prompt, so the deny bought nothing there and cost a third of all hook
+        # refusals in the 2026-12 audit (ai-config#6815). Advise instead of refusing.
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "additionalContext": (
+                f"[hook: prefer-dedicated-tools-over-bash, advisory] `{what}` is file work "
+                f"that {TOOLS[kind]} also does; prefer it when it is as simple."
+            ),
+        }}))
+        return 0
     reason = (
         f"[hook: prefer-dedicated-tools-over-bash] `{what}` is file work that {TOOLS[kind]} "
         "does without an approval prompt (Ezra, 2026-11-21: \"can you use tools instead of "

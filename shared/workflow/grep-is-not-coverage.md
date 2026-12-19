@@ -672,7 +672,7 @@ Three neighbouring rules sit close and none of them reaches this.
 
 - [`learn-from-review-findings`](learn-from-review-findings.md)'s "A fix for a defect class is where a fresh instance of that class hides" is the nearest, and its residual-paragraph case runs the other way: there the fix names a residual and thereby **overstates** a survey nobody ran, and the remedy is to enumerate the class.
   Here the correction **understates** a guarantee, and the remedy is a single command rather than a survey.
-- [`metacognitive-monitoring`](metacognitive-monitoring.md)'s "A correction inherits its instrument" governs a replacement figure read off the same gauge as the original.
+- [`metacognitive-instruments`](metacognitive-instruments.md)'s "A correction inherits its instrument" governs a replacement figure read off the same gauge as the original.
   That presupposes a gauge was used.
   Here none was, in either the claim or its correction.
 - The same file's "A summary written above the account it summarizes escapes the re-read" keys on **position** --- a quantifier placed above the account it generalizes over.

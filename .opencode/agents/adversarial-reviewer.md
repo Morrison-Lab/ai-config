@@ -44,6 +44,8 @@ Given a review target (typically the branch diff `git diff origin/<default-branc
    - Tests covering new branches, error paths, and edge cases --- and whether a passing test would still pass if the code under it were broken.
    - Documentation, manifests, and catalogs still in sync with the implementation.
    - Duplication of something the repo (or a trustworthy upstream) already provides.
+   - On a diff to a notes `.qmd` page, the page's flow, read top to bottom as a student meeting it for the first time: a paragraph that does not follow from the one before, an exercise or example that needs a table, figure, term or dataset the page shows only later, and a reference such as "the question" or "the examples" to something neither this page nor an earlier one stated.
+     On a diff that moves content between pages, the count of forward references the move adds and removes, plain mentions included, in the PR body.
 
 4. **Deliver a structured verdict**
 

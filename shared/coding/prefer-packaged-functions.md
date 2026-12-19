@@ -76,7 +76,26 @@ which `checkmate::assert_*()` alone would break
 - **Don't:** swap on name or description alone,
   or swap without having compared the candidate's and the helper's outputs and error classes on the same inputs.
 
+## A new dependency needs no permission
+
+Adding a dependency is fine in itself.
+Ezra's directive of 2026-09-30 said to prefer packaged functions even at the cost of added dependencies,
+and on 2026-12-17 he widened it: "it's always fine to add new dependencies".
+So the count of dependencies is never by itself a reason to choose a worse method, to ask first, or to defer the work.
+Review still judges the package itself:
+its licence, whether it is maintained, and whether it is heavy for what it replaces.
+A repository's own instruction against new dependencies is more specific than this rule and still governs that repository
+(see [specific beats general](../principles/specific-beats-general.md)).
+The lab's qwt-based repositories list new dependencies "without a clear reason" under things to avoid
+(the "Things to avoid" section of [qwt's `CLAUDE.md`](https://github.com/Morrison-Lab/qwt/blob/main/CLAUDE.md#things-to-avoid), copied into each repository made from it),
+so a dependency there needs a clear reason in the PR description.
+
+- **Do:** add the package that does the job best,
+  and say in the PR what it adds and why.
+- **Don't:** pick a weaker design, or ask permission, only to keep the dependency list short.
+
 (Directive from the user, 2026-09-30:
 always DRW, prefer packaged functions even at the cost of added dependencies,
 replace redundant hand-rolled functions with CRAN package functions,
-and keep the codebase lean.)
+and keep the codebase lean.
+Widened on 2026-12-17 to every language and repository, as quoted above.)

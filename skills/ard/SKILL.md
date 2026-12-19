@@ -325,7 +325,7 @@ Do-Confirm; per
 - [ ] Every Address row points to a pushed commit SHA.
 - [ ] Every Address row whose finding quoted a concrete input re-ran **that**
       input against the fixed code, with the result in the reply --- see
-      [`address-every-comment`](../../shared/workflow/address-every-comment.md)'s
+      [`address-every-comment`](../../shared/workflow/address-every-comment-verify-findings.md)'s
       "The same reviewer's case, never run at all".
 - [ ] Every Defer row links a filed tracking issue.
 - [ ] **Killer item:** every inline thread has a reply; settled

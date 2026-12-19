@@ -41,6 +41,8 @@ the sample, so the two are mutually exclusive in practice.
 """
 from __future__ import annotations
 
+import json
+import os
 import re
 
 # Recognizable hook/harness output preambles injected into the transcript.
@@ -181,3 +183,58 @@ def is_real_user_turn(entry: dict) -> bool:
              if isinstance(b, dict) and b.get("type") == "text"]
     return any(strip_injected_text(t) for t in texts)
 
+
+
+# --- ai-config#6755: a session with no transcript on disk ---
+#
+# A claude.ai project thread (CLAUDE_CODE_PROJECTS_SESSION=1) keeps no
+# transcript under ~/.claude/projects: the directory is absent, so the
+# `transcript_path` a hook receives names no file (measured 2026-12-15 and
+# 2026-12-16). A hook that demands evidence from the current turn then reads
+# an empty turn and refuses every attempt, however often the check is run:
+# a deadlock, reported as "the check did not run" when the truth is that the
+# hook cannot see.
+
+
+def is_project_session() -> bool:
+    """True in a claude.ai project thread, the one place measured to keep no transcript."""
+    return (os.environ.get("CLAUDE_CODE_PROJECTS_SESSION") == "1"
+            or os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "remote_projects")
+
+
+def transcript_readable(path) -> bool:
+    """False only in a project thread whose `path` names no file this process can open.
+
+    Anywhere else a missing transcript is a fault, not the known gap, so a
+    gate there stays as strict as before.
+    """
+    if not is_project_session():
+        return True
+    if not isinstance(path, str) or not path:
+        return False
+    try:
+        with open(path, "rb"):
+            return True
+    except OSError:
+        return False
+
+
+MISSING_TRANSCRIPT_NOTE = (
+    "[hook: {hook}] No session transcript is readable here (transcript_path {shown}), "
+    "so this hook cannot see whether {check} ran this turn, and it did not gate this call. "
+    "Hold yourself to the rule it enforces: {rule} ai-config#6755."
+)
+
+
+def missing_transcript_context(hook: str, check: str, rule: str, path="") -> str:
+    """The PreToolUse output that lets a call through, with a notice saying why.
+
+    The fallback is explicit and observable (shared/principles/fail-fast.md):
+    the agent reads that the gate is blind, and what it would have demanded.
+    """
+    shown = repr(path) if path else "empty"
+    note = MISSING_TRANSCRIPT_NOTE.format(hook=hook, shown=shown, check=check, rule=rule)
+    return json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "additionalContext": note,
+    }})

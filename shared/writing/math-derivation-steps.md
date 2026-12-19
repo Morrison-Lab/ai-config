@@ -660,6 +660,21 @@ The deterministic half is gha's [`check-number-sets`](https://github.com/Morriso
 Per the no-sweeps rule, existing lines change only when they are edited anyway or when Ezra says "sweep".
 A line that names ℕ on purpose, such as a sentence that compares notations, carries `<!-- check-number-sets: allow: <reason> -->`.
 
+## Write a set of reals given by inequalities on one variable as an interval
+
+A set such as `{x : a <= x <= b}`, or the event in `Pr(a <= X <= b)`, is an interval, and an interval has its own notation (Ezra, 2026-12-14, asking for [pds#616](https://github.com/Morrison-Lab/pds/pull/616)'s display to use it).
+
+- **Do:** write `\Prf{X \in \sb{a, b}}` for the closed interval and `\paren{a, b}` for an open one, built from the shared `\sb` and `\paren` macros.
+- **Don't:** write a two-sided chain such as `a \le X \le b` inside a probability, or a set-builder set whose condition is only inequalities on one variable, such as `\set{x : x > 0}`.
+  A one-sided event such as `\Pr(X \le x)` is the distribution function's own form and stays.
+  A condition on several variables, such as `0 \le a \le b \le 1`, is not a set of reals and stays.
+- **Reviewer:** flag each such chain or set in a math diff, quoting it and the interval that replaces it.
+
+The deterministic half is the interval rule in `scripts/lib/raw_math.py`, which `hooks/warn-raw-math-notation.py` applies as a file is written and `scripts/check-raw-math.py` applies to a tree.
+It warns and does not block, because a chain can be deliberate, such as a sentence comparing notations.
+Per the no-sweeps rule, existing lines change only when they are edited anyway or when Ezra says "sweep".
+The macros repository has no macro for a half-open interval yet, so a half-open set stays in set-builder notation until one exists.
+
 ## Define every notation before you use it
 
 A symbol or notation form is a technical term written in math.

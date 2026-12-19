@@ -68,13 +68,19 @@ Typical destinations:
 - a navigation list ("the rest of this chapter") is dropped when the sidebar already lists those pages;
 - prose that only frames the page (an opening "this page collects..." remark) and fits no destination goes to the site's outtakes, never only deleted, and any sentence of it that motivates the topic can stay on the stub.
 
-Recommend dissolve, partially dissolve or keep, with the map, then choose start now or file an issue yourself, say which, and do it;
+Pick each row's destination by where the reader first needs the piece in reading order, not by topic fit alone.
+For each row, count the forward references the move adds and removes, plain mentions of its terms included, as [Check the reading path before moving content between pages](../../shared/writing/reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages) describes, and put the counts in the map and the PR body.
+
+Recommend dissolve, partially dissolve or keep, with the map and its counts as the cost, then choose start now or file an issue yourself, say which, and do it;
 never ask ([`start-or-file`](../../shared/workflow/start-or-file.md)).
 
 ### 4. Move the pieces and make the stub (one PR)
 
 - Move includes, not text: the subfile stays where it is and the destination page includes it, so every `#id` survives.
   Renaming the subfile folder is a later, separate PR.
+- Group a moved section's includes in one section subfile (`_sec-<topic>.qmd`), and include that single file from the destination page (Ezra, 2026-12-17, lds#4112: "why not group those inclusion lines in a subfile").
+  Moving the section, or moving it back, is then one line, so the move is easy to reverse.
+  A nested include inside the section subfile resolves from the main document's directory, so its paths need no change.
 - Keep a heading's explicit id when its section moves (`# The anatomy of a learning system {#sec-anatomy}`).
 - Add the ids this PR moves to the redirect script's map and its hidden `<span id>` list.
   Retarget the links that name those ids (`<page>.qmd#fig-x` to `<new-page>.qmd#fig-x`), which are few because the ids are new to the map.

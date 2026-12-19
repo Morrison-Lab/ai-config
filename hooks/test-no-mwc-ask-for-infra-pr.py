@@ -7,6 +7,13 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
+
+# A project-thread marker in the environment running these tests would turn on
+# the no-transcript pass (ai-config#6755); the blind cases set it themselves.
+os.environ.pop("CLAUDE_CODE_PROJECTS_SESSION", None)
+os.environ.pop("CLAUDE_CODE_ENTRYPOINT", None)
+PROJECT_ENV = dict(os.environ, CLAUDE_CODE_PROJECTS_SESSION="1")
 
 HOOK = os.path.join(os.path.dirname(os.path.realpath(__file__)), "no-mwc-ask-for-infra-pr.py")
 POST = "mcp__hearthbot__post_message"
@@ -80,6 +87,44 @@ def run(tool, text, stdin=None):
     return p.returncode, p.stdout
 
 
+FIXED_CARD = {"question": "Can I merge Morrison-Lab/gha#2174?",
+              "options": [{"label": "Merge it", "consequence": "I merge Morrison-Lab/gha#2174."},
+                          {"label": "Not now", "consequence": "It stays open."}]}
+OTHER_CARD = {"question": "Merge gha#2174 now?",
+              "options": [{"label": "Merge", "consequence": "It merges."},
+                          {"label": "Wait", "consequence": "Nothing merges."}]}
+
+
+def blind_cases():
+    """ai-config#6760, #6755: with no transcript on disk the classifier denial
+    that licenses the fixed-form card cannot be seen, so that card alone passes,
+    with a notice. A readable transcript with no denial still refuses it."""
+    fails = 0
+    gone = os.path.join(tempfile.gettempdir(), "no-such-transcript-6760.jsonl")
+    fd, empty = tempfile.mkstemp(suffix=".jsonl")
+    with os.fdopen(fd, "w") as fh:
+        fh.write(json.dumps({"type": "user", "message": {"role": "user", "content": "go"}}) + "\n")
+    try:
+        for name, card, path, base, want_deny, want_notice in (
+                ("missing transcript: fixed card passes with a notice", FIXED_CARD, gone, PROJECT_ENV, False, True),
+                ("missing transcript: other infra card still refused", OTHER_CARD, gone, PROJECT_ENV, True, False),
+                ("readable transcript, no denial: fixed card refused", FIXED_CARD, empty, PROJECT_ENV, True, False),
+                ("not a project thread: missing transcript, fixed card refused", FIXED_CARD, gone, os.environ,
+                 True, False)):
+            payload = {"tool_name": DECIDE, "tool_input": card, "transcript_path": path}
+            env = dict(base, NO_MWC_INFRA_HOOK_DISABLE_FETCH="1")
+            p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
+                               capture_output=True, text=True, env=env)
+            got_deny = '"permissionDecision": "deny"' in p.stdout
+            got_notice = "ai-config#6755" in p.stdout
+            ok = p.returncode == 0 and got_deny == want_deny and got_notice == want_notice
+            print(("  ok      " if ok else "  FAIL    ") + name + ("" if ok else f" {p.stdout!r}"))
+            fails += 0 if ok else 1
+    finally:
+        os.unlink(empty)
+    return fails
+
+
 def main():
     fails = 0
     for name, tool, text, deny in CASES:
@@ -91,7 +136,8 @@ def main():
     ok = rc == 0 and not out
     print(("  ok      " if ok else "  FAIL    ") + "fails open on garbage stdin")
     fails += 0 if ok else 1
-    total = len(CASES) + 1
+    fails += blind_cases()
+    total = len(CASES) + 1 + 4
     print(f"\n{total - fails}/{total} correct")
     return 1 if fails else 0
 

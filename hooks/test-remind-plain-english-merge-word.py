@@ -286,6 +286,18 @@ NAMED_CASES = [
     ("mwc\nlds 3208", set()),
     ("mwc lds\n3208", set()),
     ("mwc lds 3208\nthanks", {("lds", 3208)}),
+    # ai-config#6882: "pr" is a noun, not a repo name, so `mwc pr 14` names no repo.
+    ("mwc pr 14", {(None, 14)}),
+    ("mwc PR 14 18b2b32f", {(None, 14)}),
+    ("mwc PR#14", {(None, 14)}),
+    ("mwc pull request 14", {(None, 14)}),
+    (_WAKE.format("mwc pr 14"), {(None, 14)}),
+    ("mwc pr 14?", set()),
+    ("`mwc pr 14`", set()),
+    ("mwc pr", set()),
+    ("mwc prs 14", set()),
+    # A repo that merely starts with "pr" is still a repo.
+    ("mwc prism 14", {("prism", 14)}),
     # The older named form still grants.
     ("merge lds#12", {("lds", 12)}),
 ]

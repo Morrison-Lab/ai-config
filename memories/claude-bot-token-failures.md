@@ -54,7 +54,7 @@ The message is what separates them:
   exhaustive, or spend `rerun_failed_jobs` before bringing the branch current.
   See the self-mod skip section in [`claude-review-dispatch.md`](claude-review-dispatch.md)
   for gha's own guard against the green form,
-  and `review-verdict-pitfalls.md` for the stale-branch red form.
+  and `review-run-failures.md` for the stale-branch red form.
 
 (Morrison-Lab/ai-config#981, 2026-07-31/2026-08-01: a non-workflow PR
 was 30 commits behind `main` after #998 changed `claude-review.yml`.
@@ -65,7 +65,7 @@ Morrison-Lab/ai-config#994's earlier 5m26s stub looked similar in the queue, but
 it ran before #998 merged and was a different bug.)
 
 This is a fourth distinct cause in the short-duration band that
-[`review-verdict-pitfalls`](../shared/workflow/review-verdict-pitfalls.md) already
+[`review-run-failures`](../shared/workflow/review-run-failures.md) already
 records three for, under "That duration signature does not run backwards".
 Three of the four run 25 seconds or less, and none of them is about credentials,
 which is that section's point: a short run corroborates a credential hypothesis

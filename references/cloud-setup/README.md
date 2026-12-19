@@ -11,12 +11,27 @@ setting up a new repo's cloud environment.
 > ([ai-config#6004](https://github.com/Morrison-Lab/ai-config/issues/6004)).
 > `cloud-setup.sh` includes the `# [lds]` additions that give the notes repos' sessions their
 > render toolchain at build time.
-> Edit it here.
-> An environment running the stub picks the change up at its next build.
+> Edit `cloud-setup.sh` here.
+> An environment running the stub picks that change up at its next build.
+> A change to `setup-stub.sh` itself reaches an environment only when the stub
+> is pasted into its Setup field again.
 > Pasting `cloud-setup.sh` itself (Ezra, 2026-11-02) let the field drift:
 > on 2026-11-21 the stored copy predated the plugin step, so project threads ran
 > only the stale claude.ai-synced plugin.
-> The field also takes at most 100 lines, and `cloud-setup.sh` has 486.
+> The field also takes at most 100 lines, and `cloud-setup.sh` has over 500.
+> Since 2026-12-14 the stub uninstalls the marketplace `ai-config@Morrison-Lab`
+> copy after `cloud-setup.sh` installs it, so the claude.ai-synced copy is the
+> only installed ai-config copy and each ai-config hook is registered once
+> ([ai-config#6728](https://github.com/Morrison-Lab/ai-config/issues/6728)).
+> The uninstall leaves the marketplace clone and an orphaned cache directory on
+> disk; neither registers hooks.
+> Two copies coincided with cloud threads refusing every tool call
+> ([ai-config#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)).
+> The synced copy is refreshed by the account's plugin sync, not by this script,
+> so an account without ai-config in its claude.ai plugin settings gets no
+> ai-config copy from this stub.
+> `cloud-setup.sh` still installs the marketplace copy because its next step
+> reads `install-github-mcp.sh` from that copy's cache.
 >
 > **Otherwise this is reference material, not active config.**
 > It is **not** wired into

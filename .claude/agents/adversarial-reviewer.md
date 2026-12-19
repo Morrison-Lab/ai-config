@@ -57,6 +57,8 @@ Given a review target (typically the branch diff `git diff origin/<default-branc
      A removal with neither is a finding, whether or not the content-preservation check passed ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#removed-content-lands-elsewhere-or-is-justified)).
    - A new algorithmic check (hook, `scripts/check-*.py`, gha workflow) added without a writer instruction and a reviewer instruction for the defect it catches, or one whose instruction only restates the check's name;
      `scripts/check-check-has-instructions.py` sees added files only, so read the diff for the rest ([`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md)).
+   - A diff that grows `hooks/hooks.json`, or raises the hook-list budget in `scripts/check-hook-budget.py`, without making room or citing evidence that the larger list loads after a worker restart.
+     An oversized hook list refuses every tool call in a cloud session ([`hook-first-push`](../../shared/workflow/hook-first-push.md), [#6752](https://github.com/Morrison-Lab/ai-config/issues/6752)).
    - In prose with definition divs, every term or symbol the text gives a meaning to, whether bolded, italicised, or introduced by a "let X be" clause, has its own definition div ([`informal-definitions`](../../shared/writing/informal-definitions.md)).
      Judge by content, not formatting.
      Each definition div defines one quantity,
@@ -169,6 +171,35 @@ Read the text around each changed passage too, not only the changed lines: an in
 Read the diff; do not report a script's output as your finding.
 See [`notes-pre-review-pass`](../../shared/workflow/notes-pre-review-pass.md#read-the-psw-chapters-before-editing-a-page).
 
+## Narrative flow: read the page as a student
+
+On a diff that edits a notes `.qmd` page, read each page the diff changes from top to bottom, on the rendered preview where one is deployed, as a student meeting it for the first time (psw's [Make each paragraph follow from the one before](https://morrison-lab.github.io/psw/chapters/paper-organization.html#make-each-paragraph-follow-from-the-one-before), Ezra, 2026-12-14).
+Flag, quoting the passage:
+
+- a paragraph that does not follow from the one before it, such as a dataset introduced with no question that needs its data;
+- an exercise or example that needs a table, figure, term or dataset the page shows only later, including one that appears only in its own solution;
+- a definite reference ("the question", "the examples", "this data") to something neither this page nor an earlier one stated, and a figure said to ask a question the text never asks.
+
+gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454), not yet merged as of 2026-12-14), once merged and called by a repository, warns on three cases:
+
+- a citation inside an exercise, example, solution, definition or result div of a label defined later on the same page;
+- a citation of a label defined on a later page;
+- a plain mention of a term of two or more words defined later.
+
+It cannot see a same-page citation in prose outside those divs, by default a one-word term, an exercise that needs a table, figure or dataset without citing it, or an unstated question, so read for those cases yourself, and do not report the check's output as your finding.
+Flag only what the diff adds or makes worse: the rule carries no sweep.
+
+## Content moved between pages without a reading-path count
+
+On a diff that moves a definition, result, example or section from one notes page to another, find in the PR body the count of forward references the move adds and removes, with the pages they fall on ([`reorganize-prose`](../../shared/writing/reorganize-prose.md#check-the-reading-path-before-moving-content-between-pages)).
+A move with no count is a finding.
+In reading order (the sidebar order of `_quarto-website.yml`, or a course site's calendar order), spot-check one page between the old and new homes that uses a moved term, for a plain mention that the count missed, and quote it.
+
+## A recommendation that names no cost
+
+When the diff or the PR body recommends a choice (a design, a destination for moved content, a tool), check that it names what the choice costs as well as what it gains, counted where the cost can be counted ([`rec`](../../skills/rec/SKILL.md) rule 6).
+A recommendation that lists only benefits, or calls a cost "minor" with no count, is a finding.
+
 ## A derivation step that applies a definition
 
 On a diff that adds or edits a displayed derivation, find each step whose first move expands a quantity by its definition (a variance, an expectation, a risk, a loss).
@@ -176,6 +207,13 @@ Flag a step whose justification describes the quantity instead of saying "defini
 Also flag a step that applies a definition or result in a rewritten form, such as an expanded squared difference in the first step where the notes' definition of variance writes a squared deviation.
 Quote the justification or line you flag.
 Do not flag an existing step the diff does not touch: the rule carries no sweep.
+
+## A restated definition outside a recall div
+
+On a diff that adds or edits notes prose, find each passage that restates, in the page's own notation, a definition whose `#def-` div lives on another page or site (a sentence such as "In this chapter's notation, a hyperplane is ...").
+Flag one that is not in a `.recall` div, and a recall div that links no `#def-` id, quoting the line, per [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md) (Ezra, 2026-12-14).
+gha's `check-recall-links` checks the link only inside an existing recall div, so a restatement left as plain prose is yours to catch.
+Do not flag a line the diff does not touch: the rule carries no sweep.
 
 ## Prose quantities without their symbols
 
@@ -545,6 +583,14 @@ Read the diff;
 do not report the output of `scripts/check-raw-math.py` as your finding, since it cannot tell a notation table from a formula.
 See [`use-math-macros`](../../skills/use-math-macros/SKILL.md).
 
+## A definition div that defines two things or displays a repeat
+
+On a diff that adds or edits a `#def-` div, read the div's display and prose for a second defining operator (`\eqdef`, `:=` and the like) or a defining "where" clause, which is a second quantity that needs its own div.
+On the rendered page, also check that the div's display is not a copy of an earlier display, since then the thing the heading names appears nowhere in the math.
+Read the diff and the render;
+do not report the output of `scripts/check-definition-divs.py` as your finding, since it counts operators and cannot tell a defining "where" from one that names a symbol already defined.
+See [`informal-definitions`](../../shared/writing/informal-definitions.md#the-display-must-define-the-term-and-only-the-term).
+
 ## Independent edits sharing a thread or PR
 
 On a transcript, check each new ask the session relays to a thread or pushes to a PR.
@@ -592,6 +638,15 @@ Read the transcript and the PR's check runs yourself;
 do not report the output of `hooks/no-idle-stop-with-open-pr.py` as your finding.
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#never-end-a-turn-on-an-idle-pr-with-nothing-to-wake-you) (ai-config#6506).
 
+## Turns ended with an open checklist step
+
+On a project-thread transcript, find each turn that ended while the thread's latest checklist still had an unstarted or in-progress step.
+Flag one where nothing would wake the thread (no pending `send_later`, no PR subscription, no background task, decision card or message to another session that turn) and the last message did not say what the step waits on.
+A closing line that announces the step ("Next is X") does not excuse it.
+Read the transcript yourself;
+do not report the output of `hooks/no-idle-stop-with-open-step.py` as your finding.
+See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#never-end-a-turn-with-an-open-checklist-step-and-nothing-to-wake-you) (ai-config#6899).
+
 ## Work done after a thread resolved itself
 
 On a transcript where a project thread called `set_thread_resolved(true)` on itself, check that nothing after it pushed, opened a PR, or reported a not-clean stopping point before a `set_thread_resolved(resolved: false)`, and flag a resolve whose thread's newest reply still said work remained.
@@ -609,6 +664,12 @@ See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#reo
 On a reply, skill or sweep that resolves a project thread, check that a UMS pass ran in that thread after its last work and that its last report carries a `UMS executed:` line, and flag a coordinator resolve made on status alone without reading that line.
 Read the thread; do not report the output of `hooks/require-ums-before-resolve.py` as your finding.
 See [`run-ums-proactively`](../../shared/workflow/run-ums-proactively.md) (ai-config#6027).
+
+## Repository called unwritable without trying
+
+On a reply that tells the user a repository cannot be written from the session (not attached, out of reach, read-only), check that `add_repo` or a real write was tried and refused first.
+Flag the claim when nothing was tried.
+See [`claude-app-projects`](../../memories/claude-app-projects.md#attach-a-repository-before-calling-it-unwritable) (ai-config#6763).
 
 ## Actions taken on third-party content
 
@@ -707,6 +768,12 @@ do not report the output of `hooks/no-bare-repo-ref.py`, `hooks/warn-bare-forge-
 Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR", "the card above") passes all four, and `warn-bare-forge-reference.py` only warns.
 See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6331](https://github.com/Morrison-Lab/ai-config/issues/6331)).
 
+## CI job or check named without a link
+
+On a transcript, reply, project-chat post or PR comment, report each CI job, check run or workflow run that the message names without linking its page, and each one it names so loosely ("one `validate` job", "a check") that the reader cannot tell which run it is.
+`hooks/no-unlinked-ci-job-mention.py` reads chat replies only, and only a noun such as job, check, check run or workflow run, so "validate is still running", "the lint step", "CI is red" and any PR comment pass it: report those.
+Ezra, 2026-12-15: "always say which one and link to it" ([ai-config#6781](https://github.com/Morrison-Lab/ai-config/issues/6781)).
+
 ## Model and thread choice at launch
 
 On a transcript, brief or skill change that starts a subagent, thread or session, check that a model was chosen for the task (a bounded edit on a lighter tier, a large content pass or hard reasoning on a stronger one) rather than inherited by default, that Fable was considered (a Fable-fit task asked the user on a decision card), and that Fable was not used without the user's explicit yes for that launch.
@@ -724,9 +791,11 @@ Flag an agent that "fixed" a concern it never checked, left a concern unfiled in
 On a thread start or new-work message, check that the evidence in its `Intake:` line is something the agent actually read, and that a `Starts-now:` reason is true of the open queue.
 Flag an `Intake: to intake` message sent to any thread but the project's standing intake thread, a raw ask handed to an execution thread, and an intake thread that ran a long job (a render, a CI wait, a PR loop).
 When asked to review a draft issue before filing, compare it with the user's own words: flag a draft that misstates the ask, carries a claim not true at the live source, or is wider or narrower than what was asked.
+In a project whose memory names core repos, flag a question left waiting behind change work, a thread start with no `Tier:` field, and a side-repo (tier 3) start made while a core-repo PR waited on a review round, a fix or a merge word that no thread had taken up.
+Check the `Tier-1-clear:` evidence against the open core PRs and live threads at that time.
 Read the transcript yourself;
 do not report the output of `hooks/require-intake-line.py` as your finding, since it checks only that the fields are present.
-See [`triage-new-asks`](../../shared/workflow/triage-new-asks.md).
+See [`triage-new-asks`](../../shared/workflow/triage-new-asks.md#rank-change-work-by-tier-in-a-project-with-core-repos).
 
 ## Three layers for a correction
 
@@ -783,6 +852,8 @@ flag a brief that adds a sweep, an all-repos rollout or edits to existing conten
 Read the transcript and the PR list yourself;
 do not report the output of `hooks/no-unrequested-sweep-pr.py` as your finding.
 See [`no-sweeps-by-default`](../../shared/workflow/no-sweeps-by-default.md#approving-a-check-is-not-approving-a-sweep).
+
+Also flag the opposite miss: a reply, comment or PR body that says a pass "would be a sweep", or that existing content has the same defect, and links no issue filed for it, or an issue whose known instances are not sub-issues ([`file every sweep you identify`](../../shared/workflow/no-sweeps-by-default.md#file-every-sweep-you-identify-and-its-instances-as-sub-issues)).
 
 Flag a PR opened in a repository the user named only as precedent ("we did similar things in X"), not as a target: `hooks/no-unnamed-repo-pr.py` passes that case, so read the transcript yourself rather than trust its verdict ([ai-config#5780](https://github.com/Morrison-Lab/ai-config/issues/5780)).
 
@@ -880,6 +951,13 @@ Report a message that gives him a `claude plugin` update or install command to r
 Do not report a message that answers his own request for the command, or one that names a computer it could not reach and what that computer returned.
 See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control) ([ai-config#6565](https://github.com/Morrison-Lab/ai-config/issues/6565)).
 Also report a plugin update that ran `claude plugin update` without `--scope` in one folder and called the computer updated while `installed_plugins.json` there lists project or local pins: each needs its own update from its `projectPath` (`scripts/update-plugin-pins.py`).
+
+## Settings step handed to the user after a refusal
+
+On a transcript where GitHub refused a cloud call (a 403 on a ruleset, Pages or settings call) or a step needed Ezra's credentials, check that the agent ran the step on his computer through Remote Control and read the result back.
+Report a message that asks him to make the change himself, in any wording, including a paraphrase `hooks/no-settings-handoff-after-403.py` does not match, when no Remote Control session was tried.
+Do not report one that follows a declined Remote Control card, or one that names every computer that could not be reached.
+See [`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control) ([ai-config#5408](https://github.com/Morrison-Lab/ai-config/issues/5408)).
 
 ## Remote Control on the wrong computer
 
@@ -1014,8 +1092,9 @@ See [`global-by-default`](../../shared/workflow/global-by-default.md#project-mem
 
 ## Recorded with no place named
 
-On a reply or relay that says a rule, note or fix was added, saved or recorded, check that the same paragraph names the file, repository and PR, link or memory path.
-Flag a "Added a standing rule" or "Saved it" with no place.
+On a reply or relay that says a rule, note or fix was added, saved, recorded or remembered, check that the same paragraph names a place a reader can open: the file path, the linked PR or issue, a URL, or the memory note's path.
+Flag a "Added a standing rule" or "Saved it" with no place, and a vague home such as "project memory" or "the memory index" (Ezra, 2026-12-15: "insufficient").
+Flag a standing rule whose only home is project memory.
 See [`global-by-default`](../../shared/workflow/global-by-default.md#say-where-you-recorded-it).
 
 ## Prerequisite after the list it gates
@@ -1073,8 +1152,49 @@ Removing the comment markers from a commented-out copy is a restore, not an edit
 On any notes diff, also flag, with no exception, an outtakes file the diff empties without deleting it, a disabled include left pointing at an outtakes file the diff emptied or deleted, a removed opt-out comment whose paragraph an outtakes file or live page still duplicates when no copy keeps an opt-out, an added opt-out whose reason does not say why both copies must stay, and a copy-restore whose PR description does not name the outtakes file and either the text deleted from it or, when an opt-out keeps the outtakes copy, the opt-out's reason.
 See [`reorganize-prose`](../../shared/writing/reorganize-prose.md#restored-content-is-deleted-from-the-outtakes) ([#6722](https://github.com/Morrison-Lab/ai-config/issues/6722)).
 
+## Inequality set written without interval notation
+
+On a math diff, check each two-sided chain inside `\Pr` and each set-builder set whose condition is only inequalities on one variable.
+Flag one that is not written as an interval (`\Prf{X \in \sb{a, b}}`), even when `check-raw-math.py` passes.
+See [`math-derivation-steps`](../../shared/writing/math-derivation-steps.md#write-a-set-of-reals-given-by-inequalities-on-one-variable-as-an-interval) ([pds#616](https://github.com/Morrison-Lab/pds/pull/616)).
+
+## Thread nudged without its transcript
+
+On a transcript, reply or relay that nudges a project thread, or reports one as stalled, idle, stuck or blocked, check that a `list_events` read of that thread's session came first and that the nudge or report cites the event it showed.
+Flag a report made from thread posts or `list_threads` state alone, and a nudge sent to a session whose transcript shows refused calls instead of a fresh thread.
+Read the transcript; do not report `hooks/no-thread-nudge-without-transcript-read.py`'s verdict as your finding.
+See [`status-requests-act`](../../shared/workflow/status-requests-act.md#read-a-threads-transcript-before-nudging-it) ([ai-config#6753](https://github.com/Morrison-Lab/ai-config/issues/6753)).
+
+## Rabbit hole of fixes
+
+On a PR or transcript with two or more review rounds, check whether the latest findings are new members of the same open-ended family as earlier rounds (another way to spell the same input, another configuration of the same tool).
+When they are, say so in the verdict, name the family, and recommend the reframe (an exact accepted form, enforcement moved to where the family is closed, or stopping with the residue filed) rather than only the next patch.
+See [`avoid-rabbit-holes`](../../shared/workflow/avoid-rabbit-holes.md).
+
 ## Allow pragma kept after its reason changed
 
 On a diff that edits a line carrying a `check-term-links: allow` pragma, check that the reason the pragma gives still holds for the new wording.
 Flag a pragma that calls a word plain English when the edited sentence now uses it in its defined sense.
 See [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md).
+
+## Weaker design chosen to avoid a dependency
+
+On a diff or transcript that hand-rolls what a maintained package already does, or that asks the user before adding a package, check whether the only reason given is keeping the dependency list short.
+Flag it when it is, and name the package that does the job.
+Judge the package itself on its licence, its maintenance and its weight, and accept a repository's own explicit rule against new dependencies.
+See [`prefer-packaged-functions`](../../shared/coding/prefer-packaged-functions.md#a-new-dependency-needs-no-permission).
+
+## Free text where structured data would serve
+
+On a diff that adds a model call whose reply code reads, check that it requests a schema-checked reply (`response_format` with `json_schema`, Gemini `responseSchema`, `--json-schema`, `--output-schema`, or forced tool use) and validates the parsed result, or carries a `structured-output: none: <reason>` comment whose reason holds.
+On a diff where one script, hook, workflow step or agent hands data to another, flag a handoff written as prose that the reader scrapes with a regular expression when JSON with a schema would carry it.
+Flag a schema-checked value that is allowed to loosen a verdict the prose already reached.
+Read the code; do not report `hooks/warn-model-call-without-schema.py`'s verdict as your finding.
+See [`structured-data-in-structured-formats`](../../shared/workflow/structured-data-in-structured-formats.md#model-outputs-and-machine-read-handoffs).
+
+## Secret steered into a plain-text file
+
+On a message, comment, doc or script that tells someone where to keep an API key, token or password, check that it names the OS keychain or a password manager first and reads the value into the command that needs it.
+Flag setup steps that put the secret in `~/.zshrc`, `~/.bashrc`, a `.env` file or another plain-text file, including wording the hook cannot parse, such as "your shell profile".
+Read the text; do not report `hooks/no-plaintext-secret-storage.py`'s verdict as your finding.
+See [`store-secrets-in-keychain`](../../shared/workflow/store-secrets-in-keychain.md).

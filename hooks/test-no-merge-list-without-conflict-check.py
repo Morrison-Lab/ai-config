@@ -6,6 +6,12 @@ import subprocess
 import sys
 import tempfile
 
+# A project-thread marker in the environment running these tests would turn on
+# the no-transcript pass (ai-config#6755); the blind cases set it themselves.
+os.environ.pop("CLAUDE_CODE_PROJECTS_SESSION", None)
+os.environ.pop("CLAUDE_CODE_ENTRYPOINT", None)
+PROJECT_ENV = dict(os.environ, CLAUDE_CODE_PROJECTS_SESSION="1")
+
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-merge-list-without-conflict-check.py")
 POST = "mcp__hearthbot__post_message"
@@ -193,7 +199,26 @@ def main():
     if p.returncode != 0 or p.stdout.strip():
         failed += 1
         print("FAIL: bad input must fail open")
-    total = len(CASES) + 2
+    # ai-config#6755: no transcript on disk (a claude.ai project thread), so no
+    # comparison can be seen. The list passes with a notice; a single PR, which
+    # is no list, gets none.
+    gone = os.path.join(tempfile.gettempdir(), "no-such-transcript-6755.jsonl")
+    for name, text, path, env, want_deny, want_notice in (
+            ("missing transcript: a list passes with a notice", TWO_READY, gone, PROJECT_ENV, False, True),
+            ("empty transcript_path: a list passes with a notice", TWO_READY, "", PROJECT_ENV, False, True),
+            ("missing transcript: one PR gets no notice", "ai-config#6342 is ready for merge.", gone,
+             PROJECT_ENV, False, False),
+            ("not a project thread: missing transcript still denies", TWO_READY, gone, None, True, False)):
+        p = subprocess.run([sys.executable, HOOK], input=json.dumps(
+            {"tool_name": POST, "tool_input": {"text": text}, "transcript_path": path}),
+            capture_output=True, text=True, timeout=20, env=env)
+        out = json.loads(p.stdout)["hookSpecificOutput"] if p.stdout.strip() else {}
+        got_notice = "ai-config#6755" in str(out.get("additionalContext") or "")
+        got_deny = out.get("permissionDecision") == "deny"
+        if p.returncode != 0 or got_deny != want_deny or got_notice != want_notice:
+            failed += 1
+            print(f"FAIL: {name}: {p.stdout!r} {p.stderr!r}")
+    total = len(CASES) + 6
     print(f"{total - failed}/{total} passed")
     return 1 if failed else 0
 

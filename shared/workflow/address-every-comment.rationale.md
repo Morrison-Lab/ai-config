@@ -460,7 +460,7 @@ Running the check for the PR body produces a real sense of having established
 the fact, which is what stops you checking the other place it appears.
 The verification is genuine; the coverage is not.
 
-Note the shape is the same as [`ardi`](ardi.md)'s "an instruction's own
+Note the shape is the same as [`ardi-verify-fixes`](ardi-verify-fixes.md)'s "an instruction's own
 suggested code is not exempt", one artifact over: content inherited from a
 planning document does not feel authored, so the checks you apply to your own
 claims do not fire on it.

@@ -837,7 +837,7 @@ whatever broke first rather than whatever you changed.
 Read this as [`ardi`](ardi.md)'s "seen to fail" rule completed: that rule
 requires a test to be **seen to fail**, and this one requires it to be seen to
 fail **for its own stated reason**.
-[`fact-check-code-logic`](../coding/fact-check-code-logic.md)'s "Mutate the fix,
+[`fact-check-tests`](../coding/fact-check-tests.md#mutate-the-fix-not-only-the-test)'s "Mutate the fix,
 not only the test" already asks for exactly that, and enumerates six mechanisms
 --- all six of which are ways a mutant wrongly *passes*.
 This is the direction that list does not carry.

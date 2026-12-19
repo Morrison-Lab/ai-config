@@ -81,6 +81,14 @@ ai-config#6370 (2026-12-02), three false refusals in a project coordinator:
     user's input unless it names the user. Explicit claims ("needs Ezra's
     sign-off") still count.
 
+ai-config#6755, #6760 (2026-12-15): a claude.ai project thread keeps no
+transcript on disk, so the two checks that read the turn (an adversarial
+subagent ran; an earlier message gave the why and the tries) saw an empty turn
+and refused every card, however many checks had run. In a project thread
+whose `transcript_path` names no readable file, those two checks let the call through with a notice
+naming what they could not see (transcript_meta.missing_transcript_context).
+The text-only checks still run.
+
 ALLOW_HANDOFF_WITHOUT_WHY=1 overrides. Fails open on parse trouble.
 """
 import json
@@ -95,11 +103,14 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
     from agent_notice import stop_notice
-    from transcript_meta import is_real_user_turn, strip_injected_text
+    from transcript_meta import (is_real_user_turn, missing_transcript_context,
+                                 strip_injected_text, transcript_readable)
     from tool_names import is_subagent_tool, subagent_brief
 except Exception:  # broken install: fail open
     stop_notice = None
     is_real_user_turn = None
+    missing_transcript_context = None
+    transcript_readable = None
     strip_injected_text = None
     is_subagent_tool = None
     subagent_brief = None
@@ -641,7 +652,10 @@ def main() -> int:
         if not isinstance(text, str) or stop_notice is None:
             return 0
         path = str(payload.get("transcript_path") or "")
-        reason = handoff_reason(text) or claim_reason(text) or input_claim_reason(text, "", path)
+        reason = handoff_reason(text) or claim_reason(text)
+        # No transcript, no evidence either way: the input check stays quiet (ai-config#6755).
+        if not reason and transcript_readable is not None and transcript_readable(path):
+            reason = input_claim_reason(text, "", path)
         if reason:
             print(stop_notice(payload, reason, "handoff-ask-needs-why"))
         return 0
@@ -650,17 +664,31 @@ def main() -> int:
     if not isinstance(tool_input, dict) or not (TOOL.search(tool) or RELAY_TOOL.search(tool)):
         return 0
     text = user_text(tool_input)
+    path = str(payload.get("transcript_path") or "")
+    # With no transcript the turn's evidence is invisible, so the two checks
+    # that read it would refuse every attempt (ai-config#6755, #6760).
+    blind = transcript_readable is not None and not transcript_readable(path)
     reason = ""
     if TOOL.search(tool):
         reason = handoff_reason(text)
-        if reason and tool.endswith("request_decision") and explained_earlier_this_turn(
-                str(payload.get("transcript_path") or "")):
-            reason = ""
+        if reason and tool.endswith("request_decision"):
+            if blind:
+                print(missing_transcript_context(
+                    "handoff-ask-needs-why", "a message earlier this turn gave the why and the tries",
+                    "post why no other way works and every way you tried before this card.", path))
+                return 0
+            if explained_earlier_this_turn(path):
+                reason = ""
     if not reason and not tool.endswith("request_decision"):
         reason = claim_reason(text)
     if not reason:
-        reason = input_claim_reason(text, tool, str(payload.get("transcript_path") or ""),
-                                    tool_input)
+        if blind and input_claim(text, tool):
+            print(missing_transcript_context(
+                "handoff-ask-needs-why", "an adversarially briefed subagent",
+                "a claim that the user's input is needed must survive a subagent briefed to refute "
+                "it adversarially by finding a route without the user; say what it checked.", path))
+            return 0
+        reason = input_claim_reason(text, tool, path, tool_input)
     if reason:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",

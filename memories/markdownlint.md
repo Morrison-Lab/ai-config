@@ -28,7 +28,7 @@ Split out of [`tools.md`](tools.md) on 2026-09-01 when that file crossed the 125
   Checked whether any local hook catches this before CI, rather than assuming a gap.
   `hooks/warn-new-line-breaks-on-push.py` is the only `PreToolUse` guard on this class of prose defect, and it runs the semantic-line-breaks (clause-density) checker, not markdownlint, so neither it nor any other hook reads column 1.
   A line-initial `#NNNN` therefore reaches CI's `lint-markdown` job before anything local reports it.
-  The corpus's current mitigation is the manual scan `semantic-line-breaks.md` already prescribes ("scan added lines for a column-1 `#` before pushing"), not a hook.
+  The corpus's current mitigation is the manual scan `semantic-line-breaks-local-runs.md` already prescribes ("scan added lines for a column-1 `#` before pushing"), not a hook.
   **Do:** run that manual scan before pushing prose that adds `#NNNN` references, since nothing automated does it yet (measured: no hook in `hooks/` reads markdownlint's rule set or column 1).
   **Don't:** read `warn-new-line-breaks-on-push.py`'s presence as covering this rule --- it is scoped to clause density and semicolons, not to ATX-heading collisions (inferred from its own match conditions, which name neither MD018 nor markdownlint).
   (Morrison-Lab/ai-config#3060, 2026-09-03.

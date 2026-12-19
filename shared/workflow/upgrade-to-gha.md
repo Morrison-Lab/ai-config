@@ -41,7 +41,7 @@ The duplicate is therefore never noticed, and the incentive runs backwards: the 
   `gh api repos/Morrison-Lab/gha/contents/.github/workflows --jq '.[].name'` is a cross-check rather than the inventory, since it also returns gha's own caller stubs, its maintenance workflows, and a `scripts` directory.
 - **Drift.**
   The local copy was a port from gha, or gha was a port from it, and the two have since diverged.
-  A drift claim is relational, so name both artifacts and read both, per [`verify-the-right-artifact`](verify-the-right-artifact.md).
+  A drift claim is relational, so name both artifacts and read both, per [`verify-comparisons`](verify-comparisons.md).
   Reading the canonical version's own comments is usually faster than diffing, since a mature reusable workflow records its incident history in its source.
 - **Missing fixes.**
   The local copy predates fixes gha carries.

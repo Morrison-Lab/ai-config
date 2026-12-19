@@ -134,10 +134,13 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 # The status glyphs below are non-ASCII, and a Windows console defaults to
 # cp1252, which cannot encode them -- so every run raised UnicodeEncodeError
-# before reaching its verdict, including the test suite. Degrade the glyph
-# rather than the run; on a UTF-8 console this changes nothing.
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(errors="replace")
+# before reaching its verdict, and `errors="replace"` alone turns U+2705 into
+# `?`, which fails block-merge-without-clean-checker.py's pass-line check
+# (ai-config#6724). Pin UTF-8 with replace fallback so the glyph survives on
+# cp1252 pipes while unencodable characters still never crash.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
 
 
 # `raise SystemExit("message")` prints the message but exits **1**, which is
@@ -163,7 +166,11 @@ def _payload_remedy() -> str:
         f"  python3 {shlex.quote(str(here.parent / 'build-pr-payload.py'))}"
         " OWNER/REPO N /tmp/pr.json\n"
         f"  python3 {shlex.quote(str(here))}"
-        " N -R OWNER/REPO --from-json /tmp/pr.json"
+        " N -R OWNER/REPO --from-json /tmp/pr.json\n"
+        "A --from-json run reports status but is never merge evidence"
+        " (ai-config#5959). For a merge, run with `-R` in a cloud container"
+        " (CLAUDE_CODE_REMOTE=true and a token set), where the checker builds"
+        " the payload itself, or where `gh` works."
     )
 
 
@@ -1239,7 +1246,7 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
         and cr.get("conclusion") in ("success", "neutral", "skipped")
         and cr.get("annotations_count")
         and ("all" in _ANNOTATIONS_READ or cr.get("id") in _ANNOTATIONS_READ)]
-    if marked_read and not _has_disposition_comment(pr):
+    if marked_read and not _has_disposition_comment(pr, marked_read):
         issues.append(_missing_disposition_issue(len(marked_read), sha))
     return all(i.startswith("NOTE: ") for i in issues), issues
 
@@ -1248,7 +1255,7 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
 DISPOSITION_MARKER = "Annotation dispositions for head"
 
 
-def _has_disposition_comment(pr) -> bool:
+def _has_disposition_comment(pr, runs=()) -> bool:
     """True when a PR comment records the head's annotation dispositions.
 
     `--annotations-read` alone is the agent's word that it read the
@@ -1257,12 +1264,22 @@ def _has_disposition_comment(pr) -> bool:
     with the reason written nowhere (ai-config#4893). The comment must name
     this head (its first 7 characters) after the marker, and must be newer
     than the head commit, so a disposition of an earlier head never counts.
+
+    It must also be newer than the completion of every run in `runs` (the
+    runs --annotations-read marks read), so a run that finished after the
+    comment was posted, on the same head, is not credited to a comment that
+    could not have read it (ai-config#6808).
     """
     sha7 = (pr.head_sha or "")[:7].lower()
     head_date = pr.commit_date or ""
     # Fail closed: without the head's date, no comment can be shown newer.
     if not sha7 or not head_date:
         return False
+    finished = [cr.get("completed_at") or "" for cr in runs]
+    # Fail closed: a marked run with no completion time cannot be shown older.
+    if not all(finished):
+        return False
+    floor = max([head_date] + finished)
     opening = f"{DISPOSITION_MARKER} {sha7}"
     for comment in pr.get_comments():
         # The comment must BEGIN with the marker and this head: a quote of it
@@ -1274,7 +1291,7 @@ def _has_disposition_comment(pr) -> bool:
         # ISO 8601 UTC timestamps from one API compare correctly as strings;
         # "newer" is strict, so a comment stamped with the head's own second
         # does not count.
-        if (comment.created_at or "") <= head_date:
+        if (comment.created_at or "") <= floor:
             continue
         return True
     return False
@@ -1284,7 +1301,9 @@ def _missing_disposition_issue(count: int, sha: str) -> str:
     return (
         f"{count} passing run(s) with annotations were marked read by "
         "--annotations-read, but no PR comment newer than the head commit "
-        "records what was done about them: post a comment beginning "
+        "and than each of those runs' completion records what was done "
+        "about them (a run that finished after the last dispositions "
+        "comment needs a new one, ai-config#6808): post a comment beginning "
         f"`{DISPOSITION_MARKER} {sha[:7]}:` that names each warning or "
         "failure annotation as fixed or as a false positive, with the reason, "
         "and may group routine notices, then rerun (ai-config#4893)")
@@ -3122,7 +3141,7 @@ def _negation_suffix(text: str, start: int) -> str:
 # Deliberately narrow. An over-broad CLEAN pattern is the dangerous direction:
 # it would let an incidental "looks ready" in a later chatty comment discharge a
 # standing "Needs more work". An over-narrow one only costs a safe-direction
-# re-flag. This is fail-fast.md's "a guard's discharge fires on positive
+# re-flag. This is fail-fast-guards.md's "a guard's discharge fires on positive
 # success, not the absence of failure" applied to a verdict.
 VERDICT_CLEAN_PATTERNS = [
     r"\bReady\s+for\s+merge\b",
@@ -5889,6 +5908,126 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
     return len(blocking) == 0, issues
 
 
+# Printed just before the FULLY CLEAN line of a run with
+# --reviewer-out-of-quota. block-merge-without-clean-checker.py credits that
+# run's FULLY CLEAN line only when this line, naming the same PR and the full
+# head SHA, is the one before it (ai-config#5959).
+OUT_OF_QUOTA_CONFIRM = (
+    "✓ out-of-quota waiver: clean adversarial self-review of "
+    "{repo}#{num} HEAD {sha} is posted on the PR (ai-config#5959)")
+
+
+def check_out_of_quota_self_review(pr) -> Tuple[Optional[str], List[str]]:
+    """Under --reviewer-out-of-quota, require a clean self-review of the exact head.
+
+    Ezra's decision card (2026-12-16, ai-config#5959): a run that declares a
+    reviewer out of quota counts toward a merge only when a clean adversarial
+    self-review of that exact head SHA is posted on the PR.
+
+    Only PR comments and reviews a maintainer posted
+    (``SELF_REVIEW_ASSOCIATIONS``) under an own-review title
+    (``_OWN_REVIEW_TITLE_RE``: Claude, Self-, Independent or Adversarial
+    review) that name the head by a prefix of 7 or more characters anywhere
+    in the body are read. The latest of them titled "Adversarial review"
+    must pass ``_self_review_problem``. Any other of them posted at or after
+    its time that does not read as clean cancels the waiver; a later clean
+    one does not. Times are parsed, not compared as strings, and an unreadable
+    time fails closed.
+
+    Returns (the confirmation line, or None; blocking issues). With no
+    reviewer declared out of quota it returns (None, []).
+    """
+    if not _OUT_OF_QUOTA:
+        return None, []
+    head = (pr.head_sha or "").lower()
+    items = ([(c.created_at, c.body, c.author_login, c.author_association)
+              for c in pr.get_comments()]
+             + [(r.submitted_at, r.body, r.author_login, r.author_association)
+                for r in pr.get_reviews()])
+    reviews, problem = [], "none was found"
+    for when, body, login, assoc in items:
+        body = body or ""
+        if (assoc or "").upper() not in SELF_REVIEW_ASSOCIATIONS:
+            continue
+        first_line = next((ln for ln in body.splitlines() if ln.strip()), "")
+        if not _OWN_REVIEW_TITLE_RE.match(first_line) or not _body_names_head(body, head):
+            continue
+        at = _comment_time({"createdAt": when})
+        if at is None:
+            reviews, problem = [], "one has a time this check cannot read"
+            break
+        reviews.append((at, body, login or "", first_line))
+    reviews.sort(key=lambda r: r[0])
+    adversarial = [r for r in reviews if _ADVERSARIAL_TITLE_RE.match(r[3])]
+    if adversarial:
+        chosen = adversarial[-1]
+        at, body, login, _ = chosen
+        why = _self_review_problem(body, login, head)
+        # `>=`: one posted in the same second (a comment and a review tie)
+        # counts as later, so a tie fails closed.
+        later_open = [r for r in reviews
+                      if r is not chosen and r[0] >= at
+                      and classify_verdict(r[1], "", r[2]) != "clean"]
+        if why is None and not later_open:
+            return OUT_OF_QUOTA_CONFIRM.format(repo=pr.repo, num=pr.pr_num, sha=head), []
+        if why is None:
+            why = (f"a later self-review of the head ({later_open[-1][3].strip()!r}) "
+                   "is not clean")
+        problem = f"the latest one does not count: {why}"
+    names = ", ".join(sorted(_OUT_OF_QUOTA))
+    return None, [
+        f"--reviewer-out-of-quota ({names}) waives a reviewer, so a clean "
+        f"adversarial self-review of HEAD {head} must be posted on the PR by a "
+        f"maintainer, and {problem}. Post the adversarial-reviewer subagent's "
+        f"report with a title such as `## Adversarial review at {head[:8]}`, "
+        "Summary, Findings and Verdict headings, a clean verdict, a "
+        f"`Reviewed-Commit: {head}` line with the full SHA, and the agent "
+        "disclosure footer (ai-config#5959)"]
+
+
+# Inserted between "is FULLY CLEAN" and "on HEAD" when the caller passed
+# --from-json, and the line drops its `! [stale-base rule]` tail, so it
+# matches none of the hooks' FULLY CLEAN patterns: the merge gate's
+# `is FULLY CLEAN on HEAD <sha>` and warn-merge-without-fully-clean.py's
+# `is FULLY CLEAN ... [stale-base rule]` (ai-config#5959).
+PAYLOAD_PASS_NOTE = "(scored from a --from-json payload; not merge evidence)"
+
+
+# Who may post the self-review an out-of-quota waiver needs: the repository's
+# own people, never a drive-by commenter or a bot (ai-config#5959).
+SELF_REVIEW_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
+# The waiver needs an ADVERSARIAL self-review (Ezra's card, 2026-12-16), so
+# of the own-review titles only "Adversarial review" counts. A later
+# own review of the head under any of those titles cancels it unless clean.
+_ADVERSARIAL_TITLE_RE = re.compile(
+    r"\A\s*(?:#{1,6}[ \t]+)?(?:\*\*)?[ \t]*Adversarial[ \t-]*(?:re-?)?review\b",
+    re.IGNORECASE)
+
+
+def _self_review_problem(body: str, login: str, head: str) -> Optional[str]:
+    """Why *body* is not a clean adversarial self-review of full sha *head*, or None.
+
+    It needs the agent disclosure footer, report structure
+    (``_is_structured_review_body``), every ``Reviewed-Commit:`` line equal
+    to the full head SHA, and a clean verdict by ``classify_verdict``, which
+    reads the persona's "Ready for merge" as well as "Clean". A mention of
+    the waived reviewer does not disqualify it.
+    """
+    first_line = next((ln for ln in body.splitlines() if ln.strip()), "")
+    if not _ADVERSARIAL_TITLE_RE.match(first_line):
+        return "its title does not open with `Adversarial review`"
+    if not _AGENT_REPLY_FOOTER_RE.search(body):
+        return "it does not end with the agent disclosure footer"
+    if not _is_structured_review_body(body):
+        return "it is not a structured review report"
+    commits = [s.lower() for s in _REVIEWED_COMMIT_SHA_RE.findall(body)]
+    if not commits or any(s != head for s in commits):
+        return f"its Reviewed-Commit line is not the full head SHA {head}"
+    if classify_verdict(body, "", login) != "clean":
+        return "its verdict is not clean"
+    return None
+
+
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="check-pr-fully-clean.py",
@@ -6062,6 +6201,10 @@ def _auto_build_payload(repo: str, pr_number: str) -> str:
 def main():
     global _FETCHER
     args = parse_args()
+    # A payload the caller supplied (not the cloud auto-build below) is never
+    # merge evidence (ai-config#5959), so its pass line must not match the
+    # FULLY CLEAN pattern on any channel, a relayed one included.
+    caller_payload = bool(args.from_json)
 
     # A cloud container's proxy refuses GraphQL, so `gh pr view --json` always
     # fails there (ai-config#4220, #4722). Build the REST payload here instead
@@ -6120,6 +6263,10 @@ def main():
     # from the boolean check_review_comments returns, so filtering the issue
     # list is the whole of the --mwr change.
     _, review_issues = check_review_comments(pr, args.quorum)
+    waiver_line: Optional[str] = None
+    if not mwr:
+        waiver_line, waiver_issues = check_out_of_quota_self_review(pr)
+        review_issues = review_issues + waiver_issues
     mwr_issues: List[str] = []
     if mwr:
         mwr_issues = check_mwr_ci_edits(pr) + check_mwr_dismissed_reviews(pr)
@@ -6198,6 +6345,13 @@ def main():
         # with the sha it pins rather than an 8-hex prefix (ai-config#3946).
         print(f"\n\u2705 {repo}#{pr_num} is MERGE-READY under mwr (review not evaluated) "
               f"on HEAD {sha}! [stale-base rule]")
+        sys.exit(0)
+    if waiver_line:
+        # Directly before the FULLY CLEAN line, where the merge hook reads it.
+        print(f"\n{waiver_line}")
+    if caller_payload:
+        print(f"\n\u2705 {repo}#{pr_num} is FULLY CLEAN {PAYLOAD_PASS_NOTE} on HEAD "
+              f"{sha[:8]}")
         sys.exit(0)
     print(f"\n\u2705 {repo}#{pr_num} is FULLY CLEAN on HEAD {sha[:8]}! [stale-base rule]")
     sys.exit(0)

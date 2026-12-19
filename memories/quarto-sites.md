@@ -218,7 +218,7 @@ Check first with `curl -sS -o /dev/null -w '%{http_code}' https://cdn.jsdelivr.n
 Anything but 200 means blocked:
 a policy block prints `000` with `CONNECT tunnel failed, response 403`, not a 403 status.
 `en.wiktionary.org` was blocked this way on 2026-12-01, and WebFetch could not resolve it either.
-To confirm a Wiktionary entry exists before linking it, as psw's defining-terms chapter requires,
+To confirm a Wiktionary entry exists before citing it, as psw's defining-terms chapter requires,
 run WebSearch with `allowed_domains: ["en.wiktionary.org"]` and look for the entry's own page in the results.
 Only when it is blocked, install `mathjax@4` and `@mathjax/mathjax-newcm-font` from npm into the scratchpad, and have Playwright `route()` every `https://cdn.jsdelivr.net/npm/<pkg>@<ver>/<path>` request to the matching `node_modules/<pkg>/<path>`.
 In a cloud (CCR) container, Chromium does not trust the agent proxy's CA by default:

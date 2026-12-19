@@ -18,7 +18,11 @@ Evidence of a deployed preview is a successful tool result whose text holds a
 preview URL for that PR number (`pr-preview/pr-N`, `previews/pr-N`), which the
 deploy workflow posts only once the deploy finishes. A memory note or an
 earlier turn does not count, and neither does evidence older than a push,
-since a push starts a new deploy.
+since a push starts a new deploy. When the transcript shows none and the
+sentence names the PR with its repository (`lds#3130`, `.../lds/pull/3130`),
+the hook runs scripts/lib/preview_deploy.py's check itself, as it does for a
+merge line, since a cloud thread's payload can carry no transcript
+(ai-config#6882).
 
 Escapes, each an honest statement rather than a claim of readiness:
 
@@ -90,6 +94,8 @@ PR_CONTEXT_RX = re.compile(
     r"\b(PRs?|pull requests?|MRs?|merge requests?)\b|#\d+|/pull/\d+", re.I
 )
 REF_RX = re.compile(r"#(\d+)\b|/pull/(\d+)\b|\b(?:PR|pull request) (\d+)\b", re.I)
+# A PR reference that names its repository: `lds#3130` or `.../lds/pull/3130`.
+REPO_NUM_RX = re.compile(r"(?<![\w.-])([A-Za-z][\w.-]*)(?:#|/pull/)(\d+)\b")
 NEGATED_BEFORE_RX = re.compile(
     r"\b(not|isn'?t|aren'?t|wasn'?t|no longer|nothing|none|never)\b[^.!?,;:\n]{0,20}$",
     re.I,
@@ -353,8 +359,19 @@ def merge_reason(line, missing, message=MERGE_LINE_MESSAGE):
         return MERGE_LINE_FALLBACK.format(line=line, which=which)
 
 
-def find_claim(prose, deployed):
-    """(phrase, missing numbers) for the first unsupported readiness claim, or None."""
+def _sentence_repos(sentence, number):
+    """Repositories the sentence names for PR `number` (`lds#3130`, `.../lds/pull/3130`)."""
+    return {m.group(1).lower() for m in REPO_NUM_RX.finditer(sentence)
+            if m.group(2) == number and m.group(1).lower() not in NOT_REPO}
+
+
+def find_claim(prose, deployed, verify=None):
+    """(phrase, missing numbers) for the first unsupported readiness claim, or None.
+
+    `verify(repo, number)`, when given, checks a named PR the transcript shows
+    no preview for, when the sentence says which repository it is in
+    (ai-config#6882: a cloud thread's payload can carry no transcript).
+    """
     if NO_PREVIEW_RX.search(prose):
         return None
     for m in READY_RX.finditer(prose):
@@ -367,7 +384,8 @@ def find_claim(prose, deployed):
             continue
         named = {next(g for g in r.groups() if g) for r in REF_RX.finditer(sentence)}
         if named:
-            missing = sorted((n for n in named if n not in deployed), key=int)
+            missing = sorted((n for n in named if n not in deployed and not (
+                verify and any(verify(r, n) for r in _sentence_repos(sentence, n)))), key=int)
             if not missing:
                 continue
             return m.group(0), missing
@@ -389,7 +407,9 @@ def reason_for(phrase, missing):
         "comment is there, link the preview in the reply. When the deploy is "
         "still running, say so and that the PR will be ready once the preview "
         "deploys, and set a wake to check it. If the repo publishes no preview, "
-        "say that in the message."
+        "say that in the message. Name the PR with its repository "
+        "(`lds#3130` or its URL): where the payload carries no transcript "
+        "(ai-config#6882), the hook then checks that PR's preview itself."
     )
 
 
@@ -443,6 +463,8 @@ def main() -> int:
         merge_hit = find_merge_line(text, stamped, live_verifier())
     prose = QUOTED_RX.sub(" ", strip_code(text))
     hit = None if merge_hit else find_claim(prose, deployed)
+    if hit and hit[1]:
+        hit = find_claim(prose, deployed, live_verifier())
     # A merge line is denied every time until a stamp is in view, so the
     # per-turn fire limit that tempers the readiness check does not apply.
     if not merge_hit and (not hit or not _may_fire(text, path, turn)):

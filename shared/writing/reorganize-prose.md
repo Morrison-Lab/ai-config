@@ -142,6 +142,61 @@ Removal covers a move to another page or site, a page split, a dissolve, a send 
 - **Don't:** count term-link, link and lone-subfloat checks going green as that read.
   On sds#717 (2026-12-13, Ezra: "are you checking that what's left behind is coherent?") every check passed while the page held a dropped word ("using and the `cv_mse()` function"), a parenthetical whose link text was a stranded title ("what the cross-validation estimate estimates"), and an example that still leaned on an lds exercise for its setup.
 
+## Check the reading path before moving content between pages
+
+Ezra, 2026-12-14, after a coordinator recommended moving the lds K-nearest-neighbors section to the nonparametric models chapter by topic fit, without checking where that chapter falls in the course: "did you consider how that move affects the number of forward references and narrative flow through the notes?", "when considering forward references, did you check for unlinked mentions that should be linked?", and "are there broader principles to learn?"
+The prose rule is psw's [Make each paragraph follow from the one before](https://morrison-lab.github.io/psw/chapters/paper-organization.html#make-each-paragraph-follow-from-the-one-before) ([psw#820](https://github.com/Morrison-Lab/psw/pull/820)).
+
+Three principles generalize the correction:
+
+- **Place content where the reader first needs it, in reading order.**
+  A notes site's reading order is the sidebar order of `_quarto-website.yml`, and a course site's is its calendar.
+  Topic fit picks candidate homes;
+  the first page that uses the content decides among them.
+- **Judge a structural change by the reader's whole path, not by the one page.**
+  A move, split or merge that tidies one page can add forward references on every page between the old home and the new one.
+- **Count real dependencies, not links alone.**
+  A later page depends on content when it links it, cites its id, uses its symbol, names its term in plain words, or assumes the concept without naming it.
+  An unlinked mention is a dependency that a link count misses, and it is also a link that should exist.
+
+Before recommending or making a move of a definition, result, example or section between pages:
+
+1. Read the reading order, and place the old and new homes in it.
+2. List what moves: each id, each defined term with its aliases, and each symbol.
+3. Count the uses of each between the two positions in reading order: the rest of the earlier position's page after it, the pages in between, and the part of the later position's page before it.
+   Count `@id` citations, `[text](#id)` links, and plain mentions of the term or its symbol.
+   A move to a later page turns the uses in that span into forward references.
+   A move to an earlier page leaves the uses in that span after the definition.
+   For a move to a later page, uses above the old position were forward references already, so the move does not add them.
+   Pages outside that span keep the same order relative to the content, so the move changes nothing there.
+   Where the site builds a dependency graph (`dependency-graph.json`, from gha's [`build-dependency-graph`](https://github.com/Morrison-Lab/gha/tree/main/build-dependency-graph)), read the edges into the moved ids from it.
+   The graph records only references made inside definition and result divs (`def`, `thm`, `lem`, `prp`, `cor`), so it undercounts.
+   gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454), not yet merged as of 2026-12-14), run over the whole tree, lists forward references and prints the number of its findings, which is not the count this step needs.
+   By default it matches only terms of two or more words (its `mention-min-words` input), it reports each term once per page, and it can match an ordinary word that shares a term's name.
+   When the caller sets `prior-repos` or `prior-dirs`, it also treats a term that an earlier site defines as already introduced.
+   Take the count from a grep of each page in the span for every id, term, alias and symbol, and read the graph's edges and the check's findings as leads for the grep, not as a bound on it.
+   Until the check merges, use the grep and the graph alone.
+4. Count the same uses that the move removes, such as mentions that were forward references to the old home and now follow the new one.
+5. State both counts, and the pages they fall on, in the recommendation and in the PR body, as the move's cost beside its benefit ([`rec`](../../skills/rec/SKILL.md) rule 6).
+   Link each plain mention that the move leaves after the definition, in the same PR.
+
+- **Writer:** run the five steps before the recommendation, not after Ezra asks.
+- **Reviewer:** on a PR that moves content between pages, find the counts in the body and spot-check one page between the old and new homes that uses a moved term, for a plain mention the counts missed.
+  A move PR with no counts is a finding.
+- **Check:** gha's `check-forward-crossrefs` ([gha#2454](https://github.com/Morrison-Lab/gha/pull/2454)) is not yet merged as of 2026-12-14, and no repository calls it: the callers in lds, mds, pds, sds and psw wait on [gha#2455](https://github.com/Morrison-Lab/gha/issues/2455).
+  Once merged, it warns, in a repository that calls it, on three cases:
+  a citation inside an exercise, example, solution, definition or result div of a label defined later on the same page;
+  a citation of a label defined on a later page;
+  and a plain mention of a term of two or more words defined later.
+  It compares the site with the PR's merge base and reports the forward references a change creates.
+  It is warn-only by default.
+  The annotation gates of mds, pds, sds and psw fail a PR on a warning from any workflow,
+  and lds's gate fails on one from the workflows it lists, which gha#2455 extends to this check's.
+  So once a repository calls the check, a finding there blocks the move until it is fixed or excused with an allow comment that gives a reason.
+  Its output gives leads for step 3's count, not the count.
+- **Do:** write "Moving KNN to page 8 adds 5 forward references (pages 5 to 7: three `@def-knn` citations, and two plain mentions of 'nearest neighbors' on page 6) and removes none."
+- **Don't:** recommend a destination by topic fit, or count only links and `@id` citations.
+
 ## What a move has to preserve
 
 Relocating prose is authorship, not a no-op, for exactly the reason

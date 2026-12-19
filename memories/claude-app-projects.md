@@ -142,20 +142,79 @@ Recorded from the Machine Learning course project (2026-10-12 to 2026-10-16, wit
   Questioning is not refusing: the user decides where the task goes.
   An explicit "switch to this" from the user is the exception, as in [`dont-get-sidetracked`](../shared/workflow/dont-get-sidetracked.md).
 
-## Project threads run the account-synced ai-config copy; fix delivery in a hook, not in the environment
+## Project threads run the account-synced ai-config copy
 
-Measured 2026-11-21 ([#6004](https://github.com/Morrison-Lab/ai-config/issues/6004), [#6060](https://github.com/Morrison-Lab/ai-config/pull/6060)): a project thread's hooks came only from the claude.ai account-synced copy under `~/.claude/plugins/synced/`, which is as fresh as Ezra's last press of **Sync** on the plugin card in claude.ai's plugin settings (then 2026-11-12).
+Measured 2026-11-21 ([#6004](https://github.com/Morrison-Lab/ai-config/issues/6004), [#6060](https://github.com/Morrison-Lab/ai-config/pull/6060)): a project thread's hooks came only from the claude.ai account-synced copy under `~/.claude/plugins/synced/`, which was then as fresh as the account's last manual Sync, on 2026-11-12.
 The project's cloud environment had a Setup script older than the plugin-install step, so `ai-config@Morrison-Lab` was not installed.
 The stale `guard-slide-major-tag.py` denied two gha `v3` slides that `main`'s guard allows, and both waited on Ezra.
 
 The `update_environment` approval card cannot be approved from the Claude phone app ("This request can't be approved here.
 Review it on your computer."), and the service rejected the call twice that night.
-`hooks/refresh-synced-plugin-copy.py` now installs the marketplace plugin when it is missing and overwrites the synced copy at each cloud `SessionStart`.
+`hooks/refresh-synced-plugin-copy.py` then installed the marketplace plugin when it was missing and overwrote the synced copy at each cloud `SessionStart`.
+
+It was removed on 2026-12-14 ([#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)) as the strongest suspect after cloud project threads stopped starting: one had every tool call refused because it "could not use the list of hooks from its machine", and later ones ended every turn in milliseconds with no plugins loaded.
+The platform's own check is not visible from a session, so the cause is suspected, not proven.
+In the project-chat session's container, the coordinator saw the claude.ai plugin sync's `.meta.json`, `manifest.json`, `.last-complete-round` and `.staging` beside the synced copy, which the hook had just overwritten with 1990 files.
+Thread containers are reused, so an overwrite can persist into later sessions on the same container.
+
+Threads still failed after the removal merged at 19:30Z ([#6721](https://github.com/Morrison-Lab/ai-config/pull/6721)).
+After `AI_CONFIG_NO_SYNCED_REFRESH=1` was set in the environment, threads started, but every tool call was still refused with the same "list of hooks" message.
+At about 20:33Z Ezra replaced the environment's Setup field, which held a stale full paste of `cloud-setup.sh`, with a draft of the stub that [#6729](https://github.com/Morrison-Lab/ai-config/pull/6729) later merged at 21:25Z.
+The thread that drove the fix compared that draft, as Ezra quoted it in the project thread, with the merged [`setup-stub.sh`](../references/cloud-setup/setup-stub.sh).
+Only the header comment and one fallback message differed.
+The draft itself is not kept in this repository.
+A fresh thread ran tools at 20:41Z.
+Editing the field may have built a fresh container.
+The stub also uninstalls the marketplace copy when `claude` is on the path and the uninstall succeeds, so that only the synced copy should register hooks.
+Hook registration was not inspected.
+Whether `AI_CONFIG_NO_SYNCED_REFRESH=1` was still set at 20:41Z is not recorded.
+What ended the outage is not known.
+Candidates are a fresh container, the stub's uninstall of the marketplace copy, the `AI_CONFIG_NO_SYNCED_REFRESH=1` setting, a difference between the stale paste and current `cloud-setup.sh`, and a platform-side change.
+As of 2026-12-14, the ai-config plugin card has no **Sync** button.
+The card showed a greyed **Update** marked "On latest version", and nobody compared the synced copy's files with `main` that day ([#6726](https://github.com/Morrison-Lab/ai-config/issues/6726)).
+
+The outage came back on 2026-12-15, and the stale synced copy was confirmed then.
+The account-synced copy on the Mac desktop app (`rpm/plugin_01LAYPd6WaTiVtPjhJtJ3Nk7`) had a `manifest.json` entry of `updatedAt 2026-12-08T21:25Z`, and its `hooks/hooks.json` still registered `refresh-synced-plugin-copy.py`.
+Removing the hook from `main` therefore did not reach the account copy.
+In the cloud, the coordinator's own `SessionStart` reported that it had overwritten the synced copy (1994 files) and installed `ai-config@Morrison-Lab`, which undid the setup stub's uninstall.
+At that time the "R with ai-config" environment had no environment variables, so `AI_CONFIG_NO_SYNCED_REFRESH` was not set.
+Three cloud threads that were already running had every tool call refused with "can't load its hook settings".
+The old hook exits at once when `AI_CONFIG_NO_SYNCED_REFRESH` is set or `CLAUDE_CODE_REMOTE` is not `true`.
+`AI_CONFIG_NO_SYNCED_INSTALL` only stops its fallback install of `ai-config@Morrison-Lab`.
+It does not stop the overwrite (read at [a46dd72](https://github.com/Morrison-Lab/ai-config/commit/a46dd72c8)).
+Ezra was asked to set both variables in the environment, though only the first stops the overwrite.
+At 19:57Z Ezra pressed **Update** on the plugin card, which was active this time.
+A minute later the Mac's copy showed `updatedAt 2026-12-15T19:57:15Z`, the old script was gone, and its `hooks/hooks.json` was byte-identical to `main`'s.
+The [#6752](https://github.com/Morrison-Lab/ai-config/issues/6752) transcripts show what the refusal was: the session's hook list was "more than a session takes".
+One copy of ai-config's hooks loads, and two copies of them, from the synced copy and the reinstalled marketplace plugin, do not.
+
+The rules for a stale account copy:
+
+- **Do:** after a hook is removed from `main`, have Ezra press the plugin card's **Update** in claude.ai so that the account copy picks up the change.
+- **Do:** keep `AI_CONFIG_NO_SYNCED_REFRESH=1` in cloud environments until every account copy's `manifest.json` `updatedAt` is later than 2026-12-14T19:30Z, when the hook left `main`.
+  It is the only switch that stops the old hook, and `main` no longer reads it.
+- **Do:** check the account copy's age from the Mac desktop app, under `~/Library/Application Support/Claude/local-agent-mode-sessions/*/*/rpm/manifest.json`, before blaming `main`.
+- **Don't:** take a fix on `main` for a fix in project threads: they run the account copy, which changes only when it re-syncs.
+- **Don't:** load ai-config's hooks from two sources in one session, since the combined list goes over the harness's hook limit.
+
+The rules for hook denies and startup failures:
 
 - **Do:** when a hook in a cloud thread denies something `main` would allow, re-run `main`'s copy of the hook on the same state before treating the deny as real.
-- **Do:** fix a delivery problem in a hook or PR;
-  when a one-time human step is unavoidable, name it exactly, such as "press Sync on the ai-config plugin card".
-- **Don't:** make an environment change the fix, or retry a rejected `update_environment` call.
+- **Do:** when cloud threads cannot start or load hooks, ask Ezra to quote the environment's Setup field, since a session cannot read it.
+  Compare the quote with the current [`setup-stub.sh`](../references/cloud-setup/setup-stub.sh), and give him the file to paste if they differ.
+- **Do:** when the synced copy looks stale, report the stale file and its `main` counterpart on [#6726](https://github.com/Morrison-Lab/ai-config/issues/6726).
+  What an ungreyed **Update** does to the synced copy is untested.
+- **Don't:** report a cloud outage fixed because a fix merged or an environment variable changed.
+  Confirm it with a fresh thread that runs a tool.
+- **Don't:** write under `~/.claude/plugins/synced/` from any hook or script.
+- **Don't:** retry a rejected `update_environment` call.
+
+## Remote Control threads cannot read cloud thread transcripts
+
+A thread running over Remote Control cannot read a cloud thread's transcript: `read_cloud_session` refuses because the app cannot confirm the user started the session (measured 2026-12-14, [#6720](https://github.com/Morrison-Lab/ai-config/issues/6720)).
+
+- **Do:** diagnose a broken cloud thread from ai-config's history and from what the coordinator saw in its own container, or ask Ezra to open the thread on claude.ai.
+- **Don't:** retry `read_cloud_session` from a Remote Control thread.
 
 ## Claude Projects: the merge guard cannot see a merge grant given in a thread
 
@@ -228,3 +287,43 @@ A project thread's hooks refused two other moves in the same pass:
   The form that worked was `git worktree add -b <branch> <dir> origin/main`.
 - A `post_message` that wrote `lds#3179` as plain text in its Stopping Point line.
   Every artifact mention needs its own link, that line included.
+
+## The UMS-before-resolve hook cannot read a cloud project thread's transcript
+
+In a Claude Project cloud thread, `transcript_path` holds no readable conversation, so `hooks/require-ums-before-resolve.py` cannot see whether UMS ran.
+Until ai-config#6763 it allowed the resolve with no message, and a CSCI 201 thread resolved on 2026-12-15 with no UMS pass.
+It now denies the first resolve per session and thread with a reminder.
+The retry passes.
+
+- **Do:** run `resolve` (an alias of `wrap-up`) or `ums` before `set_thread_resolved`, and end the last reply with a `UMS executed:` line.
+- **Don't:** read a resolve that went through as proof that UMS ran.
+
+## Attach a repository before calling it unwritable
+
+A project thread's repository list is not a limit: `add_repo` attaches any repository the user can reach, with push access, and saves it to the project.
+On 2026-12-15 a thread told Ezra that ai-config "isn't one of the repos this thread can write to".
+He answered "false; never say this again".
+`add_repo` then attached it at once (ai-config#6763).
+
+- **Do:** call `list_repos` and `add_repo` (push access), then write, when a lesson or fix belongs in a repository the thread has not attached.
+- **Don't:** tell the user a repository is unwritable, out of reach or not attached as a reason to skip the work, before `add_repo` has refused it.
+
+## A cloud session's hook list has an unpublished cap; one copy of ai-config's hooks fits and two do not
+
+Over the cap, a cloud session refuses every tool call, even the call that would report the failure, with "its machine's list of hooks can't be used: they are more than a session takes" ([#6752](https://github.com/Morrison-Lab/ai-config/issues/6752), 2026-12-15).
+The container's local Claude Code binary (`CLAUDE_CODE_VERSION` 2.1.42, checked 2026-12-16) holds neither that text nor a hook limit, while the broken sessions reported `claude_code_version` 2.1.348-ccs.
+So the cap is probably enforced on the cloud host, and its number cannot be read in a container.
+Measured: one copy of `hooks/hooks.json` loads (334 entries and 340,978 bytes at 84aa9de, 2026-12-15).
+Two copies, the account-synced copy plus a marketplace install, do not.
+So the cap lies above one copy and at or below two, by entry count, by bytes, or both.
+`scripts/check-hook-budget.py` fails `validate` when `hooks/hooks.json` goes over its `MAX_ENTRIES` or `MAX_BYTES`.
+It guards ai-config's own list only, keeping it near the size known to load, so it cannot prove that the combined list of every source fits.
+
+Each source of a second copy needs its own guard:
+
+- the stale synced `refresh-synced-plugin-copy.py` (removed in #6721; the account copy must be **Update**d);
+- an install left in a container's user state (`refresh-stale-plugin-pin-cloud.py` uninstalls it, #6759);
+- a repository's own SessionStart hook that installs the plugin, such as lds's `.claude/hooks/ai-config-skills.sh`, which runs in a single-repository lds session.
+
+- **Do:** make room by shrinking the list (merge PreToolUse matchers, move `why` texts out of `hooks.json`), and raise the budget only with evidence that a larger list loads after a worker restart.
+- **Don't:** install `ai-config@Morrison-Lab` from any hook or script when `~/.claude/plugins/synced/*/ai-config/hooks/hooks.json` exists.

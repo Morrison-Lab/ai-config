@@ -56,7 +56,7 @@ Three existing rules sit close to this one, and each misses it:
   lacking the input variety to reach a branch.
   This failure needs no coverage gap; the fixture exercised the branch fine.
   The defect was the inference drawn from it.
-- [`ardi`](ardi.md)'s "test the class it distinguishes" bullet is about
+- [`ardi-verify-fixes`](ardi-verify-fixes.md)'s "test the class it distinguishes" bullet is about
   **unfalsifiable** evidence, where no true positive existed to get wrong.
   Here the claim was perfectly falsifiable, and false.
 - [`fact-check-prose`](../writing/fact-check-prose.md) says to check claims
@@ -199,7 +199,7 @@ Neither half looks wrong alone, which is why re-reading either one never finds
 it.
 The code is plausible, the fixture is plausible, and only the pair is wrong.
 
-The nearest neighbour is [`ardi`](ardi.md)'s "a regression test written
+The nearest neighbour is [`ardi-verify-fixes`](ardi-verify-fixes.md)'s "a regression test written
 alongside a fix can lock the bug in", and it misses this by one step.
 That case concerns a test authored **in the same pass** as the code it
 validates, so you are at least present when the assertion is written.
@@ -439,7 +439,7 @@ Note what this does *not* license.
 The finding is usually right, and its number usually wrong only in scale --- so
 the response is to re-derive the bound and say which reading killed the proposed
 one, never to discard the finding because its expected value did not hold up.
-That is [`address-every-comment`](address-every-comment.md)'s rule that a
+That is [`address-every-comment-verify-findings`](address-every-comment-verify-findings.md)'s rule that a
 finding can be right while its suggested fix is wrong, arriving on the assertion
 rather than on the code.
 
@@ -841,7 +841,7 @@ is why the two have to be told apart rather than treated as one symptom.
   opposite changes.
   The discriminator is whether an admissible input reaches the arm alone:
   if one exists, write the test, as
-  [`fact-check-code-logic`](../coding/fact-check-code-logic.md#a-misleading-test-label-also-licenses-a-deletion-which-is-the-direction-with-no-mutation-available)
+  [`fact-check-tests`](../coding/fact-check-tests.md#a-misleading-test-label-also-licenses-a-deletion-which-is-the-direction-with-no-mutation-available)
   prescribes; if the domain rules one out, delete or restate the arm.
   ([ai-config#2174](https://github.com/Morrison-Lab/ai-config/issues/2174)
   found the two entries prescribing opposite changes with neither naming

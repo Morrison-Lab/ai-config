@@ -353,6 +353,7 @@ cookieconsent.run({
   <ul class="collapse">
   <li><a href="#when-this-fires" id="toc-when-this-fires" class="nav-link" data-scroll-target="#when-this-fires">When this fires</a></li>
   <li><a href="#procedure" id="toc-procedure" class="nav-link" data-scroll-target="#procedure">Procedure</a></li>
+  <li><a href="#changing-the-cloud-environments-setup-script" id="toc-changing-the-cloud-environments-setup-script" class="nav-link" data-scroll-target="#changing-the-cloud-environments-setup-script">Changing the cloud environment’s setup script</a></li>
   <li><a href="#checks-before-calling-it-done" id="toc-checks-before-calling-it-done" class="nav-link" data-scroll-target="#checks-before-calling-it-done">Checks before calling it done</a></li>
   <li><a href="#a-repository-split-out-of-another-one" id="toc-a-repository-split-out-of-another-one" class="nav-link" data-scroll-target="#a-repository-split-out-of-another-one">A repository split out of another one</a></li>
   </ul></li>
@@ -391,6 +392,10 @@ cookieconsent.run({
 <li><strong>Write what is specific to this repository</strong> in its own <code>AGENTS.md</code> or <code>CLAUDE.md</code>, outside the managed block: how to build and test, what the directories hold, and any rule that applies only here. Leave cross-project rules to ai-config, which the block already points at.</li>
 <li><strong>Open one PR</strong> with all of it, and drive it to clean (<a href="../../skills/ardi/SKILL.html"><code>ardi</code></a>). The PR’s own CI is the first run of the new workflows, so read each new check’s log rather than trusting a green badge.</li>
 </ol>
+</section>
+<section id="changing-the-cloud-environments-setup-script" class="level2">
+<h2 class="anchored" data-anchor-id="changing-the-cloud-environments-setup-script">Changing the cloud environment’s setup script</h2>
+<p>A cloud session changes the environment it runs in with <code>update_environment</code>, which takes the whole script (100 lines, 200 bytes a line at most) and raises the approval prompt itself. Start from <code>get_environment</code>’s live script, which can lag <code>references/cloud-setup/cloud-setup.sh</code>, and run each added line first. The steps and the 2026-12-17 TinyTeX case are in <a href="../../memories/cloud-session-toolchain-recipes.md#requesting-an-edit-to-the-cloud-setup-script"><code>cloud-session-toolchain-recipes</code></a> (<a href="https://github.com/Morrison-Lab/ai-config/issues/6867">ai-config#6867</a>). If the service rejects the call, put the change in a PR to the reference script and say what remains blocked.</p>
 </section>
 <section id="checks-before-calling-it-done" class="level2">
 <h2 class="anchored" data-anchor-id="checks-before-calling-it-done">Checks before calling it done</h2>

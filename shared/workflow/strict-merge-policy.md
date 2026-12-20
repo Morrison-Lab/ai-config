@@ -139,7 +139,7 @@ A formatting change keeps every word, link text, code span and math span, and ch
 Turning headings into typed divs is formatting too (Ezra, 2026-12-20: "formatting is infra", of the mcsg lab conversions [mcsg#339](https://github.com/Morrison-Lab/mcsg/pull/339) and [mcsg#341](https://github.com/Morrison-Lab/mcsg/pull/341), which turned each `#### Task N` heading into an exercise div).
 This is the one exception to keeping every word:
 such a change may also rename the label word that the div type replaces ("Task" to "Exercise") and repoint cross-references to the new ids.
-`hooks/no-unauthorized-merge.py` does not yet decide this itself ([ai-config#6549](https://github.com/Morrison-Lab/ai-config/issues/6549)), so read the diff to classify it, and the fully-clean review judges that no words changed.
+`hooks/no-unauthorized-merge.py` does not yet decide this itself ([ai-config#6549](https://github.com/Morrison-Lab/ai-config/issues/6549)), so read the diff to classify it, and the fully-clean review judges that no words changed apart from the label word and the cross-reference ids.
 A reworded sentence, an added or removed sentence, or edited math is content.
 Adding references and citations counts as infrastructure too (Ezra, 2026-12-08: "adding references and citations counts as infra").
 A reference or citation change adds a further-reading entry, a bibliography entry (a `references.bib` item), a citation (`[@key]`) to an existing sentence, a source credit (the collapsed "Source" callout of [`visible-attributions`](../writing/visible-attributions.md)), or a cross-reference link, and changes no other word a reader sees.

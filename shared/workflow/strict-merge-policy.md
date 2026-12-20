@@ -127,6 +127,11 @@ That includes renaming an id that other sites link to, though their links break:
 Ezra declined that carve-out (2026-11-21).
 A LaTeX change that leaves the rendered math the same counts as infrastructure too (Ezra, 2026-11-22),
 such as swapping a semantic macro in for the raw LaTeX it expands to.
+A PR that combines such macro swaps with added term links counts as infrastructure too,
+such as [dds#109](https://github.com/Morrison-Lab/dds/pull/109)'s `\softmaxf{...}` swaps and its new glossary links
+(Ezra, 2026-12-20, agreeing that future render-identical macro swaps merge as infra: "yes, and links are infra").
+`hooks/no-unauthorized-merge.py` does not yet recognize a macro swap in a content file,
+so it refuses such a PR's merge ([ai-config#6954](https://github.com/Morrison-Lab/ai-config/issues/6954)).
 A list-only formatting change counts as infrastructure too (Ezra, 2026-11-29: "list-only formatting should count as infra").
 It turns prose into a bullet or numbered list, or a list into prose, and keeps every word, link text, code span and math span,
 such as pds#538's change from a "where ..." clause into one bullet per symbol.

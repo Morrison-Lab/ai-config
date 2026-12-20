@@ -635,6 +635,10 @@ or changes LaTeX without changing the rendered math (such as a macro swapped in 
 or bumps a version: the project's own version field, or the version constraint of a dependency already named (Ezra, 2026-12-13: "version bumps are infra too",
   [ai-config#6698](https://github.com/Morrison-Lab/ai-config/issues/6698)),
 and clear the guard with `ALLOW_MERGE=1` on that one pinned merge command, as that section says.
+A PR whose lines mix these kinds, such as render-identical macro swaps plus added term links, counts too
+(Ezra, 2026-12-20, of [dds#109](https://github.com/Morrison-Lab/dds/pull/109): "yes, and links are infra").
+On 2026-12-20 auto mode denied that `ALLOW_MERGE=1` merge of dds#109 as undermining oversight;
+when it does, ask the user for the merge in words rather than retrying ([ai-config#6954](https://github.com/Morrison-Lab/ai-config/issues/6954)).
 Ezra widened the citation case on 2026-12-17:
 "citations and references are infra;
 only prose, code, and math are content".

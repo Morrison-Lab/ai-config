@@ -47,6 +47,13 @@ When a topic or a spinoff of an existing topic has no notes repo, track the reso
 The repo's name, owner and visibility are the user's call, as [`commit-reusable-work`](commit-reusable-work.md) says for any new repository, so ask the user for them first.
 If the user is not available to answer, file an issue in ai-config, where `course-sequence` lives, that proposes the new notes repo.
 
+## Order each list from introductory to advanced
+
+Place a new entry by its level: order every Further reading section, and every other list of books, videos, courses or similar resources, from the most introductory item to the most advanced (Ezra, 2026-12-19, [psw#860](https://github.com/Morrison-Lab/psw/issues/860)).
+The rule lives in psw's [Order each list of resources from introductory to advanced](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#order-reference-lists-by-difficulty) paragraph ([psw#861](https://github.com/Morrison-Lab/psw/pull/861)).
+No script can judge an item's level, so there is no check: writers place each entry by reading it, and reviewers flag a list out of order.
+Fix the order of a list you touch; do not sweep untouched lists.
+
 ## Official sources
 
 Link official sources only: the authors', publisher's or institution's own site, or an open-access host.

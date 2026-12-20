@@ -84,3 +84,17 @@ The macros' notation choices already follow this convention, and their recorded 
 Canonical rule: [psw#779](https://github.com/Morrison-Lab/psw/pull/779).
 A narrow check is proposed in [gha#2336](https://github.com/Morrison-Lab/gha/issues/2336);
 until it exists, a reviewer enforces the rule, since deciding whether a symbol is a parameter needs judgment.
+
+## Give every equation in a definition a left-hand side
+
+- **Do:** put the defined symbol on the left of each display in a definition div,
+  such as `\obsloss{\iobs} = H(\vp_{\iobs}, \vq_{\iobs})` for a per-observation loss.
+- **Don't:** display only the definitional expression, such as a bare `H(\vp_{\iobs}, \vq_{\iobs})`,
+  which leaves the defined term with no symbol.
+
+Ezra, 2026-12-19, on the cross-entropy loss definition in lds, chosen on a decision card:
+"Yes, rule plus a blocking check".
+gha's `check-definition-equations` fails a touched definition display with no relation symbol,
+from [gha#2536](https://github.com/Morrison-Lab/gha/pull/2536).
+Canonical rule: [psw#859](https://github.com/Morrison-Lab/psw/pull/859).
+Tracked in [ai-config#6948](https://github.com/Morrison-Lab/ai-config/issues/6948).

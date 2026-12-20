@@ -196,6 +196,11 @@ git checkout -b add-<concept>-macro
 ```
 
 Name the new macro for the concept it denotes, not for its typography, so it stays semantic.
+Build its symbol from the symbols of the quantities it is made of, and keep one meaning per symbol (Ezra, 2026-12-19: "as a general rule, shouldn't symbols be compositional and consistent?").
+The total loss, the sum of the losses, is `\sumof{\loss}`, not a fresh letter such as $C$ that another macro already prints.
+Write the body in terms of those macros, so a change to one letter reaches every symbol built from it.
+The notation rule's home is the macros repo's `notation-choices.qmd`, `#sec-compose-symbols` ([Morrison-Lab/macros#529](https://github.com/Morrison-Lab/macros/pull/529)).
+No hook enforces it: whether a new symbol is built from the right parts is a judgment about meaning, so a reviewer checks it.
 The macros repo carries a standing `mwc` grant, so merge the macro PR yourself once it is fully clean (see `STANDING_MERGE_GRANT_REPOS` in `hooks/no-unauthorized-merge.py`).
 Bump the submodule pointer in the manuscript repo once that macro PR merges.
 

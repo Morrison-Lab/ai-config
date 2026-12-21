@@ -106,6 +106,15 @@ Python `urllib` (or `requests`) gets HTTP 403 from the agent proxy and cannot be
 On per-model 502 upstream errors,
 loop over candidate models (`deepseek-v4-pro`, `kimi-k3`, `qwen3.8-max`, `glm-5.3`).
 
+A repository that calls gha's [`opencode-code-review`](https://github.com/Morrison-Lab/gha/blob/main/.github/workflows/opencode-code-review.yml) runs that read in CI on each PR head, on a free OpenCode model, and its clean verdict meets this gate (Ezra, 2026-12-21, [gha#2294](https://github.com/Morrison-Lab/gha/issues/2294)).
+`scripts/check-pr-fully-clean.py` prints `non-Claude read: OpenCode CI review is CLEAN on <repo>#<n> HEAD <sha>` just before its FULLY CLEAN line only when the Actions-posted OpenCode comment is clean, its review data names the full head, and its run is an opencode workflow run in that repository.
+Both merge hooks credit that line for a merge pinned to that head.
+A failed, timed-out, or skipped CI run posts no such verdict and is never credited, so the hand-run read above still applies then.
+A push from an agent session has a Bot sender, which the reusable workflow skips, so dispatch the caller with `pr_number` for that head.
+
+- **Do:** read the checker's output for the CI read line before running a hand read on a repo that calls the workflow.
+- **Don't:** count a CI OpenCode comment the checker did not credit, such as one naming an older head.
+
 When posting a cross-harness review result to a PR comment from a non-bot session
 (such as a local or Remote Control session under a user login),
 wrap the verbatim output in a standardized envelope:

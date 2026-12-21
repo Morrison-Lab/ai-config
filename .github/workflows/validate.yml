@@ -106,6 +106,12 @@ jobs:
         # ai-config#5055. Exit 2 (unreadable hooks.json, or no Stop hook reads the
         # final message) fails the job too, so the gate cannot pass without looking.
         run: python3 scripts/check-stop-hook-shapes.py
+      - name: Run check-hook-deny-default tests
+        run: python3 scripts/test_check_hook_deny_default.py
+      - name: Check new hooks deny, or say with evidence why not
+        # ai-config#6966: a warn-only hook names the evidence that a deny would misfire.
+        # Exit 2 (no hooks found) fails the job too, so the gate cannot pass without looking.
+        run: python3 scripts/check-hook-deny-default.py
       - name: Check mistake-pattern numbering
         # ai-config#2946: `## Pattern N:` headings unique and sequential; the
         # test below dogfoods the live file, so this step names the defect.

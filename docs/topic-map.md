@@ -376,7 +376,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/grep-is-not-coverage.md` | A grep matches strings. Coverage is a claim about concepts. So a grep that returns nothing never entails that the corpus does not cover something, and the st... |  |
 | `shared/workflow/growth-mindset.md` | Treat limitations as a starting point to work past, not a fixed constraint to accept. When something can't currently be done --- a missing tool, an awkward m... |  |
 | `shared/workflow/guard-discharge-conditions.md` | A reminder or deny guard has a trigger and a discharge. These rules cover anchoring the discharge as carefully as the trigger, and the ways your own command'... |  |
-| `shared/workflow/hook-deny-default.md` | A new enforcement hook denies, with an override such as `ALLOW_<NAME>=1`, by default. A warning is context a session reads past (#4741), so a hook that only... |  |
+| `shared/workflow/hook-deny-default.md` | A new enforcement hook denies by default. Give it an override such as `ALLOW_<NAME>=1` for the cases its pattern gets wrong. The check below does not require... |  |
 | `shared/workflow/hook-first-push.md` | ai-config#5117 took four pushes because scripts that decide each miss ran only in CI and review (2026-11-08). |  |
 | `shared/workflow/idle-thread-sweep.md` | Ezra, 2026-11-17: "all 37 are in this project". The coordinator had resolved "Add psw rule for choosing result div types" in a sweep while its PR (lds#2623)... |  |
 | `shared/workflow/improve-your-subagents.md` | Part of an orchestrator's job is to find ways for its subagents to improve over time. Correcting each output as it arrives keeps the work moving and leaves t... |  |

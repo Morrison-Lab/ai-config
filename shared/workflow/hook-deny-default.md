@@ -1,6 +1,8 @@
 # A new hook denies by default
 
-A new enforcement hook denies, with an override such as `ALLOW_<NAME>=1`, by default.
+A new enforcement hook denies by default.
+Give it an override such as `ALLOW_<NAME>=1` for the cases its pattern gets wrong.
+The check below does not require one.
 A warning is context a session reads past ([#4741](https://github.com/Morrison-Lab/ai-config/issues/4741)), so a hook that only warns has to earn it.
 
 ## The rule
@@ -13,7 +15,9 @@ Why not deny: <reason>
 
 and the reason cites the evidence that a deny would misfire: an issue, a run, or a measured false-positive count, linked or numbered so a reviewer can open it and weigh it.
 `scripts/check-hook-deny-default.py` fails a new warn-only hook without such a line ([#6966](https://github.com/Morrison-Lab/ai-config/issues/6966)).
-Its baseline (`scripts/hook-deny-default-baseline.txt`) lists the warn-only hooks that predate it, and only ever shrinks.
+Its baseline (`scripts/hook-deny-default-baseline.txt`) lists the warn-only hooks that predate it.
+The check fails an entry whose hook now passes, so the list shrinks.
+It cannot see the list's history, so a reviewer rejects any diff that adds a line to it.
 
 ## Decide; do not copy
 

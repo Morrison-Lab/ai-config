@@ -73,6 +73,12 @@ check("new is-definition is silent", run(f"git -C {d} push -u origin feat", d) =
 d = repo({"f.qmd": DOES + "\n" + OTHER}, {"f.qmd": DOES + "\n" + OTHER.replace("collection", "collection of objects")})
 check("untouched old definition is not swept", run(f"git -C {d} push -u origin feat", d) == "")
 
+WAS_IS = ":::{#def-function}\nA **function** $f$\nis a rule that\nassigns to each $a$ one $f(a)$.\n:::\n"
+NOW_DOES = ":::{#def-function}\nA **function** $f$\nassigns to each $a$ one $f(a)$.\n:::\n"
+d = repo({"f.qmd": WAS_IS}, {"f.qmd": NOW_DOES})
+out = run(f"git -C {d} push -u origin feat", d)
+check("a pure deletion that leaves a does-definition warns", "def-function" in out)
+
 d = repo({}, {"f.qmd": DOES})
 check("non-push command is silent", run(f"git -C {d} status", d) == "")
 

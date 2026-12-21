@@ -15,9 +15,12 @@ The rule now lives in `shared/writing/informal-definitions.md`,
 
 For each genuine `git push` in the command (the sibling
 `no-push-without-self-review.py` decides what a push is), it lists the
-`.qmd` files the pushed commits change against the base branch, reads each
-at HEAD, and runs `scripts/check-definition-divs.py`'s `predicate` check on
-it. Only a definition div that the pushed commits touch is reported, so
+`.qmd` files that HEAD changes against the base branch, reads each
+at HEAD, and runs `action_predicates()` from `scripts/check-definition-divs.py`,
+the function behind its `predicate` subcommand, on it.
+It reads HEAD, not the refspec: a push of another branch is checked as the
+current one, as the sibling push hooks do, which is the common case of
+pushing the branch you are on. Only a definition div that the pushed commits touch is reported, so
 existing content is never swept (AGENTS.md "No sweeps for new rules by
 default").
 
@@ -76,7 +79,11 @@ def message() -> str:
 def _load_sibling():
     if load_sibling is None:
         return None
-    return load_sibling(__file__, "no-push-without-self-review.py", "no_push_without_self_review")
+    try:
+        return load_sibling(__file__, "no-push-without-self-review.py", "no_push_without_self_review")
+    except Exception as exc:  # fail open, visibly
+        print(f"{os.path.basename(__file__)}: cannot load no-push-without-self-review.py ({exc})", file=sys.stderr)
+        return None
 
 
 def _load_checker():
@@ -131,7 +138,9 @@ def added_lines(root: str, base: str) -> dict[str, set[int]]:
         if match and path:
             start = int(match.group(1))
             count = int(match.group(2)) if match.group(2) is not None else 1
-            result.setdefault(path, set()).update(range(start, start + count))
+            # A pure deletion ("+start,0") leaves no added line; count the
+            # line it follows, so a div that only lost text is still checked.
+            result.setdefault(path, set()).update(range(start, start + max(count, 1)))
     return result
 
 

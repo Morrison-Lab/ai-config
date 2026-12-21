@@ -252,7 +252,7 @@ def main():
     check("has_pages: only an explicit has_pages false counts as Pages off",
           [pd.has_pages(REPO, lambda p, v=v: v) for v in ({}, {"has_pages": None}, [], {"has_pages": False})]
           == [True, True, True, False])
-    other =[dict(PAGES_OK[0], head_sha="c0ffee1")]
+    other = [dict(PAGES_OK[0], head_sha="c0ffee1")]
     r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
                                pages_runs=other), login)
     check("another push's Pages run that lacks the preview commit does not count",

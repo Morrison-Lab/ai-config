@@ -11653,24 +11653,25 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     # failures all appear on the base commit, under the same run name.
     base_sha = "b" * 40
 
-    def base_router(head_anns, base_anns, base_status="completed"):
+    def base_router(head_anns, base_anns, base_status="completed", rid=77):
         def runs(status, rid, count):
             return {"total_count": 1, "check_runs": [
                 {"id": rid, "name": "lint", "status": status,
                  "conclusion": "success", "completed_at": "2026-11-12T22:02:00Z",
                  "html_url": "https://github.com/o/r/actions/runs/9/job/9",
                  "output": {"annotations_count": count}}]}
-        anns = {77: head_anns, 66: base_anns}
+        # A distinct head id per case: the annotation cache is keyed by id.
+        anns = {rid: head_anns, 66: base_anns}
 
         def route(cmd):
             path = " ".join(cmd)
             if "/annotations" in path:
-                rid = int(path.split("/check-runs/")[1].split("/")[0])
-                return json.dumps(anns[rid] if "page=1" in path else [])
+                asked = int(path.split("/check-runs/")[1].split("/")[0])
+                return json.dumps(anns[asked] if "page=1" in path else [])
             if f"/commits/{base_sha}/check-runs" in path:
                 return json.dumps(runs(base_status, 66, len(base_anns)))
             if "check-runs" in path:
-                return json.dumps(runs("completed", 77, len(head_anns)))
+                return json.dumps(runs("completed", rid, len(head_anns)))
             return "{}"
         return route
 
@@ -11696,6 +11697,28 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
                   "still needs reading",
                   not x_ok and any("check-runs/77/annotations" in i for i in x_issues)
                   and any("0 annotated run(s)" in i for i in x_issues))
+            notices = [warn("platform notice", level="notice")]
+            with patch.object(checker, "run_cmd", side_effect=base_router(notices, [], rid=79)):
+                n_ok, n_issues = checker.check_ci_runs("sha1234abc", TEST_REPO)
+            check("--annotations-base: a notice-only run is not set aside unread",
+                  not n_ok and any("check-runs/79/annotations" in i for i in n_issues))
+            with patch.object(checker, "run_cmd",
+                              side_effect=base_router(moved[:1], same, rid=80)):
+                m_ok, _ = checker.check_ci_runs("sha1234abc", TEST_REPO)
+            check("--annotations-base: an annotation only the base carries does not block",
+                  m_ok)
+            checker._ANNOTATIONS_BASE = "auto"
+            auto_route = base_router(moved, same)
+
+            def auto_router(cmd):
+                if cmd[-1].endswith("/commits/main"):
+                    return json.dumps({"sha": base_sha})
+                return auto_route(cmd)
+            with patch.object(checker, "run_cmd", side_effect=auto_router):
+                a_ok, a_issues = checker.check_ci_runs("sha1234abc", TEST_REPO)
+            check("--annotations-base auto reads the base branch's tip, or says why not",
+                  a_ok or any("could not compare" in i for i in a_issues))
+            checker._ANNOTATIONS_BASE = base_sha
             with patch.object(checker, "run_cmd",
                               side_effect=base_router(moved, same, "in_progress")):
                 p_ok, p_issues = checker.check_ci_runs("sha1234abc", TEST_REPO)

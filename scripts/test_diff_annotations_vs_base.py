@@ -86,9 +86,12 @@ delay = "transient error. Retrying in {} (attempt 2/3)..."
 code, out = run(ARGS, fake_api({"b" * 40: [("retry", [ann(delay.format("10.20s"))])],
                                 "a" * 40: [("retry", [ann(delay.format("10.71s"))])]}))
 check("a retry delay normalizes away (ai-config#6972, gha#2564)", code == 0)
-check("a count that is not a duration still differs (ai-config#6972)",
+check("a count still differs (ai-config#6972)",
       dav.normalize("open issues: 345", dav.DEFAULT_NORMALIZERS)
       != dav.normalize("open issues: 342", dav.DEFAULT_NORMALIZERS))
+check("a changed timeout still differs (ai-config#6972)",
+      dav.normalize("timeout 5s", dav.DEFAULT_NORMALIZERS)
+      != dav.normalize("timeout 300s", dav.DEFAULT_NORMALIZERS))
 
 check("a hex-letter word is not read as a sha",
       dav.normalize("added faced decade", dav.DEFAULT_NORMALIZERS) == "added faced decade")

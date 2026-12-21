@@ -34,10 +34,15 @@ and requiring consensus clean verdicts at the current HEAD.
   GitHub puts a platform notice on every Actions job, so the checker cannot tell a notice you can ignore from a warning you cannot).
 - **Do:** before that rerun, post a PR comment beginning `Annotation dispositions for head <sha7>:` that names each warning or failure annotation as fixed or as a false positive, with the reason, and may group routine notices (Ezra, 2026-11-12, ai-config#4893).
   The checker fails while runs are marked read and no such comment, newer than the head commit, names the head.
-- **Do:** pass `--annotations-base auto` (or a base sha) when the base tip already carries most of the head's annotations, as every Morrison-Lab/gha PR does from its selftest negative controls (Ezra's `daytb`, 2026-12-21, [ai-config#6972](https://github.com/Morrison-Lab/ai-config/issues/6972)).
-  The checker compares warnings and failures per check-run name with `diff-annotations-vs-base.py`'s reader and normalizers, and sets aside each run whose annotations all appear on the base.
+- **Do:** pass `--annotations-base auto` (or a base sha) when the base tip already carries most of the head's annotations, as Morrison-Lab/gha PRs do from their selftest negative controls (on [gha#2564](https://github.com/Morrison-Lab/gha/pull/2564), 2026-12-21, 654 of 660 warnings and failures matched the base;
+  Ezra's `daytb`, [ai-config#6972](https://github.com/Morrison-Lab/ai-config/issues/6972)).
+  The checker compares warnings and failures per check-run name, pooling same-name runs, with `diff-annotations-vs-base.py`'s reader and normalizers.
+  It sets aside each run whose name carries at least one warning or failure, all of which appear on the base.
   Those runs need no `--annotations-read` and no disposition, and a NOTE line gives their count.
-  The disposition comment then names only the annotations that differ from the base, plus one line with the set-aside count and the comparison command.
+  A notice-only run is not compared and still needs reading.
+  Any disposition comment you still owe names only the runs that were not set aside.
+  The comparison needs every other run on both commits finished;
+  until then it says so and counts every run.
   A base-identical annotation on a real file is still a defect on `main`, so file it in the repo rather than in each PR's comment.
 - **Do:** fix, in the same PR or one it stacks on, any warning a warn-only check newly raises at the head, such as a slide that gha's `check-slide-overflow` now finds over its limit, and do the follow-up work you can do now rather than filing it (coordinator correction, 2026-12-17, [mcs#395](https://github.com/Morrison-Lab/mcs/pull/395)).
 - **Don't:** call a PR fully clean, or hand over its merge line, while it newly breaks a warn-only check, even when every check concluded `success`, or file the fix as a follow-up issue you could close this turn ([mcs#396](https://github.com/Morrison-Lab/mcs/issues/396) and [mcs#397](https://github.com/Morrison-Lab/mcs/issues/397) were filed that way and then done in mcs#395).

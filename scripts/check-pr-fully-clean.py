@@ -1109,11 +1109,13 @@ def _base_identical_runs(check_runs, pr) -> Tuple[set, str]:
 
     The head's and the base's warning and failure annotations are compared
     per check-run name with diff-annotations-vs-base.py's reader and
-    normalizers (ai-config#6972). A name passes when every head annotation
-    under it also appears on the base; its runs need no --annotations-read
-    and no disposition. Notices are not compared, since a disposition names
-    only warnings and failures. Any failed read returns no ids and says why,
-    so every annotated run is still counted.
+    normalizers (ai-config#6972). Same-name runs are pooled, as that script
+    pools them. A name passes when it carries at least one warning or failure
+    on the head and every one of them also appears on the base; its runs need
+    no --annotations-read and no disposition. A run with only notices is not
+    compared and keeps the old rules, so it is never set aside unread. Any
+    failed read, the head's own unfinished runs included, returns no ids and
+    says why, so every annotated run is still counted.
     """
     candidates = [cr for cr in check_runs
                   if cr.get("status") == "completed"
@@ -1122,7 +1124,14 @@ def _base_identical_runs(check_runs, pr) -> Tuple[set, str]:
     if not _ANNOTATIONS_BASE or not candidates:
         return set(), ""
     repo, head = pr.repo, pr.head_sha
-    diff_mod = _load_annotation_diff()
+    try:
+        diff_mod = _load_annotation_diff()
+        read_error = diff_mod.ReadError
+    except (OSError, ImportError, SyntaxError, AttributeError) as exc:
+        return set(), (
+            f"NOTE: --annotations-base could not load diff-annotations-vs-base.py "
+            f"({type(exc).__name__}: {exc}), so every annotated run is still "
+            "counted (ai-config#6972)")
     try:
         # Live reads, not fetch(): a REST payload holds only the head's run
         # list, so it answers an annotation or a base read with the wrong
@@ -1140,7 +1149,7 @@ def _base_identical_runs(check_runs, pr) -> Tuple[set, str]:
         cache = diff_mod.annotation_cache.default_cache_dir()
         base_ann, _, _ = diff_mod.collect(api, repo, base, levels, patterns, cache)
         head_ann, _, _ = diff_mod.collect(api, repo, head, levels, patterns, cache)
-    except (diff_mod.ReadError, RuntimeError, PayloadError, ValueError,
+    except (read_error, RuntimeError, PayloadError, ValueError,
             KeyError, TypeError, OSError) as exc:
         return set(), (
             f"NOTE: --annotations-base could not compare the head's annotations "
@@ -1148,9 +1157,10 @@ def _base_identical_runs(check_runs, pr) -> Tuple[set, str]:
             "run is still counted (ai-config#6972)")
     differing = {name for name, (extra, _missing)
                  in diff_mod.diff(base_ann, head_ann).items() if extra}
-    ids = {cr.get("id") for cr in candidates if cr["name"] not in differing}
-    set_aside = sum(sum(c.values()) for name, c in head_ann.items()
-                    if name not in differing)
+    matched = {name for name, c in head_ann.items()
+               if sum(c.values()) and name not in differing}
+    ids = {cr.get("id") for cr in candidates if cr["name"] in matched}
+    set_aside = sum(sum(head_ann[name].values()) for name in matched)
     return ids, (
         f"NOTE: {len(ids)} annotated run(s) carrying {set_aside} warning or "
         f"failure annotation(s) match the base {base[:7]} and need no "

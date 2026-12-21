@@ -6,9 +6,8 @@
 # no longer needs a hand-run cross-harness review when this run is clean.
 # A failed or timed-out run posts a failure comment and is never credited.
 #
-# Secrets are passed explicitly: GitHub inherits secrets only into a
-# reusable workflow of the same owner, and the callee lives in
-# Morrison-Lab/gha.
+# Secrets are named one by one rather than `secrets: inherit`, so the
+# reviewer receives only the keys it uses.
 
 name: OpenCode Code Review
 

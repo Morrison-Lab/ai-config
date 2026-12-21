@@ -1157,8 +1157,10 @@ def _base_identical_runs(check_runs, pr) -> Tuple[set, str]:
             "run is still counted (ai-config#6972)")
     differing = {name for name, (extra, _missing)
                  in diff_mod.diff(base_ann, head_ann).items() if extra}
+    candidate_names = {cr["name"] for cr in candidates}
     matched = {name for name, c in head_ann.items()
-               if sum(c.values()) and name not in differing}
+               if sum(c.values()) and name not in differing
+               and name in candidate_names}
     ids = {cr.get("id") for cr in candidates if cr["name"] in matched}
     set_aside = sum(sum(head_ann[name].values()) for name in matched)
     return ids, (

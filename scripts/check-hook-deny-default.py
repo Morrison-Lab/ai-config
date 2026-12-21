@@ -22,7 +22,8 @@ WHAT IT CHECKS
 --------------
 A hook is a top-level `hooks/*.py` file whose name does not start with `test-`
 or `_`.
-It can refuse when its source names `deny` or `block` as a string, or exits 2.
+It can refuse when it exits 2, or when its source names a decision key
+(`permissionDecision` or `decision`) and `deny` or `block` as a string.
 A hook that cannot refuse must carry, in its module docstring, a line
 
     Why not deny: <reason, citing evidence>
@@ -55,7 +56,13 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 BASELINE_NAME = "scripts/hook-deny-default-baseline.txt"
 
-CAN_REFUSE = re.compile(r"""["'](?:deny|block)["']|\bexit\(\s*2\s*\)""")
+# A hook can refuse when it exits 2, or when it names both a decision key and a
+# quoted deny/block value. Requiring the key keeps a stray quoted "deny" (in a
+# message or a docstring) from passing a warn-only hook. Measured 2026-12-21 on
+# all 276 hooks: same verdicts as matching the quoted value alone.
+EXIT_2 = re.compile(r"\bexit\(\s*2\s*\)")
+DECISION_KEY = re.compile(r"""["'](?:permissionDecision|decision)["']""")
+REFUSE_VALUE = re.compile(r"""["'](?:deny|block)["']""")
 WHY_LINE = re.compile(r"^\s*Why not deny:\s*(\S.*)$", re.MULTILINE)
 EVIDENCE = re.compile(r"#\d+|https?://")
 
@@ -82,9 +89,16 @@ def has_stated_reason(source):
     return any(EVIDENCE.search(m.group(1)) for m in WHY_LINE.finditer(doc))
 
 
+def can_refuse(source):
+    """True when the hook exits 2, or sets a decision key to deny or block."""
+    if EXIT_2.search(source):
+        return True
+    return bool(DECISION_KEY.search(source) and REFUSE_VALUE.search(source))
+
+
 def passes(source):
     """True when the hook can refuse, or says with evidence why it cannot."""
-    return bool(CAN_REFUSE.search(source)) or has_stated_reason(source)
+    return can_refuse(source) or has_stated_reason(source)
 
 
 def read_baseline(repo):

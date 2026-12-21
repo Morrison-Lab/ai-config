@@ -50,6 +50,13 @@ expect("reason in a comment outside the docstring fails",
 expect("evidence elsewhere in the docstring does not count",
        chdd.passes('"""Hook for #1234.\n\nWhy not deny: the nearby hooks warn.\n"""\n' + WARN), False)
 expect("word deny alone is not a refusal", chdd.passes("# we never deny here\n" + WARN), False)
+expect("quoted deny with no decision key is not a refusal",
+       chdd.passes('MSG = "would you rather " + "deny" + "?"\n' + WARN), False)
+expect("assigned decision key refuses",
+       chdd.passes('out["hookSpecificOutput"]["permissionDecision"] = "deny"\n'), True)
+expect("unparsable source has no docstring", chdd.module_docstring("def (:\n"), "")
+expect("unparsable warn-only source fails",
+       chdd.passes('"""Hook.\n\nWhy not deny: see #4741.\n"""\ndef (:\n'), False)
 
 repo = make_repo({"new-warn.py": WARN, "test-new-warn.py": WARN, "_lib.py": WARN})
 expect("new warn-only hook is a violation", chdd.check(repo)[:2], (["new-warn.py"], []))

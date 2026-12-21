@@ -41,6 +41,15 @@ before the gap was noticed.
              the merge's pinned head (`mwr_cleared`; ai-config#3946: Ezra,
              2026-11-19, "Skip review, keep green CI").
 
+    AND NOT  the transcript holds a FULLY CLEAN checker run for the merge's
+             pinned head whose line before last is the checker's
+             "non-Claude read: OpenCode CI review is CLEAN" line for that
+             exact 40-hex head (`ci_read_cleared`; gha#2294). The CI
+             OpenCode reviewer runs a non-Claude model in its own harness,
+             so its clean verdict on the head is the read this gate asks for.
+             A failed or timed-out run posts no clean verdict and is never
+             credited.
+
 A skill (`dtc`, `dto`, `adv`) is not credited by being loaded: loading one
 runs nothing. Its reviewer CLI call, which is a Bash call, is what counts.
 On a cloud session where `opencode` CLI is unavailable, a `curl` invocation
@@ -226,6 +235,9 @@ NOTE = (
     "model fallback per delegate-to-opencode) on the shipping head first, "
     "in a review form: `codex exec`, `opencode run`, or `-p`/`--print` "
     "(`claude -p`); a subcommand comes before any option with a value. "
+    "Where the repo runs gha's OpenCode CI review, a plain checker run whose "
+    "output ends with its `non-Claude read: OpenCode CI review is CLEAN` line "
+    "for the pinned head also qualifies (gha#2294). "
     "A `copilot -p` run counts only with an explicit non-Claude `--model` "
     "(its default model is Claude), and copilot is never needed for the waiver. "
     "If no qualifying reviewer can run here (host blocked, backend down, "
@@ -648,36 +660,50 @@ def _targets(sib, tool, tool_input):
     return [hit for hit in map(sib._gh_merge, _argvs(sib, command)) if hit]
 
 
-def mwr_cleared(payload, tool, tool_input):
-    """True when every merge in this call is covered by the user's typed
-    `mwr`/`mwrs` grant AND has the checker's MERGE-READY line for its pinned
-    head (ai-config#3946: the grant skips the review, the non-Claude read
-    included).
+def _every_target_cleared(payload, tool, tool_input, clears_name, what):
+    """True when every merge in this call has a pinned 40-hex head that
+    `block-merge-without-clean-checker.py`'s `clears_name` credits.
 
-    Merge targets and the credit come from `block-merge-without-clean-checker.py`
-    (`merge_targets`, `mwr_clears`), so this gate and that one agree on what
-    an mwr merge is. A merge with no PR, repo or 40-character sha pin, and
-    auto-merge (which pins nothing), is never cleared. Fails closed: any error
-    is False, and the deny stands.
+    Merge targets and the credit come from that hook (`merge_targets` and the
+    named `*_clears`), so the two gates agree on what a merge is. A merge with
+    no PR, repo or 40-character sha pin, and auto-merge (which pins nothing),
+    is never cleared. Fails closed: any error is False, and the deny stands.
     """
     try:
         if load_sibling is None:
             return False
         bmc = load_sibling(__file__, "block-merge-without-clean-checker.py",
                            "_sib_bmwcc_mwr", required=True)
+        clears = getattr(bmc, clears_name)
         targets = bmc.merge_targets(tool, tool_input)
         if not targets:
             return False
         for num, repo, sha in targets:
             if num is None or not repo or not isinstance(sha, str) or not bmc.RX_SHA40.match(sha):
                 return False
-            if not bmc.mwr_clears(payload, repo, num, sha):
+            if not clears(payload, repo, num, sha):
                 return False
         return True
     except Exception as exc:
-        print(f"{os.path.basename(__file__)}: cannot read the mwr grant ({exc}); "
+        print(f"{os.path.basename(__file__)}: cannot read the {what} ({exc}); "
               "the cross-harness gate applies", file=sys.stderr)
         return False
+
+
+def mwr_cleared(payload, tool, tool_input):
+    """True when every merge in this call is covered by the user's typed
+    `mwr`/`mwrs` grant AND has the checker's MERGE-READY line for its pinned
+    head (ai-config#3946: the grant skips the review, the non-Claude read
+    included)."""
+    return _every_target_cleared(payload, tool, tool_input, "mwr_clears", "mwr grant")
+
+
+def ci_read_cleared(payload, tool, tool_input):
+    """True when every merge in this call has, for its pinned head, the
+    checker's FULLY CLEAN run carrying the CI OpenCode non-Claude read line
+    (gha#2294). That CI review is a different model and harness from this
+    session, so it is the read the gate asks for."""
+    return _every_target_cleared(payload, tool, tool_input, "ci_read_clears", "CI read line")
 
 
 def main() -> int:
@@ -716,6 +742,8 @@ def main() -> int:
     if probed or any(seq > last_push for seq in reviews):
         return 0
     if mwr_cleared(payload, tool, tool_input):
+        return 0
+    if ci_read_cleared(payload, tool, tool_input):
         return 0
 
     nums = list(dict.fromkeys(

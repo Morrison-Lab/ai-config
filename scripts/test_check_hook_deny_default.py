@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Tests for check-hook-deny-default.py (ai-config#6966)."""
+import contextlib
 import importlib.util
+import io
 import sys
 import tempfile
 from pathlib import Path
@@ -45,6 +47,8 @@ expect("url counts as evidence",
        chdd.passes('"""Hook.\n\nWhy not deny: see https://example.org/run/1\n"""\n' + WARN), True)
 expect("reason in a comment outside the docstring fails",
        chdd.passes('"""Hook."""\n# Why not deny: 14 of 20 hits were false (#4741).\n' + WARN), False)
+expect("evidence elsewhere in the docstring does not count",
+       chdd.passes('"""Hook for #1234.\n\nWhy not deny: the nearby hooks warn.\n"""\n' + WARN), False)
 expect("word deny alone is not a refusal", chdd.passes("# we never deny here\n" + WARN), False)
 
 repo = make_repo({"new-warn.py": WARN, "test-new-warn.py": WARN, "_lib.py": WARN})
@@ -59,6 +63,27 @@ expect("fixed hook leaves a stale entry", chdd.check(repo)[:2], ([], ["old-warn.
 
 repo = make_repo({"a.py": DENY}, "gone.py\n")
 expect("missing hook leaves a stale entry", chdd.check(repo)[:2], ([], ["gone.py"]))
+
+
+
+def run_main(repo):
+    """Exit code of main() with REPO pointed at a fixture, its output muted.
+
+    Muted because main() prints ::error:: lines, which CI would show as annotations.
+    """
+    saved = chdd.REPO
+    chdd.REPO = repo
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return chdd.main()
+    finally:
+        chdd.REPO = saved
+
+
+expect("main exits 0 when clean", run_main(make_repo({"a.py": DENY})), 0)
+expect("main exits 1 on a violation", run_main(make_repo({"a.py": WARN})), 1)
+expect("main exits 1 on a stale entry", run_main(make_repo({"a.py": DENY}, "a.py\n")), 1)
+expect("main exits 2 when no hooks exist", run_main(make_repo({})), 2)
 
 if FAILURES:
     print("\n".join(FAILURES))

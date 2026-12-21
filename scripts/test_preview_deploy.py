@@ -43,10 +43,15 @@ PAGES_OK = [{"path": "dynamic/pages/pages-build-deployment", "status": "complete
 
 
 def fake(flows=(BUILD, DEPLOY, CLEANUP, OTHER), runs=(), comments=(), workflow_yaml="on:\n  pull_request:\n    types: [opened]\n", files=(),
-         contents=None, pages_commits=PAGES_COMMIT, pages_runs=PAGES_OK, seen=None, compare=None, jobs=None):
+         contents=None, pages_commits=PAGES_COMMIT, pages_runs=PAGES_OK, seen=None, compare=None, jobs=None,
+         repo_pages=True):
     def fetch(path):
         if seen is not None:
             seen.append(path)
+        if path == f"repos/{REPO}":
+            if repo_pages is None:
+                raise pd.PreviewError("gh: HTTP 502")
+            return {"has_pages": repo_pages}
         if "/jobs?" in path:
             return {"jobs": list(jobs or [])}
         if path == f"repos/{REPO}/pulls/{N}":
@@ -237,6 +242,22 @@ def main():
                                pages_runs=[]), ok200)
     check("no Pages deployment since the preview commit is not deployed, even with a 200 URL",
           r.status == "missing" and "has started" in r.detail)
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_runs=[], repo_pages=False), login)
+    check("ai-config#6961: a repo with Pages off is exempt, since no Pages deployment can ever start",
+          r.status == "exempt" and "no Pages site" in r.detail)
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_runs=[], repo_pages=None), login)
+    check("ai-config#6961: an unreadable repo read keeps the missing-deployment gate closed",
+          r.status == "missing" and "has started" in r.detail)
+
+    def unreadable(path):
+        raise pd.PreviewError("gh: HTTP 502")
+    check("has_pages: an unreadable repo read counts as Pages on, so the gate stays closed",
+          pd.has_pages(REPO, unreadable) is True)
+    check("has_pages: only an explicit has_pages false counts as Pages off",
+          [pd.has_pages(REPO, lambda p, v=v: v) for v in ({}, {"has_pages": None}, [], {"has_pages": False})]
+          == [True, True, True, False])
     other = [dict(PAGES_OK[0], head_sha="c0ffee1")]
     r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
                                pages_runs=other), login)

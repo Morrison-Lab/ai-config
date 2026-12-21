@@ -185,6 +185,32 @@ def run_ids_from_check_runs(check_runs_raw: List[Dict[str, Any]]) -> List[str]:
     return seen
 
 
+_COMMENT_RUN_ID_RE = re.compile(r"/actions/runs/(\d+)")
+
+
+def run_ids_from_opencode_comments(comments_raw: List[Dict[str, Any]]) -> List[str]:
+    """Run ids linked from the OpenCode CI review comments, in first-seen order.
+
+    The checker credits such a comment as the head's non-Claude read only
+    when its "View run" link resolves to an opencode workflow (gha#2294). A
+    dispatched review's check run sits on the default branch, not the PR
+    head, so `run_ids_from_check_runs` never sees that run id.
+    """
+    seen: List[str] = []
+    for c in comments_raw:
+        login = str((c.get("user") or {}).get("login") or "")
+        if login not in ("github-actions", "github-actions[bot]"):
+            continue
+        body = str(c.get("body") or "")
+        lines = [ln.strip() for ln in body.splitlines() if ln.strip()]
+        if not lines or not lines[0].lower().startswith("## opencode review ("):
+            continue
+        for m in _COMMENT_RUN_ID_RE.finditer(body):
+            if m.group(1) not in seen:
+                seen.append(m.group(1))
+    return seen
+
+
 def fetch_actions_runs(owner_repo: str, run_ids: List[str], token: str) -> Dict[str, Dict[str, Any]]:
     """GET each Actions run once; map run id -> {"path": workflow file path}.
 
@@ -522,7 +548,9 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str) -> Dict[str, Any]
     check_runs_raw = rest_get(
         f"{base}/commits/{pr_raw['head']['sha']}/check-runs", token, envelope="check_runs"
     )
-    actions_runs = fetch_actions_runs(owner_repo, run_ids_from_check_runs(check_runs_raw), token)
+    run_ids = run_ids_from_check_runs(check_runs_raw)
+    run_ids += [r for r in run_ids_from_opencode_comments(comments_raw) if r not in run_ids]
+    actions_runs = fetch_actions_runs(owner_repo, run_ids, token)
     review_threads = fetch_review_threads(owner_repo, pr_number, token)
     try:
         review_comments_raw = rest_get(f"{base}/pulls/{pr_number}/comments", token)

@@ -90,13 +90,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from scripts.lib.pull_request import PullRequest, Review
 
 original_check_ci_runs = checker.check_ci_runs
-def wrapped_check_ci_runs(sha, repo, *args, comments=None, commit_date="", **kwargs):
+def wrapped_check_ci_runs(sha, repo, *args, comments=None, commit_date="",
+        base_ref="", **kwargs):
     pr = PullRequest.__new__(PullRequest)
     pr.pr_num = "123"
     pr.repo = repo
     pr._fetcher = checker.run_cmd
     pr._data = {"headRefOid": sha, "comments": comments or [],
-                "commits": [{"committedDate": commit_date}] if commit_date else []}
+                "commits": [{"committedDate": commit_date}] if commit_date else [],
+                "baseRefName": base_ref}
     pr._check_runs = None
     return original_check_ci_runs(pr)
 
@@ -11708,16 +11710,21 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
             check("--annotations-base: an annotation only the base carries does not block",
                   m_ok)
             checker._ANNOTATIONS_BASE = "auto"
-            auto_route = base_router(moved, same)
+            auto_route = base_router(moved, same, rid=81)
 
             def auto_router(cmd):
                 if cmd[-1].endswith("/commits/main"):
                     return json.dumps({"sha": base_sha})
                 return auto_route(cmd)
             with patch.object(checker, "run_cmd", side_effect=auto_router):
-                a_ok, a_issues = checker.check_ci_runs("sha1234abc", TEST_REPO)
-            check("--annotations-base auto reads the base branch's tip, or says why not",
-                  a_ok or any("could not compare" in i for i in a_issues))
+                a_ok, a_issues = checker.check_ci_runs(
+                    "sha1234abc", TEST_REPO, base_ref="main")
+            check("--annotations-base auto reads the base branch's tip",
+                  a_ok and any(f"match the base {base_sha[:7]}" in i for i in a_issues))
+            with patch.object(checker, "run_cmd", side_effect=auto_router):
+                u_ok, u_issues = checker.check_ci_runs("sha1234abc", TEST_REPO)
+            check("--annotations-base auto with no base branch fails closed and says so",
+                  not u_ok and any("base branch is unknown" in i for i in u_issues))
             checker._ANNOTATIONS_BASE = base_sha
             with patch.object(checker, "run_cmd",
                               side_effect=base_router(moved, same, "in_progress")):

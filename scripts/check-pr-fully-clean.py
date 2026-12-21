@@ -400,6 +400,11 @@ REVIEW_AGENT_MARKERS: Dict[str, str] = {
     "verdict: block": "Jules",
     "_posted by codex (ai agent)": "Codex",
     "_posted by opencode (ai agent)": "OpenCode",
+    # The header gha's report-opencode-run composite writes on the comment it
+    # posts as github-actions[bot]: "## OpenCode review (`<model>`)". Without
+    # it that review shared the github-actions login identity with the Claude
+    # CI review, so either one's later verdict superseded the other's (gha#2294).
+    "## opencode review (": "OpenCode",
     # Deliberately NOT here: the Claude Code disclosure footer
     # (`_Posted by Claude Code (AI agent) ...`).  AGENTS.md's
     # "Every comment you post to a forge says an agent posted it" mandates that
@@ -858,6 +863,46 @@ def _workflow_path_for_run(run_id: str, repo: str, cache: dict) -> Optional[str]
         path = ""
     cache[run_id] = path
     return path or None
+
+
+# Set by check_review_comments when the clean head it accepted carries the
+# OpenCode review that gha's opencode-code-review workflow posted (gha#2294).
+# main() then prints CI_READ_LINE, which the merge hooks credit as the
+# non-Claude read of that head.
+_CI_READ_SHA: Optional[str] = None
+
+CI_READ_LOGINS = frozenset({"github-actions", "github-actions[bot]"})
+
+
+def _opencode_ci_read(item: tuple, repo: str, sha: str, cache: dict) -> bool:
+    """True when *item* is a clean OpenCode review the CI workflow posted on *sha*.
+
+    Every condition is something the body's author cannot choose: the login
+    is the Actions bot, the first-line header is the one gha's
+    report-opencode-run composite writes, the review-data payload names the
+    full head, and the "View run" link resolves, in this repository, to a
+    run of a workflow file whose path names opencode. A Claude CI review
+    shares the login, so the run's workflow path is what tells them apart.
+    """
+    if len(item) < 7 or item[6] is not True:
+        return False
+    body, login = item[2], item[5]
+    if login not in CI_READ_LOGINS:
+        return False
+    if _reviewer_identity(body, login) != "OpenCode":
+        return False
+    if classify_verdict(body, item[4], login) != "clean":
+        return False
+    structured = extract_structured_review(body)
+    struct_sha = str(structured.get("commit_sha", "")).strip().lower() if structured else ""
+    if struct_sha != (sha or "").lower():
+        return False
+    m = re.search(rf"https://github\.com/{re.escape(repo)}/actions/runs/(\d+)",
+                  body, re.IGNORECASE)
+    if not m:
+        return False
+    path = _workflow_path_for_run(m.group(1), repo, cache) or ""
+    return "opencode" in path.lower()
 
 
 def _run_id(cr: dict) -> Optional[int]:
@@ -5551,6 +5596,8 @@ def _commit_activity(pr) -> Dict[str, str]:
 
 def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
     pr_num, sha, repo, review_decision, branch = pr.pr_num, pr.head_sha, pr.repo, pr.review_decision, pr.branch
+    global _CI_READ_SHA
+    _CI_READ_SHA = None
     comments = [{"author": {"login": c.author_login}, "createdAt": c.created_at, "body": c.body, "authorAssociation": c.author_association} for c in pr.get_comments()]
     reviews = [{"state": r.state, "author": {"login": r.author_login}, "submittedAt": r.submitted_at, "body": r.body, "commit": {"oid": r.commit_oid}, "authorAssociation": r.author_association} for r in pr.get_reviews()]
 
@@ -5901,6 +5948,10 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
                 issues.append(f"Multi-provider quorum not met. Expected {quorum} distinct providers, found {len(unique_authors)} ({', '.join(unique_authors)}).")
         else:
             print(f"\u2713 Found {len(unique_authors)} clean review(s) evaluating HEAD SHA {sha[:8]}, meeting quorum of {quorum}.")
+            run_cache: dict = {}
+            if any(_opencode_ci_read(item, repo, sha, run_cache)
+                   for item in matching_items):
+                _CI_READ_SHA = sha.lower()
 
     # NOTE-prefixed issues are informational (unreadable-format warnings) and
     # do not block -- only real findings or missing reviews cause a failure.
@@ -6353,6 +6404,13 @@ def main():
         print(f"\n\u2705 {repo}#{pr_num} is FULLY CLEAN {PAYLOAD_PASS_NOTE} on HEAD "
               f"{sha[:8]}")
         sys.exit(0)
+    if (not waiver_line and _CI_READ_SHA
+            and _CI_READ_SHA == (sha or "").lower()):
+        # Directly before the FULLY CLEAN line, where the merge hooks read it
+        # as the head's non-Claude read (gha#2294). Never beside a waiver
+        # line, which takes the same slot.
+        print(f"\n\u2713 non-Claude read: OpenCode CI review is CLEAN on "
+              f"{repo}#{pr_num} HEAD {_CI_READ_SHA} (gha#2294)")
     print(f"\n\u2705 {repo}#{pr_num} is FULLY CLEAN on HEAD {sha[:8]}! [stale-base rule]")
     sys.exit(0)
 

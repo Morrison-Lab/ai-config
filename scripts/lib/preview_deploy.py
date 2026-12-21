@@ -159,6 +159,8 @@ UNCHANGED_RX = re.compile(r"^\S*\s*deployment_action: deploy\s*$[\s\S]{0,1500}?"
 # and the deploy step does nothing, so the build succeeds with no comment
 # (grt#21, 2026-12-10: grt is a template and has Pages off).
 PAGES_OFF_RX = re.compile(r"^\S*\s*##\[warning\]GitHub Pages is not enabled for this repository", re.M)
+# The exemption detail for either Pages-off test (the build log or the repo setting).
+NO_PAGES_DETAIL = "the repo has no Pages site, so the preview build publishes nothing"
 
 
 def pages_disabled(repo: str, run_id, fetch: Fetch, fetch_text: Callable[[str], str]) -> bool:
@@ -170,6 +172,18 @@ def pages_disabled(repo: str, run_id, fetch: Fetch, fetch_text: Callable[[str], 
         if PAGES_OFF_RX.search(fetch_text(f"repos/{repo}/actions/jobs/{job.get('id')}/logs") or ""):
             return True
     return False
+
+
+def has_pages(repo: str, fetch: Fetch) -> bool:
+    """False only when the repo itself reports `has_pages: false`.
+
+    A read failure counts as Pages on, so the gate stays closed (fail-fast.md).
+    """
+    try:
+        data = fetch(f"repos/{repo}")
+    except PreviewError:
+        return True
+    return not (isinstance(data, dict) and data.get("has_pages") is False)
 
 
 BYPASS_STEP_RX = re.compile(r"^bypass render\b", re.I)
@@ -565,8 +579,7 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
         return Result("missing", repo, number, head,
                       f"preview build run {run.get('id')} ended {run.get('conclusion')}")
     if fetch_text is not None and pages_disabled(repo, run.get("id"), fetch, fetch_text):
-        return Result("exempt", repo, number, head,
-                      "the repo has no Pages site, so the preview build publishes nothing")
+        return Result("exempt", repo, number, head, NO_PAGES_DETAIL)
     since = _time(run.get("updated_at") if split else run.get("run_started_at") or run.get("created_at"))
     if since is None:
         raise PreviewError(f"preview build run {run.get('id')} has no readable time")
@@ -592,6 +605,10 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
     url = found.group(0) if found else site_url(repo) + f"pr-preview/pr-{number}/"
     state, why = pages_deploy(repo, number, latest.get("body") or "", since, fetch)
     if state == "missing":
+        if not has_pages(repo, fetch):
+            # A private repo with Pages off never runs a Pages deployment, so
+            # the preview commit is all there is (ai-config#6961).
+            return Result("exempt", repo, number, head, NO_PAGES_DETAIL)
         return Result("missing", repo, number, head, why, url)
     code = probe(url)
     if (code == PAGES_AUTH and state == "unknown" and not split and fetch_text is not None

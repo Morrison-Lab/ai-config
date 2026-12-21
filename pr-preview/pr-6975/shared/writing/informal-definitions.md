@@ -344,7 +344,7 @@ This skill is how that rule is checked.
 - When the identity needs a term the reader has not met yet, check the page order and pick a form built from terms defined earlier.
   mcs chose the subset of $A \times B$ because Cartesian products come before Functions, and its relation definition comes after.
 - A definition of a verb ("an algorithm **computes** $f$ when ...") or of a property ("$A$ is **closed under** ...") says when the term applies, and is not a case of this rule.
-- Check: `python3 scripts/check-definition-divs.py predicate <files>` lists noun definitions whose first sentence puts an action verb before any copula, and [`warn-definition-by-action-on-push.py`](../../hooks/warn-definition-by-action-on-push.py) runs it on the definition divs a push touches.
+- Check: `python3 scripts/check-definition-divs.py predicate <files>` lists noun definitions whose first sentence puts an action verb before any copula, and [`warn-definition-by-action-on-push.py`](../../hooks/warn-definition-by-action-on-push.py) runs the same check on the definition divs a push touches.
   A hit is a candidate: a definition of a process may name what it produces.
 - No sweep of existing definitions: the check is for new and changed divs.
 

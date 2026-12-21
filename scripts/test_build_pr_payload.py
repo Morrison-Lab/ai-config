@@ -265,6 +265,24 @@ def test_run_ids_from_check_runs():
     )
 
 
+def test_run_ids_from_opencode_comments():
+    link = "[View run](https://github.com/o/r/actions/runs/{})"
+    comments = [
+        {"user": {"login": "github-actions[bot]"},
+         "body": "## OpenCode review (`m`)\n\nOK\n\n" + link.format(11)},
+        {"user": {"login": "github-actions[bot]"},
+         "body": "**Claude finished review**\n\n" + link.format(22)},
+        {"user": {"login": "d-morrison"},
+         "body": "## OpenCode review (`m`)\n\n" + link.format(33)},
+        {"user": {"login": "github-actions"},
+         "body": "\n## OpenCode review (`m`)\n" + link.format(11) + link.format(44)},
+    ]
+    check(
+        "only Actions-posted OpenCode review comments contribute their run ids, once each (gha#2294)",
+        build_pr_payload.run_ids_from_opencode_comments(comments) == ["11", "44"],
+    )
+
+
 def test_build_payload_carries_actions_runs():
     runs = {"1": {"path": ".github/workflows/claude-review.yml"}}
     payload = build_pr_payload.build_payload(
@@ -733,6 +751,7 @@ def test_fetch_preview_deploy():
 def main():
     test_fetch_preview_deploy()
     test_run_ids_from_check_runs()
+    test_run_ids_from_opencode_comments()
     test_build_payload_carries_actions_runs()
     test_fetch_actions_runs_maps_paths_and_skips_404()
     test_cancelled_run_superseded_end_to_end()

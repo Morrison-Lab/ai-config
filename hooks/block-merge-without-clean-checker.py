@@ -278,6 +278,13 @@ RX_FULLY_CLEAN_LAST_LINE = re.compile(rf"(?:{chr(0x2705)}|\?) " + RX_EVIDENCE.pa
 RX_WAIVER_CONFIRM_LINE = re.compile(
     rf"(?:{chr(0x2713)}|\?) out-of-quota waiver: clean adversarial self-review of "
     r"([\w.-]+/[\w.-]+)#(\d+) HEAD ([0-9a-f]{40}) is posted on the PR \(ai-config#5959\)")
+# The checker's confirmation, printed just before its FULLY CLEAN line, that
+# the PR's CI OpenCode review is clean on the full head SHA (gha#2294). That
+# review is the non-Claude read, so `warn-merge-without-cross-harness-review.py`
+# credits a merge whose pinned head carries it (`ci_read_clears`).
+RX_CI_READ_LINE = re.compile(
+    rf"(?:{chr(0x2713)}|\?) non-Claude read: OpenCode CI review is CLEAN on "
+    r"([\w.-]+/[\w.-]+)#(\d+) HEAD ([0-9a-f]{40}) \(gha#2294\)")
 # The checker's options that waive or replace evidence (ai-config#5959;
 # Ezra's card, 2026-12-16). A run with `--from-json` scores a payload the agent
 # supplied, and a `--quorum` below 1 asks to waive the clean review, so neither
@@ -925,8 +932,12 @@ def checker_waivers(args):
     return refusal, out_of_quota
 
 
-def _fully_clean_last_line(text, cmd):
+def _fully_clean_last_line(text, cmd, ci_read=False):
     """{(repo_lower, num, sha)} from the run's last line, or an empty set.
+
+    With `ci_read`, the line before the FULLY CLEAN line must also be the
+    checker's RX_CI_READ_LINE for the same PR and head, and the returned sha
+    is that line's full 40-hex head (gha#2294).
 
     The last non-empty line must be the checker's whole FULLY CLEAN line,
     success marker first, naming the command's own PR number and, when the
@@ -968,6 +979,13 @@ def _fully_clean_last_line(text, cmd):
                 or int(w.group(2)) != target[1]
                 or not w.group(3).startswith(m.group(3).lower())):
             return set()
+    if ci_read:
+        c = RX_CI_READ_LINE.fullmatch(lines[-2]) if len(lines) > 1 else None
+        if (not c or c.group(1).lower() != m.group(1).lower()
+                or int(c.group(2)) != target[1]
+                or not c.group(3).startswith(m.group(3).lower())):
+            return set()
+        return {(m.group(1).lower(), target[1], c.group(3).lower())}
     return {(m.group(1).lower(), target[1], m.group(3).lower())}
 
 
@@ -990,7 +1008,7 @@ def _mwr_last_line(text, cmd):
     return {(target[0], target[1], m.group(3).lower())}
 
 
-def evidence(path, alone=False):
+def evidence(path, alone=False, ci_read=False):
     """{(repo_lower, num, sha)} of the checker's pass lines, from this session's own Bash runs.
 
     By default the FULLY CLEAN line, read as the last line of a checker run
@@ -1040,7 +1058,7 @@ def evidence(path, alone=False):
                     if RX_NOT_CLEAN.search(text):
                         pass
                     elif not alone:
-                        found |= _fully_clean_last_line(text, bash_ids[tid])
+                        found |= _fully_clean_last_line(text, bash_ids[tid], ci_read=ci_read)
                     else:
                         found |= _mwr_last_line(text, bash_ids[tid])
     return found
@@ -1475,6 +1493,28 @@ def mwr_clears(payload, repo, num, sha):
                    for r, n, s in evidence(path, alone=True))
     except Exception as exc:
         print(f"block-merge-without-clean-checker: MERGE-READY read failed ({exc}); "
+              "not credited", file=sys.stderr)
+        return False
+
+
+def ci_read_clears(payload, repo, num, sha):
+    """True only when this session ran the checker and its FULLY CLEAN run for
+    `repo`#`num` printed the CI OpenCode non-Claude read line for exactly
+    `sha` (40 hex) just before its last line (gha#2294).
+
+    The line's sources and the NOT-fully-clean veto are the FULLY CLEAN
+    line's (`evidence`). Equality with the pinned sha, never a prefix, so a
+    push after the run leaves the merge uncredited. Fails closed on any error.
+    """
+    try:
+        path = (payload or {}).get("transcript_path") or ""
+        if not repo or num is None or not sha or not path or not os.path.isfile(path):
+            return False
+        sha = sha.lower()
+        return any(r == repo.lower() and n == num and sha == s
+                   for r, n, s in evidence(path, ci_read=True))
+    except Exception as exc:
+        print(f"block-merge-without-clean-checker: CI read line failed ({exc}); "
               "not credited", file=sys.stderr)
         return False
 

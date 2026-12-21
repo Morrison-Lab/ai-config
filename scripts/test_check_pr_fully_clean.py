@@ -11891,6 +11891,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     _test_preview_live_branch()
     _test_cp1252_stdout_utf8_glyph()
     _test_out_of_quota_needs_self_review()
+    _test_opencode_ci_read()
 
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0
@@ -12144,6 +12145,120 @@ def _test_out_of_quota_needs_self_review():
     code, lines, text = run([bot_clean, self_review()], quota + ["--mwr"])
     check("#5959: --mwr passes without printing the confirmation",
           code == 0 and "MERGE-READY" in lines[-1] and confirm not in text)
+
+
+def _test_opencode_ci_read():
+    """The OpenCode review gha's workflow posts is the head's non-Claude read:
+    the checker prints the CI read line just before the credited FULLY CLEAN
+    line only when that review is clean, names the full head, and its run is
+    an opencode workflow run in this repository (gha#2294)."""
+    import subprocess
+    import tempfile
+
+    head_sha = "abcdef1234567890abcdef1234567890abcdef12"
+    run_id = "4711"
+    bot_clean = {
+        "body": "**Claude finished review**\n\n### Verdict\n"
+                f"**Ready for merge**\n\nReviewed commit: {head_sha}",
+        "author": {"login": "github-actions"},
+        "createdAt": "2026-12-14T00:05:00Z",
+        "authorAssociation": "NONE",
+    }
+
+    def opencode(commit=head_sha, verdict="CLEAN", repo=TEST_REPO,
+                 at="2026-12-14T00:06:00Z", login="github-actions"):
+        data = ('{"schema_version": "1.1", "reviewer": "opencode", '
+                f'"commit_sha": "{commit}", "verdict": "{verdict}", '
+                '"findings": []}')
+        word = "APPROVE" if verdict == "CLEAN" else "REQUEST_CHANGES"
+        return {
+            "body": "## OpenCode review (`opencode/big-pickle`)\n\n"
+                    "No defects found.\n\n### Verdict\n\n" + word + "\n\n"
+                    "<details>\n<summary>Structured Review Data (JSON)</summary>\n\n"
+                    "<!-- review-data:\n" + data + "\n-->\n\n</details>\n\n"
+                    "---\nReviewed by [opencode](https://opencode.ai) | "
+                    f"[View run](https://github.com/{repo}/actions/runs/{run_id})",
+            "author": {"login": login},
+            "createdAt": at,
+            "authorAssociation": "NONE",
+        }
+
+    def payload_for(comments, path):
+        return {
+            "repo": TEST_REPO,
+            "pr": {
+                "headRefOid": head_sha, "headRefName": "feat/ci-read",
+                "state": "OPEN", "reviewDecision": "",
+                "commits": [{"committedDate": "2026-12-14T00:00:00Z"}],
+                "reviews": [], "comments": comments,
+            },
+            "check_runs": [{"name": "validate", "status": "completed",
+                            "conclusion": "success",
+                            "html_url": "https://example.invalid/1"}],
+            "actions_runs": {run_id: {"path": path, "event": "workflow_dispatch"}},
+            "review_threads": [], "merge_blockers": [], "pr_files": ["README.md"],
+            "preview_deploy": {"status": "exempt",
+                               "stamp": f"PREVIEW EXEMPT: {TEST_REPO}#7 head 0000000 (no preview)"},
+        }
+
+    def run_cloud(comments, path=".github/workflows/opencode-code-review.yml"):
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".json",
+                                         delete=False) as fh:
+            json.dump(payload_for(comments, path), fh)
+            payload = fh.name
+        wrapper = (
+            "import importlib.util, sys\n"
+            "script, payload = sys.argv[1], sys.argv[2]\n"
+            "spec = importlib.util.spec_from_file_location('checker_cloud', script)\n"
+            "mod = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(mod)\n"
+            "mod._auto_build_payload = lambda repo, num: payload\n"
+            "sys.argv = ['check-pr-fully-clean.py'] + sys.argv[3:]\n"
+            "mod.main()\n")
+        script = str(Path(__file__).resolve().parent / "check-pr-fully-clean.py")
+        env = dict(os.environ, CLAUDE_CODE_REMOTE="true", GH_TOKEN="x")
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-c", wrapper, script, payload, "7", "-R", TEST_REPO],
+                capture_output=True, text=True, encoding="utf-8", env=env, check=False)
+        finally:
+            Path(payload).unlink(missing_ok=True)
+        return proc.returncode, [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+
+    gate_line = f"✅ {TEST_REPO}#7 is FULLY CLEAN on HEAD {head_sha[:8]}! [stale-base rule]"
+    ci_line = (f"✓ non-Claude read: OpenCode CI review is CLEAN on {TEST_REPO}#7 "
+               f"HEAD {head_sha} (gha#2294)")
+
+    check("gha#2294: the CI header gives the OpenCode identity, not the shared login",
+          checker._reviewer_identity(opencode()["body"], "github-actions") == "OpenCode")
+    code, lines = run_cloud([bot_clean, opencode()])
+    check("gha#2294: a clean CI OpenCode review prints the read line just before the credited line",
+          code == 0 and len(lines) >= 2 and lines[-1] == gate_line and lines[-2] == ci_line)
+    code, lines = run_cloud([bot_clean])
+    check("gha#2294: no OpenCode review, no read line",
+          code == 0 and lines[-1] == gate_line and ci_line not in lines)
+    code, lines = run_cloud([bot_clean, opencode()], path=".github/workflows/claude-review.yml")
+    check("gha#2294: a run of a non-opencode workflow is not a CI read",
+          code == 0 and lines[-1] == gate_line and ci_line not in lines)
+    code, lines = run_cloud([bot_clean, opencode()], path="")
+    check("gha#2294: an unresolvable run is not a CI read",
+          code == 0 and ci_line not in lines)
+    code, lines = run_cloud([bot_clean, opencode(repo="someone/else")])
+    check("gha#2294: a run link into another repository is not a CI read",
+          code == 0 and ci_line not in lines)
+    code, lines = run_cloud([bot_clean, opencode(commit=head_sha[:8])])
+    check("gha#2294: a payload naming only a short sha is not a CI read",
+          ci_line not in lines)
+    code, lines = run_cloud([bot_clean, opencode(login="d-morrison")])
+    check("gha#2294: the header under a person's login is not a CI read",
+          ci_line not in lines)
+    code, lines = run_cloud([bot_clean, opencode(verdict="NOT_CLEAN")])
+    check("gha#2294: a not-clean CI OpenCode review blocks and prints no read line",
+          code == 1 and ci_line not in lines and gate_line not in lines)
+    code, lines = run_cloud([bot_clean, opencode(verdict="NOT_CLEAN"),
+                             opencode(at="2026-12-14T00:07:00Z")])
+    check("gha#2294: a later clean OpenCode review supersedes its own not-clean",
+          code == 0 and lines[-2] == ci_line)
 
 
 if __name__ == "__main__":

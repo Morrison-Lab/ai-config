@@ -166,8 +166,47 @@ def mwr_checks():
               tool_name="mcp__github__enable_pr_auto_merge", tool_input=MWR_MCP)[0])
 
 
+CI_SHA = "8d7864c66c90ce495ae53deeaa8f1e86f3cf18b7"
+CI_MERGE = f"gh pr merge 12 -R Morrison-Lab/ai-config --squash --match-head-commit {CI_SHA}"
+
+
+def ci_read_run(sha=CI_SHA, n=12, read_line=True, read_n=None, read_sha=None):
+    """A plain checker run whose output carries the CI OpenCode read (gha#2294)."""
+    lines = []
+    if read_line:
+        lines.append(f"✓ non-Claude read: OpenCode CI review is CLEAN on "
+                     f"Morrison-Lab/ai-config#{read_n or n} HEAD {read_sha or sha} (gha#2294)")
+    lines.append(f"✅ Morrison-Lab/ai-config#{n} is FULLY CLEAN on HEAD {sha[:8]}! "
+                 "[stale-base rule]")
+    return step(f"python3 scripts/check-pr-fully-clean.py {n} -R Morrison-Lab/ai-config",
+                out="\n\n".join(lines))
+
+
+def ci_read_checks():
+    """The OpenCode review gha's workflow posts is the head's non-Claude read."""
+    check("silent: a checker run printing the CI read line clears a pinned merge",
+          not run(CI_MERGE, [ci_read_run()])[0])
+    check("silent: the CI read clears a pinned MCP merge",
+          not run("", [ci_read_run()], tool_name="mcp__github__merge_pull_request",
+                  tool_input=dict(MCP_MERGE, expectedHeadSha=CI_SHA))[0])
+    check("warns: a FULLY CLEAN line with no CI read line",
+          run(CI_MERGE, [ci_read_run(read_line=False)])[0])
+    check("warns: the CI read line names another head",
+          run(CI_MERGE, [ci_read_run(read_sha="0" * 40)])[0])
+    check("warns: the CI read line names another PR",
+          run(CI_MERGE, [ci_read_run(read_n=13)])[0])
+    check("warns: the CI read line, merge pins no sha",
+          run(MERGE, [ci_read_run()])[0])
+    check("warns: the CI read line for another head than the merge pins",
+          run(CI_MERGE.replace(CI_SHA, "1" * 40), [ci_read_run()])[0])
+    relayed = step("echo done", out=ci_read_run()["out"])
+    check("warns: a relayed CI read line from a non-checker command",
+          run(CI_MERGE, [relayed])[0])
+
+
 def main():
     mwr_checks()
+    ci_read_checks()
     # --- warns ------------------------------------------------------------
     fired, out = run(MERGE, [])
     check("warns on a merge with no reviewer run at all", fired)

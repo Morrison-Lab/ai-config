@@ -49,6 +49,8 @@ def fake(flows=(BUILD, DEPLOY, CLEANUP, OTHER), runs=(), comments=(), workflow_y
         if seen is not None:
             seen.append(path)
         if path == f"repos/{REPO}":
+            if repo_pages is None:
+                raise pd.PreviewError("gh: HTTP 502")
             return {"has_pages": repo_pages}
         if "/jobs?" in path:
             return {"jobs": list(jobs or [])}
@@ -244,6 +246,10 @@ def main():
                                pages_runs=[], repo_pages=False), login)
     check("ai-config#6961: a repo with Pages off is exempt, since no Pages deployment can ever start",
           r.status == "exempt" and "no Pages site" in r.detail)
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_runs=[], repo_pages=None), login)
+    check("ai-config#6961: an unreadable repo read keeps the missing-deployment gate closed",
+          r.status == "missing" and "has started" in r.detail)
 
     def unreadable(path):
         raise pd.PreviewError("gh: HTTP 502")

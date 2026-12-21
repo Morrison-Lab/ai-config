@@ -13,6 +13,7 @@ import importlib.util
 import io
 import json
 import os
+import tempfile
 import re
 import shlex
 import time
@@ -11647,6 +11648,65 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         none_ok, none_issues = checker.check_ci_runs("sha1234abc", TEST_REPO)
         check("with nothing marked read, no disposition finding is added",
               not none_ok and not any("ai-config#4893" in i for i in none_issues))
+
+    # ai-config#6972: --annotations-base sets aside runs whose warnings and
+    # failures all appear on the base commit, under the same run name.
+    base_sha = "b" * 40
+
+    def base_router(head_anns, base_anns, base_status="completed"):
+        def runs(status, rid, count):
+            return {"total_count": 1, "check_runs": [
+                {"id": rid, "name": "lint", "status": status,
+                 "conclusion": "success", "completed_at": "2026-11-12T22:02:00Z",
+                 "html_url": "https://github.com/o/r/actions/runs/9/job/9",
+                 "output": {"annotations_count": count}}]}
+        anns = {77: head_anns, 66: base_anns}
+
+        def route(cmd):
+            path = " ".join(cmd)
+            if "/annotations" in path:
+                rid = int(path.split("/check-runs/")[1].split("/")[0])
+                return json.dumps(anns[rid] if "page=1" in path else [])
+            if f"/commits/{base_sha}/check-runs" in path:
+                return json.dumps(runs(base_status, 66, len(base_anns)))
+            if "check-runs" in path:
+                return json.dumps(runs("completed", 77, len(head_anns)))
+            return "{}"
+        return route
+
+    def warn(msg, level="warning"):
+        return {"annotation_level": level, "path": ".github", "message": msg}
+
+    same = [warn("fixture flagged"), warn("Retrying in 10.20s", level="failure")]
+    moved = [warn("fixture flagged"), warn("Retrying in 10.71s", level="failure")]
+    with tempfile.TemporaryDirectory() as cache_dir, \
+            patch.dict(os.environ, {"AI_CONFIG_ANNOTATION_CACHE": cache_dir}):
+        checker._ANNOTATIONS_BASE = base_sha
+        try:
+            with patch.object(checker, "run_cmd", side_effect=base_router(moved, same)):
+                b_ok, b_issues = checker.check_ci_runs("sha1234abc", TEST_REPO)
+            check("--annotations-base: a run whose annotations all match the base "
+                  "needs no read and no disposition (ai-config#6972)",
+                  b_ok and len(b_issues) == 1
+                  and "1 annotated run(s) carrying 2 warning or failure" in b_issues[0])
+            extra = moved + [warn("new on head")]
+            with patch.object(checker, "run_cmd", side_effect=base_router(extra, same)):
+                x_ok, x_issues = checker.check_ci_runs("sha1234abc", TEST_REPO)
+            check("--annotations-base: a run with an annotation the base lacks "
+                  "still needs reading",
+                  not x_ok and any("check-runs/77/annotations" in i for i in x_issues)
+                  and any("0 annotated run(s)" in i for i in x_issues))
+            with patch.object(checker, "run_cmd",
+                              side_effect=base_router(moved, same, "in_progress")):
+                p_ok, p_issues = checker.check_ci_runs("sha1234abc", TEST_REPO)
+            check("--annotations-base: an unfinished base fails closed and says so",
+                  not p_ok and any("could not compare" in i for i in p_issues)
+                  and any("check-runs/77/annotations" in i for i in p_issues))
+        finally:
+            checker._ANNOTATIONS_BASE = None
+    check("--annotations-base parses, and is off by default",
+          checker.parse_args(["1", "--annotations-base", "auto"]).annotations_base == "auto"
+          and checker.parse_args(["1"]).annotations_base is None)
 
     # ai-config#5045: above the threshold, name the shared core budget and the
     # batched read, from GET /rate_limit (free).

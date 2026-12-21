@@ -34,6 +34,11 @@ and requiring consensus clean verdicts at the current HEAD.
   GitHub puts a platform notice on every Actions job, so the checker cannot tell a notice you can ignore from a warning you cannot).
 - **Do:** before that rerun, post a PR comment beginning `Annotation dispositions for head <sha7>:` that names each warning or failure annotation as fixed or as a false positive, with the reason, and may group routine notices (Ezra, 2026-11-12, ai-config#4893).
   The checker fails while runs are marked read and no such comment, newer than the head commit, names the head.
+- **Do:** pass `--annotations-base auto` (or a base sha) when the base tip already carries most of the head's annotations, as every Morrison-Lab/gha PR does from its selftest negative controls (Ezra's `daytb`, 2026-12-21, [ai-config#6972](https://github.com/Morrison-Lab/ai-config/issues/6972)).
+  The checker compares warnings and failures per check-run name with `diff-annotations-vs-base.py`'s reader and normalizers, and sets aside each run whose annotations all appear on the base.
+  Those runs need no `--annotations-read` and no disposition, and a NOTE line gives their count.
+  The disposition comment then names only the annotations that differ from the base, plus one line with the set-aside count and the comparison command.
+  A base-identical annotation on a real file is still a defect on `main`, so file it in the repo rather than in each PR's comment.
 - **Do:** fix, in the same PR or one it stacks on, any warning a warn-only check newly raises at the head, such as a slide that gha's `check-slide-overflow` now finds over its limit, and do the follow-up work you can do now rather than filing it (coordinator correction, 2026-12-17, [mcs#395](https://github.com/Morrison-Lab/mcs/pull/395)).
 - **Don't:** call a PR fully clean, or hand over its merge line, while it newly breaks a warn-only check, even when every check concluded `success`, or file the fix as a follow-up issue you could close this turn ([mcs#396](https://github.com/Morrison-Lab/mcs/issues/396) and [mcs#397](https://github.com/Morrison-Lab/mcs/issues/397) were filed that way and then done in mcs#395).
 - **Do:** run `python3 scripts/check-pr-fully-clean.py <pr> -R <owner/repo>` in a cloud session too, and take its exit status as the verdict (Ezra, 2026-11-19, ai-config#4830).
@@ -47,7 +52,7 @@ and requiring consensus clean verdicts at the current HEAD.
   The only dispositions are fixed and false positive, so fix it (Ezra, 2026-12-17, on cie#98's `check-def-wiktionary` warnings: "why are you ignoring these annotations?").
   A check's warn-only default says the job may pass while you fix it, not that the finding is optional.
 - **Do:** when you compare a head's annotations with the base branch's tip, run `scripts/diff-annotations-vs-base.py --repo <owner/repo> --base <sha> --head <sha>` (ai-config#5281).
-  It reads every page of check runs and annotations on both commits, compares per check-run name after normalizing temp paths, shas and run ids, exits 1 on any difference you have not traced and named with `--explained <run name>`, and exits 2 until every run on both commits has finished.
+  It reads every page of check runs and annotations on both commits, compares per check-run name after normalizing temp paths, shas, run ids and durations, exits 1 on any difference you have not traced and named with `--explained <run name>`, and exits 2 until every run on both commits has finished.
 - **Don't:** report a bare annotation total, or a total from the first page of `commits/<sha>/check-runs`, as evidence that a head adds nothing (gha#1825 counted 174 against 168 that way, but over every page both had 249).
 - **Do:** substitute a reviewer that is out of quota (Ezra, 2026-11-07, ai-config#5064).
   A Clean verdict on the live head from another reviewer (agy or Claude) fills its slot, so being out of quota is never, by itself, grounds to ask for a manual waiver.

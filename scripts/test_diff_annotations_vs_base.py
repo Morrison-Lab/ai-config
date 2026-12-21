@@ -82,6 +82,14 @@ head = [("lock", [ann("waited for /tmp/tmp.jS4UtPnKW3/lock")]),
 code, out = run(ARGS, fake_api({"b" * 40: base, "a" * 40: head}))
 check("the three gha#1825 run-to-run values normalize away", code == 0)
 
+delay = "transient error. Retrying in {} (attempt 2/3)..."
+code, out = run(ARGS, fake_api({"b" * 40: [("retry", [ann(delay.format("10.20s"))])],
+                                "a" * 40: [("retry", [ann(delay.format("10.71s"))])]}))
+check("a retry delay normalizes away (ai-config#6972, gha#2564)", code == 0)
+check("a count that is not a duration still differs (ai-config#6972)",
+      dav.normalize("open issues: 345", dav.DEFAULT_NORMALIZERS)
+      != dav.normalize("open issues: 342", dav.DEFAULT_NORMALIZERS))
+
 check("a hex-letter word is not read as a sha",
       dav.normalize("added faced decade", dav.DEFAULT_NORMALIZERS) == "added faced decade")
 
@@ -107,10 +115,10 @@ code, out = run(ARGS, fake_api({"b" * 40: [("x", [])], "a" * 40: [("x", [])]},
                                status="in_progress"))
 check("a run not yet completed exits 2", code == 2 and "not completed" in out)
 
-drift = {"b" * 40: [("x", [ann("took 31s")])], "a" * 40: [("x", [ann("took 47s")])]}
+drift = {"b" * 40: [("x", [ann("used 31 MB")])], "a" * 40: [("x", [ann("used 47 MB")])]}
 check("--normalize hides a value you name",
       run(ARGS, fake_api(drift))[0] == 1
-      and run(ARGS + ["--normalize", r"\d+s"], fake_api(drift))[0] == 0)
+      and run(ARGS + ["--normalize", r"\d+ MB"], fake_api(drift))[0] == 0)
 
 ids = {"b" * 40: [("x", [ann("size 1234567890")])],
        "a" * 40: [("x", [ann("size 1234567891")])]}

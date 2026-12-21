@@ -8,8 +8,9 @@ annotations on both commits, checks the counts GitHub reports, normalizes
 run-to-run values, and diffs per check-run name (same-name runs pooled).
 Completed runs are read through a cache keyed by check-run id
 (ai-config#6032), so the base tip is read once, not once per PR.
-The default normalizers also hide 9+ digit numbers and hex words of 7-40
-characters; pass --no-default-normalizers when that matters.
+The default normalizers also hide 9+ digit numbers, hex words of 7-40
+characters, and durations such as `10.71s`; pass --no-default-normalizers
+when that matters.
 
 Exit 0: no difference, or every differing name passed with --explained.
 Exit 1: an untraced difference. Exit 2: a failed or incomplete read, an
@@ -32,6 +33,7 @@ DEFAULT_NORMALIZERS = [
     r"\btmp[a-z0-9_]{8}\b",  # Python tempfile names
     r"\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b",  # commit shas
     r"\d{9,}",  # run, job and check-run ids
+    r"\b\d+(?:\.\d+)?s\b",  # durations such as a retry delay (ai-config#6972)
 ]
 LEVELS = {"notice", "warning", "failure"}
 

@@ -19,6 +19,13 @@ tested script so they are executed rather than only read.
                Run it on ``_site/<page>.html``, not the source, because a
                page assembled from include files repeats across files.
 
+``predicate``  (shape 6) reports each ``#def-`` div whose defining sentence
+               says what the term does rather than what it is: after the
+               first bold term, an action verb ("assigns", "maps",
+               "returns") comes before any copula ("is", "are", "means").
+               Inline math, link targets and citations are stripped first,
+               so ``[assigns](#rem-x)`` still counts as "assigns".
+
 A hit is a candidate for a human to read, not a finding.  Exit status: 0
 when nothing is reported, 1 when something is, 2 on a usage or read error.
 Each run prints how much it examined, so an empty report can be told apart
@@ -44,6 +51,20 @@ DEF_ID_RE = re.compile(r"#(def-[A-Za-z0-9_-]+)")
 DISPLAY_RE = re.compile(r"<span class=.math display.>(.*?)</span>", re.S)
 TAG_RE = re.compile(r"\\tag\{[^}]*\}")
 WHITESPACE_RE = re.compile(r"\s+")
+BOLD_RE = re.compile(r"\*\*[^*]+\*\*")
+COPULA_RE = re.compile(r"\b(is|are|means|refers to|consists of)\b|\\eqdef|\\coloneqq|:=")
+# Third-person verbs that say what a term does; extend when a review finds another.
+ACTION_RE = re.compile(
+    r"\b(assigns|maps|sends|takes|returns|computes|outputs|produces|"
+    r"associates|transforms|measures|counts|tells|says|describes|"
+    r"determines|gives|yields|converts|turns)\b"
+)
+# The definiendum is a noun phrase: an article, then the bold term.
+NOUN_LEAD_RE = re.compile(r"^\s*(A|An|The)\s+\*\*")
+SENTENCE_END_RE = re.compile(r"\.(\s|$)|:\s*$", re.M)
+INLINE_MATH_RE = re.compile(r"\$[^$]*\$")
+LINK_TARGET_RE = re.compile(r"\]\([^)]*\)")
+CITATION_RE = re.compile(r"\[[^\]]*@[^\]]*\]")
 
 
 @dataclass
@@ -90,6 +111,76 @@ def count_operators(
     return hits, divs, unclosed
 
 
+def _prose(text: str) -> str:
+    text = CITATION_RE.sub(" ", text)
+    text = LINK_TARGET_RE.sub("]", text)
+    return INLINE_MATH_RE.sub(" ", text)
+
+
+def action_predicates(text: str) -> tuple[list[tuple[int, str, str, int]], int]:
+    """Return (hits, divs): definition divs that define by behaviour.
+
+    ``hits`` holds (line, def_id, verb, end) for each definition div whose
+    first bold term is followed by an action verb before any copula;
+    ``line`` and ``end`` are the 1-based lines of its opener and closer.
+    Only the div's own prose counts: headings, display math, fenced code
+    and nested divs are skipped.
+    """
+    fenced, _, orphans = find_fence_spans(text, swallow_unclosed=False)
+    stack: list[tuple[str, int, list[str]]] = []
+    hits: list[tuple[int, str, str, int]] = []
+    divs = 0
+    in_display = False
+    for index, raw in enumerate(text.split("\n")):
+        line = raw.rstrip("\r")
+        if index in fenced or index in orphans:
+            continue
+        if line.count("$$") % 2:
+            in_display = not in_display
+            continue
+        if in_display or line.lstrip().startswith("$$"):
+            continue
+        if DIV_CLOSE_RE.match(line):
+            if stack:
+                def_id, start, body = stack.pop()
+                if def_id:
+                    verb = _first_action("\n".join(body))
+                    if verb:
+                        hits.append((start, def_id, verb, index + 1))
+            continue
+        if DIV_OPEN_RE.match(line):
+            found = DEF_ID_RE.search(line)
+            def_id = found.group(1) if found else ""
+            divs += bool(def_id)
+            stack.append((def_id, index + 1, []))
+            continue
+        if stack and stack[-1][0] and not line.startswith("#"):
+            stack[-1][2].append(line)
+    hits.sort()
+    return hits, divs
+
+
+def _first_action(body: str) -> str:
+    """Return the action verb of a noun definition's first sentence, or ""."""
+    body = body.lstrip("\n")
+    if not NOUN_LEAD_RE.match(body):
+        return ""
+    bold = BOLD_RE.search(body)
+    if not bold:
+        return ""
+    rest = _prose(body[bold.end():])
+    end = SENTENCE_END_RE.search(rest)
+    if end:
+        rest = rest[:end.start()]
+    action = ACTION_RE.search(rest)
+    if not action:
+        return ""
+    copula = COPULA_RE.search(rest)
+    if copula and copula.start() < action.start():
+        return ""
+    return action.group(0)
+
+
 def repeated_displays(page: str) -> tuple[list[tuple[int, str]], int]:
     """Return (repeats, displays) for one rendered HTML page."""
     seen: collections.Counter[str] = collections.Counter()
@@ -134,6 +225,19 @@ def run_repeated(paths: list[Path]) -> int:
     return 1 if reported else 0
 
 
+def run_predicate(paths: list[Path]) -> int:
+    total_divs = 0
+    reported = 0
+    for path in paths:
+        hits, divs = action_predicates(_read(path))
+        total_divs += divs
+        for line, def_id, verb, _end in hits:
+            print(f"{path}:{line}: {def_id}: defines by what it does ('{verb}' before 'is')")
+            reported += 1
+    print(f"examined {total_divs} definition div(s) in {len(paths)} file(s); {reported} reported", file=sys.stderr)
+    return 1 if reported else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -142,10 +246,14 @@ def main(argv: list[str] | None = None) -> int:
     ops.add_argument("paths", nargs="+", type=Path)
     rep = sub.add_parser("repeated-displays", help="display math repeated within a rendered HTML page")
     rep.add_argument("paths", nargs="+", type=Path)
+    pred = sub.add_parser("predicate", help="definition divs that say what the term does, not what it is")
+    pred.add_argument("paths", nargs="+", type=Path)
     args = parser.parse_args(argv)
     try:
         if args.command == "operators":
             return run_operators(args.paths, args.ops)
+        if args.command == "predicate":
+            return run_predicate(args.paths)
         return run_repeated(args.paths)
     except (OSError, UnicodeDecodeError, re.error) as error:
         print(f"error: {error}", file=sys.stderr)

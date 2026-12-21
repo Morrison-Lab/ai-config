@@ -156,6 +156,87 @@ class TestRepeatedDisplays(unittest.TestCase):
         self.assertEqual(repeats, [(2, "a<b")])
 
 
+class TestPredicate(unittest.TestCase):
+    """Shape 6: a definition says what the term is, not what it does (mcs#458)."""
+
+    def test_action_before_copula_reported(self) -> None:
+        # The mcs#454 wording of def-function, which Ezra flagged.
+        text = qmd(
+            ":::{#def-function}",
+            "#### Function",
+            "",
+            "A **[function](https://en.wiktionary.org/wiki/function)** $f$ from a set $A$ to a set $B$,",
+            "[@wikipedia_function_mathematics]",
+            "written $f : A \\to B$,",
+            "[assigns](#rem-function-as-set-of-pairs) to each element $a \\in A$",
+            "exactly one element $f(a) \\in B$.",
+            "",
+            ":::",
+        )
+        self.assertEqual(cdd.action_predicates(text), ([(1, "def-function", "assigns", 10)], 1))
+
+    def test_copula_first_passes(self) -> None:
+        text = qmd(
+            ":::{#def-function}",
+            "A **function** $f : A \\to B$ is a subset of $A \\times B$",
+            "that contains exactly one pair per element, and maps each $a$ to $f(a)$.",
+            ":::",
+        )
+        self.assertEqual(cdd.action_predicates(text), ([], 1))
+
+    def test_only_first_sentence_counts(self) -> None:
+        # A later sentence may say what the term does.
+        text = qmd(
+            ":::{#def-range}",
+            "The **range** of $f$ has two meanings:",
+            "- the set to which $f$ maps $A$;",
+            ":::",
+        )
+        self.assertEqual(cdd.action_predicates(text), ([], 1))
+
+    def test_verb_or_adjective_definiendum_skipped(self) -> None:
+        # Defining a verb ("computes") or a property ("closed under") is not a noun definition.
+        text = qmd(
+            ":::{#def-computes}",
+            "An [algorithm](#def-algorithm) **computes** $f$ when it returns $f(x)$.",
+            ":::",
+            ":::{#def-closed-under}",
+            "A set $A$ is **closed under** an operation if applying it gives an element of $A$.",
+            ":::",
+        )
+        self.assertEqual(cdd.action_predicates(text), ([], 2))
+
+    def test_math_and_citations_stripped(self) -> None:
+        # "is" inside math or a citation is not the copula.
+        text = qmd(
+            ":::{#def-q}",
+            "A **quantifier** [@is_cited] $x \\text{ is } y$ turns a predicate into a proposition.",
+            ":::",
+        )
+        self.assertEqual(cdd.action_predicates(text), ([(1, "def-q", "turns", 3)], 1))
+
+    def test_display_math_and_heading_ignored(self) -> None:
+        text = qmd(
+            ":::{#def-a}",
+            "#### A maps B",
+            "$$",
+            "a \\eqdef b",
+            "$$",
+            ":::",
+        )
+        self.assertEqual(cdd.action_predicates(text), ([], 1))
+
+    def test_main_reports(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "d.qmd")
+            path.write_text(qmd(":::{#def-a}", "A **map** assigns values.", ":::"), encoding="utf-8")
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = cdd.main(["predicate", str(path)])
+            self.assertEqual(code, 1)
+            self.assertIn("def-a: defines by what it does ('assigns' before 'is')", out.getvalue())
+
+
 class TestMain(unittest.TestCase):
     def run_main(self, argv: list[str]) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()

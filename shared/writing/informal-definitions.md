@@ -334,6 +334,20 @@ This skill is how that rule is checked.
 - gha's [`check-def-wiktionary`](https://github.com/Morrison-Lab/gha/blob/main/website/reference/check-def-wiktionary.qmd) checks which entries exist and whether they are cited ([gha#2489](https://github.com/Morrison-Lab/gha/pull/2489)).
   Whether an entry fits the sense is a judgment it leaves to the reviewer (`wrong-sense` comments).
 
+## A definition says what the term is, not what it does
+
+- **Do:** make the defining sentence of a noun's definition an identity: "A **function** from $A$ to $B$ *is* a subset of $A \times B$ that contains, for each $a \in A$, exactly one pair whose first entry is $a$."
+  Put what the term does ("a function assigns to each input exactly one output") in a remark after the div, as the intuition.
+- **Don't:** define a noun by its behaviour, as mcs#454 did: "A function $f : A \to B$ assigns to each element $a \in A$ exactly one element $f(a) \in B$."
+  Ezra asked (2026-12-21) "that says what it does, not what it is?"
+  ([mcs#458](https://github.com/Morrison-Lab/mcs/issues/458)).
+- When the identity needs a term the reader has not met yet, check the page order and pick a form built from terms defined earlier.
+  mcs chose the subset of $A \times B$ because Cartesian products come before Functions, and its relation definition comes after.
+- A definition of a verb ("an algorithm **computes** $f$ when ...") or of a property ("$A$ is **closed under** ...") says when the term applies, and is not a case of this rule.
+- Check: `python3 scripts/check-definition-divs.py predicate <files>` lists noun definitions whose first sentence puts an action verb before any copula, and [`warn-definition-by-action-on-push.py`](../../hooks/warn-definition-by-action-on-push.py) runs it on the definition divs a push touches.
+  A hit is a candidate: a definition of a process may name what it produces.
+- No sweep of existing definitions: the check is for new and changed divs.
+
 ## A misnomer is explained where it is defined
 
 - Explain a misnomer in its definition div, or in a remark div immediately after the definition (and after its example, where a rule puts the example right after).

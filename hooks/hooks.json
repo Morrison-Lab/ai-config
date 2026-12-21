@@ -941,6 +941,13 @@
           },
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/warn-definition-by-action-on-push.py\"",
+            "timeout": 15,
+            "script": "warn-definition-by-action-on-push.py",
+            "why": "mcs#458 (Ezra, 2026-12-21, on mcs#454's def-function: \"that says what it does, not what it is?\"): warns, never blocks, before a `git push` whose commits add or change a .qmd definition div whose first sentence puts an action verb (assigns, maps, returns...) before any copula, using scripts/check-definition-divs.py predicate. Only divs the pushed commits touch are reported, so existing content is not swept."
+          },
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/warn-stale-review-diff-base.py\"",
             "timeout": 10,
             "script": "warn-stale-review-diff-base.py",

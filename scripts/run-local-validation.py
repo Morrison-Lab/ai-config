@@ -214,6 +214,8 @@ LOCAL_EQUIVALENTS = {
     "claude.yml": lambda j, b: None,
     "claude-code-review": lambda j, b: None,
     "detect-review-request": lambda j, b: None,
+    # A model review run on GitHub; no local equivalent before a push.
+    "opencode-code-review": lambda j, b: None,
     "check-caller-permissions": lambda j, b: None,
     "cancel-superseded": lambda j, b: None,
     "cleanup-pr-previews": lambda j, b: None,

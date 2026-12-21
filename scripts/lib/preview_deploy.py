@@ -172,6 +172,18 @@ def pages_disabled(repo: str, run_id, fetch: Fetch, fetch_text: Callable[[str], 
     return False
 
 
+def has_pages(repo: str, fetch: Fetch) -> bool:
+    """False only when the repo itself reports `has_pages: false`.
+
+    A read failure counts as Pages on, so the gate stays closed (fail-fast.md).
+    """
+    try:
+        data = fetch(f"repos/{repo}")
+    except PreviewError:
+        return True
+    return not (isinstance(data, dict) and data.get("has_pages") is False)
+
+
 BYPASS_STEP_RX = re.compile(r"^bypass render\b", re.I)
 BUILD_STEP_RX = re.compile(r"render|deploy|preview|publish", re.I)
 
@@ -592,6 +604,11 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
     url = found.group(0) if found else site_url(repo) + f"pr-preview/pr-{number}/"
     state, why = pages_deploy(repo, number, latest.get("body") or "", since, fetch)
     if state == "missing":
+        if not has_pages(repo, fetch):
+            # A private repo with Pages off never runs a Pages deployment, so
+            # the preview commit is all there is (ai-config#6961).
+            return Result("exempt", repo, number, head,
+                          "the repo has no Pages site, so the preview build publishes nothing")
         return Result("missing", repo, number, head, why, url)
     code = probe(url)
     if (code == PAGES_AUTH and state == "unknown" and not split and fetch_text is not None

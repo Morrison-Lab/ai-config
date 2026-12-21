@@ -54,6 +54,16 @@ expect("quoted deny with no decision key is not a refusal",
        chdd.passes('MSG = "would you rather " + "deny" + "?"\n' + WARN), False)
 expect("assigned decision key refuses",
        chdd.passes('out["hookSpecificOutput"]["permissionDecision"] = "deny"\n'), True)
+expect("docstring naming the key and deny is not a refusal",
+       chdd.passes('"""Warns. Never emits "decision": "deny" here."""\n' + WARN), False)
+expect("function docstring naming the key and block is not a refusal",
+       chdd.passes('def f():\n    """Not "decision": "block"."""\n    return 1\n' + WARN), False)
+expect("calling a refusing helper refuses",
+       chdd.passes("print(stop_notice(payload, msg, 'h'))\n", frozenset({"stop_notice"})), True)
+expect("calling it as an attribute refuses",
+       chdd.passes("print(agent_notice.stop_notice(p, m, 'h'))\n", frozenset({"stop_notice"})), True)
+expect("calling a non-refusing helper does not refuse",
+       chdd.passes("print(context_notice(msg))\n", frozenset({"stop_notice"})), False)
 expect("unparsable source has no docstring", chdd.module_docstring("def (:\n"), "")
 expect("unparsable warn-only source fails",
        chdd.passes('"""Hook.\n\nWhy not deny: see #4741.\n"""\ndef (:\n'), False)
@@ -70,6 +80,19 @@ expect("fixed hook leaves a stale entry", chdd.check(repo)[:2], ([], ["old-warn.
 
 repo = make_repo({"a.py": DENY}, "gone.py\n")
 expect("missing hook leaves a stale entry", chdd.check(repo)[:2], ([], ["gone.py"]))
+
+repo = make_repo({"stop.py": "print(stop_notice(p, m, 'h'))\n",
+                  "ctx.py": "print(context_notice(m))\n"})
+(repo / "scripts" / "lib").mkdir()
+(repo / "scripts" / "lib" / "notice.py").write_text(
+    'def stop_notice(p, m, h):\n    """Emit "decision": "deny" in prose only."""\n'
+    '    return {"decision": "block"}\n\n'
+    'def context_notice(m):\n    """Says "decision" and "deny" in prose only."""\n'
+    '    return {"additionalContext": m}\n',
+    encoding="utf-8")
+expect("helpers derived from scripts/lib code, not docstrings",
+       chdd.refusing_helpers(repo), {"stop_notice"})
+expect("hook calling a derived refusing helper passes", chdd.check(repo)[:2], (["ctx.py"], []))
 
 
 

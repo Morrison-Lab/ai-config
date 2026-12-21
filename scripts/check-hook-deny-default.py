@@ -58,11 +58,18 @@ BASELINE_NAME = "scripts/hook-deny-default-baseline.txt"
 
 # A hook can refuse when it exits 2, or when it names both a decision key and a
 # quoted deny/block value. Requiring the key keeps a stray quoted "deny" (in a
-# message or a docstring) from passing a warn-only hook. Measured 2026-12-21 on
-# all 276 hooks: same verdicts as matching the quoted value alone.
+# message) from passing a warn-only hook, and reading both from the code's
+# string constants, not the raw text, keeps a docstring that names them from
+# passing one either. A hook that calls a shared helper which refuses (such as
+# agent_notice.stop_notice, which blocks a Stop once per turn) can refuse too;
+# the helpers are derived from scripts/lib. Measured 2026-12-21 on all 276
+# hooks: 22 baselined Stop hooks block through stop_notice, so they left the
+# baseline, and no hook changed verdict otherwise.
 EXIT_2 = re.compile(r"\bexit\(\s*2\s*\)")
 DECISION_KEY = re.compile(r"""["'](?:permissionDecision|decision)["']""")
 REFUSE_VALUE = re.compile(r"""["'](?:deny|block)["']""")
+DECISION_KEYS = {"permissionDecision", "decision"}
+REFUSE_VALUES = {"deny", "block"}
 WHY_LINE = re.compile(r"^\s*Why not deny:\s*(\S.*)$", re.MULTILINE)
 EVIDENCE = re.compile(r"#\d+|https?://")
 
@@ -89,16 +96,87 @@ def has_stated_reason(source):
     return any(EVIDENCE.search(m.group(1)) for m in WHY_LINE.finditer(doc))
 
 
-def can_refuse(source):
-    """True when the hook exits 2, or sets a decision key to deny or block."""
+def code_strings(source):
+    """Exact string constants in the hook's code, leaving docstrings out.
+
+    A docstring that mentions the decision key and "deny" (as one documenting
+    why the hook only warns would) is prose, not code, so it must not count.
+    Returns None when the file will not parse.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return None
+    docstrings = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            body = node.body
+            if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+                docstrings.add(id(body[0].value))
+    return {
+        node.value for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+        and id(node) not in docstrings
+    }
+
+
+def refuses(strings):
+    """True when a set of string constants holds a decision key and a deny or block value."""
+    return bool(strings & DECISION_KEYS and strings & REFUSE_VALUES)
+
+
+def refusing_helpers(repo):
+    """Names of shared helpers in scripts/lib that can emit a refusal.
+
+    A hook that calls one (such as agent_notice.stop_notice) can refuse though
+    its own code holds neither the key nor the value. Derived from the helpers'
+    code, so a new refusing helper needs no edit here.
+    """
+    names = set()
+    for path in sorted((repo / "scripts" / "lib").glob("*.py")):
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except SyntaxError:
+            continue
+        for node in tree.body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if refuses(code_strings(ast.unparse(node)) or set()):
+                    names.add(node.name)
+    return names
+
+
+def called_names(source):
+    """Names of the functions the hook calls, or an empty set when it will not parse."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return set()
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            func = node.func
+            if isinstance(func, ast.Name):
+                names.add(func.id)
+            elif isinstance(func, ast.Attribute):
+                names.add(func.attr)
+    return names
+
+
+def can_refuse(source, helpers=frozenset()):
+    """True when the hook exits 2, holds a decision key and a deny or block value,
+    or calls a shared helper that can refuse."""
     if EXIT_2.search(source):
         return True
-    return bool(DECISION_KEY.search(source) and REFUSE_VALUE.search(source))
+    strings = code_strings(source)
+    if strings is None:
+        # Unparsable: fall back to the text match rather than guess a verdict.
+        return bool(DECISION_KEY.search(source) and REFUSE_VALUE.search(source))
+    return refuses(strings) or bool(called_names(source) & helpers)
 
 
-def passes(source):
+def passes(source, helpers=frozenset()):
     """True when the hook can refuse, or says with evidence why it cannot."""
-    return can_refuse(source) or has_stated_reason(source)
+    return can_refuse(source, helpers) or has_stated_reason(source)
 
 
 def read_baseline(repo):
@@ -115,9 +193,10 @@ def check(repo):
     hooks = hook_files(repo)
     baseline = read_baseline(repo)
     names = {p.name for p in hooks}
+    helpers = frozenset(refusing_helpers(repo))
     violations, stale = [], []
     for path in hooks:
-        ok = passes(path.read_text(encoding="utf-8"))
+        ok = passes(path.read_text(encoding="utf-8"), helpers)
         if not ok and path.name not in baseline:
             violations.append(path.name)
         if ok and path.name in baseline:

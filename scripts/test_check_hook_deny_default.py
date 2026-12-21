@@ -93,6 +93,10 @@ repo = make_repo({"stop.py": "print(stop_notice(p, m, 'h'))\n",
 expect("helpers derived from scripts/lib code, not docstrings",
        chdd.refusing_helpers(repo), {"stop_notice"})
 expect("hook calling a derived refusing helper passes", chdd.check(repo)[:2], (["ctx.py"], []))
+(repo / "scripts" / "lib" / "notice_test_support.py").write_text(
+    'def blocked(out):\n    return out.get("decision") == "block"\n', encoding="utf-8")
+expect("test-support fixtures are not refusing helpers",
+       chdd.refusing_helpers(repo), {"stop_notice"})
 
 
 

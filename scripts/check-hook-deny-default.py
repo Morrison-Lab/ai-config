@@ -34,7 +34,9 @@ choice points at something a reviewer can open and weigh.
 The baseline (scripts/hook-deny-default-baseline.txt) lists the warn-only
 hooks that predate this check.
 It is a ratchet: an entry whose hook now passes fails as stale (delete the
-line), and a new hook can never be added to it.
+line).
+This script does not see the baseline's history, so a reviewer rejects any
+diff that adds a line to it; the check enforces only the removal half.
 
 LIMITS
 ------
@@ -134,6 +136,11 @@ def refusing_helpers(repo):
     """
     names = set()
     for path in sorted((repo / "scripts" / "lib").glob("*.py")):
+        if path.name.endswith("_test_support.py") or path.name.startswith("test_"):
+            # Test fixtures build refusal payloads to assert on; they are not
+            # helpers a hook calls, and their names (blocked, has_warning)
+            # would credit any hook that happens to call a same-named function.
+            continue
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"))
         except SyntaxError:

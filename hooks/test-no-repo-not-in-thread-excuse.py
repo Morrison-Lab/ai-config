@@ -34,6 +34,7 @@ CASES = [
     ("attached adjective", POST, "The attached patch failed, and ai-config isn't in this thread's repos.", True),
     ("a repo object", POST, "I don't have access to a repo in this thread.", True),
     ("other owner", POST, "ucdavis/rampp isn't in this thread.", True),
+    ("renamed grading repo", POST, "csci201g isn't in this thread's repos.", True),
     ("attach other repo", POST, "I added the gha label; mlr isn't in this thread's repos.", True),
     ("reachable", POST, "ai-config isn't reachable from this thread.", True),
     ("project thread", POST, "ai-config isn't in this project thread.", True),

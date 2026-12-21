@@ -23,7 +23,7 @@ WHAT IT CHECKS
 A hook is a top-level `hooks/*.py` file whose name does not start with `test-`
 or `_`.
 It can refuse when its source names `deny` or `block` as a string, or exits 2.
-A hook that cannot refuse must carry a line
+A hook that cannot refuse must carry, in its module docstring, a line
 
     Why not deny: <reason, citing evidence>
 
@@ -47,6 +47,7 @@ Usage:
   check-hook-deny-default.py           check the repository
 Exit codes: 0 clean, 1 violations or stale baseline entries, 2 error.
 """
+import ast
 import re
 import sys
 from pathlib import Path
@@ -55,7 +56,7 @@ REPO = Path(__file__).resolve().parent.parent
 BASELINE_NAME = "scripts/hook-deny-default-baseline.txt"
 
 CAN_REFUSE = re.compile(r"""["'](?:deny|block)["']|\bexit\(\s*2\s*\)""")
-WHY_LINE = re.compile(r"^\s*#?\s*Why not deny:\s*(\S.*)$", re.MULTILINE)
+WHY_LINE = re.compile(r"^\s*Why not deny:\s*(\S.*)$", re.MULTILINE)
 EVIDENCE = re.compile(r"#\d+|https?://")
 
 
@@ -67,9 +68,18 @@ def hook_files(repo):
     )
 
 
+def module_docstring(source):
+    """The module docstring, or "" when there is none or the file will not parse."""
+    try:
+        return ast.get_docstring(ast.parse(source)) or ""
+    except SyntaxError:
+        return ""
+
+
 def has_stated_reason(source):
-    """True when a `Why not deny:` line cites an issue, PR, or URL."""
-    return any(EVIDENCE.search(m.group(1)) for m in WHY_LINE.finditer(source))
+    """True when a `Why not deny:` line in the module docstring cites an issue, PR, or URL."""
+    doc = module_docstring(source)
+    return any(EVIDENCE.search(m.group(1)) for m in WHY_LINE.finditer(doc))
 
 
 def passes(source):

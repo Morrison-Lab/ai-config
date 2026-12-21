@@ -42,7 +42,9 @@ expect("bare warn fails", chdd.passes(WARN), False)
 expect("reason with evidence passes", chdd.passes(WHY_OK), True)
 expect("reason without evidence fails", chdd.passes(WHY_NO_EVIDENCE), False)
 expect("url counts as evidence",
-       chdd.passes('# Why not deny: see https://example.org/run/1\n' + WARN), True)
+       chdd.passes('"""Hook.\n\nWhy not deny: see https://example.org/run/1\n"""\n' + WARN), True)
+expect("reason in a comment outside the docstring fails",
+       chdd.passes('"""Hook."""\n# Why not deny: 14 of 20 hits were false (#4741).\n' + WARN), False)
 expect("word deny alone is not a refusal", chdd.passes("# we never deny here\n" + WARN), False)
 
 repo = make_repo({"new-warn.py": WARN, "test-new-warn.py": WARN, "_lib.py": WARN})

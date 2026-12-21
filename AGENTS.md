@@ -175,8 +175,7 @@ Files under `shared/` are shared across repos and docs (such as the lab manual):
 
 ## Adding an enforcement hook
 
-Add `hooks/<name>.py`, a test, a hooks.json entry; run `gen-hooks-plugin.py` and [`hook-first-push`](shared/workflow/hook-first-push.md).
-[Deny by default](shared/workflow/hook-deny-default.md).
+Add `hooks/<name>.py`, `test-<name>.py`, hooks.json entry; run `gen-hooks-plugin`, [`hook-first-push`](shared/workflow/hook-first-push.md); [deny by default](shared/workflow/hook-deny-default.md).
 
 ## Context budget
 

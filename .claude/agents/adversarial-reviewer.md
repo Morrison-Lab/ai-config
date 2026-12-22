@@ -238,6 +238,8 @@ See [`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defa
 On a diff that adds or changes a rule about who works filed issues, check that no condition lets an unowned P1 or owed follow-up issue wait because some other agent is busy.
 Look for a trigger written as "when no thread is working", "when idle" or "if any agent is active", and ask what happens to a P1 issue filed while a thread is busy.
 Read the diff; do not report the output of `scripts/check-unowned-issues.py` as your finding.
+On a reply or transcript, flag a thread or coordinator that ended a turn waiting on a merge line, decision, CI, outage or approval
+without taking or starting the next unowned issue, or saying why none can be worked (ai-config#6999).
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#the-rule).
 
 ## Filed issues with no priority

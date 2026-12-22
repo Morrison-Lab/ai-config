@@ -58,6 +58,14 @@ for body in ["Owner: alice", "Owner: @alice", "owner:bob", "Claimed by X"]:
 check("unrelated comment is not a claim",
       len(cui.find_unowned([issue(11, ["P1"], comments=["Reproduced on main"])], NOW)) == 1)
 
+p3 = [issue(13, ["P3"])]
+check("P3 is left out by default", cui.find_unowned(p3, NOW) == [])
+found = cui.find_unowned(p3, NOW, include_p3=True)
+check("P3 is reported with include_p3", [i["number"] for i in found] == [13])
+check("P3 alone does not fail the default run", cui.exit_code(found) == 0)
+check("--any fails on an unowned P3", cui.exit_code(found, True) == 1)
+check("--any passes when nothing is unowned", cui.exit_code([], True) == 0)
+
 full_page = [{"title": "a ][ b"}] * cui.PER_PAGE
 fake_pages = {1: full_page, 2: [{"title": "c"}]}
 real_fetch = cui.fetch_page
@@ -70,7 +78,7 @@ check("explicit paging joins pages and leaves '][' inside titles alone",
 import subprocess
 
 
-def fake_load_repo(repo):
+def fake_load_repo(repo, include_p3=False):
     if repo == "bad":
         raise subprocess.CalledProcessError(1, "gh")
     return [issue(12, ["P1"])]

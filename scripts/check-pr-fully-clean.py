@@ -30,10 +30,11 @@ NOT COVERED. A `FULLY CLEAN` line here is not the whole of that fragment's
 "Findings hide on several surfaces" check, and the difference is mechanical
 rather than a matter of thoroughness. Both halves of the mechanism say so.
 scripts/lib/payload_fetcher.py, which governs the `--from-json` path, maps
-`gh pr view`, `gh repo view`, and four `gh api` reads (`/check-runs`,
+`gh pr view`, `gh repo view`, and five `gh api` reads (`/check-runs`, `/status`,
 `/actions/runs/`, `/compare/`, and `graphql`); the default path's own call sites are
 `gh pr view --json`, `gh api graphql` for review threads, the `/check-runs`
-read in scripts/lib/pull_request.py, `gh repo view` for repo resolution, and the
+read in scripts/lib/pull_request.py, the commit `/status` read,
+`gh repo view` for repo resolution, and the
 three `/actions/runs/` reads below (the third is the own-job lookup). No `<summary>`-scoped match on `suppressed`
 exists in this file either, so a Copilot finding inside a collapsed `<details>`
 block is invisible too (ai-config#3170): it creates no inline comment and
@@ -1278,6 +1279,42 @@ def _repo_has_no_ci(repo: str, sha: str) -> bool:
     return counts == [0, 0]
 
 
+def _commit_status_issues(repo: str, sha: str) -> List[str]:
+    """Name each legacy commit status on the head that is not `success`.
+
+    Some apps (`jules/review`) report through the commit status API, which the
+    check-runs endpoint does not list, so an all-green check-run list can sit
+    beside a pending or failed status (ai-config#3106). The combined endpoint
+    holds only the latest status per context. A read that fails is an issue,
+    since an unread signal set is not a clean one.
+    """
+    statuses: list = []
+    page = 1
+    while _FETCHER is None or page == 1:  # a payload holds every status at once
+        try:
+            data = json.loads(fetch(
+                ["gh", "api",
+                 f"repos/{repo}/commits/{sha}/status?per_page=100&page={page}"]))
+        except (RuntimeError, ValueError) as exc:
+            return [f"Could not read the commit statuses for {sha[:8]}: {exc}"]
+        if isinstance(data, dict) and data.get("_not_in_payload"):
+            return ["NOTE: commit statuses not checked: the payload carries no "
+                    "'commit_statuses' (ai-config#3106)"]
+        rows = data.get("statuses") if isinstance(data, dict) else None
+        if not isinstance(rows, list):
+            return [f"Commit status response for {sha[:8]} holds no status list"]
+        statuses.extend(rows)
+        if len(rows) < 100:
+            break
+        page += 1
+    return [
+        f"Commit status '{row.get('context')}' is '{row.get('state')}'"
+        + (f" ({row['target_url']})" if row.get("target_url") else "")
+        + " (ai-config#3106)"
+        for row in statuses if row.get("state") != "success"
+    ]
+
+
 def check_ci_runs(pr) -> Tuple[bool, List[str]]:
     sha = pr.head_sha
     repo = pr.repo
@@ -1285,7 +1322,7 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
                    "completed_at": cr.completed_at, "id": cr.id,
                    "annotations_count": cr.annotations_count} for cr in pr.get_check_runs()]
 
-    issues = []
+    issues = _commit_status_issues(repo, sha)
     # GitHub sometimes leaves a finished check run's `status` at `in_progress`
     # for tens of minutes while `conclusion` and `completed_at` are set
     # (ai-config#5637). Treat it as completed, once, here, so the supersede
@@ -1302,7 +1339,8 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
             cr["status"] = "completed"
     if not check_runs:
         if _repo_has_no_ci(repo, sha):
-            return True, [
+            blocked = any(not i.startswith("NOTE:") for i in issues)
+            return not blocked, issues + [
                 "NOTE: repo has no CI workflows and no check suites on this "
                 "head; check-run gate not applicable (ai-config#5065)"
             ]
@@ -3299,9 +3337,19 @@ _SAFE_NEGATION = (
 # A `0` that is part of a larger token is not a count of zero: one joined to
 # a hyphen or dash ("0-day", or U+2010 to U+2015), a decimal ("0.5s"), or a
 # ratio ("0/5"). A bare "0 tests cover X" has no contrast word (#5389).
+# "No new" needs a word for a finding after it: "No new tests cover the error
+# branch" is itself a finding (ai-config#2418). "No new comments" counts only
+# at the end of its clause, since "No new comments explain X" is one too.
+_FINDING_NOUN = (
+    r"(?:findings?|issues?|bugs?|violations?|blockers?|problems?|concerns?"
+    r"|defects?|nits?|regressions?|feedback)\b"
+)
 _RISKY_NEGATION = (
     r"(?:nothing\b|0\b(?![.,]\d|/|[-\u2010-\u2015])"
-    r"|no\s+(?:\w+\s+){0,3}(?:findings|issues|bugs|violations|blockers)|no\s+new\b)"
+    r"|no\s+(?:\w+\s+){0,3}(?:findings|issues|bugs|violations|blockers)"
+    r"|no\s+new\s+(?:[\w/-]+,?\s+){0,3}" + _FINDING_NOUN +
+    r"|no\s+new\s+(?:\w+\s+)?(?:comments?|suggestions?|items?|ones?)"
+    r"(?=[*_]*(?:[.!,;:)]|\s*$)))"
     + _CONTRAST_GUARD
 )
 NOT_CLEAN_NEGATION_SUFFIX = re.compile(
@@ -4372,7 +4420,21 @@ _FINDINGS_TRAILER_SUFFIX = re.compile(
 )
 
 
-def _findings_section_resolves_empty(scan_body: str, match_end: int) -> bool:
+# Where a section ends: the next `#` heading. A section opened by a bold line
+# (`**Nits**`) also ends at the next bold line that stands alone, and every
+# section ends at a bold label for the review as a whole, which is no item of
+# the section.
+_REVIEW_LABEL = (
+    r"[ \t]*\*\*(?:(?:Overall\s+)?Verdict|Reviewed\s+commit|Stopping\s+Point)\b"
+)
+_SECTION_END = re.compile(r"(?im)^(?:#{1,6}\s|" + _REVIEW_LABEL + r")")
+_BOLD_SECTION_END = re.compile(
+    r"(?im)^(?:#{1,6}\s|" + _REVIEW_LABEL + r"|[ \t]*\*\*[^*\n]+\*\*:?[ \t]*\r?$)")
+
+
+def _findings_section_resolves_empty(
+    scan_body: str, match_end: int, bold_heading: bool = False
+) -> bool:
     """True when the findings section (on the lines after the heading containing *match_end*) opens with a
     whole-line no-findings statement and carries no finding-shaped content
     after it.
@@ -4409,7 +4471,7 @@ def _findings_section_resolves_empty(scan_body: str, match_end: int) -> bool:
     """
     heading_line_end = scan_body.find("\n", match_end)
     if heading_line_end == -1:
-        return False
+        heading_line_end = len(scan_body)
     # Any trailing text on the heading line is CONTENT -- the section's
     # first line, tested like any other (#2499 option (a), adopted on the
     # sixth #2488 review round). Five rounds of classifying trailers as
@@ -4426,9 +4488,16 @@ def _findings_section_resolves_empty(scan_body: str, match_end: int) -> bool:
     if content:
         lead = [content]
     section_start = heading_line_end + 1
-    next_heading = re.search(r"(?m)^#{1,6}\s", scan_body[section_start:])
-    section = scan_body[section_start:section_start + next_heading.start()] \
-        if next_heading else scan_body[section_start:]
+    section = scan_body[section_start:]
+    if not bold_heading:
+        next_heading = _SECTION_END.search(section)
+    else:
+        # The section's own first line may be bold (`**None.**`), so a bold
+        # line ends the section only after that line.
+        opening = re.match(r"\s*[^\n]*\n?", section)
+        next_heading = _BOLD_SECTION_END.search(section, opening.end() if opening else 0)
+    if next_heading:
+        section = section[:next_heading.start()]
     lines = lead + [ln for ln in section.splitlines() if ln.strip()]
     if not lines:
         return False
@@ -4444,6 +4513,38 @@ def _findings_section_resolves_empty(scan_body: str, match_end: int) -> bool:
     if not _FINDINGS_TRAILER_SUFFIX.search(probe):
         return False
     return not _SECTION_FINDING_ITEM.search("\n".join(lines[1:]))
+
+
+# Lines a review workflow adds around the reviewer's text, or that state the
+# outcome without a reason for it.
+_REVIEW_FRAME_LINE = re.compile(
+    r"(?i)^[>#*_\s-]*(?:"
+    r"(?:claude|codex|copilot|gemini|opencode)\b.*\b(?:finished|review)\b.*"
+    r"|(?:overall\s+)?verdict\b.*|ready\s+(?:for|to)\s+merge\b[\s*_.!]*"
+    r"|(?:not[_-])?clean\b[\s*_.!]*|approved?\b[\s*_.!]*|lgtm\b[\s*_.!]*"
+    r"|stopping\s+point\b.*|(?:reviewed\s+)?(?:commit|head)\b.*"
+    r"|\[?view\s+run\b.*|posted\s+by\b.*|generated\s+by\b.*"
+    r")$"
+)
+_HARNESS_RUN_LINK = re.compile(r"(?i)\[View\s+run\]\(")
+_STUB_REVIEW_WORDS = 6
+
+
+def _is_bare_verdict_stub(body: str) -> bool:
+    """True when a review states an outcome and nothing it rests on.
+
+    A harness that posts only the reviewer's last message can drop the review
+    and keep "### Verdict / Ready for merge" (ai-config#3495). The harness
+    links its run, so a short comment with no "View run" link is a person's
+    or an agent's own statement and is left alone. A stub also has no
+    `review-data` payload, and fewer than `_STUB_REVIEW_WORDS` words are left
+    once the frame lines are set aside.
+    """
+    if not _HARNESS_RUN_LINK.search(body) or extract_structured_review(body):
+        return False
+    left = [ln for ln in _blank_html_comments(body).splitlines()
+            if ln.strip() and not _REVIEW_FRAME_LINE.match(ln)]
+    return len(re.findall(r"[^\W\d_]{2,}", " ".join(left))) < _STUB_REVIEW_WORDS
 
 
 def _unresolved_finding_pattern(body: str) -> Optional[str]:
@@ -4548,7 +4649,13 @@ def _unresolved_finding_pattern(body: str) -> Optional[str]:
                 if pat == r"\bNeeds\s+(?:(?!no\b|nothing\b|none\b)\w+\s+){0,3}work\b":
                     if NOT_CLEAN_NEGATION_SUFFIX.search(suffix):
                         continue
-                elif FINDING_HEADING_NEGATION_SUFFIX.search(suffix):
+                elif (FINDING_HEADING_NEGATION_SUFFIX.search(suffix)
+                      and _findings_section_resolves_empty(
+                          scan_body, match.end(),
+                          bold_heading="*" in match.group(0))):
+                    # Both must hold: the suffix alone read "No new issues."
+                    # as clearing a section that then lists one
+                    # (ai-config#2417).
                     continue
             return pat
     return None
@@ -6092,6 +6199,7 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
     if not has_findings and not any(i for i in issues if not i.startswith("NOTE: ")):
         unique_authors = set()
         logins_with_markers = set()
+        stubs = []
         for item in matching_items:
             # Quorum eligibility is carried from ADMISSION time (item[6]):
             # a non-bot item admitted for supersession only (#2402) must
@@ -6104,6 +6212,9 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
             if len(item) > 5 and classify_verdict(item[2], item[4], item[5]) == "clean":
                 login = item[5]
                 identity = _reviewer_identity(item[2], login)
+                if item[4] != "APPROVED" and _is_bare_verdict_stub(item[2]):
+                    stubs.append(identity)
+                    continue
                 unique_authors.add(identity)
                 if identity != login and identity != "unknown":
                     logins_with_markers.add(login)
@@ -6112,6 +6223,12 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
                 unique_authors.remove(login)
 
         if len(unique_authors) < quorum:
+            for identity in stubs:
+                issues.append(
+                    f"The clean verdict from {identity} for SHA {sha[:8]} states no "
+                    "summary, findings or review-data payload, so it is not "
+                    "counted as a review. Re-run the review or post a "
+                    "self-review with its reasoning (ai-config#3495).")
             if len(unique_authors) == 0 and quorum > 0:
                 issues.append(f"No valid clean review found for HEAD SHA {sha[:8]}.")
             elif quorum > 0:

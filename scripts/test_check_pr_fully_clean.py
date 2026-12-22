@@ -100,7 +100,10 @@ def wrapped_check_ci_runs(sha, repo, *args, comments=None, commit_date="",
                 "commits": [{"committedDate": commit_date}] if commit_date else [],
                 "baseRefName": base_ref}
     pr._check_runs = None
-    return original_check_ci_runs(pr)
+    # These cases mock the check-runs reply for every command; the commit
+    # statuses have cases of their own (ai-config#3106).
+    with patch.object(checker, "_commit_status_issues", return_value=[]):
+        return original_check_ci_runs(pr)
 
 original_check_review_comments = checker.check_review_comments
 def wrapped_check_review_comments(pr_num, sha, repo, review_decision="", branch="", quorum=1):
@@ -469,6 +472,8 @@ def _test_own_actions_job():
         route, _ = router(jobs)
 
         def routed(c):
+            if "/status?" in c[-1]:
+                return json.dumps({"statuses": []})
             return runs if "check-runs" in c[-1] else route(c)
 
         pr = PullRequest.__new__(PullRequest)
@@ -594,7 +599,8 @@ def _test_stale_in_progress_check_run():
         pr = types.SimpleNamespace(
             head_sha="sha123", repo=TEST_REPO,
             get_check_runs=lambda: [types.SimpleNamespace(**run)])
-        with patch.dict(os.environ, {}, clear=True):
+        with patch.dict(os.environ, {}, clear=True), \
+                patch.object(checker, "_commit_status_issues", return_value=[]):
             return original_check_ci_runs(pr)
 
     ok, issues = score(conclusion="success", completed_at=stale_at)
@@ -629,6 +635,7 @@ def _test_stale_in_progress_check_run():
         check("mutation anchor is present: " + old[:40], old in source)
         with patch.dict(os.environ, {}, clear=True):
             exec(compile(mutated, mutant.__file__, "exec"), mutant.__dict__)
+            mutant._commit_status_issues = lambda repo, sha: []
             pr = types.SimpleNamespace(
                 head_sha="sha123", repo=TEST_REPO,
                 get_check_runs=lambda: [types.SimpleNamespace(
@@ -1261,6 +1268,7 @@ def main() -> int:
 
     def _no_ci_score(workflows, suites):
         replies = {
+            "/status?": [],
             "/actions/workflows": workflows,
             "/check-suites": suites,
         }
@@ -1270,6 +1278,8 @@ def main() -> int:
                 if key in cmd[-1]:
                     if value is None:
                         raise RuntimeError("HTTP 404")
+                    if key == "/status?":
+                        return _json.dumps({"statuses": value})
                     return _json.dumps({"total_count": value})
             raise AssertionError(cmd)
 
@@ -1286,6 +1296,109 @@ def main() -> int:
     check("check_ci_runs: no workflows but a check suite on the head still fails (#5065)", not ns_ok)
     ne_ok, _ne = _no_ci_score(None, 0)
     check("check_ci_runs: an unreadable workflow count keeps failing (#5065)", not ne_ok)
+
+    # ai-config#3106: a legacy commit status is not a check run.
+    def _status_issues(reply):
+        with patch.object(checker, "fetch", side_effect=reply):
+            return checker._commit_status_issues("o/r", "a" * 40)
+
+    def _row(state, context="jules/review"):
+        return {"context": context, "state": state, "target_url": None}
+
+    def _one_page(*rows):
+        return lambda cmd: _json.dumps({"state": "pending", "statuses": list(rows)})
+
+    check("commit statuses: an empty list is clean though its state reads pending (#3106)",
+          _status_issues(_one_page()) == [])
+    check("commit statuses: a successful status is clean (#3106)",
+          _status_issues(_one_page(_row("success"))) == [])
+    for st in ("pending", "failure", "error"):
+        got = _status_issues(_one_page(_row("success", "ci"), _row(st)))
+        check(f"commit statuses: a {st} status blocks and is named (#3106)",
+              len(got) == 1 and "jules/review" in got[0] and st in got[0])
+    pages = iter([[_row("success")] * 100, [_row("failure", "late")]])
+    got = _status_issues(lambda cmd: _json.dumps({"statuses": next(pages)}))
+    check("commit statuses: the second page is read (#3106)", len(got) == 1 and "late" in got[0])
+    check("commit statuses: a reply with no list blocks (#3106)",
+          len(_status_issues(lambda cmd: "{}")) == 1)
+
+    def _refused(cmd):
+        raise RuntimeError("HTTP 502")
+    got = _status_issues(_refused)
+    check("commit statuses: a failed read blocks (#3106)", len(got) == 1 and "502" in got[0])
+
+    class _OneGreenPR(_NoRunsPR):
+        def get_check_runs(self):
+            return [checker_check_run]
+
+    checker_check_run = sys.modules["scripts.lib.pull_request"].CheckRun(
+        {"name": "ci", "status": "completed", "conclusion": "success", "html_url": "",
+         "started_at": "2026-12-01T00:00:00Z", "completed_at": "2026-12-01T00:01:00Z", "id": 1})
+    for st, want in (("pending", False), ("success", True)):
+        with patch.object(checker, "fetch", side_effect=_one_page(_row(st))):
+            st_ok, _st = original_check_ci_runs(_OneGreenPR())
+        with patch.object(checker, "fetch", side_effect=_one_page(_row(st))), \
+                patch.object(checker, "_repo_has_no_ci", return_value=True):
+            none_ok, _st = original_check_ci_runs(_NoRunsPR())
+        check(f"check_ci_runs: a repo with no CI and a {st} status scores {want} (#3106)",
+              none_ok is want)
+        check(f"check_ci_runs: green check runs beside a {st} status score {want} (#3106)",
+              st_ok is want)
+
+    # ai-config#2417 and #2418: a heading's all-clear holds only when its
+    # section lists nothing after it.
+    ready = "\n\n### Verdict\n\n**Ready for merge**\n"
+    for label, body in (
+        ("a listed item after 'No new issues.'", "### Issues\n\nNo new issues.\n\n1. The loop leaks a handle."),
+        ("a listed item after 'None.' under Nits", "## Nits\n\nNone.\n\n- P1: crash on empty input"),
+        ("'No new tests cover' under Nits", "### Nits\n\nNo new tests cover the error branch."),
+        ("'No new tests cover' as an item", "### Findings\n\n- No new tests cover the error branch"),
+        ("'No new comments explain' under Nits", "### Nits\n\nNo new comments explain the retry."),
+    ):
+        check(f"finding scan: {label} is a finding (#2417, #2418)",
+              checker._unresolved_finding_pattern(body + ready) is not None)
+    for label, body in (
+        ("a bold heading with a bold 'None.'", "**Nits**\n\n**None.**\n\n**Verdict:** fine"),
+        ("a bold verdict label after 'None.'", "## Nits\n\nNone.\n\n**Verdict: Ready for merge**"),
+        ("a reviewed-commit line after 'None.'", "## Nits\n\nNone.\n\n---\n\n**Reviewed commit:** abc"),
+        ("'No new comments.'", "### Findings\n\nNo new comments."),
+        ("'No new correctness, safety findings.'", "### Findings\n\nNo new correctness, safety findings."),
+    ):
+        check(f"finding scan: {label} is clean (#2417, #2418)",
+              checker._unresolved_finding_pattern(body + ready) is None)
+    check("finding scan: '## Nits: none' at the end of the body is clean (#2417)",
+          checker._unresolved_finding_pattern("Looks right.\n\n## Nits: none") is None)
+
+    # ai-config#3495: a bot's verdict with nothing behind it is not a review.
+    stub_sha = "432d05cc1f2064c20aefeb392e490dd8e98726fd"
+    stub_body = (
+        "**Claude finished review** --- [View run](https://github.com/o/r/actions/runs/1)"
+        "\n\n---\n\n### Verdict\n**Ready for merge**\n\n**Stopping Point**: Clean "
+        f"stopping point reached --- review posted.\n\nReviewed commit: {stub_sha}\n")
+    reason = "\nThe parser change matches its tests, and I found no defects.\n"
+
+    def _quorum(body, login, state=None):
+        entry = {"body": body, "author": {"login": login}, "authorAssociation": "OWNER"}
+        if state:
+            entry.update(submittedAt="2026-08-26T00:00:00Z", state=state,
+                         commit={"oid": stub_sha})
+        else:
+            entry.update(createdAt="2026-08-26T00:00:00Z")
+        data = {"comments": [] if state else [entry], "reviews": [entry] if state else []}
+        with patch.object(checker, "run_cmd", return_value=_json.dumps(data)):
+            return checker.check_review_comments("1", stub_sha, TEST_REPO)
+
+    sb_ok, sb_issues = _quorum(stub_body, "github-actions")
+    check("quorum: a bot's bare verdict does not count and the reason is named (#3495)",
+          not sb_ok and any("#3495" in i for i in sb_issues))
+    check("quorum: the same bot verdict with its reasoning counts (#3495)",
+          _quorum(stub_body + reason, "github-actions")[0])
+    check("quorum: a person's bare verdict still counts (#3495)",
+          _quorum("**Claude finished** review\n\n### Verdict\n\n**Ready for merge**"
+                  "\n\nReviewed commit: " + stub_sha,
+                  "the-repo-owner")[0])
+    check("quorum: a bot's formal approval still counts (#3495)",
+          _quorum(stub_body, "github-actions", "APPROVED")[0])
 
     items_same_reviewer = [
         (
@@ -1795,6 +1908,15 @@ def main() -> int:
     # its prose is not read as the empty section's contrast.
     for _body in (
         "## Nits\nNone\n## Verdict\nReady for merge, but wait for CI.\n",
+    ):
+        check(
+            f"next-line block {_body!r} stays clean (#2359)",
+            checker._unresolved_finding_pattern(_body) is None,
+        )
+    # An item or quote after the "None" is a listed finding as far as the scan
+    # can tell, so the section is flagged for the item (ai-config#2417), while
+    # the contrast guard still stops at the end of the negation's own line.
+    for _body in (
         "## Nits\nNone\n- Checked the diff, but fine\n",
         "## Nits\nNone\n> Quoted: but fine\n",
         "## Nits\nNone\n1. Checked the diff, but fine\n",
@@ -1802,8 +1924,13 @@ def main() -> int:
         "## Nits\nNone.\n> However, quoted from the thread\n",
     ):
         check(
-            f"next-line block {_body!r} stays clean (#2359)",
-            checker._unresolved_finding_pattern(_body) is None,
+            f"next-line block {_body!r} is no contrast for the negation (#2359)",
+            bool(checker.FINDING_HEADING_NEGATION_SUFFIX.search(
+                checker._negation_suffix(_body, len("## Nits")))),
+        )
+        check(
+            f"next-line block {_body!r} is flagged as a listed item (#2417)",
+            checker._unresolved_finding_pattern(_body) is not None,
         )
     # In-scope contrasts in the negation's own sentence, or opening the next.
     for _tail in (

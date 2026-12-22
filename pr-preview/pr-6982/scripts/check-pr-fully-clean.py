@@ -1220,19 +1220,24 @@ def _failed_steps(repo: str, job_id: str) -> Optional[list]:
 def _opencode_review_lost(cr: dict, repo: str) -> bool:
     """True when an OpenCode review check failed only because no review was produced.
 
-    The review job must have failed at `_OPENCODE_LOST_STEP` alone. The
-    require-review gate must have failed at `_OPENCODE_GATE_STEP` alone, and
-    every review job of its run must have been lost the same way. Any other
-    failed step, an unreadable job, or a run whose jobs cannot be listed
-    returns False, so the run keeps blocking (ai-config#6976).
+    The check run's called job must be gha's `review` or `require-review` job,
+    by the last ` / ` part of its name. The review job must have failed at
+    `_OPENCODE_LOST_STEP` alone. The require-review gate must have failed at
+    `_OPENCODE_GATE_STEP` alone, and every other failed job of its run must
+    have failed at `_OPENCODE_LOST_STEP` alone. Any other failed step or job,
+    an unreadable job, or a run whose jobs cannot be listed returns False, so
+    the run keeps blocking (ai-config#6976).
     """
+    job_name = (cr.get("name") or "").split(" / ")[-1]
+    if job_name not in ("review", "require-review"):
+        return False
     m = _JOB_URL_RE.search(cr.get("html_url") or "")
     if not m:
         return False
     run_id, job_id = m.group(1), m.group(2)
     failed = _failed_steps(repo, job_id)
-    if failed == [_OPENCODE_LOST_STEP]:
-        return True
+    if job_name == "review":
+        return failed == [_OPENCODE_LOST_STEP]
     if failed != [_OPENCODE_GATE_STEP]:
         return False
     try:

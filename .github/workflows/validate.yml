@@ -1076,9 +1076,8 @@ jobs:
       - name: Check added prose for unverifiable citations (advisory)
         # ai-config#3660. Rides this job for its full-history checkout and its
         # pull_request gate. Non-blocking: main() returns 0 whatever it finds,
-        # since the checks are heuristics over prose. HEAD^1 is the base tip,
-        # because the checkout is GitHub's merge commit for the PR.
-        run: python3 scripts/check-prose-citations.py --base HEAD^1
+        # since the checks are heuristics over prose.
+        run: python3 scripts/check-prose-citations.py --base "${{ github.event.pull_request.base.sha }}"
         continue-on-error: true
 
   lint-markdown:

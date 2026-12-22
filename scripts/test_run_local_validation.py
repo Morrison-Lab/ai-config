@@ -56,7 +56,7 @@ jobs:
           echo one
           echo two > touched
       - name: Runner-only step
-        run: echo "${{ github.event.pull_request.base.sha }}"
+        run: echo "${{ github.event.pull_request.number }}"
       - name: Sub-directory step
         working-directory: sub
         run: test "$(basename "$PWD")" = sub
@@ -78,6 +78,17 @@ jobs:
           globs: '*.md *.qmd'
           paths-ignore: 'codex-skills/**,docs/**'
           fail: 'true'
+      - name: Check added punctuation
+        run: python3 punct.py --base "${{ github.event.pull_request.base.sha }}"
+      - name: Check the description
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_BODY_TOKEN: ${{ github.token }}
+          MODE: strict
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: test "$PR_BODY" = "from the caller"
+      - name: Needs the event
+        run: echo "${{ github.event.pull_request.number }}"
   lint-markdown:
     uses: Morrison-Lab/gha/.github/workflows/lint-markdown.yml@v2
     with:
@@ -194,7 +205,7 @@ def test_derive_steps():
     check("working-directory carried", by["Sub-directory step"].cwd == "sub")
     check("a ${{ ... }} step is not runnable and the note names the expression that matched",
           not by["Runner-only step"].runnable
-          and "${{ github.event.pull_request.base.sha }}" in by["Runner-only step"].note)
+          and "${{ github.event.pull_request.number }}" in by["Runner-only step"].note)
     check("new-line-breaks job maps to the vendored script with the job's globs and the base ref",
           by["new-line-breaks"].command.endswith("gha-check-new-line-breaks.py")
           and by["new-line-breaks"].env["NLB_GLOBS"] == "*.md *.qmd"
@@ -212,6 +223,50 @@ def test_derive_steps():
           by["Base-ref step"].runnable
           and 'BASE="main"' in by["Base-ref step"].command
           and "${{" not in by["Base-ref step"].command)
+
+
+def test_sibling_job_run_steps():
+    """ai-config#5656: the run: steps beside the vendored action are derived too."""
+    import yaml
+    by = {s.name: s for s in rlv.derive_steps(yaml.safe_load(FIXTURE), "validate", "origin/main")}
+    punct = by["new-line-breaks: Check added punctuation"]
+    check("a sibling job's run: step gets --base for the PR base SHA",
+          punct.runnable and punct.command == 'python3 punct.py --base "origin/main"')
+    check("a sibling job's run: step is always selected, whatever changed",
+          punct.globs == ["*"] and punct.source == "new-line-breaks")
+    body = by["new-line-breaks: Check the description"]
+    check("the PR description and token leave the step env, and the base there is --base",
+          body.runnable and body.env == {"MODE": "strict", "BASE": "origin/main"})
+    check("another event expression in a sibling step is still NOT RUN",
+          not by["new-line-breaks: Needs the event"].runnable)
+    doc = yaml.safe_load(FIXTURE)
+    doc["jobs"]["spell"] = {"runs-on": "ubuntu-latest", "steps": [{"run": "python3 spell.py"}]}
+    names = [s.name for s in rlv.derive_steps(doc, "validate", "origin/main") if s.source == "spell"]
+    check("a sibling job with no action still lists its run: steps", names == ["spell: python3 spell.py"])
+    own = {s.name: s for s in rlv.derive_steps(yaml.safe_load(FIXTURE), "new-line-breaks", "origin/main")}
+    check("--job on that job itself replaces the base too",
+          own["Check added punctuation"].command == punct.command)
+    os.environ["PR_BODY"] = "from the caller"
+    try:
+        rc = rlv.run_step(body, Path(__file__).parent, None)
+    finally:
+        del os.environ["PR_BODY"]
+    check("a step that reads PR_BODY sees the caller's", rc == 0)
+
+
+def test_live_sibling_steps_all_derived():
+    """Dogfood: every run: step of the live new-line-breaks job is in the plan and runs."""
+    live = Path(__file__).parent.parent / ".github" / "workflows" / "validate.yml"
+    doc = rlv.load_workflow(live)
+    want = [s["name"] for s in doc["jobs"]["new-line-breaks"]["steps"] if s.get("run")]
+    own = [s for s in rlv.derive_steps(doc, "validate", "origin/main")
+           if s.source == "new-line-breaks" and s.runnable and ": " in s.name]
+    got = [s.name.split(": ", 1)[1] for s in own]
+    check("no live step keeps a CI-only base",
+          not any("HEAD^" in s.command or "${{" in s.command for s in own)
+          and sum("--base" in s.command and "origin/main" in s.command for s in own) >= 6)
+    check(f"every run: step of new-line-breaks is derived and runnable ({len(want)} steps)",
+          want != [] and got == want)
 
 
 def test_expression_regex_edge_cases():
@@ -832,6 +887,10 @@ def main():
     test_snapshot_sees_untracked_files()
     print('running test_termination_removes_the_snapshot()', flush=True)
     test_termination_removes_the_snapshot()
+    print('running test_sibling_job_run_steps()', flush=True)
+    test_sibling_job_run_steps()
+    print('running test_live_sibling_steps_all_derived()', flush=True)
+    test_live_sibling_steps_all_derived()
     print('running test_expression_regex_edge_cases()', flush=True)
     test_expression_regex_edge_cases()
     print('running test_other_workflow_files()', flush=True)

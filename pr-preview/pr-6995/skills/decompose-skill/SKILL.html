@@ -476,8 +476,7 @@ cookieconsent.run({
 <h3 class="anchored" data-anchor-id="validate-then-ship-via-branch-pr">7. Validate, then ship via branch + PR</h3>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/validate-skills.py      <span class="co"># frontmatter + wrapper-sync + manifest checks</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/sync-codex-skill-wrappers.py   <span class="co"># REQUIRED if a sibling skill was added (bucket 3)</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/check-links.py</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/check-vendored-drift.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/check-links.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Branch + PR (not direct to <code>main</code>), request <code>the repository owner</code> as reviewer (<code>request-pr-review</code>), then <strong>ARDI to clean</strong> (<code>ardi</code>). If a new sibling skill was added, bump <code>skills.qmd</code>’s “All N+ canonical skills” count to the <em>actual</em> directory count (<code>ls -d skills/*/ | wc -l</code>), not a manual +1 — see <code>skill-builder</code>’s own note on why a hand-incremented count drifts.</p>
 </section>
 </section>

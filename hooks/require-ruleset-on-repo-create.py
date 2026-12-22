@@ -121,11 +121,12 @@ except Exception as _exc:  # broken install: degrade, never block every call
 SHELL_TOOLS = frozenset({"Bash", "bash", "PowerShell", "run_command",
                          "execute_command", "terminal", "shell"})
 RX_MCP_CREATE = re.compile(r"mcp__.+__create_repository")
+API_ROOT = r"(?:https://api\.github\.com)?/?"
 RX_API_CREATE = re.compile(
-    r"(?:https://api\.github\.com)?/?"
+    API_ROOT +
     r"(?:orgs/[^/\s]+/repos|user/repos|repos/[^/\s]+(?:/[^/\s]+)?/generate)"
     r"/?(?:\?.*)?")
-RX_GRAPHQL = re.compile(r"(?:https://api\.github\.com)?/?graphql")
+RX_GRAPHQL = re.compile(API_ROOT + "graphql")
 RX_GRAPHQL_CREATE = re.compile(r"\b(?:createRepository|cloneTemplateRepository)\s*\(")
 RX_GRAPHQL_STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.DOTALL)
 FIELD_FLAGS = ("-f", "-F", "--field", "--raw-field")
@@ -138,8 +139,8 @@ VALUE_FLAGS = frozenset({
 })
 # The organization apply-all.sh works on unless it is given --org.
 APPLIER_ORG = "Morrison-Lab"
-RX_RULESETS = re.compile(r"repos/([^/\s]+)/([^/\s]+)/rulesets/?$")
-RX_PAGES = re.compile(r"repos/([^/\s]+)/([^/\s]+)/pages/?$")
+RX_RULESETS = re.compile(API_ROOT + r"repos/([^/\s]+)/([^/\s]+)/rulesets/?")
+RX_PAGES = re.compile(API_ROOT + r"repos/([^/\s]+)/([^/\s]+)/pages/?")
 # Templates whose repositories are websites, so Pages is part of creating them
 # (2026-12-13, data571: created and protected without Pages).
 SITE_TEMPLATES = frozenset({"qwt", "qbt"})
@@ -322,7 +323,7 @@ def _writes_to(pattern, args, full):
     """Says whether a `gh api` call writes to this repository's `pattern` endpoint."""
     if args[:1] != ["api"] or _api_method(args) not in ("POST", "PUT"):
         return False
-    matches = [m for m in map(pattern.search, args) if m]
+    matches = [m for m in map(pattern.fullmatch, args) if m]
     return any(f"{m[1]}/{m[2]}".lower() == full.lower() for m in matches)
 
 

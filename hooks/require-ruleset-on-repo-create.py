@@ -83,6 +83,9 @@ deleting the ruleset by hand.
   honest mistake; the daily run catches what gets past it in Morrison-Lab.
 * A GraphQL create names its template by id, so the Pages step is not
   required of it.
+* A create that names no owner lands in the account `gh` is signed in to, which
+  the hook cannot see, so no `apply-all.sh` satisfies it, not even one with the
+  right `--org`. Naming the owner in the create does.
 * `create_repository` is refused from every MCP server, one for another forge
   included, because the tool's name does not say which forge it writes to.
 * A fork is out of scope here and in that run: lab forks follow upstream.

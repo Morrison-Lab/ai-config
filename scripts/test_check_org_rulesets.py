@@ -202,13 +202,13 @@ class AuditTest(unittest.TestCase):
 
 
 class ApplyAllTest(unittest.TestCase):
-    def test_unreadable_repository_is_not_ok(self):
+    def test_unreadable_repositories_are_all_reported_and_fail(self):
         # On an error, gh prints the response body to stdout and exits 1.
         fake_gh = "gh() { echo '{\"message\":\"Not Found\"}'; return 1; }; export -f gh; "
-        command = [shutil.which("bash"), "-c", fake_gh + 'bash "$0" gone', APPLY_ALL.as_posix()]
+        command = [shutil.which("bash"), "-c", fake_gh + 'bash "$0" gone lost', APPLY_ALL.as_posix()]
         done = subprocess.run(command, capture_output=True, text=True, check=False)
         self.assertEqual(done.returncode, 1, done.stderr)
-        self.assertIn("unreadable", done.stdout)
+        self.assertEqual(done.stdout.count("unreadable"), 2)
         self.assertNotIn("Not Found", done.stdout)
 
 

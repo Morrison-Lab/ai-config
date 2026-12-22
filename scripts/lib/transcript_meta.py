@@ -137,6 +137,18 @@ _RX_INJECTED_ELEMENT = re.compile(
     rf"^\s*<(?:{_INJECTED_TAGS})\b[^>]*>.*?(?:</(?:{_INJECTED_TAGS})>|\Z)",
     re.S | re.I,
 )
+# A message from another session, a subagent's hand-back included, as the harness
+# writes it: the element, under a lead-in line, a <system-reminder> wrapper, both,
+# or neither, then the harness's note about it (ai-config#6704). The harness
+# indents each line of the agent's text, so only a closing tag at the start of a
+# line ends the element, and a closing tag the agent quotes does not.
+_PEER_LEAD = r"Another Claude session sent a message[^\n]*"
+_RX_PEER_MESSAGE = re.compile(
+    rf"^\s*(?:<system-reminder\b[^>]*>\s*)?(?:{_PEER_LEAD}\n\s*)?"
+    r"<(agent-message|cross-session-message)\b.*?(?:\n</\1>|\Z)"
+    r"(?:\s*That \"other Claude session\"[^\n]*)?(?:\s*</system-reminder\b[^>]*>)?"
+    rf"|^\s*{_PEER_LEAD}\s*\Z",
+    re.S | re.I)
 _RX_INTERRUPT = re.compile(r"^\s*\[Request interrupted[^\]]*\]?", re.I)
 
 
@@ -150,7 +162,8 @@ def strip_injected_text(text: str) -> str:
     if not isinstance(text, str):
         return ""
     while True:
-        stripped = _RX_INJECTED_ELEMENT.sub("", text, count=1)
+        stripped = _RX_PEER_MESSAGE.sub("", text, count=1)
+        stripped = _RX_INJECTED_ELEMENT.sub("", stripped, count=1)
         stripped = _RX_INTERRUPT.sub("", stripped, count=1)
         if stripped == text:
             return text.strip()
@@ -161,8 +174,8 @@ def is_real_user_turn(entry: dict) -> bool:
     """True when `entry` is a turn the person typed, which opens a new turn.
 
     False for: a non-user record, a sidechain record, a tool_result carrier,
-    a skill body, hook feedback, and a record whose every text is
-    harness-injected. A record mixing an injected prefix with typed text is
+    a skill body, hook feedback, a record the harness marks as a peer's, and a
+    record whose every text is harness-injected, another agent's message included. A record mixing an injected prefix with typed text is
     a real turn.
     """
     if not isinstance(entry, dict):
@@ -170,6 +183,9 @@ def is_real_user_turn(entry: dict) -> bool:
     if (entry.get("type") or entry.get("role")) != "user":
         return False
     if entry.get("isSidechain") or is_skill_load_meta(entry) or is_hook_feedback(entry):
+        return False
+    origin = entry.get("origin")
+    if isinstance(origin, dict) and origin.get("kind") == "peer":
         return False
     msg = entry.get("message")
     content = msg.get("content") if isinstance(msg, dict) else entry.get("content")

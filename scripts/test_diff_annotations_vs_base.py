@@ -60,6 +60,20 @@ def run(argv, api, cache_dir=None):
 
 ARGS = ["--repo", "o/r", "--base", "b" * 40, "--head", "a" * 40]
 
+# An unfinished Dependabot updater run does not hold the comparison (ai-config#6776).
+for name, want in (("Dependabot", 0), ("lint", 2)):
+    base_api = fake_api({"b" * 40: [("a", [ann("x")]), (name, [])], "a" * 40: [("a", [ann("x")])]})
+
+    def one_pending(path, name=name, base_api=base_api):
+        data = base_api(path)
+        if "/commits/" in path:
+            data["check_runs"] = [dict(r, status="in_progress") if r["name"] == name else r
+                                  for r in data["check_runs"]]
+        return data
+    code, out = run(ARGS, one_pending)
+    check(f"an unfinished {name} run on the base exits {want}",
+          code == want and ("skipped 1 unfinished Dependabot" in out) == (want == 0))
+
 # A run at GitHub's cap is compared by its log too (ai-config#6883).
 tenfold = [ann(f"kept {i}") for i in range(10)]
 capped_api = fake_api({"b" * 40: [("lint", tenfold)], "a" * 40: [("lint", tenfold)]})

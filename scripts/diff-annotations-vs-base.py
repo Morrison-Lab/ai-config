@@ -33,6 +33,7 @@ import annotation_cache  # noqa: E402
 import annotation_log  # noqa: E402
 
 PER_PAGE = 100
+UPDATER = "Dependabot"
 DEFAULT_NORMALIZERS = [
     r"\btmp\.[A-Za-z0-9]{6,}",  # mktemp directories
     r"\btmp[a-z0-9_]{8}\b",  # Python tempfile names
@@ -66,6 +67,12 @@ def check_runs(api, repo, sha):
         page += 1
     if len(runs) != total:
         raise ReadError(f"{sha}: read {len(runs)} check runs, GitHub reports {total}")
+    # A Dependabot updater run tests nothing about the commit, and one stayed
+    # in progress on main for over 35 minutes (ai-config#6776).
+    updaters = [r for r in runs if r["name"] == UPDATER and r.get("status") != "completed"]
+    if updaters:
+        print(f"{sha[:12]}: skipped {len(updaters)} unfinished {UPDATER} updater run(s)", file=sys.stderr)
+        runs = [r for r in runs if r not in updaters]
     pending = [r["name"] for r in runs if r.get("status") != "completed"]
     if pending:
         raise ReadError(f"{sha}: {len(pending)} run(s) not completed, "

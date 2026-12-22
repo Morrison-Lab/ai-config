@@ -143,6 +143,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
 if _LIB not in sys.path:
@@ -455,10 +456,12 @@ CROSS_REPO_NOTE = (
     "on."
 )
 
-# Not preceded by a word character, `:` or `/`, so URL paths and relative
-# paths are not read as absolute ones.
+# Not preceded by a word character, `.`, `:`, `/`, `~` or `-`, so URL paths and
+# relative paths are not read as absolute ones.
 _ABS_PATH = re.compile(r"(?<![\w.:/~-])~?/[\w.@+-]+(?:/[\w.@+-]+)*")
 MAX_PATHS = 20
+# Seconds for the whole path scan, so slow git calls stay inside the hook timeout.
+SCAN_BUDGET = 5
 
 
 def _common_git_dir(directory):
@@ -484,8 +487,11 @@ def cross_repo(payload, cwd):
     if home is None:
         return None  # no session repository to compare against
 
+    deadline = time.monotonic() + SCAN_BUDGET
     paths = dict.fromkeys(p.rstrip(".") for p in _ABS_PATH.findall(prompt))
     for path in list(paths)[:MAX_PATHS]:
+        if time.monotonic() > deadline:
+            break
         directory = os.path.expanduser(path)
         # A brief may name a file the agent is to create.
         while not os.path.isdir(directory) and directory != os.path.dirname(directory):
@@ -554,7 +560,12 @@ def main() -> int:
             "Assign a worktree or decide deliberately not to."
         )
     else:
-        found = cross_repo(payload, cwd)
+        try:
+            found = cross_repo(payload, cwd)
+        except Exception as exc:  # fail open, never crash the launch
+            print(f"flag-unassigned-worktree: could not check the prompt paths ({exc})",
+                  file=sys.stderr)
+            found = None
         if found is None:
             if is_dry_run:
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse"}}))

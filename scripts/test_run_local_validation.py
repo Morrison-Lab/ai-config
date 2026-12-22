@@ -87,6 +87,10 @@ jobs:
           MODE: strict
           BASE: ${{ github.event.pull_request.base.sha }}
         run: test "$PR_BODY" = "from the caller"
+      - name: Needs a token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api user
       - name: Needs the event
         run: echo "${{ github.event.pull_request.number }}"
   lint-markdown:
@@ -237,8 +241,9 @@ def test_sibling_job_run_steps():
     body = by["new-line-breaks: Check the description"]
     check("the PR description and token leave the step env, and the base there is --base",
           body.runnable and body.env == {"MODE": "strict", "BASE": "origin/main"})
-    check("another event expression in a sibling step is still NOT RUN",
-          not by["new-line-breaks: Needs the event"].runnable)
+    check("another event expression or token in a sibling step is still NOT RUN",
+          not by["new-line-breaks: Needs the event"].runnable
+          and not by["new-line-breaks: Needs a token"].runnable)
     doc = yaml.safe_load(FIXTURE)
     doc["jobs"]["spell"] = {"runs-on": "ubuntu-latest", "steps": [{"run": "python3 spell.py"}]}
     names = [s.name for s in rlv.derive_steps(doc, "validate", "origin/main") if s.source == "spell"]

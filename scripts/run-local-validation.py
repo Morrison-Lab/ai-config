@@ -130,9 +130,9 @@ _BASE_REF_EXPRESSION = re.compile(
 # ai-config#5656: the base of a step gated to pull_request events is --base here.
 _PR_BASE = re.compile(r"\$\{\{\s*github\.event\.pull_request\.base\.sha\s*\}\}")
 # The PR description and the token that re-reads it have no local value. The
-# steps read them as optional, so they are dropped from the step's `env:` and
-# the caller's own environment shows through.
-_PR_BODY_ENV = re.compile(r"\$\{\{\s*github\.(?:event\.pull_request\.body|token)\s*\}\}")
+# steps read these two variables as optional, so they are dropped from the
+# step's `env:` and the caller's own environment shows through.
+_PR_BODY_ENV = {"PR_BODY", "PR_BODY_TOKEN"}
 
 # Local equivalents for jobs that only `uses:` a reusable workflow or a
 # composite action. Keyed by a substring of the `uses:` reference; the value
@@ -347,7 +347,7 @@ def _uses_of(job: Dict[str, Any]) -> str:
 
 def _run_step_of(s: Dict[str, Any], job_name: str, base: str) -> Step:
     """One `run:` step of a job, not runnable when an expression stays unresolved."""
-    env = {k: str(v) for k, v in (s.get("env") or {}).items() if not _PR_BODY_ENV.fullmatch(str(v).strip())}
+    env = {k: str(v) for k, v in (s.get("env") or {}).items() if k not in _PR_BODY_ENV}
     local_base_ref = base.split("/", 1)[-1] if "/" in base else base
 
     def localize(text: str) -> str:

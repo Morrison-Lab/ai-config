@@ -92,8 +92,14 @@ MANIFEST = re.compile(r"\bpackage\.json\b|\bDESCRIPTION\b|\brequirements\.txt\b|
 
 
 def names_infra(part, text):
-    """True when `part` calls a PR infrastructure; `text` is the whole message."""
-    return bool(INFRA_WORD.search(part) or (BUMP_WORD.search(part) and not MANIFEST.search(text)))
+    """True when `part` calls a PR infrastructure; `text` is the whole message.
+
+    A bump word alone settles it only when the message names no PR: a content PR
+    can carry a bump, so a named PR is judged by its changed paths instead.
+    """
+    if INFRA_WORD.search(part):
+        return True
+    return bool(BUMP_WORD.search(part) and not MANIFEST.search(text) and not refs(text))
 
 
 NOT_A_REPO = frozenset({"pr", "prs", "main", "master", "the", "it", "this", "that", "all", "and"})
@@ -345,10 +351,14 @@ def main() -> int:
             if not (offer or MERGE_ASK.search(sentence)):
                 continue
             # An offer that only points back takes its subject from the message.
-            if names_infra(sentence, text) or (
-                    offer and BACK_REF.search(sentence) and not refs(sentence)
-                    and names_infra(earlier, text)):
+            back = offer and BACK_REF.search(sentence) and not refs(sentence)
+            named = refs(earlier) if back else []
+            if names_infra(sentence, text) or (back and not named and names_infra(earlier, text)):
                 deny(REASON.format(ref="the PRs it names", why="the message calls them infrastructure"))
+                return 0
+            hit = first_infra_ref(named, time.monotonic() + TOTAL_BUDGET_S) if named else None
+            if hit:
+                deny(REASON.format(ref=hit[0], why=hit[1]))
                 return 0
         if not (MWC.search(text) or MERGE_LINE.search(text) or MERGE_ASK.search(text)
                 or MERGE_OFFER.search(text)):

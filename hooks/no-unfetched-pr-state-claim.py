@@ -274,6 +274,12 @@ WORK_CMD_RX = re.compile(
 )
 MERGEABLE_FIELD_RX = re.compile(r"\bmergeable|\bmergeStateStatus\b|\bmerge_status\b", re.I)
 JQ_FLAG_RX = re.compile(r"\s(--jq|-q)\b")
+FORGE_CALL_RX = re.compile(r"\b(?:gh|glab|curl)\s")
+# The address GitHub itself gives a PR it returned. After a repository rename the
+# read goes out under the old name and this carries the new one (ai-config#7003).
+RESULT_URL_RX = re.compile(
+    r"\"(?:html_)?url\"\s*:\s*\"https://github\.com/[\w.-]+/([\w.-]+)/pull/(\d+)\"")
+
 
 def _blocks(m):
     blocks = (m.get("message") or {}).get("content") or m.get("content")
@@ -359,9 +365,25 @@ def _result_text(block):
     )
 
 
+def renamed_ref(prs, pr_list, command, text):
+    """The one PR a call read, under the repository name its result gives, or None.
+
+    A renamed repository answers to its old name and reports its new one. The
+    result counts only when nothing else could have printed it: one PR read, no
+    list, one forge command, and one repository named for that number. Otherwise
+    another repository's PR with the same number would pass as read.
+    """
+    if len(prs) != 1 or pr_list or len(FORGE_CALL_RX.findall(command)) > 1:
+        return None
+    ((_, number),) = prs
+    repos = {repo.lower() for repo, num in RESULT_URL_RX.findall(text) if num == number}
+    return (repos.pop(), number) if len(repos) == 1 else None
+
+
 def turn_reads(path):
     """Live reads since the last user turn, whether a reply went through, and the turn's id."""
     calls, errored, replies, conflicted = {}, set(), set(), set()
+    commands = {}
     turn = 0
     try:
         with open(path, encoding="utf-8", errors="ignore") as fh:
@@ -383,13 +405,24 @@ def turn_reads(path):
                             replies.add(b.get("id"))
                         else:
                             calls[b.get("id")] = classify_call(b)
+                            inp = b.get("input")
+                            commands[b.get("id")] = str(
+                                inp.get("command") if isinstance(inp, dict) else "")
                     elif b.get("type") == "tool_result":
                         if b.get("is_error"):
                             errored.add(b.get("tool_use_id"))
                         # A read that SHOWS conflicts is evidence against
                         # "ready", not for it (ai-config#6157).
-                        if CONFLICT_RX.search(_result_text(b)):
+                        text = _result_text(b)
+                        if CONFLICT_RX.search(text):
                             conflicted.add(b.get("tool_use_id"))
+                        read = calls.get(b.get("tool_use_id"))
+                        ref = read and renamed_ref(
+                            read[0], read[1], commands.get(b.get("tool_use_id"), ""), text)
+                        if ref:
+                            if read[3]:
+                                read[3].add(ref)
+                            read[0].add(ref)
     except Exception:
         pass
     prs, pr_list, work, merge = set(), False, False, set()

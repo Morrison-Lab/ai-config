@@ -53,6 +53,11 @@ OWNER = "morrison-lab"
 URL_REF = re.compile(r"github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)", re.I)
 FULL_REF = re.compile(r"(?<![\w/.-])([\w.-]+)/([\w.-]+)#(\d+)\b")
 SHORT_REF = re.compile(r"(?<![\w/.#-])([A-Za-z][\w.-]*)#(\d+)\b")
+# The rest of a Markdown link after its text, when the URL is an issue's; issues
+# carry no merge grant (ai-config#7003).
+ISSUE_LINK_TAIL = re.compile(
+    r"\]\(https?://github\.com/[\w.-]+/([\w.-]+)/issues/(\d+)\b", re.I)
+MERGE_OBJECT = re.compile(r"\bmerg(?:e|es|ing)\s+(?:the\s+)?(?:PR\s+)?\**\[\Z", re.I)
 # A typed merge line, "merge gha 2152 d6004d3, ai-config 6008", names PRs as
 # "<repo> <N>" and never says mwc, so it gets its own trigger (ai-config#6021).
 MERGE_ITEM = r"(?:[\w.-]+/)?[A-Za-z][\w.-]*(?:\s+#?|\s*#)\d+(?:\s+[0-9a-f]{7,40})?"
@@ -165,14 +170,29 @@ def blind_fixed_card(card, path):
     return True
 
 
+def links_an_issue(sentence, m, repo, number):
+    """True when reference *m* is the text of a link to that same number's issue page.
+
+    The direct object of "merge" still counts, since GitHub sends a pull
+    request's /issues/ address on to the pull request.
+    """
+    tail = ISSUE_LINK_TAIL.match(sentence, m.end())
+    return bool(tail and (tail.group(1).lower(), tail.group(2)) == (repo.lower(), number)
+                and not MERGE_OBJECT.search(sentence, max(0, m.start() - 20), m.start()))
+
+
 def refs(sentence):
     """Return (position, (owner, repo, number)) for each PR reference, in order."""
     found = {}
     for m in URL_REF.finditer(sentence):
         found.setdefault(m.start(), (m.group(1).lower(), m.group(2).lower(), int(m.group(3))))
     for m in FULL_REF.finditer(sentence):
+        if links_an_issue(sentence, m, m.group(2), m.group(3)):
+            continue
         found.setdefault(m.start(), (m.group(1).lower(), m.group(2).lower(), int(m.group(3))))
     for m in SHORT_REF.finditer(sentence):
+        if links_an_issue(sentence, m, m.group(1), m.group(2)):
+            continue
         found.setdefault(m.start(), (OWNER, m.group(1).lower(), int(m.group(2))))
     for line in MERGE_LINE.finditer(sentence):
         for m in MERGE_REF.finditer(line.group(1)):

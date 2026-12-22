@@ -53,6 +53,9 @@ which writes only to a scratch directory outside the checkout.
 A book found in either store is not missing from the local corpus:
 its converted text is the checked source for Step 3.
 Only a book absent from both stores counts as missing for condition 1.
+If mlr cannot be reached, the book is neither found nor absent:
+return **`Pre-flight: NOT READY`**,
+with "mlr not reachable; attach it with `add_repo` and re-run" as the remediation.
 
 If condition 1 or condition 2 holds after that search, **refuse to run**:
 do not silently narrow scope, do not partially check around the gap, and do not fall back to memory or the open web for the missing sources.

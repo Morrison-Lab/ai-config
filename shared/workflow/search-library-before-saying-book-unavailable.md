@@ -23,7 +23,7 @@ and if it is absent, say so in the reply, since that is half of the search.
 Then list `books/` with `gh api repos/Morrison-Lab/mlr/contents/books`.
 If that call fails because the session cannot reach mlr,
 attach mlr with `add_repo` (owner `Morrison-Lab`, repo `mlr`) and try again.
-A subagent has no `add_repo`, so it reports the failure to the session that dispatched it,
+A subagent whose tools exclude `add_repo`, such as `prose-claim-auditor`, reports the failure to the session that dispatched it,
 which attaches mlr and dispatches it again.
 Then fetch one PDF and convert it in a single Bash call:
 

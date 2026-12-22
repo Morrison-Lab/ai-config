@@ -89,13 +89,6 @@ BRANCH_RX = re.compile(r"Built to branch \[`([^`]+)`\]")
 # an HTTP status, so a real 401 is not read as a private site (mcsg, 2026-12-10).
 PAGES_AUTH_RX = re.compile(r"^https://github\.com/pages/auth")
 PAGES_AUTH = -1
-# A cloud session's agent proxy can refuse the Pages host outright (a CONNECT
-# answered 403, "Tunnel connection failed"), so the URL cannot be probed from
-# there either; step 3 is then the only evidence, as for a private site
-# (ai-config#7011, 2026-12-22). A refusal by the site itself is an HTTP status
-# and is still read as one.
-PROXY_BLOCKED = -2
-PROXY_BLOCKED_RX = re.compile(r"Tunnel connection failed: 403")
 PAGES_RUN_PREFIX = "dynamic/pages/"
 
 
@@ -299,10 +292,7 @@ class _StopAtPagesAuth(urllib.request.HTTPRedirectHandler):
 
 
 def http_status(url: str) -> int:
-    """The URL's status; PAGES_AUTH when it redirects to a private site's login;
-    PROXY_BLOCKED when the session's agent proxy refuses the tunnel to the host.
-
-    Any other fetch failure raises PreviewError.
+    """The URL's status; PAGES_AUTH when it redirects to a private site's login.
 
     urlopen would follow that redirect to the login page and answer 200, which
     would pass a preview that does not exist.
@@ -315,8 +305,6 @@ def http_status(url: str) -> int:
     except urllib.error.HTTPError as exc:
         return exc.code
     except Exception as exc:  # noqa: BLE001 - reported, not swallowed
-        if PROXY_BLOCKED_RX.search(str(exc)):
-            return PROXY_BLOCKED
         raise PreviewError(f"could not fetch {url}: {exc}") from exc
 
 
@@ -690,8 +678,7 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
             return Result("exempt", repo, number, head, NO_PAGES_DETAIL)
         return Result("missing", repo, number, head, why, url)
     code = probe(url)
-    unprobed = "private site" if code == PAGES_AUTH else "this session's network proxy refuses the Pages host"
-    if (code in (PAGES_AUTH, PROXY_BLOCKED) and state == "unknown" and not split and fetch_text is not None
+    if (code == PAGES_AUTH and state == "unknown" and not split and fetch_text is not None
             and deploy_unchanged(repo, run.get("id"), fetch, fetch_text)):
         # The head's build changed nothing, so the newest preview commit, from
         # before it, is this head's preview if Pages published it.
@@ -700,18 +687,11 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
         if state == "deployed":
             return Result("deployed", repo, number, head,
                           "build changed nothing; the earlier preview commit's Pages deployment checked; "
-                          f"{unprobed}, URL not probed", url)
+                          "private site, URL not probed", url)
         return Result("missing", repo, number, head, why, url)
     if code == PAGES_AUTH and state == "deployed":
         return Result("deployed", repo, number, head,
                       "build, preview commit and Pages deployment checked; private site, URL not probed", url)
-    if code == PROXY_BLOCKED and state == "deployed":
-        return Result("deployed", repo, number, head,
-                      "build, preview commit and Pages deployment checked; "
-                      "this session's network proxy refuses the Pages host, URL not probed", url)
-    if code == PROXY_BLOCKED:
-        return Result("missing", repo, number, head,
-                      f"this session's network proxy refuses {url}, so the URL cannot be probed; {why}", url)
     if code == PAGES_AUTH:
         return Result("missing", repo, number, head,
                       f"{url} is on a private Pages site and cannot be probed; {why}", url)

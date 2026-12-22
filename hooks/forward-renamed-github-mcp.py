@@ -33,7 +33,7 @@ A new guard needs nothing for this: bind it to `mcp__github__...` alone
 
 ## When it cannot do its job
 
-If hooks.json or scripts/lib/hook_matcher.py cannot be read, or the transcript
+If hooks.json, scripts/lib/hook_matcher.py or scripts/lib/tool_names.py cannot be read, or the transcript
 cannot be copied, a PreToolUse call is denied, since the guards would not run,
 or would miss what the transcript says about this server's calls. One forwarded hook
 that crashes or runs out of time is reported on stderr and does not decide the
@@ -44,10 +44,9 @@ that is not JSON passes, as it does in the hooks themselves.
 
 * A connector whose server name does not contain `github` (one named by an id)
   is covered for the two merge tools only.
-* Hooks that run on other tools or events, such as Bash or Stop, and read the
-  transcript for GitHub calls still know only the standard name. For example,
-  `block-redo-denied-write-via-other-tool.py` does not refuse a `gh pr comment`
-  that repeats a comment denied through the renamed server (ai-config#7004).
+* Hooks that run on other tools or events, such as Bash or Stop, get the
+  original transcript. Those that look in it for GitHub calls read it through
+  `standard_lines` in scripts/lib/tool_names.py (ai-config#7004).
 * A one-time lock keyed on the transcript's path is kept apart from the one the
   same hook takes when the harness runs it on the original path.
 """
@@ -67,19 +66,11 @@ _ROOT = os.path.dirname(_HERE)
 sys.path.insert(0, os.path.join(_ROOT, "scripts", "lib"))
 try:
     from hook_matcher import matcher_matches
+    from tool_names import standard_github_name, standard_line
+    _IMPORT_ERROR = None
 except ImportError as _exc:
-    matcher_matches = None
     _IMPORT_ERROR = str(_exc)
 
-STANDARD = "mcp__github__"
-MERGE_TOOLS = frozenset({"merge_pull_request", "enable_pr_auto_merge"})
-# A tool_use record's own name field. A name quoted in prose has escaped quotes
-# around it inside the JSON line, so it is left alone.
-NAME_FIELD = re.compile(r'("name"\s*:\s*")(mcp__[A-Za-z0-9_-]+)(")')
-# Antigravity records the server apart from the tool, in a call_mcp_tool record,
-# and its short transcript puts escaped quotes around the value.
-SERVER_FIELD = re.compile(r'("(?:ServerName|serverName|server)"\s*:\s*(?P<open>"(?:\\")?))'
-                          r'[\w -]{0,80}(?i:github)[\w -]{0,80}(?P<close>(?:\\")?")')
 # An "allow" is not passed on: it would skip the harness's permission prompt on
 # the word of one hook among many.
 RANK = {"deny": 2, "ask": 1}
@@ -93,18 +84,6 @@ KEEP_COPIES_S = 86400
 PARALLEL_CALL_S = 10
 
 
-def standard_name(tool):
-    """`mcp__github__<tool>` for a GitHub tool under another server name, else None."""
-    if not isinstance(tool, str) or not tool.startswith("mcp__") or tool.startswith(STANDARD):
-        return None
-    server, sep, action = tool[len("mcp__"):].rpartition("__")
-    if not sep or not server or not action:
-        return None
-    if "github" in server.lower() or action in MERGE_TOOLS:
-        return STANDARD + action
-    return None
-
-
 def hooks_to_run(catalog, event, tool, standard):
     """Catalog entries bound to the standard name and not to the name in the call."""
     out = []
@@ -114,19 +93,6 @@ def hooks_to_run(catalog, event, tool, standard):
                 and not matcher_matches(tool, matcher, event)):
             out.extend(group["hooks"])
     return out
-
-
-def _standardize(match):
-    name = standard_name(match.group(2))
-    return match.group(1) + (name or match.group(2)) + match.group(3)
-
-
-def standardized_line(line):
-    if "mcp__" in line:
-        line = NAME_FIELD.sub(_standardize, line)
-    if "call_mcp_tool" in line:
-        line = SERVER_FIELD.sub(r"\1github\g<close>", line)
-    return line
 
 
 def copy_folder(path):
@@ -161,7 +127,7 @@ def write_copy(source, target):
         with open(source, encoding="utf-8", errors="surrogateescape", newline="") as src, \
                 open(handle, "w", encoding="utf-8", errors="surrogateescape", newline="") as dst:
             for line in src:
-                dst.write(standardized_line(line))
+                dst.write(standard_line(line))
         replace_file(partial, target)
     except OSError:
         os.unlink(partial)
@@ -318,12 +284,16 @@ def cannot_check(event, tool, why):
 def answer_for(payload, start):
     """The combined answer for one hook payload, {} when there is nothing to say."""
     tool = payload.get("tool_name")
-    standard = standard_name(tool)
+    event = payload.get("hook_event_name") or "PreToolUse"
+    if _IMPORT_ERROR:
+        # hooks.json binds this hook to GitHub tools only, and under the
+        # standard name the harness runs the guards itself.
+        if str(tool).startswith("mcp__") and not str(tool).startswith("mcp__github__"):
+            return cannot_check(event, tool, _IMPORT_ERROR)
+        return {}
+    standard = standard_github_name(tool)
     if standard is None:
         return {}
-    event = payload.get("hook_event_name") or "PreToolUse"
-    if matcher_matches is None:
-        return cannot_check(event, tool, _IMPORT_ERROR)
     try:
         with open(os.path.join(_HERE, "hooks.json"), encoding="utf-8") as fh:
             hooks = hooks_to_run(json.load(fh), event, tool, standard)

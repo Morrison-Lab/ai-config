@@ -83,10 +83,13 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
-    from tool_names import reply_text
-except Exception:  # broken install: read assistant text blocks only
+    from tool_names import reply_text, standard_lines
+except ImportError as _exc:  # broken install: read assistant text blocks only
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+
     def reply_text(name, inp):  # noqa: D103
         return ""
+    standard_lines = iter
 try:
     from agent_notice import stop_notice
 except Exception:
@@ -388,7 +391,7 @@ GITHUB_FILE_WRITES = ("mcp__github__create_or_update_file", "mcp__github__push_f
 
 def records(path):
     with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
+        for line in standard_lines(fh):
             try:
                 yield json.loads(line)
             except Exception:

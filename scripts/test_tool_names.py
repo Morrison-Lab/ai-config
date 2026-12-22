@@ -5,13 +5,19 @@ Each case pins one tool spelling or input shape (ai-config#4266); a spelling
 missing here is a tool call some hook silently ignores. Unmeasured names are
 marked in the module.
 
-The last section runs each hook that imports the module from a directory
+A later section runs each hook that imports the module from a directory
 without it, and pins what the hook still does on such a broken install.
+
+The last section checks that hooks count a GitHub call in the transcript made
+through a renamed MCP server, and looks for hooks that read names raw (ai-config#7004).
 
 Run:  python3 scripts/test_tool_names.py
 """
+import ast
+import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -152,6 +158,196 @@ try:
               (rc, '"deny"' in out), (0, True))
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
+
+# ai-config#7004: a GitHub call made through a renamed server counts.
+G = tool_names.standard_github_name
+for tool, want in (
+    ("mcp__github-local__issue_read", "mcp__github__issue_read"),
+    ("mcp__plugin_github_github__issue_read", "mcp__github__issue_read"),
+    ("mcp__GitHub__issue_read", "mcp__github__issue_read"),
+    ("mcp__0f3a__merge_pull_request", "mcp__github__merge_pull_request"),
+    ("mcp__github__issue_read", None), ("mcp__slack__post", None),
+    ("mcp__github-local", None), ("Bash", None), (None, None),
+):
+    check(f"standard GitHub name of {tool}", G(tool), want)
+renamed_line = '{"type": "tool_use", "name": "mcp__github-local__get_commit"}'
+check("a tool_use line gets the standard name",
+      list(tool_names.standard_lines([renamed_line, "Bash"])),
+      [renamed_line.replace("github-local", "github"), "Bash"])
+quoted = json.dumps({"text": renamed_line})
+check("a name quoted in text is left alone", tool_names.standard_line(quoted), quoted)
+antigravity = '{"name": "call_mcp_tool", "args": {"ServerName": "github-local"}}'
+check("Antigravity's server name is standardized", tool_names.standard_line(antigravity),
+      antigravity.replace("github-local", "github"))
+
+import pr_create  # noqa: E402
+
+check("a renamed create call opens a PR", pr_create.creates_pr("mcp__github-local__create_pull_request", {}), True)
+check("a renamed file write pushes", pr_create.pushes("mcp__github-local__push_files", {}), True)
+check("another server's push_files does not push", pr_create.pushes("mcp__other__push_files", {}), False)
+
+sys.modules["tool_names"] = None  # what a missing module looks like to `import`
+importlib.reload(pr_create)
+check("broken install: pr_create still sees the standard create call",
+      pr_create.creates_pr("mcp__github__create_pull_request", {}), True)
+sys.modules["tool_names"] = tool_names
+importlib.reload(pr_create)
+
+
+def load_hook(name):
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), os.path.join(HOOKS, name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # a dataclass looks its module up there
+    spec.loader.exec_module(module)
+    return module
+
+
+def use(name, inp, ident="t"):
+    return {"type": "assistant", "timestamp": "2026-12-01T00:00:00Z", "message": {
+        "role": "assistant", "content": [{"type": "tool_use", "id": ident, "name": name, "input": inp}]}}
+
+
+def result(text, ident="t"):
+    return {"type": "user", "message": {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": ident, "content": text}]}}
+
+
+PROMPT = {"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": "go"}]}}
+PULL = {"owner": "o", "repo": "r", "pullNumber": 5}
+PR_URL = "https://github.com/o/r/pull/5"
+SHA = "a" * 40
+CLEAN = [use("Bash", {"command": "review"}, "c"), result(f"### Verdict: Ready for merge\nReviewed-Commit: {SHA}", "c")]
+MEMORY = [use("Write", {"file_path": "/p/memory/x.md", "content": "x"}, "m"), result("ok", "m")]
+PREVIEW = [use("Bash", {"command": "curl x"}, "p"),
+           result("https://morrison-lab.github.io/r/pr-preview/pr-5/", "p")]
+
+
+def names_of(records):
+    return [b.get("name") for r in records for b in (r.get("message") or {}).get("content") or []
+            if isinstance(b, dict)]
+
+
+# (hook, what it reads, the GitHub action, its input, its result, records before it)
+READERS = [
+    ("no-unmeasured-clock-claim", lambda m, p: names_of(r for _, r in m._iter_records(p)),
+     "get_commit", {}, "ok", []),
+    ("flag-idea-without-issue", lambda m, p: m._last_create_index(p), "create_pull_request", {}, "ok", []),
+    ("flag-unread-commit-citation", lambda m, p: m._discharged_since(p, 0), "get_commit", {"sha": SHA}, "ok", []),
+    ("no-final-head-unread-checks", lambda m, p: m.read_check_runs_this_turn(p),
+     "pull_request_read", dict(PULL, method="get_check_runs"), "ok", []),
+    ("no-idle-stop-with-open-pr", lambda m, p: m.scan(p), "create_pull_request", {}, PR_URL, []),
+    ("no-macro-claim-without-definition", lambda m, p: m.defined_names(p),
+     "get_file_contents", {}, r"\newcommand{\foo}{x} \def\bar{y}", []),
+    ("no-memory-only-learning", lambda m, p: m.owed(p), "issue_write", {}, "ok", MEMORY),
+    ("no-owner-silence-while-pr-waits", lambda m, p: m.scan(p), "create_pull_request", {}, "ok", []),
+    ("no-ready-before-preview", lambda m, p: m.turn_state(p), "push_files", {}, "ok", PREVIEW),
+    ("no-unchecked-empty-pr-claim", lambda m, p: m.scan(p), "pull_request_read", PULL, "ok", []),
+    ("no-unfetched-pr-state-claim", lambda m, p: m.turn_reads(p), "pull_request_read", PULL, "ok", []),
+    ("no-unreviewed-pr", lambda m, p: m.scan(p), "create_pull_request", dict(PULL, title="x"), PR_URL, []),
+    ("remind-mergeability-on-status", lambda m, p: m.scan(p), "pull_request_read", dict(PULL, method="get"), "ok", []),
+    ("remind-ums-after-error", lambda m, p: names_of(m.records(p)), "push_files", {}, "ok", []),
+    ("require-guide-rules", lambda m, p: m.chapters_read(p, ["psc"]), "get_file_contents",
+     {"path": "Morrison-Lab/psc/chapters/coding-style.qmd"}, "ok", []),
+    ("require-psw-rules", lambda m, p: m.chapters_read(p), "get_file_contents",
+     {"path": "Morrison-Lab/psw/chapters/summary.qmd"}, "ok", []),
+    ("warn-agent-spawn-without-backlog-check", lambda m, p: m.has_query(p), "search_issues", {}, "ok", []),
+    ("warn-human-review-before-clean-verdict", lambda m, p: m.clean_since_last_push(p), "push_files", {}, "ok", CLEAN),
+    ("warn-merge-without-fully-clean", lambda m, p: names_of(m.records(p)), "push_files", {}, "ok", []),
+    ("warn-pr-create-without-dupe-check", lambda m, p: m.transcript_has_dupe_check(p),
+     "list_pull_requests", {}, "ok", []),
+    ("warn-pr-create-without-dupe-check", lambda m, p: m.transcript_has_issue_dupe_check(p),
+     "search_issues", {"query": "x"}, "ok", []),
+    ("warn-stale-issue-edit", lambda m, p: names_of(m.load_entries(p)), "issue_write", {}, "ok", []),
+]
+with tempfile.TemporaryDirectory() as tmp:
+    for hook, read, action, inp, said, before in READERS:
+        seen = {}
+        for server in ("github", "github-local", "other"):
+            module = load_hook(hook)  # afresh, since one hook counts across scans
+            path = os.path.join(tmp, "t.jsonl")
+            with open(path, "w", encoding="utf-8") as fh:
+                for record in [PROMPT, *before, use(f"mcp__{server}__{action}", inp), result(said)]:
+                    fh.write(json.dumps(record) + "\n")
+            seen[server] = repr(read(module, path))
+        check(f"{hook}: a renamed {action} reads like the standard one", seen["github-local"], seen["github"])
+        check(f"{hook}: the {action} call matters to that reading", seen["other"] != seen["github"], True)
+
+# Without the module, each of them still runs and says what is missing.
+with tempfile.TemporaryDirectory() as tmp:
+    hooks, lib = os.path.join(tmp, "hooks"), os.path.join(tmp, "scripts", "lib")
+    shutil.copytree(HOOKS, hooks, ignore=shutil.ignore_patterns("test-*", "__pycache__"))
+    shutil.copytree(os.path.join(HERE, "lib"), lib, ignore=shutil.ignore_patterns("tool_names.py", "__pycache__"))
+    for hook in sorted({row[0] for row in READERS}):
+        rc, out, err = run_hook(hooks, hook + ".py", {})
+        check(f"broken install: {hook} still runs and names the missing module",
+              (rc, f"{hook}.py: cannot load scripts/lib/tool_names.py" in err), (0, True))
+    transcript = os.path.join(tmp, "t.jsonl")
+    with open(transcript, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(PROMPT) + "\n")
+    rc, out, err = run_hook(hooks, "require-psw-rules.py", {
+        "tool_name": "Write", "transcript_path": transcript,
+        "tool_input": {"file_path": "C:/x/lds/chapters/foo.qmd", "content": "::: {#def-foo}\nA foo.\n:::\n"}})
+    check("broken install: require-psw-rules still denies", (rc, '"deny"' in out), (0, True))
+
+# A hook that names a GitHub tool and reads a transcript goes through
+# `standard_lines`, or is listed here with the reason it need not.
+OWN_CALL = "compares the name with the call it runs on, which the forwarder standardizes"
+TEXT_ONLY = "names the tool in a message only"
+ELSEWHERE = "reads the transcript through a hook that standardizes it"
+EXEMPT = {
+    "block-merge-without-clean-checker": ELSEWHERE,
+    "block-redo-denied-write-via-other-tool": ELSEWHERE,
+    "flag-self-authored-verdict-echo": OWN_CALL,
+    "flag-unfiled-issue": TEXT_ONLY,
+    "flag-unmeasured-timestamp": OWN_CALL,
+    "forward-renamed-github-mcp": "standardizes each line of the copy it makes",
+    "handoff-ask-needs-why": TEXT_ONLY,
+    "no-unauthorized-merge": OWN_CALL,
+    "no-undefined-claim-without-def-search": OWN_CALL,
+    "no-unfiled-finding": "matches the action without its server prefix",
+    "no-unnamed-repo-pr": OWN_CALL,
+    "no-update-branch-on-clean-pr": OWN_CALL,
+    "warn-claim-without-comments-read": "matches the action without its server prefix",
+    "warn-merge-without-cross-harness-review": ELSEWHERE,
+    "warn-title-only-issue-edit": ELSEWHERE,
+    "warn-unmeasured-capability-claim": OWN_CALL,
+}
+# Not seen: a name put together from parts or imported, and a second, raw read in a
+# hook that also uses `standard_lines`. The reviewer rule covers those.
+GITHUB_NAME = re.compile(r"mcp__[(?:|\w-]*github")
+
+
+def names_github_tool(tree):
+    """True when a string other than a docstring names a GitHub MCP tool."""
+    bodies = [n.body for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef))]
+    docstrings = {id(body[0].value) for body in bodies if body and isinstance(body[0], ast.Expr)}
+    return any(isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docstrings
+               and GITHUB_NAME.search(n.value) for n in ast.walk(tree))
+
+
+def raw_reader(source):
+    """True when a hook's source names a GitHub tool and reads a transcript without `standard_lines`."""
+    tree = ast.parse(source)
+    called = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+    return "transcript" in source and "standard_lines" not in called and names_github_tool(tree)
+
+
+check("the audit sees a raw reader", raw_reader('T = r"^mcp__(?:github|x)__a"\nopen(transcript)'), True)
+check("the audit passes a docstring", raw_reader('"""mcp__github__a"""\nopen(transcript)'), False)
+check("the audit sees GitHub named after another server",
+      raw_reader('T = r"^mcp__(?:ccd_pr|github)__a"\nopen(transcript)'), True)
+check("the audit is not satisfied by a comment",
+      raw_reader('T = "mcp__github__a"\nopen(transcript)  # TODO standard_lines(fh)'), True)
+check("the audit passes a standard_lines reader",
+      raw_reader('T = "mcp__github__a"\nstandard_lines(open(transcript))'), False)
+raw = set()
+for file in sorted(os.listdir(HOOKS)):
+    if file.endswith(".py") and not file.startswith("test-"):
+        with open(os.path.join(HOOKS, file), encoding="utf-8") as fh:
+            if raw_reader(fh.read()):
+                raw.add(file[:-3])
+check("every hook that looks for GitHub calls in a transcript uses standard_lines "
+      "(shared/workflow/hook-first-push.md), and EXEMPT is current", raw, set(EXEMPT))
 
 if failures:
     print(f"\n{len(failures)} failure(s)")

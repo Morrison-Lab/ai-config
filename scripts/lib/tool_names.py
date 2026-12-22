@@ -15,6 +15,7 @@ in other harnesses, so only a hook that knows its harness should accept them.
 from __future__ import annotations
 
 import json
+import re
 
 # Tools that launch a subagent with a written brief. `collaboration.spawn_agent`
 # has not been seen in a real transcript yet (ai-config#3741).
@@ -142,3 +143,56 @@ def reply_text(name, inp) -> str:
         return ""
     value = inp.get(key)
     return value if isinstance(value, str) else ""
+
+
+# The prefix a server registered as `github` gives its tools, and the hooks'
+# standard spelling of a GitHub MCP tool.
+GITHUB_PREFIX = "mcp__github__"
+MERGE_TOOLS = frozenset({"merge_pull_request", "enable_pr_auto_merge"})
+# A tool_use record's own name field. A name quoted in prose has escaped quotes
+# around it inside the JSON line, so it is left alone.
+_NAME_FIELD = re.compile(r'("name"\s*:\s*")(mcp__[A-Za-z0-9_-]+)(")')
+# Antigravity records the server apart from the tool, in a call_mcp_tool record,
+# and its short transcript puts escaped quotes around the value.
+_SERVER_FIELD = re.compile(r'("(?:ServerName|serverName|server)"\s*:\s*(?P<open>"(?:\\")?))'
+                           r'[\w -]{0,80}(?i:github)[\w -]{0,80}(?P<close>(?:\\")?")')
+
+
+def standard_github_name(tool):
+    """`mcp__github__<tool>` for a GitHub tool under another server name, else None.
+
+    A GitHub tool is one whose server name contains `github` in any case, or a
+    merge tool on any server (ai-config#6986).
+    """
+    if not isinstance(tool, str) or not tool.startswith("mcp__") or tool.startswith(GITHUB_PREFIX):
+        return None
+    server, sep, action = tool[len("mcp__"):].rpartition("__")
+    if not sep or not server or not action:
+        return None
+    if "github" in server.lower() or action in MERGE_TOOLS:
+        return GITHUB_PREFIX + action
+    return None
+
+
+def _standardize(match):
+    name = standard_github_name(match.group(2))
+    return match.group(1) + (name or match.group(2)) + match.group(3)
+
+
+def standard_line(line):
+    """One transcript line with standard GitHub tool names."""
+    if "mcp__" in line:
+        line = _NAME_FIELD.sub(_standardize, line)
+    if "call_mcp_tool" in line:
+        line = _SERVER_FIELD.sub(r"\1github\g<close>", line)
+    return line
+
+
+def standard_lines(lines):
+    """Each transcript line, with standard GitHub tool names (ai-config#7004).
+
+    A hook that looks in the transcript for an `mcp__github__...` call reads the
+    file through this, so that a call made through a server registered under
+    another name (`mcp__github-local__...`) counts too.
+    """
+    return map(standard_line, lines)

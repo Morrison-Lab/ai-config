@@ -1195,6 +1195,68 @@ def _copilot_agent_step_failed(cr: dict, repo: str) -> bool:
     return failed == ["Processing Request"]
 
 
+# The steps of gha's reusable opencode-code-review.yml that fail when no
+# review was produced: the review job's step that runs only when the CLI's
+# outcome was not a completed review (a timeout, auth or quota failure), and
+# the require-review gate that mirrors the review job's result. A completed
+# review, clean or not, never fails either step (ai-config#6976).
+_OPENCODE_LOST_STEP = "Fail the check unless the review completed"
+_OPENCODE_GATE_STEP = "Assert OpenCode review succeeded"
+
+
+def _failed_steps(repo: str, job_id: str) -> Optional[list]:
+    """Names of a job's failed steps; None when the job cannot be read."""
+    try:
+        job = json.loads(fetch(["gh", "api", f"repos/{repo}/actions/jobs/{job_id}"]))
+        steps = job.get("steps")
+    except (RuntimeError, ValueError, AttributeError):
+        return None
+    if not isinstance(steps, list):
+        return None
+    return [s.get("name") for s in steps
+            if isinstance(s, dict) and s.get("conclusion") == "failure"]
+
+
+def _opencode_review_lost(cr: dict, repo: str) -> bool:
+    """True when an OpenCode review check failed only because no review was produced.
+
+    The check run's called job must be gha's `review` or `require-review` job,
+    by the last ` / ` part of its name. The review job must have failed at
+    `_OPENCODE_LOST_STEP` alone. The require-review gate must have failed at
+    `_OPENCODE_GATE_STEP` alone, and every other failed job of its run must
+    have failed at `_OPENCODE_LOST_STEP` alone. Any other failed step or job,
+    an unreadable job, or a run whose jobs cannot be listed returns False, so
+    the run keeps blocking (ai-config#6976).
+    """
+    job_name = (cr.get("name") or "").split(" / ")[-1]
+    if job_name not in ("review", "require-review"):
+        return False
+    m = _JOB_URL_RE.search(cr.get("html_url") or "")
+    if not m:
+        return False
+    run_id, job_id = m.group(1), m.group(2)
+    failed = _failed_steps(repo, job_id)
+    if job_name == "review":
+        return failed == [_OPENCODE_LOST_STEP]
+    if failed != [_OPENCODE_GATE_STEP]:
+        return False
+    try:
+        jobs = json.loads(fetch(
+            ["gh", "api", f"repos/{repo}/actions/runs/{run_id}/jobs?filter=latest&per_page=100"]
+        )).get("jobs")
+    except (RuntimeError, ValueError, AttributeError):
+        return False
+    if not isinstance(jobs, list):
+        return False
+    reviews = [j for j in jobs if isinstance(j, dict)
+               and j.get("id") != int(job_id)
+               and j.get("conclusion") == "failure"]
+    if not reviews:
+        return False
+    return all(_failed_steps(repo, str(j.get("id"))) == [_OPENCODE_LOST_STEP]
+               for j in reviews)
+
+
 def _repo_has_no_ci(repo: str, sha: str) -> bool:
     """True only when the repo has no workflows AND the head has no check suites.
 
@@ -1368,6 +1430,19 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
                     "Copilot agent step and copilot is declared with "
                     "--reviewer-out-of-quota, so it is not counted "
                     "(ai-config#6414)")
+                continue
+            # An OpenCode review that hung or lost its backend produced no
+            # verdict (ai-config#6976). With opencode declared out of quota,
+            # the waiver in adversarial-self-review.md applies, and the
+            # self-review gate below still demands a clean read of the head.
+            if (conclusion == "failure"
+                    and "opencode" in _OUT_OF_QUOTA
+                    and _opencode_review_lost(cr, repo)):
+                issues.append(
+                    f"NOTE: check run '{name}'{where} failed because OpenCode "
+                    "produced no review, and opencode is declared with "
+                    "--reviewer-out-of-quota, so it is not counted "
+                    "(ai-config#6976)")
                 continue
             issues.append(
                 f"Check run '{name}'{where} completed with conclusion "
@@ -6222,7 +6297,10 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
              "are out of quota and cannot refresh a stale not-clean verdict. "
              "Such a verdict stops vetoing when another reviewer (agy, Claude) "
              "posted a clean verdict on the live head; it still vetoes if it "
-             "is on the live head itself (ai-config#5064).",
+             "is on the live head itself (ai-config#5064). With `opencode`, an "
+             "OpenCode Code Review check that failed only because no review "
+             "was produced (a timeout or lost backend) is not counted as red "
+             "CI (ai-config#6976).",
     )
     parser.add_argument(
         "--mwr", action="store_true",

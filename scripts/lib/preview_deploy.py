@@ -705,7 +705,6 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
             return Result("deployed", repo, number, head,
                           "build changed nothing; the earlier preview commit's Pages deployment checked; "
                           f"{unprobed}, URL not probed", url)
-        return Result("missing", repo, number, head, why, url)
     if code == PAGES_AUTH and state == "deployed":
         return Result("deployed", repo, number, head,
                       "build, preview commit and Pages deployment checked; private site, URL not probed", url)

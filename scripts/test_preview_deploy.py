@@ -430,6 +430,11 @@ def main():
                  fetch_text=lambda path: noop)
     check("ai-config#7011: a proxy-refused no-change rebuild whose earlier preview commit Pages published "
           "is deployed", r.status == "deployed" and "changed nothing" in r.detail and "proxy" in r.detail)
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=old, pages_runs=[], jobs=job), lambda url: pd.PROXY_BLOCKED,
+                 fetch_text=lambda path: noop)
+    check("ai-config#7011: a proxy-refused no-change rebuild that Pages never published says how to restore "
+          "the probe", r.status == "missing" and "request access" in r.detail)
     # grt, a template with Pages off: its guard logs a warning, the build
     # succeeds and no preview comment ever comes (grt#21, 2026-12-10).
     off = f"{stamp}##[warning]GitHub Pages is not enabled for this repository, so nothing was published.\n"

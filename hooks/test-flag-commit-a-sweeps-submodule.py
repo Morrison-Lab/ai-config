@@ -17,6 +17,7 @@ Run:  python3 hooks/test-flag-commit-a-sweeps-submodule.py \\
           hooks/flag-commit-a-sweeps-submodule.py
 """
 import atexit
+import concurrent.futures
 import json
 import os
 import shutil
@@ -40,6 +41,9 @@ SHELLCMD_LIB = os.path.join(
 # of the library that the mutant hook imports instead.
 LIB = "shellcmd"
 _lib_path = SHELLCMD_LIB  # the library directory the hook under test imports
+sys.path.insert(0, SHELLCMD_LIB)
+from findbash import native_bash  # noqa: E402
+from shell_fixtures import sh_path  # noqa: E402
 
 
 def _run(cwd, *args):
@@ -208,11 +212,17 @@ def rename_odd_repo(path):
     _run(path, "mv", "xM mod", "renamed.txt")
 
 
+def _marker(repo):
+    """The file that a program named in `repo`'s own config creates when it
+    runs. One per repository, since the cases run side by side."""
+    return sh_path(repo) + ".executed"
+
+
 def fsmonitor_repo(path):
     """The repository's own config names a core.fsmonitor program: git runs
     it during `status`, so the hook's status must switch it off."""
     moved_pin_only_repo(path)
-    marker = os.path.join(ELSEWHERE, "executed-marker")
+    marker = _marker(path)
     _run(path, "config", "core.fsmonitor", f'sh -c "touch {marker}"')
 
 
@@ -220,7 +230,7 @@ def filter_repo(path):
     """A stat-dirty file that .gitattributes routes to a clean filter named
     in the repository config: status would run that program."""
     moved_pin_only_repo(path)
-    marker = os.path.join(ELSEWHERE, "executed-marker")
+    marker = _marker(path)
     _write(path, ".gitattributes", content="*.txt filter=evil\n")
     _write(path, "a.txt", content="one\n")
     _run(path, "add", ".gitattributes", "a.txt")
@@ -235,7 +245,7 @@ def index_hook_repo(path):
     """A stat-dirty file and a post-index-change hook: a status that writes
     the refreshed index would run the hook."""
     moved_pin_only_repo(path)
-    marker = os.path.join(ELSEWHERE, "executed-marker")
+    marker = _marker(path)
     hook = os.path.join(path, ".git", "hooks", "post-index-change")
     _write(hook, content=f"#!/bin/sh\ntouch {marker}\n")
     os.chmod(hook, 0o755)
@@ -523,13 +533,13 @@ def verdict(hook_path, repo, command, want_text=False):
     cwd = (ELSEWHERE if any(k in command for k in ("{repo}", "{link}", "{reporel}"))
            else repo)
     # The repo as seen from ELSEWHERE: what a cwd-relative guess would reach.
-    command = command.replace("{reporel}", os.path.relpath(repo, ELSEWHERE))
+    command = command.replace("{reporel}", sh_path(os.path.relpath(repo, ELSEWHERE)))
     if "{link}" in command:  # a symlink to the repo, so the cwd is unresolved
         link = os.path.join(ELSEWHERE, "link-" + os.path.basename(repo))
         if not os.path.islink(link):
             os.symlink(repo, link)
-        command = command.replace("{link}", link)
-    command = command.replace("{repo}", repo)
+        command = command.replace("{link}", sh_path(link))
+    command = command.replace("{repo}", sh_path(repo))
     env = {**os.environ, "PYTHONPATH": _lib_path}
     payload = {"tool_name": "Bash"}
     tool_input = {}
@@ -545,12 +555,13 @@ def verdict(hook_path, repo, command, want_text=False):
         elif name == "payloadelsewhere":  # payload `cwd` beats the process cwd
             payload["cwd"], cwd = ELSEWHERE, repo
         elif name == "home":  # HOME is the repo; the process cwd is not
-            env["HOME"], cwd = repo, ELSEWHERE
+            env["HOME"] = env["USERPROFILE"] = repo  # Windows reads the second
+            cwd = ELSEWHERE
         else:
             sys.exit(f"FATAL: unknown payload prefix @{name}")
-    # The file a repository's core.fsmonitor program would create: if it
-    # exists after the run, the hook let that config execute at hook time.
-    marker = os.path.join(ELSEWHERE, "executed-marker")
+    # If this exists after the run, the hook let the repository's config
+    # execute at hook time.
+    marker = _marker(repo)
     if os.path.exists(marker):
         os.remove(marker)
     tool_input["command"] = command
@@ -595,6 +606,21 @@ def build_and_verdict(hook_path, builder, command):
     return verdict(hook_path, _REPOS[builder], command)
 
 
+def all_verdicts(hook_path):
+    """`{case id: verdict}` for every case, run side by side.
+
+    The mutation pass runs every case once per clause, about 10,000 hook
+    runs. One at a time, that passed the 1800 s suite limit on the Windows
+    runner (ai-config#5503). The fixtures are built first, in this thread.
+    """
+    for builder, _ in CASES.values():
+        if builder not in _REPOS:
+            _REPOS[builder] = _repo(builder)
+    with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
+        got = pool.map(lambda c: build_and_verdict(hook_path, *c), CASES.values())
+        return dict(zip(CASES, got))
+
+
 if not os.path.isfile(HOOK):
     sys.exit(f"FATAL: hook not found at {HOOK}; a missing file would read as "
              "'silent' on every case")
@@ -609,14 +635,15 @@ EXPECTED.update({c[0]: "silent" for c in SHOULD_STAY_SILENT})
 CASES = {c[0]: (c[1], c[2]) for c in SHOULD_WARN + SHOULD_STAY_SILENT}
 
 wrong = 0
+GOT = all_verdicts(HOOK)
 print("should WARN:")
 for case_id, builder, command, desc in SHOULD_WARN:
-    got = build_and_verdict(HOOK, builder, command)
+    got = GOT[case_id]
     wrong += got != "WARN"
     print(f"  {got:<6} {case_id}  {desc}")
 print("\nshould STAY SILENT:")
 for case_id, builder, command, desc in SHOULD_STAY_SILENT:
-    got = build_and_verdict(HOOK, builder, command)
+    got = GOT[case_id]
     wrong += got != "silent"
     print(f"  {got:<6} {case_id}  {desc}")
 
@@ -720,8 +747,8 @@ def _ground_truth(case_id, builder, command):
     shutil.copytree(_REPOS[builder], dst, symlinks=True)
     cwd = ELSEWHERE if any(k in command for k in ("{repo}", "{link}",
                                                  "{reporel}")) else dst
-    command = (command.replace("{reporel}", os.path.relpath(dst, ELSEWHERE))
-               .replace("{link}", dst).replace("{repo}", dst))
+    command = (command.replace("{reporel}", sh_path(os.path.relpath(dst, ELSEWHERE)))
+               .replace("{link}", sh_path(dst)).replace("{repo}", sh_path(dst)))
     # -S only signs; a runner with no GPG key would fail the commit for that
     # reason alone, so the real run drops it (the pin moves the same way).
     command = command.replace("commit -S ", "commit ")
@@ -735,7 +762,7 @@ def _ground_truth(case_id, builder, command):
                         "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")}
     env.update(GIT_TERMINAL_PROMPT="0", HOME=ELSEWHERE, OLDPWD=ELSEWHERE,
                GIT_CEILING_DIRECTORIES=os.path.dirname(ELSEWHERE))
-    subprocess.run(["bash", "-c", command], cwd=cwd, capture_output=True,
+    subprocess.run([native_bash(), "-c", command], cwd=cwd, capture_output=True,
                    text=True, timeout=120, env=env)
     after = _pin_state(dst)
     shutil.rmtree(copy, ignore_errors=True)
@@ -1267,8 +1294,8 @@ with tempfile.TemporaryDirectory() as tmp:
             with open(os.path.join(_lib_path, "shellcmd.py"), "w",
                       encoding="utf-8") as handle:
                 handle.write(texts[LIB])
-        flipped = {cid for cid, (builder, command) in CASES.items()
-                   if build_and_verdict(path, builder, command) != EXPECTED[cid]}
+        flipped = {cid for cid, got in all_verdicts(path).items()
+                   if got != EXPECTED[cid]}
         _lib_path = SHELLCMD_LIB
         # A mutant that lets status write the index refreshes the stat data
         # of a shared fixture, which would hide its stat-dirty file from

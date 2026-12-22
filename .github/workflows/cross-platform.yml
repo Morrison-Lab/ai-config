@@ -4,15 +4,26 @@ name: cross-platform
 # aliasing (/var -> /private/var), a case-insensitive filesystem, or Windows
 # Git Bash never show in CI (ai-config#1843). This runs the same derived step
 # list on macOS and Windows through the local runner that already derives it
-# from validate.yml. It runs weekly and on demand, not on pull requests: steps
-# known to fail on macOS (ai-config#5494) and on Windows (ai-config#5503) would
-# leave every PR that triggered it red. A scheduled run that fails or hits the
+# from validate.yml. It runs weekly and on demand, not on pull requests, since
+# one Windows run takes most of an hour. A scheduled run that fails or hits the
 # job's time limit opens or updates a tracking issue.
+#
+# To check a branch, dispatch this workflow on it. `changed` runs only what the
+# branch's diff against main selects, and `only` runs only the steps whose name
+# matches, so a fix can be checked in minutes; leave both unset for the full run.
 
 on:
   schedule:
     - cron: "17 9 * * 1"
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Regex: run only the steps whose name matches"
+        default: ""
+      changed:
+        description: "Run only the steps and hook suites this branch's diff selects"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,7 +59,13 @@ jobs:
           # the next run (ai-config#5494). It is the job's long pole, so 1800 s
           # still leaves the job inside timeout-minutes.
           HOOK_TEST_SUITE_TIMEOUT: "1800"
-        run: python3 scripts/run-local-validation.py --no-other-workflows --base origin/main
+          ONLY: ${{ inputs.only }}
+          CHANGED: ${{ inputs.changed }}
+        run: |
+          args=(--no-other-workflows --base origin/main)
+          if [ -n "$ONLY" ]; then args+=(--only "$ONLY"); fi
+          if [ "$CHANGED" = true ]; then args+=(--changed); fi
+          python3 scripts/run-local-validation.py "${args[@]}"
 
   report:
     needs: validate

@@ -11,6 +11,9 @@ import subprocess
 import sys
 import tempfile
 
+# Case labels hold math symbols, which a Windows console page lacks.
+sys.stdout.reconfigure(encoding="utf-8")
+
 HERE = os.path.dirname(os.path.realpath(__file__))
 HOOK = os.path.join(HERE, "warn-raw-math-notation.py")
 LINT = os.path.join(os.path.dirname(HERE), "scripts", "check-raw-math.py")

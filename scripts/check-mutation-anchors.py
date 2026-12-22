@@ -115,6 +115,11 @@ def _edits(bound, consts):
     return out
 
 
+def repo_path(path, root):
+    """A path as git writes it, with forward slashes on every platform."""
+    return os.path.relpath(path, root).replace(os.sep, "/")
+
+
 def check_file(test_path, root):
     """(clauses, anchors, bad, skipped, exact); raise Skip for the whole file."""
     with open(test_path, encoding="utf-8") as handle:
@@ -153,7 +158,7 @@ def check_file(test_path, root):
                 anchors += 1
                 count = body.count(find)
                 if count == 0 or (exact and count != 1):
-                    bad.append((label, os.path.relpath(path, root), count, find))
+                    bad.append((label, repo_path(path, root), count, find))
                 elif replace is not None:
                     # A later anchor in this clause sees the mutated text.
                     current[path] = body.replace(find, replace, 1)
@@ -167,7 +172,7 @@ def run(paths, root, out):
     examined = clauses = anchors = bad_total = 0
     skips = []  # (rel, where, reason)
     for path in paths:
-        rel = os.path.relpath(path, root)
+        rel = repo_path(path, root)
         try:
             result = check_file(path, root)
         except Skip as exc:

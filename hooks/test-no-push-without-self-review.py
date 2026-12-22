@@ -1902,7 +1902,7 @@ def cd_tracking_cases() -> tuple[int, int]:
     # cd combined with git -C (absolute)
     p = list(mod.iter_pushes("cd /dir1 && git -C /other push origin main"))
     check("git -C with absolute path overrides cd hint",
-          len(p) == 1 and p[0][2] == os.path.normpath("/other"))
+          len(p) == 1 and os.path.normpath(p[0][2]) == os.path.normpath("/other"))
 
     # cd options: -P, -L, --
     p = list(mod.iter_pushes("cd -P /dir1 && git push origin main"))

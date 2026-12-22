@@ -1138,6 +1138,7 @@ session_c = f"mwc-c-{os.getpid()}"
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "lib"))
+from shell_fixtures import write_fake_exe  # noqa: E402
 from findbash import find_bash  # noqa: E402
 
 BASH = find_bash(script_path)
@@ -1165,14 +1166,28 @@ ai_session("enable-mwc", "--id", session_c)
 import re  # noqa: E402
 import tempfile  # noqa: E402
 
-_real_home = os.environ.get("HOME")
+
+# expanduser() reads USERPROFILE on Windows and HOME elsewhere.
+HOME_VARS = ("HOME", "USERPROFILE")
+
+
+def set_home(values):
+    """Point the home variables at `values`; a None unsets one."""
+    for name, value in zip(HOME_VARS, values):
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
+
+
+_real_home = [os.environ.get(name) for name in HOME_VARS]
 _ledger_home = tempfile.mkdtemp(prefix="nua-ledger-")
 _ledger_dir = Path(_ledger_home) / ".claude" / "ai-config-state" / "merge-grants"
 _ledger_dir.mkdir(parents=True)
 for _sid in (session_a, session_b, session_c):
     (_ledger_dir / (re.sub(r"[^A-Za-z0-9._-]", "_", _sid) + ".jsonl")).write_text(
         json.dumps({"event": "grant", "time": 0}) + "\n", encoding="utf-8")
-os.environ["HOME"] = _ledger_home
+set_home([_ledger_home] * 2)
 
 try:
     # Session A (sanitized) has MWC enabled -> allowed
@@ -1253,10 +1268,7 @@ finally:
     ai_session("release", "--id", session_a)
     ai_session("release", "--id", session_b)
     ai_session("release", "--id", session_c)
-    if _real_home is None:
-        os.environ.pop("HOME", None)
-    else:
-        os.environ["HOME"] = _real_home
+    set_home(_real_home)
 
 # Both scanners below were quadratic once, and both fixes are worth a
 # regression test. The command-position anchor makes every `;`, `&`, backtick
@@ -4909,10 +4921,7 @@ def _amwr_verdict(records, merge, agents_md):
     Morrison-Lab/mcsg default branch has `agents_md` (None: no file)."""
     saved = dict(os.environ)
     with tempfile.TemporaryDirectory() as gh_dir:
-        gh = os.path.join(gh_dir, "gh")
-        with open(gh, "w", encoding="utf-8") as fh:
-            fh.write(_AMWR_GH)
-        os.chmod(gh, 0o755)
+        write_fake_exe(gh_dir, "gh", _AMWR_GH)
         try:
             os.environ.pop("AI_CONFIG_AMWR_OFF", None)
             os.environ["PATH"] = gh_dir + os.pathsep + saved.get("PATH", "")
@@ -5548,8 +5557,8 @@ print("\nnamed grant from the typed-grant ledger (ai-config#6873):")
 import tempfile as _tf6873  # noqa: E402
 
 _home6873 = _tf6873.mkdtemp(prefix="nua-named-")
-_old_home6873 = os.environ.get("HOME")
-os.environ["HOME"] = _home6873
+_old_home6873 = [os.environ.get(name) for name in HOME_VARS]
+set_home([_home6873] * 2)
 try:
     _det = _guard._load_merge_word_detector()
     _wake = ('<wake reason="mention" current-time="2026-12-17T12:00:00Z"><project id="p" type="project">'
@@ -5576,10 +5585,7 @@ try:
     _det.record_grant_event(_pay, _wake.format("stop merging"))
     _check("a revocation clears the named grant", not _det.ledger_named_grants(_sid))
 finally:
-    if _old_home6873 is None:
-        os.environ.pop("HOME", None)
-    else:
-        os.environ["HOME"] = _old_home6873
+    set_home(_old_home6873)
 
 # ai-config#6833: a recently written `gh` script on PATH refuses merge-shaped
 # gh commands.

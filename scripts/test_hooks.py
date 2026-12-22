@@ -456,6 +456,10 @@ def checkout_changes(before, after):
 
 
 def main() -> int:
+    # A suite may print a character a Windows console page lacks; its verdict
+    # must not end as this runner's own UnicodeEncodeError (ai-config#5704).
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     before = checkout_state(ROOT)
     suite_failures, n_suites = run_suites(changed=changed_from_env())
     if n_suites == 0:

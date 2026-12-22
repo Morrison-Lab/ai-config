@@ -13,6 +13,7 @@ Run: python3 hooks/test-no-claim-over-other-dev.py [hooks/no-claim-over-other-de
 """
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -100,7 +101,7 @@ def run(name, payload, expect, *, issue=None, timeline=(), comments=(),
         full_env = {k: v for k, v in os.environ.items()
                     if k != "ALLOW_CLAIM_OVER_OTHER_DEV"}
         full_env.update({
-            "DECONFLICT_GH_CMD": f"{sys.executable} {fake}",
+            "DECONFLICT_GH_CMD": shlex.join([sys.executable, fake]),
             "DECONFLICT_NOW": NOW,
             "DECONFLICT_SELF_LOGINS": "me-login",
             "FAKE_GH_DATA": data_path,

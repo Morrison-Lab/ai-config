@@ -20,6 +20,7 @@ HOOK = os.path.join(HOOKS_DIR, "block-merge-without-clean-checker.py")
 os.environ["AI_CONFIG_AMWR_OFF"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(HOOKS_DIR), "scripts", "lib"))
 import card_answer_fixtures as fx  # noqa: E402
+from shell_fixtures import write_fake_exe  # noqa: E402
 from mwr_checker_fixture import trusted_checker_root  # noqa: E402
 
 # The plugin root the hook trusts for an mwr merge (round 5, finding 1): a
@@ -66,9 +67,7 @@ else:
     sys.exit(1)
 print(json.dumps(body))
 '''
-with open(os.path.join(_GH_DIR.name, "gh"), "w", encoding="utf-8") as _fh:
-    _fh.write(_FAKE_GH)
-os.chmod(os.path.join(_GH_DIR.name, "gh"), 0o755)
+write_fake_exe(_GH_DIR.name, "gh", _FAKE_GH)
 
 
 def live(head=None, base="b" * 40, reviews=None, files=None, fail=(), infra=None):

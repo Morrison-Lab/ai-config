@@ -359,7 +359,7 @@ def rendered_section(blob, repo, rel):
         page = blob.including_file(root, target) or target
         if not anchor:
             return ""
-        page_rel = os.path.relpath(page, root)
+        page_rel = os.path.relpath(page, root).replace(os.sep, "/")  # a URL path
         return (f"https://morrison-lab.github.io/{repo.lower()}/"
                 + re.sub(r"\.qmd$", ".html", page_rel) + f"#{anchor}")
     return ""

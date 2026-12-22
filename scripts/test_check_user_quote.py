@@ -69,6 +69,21 @@ def write(root, name, records):
     return path
 
 
+def close_directory(path):
+    """Make `path` unlistable. Windows ignores the mode bits, so deny it by ACL."""
+    if os.name == "nt":  # *S-1-1-0 is Everyone, in any display language
+        subprocess.run(["icacls", str(path), "/deny", "*S-1-1-0:(RX)"], check=True, capture_output=True)
+    else:
+        path.chmod(0o000)
+
+
+def open_directory(path):
+    if os.name == "nt":
+        subprocess.run(["icacls", str(path), "/remove:d", "*S-1-1-0"], check=True, capture_output=True)
+    else:
+        path.chmod(0o755)
+
+
 def run(root, phrase, *args):
     result = subprocess.run(
         [sys.executable, str(SCRIPT), phrase, "--root", str(root), *args],
@@ -355,11 +370,11 @@ def main() -> int:
             write(root, "top.jsonl", [user("a real turn", human=True)])
             hidden = Path(root) / "hidden"
             write(root, "hidden/x.jsonl", [user("SENTINEL_INSIDE", human=True)])
-            hidden.chmod(0o000)
+            close_directory(hidden)
             try:
                 check("an unreadable DIRECTORY is not swallowed", run(root, "SENTINEL_INSIDE")[0] == 2)
             finally:
-                hidden.chmod(0o755)
+                open_directory(hidden)
     else:
         skip("unreadable directory", "running as root; permission bits do not apply")
 

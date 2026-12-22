@@ -6,12 +6,16 @@ import json
 import os
 import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_PATH = ROOT / "upload_skills.sh"
+
+sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+from findbash import isolated_bash  # noqa: E402
 
 
 class TestUploadSkills(unittest.TestCase):
@@ -84,16 +88,18 @@ sys.exit(response.get("exit_code", 0))
         if mock_config is not None:
             self.mock_responses.write_text(json.dumps(mock_config), encoding="utf-8")
         env = os.environ.copy()
-        env["PATH"] = f"{self.bin_dir}:{env['PATH']}"
+        # isolated_bash, or Git Bash puts its own curl ahead of the fake one.
+        bash, system_dirs = isolated_bash()
+        env["PATH"] = os.pathsep.join([str(self.bin_dir), env["PATH"], *system_dirs])
         env["ANTHROPIC_API_KEY"] = "sk-ant-test-workspace-key"
-        env["STAGE"] = str(self.stage)
-        env["MAP"] = str(self.map_file)
-        env["STATE"] = str(self.state_file)
+        env["STAGE"] = self.stage.as_posix()
+        env["MAP"] = self.map_file.as_posix()
+        env["STATE"] = self.state_file.as_posix()
         if env_overrides:
             env.update(env_overrides)
 
         res = subprocess.run(
-            ["bash", str(SCRIPT_PATH)],
+            [bash, SCRIPT_PATH.as_posix()],
             env=env,
             capture_output=True,
             text=True,

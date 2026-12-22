@@ -37,6 +37,11 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
+    "scripts", "lib"))
+from shell_fixtures import remove_readonly  # noqa: E402
+
 HOOK = os.path.realpath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-history-compare-in-shallow-clone.py")
 
@@ -137,7 +142,7 @@ def build(root):
         git("add", name, cwd=broken)
         commit(name, broken)
     gone = git("rev-parse", "HEAD~1", cwd=broken).strip()
-    os.remove(os.path.join(broken, ".git", "objects", gone[:2], gone[2:]))
+    remove_readonly(os.path.join(broken, ".git", "objects", gone[:2], gone[2:]))
     write(os.path.join(shallow, "local.txt"), "L")
     git("add", "local.txt", cwd=shallow)
     commit("L", shallow)

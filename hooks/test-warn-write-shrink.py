@@ -7,10 +7,12 @@ Run: python3 hooks/test-warn-write-shrink.py [hook-path]
 import json
 import os
 import pathlib
-import stat
 import subprocess
 import sys
 import tempfile
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts" / "lib"))
+from shell_fixtures import write_fake_exe  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 HOOK = (
@@ -44,9 +46,7 @@ sys.exit(1)
 
 def run(tool, tool_input, sizes, gh_on_path=True, extra_env=None, calls=None):
     with tempfile.TemporaryDirectory() as d:
-        gh = pathlib.Path(d) / "gh"
-        gh.write_text(STUB.replace("PYTHON", sys.executable, 1), encoding="utf-8")
-        gh.chmod(gh.stat().st_mode | stat.S_IEXEC)
+        write_fake_exe(d, "gh", STUB.replace("PYTHON", sys.executable, 1))
         env = dict(os.environ)
         env.pop("ANTIGRAVITY_AGENT", None)
         env["STUB_SIZES"] = json.dumps(sizes)

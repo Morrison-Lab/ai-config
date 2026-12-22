@@ -35,6 +35,11 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
+    "scripts", "lib"))
+from shell_fixtures import remove_readonly  # noqa: E402
+
 HOOK = Path(sys.argv[1] if len(sys.argv) > 1 else
             os.path.join(os.path.dirname(__file__), "warn-stale-plugin-pin.py"))
 
@@ -251,7 +256,7 @@ def main():
         check("22b pin diverged from the clone warns", "STALE PLUGIN PIN" in ctx, ctx)
         git(mkt, "reset", "-q", "--hard", shas[2])
 
-        shutil.rmtree(origin)
+        remove_readonly(origin)
         rc, ctx, err = run(root, record({"scope": "user", "gitCommitSha": shas[2]}), project)
         check("15 unreachable origin falls back to the clone",
               rc == 0 and ctx == "" and "compared with the local clone only" in err, err)

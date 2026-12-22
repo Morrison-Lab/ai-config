@@ -142,7 +142,8 @@ class DigestTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             code, out, err, _, _ = run_in(Path(name), CSV, None, "2", output=".")
         self.assertEqual((code, out), (2, ""))
-        self.assertIn("IsADirectoryError", err)
+        # Windows refuses to open a directory with PermissionError instead.
+        self.assertRegex(err, "IsADirectoryError|PermissionError")
 
     def test_non_sha_api_head_is_refused(self):
         code, out, err, *_ = run(CSV + "github,a/odd,main," + "e0" * 20 + ",api,x\n")

@@ -40,6 +40,10 @@ HDRS=(-H "x-api-key: $ANTHROPIC_API_KEY"
 [ -d "$STAGE" ] || { echo "No staging dir: $STAGE" >&2; exit 1; }
 : > "$MAP"
 
+# jq on Windows ends its lines with CR LF, and the CR would end up in every id,
+# URL and state entry below. Raw JSON holds no bare CR, so this drops only those.
+jq() { command jq "$@" | tr -d '\r'; }
+
 # Helper to compute SHA-256 hash of a directory deterministically.
 hash_dir() {
   local d="$1"
@@ -100,7 +104,7 @@ for dir in "$STAGE"/*/; do
   # Collect all files in the skill directory
   file_args=()
   while IFS= read -r f; do
-    rel="${f#$dir}"
+    rel="${f#"$dir"}"
     rel="${rel#/}"
     file_args+=(-F "files[]=@${f};filename=${name}/${rel}")
   done < <(find "$dir" -type f ! -name ".*" | LC_ALL=C sort)

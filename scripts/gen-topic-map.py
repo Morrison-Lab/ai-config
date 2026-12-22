@@ -65,14 +65,19 @@ def submodule_paths(root: Path) -> list[str]:
     return re.findall(r"^\s*path\s*=\s*(\S+)", gm.read_text(encoding="utf-8"), re.M)
 
 
+def by_parts(path: Path) -> tuple[str, ...]:
+    """Sort key: Path itself ignores case on Windows, so the map would differ there."""
+    return path.parts
+
+
 def rows(root: Path) -> list[tuple[str, str, str, str]]:
     out = []
     subs = submodule_paths(root)
-    for p in sorted((root / "skills").glob("*/SKILL.md")):
+    for p in sorted((root / "skills").glob("*/SKILL.md"), key=by_parts):
         fm, body = frontmatter(p.read_text(encoding="utf-8"))
         desc = fm.get("description") or first_paragraph(body)
         out.append(("skill", p.parent.name, desc, fm.get("keywords", "")))
-    for p in sorted((root / "shared").rglob("*.md")):
+    for p in sorted((root / "shared").rglob("*.md"), key=by_parts):
         rel = p.relative_to(root / "shared")
         in_submodule = any(("shared/" + rel.as_posix()).startswith(s + "/") for s in subs)
         if COMPANION.search(p.name) or in_submodule:
@@ -112,11 +117,11 @@ def main(argv: list[str] | None = None) -> int:
     target = args.root / OUT
     if args.check:
         if not target.is_file() or target.read_text(encoding="utf-8") != text:
-            print(f"{OUT} is stale; run python3 scripts/gen-topic-map.py", file=sys.stderr)
+            print(f"{OUT.as_posix()} is stale; run python3 scripts/gen-topic-map.py", file=sys.stderr)
             return 1
         return 0
-    target.write_text(text, encoding="utf-8")
-    print(f"wrote {OUT}")
+    target.write_text(text, encoding="utf-8", newline="\n")
+    print(f"wrote {OUT.as_posix()}")
     return 0
 
 

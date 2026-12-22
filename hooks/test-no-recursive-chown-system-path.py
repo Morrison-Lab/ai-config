@@ -72,6 +72,14 @@ class Denies(unittest.TestCase):
         self.assert_denied("chown -R me ../..", cwd=REPO)
         self.assert_denied("cd / && chmod -R 755 usr")
 
+    def test_a_native_windows_home_and_cwd(self):
+        # The harness names both natively; Git Bash writes /c/Users/me.
+        env = {"HOME": "C:\\Users\\me"}
+        for cmd in ("chmod -R u+w .", "chmod -R u+w ~", "chmod -R u+w /c/Users/me",
+                    "chmod -R u+w ..", "cd .. && chmod -R u+w ."):
+            self.assert_denied(cmd, cwd="C:\\Users\\me", env=env)
+        self.assertIsNone(run("chmod -R u+w build", cwd="C:\\Users\\me\\repo", env=env))
+
     def test_flag_spellings(self):
         self.assert_denied("chmod --recursive 755 /etc")
         self.assert_denied("chown -hR me /etc")

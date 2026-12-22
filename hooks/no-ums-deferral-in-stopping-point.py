@@ -14,12 +14,13 @@ WHAT IT CHECKS
 --------------
 Any user-visible output of the current turn (reply-tool payload or assistant
 text since the person last wrote), outside code fences, has a line that opens
-with `Stopping Point`, and the last such line says UMS was not run: "UMS not (yet) run /
+with `Stopping Point`, and the last such line that names UMS says UMS was not run: "UMS not (yet) run /
 executed / done / completed", "UMS pending / owed / skipped / deferred",
 "UMS still to run", "will run UMS later", "no UMS". The remedy is to run the
 `ums` skill now and restate the line in the past tense ("UMS executed").
 
-Only the last line counts, because a later one supersedes it. The turn can hold
+Only the last line that names UMS counts, because it supersedes the earlier ones.
+A later line that does not name UMS supersedes nothing. The turn can hold
 an older one: a message that reaches a session in a form the turn boundary does
 not know keeps the earlier replies in the turn, and the hook then quoted the
 first reply's line at every later stop (ai-config#6957, #6897, #6879).
@@ -68,6 +69,7 @@ RX_LINE = re.compile(
     re.I | re.M,
 )
 _UMS = r"(?:UMS|update[- ]memories(?:[- ]and[- ]skills)?|memory pass|lessons[- ]learned pass)"
+RX_UMS = re.compile(r"\b" + _UMS + r"\b", re.I)
 _NOT = (
     r"(?:not|never|(?:has|have|had|did|do|does|was|is|are|were|wo|would|should|could|ca)n[^\w\s]t|"
     r"yet to|still to|still need(?:s|ed)? to|"
@@ -90,8 +92,8 @@ if load_sibling is not None:
 
 
 def find_deferral(text):
-    """The last Stopping Point line, when it says UMS was not run, else None."""
-    lines = RX_LINE.findall(strip_fences(text))
+    """The last Stopping Point line naming UMS, when it says UMS was not run, else None."""
+    lines = [line for line in RX_LINE.findall(strip_fences(text)) if RX_UMS.search(line)]
     if lines and RX_DEFER.search(lines[-1]):
         return lines[-1].strip()
     return None

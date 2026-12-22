@@ -63,6 +63,9 @@ CASES = [
       reply("**Stopping Point**: Clean stopping point reached --- session done; UMS executed")], False),
     ("the last line defers", [say("**Stopping Point**: Clean; UMS executed"),
                               say("**Stopping Point**: Not clean; UMS pending")], True),
+    ("a later line that omits UMS supersedes nothing",
+     [say("**Stopping Point**: Not clean; UMS not yet run"),
+      say("**Stopping Point**: Not clean; waiting on CI")], True),
     ("empty", [], False),
 ]
 

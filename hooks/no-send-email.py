@@ -35,7 +35,12 @@ WRAPPERS = {"sudo", "env", "command", "exec", "nohup", "time", "xargs", "nice"}
 # An smtp URL counts only as the target of a network client, and smtplib only
 # when imported or called, so `grep smtplib hooks/` and `echo smtp://x` pass.
 NET_COMMANDS = {"curl", "wget", "openssl", "nc", "ncat", "telnet", "socat"}
-SMTP_URL = re.compile(r"smtps?://|[: ](25|465|587)\b", re.IGNORECASE)
+# A mail port counts after a colon, or as its own word for the clients that take
+# the port that way. A number that is a flag's value is not a port:
+# `curl -m 25 https://x.org` and `nc -w 25 x.org 80` (ai-config#6893).
+SMTP_URL = re.compile(r"smtps?://|:(25|465|587)\b", re.IGNORECASE)
+PORT_WORD_COMMANDS = {"openssl", "nc", "ncat", "telnet", "socat"}
+PORT_WORD = re.compile(r"(?:^|\s)(?:[^\s-]\S*|--?port)\s+(?:25|465|587)\b")
 SMTPLIB_USE = re.compile(r"\b(import|from)\s+smtplib\b|\bsmtplib\.SMTP", re.IGNORECASE)
 MCP_SEND = re.compile(
     r"^mcp__.*(mail|gmail|outlook|smtp|inbox).*(send|reply|forward)"
@@ -79,7 +84,9 @@ def bash_sends_email(command):
         first = words[0].rsplit("/", 1)[-1]
         if first in MAIL_COMMANDS:
             return first
-        if first in NET_COMMANDS and SMTP_URL.search(seg):
+        args = " ".join(words[1:])
+        if first in NET_COMMANDS and SMTP_URL.search(seg) or \
+                first in PORT_WORD_COMMANDS and PORT_WORD.search(args):
             return f"{first} to an smtp target"
         if first == "git" and "send-email" in words[1:3]:
             return "git send-email"

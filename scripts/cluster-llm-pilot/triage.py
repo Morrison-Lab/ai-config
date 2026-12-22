@@ -3,9 +3,9 @@
 
 import collections
 import json
+import os
 import sys
 import time
-import urllib.error
 import urllib.request
 
 PRIORITIES = ["P1", "P2", "P3"]
@@ -21,17 +21,6 @@ SCHEMA = {
     "properties": {"priority": {"type": "string", "enum": PRIORITIES}},
     "required": ["priority"],
 }
-
-
-def wait_until_ready(base, seconds=600):
-    deadline = time.time() + seconds
-    while time.time() < deadline:
-        try:
-            with urllib.request.urlopen(base + "/health", timeout=10):
-                return
-        except (urllib.error.URLError, ConnectionError, TimeoutError):
-            time.sleep(5)
-    sys.exit("model server did not become ready")
 
 
 def classify(base, row):
@@ -51,7 +40,10 @@ def classify(base, row):
     request = urllib.request.Request(
         base + "/v1/chat/completions",
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + os.environ["LLAMA_API_KEY"],
+        },
     )
     with urllib.request.urlopen(request, timeout=300) as response:
         content = json.load(response)["choices"][0]["message"]["content"]
@@ -61,7 +53,6 @@ def classify(base, row):
 def main(base, issues_path, results_path):
     with open(issues_path, encoding="utf-8") as handle:
         rows = [json.loads(line) for line in handle]
-    wait_until_ready(base)
     start = time.time()
     predictions = [
         {"number": r["number"], "label": r["label"], "predicted": classify(base, r)}

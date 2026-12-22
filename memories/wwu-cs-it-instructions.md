@@ -33,7 +33,7 @@ The ban stays for Ezra's own machines.
 
 Ezra, 2026-12-22 06:19 UTC: "make sure not to fill my cluster home dir".
 
-- **Do:** set `HOME`, `TMPDIR`, `XDG_CACHE_HOME`, `HF_HOME`, `APPTAINER_CACHEDIR` and `APPTAINER_TMPDIR` to the execute node's scratch directory, name `transfer_output_files` explicitly so weights are never copied back, and read `quota -s` before and after.
+- **Do:** set `HOME`, `TMPDIR`, `XDG_CACHE_HOME`, `HF_HOME`, `APPTAINER_CACHEDIR` and `APPTAINER_TMPDIR` to the execute node's scratch directory, name `transfer_output_files` explicitly so weights are never copied back, and have the job record `quota -s` before and after.
 - **Don't:** download weights or container images with the default cache paths, which are in the 5 GB home.
 
 ## Ezra's head-node rule

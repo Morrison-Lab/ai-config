@@ -6,30 +6,54 @@ set -euo pipefail
 mode=${1:?usage: run.sh probe|triage}
 scratch=${_CONDOR_SCRATCH_DIR:?run this as an HTCondor job}
 
+# A missing transfer_output_files entry puts the job on hold, so create them first.
+: > node_info.txt
+if [[ $mode == triage ]]; then
+  echo '{}' > results.json
+fi
+
 # Refuse a network filesystem: weights there would count against someone's quota.
 fstype=$(df -P -T "$scratch" | awk 'NR==2 {print $2}')
 case $fstype in
   nfs*) echo "scratch is on $fstype; stopping" >&2; exit 1 ;;
 esac
 
+# Read here because the head node runs queue commands only.
+record_quota() {
+  echo "home quota ($1):"
+  quota -s 2>&1 || echo "quota command failed"
+}
+record_quota before >> node_info.txt
+
 work=$scratch/work
-trap 'rm -rf "$work"' EXIT
+server=
+cleanup() {
+  if [[ -n $server ]]; then
+    kill "$server" 2>/dev/null || true
+  fi
+  rm -rf "$work"
+  record_quota after >> "$scratch/node_info.txt"
+}
+trap cleanup EXIT
 mkdir -p "$work/home" "$work/tmp" "$work/cache"
 export HOME=$work/home TMPDIR=$work/tmp XDG_CACHE_HOME=$work/cache
 export HF_HOME=$work/cache/hf
 export APPTAINER_CACHEDIR=$work/cache/apptainer APPTAINER_TMPDIR=$work/tmp
+export APPTAINER_CONFIGDIR=$work/home/.apptainer
 
-model_url=${MODEL_URL:-https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf}
+revision=7c41481f57cb95916b40956ab2f0b139b296d974
+model_url=${MODEL_URL:-https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/$revision/Qwen3-8B-Q4_K_M.gguf}
+# This tag moves, so each run records the server's version in node_info.txt.
 image=${IMAGE:-docker://ghcr.io/ggml-org/llama.cpp:server-cuda}
 port=${PORT:-$((20000 + RANDOM % 20000))}
 
 {
   hostname
   df -h -T "$scratch"
-  nvidia-smi --query-gpu=name,memory.total --format=csv
+  nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
   apptainer --version
   python3 --version
-} > node_info.txt
+} >> node_info.txt
 
 if [[ $mode == probe ]]; then
   for url in https://huggingface.co https://ghcr.io/v2/; do
@@ -43,15 +67,34 @@ start=$SECONDS
 curl -sSfL -o "$work/model.gguf" "$model_url"
 apptainer pull "$work/llama.sif" "$image"
 echo "setup_seconds $((SECONDS - start))" >> node_info.txt
+apptainer run --no-home "$work/llama.sif" --version >> node_info.txt 2>&1
+
+# The key stops triage.py from talking to another job's server on a shared port.
+LLAMA_API_KEY=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
+export LLAMA_API_KEY
 
 # The server lives only as long as this job.
+# Naming the device makes the server fail instead of falling back to the CPU.
 apptainer run --nv --no-home --bind "$work" "$work/llama.sif" \
   -m "$work/model.gguf" --host 127.0.0.1 --port "$port" \
-  -ngl 99 -c 4096 --jinja > "$work/server.log" 2>&1 &
+  --device CUDA0 -ngl 99 -c 4096 --jinja > "$work/server.log" 2>&1 &
 server=$!
-trap 'kill "$server" 2>/dev/null || true; rm -rf "$work"' EXIT
 
-if ! python3 triage.py "http://127.0.0.1:$port" issues.jsonl results.json; then
+fail() {
+  echo "$1" >&2
   tail -n 40 "$work/server.log" >&2
   exit 1
-fi
+}
+
+ready=
+for _ in $(seq 120); do
+  kill -0 "$server" 2>/dev/null || fail "model server exited early"
+  if curl -sf -m 10 -o /dev/null "http://127.0.0.1:$port/health"; then
+    ready=1
+    break
+  fi
+  sleep 5
+done
+[[ -n $ready ]] || fail "model server did not become ready"
+
+python3 triage.py "http://127.0.0.1:$port" issues.jsonl results.json || fail "triage failed"

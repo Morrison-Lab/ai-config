@@ -26,6 +26,11 @@ When the next issues are large, pick the most tractable and break off a small fi
 Stop only when every remaining issue is owned, waits on a person's decision, or cannot be worked with the access the session has, and say which of those it is.
 Do not stop merely because the remaining issues look large.
 
+A PR in CI, or one that waits only on a merge, does not make the thread busy (Ezra, 2026-12-22, to the CSCI 201 backlog thread: "always be working on something").
+
+- **Do:** start the next movable issue as soon as a PR is pushed, and come back to the PR when its check-in or a PR event wakes you.
+- **Don't:** end a turn with only a check-in armed while a movable issue is open.
+
 ## Finding the unowned issues
 
 Run `python3 scripts/check-unowned-issues.py` for the list.

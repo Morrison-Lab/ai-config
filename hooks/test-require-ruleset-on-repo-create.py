@@ -80,6 +80,8 @@ BLOCK = [
     (C + ' "Morrison-Lab/${PWD##*/}" && ' + APPLY + ' --apply "${OLDPWD##*/}"',
      "two folder names that differ"),
     (C + ' "${PWD##*/}" && ' + APPLY + ' --apply "${PWD##*/}"', "a folder name with no owner"),
+    (C + " Morrison-Lab/x} --private", "a stray brace after the name"),
+    (C + ' "x)"', "a stray parenthesis after a bare name"),
     (C + ' -d "-tMorrison-Lab/x" Morrison-Lab/y && ' + APPLY + " --apply x",
      "a description that looks like a flag naming the applied repository"),
     ("gh repo new Morrison-Lab/x --public", "the alias of repo create"),

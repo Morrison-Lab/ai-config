@@ -15,7 +15,7 @@ import io
 import json
 import sys
 import types
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -266,6 +266,14 @@ try:
     check("the open list stops at the limit", len(pr_scope.fetch("o/r", 120)) == 120)
     calls.clear()
     check("a limit of one page reads one page", len(pr_scope.fetch("o/r", 100)) == 100 and len(calls) == 1)
+    calls.clear()
+    try:
+        with redirect_stderr(io.StringIO()):
+            pr_scope.main(["--repo", "o/r", "--limit", "0"])
+        code = 0
+    except SystemExit as exc:
+        code = exc.code
+    check("a limit below 1 is refused, not reported as no open PRs", code == 2 and not calls)
 finally:
     pr_scope.subprocess.run = real_run
 

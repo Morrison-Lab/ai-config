@@ -312,7 +312,7 @@ def gh_rest(path):
 
 
 def fetch(repo, limit, number=None):
-    """Fetch PR metadata with `gh`. Fails loudly rather than returning [].
+    """Fetch PR metadata with `gh`. A failed read raises InputError; [] means no open PRs.
 
     Kept out of the classification path so the tests run offline.
     """
@@ -358,7 +358,7 @@ def main(argv=None):
     )
     parser.add_argument(
         "--limit", type=int, default=200,
-        help="Maximum open PRs to fetch with --repo (default 200).",
+        help="Maximum open PRs to classify with --repo, at least 1 (default 200).",
     )
     parser.add_argument(
         "--text", action="store_true",
@@ -368,6 +368,8 @@ def main(argv=None):
 
     if args.number is not None and args.repo is None:
         parser.error("--number requires --repo")
+    if args.limit < 1:
+        parser.error("--limit must be at least 1")
 
     try:
         if args.repo:

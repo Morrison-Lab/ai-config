@@ -183,6 +183,10 @@ BLIND_CASES = [
      {"search": [page([item(336, OWN)])], "pulls": {PULL + "77": "merged"},
       "bodies": {PULL + "77": session_body(OWN)}}, BLIND, True),
     ("blind: a pr-link PR that cannot be read denies", [linked(77)], EMPTY, BLIND, True),
+    ("blind: own thread_id, a pr-link PR not yet in search is open", [linked(77)],
+     {**EMPTY, "pulls": {PULL + "77": "open"}, "bodies": {PULL + "77": session_body(OWN)}, "arg": OWN}, BLIND, True),
+    ("blind: another thread_id, this session's PR is open", [],
+     {"search": [page([session_item(9, OWN)])], "arg": OTHER}, BLIND, False),
     ("blind: gh fails", [], {"fail": True}, BLIND, True),
     ("blind: no session id", [], EMPTY, {"CLAUDE_CODE_PROJECTS_SESSION": "1"}, True),
     ("session id outside a project thread", [], EMPTY,
@@ -230,7 +234,7 @@ def main() -> int:
             fh.write(FAKE_GH.replace("#!/usr/bin/env python3", f"#!{sys.executable}", 1))
         os.chmod(gh, 0o755)
         cases = [(*case, None) for case in CASES]
-        cases += [(name, R, entries, fixture, want, env) for name, entries, fixture, env, want in BLIND_CASES]
+        cases += [(name, {**R, **({"thread_id": fixture["arg"]} if "arg" in fixture else {})}, entries, fixture, want, env) for name, entries, fixture, env, want in BLIND_CASES]
         for name, tool_input, entries, fixture, want, env in cases:
             got, out = run(tool_input, entries, fixture, tmp, env)
             ok = got == want

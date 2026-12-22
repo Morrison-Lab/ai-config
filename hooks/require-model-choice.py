@@ -42,7 +42,8 @@ a message, so the choice only exists at launch. A reminder would be read past
          the same launch is allowed. The PostToolUse registration writes that
          file, once a launch has run. PreToolUse only reads it: a launch that
          another hook or the user then denied never happened, so its corrected
-         retry keeps its reasons (ai-config#6905);
+         retry keeps its reasons (ai-config#6905). Gap: two launches sent
+          side by side are both judged before either is written;
       6. when the pick is Fable, the Fable field records the user's yes.
   - `__create_session` -> the same checks, except that `model` may be absent
     (the tool may not expose it); the Model-fit line then records the choice.

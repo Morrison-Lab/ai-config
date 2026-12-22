@@ -38,7 +38,8 @@ Rule, on `mcp__hearthbot__set_thread_resolved` with `resolved: true`:
 
 Known gaps, each an allow: in a thread with no transcript, a PR opened by an
 earlier session of the same thread when no PR of this session names the
-thread; a PR outside the searched owners
+thread, and an open PR that search does not list yet and that is older than
+the newest 5 `pr-link` records; a PR outside the searched owners
 (`THREAD_PRS_OWNERS`), a private repo the token cannot see, and a PR opened in
 the last minute or so by another thread (search-index lag) when a coordinator
 resolves that thread by `thread_id`.
@@ -204,7 +205,7 @@ def linked_prs(path):
 
 
 def session_open_prs(fetch, items, session, path):
-    """URLs of the open PRs of the thread that `session` (a `session_...` id) works in."""
+    """(URLs of the open PRs of the thread that `session` works in, that thread's ids)."""
     link = re.compile(re.escape(session) + r"(?![A-Za-z0-9])")
     urls, threads = set(), set()
     for url, body in items:
@@ -219,7 +220,7 @@ def session_open_prs(fetch, items, session, path):
         if state == "open":
             urls.add(f"https://github.com/{o}/{r}/pull/{n}")
     urls.update(url for url, body in items if threads.intersection(THREAD_IN_BODY.findall(body)))
-    return sorted(urls)
+    return sorted(urls), threads
 
 
 def main() -> int:
@@ -241,7 +242,7 @@ def main() -> int:
         own, created = read_transcript(path)
         arg = inp.get("thread_id")
         target = arg if isinstance(arg, str) and arg else own
-        session = "" if target else blind_session(path)
+        session = blind_session(path)
         if not target and not session:
             deny(f"{TAG} Cannot tell which thread this resolves, so cannot check its PRs. "
                  "Pass thread_id if the tool takes one. Otherwise leave the thread open and "
@@ -249,10 +250,12 @@ def main() -> int:
             return 0
         fetch = gh_fetcher(timeout=FETCH_TIMEOUT, budget=TOTAL_BUDGET)
         items = open_attributed_prs(fetch)
-        if session:
-            open_urls = session_open_prs(fetch, items, session, path)
-        else:
-            open_urls = [url for url, body in items if target in THREAD_IN_BODY.findall(body)]
+        open_urls = [url for url, body in items if target and target in THREAD_IN_BODY.findall(body)]
+        if session and not open_urls:
+            urls, threads = session_open_prs(fetch, items, session, path)
+            # A `thread_id` naming another thread is judged by that thread's PRs alone.
+            if not target or target in threads:
+                open_urls = urls
         if target and target == own:
             for o, r, n in sorted(created):
                 url = f"https://github.com/{o}/{r}/pull/{n}"

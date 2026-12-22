@@ -65,8 +65,8 @@ such pass. The why-and-tries check still runs.
 
 ai-config#6904: the hand-off check and the third check do not run on a menu the
 person asked for. Their last turn asks for suggestions, options or a choice
-("suggest up to three things"), and the message lists at least two choices or
-is a request_decision card. Picking from that menu was always their step.
+("suggest up to three things"), and the message offers a list of at least two
+choices to pick from, or is a request_decision card. Picking from that menu was always their step.
 The claim that a step cannot be done is still checked.
 
 ai-config#6370 (2026-12-02), three false refusals in a project coordinator:
@@ -422,12 +422,19 @@ def person_turn(entry: dict) -> bool:
 
 # The words of a person inside a wake or a relay: only these are theirs.
 HUMAN_BODY = re.compile(r"(?:" + HUMAN_WORDS.pattern + r")[^>]*>(.*?)</(?:message|cited)>", re.I | re.S)
-# "suggest up to three things", "what are my options", "which should we do first".
+# A request for a menu, not a mention of one: "fix the recommendation engine"
+# and "don't give me options" ask for none, so a verb must open its clause.
+_MENU = r"(?:options|choices|ideas|alternatives|suggestions|recommendations)"
 MENU_REQUEST = re.compile(
-    r"\b(?:suggest(?:ions?)?|recommend(?:ations?)?|options|choices)\b"
-    r"|\b(?:give|show|offer|list)\s+me\b[^.?!\n]{0,40}\b(?:ideas|alternatives|picks)\b"
-    r"|\bwhich\b[^.?!\n]{0,60}\b(?:should|would|could)\s+(?:i|we|you)\b", re.I)
-MENU_ITEM = re.compile(r"^\s*(?:\d+[.)]|[-*])\s+\S", re.M)
+    r"(?:^|[.?!:;,\n>])[ \t]*(?:(?:please|then|and|now|also)[ \t]+)*(?:(?:can|could|would)[ \t]+you[ \t]+(?:please[ \t]+)?)?"
+    r"(?:suggest\b|recommend\b|(?:give|show|offer|list|send)[ \t]+(?:me|us)\b[^.?!\n]{0,40}\b" + _MENU + r"\b)"
+    r"|\bwhat(?:'s|[ \t]+are|[ \t]+other)?[ \t]+(?:(?:my|our|the|your)[ \t]+)?" + _MENU + r"\b"
+    r"|\bany[ \t]+(?:other[ \t]+)?" + _MENU + r"[^.?!\n]{0,40}\?"
+    r"|\bwhat[ \t]+(?:do|would|should)[ \t]+you[ \t]+(?:suggest|recommend)\b"
+    r"|\bwhich\b[^.?!\n]{0,60}\b(?:should|would|could)[ \t]+(?:i|we|you)\b", re.I)
+MENU_ITEM = re.compile(r"^[ \t]*(?:\d+[.)]|[-*])[ \t]+\S", re.M)
+# The list is offered as choices, not as a log of changes.
+MENU_OFFER = re.compile(r"\b(?:pick|choose|select|which|reply with|say which|your (?:call|choice))\b", re.I)
 
 
 def person_words(entry: dict) -> str:
@@ -459,7 +466,8 @@ def person_asked_for_menu(path: str) -> bool:
 
 def requested_menu(text: str, tool: str, path: str) -> bool:
     """True when the message is the menu of choices that the person asked for."""
-    is_menu = tool.endswith("request_decision") or len(MENU_ITEM.findall(text)) >= 2
+    is_menu = tool.endswith("request_decision") or (
+        len(MENU_ITEM.findall(text)) >= 2 and bool(MENU_OFFER.search(text)))
     return is_menu and person_asked_for_menu(path)
 
 

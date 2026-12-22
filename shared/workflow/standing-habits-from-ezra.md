@@ -221,7 +221,8 @@ Claude quota is scarce, so Claude plans and verifies, and other models do bulk w
   Student data counts, because it is a FERPA education record.
   A command that prints raw rows is a reading route, so run it where the model cannot see its output.
 - **Don't:** treat models run on lab-owned hardware as cleared for restricted data.
-  Ezra named them as a possible route (2026-10-08), but they are not yet cleared, and [`manage-quota`](manage-quota.md) still prohibits on-device inference.
+  Ezra named them as a possible route (2026-10-08), but they are not yet cleared.
+  The [cluster batch job](../../memories/wwu-cs-it-instructions.md#llm-batch-jobs) exception to [`manage-quota`](manage-quota.md)'s local-model ban does not clear restricted data for those jobs.
 
 ## Choose a model for each task
 

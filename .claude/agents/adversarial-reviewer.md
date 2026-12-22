@@ -660,6 +660,15 @@ Read the transcript yourself;
 do not report the output of `hooks/no-idle-stop-with-open-step.py` as your finding.
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#never-end-a-turn-with-an-open-checklist-step-and-nothing-to-wake-you) (ai-config#6899).
 
+## Open work left waiting for "next"
+
+On a project-chat or thread transcript, find each point where a piece of work finished or became blocked on Ezra.
+Flag one where another open item (a plan step, an issue or a follow-up) could have been started and none was, or where a reply asked him to prompt the next item.
+A turn that ends quietly counts too.
+Read the transcript and the plan yourself;
+do not report the output of `hooks/no-manual-step-ask.py` as your finding.
+See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#always-be-working-on-something).
+
 ## Work done after a thread resolved itself
 
 On a transcript where a project thread called `set_thread_resolved(true)` on itself, check that nothing after it pushed, opened a PR, or reported a not-clean stopping point before a `set_thread_resolved(resolved: false)`, and flag a resolve whose thread's newest reply still said work remained.
@@ -713,9 +722,10 @@ See [`advisor`](../../skills/advisor/SKILL.md#4-never-fall-back-to-the-callers-f
 
 On a diff that adds or edits a hook on GitHub MCP tools, check that its matcher and script use the standard `mcp__github__...` names and that its command is the plain `python3` form, since `hooks/forward-renamed-github-mcp.py` runs only such hooks for a server registered under another name.
 Flag a second server name (`mcp__github-local__`) spelled out in a matcher or a script.
-Also flag a new hook that reads the transcript for GitHub calls on another event, such as `Stop`, and accepts only `mcp__github__...` there, since the forwarder does not standardize names for it.
+Also flag a hook that looks in the transcript for GitHub calls, accepts only `mcp__github__...` there, and does not read it through `standard_lines` in `scripts/lib/tool_names.py`, itself or in the hook whose reader it uses, since the forwarder does not standardize names for a hook on another event, such as `Stop`.
+For each hook the diff adds to `EXEMPT` in `scripts/test_tool_names.py`, check that the reason given is true of its script.
 Read the matcher and the script yourself;
-do not report the output of `hooks/test-forward-renamed-github-mcp.py` as your finding.
+do not report the output of `hooks/test-forward-renamed-github-mcp.py` or `scripts/test_tool_names.py` as your finding.
 The writer rule is in [`hook-first-push`](../../shared/workflow/hook-first-push.md).
 
 ## Bash where a cloud MCP tool exists
@@ -847,9 +857,10 @@ See [`run-checks-when-ci-stalls`](../../shared/workflow/run-checks-when-ci-stall
 
 ## Repositories created without a branch ruleset
 
-On a transcript, script or skill change that creates a GitHub repository, check that the same step applies the branch ruleset (the template's own example, or `examples/branch-rulesets/base.json` for a repository with no template) and verifies that the ruleset list is non-empty afterwards.
+On a transcript, script or skill change that creates a GitHub repository, check that the same step applies the branch ruleset (the template's own example, or `examples/branch-rulesets/base.json` for a repository with no template) and verifies afterwards that rules are in force on the default branch (`gh api repos/<owner>/<name>/rules/branches/main` is not `[]`), since a ruleset can exist and cover no branch.
 A repository left with an unprotected default branch takes direct pushes, force pushes and deletion until someone notices.
-Read the transcript yourself; do not report the output of `hooks/require-ruleset-on-repo-create.py` as your finding.
+Read the transcript yourself; do not report the output of `hooks/require-ruleset-on-repo-create.py` or `scripts/check-org-rulesets.py` as your finding.
+On a change to `org-rulesets.yml`, check that it never passes `--show-private`, because its log is public.
 See [`repo-templates`](../../shared/workflow/repo-templates.md#set-a-branch-ruleset-that-follows-the-templates-example).
 
 For a repository made from a site template (`qwt`, `qbt`), also check that the same session turned on Pages (`repos/<owner>/<name>/pages`, source gh-pages, `public: true` for a site readers use) and confirmed its `html_url`.

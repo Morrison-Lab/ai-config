@@ -293,6 +293,21 @@ def main():
     started = _t.monotonic()
     hit = hook.find_merge_line(line, set(), hook.live_verifier(slow, budget=0.3))
     check(hit is not None and _t.monotonic() - started < 2, "a live check past its budget denies, promptly")
+
+    # ai-config#6668: the PRs of one message share the budget side by side.
+    def takes_a_while(repo, number):
+        _t.sleep(0.4)
+        return R("missing" if number == "9" else "deployed")
+
+    several = "```\nmwc pds 1\nmwc sds 2\nmwc vcods 3\nmwc lds 4\nmwc mds 5\n```\n"
+    check(hook.find_merge_line(several, set(), hook.live_verifier(takes_a_while, budget=1.5)) is None,
+          "five merge lines whose checks add up to more than the budget all clear")
+    hit = hook.find_merge_line(several + "```\nmwc lds 9\n```\n", set(),
+                               hook.live_verifier(takes_a_while, budget=1.5))
+    check(hit == ("mwc lds 9", ["9"]), "one PR with no preview among several is still denied, by name")
+    ready_several = "lds#1, pds#2, sds#3, mds#4 and vcods#5 are ready for review."
+    check(hook.find_claim(ready_several, set(), hook.live_verifier(takes_a_while, budget=1.5)) is None,
+          "a readiness claim naming five PRs checks them side by side too")
     bare = "```\nmerge 168\n```\n"
     calls.clear()
     check(hook.find_merge_line(bare, set(), hook.live_verifier(fake_check("deployed"))) is not None

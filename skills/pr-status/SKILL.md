@@ -394,7 +394,7 @@ Render a **Review Summary Table** for the PR:
   If the review predates the latest push, display `[⏳ In-Flight / Stale](url)`.
   If no SHA is named, display `[⚠️ Unverified](url)`.
 - **CI State** --- `🟢 All Green` / `❌ Failing (<name>)` / `⏳ Pending (<name>)`.
-- **Reviewers Requested** --- evaluates human review status per [`copilot-review-before-human.md`](../../shared/vendored/copilot-review-before-human.md).
+- **Reviewers Requested** --- evaluates human review status per [`copilot-review-before-human.md`](../../shared/workflow/copilot-review-before-human.md).
   If human review has requested changes, flag `❌ Changes requested by <login>`.
   For self-authored PRs, note `*Self-authored*`.
   When AI review is clean and CI is green, list requested reviewers (e.g. `the repository owner`) or flag `⚠️ None (Request human review)`.

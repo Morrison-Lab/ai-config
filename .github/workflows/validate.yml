@@ -100,6 +100,9 @@ jobs:
       - name: Run check-org-rulesets tests
         # ai-config#5610: the daily check that a ruleset covers every lab repository's default branch.
         run: python3 scripts/test_check_org_rulesets.py
+      - name: Run cluster LLM pilot tests
+        # ai-config#6988: smoke tests for the HTCondor pilot scripts.
+        run: python3 scripts/test_cluster_llm_pilot.py
       - name: Run tracked-sources-digest tests
         run: python3 scripts/test_tracked_sources_digest.py
       - name: Run check-stop-hook-shapes tests
@@ -135,10 +138,6 @@ jobs:
         run: python3 scripts/check-github-actions-step-if.py
       - name: Run github-actions step-if memory tests
         run: python3 scripts/test_check_github_actions_step_if.py
-      - name: Check vendored drift
-        run: python3 scripts/check-vendored-drift.py
-      - name: Run vendored-drift tests
-        run: python3 scripts/test_check_vendored_drift.py
       - name: Check tui-alloc README defaults
         run: python3 scripts/check-tui-alloc-readme.py
       - name: Run skills-validator tests

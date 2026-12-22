@@ -174,6 +174,11 @@ This section is the exception that the other "required for merging" statements i
   The waiver covers only a reviewer that could not produce any verdict.
   A timeout, a stub, or garbled output counts as no verdict, and only after the single pass above.
   An earlier not-clean cross-model verdict on this PR is waivable only when the unavailability is newer than that finding and the finding has been addressed, rebutted, or deferred per [`fully-clean`](fully-clean.md).
+- **Tell the checker.**
+  When the reviewer that produced no verdict is the repo's own OpenCode Code Review check, pass `--reviewer-out-of-quota opencode` to `check-pr-fully-clean.py`.
+  It then counts that check's failure as a NOTE, but only when the job failed at "Fail the check unless the review completed" alone, or at the `require-review` gate whose review job failed that way ([ai-config#6976](https://github.com/Morrison-Lab/ai-config/issues/6976)).
+  A completed review, clean or not, never fails that step, so a NOT_CLEAN verdict is never waived this way.
+  The same flag also demands a clean adversarial self-review of the head.
 - **Everything else still stands.**
   [`fully-clean`](fully-clean.md) is unchanged: green CI on the exact head, a clean Claude review on that head (the external automated reviewer where a repo has one, plus the adversarial subagent), and no standing not-clean finding.
 - **Say so.**

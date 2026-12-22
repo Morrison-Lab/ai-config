@@ -89,6 +89,7 @@ import fnmatch
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -543,6 +544,31 @@ def _populated_submodules(top: Path) -> List[str]:
 
 
 @contextlib.contextmanager
+def exit_on_termination():
+    """Turn SIGTERM and SIGHUP into SystemExit(128 + signum) inside the block.
+
+    Python's default action ends the process without unwinding, so `timeout`,
+    or a harness that stops a background task, left the snapshot worktree
+    registered in the repository (ai-config#6822). Later signals are ignored,
+    so a second one cannot interrupt the cleanup.
+    """
+    signums = [getattr(signal, n) for n in ("SIGTERM", "SIGHUP") if hasattr(signal, n)]  # no SIGHUP on Windows
+
+    def stop(signum, _frame):
+        for s in signums:
+            signal.signal(s, signal.SIG_IGN)
+        old.clear()  # stay deaf until the process exits
+        raise SystemExit(128 + signum)
+
+    old = {s: signal.signal(s, stop) for s in signums}
+    try:
+        yield
+    finally:
+        for signum, handler in old.items():
+            signal.signal(signum, handler)
+
+
+@contextlib.contextmanager
 def snapshot(root: Path):
     """Yield where to run: root's place inside a detached worktree of the working tree.
 
@@ -592,7 +618,8 @@ def snapshot(root: Path):
         yield wt / root.resolve().relative_to(top.resolve())
     finally:
         if top is not None and wt.exists():
-            proc = subprocess.run(["git", "-C", str(top), "worktree", "remove", "--force", str(wt)],
+            # Twice, since a `worktree add` stopped midway leaves the tree locked.
+            proc = subprocess.run(["git", "-C", str(top), "worktree", "remove", "--force", "--force", str(wt)],
                                   capture_output=True, text=True)
             if proc.returncode != 0:
                 print(f"warning: could not remove snapshot worktree {wt}: {proc.stderr.strip()}; "
@@ -727,7 +754,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     place = contextlib.nullcontext(root) if args.in_place else snapshot(root)
     try:
-        with place as run_root, \
+        with exit_on_termination(), place as run_root, \
                 tempfile.TemporaryDirectory(prefix="rlv-tmp-", ignore_cleanup_errors=True) as tmpdir, \
                 tempfile.TemporaryDirectory(prefix="rlv-changed-", ignore_cleanup_errors=True) as aside:
             listing = None

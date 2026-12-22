@@ -4,9 +4,11 @@ import importlib.util
 import io
 import os
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
 
@@ -705,6 +707,51 @@ def test_bash_needs_a_shell_that_sees_this_checkout():
         findbash.shutil.which = saved[3]
 
 
+TERMINATION_FIXTURE = """
+jobs:
+  validate:
+    steps:
+      - name: Wait
+        run: touch "$RLV_STARTED"; sleep 60
+"""
+
+
+def test_sigterm_removes_the_snapshot_worktree():
+    """ai-config#6822: `timeout` and a harness stopping a task both send SIGTERM."""
+    if os.name == "nt":  # terminate() there ends the process with no signal to handle
+        print("SKIP: no SIGTERM handler runs on Windows")
+        return
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        wf = Path(tmp) / "wf.yml"
+        wf.write_text(TERMINATION_FIXTURE, encoding="utf-8")
+        repo = Path(tmp) / "repo"
+        repo.mkdir()
+        (repo / "README.md").write_text("x\n", encoding="utf-8")
+        started = Path(tmp) / "started"
+        env = {**os.environ, **GIT_IDENTITY, "RLV_STARTED": str(started)}
+        for cmd in (["init", "-q", "-b", "main"], ["add", "README.md"], ["commit", "-q", "-m", "init"]):
+            subprocess.run(["git", *cmd], cwd=repo, check=True, env=env)
+        proc = subprocess.Popen(
+            [sys.executable, rlv.__file__, "--workflow", str(wf), "--root", str(repo), "--no-other-workflows"],
+            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        deadline = time.monotonic() + 30
+        while not started.exists() and time.monotonic() < deadline:
+            time.sleep(0.1)
+        listed = ["git", "-C", str(repo), "worktree", "list"]
+        during = subprocess.run(listed, capture_output=True, text=True, check=True).stdout
+        # As `git worktree add` leaves the tree when a signal stops it midway.
+        tree = next(line.split()[0] for line in during.splitlines() if "rlv-snapshot-" in line)
+        subprocess.run(["git", "-C", str(repo), "worktree", "lock", tree], check=True)
+        proc.send_signal(signal.SIGTERM)
+        time.sleep(0.02)
+        if proc.poll() is None:
+            proc.send_signal(signal.SIGTERM)  # a second one must not cut the cleanup short
+        rc = proc.wait(timeout=30)
+        after = subprocess.run(listed, capture_output=True, text=True, check=True).stdout
+        check("SIGTERM removes the snapshot worktree and keeps exit status 143",
+              "rlv-snapshot-" in during and "rlv-snapshot-" not in after and rc == 143)
+
+
 def test_snapshot_steps_fetch_without_submodule_recursion():
     """ai-config#5494: git 2.50+ refuses to fetch into a symlinked submodule path."""
     env = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.pager", "GIT_CONFIG_VALUE_0": "cat"}
@@ -799,6 +846,8 @@ def main():
     test_equivalents_table_covers_all_uses_jobs()
     print('running test_bash_needs_a_shell_that_sees_this_checkout()', flush=True)
     test_bash_needs_a_shell_that_sees_this_checkout()
+    print('running test_sigterm_removes_the_snapshot_worktree()', flush=True)
+    test_sigterm_removes_the_snapshot_worktree()
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0
 

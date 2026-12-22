@@ -132,7 +132,7 @@ Two fixes, and both were warranted rather than either alone:
   A re-dispatch with that explicit instruction produced a correct SHA on both subsequent tries in the second measured case.
 - **In the consumer.**
   Don't trust that the brief-side instruction held.
-  `no-push-without-self-review.py` now resolves the reported fingerprint (`git rev-parse <sha>^{commit}`, the same pattern the file already used for resolving push targets) before comparing it to the shipped commits, and refuses with a distinct message ("does not resolve to any commit... fabricated or corrupted, not a stale verdict") when it does not resolve at all --- rather than folding that case into the generic "unreviewed" message, which sends the reader looking for the wrong problem.
+  `no-push-without-self-review.py` (which refuses only where it is registered, and this plugin has not registered it since [#4177](https://github.com/Morrison-Lab/ai-config/issues/4177)) resolves the reported fingerprint (`git rev-parse <sha>^{commit}`, the same pattern the file already used for resolving push targets) before comparing it to the shipped commits, and refuses with a distinct message ("does not resolve to any commit... fabricated or corrupted, not a stale verdict") when it does not resolve at all --- rather than folding that case into the generic "unreviewed" message, which sends the reader looking for the wrong problem.
 
 Since a persona-level instruction already existed and still failed twice, treat "the brief says to derive it" as necessary but not sufficient: any guard or script that keys off a subagent-reported identifier should resolve or verify it, the same way this one now does, rather than trusting that the identifier is what it claims to be.
 

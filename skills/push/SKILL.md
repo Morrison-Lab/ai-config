@@ -241,7 +241,7 @@ Once every check passes, push with the standard upstream + retry backoff:
 git push -u origin HEAD   # PUSH
 ```
 
-`HEAD` rather than `"$BRANCH"`, deliberately: a shell variable reaches the pre-push guard unexpanded, so it cannot resolve which commits the push would ship and refuses.
+`HEAD` rather than `"$BRANCH"`, deliberately: a hook sees a shell variable unexpanded, so only `HEAD` tells it which commits the push would ship.
 `-u origin HEAD` sets the upstream to the current branch just the same.
 
 If the push fails on a **network** error, retry up to 4 times with exponential

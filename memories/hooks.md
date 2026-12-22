@@ -437,7 +437,7 @@ This is a design duty for the person (or session) **authoring** a guard, not a r
 That prohibition is correct and this section does not weaken it.
 
 The design gap it exposes is upstream of the prohibition.
-`no-push-without-self-review.py` resolves the commits a push would ship against the **session's own working directory** rather than the repository and worktree the push actually targets, so a legitimate cross-repo or cross-worktree push --- one carrying a genuine clean verdict for the right commit --- can be refused with "could not be resolved to a commit," a failure that has nothing to do with whether the commit was reviewed.
+`no-push-without-self-review.py` (unregistered since [#4177](https://github.com/Morrison-Lab/ai-config/issues/4177)) resolves the commits a push would ship against the **session's own working directory** rather than the repository and worktree the push actually targets, so a legitimate cross-repo or cross-worktree push --- one carrying a genuine clean verdict for the right commit --- could be refused with "could not be resolved to a commit," a failure that has nothing to do with whether the commit was reviewed.
 `ALLOW_UNREVIEWED_PUSH=1` is the documented escape valve for exactly this situation, but the auto-mode permission classifier can deny that override too --- see [`mistake-patterns.md`](mistake-patterns.md)'s Pattern 43 ("Auto-Mode Push-Guard Deadlock") and its recurrences in [`mistake-patterns.cases.md`](mistake-patterns.cases.md), which record the same override succeeding on an unrephrased retry more often than not.
 So the refusal measured here is **intermittent, not stable**: the guard's own message, when it fires, recommends exactly the sanctioned response --- stop, explain, and let the user add a Bash permission rule or push manually --- which is a real path forward, not a dead end.
 
@@ -1151,11 +1151,11 @@ When wiring a pre-tool hook to support both Claude Code and Antigravity:
 On #4431 (fixing #3270), self-review rounds swung between two scopes for a `Stop` hook's hold.
 Holding only the reviewed tip was too narrow and still deadlocked;
 holding every checkout was then challenged as too broad.
-The Claude review settled it by reading the guard: `no-push-without-self-review.py` refuses every push while the latest verdict is `needs_work`, so the `Stop` hook must hold every checkout too.
+The Claude review settled it by reading the guard: `no-push-without-self-review.py`, registered at the time, refused every push while the latest verdict was `needs_work`, so the `Stop` hook had to hold every checkout too.
 The one carve-out is a branch whose tip has moved past the reviewed commit, as a descendant or with the reviewed commit in the branch's own reflog after an amend or rebase.
 There the session has an action it can take, so the hook says to re-dispatch the reviewer instead.
 The carve-out changes only that message, which `hooks/test-no-unshipped-commit.py` asserts.
-The push guard still refuses the unreviewed tip until a new verdict lands.
+The push guard still refused the unreviewed tip until a new verdict landed.
 
 Each wrong scope looked plausible to a same-model reviewer, and only a trace against the guard's own refusal condition (`verify_review`) decided it.
 

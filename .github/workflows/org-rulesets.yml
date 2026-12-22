@@ -12,7 +12,8 @@ on:
   schedule:
     - cron: '45 8 * * *' # Daily at 08:45 UTC
   workflow_dispatch:
-  # A pull request that changes the check runs it with the built-in token only.
+  # A pull request that changes the check runs it, by default with the built-in token only.
+  # That is not a security boundary: anyone who can push a branch here can edit this file.
   pull_request:
     paths:
       - scripts/check-org-rulesets.py

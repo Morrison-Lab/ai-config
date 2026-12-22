@@ -3,8 +3,10 @@
 import contextlib
 import importlib.util
 import io
+import subprocess
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).with_name("check-org-rulesets.py")
 SPEC = importlib.util.spec_from_file_location("check_org_rulesets", SCRIPT)
@@ -12,13 +14,20 @@ audit = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(audit)
 
 
-def ruleset(include=("~DEFAULT_BRANCH",), exclude=(), **changes):
+def ruleset(
+    include=("~DEFAULT_BRANCH",),
+    exclude=(),
+    rules=("DELETION", "NON_FAST_FORWARD"),
+    **changes,
+):
     """Builds an active branch ruleset, with any field replaced."""
     ref_name = {"include": include, "exclude": exclude}
+    rule_nodes = [{"type": rule} for rule in rules]
     default = {
         "target": "BRANCH",
         "enforcement": "ACTIVE",
         "conditions": {"refName": ref_name},
+        "rules": {"nodes": rule_nodes},
     }
     return {**default, **changes}
 
@@ -80,10 +89,23 @@ class IsProtectedTest(unittest.TestCase):
             ruleset(include=[]),
             ruleset(include=["~ALL"], exclude=["refs/heads/main"]),
             ruleset(conditions=None),
+            ruleset(rules=[]),
+            ruleset(rules=["DELETION", "PULL_REQUEST"]),
         ]
         for rules in useless:
             with self.subTest(rules):
                 self.assertFalse(audit.is_protected(repo("x", rules)))
+
+    def test_rules_split_over_two_rulesets_add_up(self):
+        halves = ruleset(rules=["DELETION"]), ruleset(rules=["NON_FAST_FORWARD"])
+        self.assertTrue(audit.is_protected(repo("x", *halves)))
+
+    def test_single_star_stops_at_a_slash(self):
+        nested = {"defaultBranchRef": {"name": "release/1"}}
+        one_star = ruleset(include=["refs/heads/*"])
+        two_stars = ruleset(include=["refs/heads/**/*"])
+        self.assertFalse(audit.is_protected(repo("x", one_star, **nested)))
+        self.assertTrue(audit.is_protected(repo("x", two_stars, **nested)))
 
     def test_empty_repository_is_still_checked(self):
         bare = repo("x", defaultBranchRef=None)
@@ -139,6 +161,18 @@ class AuditTest(unittest.TestCase):
                 self.assertEqual((status, out), (2, ""))
                 self.assertIn("no verdict", err)
                 self.assertNotIn("hidden", err)
+
+    def test_gh_error_text_is_withheld_unless_asked_for(self):
+        failed = subprocess.CompletedProcess([], 1, "", "no access: secret-name")
+        for flags, is_shown in (([], False), (["--show-private"], True)):
+            err = io.StringIO()
+            with (
+                self.subTest(flags),
+                mock.patch.object(audit.subprocess, "run", return_value=failed),
+                contextlib.redirect_stderr(err),
+            ):
+                self.assertEqual(audit.main(flags), 2)
+                self.assertEqual("secret-name" in err.getvalue(), is_shown)
 
     def test_require_private_passes_when_all_are_seen(self):
         pages = [[repo("p", ruleset(), isPrivate=True)]]

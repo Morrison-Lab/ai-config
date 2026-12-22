@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Fail when a lab repository's default branch has no active ruleset.
+"""Fail when a lab repository's default branch is not protected.
 
 `hooks/require-ruleset-on-repo-create.py` stops an agent session from creating
 an unprotected repository. This is the backstop for one made any other way: the
 GitHub web page, another tool, or a session without the hooks (ai-config#5610).
 
 It checks every repository that is neither archived nor a fork, the same set
-`examples/branch-rulesets/apply-all.sh` covers. A repository passes when an
-active branch ruleset includes its default branch and does not exclude it.
+`examples/branch-rulesets/apply-all.sh` covers. A repository passes when active
+branch rulesets on its default branch block both deletion and force-pushes. A
+missing pull-request rule does not fail it, because a few repositories go
+without one on purpose.
 
 Names of private repositories are withheld unless `--show-private` is given,
-because the scheduled run's log is public. Never pass that flag in a workflow.
+because the scheduled run's log is public. GitHub's own error text is withheld
+too, since it can name a repository. Never pass that flag in a workflow.
 
 Exit status:
   0: every repository examined is protected.
@@ -27,6 +30,8 @@ import json
 import subprocess
 import sys
 
+# GitHub refuses a query that could reach 500,000 nodes, hence the page sizes.
+# A list cut short by one can only fail a repository, never pass it.
 QUERY = """
 query($org: String!, $endCursor: String) {
   organization(login: $org) {
@@ -36,10 +41,11 @@ query($org: String!, $endCursor: String) {
       nodes {
         name isPrivate isArchived isFork
         defaultBranchRef { name }
-        rulesets(first: 100, includeParents: true) {
+        rulesets(first: 40, includeParents: true) {
           nodes {
             target enforcement
             conditions { refName { include exclude } }
+            rules(first: 100) { nodes { type } }
           }
         }
       }
@@ -47,15 +53,25 @@ query($org: String!, $endCursor: String) {
   }
 }
 """
+REQUIRED_RULES = {"DELETION", "NON_FAST_FORWARD"}
 FIX = (
     "Fix: examples/branch-rulesets/apply-all.sh --apply <name>, from a computer "
     "signed in with repository admin rights. If that reports the repository as "
-    "ok, its ruleset is disabled or covers another branch: correct that ruleset."
+    "ok, its ruleset is disabled, covers another branch or lacks a rule: correct "
+    "that ruleset."
 )
 
 
 class AuditError(Exception):
-    """The audit could not read what it needs, so it has no verdict."""
+    """The audit could not read what it needs, so it has no verdict.
+
+    Attributes:
+      detail: text from outside this script, which may name a private repository.
+    """
+
+    def __init__(self, message, detail=""):
+        super().__init__(message)
+        self.detail = detail
 
 
 def gh_json(args):
@@ -68,7 +84,8 @@ def gh_json(args):
     except OSError as exc:
         raise AuditError(f"cannot run gh: {exc}") from exc
     if result.returncode != 0:
-        raise AuditError(f"gh api failed: {result.stderr}")
+        message = f"gh api failed with exit status {result.returncode}"
+        raise AuditError(message, detail=result.stderr)
     try:
         return json.loads(result.stdout)
     except json.JSONDecodeError as exc:
@@ -96,18 +113,33 @@ def fetch_repos(org, api):
     return repos
 
 
+def matches_ref(pattern, ref):
+    """Says whether a ruleset pattern matches a ref, as GitHub reads it.
+
+    In a GitHub pattern `*` stops at a slash and only `**` crosses one, while
+    fnmatch lets `*` cross, so a pattern without `**` is compared by segment.
+    """
+    if "**" in pattern:
+        return fnmatch.fnmatchcase(ref, pattern)
+    pattern_parts = pattern.split("/")
+    ref_parts = ref.split("/")
+    if len(pattern_parts) != len(ref_parts):
+        return False
+    pairs = zip(ref_parts, pattern_parts)
+    return all(fnmatch.fnmatchcase(part, glob) for part, glob in pairs)
+
+
 def matches_branch(patterns, branch):
     """Says whether any ruleset ref pattern names the default branch."""
     ref = f"refs/heads/{branch}"
     return any(
-        pattern in ("~ALL", "~DEFAULT_BRANCH")
-        or fnmatch.fnmatchcase(ref, pattern)
+        pattern in ("~ALL", "~DEFAULT_BRANCH") or matches_ref(pattern, ref)
         for pattern in patterns or []
     )
 
 
 def is_protected(repo):
-    """Says whether an active branch ruleset covers the default branch.
+    """Says whether active rulesets protect the default branch.
 
     Raises:
       AuditError: the token cannot read the rulesets, which is neither
@@ -118,6 +150,7 @@ def is_protected(repo):
     # An empty repository has no default branch yet; `main` is what it gets.
     default_ref = repo["defaultBranchRef"] or {"name": "main"}
     branch = default_ref["name"]
+    rules_in_force = set()
     for ruleset in repo["rulesets"]["nodes"]:
         is_active = ruleset["enforcement"] == "ACTIVE"
         if ruleset["target"] != "BRANCH" or not is_active:
@@ -127,8 +160,9 @@ def is_protected(repo):
         is_included = matches_branch(ref_name.get("include"), branch)
         is_excluded = matches_branch(ref_name.get("exclude"), branch)
         if is_included and not is_excluded:
-            return True
-    return False
+            rules = ruleset["rules"]["nodes"]
+            rules_in_force.update(rule["type"] for rule in rules)
+    return REQUIRED_RULES <= rules_in_force
 
 
 def check_private_coverage(org, repos, api):
@@ -156,7 +190,7 @@ def build_report(repos, show_private):
     lines = [
         f"Examined {n_scope} repositories "
         f"({n_scope - n_private} public, {n_private} private); "
-        f"{n_missing} without an active ruleset on the default branch."
+        f"{n_missing} with an unprotected default branch."
     ]
     if n_missing == 0:
         return 0, lines[0]
@@ -186,7 +220,7 @@ def parse_args(argv):
     parser.add_argument(
         "--show-private",
         action="store_true",
-        help="print private repository names (never in a public log)",
+        help="print private names and gh errors (never in a public log)",
     )
     return parser.parse_args(argv)
 
@@ -201,6 +235,10 @@ def main(argv=None, api=gh_json):
         status, text = build_report(repos, args.show_private)
     except AuditError as exc:
         print(f"check-org-rulesets: no verdict: {exc}", file=sys.stderr)
+        if exc.detail and args.show_private:
+            print(exc.detail, file=sys.stderr)
+        elif exc.detail:
+            print("Error text withheld; see --show-private.", file=sys.stderr)
         return 2
     print(text)
     return status

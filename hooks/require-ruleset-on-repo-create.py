@@ -36,9 +36,11 @@ inert) is DENIED unless one of its simple commands also:
 `gh repo create --help` is not a create and passes.
 
 The same condition holds for a create sent through `gh api`: a write to
-`orgs/<org>/repos`, `user/repos` or `repos/<owner>/<template>/generate`. The
-new repository's name is read from its `name=` field; a body given with
-`--input` hides the name, so only `apply-rulesets.sh` discharges that form.
+`orgs/<org>/repos`, `user/repos` or `repos/<owner>/<template>/generate`, or a
+GraphQL `createRepository` or `cloneTemplateRepository` mutation given on the
+command line. The new repository's name is read from its `name=` field; a name
+inside a query or an `--input` body is not read, so only `apply-rulesets.sh`
+discharges those forms.
 
 An MCP `create_repository` tool is DENIED outright, whatever its server is
 called (`mcp__github__`, `mcp__github-local__`, a connector's id). No MCP tool
@@ -69,7 +71,9 @@ deleting the ruleset by hand.
 
 * A repository created in the GitHub web UI, by another tool (`curl`, a
   script), or by the `@claude` agent is not seen. The daily
-  `.github/workflows/org-rulesets.yml` run is the backstop for those.
+  `.github/workflows/org-rulesets.yml` run is the backstop for those. So is a
+  GraphQL mutation read from a file.
+* A fork is out of scope here and in that run: lab forks follow upstream.
 * The hook does not check that the applier SUCCEEDED. Chain with `&&` so a
   failed apply fails the command visibly.
 * Fails OPEN on an unreadable payload or a broken `shellcmd` import (one
@@ -96,7 +100,8 @@ SHELL_TOOLS = frozenset({"Bash", "bash", "PowerShell", "run_command",
 RX_MCP_CREATE = re.compile(r"mcp__.+__create_repository")
 RX_API_CREATE = re.compile(
     r"(?:https://api\.github\.com)?/?"
-    r"(?:orgs/[^/\s]+/repos|user/repos|repos/[^/\s]+/[^/\s]+/generate)/?")
+    r"(?:orgs/[^/\s]+/repos|user/repos|repos/[^/\s]+/[^/\s]+/generate)/?(?:\?.*)?")
+RX_GRAPHQL_CREATE = re.compile(r"\b(?:createRepository|cloneTemplateRepository)\b")
 FIELD_FLAGS = ("-f", "-F", "--field", "--raw-field")
 SHELLS = frozenset({"bash", "sh", "zsh", "dash"})
 # gh repo create flags that take a value, so their value is not the repo name.
@@ -217,9 +222,13 @@ def _api_create_target(args):
 
     Returns "" when the name cannot be read, and None when this is no create.
     """
-    if args[:1] != ["api"] or not any(RX_API_CREATE.fullmatch(a) for a in args):
+    if args[:1] != ["api"]:
         return None
     method, fields = _api_method_and_fields(args)
+    if "graphql" in args and any(RX_GRAPHQL_CREATE.search(f) for f in fields):
+        return ""
+    if not any(RX_API_CREATE.fullmatch(a) for a in args):
+        return None
     # gh sends POST once a field or a body is given, unless told otherwise.
     has_body = fields or any(a.split("=", 1)[0] == "--input" for a in args)
     if (method or ("POST" if has_body else "GET")) != "POST":
@@ -285,7 +294,7 @@ def check_bash(command):
 def _scan_bash(command):
     """Return (deny reason or None, names of creates whose ruleset is chained)."""
     created = []
-    if simple_commands is None or "repo" not in command:
+    if simple_commands is None or "repo" not in command.lower():
         return None, created
     # A create wrapped in `bash -c '...'` is one opaque token to shlex, so
     # every command line reachable through a shell's -c is parsed too

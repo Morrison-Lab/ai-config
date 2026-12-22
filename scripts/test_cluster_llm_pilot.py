@@ -61,6 +61,12 @@ class FetchIssuesTest(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "P1 failed: HTTP 403"):
                 fetch_issues.search("P1")
 
+    def test_connection_error_stops_with_a_message(self):
+        error = urllib.error.URLError("name resolution failed")
+        with mock.patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaisesRegex(SystemExit, "P1 failed: name resolution failed"):
+                fetch_issues.search("P1")
+
 
 @unittest.skipIf(os.name == "nt", "run.sh runs on the Linux cluster")
 class RunScriptTest(unittest.TestCase):
@@ -90,8 +96,10 @@ class RunScriptTest(unittest.TestCase):
             )
 
     def test_local_scratch_runs_the_probe(self):
-        result = self.run_probe("ext4")
-        self.assertEqual(result.returncode, 0, result.stderr)
+        for fstype in ("ext2", "ext3", "ext4", "xfs", "btrfs", "zfs", "tmpfs"):
+            with self.subTest(fstype=fstype):
+                result = self.run_probe(fstype)
+                self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_network_scratch_is_refused(self):
         for fstype in ("nfs4", "lustre", "gpfs", "cifs", "ceph"):

@@ -231,7 +231,7 @@ Branch + PR + ARDI, the same flow as `skill-builder`.
 cd "${CLAUDE_PLUGIN_ROOT:-$(git -C ~/.claude/skills/agent-builder rev-parse --show-toplevel 2>/dev/null || pwd)}"   # ai-config root — NOTE: the MAIN checkout, NOT your worktree (see caveat above)
 git fetch origin main && git checkout -b add-<name>-agent origin/main   # FETCH, CREATE_BRANCH
 # write .claude/agents/<name>.md, and update the one calling skill's SKILL.md
-# The `validate` CI job runs these three — run all three locally before pushing,
+# The `validate` CI job runs these three --- run all three locally before pushing,
 # same as skill-builder — since this also touches the calling skill's SKILL.md:
 python3 scripts/validate-skills.py   # sanity-checks skills/, not agents/ yet — still run it
 python3 scripts/check-links.py       # relative links in the updated calling skill

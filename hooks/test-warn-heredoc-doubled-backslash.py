@@ -277,8 +277,8 @@ MUTATIONS = {
         "terminator's leading tab, even though it is a known, deliberate "
         "approximation (see the module docstring) that can also cut a "
         "body short on an indented delimiter-lookalike line",
-        [(r'r"^[ \t]*" + re.escape(delim) + r"[ \t]*(?=\n|\Z)"',
-          r'r"^" + re.escape(delim) + r"[ \t]*(?=\n|\Z)"')],
+        [(r'r"^[ \t]*" + re.escape(delim) + r"[ \t\r]*(?=\n|\Z)"',
+          r'r"^" + re.escape(delim) + r"[ \t\r]*(?=\n|\Z)"')],
         # W8's own offending line sits BEFORE its tab-indented terminator,
         # so losing the terminator only widens W8's captured body (it still
         # runs to end-of-input and still contains the offense) -- WARN

@@ -358,7 +358,7 @@ Copilot is a second AI reviewer, requested per-PR rather than dispatched by a
 workflow, so the sender gate does not reach it: it is not one of the six
 `review /` jobs and nothing about a `claude[bot]` push silences it.
 That makes it the reviewer to request when #3743 blocks the other one, and
-[`copilot-review-before-human`](../shared/vendored/copilot-review-before-human.md)
+[`copilot-review-before-human`](../shared/workflow/copilot-review-before-human.md)
 already says to get an AI verdict before a human one --- so requesting it is
 the step the standing rule asks for rather than an escape hatch.
 `mcp__github__request_copilot_review` is the call in a remote session.

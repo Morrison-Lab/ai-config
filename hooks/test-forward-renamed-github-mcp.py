@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""Tests for forward-renamed-github-mcp.py (ai-config#6986).
+
+The first half runs the forwarder over small stand-in hooks, to pin which hooks
+run, what they are given and how their answers combine. The second half runs it
+over the real hooks.json.
+"""
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HOOK = Path(sys.argv[1]).resolve()
+ROOT = HOOK.parent.parent
+FAILED = 0
+PASSED = 0
+
+
+def check(name, ok, detail=""):
+    global FAILED, PASSED
+    if ok:
+        PASSED += 1
+        print(f"PASS: {name}")
+    else:
+        FAILED += 1
+        print(f"FAIL: {name} {detail}")
+
+
+def run(hook, payload):
+    text = payload if isinstance(payload, str) else json.dumps(payload)
+    proc = subprocess.run([sys.executable, str(hook)], input=text, capture_output=True,
+                          text=True, encoding="utf-8")
+    return proc.returncode, (json.loads(proc.stdout) if proc.stdout.strip() else {}), proc.stderr
+
+
+def decision(answer):
+    return answer.get("hookSpecificOutput", {}).get("permissionDecision")
+
+
+def pre(tool, **extra):
+    return dict({"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": {}}, **extra)
+
+
+# Stand-in hooks. Each run appends its name and the payload it got to LOG.
+RECORD = '''import json, os, sys
+p = json.load(sys.stdin)
+with open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "log.jsonl"), "a", encoding="utf-8") as fh:
+    t = p.get("transcript_path")
+    fh.write(json.dumps([os.path.basename(__file__), p, open(t, encoding="utf-8").read() if t else None]) + "\\n")
+'''
+
+
+def say(inner):
+    return RECORD + f"print(json.dumps({{'hookSpecificOutput': dict({{'hookEventName': 'PreToolUse'}}, **{inner!r})}}))\n"
+
+
+STANDINS = {
+    "all.py": RECORD,
+    "note.py": say({"additionalContext": "a note"}),
+    "deny.py": say({"permissionDecision": "deny", "permissionDecisionReason": "denied here"}),
+    "ask.py": say({"permissionDecision": "ask", "permissionDecisionReason": "asked here"}),
+    "allow.py": say({"permissionDecision": "allow", "updatedInput": {"a": 1}}),
+    "exit2.py": RECORD + "print('refused on stderr', file=sys.stderr)\nsys.exit(2)\n",
+    "crash.py": RECORD + "raise RuntimeError('broken')\n",
+    "slow.py": RECORD + "import time\ntime.sleep(30)\n",
+    "wide.py": RECORD,
+    "post.py": RECORD + "print(json.dumps({'decision': 'block', 'reason': 'seen after'}))\n",
+}
+GROUPS = [
+    ("PreToolUse", "mcp__github__.*", ["all.py"]),
+    ("PreToolUse", "mcp__github__note_tool|Bash", ["note.py"]),
+    ("PreToolUse", "mcp__github__deny_tool", ["note.py", "ask.py", "deny.py"]),
+    ("PreToolUse", "mcp__github__ask_tool", ["ask.py", "note.py"]),
+    ("PreToolUse", "mcp__github__allow_tool", ["allow.py"]),
+    ("PreToolUse", "mcp__github__exit_tool", ["exit2.py"]),
+    ("PreToolUse", "mcp__github__crash_tool", ["crash.py", "note.py"]),
+    ("PreToolUse", "mcp__github__slow_tool", ["slow.py", "note.py"]),
+    ("PreToolUse", "mcp__.*", ["wide.py"]),
+    ("PostToolUse", "mcp__github__.*|Bash", ["post.py"]),
+]
+
+
+def fixture(folder):
+    root = Path(folder)
+    (root / "hooks").mkdir()
+    (root / "scripts" / "lib").mkdir(parents=True)
+    shutil.copy(HOOK, root / "hooks" / HOOK.name)
+    shutil.copy(ROOT / "scripts" / "lib" / "hook_matcher.py", root / "scripts" / "lib")
+    for name, body in STANDINS.items():
+        (root / "hooks" / name).write_text(body, encoding="utf-8")
+    events = {}
+    for event, matcher, scripts in GROUPS:
+        events.setdefault(event, []).append({"matcher": matcher, "hooks": [
+            {"type": "command", "script": s, "timeout": 2 if s == "slow.py" else 20} for s in scripts]})
+    (root / "hooks" / "hooks.json").write_text(json.dumps({"hooks": events}), encoding="utf-8")
+    return root / "hooks" / HOOK.name
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    hook = fixture(tmp)
+    log = hook.parent / "log.jsonl"
+
+    def calls():
+        lines = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+        if log.exists():
+            log.unlink()
+        return [json.loads(ln) for ln in lines]
+
+    _, out, _ = run(hook, pre("mcp__github-local__other_tool"))
+    ran = calls()
+    check("only hooks bound to the standard name run; a wide one is left to the harness",
+          [c[0] for c in ran] == ["all.py"], ran)
+    check("the hook is given the standard name", ran[0][1]["tool_name"] == "mcp__github__other_tool")
+    check("silent hooks give a silent answer", out == {}, out)
+
+    for tool in ("mcp__github__other_tool", "mcp__slack__post", "Bash", "mcp__github-local", "mcp__", None):
+        _, out, _ = run(hook, pre(tool))
+        check(f"{tool}: nothing is forwarded", out == {} and not calls(), out)
+
+    for tool in ("mcp__GitHub__note_tool", "mcp__plugin_github_github__note_tool",
+                 "mcp__my__github__note_tool"):
+        _, out, _ = run(hook, pre(tool))
+        check(f"{tool} is forwarded",
+              out.get("hookSpecificOutput", {}).get("additionalContext") == "a note", out)
+    calls()
+    run(hook, pre("mcp__0f3a__merge_pull_request"))
+    check("a merge tool on any server is forwarded", [c[0] for c in calls()] == ["all.py"])
+    run(hook, pre("mcp__0f3a__get_me"))
+    check("another tool on an unrelated server is not", not calls())
+
+    _, out, _ = run(hook, pre("mcp__github-local__deny_tool"))
+    check("a deny beats an ask", decision(out) == "deny", out)
+    check("only the deny's reason is given",
+          out["hookSpecificOutput"]["permissionDecisionReason"] == "denied here", out)
+    check("a note survives a deny", out["hookSpecificOutput"]["additionalContext"] == "a note", out)
+    _, out, _ = run(hook, pre("mcp__github-local__ask_tool"))
+    check("an ask asks", decision(out) == "ask", out)
+    _, out, _ = run(hook, pre("mcp__github-local__allow_tool"))
+    check("an allow does not skip the permission prompt, and its rewrite is kept",
+          decision(out) is None and out["hookSpecificOutput"]["updatedInput"] == {"a": 1}, out)
+    _, out, _ = run(hook, pre("mcp__github-local__exit_tool"))
+    check("exit 2 denies with its stderr", decision(out) == "deny"
+          and "refused on stderr" in out["hookSpecificOutput"]["permissionDecisionReason"], out)
+    _, out, err = run(hook, pre("mcp__github-local__crash_tool"))
+    check("a crash is reported and decides nothing", decision(out) is None and "crash.py exited" in err, err)
+    check("the other hooks still answer", out["hookSpecificOutput"]["additionalContext"] == "a note", out)
+    _, out, err = run(hook, pre("mcp__github-local__slow_tool"))
+    check("a timeout is reported and decides nothing",
+          decision(out) is None and "slow.py did not finish" in err, err)
+
+    _, out, _ = run(hook, {"hook_event_name": "PostToolUse", "tool_name": "mcp__github-local__x"})
+    check("PostToolUse hooks run, and a block is a block",
+          out.get("decision") == "block" and out.get("reason") == "seen after", out)
+    calls()
+
+    transcript = Path(tmp) / "session-1.jsonl"
+    lines = [
+        {"message": {"content": [{"type": "tool_use", "name": "mcp__github-local__search_issues"}]}},
+        {"message": {"content": [{"type": "text", "text": 'say "name": "mcp__github-local__x" \u00e9'}]}},
+        {"message": {"content": [{"type": "tool_use", "name": "mcp__slack__post"}]}},
+    ]
+    before = "".join(json.dumps(ln, ensure_ascii=False) + "\n" for ln in lines)
+    transcript.write_text(before, encoding="utf-8")
+    (Path(tmp) / "session-1" / "subagents").mkdir(parents=True)
+    run(hook, pre("mcp__github-local__other_tool", transcript_path=str(transcript)))
+    ((_, given, read),) = calls()
+    seen = [json.loads(ln) for ln in read.splitlines()]
+    check("the hook reads standard tool names",
+          seen[0]["message"]["content"][0]["name"] == "mcp__github__search_issues", seen)
+    check("prose and other tools are unchanged", seen[1:] == lines[1:], seen)
+    check("the copy keeps the session's file name",
+          Path(given["transcript_path"]).name == "session-1.jsonl"
+          and given["transcript_path"] != str(transcript))
+    check("the original is unchanged", transcript.read_text(encoding="utf-8") == before)
+    check("the copy is removed afterwards", not Path(given["transcript_path"]).parent.exists())
+    gone = str(Path(tmp) / "gone.jsonl")
+    code, out, err = run(hook, pre("mcp__github-local__other_tool", transcript_path=gone))
+    calls()
+    check("a hook is given a missing transcript's own path", code == 0 and "gone.jsonl" in err, err)
+
+    code, out, _ = run(hook, "not json")
+    check("unreadable input passes", code == 0 and out == {})
+    (hook.parent / "hooks.json").write_text("{", encoding="utf-8")
+    _, out, _ = run(hook, pre("mcp__github-local__other_tool"))
+    check("an unreadable hooks.json denies", decision(out) == "deny", out)
+    _, out, _ = run(hook, pre("mcp__github__other_tool"))
+    check("the standard name never depends on it", out == {}, out)
+    (hook.parent.parent / "scripts" / "lib" / "hook_matcher.py").unlink()
+    _, out, _ = run(hook, pre("mcp__github-local__other_tool"))
+    check("a missing library denies", decision(out) == "deny", out)
+
+# The real catalog.
+spec = importlib.util.spec_from_file_location("forwarder", HOOK)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+catalog = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+bound = 0
+for event, groups in catalog["hooks"].items():
+    for group in groups:
+        matcher = group.get("matcher") or ""
+        if mod.STANDARD not in matcher:
+            continue
+        for entry in group["hooks"]:
+            bound += 1
+            plain = f'python3 "${{CLAUDE_PLUGIN_ROOT}}/hooks/{entry["script"]}"'
+            check(f"{entry['script']} is a command the forwarder reproduces",
+                  entry["command"] == plain and "if" not in entry, entry["command"])
+            check(f"{entry['script']} is on an event the forwarder is bound to",
+                  event in ("PreToolUse", "PostToolUse"), event)
+check("the real catalog has hooks to forward", bound > 20, bound)
+
+for tool in ("merge_pull_request", "create_pull_request", "add_issue_comment", "push_files",
+             "issue_write", "pull_request_review_write"):
+    renamed, standard = f"mcp__github-local__{tool}", f"mcp__github__{tool}"
+
+    def firing(name):
+        return [h["script"] for g in catalog["hooks"]["PreToolUse"]
+                if mod.matcher_matches(name, g.get("matcher") or "", "PreToolUse") for h in g["hooks"]]
+
+    extra = [h["script"] for h in mod.hooks_to_run(catalog, "PreToolUse", renamed, standard)]
+    check(f"{tool}: the renamed server gets the same hooks, each once",
+          sorted(firing(renamed) + extra) == sorted(firing(standard) + ([HOOK.name] if HOOK.name not in firing(standard) else [])),
+          set(firing(standard)) ^ set(firing(renamed) + extra))
+    check(f"{tool}: this hook is bound to the renamed server", HOOK.name in firing(renamed))
+
+env_home = tempfile.mkdtemp()
+os.environ["HOME"] = env_home
+_, out, err = run(HOOK, pre("mcp__github-local__merge_pull_request", session_id="s", cwd=env_home,
+                            tool_input={"owner": "Morrison-Lab", "repo": "lds", "pullNumber": 1}))
+check("an unauthorized merge through a renamed server is denied", decision(out) == "deny", (out, err[-500:]))
+check("the denial is about the merge, not a broken forwarder",
+      "server name the GitHub guards" not in json.dumps(out) and "merge" in json.dumps(out).lower(), out)
+_, out, err = run(HOOK, pre("mcp__github-local__get_me", session_id="s", cwd=env_home))
+check("a plain read through a renamed server passes", decision(out) is None, (out, err[-500:]))
+shutil.rmtree(env_home, ignore_errors=True)
+
+print(f"\n{PASSED} passed, {FAILED} failed")
+sys.exit(1 if FAILED else 0)

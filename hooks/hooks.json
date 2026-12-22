@@ -2607,6 +2607,18 @@
         ]
       },
       {
+        "matcher": "mcp__.*github.*__.*|mcp__.*GitHub.*__.*|mcp__.*Github.*__.*|mcp__.*__merge_pull_request|mcp__.*__enable_pr_auto_merge",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/forward-renamed-github-mcp.py\"",
+            "timeout": 90,
+            "script": "forward-renamed-github-mcp.py",
+            "why": "ai-config#6986: on Ezra's Windows PC the GitHub MCP server is registered as `github-local`, so 23 of the 26 hooks bound to a merge, no-unauthorized-merge.py among them, never ran on its tools. Runs every hook bound to mcp__github__<tool> for a GitHub tool under another server name, with the standard name in the payload and the transcript, and returns the strictest answer. Exits at once under the standard name."
+          }
+        ]
+      },
+      {
         "matcher": "mcp__.*mail.*|mcp__.*Mail.*",
         "hooks": [
           {
@@ -2794,6 +2806,18 @@
             "timeout": 10,
             "script": "warn-untracked-in-behind-checkout.py",
             "why": "ai-config#4360 -- 2026-10-07, mlr: an agent ran `git status -sb` in a checkout whose header read `[behind 23]`, saw `?? books/mcs.pdf` and `?? books/mml-book.pdf`, and told the user the files were new and needed adding. They were byte-identical to files already on origin/main (uploaded through the GitHub web interface); the checkout had not pulled. Reads the Bash tool's stdout and, when a `git status` reports the checkout behind its upstream (`[behind N]` or 'Your branch is behind') AND lists untracked files, adds context saying the paths may already exist upstream and naming the check (`git fetch`, then `git ls-tree -r --name-only origin/<branch> -- <paths>` or `git cat-file -e`). Warns and never blocks: PostToolUse runs after the command, and the files may well be new. Fails open on any parse trouble."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*github.*__.*|mcp__.*GitHub.*__.*|mcp__.*Github.*__.*|mcp__.*__merge_pull_request|mcp__.*__enable_pr_auto_merge",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/forward-renamed-github-mcp.py\"",
+            "timeout": 90,
+            "script": "forward-renamed-github-mcp.py",
+            "why": "The PostToolUse half of the PreToolUse registration above (ai-config#6986)."
           }
         ]
       },

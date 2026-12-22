@@ -39,6 +39,8 @@ CASES = [  # (command, denied)
     ("for i in 1 2 3 4 5 6; do echo $i; gh api repos/a/b/pulls/1; sleep 5; done", True),
     ("for i in 1 2 3 4 5 6; do gh api x/$i; gh api repos/a/b/pulls/1; sleep 5; done", True),
     ("for i in 1 2 3 4 5 6; do gh api repos/a/b/pulls/$id; sleep 5; done", True),
+    ("for i in 1 2 3 4 5 6; do gh pr view 5 > /tmp/s$i.json; sleep 30; done", True),
+    ("for i in 1 2 3 4 5 6; do gh pr view $i > /tmp/s$i.json; sleep 3; done", False),
     ("for i in 7 7 7 7 7 7; do gh api repos/a/b/pulls/$i; sleep 5; done", True),
     ("while true; do for n in 1 2 3 4 5 6; do gh api x/$n; sleep 2; done; done", True),
     ("for i in 1 2 3 4 5 6; do for x in 1; do gh api x/$x; done; sleep 5; done", True),

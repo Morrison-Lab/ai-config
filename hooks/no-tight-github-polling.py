@@ -169,9 +169,10 @@ def _frame(argv):
 
 
 def _uses(var, rest):
-    """Whether an argv expands the loop variable `var` as `$var` or `${var}`."""
+    """Whether an argv expands `$var` or `${var}` outside a redirect's target."""
     pattern = re.compile(r"\$(?:" + re.escape(var) + r"\b|\{" + re.escape(var) + r"\})")
-    return any(pattern.search(arg) for arg in rest)
+    return any(pattern.search(arg) for prev, arg in zip(rest, rest[1:])
+               if not re.fullmatch(r"&?[<>][<>&|]*", prev))
 
 
 def _judge(f, floor):

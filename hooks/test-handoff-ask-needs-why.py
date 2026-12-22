@@ -642,13 +642,21 @@ def main() -> int:
             failures += 1
             print(f"FAIL {name}: blocked={got}, want {want}")
 
+    # The refusal names the quote form only where a quote would lift it.
+    for name, text, want in (("hint on an unquoted menu", MENU.split("\n\n", 1)[1], True),
+                             ("no hint on a cannot-do claim", "I can't push the branch.\n- a\n- b", False)):
+        out = run({"tool_name": POST, "tool_input": {"text": text}})
+        if not out.strip() or ("You asked:" in out) != want:
+            failures += 1
+            print(f"FAIL {name}: {out[-200:]!r}")
+
     if denied(run({"tool_name": POST, "tool_input": "not a dict"})) or run({"garbage": True}).strip():
         failures += 1
         print("FAIL malformed payload did not fail open")
 
     failures += blind_cases()
 
-    total = len(CASES) + len(CLAIM_CASES) + len(INPUT_CASES) + 8 + 10 + 2
+    total = len(CASES) + len(CLAIM_CASES) + len(INPUT_CASES) + 8 + 10 + 2 + 2
     print(f"{total - failures}/{total} passed")
     return 1 if failures else 0
 

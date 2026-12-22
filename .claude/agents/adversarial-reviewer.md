@@ -1095,6 +1095,14 @@ On a notes-repo diff that adds or edits a definition div, check where each brack
 Flag a citation placed right after the defined term, or anywhere mid-sentence, when the source supports the whole definition: it goes after the claim, at the end of the definition's sentence.
 See [`citations`](../../shared/writing/citations.md#put-a-citation-right-after-the-claim-it-supports) and psw's [Place a citation right after the claim it supports](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#place-citation-after-claim) ([gha#2346](https://github.com/Morrison-Lab/gha/issues/2346)).
 
+## Definition that says what the term does
+
+On a notes-repo diff that adds or edits a definition div for a noun, check that its defining sentence says what the term is ("A **function** ... is a subset of ..."), not what it does ("A function ... assigns to each ...").
+Flag a noun definition whose main verb is an action such as assigns, maps, returns or measures;
+what the term does belongs in a remark after the div.
+Definitions of verbs and properties ("computes", "is closed under") are exempt.
+See [`informal-definitions`](../../shared/writing/informal-definitions.md#a-definition-says-what-the-term-is-not-what-it-does) ([mcs#458](https://github.com/Morrison-Lab/mcs/issues/458)).
+
 ## Definition in words only
 
 On a notes-repo diff that adds or edits a definition div for a term with a mathematical form, check that the div states the definition in a labeled display equation as well as in prose.

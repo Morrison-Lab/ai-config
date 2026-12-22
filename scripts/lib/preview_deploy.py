@@ -28,7 +28,8 @@ starts that runs rossjrw/pr-preview-action or calls a gha preview workflow:
 mcsg deploys from the `pages` job of check-student-copy.yml (ai-config#6615).
 A repo with no preview workflow, whose build for this head was skipped, or
 whose build logged that Pages is not enabled (grt, a template), or whose
-build took an infra-only "Bypass render" step and nothing else (rme), is exempt:
+build took an infra-only "Bypass render" step and nothing else (rme), or whose
+own filter job skipped every job that builds the preview (win), is exempt:
 there is no preview to wait for.
 
 Only the preview action's own comment counts, and a run the build skipped
@@ -205,6 +206,65 @@ def render_bypassed(repo: str, run_id, fetch: Fetch) -> bool:
     built = [s for s in steps if BUILD_STEP_RX.search(s.get("name", ""))
              and not BYPASS_STEP_RX.search(s.get("name", ""))]
     return bool(bypass) and not built
+
+
+# The one `if:` that marks a filter job's decision. Any other condition (a
+# draft, a label, an actor) does not say the PR leaves the site unchanged.
+FILTER_IF_RX = re.compile(r"^\s*(?:\$\{\{)?\s*needs\.([\w-]+)\.outputs\.[\w-]+\s*==\s*'true'\s*(?:\}\})?\s*$")
+
+
+def filtered_preview_jobs(text: str) -> "dict[str, str]":
+    """{display name of a preview job: display name of the job that filters it}.
+
+    A preview job is one that `uses:` what CONTENT_RX names, itself or in a
+    step. Returns {} unless every such job has exactly the FILTER_IF_RX
+    condition, so any other shape leaves the gate closed.
+    """
+    try:
+        import yaml  # type: ignore
+    except ImportError as exc:
+        raise PreviewError("PyYAML is needed to read a workflow's jobs") from exc
+    try:
+        doc = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return {}
+    jobs = doc.get("jobs") if isinstance(doc, dict) else None
+    if not isinstance(jobs, dict) or not all(isinstance(j, dict) for j in jobs.values()):
+        return {}
+    out = {}
+    for key, job in jobs.items():
+        used = [job.get("uses")] + [s.get("uses") for s in job.get("steps") or [] if isinstance(s, dict)]
+        if not any(CONTENT_RX.search(f"uses: {u}") for u in used if u):
+            continue
+        cond = FILTER_IF_RX.match(str(job.get("if", "")))
+        if cond is None or cond.group(1) not in jobs:
+            return {}
+        out[str(job.get("name") or key)] = str(jobs[cond.group(1)].get("name") or cond.group(1))
+    return out
+
+
+def preview_jobs_skipped(repo: str, runs: List[dict], paths: "dict[object, str]", ref: str,
+                         fetch: Fetch) -> bool:
+    """True when a filter job skipped the preview jobs in every run on the head.
+
+    win's preview.yml has no `paths:` filter, because its last job is a
+    required check. A first job decides instead, and skips the job that calls
+    gha's preview workflow (win#168, 2026-12-22). A skipped caller job is
+    listed under its own name; a preview workflow that ran and skipped inside
+    lists `build / <job>`, so it does not match. Every run is read, because a
+    label event's run can skip a build that an earlier run on the head did.
+    """
+    for run in runs:
+        if run.get("conclusion") != "success":
+            return False
+        pairs = filtered_preview_jobs(_workflow_text(repo, paths.get(run.get("workflow_id"), ""), fetch, ref))
+        jobs = (fetch(f"repos/{repo}/actions/runs/{run.get('id')}/jobs?per_page=100") or {}).get("jobs", [])
+        # Every job listed under a name must agree, since two jobs may share one.
+        ended = lambda name: {j.get("conclusion") for j in jobs if j.get("name") == name}  # noqa: E731
+        if not pairs or any(ended(job) != {"skipped"} or ended(filt) != {"success"}
+                            for job, filt in pairs.items()):
+            return False
+    return bool(runs)
 
 
 def deploy_unchanged(repo: str, run_id, fetch: Fetch, fetch_text: Callable[[str], str]) -> bool:
@@ -592,6 +652,9 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
         if render_bypassed(repo, run.get("id"), fetch):
             return Result("exempt", repo, number, head,
                           "the preview build took its infra-only bypass and rendered nothing")
+        if preview_jobs_skipped(repo, real, {w["id"]: w.get("path", "") for w in flows}, head, fetch):
+            return Result("exempt", repo, number, head,
+                          "the preview workflow's own filter skipped the build for this head")
         return Result("missing", repo, number, head,
                       f"no preview comment updated since {since.strftime('%Y-%m-%d %H:%M UTC')}; "
                       "the deploy for this head has not finished")

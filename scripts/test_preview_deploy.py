@@ -159,6 +159,71 @@ def main():
     r = pd.check(REPO, N, fake(runs=[run()], comments=[], jobs=failed), ok200)
     check("a bypass step in a failed job does not exempt", r.status == "missing")
 
+    # win#168 (2026-12-22): a `filter` job skips the job that calls gha's
+    # preview.yml, and a required `build-deploy` job reports success.
+    win = ("on:\n  pull_request:\njobs:\n"
+           "  filter:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n"
+           "  build:\n    needs: filter\n    if: needs.filter.outputs.relevant == 'true'\n    uses: Morrison-Lab/gha/.github/workflows/preview.yml@v3\n"
+           "  build-deploy:\n    needs: [filter, build]\n    steps:\n      - run: echo ok\n")
+    report = {"id": 9, "name": "build-deploy", "conclusion": "success",
+              "steps": [step("Report the preview build result")]}
+    filt = {"id": 7, "name": "filter", "conclusion": "success", "steps": [step("Detect site-relevant changes")]}
+    off = [filt, {"id": 8, "name": "build", "conclusion": "skipped", "steps": []}, report]
+
+    def win_check(jobs, runs=(run(),), text=win):
+        return pd.check(REPO, N, fake(runs=runs, comments=[], jobs=jobs, workflow_yaml=text), ok200)
+
+    r = win_check(off)
+    check("a preview job skipped by the workflow's own filter is exempt",
+          r.status == "exempt" and "filter" in r.detail)
+    built = [filt, {"id": 8, "name": "build / preview", "conclusion": "success", "steps": []}, report]
+    check("a preview job that ran is not exempt", win_check(built).status == "missing")
+    inner = [filt, {"id": 8, "name": "build / preview", "conclusion": "skipped", "steps": []}, report]
+    check("a called preview workflow that skipped inside is not exempt", win_check(inner).status == "missing")
+    check("a skipped job that builds no preview does not exempt",
+          win_check([dict(filt, conclusion="skipped")] + built[1:]).status == "missing")
+    check("a workflow with no job that calls a preview workflow is not exempt",
+          win_check(off, text="on:\n  pull_request:\njobs:\n  build:\n    steps:\n      - run: make\n")
+          .status == "missing")
+    earlier = run(started="2026-12-09T22:00:00Z", conclusion="failure")
+    check("an earlier run on the head that did not succeed blocks the exemption",
+          win_check(off, runs=(earlier, run())).status == "missing")
+    named = win.replace("  build:\n", "  build:\n    name: Build the preview\n")
+    check("a job's display name is the one compared",
+          win_check([dict(j, name="Build the preview") if j["id"] == 8 else j for j in off], text=named)
+          .status == "exempt")
+    wrapped = win.replace("needs.filter.outputs.relevant == 'true'", "${{ needs.filter.outputs.relevant == 'true' }}")
+    check("the filter condition may be written inside ${{ }}", win_check(off, text=wrapped).status == "exempt")
+    for cond in ("github.event.pull_request.draft == false", "needs.gone.outputs.relevant == 'true'",
+                 "needs.filter.outputs.relevant == 'true' && github.actor != 'x'"):
+        other = win.replace("needs.filter.outputs.relevant == 'true'", cond)
+        check(f"a preview job skipped by `if: {cond}` is not exempt", win_check(off, text=other).status == "missing")
+    check("a skipped job that shares its name with one that ran is not exempt",
+          win_check(off + [{"id": 10, "name": "build", "conclusion": "success", "steps": []}]).status == "missing")
+    step_job = ("  pages:\n    needs: filter\n    if: needs.filter.outputs.relevant == 'true'\n"
+                "    steps:\n      - uses: rossjrw/pr-preview-action@v1\n")
+    pages = {"id": 11, "name": "pages", "conclusion": "success", "steps": []}
+    check("one skipped preview job beside a preview step that ran is not exempt",
+          win_check(off + [pages], text=win + step_job).status == "missing")
+    clean = win + ("  cleanup:\n    if: github.event.action == 'closed'\n"
+                   "    uses: Morrison-Lab/gha/.github/workflows/cleanup-pr-previews.yml@v3\n")
+    check("a preview workflow job with another condition keeps the gate closed",
+          win_check(off + [dict(pages, name="cleanup", conclusion="skipped")], text=clean).status == "missing")
+    seen_win = []
+    pd.check(REPO, N, fake(runs=[run()], comments=[], jobs=off, workflow_yaml=win, seen=seen_win), ok200)
+    check("the workflow file is read at the PR's head",
+          all(p.endswith(f"?ref={HEAD}") for p in seen_win if "/contents/" in p))
+    both = {99: built, 98: off}
+
+    def per_run(path):
+        if "/jobs?" in path:
+            return {"jobs": both[int(path.split("/runs/")[1].split("/")[0])]}
+        return fake(runs=[run(started="2026-12-09T22:00:00Z"), dict(run(), id=98)], comments=[],
+                    workflow_yaml=win)(path)
+
+    check("a label event's run that skipped the build does not hide an earlier real build",
+          pd.check(REPO, N, per_run, ok200).status == "missing")
+
 
     r = pd.check(REPO, N, fake(runs=[run(conclusion="skipped")]), ok200)
     check("a skipped head build is exempt", r.status == "exempt")

@@ -136,7 +136,7 @@ RX_API_CREATE = re.compile(
     API_ROOT +
     r"(?:orgs/[^/\s]+/repos|user/repos|repos/[^/\s]+(?:/[^/\s]+)?/generate)"
     r"/?(?:\?.*)?")
-RX_EXPANSION = re.compile(r"\$\{[^{}]*\}|\$\([^()]*\)")
+RX_PATH_PART = re.compile(r"(?:^|/)((?:\$\{[^{}]*\}|\$\([^()]*\)|[^/])*)")
 RX_GRAPHQL = re.compile(API_ROOT + r"graphql/?(?:\?.*)?")
 RX_GRAPHQL_CREATE = re.compile(r"\b(?:createRepository|cloneTemplateRepository)\s*\(")
 RX_GRAPHQL_STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.DOTALL)
@@ -242,8 +242,8 @@ def _split_short_flags(args):
             split.append(tok)
             is_value = False
             continue
-        if re.match("-c[a-z]", tok):  # -c is the only short flag with no value
-            split.append("-c")
+        while re.match("-[cy][a-z]", tok):  # the only short flags with no value
+            split.append(tok[:2])
             tok = "-" + tok[2:]
         if tok[:2] in VALUE_FLAGS and len(tok) > 2:
             split += [tok[:2], tok[2:].removeprefix("=")]
@@ -275,8 +275,7 @@ def _create_target(args):
 
 def _split_path(path):
     """Splits on slashes, except inside `${...}` or `$(...)`."""
-    masked = RX_EXPANSION.sub(lambda m: m[0].replace("/", "\0"), path)
-    return [part.replace("\0", "/") for part in masked.split("/")]
+    return RX_PATH_PART.findall(path)
 
 
 def _full_name(target):
@@ -426,7 +425,7 @@ def _scan_bash(command):
 
 def decide(payload):
     """Return (deny reason or None, additionalContext or None)."""
-    tool = payload.get("tool_name", "")
+    tool = payload.get("tool_name") or ""
     if RX_MCP_CREATE.fullmatch(tool):
         return DENY_MCP.replace("{tool}", tool), None
     if tool in SHELL_TOOLS:

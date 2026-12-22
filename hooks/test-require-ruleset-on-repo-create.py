@@ -94,6 +94,7 @@ ALLOW = [
     (C + " -cp Morrison-Lab/rpt Morrison-Lab/x && " + APPLY + " --apply x", "joined flags"),
     (C + " Morrison-Lab/213 && " + APPLY + " --apply 213 > log.txt", "a name that is a number"),
     (C + ' "$owner/$name" && ' + APPLY + ' --org "$owner" --apply "$name"', "owner and name in variables"),
+    (C + ' "${ORG:-Morrison-Lab}/x"' + OWN + ' "${ORG:-Morrison-Lab}/x"', "owner with a shell default"),
     (C + ' "Morrison-Lab/$name" && ' + APPLY + ' --apply "$name"', "name in a variable"),
     (C + " --help", "help is not a create"),
     ("bash -c '" + C + " Morrison-Lab/x && " + APPLY + " --apply x'", "bash -c with applier"),
@@ -126,6 +127,7 @@ ALLOW = [
     ("gh api repos/Morrison-Lab/x/issues -f title=repos", "another API write"),
     ("echo '" + ORG + " -f name=x'", "API create quoted in echo"),
 ]
+
 
 def output(payload):
     out = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),

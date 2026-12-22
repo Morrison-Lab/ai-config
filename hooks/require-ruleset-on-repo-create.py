@@ -76,9 +76,9 @@ deleting the ruleset by hand.
 
 * A repository created in the GitHub web UI, by another tool (`curl`, a
   script), in Claude Code's PowerShell tool (ai-config#6997), by a GraphQL
-  mutation read from a file, or by the `@claude` agent is not seen. The daily `.github/workflows/org-rulesets.yml` run is the backstop
-  for those, but it sees private repositories only once the
-  `RULESET_AUDIT_TOKEN` secret is set.
+  mutation read from a file, or by the `@claude` agent is not seen. The daily
+  `.github/workflows/org-rulesets.yml` run is the backstop for those, but it
+  sees private repositories only once the `RULESET_AUDIT_TOKEN` secret is set.
 * A create inside a quoted `"$(...)"` or backticks, or behind a wrapper that
   takes its own arguments (`timeout 60 gh ...`), is not seen. An applier there is
   not seen either, so its create is denied: run the applier directly.
@@ -254,7 +254,8 @@ def _create_target(args):
 
 def _full_name(target):
     """`owner/name` for any form gh takes: a name, HOST/OWNER/REPO or a clone URL."""
-    parts = re.split("[/:]", target.rstrip("/").removesuffix(".git"))[-2:]
+    path = re.sub(r"^[\w.-]+@[\w.-]+:", "", target)  # an SSH clone URL's host
+    parts = path.rstrip("/").removesuffix(".git").split("/")[-2:]
     if len(parts) == 2:
         return "/".join(parts)
     # A lone variable may hold the owner too, so it is not shown as the name.

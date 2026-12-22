@@ -100,6 +100,9 @@ ALLOW = [
      "Pages write with an attached method"),
     (SITE + " && gh api repos/Morrison-Lab/x/pa" + "ges -f 'source[branch]=gh-pages'",
      "Pages write by gh's default method"),
+    (C + " https://github.com/Morrison-Lab/x && " + APPLY + " --apply x", "create by URL"),
+    (C + " github.com/Morrison-Lab/x && gh api -X POST repos/Morrison-Lab/x/rulesets --input r.json",
+     "create by HOST/OWNER/REPO"),
     (ORG + " --paginate", "listing an org's repositories"),
     (ORG + " -X GET -f per_page=100", "listing with a query field"),
     ("gh api repos/Morrison-Lab/x/issues -f title=repos", "another API write"),
@@ -174,10 +177,12 @@ for tool in MUST_REACH:
         fails += 1
         print(f"FAIL (hooks.json never sends the hook): {tool}")
 
-for cmd, text in MESSAGES:
-    if text not in output(bash(cmd)):
+REFUSALS = [(bash(cmd), text) for cmd, text in MESSAGES]
+REFUSALS.append(({"tool_name": MCP_BLOCK[0]}, "--org <owner> --apply <name>"))
+for payload, text in REFUSALS:
+    if text not in output(payload):
         fails += 1
-        print(f"FAIL (refusal should say {text!r}): {cmd}")
+        print(f"FAIL (refusal should say {text!r}): {payload}")
 
 for cmd, why in HANDOFF:
     if not context(bash(cmd)):
@@ -189,6 +194,6 @@ for cmd, why in NO_HANDOFF:
         print(f"FAIL (should add no context): {why}: {cmd}")
 
 total = (len(BLOCK) + len(ALLOW) + len(MCP_BLOCK) + len(MCP_ALLOW) + len(MUST_REACH)
-         + len(MESSAGES) + len(HANDOFF) + len(NO_HANDOFF))
+         + len(REFUSALS) + len(HANDOFF) + len(NO_HANDOFF))
 print(f"{total - fails} of {total} passed")
 sys.exit(1 if fails else 0)

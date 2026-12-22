@@ -62,10 +62,11 @@ query($org: String!, $endCursor: String) {
 """
 REQUIRED_RULES = {"DELETION", "NON_FAST_FORWARD"}
 FIX = (
-    "Fix: examples/branch-rulesets/apply-all.sh --apply <name>, from a computer "
-    "signed in with repository admin rights. If that reports the repository as "
-    "ok, its ruleset is disabled, covers another branch or lacks a rule, so "
-    "correct that ruleset; or it covers only tags, so add a branch ruleset."
+    "Fix: examples/branch-rulesets/apply-all.sh --org {org} --apply <name>, from "
+    "a computer signed in with repository admin rights. If that reports the "
+    "repository as ok, its ruleset is disabled, does not cover the default branch "
+    "or lacks a rule, so correct that ruleset; or it covers only tags, so add a "
+    "branch ruleset."
 )
 
 
@@ -202,7 +203,7 @@ def check_private_coverage(org, repos, api):
         )
 
 
-def build_report(repos, show_private):
+def build_report(org, repos, show_private):
     """Returns the exit status and the text to print."""
     in_scope = [
         repo for repo in repos if not (repo["isArchived"] or repo["isFork"])
@@ -228,7 +229,7 @@ def build_report(repos, show_private):
             f"- {n_withheld} private (names withheld; run this script with "
             "--show-private on your own computer)"
         )
-    lines.append(FIX)
+    lines.append(FIX.format(org=org))
     return 1, "\n".join(lines)
 
 
@@ -256,7 +257,7 @@ def main(argv=None, api=gh_json):
         repos = fetch_repos(args.org, api)
         if args.require_private:
             check_private_coverage(args.org, repos, api)
-        status, text = build_report(repos, args.show_private)
+        status, text = build_report(args.org, repos, args.show_private)
     except AuditError as exc:
         print(f"check-org-rulesets: no verdict: {exc}", file=sys.stderr)
         if exc.detail and args.show_private:

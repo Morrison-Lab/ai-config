@@ -83,6 +83,8 @@ deleting the ruleset by hand.
   honest mistake; the daily run catches what gets past it in Morrison-Lab.
 * A GraphQL create names its template by id, so the Pages step is not
   required of it.
+* `create_repository` is refused from every MCP server, one for another forge
+  included, because the tool's name does not say which forge it writes to.
 * A fork is out of scope here and in that run: lab forks follow upstream.
 * The hook does not check that the applier SUCCEEDED. Chain with `&&` so a
   failed apply fails the command visibly.
@@ -157,7 +159,7 @@ DENY_MCP = (
     "Create it from a host with repo admin (a Remote Control session) as one "
     "chain:\n"
     "  gh repo create <owner>/<name> ... && "
-    "<ai-config>/examples/branch-rulesets/apply-all.sh --apply <name>\n"
+    "<ai-config>/examples/branch-rulesets/apply-all.sh --org <owner> --apply <name>\n"
     "using the matching template (shared/workflow/repo-templates.md)."
 )
 # The Pages deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
@@ -345,7 +347,8 @@ def _scan_bash(command):
             target = _api_create_target(args)
         if target is None:
             continue
-        full = target if "/" in target else f"<owner>/{target or '<name>'}"
+        # gh also takes a URL or HOST/OWNER/REPO, so only the last two parts count.
+        full = "/".join(target.split("/")[-2:]) if "/" in target else f"<owner>/{target or '<name>'}"
         if any(_applies(p, a, full) for p, a in parsed):
             tmpl = _template(args)
             if (tmpl in SITE_TEMPLATES

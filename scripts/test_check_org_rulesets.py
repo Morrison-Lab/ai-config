@@ -135,9 +135,11 @@ class AuditTest(unittest.TestCase):
         self.assertIn("Examined 2 repositories (2 public, 0 private); 0", out)
 
     def test_unprotected_repository_on_the_last_page_fails(self):
-        status, out, _ = run([[repo("a", ruleset())], [repo("bare")]])
+        pages = [[repo("a", ruleset())], [repo("bare")]]
+        status, out, _ = run(pages, "--org", "other")
         self.assertEqual(status, 1)
         self.assertIn("- bare\n", out)
+        self.assertIn("apply-all.sh --org other --apply <name>", out)
 
     def test_archived_and_forked_repositories_are_out_of_scope(self):
         archived = repo("old", isArchived=True)

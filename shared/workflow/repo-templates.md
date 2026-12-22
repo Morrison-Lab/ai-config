@@ -85,7 +85,8 @@ When you configure a repository, always give it a branch ruleset, and follow the
   It reads rulesets only, so a repository on classic branch protection is reported too.
   It covers private repositories only when the `RULESET_AUDIT_TOKEN` secret is set.
 
-- **Do:** create a repository and apply its ruleset in one command, `gh repo create <owner>/<name> ... && examples/branch-rulesets/apply-all.sh --apply <name>`, from a host with repo admin, then confirm `gh api repos/<owner>/<name>/rules/branches/main` is not `[]`.
+- **Do:** create a repository and apply its ruleset in one command, `gh repo create Morrison-Lab/<name> ... && examples/branch-rulesets/apply-all.sh --apply <name>`, from a host with repo admin, then confirm `gh api repos/Morrison-Lab/<name>/rules/branches/main` is not `[]`.
+  For another owner, add `--org <owner>` to `apply-all.sh`, which otherwise looks in Morrison-Lab.
   That call lists the rules in force on `main`, so it also catches a ruleset that exists but covers no branch (2026-12-21: one private lab repository had the right rules and an empty list of branches).
 - **Don't:** create the repository first and plan to protect it later.
   Answer-space sat unprotected until Ezra asked why.

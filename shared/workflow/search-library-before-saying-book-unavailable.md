@@ -14,6 +14,29 @@ Ezra stated this on 2026-10-23 and repeated it on 2026-10-28 ("did you check mlr
 after a reply listed ESL, Murphy, Bishop and the patsy docs as unreachable
 when the project library held them.
 
+## From a cloud session
+
+A cloud session has no `/mnt/project-files/books/` unless a thread put it there,
+and mlr is not attached by default.
+Attach it with `add_repo` (owner `Morrison-Lab`, repo `mlr`),
+then list `books/` with `gh api repos/Morrison-Lab/mlr/contents/books`
+and fetch one PDF by its blob sha, which handles files over the contents API's size limit:
+
+```bash
+gh api -H "Accept: application/vnd.github.raw" \
+  repos/Morrison-Lab/mlr/git/blobs/<sha> > book.pdf
+pdftotext -layout book.pdf book.txt
+```
+
+Then search `book.txt` with the Grep tool.
+On 2026-12-22 a circuits PR swapped checked-looking section numbers for a coarser chapter locator,
+because the review called them unverifiable;
+the Arora and Barak PDF in mlr confirmed all four sections, and the swap was reverted
+([acc#80](https://github.com/Morrison-Lab/acc/pull/80)).
+
+- **Do:** fetch the book from mlr and quote the passage before changing or defending a locator.
+- **Don't:** coarsen a citation to dodge a check you have not tried to run.
+
 ## Mechanism
 
 `hooks/flag-book-unavailable-without-library-search.py` is a Stop hook.

@@ -343,18 +343,22 @@ def _test_own_actions_job():
         {"name": "Fail the check unless the review completed", "conclusion": "skipped"}]}
     gate = {"steps": [{"name": "Assert OpenCode review succeeded", "conclusion": "failure"}]}
 
-    def opencode_score(review_job, out_of_quota):
+    two_jobs = json.dumps({"jobs": [
+        {"id": 9101, "conclusion": "failure"},
+        {"id": 9102, "conclusion": "failure"}]})
+
+    def opencode_score(review_job, out_of_quota, run_jobs=two_jobs, runs=None):
         def routed(c):
             if "check-runs" in c[-1]:
-                return oc_runs
+                return runs or oc_runs
             if "actions/jobs/9101" in c[-1]:
                 return json.dumps(review_job)
             if "actions/jobs/9102" in c[-1]:
                 return json.dumps(gate)
+            if "actions/jobs/9103" in c[-1]:
+                return json.dumps(broken)
             if "actions/runs/777/jobs" in c[-1]:
-                return json.dumps({"jobs": [
-                    {"id": 9101, "conclusion": "failure"},
-                    {"id": 9102, "conclusion": "failure"}]})
+                return run_jobs
             return "{}"
         reset()
         with patch.dict(os.environ, _actions_env(), clear=True), \
@@ -376,6 +380,24 @@ def _test_own_actions_job():
     ok, issues = opencode_score(lost, {"copilot"})
     check("a lost OpenCode review still blocks when only copilot is out of quota (#6976)",
           not ok and len(blocking(issues)) == 2)
+    ok, issues = opencode_score(lost, {"opencode"}, run_jobs="not json")
+    check("the OpenCode gate still blocks when its run's jobs cannot be listed (#6976)",
+          not ok and len(blocking(issues)) == 1
+          and "require-review" in blocking(issues)[0])
+    sibling = json.dumps({"jobs": [
+        {"id": 9101, "conclusion": "failure"},
+        {"id": 9102, "conclusion": "failure"},
+        {"id": 9103, "conclusion": "failure"}]})
+    ok, issues = opencode_score(lost, {"opencode"}, run_jobs=sibling)
+    check("the OpenCode gate still blocks beside an unrelated failed job (#6976)",
+          not ok and len(blocking(issues)) == 1
+          and "require-review" in blocking(issues)[0])
+    renamed = json.dumps({"check_runs": [
+        {"name": "lint / check", "status": "completed", "conclusion": "failure",
+         "html_url": f"{oc_url}/job/9101"}]})
+    ok, issues = opencode_score(lost, {"opencode"}, runs=renamed)
+    check("a non-OpenCode check reusing the lost-review step name still blocks (#6976)",
+          not ok and len(blocking(issues)) == 1)
 
     ok, issues, calls, on_head = score(_actions_env())
     check("outside GitHub Actions the in-progress review job still blocks",

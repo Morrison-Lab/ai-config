@@ -15,6 +15,8 @@ edit_message) whose text asks the user to
   * say when to start the agent's own next step ("tell me when to re-check
     and I'll merge"; ai-config#4955). The agent schedules the step with
     send_later or a PR-activity subscription and reports the state instead;
+  * prompt the next open item, such as by saying "next" (Ezra, 2026-12-22:
+    "always be working on something");
   * type or run a shell command in their own terminal (Ezra, 2026-10-29,
     ai-config#4842: "don't make me do anything myself unless there's absolutely
     no other way; instead, ask me for permission to do it for me"). This
@@ -127,7 +129,8 @@ ASKS = (
         # fixed, so "write next chapter" is not this ask.
         r"|next(?=[.!,]?(?:\s*$|\s*\n)|[.!,]\s|\s+(?:and\s+I\b|to\s+(?:start|continue|begin)\b"
         r"|(?:when(?:ever)?|if)\s+you)))"
-        r"|\b(?:(?:want|would\s+you\s+like)\s+me|(?:shall|should)\s+I)\s+(?:to\s+)?"
+        # Only a question that opens a sentence, so "they want me to" passes.
+        r"|(?:^|[.!?\n:]\s*)(?:(?:(?:do\s+you\s+)?want|would\s+you\s+like)\s+me|(?:shall|should)\s+I)\s+(?:to\s+)?"
         r"(?:start|begin|take(?:\s+on)?|pick\s+up|move\s+(?:on\s+)?to|continue\s+(?:to|with))\s+"
         r"(?:on\s+)?the\s+next\b"
         r"|\bready\s+(?:for|to\s+start)\s+the\s+next\b[^.\n]{0,40}\bwhen(?:ever)?\s+you(?:'re|\s+are)\b",

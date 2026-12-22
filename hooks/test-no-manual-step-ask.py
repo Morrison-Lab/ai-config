@@ -127,6 +127,8 @@ CASES = [
     ("bare say next, full stop", POST, "HW3 is merged. Say next.", True),
     ("say next and I will", POST, "Say next and I'll start HW4.", True),
     ("write next chapter is fine", POST, "I will merge the PR, then write next chapter and I'll send it.", False),
+    ("report that others want me to is fine", POST, "They want me to start the next item on the plan.", False),
+    ("do you want me to start the next", POST, "HW3 is merged. Do you want me to start the next one?", True),
     ("say next week is fine", POST, "The notes say next week covers attention.", False),
     ("describing the next step is fine", POST, "I will start the next module after this PR merges.", False),
     ("unrelated tool","Bash", "Click the Merge button", False),

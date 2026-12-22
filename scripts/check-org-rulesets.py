@@ -10,7 +10,8 @@ It checks every repository that is neither archived nor a fork, the same set
 branch rulesets on its default branch block both deletion and force-pushes. A
 missing pull-request rule does not fail it, because a few repositories go
 without one on purpose. Classic branch protection is not read, so a
-repository protected only that way is reported and needs a ruleset.
+repository protected only that way is reported and needs a ruleset. Who may
+bypass a ruleset is not read either.
 
 The token decides what is examined: one that cannot see private repositories
 leaves them out, and the count in the report shows it.
@@ -23,7 +24,9 @@ Exit status:
   0: every repository examined is protected.
   1: at least one is not.
   2: no verdict, because a read failed or came back short, or because
-     `--require-private` was given and the token misses private repositories.
+     `--require-private` was given and the token misses private repositories
+     or does not belong to an organization owner, whom GitHub alone tells how
+     many there are.
 
 Requires `gh`, signed in.
 """

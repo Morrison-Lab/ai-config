@@ -107,7 +107,9 @@ def context(payload):
 
 # An allowed create hands off to configure-repo (2026-12-09, dsa and afl);
 # anything else that is allowed carries no such context.
-HANDOFF = [ALLOW[0], ALLOW[3]]
+UNNAMED = ("gh api graphql -f query='mutation{createRepository(input:{name:\"x\"}){id}}'"
+           " && .github/scripts/apply-rulesets.sh", "GraphQL create with the template applier")
+HANDOFF = [ALLOW[0], ALLOW[3], UNNAMED]
 NO_HANDOFF = [ALLOW[5], ALLOW[7], ALLOW[10]]
 
 

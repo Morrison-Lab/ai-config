@@ -3,8 +3,8 @@
 # that an agent session creates.
 #
 # The built-in token sees public repositories only. The optional secret RULESET_AUDIT_TOKEN
-# (a fine-grained token for the organization, all repositories, Metadata: read) adds the
-# private ones. With it set, the run fails if any private repository is out of its sight.
+# (an organization owner's fine-grained token for all repositories, Metadata: read) adds
+# the private ones. With it set, the run fails if any private repository is out of its sight.
 # This log is public, so never pass --show-private here.
 name: Organization rulesets
 

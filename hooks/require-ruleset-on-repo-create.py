@@ -133,7 +133,7 @@ DENY_BASH = (
     "<ai-config>/examples/branch-rulesets/apply-all.sh --apply {short}\n"
     "or, for a repo made from a template, run the template's own "
     "`.github/scripts/apply-rulesets.sh` in the same chain. Then verify with "
-    "`gh api repos/{full}/rulesets` (non-empty).\n\n"
+    "`gh api repos/{full}/rules/branches/main` (not `[]`).\n\n"
     "If you were creating it with `gh api`, switch to the `gh repo create` line "
     "above: a name inside a query or an `--input` body cannot be matched to "
     "`apply-all.sh`. If you were only listing repositories, add `-X GET`."
@@ -166,12 +166,18 @@ def deny_pages_template() -> str:
 
 
 CONFIGURE_NEXT = (
-    "Ruleset chained onto `gh repo create{name}`. Creation is only the first "
+    "The ruleset is chained onto the create{name}. Creation is only the first "
     "step: run the `configure-repo` skill on the new repository next "
     "(skills/configure-repo/SKILL.md). Its first PR wires AGENTS.md to "
     "ai-config, adds the baseline gha CI and review workflows and the "
     "repo's own notes."
 )
+
+
+def _named(created):
+    """` of a, b` for the names that could be read, or nothing."""
+    names = ", ".join(name for name in created if name)
+    return f" of {names}" if names else ""
 
 
 def _program(argv):
@@ -350,7 +356,7 @@ def decide(payload):
             if reason:
                 return reason, None
             if created:
-                return None, CONFIGURE_NEXT.format(name=" " + ", ".join(created))
+                return None, CONFIGURE_NEXT.format(name=_named(created))
     return None, None
 
 

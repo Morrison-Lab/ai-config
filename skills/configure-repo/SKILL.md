@@ -114,7 +114,7 @@ If the service rejects the call, put the change in a PR to the reference script 
 - Every baseline workflow exists, or the PR body says why it was left out.
 - The repository's own instructions name its build and test commands.
 - A notes site's sidebar and navbar group its pages into modules that list the same pages in the same order.
-- `gh api repos/<owner>/<name>/rulesets` is not `[]`, and a site has a `github-pages` deployment.
+- `gh api repos/<owner>/<name>/rules/branches/main` is not `[]`, and a site has a `github-pages` deployment.
 
 ## A repository split out of another one
 

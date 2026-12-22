@@ -42,15 +42,6 @@ This binds every project's coordinator, not only the one that holds the schedule
 A project with open issues and no hourly check of its own arms one (one per project) over its own repos,
 since a scheduled task wakes only the session it was made for.
 
-A coordinator also restarts a thread that stopped with work still queued,
-such as one whose last report says `Not a clean stopping point`,
-by messaging it or starting its successor.
-It reads the live thread list and that thread's last report first.
-A thread the user paused or told to stop stays stopped.
-
-- **Do:** message the stopped thread with its next queued item.
-- **Don't:** leave it stopped because nothing woke the coordinator about it.
-
 It licenses no merge and no work the session lacks the access or data for.
 When every remaining issue is owned or cannot be worked, say which of those it is.
 
@@ -104,6 +95,18 @@ Every hourly run also reads the last activity of each owner thread listed in pro
 It restarts any owner with no post or PR event in the last 60 minutes whose repo has an open issue or PR, by messaging that thread or starting a replacement.
 An owner whose repo has nothing open is left alone.
 "Any thread working" never ends the run early.
+
+A coordinator also restarts any thread, owner or not, that stopped with work still queued,
+such as one whose last report says `Not a clean stopping point`.
+It does so when it sees the report, without waiting for an hourly run or the 60 minutes.
+It [reads that thread's transcript first](status-requests-act.md#read-a-threads-transcript-before-nudging-it).
+
+Neither restart overrides a hold.
+A thread or project the user [paused](../../skills/pause/SKILL.md) or told to stop stays stopped,
+and under a [freeze](freezes-allow-filing.md) or [`finish-wave`](../../skills/finish-wave/SKILL.md), a restart starts no work that the hold bars.
+
+- **Do:** message the stopped thread with its next queued item.
+- **Don't:** leave it stopped because nothing woke the coordinator about it.
 
 ## Mechanism
 

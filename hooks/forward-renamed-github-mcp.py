@@ -286,8 +286,9 @@ def answer_for(payload, start):
     tool = payload.get("tool_name")
     event = payload.get("hook_event_name") or "PreToolUse"
     if _IMPORT_ERROR:
-        # hooks.json binds this hook to GitHub tools only, and under the
-        # standard name the harness runs the guards itself.
+        # The name rule may be what is missing, so every MCP call hooks.json sends
+        # here gets this answer, even another server's tool with `github` in its
+        # name. Under the standard name the harness runs the guards itself.
         if str(tool).startswith("mcp__") and not str(tool).startswith("mcp__github__"):
             return cannot_check(event, tool, _IMPORT_ERROR)
         return {}

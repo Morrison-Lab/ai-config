@@ -79,7 +79,9 @@ def deny_read(path):
     Windows ignores the mode bits, so there this denies the one right by ACL.
     Denying more (`RX`) also takes the right `allow_read` needs.
     """
-    if os.name == "nt":  # *S-1-1-0 is Everyone, in any display language
+    if os.name == "nt":
+        _drop_backup_privilege()
+        # *S-1-1-0 is Everyone, in any display language
         _icacls(path, "/deny", "*S-1-1-0:(RD)")
     else:
         os.chmod(path, 0)
@@ -91,6 +93,44 @@ def allow_read(path):
         _icacls(path, "/remove:d", "*S-1-1-0")
     else:
         os.chmod(path, 0o755 if os.path.isdir(path) else 0o644)
+
+
+def _drop_backup_privilege():
+    """Give up this process's right to list a directory whatever its ACL says.
+
+    An administrator holds it, and Git Bash switches it on for everything it
+    starts, so a denied directory was still listed on a CI runner
+    (ai-config#5704). Later children inherit the loss.
+    """
+    import ctypes
+    from ctypes import wintypes
+
+    class TokenPrivilege(ctypes.Structure):  # TOKEN_PRIVILEGES holding one entry
+        _fields_ = [("count", wintypes.DWORD), ("luid", wintypes.DWORD * 2),
+                    ("attributes", wintypes.DWORD)]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    security = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    security.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p]
+    security.LookupPrivilegeValueW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, ctypes.c_void_p]
+    security.AdjustTokenPrivileges.argtypes = [
+        wintypes.HANDLE, wintypes.BOOL, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p, ctypes.c_void_p]
+
+    token_adjust_privileges, se_privilege_removed = 0x20, 0x4
+    token = wintypes.HANDLE()
+    entry = TokenPrivilege(count=1, attributes=se_privilege_removed)
+    if not security.OpenProcessToken(
+            kernel.GetCurrentProcess(), token_adjust_privileges, ctypes.byref(token)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        # Adjusting also succeeds for a process that never held the privilege.
+        if not (security.LookupPrivilegeValueW(None, "SeBackupPrivilege", ctypes.byref(entry.luid))
+                and security.AdjustTokenPrivileges(token, False, ctypes.byref(entry), 0, None, None)):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        kernel.CloseHandle(token)
 
 
 def _icacls(path, *args):

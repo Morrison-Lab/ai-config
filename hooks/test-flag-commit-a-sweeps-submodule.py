@@ -20,6 +20,7 @@ import atexit
 import concurrent.futures
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -261,7 +262,10 @@ def index_hook_repo(path):
 
 
 MSG = '"fix"'
-GIT_BY_PATH = "/mingw64/bin/git" if os.name == "nt" else "/usr/bin/git"  # Git Bash has no other
+# Where the shell that runs the ground truth finds git, which is no fixed place on Windows.
+GIT_BY_PATH = shlex.quote(subprocess.run(
+    [native_bash(), "-c", "command -v git"], capture_output=True, text=True,
+    check=True).stdout.strip())
 # (id, builder, command, description). A command may use {repo}.
 SHOULD_WARN = [
     ("W1", moved_pin_repo, f"git commit -am {MSG}",

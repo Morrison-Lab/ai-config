@@ -38,7 +38,8 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    # A full Windows run took 57 minutes on 2026-12-22 (ai-config#5704).
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash

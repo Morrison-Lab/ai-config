@@ -1182,7 +1182,8 @@ def routine_retry_cases():
         os.environ.pop("CLAUDE_CODE_REMOTE", None)
         check("allows the retry when maintainer logins fall back to the default",
               not rg_run(allowed_cmd))
-        os.environ["MAINTAINER_LOGINS"] = ""
+        # Setting a variable to "" on Windows deletes it; a blank names no login either.
+        os.environ["MAINTAINER_LOGINS"] = " " if os.name == "nt" else ""
         check("denies the retry when no maintainer login can be read (fail closed)",
               rg_run(allowed_cmd))
     finally:

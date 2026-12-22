@@ -1352,6 +1352,11 @@ SCAN_TARGET_REPS = 2
 # Fail on that rather than blaming the scanner for it.
 SCAN_FLOOR_SECONDS = 0.001
 
+# A sample repeats its call until it has lasted this long, so that a clock
+# ticking every ~15ms reads a ~6ms scan as more than zero. One call is enough
+# elsewhere.
+SCAN_SAMPLE_SECONDS = 0.15 if os.name == "nt" else 0.0
+
 # A liveness ceiling, deliberately absurd rather than a runtime budget: the
 # ratio is blind to a constant-factor blowup, and this hook runs before EVERY
 # Bash call, so a scan burning half a minute of CPU is broken whatever its
@@ -1375,9 +1380,12 @@ def fastest_scan(scan, text, reps):
     """
     best = float("inf")
     for _ in range(reps):
-        started = time.process_time()
-        scan(text)
-        best = min(best, time.process_time() - started)
+        started, calls, elapsed = time.process_time(), 0, 0.0
+        while not calls or elapsed < SCAN_SAMPLE_SECONDS:
+            scan(text)
+            calls += 1
+            elapsed = time.process_time() - started
+        best = min(best, elapsed / calls)
         if best > SCAN_ABSURD_SECONDS:
             break
     return best

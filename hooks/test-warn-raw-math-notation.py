@@ -328,17 +328,19 @@ with tempfile.TemporaryDirectory() as d:
     check("\\ESEt" in out, "a symlinked directory is resolved before the walk up")
 
     # A deleted working directory fails open instead of crashing.
-    gone = os.path.join(d, "gone")
-    os.makedirs(gone)
-    script = ("import os, subprocess, sys; os.chdir(sys.argv[1]); os.rmdir(sys.argv[1]); "
-              "p = subprocess.run([sys.executable, sys.argv[2]], input=sys.argv[3], "
-              "capture_output=True, text=True); "
-              "print(p.returncode, 'Traceback' in p.stderr, '\\\\Ep' in p.stdout)")
-    p = subprocess.run([sys.executable, "-c", script, gone, HOOK, json.dumps(
-        {"tool_name": "Write", "tool_input": {"file_path": "a.qmd", "content": ESE_RAW}})],
-        capture_output=True, text=True)
-    check(p.stdout.split() == ["0", "False", "True"],
-          "a deleted working directory fails open to the built-in rules")
+    # Windows refuses to delete a directory a process is in, so this cannot arise there.
+    if os.name != "nt":
+        gone = os.path.join(d, "gone")
+        os.makedirs(gone)
+        script = ("import os, subprocess, sys; os.chdir(sys.argv[1]); os.rmdir(sys.argv[1]); "
+                  "p = subprocess.run([sys.executable, sys.argv[2]], input=sys.argv[3], "
+                  "capture_output=True, text=True); "
+                  "print(p.returncode, 'Traceback' in p.stderr, '\\\\Ep' in p.stdout)")
+        p = subprocess.run([sys.executable, "-c", script, gone, HOOK, json.dumps(
+            {"tool_name": "Write", "tool_input": {"file_path": "a.qmd", "content": ESE_RAW}})],
+            capture_output=True, text=True)
+        check(p.stdout.split() == ["0", "False", "True"],
+              "a deleted working directory fails open to the built-in rules")
 
     # A worktree leaves the submodule uninitialised: read it from the clone.
     lib_src = os.path.join(d, "macros-src")

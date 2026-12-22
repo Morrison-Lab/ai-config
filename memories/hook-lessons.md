@@ -155,7 +155,7 @@ The production side is already documented in the hook, in the comment above `STO
 The two rounds that followed corrected the remedy rather than the mechanism, one for over-firing and one for a new blind spot (ai-config#3695).
 The test side shares the mechanism and inverts the author.
 
-Measured 2026-09-19 on this file's own PR, ai-config#3799.
+Measured 2026-09-19 on the PR that added this lesson, ai-config#3799.
 A fixture written to exercise a different property --- which output channel the hook reads --- appended filler after its offer phrase, putting that phrase past the 400-character tail.
 The case asserted "no warning", got one for the wrong reason, and so passed against the exact commit it had been written to catch.
 

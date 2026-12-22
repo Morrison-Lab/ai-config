@@ -257,7 +257,8 @@ See [`browser-last-resort`](shared/workflow/browser-last-resort.md) and [`gh-pag
 In a cloud session, do any step an MCP tool covers with that tool, not with a Bash command, which can prompt for approval (Ezra, 2026-11-13).
 Everywhere, before a step that would ask the user for approval, take any idiomatic path that reaches the same result without a prompt (Ezra, 2026-11-15).
 Do file work with Read, Grep, Glob, Edit and Write, and run each step as its own short command.
-The commands the hooks deny, the reviewer's item, and what to do after a classifier denial are in [`avoid-approval-prompts`](shared/workflow/avoid-approval-prompts.md).
+After a classifier denial, retry the identical command, never a rephrasing that gets around the denial.
+The commands the hooks deny and the reviewer's item are in [`avoid-approval-prompts`](shared/workflow/avoid-approval-prompts.md).
 
 - **Do:** check the tool list before reaching for Bash, and edit with the Edit tool, then commit and run checks as separate commands.
 - **Don't:** chain `sed -i` edits, `git commit` and check scripts into one Bash command that raises a prompt the separate steps would not.

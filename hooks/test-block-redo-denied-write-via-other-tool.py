@@ -358,6 +358,10 @@ def merge_path_cases():
     # The control: the fixed card itself gets it.
     check("the fixed card gets the pass", mp_passes(MP_CARD, mp_base()))
     check("...but not with no denial", not mp_passes(MP_CARD, mp_base(denied=False)))
+    check("the fixed card passes with the update_type the tool requires",
+          mp_passes(dict(MP_CARD, update_type="needs_you"), mp_base()))
+    check("...but not with other text in that field",
+          not mp_passes(dict(MP_CARD, update_type="and merge the rest"), mp_base()))
     check("...nor with the same number in another repository",
           not mp_passes(mp_card(question="Can I merge Morrison-Lab/macros#2271?",
                                 consequence="I merge Morrison-Lab/macros#2271."), mp_base()))

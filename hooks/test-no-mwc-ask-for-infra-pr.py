@@ -128,6 +128,8 @@ def blind_cases():
                 ("not a project thread: transcript with no turn, fixed card refused", FIXED_CARD, stub, os.environ,
                  True, False),
                 ("missing transcript: fixed card passes with a notice", FIXED_CARD, gone, PROJECT_ENV, False, True),
+                ("missing transcript: fixed card with update_type passes with a notice",
+                 dict(FIXED_CARD, update_type="needs_you"), gone, PROJECT_ENV, False, True),
                 ("missing transcript: other infra card still refused", OTHER_CARD, gone, PROJECT_ENV, True, False),
                 ("readable transcript, no denial: fixed card refused", FIXED_CARD, empty, PROJECT_ENV, True, False),
                 ("not a project thread: missing transcript, fixed card refused", FIXED_CARD, gone, os.environ,

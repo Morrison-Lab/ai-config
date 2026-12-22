@@ -19,6 +19,25 @@ An idle agent with an unowned backlog is a defect, not a rest.
 
 The check is [`scripts/check-unowned-issues.py`](../../scripts/check-unowned-issues.py) (below), and the reviewer layer is the "Filed issues with no owner" item in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#filed-issues-with-no-owner).
 
+## Always be working on something
+
+Ezra, 2026-12-22: "always be working on something".
+
+The rule above and [A waiting thread takes the next issue](#a-waiting-thread-takes-the-next-issue) cover issues.
+This section covers every other open item in a project, such as the next step of its plan or a follow-up with no issue.
+When a piece of work finishes, or can go no further without Ezra, the coordinator starts the next open item in the same turn.
+In a session with no coordinator, the session starts it itself.
+A question waiting on Ezra stops only the work that depends on the answer.
+Look in the plan, the trackers and project memory before concluding that nothing is open.
+The rule gives no merge authority, and it licenses no unrequested [sweep](no-sweeps-by-default.md).
+
+- **Do:** report what finished, and name the next item as already started.
+- **Don't:** ask Ezra to say "next", ask whether to start the next item, or sit idle while one item waits on his answer.
+
+`hooks/no-manual-step-ask.py` denies a few common wordings of those asks.
+Other wordings, and a turn that just ends quietly, get past it;
+the reviewer item [Open work left waiting for "next"](../../.claude/agents/adversarial-reviewer.md#open-work-left-waiting-for-next) covers both.
+
 ## A backlog thread keeps going
 
 The thread that takes the top issue does not stop after one issue or one batch while unowned backlog remains (coordinator correction, 2026-11-05: a backlog thread stopped after finishing one split and a few closes, and had to be told to continue).
@@ -26,10 +45,39 @@ When the next issues are large, pick the most tractable and break off a small fi
 Stop only when every remaining issue is owned, waits on a person's decision, or cannot be worked with the access the session has, and say which of those it is.
 Do not stop merely because the remaining issues look large.
 
+## A waiting thread takes the next issue
+
+Ezra, 2026-12-22: "always be working on something" ([ai-config#6999](https://github.com/Morrison-Lab/ai-config/issues/6999)).
+He sent it to the bcs project while its one running thread was stuck on a CI cluster outage and a device approval,
+and to the Machine Learning course project the same hour.
+
+A thread whose next step waits on someone (a merge line, a decision, CI, an outage, an approval) is not working on that step.
+In the same turn, after saying what it waits on, it takes the next unowned issue (`P1`, `P2`, `P3`, then age) and says which.
+Before moving on, make sure the waiting issue carries a claim comment or a linked open PR,
+so the check does not report it as unowned and nobody duplicates it.
+In a project where one thread per item is the practice, the thread asks the coordinator to start the next one instead.
+
+This binds every project's coordinator, not only the one that holds the scheduled task under [Mechanism](#mechanism).
+A project with open issues and no hourly check of its own arms one (one per project) over its own repos,
+since a scheduled task wakes only the session it was made for.
+
+It licenses no merge and no work the session lacks the access or data for.
+When every remaining issue is owned or cannot be worked, say which of those it is.
+
+- **Do:** start the next item while a PR waits for a merge line, even a `FINAL` one.
+- **Don't:** treat a `FINAL` report or a passing `no-idle-stop-with-open-pr.py` as leave to stop with unowned backlog.
+
+No hook enforces this.
+`no-owner-silence-while-pr-waits.py` covers one case, a PR wait, and only after an hour of silence.
+A Stop hook would have to read every open issue with its comments and timeline at each stop, against an API budget all sessions share,
+so the hourly check is the enforcement.
+
 ## Finding the unowned issues
 
 Run `python3 scripts/check-unowned-issues.py` for the list.
-It reads open P1 and P2 issues, and any issue labeled `owed-followup`, in lds, mds, pds, sds, mcs, psw, ai-config, gha and macros, and drops each one with a linked open PR or a claim comment.
+It reads open P1 and P2 issues, and any issue labeled `owed-followup`, in lds, mds, pds, sds, mcs, psw, ai-config, gha, macros, mlg and data571, and drops each one with a linked open PR or a claim comment.
+Pass `--repo` to read a project's own repos, and `--any` to add P3 issues and exit 1 on any unowned one.
+A waiting thread picking its next issue passes both, since that issue can be a P3.
 It exits 1 when a P1 issue, or an issue labeled `owed-followup`, has been unowned for more than an hour.
 It cannot see threads, so the coordinator checks the live thread list for each issue it reports before starting a thread on it.
 It exits 2 when a repo cannot be read, after reporting the rest.
@@ -74,6 +122,8 @@ Each firing has the coordinator run the check above.
 The coordinator starts a thread on every issue the check reports as overdue, whether or not other threads are working.
 It also starts a thread on the top unowned issue, whether or not other threads are working.
 Its prompt exists only in the scheduled task, so this file holds the source text, and the task is updated from it.
+Step 2 of the prompt below still opens "if no thread is working", which [The rule](#the-rule) forbids;
+the next edit of the live task should drop that condition.
 Prompt as of 2026-11-29 (read back from the live task after the edit):
 
 > Hourly backlog check (Ezra's rule, ai-config#4967 / #4968 / #5088).

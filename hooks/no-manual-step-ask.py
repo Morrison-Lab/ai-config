@@ -15,6 +15,8 @@ edit_message) whose text asks the user to
   * say when to start the agent's own next step ("tell me when to re-check
     and I'll merge"; ai-config#4955). The agent schedules the step with
     send_later or a PR-activity subscription and reports the state instead;
+  * prompt the next open item, such as by saying "next" (Ezra, 2026-12-22:
+    "always be working on something");
   * type or run a shell command in their own terminal (Ezra, 2026-10-29,
     ai-config#4842: "don't make me do anything myself unless there's absolutely
     no other way; instead, ask me for permission to do it for me"). This
@@ -117,6 +119,21 @@ ASKS = (
         r"\b(?:re-?check|check again|check back|merge|continue|proceed|resume|retry)\b"
         r"|\bsay\s+when\b[^.\n]{0,60}\bI(?:'ll| will)\b"
         r"|\b(?:I(?:'ll| will)|I am|I'm)\s+wait(?:ing)?\s+for\s+(?:you|Ezra)\s+to\s+(?:say|tell|ping|type|give)\b",
+        re.I)),
+    # The next open item never waits on the word "next" (Ezra, 2026-12-22:
+    # "always be working on something"; keep-agent-on-backlog.md).
+    (TRIGGER_ASK, re.compile(
+        r"(?:" + LEAD + r")(?:say|type|send|reply|write)\s+(?:with\s+)?"
+        r"(?:[`'\"*]+next[`'\"*]+"
+        # A bare next counts only as the whole object: what follows it directly is
+        # fixed, so "write next chapter" is not this ask.
+        r"|next(?=[.!,]?(?:\s*$|\s*\n)|[.!,]\s|\s+(?:and\s+I\b|to\s+(?:start|continue|begin)\b"
+        r"|(?:when(?:ever)?|if)\s+you)))"
+        # Only a question that opens a sentence, so "they want me to" passes.
+        + r"|(?:^|[.!?\n:]\s*)(?:(?:(?:do\s+you\s+)?want|would\s+you\s+like)\s+me|(?:shall|should)\s+I)\s+(?:to\s+)?"
+        r"(?:start|begin|take(?:\s+on)?|pick\s+up|move\s+(?:on\s+)?to|continue\s+(?:to|with))\s+"
+        r"(?:on\s+)?the\s+next\b"
+        r"|\bready\s+(?:for|to\s+start)\s+the\s+next\b[^.\n]{0,40}\bwhen(?:ever)?\s+you(?:'re|\s+are)\b",
         re.I)),
     ("a merge button or manual merge", re.compile(
         r"\b(?:click|press|hit|tap)\b[^.\n]{0,30}\bmerge\b[^.\n]{0,20}\bbutton\b"

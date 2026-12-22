@@ -108,9 +108,10 @@ import sys
 # Delimiter class is not `\w+`: a shell delimiter can contain hyphens, dots,
 # etc. (`END-MSG`, `EOF.1`), and standard POSIX allows backslash-escaped tags
 # (`<<\EOF`), where quote-removal strips the backslash so the terminator is
-# `EOF`.
+# `EOF`. Group 6 is any carriage return directly after the word, which bash keeps
+# as part of the delimiter in a command with CRLF line endings (ai-config#5371).
 HEREDOC_START = re.compile(
-    r"(?<!<)<<(-?)[ \t]*(?:(['\"])([^\s'\"<>&|;()`$]+)\2|\\([^\s'\"<>&|;()`$]+)|([^\s'\"<>&|;()`$]+))"
+    r"(?<!<)<<(-?)[ \t]*(?:(['\"])([^\s'\"<>&|;()`$]+)\2|\\([^\s'\"<>&|;()`$]+)|([^\s'\"<>&|;()`$]+))(\r*)"
 )
 
 # A backslash immediately followed by a newline is a line CONTINUATION, not a
@@ -312,7 +313,8 @@ def _mask_heredocs(command: str) -> str:
 
         body_start = line_end + 1
         for tag_match in tags:
-            tag = tag_match.group(3) or tag_match.group(4) or tag_match.group(5)
+            tag = (tag_match.group(3) or tag_match.group(4)
+                   or tag_match.group(5)) + tag_match.group(6)
             strip_indent = bool(tag_match.group(1))
             pattern = r"^[ \t]*" if strip_indent else r"^"
             terminator = re.compile(pattern + re.escape(tag) + r"$", re.M)

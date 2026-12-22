@@ -150,7 +150,12 @@ import shlex
 # quote that ends the message in `-m 'fix <<'\''EOF'\'' x' && git push`, which
 # hid the push. So those spellings stay misread, and `heredoc_delimiter` only
 # reinterprets what the pattern already matches (ai-config#3321).
-RX_HEREDOC_OPEN = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)([^\s'\"<>&|;()`$]+)\2")
+#
+# Group 4 is any carriage return directly after the word. Bash does not treat CR
+# as a blank, so in a command with CRLF line endings the delimiter IS `EOF\r`
+# (ai-config#5371). It is a group of its own so that group 3 stays the plain
+# word for the hooks that import this pattern.
+RX_HEREDOC_OPEN = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)([^\s'\"<>&|;()`$]+)\2(\r*)")
 
 # No `export` alternative here on purpose. `shlex` splits `export FOO=1` into
 # TWO tokens, so an `export`-prefixed assignment never reaches this pattern as
@@ -222,9 +227,8 @@ def heredoc_terminator(opener):
     (ai-config#5371). After anything else, `EOF\\r` is an ordinary body line.
     """
     indent = r"[\t]*" if opener.group(1) else ""
-    end = r"\r$" if opener.string.startswith("\r", opener.end()) else "$"
-    return re.compile("^" + indent + re.escape(heredoc_delimiter(opener)) + end,
-                      re.M)
+    word = heredoc_delimiter(opener) + opener.group(4)
+    return re.compile("^" + indent + re.escape(word) + "$", re.M)
 
 
 def _heredoc_free(command):

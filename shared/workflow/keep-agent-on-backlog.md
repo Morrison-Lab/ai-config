@@ -99,7 +99,9 @@ An owner whose repo has nothing open is left alone.
 A coordinator also restarts any thread, owner or not, that stopped with work still queued,
 such as one whose last report says `Not a clean stopping point`.
 It does so when it sees the report, without waiting for an hourly run or the 60 minutes.
-It [reads that thread's transcript first](status-requests-act.md#read-a-threads-transcript-before-nudging-it).
+It [reads that thread's transcript first](status-requests-act.md#read-a-threads-transcript-before-nudging-it),
+and leaves alone a thread that the transcript shows will wake by itself (a pending timer, PR event or background task)
+or is waiting on an open decision card.
 
 Neither restart overrides a hold.
 A thread or project the user [paused](../../skills/pause/SKILL.md) or told to stop stays stopped,

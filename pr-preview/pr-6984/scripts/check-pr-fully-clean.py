@@ -1401,7 +1401,10 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
                 "fix each or report it as a false positive in the PR, then "
                 f"rerun with `--annotations-read {cr.get('id')}` (or pass "
                 "`--annotations-base auto` to set aside annotations the base "
-                "tip also carries, ai-config#6972)")
+                "tip also carries, ai-config#6972)"
+                + (". GitHub keeps 10 per step at each level, so this job may have "
+                   "printed others: the batch reader lists them as LOG ONLY "
+                   "(ai-config#6883)" if cr["annotations_count"] >= 10 else ""))
         elif conclusion not in ("success", "neutral", "skipped"):
             # A cancelled or failed run is superseded once a later run of the
             # same job, workflow and event passes on this same head SHA

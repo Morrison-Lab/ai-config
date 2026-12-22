@@ -226,7 +226,9 @@ def _program(argv):
         return None, []
     prog = os.path.basename(rest[0]).removesuffix(".exe")
     if prog in SHELLS:
-        script = next((i for i, t in enumerate(rest) if i and not t.startswith("-")), None)
+        # `-o`, alone or last in a cluster like `-euo`, takes the next word.
+        script = next((i for i, t in enumerate(rest) if i and not t.startswith("-")
+                       and not re.fullmatch(r"-\w*o", rest[i - 1])), None)
         if script:
             return os.path.basename(rest[script]), rest[script + 1:]
     return prog, rest[1:]
@@ -330,8 +332,8 @@ def _template(args):
 
 
 def _fold(name):
-    """Folds case as GitHub does, except in a name that holds a shell variable."""
-    return name if "$" in name else name.lower()
+    """Folds case as GitHub does, except in an owner or name that holds a shell variable."""
+    return "/".join(part if "$" in part else part.lower() for part in name.split("/"))
 
 
 def _writes_to(pattern, args, full):

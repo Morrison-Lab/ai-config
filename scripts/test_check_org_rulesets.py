@@ -121,6 +121,12 @@ class IsProtectedTest(unittest.TestCase):
             with self.subTest(pattern=pattern, ref=ref):
                 self.assertEqual(audit.matches_ref(pattern, ref), expected)
 
+    def test_unread_pattern_syntax_gives_no_verdict(self):
+        # Ruby reads `[^m]` as "not m" and a backslash as an escape.
+        for pattern in ("refs/heads/[^m]*", "refs/heads/\\main"):
+            with self.subTest(pattern), self.assertRaises(audit.AuditError):
+                audit.matches_ref(pattern, "refs/heads/main")
+
     def test_empty_repository_is_still_checked(self):
         empty = {"isEmpty": True, "defaultBranchRef": None}
         bare = repo("x", **empty)

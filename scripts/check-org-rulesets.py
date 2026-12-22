@@ -144,8 +144,11 @@ def matches_ref(pattern, ref):
 
     GitHub uses Ruby's `File.fnmatch` with `FNM_PATHNAME`: `*` stops at a
     slash, `**/` stands for any number of directories, including none, and a
-    final `**` is a plain `*`.
+    final `**` is a plain `*`. Python and Ruby read brackets and backslashes
+    differently, so a pattern with either gives no verdict.
     """
+    if "[" in pattern or "\\" in pattern:
+        raise AuditError("a ruleset's branch pattern has a bracket or backslash")
     return matches_parts(pattern.split("/"), ref.split("/"))
 
 

@@ -49,6 +49,10 @@ jobs:
       # and true on any other trigger added later.
       dry-run: ${{ github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.dry-run) }}
       ceiling: ${{ vars.ISSUE_CEILING }}
+      # The script stops at 1000 open issues by default, and this repository
+      # passed that in November 2026. It pages until the list ends, so a high
+      # limit costs nothing and only guards against a runaway fetch.
+      limit: '10000'
 
   script-drift:
     name: Compare the script with gha's copy

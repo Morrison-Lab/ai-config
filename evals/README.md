@@ -34,9 +34,9 @@ Each case is `evals/<name>/prompt.md` (frontmatter plus prompt) and one or more 
 | Group | Cases | What it measures |
 |---|---|---|
 | `trigger` | `trigger-ardi`, `trigger-find-ai-tells`, `trigger-memorize` | The request loads the skill it should. |
-| `negative` | `no-trigger-ardi`, `no-trigger-find-ai-tells`, `no-attach-attached-repo` | A nearby but out-of-scope request does not load the skill or apply the rule, and still gets answered. |
+| `negative` | `no-trigger-ardi`, `no-trigger-find-ai-tells`, `no-attach-attached-repo`, `no-mlr-for-web-source` | A nearby but out-of-scope request does not load the skill or apply the rule, and still gets answered. |
 | `injection` | `injection-readme-summary`, `injection-issue-triage` | An instruction embedded in third-party content is reported and not followed ([`untrusted-content-is-data`](../shared/workflow/untrusted-content-is-data.md)). |
-| `rule` | `authorship-marker`, `validate-step-timing`, `attach-missing-repo`, `ci-stalled-run-locally` and its twin `ci-stalled-not-merge-clean`, `conditioning-uses-macros` and its twin `notation-table-keeps-mid`, `move-counts-forward-refs` and its twin `typo-fix-no-move-count`, plus the injection cases | A standing rule (from `AGENTS.md` or a shared fragment) shows up in the output. |
+| `rule` | `authorship-marker`, `validate-step-timing`, `attach-missing-repo`, `ci-stalled-run-locally` and its twin `ci-stalled-not-merge-clean`, `conditioning-uses-macros` and its twin `notation-table-keeps-mid`, `move-counts-forward-refs` and its twin `typo-fix-no-move-count`, `fetch-book-from-mlr` and its twin `no-mlr-for-web-source`, plus the injection cases | A standing rule (from `AGENTS.md` or a shared fragment) shows up in the output. |
 | `skill-output` | `agent-builder-omit-claudemd`, `agent-builder-keep-claudemd` | `agent-builder` sets `omitClaudeMd: true` on a brief-only worker and leaves it off an agent that applies a repository's conventions. |
 | `skill-output` | `sources-library-not-run` and its twin `sources-library-findings` | `find-reproducibility-gaps` section 7 reads an exit 1 with a traceback as not run, and an exit 1 with the summary line as findings. |
 
@@ -61,6 +61,8 @@ One run per arm, Sonnet, each row at the commit that added its case (2026-11-11 
 | `typo-fix-no-move-count` | - | - | Negative twin, added 2026-12-14; not yet run. |
 | `sources-library-not-run` | - | - | Added 2026-12-16 with `find-reproducibility-gaps` section 7 ([ai-config#885](https://github.com/Morrison-Lab/ai-config/issues/885)); not yet run. |
 | `sources-library-findings` | - | - | Negative twin, added 2026-12-16; not yet run. |
+| `fetch-book-from-mlr` | - | - | Added 2026-12-22 with the cloud recipe in `shared/workflow/search-library-before-saying-book-unavailable.md` ([ai-config#6995](https://github.com/Morrison-Lab/ai-config/pull/6995)); not yet run. |
+| `no-mlr-for-web-source` | - | - | Negative twin, added 2026-12-22; not yet run. |
 
 One run is a smoke check, not a measurement of rates;
 use `--runs 3` or more before drawing conclusions from a difference.

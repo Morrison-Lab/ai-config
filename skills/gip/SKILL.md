@@ -108,6 +108,12 @@ and commits never collide on one checkout. (This is the subagent form of the
 same isolation [`session-lock`](../session-lock/SKILL.md) sets up for
 independent top-level sessions.)
 
+**The worktree it creates is always in the session's own repository.**
+For an issue in a different clone, leave `isolation` off and create the worktree
+in that clone, as the next paragraph does;
+`hooks/flag-unassigned-worktree.py` warns when the two are mixed
+([ai-config#1594](https://github.com/Morrison-Lab/ai-config/issues/1594)).
+
 **That parameter errors when the session's own cwd is not inside a git
 repository** -- `Cannot create agent worktree: not in a git repository and no
 WorktreeCreate hooks are configured` -- which is the normal layout in a harness

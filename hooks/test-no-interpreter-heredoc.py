@@ -96,6 +96,9 @@ SHOULD_DENY = [
      "a value-taking interpreter option must not read as a script path", {}),
     ("D23", "python3 -X dev " + heredoc("EOF", LATEX),
      "-X opt with the script on stdin", {}),
+    ("D24", ("cat " + heredoc("A", "plain") + "\npython3 - "
+             + heredoc("EOF", LATEX)).replace("\n", "\r\n"),
+     "a CRLF heredoc closes, so the next one is still read (#5371)", {}),
     ("D21", "R --no-save " + heredoc("EOF", LATEX),
      "R reading its script from stdin", {}),
 ]

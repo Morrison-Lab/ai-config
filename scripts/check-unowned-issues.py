@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
-"""List open P1/P2 issues that nothing owns (ai-config#5056).
+"""List open issues that nothing owns (ai-config#5056, ai-config#6999).
 
 An issue is owned when a linked open PR references it or a comment claims it.
 The check cannot see coordinator threads; the caller checks those for each
 reported issue.  It is a plain report plus an exit code, not a warning: exit 1
 when a P1 issue or an `owed-followup` issue has been unowned for more than
-`--grace-minutes` (default 60), so it can gate a routine or CI step.
+`--grace-minutes` (default 60), so it can gate a routine or CI step.  With no
+such issue, exit 2 when a repo could not be read, naming each one.
+
+`--any` also reads P3 issues and exits 1 when any unowned P1, P2, P3 or
+`owed-followup` issue exists, whatever its age.  Pair it with `--repo`: each
+issue read costs two more API requests, so P3 across every repo is left out of
+the default.
 
 Data comes from `gh api`; tests inject it through `find_unowned(issues, ...)`.
 """
@@ -17,11 +23,20 @@ import re
 import subprocess
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
-REPOS = ["lds", "mds", "pds", "sds", "mcs", "psw", "ai-config", "gha", "macros"]
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from claim_text import (  # noqa: E402
+    is_claim_text, is_person_claim, is_release, own_words, own_working)
+
+REPOS = ["lds", "mds", "pds", "sds", "mcs", "psw", "ai-config", "gha", "macros",
+         "mlg", "data571"]
 ORG = "Morrison-Lab"
-CLAIM = re.compile(r"\b(claim(ed|ing)?|working on|taking this)\b|\bowner:", re.I)
-PRIORITY = {"P1": 1, "P2": 2}
+# A claim naming its holder or its issue, which claim_text.py does not read (ai-config#5248).
+NAMED_CLAIM = re.compile(
+    r"^\W*(?:(?:claimed by\b|owner:)(?!\W*(?:nobody|no[ -]?one|none|unassigned|tbd)\b)"
+    r"|I(?:'ll| will) claim\b|claiming\s+\[?[\w/.-]*#\d)", re.I | re.M)
+PRIORITY = {"P1": 1, "P2": 2, "P3": 3}
 
 
 def priority(labels: list[str]) -> int | None:
@@ -35,22 +50,45 @@ def parse_time(text: str) -> datetime:
     return datetime.fromisoformat(text.replace("Z", "+00:00"))
 
 
-def find_unowned(issues: list[dict], now: datetime, grace_minutes: int = 60) -> list[dict]:
-    """Return unowned P1/P2/owed issues, each with `overdue`, oldest-P1 first.
+def wanted(labels: list[str], include_p3: bool) -> bool:
+    if "owed-followup" in labels:
+        return True
+    rank = priority(labels)
+    return rank is not None and (include_p3 or rank < 3)
+
+
+def is_claimed(comments: list[str]) -> bool:
+    """True when the comments, oldest first, leave a claim that no later one releases."""
+    claimed = False
+    for body in comments:
+        words = own_words(body)
+        if (is_claim_text(words) or is_person_claim(words) or own_working(words)
+                or NAMED_CLAIM.search(words)):
+            claimed = True
+        elif is_release(words):
+            claimed = False
+    return claimed
+
+
+def find_unowned(issues: list[dict], now: datetime, grace_minutes: int = 60,
+                 include_p3: bool = False) -> list[dict]:
+    """Return unowned issues, each with `overdue`, oldest-P1 first.
+
+    P3 issues are included only with `include_p3`.
 
     Each input issue: repo, number, title, labels (names), created_at,
-    open_pr_refs (count of linked open PRs), comments (list of body strings).
+    open_pr_refs (count of linked open PRs), comments (body strings, oldest first).
     """
     out = []
     for issue in issues:
         labels = issue["labels"]
         rank = priority(labels)
         owed = "owed-followup" in labels
-        if rank is None and not owed:
+        if not wanted(labels, include_p3):
             continue
         if issue["open_pr_refs"] > 0:
             continue
-        if any(CLAIM.search(body) for body in issue["comments"]):
+        if is_claimed(issue["comments"]):
             continue
         age = (now - parse_time(issue["created_at"])).total_seconds() / 60
         overdue = (rank == 1 or owed) and age > grace_minutes
@@ -85,14 +123,14 @@ def gh(path: str) -> list:
         page += 1
 
 
-def load_repo(repo: str) -> list[dict]:
+def load_repo(repo: str, include_p3: bool = False) -> list[dict]:
     issues = []
     rows = gh(f"repos/{ORG}/{repo}/issues?state=open")
     for row in rows:
         if "pull_request" in row:
             continue
         label_names = [label["name"] for label in row["labels"]]
-        if priority(label_names) is None and "owed-followup" not in label_names:
+        if not wanted(label_names, include_p3):
             continue
         comments = gh(f"repos/{ORG}/{repo}/issues/{row['number']}/comments")
         events = gh(f"repos/{ORG}/{repo}/issues/{row['number']}/timeline")
@@ -108,36 +146,53 @@ def load_repo(repo: str) -> list[dict]:
     return issues
 
 
-def load(repos: list[str]) -> tuple[list[dict], list[str]]:
+def unread_reason(stderr: str) -> str:
+    """Why a repo could not be read. GitHub answers 404 for a missing item and a hidden one alike."""
+    if "HTTP 404" in stderr:
+        return "it, or one of its issues, does not exist or this token cannot see it"
+    if "HTTP 403" in stderr:
+        return "access was refused"
+    return "the request failed"
+
+
+def load(repos: list[str], include_p3: bool = False) -> tuple[list[dict], list[str]]:
     """Return (issues, repos that failed to load); one bad repo never hides the rest."""
     issues, failed = [], []
     for repo in repos:
         try:
-            issues += load_repo(repo)
+            issues += load_repo(repo, include_p3)
         except subprocess.CalledProcessError as err:
-            print(f"gh failed for {repo}: {(err.stderr or '').strip()[:300]}", file=sys.stderr)
+            stderr = (err.stderr or "").strip()
+            print(f"ERROR could not read {ORG}/{repo}: {unread_reason(stderr)}\n  {stderr[:300]}",
+                  file=sys.stderr)
             failed.append(repo)
     return issues, failed
+
+
+def exit_code(found: list[dict], any_unowned: bool = False) -> int:
+    if any_unowned:
+        return 1 if found else 0
+    return 1 if any(i["overdue"] for i in found) else 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--grace-minutes", type=int, default=60)
     parser.add_argument("--repo", action="append", help="limit to these repos")
+    parser.add_argument("--any", action="store_true",
+                        help="include P3 and exit 1 on any unowned P1, P2, P3 or owed issue")
     args = parser.parse_args()
-    issues, failed = load(args.repo or REPOS)
-    for repo in failed:
-        print(f"ERROR could not read {ORG}/{repo}", file=sys.stderr)
-    found = find_unowned(issues, datetime.now(timezone.utc), args.grace_minutes)
+    issues, failed = load(args.repo or REPOS, args.any)
+    found = find_unowned(issues, datetime.now(timezone.utc), args.grace_minutes,
+                         args.any)
     for item in found:
         flag = "OVERDUE" if item["overdue"] else "unowned"
         print(f"{flag} P{item['rank']} {ORG}/{item['repo']}#{item['number']} "
               f"({int(item['age_minutes'])} min) {item['title']}")
     if not found:
-        print("No unowned P1/P2/owed issues.")
-    if failed:
-        return 2
-    return 1 if any(i["overdue"] for i in found) else 0
+        print("No unowned issues in the priorities read.")
+    # A finding in the repos that were read outranks an unread one (ai-config#5247).
+    return exit_code(found, args.any) or (2 if failed else 0)
 
 
 if __name__ == "__main__":

@@ -48,15 +48,55 @@ check("old P2 is reported but never overdue", len(found) == 1 and not found[0]["
 found = cui.find_unowned([issue(7, ["owed-followup"])], NOW)
 check("owed-followup issue is overdue after the grace period",
       len(found) == 1 and found[0]["overdue"])
+check("an owed-followup with no P-label ranks 3", found[0]["rank"] == 3)
 
 found = cui.find_unowned([issue(8, ["P2"]), issue(9, ["P1"])], NOW)
 check("P1 sorts before P2", [i["number"] for i in found] == [9, 8])
 
-for body in ["Owner: alice", "Owner: @alice", "owner:bob", "Claimed by X"]:
+CLAIM_PR = ("Working on this --- please hold off until I'm done.\n\n"
+            "_Posted by Claude Code (AI agent) --- not written by a human._")
+for body in ["Owner: alice", "Owner: @alice", "owner:bob", "Claimed by X", "**Claimed by** X",
+             "Reproduced.\nClaimed by X", "Working on this.", "I'll take this one.", "I'll claim this.", CLAIM_PR,
+             "Claiming #5704 and #5503: fixing both", "Claiming [ai-config#6719](https://x.test/6719) now"]:
     check(f"claim recognized: {body!r}",
           cui.find_unowned([issue(10, ["P1"], comments=[body])], NOW) == [])
+for bodies in [["No one is working on this yet."], ["Nobody has claimed this."],
+               ["This is not claimed by anyone."], ["Not claimed by anyone."],
+               ["Is anyone working on this?"], ["> Working on this."],
+               ["The parser claims the file is empty."],
+               ["Claimed by nobody."], ["**Owner:** unassigned"],
+               [CLAIM_PR, "Done --- unclaiming this."]]:
+    check(f"not a live claim: {bodies!r}",
+          len(cui.find_unowned([issue(12, ["P1"], comments=bodies)], NOW)) == 1)
+check("a claim after a release owns the issue",
+      cui.find_unowned([issue(12, ["P1"], comments=["Unclaiming this.", CLAIM_PR])], NOW) == [])
 check("unrelated comment is not a claim",
       len(cui.find_unowned([issue(11, ["P1"], comments=["Reproduced on main"])], NOW)) == 1)
+
+p3 = [issue(13, ["P3"])]
+check("P3 is left out by default", cui.find_unowned(p3, NOW) == [])
+found = cui.find_unowned(p3, NOW, include_p3=True)
+check("P3 is reported with include_p3", [i["number"] for i in found] == [13])
+check("P3 alone does not fail the default run", cui.exit_code(found) == 0)
+check("--any fails on an unowned P3", cui.exit_code(found, True) == 1)
+check("--any passes when nothing is unowned", cui.exit_code([], True) == 0)
+
+
+def fake_gh(path):
+    if "issues?state=open" in path:
+        return [{"number": n, "title": "t", "labels": [{"name": label}],
+                 "created_at": "2026-11-07T07:00:00Z"} for n, label in [(14, "P1"), (15, "P3")]]
+    paths.append(path)
+    return []
+
+
+real_gh, paths = cui.gh, []
+cui.gh = fake_gh
+check("load_repo skips P3 by default", [i["number"] for i in cui.load_repo("x")] == [14])
+check("a skipped P3 costs no per-issue request", not any("/issues/15/" in p for p in paths))
+check("load_repo reads P3 with include_p3",
+      [i["number"] for i in cui.load_repo("x", True)] == [14, 15])
+cui.gh = real_gh
 
 full_page = [{"title": "a ][ b"}] * cui.PER_PAGE
 fake_pages = {1: full_page, 2: [{"title": "c"}]}
@@ -70,7 +110,7 @@ check("explicit paging joins pages and leaves '][' inside titles alone",
 import subprocess
 
 
-def fake_load_repo(repo):
+def fake_load_repo(repo, include_p3=False):
     if repo == "bad":
         raise subprocess.CalledProcessError(1, "gh")
     return [issue(12, ["P1"])]
@@ -80,5 +120,18 @@ cui.load_repo = fake_load_repo
 got, failed = cui.load(["bad", "good"])
 check("one unreadable repo is reported and the others still load",
       failed == ["bad"] and [i["number"] for i in got] == [12])
+
+for stderr, words in [("gh: Not Found (HTTP 404)", "cannot see it"), ("gh: ... (HTTP 403)", "was refused"),
+                      ("connection reset", "request failed")]:
+    check(f"unread reason for {stderr!r}", words in cui.unread_reason(stderr))
+for repos, expected in [(["bad", "good"], 1), (["bad"], 2)]:
+    sys.argv = ["check-unowned-issues.py", *(f"--repo={repo}" for repo in repos)]
+    check(f"main() over {repos} exits {expected}", cui.main() == expected)
+
+# main() must pass --any through to the load, the filter and the exit code.
+cui.load_repo = lambda repo, include_p3=False: [issue(16, ["P3"])] if include_p3 else []
+for flags, expected in [([], 0), (["--any"], 1)]:
+    sys.argv = ["check-unowned-issues.py", "--repo", "x", *flags]
+    check(f"main() with {flags} exits {expected}", cui.main() == expected)
 
 sys.exit(1 if failures else 0)

@@ -130,6 +130,8 @@ FIRES = [
      "git status && timeout 30 git push"),
     ("chained push after env with its own flag",
      "git status && env -i git push"),
+    ("chained push after a heredoc with CRLF line endings (#5371)",
+     "cat > f <<'EOF'\r\nx\r\nEOF\r\ngit commit -am x && git push\r\n"),
     # Hyphenated heredoc delimiter tag (Finding 2 regression case).
     ("chained push after a hyphenated heredoc tag",
      "cat <<END-MSG\nbody line\nEND-MSG\n&& git push"),

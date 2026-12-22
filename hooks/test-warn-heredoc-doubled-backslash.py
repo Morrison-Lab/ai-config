@@ -123,6 +123,10 @@ SHOULD_STAY_SILENT = [
      "the indent-tolerant closer must find the tab-indented terminator "
      "and stop the body there, not sweep the trailing command in as body "
      "text just because the terminator went unrecognized"),
+    ("S7",
+     "cat <<'EOF'\r\nbody\r\nEOF\r\necho " + chr(34) + "a" + B * 2 + "nb" + chr(34),
+     "a heredoc in a command with CRLF line endings, then a doubled "
+     "backslash OUTSIDE it -- the closer must accept the CR (ai-config#5371)"),
 ]
 
 # Two non-command / non-Bash payload shapes that must fail open silently,
@@ -277,8 +281,8 @@ MUTATIONS = {
         "terminator's leading tab, even though it is a known, deliberate "
         "approximation (see the module docstring) that can also cut a "
         "body short on an indented delimiter-lookalike line",
-        [(r'r"^[ \t]*" + re.escape(delim) + r"[ \t]*(?=\n|\Z)"',
-          r'r"^" + re.escape(delim) + r"[ \t]*(?=\n|\Z)"')],
+        [(r'r"^[ \t]*" + re.escape(delim) + r"[ \t\r]*(?=\n|\Z)"',
+          r'r"^" + re.escape(delim) + r"[ \t\r]*(?=\n|\Z)"')],
         # W8's own offending line sits BEFORE its tab-indented terminator,
         # so losing the terminator only widens W8's captured body (it still
         # runs to end-of-input and still contains the offense) -- WARN

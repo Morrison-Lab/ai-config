@@ -144,7 +144,12 @@ import shlex
 # scan below frames each line from the match's own end, so a straddling match
 # corrupts nothing --- and a mutation restoring `\s` kills no case. Read that
 # survivor as an unmotivated-by-a-bug change, not as missing coverage.
-RX_HEREDOC_OPEN = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)([^\s'\"<>&|;()`$]+)\2")
+#
+# Group 4 is any carriage return directly after the word. Bash does not treat CR
+# as a blank, so in a command with CRLF line endings the delimiter IS `EOF\r`
+# (ai-config#5371). It is a group of its own so that group 3 stays the plain
+# word for the hooks that import this pattern.
+RX_HEREDOC_OPEN = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)([^\s'\"<>&|;()`$]+)\2(\r*)")
 
 # No `export` alternative here on purpose. `shlex` splits `export FOO=1` into
 # TWO tokens, so an `export`-prefixed assignment never reaches this pattern as
@@ -255,7 +260,7 @@ def _heredoc_free(command):
             # went silent on a real chain. Keep it; only the BODY is blanked.
             out.append(command[cursor:m.start()])
             out.append(" << ")
-            delims.append((m.group(1), m.group(3)))
+            delims.append((m.group(1), m.group(3) + m.group(4)))
             cursor = m.end()
             m = RX_HEREDOC_OPEN.search(command, cursor)
         out.append(command[cursor:scan_end])
@@ -270,7 +275,9 @@ def _heredoc_free(command):
             # `EOF  ` does not close the heredoc, the body continues past it.
             # Accepting trailing whitespace read such a line as the
             # terminator, so the rest of the body was parsed as live commands
-            # and a harmless call was refused.
+            # and a harmless call was refused. A CR is no exception: it
+            # closes the heredoc only when the opener's word carried one
+            # too, which is why it is part of `delim` and not optional here.
             term = re.compile(r"^" + indent + re.escape(delim) + r"$", re.M)
             hit = term.search(command, pos)
             if hit is None:
@@ -279,9 +286,7 @@ def _heredoc_free(command):
         # Drop the terminator's newline: the opener's was kept, and a second
         # becomes `;;` once newlines are `;`, which ends a `case` arm
         # (ai-config#3178).
-        if command.startswith("\r\n", pos):
-            pos += 2
-        elif command.startswith("\n", pos):
+        if command.startswith("\n", pos):
             pos += 1
 
 

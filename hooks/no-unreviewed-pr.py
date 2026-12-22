@@ -121,6 +121,12 @@ except Exception as _exc:  # broken install: degrade, never block
     SHELLCMD_ERROR = f"cannot load scripts/lib/shellcmd.py ({_exc})"
 
 try:
+    from tool_names import standard_lines  # ai-config#7004
+except ImportError as _exc:  # broken install: miss a renamed server's calls only
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+    standard_lines = iter
+
+try:
     from pr_view import gh_pr_view
 except Exception as _exc:  # broken install: the live check reads nothing
     print(f"no-unreviewed-pr: cannot load scripts/lib/pr_view.py ({_exc}); "
@@ -2464,7 +2470,7 @@ def scan(path):
     # Lines without a `uuid` are kept: nothing identifies them as repeats.
     seen_uuids = set()
     with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
+        for line in standard_lines(fh):
             try:
                 m = json.loads(line)
             except Exception:

@@ -371,7 +371,58 @@ wrong += v_cleared == "DENY"
 print(f"  {v_denied:<6} without the override -- must DENY")
 print(f"  {v_cleared:<6} with ALLOW_UNISOLATED_AGENT_LAUNCH=1 -- must clear the deny")
 
+# ai-config#1594: `isolation: "worktree"` with a prompt naming another repo.
+print("\ncross-repository dispatch:")
+_HOME_REPO = _no_origin_repo()
+_OTHER_REPO = _no_origin_repo()
+_LINKED = os.path.join(tempfile.mkdtemp(), "linked")
+_TMPDIRS.append(os.path.dirname(_LINKED))
+_git(_HOME_REPO, "worktree", "add", "-q", "--detach", _LINKED)
+
+
+def dispatch(prompt, cwd=_HOME_REPO, **extra):
+    return {"tool_name": "Agent", "cwd": cwd,
+            "tool_input": {"description": "x", "prompt": prompt,
+                           "subagent_type": "general-purpose",
+                           "isolation": "worktree", **extra}}
+
+
+CROSS_CASES = [
+    (dispatch(f"Edit {_OTHER_REPO}/base.txt."), "WARN",
+     "a file in another repository"),
+    (dispatch(f"Work in the clone at {_OTHER_REPO}, then push."), "WARN",
+     "another repository's root"),
+    (dispatch(f"Create {_OTHER_REPO}/new/dir/file.md"), "WARN",
+     "a file not yet created, in another repository"),
+    (dispatch(f"Read {_HOME_REPO}/base.txt and {_OTHER_REPO}/base.txt"), "WARN",
+     "own-repo path first, other repo second"),
+    (dispatch(f"Edit {_HOME_REPO}/base.txt"), "silent",
+     "a file in the session's own repository"),
+    (dispatch(f"Edit {_LINKED}/base.txt"), "silent",
+     "another worktree of the same repository"),
+    (dispatch(f"Write the report to {_NONGIT_DIR}/out.md"), "silent",
+     "a path under no repository"),
+    (dispatch(f"See https://example.com{_OTHER_REPO}/base.txt"), "silent",
+     "a URL path is not a filesystem path"),
+    (dispatch("Edit hooks/foo.py and report"), "silent",
+     "a relative path only"),
+    (dispatch(f"Edit {_OTHER_REPO}/base.txt", isolation="remote"), "silent",
+     "isolation: remote makes no local worktree"),
+    (dispatch(f"Edit {_OTHER_REPO}/base.txt", cwd=_NONGIT_DIR), "silent",
+     "no session repository to compare against"),
+]
+for payload, expected, desc in CROSS_CASES:
+    v = verdict(payload)
+    wrong += v != expected
+    print(f"  {v:<6} {desc} -- expect {expected}")
+
+v_tilde = verdict(dispatch(f"Edit ~/{os.path.basename(_OTHER_REPO)}/base.txt"),
+                  env={"HOME": os.path.dirname(_OTHER_REPO)})
+wrong += v_tilde != "WARN"
+print(f"  {v_tilde:<6} a ~/ path into another repository -- expect WARN")
+
 total = (len(SHOULD_WARN) + len(SHOULD_STAY_SILENT) + len(SHOULD_DENY)
-        + len(SHOULD_NOT_DENY) + 2 + 2 + len(TASK_CASES) + 2)
+        + len(SHOULD_NOT_DENY) + 2 + 2 + len(TASK_CASES) + 2
+        + len(CROSS_CASES) + 1)
 print(f"\n{total - wrong}/{total} correct" + ("" if wrong == 0 else f"  ({wrong} WRONG)"))
 sys.exit(1 if wrong else 0)

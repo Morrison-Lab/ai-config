@@ -344,7 +344,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/require-ruleset-on-repo-create.py\"",
             "timeout": 10,
             "script": "require-ruleset-on-repo-create.py",
-            "why": "Ezra, 2026-11-17: 'why didn't you add branch protections to Morrison-Lab/answer-space when you created it?' The ruleset-at-creation rule (shared/workflow/repo-templates.md, ai-config#4671) was prose only, and 32 qwt course repos missed it too (ai-config#5610). DENIES a `gh repo create` whose own command chain does not also apply the ruleset (apply-all.sh --apply <name>, a template's apply-rulesets.sh, or a gh api ruleset write), and denies mcp__github__create_repository outright because the cloud proxy refuses ruleset writes. Stateless, so no pending repo can be lost between turns. Fails open on a broken shellcmd import."
+            "why": "Ezra, 2026-11-17: 'why didn't you add branch protections to Morrison-Lab/answer-space when you created it?' The ruleset-at-creation rule (shared/workflow/repo-templates.md, ai-config#4671) was prose only, and 32 qwt course repos missed it too (ai-config#5610). DENIES a `gh repo create` unless it names the owner and its own command chain also applies the ruleset to that repository (apply-all.sh --apply <name>, a template's apply-rulesets.sh <owner>/<name>, or a gh api ruleset write). Denies outright a `gh api` call that creates a repository, because the hook cannot tell which one it makes, and any server's create_repository MCP tool, because it cannot know that a ruleset call will follow. Stateless, so no pending repo can be lost between turns. Fails open on a broken shellcmd import."
           },
           {
             "type": "command",
@@ -1189,7 +1189,8 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/flag-unassigned-worktree.py\"",
             "timeout": 10,
             "script": "flag-unassigned-worktree.py",
-            "why": "Surfaces a write-capable Agent launch with no `isolation`, so a decided practice cannot lapse silently -- the omission lives in a tool call, the one surface review, tests, and lint all miss.",
+            "why": "Surfaces a write-capable Agent launch with no `isolation`, so a decided practice cannot lapse silently -- the omission lives in a tool call, the one surface review, tests, and lint all miss. Also warns when isolation: worktree is set and the prompt names a path in another repository.",
+            "_note_cross_repo": "ai-config#1594: also warns when isolation: worktree is set and the prompt names an absolute path in another git repository, since the worktree lands in the session's own repo.",
             "_note_warns_never_blocks": [
               "Emits `additionalContext` and a `systemMessage` and nothing else --",
               "no `permissionDecision` key at all, so the normal permission flow is",
@@ -1343,15 +1344,20 @@
         ]
       },
       {
-        "matcher": "mcp__github__.*",
+        "matcher": "mcp__.*__create_repository",
         "hooks": [
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/require-ruleset-on-repo-create.py\"",
             "timeout": 10,
             "script": "require-ruleset-on-repo-create.py",
-            "why": "Ezra, 2026-11-17: 'why didn't you add branch protections to Morrison-Lab/answer-space when you created it?' The ruleset-at-creation rule (shared/workflow/repo-templates.md, ai-config#4671) was prose only, and 32 qwt course repos missed it too (ai-config#5610). DENIES a `gh repo create` whose own command chain does not also apply the ruleset (apply-all.sh --apply <name>, a template's apply-rulesets.sh, or a gh api ruleset write), and denies mcp__github__create_repository outright because the cloud proxy refuses ruleset writes. Stateless, so no pending repo can be lost between turns. Fails open on a broken shellcmd import."
-          },
+            "why": "Ezra, 2026-11-17: 'why didn't you add branch protections to Morrison-Lab/answer-space when you created it?' The ruleset-at-creation rule (shared/workflow/repo-templates.md, ai-config#4671) was prose only, and 32 qwt course repos missed it too (ai-config#5610). DENIES a `gh repo create` unless it names the owner and its own command chain also applies the ruleset to that repository (apply-all.sh --apply <name>, a template's apply-rulesets.sh <owner>/<name>, or a gh api ruleset write). Denies outright a `gh api` call that creates a repository, because the hook cannot tell which one it makes, and any server's create_repository MCP tool, because it cannot know that a ruleset call will follow. Stateless, so no pending repo can be lost between turns. Fails open on a broken shellcmd import."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__github__.*",
+        "hooks": [
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unauthorized-merge.py\"",

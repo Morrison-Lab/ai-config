@@ -1214,6 +1214,9 @@ def main():
     check("denies a gh api comment after a denied MCP comment",
           run("Bash", {"command": GH_COMMENT},
               [denied(*MCP_COMMENT)])[0])
+    check("...and after one denied through a renamed GitHub server (ai-config#7004)",
+          run("Bash", {"command": GH_COMMENT},
+              [denied("mcp__github-local__add_issue_comment", MCP_COMMENT[1])])[0])
     check("denies an MCP comment after a denied gh issue comment",
           run(*MCP_COMMENT,
               [denied("Bash", {"command":

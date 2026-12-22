@@ -332,8 +332,9 @@ A new symptom of a tracked defect family is a comment on that family's issue, no
 
 [shared/workflow/keep-agent-on-backlog.md](shared/workflow/keep-agent-on-backlog.md)
 
-When no thread is working and a project repo has an unowned open issue, start a thread on the top one.
-It licenses no merges (ai-config#4967).
+While a project repo has an unowned open issue, start a thread on the top one, even while other threads are busy;
+a thread whose next step waits on someone takes the next issue rather than stopping.
+It licenses no merges (ai-config#4967, ai-config#6999).
 
 ## If you see something, say something --- file an issue for every noticed mistake, concern, or idea, your own mistakes included
 

@@ -26,10 +26,34 @@ When the next issues are large, pick the most tractable and break off a small fi
 Stop only when every remaining issue is owned, waits on a person's decision, or cannot be worked with the access the session has, and say which of those it is.
 Do not stop merely because the remaining issues look large.
 
+## A waiting thread takes the next issue
+
+Ezra, 2026-12-22: "always be working on something" ([ai-config#6999](https://github.com/Morrison-Lab/ai-config/issues/6999)).
+He said it while a project's one running thread was stuck on a CI cluster outage and a device approval.
+
+A thread whose next step waits on someone (a merge line, a decision, CI, an outage, an approval) is not working on that step.
+In the same turn, after saying what it waits on, it takes the next unowned issue (`P1`, `P2`, `P3`, then age) and says which.
+The waiting issue stays owned, so nobody duplicates it.
+In a project where one thread per item is the practice, the thread asks the coordinator to start the next one instead.
+
+This binds every project's coordinator, not only the one that holds the scheduled task under [Mechanism](#mechanism).
+A project with open issues and no hourly check of its own arms one over its own repos.
+
+It licenses no merge and no work the session lacks the access or data for.
+When every remaining issue is owned or cannot be worked, say which of those it is.
+
+- **Do:** start the next item while a PR waits for a merge line, even a `FINAL` one.
+- **Don't:** treat a `FINAL` report or a passing `no-idle-stop-with-open-pr.py` as leave to stop with unowned backlog.
+
+No hook enforces this.
+A Stop hook would have to read every open issue with its comments and timeline at each stop, against an API budget all sessions share,
+so the hourly check is the enforcement.
+
 ## Finding the unowned issues
 
 Run `python3 scripts/check-unowned-issues.py` for the list.
-It reads open P1 and P2 issues, and any issue labeled `owed-followup`, in lds, mds, pds, sds, mcs, psw, ai-config, gha and macros, and drops each one with a linked open PR or a claim comment.
+It reads open P1 and P2 issues, and any issue labeled `owed-followup`, in lds, mds, pds, sds, mcs, psw, ai-config, gha, macros, mlg and data571, and drops each one with a linked open PR or a claim comment.
+Pass `--repo` to read a project's own repos, and `--any` to add P3 issues and exit 1 on any unowned one.
 It exits 1 when a P1 issue, or an issue labeled `owed-followup`, has been unowned for more than an hour.
 It cannot see threads, so the coordinator checks the live thread list for each issue it reports before starting a thread on it.
 It exits 2 when a repo cannot be read, after reporting the rest.

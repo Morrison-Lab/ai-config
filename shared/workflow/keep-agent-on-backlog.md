@@ -58,6 +58,7 @@ so the hourly check is the enforcement.
 Run `python3 scripts/check-unowned-issues.py` for the list.
 It reads open P1 and P2 issues, and any issue labeled `owed-followup`, in lds, mds, pds, sds, mcs, psw, ai-config, gha, macros, mlg and data571, and drops each one with a linked open PR or a claim comment.
 Pass `--repo` to read a project's own repos, and `--any` to add P3 issues and exit 1 on any unowned one.
+A waiting thread picking its next issue passes both, since that issue can be a P3.
 It exits 1 when a P1 issue, or an issue labeled `owed-followup`, has been unowned for more than an hour.
 It cannot see threads, so the coordinator checks the live thread list for each issue it reports before starting a thread on it.
 It exits 2 when a repo cannot be read, after reporting the rest.

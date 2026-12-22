@@ -55,7 +55,7 @@ Before filing a PR in an external repository, read and follow its `CONTRIBUTING.
 
 ## Leave every pause honest and resumable
 
-What you say about the state you stop in must be true, and any work that remains needs something that will resume it (#2889).
+What you say about the state you stop in must be true, and any work that remains needs something that will resume it.
 
 - **No empty promises:** a commitment about your own future behaviour ships an implemented mechanism in the same turn, or is not made,
   and a claim that automation will finish later states its live status or arms a monitor ([`no-empty-promises`](shared/workflow/no-empty-promises.md)).

@@ -194,6 +194,7 @@ and a code search of the organization found no such call on 2026-11-09.
 
 - **Do:** while work is queued, schedule a check-in about every 30 minutes, and nudge any thread silent for more than 30 minutes.
 - **Don't:** end a turn with queued work and nothing set to resume it.
+
 - **Do:** always be working on something (Ezra, 2026-12-22: "always be working on something", [ai-config#6999](https://github.com/Morrison-Lab/ai-config/issues/6999)).
   When your own next step waits on someone (a merge line, a decision, CI, an outage),
   take the next unowned backlog issue in the same turn and say which,

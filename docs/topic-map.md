@@ -371,6 +371,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/freezes-allow-filing.md` | Ezra, 2026-11-12: "a freeze shouldn't prevent you from filing issues" (ai-config#5574). |  |
 | `shared/workflow/fully-clean.md` | "Fully clean" is the terminal state the ARDI review loop drives toward. A GitHub PR is **fully clean** when **both** of these hold, verified via `python3 scr... |  |
 | `shared/workflow/gate-external-communication.md` | Before sending any outward communication to a repository, positively verify that the user is a member of that specific repository. |  |
+| `shared/workflow/generated-artifact-precommit-hook.md` | A repository that commits files a generator writes (`man/` and `NAMESPACE` from roxygen comments, a calendar table from a YAML file) can catch a stale copy b... |  |
 | `shared/workflow/github-relationships.md` | Ezra, 2026-11-03 (`cai:`, ai-config#4907): use GitHub's relationships field for **every** relationship among issues and PRs. Prose such as "Blocked by #N", "... |  |
 | `shared/workflow/global-by-default.md` | An instruction from the user applies to every project and repository unless the user explicitly limits it to one. "We are working on project X" is not a limit. |  |
 | `shared/workflow/going-public.md` | Making a repository public is hard to undo: the contents can be cached and indexed even if the repository is later made private. Follow this order, and chang... |  |

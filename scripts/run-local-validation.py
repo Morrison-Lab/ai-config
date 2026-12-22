@@ -89,6 +89,7 @@ import fnmatch
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -601,6 +602,34 @@ def snapshot(root: Path):
         shutil.rmtree(holder, ignore_errors=True)
 
 
+@contextlib.contextmanager
+def exit_on_termination():
+    """Turn SIGTERM and SIGHUP into SystemExit, so that snapshot() cleans up.
+
+    Python's default action for both ends the process without running any
+    `finally`, so a run stopped by `timeout` or by the harness left its
+    snapshot worktree registered (ai-config#6822). The exit status stays
+    128 plus the signal number. A signal the caller already ignores (nohup)
+    stays ignored, and a second signal cannot interrupt the cleanup.
+    """
+    names = ("SIGTERM", "SIGHUP")  # Windows has no SIGHUP
+    signals = [getattr(signal, name) for name in names if hasattr(signal, name)]
+    previous = {s: signal.getsignal(s) for s in signals if signal.getsignal(s) != signal.SIG_IGN}
+
+    def stop(signum, _frame):
+        for s in previous:
+            signal.signal(s, signal.SIG_IGN)
+        raise SystemExit(128 + signum)
+
+    for s in previous:
+        signal.signal(s, stop)
+    try:
+        yield
+    finally:
+        for s, handler in previous.items():
+            signal.signal(s, handler)
+
+
 def dirty_tree(root: Path) -> List[str]:
     try:
         out = subprocess.run(["git", "status", "--porcelain"], cwd=str(root),
@@ -727,7 +756,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     place = contextlib.nullcontext(root) if args.in_place else snapshot(root)
     try:
-        with place as run_root, \
+        with exit_on_termination(), place as run_root, \
                 tempfile.TemporaryDirectory(prefix="rlv-tmp-", ignore_cleanup_errors=True) as tmpdir, \
                 tempfile.TemporaryDirectory(prefix="rlv-changed-", ignore_cleanup_errors=True) as aside:
             listing = None

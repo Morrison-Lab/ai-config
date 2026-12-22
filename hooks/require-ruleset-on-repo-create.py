@@ -137,7 +137,7 @@ RX_API_CREATE = re.compile(
     r"(?:orgs/[^/\s]+/repos|user/repos|repos/[^/\s]+(?:/[^/\s]+)?/generate)"
     r"/?(?:\?.*)?")
 RX_EXPANSION = re.compile(r"\$\{[^{}]*\}|\$\([^()]*\)")
-RX_GRAPHQL = re.compile(API_ROOT + "graphql")
+RX_GRAPHQL = re.compile(API_ROOT + r"graphql/?(?:\?.*)?")
 RX_GRAPHQL_CREATE = re.compile(r"\b(?:createRepository|cloneTemplateRepository)\s*\(")
 RX_GRAPHQL_STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.DOTALL)
 FIELD_FLAGS = ("-f", "-F", "--field", "--raw-field")

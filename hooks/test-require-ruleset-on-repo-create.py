@@ -60,6 +60,8 @@ BLOCK = [
     ("gh api -X POST 'orgs/Morrison-Lab/repos?x=1' -f name=x", "API create with a query string"),
     ("gh api graphql -f query='mutation{createRepository(input:{name:\"x\"}){clientMutationId}}'",
      "GraphQL create"),
+    ("gh api 'graphql?x=1' -f query='mutation{createRepository(input:{name:\"x\"}){id}}'",
+     "GraphQL create with a query string"),
     ("gh api graphql -f query='mutation{cloneTemplateRepository(input:{name:\"x\"}){clientMutationId}}'",
      "GraphQL create from a template"),
     ("gh api https://api.github.com/graphql -f query='mutation{createRepository(input:{name:\"x\"})"

@@ -153,7 +153,7 @@ class RunScriptTest(unittest.TestCase):
             return result
 
     # Downloads succeed; the only probe that passes reads its header on stdin and asks for /props.
-    CURL = 'case "$*" in *.gguf) ;; "-K - "*/props) cat > curl_config.txt ;; *) exit 22 ;; esac'
+    CURL = 'case "$*" in *.gguf) ;; "-K - -sf "*/props) cat > curl_config.txt ;; *) exit 22 ;; esac'
 
     def test_triage_starts_the_server_and_writes_results(self):
         # The server stub stays up until cleanup kills it.

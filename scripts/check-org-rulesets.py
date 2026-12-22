@@ -23,10 +23,12 @@ too, since it can name a repository. Never pass that flag in a workflow.
 Exit status:
   0: every repository examined is protected.
   1: at least one is not.
-  2: no verdict, because a read failed or came back short, or because
-     `--require-private` was given and the token misses private repositories
-     or does not belong to an organization owner. GitHub tells only an owner
-     how many private repositories exist.
+  2: no verdict, because
+     - a read failed or came back short;
+     - a ruleset's branch pattern uses syntax GitHub does not support; or
+     - `--require-private` was given and the token misses private repositories
+       or does not belong to an organization owner. GitHub tells only an owner
+       how many private repositories exist.
 
 Requires `gh`, signed in.
 """

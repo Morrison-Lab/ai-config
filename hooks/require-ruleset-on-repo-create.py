@@ -149,8 +149,6 @@ VALUE_FLAGS = frozenset({
 })
 # The organization apply-all.sh works on unless it is given --org.
 APPLIER_ORG = "Morrison-Lab"
-RX_RULESETS = re.compile(API_ROOT + r"repos/([^/\s]+)/([^/\s]+)/rulesets/?")
-RX_PAGES = re.compile(API_ROOT + r"repos/([^/\s]+)/([^/\s]+)/pages/?")
 # Templates whose repositories are websites, so Pages is part of creating them
 # (2026-12-13, data571: created and protected without Pages).
 SITE_TEMPLATES = frozenset({"qwt", "qbt"})
@@ -347,16 +345,17 @@ def _fold(name):
     return "/".join(part if "$" in part else part.lower() for part in _split_path(name))
 
 
-def _writes_to(pattern, args, full):
-    """Says whether a `gh api` call writes to this repository's `pattern` endpoint."""
+def _writes_to(endpoint, args, full):
+    """Says whether a `gh api` call writes to this repository's `endpoint`."""
     if args[:1] != ["api"] or _api_method(args) not in ("POST", "PUT"):
         return False
-    matches = [m for m in map(pattern.fullmatch, args) if m]
-    return any(_fold(f"{m[1]}/{m[2]}") == _fold(full) for m in matches)
+    wanted = f"repos/{_fold(full)}/{endpoint}"
+    paths = [re.sub("^" + API_ROOT, "", a).removesuffix("/") for a in args]
+    return any(_fold(path) == wanted for path in paths)
 
 
 def _sets_pages(prog, args, full):
-    if prog != "gh" or not _writes_to(RX_PAGES, args, full):
+    if prog != "gh" or not _writes_to("pages", args, full):
         return False
     # An empty write to the endpoint configures nothing: it must set the
     # source branch or make the site public.
@@ -377,7 +376,7 @@ def _applies(prog, args, full):
             args = args[:i] + args[i + 2:]
         names = {_fold(f"{org}/{a.split('=', 1)[0]}") for a in args}
         return "--apply" in args and _fold(full) in names
-    return prog == "gh" and _writes_to(RX_RULESETS, args, full)
+    return prog == "gh" and _writes_to("rulesets", args, full)
 
 
 def check_bash(command):
@@ -417,7 +416,7 @@ def _scan_bash(command):
                 return deny_pages_template().format(full=full, tmpl=tmpl), []
             created.append(target)
             continue
-        owner, short = full.split("/", 1)
+        owner, short = _split_path(full)
         return DENY_BASH.format(name=f" {target}" if target else "",
                                 full=full, owner=owner, short=short), []
     return None, created

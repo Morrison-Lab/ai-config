@@ -118,6 +118,11 @@ ALLOW = [
      "the folder's name, template applier"),
     (C + ' "Morrison-Lab/$(basename ~/x)" && ' + APPLY + ' --apply "$(basename ~/x)"',
      "a name from a command that holds a slash"),
+    (C + ' "Morrison-Lab/${PWD##*/}" && gh api -X POST "repos/Morrison-Lab/${PWD##*/}/rulesets"'
+     " --input r.json", "the folder's name, direct ruleset POST"),
+    (C + ' "Morrison-Lab/$(basename "$PWD")" --template Morrison-Lab/qwt && ' + APPLY
+     + ' --apply "$(basename "$PWD")" && gh api -X POST "repos/Morrison-Lab/$(basename "$PWD")/pa'
+     "ges\" -f 'source[branch]=gh-pages'", "the folder's name from a command, with Pages"),
     (C + ' -d "-t summary" Morrison-Lab/x && ' + APPLY + " --apply x",
      "a description that looks like a flag"),
     (C + ' "morrison-lab/$name" && ' + APPLY + ' --apply "$name"', "a literal owner in another case"),
@@ -173,6 +178,7 @@ MESSAGES = [
     (C + " other/x", "apply-rulesets.sh other/x"),
     (C + ' "$repo"', "gh repo create <owner>/<name> "),
     (C + " other/x", "--org other --apply x"),
+    (C + ' "${REPO%/*}/x"', "--org ${REPO%/*} --apply x"),
     (SITE + " && " + APPLY + " --apply x", "repos/Morrison-Lab/x/pages"),
 ]
 

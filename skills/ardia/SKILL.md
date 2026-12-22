@@ -69,12 +69,13 @@ mutates a PR stays serial.
        Any of these marks one:
        the head commit is still the `start:` scaffold and the draft had a push or comment in the last 2 hours (the implementer is mid-flight),
        a still-live claim comment stands (claims expire after 2 hours with no push or comment --- [`claim-pr`](../../shared/workflow/claim-pr.md)),
-       another actor pushed recently,
+       another actor pushed in the last 2 hours,
        or the draft is deliberately held as a merge-order gate (`CLAUDE.md`'s "Surface merge-order constraints", surface 3).
      - **Include a parked draft.**
        Real implementation on the branch,
        no live claim,
-       and no recent activity by another actor.
+       no merge-order hold,
+       and no push by another actor in the last 2 hours.
        The review bot skips drafts in most repos,
        so once its content passes the repo's checks,
        mark it ready for review --- a clean verdict is unreachable while it stays draft.

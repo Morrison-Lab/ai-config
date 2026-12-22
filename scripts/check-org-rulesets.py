@@ -60,7 +60,6 @@ query($org: String!, $endCursor: String) {
   }
 }
 """
-REPO_FIELDS = {"name", "isPrivate", "isArchived", "isFork", "isEmpty"}
 REQUIRED_RULES = {"DELETION", "NON_FAST_FORWARD"}
 # The workflow's run summary shows this as Markdown, which drops a bare <name>.
 FIX = (
@@ -104,6 +103,22 @@ def gh_json(args):
         raise AuditError(f"gh api printed no JSON: {exc}") from exc
 
 
+def read(record, *path):
+    """Returns the value at `path` in GitHub's answer.
+
+    Raises:
+      AuditError: a field on the path is missing or null.
+    """
+    for field in path:
+        try:
+            record = record[field]
+        except (KeyError, TypeError) as exc:
+            raise AuditError(f"GitHub's answer has no `{field}`") from exc
+        if record is None:
+            raise AuditError(f"GitHub's answer has a null `{field}`")
+    return record
+
+
 def fetch_repos(org, api):
     """Returns every repository the token can see.
 
@@ -113,16 +128,13 @@ def fetch_repos(org, api):
     """
     fields = ["-f", f"query={QUERY}", "-f", f"org={org}"]
     pages = api(["graphql", "--paginate", "--slurp", *fields])
-    try:
-        found = [page["data"]["organization"]["repositories"] for page in pages]
-        repos = [node for page in found for node in page["nodes"]]
-        total = found[0]["totalCount"]
-    except (KeyError, TypeError, IndexError) as exc:
-        raise AuditError(f"unexpected GraphQL response ({exc!r})") from exc
-    if any(repo is None or not REPO_FIELDS <= repo.keys() for repo in repos):
-        raise AuditError("a repository is unreadable")
+    found = [read(page, "data", "organization", "repositories") for page in pages]
+    repos = [node for page in found for node in read(page, "nodes")]
+    if not repos:
+        raise AuditError("no repositories are visible")
     n_read = len(repos)
-    if n_read == 0 or n_read != total:
+    total = read(found[0], "totalCount")
+    if n_read != total:
         raise AuditError(f"read {n_read} of {total} repositories")
     return repos
 
@@ -155,33 +167,26 @@ def matches_branch(patterns, branch):
     ref = f"refs/heads/{branch}"
     return any(
         pattern in ("~ALL", "~DEFAULT_BRANCH") or matches_ref(pattern, ref)
-        for pattern in patterns or []
+        for pattern in patterns
     )
 
 
 def rules_on_default_branch(repo):
-    """Returns the types of the rules in force on the default branch.
-
-    Raises:
-      AuditError: the repository has content but no readable default branch.
-    """
-    default_ref = repo["defaultBranchRef"]
-    if default_ref is None and not repo["isEmpty"]:
-        raise AuditError("a repository's default branch is unreadable")
+    """Returns the types of the rules in force on the default branch."""
     # An empty repository has no default branch yet; `main` is what it gets.
-    branch = default_ref["name"] if default_ref else "main"
+    is_empty = read(repo, "isEmpty")
+    branch = "main" if is_empty else read(repo, "defaultBranchRef", "name")
     rules_in_force = set()
-    for ruleset in repo["rulesets"]["nodes"]:
-        is_active = ruleset["enforcement"] == "ACTIVE"
-        if ruleset["target"] != "BRANCH" or not is_active:
+    for ruleset in read(repo, "rulesets", "nodes"):
+        is_active = read(ruleset, "enforcement") == "ACTIVE"
+        if read(ruleset, "target") != "BRANCH" or not is_active:
             continue
-        conditions = ruleset["conditions"] or {}
-        ref_name = conditions.get("refName") or {}
-        is_included = matches_branch(ref_name.get("include"), branch)
-        is_excluded = matches_branch(ref_name.get("exclude"), branch)
+        ref_name = read(ruleset, "conditions", "refName")
+        is_included = matches_branch(read(ref_name, "include"), branch)
+        is_excluded = matches_branch(read(ref_name, "exclude"), branch)
         if is_included and not is_excluded:
-            rules = ruleset["rules"]["nodes"]
-            rules_in_force.update(rule["type"] for rule in rules)
+            rules = read(ruleset, "rules", "nodes")
+            rules_in_force.update(read(rule, "type") for rule in rules)
     return rules_in_force
 
 
@@ -189,24 +194,16 @@ def is_protected(repo):
     """Says whether active rulesets protect the default branch.
 
     Raises:
-      AuditError: the default branch or the rulesets are unreadable, which is
+      AuditError: the default branch or a ruleset is unreadable, which is
         neither protected nor unprotected.
     """
-    try:
-        rules_in_force = rules_on_default_branch(repo)
-    except (KeyError, TypeError) as exc:
-        message = f"a repository's rulesets are unreadable ({exc!r})"
-        raise AuditError(message) from exc
-    return REQUIRED_RULES <= rules_in_force
+    return REQUIRED_RULES <= rules_on_default_branch(repo)
 
 
 def check_private_coverage(org, repos, api):
     """Raises AuditError unless the token sees every private repository."""
-    n_seen = sum(repo["isPrivate"] for repo in repos)
-    org_record = api([f"orgs/{org}"])
-    n_private = org_record.get("total_private_repos")
-    if n_private is None:
-        raise AuditError("this token cannot read the private repository count")
+    n_seen = sum(read(repo, "isPrivate") for repo in repos)
+    n_private = read(api([f"orgs/{org}"]), "total_private_repos")
     if n_seen != n_private:
         raise AuditError(
             f"this token sees {n_seen} of {n_private} private repositories"
@@ -216,12 +213,14 @@ def check_private_coverage(org, repos, api):
 def build_report(org, repos, show_private):
     """Returns the exit status and the text to print."""
     in_scope = [
-        repo for repo in repos if not (repo["isArchived"] or repo["isFork"])
+        repo
+        for repo in repos
+        if not (read(repo, "isArchived") or read(repo, "isFork"))
     ]
     missing = [repo for repo in in_scope if not is_protected(repo)]
     n_scope = len(in_scope)
     n_missing = len(missing)
-    n_private = sum(repo["isPrivate"] for repo in in_scope)
+    n_private = sum(read(repo, "isPrivate") for repo in in_scope)
     lines = [
         f"Examined {n_scope} repositories "
         f"({n_scope - n_private} public, {n_private} private); "
@@ -230,9 +229,9 @@ def build_report(org, repos, show_private):
     if n_missing == 0:
         return 0, lines[0]
     shown = [
-        repo["name"]
+        read(repo, "name")
         for repo in missing
-        if show_private or not repo["isPrivate"]
+        if show_private or not read(repo, "isPrivate")
     ]
     lines += [f"- {name}" for name in sorted(shown)]
     n_withheld = n_missing - len(shown)

@@ -53,6 +53,8 @@ BLOCK = [
     (ORG + " -f name=x && " + APPLY + " --apply x", "API create, even with the applier"),
     (GEN + " -f owner=Morrison-Lab -f name=x" + OWN + " Morrison-Lab/x",
      "API template create, even with the template's applier"),
+    ('gh api "repos/$T/generate" -f name=x', "API template create, template in one variable"),
+    ('gh api "repos/${T}/generate" -f name=x', "API template create, template in braces"),
     ("gh api graphql -f query='mutation{createRepository(input:{name:\"x\"}){id}}'" + OWN,
      "GraphQL create, even with the template's applier"),
     ("gh api -X POST 'orgs/Morrison-Lab/repos?x=1' -f name=x", "API create with a query string"),

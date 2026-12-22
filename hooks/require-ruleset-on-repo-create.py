@@ -48,10 +48,10 @@ command line. Which repository such a call makes can depend on a body, a
 variable or the signed-in account, and `gh repo create` does the same work.
 
 An MCP `create_repository` tool is DENIED outright, whatever its server is
-called (`mcp__github__`, `mcp__github-local__`, a connector's id). No MCP tool
-writes a ruleset, so a repository created through one would be left
-unprotected by construction; create it from a host with repo admin (Remote
-Control) as a `gh repo create ... && apply-all.sh --apply ...` chain.
+called (`mcp__github__`, `mcp__github-local__`, a connector's id). One call only
+creates, and this hook cannot know that a ruleset call will follow it. Create
+the repository from a host with repo admin (Remote Control) as a
+`gh repo create ... && apply-all.sh --apply ...` chain.
 
 ## The hand-off to configure-repo
 
@@ -121,7 +121,7 @@ SHELL_TOOLS = frozenset({"Bash", "bash", "PowerShell", "run_command",
 RX_MCP_CREATE = re.compile(r"mcp__.+__create_repository")
 RX_API_CREATE = re.compile(
     r"(?:https://api\.github\.com)?/?"
-    r"(?:orgs/[^/\s]+/repos|user/repos|repos/[^/\s]+/[^/\s]+/generate)"
+    r"(?:orgs/[^/\s]+/repos|user/repos|repos/[^/\s]+(?:/[^/\s]+)?/generate)"
     r"/?(?:\?.*)?")
 RX_GRAPHQL = re.compile(r"(?:https://api\.github\.com)?/?graphql")
 RX_GRAPHQL_CREATE = re.compile(r"\b(?:createRepository|cloneTemplateRepository)\s*\(")
@@ -174,10 +174,10 @@ DENY_API = (
     "If you were only listing repositories, add `-X GET`."
 )
 DENY_MCP = (
-    "BLOCKED: `{tool}` cannot give the new repository a branch ruleset, and no "
-    "other MCP tool can, so the "
-    "repository would ship with an unprotected default branch "
-    "(Morrison-Lab/answer-space, 2026-11-17; ai-config#5610).\n\n"
+    "BLOCKED: `{tool}` creates a repository without a branch ruleset, and this "
+    "hook cannot know that a later call will add one "
+    "(Morrison-Lab/answer-space shipped with none on 2026-11-17; "
+    "ai-config#5610).\n\n"
     "Create it from a host with repo admin (a Remote Control session) as one "
     "Bash chain:\n" + CHAIN
 )

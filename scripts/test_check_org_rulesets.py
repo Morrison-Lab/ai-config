@@ -61,8 +61,6 @@ def run(pages, *args, total=None, private_total=0):
     def api(call):
         if call[0] == "graphql":
             return response
-        if private_total is None:
-            return {}
         return {"total_private_repos": private_total}
 
     out, err = io.StringIO(), io.StringIO()
@@ -91,7 +89,6 @@ class IsProtectedTest(unittest.TestCase):
             ruleset(include=["refs/heads/release"]),
             ruleset(include=[]),
             ruleset(include=["~ALL"], exclude=["refs/heads/main"]),
-            ruleset(conditions=None),
             ruleset(rules=[]),
             ruleset(rules=["DELETION", "PULL_REQUEST"]),
         ]
@@ -167,19 +164,12 @@ class AuditTest(unittest.TestCase):
     def test_incomplete_read_gives_no_verdict(self):
         protected = repo("a", ruleset())
         private = repo("p", ruleset(), isPrivate=True)
-        unreadable = repo("hidden", rulesets=None)
-        no_rules = repo("hidden", ruleset(rules=[]) | {"rules": None})
-        no_default = repo("hidden", ruleset(), defaultBranchRef=None)
         require = "--require-private"
         results = {
             "short read": run([[protected]], total=2),
             "nothing visible": run([[]]),
             "no pages": run([]),
-            "unreadable rulesets": run([[unreadable]]),
-            "unreadable rules": run([[no_rules]]),
-            "unreadable default branch": run([[no_default]]),
             "unreadable repository": run([[protected, None]]),
-            "repository missing a field": run([[protected, {"name": "x"}]]),
             "misses private": run([[private]], require, private_total=2),
             "unknown count": run([[private]], require, private_total=None),
         }
@@ -188,6 +178,38 @@ class AuditTest(unittest.TestCase):
                 self.assertEqual((status, out), (2, ""))
                 self.assertIn("no verdict", err)
                 self.assertNotIn("hidden", err)
+
+    def test_unreadable_field_gives_no_verdict(self):
+        no_refs = {"include": None, "exclude": []}
+        no_excludes = {"include": ["~ALL"]}
+        broken = [
+            repo("hidden", isPrivate=None),
+            repo("hidden", isArchived=None),
+            repo("hidden", isFork=None),
+            repo("hidden", isEmpty=None),
+            repo("hidden", ruleset(), defaultBranchRef=None),
+            repo("hidden", ruleset(), defaultBranchRef={}),
+            repo("hidden", rulesets=None),
+            repo("hidden", None),
+            repo("hidden", ruleset(target=None)),
+            repo("hidden", ruleset(enforcement=None)),
+            repo("hidden", ruleset(conditions=None)),
+            repo("hidden", ruleset(conditions={"refName": None})),
+            repo("hidden", ruleset(conditions={"refName": no_refs})),
+            repo("hidden", ruleset(conditions={"refName": no_excludes})),
+            repo("hidden", ruleset() | {"rules": None}),
+            repo("hidden", ruleset(rules=[None])),
+        ]
+        for record in broken:
+            with self.subTest(record):
+                status, out, err = run([[record]])
+                self.assertEqual((status, out), (2, ""))
+                self.assertNotIn("hidden", err)
+
+    def test_read_rejects_a_missing_field_or_a_record_of_another_type(self):
+        for record in ({}, [], None, "text"):
+            with self.subTest(record), self.assertRaises(audit.AuditError):
+                audit.read(record, "total_private_repos")
 
     def test_gh_error_text_is_withheld_unless_asked_for(self):
         error = "no access: secret-name"

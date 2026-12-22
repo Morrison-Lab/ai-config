@@ -1087,6 +1087,90 @@ _ANNOTATIONS_READ: set = set()
 # --reviewer-out-of-quota (ai-config#5064).
 _OUT_OF_QUOTA: set = set()
 
+# The base commit (a sha, or `auto` for the base branch's tip) whose
+# annotations set aside identical ones on the head, from --annotations-base
+# (ai-config#6972). None compares nothing.
+_ANNOTATIONS_BASE: Optional[str] = None
+
+
+def _load_annotation_diff():
+    """Load scripts/diff-annotations-vs-base.py, whose name has hyphens."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "diff_annotations_vs_base",
+        Path(__file__).resolve().parent / "diff-annotations-vs-base.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _base_identical_runs(check_runs, pr) -> Tuple[set, str]:
+    """Ids of annotated runs whose warnings and failures all appear on the base.
+
+    The head's and the base's warning and failure annotations are compared
+    per check-run name with diff-annotations-vs-base.py's reader and
+    normalizers (ai-config#6972). Same-name runs are pooled, as that script
+    pools them. A name passes when it carries at least one warning or failure
+    on the head and every one of them also appears on the base; its runs need
+    no --annotations-read and no disposition. A run with only notices is not
+    compared and keeps the old rules, so it is never set aside unread. Any
+    failed read, the head's own unfinished runs included, returns no ids and
+    says why, so every annotated run is still counted.
+    """
+    candidates = [cr for cr in check_runs
+                  if cr.get("status") == "completed"
+                  and cr.get("conclusion") in ("success", "neutral", "skipped")
+                  and cr.get("annotations_count")]
+    if not _ANNOTATIONS_BASE or not candidates:
+        return set(), ""
+    repo, head = pr.repo, pr.head_sha
+    try:
+        diff_mod = _load_annotation_diff()
+        read_error = diff_mod.ReadError
+    except (OSError, ImportError, SyntaxError, AttributeError) as exc:
+        return set(), (
+            f"NOTE: --annotations-base could not load diff-annotations-vs-base.py "
+            f"({type(exc).__name__}: {exc}), so every annotated run is still "
+            "counted (ai-config#6972)")
+    try:
+        # Live reads, not fetch(): a REST payload holds only the head's run
+        # list, so it answers an annotation or a base read with the wrong
+        # shape.
+        def api(path):
+            return json.loads(run_cmd(["gh", "api", path]))
+
+        base = _ANNOTATIONS_BASE
+        if base == "auto":
+            if not pr.base_ref:
+                raise ValueError("the PR's base branch is unknown")
+            base = api(f"repos/{repo}/commits/{pr.base_ref}")["sha"]
+        levels = {"warning", "failure"}
+        patterns = list(diff_mod.DEFAULT_NORMALIZERS)
+        cache = diff_mod.annotation_cache.default_cache_dir()
+        base_ann, _, _ = diff_mod.collect(api, repo, base, levels, patterns, cache)
+        head_ann, _, _ = diff_mod.collect(api, repo, head, levels, patterns, cache)
+    except (read_error, RuntimeError, PayloadError, ValueError,
+            KeyError, TypeError, OSError) as exc:
+        return set(), (
+            f"NOTE: --annotations-base could not compare the head's annotations "
+            f"with the base ({type(exc).__name__}: {exc}), so every annotated "
+            "run is still counted (ai-config#6972)")
+    differing = {name for name, (extra, _missing)
+                 in diff_mod.diff(base_ann, head_ann).items() if extra}
+    candidate_names = {cr["name"] for cr in candidates}
+    matched = {name for name, c in head_ann.items()
+               if sum(c.values()) and name not in differing
+               and name in candidate_names}
+    ids = {cr.get("id") for cr in candidates if cr["name"] in matched}
+    set_aside = sum(sum(head_ann[name].values()) for name in matched)
+    return ids, (
+        f"NOTE: {len(ids)} annotated run(s) carrying {set_aside} warning or "
+        f"failure annotation(s) match the base {base[:7]} and need no "
+        f"disposition (`scripts/diff-annotations-vs-base.py --repo {repo} "
+        f"--head {head[:12]} --base {base[:12]} --levels failure,warning`, "
+        "ai-config#6972)")
+
+
 
 def _copilot_agent_step_failed(cr: dict, repo: str) -> bool:
     """True when the job's failed step is Copilot's own "Processing Request".
@@ -1190,6 +1274,10 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
         if key:
             successes.setdefault(key, []).append(cr)
 
+    base_identical, base_note = _base_identical_runs(check_runs, pr)
+    if base_note:
+        issues.append(base_note)
+
     own_lookup_reported = False
     for cr in check_runs:
         name = cr["name"]
@@ -1236,6 +1324,7 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
               and cr.get("annotations_count")
               and "all" not in _ANNOTATIONS_READ
               and cr.get("id") not in _ANNOTATIONS_READ
+              and cr.get("id") not in base_identical
               and not _is_own_job(cr, _own_actions_job(repo)[0])):
             # A passing conclusion hides warning and notice annotations
             # (ai-config#4892). Reading them is part of "clean": fix each, or
@@ -1248,7 +1337,9 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
                 f"`gh api repos/{repo}/check-runs/{cr.get('id')}/annotations` "
                 f"(for many runs, `{BATCH_READ_CMD.format(repo=repo, sha=sha)}`), "
                 "fix each or report it as a false positive in the PR, then "
-                f"rerun with `--annotations-read {cr.get('id')}`")
+                f"rerun with `--annotations-read {cr.get('id')}` (or pass "
+                "`--annotations-base auto` to set aside annotations the base "
+                "tip also carries, ai-config#6972)")
         elif conclusion not in ("success", "neutral", "skipped"):
             # A cancelled or failed run is superseded once a later run of the
             # same job, workflow and event passes on this same head SHA
@@ -1290,6 +1381,7 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
         if cr.get("status") == "completed"
         and cr.get("conclusion") in ("success", "neutral", "skipped")
         and cr.get("annotations_count")
+        and cr.get("id") not in base_identical
         and ("all" in _ANNOTATIONS_READ or cr.get("id") in _ANNOTATIONS_READ)]
     if marked_read and not _has_disposition_comment(pr, marked_read):
         issues.append(_missing_disposition_issue(len(marked_read), sha))
@@ -6117,6 +6209,14 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
              "explained as false positives (ai-config#4892).",
     )
     parser.add_argument(
+        "--annotations-base", default=None, metavar="SHA|auto",
+        help="Compare the head's warning and failure annotations with this "
+             "commit's (`auto`: the base branch's tip), per check-run name, "
+             "and set aside the runs whose annotations all appear there: they "
+             "need no --annotations-read and no disposition. The NOTE line "
+             "reports how many were set aside (ai-config#6972).",
+    )
+    parser.add_argument(
         "--reviewer-out-of-quota", action="append", default=[], metavar="NAME[,NAME...]",
         help="Repeatable; values accumulate. Reviewers (e.g. `copilot`) that "
              "are out of quota and cannot refresh a stale not-clean verdict. "
@@ -6281,6 +6381,8 @@ def main():
     if "all" in read_tokens:
         _ANNOTATIONS_READ.add("all")
     _ANNOTATIONS_READ.update(int(tok) for tok in read_tokens if tok.isdigit())
+    global _ANNOTATIONS_BASE
+    _ANNOTATIONS_BASE = (getattr(args, "annotations_base", None) or "").strip() or None
     _OUT_OF_QUOTA.update(
         tok.strip().lower()
         for value in (getattr(args, "reviewer_out_of_quota", None) or [])

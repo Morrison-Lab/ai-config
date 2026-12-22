@@ -127,6 +127,12 @@ cited individually below.
 12. **Explain a misnomer where it is defined** (PSW, "Guidelines for defining terms").
     Put the explanation in the definition div or a remark right after it: [`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined).
 
+13. **Define a term by what it is, not by what it does** (Ezra, 2026-12-21, [mcs#458](https://github.com/Morrison-Lab/mcs/issues/458)).
+    The defining sentence names the category of what the term refers to,
+    then says which members of that category the term covers.
+    Move what the term does ("assigns", "maps", "returns") into a remark after the definition:
+    [`plain-prose`](../../shared/writing/plain-prose.md).
+
 ## Filler and jargon to cut or swap
 
 | Cut / avoid | Use instead |

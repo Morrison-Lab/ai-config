@@ -102,7 +102,7 @@ The statement covers Logan's own work only:
 - It does not change which repository holds graded questions and their answers.
 
 - **Do:** move an exercise adapted from Logan's lectures to the site that teaches its topic, with its "Source" credit inside the div.
-- **Don't:** hold Logan's material back to look for a grant file,
+- **Don't:** hold Logan's material back until a grant file turns up,
   as a session did on 2026-12-22 with two surface exercises for [vcods#23](https://github.com/Morrison-Lab/vcods/issues/23).
 
 ## The group's tools and templates are its own work too

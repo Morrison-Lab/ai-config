@@ -2839,6 +2839,18 @@
         ]
       },
       {
+        "matcher": "mcp__hearthbot__start_thread|mcp__claude-code-remote__create_session|mcp__Claude_Code_Remote__create_session",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/require-model-choice.py\"",
+            "timeout": 10,
+            "script": "require-model-choice.py",
+            "why": "ai-config#6905: the PreToolUse registration recorded a launch's reasons before the launch ran, so when another hook denied that launch, its corrected retry was refused for copying its own reasons. This registration records them only after a launch has run; the PreToolUse one only checks them. Records only, never blocks."
+          }
+        ]
+      },
+      {
         "matcher": "mcp__hearthbot__start_remote_control",
         "hooks": [
           {

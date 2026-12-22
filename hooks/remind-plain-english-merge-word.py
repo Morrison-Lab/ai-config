@@ -25,6 +25,17 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "lib"))
+try:
+    from transcript_meta import has_only_agent_text  # noqa: E402
+except ImportError as exc:
+    # The grant ledger must still be written, so only the filter is lost.
+    print(f"remind-plain-english-merge-word: {exc}; agent messages are not filtered out",
+          file=sys.stderr)
+
+    def has_only_agent_text(text):
+        return False
+
 # A whole short message that is only a merge instruction.
 WHOLE = re.compile(
     r"^\W*(?:/?mwc|/?maw|merge(?:\s+(?:it|them\s+all|all))?"
@@ -626,6 +637,9 @@ def main() -> int:
     if not isinstance(prompt, str):
         return 0
     record_grant_event(payload, prompt)
+    # A subagent's report or a task notice that quotes `mwc` is not the user's word (ai-config#6790).
+    if has_only_agent_text(prompt):
+        return 0
     bare = mwr_bare(prompt)
     if bare:
         print(MWR_MIXED_REMINDER if bare == "mixed" else MWR_BARE_REMINDER)

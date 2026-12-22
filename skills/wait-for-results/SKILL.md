@@ -63,6 +63,10 @@ or a context reset:
 Either way, match the cadence to how fast the state actually changes; don't
 burn cycles polling every few seconds for a multi-hour job.
 
+When the wait is for a red `main` to be fixed,
+poll the failing check on `main` and its tracking issue, not only the pull request you expect to fix it
+([`red-main`](../../shared/workflow/red-main.md#when-your-pull-request-waits-on-a-red-main)).
+
 When the wait is on CI that is offline, backlogged, queued for long or never started,
 don't just wait: run the same checks locally now, fix what they find,
 and keep working on what the missing CI does not block

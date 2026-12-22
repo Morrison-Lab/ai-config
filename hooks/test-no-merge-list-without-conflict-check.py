@@ -78,6 +78,13 @@ CASES = [
      True, {}),
     ("an overlap run before the user's last message denies", TWO_READY,
      (*OVERLAP, user("and now?")), True, {}),
+    # ai-config#6640: a record the harness adds mid-turn is not the user's turn.
+    ("an overlap run before a task notification counts", TWO_READY,
+     (*OVERLAP, user("<task-notification>\n<task-id>b1</task-id>\n</task-notification>")), False, {}),
+    ("an overlap run before a system reminder counts", TWO_READY,
+     (*OVERLAP, user("<system-reminder>\nA file changed.\n</system-reminder>")), False, {}),
+    ("an overlap run before an isMeta record counts", TWO_READY,
+     (*OVERLAP, {**user("Stop hook feedback: link each PR."), "isMeta": True}), False, {}),
     ("one PR is not a list",
      "[ai-config#6342](https://github.com/Morrison-Lab/ai-config/pull/6342) is ready for merge.",
      (), False, {}),

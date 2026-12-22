@@ -28,9 +28,10 @@ the only way forward. Any other card or message is judged as usual. The check
 is that hook's `is_denied_merge_card`, so both hooks agree on what is live.
 
 In a claude.ai project thread, which keeps no transcript on disk, when
-`transcript_path` names no readable file (transcript_meta.transcript_readable;
+`transcript_path` names no file with a turn in it (transcript_meta.transcript_readable;
 elsewhere a missing transcript is still judged strictly), no denial can be seen, so the fixed-form card passes with
-a notice instead (ai-config#6760, #6755).
+a notice instead (ai-config#6760, #6755), and a refusal of any other ask spells
+out that card (ai-config#6770, #6950, #6960).
 """
 import json
 import os
@@ -52,6 +53,12 @@ OWNER = "morrison-lab"
 URL_REF = re.compile(r"github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)", re.I)
 FULL_REF = re.compile(r"(?<![\w/.-])([\w.-]+)/([\w.-]+)#(\d+)\b")
 SHORT_REF = re.compile(r"(?<![\w/.#-])([A-Za-z][\w.-]*)#(\d+)\b")
+# The rest of a Markdown link after its text, when the URL is an issue's; issues
+# carry no merge grant (ai-config#7003).
+ISSUE_LINK_TAIL = re.compile(
+    r"\]\(https?://github\.com/[\w.-]+/([\w.-]+)/issues/(\d+)\b", re.I)
+# Searched with an end position, which \Z matches: the text right before a reference.
+MERGE_OBJECT = re.compile(r"\bmerg(?:e|es|ing)\s+(?:the\s+)?(?:PR\s+)?\**\[\Z", re.I)
 # A typed merge line, "merge gha 2152 d6004d3, ai-config 6008", names PRs as
 # "<repo> <N>" and never says mwc, so it gets its own trigger (ai-config#6021).
 MERGE_ITEM = r"(?:[\w.-]+/)?[A-Za-z][\w.-]*(?:\s+#?|\s*#)\d+(?:\s+[0-9a-f]{7,40})?"
@@ -164,14 +171,29 @@ def blind_fixed_card(card, path):
     return True
 
 
+def links_an_issue(sentence, m, repo, number):
+    """True when reference *m* is the text of a link to that same number's issue page.
+
+    The direct object of "merge" still counts, since GitHub sends a pull
+    request's /issues/ address on to the pull request.
+    """
+    tail = ISSUE_LINK_TAIL.match(sentence, m.end())
+    return bool(tail and (tail.group(1).lower(), tail.group(2)) == (repo.lower(), number)
+                and not MERGE_OBJECT.search(sentence, max(0, m.start() - 20), m.start()))
+
+
 def refs(sentence):
     """Return (position, (owner, repo, number)) for each PR reference, in order."""
     found = {}
     for m in URL_REF.finditer(sentence):
         found.setdefault(m.start(), (m.group(1).lower(), m.group(2).lower(), int(m.group(3))))
     for m in FULL_REF.finditer(sentence):
+        if links_an_issue(sentence, m, m.group(2), m.group(3)):
+            continue
         found.setdefault(m.start(), (m.group(1).lower(), m.group(2).lower(), int(m.group(3))))
     for m in SHORT_REF.finditer(sentence):
+        if links_an_issue(sentence, m, m.group(1), m.group(2)):
+            continue
         found.setdefault(m.start(), (OWNER, m.group(1).lower(), int(m.group(2))))
     for line in MERGE_LINE.finditer(sentence):
         for m in MERGE_REF.finditer(line.group(1)):
@@ -265,6 +287,23 @@ def first_infra_ref(found, deadline):
 _TRANSCRIPT = ""
 _TEXT = ""
 
+BLIND_NOTE = (
+    " If the auto-mode classifier refused this merge, retrying and asking in other words both "
+    "stay refused; the route is a decision card in exactly this form, where PR is the pull URL: "
+    "question \"Can I merge PR?\", option \"Merge it\" with the consequence \"I merge PR\", and "
+    "option \"Not now\" with the consequence \"It stays open\". This session keeps no transcript "
+    "to show the refusal, so that card passes here. ai-config#6770."
+)
+
+
+def transcript_is_blind(path):
+    """True in a project thread whose transcript shows no turn."""
+    try:
+        from transcript_meta import transcript_readable
+    except ImportError:
+        return False
+    return not transcript_readable(path)
+
 
 def deny(reason):
     if _TRANSCRIPT:
@@ -273,6 +312,8 @@ def deny(reason):
             # While a merge denial is live, point at the fixed card rather than
             # "merge it yourself", which the retry guard refuses (ai-config#6263).
             reason += _REDO_HOOK.denied_merge_note(_TRANSCRIPT, _TEXT)
+    if transcript_is_blind(_TRANSCRIPT):
+        reason += BLIND_NOTE
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",

@@ -73,7 +73,9 @@
 - **Do:** use hosted/cloud models for delegated work and adversarial review; if
   hosted quota is unavailable, report the blocker or use deterministic checks instead.
 - **Don't:** run Ollama, LM Studio, llama.cpp, or any other local/on-device model.
-  Local inference can crash the user's computer. (User directive, 2026-08-30.)
+  Local inference can crash the user's computer.
+  (User directive, 2026-08-30.)
+  [Batch jobs on the WWU CS cluster](wwu-cs-it-instructions.md#llm-batch-jobs) are the exception (Ezra, 2026-12-22).
 - **Never use LLMs for algorithmic thinking --- use validated algorithmic software**:
   Do not rely on probabilistic language model reasoning in-context for arithmetic, counting, algebra, derivatives, integrals, linear algebra, sorting, or mathematical proof verification.
   Use validated deterministic tools (e.g. `wc -l`, `grep -c`, Python `len()`/`math`, SymPy, NumPy, R, Computer Algebra Systems, or formal proof assistants).

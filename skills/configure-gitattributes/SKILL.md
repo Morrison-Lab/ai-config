@@ -107,8 +107,8 @@ attribute) and let a real conflict surface.
 - This skill edits `.gitattributes` only. It does not touch `.gitignore`
   (what's tracked at all) or CI config — those are separate concerns even
   though they're often edited in the same session.
-- Existing `.gitattributes` precedent in this corpus: `shared/vendored/` and
-  `_extensions/` directories in consumer repos are natural
+- In consumer repos, `_extensions/` and `shared/vendored/` (the folder gha's
+  `sync-shared-fragments` example writes to) are natural
   `linguist-vendored` candidates; check whether the target repo already
   attributes them before adding a duplicate line.
 - **GitHub's own mergeable/conflict indicator doesn't evaluate a merge

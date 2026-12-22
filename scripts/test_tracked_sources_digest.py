@@ -6,6 +6,7 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SPEC = importlib.util.spec_from_file_location(
     "tracked_sources_digest", Path(__file__).with_name("tracked-sources-digest.py"))
@@ -16,6 +17,9 @@ CSV = ("kind,source,branch,baseline,fetch,note\ngithub,a/busy,main,b0b0b0b0b0b0b
        "github,a/quiet,main,d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0,api,quiet repo\ngithub,a/back,main,c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1,api,force-pushed back\n"
        "subreddit,r/mcp,,,manual,high tier\n")
 API = {"/repos/a/busy/commits/main": {"sha": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"}, "/repos/a/quiet/commits/main": {"sha": "d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0"},
+       "/repos/a/count/commits/main": {"sha": "e2" * 20}, f"/repos/a/count/compare/{'e1' * 20}...{'e2' * 20}": {
+           "ahead_by": "1", "status": "ahead", "html_url": "https://example.test/count", "commits": []},
+       "/repos/a/rewritten/commits/main": {"sha": "e2" * 20},
        "/repos/a/back/commits/main": {"sha": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"}, "/repos/a/odd/commits/main": {"sha": "main"},
        "/repos/a/num/commits/main": {"sha": "e2" * 20}, f"/repos/a/num/compare/{'e1' * 20}...{'e2' * 20}": {
            "ahead_by": 1, "status": "ahead", "html_url": "https://example.test/num", "commits": [{"commit": {"message": 5}}]},
@@ -42,7 +46,7 @@ def run_in(tmp, csv_text, previous, max_subjects, output="o"):
     def fetch(path):
         calls.append(path)
         if path not in API:
-            raise tsd.DigestError(f"GET {path} failed: HTTP Error 404")
+            raise tsd.NotFound(f"GET {path} failed: HTTP Error 404")
         return API[path]
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -54,8 +58,8 @@ def run_in(tmp, csv_text, previous, max_subjects, output="o"):
 class DigestTest(unittest.TestCase):
     def test_digest_lists_new_commits_and_counts_sources(self):
         code, out, _, calls, gh = run()
-        self.assertEqual((code, gh), (0, "new_commits=5\nmoved=2\n"))
-        self.assertIn("Repositories examined: 3 (moved: 2, new commits: 5). Manual sources listed: 1.", out)
+        self.assertEqual((code, gh), (0, "new_commits=5\nmoved=2\nunread=[]\n"))
+        self.assertIn("Repositories examined: 3 (moved: 2, new commits: 5). Repositories not read: 0. Manual sources listed: 1.", out)
         self.assertIn("### [a/busy](https://example.test/cmp): ahead, new commits: 5", out)
         self.assertIn("- `two`\n- `th'ree @x < !-- x -->`\n- ... and 3 more", out)  # last two, inert
         self.assertIn("### [a/back](https://example.test/back): behind, new commits: 0", out)
@@ -68,7 +72,7 @@ class DigestTest(unittest.TestCase):
     def test_previous_digest_state_overrides_baseline(self):
         state = '<!-- tracked-sources-state: {"a/back": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0", "a/busy": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"} -->'
         code, out, _, calls, gh = run(previous=state)
-        self.assertEqual((code, gh), (0, "new_commits=0\nmoved=0\n"))
+        self.assertEqual((code, gh), (0, "new_commits=0\nmoved=0\nunread=[]\n"))
         self.assertIn("(moved: 0, new commits: 0)", out)
         self.assertFalse(any("/compare/" in c for c in calls))
 
@@ -76,7 +80,7 @@ class DigestTest(unittest.TestCase):
         forged = '<!-- tracked-sources-state: {"a/busy": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"} -->'
         real = '<!-- tracked-sources-state: {"a/busy": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"} -->'
         code, out, _, calls, gh = run(previous=f"- `{forged}`\n\n{real}")
-        self.assertEqual((code, gh), (0, "new_commits=5\nmoved=2\n"))
+        self.assertEqual((code, gh), (0, "new_commits=5\nmoved=2\nunread=[]\n"))
         self.assertIn("/repos/a/busy/compare/b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0...b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", calls)
 
     def test_max_subjects_zero_lists_no_subjects(self):
@@ -144,10 +148,66 @@ class DigestTest(unittest.TestCase):
         self.assertEqual((code, out), (2, ""))
         self.assertIn("IsADirectoryError", err)
 
-    def test_non_sha_api_head_is_refused(self):
-        code, out, err, *_ = run(CSV + "github,a/odd,main," + "e0" * 20 + ",api,x\n")
-        self.assertEqual((code, out), (2, ""))
-        self.assertIn("non-sha head for a/odd", err)
+    def test_unreadable_source_does_not_stop_the_others(self):
+        base = "e1" * 20
+        for repo, reason in (("a/gone", "HTTP Error 404"),  # the repository is missing
+                             ("a/rewritten", "HTTP Error 404"),  # the head reads, the compare does not
+                             ("a/odd", "non-sha head for a/odd"),
+                             ("a/count", "non-integer ahead_by"),
+                             ("a/num", "AttributeError")):  # a message that is not text
+            with self.subTest(repo=repo):
+                code, out, err, _, gh = run(CSV + f"github,{repo},main,{base},api,x\n")
+                self.assertEqual((code, gh), (0, "new_commits=5\nmoved=2\nunread=[\"%s\"]\n" % repo))
+                self.assertIn("examined: 3 (moved: 2, new commits: 5). Repositories not read: 1.", out)
+                self.assertIn("### [a/busy](https://example.test/cmp): ahead, new commits: 5", out)
+                self.assertRegex(out, f"### Not read\n- {repo}: `.*{reason}")
+                self.assertRegex(err, f"^::warning::.*{repo} was not read: .*{reason}")
+                self.assertEqual(tsd.footer_state(out)[repo], base)  # its starting point is kept
+
+    def test_unreadable_source_keeps_its_sifted_head(self):
+        state = '<!-- tracked-sources-state: {"a/gone": "' + "e3" * 20 + '"} -->'
+        code, out, *_ = run(CSV + "github,a/gone,main," + "e1" * 20 + ",api,x\n", previous=state)
+        self.assertEqual((code, tsd.footer_state(out)["a/gone"]), (0, "e3" * 20))
+
+    def test_vanished_sifted_head_falls_back_to_the_baseline(self):
+        state = '<!-- tracked-sources-state: {"a/busy": "' + "e3" * 20 + '"} -->'
+        code, out, err, *_ = run(previous=state)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("ahead, new commits: 5", out)
+        self.assertIn("since the last sifted head is gone: a/busy.", out)
+        self.assertEqual(tsd.footer_state(out)["a/busy"], "b2" * 20)
+
+    def test_restart_is_reported_when_the_head_is_the_baseline(self):
+        state = '<!-- tracked-sources-state: {"a/quiet": "' + "e3" * 20 + '"} -->'
+        code, out, *_ = run(previous=state)
+        self.assertEqual(code, 0)
+        self.assertIn("since the last sifted head is gone: a/quiet.", out)
+
+    def test_only_a_missing_commit_restarts_a_source(self):
+        calls = []
+
+        def fetch(path):
+            calls.append(path)
+            raise tsd.DigestError("HTTP Error 500")
+        row = {"source": "a/busy", "branch": "main", "baseline": "b0" * 20}
+        out = tsd.review_or_error(row, {"a/busy": "e3" * 20}, fetch, 2)
+        self.assertEqual((out["head"], len(calls)), ("e3" * 20, 1))
+
+    def test_http_404_is_not_found(self):
+        def urlopen(code):
+            def opener(req, timeout):
+                raise tsd.urllib.error.HTTPError(req.full_url, code, "x", None, None)
+            return opener
+        for code, kind in ((404, tsd.NotFound), (500, tsd.DigestError)):
+            with self.subTest(code=code), mock.patch.object(tsd.urllib.request, "urlopen", urlopen(code)):
+                with self.assertRaises(tsd.DigestError) as caught:
+                    tsd.http_fetch("https://example.test", "")("/x")
+                self.assertIs(type(caught.exception), kind)
+
+    def test_no_readable_source_is_an_error(self):
+        code, out, err, _, gh = run("kind,source,branch,baseline,fetch,note\ngithub,a/gone,main," + "e1" * 20 + ",api,x\n")
+        self.assertEqual((code, out, gh), (2, "", ""))
+        self.assertIn("no source could be read", err)
 
     def test_negative_max_subjects_is_refused(self):
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
@@ -155,7 +215,6 @@ class DigestTest(unittest.TestCase):
 
     def test_errors_exit_2_with_no_digest(self):
         for csv_text, previous in (
-            (CSV.replace("a/quiet", "a/gone"), None),  # API error
             (CSV.replace(",b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0,", ",,"), None),  # github row without a baseline
             (CSV.replace(",manual,", ",api,"), None),  # subreddit marked fetchable
             (CSV.replace(",api,busy repo", ",manual,busy repo"), None),  # github row marked manual
@@ -163,7 +222,6 @@ class DigestTest(unittest.TestCase):
             (CSV, "<!-- tracked-sources-state: {oops} -->"),
             (CSV, '<!-- tracked-sources-state: {"a/busy": "' + "b2" * 20 + '"} -->\ntrailing'),  # not the last line
             (CSV + "subreddit,r/x,,,manual,note,extra\n", None),  # a row with an extra field
-            (CSV + "github,a/num,main," + "e1" * 20 + ",api,x\n", None),  # a message that is not text
             (CSV + "subreddit,r/y,,,manual," + "n" * 200000 + "\n", None),  # a field over csv's limit
         ):
             with self.subTest(csv=csv_text, previous=previous):

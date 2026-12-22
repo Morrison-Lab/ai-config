@@ -22,7 +22,8 @@ lose track of a pending repository between turns or sessions.
 
 ## The condition
 
-A Bash command that runs `gh repo create` (at command position, found with
+A Bash command that runs `gh repo create` or its alias `gh repo new` (at
+command position, found with
 `scripts/lib/shellcmd.py`, so an echoed, grepped or heredoc-quoted create is
 inert) is DENIED unless one of its simple commands also:
 
@@ -38,9 +39,10 @@ inert) is DENIED unless one of its simple commands also:
 The same condition holds for a create sent through `gh api`: a write to
 `orgs/<org>/repos`, `user/repos` or `repos/<owner>/<template>/generate`, or a
 GraphQL `createRepository` or `cloneTemplateRepository` mutation given on the
-command line. The new repository's name is read from its `name=` field; a name
-inside a query or an `--input` body is not read, so only `apply-rulesets.sh`
-discharges those forms.
+command line. The new repository's name is read from a REST call's `name=`
+field. A GraphQL create's name and one in an `--input` body are never read, so
+only `apply-rulesets.sh` discharges those forms, and nothing discharges an
+`--input` create from a site template: use `gh repo create`.
 
 An MCP `create_repository` tool is DENIED outright, whatever its server is
 called (`mcp__github__`, `mcp__github-local__`, a connector's id). No MCP tool
@@ -102,10 +104,10 @@ SHELL_TOOLS = frozenset({"Bash", "bash", "PowerShell", "run_command",
 RX_MCP_CREATE = re.compile(r"mcp__.+__create_repository")
 RX_API_CREATE = re.compile(
     r"(?:https://api\.github\.com)?/?"
-    r"(?:orgs/[^/\s]+/repos|user/repos|repos/[^/\s]+/(?P<template>[^/\s]+)/generate)"
+    r"(?:orgs/(?P<org>[^/\s]+)/repos|user/repos|repos/[^/\s]+/(?P<template>[^/\s]+)/generate)"
     r"/?(?:\?.*)?")
-RX_GRAPHQL_CREATE = re.compile(
-    r"\bmutation\b.*\b(?:createRepository|cloneTemplateRepository)\b", re.DOTALL)
+RX_GRAPHQL_CREATE = re.compile(r"\b(?:createRepository|cloneTemplateRepository)\s*\(")
+RX_GRAPHQL_STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.DOTALL)
 FIELD_FLAGS = ("-f", "-F", "--field", "--raw-field")
 SHELLS = frozenset({"bash", "sh", "zsh", "dash"})
 # gh repo create flags that take a value, so their value is not the repo name.
@@ -196,7 +198,7 @@ def _program(argv):
 
 def _create_target(args):
     """For `gh` argv after the program: the repo name if this is `repo create`."""
-    if len(args) < 2 or args[0] != "repo" or args[1] != "create":
+    if len(args) < 2 or args[0] != "repo" or args[1] not in ("create", "new"):
         return None
     rest = args[2:]
     if "--help" in rest:
@@ -230,24 +232,33 @@ def _api_method_and_fields(args):
     return method, fields
 
 
-def _api_create_target(args):
-    """For `gh` argv after the program: the new name if `gh api` creates a repo.
+def _is_graphql_create(field):
+    """Says whether a `gh api graphql` field is a query that creates a repository."""
+    key, _, query = field.partition("=")
+    return key == "query" and bool(RX_GRAPHQL_CREATE.search(RX_GRAPHQL_STRING.sub("", query)))
 
-    Returns "" when the name cannot be read, and None when this is no create.
+
+def _api_create_target(args):
+    """For `gh` argv after the program: the new repo if `gh api` creates one.
+
+    Returns `owner/name`, or the bare name when no owner is given, "" when the
+    name cannot be read, and None when this is no create.
     """
     if args[:1] != ["api"]:
         return None
     method, fields = _api_method_and_fields(args)
-    if "graphql" in args and any(RX_GRAPHQL_CREATE.search(f) for f in fields):
+    if "graphql" in args and any(_is_graphql_create(f) for f in fields):
         return ""
-    if not any(RX_API_CREATE.fullmatch(a) for a in args):
+    endpoint = next((m for m in map(RX_API_CREATE.fullmatch, args) if m), None)
+    if endpoint is None:
         return None
     # gh sends POST once a field or a body is given, unless told otherwise.
     has_body = fields or any(a.split("=", 1)[0] == "--input" for a in args)
     if (method or ("POST" if has_body else "GET")) != "POST":
         return None
-    names = [f.split("=", 1)[1] for f in fields if f.startswith("name=")]
-    return names[-1] if names else ""
+    values = dict(f.split("=", 1) for f in fields if "=" in f)
+    name, owner = values.get("name", ""), endpoint["org"] or values.get("owner")
+    return f"{owner}/{name}" if name and owner else name
 
 
 def _template(args):
@@ -328,18 +339,17 @@ def _scan_bash(command):
             target = _api_create_target(args)
         if target is None:
             continue
-        full = target
-        short = target.split("/")[-1] if target else ""
+        full = target if "/" in target else f"<owner>/{target or '<name>'}"
+        short = target.split("/")[-1]
         if any(_applies(p, a, short, full) for p, a in parsed):
             tmpl = _template(args)
             if (tmpl in SITE_TEMPLATES
                     and not any(_sets_pages(p, a, short) for p, a in parsed)):
-                return deny_pages_template().format(full=full or "<owner>/<name>",
-                                         tmpl=tmpl), []
-            created.append(full)
+                return deny_pages_template().format(full=full, tmpl=tmpl), []
+            created.append(target)
             continue
         return DENY_BASH.format(name=f" {target}" if target else "",
-                                full=full or "<owner>/<name>",
+                                full=full,
                                 short=short or "<name>"), []
     return None, created
 

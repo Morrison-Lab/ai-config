@@ -64,8 +64,8 @@ REQUIRED_RULES = {"DELETION", "NON_FAST_FORWARD"}
 FIX = (
     "Fix: examples/branch-rulesets/apply-all.sh --apply <name>, from a computer "
     "signed in with repository admin rights. If that reports the repository as "
-    "ok, its ruleset is disabled, covers another branch or lacks a rule: correct "
-    "that ruleset."
+    "ok, its ruleset is disabled, covers another branch or lacks a rule, so "
+    "correct that ruleset; or it covers only tags, so add a branch ruleset."
 )
 
 
@@ -114,6 +114,8 @@ def fetch_repos(org, api):
         total = found[0]["totalCount"]
     except (KeyError, TypeError, IndexError) as exc:
         raise AuditError(f"unexpected GraphQL response ({exc!r})") from exc
+    if None in repos:
+        raise AuditError("a repository is unreadable")
     n_read = len(repos)
     if n_read == 0 or n_read != total:
         raise AuditError(f"read {n_read} of {total} repositories")
@@ -123,17 +125,24 @@ def fetch_repos(org, api):
 def matches_ref(pattern, ref):
     """Says whether a ruleset pattern matches a ref, as GitHub reads it.
 
-    In a GitHub pattern `*` stops at a slash and only `**` crosses one, while
-    fnmatch lets `*` cross, so a pattern without `**` is compared by segment.
+    GitHub uses Ruby's `File.fnmatch` with `FNM_PATHNAME`: `*` stops at a
+    slash, `**/` stands for any number of directories, including none, and a
+    final `**` is a plain `*`.
     """
-    if "**" in pattern:
-        return fnmatch.fnmatchcase(ref, pattern)
-    pattern_parts = pattern.split("/")
-    ref_parts = ref.split("/")
-    if len(pattern_parts) != len(ref_parts):
+    return matches_parts(pattern.split("/"), ref.split("/"))
+
+
+def matches_parts(globs, parts):
+    """Says whether the segments of a pattern match the segments of a ref."""
+    if not globs:
+        return not parts
+    glob, *later_globs = globs
+    if glob == "**" and later_globs:
+        n_skips = range(len(parts) + 1)
+        return any(matches_parts(later_globs, parts[n:]) for n in n_skips)
+    if not parts or not fnmatch.fnmatchcase(parts[0], glob):
         return False
-    pairs = zip(ref_parts, pattern_parts)
-    return all(fnmatch.fnmatchcase(part, glob) for part, glob in pairs)
+    return matches_parts(later_globs, parts[1:])
 
 
 def matches_branch(patterns, branch):

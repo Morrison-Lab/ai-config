@@ -1,4 +1,5 @@
-# Daily check that every lab repository has an active branch ruleset (ai-config#5610).
+# Daily check that active rulesets block deletion of and force-pushes to every lab
+# repository's default branch (ai-config#5610).
 # The backstop for hooks/require-ruleset-on-repo-create.py, which sees only repositories
 # that an agent session creates.
 #

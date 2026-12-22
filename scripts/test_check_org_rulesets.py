@@ -107,6 +107,19 @@ class IsProtectedTest(unittest.TestCase):
         self.assertFalse(audit.is_protected(repo("x", one_star, **nested)))
         self.assertTrue(audit.is_protected(repo("x", two_stars, **nested)))
 
+    def test_double_star(self):
+        cases = [
+            ("refs/heads/**/*", "refs/heads/main", True),
+            ("refs/heads/**/main", "refs/heads/main", True),
+            ("refs/heads/**/main", "refs/heads/a/b/main", True),
+            ("refs/**/main", "refs/heads/other", False),
+            ("refs/heads/**", "refs/heads/main", True),
+            ("refs/heads/**", "refs/heads/release/1", False),
+        ]
+        for pattern, ref, expected in cases:
+            with self.subTest(pattern=pattern, ref=ref):
+                self.assertEqual(audit.matches_ref(pattern, ref), expected)
+
     def test_empty_repository_is_still_checked(self):
         bare = repo("x", defaultBranchRef=None)
         covered = repo("x", ruleset(), defaultBranchRef=None)
@@ -155,6 +168,7 @@ class AuditTest(unittest.TestCase):
             "no pages": run([]),
             "unreadable rulesets": run([[unreadable]]),
             "unreadable rules": run([[no_rules]]),
+            "unreadable repository": run([[protected, None]]),
             "misses private": run([[private]], require, private_total=2),
             "unknown count": run([[private]], require, private_total=None),
         }

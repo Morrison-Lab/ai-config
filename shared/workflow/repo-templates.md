@@ -81,7 +81,7 @@ When you configure a repository, always give it a branch ruleset, and follow the
 - `hooks/require-ruleset-on-repo-create.py` enforces this at creation: it denies a `gh repo create`, or a `gh api` call that creates a repository, unless the same command chain also applies the ruleset, and denies every MCP server's `create_repository` tool (Morrison-Lab/answer-space shipped with none on 2026-11-17).
   The [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#repositories-created-without-a-branch-ruleset) checklist looks for the same defect.
 - [`scripts/check-org-rulesets.py`](../../scripts/check-org-rulesets.py) finds a repository that got past the hook, such as one made on the GitHub website.
-  It runs daily in [`org-rulesets.yml`](../../.github/workflows/org-rulesets.yml) and fails when no ruleset stops a default branch from being deleted or force-pushed.
+  It runs daily in [`org-rulesets.yml`](../../.github/workflows/org-rulesets.yml) and fails unless active rulesets block both deletion and force-pushes on every default branch.
   It reads rulesets only, so a repository on classic branch protection is reported too.
   It covers private repositories only when the `RULESET_AUDIT_TOKEN` secret is set.
 

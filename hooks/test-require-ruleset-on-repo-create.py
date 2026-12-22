@@ -57,6 +57,7 @@ BLOCK = [
     (ORG + " --input b.json && " + APPLY + " --apply x", "API create whose name cannot be read"),
     ("gh api repos/Morrison-Lab/qwt/generate -f name=x && " + APPLY + " --apply x",
      "API create from a site template, no Pages"),
+    ("gh repo new Morrison-Lab/x --public", "the alias of repo create"),
 ]
 
 ALLOW = [
@@ -80,6 +81,10 @@ ALLOW = [
     ("gh api graphql -f query='{viewer{login}} # repos'", "a GraphQL read"),
     ("gh api graphql -f query='{repository(name:\"createRepository\"){id}}'",
      "a GraphQL read that names the mutation"),
+    ("gh api graphql -f b='a mutation such as createRepository(' -f query='mutation($b:String!)"
+     "{addComment(input:{body:$b}){clientMutationId}}'", "a comment variable about the mutation"),
+    ("gh api graphql -f query='mutation{addComment(input:{body:\"see createRepository(\"})"
+     "{clientMutationId}}'", "a comment string about the mutation"),
     ("gh api repos/Morrison-Lab/qwt/generate -f name=x && " + APPLY + " --apply x" + PAGES,
      "API create from a site template, with Pages"),
     (ORG + " --paginate", "listing an org's repositories"),
@@ -89,10 +94,23 @@ ALLOW = [
 ]
 
 
-def run(payload):
+def output(payload):
     out = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
                          capture_output=True, text=True, check=False)
-    return '"deny"' in out.stdout
+    return out.stdout
+
+
+def run(payload):
+    return '"deny"' in output(payload)
+
+
+# A refusal has to name the owner, or following it creates the repository elsewhere.
+MESSAGES = [
+    (ORG + " -f name=x", "gh repo create Morrison-Lab/x "),
+    ("gh api user/repos -f name=x", "gh repo create <owner>/x "),
+    ("gh api repos/Morrison-Lab/qwt/generate -f owner=Morrison-Lab -f name=x && " + APPLY
+     + " --apply x", "repos/Morrison-Lab/x/pages"),
+]
 
 
 def bash(cmd):
@@ -100,9 +118,7 @@ def bash(cmd):
 
 
 def context(payload):
-    out = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
-                         capture_output=True, text=True, check=False)
-    return "configure-repo" in out.stdout
+    return "configure-repo" in output(payload)
 
 
 # An allowed create hands off to configure-repo (2026-12-09, dsa and afl);
@@ -145,6 +161,11 @@ for tool in MUST_REACH:
         fails += 1
         print(f"FAIL (hooks.json never sends the hook): {tool}")
 
+for cmd, text in MESSAGES:
+    if text not in output(bash(cmd)):
+        fails += 1
+        print(f"FAIL (refusal should say {text!r}): {cmd}")
+
 for cmd, why in HANDOFF:
     if not context(bash(cmd)):
         fails += 1
@@ -155,6 +176,6 @@ for cmd, why in NO_HANDOFF:
         print(f"FAIL (should add no context): {why}: {cmd}")
 
 total = (len(BLOCK) + len(ALLOW) + len(MCP_BLOCK) + len(MCP_ALLOW) + len(MUST_REACH)
-         + len(HANDOFF) + len(NO_HANDOFF))
+         + len(MESSAGES) + len(HANDOFF) + len(NO_HANDOFF))
 print(f"{total - fails} of {total} passed")
 sys.exit(1 if fails else 0)

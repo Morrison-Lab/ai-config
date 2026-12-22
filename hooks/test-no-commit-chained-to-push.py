@@ -553,9 +553,8 @@ check("bare git", fires("git; git push"), False)
 # scripts/sync-codex-skill-wrappers.py, and scripts/test_validate_workflow.py
 # guard it, so a missing dependency names itself rather than arriving as a
 # traceback -- this is the only third-party import under `hooks/`. Not every
-# consumer does: scripts/test_run_local_validation.py imports it bare and
-# scripts/check-vendored-drift.py swallows the ImportError, which is a gap in
-# those two files rather than a precedent to copy.
+# consumer does: scripts/test_run_local_validation.py imports it bare, which
+# is a gap in that file rather than a precedent to copy.
 try:
     import yaml  # noqa: E402
 except ImportError:  # pragma: no cover

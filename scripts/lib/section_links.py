@@ -26,7 +26,6 @@ section, so it starts none.
 """
 from __future__ import annotations
 
-import fnmatch
 import io
 import json
 import os
@@ -252,6 +251,25 @@ def render_list(root: Path) -> Optional[List[str]]:
     return entries if found else None
 
 
+def _glob_re(pattern: str) -> "re.Pattern[str]":
+    """A `project: render:` pattern as Quarto matches it (ai-config#6617).
+
+    `*` stays inside one folder and `**` does not. A pattern with a wildcard
+    and no leading `/` can start in any folder; a plain name is read from the
+    root. A match that is a folder covers what is in it, and a trailing `/`
+    matches folders only, so `!chapters/*/` leaves out the subfiles kept under
+    each chapter.
+    """
+    anywhere = re.search(r"[*?\[]", pattern) and not pattern.startswith("/")
+    out = r"(?:.*/)?" if anywhere else ""
+    for token in re.findall(r"\*\*/|\*\*|\*|\?|\[[^\]/]+\]|[^*?\[]+|\[", pattern.strip("/")):
+        if token.startswith("[") and token.endswith("]"):
+            out += token.replace("[!", "[^")
+        else:
+            out += {"**/": r"(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}.get(token) or re.escape(token)
+    return re.compile(out + ("/.*" if pattern.endswith("/") else "(?:/.*)?") + r"\Z")
+
+
 def _is_hidden(rel: str) -> bool:
     return any(part.startswith(("_", ".")) for part in rel.split("/"))
 
@@ -260,6 +278,8 @@ def rendered_pages(root: Path) -> List[str]:
     """Project-relative paths of the .qmd pages the site renders."""
     pages = []
     listed = render_list(root)
+    positive = [_glob_re(e) for e in listed or [] if not e.startswith("!")]
+    negative = [_glob_re(e[1:]) for e in listed or [] if e.startswith("!")]
     found = []
     # os.walk does not follow a symlinked directory, so `mds -> .` adds no copies.
     for dirpath, dirnames, filenames in os.walk(root):
@@ -270,11 +290,7 @@ def rendered_pages(root: Path) -> List[str]:
         if _is_hidden(rel) or rel.startswith(("renv/", "node_modules/")):
             continue
         if listed is not None:
-            positive = [e for e in listed if not e.startswith("!")]
-            negative = [e[1:] for e in listed if e.startswith("!")]
-            if not any(fnmatch.fnmatch(rel, e) for e in positive):
-                continue
-            if any(fnmatch.fnmatch(rel, e) for e in negative):
+            if not any(p.match(rel) for p in positive) or any(p.match(rel) for p in negative):
                 continue
         pages.append(rel)
     return pages

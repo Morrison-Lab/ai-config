@@ -47,7 +47,7 @@ A row the plan would close is left exactly as it is, so the attended pass propos
 The option has no default, because the number is the maintainer's to choose.
 A run over the ceiling still exits 0, so the report never stops the labelling.
 The count is the number of open issues the run read, before it closed any.
-A fetch that returns as many issues as `--limit` (1000 by default) stops the run, because `gh` truncates a longer list without saying so.
+The run stops when the repository has `--limit` open issues (1000 by default) or more, so the count is never a truncated one.
 
 In ai-config, `.github/workflows/triage-backlog.yml` runs this mode every Monday at 07:00 UTC, and on a manual dispatch.
 It calls the shared workflow [`triage-backlog.yml`](https://github.com/Morrison-Lab/gha/blob/v3/.github/workflows/triage-backlog.yml) in `Morrison-Lab/gha` ([gha#1900](https://github.com/Morrison-Lab/gha/issues/1900)), which runs gha's copy of the script.

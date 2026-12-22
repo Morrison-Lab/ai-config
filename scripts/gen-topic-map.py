@@ -75,7 +75,7 @@ def rows(root: Path) -> list[tuple[str, str, str, str]]:
     for p in sorted((root / "shared").rglob("*.md")):
         rel = p.relative_to(root / "shared")
         in_submodule = any(("shared/" + rel.as_posix()).startswith(s + "/") for s in subs)
-        if COMPANION.search(p.name) or rel.parts[0] == "vendored" or in_submodule:
+        if COMPANION.search(p.name) or in_submodule:
             continue
         fm, body = frontmatter(p.read_text(encoding="utf-8"))
         out.append(("shared", rel.as_posix(), first_paragraph(body), fm.get("keywords", "")))

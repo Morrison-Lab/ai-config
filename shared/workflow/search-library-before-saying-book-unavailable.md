@@ -18,7 +18,9 @@ when the project library held them.
 
 A cloud session has no `/mnt/project-files/books/` unless a thread put it there,
 and mlr is not attached by default.
-Attach it with `add_repo` (owner `Morrison-Lab`, repo `mlr`),
+Still list `/mnt/project-files/books/` first,
+and if it is absent, say so in the reply, since that is half of the search.
+Then attach mlr with `add_repo` (owner `Morrison-Lab`, repo `mlr`),
 then list `books/` with `gh api repos/Morrison-Lab/mlr/contents/books`
 and fetch one PDF by its blob sha, which handles files over the contents API's size limit:
 

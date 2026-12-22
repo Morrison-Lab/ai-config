@@ -44,6 +44,12 @@ Changing an existing hook's event or matcher in `hooks/hooks.json` needs the sam
 - **Do:** after any edit to `hooks/hooks.json`, run `python3 scripts/gen-hooks-plugin.py`, update the hook's `README.md` catalog row, and then run `python3 scripts/check-hook-catalog.py`.
 - **Don't:** treat a matcher change as a one-line edit to `hooks/hooks.json`.
 
+A GitHub MCP server can be registered under a name other than `github`, and its tools then have other names (`mcp__github-local__merge_pull_request`).
+`hooks/forward-renamed-github-mcp.py` runs the hooks bound to `mcp__github__...` for those tools ([#6986](https://github.com/Morrison-Lab/ai-config/issues/6986)).
+
+- **Do:** bind a hook on GitHub MCP tools to the standard `mcp__github__...` names, on `PreToolUse` or `PostToolUse`, with the plain `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/<name>.py"` command, which is the only form the forwarder reproduces.
+- **Don't:** add a second server name to a matcher or a script, which covers one computer and misses the next.
+
 A cloud session refuses every tool call when its hook list is over the host's unpublished cap, and one copy of ai-config's hooks is known to load while two are not ([#6752](https://github.com/Morrison-Lab/ai-config/issues/6752)).
 `scripts/check-hook-budget.py` fails `validate` when `hooks/hooks.json` outgrows its budget, and the reviewer checks for the same growth ([`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md)).
 

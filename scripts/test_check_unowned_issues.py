@@ -48,6 +48,7 @@ check("old P2 is reported but never overdue", len(found) == 1 and not found[0]["
 found = cui.find_unowned([issue(7, ["owed-followup"])], NOW)
 check("owed-followup issue is overdue after the grace period",
       len(found) == 1 and found[0]["overdue"])
+check("an owed-followup with no P-label ranks 3", found[0]["rank"] == 3)
 
 found = cui.find_unowned([issue(8, ["P2"]), issue(9, ["P1"])], NOW)
 check("P1 sorts before P2", [i["number"] for i in found] == [9, 8])
@@ -65,6 +66,7 @@ check("P3 is reported with include_p3", [i["number"] for i in found] == [13])
 check("P3 alone does not fail the default run", cui.exit_code(found) == 0)
 check("--any fails on an unowned P3", cui.exit_code(found, True) == 1)
 check("--any passes when nothing is unowned", cui.exit_code([], True) == 0)
+
 
 def fake_gh(path):
     if "issues?state=open" in path:
@@ -104,5 +106,11 @@ cui.load_repo = fake_load_repo
 got, failed = cui.load(["bad", "good"])
 check("one unreadable repo is reported and the others still load",
       failed == ["bad"] and [i["number"] for i in got] == [12])
+
+# main() must pass --any through to the load, the filter and the exit code.
+cui.load_repo = lambda repo, include_p3=False: [issue(16, ["P3"])] if include_p3 else []
+for flags, expected in [([], 0), (["--any"], 1)]:
+    sys.argv = ["check-unowned-issues.py", "--repo", "x", *flags]
+    check(f"main() with {flags} exits {expected}", cui.main() == expected)
 
 sys.exit(1 if failures else 0)

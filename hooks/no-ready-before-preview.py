@@ -225,7 +225,9 @@ def find_merge_line(text, stamped, verify=None):
     Fenced lines count as offered; outside fences, a merge word counts where
     the typed-line hook would read it as an ask. `verify(repo, number)`, when
     given, checks a PR the stamps do not cover; a bare number is never
-    verified, since the line does not say which repo it means.
+    verified, since the line does not say which repo it means. Every PR the
+    message offers is started before the first result is read, so they share
+    the budget side by side (ai-config#6668).
     """
     candidates = []
     for f in _typed.FENCE.finditer(text):
@@ -252,8 +254,12 @@ def find_merge_line(text, stamped, verify=None):
         # A per-PR grant (`mwc lds 25`) asked for inline.
         if _typed.ASK.search(s) and not _typed.REPORTED.search(s):
             candidates += [m.group(0) for m in GRANT_RX.finditer(s)]
-    for line in candidates:
-        refs = pr_refs(LINE_HEAD_RX.sub("", line, count=1))
+    offered = [(line, pr_refs(LINE_HEAD_RX.sub("", line, count=1))) for line in candidates]
+    if verify:
+        for repo, n in (ref for _, refs in offered for ref in refs):
+            if repo and not _covered(repo, n, stamped):
+                verify.start(repo, n)
+    for line, refs in offered:
         missing = sorted({n for repo, n in refs if not _covered(repo, n, stamped)
                           and not (verify and repo and verify(repo, n))}, key=int)
         if missing or (not refs and not stamped):
@@ -272,6 +278,10 @@ def live_verifier(check=None, budget=LIVE_BUDGET_S):
     so the stamp a check printed may never be seen. Verifying the PR here
     keeps the gate as strict as the check: only DEPLOYED or EXEMPT passes,
     and an error, a timeout or a spent budget denies.
+
+    `verify.start(repo, number)` begins a check without waiting for it. One
+    check takes several seconds, so checks run one after another spent the
+    budget by the fourth PR of a merge line and denied it (ai-config#6668).
     """
     import threading
     import time
@@ -286,29 +296,28 @@ def live_verifier(check=None, budget=LIVE_BUDGET_S):
             return None
         check = preview_deploy.check
     deadline = time.monotonic() + budget
-    cache = {}
+    workers, statuses = {}, {}
+
+    def run(key):
+        repo, number = key
+        try:
+            statuses[key] = check(f"{LIVE_OWNER}/{repo}", number).status
+        except Exception:
+            statuses[key] = "error"
+
+    def start(repo, number):
+        key = (repo, number)
+        if key not in workers:
+            # A daemon thread, so a slow read cannot hold the hook past its timeout.
+            workers[key] = threading.Thread(target=run, args=(key,), daemon=True)
+            workers[key].start()
 
     def verify(repo, number):
-        key = (repo, number)
-        if key not in cache:
-            left = deadline - time.monotonic()
-            if left <= 0:
-                return False
-            box = {}
+        start(repo, number)
+        workers[repo, number].join(max(0.0, deadline - time.monotonic()))
+        return statuses.get((repo, number)) in ("deployed", "exempt")
 
-            def run():
-                try:
-                    box["status"] = check(f"{LIVE_OWNER}/{repo}", number).status
-                except Exception:
-                    box["status"] = "error"
-
-            # A daemon thread, so a slow read cannot hold the hook past its timeout.
-            worker = threading.Thread(target=run, daemon=True)
-            worker.start()
-            worker.join(left)
-            cache[key] = box.get("status") in ("deployed", "exempt")
-        return cache[key]
-
+    verify.start = start
     return verify
 
 
@@ -384,6 +393,10 @@ def find_claim(prose, deployed, verify=None):
             continue
         named = {next(g for g in r.groups() if g) for r in REF_RX.finditer(sentence)}
         if named:
+            if verify:
+                for n in named - deployed:
+                    for r in _sentence_repos(sentence, n):
+                        verify.start(r, n)
             missing = sorted((n for n in named if n not in deployed and not (
                 verify and any(verify(r, n) for r in _sentence_repos(sentence, n)))), key=int)
             if not missing:

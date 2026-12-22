@@ -194,6 +194,7 @@ and a code search of the organization found no such call on 2026-11-09.
 
 - **Do:** while work is queued, schedule a check-in about every 30 minutes, and nudge any thread silent for more than 30 minutes.
 - **Don't:** end a turn with queued work and nothing set to resume it.
+
 - **Do:** always be working on something (Ezra, 2026-12-22: "always be working on something", [ai-config#6999](https://github.com/Morrison-Lab/ai-config/issues/6999)).
   When your own next step waits on someone (a merge line, a decision, CI, an outage),
   take the next unowned backlog issue in the same turn and say which,
@@ -221,7 +222,8 @@ Claude quota is scarce, so Claude plans and verifies, and other models do bulk w
   Student data counts, because it is a FERPA education record.
   A command that prints raw rows is a reading route, so run it where the model cannot see its output.
 - **Don't:** treat models run on lab-owned hardware as cleared for restricted data.
-  Ezra named them as a possible route (2026-10-08), but they are not yet cleared, and [`manage-quota`](manage-quota.md) still prohibits on-device inference.
+  Ezra named them as a possible route (2026-10-08), but they are not yet cleared.
+  The [cluster batch job](../../memories/wwu-cs-it-instructions.md#llm-batch-jobs) exception to [`manage-quota`](manage-quota.md)'s local-model ban does not clear restricted data for those jobs.
 
 ## Choose a model for each task
 

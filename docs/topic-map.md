@@ -353,6 +353,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/clean-is-a-snapshot.md` | A clean CI run and a clean review verdict describe one head against one base, at one time. These rules cover what can change after that reading, and when a m... |  |
 | `shared/workflow/commit-reusable-work.md` | Potentially-reusable work produced incidentally in any medium must be committed, pushed, and PRed into an owning repository. |  |
 | `shared/workflow/context-budget.md` | Keep always-loaded instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) compact and budgeted. |  |
+| `shared/workflow/copilot-review-before-human.md` | Before requesting review from other humans, **always have Copilot review your pull request first**---even if Copilot created the PR itself. AI review provide... |  |
 | `shared/workflow/cursor-cloud-instructions.md` | This repo has no compiled app or long-running service. The "product" is three things: a Quarto documentation website, a suite of Python validators/tests unde... |  |
 | `shared/workflow/default-to-action-grants.md` | Detail for `AGENTS.md`'s "Default to action without asking", moved here to keep `AGENTS.md` under Codex's byte cap. |  |
 | `shared/workflow/derive-dont-enumerate.md` | A brief that enumerates work items is a snapshot. Before dispatching work scoped to a list --- PR numbers, issue numbers, files, hosts --- ask whether that s... |  |
@@ -417,6 +418,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/pr-prioritization.md` | When picking which PR or issue to work on next  ---  choosing among several open PRs to review, iterate (ARDI), or pick up first in a queue, or triaging whic... |  |
 | `shared/workflow/pr-scope.md` | Before pushing to, editing, commenting on, reviewing, resolving threads on, dispatching a paid review of, or merging any PR, resolve the invoking user and re... |  |
 | `shared/workflow/present-decisions-one-at-a-time.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
+| `shared/workflow/prompt-formats.md` | When working with coding agents, using clear and specific prompts helps achieve better results. Here are some useful prompt formats that you can use when req... |  |
 | `shared/workflow/put-prs-in-ready-mode.md` | A Pull Request that is ready for review must be in ready mode, not left in draft. |  |
 | `shared/workflow/quotable-findings.md` | Drop any review finding you are about to post if it cannot quote the passage it is about. |  |
 | `shared/workflow/read-canonical-doc-before-starting.md` | When a repo's own `CLAUDE.md` (or an equivalent short orientation file) names a fuller document as the actual authority --- `.github/copilot-instructions.md`... |  |

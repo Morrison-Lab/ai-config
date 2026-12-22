@@ -717,6 +717,15 @@ Read the transcript and the reply yourself;
 do not report the output of [`check-advisor-seat.py`](../../scripts/check-advisor-seat.py) as your finding.
 See [`advisor`](../../skills/advisor/SKILL.md#4-never-fall-back-to-the-callers-family).
 
+## GitHub hooks bound to one server's name
+
+On a diff that adds or edits a hook on GitHub MCP tools, check that its matcher and script use the standard `mcp__github__...` names and that its command is the plain `python3` form, since `hooks/forward-renamed-github-mcp.py` runs only such hooks for a server registered under another name.
+Flag a second server name (`mcp__github-local__`) spelled out in a matcher or a script.
+Also flag a new hook that reads the transcript for GitHub calls on another event, such as `Stop`, and accepts only `mcp__github__...` there, since the forwarder does not standardize names for it.
+Read the matcher and the script yourself;
+do not report the output of `hooks/test-forward-renamed-github-mcp.py` as your finding.
+The writer rule is in [`hook-first-push`](../../shared/workflow/hook-first-push.md).
+
 ## Bash where a cloud MCP tool exists
 
 On a transcript, skill or brief for a cloud session, check that GitHub steps (PRs, issues, merges, comments, runs, releases, file contents) go through a GitHub MCP tool rather than `gh` or `curl` in Bash, and flag a Bash step an MCP tool covers.

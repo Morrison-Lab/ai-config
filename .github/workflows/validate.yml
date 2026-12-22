@@ -97,6 +97,9 @@ jobs:
       - name: Run github-mcp-server installer tests
         # ai-config#6265: the installer replaces an earlier entry and restores it when the new add fails.
         run: python3 scripts/test_install_github_mcp.py
+      - name: Run cluster LLM pilot tests
+        # ai-config#6988: smoke tests for the HTCondor pilot scripts.
+        run: python3 scripts/test_cluster_llm_pilot.py
       - name: Run tracked-sources-digest tests
         run: python3 scripts/test_tracked_sources_digest.py
       - name: Run check-stop-hook-shapes tests
@@ -132,10 +135,6 @@ jobs:
         run: python3 scripts/check-github-actions-step-if.py
       - name: Run github-actions step-if memory tests
         run: python3 scripts/test_check_github_actions_step_if.py
-      - name: Check vendored drift
-        run: python3 scripts/check-vendored-drift.py
-      - name: Run vendored-drift tests
-        run: python3 scripts/test_check_vendored_drift.py
       - name: Check tui-alloc README defaults
         run: python3 scripts/check-tui-alloc-readme.py
       - name: Run skills-validator tests
@@ -361,6 +360,8 @@ jobs:
         # discriminates a loaded skill's body from a scheduled check-in
         # continuation, both of which carry isMeta: true.
         run: python3 scripts/test_transcript_meta.py
+      - name: Test reading the current pull request body
+        run: python3 scripts/test_pr_body.py
       - name: Run session-pause library tests
         # ai-config#3911: scripts/lib/session_pause.py reads a pause from the
         # transcript, and agent_notice.stop_notice never blocks while paused.
@@ -1049,6 +1050,7 @@ jobs:
         # that an empty diff passes only as "no check added".
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_BODY_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/check-check-has-instructions.py --self-test
           python3 scripts/check-check-has-instructions.py --base "${{ github.event.pull_request.base.sha }}"
@@ -1059,6 +1061,7 @@ jobs:
         # passes only as "no rule or check changed".
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_BODY_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/check-skill-impact.py --self-test
           python3 scripts/check-skill-impact.py --base "${{ github.event.pull_request.base.sha }}"

@@ -31,6 +31,8 @@ The check is a lexical heuristic: an action verb ("assigns", "maps",
 definition of a process can legitimately say what it produces, so a hit is
 a candidate for the author to read, not a finding.
 
+Why not deny: ai-config#6975 measured hits in mcs, sds and mds, and found some are definitions of processes that may name what they produce.
+
 Fails OPEN on any parse trouble, a non-git directory, an unresolvable base
 ref, or a checker load error.
 """

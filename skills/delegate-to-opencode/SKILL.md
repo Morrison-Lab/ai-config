@@ -17,6 +17,7 @@ Use only hosted providers.
 Never invoke an `ollama/*` model or another
 local inference runtime because local inference can crash the user's computer.
 That ban covers models run on the machine, and it covers every `ollama/*` id run through the `opencode` CLI.
+It does not cover [batch jobs on the WWU CS cluster](../../memories/wwu-cs-it-instructions.md#llm-batch-jobs) (Ezra, 2026-12-22).
 A `curl` call to Ollama Cloud's API (`api.ollama.com`) runs the model on Ollama's servers.
 This skill reads the ban's crash-risk reason as not reaching that call (inferred;
 the user has not ruled on Ollama Cloud).

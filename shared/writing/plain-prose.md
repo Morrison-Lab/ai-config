@@ -34,6 +34,16 @@ When PSW and this guidance disagree, PSW wins.
   an edit that rewords a line where gha's `check-term-links` flags a term and drops that term.
   A term that no lab notes define yet is in no term list,
   so no check can tell it from a plain word, and that case rests on this rule alone.
+- **Define a term by what it is, not by what it does**
+  (Ezra, 2026-12-21, [Morrison-Lab/mcs#458](https://github.com/Morrison-Lab/mcs/issues/458)).
+  The defining sentence names the category of what the term refers to,
+  then says which members of that category the term covers;
+  what the term does goes in a remark after the definition.
+  PSW states the rule: [Define a term by what it is, not by what it does](https://morrison-lab.github.io/psw/chapters/defining-terms.html#define-by-what-it-is)
+  ([Morrison-Lab/psw#865](https://github.com/Morrison-Lab/psw/pull/865), open as of 2026-12-21).
+  - **Do:** define a function from a first set to a second set as a subset of their Cartesian product
+    with exactly one ordered pair for each element of the first set as its first entry.
+  - **Don't:** define it as something that "assigns to each element of the first set exactly one element of the second".
 - **Prefer simple declarative sentences and active voice.** Subject, verb,
   point. Name the actor, then the action.
 - **Make the actor the subject, never a clause, and settle each question you raise**

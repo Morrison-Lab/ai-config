@@ -1091,6 +1091,12 @@ On a notes-repo diff that adds or edits a definition div for a term with a mathe
 Flag a quantitative definition given only in words, or whose symbolic form appears only in a later example or remark.
 See [`informal-definitions`](../../shared/writing/informal-definitions.md#a-definition-stated-in-words-also-gets-a-symbolic-form) and psw's [Guidelines for defining terms](https://morrison-lab.github.io/psw/chapters/defining-terms.html#guidelines-for-defining-terms) ([gha#2346](https://github.com/Morrison-Lab/gha/issues/2346)).
 
+## Definition by what the term does
+
+On a diff that adds or edits a definition div, check that the defining sentence names the category of what the term refers to (a set, a number, a relation, a process) and then which members of it the term covers.
+Flag a definition whose main verb says what the term does, such as "a function assigns to each element ...", and ask for that sentence to move into a remark after the definition.
+See [`plain-prose`](../../shared/writing/plain-prose.md) and psw's [Define a term by what it is, not by what it does](https://morrison-lab.github.io/psw/chapters/defining-terms.html#define-by-what-it-is) ([mcs#458](https://github.com/Morrison-Lab/mcs/issues/458)).
+
 ## Rules saved only to project memory
 
 On a transcript or reply where the author records a rule from Ezra, check that the rule landed in ai-config (psw for a prose rule, gha for a check) and that any project-memory line points to that home.

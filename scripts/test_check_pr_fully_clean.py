@@ -1353,19 +1353,52 @@ def main() -> int:
         ("a listed item after 'None.' under Nits", "## Nits\n\nNone.\n\n- P1: crash on empty input"),
         ("'No new tests cover' under Nits", "### Nits\n\nNo new tests cover the error branch."),
         ("'No new tests cover' as an item", "### Findings\n\n- No new tests cover the error branch"),
-        ("'No new comments explain' under Nits", "### Nits\n\nNo new comments explain the retry."),
+        ("'No new test covers the bug'", "### Findings\n\nNo new test covers the bug."),
+        ("a finding on the verdict label line", "### Findings\n\nNone.\n\n"
+         "**Verdict:** Ready for merge. P1: a.py:3 leaks a handle."),
+        ("a bold line that opens with 'Verdict-label'", "### Findings\n\nNone.\n\n"
+         "**Verdict-label regex drops rows** in a.py:3"),
+        ("a finding on a stopping-point line", "### Findings\n\nNone.\n\n"
+         "**Stopping Point - P1: a.py:3 leaks**"),
+        ("a plain finding under a bold verdict label", "### Findings\n\nNone.\n\n"
+         "**Verdict**\n\nHowever, one thing: the lexer leaks memory."),
+        ("a code span after an outcome bullet", "### Findings\n\nNone.\n\n"
+         "- Clean `the cache is never invalidated`"),
+        ("a contrast on a stopping-point line", "### Findings\n\nNone.\n\n"
+         "**Stopping Point**: clean stopping point, but the lexer leaks memory"),
+        ("a label line with text before a later all-clear", "### Findings\n\n"
+         "**Verdict:** two defects remain in a.py.\n\nNo issues elsewhere."),
+        ("an item after a bold verdict label", "### Findings\n\nNo issues found.\n\n"
+         "**Verdict:** Ready for merge\n\n- [Defect] a.py:3 drops the last row"),
+        ("an item after a bold commit label", "## Nits\n\nNone.\n\n**Reviewed commit:** abc1234"
+         "\n\n- P1: crash on empty input"),
+        ("a bold line that only starts with 'Verdict'", "### Findings\n\nNone.\n\n"
+         "**Verdict on the lexer**: it leaks a handle"),
     ):
         check(f"finding scan: {label} is a finding (#2417, #2418)",
               checker._unresolved_finding_pattern(body + ready) is not None)
     for label, body in (
-        ("a bold heading with a bold 'None.'", "**Nits**\n\n**None.**\n\n**Verdict:** fine"),
+        ("a bold heading with a bold 'None.'", "**Nits**\n\n**None.**\n\n**Verdict:** Clean"),
         ("a bold verdict label after 'None.'", "## Nits\n\nNone.\n\n**Verdict: Ready for merge**"),
-        ("a reviewed-commit line after 'None.'", "## Nits\n\nNone.\n\n---\n\n**Reviewed commit:** abc"),
+        ("a reviewed-commit line after 'None.'", "## Nits\n\nNone.\n\n---\n\n**Reviewed commit:** `abc1234`"),
+        ("an outcome listed under a bold verdict label", "## Nits\n\nNone.\n\n**Verdict**\n\n- Ready for merge"),
+        ("'No new comments in this round'", "### Findings\n\nNo new comments in this round."),
+        ("'No new warnings.'", "## Nits\n\nNo new warnings."),
+        ("'No new test failures.'", "### Findings\n\nNo new test failures."),
         ("'No new comments.'", "### Findings\n\nNo new comments."),
+        ("'No new comments since'", "### Findings\n\nNo new comments since the last round."),
+        ("'No new comments on this head'", "### Findings\n\nNo new comments on this head."),
+        ("'No new inline or summary comments'", "### Nits\n\nNo new inline or summary comments."),
+        ("'No new errors.'", "### Findings\n\nNo new errors."),
+        ("'No new **blocking** issues.'", "### Findings\n\nNo new **blocking** issues."),
+        ("'No new changes requested.'", "### Findings\n\nNo new changes requested."),
         ("'No new correctness, safety findings.'", "### Findings\n\nNo new correctness, safety findings."),
     ):
         check(f"finding scan: {label} is clean (#2417, #2418)",
               checker._unresolved_finding_pattern(body + ready) is None)
+    check("finding scan: text on a last-line Findings heading is a finding (#2417)",
+          checker._unresolved_finding_pattern(
+              "Ready for merge\n\n### Findings: 0 tests cover the retry path") is not None)
     check("finding scan: '## Nits: none' at the end of the body is clean (#2417)",
           checker._unresolved_finding_pattern("Looks right.\n\n## Nits: none") is None)
 
@@ -1393,6 +1426,20 @@ def main() -> int:
           not sb_ok and any("#3495" in i for i in sb_issues))
     check("quorum: the same bot verdict with its reasoning counts (#3495)",
           _quorum(stub_body + reason, "github-actions")[0])
+    link = stub_body.split("\n")[0] + "\n\n---\n\n"
+    for label, text, want in (
+        ("a flagged stopping point", "### Verdict\n**Ready for merge**\n\n**FLAG** --- Clean "
+         "stopping point reached --- session done; UMS executed; no items pending.", True),
+        ("a hard-wrapped stopping point", "**Verdict: Ready for merge**\n\n**Stopping Point**: "
+         "Clean ---\nreview posted, no commits or pushes made or pending.", True),
+        ("a reason on the verdict line", "**Verdict: Ready for merge.** I traced the retry loop "
+         "and found no defects in its callers.", False),
+        ("a sentence that opens with 'Commit'", "Commit abc fixes the leak I reported, and the "
+         "new test fails without it.\n\n**Verdict:** Ready for merge", False),
+        ("an empty Findings section", "### Findings\n\nNone.\n\n### Verdict\n\nClean", False),
+    ):
+        check(f"stub: {label} scores {want} (#3495)",
+              checker._is_bare_verdict_stub(link + text) is want)
     check("quorum: a person's bare verdict still counts (#3495)",
           _quorum("**Claude finished** review\n\n### Verdict\n\n**Ready for merge**"
                   "\n\nReviewed commit: " + stub_sha,
@@ -4036,7 +4083,7 @@ def main() -> int:
     check("a **Location:** line above a resolving last line vetoes the exemption",
           not checker._findings_section_resolves_empty(
               "### Findings\n\n**Location:** scripts/x.py:1\n\nNone identified.\n",
-              len("### Findings")))
+              len("### Findings"), bytearray(200)))
     check("a bulleted '- None.' body still resolves empty (no self-veto)",
           checker._unresolved_finding_pattern(
               "### Findings\n\n- None.\n\n### Verdict: Ready for merge\n")

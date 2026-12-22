@@ -3337,19 +3337,14 @@ _SAFE_NEGATION = (
 # A `0` that is part of a larger token is not a count of zero: one joined to
 # a hyphen or dash ("0-day", or U+2010 to U+2015), a decimal ("0.5s"), or a
 # ratio ("0/5"). A bare "0 tests cover X" has no contrast word (#5389).
-# "No new" needs a word for a finding after it: "No new tests cover the error
-# branch" is itself a finding (ai-config#2418). "No new comments" counts only
-# at the end of its clause, since "No new comments explain X" is one too.
-_FINDING_NOUN = (
-    r"(?:findings?|issues?|bugs?|violations?|blockers?|problems?|concerns?"
-    r"|defects?|nits?|regressions?|feedback)\b"
-)
+# "No new tests cover the error branch" is itself a finding, so "no new" is
+# not an all-clear before a word for a test (ai-config#2418). Other nouns
+# ("No new docs explain X") still read as one.
+_TEST_NOUN = r"(?:tests?|test\s*cases?|assertions?|fixtures?|coverage)\b"
 _RISKY_NEGATION = (
     r"(?:nothing\b|0\b(?![.,]\d|/|[-\u2010-\u2015])"
     r"|no\s+(?:\w+\s+){0,3}(?:findings|issues|bugs|violations|blockers)"
-    r"|no\s+new\s+(?:[\w/-]+,?\s+){0,3}" + _FINDING_NOUN +
-    r"|no\s+new\s+(?:\w+\s+)?(?:comments?|suggestions?|items?|ones?)"
-    r"(?=[*_]*(?:[.!,;:)]|\s*$)))"
+    r"|no\s+new\b(?!\s+(?:\w+\s+)?" + _TEST_NOUN + r"(?!\s+failures?\b)))"
     + _CONTRAST_GUARD
 )
 NOT_CLEAN_NEGATION_SUFFIX = re.compile(
@@ -4421,19 +4416,29 @@ _FINDINGS_TRAILER_SUFFIX = re.compile(
 
 
 # Where a section ends: the next `#` heading. A section opened by a bold line
-# (`**Nits**`) also ends at the next bold line that stands alone, and every
-# section ends at a bold label for the review as a whole, which is no item of
-# the section.
-_REVIEW_LABEL = (
-    r"[ \t]*\*\*(?:(?:Overall\s+)?Verdict|Reviewed\s+commit|Stopping\s+Point)\b"
+# (`**Nits**`) also ends at the next bold line that stands alone, so an item
+# under a bold sub-heading of such a section is not seen. Lines that only give
+# the review's outcome or commit are dropped from the end of a section, where
+# no finding can follow them. A label line with any other text on it stays,
+# since that text may be the finding.
+_BARE_OUTCOME = r"(?:ready\s+(?:for|to)\s+merge|clean|approved|lgtm)"
+_BARE_ALL_CLEAR = re.compile(
+    r"(?i)[*_]*(?:none|0|n/a|no\s+(?:new\s+)?(?:issues|findings)(?:\s+found)?)[.*_]*")
+_REVIEW_LABEL_LINE = re.compile(
+    r"(?im)^[ \t]*(?:"
+    r"\*\*(?:Overall[ \t]+)?Verdict\b[ \t:*]*(?:" + _BARE_OUTCOME + r")?"
+    r"|\*\*Reviewed[ \t]+commit\b[ \t:*`]*(?:[0-9a-f]{7,40})?"
+    r"|\*\*Stopping[ \t]+Point\b[ \t:*]*(?:clean[ \t]+stopping[ \t]+point(?:[ \t]+reached)?)?"
+    r"|[-*][ \t]+[*_]{0,2}" + _BARE_OUTCOME +
+    r")[ \t.*_`]*\r?$"
 )
-_SECTION_END = re.compile(r"(?im)^(?:#{1,6}\s|" + _REVIEW_LABEL + r")")
+_SECTION_END = re.compile(r"(?m)^#{1,6}\s")
 _BOLD_SECTION_END = re.compile(
-    r"(?im)^(?:#{1,6}\s|" + _REVIEW_LABEL + r"|[ \t]*\*\*[^*\n]+\*\*:?[ \t]*\r?$)")
+    r"(?m)^(?:#{1,6}\s|[ \t]*\*\*[^*\n]+\*\*:?[ \t]*\r?$)")
 
 
 def _findings_section_resolves_empty(
-    scan_body: str, match_end: int, bold_heading: bool = False
+    scan_body: str, match_end: int, cited: bytearray, bold_heading: bool = False
 ) -> bool:
     """True when the findings section (on the lines after the heading containing *match_end*) opens with a
     whole-line no-findings statement and carries no finding-shaped content
@@ -4487,6 +4492,9 @@ def _findings_section_resolves_empty(
     content = trailing.lstrip(":(-\u2013\u2014 \t").strip()
     if content:
         lead = [content]
+    if heading_line_end == len(scan_body) and not _BARE_ALL_CLEAR.fullmatch(content):
+        # Nothing follows the heading, so the text on it is all there is.
+        return False
     section_start = heading_line_end + 1
     section = scan_body[section_start:]
     if not bold_heading:
@@ -4498,6 +4506,22 @@ def _findings_section_resolves_empty(
         next_heading = _BOLD_SECTION_END.search(section, opening.end() if opening else 0)
     if next_heading:
         section = section[:next_heading.start()]
+    # A code span or quote is blanked in the scan text, so "- Clean `x leaks`"
+    # looks like a bare label. *cited* marks such text, and a line holding any
+    # stays, except a reviewed-commit line, whose hash is usually a code span.
+    kept = section.splitlines(keepends=True)
+    end = section_start + len(section)
+    while kept:
+        line = kept[-1].rstrip("\r\n")
+        start = end - len(kept[-1])
+        if line.strip() not in ("", "---") and not (
+                _REVIEW_LABEL_LINE.match(line)
+                and (1 not in cited[start:end]
+                     or line.lstrip().lower().startswith("**reviewed"))):
+            break
+        kept.pop()
+        end = start
+    section = "".join(kept)
     lines = lead + [ln for ln in section.splitlines() if ln.strip()]
     if not lines:
         return False
@@ -4515,17 +4539,20 @@ def _findings_section_resolves_empty(
     return not _SECTION_FINDING_ITEM.search("\n".join(lines[1:]))
 
 
-# Lines a review workflow adds around the reviewer's text, or that state the
-# outcome without a reason for it.
-_REVIEW_FRAME_LINE = re.compile(
-    r"(?i)^[>#*_\s-]*(?:"
-    r"(?:claude|codex|copilot|gemini|opencode)\b.*\b(?:finished|review)\b.*"
-    r"|(?:overall\s+)?verdict\b.*|ready\s+(?:for|to)\s+merge\b[\s*_.!]*"
-    r"|(?:not[_-])?clean\b[\s*_.!]*|approved?\b[\s*_.!]*|lgtm\b[\s*_.!]*"
-    r"|stopping\s+point\b.*|(?:reviewed\s+)?(?:commit|head)\b.*"
-    r"|\[?view\s+run\b.*|posted\s+by\b.*|generated\s+by\b.*"
-    r")$"
+# Text a review workflow adds around the reviewer's words, or that states the
+# outcome without a reason for it. Only the fixed part is matched, so a reason
+# on the same line stays. A stopping-point note runs to the end of its
+# paragraph, since it may be hard-wrapped.
+_REVIEW_FRAME = re.compile(
+    r"(?im)^.*\[View\s+run\]\(.*$"
+    r"|^[_* \t]*(?:posted|generated)\s+by\b.*$"
+    r"|\bstopping\s+point\b.*(?:\n[ \t]*[^\s].*)*"
+    r"|^[>#*_ \t-]*(?:overall\s+)?verdict\b"
+    r"|\bready\s+(?:for|to)\s+merge\b|\b(?:not[_ -])?clean\b"
+    r"|\bapproved?\b|\blgtm\b"
+    r"|\b(?:reviewed\s+)?(?:commit|head)\b(?:\s+sha\b)?[\s:*_`-]{0,8}[0-9a-f]{7,40}\b"
 )
+_REVIEW_CONTENT_HEADING = re.compile(r"(?im)^[ \t]*#{1,6}\s+(?:\S+\s+)?(?:Summary|Findings?)\b")
 _HARNESS_RUN_LINK = re.compile(r"(?i)\[View\s+run\]\(")
 _STUB_REVIEW_WORDS = 6
 
@@ -4537,14 +4564,18 @@ def _is_bare_verdict_stub(body: str) -> bool:
     and keep "### Verdict / Ready for merge" (ai-config#3495). The harness
     links its run, so a short comment with no "View run" link is a person's
     or an agent's own statement and is left alone. A stub also has no
-    `review-data` payload, and fewer than `_STUB_REVIEW_WORDS` words are left
-    once the frame lines are set aside.
+    `review-data` payload and no Summary or Findings heading, and fewer than
+    `_STUB_REVIEW_WORDS` words are left once the frame text is set aside. A
+    real review that short ("The fix is correct.") is not counted either, so
+    another review is asked for.
     """
     if not _HARNESS_RUN_LINK.search(body) or extract_structured_review(body):
         return False
-    left = [ln for ln in _blank_html_comments(body).splitlines()
-            if ln.strip() and not _REVIEW_FRAME_LINE.match(ln)]
-    return len(re.findall(r"[^\W\d_]{2,}", " ".join(left))) < _STUB_REVIEW_WORDS
+    shown = _blank_html_comments(body)
+    if _REVIEW_CONTENT_HEADING.search(shown):
+        return False
+    left = _REVIEW_FRAME.sub(" ", shown)
+    return len(re.findall(r"[^\W\d_]{2,}", left)) < _STUB_REVIEW_WORDS
 
 
 def _unresolved_finding_pattern(body: str) -> Optional[str]:
@@ -4638,7 +4669,7 @@ def _unresolved_finding_pattern(body: str) -> Optional[str]:
                 # over the rest of the section.
                 if _is_exempt_findings_heading(scan_body, match.start(), match.end()):
                     continue
-                if _findings_section_resolves_empty(scan_body, match.end()):
+                if _findings_section_resolves_empty(scan_body, match.end(), cited):
                     continue
             elif pat in FINDING_HEADING_PATTERNS:
                 if _is_exempt_findings_heading(scan_body, match.start(), match.end()):
@@ -4651,7 +4682,7 @@ def _unresolved_finding_pattern(body: str) -> Optional[str]:
                         continue
                 elif (FINDING_HEADING_NEGATION_SUFFIX.search(suffix)
                       and _findings_section_resolves_empty(
-                          scan_body, match.end(),
+                          scan_body, match.end(), cited,
                           bold_heading="*" in match.group(0))):
                     # Both must hold: the suffix alone read "No new issues."
                     # as clearing a section that then lists one

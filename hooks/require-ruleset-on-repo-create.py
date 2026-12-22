@@ -49,6 +49,7 @@ variable or the signed-in account, and `gh repo create` does the same work.
 
 A create in the PowerShell tool is DENIED outright too. PowerShell's grammar is
 not Bash's, so a chain there cannot be checked; the Bash tool runs the same one.
+The one exception is a chain given to `bash -c`, which is Bash and is read as such.
 
 An MCP `create_repository` tool is DENIED outright, whatever its server is
 called (`mcp__github__`, `mcp__github-local__`, a connector's id). No MCP tool
@@ -89,8 +90,8 @@ deleting the ruleset by hand.
   be read, so it counts as no owner. `Morrison-Lab/$name` and `$owner/$name`
   work, spelled the same in both steps.
 * A script path held in a variable (`bash "$A"`) is not seen as an applier.
-* In PowerShell, text that puts `gh repo create` first on a line or after a `;`
-  counts as a create even inside a string. A `gh api` create there is read as Bash.
+* In PowerShell, a here-string that holds a quotation mark can make text about
+  `gh repo create` look like a create. A `gh api` create there is read as Bash.
 * The `gh api` parsing covers the ordinary spellings, not every one gh accepts.
   Short flags joined to `-i` (`-if name=x`) are not read, and a GraphQL block
   string or comment can hide a create or look like one. This hook stops an
@@ -131,6 +132,7 @@ RX_API_CREATE = re.compile(
 RX_POWERSHELL_CREATE = re.compile(
     r"""(?:^|[;{(=&|])[ \t]*(?:["'][^"'\n]*[\\/]|[^\s;{(=&|"']*[\\/])?"""
     r"""gh(?:\.exe)?["']?[ \t]+repo[ \t]+(?:create|new)\b(?!.*--help)""", re.MULTILINE)
+RX_POWERSHELL_STRING = re.compile(r"""'[^']*'|"[^"]*\"""")
 RX_GRAPHQL = re.compile(r"(?:https://api\.github\.com)?/?graphql")
 RX_GRAPHQL_CREATE = re.compile(r"\b(?:createRepository|cloneTemplateRepository)\s*\(")
 RX_GRAPHQL_STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.DOTALL)
@@ -364,6 +366,14 @@ def check_bash(command):
     return reason
 
 
+def _is_powershell_create(command):
+    """Whether a PowerShell command creates a repository, ignoring text in strings."""
+    # A quoted path to gh is the program itself, so that string stays.
+    bare = RX_POWERSHELL_STRING.sub(
+        lambda m: m[0] if m[0][1:-1].endswith(("gh", "gh.exe")) else '""', command)
+    return bool(RX_POWERSHELL_CREATE.search(bare))
+
+
 def _scan_bash(command):
     """Return (deny reason or None, names of creates whose ruleset is chained)."""
     created = []
@@ -407,7 +417,7 @@ def decide(payload):
     if tool in SHELL_TOOLS:
         cmd = (payload.get("tool_input") or {}).get("command", "")
         if isinstance(cmd, str):
-            if tool == "PowerShell" and RX_POWERSHELL_CREATE.search(cmd):
+            if tool == "PowerShell" and _is_powershell_create(cmd):
                 return DENY_POWERSHELL, None
             reason, created = _scan_bash(cmd)
             if reason:

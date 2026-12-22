@@ -139,12 +139,17 @@ PS_BLOCK = [
     "C:\\bin\\gh.exe repo new Morrison-Lab/x",
     '& "C:\\Program Files\\GitHub CLI\\gh.exe" repo create Morrison-Lab/x',
     C + " `\n  Morrison-Lab/x",
+    'bash -c "' + CX + '"',
     ORG + " -f name=x",
 ]
 PS_ALLOW = [
     C + " --help",
     "Write-Output '" + CX + "'",
     "Select-String '" + C + "' notes.md",
+    'Select-String -Pattern "gh api|' + C + '" -Path notes.md',
+    'gh pr create --title "Deny every create (' + C + ')" --body-file b.md',
+    'git commit -m "Tighten the hook\n' + C + ' is refused"',
+    'bash -c "' + CX + " && " + APPLY + ' --apply x"',
     "gh repo view Morrison-Lab/x",
 ]
 

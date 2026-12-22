@@ -25,8 +25,8 @@ Exit status:
   1: at least one is not.
   2: no verdict, because a read failed or came back short, or because
      `--require-private` was given and the token misses private repositories
-     or does not belong to an organization owner, whom GitHub alone tells how
-     many there are.
+     or does not belong to an organization owner. GitHub tells only an owner
+     how many private repositories exist.
 
 Requires `gh`, signed in.
 """

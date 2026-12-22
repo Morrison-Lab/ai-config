@@ -54,7 +54,7 @@ for name in "${repos[@]}"; do
   tmpl="${over[$name]:-$tmpl}"
   # Test the exit status: on an error gh prints the response body to stdout.
   if ! live=$(gh api "repos/$full/rulesets" --jq '[.[].name] | join(",")' 2>/dev/null); then
-    printf '%-28s %-10s %-8s %s\n' "$name" "${tmpl:--}" "unreadable" "no such repo, or no access"
+    printf '%-28s %-10s %-8s %s\n' "$name" "${tmpl:--}" "unreadable" "no such repo, no access, or the request failed"
     unread=1
     continue
   fi

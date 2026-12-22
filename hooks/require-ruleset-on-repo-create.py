@@ -27,12 +27,14 @@ command position, found with
 `scripts/lib/shellcmd.py`, so an echoed, grepped or heredoc-quoted create is
 inert) is DENIED unless one of its simple commands also:
 
-* runs `apply-all.sh --apply` naming the new repository (bare name or
-  `owner/name`), the org-wide applier in `examples/branch-rulesets/`; or
+* runs `apply-all.sh --apply` with the new repository's bare name, the
+  org-wide applier in `examples/branch-rulesets/`. The repository has to be
+  created in the organization that script looks in, Morrison-Lab or the one
+  its `--org` names; or
 * runs `apply-rulesets.sh`, the per-repository applier every template
   carries in `.github/scripts/`; or
-* writes a ruleset with `gh api` to `repos/<owner>/<name>/rulesets` using a
-  write method (`-X POST`, `--method POST`, or an `--input` body).
+* writes a ruleset with a `gh api` POST or PUT to
+  `repos/<owner>/<name>/rulesets`.
 
 `gh repo create --help` is not a create and passes.
 
@@ -78,7 +80,7 @@ deleting the ruleset by hand.
 * The `gh api` parsing covers the ordinary spellings, not every one gh accepts.
   Short flags joined to `-i` (`-if name=x`) are not read, and a GraphQL block
   string or comment can hide a create or look like one. This hook stops an
-  honest mistake; the daily run catches whatever gets past it.
+  honest mistake; the daily run catches what gets past it in Morrison-Lab.
 * A GraphQL create names its template by id, so the Pages step is not
   required of it.
 * A fork is out of scope here and in that run: lab forks follow upstream.
@@ -121,6 +123,8 @@ VALUE_FLAGS = frozenset({
     "-l", "--license", "-p", "--template", "-r", "--remote", "-s", "--source",
     "-t", "--team",
 })
+# The organization apply-all.sh works on unless it is given --org.
+APPLIER_ORG = "Morrison-Lab"
 RX_RULESETS = re.compile(r"repos/([^/\s]+)/([^/\s]+)/rulesets/?$")
 RX_PAGES = re.compile(r"repos/([^/\s]+)/([^/\s]+)/pages/?$")
 # Templates whose repositories are websites, so Pages is part of creating them
@@ -137,13 +141,13 @@ DENY_BASH = (
     "Chain the applier onto the create, from a host with repo admin (a cloud "
     "session gets 403 on ruleset writes):\n"
     "  gh repo create {full} ... && "
-    "<ai-config>/examples/branch-rulesets/apply-all.sh --apply {short}\n"
+    "<ai-config>/examples/branch-rulesets/apply-all.sh --org {owner} --apply {short}\n"
     "or, for a repo made from a template, run the template's own "
     "`.github/scripts/apply-rulesets.sh` in the same chain. Then verify with "
     "`gh api repos/{full}/rules/branches/main` (not `[]`).\n\n"
     "If you were creating it with `gh api`, switch to the `gh repo create` line "
-    "above: a name inside a query or an `--input` body cannot be matched to "
-    "`apply-all.sh`. If you were only listing repositories, add `-X GET`."
+    "above, which shows this hook the owner and name that `apply-all.sh` has to "
+    "match. If you were only listing repositories, add `-X GET`."
 )
 DENY_MCP = (
     "BLOCKED: `{tool}` cannot give the new repository a branch ruleset, and no "
@@ -194,10 +198,9 @@ def _program(argv):
         return None, []
     prog = os.path.basename(rest[0])
     if prog in SHELLS:
-        ops = [t for t in rest[1:] if not t.startswith("-")]
-        if ops:
-            return os.path.basename(ops[0]), ops[1:] + [t for t in rest[1:] if t.startswith("-")]
-        return prog, rest[1:]
+        script = next((i for i, t in enumerate(rest) if i and not t.startswith("-")), None)
+        if script:
+            return os.path.basename(rest[script]), rest[script + 1:]
     return prog, rest[1:]
 
 
@@ -237,6 +240,16 @@ def _api_method_and_fields(args):
     return method, fields
 
 
+def _has_input(args):
+    return any(a.split("=", 1)[0] == "--input" for a in args)
+
+
+def _api_method(args):
+    """The method a `gh api` call uses: POST once it has a field or a body."""
+    method, fields = _api_method_and_fields(args)
+    return method or ("POST" if fields or _has_input(args) else "GET")
+
+
 def _is_graphql_create(field):
     """Says whether a `gh api graphql` field is a query that creates a repository."""
     key, _, query = field.partition("=")
@@ -251,16 +264,12 @@ def _api_create_target(args):
     """
     if args[:1] != ["api"]:
         return None
-    method, fields = _api_method_and_fields(args)
+    _method, fields = _api_method_and_fields(args)
     is_graphql = any(RX_GRAPHQL.fullmatch(a) for a in args)
     if is_graphql and any(_is_graphql_create(f) for f in fields):
         return ""
     endpoint = next((m for m in map(RX_API_CREATE.fullmatch, args) if m), None)
-    if endpoint is None:
-        return None
-    # gh sends POST once a field or a body is given, unless told otherwise.
-    has_body = fields or any(a.split("=", 1)[0] == "--input" for a in args)
-    if (method or ("POST" if has_body else "GET")) != "POST":
+    if endpoint is None or _api_method(args) != "POST":
         return None
     values = dict(f.split("=", 1) for f in fields if "=" in f)
     name, owner = values.get("name", ""), endpoint["org"] or values.get("owner")
@@ -280,42 +289,33 @@ def _template(args):
     return None
 
 
-def _api_write(args):
-    return ("--input" in args or any(a.startswith("--input=") for a in args)
-            or any(args[i] in ("-X", "--method") and i + 1 < len(args)
-                   and args[i + 1].upper() in ("POST", "PUT")
-                   for i in range(len(args)))
-            or any(a.upper() in ("--METHOD=POST", "--METHOD=PUT") for a in args))
-
-
-def _sets_pages(prog, args, short):
-    if prog != "gh" or args[:1] != ["api"] or not _api_write(args):
+def _writes_to(pattern, args, full):
+    """Says whether a `gh api` call writes to this repository's `pattern` endpoint."""
+    if args[:1] != ["api"] or _api_method(args) not in ("POST", "PUT"):
         return False
-    targets = any((m := RX_PAGES.search(a)) and short and m.group(2) == short
-                  for a in args)
+    matches = [m for m in map(pattern.search, args) if m]
+    return any(full.replace("<owner>", m[1]).lower() == f"{m[1]}/{m[2]}".lower()
+               for m in matches)
+
+
+def _sets_pages(prog, args, full):
+    if prog != "gh" or not _writes_to(RX_PAGES, args, full):
+        return False
     # An empty write to the endpoint configures nothing: it must set the
     # source branch or make the site public.
-    sets = any(a.startswith(("source[", "public=")) for a in args)
-    return targets and (sets or "--input" in args
-                        or any(a.startswith("--input=") for a in args))
+    _method, fields = _api_method_and_fields(args)
+    return _has_input(args) or any(f.startswith(("source[", "public=")) for f in fields)
 
 
-def _applies(prog, args, short, full):
+def _applies(prog, args, full):
     if prog == "apply-rulesets.sh":
         return True
     if prog == "apply-all.sh":
-        if "--apply" not in args:
-            return False
-        names = {a.split("=", 1)[0] for a in args if not a.startswith("-")}
-        return bool(short) and (short in names or full in names)
-    if prog == "gh" and args[:1] == ["api"]:
-        if not _api_write(args):
-            return False
-        for a in args:
-            m = RX_RULESETS.search(a)
-            if m and short and m.group(2) == short:
-                return True
-    return False
+        # It takes bare names and looks for them in one organization.
+        org = args[args.index("--org") + 1] if "--org" in args[:-1] else APPLIER_ORG
+        names = {f"{org}/{a.split('=', 1)[0]}".lower() for a in args}
+        return "--apply" in args and full.lower() in names
+    return prog == "gh" and _writes_to(RX_RULESETS, args, full)
 
 
 def check_bash(command):
@@ -346,17 +346,16 @@ def _scan_bash(command):
         if target is None:
             continue
         full = target if "/" in target else f"<owner>/{target or '<name>'}"
-        short = target.split("/")[-1]
-        if any(_applies(p, a, short, full) for p, a in parsed):
+        if any(_applies(p, a, full) for p, a in parsed):
             tmpl = _template(args)
             if (tmpl in SITE_TEMPLATES
-                    and not any(_sets_pages(p, a, short) for p, a in parsed)):
+                    and not any(_sets_pages(p, a, full) for p, a in parsed)):
                 return deny_pages_template().format(full=full, tmpl=tmpl), []
             created.append(target)
             continue
+        owner, short = full.split("/", 1)
         return DENY_BASH.format(name=f" {target}" if target else "",
-                                full=full,
-                                short=short or "<name>"), []
+                                full=full, owner=owner, short=short), []
     return None, created
 
 

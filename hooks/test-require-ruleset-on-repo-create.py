@@ -16,6 +16,8 @@ C = "gh repo " + "create"
 APPLY = "examples/branch-rulesets/apply-all.sh"
 ORG = "gh api orgs/Morrison-Lab/repos"
 GEN = "gh api repos/Morrison-Lab/qmt/generate"
+SITE = ("gh api repos/Morrison-Lab/qwt/generate -f owner=Morrison-Lab -f name=x && " + APPLY
+        + " --apply x")
 PAGES = " && gh api -X POST repos/Morrison-Lab/x/pa" + "ges -f 'source[branch]=gh-pages'"
 
 BLOCK = [
@@ -57,14 +59,18 @@ BLOCK = [
     ("gh api https://api.github.com/graphql -f query='mutation{createRepository(input:{name:\"x\"})"
      "{clientMutationId}}'", "GraphQL create by full URL"),
     (ORG + " --input b.json && " + APPLY + " --apply x", "API create whose name cannot be read"),
-    ("gh api repos/Morrison-Lab/qwt/generate -f name=x && " + APPLY + " --apply x",
-     "API create from a site template, no Pages"),
+    (SITE, "API create from a site template, no Pages"),
+    ("gh api user/repos -f name=x && " + APPLY + " --apply x", "applier looks in the organization"),
+    (C + " x && " + APPLY + " --apply x", "a bare name lands in the user's account"),
+    (GEN + " -f name=x && " + APPLY + " --apply x", "a template create with no owner does too"),
+    (GEN + " -f owner=someone -f name=x && " + APPLY + " --apply x", "another owner"),
+    (C + " Morrison-Lab/x && " + APPLY + " --apply Morrison-Lab/x", "the applier takes bare names"),
     ("gh repo new Morrison-Lab/x --public", "the alias of repo create"),
 ]
 
 ALLOW = [
     (C + " Morrison-Lab/x --public && " + APPLY + " --apply x", "applier by short name"),
-    (C + " Morrison-Lab/x && " + APPLY + " --apply Morrison-Lab/x", "applier by full name"),
+    (C + " other/x && " + APPLY + " --org other --apply x", "applier for another organization"),
     (C + " Morrison-Lab/x && bash " + APPLY + " --apply x", "applier through bash"),
     (C + " Morrison-Lab/x --template Morrison-Lab/qwt --clone && cd x && "
      ".github/scripts/apply-rulesets.sh" + PAGES, "template's own applier, with Pages"),
@@ -78,8 +84,10 @@ ALLOW = [
     ("ls", "unrelated"),
     (C + " Morrison-Lab/x --template Morrison-Lab/rpt && " + APPLY + " --apply x",
      "package template needs no Pages"),
+    (C + " other/x && bash " + APPLY + " --org other --apply x", "another organization through bash"),
     (ORG + " -f name=x && " + APPLY + " --apply x", "API create with applier"),
-    (GEN + " -f name=x && " + APPLY + " --apply x=qmt", "API template create with applier"),
+    (GEN + " -f owner=Morrison-Lab -f name=x && " + APPLY + " --apply x=qmt",
+     "API template create with applier"),
     ("gh api graphql -f query='{viewer{login}} # repos'", "a GraphQL read"),
     ("gh api graphql -f query='{repository(name:\"createRepository\"){id}}'",
      "a GraphQL read that names the mutation"),
@@ -87,8 +95,11 @@ ALLOW = [
      "{addComment(input:{body:$b}){clientMutationId}}'", "a comment variable about the mutation"),
     ("gh api graphql -f query='mutation{addComment(input:{body:\"see createRepository(\"})"
      "{clientMutationId}}'", "a comment string about the mutation"),
-    ("gh api repos/Morrison-Lab/qwt/generate -f name=x && " + APPLY + " --apply x" + PAGES,
-     "API create from a site template, with Pages"),
+    (SITE + PAGES, "API create from a site template, with Pages"),
+    (SITE + " && gh api -XPOST repos/Morrison-Lab/x/pa" + "ges -f 'source[branch]=gh-pages'",
+     "Pages write with an attached method"),
+    (SITE + " && gh api repos/Morrison-Lab/x/pa" + "ges -f 'source[branch]=gh-pages'",
+     "Pages write by gh's default method"),
     (ORG + " --paginate", "listing an org's repositories"),
     (ORG + " -X GET -f per_page=100", "listing with a query field"),
     ("gh api repos/Morrison-Lab/x/issues -f title=repos", "another API write"),
@@ -110,8 +121,8 @@ def run(payload):
 MESSAGES = [
     (ORG + " -f name=x", "gh repo create Morrison-Lab/x "),
     ("gh api user/repos -f name=x", "gh repo create <owner>/x "),
-    ("gh api repos/Morrison-Lab/qwt/generate -f owner=Morrison-Lab -f name=x && " + APPLY
-     + " --apply x", "repos/Morrison-Lab/x/pages"),
+    (C + " other/x", "--org other --apply x"),
+    (SITE, "repos/Morrison-Lab/x/pages"),
 ]
 
 

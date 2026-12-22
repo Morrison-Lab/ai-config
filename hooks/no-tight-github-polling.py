@@ -5,7 +5,9 @@ ai-config#5970: CI watchers polling every few seconds emptied the shared hourly
 GitHub budget twice on 2026-11-19. Denies (#4741), below `AI_CONFIG_GH_POLL_FLOOR`
 (120 s): `gh pr checks --watch`, `gh run watch`, `watch` on a GitHub call, and
 `while`/`until` or sleeping `for` loops calling GitHub. A retry `for` over at most
-five literal words, a `for` with no sleep, and a non-literal `sleep` pass.
+five literal words, a `for` with no sleep, and a non-literal `sleep` pass, and so
+does a `for` over distinct literal words whose every GitHub call uses the loop
+variable: it reads each item once (ai-config#6909).
 `ALLOW_GITHUB_POLL=1` overrides; `AI_CONFIG_NO_GITHUB_POLL_GUARD=1` disables.
 Writer and reviewer layers: shared/workflow/monitor-pushed-heads.md and
 .claude/agents/adversarial-reviewer.md. Fails open, reporting on stderr.
@@ -162,7 +164,15 @@ def _frame(argv):
     words = argv[3:] if argv[0] == "for" and argv[2:3] == ["in"] else None
     literal = words is not None and not any(c in w for w in words for c in "$`{*?")
     return {"loop": argv[0], "words": len(words) if literal else None, "slept": 0.0,
-            "unknown": False, "calls": False, "cond": 0}
+            "unknown": False, "calls": False, "cond": 0,
+            "var": argv[1] if literal and len(set(words)) == len(words) else None}
+
+
+def _uses(var, rest):
+    """Whether an argv expands `$var` or `${var}` outside an output redirect's target."""
+    pattern = re.compile(r"\$(?:" + re.escape(var) + r"\b|\{" + re.escape(var) + r"\})")
+    return any(pattern.search(arg) for prev, arg in zip(["", *rest], rest)
+               if not re.fullmatch(r"&?>[>&|]*", prev))
 
 
 def _judge(f, floor):
@@ -170,7 +180,7 @@ def _judge(f, floor):
     if not f["calls"] or f["unknown"]:
         return None
     short = f["words"] is not None and f["words"] <= 5
-    if f["loop"] == "for" and (f["slept"] == 0 or short):
+    if f["loop"] == "for" and (f["slept"] == 0 or short or f["var"]):
         return None  # a batch over items, or a short retry
     if f["slept"] < floor:
         return f"a `{f['loop']}` loop calls GitHub with {f['slept']:g} s of sleep per pass"
@@ -197,7 +207,8 @@ def poll_violation(command, floor, depth=0):
                 if why:
                     return why
                 if stack:
-                    stack[-1]["calls"] |= done["calls"]
+                    if done["calls"]:
+                        stack[-1].update(calls=True, var=None)
                     if stack[-1]["cond"] == 0:  # an inner loop under an `if` may not run
                         stack[-1]["slept"] += done["slept"]
                         stack[-1]["unknown"] |= done["unknown"]
@@ -216,9 +227,8 @@ def poll_violation(command, floor, depth=0):
             inner = poll_violation(body, floor, depth + 1)
             if inner:
                 return inner
-            if top:
-                top["calls"] |= any(is_github_call(_peel(a)[1])
-                                    for a in simple_commands(body) or [])
+            if top and any(is_github_call(_peel(a)[1]) for a in simple_commands(body) or []):
+                top.update(calls=True, var=None)
             continue
         why = _watcher(rest, floor)
         if why:
@@ -229,6 +239,8 @@ def poll_violation(command, floor, depth=0):
             top["slept"] += secs or 0.0
         elif top and is_github_call(rest):
             top["calls"] = True
+            if top["var"] and not _uses(top["var"], rest):
+                top["var"] = None  # the same read every pass: a poll, not a batch
     for f in reversed(stack):  # a loop with no `done`
         why = _judge(f, floor)
         if why:

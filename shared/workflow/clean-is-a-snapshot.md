@@ -78,7 +78,7 @@ and a workflow that lists `merge_group` can still carry a job or step whose `if:
 which branch protection then counts as passing.
 This corpus's clean gate counts every check, not only the required ones,
 while the queue advances on the required checks alone ([`merge-queue`](merge-queue.md)),
-and a failing non-required check has been measured to leave a PR mergeable ([`github-actions`](../../memories/github-actions.md), the bcs `test-coverage` entry).
+and a failing non-required check has been measured to leave a PR mergeable ([`r-package-ci`](../../memories/r-package-ci.md), the bcs `test-coverage` entry).
 So two conditions hold before the manual update is skipped:
 every clean-gate check executes for `merge_group`, job and step conditions included,
 and every clean-gate check is a required status check on the base, or is aggregated behind one that is.

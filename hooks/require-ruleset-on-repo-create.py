@@ -22,7 +22,7 @@ lose track of a pending repository between turns or sessions.
 
 ## The condition
 
-A shell command that runs `gh repo create` or its alias `gh repo new` (at
+A Bash command that runs `gh repo create` or its alias `gh repo new` (at
 command position, found with
 `scripts/lib/shellcmd.py`, so an echoed, grepped or heredoc-quoted create is
 inert) is DENIED unless the create names the repository's owner and one of the
@@ -46,6 +46,9 @@ A create sent through `gh api` is DENIED outright: a write to
 GraphQL `createRepository` or `cloneTemplateRepository` mutation given on the
 command line. Which repository such a call makes can depend on a body, a
 variable or the signed-in account, and `gh repo create` does the same work.
+
+A create in the PowerShell tool is DENIED outright too. PowerShell's grammar is
+not Bash's, so a chain there cannot be checked; the Bash tool runs the same one.
 
 An MCP `create_repository` tool is DENIED outright, whatever its server is
 called (`mcp__github__`, `mcp__github-local__`, a connector's id). No MCP tool
@@ -85,6 +88,9 @@ deleting the ruleset by hand.
 * One variable holding the whole `owner/name` (`gh repo create "$repo"`) cannot
   be read, so it counts as no owner. `Morrison-Lab/$name` and `$owner/$name`
   work, spelled the same in both steps.
+* A script path held in a variable (`bash "$A"`) is not seen as an applier.
+* In PowerShell, text that puts `gh repo create` first on a line or after a `;`
+  counts as a create even inside a string. A `gh api` create there is read as Bash.
 * The `gh api` parsing covers the ordinary spellings, not every one gh accepts.
   Short flags joined to `-i` (`-if name=x`) are not read, and a GraphQL block
   string or comment can hide a create or look like one. This hook stops an
@@ -121,6 +127,10 @@ RX_API_CREATE = re.compile(
     r"(?:https://api\.github\.com)?/?"
     r"(?:orgs/[^/\s]+/repos|user/repos|repos/[^/\s]+/[^/\s]+/generate)"
     r"/?(?:\?.*)?")
+# `gh repo create` where a PowerShell command can start, by name or by path.
+RX_POWERSHELL_CREATE = re.compile(
+    r"""(?:^|[;{(=&|])[ \t]*(?:["'][^"'\n]*[\\/]|[^\s;{(=&|"']*[\\/])?"""
+    r"""gh(?:\.exe)?["']?[ \t]+repo[ \t]+(?:create|new)\b(?!.*--help)""", re.MULTILINE)
 RX_GRAPHQL = re.compile(r"(?:https://api\.github\.com)?/?graphql")
 RX_GRAPHQL_CREATE = re.compile(r"\b(?:createRepository|cloneTemplateRepository)\s*\(")
 RX_GRAPHQL_STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.DOTALL)
@@ -155,8 +165,8 @@ DENY_BASH = (
     "`.github/scripts/apply-rulesets.sh {full}` in the same chain. Then verify "
     "with `gh api repos/{full}/rules/branches/main` (not `[]`).\n\n"
     "Write `owner/name` with its slash, as in `Morrison-Lab/$name`: this hook "
-    "cannot read a single variable that holds both. Run the applier directly, not "
-    "behind `timeout` or another wrapper."
+    "cannot read a single variable that holds both. Run the applier by its own "
+    "file name, not from a variable or behind `timeout` or another wrapper."
 )
 CHAIN = (
     "  gh repo create <owner>/<name> ... && "
@@ -168,8 +178,14 @@ DENY_API = (
     "the call which repository it makes, so it cannot check that the repository "
     "gets a branch ruleset (Morrison-Lab/answer-space shipped without one on "
     "2026-11-17; ai-config#5610).\n\n"
-    "Create it from a host with repo admin as one chain:\n" + CHAIN + "\n\n"
+    "Create it from a host with repo admin as one Bash chain:\n" + CHAIN + "\n\n"
     "If you were only listing repositories, add `-X GET`."
+)
+DENY_POWERSHELL = (
+    "BLOCKED: creating a repository in PowerShell. This hook reads Bash, so it "
+    "cannot check here that the repository gets a branch ruleset "
+    "(ai-config#5610).\n\n"
+    "Run it in the Bash tool, from a host with repo admin, as one chain:\n" + CHAIN
 )
 DENY_MCP = (
     "BLOCKED: `{tool}` cannot give the new repository a branch ruleset, and no "
@@ -177,7 +193,7 @@ DENY_MCP = (
     "repository would ship with an unprotected default branch "
     "(Morrison-Lab/answer-space, 2026-11-17; ai-config#5610).\n\n"
     "Create it from a host with repo admin (a Remote Control session) as one "
-    "chain:\n" + CHAIN
+    "Bash chain:\n" + CHAIN
 )
 # The Pages deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
 DENY_PAGES_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages", "require-ruleset-pages.md")
@@ -332,7 +348,7 @@ def _sets_pages(prog, args, full):
 
 def _applies(prog, args, full):
     if prog == "apply-rulesets.sh":
-        # `args` can also hold a redirection or a closing brace, so look anywhere.
+        # `args` can also hold a redirection, so look anywhere.
         return full.lower() in [a.lower() for a in args]
     if prog == "apply-all.sh":
         # It takes bare names and looks for them in one organization.
@@ -391,6 +407,8 @@ def decide(payload):
     if tool in SHELL_TOOLS:
         cmd = (payload.get("tool_input") or {}).get("command", "")
         if isinstance(cmd, str):
+            if tool == "PowerShell" and RX_POWERSHELL_CREATE.search(cmd):
+                return DENY_POWERSHELL, None
             reason, created = _scan_bash(cmd)
             if reason:
                 return reason, None

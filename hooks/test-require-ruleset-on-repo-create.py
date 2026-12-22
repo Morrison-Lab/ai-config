@@ -92,8 +92,6 @@ ALLOW = [
     (C + " Morrison-Lab/x" + OWN + " Morrison-Lab/x >/dev/null", "output discarded"),
     (C + " Morrison-Lab/x" + OWN + " Morrison-Lab/x &> log.txt", "output to a file"),
     (C + " -cp Morrison-Lab/rpt Morrison-Lab/x && " + APPLY + " --apply x", "joined flags"),
-    (C + " Morrison-Lab/x; if ($?) { bash .github/scripts/apply-rulesets.sh Morrison-Lab/x }",
-     "a PowerShell 5.1 chain"),
     (C + " Morrison-Lab/213 && " + APPLY + " --apply 213 > log.txt", "a name that is a number"),
     (C + ' "$owner/$name" && ' + APPLY + ' --org "$owner" --apply "$name"', "owner and name in variables"),
     (C + ' "Morrison-Lab/$name" && ' + APPLY + ' --apply "$name"', "name in a variable"),
@@ -127,6 +125,27 @@ ALLOW = [
     (ORG + " -X GET -f per_page=100", "listing with a query field"),
     ("gh api repos/Morrison-Lab/x/issues -f title=repos", "another API write"),
     ("echo '" + ORG + " -f name=x'", "API create quoted in echo"),
+]
+
+# PowerShell has its own grammar, so a create there is refused, chained or not.
+CX = C + " Morrison-Lab/x --private"
+PS_BLOCK = [
+    CX,
+    CX + "; if ($?) { bash D:/ai/apply-all.sh --apply x }",
+    "cd D:\\GH\\; " + CX,
+    "cd D:\\GH\\\n" + CX,
+    "$url = " + CX,
+    "try {" + CX + "} catch { throw }",
+    "C:\\bin\\gh.exe repo new Morrison-Lab/x",
+    '& "C:\\Program Files\\GitHub CLI\\gh.exe" repo create Morrison-Lab/x',
+    C + " `\n  Morrison-Lab/x",
+    ORG + " -f name=x",
+]
+PS_ALLOW = [
+    C + " --help",
+    "Write-Output '" + CX + "'",
+    "Select-String '" + C + "' notes.md",
+    "gh repo view Morrison-Lab/x",
 ]
 
 
@@ -175,6 +194,14 @@ for cmd, why in ALLOW:
     if run(bash(cmd)):
         fails += 1
         print(f"FAIL (should allow): {why}: {cmd}")
+for cmd in PS_BLOCK:
+    if not run({"tool_name": "PowerShell", "tool_input": {"command": cmd}}):
+        fails += 1
+        print(f"FAIL (should block in PowerShell): {cmd}")
+for cmd in PS_ALLOW:
+    if run({"tool_name": "PowerShell", "tool_input": {"command": cmd}}):
+        fails += 1
+        print(f"FAIL (should allow in PowerShell): {cmd}")
 MCP_BLOCK = ["mcp__github__create_repository", "mcp__github-local__create_repository",
              "mcp__plugin_github_github__create_repository"]
 MCP_ALLOW = ["mcp__github__get_me", "mcp__github-local__create_branch"]
@@ -200,6 +227,7 @@ for tool in MUST_REACH:
 
 REFUSALS = [(bash(cmd), text) for cmd, text in MESSAGES]
 REFUSALS.append(({"tool_name": MCP_BLOCK[0]}, "--org <owner> --apply <name>"))
+REFUSALS.append(({"tool_name": "PowerShell", "tool_input": {"command": CX}}, "Bash tool"))
 for payload, text in REFUSALS:
     if text not in output(payload):
         fails += 1
@@ -214,7 +242,7 @@ for cmd, why in NO_HANDOFF:
         fails += 1
         print(f"FAIL (should add no context): {why}: {cmd}")
 
-total = (len(BLOCK) + len(ALLOW) + len(MCP_BLOCK) + len(MCP_ALLOW) + len(MUST_REACH)
+total = (len(BLOCK) + len(ALLOW) + len(PS_BLOCK) + len(PS_ALLOW) + len(MCP_BLOCK) + len(MCP_ALLOW) + len(MUST_REACH)
          + len(REFUSALS) + len(HANDOFF) + len(NO_HANDOFF))
 print(f"{total - fails} of {total} passed")
 sys.exit(1 if fails else 0)

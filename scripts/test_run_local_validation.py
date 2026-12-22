@@ -610,8 +610,16 @@ jobs:
   validate:
     steps:
       - name: Waits to be stopped
-        run: touch "$STARTED_FILE"; exec sleep 60
+        run: echo $$ > "$STARTED_FILE"; exec sleep 60
 """
+
+
+def process_exists(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
 
 
 def test_termination_removes_the_snapshot():
@@ -642,8 +650,10 @@ def test_termination_removes_the_snapshot():
                 preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_DFL),
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             deadline = time.monotonic() + 60
-            while not started.exists() and proc.poll() is None and time.monotonic() < deadline:
+            step_pid = ""
+            while not step_pid.endswith("\n") and proc.poll() is None and time.monotonic() < deadline:
                 time.sleep(0.05)
+                step_pid = started.read_text(encoding="utf-8") if started.exists() else ""
             during = len(worktrees())
             proc.send_signal(signum)
             rc = proc.wait(timeout=60)
@@ -651,6 +661,8 @@ def test_termination_removes_the_snapshot():
                   f"(rc {rc}, {during} worktrees during, {len(worktrees())} after)",
                   rc == 128 + signum and during == 2 and len(worktrees()) == 1
                   and not list((Path(tmp) / "temp").glob("rlv-*")))
+            check(f"{signum.name} during a step leaves no step process running (pid {step_pid.strip()})",
+                  step_pid.strip().isdigit() and not process_exists(int(step_pid)))
 
 
 HANDOFF_FIXTURE = """

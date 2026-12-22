@@ -76,6 +76,7 @@ BLOCK = [
      "a repository named like its owner, which only --org names"),
     (C + " Morrison-Lab/x && gh api repos/Morrison-Lab/y/issues -f title=later"
      " -f body='To do: gh api -X POST repos/Morrison-Lab/x/rulesets'", "ruleset path in an issue's text"),
+    (C + ' "Morrison-Lab/$NAME" && ' + APPLY + ' --apply "$name"', "two variables that differ in case"),
     ("gh repo new Morrison-Lab/x --public", "the alias of repo create"),
     ("gh.exe repo create Morrison-Lab/x", "the Windows program name"),
     ("repo=Morrison-Lab/x; " + C + ' "$repo"' + OWN + ' "$repo"', "owner hidden in a variable"),
@@ -106,6 +107,7 @@ ALLOW = [
     (C + ' "$owner/$name" && ' + APPLY + ' --org "$owner" --apply "$name"', "owner and name in variables"),
     (C + ' "${ORG:-Morrison-Lab}/x"' + OWN + ' "${ORG:-Morrison-Lab}/x"', "owner with a shell default"),
     (C + ' "Morrison-Lab/$name" && ' + APPLY + ' --apply "$name"', "name in a variable"),
+    (C + " morrison-lab/X && " + APPLY + " --apply x", "a literal name in another case"),
     (C + " --help", "help is not a create"),
     ("bash -c '" + C + " Morrison-Lab/x && " + APPLY + " --apply x'", "bash -c with applier"),
     ("echo '" + C + " Morrison-Lab/x'", "quoted in echo"),

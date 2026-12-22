@@ -74,6 +74,9 @@ deleting the ruleset by hand.
 
 ## Limits
 
+These are the known gaps. Shell has more spellings than this hook reads, so it
+stops an ordinary mistake and leaves the rest to the daily run named below.
+
 * A repository created in the GitHub web UI, by another tool (`curl`, a
   script), in Claude Code's PowerShell tool (ai-config#6997), by a GraphQL
   mutation read from a file, standard input, a heredoc or a variable, or by
@@ -99,8 +102,9 @@ deleting the ruleset by hand.
 * The hook does not check that the applier SUCCEEDED or comes after the create.
   Chain it after the create with `&&` so a failed apply fails the command visibly.
   A redirection's file name (`2> x`) is read as one of the applier's arguments.
-* Fails OPEN on an unreadable payload or a broken `shellcmd` import (one
-  stderr line), like the other Bash-parsing hooks here.
+* Fails OPEN on an unreadable payload, a command `shellcmd` cannot parse (such
+  as one with `<<` inside a quoted multi-line message) or a broken `shellcmd`
+  import (one stderr line), like the other Bash-parsing hooks here.
 """
 import json
 import os
@@ -319,12 +323,17 @@ def _template(args):
     return None
 
 
+def _fold(name):
+    """Folds case as GitHub does, except in a name that holds a shell variable."""
+    return name if "$" in name else name.lower()
+
+
 def _writes_to(pattern, args, full):
     """Says whether a `gh api` call writes to this repository's `pattern` endpoint."""
     if args[:1] != ["api"] or _api_method(args) not in ("POST", "PUT"):
         return False
     matches = [m for m in map(pattern.fullmatch, args) if m]
-    return any(f"{m[1]}/{m[2]}".lower() == full.lower() for m in matches)
+    return any(_fold(f"{m[1]}/{m[2]}") == _fold(full) for m in matches)
 
 
 def _sets_pages(prog, args, full):
@@ -339,7 +348,7 @@ def _sets_pages(prog, args, full):
 def _applies(prog, args, full):
     if prog == "apply-rulesets.sh":
         # `args` can also hold a redirection, so look anywhere.
-        return full.lower() in [a.lower() for a in args]
+        return _fold(full) in map(_fold, args)
     if prog == "apply-all.sh":
         # It takes bare names and looks for them in one organization.
         org = APPLIER_ORG
@@ -347,8 +356,8 @@ def _applies(prog, args, full):
             i = args.index("--org")
             org = args[i + 1]
             args = args[:i] + args[i + 2:]
-        names = {f"{org}/{a.split('=', 1)[0]}".lower() for a in args}
-        return "--apply" in args and full.lower() in names
+        names = {_fold(f"{org}/{a.split('=', 1)[0]}") for a in args}
+        return "--apply" in args and _fold(full) in names
     return prog == "gh" and _writes_to(RX_RULESETS, args, full)
 
 
@@ -369,8 +378,10 @@ def _scan_bash(command):
     parsed = []
     for line in shell_c_expansions(command):
         cmds = simple_commands(line)
-        if cmds:
-            parsed.extend(_program(argv) for argv in cmds)
+        if cmds is None:
+            print("require-ruleset-on-repo-create: cannot parse the command; not checked",
+                  file=sys.stderr)
+        parsed.extend(_program(argv) for argv in cmds or [])
     for prog, args in parsed:
         if prog != "gh":
             continue

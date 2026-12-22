@@ -584,7 +584,7 @@ Never use Codex for this routing.
 
 ## When the CI OpenCode review hangs
 
-A `review / review` job that prints only the session banner and ends with exit 124 is a hang, not a verdict on the diff (2026-12-22: [gha#2573](https://github.com/Morrison-Lab/gha/issues/2573), then [gha#2642](https://github.com/Morrison-Lab/gha/issues/2642), whose cause was the workspace's free usage limit).
+A `review / review` job that prints only the session banner and ends with exit 124 is a hang, not a verdict on the diff (2026-12-22: [gha#2573](https://github.com/Morrison-Lab/gha/issues/2573), then [gha#2642](https://github.com/Morrison-Lab/gha/issues/2642), whose cause was the workspace's free usage limit, as [gha#2643](https://github.com/Morrison-Lab/gha/pull/2643) documents).
 It turns `require-review` red on every PR the check covers, so the PR cannot show a non-Claude review of its own.
 The coordinator asked for this routine on 2026-12-22, for [psw#868](https://github.com/Morrison-Lab/psw/pull/868).
 

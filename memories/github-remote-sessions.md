@@ -22,7 +22,7 @@ Split out of [`github.md`](github.md) (ai-config#694 pattern) at the 1200-line g
     The consequence bullet below, that a background Monitor cannot poll PR state, rests on the same assumption and deserves the same re-check before you rely on it either way.
   - **A repo the REST API refuses may still be reachable through `mcp__github__*` --- measure both surfaces rather than assuming one scope.**
     They shared a scope in the session that wrote this and did not in a later one;
-    see [`github-mcp-tools.md`](github-mcp-tools.md)'s org-gate entry.
+    see [`github-api-routes.md`](github-api-routes.md)'s org-gate entry.
     `git ls-remote https://github.com/<owner>/<repo>` works against any public repo whatever the scope is, because it is a git operation and the proxy passes those through unchanged.
     That answers every ref question the REST API would have --- which tags and branches exist, and which shas they point at --- and that is usually the whole reason an out-of-scope repo came up.
     So the ladder is: MCP tools, then `add_repo` whenever API access, write access or a full read would help, while `git ls-remote` stays the cheaper route for a question that is only a ref lookup.
@@ -154,7 +154,7 @@ Split out of [`github.md`](github.md) (ai-config#694 pattern) at the 1200-line g
   Merging is not similarly blocked, and the absence of `gh` does not excuse the pre-merge head pin: plain REST takes it as `sha`, per [`fully-clean`](../shared/workflow/fully-clean.md)'s merge-pin bullet, which carries the exact call and the branch-tidying caveat above.
   - **Do:** re-trigger a review by pushing with `git`, or by the MCP client's dispatch or mention, the writes here that carry a User identity.
   - **Don't:** reach for `workflow_dispatch` or an `@claude review` comment as the fallback through the raw API --- in this session both are closed, for the two distinct reasons above;
-    the MCP client dispatches where GitHub refuses the raw call and mentions where the gate ignores the raw comment, per [`github-mcp-tools.md`](github-mcp-tools.md)'s recurrence bullet.
+    the MCP client dispatches where GitHub refuses the raw call and mentions where the gate ignores the raw comment, per [`github-api-routes.md`](github-api-routes.md)'s recurrence bullet.
 - **`build-pr-payload.py` cannot gather `review_threads` over GraphQL in a CCR session, and the 403 body itself names the working substitute.**
   Measured 2026-09-17: `python3 scripts/build-pr-payload.py Morrison-Lab/ai-config <N> out.json` warns on stderr and omits the `review_threads` key from the payload entirely:
   ```

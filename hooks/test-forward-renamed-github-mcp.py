@@ -30,10 +30,13 @@ def check(name, ok, detail=""):
         print(f"FAIL: {name} {detail}")
 
 
-def run(hook, payload):
-    text = payload if isinstance(payload, str) else json.dumps(payload)
-    proc = subprocess.run([sys.executable, str(hook)], input=text, capture_output=True,
-                          text=True, encoding="utf-8")
+TEMP = tempfile.mkdtemp()
+
+
+def run(hook, payload, **env):
+    text = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
+    proc = subprocess.run([sys.executable, str(hook)], input=text, capture_output=True, text=True,
+                          encoding="utf-8", env=dict(os.environ, TMPDIR=TEMP, TEMP=TEMP, TMP=TEMP, **env))
     return proc.returncode, (json.loads(proc.stdout) if proc.stdout.strip() else {}), proc.stderr
 
 
@@ -121,7 +124,7 @@ with tempfile.TemporaryDirectory() as tmp:
         _, out, _ = run(hook, pre(tool))
         check(f"{tool}: nothing is forwarded", out == {} and not calls(), out)
 
-    for tool in ("mcp__GitHub__note_tool", "mcp__plugin_github_github__note_tool",
+    for tool in ("mcp__GitHub__note_tool", "mcp__GITHUB__note_tool", "mcp__plugin_github_github__note_tool",
                  "mcp__my__github__note_tool"):
         _, out, _ = run(hook, pre(tool))
         check(f"{tool} is forwarded",
@@ -176,7 +179,33 @@ with tempfile.TemporaryDirectory() as tmp:
           Path(given["transcript_path"]).name == "session-1.jsonl"
           and given["transcript_path"] != str(transcript))
     check("the original is unchanged", transcript.read_text(encoding="utf-8") == before)
-    check("the copy is removed afterwards", not Path(given["transcript_path"]).parent.exists())
+    first = given["transcript_path"]
+    old = Path(TEMP) / "github-mcp-old"
+    old.mkdir()
+    os.utime(old, (0, 0))
+    transcript.write_text(before + json.dumps({"last": 1}) + "\n", encoding="utf-8")
+    run(hook, pre("mcp__github-local__other_tool", transcript_path=str(transcript)))
+    ((_, given, read),) = calls()
+    check("the copy has the same path on every call", given["transcript_path"] == first)
+    check("the copy is refreshed on every call", read.endswith('{"last": 1}\n'), read)
+    check("a day-old copy is removed", not old.exists())
+    check("the copy is private", os.name == "nt" or Path(first).parent.stat().st_mode & 0o077 == 0)
+
+    agent = Path(tmp) / "session-1" / "subagents" / "agent-1.jsonl"
+    agent.write_text(before, encoding="utf-8")
+    run(hook, pre("mcp__github-local__other_tool", transcript_path=str(agent)))
+    ((_, given, read),) = calls()
+    copy = Path(given["transcript_path"])
+    parent = copy.parent.parent.with_name("session-1.jsonl")
+    check("a subagent's copy keeps its place below its session",
+          copy.parts[-3:] == agent.parts[-3:] and "mcp__github__search_issues" in read, copy)
+    check("the parent session's copy has standard names",
+          "mcp__github__search_issues" in parent.read_text(encoding="utf-8"))
+
+    _, out, err = run(hook, pre("mcp__github-local__deny_tool", tool_input={"b": "\u201chi\u201d"}),
+                      PYTHONIOENCODING="cp1252")
+    check("a curly quote under a Windows code page does not skip the guards", decision(out) == "deny", err)
+    check("the text arrives intact", calls()[0][1]["tool_input"] == {"b": "\u201chi\u201d"})
     gone = str(Path(tmp) / "gone.jsonl")
     code, out, err = run(hook, pre("mcp__github-local__other_tool", transcript_path=gone))
     calls()
@@ -238,5 +267,6 @@ _, out, err = run(HOOK, pre("mcp__github-local__get_me", session_id="s", cwd=env
 check("a plain read through a renamed server passes", decision(out) is None, (out, err[-500:]))
 shutil.rmtree(env_home, ignore_errors=True)
 
+shutil.rmtree(TEMP, ignore_errors=True)
 print(f"\n{PASSED} passed, {FAILED} failed")
 sys.exit(1 if FAILED else 0)

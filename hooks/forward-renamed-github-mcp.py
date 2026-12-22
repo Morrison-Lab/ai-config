@@ -18,11 +18,14 @@ other name (such as `mcp__.*`) is left to the harness, so nothing runs twice.
 
 The transcript those hooks read is a temporary copy with the same names
 standardized, so that an issue search made through the renamed server counts
-as evidence, as it does under the standard name.
+as evidence, as it does under the standard name. The copy's path is the same on
+every call of a session, since some hooks key a one-time lock or warning on it,
+and a subagent's copy sits below a copy of its parent session's transcript,
+where some hooks look for it.
 
-A tool counts as a GitHub tool when its server name contains `github` in any
-case, or when it is `merge_pull_request` or `enable_pr_auto_merge` on any
-server.
+A tool counts as a GitHub tool when its server name contains `github`,
+`Github`, `GitHub` or `GITHUB`, or when it is `merge_pull_request` or
+`enable_pr_auto_merge` on any server.
 
 A new guard needs nothing for this: bind it to `mcp__github__...` alone
 (shared/workflow/hook-first-push.md).
@@ -32,17 +35,22 @@ A new guard needs nothing for this: bind it to `mcp__github__...` alone
 If hooks.json or scripts/lib/hook_matcher.py cannot be read, a PreToolUse call
 is denied, since passing it would skip every guard at once. One forwarded hook
 that crashes or runs out of time is reported on stderr and does not decide the
-call, which is what the harness does with it under the standard name.
+call, which is what the harness does with it under the standard name. Input
+that is not JSON passes, as it does in the hooks themselves.
 
 ## Limits
 
 * A connector whose server name does not contain `github` (one named by an id)
   is covered for the two merge tools only.
-* Hooks that run on other events or tools and read the transcript for GitHub
-  calls (`no-unfetched-pr-state-claim.py`, `no-unreviewed-pr.py`) still know
-  only the standard name.
+* Hooks that run on other tools or events, such as Bash or Stop, and read the
+  transcript for GitHub calls still know only the standard name. For example,
+  `block-redo-denied-write-via-other-tool.py` does not refuse a `gh pr comment`
+  that repeats a comment denied through the renamed server (ai-config#7004).
+* A one-time lock keyed on the transcript's path is kept apart from the one the
+  same hook takes when the harness runs it on the original path.
 """
 import concurrent.futures
+import hashlib
 import json
 import os
 import re
@@ -50,6 +58,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 _HERE = os.path.dirname(os.path.realpath(__file__))
 _ROOT = os.path.dirname(_HERE)
@@ -68,6 +77,11 @@ NAME_FIELD = re.compile(r'("name"\s*:\s*")(mcp__[A-Za-z0-9_-]+)(")')
 # An "allow" is not passed on: it would skip the harness's permission prompt on
 # the word of one hook among many.
 RANK = {"deny": 2, "ask": 1}
+# Under the 90 s that hooks.json gives this hook, past which the harness would
+# drop every answer, and over the longest timeout of a forwarded hook (60 s).
+DEADLINE_S = 80
+FOLDER_PREFIX = "github-mcp-"
+KEEP_COPIES_S = 86400
 
 
 def standard_name(tool):
@@ -98,41 +112,89 @@ def _standardize(match):
     return match.group(1) + (name or match.group(2)) + match.group(3)
 
 
-def standardized_transcript(path, folder):
-    """A copy of the transcript in `folder` with standard GitHub tool names, or None.
+def copy_folder(path):
+    """A private folder for this transcript's copy, the same on every call."""
+    key = hashlib.sha256(os.path.abspath(path).encode("utf-8", "surrogateescape")).hexdigest()[:24]
+    folder = os.path.join(tempfile.gettempdir(), FOLDER_PREFIX + key)
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    if os.path.islink(folder) or (hasattr(os, "getuid") and os.stat(folder).st_uid != os.getuid()):
+        raise OSError(f"{folder} belongs to someone else")
+    return folder
 
-    It keeps the file's name, which some hooks read the session id from, and
-    links what sits beside the original (the subagent transcripts).
-    """
-    if not isinstance(path, str) or not os.path.isfile(path):
-        return None
-    copy = os.path.join(folder, os.path.basename(path))
+
+def remove_old_copies(keep):
+    """Drop the copies of sessions that made no forwarded call for a day."""
+    parent = os.path.dirname(keep)
+    for name in os.listdir(parent):
+        folder = os.path.join(parent, name)
+        if not name.startswith(FOLDER_PREFIX) or folder == keep or os.path.islink(folder):
+            continue
+        try:
+            if time.time() - os.path.getmtime(folder) > KEEP_COPIES_S:
+                shutil.rmtree(folder, ignore_errors=True)
+        except OSError:  # another call removed it first
+            continue
+
+
+def write_copy(source, target):
+    """Copy a transcript with standard names, replacing `target` in one step."""
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    handle, partial = tempfile.mkstemp(dir=os.path.dirname(target))
     try:
-        with open(path, encoding="utf-8", errors="surrogateescape") as src, \
-                open(copy, "w", encoding="utf-8", errors="surrogateescape") as dst:
+        with open(source, encoding="utf-8", errors="surrogateescape", newline="") as src, \
+                open(handle, "w", encoding="utf-8", errors="surrogateescape", newline="") as dst:
             for line in src:
                 dst.write(NAME_FIELD.sub(_standardize, line) if "mcp__" in line else line)
+        os.replace(partial, target)
+    except OSError:
+        os.unlink(partial)
+        raise
+
+
+def standardized_transcript(path):
+    """The path of a copy of the transcript with standard GitHub tool names, or None."""
+    if not isinstance(path, str) or not os.path.isfile(path):
+        return None
+    path = os.path.abspath(path)
+    beside, name = os.path.split(path)
+    try:
+        folder = copy_folder(path)
+        os.utime(folder)
+        remove_old_copies(folder)
+        if os.path.basename(beside) == "subagents":
+            # <dir>/<session>/subagents/<agent>.jsonl, below <dir>/<session>.jsonl
+            session = os.path.dirname(beside)
+            copy = os.path.join(folder, os.path.basename(session), "subagents", name)
+            if os.path.isfile(session + ".jsonl"):
+                write_copy(session + ".jsonl", os.path.join(folder, os.path.basename(session) + ".jsonl"))
+        else:
+            copy = os.path.join(folder, name)
+            for extra in (os.path.splitext(name)[0], "transcript_full.jsonl"):
+                source, link = os.path.join(beside, extra), os.path.join(folder, extra)
+                if os.path.exists(source) and not os.path.lexists(link):
+                    link_beside(source, link)
+        write_copy(path, copy)
     except OSError as exc:
         print(f"forward-renamed-github-mcp: transcript not copied ({exc}); "
               "the hooks read the original", file=sys.stderr)
         return None
-    stem = os.path.splitext(os.path.basename(path))[0]
-    for name in (stem, "transcript_full.jsonl"):
-        beside = os.path.join(os.path.dirname(os.path.abspath(path)), name)
-        link = os.path.join(folder, name)
-        if os.path.exists(beside) and not os.path.lexists(link):
-            try:
-                os.symlink(beside, link)
-            except OSError as exc:  # Windows without the symlink privilege
-                print(f"forward-renamed-github-mcp: {name} not linked ({exc})", file=sys.stderr)
     return copy
+
+
+def link_beside(source, link):
+    """Link what sits beside the original, such as its subagents' transcripts."""
+    try:
+        os.symlink(source, link)
+    except FileExistsError:  # a parallel call linked it first
+        return
+    except OSError as exc:  # Windows without the symlink privilege
+        print(f"forward-renamed-github-mcp: {source} not linked ({exc})", file=sys.stderr)
 
 
 def run_hook(hook, text, cwd):
     """One hook's answer as a dict, {} when it says nothing or fails."""
     script = hook["script"]
-    path = os.path.join(_HERE, script)
-    argv = [sys.executable, path] if script.endswith(".py") else [shutil.which("bash") or "bash", path]
+    argv = [sys.executable, os.path.join(_HERE, script)]
     env = dict(os.environ, CLAUDE_PLUGIN_ROOT=_ROOT)
     try:
         proc = subprocess.run(argv, input=text, capture_output=True, text=True, encoding="utf-8",
@@ -231,20 +293,23 @@ def answer_for(payload):
         return {}
     cwd = payload.get("cwd")
     cwd = cwd if isinstance(cwd, str) and os.path.isdir(cwd) else None
-    with tempfile.TemporaryDirectory(prefix="github-mcp-", ignore_cleanup_errors=True) as folder:
-        forwarded = dict(payload, tool_name=standard)
-        copy = standardized_transcript(payload.get("transcript_path"), folder)
-        if copy:
-            forwarded["transcript_path"] = copy
-        text = json.dumps(forwarded)
-        with concurrent.futures.ThreadPoolExecutor(max_workers=len(hooks)) as pool:
-            answers = list(pool.map(lambda hook: run_hook(hook, text, cwd), hooks))
-    return combine(event, answers)
+    forwarded = dict(payload, tool_name=standard)
+    copy = standardized_transcript(payload.get("transcript_path"))
+    if copy:
+        forwarded["transcript_path"] = copy
+    text = json.dumps(forwarded)
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=len(hooks))
+    runs = {pool.submit(run_hook, hook, text, cwd): hook["script"] for hook in hooks}
+    done, late = concurrent.futures.wait(runs, timeout=DEADLINE_S)
+    for run in late:
+        print(f"forward-renamed-github-mcp: {runs[run]} was still running", file=sys.stderr)
+    return combine(event, [run.result() for run in runs if run in done])
 
 
 def main():
     try:
-        payload = json.load(sys.stdin)
+        # Not json.load(sys.stdin): a Windows code page cannot decode every payload.
+        payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
     except ValueError as exc:
         print(f"forward-renamed-github-mcp: unreadable hook input ({exc})", file=sys.stderr)
         return 0
@@ -255,4 +320,7 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    code = main()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)  # a hook past the deadline must not hold up the answer

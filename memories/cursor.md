@@ -382,10 +382,11 @@ Re-run `git status --short` in that checkout.
 If it is not empty, do not push:
 uncommitted child edits (or leftover dirty files) are not in the
 fingerprint.
-This repo's Cursor adapter skips `no-push-without-self-review.py`
-(`SKIP_WITHOUT_TOOL_RESULT`) until
-[#2241](https://github.com/Morrison-Lab/ai-config/issues/2241),
-so a failed or skipped dispatch is not caught before the push.
+No hook runs `no-push-without-self-review.py`, on Cursor or elsewhere:
+[#4177](https://github.com/Morrison-Lab/ai-config/issues/4177) unregistered it on 2026-10-01,
+and the advice below about its override applies only to an older install
+that still registers it.
+So a failed or skipped dispatch is not caught before the push.
 The posted PR comment is the record, not a gate.
 If the dispatch errored, produced no report,
 or produced a report whose fingerprint cannot be recovered
@@ -644,8 +645,8 @@ do not post the paste.
 Fetch the child transcript and post the recovered file.
 Do not treat a thinking paraphrase or an empty paste as the report.
 
-The adapter skip of `no-push-without-self-review.py` until
-[#2241](https://github.com/Morrison-Lab/ai-config/issues/2241)
+The note that no hook runs `no-push-without-self-review.py`
+([#4177](https://github.com/Morrison-Lab/ai-config/issues/4177))
 is in the dispatch section of this file;
 this lesson is about the posted PR comment, not about satisfying the
 pre-push guard.

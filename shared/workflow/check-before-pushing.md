@@ -217,7 +217,7 @@ so the file ships.
 A `PreToolUse` guard denies the **whole invocation**, before any part of it runs.
 [`memories/claude-code-hooks.md`](../../memories/claude-code-hooks.md)'s "A hook's deny rejects the WHOLE call" section states that mechanism in general and measured it on 2026-08-17 (ai-config#1609, a `git checkout -b` lost to an unrelated deny).
 This section is its commit-and-push instance, which is worth naming separately because the two commands read as one logical step and the corpus's own examples put them next to each other.
-So when a guard refuses the push -- and both [`no-push-without-self-review.py`](../../hooks/no-push-without-self-review.py) and [`no-clobbering-push.py`](../../hooks/no-clobbering-push.py) are registered `PreToolUse` on `Bash` -- the `git add` and the `git commit` never run either.
+So when a guard refuses the push -- [`no-clobbering-push.py`](../../hooks/no-clobbering-push.py) is registered `PreToolUse` on `Bash` -- the `git add` and the `git commit` never run either.
 
 The refusal is what makes this silent rather than merely annoying.
 It speaks only about the push, so it reads as "the push was blocked", while the change is still an uncommitted working-tree edit, one `git checkout -- .` from destruction.
@@ -229,7 +229,7 @@ Two calls cost one extra round trip and make the commit durable before anything 
 - **Do:** commit in one Bash call, then push in the next.
 - **Do:** check `git rev-parse HEAD` against what you expected whenever a push is refused, rather than assuming only the push was lost.
 - **Don't:** read a push refusal as a statement about the push alone when the same call carried a commit.
-- **Don't:** chain them and rely on remembering this -- [`no-commit-chained-to-push.py`](../../hooks/no-commit-chained-to-push.py) refuses the shape, because the rule is read long before the moment it is broken.
+- **Don't:** expect a hook to stop the chained form -- [`no-commit-chained-to-push.py`](../../hooks/no-commit-chained-to-push.py) refused it until [#4177](https://github.com/Morrison-Lab/ai-config/issues/4177) unregistered it on 2026-10-01, and [`flag-chained-push.py`](../../hooks/flag-chained-push.py) only warns.
 
 The guard covers `git push` only.
 The same loss is available with any other publish step a `PreToolUse` guard can refuse, so the rule is about the commit's call boundary rather than about the push specifically.
@@ -268,7 +268,7 @@ Re-arm the poll while work remains.
 
 ## Out-of-band publish channels must not bypass push guards
 
-Client-side pre-tool guards such as [`no-push-without-self-review.py`](../../hooks/no-push-without-self-review.py) and [`no-clobbering-push.py`](../../hooks/no-clobbering-push.py) pattern-match command text in Bash calls (`git push ...`).
+Client-side pre-tool guards such as [`no-clobbering-push.py`](../../hooks/no-clobbering-push.py) pattern-match command text in Bash calls (`git push ...`).
 They cannot intercept out-of-band publish channels: the GitHub Contents API (`gh api repos/.../contents/...`), GraphQL commit mutations, MCP tools like `push_files`, or web UI file creations.
 (Widening the guard's reach to intercept MCP and API publish mechanisms is an open technical issue tracked in [`Morrison-Lab/ai-config#1929`](https://github.com/Morrison-Lab/ai-config/issues/1929).)
 

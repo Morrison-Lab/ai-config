@@ -3,6 +3,8 @@
 Split out of [`adversarial-self-review.md`](adversarial-self-review.md) (ai-config#6821).
 That file says every self-review goes to a separate, adversarial reviewer.
 This one holds what makes a reviewer separate, and what to do when the harness cannot dispatch one or the push guard cannot see its verdict.
+[#4177](https://github.com/Morrison-Lab/ai-config/issues/4177) unregistered that guard (`hooks/no-push-without-self-review.py`) on 2026-10-01, so no push is denied for a missing verdict now.
+The denial messages and the `ALLOW_UNREVIEWED_PUSH=1` remedy below describe the hook as it ran until then, and apply again only where it is registered.
 
 **Its own context window.**
 The near-miss is the pass performed in the same turn under a reviewer framing --- "now let me look at this adversarially" --- and it reads as compliance, because the prose that comes out is adversarial in tone and nothing in the output distinguishes it from a dispatched review.

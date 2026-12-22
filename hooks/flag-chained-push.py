@@ -12,8 +12,8 @@ one sitting. Each time the command looked like an ordinary compound line --
     git push origin HEAD 2>&1 | tee push.log
 
 -- and each time the whole Bash call was refused. `hooks/no-clobbering-push.py`
-and the plugin's own push policy (`no-push-without-self-review.py`) both parse
-the ENTIRE command text looking for a `git push`, not just the isolated push
+and a second push guard since unregistered (`no-push-without-self-review.py`,
+#4177) both parsed the ENTIRE command text looking for a `git push`, not just the isolated push
 segment a human would read out. A trailing `2>&1` hands the parser a bare `2`
 sitting where a commit-ish token would sit in other shapes these guards
 recognize, and a chained prefix (`git add -A && ...`) reads as part of the
@@ -27,9 +27,9 @@ rejects the WHOLE Bash call, NOTHING in the chain ran -- not the `git add`,
 not the `git commit` -- but the refusal reads as if it were only about the
 push, and the natural next move is to assume the prefix succeeded and retry
 just the tail. `shared/workflow/check-before-pushing.md`'s
-`no-commit-chained-to-push.py` sibling already names this exact
-misattribution for a chained commit; this hook covers the two shapes that
-sibling does not: a push chained after ANY command (not only a commit) via
+`no-commit-chained-to-push.py` sibling, unregistered since #4177, names this
+exact misattribution for a chained commit; this hook covers two shapes that
+sibling did not: a push chained after ANY command (not only a commit) via
 `&&`/`;`/`||`, and a push suffixed by a pipe or a redirection.
 
 ## Why this warns rather than blocks
@@ -488,12 +488,11 @@ def evaluate(command: str) -> str | None:
         return (
             "This `git push` is " + " and ".join(reasons) + ":\n\n"
             f"    {segment}\n\n"
-            "`hooks/no-clobbering-push.py` and the plugin's own "
-            "`no-push-without-self-review.py` push policy both parse the "
+            "A push guard such as `hooks/no-clobbering-push.py` parses the "
             "WHOLE command text looking for a push, not just this segment in "
-            "isolation. A trailing `2>&1` hands either parser a bare `2` "
-            "sitting where a commit-ish token would sit in other shapes they "
-            "recognize, and a chained prefix reads as part of the same "
+            "isolation. A trailing `2>&1` hands its parser a bare `2` "
+            "sitting where a commit-ish token would sit in other shapes it "
+            "recognizes, and a chained prefix reads as part of the same "
             "invocation being reasoned about -- so a chain can be refused for "
             "a reason that has nothing to do with the commands before the "
             "push.\n\n"

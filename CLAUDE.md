@@ -1378,16 +1378,16 @@ An absence finding (a missing test, an uncited claim) is exempt from quoting and
 
 ## Useful prompt formats for coding agents
 
-<!-- Vendored from Morrison-Lab/wai; edit there, not here. See README, "Shared content". -->
-[shared/vendored/prompt-formats.md](shared/vendored/prompt-formats.md)
+<!-- Copied into Morrison-Lab/wai; edit here, not there. See README, "Shared content". -->
+[shared/workflow/prompt-formats.md](shared/workflow/prompt-formats.md)
 
 ## Review with Copilot before requesting human review
 
 This is shared lab guidance on getting an automated review before asking a human reviewer.
 When *I* iterate a PR, the ARDI loop above is the mechanism — it already addresses whatever the `@claude` or Copilot reviewer flags — so read this as the lab-member-facing statement of the same principle, not a second loop to run.
 
-<!-- Vendored from Morrison-Lab/wai; edit there, not here. See README, "Shared content". -->
-[shared/vendored/copilot-review-before-human.md](shared/vendored/copilot-review-before-human.md)
+<!-- Copied into Morrison-Lab/wai; edit here, not there. See README, "Shared content". -->
+[shared/workflow/copilot-review-before-human.md](shared/workflow/copilot-review-before-human.md)
 
 ## Growth mindset: seek resources rather than accept limitations
 

@@ -1283,23 +1283,17 @@ When an ai-config plugin is enabled, `python3 scripts/doctor.py` follows that sp
 It skips the sweep entirely otherwise, since a `~/.claude` copy may then be the machine's only install.
 The `@claude` CI bot reads `shared/` from the repo root.
 
-### Vendored from wai (`shared/vendored/`)
+### Copied into wai
 
-A few fragments are authored in **[Morrison-Lab/wai](https://github.com/Morrison-Lab/wai)**
-instead (prompt formats, the Copilot-review workflow) — that repo hosts the
-UCD-SERG lab's "Working with AI" notes, migrated out of the lab manual once
-they outgrew a single chapter. This repo can't add wai as a submodule — wai
-already submodules this repo, and a mutual submodule would recurse — so
-it keeps a pinned **copy** under `shared/vendored/`, recorded in
-`shared/vendored/MANIFEST.json` (source repo, per-file commit, and content `sha256`).
-`CLAUDE.md` and `AGENTS.md` reference the copies with plain Markdown links the same way as any other fragment.
+**[Morrison-Lab/wai](https://github.com/Morrison-Lab/wai)**, the lab's "Working with AI" site,
+publishes some `shared/workflow/` fragments as sections of its pages
+(for example [`prompt-formats.md`](shared/workflow/prompt-formats.md)
+and [`copilot-review-before-human.md`](shared/workflow/copilot-review-before-human.md)).
+Sharing runs one way: the text is written here, and wai keeps a copy.
+wai's `scripts/vendor-ai-config-fragments.py` writes each copy from this repo's `main` branch,
+with a header that names the source commit.
 
-Don't edit the vendored copies here — edit them in wai.
-`scripts/check-vendored-drift.py` (run by `validate.yml`) recomputes each copy's
-hash and fails CI if it stops matching the manifest. The `Sync from wai`
-workflow (`.github/workflows/sync-from-wai.yml`) refreshes them weekly —
-via `Morrison-Lab/gha`'s `sync-shared-fragments` — and opens a PR when the upstream
-files change.
+Edit such a fragment here, never in wai, then run that script in wai to refresh the copy.
 
 Add more fragments by creating a top-level dir here (e.g., `agents/`, `output-styles/`).
 `bootstrap.sh` no longer has a generic per-directory symlink step to rerun (see its header comment), so wire a new dir into whichever install path (plugin manifest, or `bootstrap.sh` itself) needs to know about it.

@@ -41,8 +41,10 @@ The weekly [`cross-platform.yml`](../.github/workflows/cross-platform.yml) run i
 In [#7029](https://github.com/Morrison-Lab/ai-config/pull/7029) (2026-12-22), a suite that crashed on a bare `bash` had also been reporting that `no-unauthorized-merge.py` let every write to the grant ledger through on Windows.
 
 - **Do:** get the shell from `findbash.native_bash()`, put fake commands on `PATH` with `shell_fixtures.write_fake_exe()`, and write a path into a command with `sh_path()`.
-- **Do:** compare paths in one form, with `/`, before matching text such as `/projects/`; `os.path` returns `\` on Windows.
+- **Do:** compare paths in one form, with `/`, before matching text such as `/projects/`;
+  `os.path` returns `\` on Windows.
 - **Do:** set `USERPROFILE` beside `HOME` when a test moves the home directory.
 - **Do:** check a branch by dispatching `cross-platform.yml` on it with `changed` set.
-- **Don't:** run a bare `"bash"` from `subprocess` on Windows; it starts the WSL launcher, whatever `PATH` says.
+- **Don't:** run a bare `"bash"` from `subprocess` on Windows;
+  it starts the WSL launcher, whatever `PATH` says.
 - **Don't:** patch around a Windows-only failure in the test before asking whether the hook itself has the same fault.

@@ -440,8 +440,8 @@ def _advisory_warnings_lock(warn_file: Path):
             lock_fd = os.open(str(lock_file), os.O_CREAT | os.O_RDWR, 0o600)
             try:
                 _lock_fd(lock_fd)
-            except Exception:
-                pass
+            except Exception as exc:
+                print(f"claude-hook-adapter: pending warnings are not locked: {exc}", file=sys.stderr)
         except Exception:
             lock_fd = None
         yield

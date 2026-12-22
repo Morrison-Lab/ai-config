@@ -391,6 +391,16 @@ Read the reply yourself, above all a terminal reply or a relayed message, which 
 do not report that hook's output as your finding.
 See [`semantic-line-breaks`](../../shared/writing/semantic-line-breaks.md#chat-replies) ([ai-config#6332](https://github.com/Morrison-Lab/ai-config/issues/6332)).
 
+## Choices copied from neighbouring code
+
+On a diff or transcript, flag a design choice (warn or deny, a default, a threshold, a file layout) whose only stated reason is that nearby code does it that way.
+Flag too a reason the author applied without weighing the evidence against it, such as "warn because the check is a heuristic" on a check whose measured false-positive rate is near zero.
+Ask for the decision and the evidence behind it, not a different neighbour to copy.
+Ezra, 2026-12-21: "never do this again", on a hook made warn-only by copying the hooks beside it.
+A new warn-only hook with no `Why not deny:` line is caught by `scripts/check-hook-deny-default.py`;
+read the rest yourself, since a copied choice is not visible in a diff.
+See [`hook-deny-default`](../../shared/workflow/hook-deny-default.md).
+
 ## Posts under an unanswered decision card
 
 On a transcript addressed to the user, check that nothing visible in the thread (a reply, an edit, a checklist update, a widget or a second card) was posted after a decision card that was still waiting for an answer.

@@ -4,9 +4,11 @@ import importlib.util
 import io
 import os
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
 
@@ -603,6 +605,66 @@ def test_snapshot_sees_untracked_files():
               rc == 2 and "planted failure" in err.getvalue() and after == before)
 
 
+WAIT_FIXTURE = """
+jobs:
+  validate:
+    steps:
+      - name: Waits to be stopped
+        run: echo $$ > "$STARTED_FILE"; exec sleep 60
+"""
+
+
+def process_exists(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def test_termination_removes_the_snapshot():
+    """ai-config#6822: `timeout` and a stopped background task send SIGTERM."""
+    if os.name == "nt":
+        print("SKIP: Windows ends a process without delivering SIGTERM")
+        return
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        env = {**os.environ, **GIT_IDENTITY, "TMPDIR": str(Path(tmp) / "temp")}
+        (Path(tmp) / "temp").mkdir()
+        wf = Path(tmp) / "wf.yml"
+        wf.write_text(WAIT_FIXTURE, encoding="utf-8")
+        repo = Path(tmp) / "repo"
+        repo.mkdir()
+        for cmd in (["init", "-q", "-b", "main"], ["commit", "-q", "--allow-empty", "-m", "init"]):
+            subprocess.run(["git", *cmd], cwd=repo, check=True, env=env)
+
+        def worktrees():
+            return subprocess.run(["git", "worktree", "list"], cwd=repo, capture_output=True,
+                                  text=True, check=True, env=env).stdout.splitlines()
+
+        for signum in (signal.SIGTERM, signal.SIGHUP):
+            started = Path(tmp) / f"started-{signum.name}"
+            proc = subprocess.Popen(
+                [sys.executable, str(SCRIPT), "--workflow", str(wf), "--root", str(repo), "--no-other-workflows"],
+                env={**env, "STARTED_FILE": str(started)},
+                # A caller under nohup would pass on an ignored SIGHUP.
+                preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_DFL),
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            deadline = time.monotonic() + 60
+            step_pid = ""
+            while not step_pid.endswith("\n") and proc.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.05)
+                step_pid = started.read_text(encoding="utf-8") if started.exists() else ""
+            during = len(worktrees())
+            proc.send_signal(signum)
+            rc = proc.wait(timeout=60)
+            check(f"{signum.name} during a step exits {128 + signum} and removes the snapshot worktree "
+                  f"(rc {rc}, {during} worktrees during, {len(worktrees())} after)",
+                  rc == 128 + signum and during == 2 and len(worktrees()) == 1
+                  and not list((Path(tmp) / "temp").glob("rlv-*")))
+            check(f"{signum.name} during a step leaves no step process running (pid {step_pid.strip()})",
+                  step_pid.strip().isdigit() and not process_exists(int(step_pid)))
+
+
 HANDOFF_FIXTURE = """
 jobs:
   validate:
@@ -765,6 +827,8 @@ def main():
     test_changed_list_handoff()
     print('running test_snapshot_sees_untracked_files()', flush=True)
     test_snapshot_sees_untracked_files()
+    print('running test_termination_removes_the_snapshot()', flush=True)
+    test_termination_removes_the_snapshot()
     print('running test_expression_regex_edge_cases()', flush=True)
     test_expression_regex_edge_cases()
     print('running test_other_workflow_files()', flush=True)

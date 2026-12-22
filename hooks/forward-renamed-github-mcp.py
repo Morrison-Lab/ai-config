@@ -76,8 +76,10 @@ MERGE_TOOLS = frozenset({"merge_pull_request", "enable_pr_auto_merge"})
 # A tool_use record's own name field. A name quoted in prose has escaped quotes
 # around it inside the JSON line, so it is left alone.
 NAME_FIELD = re.compile(r'("name"\s*:\s*")(mcp__[A-Za-z0-9_-]+)(")')
-# Antigravity records the server apart from the tool, in a call_mcp_tool record.
-SERVER_FIELD = re.compile(r'("ServerName"\s*:\s*")[^"\\]*github[^"\\]*(")', re.IGNORECASE)
+# Antigravity records the server apart from the tool, in a call_mcp_tool record,
+# and its short transcript puts escaped quotes around the value.
+SERVER_FIELD = re.compile(r'("(?:ServerName|serverName|server)"\s*:\s*(?P<open>"(?:\\")?))'
+                          r'[\w -]{0,80}(?i:github)[\w -]{0,80}(?P<close>(?:\\")?")')
 # An "allow" is not passed on: it would skip the harness's permission prompt on
 # the word of one hook among many.
 RANK = {"deny": 2, "ask": 1}
@@ -122,8 +124,8 @@ def _standardize(match):
 def standardized_line(line):
     if "mcp__" in line:
         line = NAME_FIELD.sub(_standardize, line)
-    if "ServerName" in line:
-        line = SERVER_FIELD.sub(r"\1github\2", line)
+    if "call_mcp_tool" in line:
+        line = SERVER_FIELD.sub(r"\1github\g<close>", line)
     return line
 
 

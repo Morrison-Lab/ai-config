@@ -195,6 +195,9 @@ with tempfile.TemporaryDirectory() as tmp:
         {"message": {"content": [{"type": "tool_use", "name": "mcp__slack__post"}]}},
         {"name": "call_mcp_tool", "args": {"ServerName": "slack", "ToolName": "post"}},
         {"name": "call_mcp_tool", "args": {"ServerName": "github-local", "ToolName": "get_commit"}},
+        {"name": "call_mcp_tool", "args": {"ServerName": '"github-local"', "ToolName": '"get_commit"'}},
+        {"name": "call_mcp_tool", "args": {"serverName": "GitHub"}},
+        {"name": "call_mcp_tool", "args": {"server": "my-github"}},
     ]
     before = "".join(json.dumps(ln, ensure_ascii=False) + "\n" for ln in lines)
     transcript.write_text(before, encoding="utf-8")
@@ -206,7 +209,10 @@ with tempfile.TemporaryDirectory() as tmp:
           seen[0]["message"]["content"][0]["name"] == "mcp__github__search_issues", seen)
     check("prose and other tools are unchanged", seen[1:4] == lines[1:4], seen)
     check("a server recorded apart from its tool gets the standard name",
-          seen[4]["args"] == {"ServerName": "github", "ToolName": "get_commit"}, seen)
+          [ln["args"] for ln in seen[4:]] == [
+              {"ServerName": "github", "ToolName": "get_commit"},
+              {"ServerName": '"github"', "ToolName": '"get_commit"'},
+              {"serverName": "github"}, {"server": "github"}], seen)
     beside = Path(given["transcript_path"]).with_name("session-1")
     check("the subagents' transcripts are reachable beside the copy",
           os.name == "nt" or (beside / "subagents").is_dir(), beside)
@@ -323,6 +329,18 @@ with tempfile.TemporaryDirectory() as tmp:
     mod.replace_file(str(partial), str(target))
     check("a copy in use for a moment is replaced", target.read_text(encoding="utf-8") == "new")
     mod.os.replace, mod.time.sleep = real_replace, real_sleep
+
+    if hasattr(os, "getuid"):
+        real_uid = os.getuid
+        mod.os.getuid = lambda: real_uid() + 1
+        try:
+            mod.copy_folder(str(target))
+            refused = False
+        except OSError:
+            refused = True
+        mod.os.getuid = real_uid
+        check("another user's copy folder is refused", refused)
+        os.rmdir(mod.copy_folder(str(target)))
 
     def broken(*_):
         raise RuntimeError("can't start new thread")

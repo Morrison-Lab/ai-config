@@ -71,7 +71,9 @@ The case that prompted this is a hook in bcs that runs `devtools::document()`.
 With the pattern above, the two values are:
 
 - command: `Rscript -e "devtools::document()"`
-- generated paths: `man/`, `NAMESPACE` and `DESCRIPTION`
+- generated paths: `man/` and `NAMESPACE`
+  (roxygen may also edit `DESCRIPTION`, which is already tracked,
+  so pre-commit reports that change without listing it)
 
 ```yaml
 always_run: true

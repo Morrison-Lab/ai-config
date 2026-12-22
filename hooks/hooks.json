@@ -1189,7 +1189,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/flag-unassigned-worktree.py\"",
             "timeout": 10,
             "script": "flag-unassigned-worktree.py",
-            "why": "Surfaces a write-capable Agent launch with no `isolation`, so a decided practice cannot lapse silently -- the omission lives in a tool call, the one surface review, tests, and lint all miss.",
+            "why": "Surfaces a write-capable Agent launch with no `isolation`, so a decided practice cannot lapse silently -- the omission lives in a tool call, the one surface review, tests, and lint all miss. Also warns when isolation: worktree is set and the prompt names a path in another repository.",
             "_note_cross_repo": "ai-config#1594: also warns when isolation: worktree is set and the prompt names an absolute path in another git repository, since the worktree lands in the session's own repo.",
             "_note_warns_never_blocks": [
               "Emits `additionalContext` and a `systemMessage` and nothing else --",

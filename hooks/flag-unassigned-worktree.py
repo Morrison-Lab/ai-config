@@ -559,7 +559,10 @@ def main() -> int:
             if is_dry_run:
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse"}}))
             return 0
-        note = CROSS_REPO_NOTE.format(path=found[0], repo=found[1])
+        repo = found[1]
+        if os.path.basename(repo) == ".git":
+            repo = os.path.dirname(repo)
+        note = CROSS_REPO_NOTE.format(path=found[0], repo=repo)
         summary = (
             f"`isolation: \"worktree\"` with a prompt naming another repository "
             f"({found[0]})."

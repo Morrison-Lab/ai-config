@@ -416,8 +416,13 @@ for payload, expected, desc in CROSS_CASES:
     wrong += v != expected
     print(f"  {v:<6} {desc} -- expect {expected}")
 
+v_tilde = verdict(dispatch(f"Edit ~/{os.path.basename(_OTHER_REPO)}/base.txt"),
+                  env={"HOME": os.path.dirname(_OTHER_REPO)})
+wrong += v_tilde != "WARN"
+print(f"  {v_tilde:<6} a ~/ path into another repository -- expect WARN")
+
 total = (len(SHOULD_WARN) + len(SHOULD_STAY_SILENT) + len(SHOULD_DENY)
         + len(SHOULD_NOT_DENY) + 2 + 2 + len(TASK_CASES) + 2
-        + len(CROSS_CASES))
+        + len(CROSS_CASES) + 1)
 print(f"\n{total - wrong}/{total} correct" + ("" if wrong == 0 else f"  ({wrong} WRONG)"))
 sys.exit(1 if wrong else 0)

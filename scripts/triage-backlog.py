@@ -208,7 +208,11 @@ def gh_api(path: str, *args: str) -> object:
 
 
 def repo_path(repo: str | None) -> str:
-    """The REST path of *repo*, or of the current checkout's repository."""
+    """The REST path of *repo*, or of the current checkout's repository.
+
+    `gh api` itself replaces the {owner} and {repo} placeholders with the
+    checkout's repository, so the literal braces are what it needs.
+    """
     return f"repos/{repo}" if repo else "repos/{owner}/{repo}"
 
 

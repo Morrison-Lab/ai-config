@@ -57,6 +57,7 @@ SHORT_REF = re.compile(r"(?<![\w/.#-])([A-Za-z][\w.-]*)#(\d+)\b")
 # carry no merge grant (ai-config#7003).
 ISSUE_LINK_TAIL = re.compile(
     r"\]\(https?://github\.com/[\w.-]+/([\w.-]+)/issues/(\d+)\b", re.I)
+# Searched with an end position, which \Z matches: the text right before a reference.
 MERGE_OBJECT = re.compile(r"\bmerg(?:e|es|ing)\s+(?:the\s+)?(?:PR\s+)?\**\[\Z", re.I)
 # A typed merge line, "merge gha 2152 d6004d3, ai-config 6008", names PRs as
 # "<repo> <N>" and never says mwc, so it gets its own trigger (ai-config#6021).

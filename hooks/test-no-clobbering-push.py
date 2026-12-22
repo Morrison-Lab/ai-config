@@ -1460,7 +1460,7 @@ def _reconcile_runs(context, want_dir):
             argv = shlex.split(line, comments=True)
         except ValueError:
             return False
-        if len(argv) < 3 or argv[2] != want_dir:
+        if len(argv) < 3 or os.path.realpath(argv[2]) != os.path.realpath(want_dir):
             return False
     return True
 

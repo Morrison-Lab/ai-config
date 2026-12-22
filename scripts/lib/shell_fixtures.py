@@ -19,6 +19,7 @@ import os
 import shlex
 import shutil
 import stat
+import subprocess
 import sys
 from pathlib import Path
 
@@ -65,6 +66,37 @@ def remove_readonly(path):
         return
     os.chmod(path, stat.S_IWRITE)
     os.remove(path)
+
+
+def ignores_permissions():
+    """Whether this process reads whatever the mode bits or ACLs say (root)."""
+    return getattr(os, "geteuid", lambda: 1)() == 0
+
+
+def deny_read(path):
+    """Make a file unreadable, or a directory unlistable. Undo with `allow_read`.
+
+    Windows ignores the mode bits, so there this denies the one right by ACL.
+    Denying more (`RX`) also takes the right `allow_read` needs.
+    """
+    if os.name == "nt":  # *S-1-1-0 is Everyone, in any display language
+        _icacls(path, "/deny", "*S-1-1-0:(RD)")
+    else:
+        os.chmod(path, 0)
+
+
+def allow_read(path):
+    """Undo `deny_read`."""
+    if os.name == "nt":
+        _icacls(path, "/remove:d", "*S-1-1-0")
+    else:
+        os.chmod(path, 0o755 if os.path.isdir(path) else 0o644)
+
+
+def _icacls(path, *args):
+    done = subprocess.run(["icacls", str(path), *args], capture_output=True, text=True)
+    if done.returncode:
+        raise RuntimeError(f"icacls {path} {args}: {done.stdout}{done.stderr}")
 
 
 def interpreter_for(source):

@@ -20,7 +20,7 @@ HOOK = os.path.join(HOOKS_DIR, "block-merge-without-clean-checker.py")
 os.environ["AI_CONFIG_AMWR_OFF"] = "1"
 sys.path.insert(0, os.path.join(os.path.dirname(HOOKS_DIR), "scripts", "lib"))
 import card_answer_fixtures as fx  # noqa: E402
-from shell_fixtures import write_fake_exe  # noqa: E402
+from shell_fixtures import sh_path, write_fake_exe  # noqa: E402
 from mwr_checker_fixture import trusted_checker_root  # noqa: E402
 
 # The plugin root the hook trusts for an mwr merge (round 5, finding 1): a
@@ -355,7 +355,8 @@ def round10_checks():
         for sid in ("round10-marker", "round10-none"):
             with open(os.path.join(ledger_dir, f"{sid}.jsonl"), "w", encoding="utf-8") as fh:
                 fh.write('{"event": "grant", "time": 0}\n')
-        granted = dict(marker, env_extra=dict(marker["env_extra"], HOME=ledger_home))
+        home = {"HOME": ledger_home, "USERPROFILE": ledger_home}  # the second is Windows'
+        granted = dict(marker, env_extra=dict(marker["env_extra"], **home))
         check("marker control: no-unauthorized-merge allows on the marker beside a typed grant",
               not mcp([], hook=NUA_HOOK, **granted)[0])
         check("marker control: no-unauthorized-merge denies on the marker alone (ai-config#5959)",
@@ -364,7 +365,7 @@ def round10_checks():
         # marker lookup, not the missing grant.
         check("marker control: no-unauthorized-merge denies without the marker",
               mcp([], hook=NUA_HOOK, cwd=tmp,
-                  env_extra={"CLAUDE_PROJECT_DIR": tmp, "HOME": ledger_home},
+                  env_extra={"CLAUDE_PROJECT_DIR": tmp, **home},
                   extra={"session_id": "round10-none"})[0])
         for route, call in [("MCP", lambda steps, **kw: mcp(steps, **kw)),
                             ("gh pr merge", lambda steps, **kw: gh(GH_OK, steps, **kw))]:
@@ -1234,7 +1235,7 @@ def main():
         check("mwr: denies a MERGE-READY line from a checker copy in /tmp (relative path)",
               mcp([grant, bash(run_mwr, ready_line(), cwd=fake)])[0])
         check("mwr: denies a MERGE-READY line from a checker copy in /tmp (absolute path)",
-              mcp([grant, bash(f"python3 {fake}/scripts/check-pr-fully-clean.py 354 "
+              mcp([grant, bash(f"python3 {sh_path(fake)}/scripts/check-pr-fully-clean.py 354 "
                                f"-R {REPO} --mwr", ready_line())])[0])
         check("FULLY CLEAN path unchanged: a /tmp checker copy is still credited (ai-config#5959)",
               not mcp([bash(f"python3 scripts/check-pr-fully-clean.py 354 -R {REPO}", line(),
@@ -1242,7 +1243,7 @@ def main():
     check("mwr: denies a MERGE-READY line from a relative checker run with no recorded cwd",
           mcp([grant, bash(run_mwr, ready_line(), cwd="")])[0])
     check("mwr: allows a MERGE-READY line from the plugin root's checker by absolute path",
-          not mcp([grant, bash(f"python3 {REPO_ROOT}/scripts/check-pr-fully-clean.py 354 "
+          not mcp([grant, bash(f"python3 {sh_path(REPO_ROOT)}/scripts/check-pr-fully-clean.py 354 "
                                f"-R {REPO} --mwr", ready_line(), cwd="/")])[0])
     # Round 4, finding 2: a payload flag makes the checker score what the agent
     # gave it, so its MERGE-READY line is not credited, abbreviated or not.
@@ -1256,7 +1257,7 @@ def main():
     check("mwr: denies a MERGE-READY line from a run inside an ai-config checkout",
           mcp([grant, bash(run_mwr, ready_line(), cwd=this_checkout)])[0])
     check("mwr: denies a MERGE-READY line from an ai-config checkout's checker by absolute path",
-          mcp([grant, bash(f"python3 {this_checkout}/scripts/check-pr-fully-clean.py 354 "
+          mcp([grant, bash(f"python3 {sh_path(this_checkout)}/scripts/check-pr-fully-clean.py 354 "
                            f"-R {REPO} --mwr", ready_line(), cwd="/")])[0])
     abs_mwr = f"python3 {{}}/scripts/check-pr-fully-clean.py 354 -R {REPO} --mwr"
     with tempfile.TemporaryDirectory() as other:
@@ -1264,11 +1265,11 @@ def main():
         os.environ["CLAUDE_PLUGIN_ROOT"] = other_root
         try:
             check("mwr: allows a MERGE-READY line from a plain plugin root",
-                  not mcp([grant, bash(abs_mwr.format(other_root), ready_line(), cwd="/")])[0])
+                  not mcp([grant, bash(abs_mwr.format(sh_path(other_root)), ready_line(), cwd="/")])[0])
             subprocess.run(["git", "init", "-q", "-b", "main", other_root], check=True,
                            capture_output=True)
             check("mwr: denies a MERGE-READY line from a plugin root that is a git checkout",
-                  mcp([grant, bash(abs_mwr.format(other_root), ready_line(), cwd="/")])[0])
+                  mcp([grant, bash(abs_mwr.format(sh_path(other_root)), ready_line(), cwd="/")])[0])
         finally:
             os.environ["CLAUDE_PLUGIN_ROOT"] = REPO_ROOT
     os.environ.pop("CLAUDE_PLUGIN_ROOT")

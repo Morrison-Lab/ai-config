@@ -267,7 +267,7 @@ def main():
         check("21 no applicable entry reads no origin",
               rc == 0 and "STALE PLUGIN PIN (" not in ctx and err == "", err)
 
-        shutil.rmtree(root / "marketplaces")
+        remove_readonly(root / "marketplaces")
         rc, ctx, err = run(root, record({"scope": "user", "gitCommitSha": shas[0]}), project)
         check("9 missing clone reports on stderr",
               rc == 0 and ctx == "" and "cannot compare" in err, err)

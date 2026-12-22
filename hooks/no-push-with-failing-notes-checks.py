@@ -764,7 +764,7 @@ def evaluate(command: str):
     return ("note", " ".join(notes)) if notes else None
 
 
-LOCAL_RUNNER = os.path.join("tools", "run_local_checks.py")
+LOCAL_RUNNER = "tools/run_local_checks.py"  # also typed in a command, so `/` on Windows too
 
 
 def unrun_summary(git_root: str, unrun: list[str]) -> str:

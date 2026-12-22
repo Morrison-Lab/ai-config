@@ -26,6 +26,9 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "scripts" / "lib"))
+from shell_fixtures import allow_read, deny_read, ignores_permissions  # noqa: E402
+
 SCRIPT = REPO / "scripts" / "check-user-quote.py"
 spec = importlib.util.spec_from_file_location("cuq", SCRIPT)
 cuq = importlib.util.module_from_spec(spec)
@@ -67,21 +70,6 @@ def write(root, name, records):
         for record in records:
             handle.write(json.dumps(record) + "\n")
     return path
-
-
-def close_directory(path):
-    """Make `path` unlistable. Windows ignores the mode bits, so deny it by ACL."""
-    if os.name == "nt":  # *S-1-1-0 is Everyone, in any display language
-        subprocess.run(["icacls", str(path), "/deny", "*S-1-1-0:(RX)"], check=True, capture_output=True)
-    else:
-        path.chmod(0o000)
-
-
-def open_directory(path):
-    if os.name == "nt":
-        subprocess.run(["icacls", str(path), "/remove:d", "*S-1-1-0"], check=True, capture_output=True)
-    else:
-        path.chmod(0o755)
 
 
 def run(root, phrase, *args):
@@ -365,16 +353,19 @@ def main() -> int:
         check("an unreadable file makes the run degraded, not absent", code == 2)
         check("...and names it", "UNREADABLE" in out)
 
-    if getattr(os, "geteuid", lambda: 1)() != 0:
+    if not ignores_permissions():
         with tempfile.TemporaryDirectory() as root:
             write(root, "top.jsonl", [user("a real turn", human=True)])
             hidden = Path(root) / "hidden"
             write(root, "hidden/x.jsonl", [user("SENTINEL_INSIDE", human=True)])
-            close_directory(hidden)
+            deny_read(hidden)
             try:
-                check("an unreadable DIRECTORY is not swallowed", run(root, "SENTINEL_INSIDE")[0] == 2)
+                code, out = run(root, "SENTINEL_INSIDE")
+                check(f"an unreadable DIRECTORY is not swallowed (exit {code})", code == 2)
+                if code != 2:
+                    print(out)
             finally:
-                open_directory(hidden)
+                allow_read(hidden)
     else:
         skip("unreadable directory", "running as root; permission bits do not apply")
 

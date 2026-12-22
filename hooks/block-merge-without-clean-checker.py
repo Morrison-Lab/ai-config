@@ -221,7 +221,7 @@ INSTRUMENT = "check-pr-fully-clean.py"
 # allowed, since only the run's last line is credited (round 5, finding 2).
 # The FULLY CLEAN line uses the wider allowlist RX_FULLY_CLEAN_CMD below.
 RX_INSTRUMENT_ALONE = re.compile(
-    r"\A[ \t]*(?:(?:python3?|py)[ \t]+)?(?P<script>(?:[\w./-]*/)?check-pr-fully-clean\.py)"
+    r"\A[ \t]*(?:(?:python3?|py)[ \t]+)?(?P<script>(?:[A-Za-z]:)?(?:[\w./-]*/)?check-pr-fully-clean\.py)"
     r"(?P<args>(?:[ \t]+[\w./:=,@+-][\w./#:=,@+-]*)*)(?:[ \t]+2>&1)?[ \t]*\n?\Z")
 # The Bash commands whose output can supply the FULLY CLEAN line
 # (ai-config#5959). A printer denylist cannot be completed (brace expansion,
@@ -751,6 +751,15 @@ def _plugin_root_checker():
     if not root:
         return None
     return os.path.realpath(os.path.join(root, "scripts", INSTRUMENT))
+
+
+def _checker_to_type():
+    """The plugin root's checker as a shell command can name it.
+
+    Unquoted, a backslash of a native Windows path is an escape to the shell.
+    """
+    checker = _plugin_root_checker() or f"$CLAUDE_PLUGIN_ROOT/scripts/{INSTRUMENT}"
+    return checker.replace(os.sep, "/")
 
 
 def _payload_flag(cmd):
@@ -1680,7 +1689,7 @@ def main() -> int:
                 "line does not count. The merge needs the "
                 f"`{repo}#{num} is MERGE-READY under mwr (review not evaluated) "
                 f"on HEAD {sha}! [stale-base rule]` line, as the last line of a run of "
-                f"`python3 {_plugin_root_checker() or '$CLAUDE_PLUGIN_ROOT/scripts/' + INSTRUMENT} "
+                f"`python3 {_checker_to_type()} "
                 f"{num} -R {repo} --mwr`, alone in its command, and the live re-checks. "
                 "If the PR needs the FULLY CLEAN path, ask the user to type `mwc`; "
                 "do not create an mwc grant yourself.",
@@ -1695,7 +1704,7 @@ def main() -> int:
                 f"`{repo}#{num} is MERGE-READY under mwr (review not evaluated) "
                 f"on HEAD {sha}! [stale-base rule]` line (the full head sha) serves instead, "
                 "as the last line of a run of the plugin root's own copy, "
-                f"`python3 {_plugin_root_checker() or '$CLAUDE_PLUGIN_ROOT/scripts/' + INSTRUMENT} "
+                f"`python3 {_checker_to_type()} "
                 f"{num} -R {repo} --mwr`, alone in its command; a checkout's "
                 "copy is never credited.",
                 num, repo)))

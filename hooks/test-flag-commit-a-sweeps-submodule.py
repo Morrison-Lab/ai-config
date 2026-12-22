@@ -27,7 +27,7 @@ import tempfile
 import time
 
 HOOK = os.path.realpath(sys.argv[1])
-ELSEWHERE = tempfile.mkdtemp()  # a cwd that is not the repo under test
+ELSEWHERE = os.path.realpath(tempfile.mkdtemp())  # a cwd that is not the repo under test
 _SCRATCH = [ELSEWHERE]  # every temp dir this run made, removed at exit
 # atexit also runs on the sys.exit(FATAL) paths below, which would otherwise
 # leave the scratch repos behind.
@@ -65,7 +65,9 @@ def _write(path, *parts, content="x\n"):
 
 
 def _repo(build):
-    path = tempfile.mkdtemp()
+    # realpath: the temporary directory may be a symlink or a Windows short name,
+    # and only the {link} case is meant to differ from its real path.
+    path = os.path.realpath(tempfile.mkdtemp())
     _SCRATCH.append(path)
     _run(path, "init", "-q")
     _identity(path)
@@ -73,8 +75,8 @@ def _repo(build):
     return path
 
 
-def _base_with_submodule(path):
-    """CLAUDE.md plus a submodule `mod` pinned at its first commit."""
+def _base_with_submodule(path, sub="mod"):
+    """CLAUDE.md plus a submodule `sub` pinned at its first commit."""
     src = os.path.join(path, ".subsrc")
     os.makedirs(src)
     _run(src, "init", "-q")
@@ -83,14 +85,14 @@ def _base_with_submodule(path):
     _run(src, "add", ".")
     _run(src, "commit", "-qm", "sub v1")
     _write(path, "CLAUDE.md", content="v1\n")
-    _run(path, "submodule", "add", "-q", src, "mod")
+    _run(path, "submodule", "add", "-q", src, sub)
     _run(path, "add", "CLAUDE.md")
     _run(path, "commit", "-qm", "init")
-    _identity(os.path.join(path, "mod"))
+    _identity(os.path.join(path, sub))
 
 
-def _move_submodule_head(path):
-    mod = os.path.join(path, "mod")
+def _move_submodule_head(path, sub="mod"):
+    mod = os.path.join(path, sub)
     _write(mod, "lib.txt", content="v2\n")
     _run(mod, "commit", "-qam", "sub v2")
 
@@ -105,6 +107,11 @@ def moved_pin_repo(path):
 def moved_pin_only_repo(path):
     _base_with_submodule(path)
     _move_submodule_head(path)
+
+
+def moved_pin_in_subdirectory_repo(path):
+    _base_with_submodule(path, "libs/mod")
+    _move_submodule_head(path, "libs/mod")
 
 
 def dirty_content_repo(path):
@@ -254,6 +261,7 @@ def index_hook_repo(path):
 
 
 MSG = '"fix"'
+GIT_BY_PATH = "/mingw64/bin/git" if os.name == "nt" else "/usr/bin/git"  # Git Bash has no other
 # (id, builder, command, description). A command may use {repo}.
 SHOULD_WARN = [
     ("W1", moved_pin_repo, f"git commit -am {MSG}",
@@ -312,8 +320,8 @@ SHOULD_WARN = [
     ("W32", moved_pin_only_repo,
      f"ENVV=1 git --config-env a.b=ENVV --namespace ns commit -am {MSG}",
      "global --config-env and --namespace consume a separated value"),
-    ("W33", moved_pin_only_repo, f"/usr/bin/git commit -am {MSG}",
-     "the shared parser normalises /usr/bin/git, so it is read"),
+    ("W33", moved_pin_only_repo, f"{GIT_BY_PATH} commit -am {MSG}",
+     "the shared parser normalises a git named by path, so it is read"),
     ("W34", moved_pin_only_repo,
      f"(cd mod && git log -1); git commit -am {MSG}",
      "a cd inside a subshell does not reach the command after it"),
@@ -342,6 +350,8 @@ SHOULD_WARN = [
      "submodule.mod.ignore=all hides the pin from status, not from -a"),
     ("W71", diff_ignore_all_repo, "git add -u",
      "diff.ignoreSubmodules=all hides the pin from status, not from add -u"),
+    ("W72", moved_pin_in_subdirectory_repo, "git add -u :/libs/mod",
+     "a path from the repository root keeps its `/` on Windows"),
     ("W66",moved_pin_only_repo, "git add 'mod*'",
      "a glob that matches the submodule stages it"),
     ("W67", moved_pin_only_repo, "git add '*'",
@@ -390,7 +400,7 @@ SHOULD_WARN = [
     ("W38", many_files_repo, f"git commit -am {MSG}",
      "5000 modified files and a moved submodule sorting last: the one index "
      "read keeps the warning inside the deadline"),
-] + ([("W22", moved_pin_only_repo, "git add -u '.\\mod'",
+] + ([("W22", moved_pin_in_subdirectory_repo, "git add -u 'libs\\mod'",
        "Windows path separator is normalised")] if os.name == "nt" else []
      ) + ([("W39", latin1_path_repo, f"git commit -am {MSG}",
             "a tracked name that is not UTF-8 must not crash the hook")]
@@ -524,7 +534,7 @@ SHOULD_STAY_SILENT = [
     ("S36", moved_pin_only_repo, f"env GIT_DIR=.git git commit -am {MSG}",
      "GIT_DIR after `env` redirects git too"),
 ] + ([] if os.name == "nt" else [
-    ("S20", moved_pin_only_repo, "git add -u '.\\mod'",
+    ("S20", moved_pin_in_subdirectory_repo, "git add -u 'libs\\mod'",
      "on POSIX a backslash is a name character, not a separator"),
 ])
 
@@ -734,7 +744,8 @@ GT_SKIP_PREFIX = "@"  # payload-shaped cases (cwd, HOME) are not shell commands
 def _pin_state(repo):
     return [subprocess.run(["git", *args], cwd=repo, capture_output=True,
                            text=True).stdout
-            for args in (("ls-files", "-s", "mod"), ("ls-tree", "HEAD", "mod"))]
+            for args in (("ls-files", "-s", "mod", "libs/mod"),
+                         ("ls-tree", "HEAD", "mod", "libs/mod"))]
 
 
 def _ground_truth(case_id, builder, command):
@@ -924,19 +935,15 @@ MUTATIONS = {
     ),
     "M_windows_separator": (
         "backslash separators are normalised in pathspecs (Windows only)",
-        [('        if os.name == "nt":\n'
-          '            body = body.replace("\\\\", "/")  # Windows separators only',
-          '        if False:\n'
-          '            body = body.replace("\\\\", "/")  # Windows separators only')],
+        [('    if os.name == "nt":  # on POSIX a backslash is part of the name',
+          "    if False:")],
         # Unobservable on POSIX, where the clause never runs.
-        set() if POSIX else {"W22"},
+        set() if POSIX else {"W22", "W72"},
     ),
     "M_backslash_is_separator_everywhere": (
         "backslash is normalised on POSIX too, where it is a name character",
-        [('        if os.name == "nt":\n'
-          '            body = body.replace("\\\\", "/")  # Windows separators only',
-          '        if True:\n'
-          '            body = body.replace("\\\\", "/")  # Windows separators only')],
+        [('    if os.name == "nt":  # on POSIX a backslash is part of the name',
+          "    if True:")],
         {"S20"} if POSIX else set(),
     ),
     "M_git_dir_work_tree_silent": (
@@ -988,7 +995,7 @@ MUTATIONS = {
         [('    if "--update" in names or "u" in letters:',
           '    if "--update" in names:')],
         {"W4", "W7", "W14", "W15", "W20", "W21", "W24", "W48", "W55", "W64",
-         "W71"},
+         "W71", "W72"} | (set() if POSIX else {"W22"}),
     ),
     "M_add_all": (
         "`-A`/`--all` is read as a sweeping add",

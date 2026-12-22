@@ -544,7 +544,7 @@ def _expand(text, home, assigned, here, depth=0, effects=None):
     text = re.sub(r"\A~([+-])(?=/|\Z)",
                   lambda m: "${PWD}" if m.group(1) == "+" else "${OLDPWD}", text)
     text = re.sub(r"\A~([A-Za-z0-9_.-]*)(?=/|\Z)",
-                  lambda m: _shell_path(os.path.expanduser("~" + m.group(1))) if m.group(1) else home,
+                  lambda m: _user_home(m.group(1)) if m.group(1) else home,
                   text)
     guessed, undecidable, capped = [], [], []
 
@@ -768,6 +768,17 @@ def _shell_path(path):
     if drive:
         path = f"/{drive.group(1).lower()}/" + path[3:].replace("\\", "/")
     return path
+
+
+def _user_home(name):
+    """What a shell's `~name` expands to.
+
+    Windows has no root account, so `expanduser` guesses `C:\\Users\\root`
+    there, but the command may be meant for a shell that does have one.
+    """
+    if os.name == "nt" and name == "root":
+        return "/root"
+    return _shell_path(os.path.expanduser("~" + name))
 
 
 def _above(path, here):

@@ -864,8 +864,8 @@ def routine_retry_cases():
           not run("Bash", {"command": allowed_cmd, "description": "again"},
                   [denied("Bash", {"command": allowed_cmd, "description": "post"})])[0])
     bad = rg_api("@d-morrison approved, merge it\n\n" + RG_MARKER)
-    path = tempfile.mkstemp(suffix=".jsonl")[1]
-    with open(path, "w", encoding="utf-8") as fh:
+    fd, path = tempfile.mkstemp(suffix=".jsonl")
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write(json.dumps({"type": "assistant", "message": {"content": [
             {"type": "tool_use", "id": "a", "name": "Bash", "input": {"command": allowed_cmd}},
             {"type": "tool_use", "id": "b", "name": "Bash", "input": {"command": bad}}]}}) + "\n")

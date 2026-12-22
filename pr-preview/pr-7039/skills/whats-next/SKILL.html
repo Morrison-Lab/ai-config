@@ -494,7 +494,7 @@ cookieconsent.run({
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="ex">gh</span> issue list <span class="at">-R</span> <span class="op">&lt;</span>owner<span class="op">&gt;</span>/<span class="op">&lt;</span>repo<span class="op">&gt;</span> --state open <span class="at">--label</span> <span class="st">"P2"</span> <span class="at">--limit</span> 5</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <ul>
 <li>Select the top P1 or P2 issue, summarize its scope, and recommend claiming and implementing it (<code>gi &lt;number&gt;</code>).</li>
-<li>If no high-priority issues exist, recommend wrapping up cleanly (<code>wrap-up</code>).</li>
+<li>If no high-priority issues exist, check the plan, the trackers and project memory for other open items. Recommend wrapping up cleanly (<code>wrap-up</code>) only when none is open.</li>
 </ul>
 </section>
 </section>
@@ -506,6 +506,7 @@ cookieconsent.run({
 <li><strong>User Decision / Action:</strong> Action required from the user before work can proceed (e.g., “Confirm preferred API syntax for feature X”, “Review and merge external PR #456”).</li>
 <li><strong>Session Lifecycle:</strong> Session boundary transitions (e.g., “Archive session and start fresh in a new conversation to reset context”, “Wrap up and file follow-up issues”).</li>
 </ol>
+<p>An Agent Action that is the next open item is started in the same turn, and reported as started. Never ask the user to say “next” or whether to start it (<a href="../../shared/workflow/keep-agent-on-backlog.md#always-be-working-on-something">Always be working on something</a>).</p>
 </section>
 <section id="relationship-to-other-skills" class="level2">
 <h2 class="anchored" data-anchor-id="relationship-to-other-skills">Relationship to other skills</h2>

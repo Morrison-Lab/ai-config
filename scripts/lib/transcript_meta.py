@@ -202,8 +202,22 @@ def is_project_session() -> bool:
             or os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "remote_projects")
 
 
+def _holds_a_turn(line: bytes) -> bool:
+    """True when a transcript line is a user or assistant record."""
+    try:
+        entry = json.loads(line)
+    except ValueError:
+        return False
+    return isinstance(entry, dict) and entry.get("type") in ("user", "assistant")
+
+
 def transcript_readable(path) -> bool:
-    """False only in a project thread whose `path` names no file this process can open.
+    """False only in a project thread whose `path` names no transcript with a turn in it.
+
+    The file can be absent, or present and holding only bookkeeping records:
+    a cloud project thread's file held nothing but `pr-link` records
+    (2026-12-16 and 2026-12-22, ai-config#6770), and a gate that read it saw
+    no tool call, as if the turn had made none.
 
     Anywhere else a missing transcript is a fault, not the known gap, so a
     gate there stays as strict as before.
@@ -213,8 +227,8 @@ def transcript_readable(path) -> bool:
     if not isinstance(path, str) or not path:
         return False
     try:
-        with open(path, "rb"):
-            return True
+        with open(path, "rb") as fh:
+            return any(_holds_a_turn(line) for line in fh)
     except OSError:
         return False
 

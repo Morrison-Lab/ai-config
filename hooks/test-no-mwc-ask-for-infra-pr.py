@@ -104,8 +104,16 @@ def blind_cases():
     fd, empty = tempfile.mkstemp(suffix=".jsonl")
     with os.fdopen(fd, "w") as fh:
         fh.write(json.dumps({"type": "user", "message": {"role": "user", "content": "go"}}) + "\n")
+    # A cloud project thread's file holds only bookkeeping records (ai-config#6770).
+    fd, stub = tempfile.mkstemp(suffix=".jsonl")
+    with os.fdopen(fd, "w") as fh:
+        fh.write(json.dumps({"type": "pr-link", "prNumber": 2174}) + "\n")
     try:
         for name, card, path, base, want_deny, want_notice in (
+                ("transcript with no turn: fixed card passes with a notice", FIXED_CARD, stub, PROJECT_ENV, False, True),
+                ("transcript with no turn: other infra card still refused", OTHER_CARD, stub, PROJECT_ENV, True, False),
+                ("not a project thread: transcript with no turn, fixed card refused", FIXED_CARD, stub, os.environ,
+                 True, False),
                 ("missing transcript: fixed card passes with a notice", FIXED_CARD, gone, PROJECT_ENV, False, True),
                 ("missing transcript: other infra card still refused", OTHER_CARD, gone, PROJECT_ENV, True, False),
                 ("readable transcript, no denial: fixed card refused", FIXED_CARD, empty, PROJECT_ENV, True, False),
@@ -118,10 +126,14 @@ def blind_cases():
             got_deny = '"permissionDecision": "deny"' in p.stdout
             got_notice = "ai-config#6755" in p.stdout
             ok = p.returncode == 0 and got_deny == want_deny and got_notice == want_notice
+            # A refusal in a blind session spells out the card that passes.
+            blind = base is PROJECT_ENV and path in (gone, stub)
+            ok = ok and ("Can I merge PR?" in p.stdout) == (blind and want_deny)
             print(("  ok      " if ok else "  FAIL    ") + name + ("" if ok else f" {p.stdout!r}"))
             fails += 0 if ok else 1
     finally:
         os.unlink(empty)
+        os.unlink(stub)
     return fails
 
 
@@ -137,7 +149,7 @@ def main():
     print(("  ok      " if ok else "  FAIL    ") + "fails open on garbage stdin")
     fails += 0 if ok else 1
     fails += blind_cases()
-    total = len(CASES) + 1 + 4
+    total = len(CASES) + 1 + 7
     print(f"\n{total - fails}/{total} correct")
     return 1 if fails else 0
 

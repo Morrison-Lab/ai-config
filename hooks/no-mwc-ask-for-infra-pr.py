@@ -28,9 +28,10 @@ the only way forward. Any other card or message is judged as usual. The check
 is that hook's `is_denied_merge_card`, so both hooks agree on what is live.
 
 In a claude.ai project thread, which keeps no transcript on disk, when
-`transcript_path` names no readable file (transcript_meta.transcript_readable;
+`transcript_path` names no file with a turn in it (transcript_meta.transcript_readable;
 elsewhere a missing transcript is still judged strictly), no denial can be seen, so the fixed-form card passes with
-a notice instead (ai-config#6760, #6755).
+a notice instead (ai-config#6760, #6755), and a refusal of any other ask spells
+out that card (ai-config#6770, #6950, #6960).
 """
 import json
 import os
@@ -265,6 +266,23 @@ def first_infra_ref(found, deadline):
 _TRANSCRIPT = ""
 _TEXT = ""
 
+BLIND_NOTE = (
+    " If the auto-mode classifier refused this merge, retrying and asking in other words both "
+    "stay refused; the route is a decision card in exactly this form, where PR is the pull URL: "
+    "question \"Can I merge PR?\", option \"Merge it\" with the consequence \"I merge PR\", and "
+    "option \"Not now\" with the consequence \"It stays open\". This session keeps no transcript "
+    "to show the refusal, so that card passes here. ai-config#6770."
+)
+
+
+def transcript_is_blind(path):
+    """True in a project thread whose transcript shows no turn."""
+    try:
+        from transcript_meta import transcript_readable
+    except ImportError:
+        return False
+    return not transcript_readable(path)
+
 
 def deny(reason):
     if _TRANSCRIPT:
@@ -273,6 +291,8 @@ def deny(reason):
             # While a merge denial is live, point at the fixed card rather than
             # "merge it yourself", which the retry guard refuses (ai-config#6263).
             reason += _REDO_HOOK.denied_merge_note(_TRANSCRIPT, _TEXT)
+    if transcript_is_blind(_TRANSCRIPT):
+        reason += BLIND_NOTE
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",

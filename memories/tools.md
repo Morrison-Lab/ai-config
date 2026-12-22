@@ -461,7 +461,6 @@ UnicodeEncodeError: 'charmap' codec can't encode character '\u2713' in position 
 
 ```sh
 PYTHONIOENCODING=utf-8 python3 scripts/check-links.py
-PYTHONIOENCODING=utf-8 python3 scripts/check-vendored-drift.py
 ```
 
 **The failure lands on the success path, which is what makes it a broken check rather than a verdict.**

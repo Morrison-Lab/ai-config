@@ -162,6 +162,7 @@ STOP_CASES = [
     ("stop: merge in the GitHub UI", "Both PRs are green. Merge them in the GitHub UI.", True),
     ("stop: type mwc in a local session", "Type `mwc all` in a local session to merge them.", True),
     ("stop: merge button", "Click the green Merge button.", True),
+    ("stop: say next", "The first item is done. Say `next` and I will start the second.", True),
     ("stop: refusal reported as fact", "The merge was refused by the branch rule; I am fixing the failing check.", False),
     ("stop: plain mwc ask", "Both are ready. Type `mwc` to merge them.", False),
     ("stop: ask only inside a fence", "Quoted from the log:\n```\nMerge them in the GitHub UI.\n```\nI merged them myself.", False),

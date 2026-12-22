@@ -34,9 +34,9 @@ The rule gives no merge authority, and it licenses no unrequested [sweep](no-swe
 - **Do:** report what finished, and name the next item as already started.
 - **Don't:** ask Ezra to say "next", ask whether to start the next item, or sit idle while one item waits on his answer.
 
-`hooks/no-manual-step-ask.py` denies the replies that ask for that word.
-It sees only wordings, so a turn that just ends quietly gets past it;
-the reviewer item [Open work left waiting for "next"](../../.claude/agents/adversarial-reviewer.md#open-work-left-waiting-for-next) covers that case.
+`hooks/no-manual-step-ask.py` denies a few common wordings of those asks.
+Other wordings, and a turn that just ends quietly, get past it;
+the reviewer item [Open work left waiting for "next"](../../.claude/agents/adversarial-reviewer.md#open-work-left-waiting-for-next) covers both.
 
 ## A backlog thread keeps going
 

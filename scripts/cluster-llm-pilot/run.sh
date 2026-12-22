@@ -12,10 +12,12 @@ if [[ $mode == triage ]]; then
   echo '{}' > results.json
 fi
 
-# Refuse a network filesystem: weights there would count against someone's quota.
+# Accept only a known local filesystem. A network one (NFS, Lustre, GPFS, CIFS)
+# would put the weights on shared storage, against someone's quota.
 fstype=$(df -P -T "$scratch" | awk 'NR==2 {print $2}')
 case $fstype in
-  nfs*) echo "scratch is on $fstype; stopping" >&2; exit 1 ;;
+  ext2 | ext3 | ext4 | xfs | btrfs | zfs | tmpfs) ;;
+  *) echo "scratch is on '$fstype', not a known local filesystem; stopping" >&2; exit 1 ;;
 esac
 
 # Read here because the head node runs queue commands only.
@@ -72,6 +74,8 @@ echo "setup_seconds $((SECONDS - start))" >> node_info.txt
 apptainer run --no-home "$work/llama.sif" --version >> node_info.txt 2>&1
 
 # The key stops triage.py from talking to another job's server on a shared port.
+# llama-server reads it from LLAMA_API_KEY (its --api-key variable), and apptainer
+# passes the host environment through, so it stays off the command line.
 LLAMA_API_KEY=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
 export LLAMA_API_KEY
 

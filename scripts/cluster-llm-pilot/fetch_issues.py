@@ -6,6 +6,7 @@ Uses the unauthenticated GitHub REST API, so only public data leaves GitHub.
 
 import json
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -20,8 +21,15 @@ def search(priority):
     url = "https://api.github.com/search/issues?" + urllib.parse.urlencode(
         {"q": query, "sort": "created", "order": "desc", "per_page": PER_PRIORITY}
     )
-    with urllib.request.urlopen(url, timeout=60) as response:
-        return json.load(response)["items"]
+    request = urllib.request.Request(url, headers={"User-Agent": "cluster-llm-pilot"})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return json.load(response)["items"]
+    except urllib.error.HTTPError as error:
+        # A 403 or 429 here is usually the unauthenticated rate limit.
+        sys.exit(f"GitHub search for {priority} failed: HTTP {error.code} {error.reason}")
+    except urllib.error.URLError as error:
+        sys.exit(f"GitHub search for {priority} failed: {error.reason}")
 
 
 def main(path):

@@ -53,6 +53,8 @@ def classify(base, row):
 def main(base, issues_path, results_path):
     with open(issues_path, encoding="utf-8") as handle:
         rows = [json.loads(line) for line in handle]
+    if not rows:
+        sys.exit(f"no issues in {issues_path}")
     start = time.time()
     predictions = [
         {"number": r["number"], "label": r["label"], "predicted": classify(base, r)}

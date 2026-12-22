@@ -19,7 +19,9 @@ Such a PR must also touch both layers:
 
 A PR that cannot supply a layer says why in its body, on a line
 `check-instructions: exempt - <reason>`.  An empty reason does not exempt.
-The body arrives in the PR_BODY environment variable or `--body-file`.
+The body arrives in the PR_BODY environment variable or `--body-file`; with
+PR_BODY_TOKEN set, the current one is read from the API, so a re-run after a
+body edit sees the edit.
 
 Usage:
   check-check-has-instructions.py [--base REF] [--body-file FILE]
@@ -32,6 +34,9 @@ import os
 import re
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from pr_body import current_body  # noqa: E402
 
 CHECK_SCRIPT = re.compile(r"^scripts/(?:gha-)?check-[^/]+\.py$")
 HOOK = re.compile(r"^hooks/(?!test-|_)[^/]+\.py$")
@@ -134,7 +139,7 @@ def main():
     args = ap.parse_args()
     if args.self_test:
         return self_test()
-    body = os.environ.get("PR_BODY", "")
+    body = current_body(os.environ.get("PR_BODY", ""))
     if args.body_file:
         with open(args.body_file, encoding="utf-8") as f:
             body = f.read()

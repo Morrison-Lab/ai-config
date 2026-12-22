@@ -398,21 +398,16 @@ def record_text(entry: dict) -> str:
 
 
 def person_turn(entry: dict) -> bool:
-    """True when `entry` opens the person's turn: anything but a harness event without their words."""
+    """True when `entry` opens the person's turn: anything but a harness event without their words.
+
+    is_real_user_turn already drops a peer's message, a subagent's hand-back
+    included (ai-config#6510, #6667, #6704).
+    """
     if not is_real_user_turn(entry):
         return False
     origin = entry.get("origin")
     if isinstance(origin, dict) and origin.get("kind") == "human":
         return True
-    # A peer's message, a subagent's hand-back included, is never the
-    # person's turn (ai-config#6510, #6667): the harness marks it
-    # origin.kind "peer" (measured, ai-config#3045), and its text opens with
-    # <agent-message>, which HARNESS_RECORD did not list, so every finished
-    # adversarial check was forgotten before the card it cleared. A peer
-    # thread's message is an agent's words too; a person's words reach a
-    # thread only as a wake or a cited relay, which carry no peer origin.
-    if isinstance(origin, dict) and origin.get("kind") == "peer":
-        return False
     if not (entry.get("promptSource") or origin):
         return True  # typed in the CLI, whatever it says
     text = record_text(entry)

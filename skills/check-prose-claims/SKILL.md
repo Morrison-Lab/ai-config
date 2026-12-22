@@ -118,7 +118,8 @@ Return the report only, one row per unit checked:
 
 A unit you genuinely could not check is **Unverifiable**, with the reason.
 Then, separately, list **additional citations worth adding**, anywhere a pointer to a source would help a reader, not only where a claim is flagged as uncited.
-Do not edit or write anything, even with `Bash`.
+Do not edit or write anything in the checkout, even with `Bash`.
+A file under a `mktemp -d` scratch directory, such as Step 2's converted book, is the one exception.
 
 ## Runs forked; `background: false` for synchronous return
 

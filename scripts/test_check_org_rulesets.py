@@ -41,6 +41,7 @@ def repo(name, *rulesets, **changes):
         "isPrivate": False,
         "isArchived": False,
         "isFork": False,
+        "isEmpty": False,
         "defaultBranchRef": {"name": "main"},
         "rulesets": {"nodes": rulesets},
     }
@@ -124,8 +125,9 @@ class IsProtectedTest(unittest.TestCase):
                 self.assertEqual(audit.matches_ref(pattern, ref), expected)
 
     def test_empty_repository_is_still_checked(self):
-        bare = repo("x", defaultBranchRef=None)
-        covered = repo("x", ruleset(), defaultBranchRef=None)
+        empty = {"isEmpty": True, "defaultBranchRef": None}
+        bare = repo("x", **empty)
+        covered = repo("x", ruleset(), **empty)
         self.assertFalse(audit.is_protected(bare))
         self.assertTrue(audit.is_protected(covered))
 
@@ -167,6 +169,7 @@ class AuditTest(unittest.TestCase):
         private = repo("p", ruleset(), isPrivate=True)
         unreadable = repo("hidden", rulesets=None)
         no_rules = repo("hidden", ruleset(rules=[]) | {"rules": None})
+        no_default = repo("hidden", ruleset(), defaultBranchRef=None)
         require = "--require-private"
         results = {
             "short read": run([[protected]], total=2),
@@ -174,6 +177,7 @@ class AuditTest(unittest.TestCase):
             "no pages": run([]),
             "unreadable rulesets": run([[unreadable]]),
             "unreadable rules": run([[no_rules]]),
+            "unreadable default branch": run([[no_default]]),
             "unreadable repository": run([[protected, None]]),
             "repository missing a field": run([[protected, {"name": "x"}]]),
             "misses private": run([[private]], require, private_total=2),

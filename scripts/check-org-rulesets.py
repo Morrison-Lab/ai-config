@@ -46,7 +46,7 @@ query($org: String!, $endCursor: String) {
       totalCount
       pageInfo { hasNextPage endCursor }
       nodes {
-        name isPrivate isArchived isFork
+        name isPrivate isArchived isFork isEmpty
         defaultBranchRef { name }
         rulesets(first: 40, includeParents: true) {
           nodes {
@@ -60,7 +60,7 @@ query($org: String!, $endCursor: String) {
   }
 }
 """
-REPO_FIELDS = {"name", "isPrivate", "isArchived", "isFork"}
+REPO_FIELDS = {"name", "isPrivate", "isArchived", "isFork", "isEmpty"}
 REQUIRED_RULES = {"DELETION", "NON_FAST_FORWARD"}
 # The workflow's run summary shows this as Markdown, which drops a bare <name>.
 FIX = (
@@ -160,10 +160,16 @@ def matches_branch(patterns, branch):
 
 
 def rules_on_default_branch(repo):
-    """Returns the types of the rules in force on the default branch."""
+    """Returns the types of the rules in force on the default branch.
+
+    Raises:
+      AuditError: the repository has content but no readable default branch.
+    """
+    default_ref = repo["defaultBranchRef"]
+    if default_ref is None and not repo["isEmpty"]:
+        raise AuditError("a repository's default branch is unreadable")
     # An empty repository has no default branch yet; `main` is what it gets.
-    default_ref = repo["defaultBranchRef"] or {"name": "main"}
-    branch = default_ref["name"]
+    branch = default_ref["name"] if default_ref else "main"
     rules_in_force = set()
     for ruleset in repo["rulesets"]["nodes"]:
         is_active = ruleset["enforcement"] == "ACTIVE"
@@ -183,8 +189,8 @@ def is_protected(repo):
     """Says whether active rulesets protect the default branch.
 
     Raises:
-      AuditError: the rulesets are missing or malformed, which is neither
-        protected nor unprotected.
+      AuditError: the default branch or the rulesets are unreadable, which is
+        neither protected nor unprotected.
     """
     try:
         rules_in_force = rules_on_default_branch(repo)

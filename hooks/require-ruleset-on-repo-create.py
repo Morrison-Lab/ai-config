@@ -24,8 +24,8 @@ lose track of a pending repository between turns or sessions.
 
 A Bash command that runs `gh repo create` or its alias `gh repo new` (at
 command position, found with
-`scripts/lib/shellcmd.py`, so an echoed, grepped or heredoc-quoted create is
-inert) is DENIED unless the create names the repository's owner and one of the
+`scripts/lib/shellcmd.py`, so a create that is only echoed, grepped or written
+to a file is inert) is DENIED unless the create names the repository's owner and one of the
 command's other steps applies a ruleset to that same repository:
 
 * `apply-all.sh --apply <name>`, the org-wide applier in
@@ -82,6 +82,7 @@ deleting the ruleset by hand.
 * A create inside a quoted `"$(...)"` or backticks, or behind a wrapper that
   takes its own arguments (`timeout 60 gh ...`), is not seen. An applier there is
   not seen either, so its create is denied: run the applier directly.
+* A create in `eval`, or in a heredoc fed to a shell (`bash <<EOF`), is not seen.
 * One variable holding the whole `owner/name` (`gh repo create "$repo"`) cannot
   be read, so it counts as no owner. `Morrison-Lab/$name` and `$owner/$name`
   work, spelled the same in both steps.

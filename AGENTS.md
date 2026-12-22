@@ -254,23 +254,12 @@ See [`browser-last-resort`](shared/workflow/browser-last-resort.md) and [`gh-pag
 
 ## Cloud sessions use MCP tools, not Bash, wherever one exists
 
-In a cloud session, do GitHub work and any other step an MCP tool covers with that tool, not with a Bash command (Ezra, 2026-11-13: "cloud sessions should use mcp tools rather than bash commands wherever possible").
-A cloud Bash call can prompt for approval, and an MCP call does not.
-`hooks/prefer-mcp-over-bash-in-cloud.py` denies `gh pr|issue|run|workflow|release` there, but not `gh api`, since the GitHub MCP server was retired on 2026-11-30.
-[`tool-mappings.md`](tool-mappings.md) maps each command.
-Beyond GitHub no hook can tell which Bash steps an MCP tool covers, so check the tool list before reaching for Bash.
-The reviewer's checklist item is in [`adversarial-reviewer`](.claude/agents/adversarial-reviewer.md#bash-where-a-cloud-mcp-tool-exists).
+In a cloud session, do any step an MCP tool covers with that tool, not with a Bash command, which can prompt for approval (Ezra, 2026-11-13).
+Everywhere, before a step that would ask the user for approval, take any idiomatic path that reaches the same result without a prompt (Ezra, 2026-11-15).
+Do file work with Read, Grep, Glob, Edit and Write, and run each step as its own short command.
+The commands the hooks deny, the reviewer's item, and what to do after a classifier denial are in [`avoid-approval-prompts`](shared/workflow/avoid-approval-prompts.md).
 
-The same holds beyond MCP and beyond cloud sessions: before a step that would ask the user for approval, take any idiomatic path that reaches the same result without a prompt (Ezra, 2026-11-15: "avoid asking for approvals when there's another idiomatic path forward", [#5687](https://github.com/Morrison-Lab/ai-config/issues/5687)).
-Do file work with Read, Grep, Glob, Edit and Write, not `cat`, `grep`, `sed` or heredocs, keeping Bash for git and scripts (a hook denies these, [#6065](https://github.com/Morrison-Lab/ai-config/issues/6065)).
-Run each step as its own short command, not one chain of edits, commits and checks.
-Make this choice before the first attempt.
-After a classifier denial, [`ask-for-manual-approval`](shared/workflow/ask-for-manual-approval.md) and [`difm`](skills/do-it-for-me/SKILL.md) still govern: retry the identical command, never a rephrasing that gets around the denial.
-In a cloud session `hooks/no-chained-edit-and-commit-in-cloud.py` denies a command that chains an in-place edit (`sed -i`, `perl -i`, or a redirect into a file outside `/tmp/` and a scratchpad) with `git commit` ([#5688](https://github.com/Morrison-Lab/ai-config/issues/5688)).
-
-- **Do:** merge, comment and read PRs with the GitHub MCP tools in a cloud session.
-- **Do:** edit with the Edit tool, then commit and run checks as separate commands.
-- **Don't:** run `gh pr` or `gh api` in Bash there when an MCP tool does the same step.
+- **Do:** check the tool list before reaching for Bash, and edit with the Edit tool, then commit and run checks as separate commands.
 - **Don't:** chain `sed -i` edits, `git commit` and check scripts into one Bash command that raises a prompt the separate steps would not.
 
 ## Draft communications in Ezra's voice

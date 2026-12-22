@@ -122,7 +122,7 @@ ASKS = (
     # "always be working on something"; keep-agent-on-backlog.md).
     (TRIGGER_ASK, re.compile(
         r"(?:" + LEAD + r")(?:say|type|send|reply|write)\s+(?:with\s+)?"
-        r"(?:[`'\"*]+next[`'\"*]+|next\b(?=[^.\n]{0,40}\b(?:and\s+I\b|to\s+(?:start|continue|begin)\b)))"
+        r"(?:[`'\"*]+next[`'\"*]+|next\b(?!\()(?=[^.\n]{0,40}\b(?:and\s+I\b|to\s+(?:start|continue|begin)\b|when(?:ever)?\s+you)))"
         r"|\b(?:(?:want|would\s+you\s+like)\s+me|(?:shall|should)\s+I)\s+(?:to\s+)?"
         r"(?:start|begin|take(?:\s+on)?|pick\s+up|move\s+(?:on\s+)?to|continue\s+(?:to|with))\s+"
         r"(?:on\s+)?the\s+next\b"

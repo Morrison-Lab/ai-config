@@ -122,6 +122,8 @@ CASES = [
     ("ready for the next when you are", POST, "Ready for the next item whenever you are.", True),
     ("started the next item is fine", POST, "I started the next item on the plan.", False),
     ("next as an ordinary word is fine", POST, "Type next(iterator) to get one batch.", False),
+    ("say next when you're ready", POST, "Say next when you're ready.", True),
+    ("next() call before 'to start' is fine", POST, "Type next(iterator) to start the batch.", False),
     ("say next week is fine", POST, "The notes say next week covers attention.", False),
     ("describing the next step is fine", POST, "I will start the next module after this PR merges.", False),
     ("unrelated tool","Bash", "Click the Merge button", False),

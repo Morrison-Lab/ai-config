@@ -55,13 +55,14 @@ Before filing a PR in an external repository, read and follow its `CONTRIBUTING.
 
 ## Leave every pause honest and resumable
 
-What you say about the state you stop in must be true, and any work that remains needs something that will resume it ([#2889](https://github.com/Morrison-Lab/ai-config/issues/2889)).
+What you say about the state you stop in must be true, and any work that remains needs something that will resume it (#2889).
 
 - **No empty promises:** a commitment about your own future behaviour ships an implemented mechanism in the same turn, or is not made,
   and a claim that automation will finish later states its live status or arms a monitor ([`no-empty-promises`](shared/workflow/no-empty-promises.md)).
 - **Resume every non-clean pause:** whenever work remains, arm a timer or equivalent wake that will resume the next step, and report what fires and its clock time ([`flag-session-boundaries`](shared/workflow/flag-session-boundaries.md)).
 - **Say whether the session is done when reporting stopping point status**, confirming UMS ran (or no new learnings accumulated) and noticed follow-ups are filed;
-  never say done with uncommitted, unpushed, or un-PRed changes, or open PRs the session authored ([`flag-session-boundaries`](shared/workflow/flag-session-boundaries.md)).
+  never say done with uncommitted, unpushed, or un-PRed changes, or open PRs the session authored.
+- **Never idle:** if your next step is blocked, take the next unowned issue ([how](shared/workflow/keep-agent-on-backlog.md)).
 - **Run UMS before every pause**, first, before ending a turn to wait on anything (CI, a review round, a subagent, or an answer from the user), if learnings have accumulated ([`run-ums-proactively`](shared/workflow/run-ums-proactively.md)).
   Every thread runs UMS before it is resolved, whoever resolves it,
   and ends its last report with a `UMS executed:` line (Ezra, 2026-11-20; [`ums`](skills/ums/SKILL.md) has the hook).

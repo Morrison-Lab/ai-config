@@ -66,6 +66,22 @@ check("P3 alone does not fail the default run", cui.exit_code(found) == 0)
 check("--any fails on an unowned P3", cui.exit_code(found, True) == 1)
 check("--any passes when nothing is unowned", cui.exit_code([], True) == 0)
 
+def fake_gh(path):
+    if "issues?state=open" in path:
+        return [{"number": n, "title": "t", "labels": [{"name": label}],
+                 "created_at": "2026-11-07T07:00:00Z"} for n, label in [(14, "P1"), (15, "P3")]]
+    paths.append(path)
+    return []
+
+
+real_gh, paths = cui.gh, []
+cui.gh = fake_gh
+check("load_repo skips P3 by default", [i["number"] for i in cui.load_repo("x")] == [14])
+check("a skipped P3 costs no per-issue request", not any("/issues/15/" in p for p in paths))
+check("load_repo reads P3 with include_p3",
+      [i["number"] for i in cui.load_repo("x", True)] == [14, 15])
+cui.gh = real_gh
+
 full_page = [{"title": "a ][ b"}] * cui.PER_PAGE
 fake_pages = {1: full_page, 2: [{"title": "c"}]}
 real_fetch = cui.fetch_page

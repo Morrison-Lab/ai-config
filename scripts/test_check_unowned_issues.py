@@ -120,6 +120,13 @@ got, failed = cui.load(["bad", "good"])
 check("one unreadable repo is reported and the others still load",
       failed == ["bad"] and [i["number"] for i in got] == [12])
 
+for stderr, words in [("gh: Not Found (HTTP 404)", "cannot see it"), ("gh: ... (HTTP 403)", "was refused"),
+                      ("connection reset", "request failed")]:
+    check(f"unread reason for {stderr!r}", words in cui.unread_reason(stderr))
+for repos, expected in [(["bad", "good"], 1), (["bad"], 2)]:
+    sys.argv = ["check-unowned-issues.py", *(f"--repo={repo}" for repo in repos)]
+    check(f"main() over {repos} exits {expected}", cui.main() == expected)
+
 # main() must pass --any through to the load, the filter and the exit code.
 cui.load_repo = lambda repo, include_p3=False: [issue(16, ["P3"])] if include_p3 else []
 for flags, expected in [([], 0), (["--any"], 1)]:

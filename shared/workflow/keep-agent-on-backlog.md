@@ -80,7 +80,8 @@ Pass `--repo` to read a project's own repos, and `--any` to add P3 issues and ex
 A waiting thread picking its next issue passes both, since that issue can be a P3.
 It exits 1 when a P1 issue, or an issue labeled `owed-followup`, has been unowned for more than an hour.
 It cannot see threads, so the coordinator checks the live thread list for each issue it reports before starting a thread on it.
-It exits 2 when a repo cannot be read, after reporting the rest.
+Otherwise it exits 2 when a repo could not be read.
+It always reports the repos it did read, and says why it could not read each other one.
 The check works on its own: it does not depend on the scheduled task.
 
 ## Deciding whether an agent is working

@@ -63,6 +63,12 @@ the form): the retry guard already proves the user's word is the only route,
 since a standing grant does not clear a classifier denial. A message gets no
 such pass. The why-and-tries check still runs.
 
+ai-config#6904: the hand-off check and the third check do not run on a menu the
+person asked for. Their last turn asks for suggestions, options or a choice
+("suggest up to three things"), and the message lists at least two choices or
+is a request_decision card. Picking from that menu was always their step.
+The claim that a step cannot be done is still checked.
+
 ai-config#6370 (2026-12-02), three false refusals in a project coordinator:
 
   * A harness event (a wake, a coordinator relay) opens the person's turn only
@@ -414,6 +420,49 @@ def person_turn(entry: dict) -> bool:
     return not HARNESS_RECORD.search(text) or bool(HUMAN_WORDS.search(text))
 
 
+# The words of a person inside a wake or a relay: only these are theirs.
+HUMAN_BODY = re.compile(r"(?:" + HUMAN_WORDS.pattern + r")[^>]*>(.*?)</(?:message|cited)>", re.I | re.S)
+# "suggest up to three things", "what are my options", "which should we do first".
+MENU_REQUEST = re.compile(
+    r"\b(?:suggest(?:ions?)?|recommend(?:ations?)?|options|choices)\b"
+    r"|\b(?:give|show|offer|list)\s+me\b[^.?!\n]{0,40}\b(?:ideas|alternatives|picks)\b"
+    r"|\bwhich\b[^.?!\n]{0,60}\b(?:should|would|could)\s+(?:i|we|you)\b", re.I)
+MENU_ITEM = re.compile(r"^\s*(?:\d+[.)]|[-*])\s+\S", re.M)
+
+
+def person_words(entry: dict) -> str:
+    """What the person said in a record that opens their turn."""
+    text = record_text(entry)
+    if not HARNESS_RECORD.search(text):
+        return text
+    return "\n".join(m.group(1) for m in HUMAN_BODY.finditer(text))
+
+
+def person_asked_for_menu(path: str) -> bool:
+    """True when the person's last turn asks for suggestions, options or a choice (ai-config#6904)."""
+    if not path or is_real_user_turn is None:
+        return False
+    words = ""
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as handle:
+            for line in handle:
+                try:
+                    entry = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(entry, dict) and not entry.get("isSidechain") and person_turn(entry):
+                    words = person_words(entry)
+    except OSError:
+        return False
+    return bool(MENU_REQUEST.search(words))
+
+
+def requested_menu(text: str, tool: str, path: str) -> bool:
+    """True when the message is the menu of choices that the person asked for."""
+    is_menu = tool.endswith("request_decision") or len(MENU_ITEM.findall(text)) >= 2
+    return is_menu and person_asked_for_menu(path)
+
+
 _TURN_CACHE = {}
 
 
@@ -647,9 +696,10 @@ def main() -> int:
         if not isinstance(text, str) or stop_notice is None:
             return 0
         path = str(payload.get("transcript_path") or "")
-        reason = handoff_reason(text) or claim_reason(text)
+        menu = requested_menu(text, "", path)
+        reason = ("" if menu else handoff_reason(text)) or claim_reason(text)
         # No transcript, no evidence either way: the input check stays quiet (ai-config#6755).
-        if not reason and transcript_readable is not None and transcript_readable(path):
+        if not reason and not menu and transcript_readable is not None and transcript_readable(path):
             reason = input_claim_reason(text, "", path)
         if reason:
             print(stop_notice(payload, reason, "handoff-ask-needs-why"))
@@ -664,7 +714,8 @@ def main() -> int:
     # that read it would refuse every attempt (ai-config#6755, #6760).
     blind = transcript_readable is not None and not transcript_readable(path)
     reason = ""
-    if TOOL.search(tool):
+    menu = requested_menu(text, tool, path)
+    if TOOL.search(tool) and not menu:
         reason = handoff_reason(text)
         if reason and tool.endswith("request_decision"):
             if blind:
@@ -676,7 +727,7 @@ def main() -> int:
                 reason = ""
     if not reason and not tool.endswith("request_decision"):
         reason = claim_reason(text)
-    if not reason:
+    if not reason and not menu:
         if blind and input_claim(text, tool):
             print(missing_transcript_context(
                 "handoff-ask-needs-why", "an adversarially briefed subagent",

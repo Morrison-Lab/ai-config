@@ -24,12 +24,21 @@ Rule, on `mcp__hearthbot__set_thread_resolved` with `resolved: true`:
      POST to `repos/<o>/<r>/pulls`, ai-config#6256 and #6260) is
      open by a live read, which covers search-index lag and a PR with no
      attribution block.
-  4. DENY when any of that is unknown: no target thread, `gh` missing or
+     A cloud project thread keeps no transcript with a turn in it, so its own
+     thread id is nowhere to read, and its resolve tool may take no
+     `thread_id` (ai-config#6651). There the session's own id
+     (`CLAUDE_CODE_REMOTE_SESSION_ID`) stands in: DENY when an open attributed
+     PR's body links that session, or when a PR in the transcript's `pr-link`
+     records links that session and is open. Such a PR's body also names the
+     thread, whose other open PRs then deny as in rule 2.
+  4. DENY when any of that is unknown: no target thread or session, `gh` missing or
      failing, `incomplete_results`, fewer results read than the total, the
      20 s read budget spent, or any other error.
      An unknown answer never allows a resolve; a resolve can always wait.
 
-Known gaps, each an allow: a PR outside the searched owners
+Known gaps, each an allow: in a thread with no transcript, a PR opened by an
+earlier session of the same thread when no PR of this session names the
+thread; a PR outside the searched owners
 (`THREAD_PRS_OWNERS`), a private repo the token cannot see, and a PR opened in
 the last minute or so by another thread (search-index lag) when a coordinator
 resolves that thread by `thread_id`.
@@ -50,11 +59,14 @@ if _LIB not in sys.path:
 
 from pr_create import created_pr_repo, creates_pr  # noqa: E402
 from thread_prs import (  # noqa: E402
+    THREAD_IN_BODY,
     ThreadPrsUnknown,
     gh_fetcher,
-    open_prs_by_thread,
+    open_attributed_prs,
     pr_state,
+    pr_state_and_body,
 )
+from transcript_meta import is_project_session, transcript_readable  # noqa: E402
 
 RESOLVE_TOOL = "set_thread_resolved"
 # Only a thread session's spawn wake names its own thread; a coordinator's
@@ -64,6 +76,10 @@ THREAD_SESSION_MARK = "You are a Thread Session"
 OWN_THREAD = re.compile(r'<thread ts="(cmsg_[A-Za-z0-9]+)"')
 BARE_NUMBER = re.compile(r"\A\s*(\d+)\s*\Z")
 PR_URL = re.compile(r"https://github\.com/([^/\s\"]+)/([^/\s\"]+)/pull/(\d+)")
+REMOTE_SESSION = re.compile(r"\Acse_([A-Za-z0-9]+)\Z")
+# The newest `pr-link` records to read live: each is one request, and search
+# already covers every PR older than a few minutes.
+MAX_LINKED_PRS = 5
 FETCH_TIMEOUT = 8
 # hooks.json gives this hook 30 s; a hook killed by its timeout lets the call
 # through, so every read together must finish well inside it.
@@ -158,6 +174,54 @@ def _read_one(path, own, created_ids, created):
     return own
 
 
+def blind_session(path):
+    """This session's id as PR bodies link it, or "" unless the thread keeps no transcript."""
+    if not is_project_session() or transcript_readable(path):
+        return ""
+    m = REMOTE_SESSION.match(os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID", ""))
+    return f"session_{m.group(1)}" if m else ""
+
+
+def linked_prs(path):
+    """The newest PRs in the transcript's `pr-link` records, as (owner, repo, number)."""
+    if not isinstance(path, str) or not os.path.isfile(path):
+        return []
+    found = {}
+    with open(path, encoding="utf-8", errors="ignore") as fh:
+        for line in fh:
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(entry, dict) or entry.get("type") != "pr-link":
+                continue
+            m = PR_URL.match(str(entry.get("prUrl") or ""))
+            if m:
+                key = (m.group(1), m.group(2), int(m.group(3)))
+                found.pop(key, None)
+                found[key] = True
+    return list(found)[-MAX_LINKED_PRS:]
+
+
+def session_open_prs(fetch, items, session, path):
+    """URLs of the open PRs of the thread that `session` (a `session_...` id) works in."""
+    link = re.compile(re.escape(session) + r"(?![A-Za-z0-9])")
+    urls, threads = set(), set()
+    for url, body in items:
+        if link.search(body):
+            urls.add(url)
+            threads.update(THREAD_IN_BODY.findall(body))
+    for o, r, n in linked_prs(path):
+        state, body = pr_state_and_body(fetch, o, r, n)
+        if not link.search(body):
+            continue
+        threads.update(THREAD_IN_BODY.findall(body))
+        if state == "open":
+            urls.add(f"https://github.com/{o}/{r}/pull/{n}")
+    urls.update(url for url, body in items if threads.intersection(THREAD_IN_BODY.findall(body)))
+    return sorted(urls)
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -173,16 +237,23 @@ def main() -> int:
     # From here on any failure denies: a crashed hook is a non-blocking error,
     # which would let the resolve through.
     try:
-        own, created = read_transcript(payload.get("transcript_path"))
+        path = payload.get("transcript_path")
+        own, created = read_transcript(path)
         arg = inp.get("thread_id")
         target = arg if isinstance(arg, str) and arg else own
-        if not target:
+        session = "" if target else blind_session(path)
+        if not target and not session:
             deny(f"{TAG} Cannot tell which thread this resolves, so cannot check its PRs. "
-                 "Pass thread_id. ai-config#6224.")
+                 "Pass thread_id if the tool takes one. Otherwise leave the thread open and "
+                 "tell the user that it is ready to resolve. ai-config#6224, ai-config#6651.")
             return 0
         fetch = gh_fetcher(timeout=FETCH_TIMEOUT, budget=TOTAL_BUDGET)
-        open_urls = list(open_prs_by_thread(fetch).get(target, []))
-        if target == own:
+        items = open_attributed_prs(fetch)
+        if session:
+            open_urls = session_open_prs(fetch, items, session, path)
+        else:
+            open_urls = [url for url, body in items if target in THREAD_IN_BODY.findall(body)]
+        if target and target == own:
             for o, r, n in sorted(created):
                 url = f"https://github.com/{o}/{r}/pull/{n}"
                 if url not in open_urls and pr_state(fetch, o, r, n) == "open":
@@ -195,7 +266,7 @@ def main() -> int:
         return 0
 
     if open_urls:
-        deny(f"{TAG} Thread {target} owns open PRs: {' '.join(sorted(open_urls))}. "
+        deny(f"{TAG} {f'Thread {target}' if target else 'This thread'} owns open PRs: {' '.join(sorted(open_urls))}. "
              "Ezra, 2026-11-29: a thread with an open PR must not be resolved (\"don't let "
              "this happen again\", after mlg#336 sat open in a resolved thread for twelve "
              "days). Keep the thread open, keep each PR subscribed with a send_later "

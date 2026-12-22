@@ -32,7 +32,8 @@ path = args[1]
 state = fx.get("pulls", {}).get(path)
 if state is None:
     sys.stderr.write("HTTP 404\n"); sys.exit(1)
-print(json.dumps({"state": "closed" if state != "open" else "open", "merged": state == "merged"}))
+print(json.dumps({"state": "closed" if state != "open" else "open", "merged": state == "merged",
+                  "body": fx.get("bodies", {}).get(path, "")}))
 '''
 
 
@@ -147,7 +148,50 @@ CASES = [
 ]
 
 
-def run(tool_input, entries, fixture, tmp):
+SESSION = "session_01VDkNzpFp44"
+BLIND = {"CLAUDE_CODE_PROJECTS_SESSION": "1", "CLAUDE_CODE_REMOTE_SESSION_ID": "cse_01VDkNzpFp44"}
+
+
+def session_body(tid, session=SESSION):
+    return body(tid) + f"\n\nhttps://claude.ai/code/{session}"
+
+
+def linked(n):
+    return {"type": "pr-link", "sessionId": "s", "prNumber": n,
+            "prUrl": f"https://github.com/Morrison-Lab/ai-config/pull/{n}"}
+
+
+def session_item(n, tid, session=SESSION):
+    return {"html_url": f"https://github.com/Morrison-Lab/mlg/pull/{n}", "body": session_body(tid, session)}
+
+
+R = {"resolved": True}
+# ai-config#6651: a cloud project thread, whose transcript holds no turn.
+# (name, transcript entries, fixture, env, should_deny)
+BLIND_CASES = [
+    ("blind: no PR of this session is open", [], {"search": [page([item(9, OTHER)])]}, BLIND, False),
+    ("blind: an open PR links this session", [], {"search": [page([session_item(9, OWN)])]}, BLIND, True),
+    ("blind: an open PR links a session with a longer id", [],
+     {"search": [page([session_item(9, OTHER, SESSION + "X")])]}, BLIND, False),
+    ("blind: a pr-link PR not yet in search is open", [linked(77)],
+     {**EMPTY, "pulls": {PULL + "77": "open"}, "bodies": {PULL + "77": session_body(OWN)}}, BLIND, True),
+    ("blind: a pr-link PR of another session is not ours", [linked(77)],
+     {**EMPTY, "pulls": {PULL + "77": "open"}, "bodies": {PULL + "77": body(OTHER)}}, BLIND, False),
+    ("blind: a merged pr-link PR allows", [linked(77)],
+     {**EMPTY, "pulls": {PULL + "77": "merged"}, "bodies": {PULL + "77": session_body(OWN)}}, BLIND, False),
+    ("blind: a merged PR names the thread, whose older PR is open", [linked(77)],
+     {"search": [page([item(336, OWN)])], "pulls": {PULL + "77": "merged"},
+      "bodies": {PULL + "77": session_body(OWN)}}, BLIND, True),
+    ("blind: a pr-link PR that cannot be read denies", [linked(77)], EMPTY, BLIND, True),
+    ("blind: gh fails", [], {"fail": True}, BLIND, True),
+    ("blind: no session id", [], EMPTY, {"CLAUDE_CODE_PROJECTS_SESSION": "1"}, True),
+    ("session id outside a project thread", [], EMPTY,
+     {"CLAUDE_CODE_REMOTE_SESSION_ID": "cse_01VDkNzpFp44"}, True),
+    ("a coordinator with a readable transcript still denies", [COORD_WAKE], EMPTY, BLIND, True),
+]
+
+
+def run(tool_input, entries, fixture, tmp, extra_env=None):
     fx = os.path.join(tmp, "fx.json")
     with open(fx, "w", encoding="utf-8") as fh:
         json.dump(fixture, fh)
@@ -166,7 +210,10 @@ def run(tool_input, entries, fixture, tmp):
                     fh.write(json.dumps(sub) + "\n")
     name = RESOLVE if tool_input is not None else "mcp__hearthbot__post_message"
     payload = {"tool_name": name, "tool_input": tool_input or {"text": "hi"}, "transcript_path": tpath}
-    env = {**os.environ, "PATH": f"{tmp}{os.pathsep}{os.environ.get('PATH', '')}",
+    # The session running these tests may itself be a cloud project thread.
+    base = {k: v for k, v in os.environ.items() if k not in (
+        "CLAUDE_CODE_PROJECTS_SESSION", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_REMOTE_SESSION_ID")}
+    env = {**base, **(extra_env or {}), "PATH": f"{tmp}{os.pathsep}{os.environ.get('PATH', '')}",
            "FAKE_GH_FIXTURE": fx}
     out = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
                          capture_output=True, text=True, env=env, timeout=60)
@@ -182,12 +229,14 @@ def main() -> int:
         with open(gh, "w", encoding="utf-8") as fh:
             fh.write(FAKE_GH.replace("#!/usr/bin/env python3", f"#!{sys.executable}", 1))
         os.chmod(gh, 0o755)
-        for name, tool_input, entries, fixture, want in CASES:
-            got, out = run(tool_input, entries, fixture, tmp)
+        cases = [(*case, None) for case in CASES]
+        cases += [(name, R, entries, fixture, want, env) for name, entries, fixture, env, want in BLIND_CASES]
+        for name, tool_input, entries, fixture, want, env in cases:
+            got, out = run(tool_input, entries, fixture, tmp, env)
             ok = got == want
             failures += not ok
             print(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f": {out}"))
-    print(f"{len(CASES) - failures}/{len(CASES)} passed")
+    print(f"{len(cases) - failures}/{len(cases)} passed")
     return 1 if failures else 0
 
 

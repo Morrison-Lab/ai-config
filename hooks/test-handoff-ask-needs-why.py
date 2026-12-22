@@ -257,9 +257,32 @@ CLAIM_CASES = [
      {"thread_id": "cmsg_x", "text": "You cannot push from that container."}, True),
 ]
 
+# ai-config#6904: the person asked for a menu, so picking from it is their step.
+MENU_ASK = ("suggest up to three things you could start for me next. Favor work you can take all "
+            "the way to a pull request I can merge.")
+MENU = ("1. Fix the export bug, ending in a pull request you can merge.\n"
+        "2. Draft the methods section, which waits on your pick of a journal.\n"
+        "3. Tidy the figures.\n\nTo start any of them, reply with their numbers. "
+        "This is waiting on your pick, and you'll need to merge the pull request.")
+
 # Claims that the user's input is needed (ai-config#6075), with and without
 # an adversarial check this turn.
 INPUT_CASES = [
+    ("menu the person asked for", POST, {"text": MENU}, [typed(MENU_ASK)], False),
+    ("menu asked for in a wake", POST, {"text": MENU},
+     [wake("mention", f'<message trigger="true" from="human" trust="principal">{MENU_ASK}</message>')], False),
+    ("card after asking for options", DECIDE, CARD, [typed("What are my options here?")], False),
+    ("which should we do, card", DECIDE, CARD, [typed("which one should we fix first?")], False),
+    ("the same menu, unasked", POST, {"text": MENU}, None, True),
+    ("asked for a menu in an earlier turn", POST, {"text": MENU}, [typed(MENU_ASK), USER], True),
+    ("asked for a menu, reply is one hand-off", POST, {"text": "Please press merge on #12."},
+     [typed(MENU_ASK)], True),
+    ("a factual which", DECIDE, CARD, [typed("which PR broke the build?")], True),
+    ("suggest, said by the assistant in a wake", POST, {"text": MENU},
+     [wake("mention", '<message trigger="false" from="assistant" trust="relay">I suggest options</message>\n'
+           '      <message trigger="true" from="human" trust="principal">next</message>')], True),
+    ("menu with an unchecked cannot-do claim", POST, {"text": MENU + "\nI can't push the branch."},
+     [typed(MENU_ASK)], True),
     ("waiting on your approval, no check", POST, {"text": "This is waiting on your approval."}, None, True),
     ("waiting on your approval, checked", POST, {"text": "This is waiting on your approval."},
      check_entries(), False),
@@ -601,13 +624,26 @@ def main() -> int:
                 failures += 1
                 print(f"FAIL {name}: blocked={got}, want {want}")
 
+    for name, first, want in (("stop, menu asked for", typed(MENU_ASK), False),
+                              ("stop, menu not asked for", USER, True)):
+        path = transcript([first])
+        try:
+            out = run({"hook_event_name": "Stop", "session_id": "test-handoff-" + uuid.uuid4().hex,
+                       "transcript_path": path, "last_assistant_message": MENU})
+        finally:
+            os.unlink(path)
+        got = bool(out.strip()) and json.loads(out).get("decision") == "block"
+        if got != want:
+            failures += 1
+            print(f"FAIL {name}: blocked={got}, want {want}")
+
     if denied(run({"tool_name": POST, "tool_input": "not a dict"})) or run({"garbage": True}).strip():
         failures += 1
         print("FAIL malformed payload did not fail open")
 
     failures += blind_cases()
 
-    total = len(CASES) + len(CLAIM_CASES) + len(INPUT_CASES) + 8 + 10
+    total = len(CASES) + len(CLAIM_CASES) + len(INPUT_CASES) + 8 + 10 + 2
     print(f"{total - failures}/{total} passed")
     return 1 if failures else 0
 

@@ -152,11 +152,29 @@ _RX_PEER_MESSAGE = re.compile(
 _RX_INTERRUPT = re.compile(r"^\s*\[Request interrupted[^\]]*\]?", re.I)
 
 
-def is_peer_message_text(text: str) -> bool:
-    """True when `text` is only another agent's message, a subagent's hand-back included."""
+# A background task's notice, with the harness's lead-in, or a system reminder.
+# Unlike `_RX_INJECTED_ELEMENT` this leaves out `<command-name>`, which records a
+# slash command the person ran.
+_RX_NOTICE = re.compile(
+    r"^\s*(?:\[SYSTEM NOTIFICATION\b[^\]\n]*\][^<]*)?"
+    r"<(system-reminder|task-notification)\b[^>]*>.*?(?:</\1>|\Z)",
+    re.S | re.I)
+
+
+def has_only_agent_text(text: str) -> bool:
+    """True when `text` holds only other agents' messages and harness notices.
+
+    A subagent's hand-back is such a message. False for an empty text, and for
+    one where anything the person typed or ran remains.
+    """
     if not isinstance(text, str) or not text.strip():
         return False
-    return not _RX_PEER_MESSAGE.sub("", text, count=1).strip()
+    rest = text
+    while True:
+        stripped = _RX_NOTICE.sub("", _RX_PEER_MESSAGE.sub("", rest, count=1), count=1)
+        if stripped == rest:
+            return not rest.strip()
+        rest = stripped
 
 
 def strip_injected_text(text: str) -> str:

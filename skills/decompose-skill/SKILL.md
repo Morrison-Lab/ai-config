@@ -156,7 +156,6 @@ skill, whichever the reference actually meant.
 python3 scripts/validate-skills.py      # frontmatter + wrapper-sync + manifest checks
 python3 scripts/sync-codex-skill-wrappers.py   # REQUIRED if a sibling skill was added (bucket 3)
 python3 scripts/check-links.py
-python3 scripts/check-vendored-drift.py
 ```
 
 Branch + PR (not direct to `main`), request `the repository owner` as reviewer

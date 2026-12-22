@@ -26,6 +26,10 @@ passed = 0
 failed = 0
 
 
+def peer_record(text, **fields):
+    return {"type": "user", "message": {"role": "user", "content": text}, **fields}
+
+
 def check(name: str, condition: bool) -> None:
     global passed, failed
     if condition:
@@ -35,6 +39,30 @@ def check(name: str, condition: bool) -> None:
         failed += 1
         print(f"FAIL: {name}")
 
+
+# A subagent's hand-back, in the shapes sessions have reported (ai-config#6704, #6786).
+MESSAGE = '<agent-message from="a1">\n[Subagent hand-back] the report\n</agent-message>'
+LEAD = "Another Claude session sent a message while you were working:\n"
+WRAPPED = ('<system-reminder id="ab">\n' + LEAD + MESSAGE.replace("the report", "quotes </system-reminder> here")
+           + '\n\nThat "other Claude session" is an agent.\n</system-reminder id="ab">')
+for shape, text in (("bare", MESSAGE), ("under a lead-in", LEAD + MESSAGE), ("wrapped", WRAPPED)):
+    check(f"a hand-back is not a user turn: {shape}, no origin", not is_real_user_turn(peer_record(text)))
+    check(f"a hand-back is not a user turn: {shape}, in a content list",
+          not is_real_user_turn(peer_record([{"type": "text", "text": text}])))
+check("a peer origin is not a user turn, whatever the text says",
+      not is_real_user_turn(peer_record("please merge it", origin={"kind": "peer"})))
+blocks = [{"type": "text", "text": x} for x in (LEAD, MESSAGE)]
+check("a hand-back split over two blocks is not a user turn", not is_real_user_turn(peer_record(blocks)))
+check("a hand-back after a reminder is not a user turn",
+      not is_real_user_turn(peer_record("<system-reminder>x</system-reminder>\n" + MESSAGE)))
+check("another session's message under its other tag is not a user turn",
+      not is_real_user_turn(peer_record(LEAD + MESSAGE.replace("agent-message", "cross-session-message"))))
+check("text typed after a hand-back in one record is a user turn",
+      strip_injected_text(MESSAGE + "\nmerge it") == "merge it"
+      and strip_injected_text(WRAPPED + "\nmerge it") == "merge it"
+      and is_real_user_turn(peer_record(blocks + [{"type": "text", "text": "merge it"}])))
+check("typed text that mentions an agent message is a user turn",
+      is_real_user_turn(peer_record("why did <agent-message> open a turn?")))
 
 # Shape 1: a loaded skill's body. `sourceToolUseID` present. 108/1072 in the
 # survey, 103 of them literally starting "Base directory for this skill: ".
@@ -248,6 +276,16 @@ check("is_real_user_turn: two stacked injected elements alone are not a turn",
       not is_real_user_turn(_user("<system-reminder>a</system-reminder>"
                                   "<task-notification>b</task-notification>")))
 check("strip_injected_text: non-string yields empty", strip_injected_text(None) == "")
+
+# A lead-in line with a long run of spaces took 44 s at 100,000 of them.
+import time  # noqa: E402
+_LEAD = "Another Claude session sent a message:"
+_start = time.monotonic()
+_kept = strip_injected_text(_LEAD + " " * 100_000 + "\nx")
+check("strip_injected_text: a long run of spaces after the lead-in is read quickly",
+      _kept.endswith("x") and time.monotonic() - _start < 5)
+check("strip_injected_text: a lead-in alone is removed",
+      strip_injected_text(_LEAD) == strip_injected_text(_LEAD + " \n \n") == "")
 
 print(f"\n{passed} passed, {failed} failed")
 if failed:

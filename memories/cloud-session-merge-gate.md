@@ -255,6 +255,18 @@ Learned on [ai-config#6373](https://github.com/Morrison-Lab/ai-config/pull/6373)
   It delivers them to the running session.
   `send_message` to that session's id is refused, because a Remote Control session takes only its owner's messages.
 
+## When the CI OpenCode review hangs, or repeats a false finding
+
+Learned on [ai-config#7010](https://github.com/Morrison-Lab/ai-config/pull/7010) (2026-12-22).
+
+- **Do:** when the free model hangs, set `opencode-fallback-model` in the repository's caller of gha's `opencode-code-review.yml`.
+  GitHub runs a pull request's own copy of the workflow, so the blocked pull request can carry the change and test it on itself.
+  In [run 51144876543](https://github.com/Morrison-Lab/ai-config/actions/runs/51144876543), the retry on `opencode-go/beam-contributor` gave a full review after `opencode/big-pickle` hung.
+- **Don't:** re-run the hung review on the same model for hours, or ask for a waiver of the check, before you set a second model.
+- **Do:** answer a false OpenCode finding in the diff, with a code comment or a test, and push.
+- **Don't:** post a rebuttal comment and re-run.
+  The review does not read the pull request's comments, and the re-run on that pull request repeated the rebutted finding.
+
 ## Wording the annotation disposition comment
 
 Learned on [ai-config#6103](https://github.com/Morrison-Lab/ai-config/pull/6103) (2026-11-24).

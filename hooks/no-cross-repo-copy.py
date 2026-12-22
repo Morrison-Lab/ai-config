@@ -45,7 +45,7 @@ MARKDOWN = re.compile(r"\.(?:md|qmd|rmd|markdown)$", re.I)
 WORKFLOW_PATH = re.compile(r"(?:^|/)\.github/workflows/[^/]+\.ya?ml$")
 CALLER = re.compile(r"^\s*uses:\s*Morrison-Lab/gha/\.github/workflows/", re.M | re.I)
 STEP = re.compile(r"^\s*(?:-\s*)?(?:run|steps):", re.M)
-EXEMPT_PATH = re.compile(
+EXEMPT_PATH = re.compile(  # shared/vendored/: where consumer repos of gha's sync-shared-fragments put copies
     r"(?:^|/)(?:_extensions|vendor|node_modules)/|(?:^|/)shared/vendored/"
     r"|(?:^|/)(?:LICEN[CS]E|COPYING)(?:\.[A-Za-z]+)?$",
     re.I,

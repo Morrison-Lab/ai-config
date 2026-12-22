@@ -10,7 +10,7 @@ Run the backlog triage pass from [`triage-backlog`](../../shared/workflow/triage
 
 ## Procedure
 
-Commands are annotated with their abstract operation token; in a session without `gh`, resolve through [`tool-mappings.md`](../../tool-mappings.md). The instrument itself needs `gh` to fetch and apply; without it, fetch the open issues through the mapped list tool into a JSON file and pass `--input`, then perform the plan’s operations through the mapped issue write tool.
+Commands are annotated with their abstract operation token; in a session without `gh`, resolve through [`tool-mappings.md`](../../tool-mappings.md). The instrument fetches and applies through `gh api`, which works in a cloud session too; where `gh` is missing, fetch the open issues through the mapped list tool into a JSON file and pass `--input`, then perform the plan’s operations through the mapped issue write tool.
 
 ### 1. Build the plan
 

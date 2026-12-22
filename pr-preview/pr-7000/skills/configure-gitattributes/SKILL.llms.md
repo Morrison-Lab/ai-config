@@ -64,7 +64,7 @@ When in doubt, default to git’s normal 3-way merge (i.e. don’t add an attri
 ## Notes
 
 - This skill edits `.gitattributes` only. It does not touch `.gitignore` (what’s tracked at all) or CI config — those are separate concerns even though they’re often edited in the same session.
-- Existing `.gitattributes` precedent in this corpus: `shared/vendored/` and `_extensions/` directories in consumer repos are natural `linguist-vendored` candidates; check whether the target repo already attributes them before adding a duplicate line.
+- In consumer repos, `_extensions/` and `shared/vendored/` (the folder gha’s `sync-shared-fragments` example writes to) are natural `linguist-vendored` candidates; check whether the target repo already attributes them before adding a duplicate line.
 - **GitHub’s own mergeable/conflict indicator doesn’t evaluate a merge driver configured here.** The PR page’s conflict banner and the `mergeable_state` API field reflect GitHub’s own merge check, which does not invoke `merge=<driver>` declarations. A merge GitHub reports as conflicting can auto-resolve cleanly under a real local `git merge` that honors `.gitattributes` (or the reverse). See [`ultracode-merge-conflicts`](../../shared/workflow/ultracode-merge-conflicts.md) for when this matters enough to verify with a real local merge instead of trusting the platform’s flag.
 
 Back to top

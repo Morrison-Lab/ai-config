@@ -20,21 +20,25 @@ A cloud session has no `/mnt/project-files/books/` unless a thread put it there,
 and mlr is not attached by default.
 Still list `/mnt/project-files/books/` first,
 and if it is absent, say so in the reply, since that is half of the search.
-Then attach mlr with `add_repo` (owner `Morrison-Lab`, repo `mlr`),
-then list `books/` with `gh api repos/Morrison-Lab/mlr/contents/books`
-and fetch one PDF by its blob sha, which handles files over the contents API's size limit:
+Then list `books/` with `gh api repos/Morrison-Lab/mlr/contents/books`.
+If that call fails because the session cannot reach mlr,
+attach mlr with `add_repo` (owner `Morrison-Lab`, repo `mlr`) and try again.
+A subagent has no `add_repo`, so it reports the failure to the session that dispatched it,
+which attaches mlr and dispatches it again.
+Then fetch one PDF and convert it in a single Bash call:
 
 ```bash
-d=$(mktemp -d)
+d=$(mktemp -d) && echo "$d"
 gh api -H "Accept: application/vnd.github.raw" \
-  repos/Morrison-Lab/mlr/git/blobs/<sha> > "$d/book.pdf"
+  "repos/Morrison-Lab/mlr/contents/books/<file>.pdf" > "$d/book.pdf"
 pdftotext -layout "$d/book.pdf" "$d/book.txt"
 ```
 
 The scratch directory keeps the copyrighted PDF out of the checkout,
 so a read-only check can run the recipe without editing the repository.
-Then search `$d/book.txt` with the Grep tool,
-and when the check is done, delete the copy with `rm -rf "$d"`,
+Each Bash call starts a new shell, so `$d` is empty in later calls.
+Search the converted text with the Grep tool at the literal path that `echo` printed,
+and when the check is done, delete that literal path with `rm -rf`,
 so the copyrighted PDF does not stay in the temp directory.
 On 2026-12-22 a circuits PR swapped checked-looking section numbers for a coarser chapter locator,
 because the review called them unverifiable;

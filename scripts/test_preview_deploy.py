@@ -337,11 +337,11 @@ def main():
 
     blocked = lambda url: pd.PROXY_BLOCKED  # noqa: E731
     r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv]), blocked)
-    check("ai-config#6995: a proxy-refused URL whose Pages deploy succeeded is deployed",
+    check("ai-config#7011: a proxy-refused URL whose Pages deploy succeeded is deployed",
           r.status == "deployed" and "proxy" in r.detail)
     r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
                                pages_runs=[dict(PAGES_OK[0], status="in_progress", conclusion=None)]), blocked)
-    check("ai-config#6995: a proxy-refused URL with its Pages deploy still running is not deployed",
+    check("ai-config#7011: a proxy-refused URL with its Pages deploy still running is not deployed",
           r.status == "missing" and "running" in r.detail)
 
     def tunnel_refused(*args, **kwargs):

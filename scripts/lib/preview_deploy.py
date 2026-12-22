@@ -92,7 +92,7 @@ PAGES_AUTH = -1
 # A cloud session's agent proxy can refuse the Pages host outright (a CONNECT
 # answered 403, "Tunnel connection failed"), so the URL cannot be probed from
 # there either; step 3 is then the only evidence, as for a private site
-# (ai-config#6995, 2026-12-22). A refusal by the site itself is an HTTP status
+# (ai-config#7011, 2026-12-22). A refusal by the site itself is an HTTP status
 # and is still read as one.
 PROXY_BLOCKED = -2
 PROXY_BLOCKED_RX = re.compile(r"Tunnel connection failed: 403")

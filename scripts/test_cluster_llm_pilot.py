@@ -32,9 +32,9 @@ class TriageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             issues = Path(tmp, "issues.jsonl")
             results = Path(tmp, "results.json")
-            issues.write_text("".join(json.dumps(r) + "\n" for r in rows))
+            issues.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
             triage.main("http://unused", issues, results)
-            return json.loads(results.read_text())
+            return json.loads(results.read_text(encoding="utf-8"))
 
     def test_agreement_and_baseline(self):
         rows = [{"number": n, "label": label} for n, label in enumerate(["P1", "P2", "P2", "P3"])]
@@ -84,7 +84,7 @@ class RunScriptTest(unittest.TestCase):
             }
             for name, body in stubs.items():
                 stub = bin_dir / name
-                stub.write_text(f"#!/bin/sh\n{body}\n")
+                stub.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
                 stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
             env = dict(os.environ, _CONDOR_SCRATCH_DIR=tmp, PATH=f"{bin_dir}:{os.environ['PATH']}")
             return subprocess.run(

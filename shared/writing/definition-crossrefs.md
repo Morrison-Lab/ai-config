@@ -166,6 +166,16 @@ one of:
   Rewording to "the sequence's limit", with only "limit" linked, fixes it.
   The check's own handling is tracked in
   [gha#2146](https://github.com/Morrison-Lab/gha/issues/2146).
+- **Link text names an alias** --- when the link text names a term that a
+  definition carries as an alias id (qwx's `aliases="old-id"` div attribute),
+  link the alias id, not the canonical one: `[natural numbers](#def-natural-numbers)`,
+  where `def-natural-numbers` is an alias of `def-nonnegative-integers`.
+  Never repoint such a link to the canonical id just because the alias's
+  original div was merged away.
+  Ezra, 2026-12-21: "should the lines where the prose says natural numbers
+  link to def-natural-numbers?", after which the two PRs that had repointed
+  those links ([csci201#254](https://github.com/Morrison-Lab/csci201/pull/254)
+  and a private grading-repository PR) were closed unmerged.
 - **Doubled type word** --- the mention writes the type name in front of a
   crossref that already supplies it; drop the hand-written word.
 

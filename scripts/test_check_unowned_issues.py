@@ -52,6 +52,8 @@ check("an owed-followup with no P-label ranks 3", found[0]["rank"] == 3)
 
 found = cui.find_unowned([issue(8, ["P2"]), issue(9, ["P1"])], NOW)
 check("P1 sorts before P2", [i["number"] for i in found] == [9, 8])
+check("the highest of two priority labels wins, whatever their order",
+      cui.priority(["P3", "P1"]) == 1 and cui.priority(["P1", "P3"]) == 1)
 
 for body in ["Owner: alice", "Owner: @alice", "owner:bob", "Claimed by X"]:
     check(f"claim recognized: {body!r}",

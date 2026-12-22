@@ -97,6 +97,9 @@ jobs:
       - name: Run github-mcp-server installer tests
         # ai-config#6265: the installer replaces an earlier entry and restores it when the new add fails.
         run: python3 scripts/test_install_github_mcp.py
+      - name: Run cluster LLM pilot tests
+        # ai-config#6988: smoke tests for the HTCondor pilot scripts.
+        run: python3 scripts/test_cluster_llm_pilot.py
       - name: Run tracked-sources-digest tests
         run: python3 scripts/test_tracked_sources_digest.py
       - name: Run check-stop-hook-shapes tests

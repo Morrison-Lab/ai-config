@@ -36,6 +36,7 @@ Each is a fragment this corpus already has, read for its **cost** rather than fo
 - **Work sitting at the conductor's tier that a cheaper or unbilled one could do.**
   [`delegate-to-opencode`](../../skills/delegate-to-opencode/SKILL.md) offers an unbilled hosted Zen tier and a subscription Go tier, while [`delegate-to-codex`](../../skills/delegate-to-codex/SKILL.md) is separately billed, so both come ahead of this session's own quota for bounded mechanical work.
   Never use a local or on-device model as the cheaper route.
+  [Batch jobs on the WWU CS cluster](../../memories/wwu-cs-it-instructions.md#llm-batch-jobs) are the exception (Ezra, 2026-12-22).
 - **A large tool output re-read rather than summarized once.**
   Record the conclusion and stop re-fetching the evidence, per [`efficient-pr-babysitting`](efficient-pr-babysitting.md).
 

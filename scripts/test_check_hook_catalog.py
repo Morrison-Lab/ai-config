@@ -109,6 +109,10 @@ def make_repo(tmpdir, entries, rows, heading=None, allowlisted=None,
         script_text = re.sub(r"KNOWN_UNREGISTERED = \{[^}]*\}", replacement, script_text)
     (root / "scripts" / "check-hook-catalog.py").write_text(
         script_text, encoding="utf-8")
+    (root / "scripts" / "lib").mkdir()
+    lib = SCRIPT.parent / "lib" / "hook_matcher.py"
+    (root / "scripts" / "lib" / lib.name).write_text(
+        lib.read_text(encoding="utf-8"), encoding="utf-8")
     # `hooks_json` keys groups by (event, matcher), so it cannot express two
     # groups carrying the SAME matcher -- which is one shape of double
     # binding. `hooks_text` writes the manifest verbatim for those cases.

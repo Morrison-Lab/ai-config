@@ -15,7 +15,7 @@ ruleset (ai-config#5610).
 
 ai-config#5610 proposed a stateful pair (PostToolUse records the new repo,
 PreToolUse blocks later work on it) that only covered `--template` creates.
-This hook is the stateless form, and it covers every create: the create
+This hook is the stateless form, with or without a template: the create
 itself is refused unless the SAME Bash command also applies the ruleset.
 Writing the two steps as one chain is cheap, and a stateless check cannot
 lose track of a pending repository between turns or sessions.
@@ -79,6 +79,10 @@ deleting the ruleset by hand.
   not seen. The daily `.github/workflows/org-rulesets.yml` run is the backstop
   for those, but it sees private repositories only once the
   `RULESET_AUDIT_TOKEN` secret is set.
+* A create inside a quoted `"$(...)"` or backticks, or behind a wrapper that
+  takes its own arguments (`timeout 60 gh ...`), is not seen.
+* An owner held in a variable (`gh repo create "$repo"`) cannot be read, so it
+  counts as no owner. `Morrison-Lab/$name` works, spelled the same in both steps.
 * The `gh api` parsing covers the ordinary spellings, not every one gh accepts.
   Short flags joined to `-i` (`-if name=x`) are not read, and a GraphQL block
   string or comment can hide a create or look like one. This hook stops an
@@ -87,8 +91,8 @@ deleting the ruleset by hand.
 * `create_repository` is refused from every MCP server, one for another forge
   included, because the tool's name does not say which forge it writes to.
 * A fork is out of scope here and in that run: lab forks follow upstream.
-* The hook does not check that the applier SUCCEEDED. Chain with `&&` so a
-  failed apply fails the command visibly.
+* The hook does not check that the applier SUCCEEDED or comes after the create.
+  Chain it after the create with `&&` so a failed apply fails the command visibly.
 * Fails OPEN on an unreadable payload or a broken `shellcmd` import (one
   stderr line), like the other Bash-parsing hooks here.
 """
@@ -126,6 +130,8 @@ VALUE_FLAGS = frozenset({
     "-l", "--license", "-p", "--template", "-r", "--remote", "-s", "--source",
     "-t", "--team",
 })
+# A redirection operator as shellcmd splits it off, such as `>`, `>&` or `>>`.
+RX_REDIRECT = re.compile(r"&?[<>]+[&|]?")
 # The organization apply-all.sh works on unless it is given --org.
 APPLIER_ORG = "Morrison-Lab"
 RX_RULESETS = re.compile(r"repos/([^/\s]+)/([^/\s]+)/rulesets/?$")
@@ -147,7 +153,9 @@ DENY_BASH = (
     "<ai-config>/examples/branch-rulesets/apply-all.sh --org {owner} --apply {short}\n"
     "or, for a repo made from a template, run the template's own "
     "`.github/scripts/apply-rulesets.sh {full}` in the same chain. Then verify "
-    "with `gh api repos/{full}/rules/branches/main` (not `[]`)."
+    "with `gh api repos/{full}/rules/branches/main` (not `[]`).\n\n"
+    "Write the owner out, as in `Morrison-Lab/$name`: this hook cannot read one "
+    "held in a variable."
 )
 CHAIN = (
     "  gh repo create <owner>/<name> ... && "
@@ -195,12 +203,27 @@ CONFIGURE_NEXT = (
 )
 
 
+def _without_redirects(argv):
+    """`argv` without its redirections: descriptor number, operator and target."""
+    kept, skip = [], False
+    for tok in argv:
+        if skip:
+            skip = False
+        elif RX_REDIRECT.fullmatch(tok):
+            skip = True
+            if kept and kept[-1].isdigit():
+                kept.pop()
+        else:
+            kept.append(tok)
+    return kept
+
+
 def _program(argv):
-    """Basename of the program a simple command runs, looking through a shell."""
-    _env, rest = strip_env(argv)
+    """Name of the program a simple command runs, looking through a shell, and its arguments."""
+    _env, rest = strip_env(_without_redirects(argv))
     if not rest:
         return None, []
-    prog = os.path.basename(rest[0])
+    prog = os.path.basename(rest[0]).removesuffix(".exe")
     if prog in SHELLS:
         script = next((i for i, t in enumerate(rest) if i and not t.startswith("-")), None)
         if script:
@@ -208,11 +231,25 @@ def _program(argv):
     return prog, rest[1:]
 
 
+def _split_short_flags(args):
+    """`gh repo create` arguments with `-cp V` and `-pV` written as `-c -p V`."""
+    split = []
+    for tok in args:
+        if re.match("-c[a-z]", tok):  # -c is the only short flag with no value
+            split.append("-c")
+            tok = "-" + tok[2:]
+        if tok[:2] in VALUE_FLAGS and len(tok) > 2:
+            split += [tok[:2], tok[2:].removeprefix("=")]
+        else:
+            split.append(tok)
+    return split
+
+
 def _create_target(args):
     """For `gh` argv after the program: the repo name if this is `repo create`."""
     if len(args) < 2 or args[0] != "repo" or args[1] not in ("create", "new"):
         return None
-    rest = args[2:]
+    rest = _split_short_flags(args[2:])
     if "--help" in rest:
         return None
     skip = False
@@ -231,7 +268,10 @@ def _create_target(args):
 def _full_name(target):
     """`owner/name` for any form gh takes: a name, HOST/OWNER/REPO or a clone URL."""
     parts = re.split("[/:]", target.rstrip("/").removesuffix(".git"))[-2:]
-    return "/".join(parts) if len(parts) == 2 else f"<owner>/{parts[0] or '<name>'}"
+    if len(parts) == 2:
+        return "/".join(parts)
+    # A lone variable may hold the owner too, so it is not shown as the name.
+    return "<owner>/<name>" if "$" in target or not target else f"<owner>/{parts[0]}"
 
 
 def _api_method_and_fields(args):
@@ -278,6 +318,7 @@ def _is_api_create(args):
 
 def _template(args):
     """Short name of the template a create copies, or None."""
+    args = _split_short_flags(args)
     for i, tok in enumerate(args):
         if tok in ("--template", "-p") and i + 1 < len(args):
             return args[i + 1].split("/")[-1]

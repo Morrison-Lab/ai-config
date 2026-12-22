@@ -71,6 +71,12 @@ BLOCK = [
     (C + " Morrison-Lab/x" + OWN + " --yes Morrison-Lab/other", "the template's applier names another"),
     (C + " Morrison-Lab/x && " + APPLY + " --apply Morrison-Lab/x", "the applier takes bare names"),
     ("gh repo new Morrison-Lab/x --public", "the alias of repo create"),
+    ("gh.exe repo create Morrison-Lab/x", "the Windows program name"),
+    ("repo=Morrison-Lab/x; " + C + ' "$repo"' + OWN + ' "$repo"', "owner hidden in a variable"),
+    (C + " -cp Morrison-Lab/rpt Morrison-Lab/x && " + APPLY + " --apply rpt",
+     "applier names the template, joined flags"),
+    (C + " Morrison-Lab/x -pMorrison-Lab/qwt && " + APPLY + " --apply x",
+     "site template in an attached flag, no Pages"),
 ]
 
 ALLOW = [
@@ -81,6 +87,12 @@ ALLOW = [
      "template's own applier, with Pages"),
     (C + " Morrison-Lab/x && gh api -X POST repos/Morrison-Lab/x/rulesets --input r.json",
      "direct ruleset POST"),
+    (C + " Morrison-Lab/x --clone && cd x" + OWN + " Morrison-Lab/x 2>&1 | tail -5",
+     "template's own applier, output piped"),
+    (C + " Morrison-Lab/x" + OWN + " Morrison-Lab/x >/dev/null", "output discarded"),
+    (C + " Morrison-Lab/x" + OWN + " Morrison-Lab/x &> log.txt", "output to a file"),
+    (C + " -cp Morrison-Lab/rpt Morrison-Lab/x && " + APPLY + " --apply x", "joined flags"),
+    (C + ' "Morrison-Lab/$name" && ' + APPLY + ' --apply "$name"', "name in a variable"),
     (C + " --help", "help is not a create"),
     ("bash -c '" + C + " Morrison-Lab/x && " + APPLY + " --apply x'", "bash -c with applier"),
     ("echo '" + C + " Morrison-Lab/x'", "quoted in echo"),
@@ -129,6 +141,7 @@ MESSAGES = [
     (ORG + " -f name=x", "gh repo create <owner>/<name> "),
     (C + " x && " + APPLY + " --apply x", "gh repo create <owner>/x "),
     (C + " other/x", "apply-rulesets.sh other/x"),
+    (C + ' "$repo"', "gh repo create <owner>/<name> "),
     (C + " other/x", "--org other --apply x"),
     (SITE + " && " + APPLY + " --apply x", "repos/Morrison-Lab/x/pages"),
 ]
@@ -145,7 +158,8 @@ def context(payload):
 # An allowed create hands off to configure-repo (2026-12-09, dsa and afl);
 # anything else that is allowed carries no such context.
 HANDOFF = [ALLOW[0], ALLOW[3]]
-NO_HANDOFF = [ALLOW[5], ALLOW[7], ALLOW[10]]
+NO_HANDOFF = [(C + " --help", "help"), ("echo '" + C + " Morrison-Lab/x'", "quoted"),
+              ("ls", "unrelated")]
 
 
 fails = 0

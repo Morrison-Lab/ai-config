@@ -103,6 +103,7 @@ ALLOW = [
     (C + " https://github.com/Morrison-Lab/x && " + APPLY + " --apply x", "create by URL"),
     (C + " https://github.com/Morrison-Lab/x.git && " + APPLY + " --apply x", "create by clone URL"),
     (C + " https://github.com/Morrison-Lab/x/ && " + APPLY + " --apply x", "URL with a final slash"),
+    (C + " git@github.com:Morrison-Lab/x.git && " + APPLY + " --apply x", "create by SSH URL"),
     (C + " github.com/Morrison-Lab/x && gh api -X POST repos/Morrison-Lab/x/rulesets --input r.json",
      "create by HOST/OWNER/REPO"),
     (ORG + " --paginate", "listing an org's repositories"),

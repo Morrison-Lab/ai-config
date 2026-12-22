@@ -228,7 +228,7 @@ def _create_target(args):
 
 def _full_name(target):
     """`owner/name` for any form gh takes: a name, HOST/OWNER/REPO or a clone URL."""
-    parts = target.rstrip("/").removesuffix(".git").split("/")[-2:]
+    parts = re.split("[/:]", target.rstrip("/").removesuffix(".git"))[-2:]
     return "/".join(parts) if len(parts) == 2 else f"<owner>/{parts[0] or '<name>'}"
 
 

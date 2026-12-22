@@ -3,12 +3,14 @@
 import contextlib
 import importlib.util
 import io
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
 from unittest import mock
 
 SCRIPT = Path(__file__).with_name("check-org-rulesets.py")
+APPLY_ALL = SCRIPT.parent.parent / "examples/branch-rulesets/apply-all.sh"
 SPEC = importlib.util.spec_from_file_location("check_org_rulesets", SCRIPT)
 audit = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(audit)
@@ -197,6 +199,17 @@ class AuditTest(unittest.TestCase):
         pages = [[repo("p", ruleset(), isPrivate=True)]]
         status, _, _ = run(pages, "--require-private", private_total=1)
         self.assertEqual(status, 0)
+
+
+class ApplyAllTest(unittest.TestCase):
+    def test_unreadable_repository_is_not_ok(self):
+        # On an error, gh prints the response body to stdout and exits 1.
+        fake_gh = "gh() { echo '{\"message\":\"Not Found\"}'; return 1; }; export -f gh; "
+        command = [shutil.which("bash"), "-c", fake_gh + 'bash "$0" gone', APPLY_ALL.as_posix()]
+        done = subprocess.run(command, capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("unreadable", done.stdout)
+        self.assertNotIn("Not Found", done.stdout)
 
 
 if __name__ == "__main__":

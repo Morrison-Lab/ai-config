@@ -8,6 +8,8 @@
 # template has no example.
 # A repo that already has any ruleset is reported "ok" and
 # is not touched, because a live ruleset can be stricter than the example.
+# A repo whose rulesets cannot be read is reported "unreadable", and the script
+# then exits 1 after checking the rest.
 #
 # Default is a dry run that only prints a table.
 # `--apply` creates the missing rulesets.
@@ -24,6 +26,7 @@ set -euo pipefail
 
 org="Morrison-Lab"
 apply=0
+unread=0
 repos=()
 declare -A over   # repo=template overrides, for repos GitHub records no template for
 while [ $# -gt 0 ]; do
@@ -49,9 +52,10 @@ for name in "${repos[@]}"; do
   tmpl=$(gh api "repos/$full" --jq '.template_repository.name // ""' 2>/dev/null || true)
   [[ "$tmpl" =~ ^[A-Za-z0-9._-]+$ ]] || tmpl=""
   tmpl="${over[$name]:-$tmpl}"
-  live=$(gh api "repos/$full/rulesets" --jq '[.[].name] | join(",")' 2>/dev/null || echo "?")
-  if [ "$live" = "?" ]; then
-    printf '%-28s %-10s %-8s %s\n' "$name" "${tmpl:--}" "unreadable" "need admin"
+  # Test the exit status: on an error gh prints the response body to stdout.
+  if ! live=$(gh api "repos/$full/rulesets" --jq '[.[].name] | join(",")' 2>/dev/null); then
+    printf '%-28s %-10s %-8s %s\n' "$name" "${tmpl:--}" "unreadable" "no such repo, or no access"
+    unread=1
     continue
   fi
   if [ -n "$live" ]; then
@@ -82,3 +86,4 @@ for name in "${repos[@]}"; do
   fi
   rm -rf "$work"
 done
+exit "$unread"

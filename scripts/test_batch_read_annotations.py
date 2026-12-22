@@ -131,6 +131,16 @@ check("a problem matcher's annotation accounts for the whole line it was cut fro
       == {("failure", "a.ts(1,2): error TS1005: semicolon expected."): 1})
 
 
+check("the job id comes from the run's URL, else from its own id",
+      alog.job_id({"id": 5, "details_url": "https://github.com/o/r/actions/runs/1/job/77"}) == 77
+      and alog.job_id({"id": 5, "details_url": "https://x.org"}) == 5)
+asked = []
+with contextlib.redirect_stdout(io.StringIO()):
+    alog.read_extra("o/r", {"id": 5, "details_url": "https://github.com/o/r/actions/runs/1/job/77"}, [],
+                    log=lambda repo, job: asked.append(job) or "")
+check("the log is asked for by that job id", asked == [77])
+
+
 def run_capped(log, cache_dir=None):
     api, _ = fake_api({61: anns})
 

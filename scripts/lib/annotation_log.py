@@ -1,8 +1,8 @@
 """Findings that a job's log prints past GitHub's annotation cap (ai-config#6883).
 
 GitHub keeps at most 10 annotations per step at each level, so a check run with
-10 or more at one level may have printed others. The Actions job behind it has
-the check run's id, and its log holds every one. The result is cached beside
+10 or more at one level may have printed others, and the log of the Actions job
+behind it holds every one. The result is cached beside
 the run's annotations, since a completed job's log never changes.
 """
 import collections
@@ -21,6 +21,16 @@ LOG_LEVEL = {"error": "failure"}  # the log's name for the level the API calls f
 
 class LogError(Exception):
     pass
+
+
+def job_id(run):
+    """The Actions job behind a check run, from its details_url when it names one.
+
+    The two ids are equal in practice (read on gha and ai-config, 2026-12-22),
+    so a run whose URL names no job falls back to its own id.
+    """
+    named = re.search(r"/job/(\d+)", run.get("details_url") or run.get("html_url") or "")
+    return int(named.group(1)) if named else run["id"]
 
 
 def gh_log(repo, job_id):
@@ -70,7 +80,7 @@ def read_extra(repo, run, anns, log=gh_log, cache_dir=None):
             return collections.Counter({(lv, msg): n for lv, msg, n in json.loads(path.read_text(encoding="utf-8"))})
         except (OSError, ValueError, TypeError):
             pass  # no usable copy, so read the log
-    extra = log_only(log(repo, run["id"]), anns)
+    extra = log_only(log(repo, job_id(run)), anns)
     if path is not None:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(f".tmp{os.getpid()}")

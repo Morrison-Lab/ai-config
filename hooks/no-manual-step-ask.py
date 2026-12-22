@@ -118,6 +118,16 @@ ASKS = (
         r"|\bsay\s+when\b[^.\n]{0,60}\bI(?:'ll| will)\b"
         r"|\b(?:I(?:'ll| will)|I am|I'm)\s+wait(?:ing)?\s+for\s+(?:you|Ezra)\s+to\s+(?:say|tell|ping|type|give)\b",
         re.I)),
+    # The next open item never waits on the word "next" (Ezra, 2026-12-22:
+    # "always be working on something"; keep-agent-on-backlog.md).
+    (TRIGGER_ASK, re.compile(
+        r"(?:" + LEAD + r")(?:say|type|send|reply|write)\s+(?:with\s+)?"
+        r"(?:[`'\"*]+next[`'\"*]+|next\b(?=[^.\n]{0,40}\b(?:and\s+I\b|to\s+(?:start|continue|begin)\b)))"
+        r"|\b(?:(?:want|would\s+you\s+like)\s+me|(?:shall|should)\s+I)\s+(?:to\s+)?"
+        r"(?:start|begin|take(?:\s+on)?|pick\s+up|move\s+(?:on\s+)?to|continue\s+(?:to|with))\s+"
+        r"(?:on\s+)?the\s+next\b"
+        r"|\bready\s+(?:for|to\s+start)\s+the\s+next\b[^.\n]{0,40}\bwhen(?:ever)?\s+you(?:'re|\s+are)\b",
+        re.I)),
     ("a merge button or manual merge", re.compile(
         r"\b(?:click|press|hit|tap)\b[^.\n]{0,30}\bmerge\b[^.\n]{0,20}\bbutton\b"
         r"|\bmerge (?:it|them|the PRs?) (?:yourself|manually|by hand)\b"

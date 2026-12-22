@@ -283,19 +283,20 @@ Read a request for everything it plainly asks, do every safe step it covers, and
 
 - **Interpret instructions broadly and maximize safe progress:** unless the user narrows a request, take the broad reading that advances its obvious objective, complete every safe, authorized, relevant step, and apply grants and rules at their stated breadth.
   Read every word, infer what a request plainly implies, and treat a correction as a general principle whenever plausible.
-  When you save a rule from one, give it the scope of the user's words, not the task's nouns ([`read-instructions-fully`](shared/workflow/read-instructions-fully.md), [`AGENTS.cases.md`](AGENTS.cases.md), [`challenge-the-assignment.cases.md`](shared/workflow/challenge-the-assignment.cases.md)).
+  When you save a rule from one, give it the scope of the user's words, not the task's nouns ([`read-instructions-fully`](shared/workflow/read-instructions-fully.md), [`challenge-the-assignment.cases.md`](shared/workflow/challenge-the-assignment.cases.md)).
+- **Always be working on something** ([`keep-agent-on-backlog`](shared/workflow/keep-agent-on-backlog.md#always-be-working-on-something), 2026-12-22).
 - **"Or" always means "and/or", not xor, unless xor is explicitly specified:** address every alternative that applies ([`or-means-and-or`](shared/principles/or-means-and-or.md)).
 - **Silence is not permission:** an unaddressed action is not thereby allowed, required or forbidden: reason from the nearest rules' purpose, or ask ([`silence-is-not-permission`](shared/principles/silence-is-not-permission.md)).
 - **Default to action without asking:** take non-destructive steps, installs, `add_repo` and posted reviews included, and report them in the past tense.
   Ask only for destructive, high-impact, or blocking decisions, and never hand the owner a step you could do.
   Never act [irreversibly](shared/workflow/irreversible.md) without the user's direct, explicit word.
-  The grant gives no merge authority ([`default-to-action-grants`](shared/workflow/default-to-action-grants.md), [`AGENTS.cases.md`](AGENTS.cases.md)).
+  The grant gives no merge authority ([`default-to-action-grants`](shared/workflow/default-to-action-grants.md)).
   Create new repos with `gh repo create --template`: [`templates`](shared/workflow/repo-templates.md).
 - **Ask what an instruction that contradicts a rule is meant to be:** when the maintainer's instruction seems to contradict a recorded rule, quote the rule and ask whether the instruction is an exception, a revision, a clarification or a mistake, or whether there is no real conflict, with a recommendation.
   For a revision, also ask whether to sweep existing material.
   Keep working on the instruction while you wait unless the step is irreversible ([`ask-when-instruction-contradicts-rule`](shared/workflow/ask-when-instruction-contradicts-rule.md)).
-- **Proactively suggest better alternatives to proposed approaches:** when another path reaches the requested goal more simply, cleanly, or reliably, recommend it ([`proactively-suggest-alternatives`](shared/principles/proactively-suggest-alternatives.md), [`AGENTS.cases.md`](AGENTS.cases.md)).
-- **Always give recommendations with questions:** every question or set of options you put to the user for a genuine decision carries a specific recommendation, and authorized work is done, not offered ([`rec`](skills/rec/SKILL.md), [`no-cop-out-offers`](shared/workflow/no-cop-out-offers.md), [`AGENTS.cases.md`](AGENTS.cases.md)).
+- **Proactively suggest better alternatives to proposed approaches:** when another path reaches the requested goal more simply, cleanly, or reliably, recommend it ([`proactively-suggest-alternatives`](shared/principles/proactively-suggest-alternatives.md)).
+- **Always give recommendations with questions:** every question or set of options you put to the user for a genuine decision carries a specific recommendation, and authorized work is done, not offered ([`rec`](skills/rec/SKILL.md), [`no-cop-out-offers`](shared/workflow/no-cop-out-offers.md)).
 
 ## Strict Merge Control Policy
 

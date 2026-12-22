@@ -657,6 +657,15 @@ Read the transcript yourself;
 do not report the output of `hooks/no-idle-stop-with-open-step.py` as your finding.
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#never-end-a-turn-with-an-open-checklist-step-and-nothing-to-wake-you) (ai-config#6899).
 
+## Open work left waiting for "next"
+
+On a project-chat or thread transcript, find each point where a piece of work finished or became blocked on Ezra.
+Flag one where another open item (a plan step, an issue or a follow-up) could have been started and none was, or where a reply asked him to prompt the next item.
+A turn that ends quietly counts too.
+Read the transcript and the plan yourself;
+do not report the output of `hooks/no-manual-step-ask.py` as your finding.
+See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#always-be-working-on-something).
+
 ## Work done after a thread resolved itself
 
 On a transcript where a project thread called `set_thread_resolved(true)` on itself, check that nothing after it pushed, opened a PR, or reported a not-clean stopping point before a `set_thread_resolved(resolved: false)`, and flag a resolve whose thread's newest reply still said work remained.

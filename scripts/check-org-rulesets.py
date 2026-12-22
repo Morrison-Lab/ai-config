@@ -9,7 +9,11 @@ It checks every repository that is neither archived nor a fork, the same set
 `examples/branch-rulesets/apply-all.sh` covers. A repository passes when active
 branch rulesets on its default branch block both deletion and force-pushes. A
 missing pull-request rule does not fail it, because a few repositories go
-without one on purpose.
+without one on purpose. Classic branch protection is not read, so a
+repository protected only that way is reported and needs a ruleset.
+
+The token decides what is examined: one that cannot see private repositories
+leaves them out, and the count in the report shows it.
 
 Names of private repositories are withheld unless `--show-private` is given,
 because the scheduled run's log is public. GitHub's own error text is withheld
@@ -138,15 +142,8 @@ def matches_branch(patterns, branch):
     )
 
 
-def is_protected(repo):
-    """Says whether active rulesets protect the default branch.
-
-    Raises:
-      AuditError: the token cannot read the rulesets, which is neither
-        protected nor unprotected.
-    """
-    if repo["rulesets"] is None:
-        raise AuditError("a repository's rulesets are unreadable")
+def rules_on_default_branch(repo):
+    """Returns the types of the rules in force on the default branch."""
     # An empty repository has no default branch yet; `main` is what it gets.
     default_ref = repo["defaultBranchRef"] or {"name": "main"}
     branch = default_ref["name"]
@@ -162,6 +159,21 @@ def is_protected(repo):
         if is_included and not is_excluded:
             rules = ruleset["rules"]["nodes"]
             rules_in_force.update(rule["type"] for rule in rules)
+    return rules_in_force
+
+
+def is_protected(repo):
+    """Says whether active rulesets protect the default branch.
+
+    Raises:
+      AuditError: the rulesets are missing or malformed, which is neither
+        protected nor unprotected.
+    """
+    try:
+        rules_in_force = rules_on_default_branch(repo)
+    except (KeyError, TypeError) as exc:
+        message = f"a repository's rulesets are unreadable ({exc!r})"
+        raise AuditError(message) from exc
     return REQUIRED_RULES <= rules_in_force
 
 

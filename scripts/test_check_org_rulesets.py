@@ -147,12 +147,14 @@ class AuditTest(unittest.TestCase):
         protected = repo("a", ruleset())
         private = repo("p", ruleset(), isPrivate=True)
         unreadable = repo("hidden", rulesets=None)
+        no_rules = repo("hidden", ruleset(rules=[]) | {"rules": None})
         require = "--require-private"
         results = {
             "short read": run([[protected]], total=2),
             "nothing visible": run([[]]),
             "no pages": run([]),
             "unreadable rulesets": run([[unreadable]]),
+            "unreadable rules": run([[no_rules]]),
             "misses private": run([[private]], require, private_total=2),
             "unknown count": run([[private]], require, private_total=None),
         }

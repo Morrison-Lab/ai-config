@@ -100,8 +100,10 @@ SHELL_TOOLS = frozenset({"Bash", "bash", "PowerShell", "run_command",
 RX_MCP_CREATE = re.compile(r"mcp__.+__create_repository")
 RX_API_CREATE = re.compile(
     r"(?:https://api\.github\.com)?/?"
-    r"(?:orgs/[^/\s]+/repos|user/repos|repos/[^/\s]+/[^/\s]+/generate)/?(?:\?.*)?")
-RX_GRAPHQL_CREATE = re.compile(r"\b(?:createRepository|cloneTemplateRepository)\b")
+    r"(?:orgs/[^/\s]+/repos|user/repos|repos/[^/\s]+/(?P<template>[^/\s]+)/generate)"
+    r"/?(?:\?.*)?")
+RX_GRAPHQL_CREATE = re.compile(
+    r"\bmutation\b.*\b(?:createRepository|cloneTemplateRepository)\b", re.DOTALL)
 FIELD_FLAGS = ("-f", "-F", "--field", "--raw-field")
 SHELLS = frozenset({"bash", "sh", "zsh", "dash"})
 # gh repo create flags that take a value, so their value is not the repo name.
@@ -129,7 +131,8 @@ DENY_BASH = (
     "<ai-config>/examples/branch-rulesets/apply-all.sh --apply {short}\n"
     "or, for a repo made from a template, run the template's own "
     "`.github/scripts/apply-rulesets.sh` in the same chain. Then verify with "
-    "`gh api repos/{full}/rulesets` (non-empty)."
+    "`gh api repos/{full}/rulesets` (non-empty). A `gh api` call that only "
+    "lists repositories needs `-X GET` once it has a field."
 )
 DENY_MCP = (
     "BLOCKED: `{tool}` cannot give the new repository a branch ruleset, and no "
@@ -238,7 +241,10 @@ def _api_create_target(args):
 
 
 def _template(args):
-    """Short name of the --template/-p value of a `repo create`, or None."""
+    """Short name of the template a create copies, or None."""
+    if args[:1] == ["api"]:
+        matches = [RX_API_CREATE.fullmatch(a) for a in args]
+        return next((m["template"] for m in matches if m), None)
     for i, tok in enumerate(args):
         if tok in ("--template", "-p") and i + 1 < len(args):
             return args[i + 1].split("/")[-1]

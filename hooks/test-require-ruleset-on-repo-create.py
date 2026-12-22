@@ -55,6 +55,8 @@ BLOCK = [
     ("gh api graphql -f query='mutation{cloneTemplateRepository(input:{name:\"x\"}){clientMutationId}}'",
      "GraphQL create from a template"),
     (ORG + " --input b.json && " + APPLY + " --apply x", "API create whose name cannot be read"),
+    ("gh api repos/Morrison-Lab/qwt/generate -f name=x && " + APPLY + " --apply x",
+     "API create from a site template, no Pages"),
 ]
 
 ALLOW = [
@@ -76,6 +78,10 @@ ALLOW = [
     (ORG + " -f name=x && " + APPLY + " --apply x", "API create with applier"),
     (GEN + " -f name=x && " + APPLY + " --apply x=qmt", "API template create with applier"),
     ("gh api graphql -f query='{viewer{login}} # repos'", "a GraphQL read"),
+    ("gh api graphql -f query='{repository(name:\"createRepository\"){id}}'",
+     "a GraphQL read that names the mutation"),
+    ("gh api repos/Morrison-Lab/qwt/generate -f name=x && " + APPLY + " --apply x" + PAGES,
+     "API create from a site template, with Pages"),
     (ORG + " --paginate", "listing an org's repositories"),
     (ORG + " -X GET -f per_page=100", "listing with a query field"),
     ("gh api repos/Morrison-Lab/x/issues -f title=repos", "another API write"),

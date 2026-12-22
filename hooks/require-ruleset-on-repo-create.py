@@ -133,8 +133,10 @@ DENY_BASH = (
     "<ai-config>/examples/branch-rulesets/apply-all.sh --apply {short}\n"
     "or, for a repo made from a template, run the template's own "
     "`.github/scripts/apply-rulesets.sh` in the same chain. Then verify with "
-    "`gh api repos/{full}/rulesets` (non-empty). A `gh api` call that only "
-    "lists repositories needs `-X GET` once it has a field."
+    "`gh api repos/{full}/rulesets` (non-empty).\n\n"
+    "If you were creating it with `gh api`, switch to the `gh repo create` line "
+    "above: a name inside a query or an `--input` body cannot be matched to "
+    "`apply-all.sh`. If you were only listing repositories, add `-X GET`."
 )
 DENY_MCP = (
     "BLOCKED: `{tool}` cannot give the new repository a branch ruleset, and no "

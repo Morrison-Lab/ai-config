@@ -856,9 +856,10 @@ See [`run-checks-when-ci-stalls`](../../shared/workflow/run-checks-when-ci-stall
 
 ## Repositories created without a branch ruleset
 
-On a transcript, script or skill change that creates a GitHub repository, check that the same step applies the branch ruleset (the template's own example, or `examples/branch-rulesets/base.json` for a repository with no template) and verifies that the ruleset list is non-empty afterwards.
+On a transcript, script or skill change that creates a GitHub repository, check that the same step applies the branch ruleset (the template's own example, or `examples/branch-rulesets/base.json` for a repository with no template) and verifies afterwards that rules are in force on the default branch (`gh api repos/<owner>/<name>/rules/branches/main` is not `[]`), since a ruleset can exist and cover no branch.
 A repository left with an unprotected default branch takes direct pushes, force pushes and deletion until someone notices.
-Read the transcript yourself; do not report the output of `hooks/require-ruleset-on-repo-create.py` as your finding.
+Read the transcript yourself; do not report the output of `hooks/require-ruleset-on-repo-create.py` or `scripts/check-org-rulesets.py` as your finding.
+On a change to `org-rulesets.yml`, check that it never passes `--show-private`, because its log is public.
 See [`repo-templates`](../../shared/workflow/repo-templates.md#set-a-branch-ruleset-that-follows-the-templates-example).
 
 For a repository made from a site template (`qwt`, `qbt`), also check that the same session turned on Pages (`repos/<owner>/<name>/pages`, source gh-pages, `public: true` for a site readers use) and confirmed its `html_url`.

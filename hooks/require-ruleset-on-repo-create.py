@@ -15,30 +15,49 @@ ruleset (ai-config#5610).
 
 ai-config#5610 proposed a stateful pair (PostToolUse records the new repo,
 PreToolUse blocks later work on it) that only covered `--template` creates.
-This hook is the stateless form, and it covers every create: the create
+This hook is the stateless form, with or without a template: the create
 itself is refused unless the SAME Bash command also applies the ruleset.
 Writing the two steps as one chain is cheap, and a stateless check cannot
 lose track of a pending repository between turns or sessions.
 
 ## The condition
 
-A Bash command that runs `gh repo create` (at command position, found with
-`scripts/lib/shellcmd.py`, so an echoed, grepped or heredoc-quoted create is
-inert) is DENIED unless one of its simple commands also:
+A Bash command that runs `gh repo create` or its alias `gh repo new` (at
+command position, found with
+`scripts/lib/shellcmd.py`, so a create that is only echoed, grepped or written
+to a file is inert) is DENIED unless the create names the repository's owner and one of the
+command's other steps applies a ruleset to that same repository:
 
-* runs `apply-all.sh --apply` naming the new repository (bare name or
-  `owner/name`), the org-wide applier in `examples/branch-rulesets/`; or
-* runs `apply-rulesets.sh`, the per-repository applier every template
-  carries in `.github/scripts/`; or
-* writes a ruleset with `gh api` to `repos/<owner>/<name>/rulesets` using a
-  write method (`-X POST`, `--method POST`, or an `--input` body).
+* `apply-all.sh --apply <name>`, the org-wide applier in
+  `examples/branch-rulesets/`. It takes bare names and looks for them in
+  Morrison-Lab or the organization its `--org` names; or
+* `apply-rulesets.sh <owner>/<name>`, the per-repository applier every
+  template carries in `.github/scripts/`. Without that argument it works on
+  whatever checkout it runs in, so it does not count; or
+* a `gh api` POST or PUT to `repos/<owner>/<name>/rulesets`.
+
+A create with no owner lands in the account `gh` is signed in to, which the
+hook cannot see, so it could not tell whether the ruleset reaches it.
 
 `gh repo create --help` is not a create and passes.
 
-`mcp__github__create_repository` is DENIED outright. A cloud session's proxy
-refuses ruleset writes (403), so a repository created through it would be
-left unprotected by construction; create it from a host with repo admin
-(Remote Control) as a `gh repo create ... && apply-all.sh --apply ...` chain.
+A create sent through `gh api` is DENIED outright: a write to
+`orgs/<org>/repos`, `user/repos` or `repos/<owner>/<template>/generate`, or a
+GraphQL `createRepository` or `cloneTemplateRepository` mutation written out in
+a `query` field. Which repository such a call makes can depend on a body, a
+variable or the signed-in account, and `gh repo create` does the same work.
+
+An MCP `create_repository` tool is DENIED outright, whatever its server is
+called (`mcp__github__`, `mcp__github-local__`, a connector's id). One call only
+creates, and this hook cannot know that a ruleset call will follow it. Create
+the repository from a host with repo admin (Remote Control) as a
+`gh repo create ... && apply-all.sh --apply ...` chain.
+
+The matcher takes any server name, not the standard `mcp__github__` one that
+`shared/workflow/hook-first-push.md` asks for. For this tool,
+`forward-renamed-github-mcp.py` does not cover a connector whose server name
+lacks `github`, such as one named by an id. It skips a hook that already matches
+the name in the call, so this one never runs twice.
 
 ## The hand-off to configure-repo
 
@@ -61,13 +80,37 @@ deleting the ruleset by hand.
 
 ## Limits
 
-* A repository created in the GitHub web UI, by another tool, or by the
-  `@claude` agent is not seen. The periodic `apply-all.sh` dry run proposed in
-  ai-config#5610 is the backstop for those.
-* The hook does not check that the applier SUCCEEDED. Chain with `&&` so a
-  failed apply fails the command visibly.
-* Fails OPEN on an unreadable payload or a broken `shellcmd` import (one
-  stderr line), like the other Bash-parsing hooks here.
+These are the known gaps. Shell has more spellings than this hook reads, so it
+stops an ordinary mistake and leaves the rest to the daily run named below.
+
+* A repository created in the GitHub web UI, by another tool (`curl`, a
+  script), in Claude Code's PowerShell tool (ai-config#6997), by a GraphQL
+  mutation read from a file, standard input, a heredoc or a variable, or by
+  the `@claude` agent is not seen. The daily
+  `.github/workflows/org-rulesets.yml` run is the backstop for those, but it
+  sees private repositories only once the `RULESET_AUDIT_TOKEN` secret is set.
+* A create inside a quoted `"$(...)"` or backticks, or behind a wrapper that
+  takes its own arguments (`timeout 60 gh ...`), is not seen. An applier there is
+  not seen either, so its create is denied: run the applier directly.
+* A create in `eval`, or in a heredoc fed to a shell (`bash <<EOF`), is not seen.
+* One variable holding the whole `owner/name` (`gh repo create "$repo"`) cannot
+  be read, so it counts as no owner. `Morrison-Lab/$name` and `$owner/$name`
+  work, spelled the same in both steps.
+* A script path held in a variable (`bash "$A"`) is not seen as an applier.
+* The `gh api` parsing covers the ordinary spellings, not every one gh accepts.
+  Short flags joined to `-i` (`-if name=x`) are not read, and a GraphQL block
+  string or comment can hide a create or look like one. This hook stops an
+  honest mistake; the daily run, within the limit above, catches what gets
+  past it in Morrison-Lab.
+* `create_repository` is refused from every MCP server, one for another forge
+  included, because the tool's name does not say which forge it writes to.
+* A fork is out of scope here and in that run: lab forks follow upstream.
+* The hook does not check that the applier SUCCEEDED or comes after the create.
+  Chain it after the create with `&&` so a failed apply fails the command visibly.
+  A redirection's file name (`2> x`) is read as one of the applier's arguments.
+* Fails OPEN on an unreadable payload, a command `shellcmd` cannot parse (such
+  as one with `<<` inside a quoted multi-line message) or a broken `shellcmd`
+  import (one stderr line), like the other Bash-parsing hooks here.
 """
 import json
 import os
@@ -87,7 +130,17 @@ except Exception as _exc:  # broken install: degrade, never block every call
 
 SHELL_TOOLS = frozenset({"Bash", "bash", "PowerShell", "run_command",
                          "execute_command", "terminal", "shell"})
-MCP_CREATE = "mcp__github__create_repository"
+RX_MCP_CREATE = re.compile(r"mcp__.+__create_repository")
+API_ROOT = r"(?:https://api\.github\.com)?/?"
+RX_API_CREATE = re.compile(
+    API_ROOT +
+    r"(?:orgs/[^/\s]+/repos|user/repos|repos/[^/\s]+(?:/[^/\s]+)?/generate)"
+    r"/?(?:\?.*)?")
+RX_EXPANSION_OR_SLASH = re.compile(r"\$\{[^{}]*\}|\$\([^()]*\)|/")
+RX_GRAPHQL = re.compile(API_ROOT + r"graphql/?(?:\?.*)?")
+RX_GRAPHQL_CREATE = re.compile(r"\b(?:createRepository|cloneTemplateRepository)\s*\(")
+RX_GRAPHQL_STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.DOTALL)
+FIELD_FLAGS = ("-f", "-F", "--field", "--raw-field")
 SHELLS = frozenset({"bash", "sh", "zsh", "dash"})
 # gh repo create flags that take a value, so their value is not the repo name.
 VALUE_FLAGS = frozenset({
@@ -95,15 +148,15 @@ VALUE_FLAGS = frozenset({
     "-l", "--license", "-p", "--template", "-r", "--remote", "-s", "--source",
     "-t", "--team",
 })
-RX_RULESETS = re.compile(r"repos/([^/\s]+)/([^/\s]+)/rulesets/?$")
-RX_PAGES = re.compile(r"repos/([^/\s]+)/([^/\s]+)/pages/?$")
+# The organization apply-all.sh works on unless it is given --org.
+APPLIER_ORG = "Morrison-Lab"
 # Templates whose repositories are websites, so Pages is part of creating them
 # (2026-12-13, data571: created and protected without Pages).
 SITE_TEMPLATES = frozenset({"qwt", "qbt"})
 
 DENY_BASH = (
-    "BLOCKED: `gh repo create{name}` with no branch ruleset applied in the same "
-    "command.\n\n"
+    "BLOCKED: creating a repository{name} without naming its owner and applying a "
+    "branch ruleset to that same repository in the same command.\n\n"
     "Every new repository gets a ruleset at creation "
     "(shared/workflow/repo-templates.md; Morrison-Lab/answer-space shipped "
     "without one on 2026-11-17, and 32 qwt course repos on 2026-11-12, "
@@ -111,25 +164,38 @@ DENY_BASH = (
     "Chain the applier onto the create, from a host with repo admin (a cloud "
     "session gets 403 on ruleset writes):\n"
     "  gh repo create {full} ... && "
-    "<ai-config>/examples/branch-rulesets/apply-all.sh --apply {short}\n"
+    "<ai-config>/examples/branch-rulesets/apply-all.sh --org {owner} --apply {short}\n"
     "or, for a repo made from a template, run the template's own "
-    "`.github/scripts/apply-rulesets.sh` in the same chain. Then verify with "
-    "`gh api repos/{full}/rulesets` (non-empty)."
+    "`.github/scripts/apply-rulesets.sh {full}` in the same chain. Then verify "
+    "with `gh api repos/{full}/rules/branches/main` (not `[]`).\n\n"
+    "Write `owner/name` with its slash, as in `Morrison-Lab/$name`: this hook "
+    "cannot read a single variable that holds both. Run the applier by its own "
+    "file name, not from a variable or behind `timeout` or another wrapper."
+)
+CHAIN = (
+    "  gh repo create <owner>/<name> ... && "
+    "<ai-config>/examples/branch-rulesets/apply-all.sh --org <owner> --apply <name>\n"
+    "using the matching template (shared/workflow/repo-templates.md)."
+)
+DENY_API = (
+    "BLOCKED: creating a repository with `gh api`. This hook cannot tell from "
+    "the call which repository it makes, so it cannot check that the repository "
+    "gets a branch ruleset (Morrison-Lab/answer-space shipped without one on "
+    "2026-11-17; ai-config#5610).\n\n"
+    "Create it from a host with repo admin as one Bash chain:\n" + CHAIN + "\n\n"
+    "If you were only listing repositories, add `-X GET`."
 )
 DENY_MCP = (
-    "BLOCKED: `mcp__github__create_repository` cannot give the new repository a "
-    "branch ruleset: the cloud proxy refuses ruleset writes (403), so the "
-    "repository would ship with an unprotected default branch "
-    "(Morrison-Lab/answer-space, 2026-11-17; ai-config#5610).\n\n"
+    "BLOCKED: `{tool}` creates a repository without a branch ruleset, and this "
+    "hook cannot know that a later call will add one "
+    "(Morrison-Lab/answer-space shipped with none on 2026-11-17; "
+    "ai-config#5610).\n\n"
     "Create it from a host with repo admin (a Remote Control session) as one "
-    "chain:\n"
-    "  gh repo create <owner>/<name> ... && "
-    "<ai-config>/examples/branch-rulesets/apply-all.sh --apply <name>\n"
-    "using the matching template (shared/workflow/repo-templates.md)."
+    "Bash chain:\n" + CHAIN
 )
 # The Pages deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
 DENY_PAGES_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages", "require-ruleset-pages.md")
-DENY_PAGES_FALLBACK = ("BLOCKED: `gh repo create {full}` from the site template {tmpl} with no Pages setup in the "
+DENY_PAGES_FALLBACK = ("BLOCKED: creating {full} from the site template {tmpl} with no Pages setup in the "
                        "same command. Turn Pages on in this session (shared/workflow/repo-templates.md).")
 
 
@@ -144,7 +210,7 @@ def deny_pages_template() -> str:
 
 
 CONFIGURE_NEXT = (
-    "Ruleset chained onto `gh repo create{name}`. Creation is only the first "
+    "The ruleset is chained onto the create of {names}. Creation is only the first "
     "step: run the `configure-repo` skill on the new repository next "
     "(skills/configure-repo/SKILL.md). Its first PR wires AGENTS.md to "
     "ai-config, adds the baseline gha CI and review workflows and the "
@@ -153,24 +219,45 @@ CONFIGURE_NEXT = (
 
 
 def _program(argv):
-    """Basename of the program a simple command runs, looking through a shell."""
+    """Name of the program a simple command runs, looking through a shell, and its arguments."""
     _env, rest = strip_env(argv)
     if not rest:
         return None, []
-    prog = os.path.basename(rest[0])
+    prog = os.path.basename(rest[0]).removesuffix(".exe")
     if prog in SHELLS:
-        ops = [t for t in rest[1:] if not t.startswith("-")]
-        if ops:
-            return os.path.basename(ops[0]), ops[1:] + [t for t in rest[1:] if t.startswith("-")]
-        return prog, rest[1:]
+        # `-o`, alone or last in a cluster like `-euo`, takes the next word.
+        script = next((i for i, t in enumerate(rest) if i and not t.startswith("-")
+                       and not re.fullmatch(r"-\w*o", rest[i - 1])), None)
+        if script:
+            return os.path.basename(rest[script]), rest[script + 1:]
     return prog, rest[1:]
+
+
+def _split_short_flags(args):
+    """`gh repo create` arguments with `-cp V` and `-pV` written as `-c -p V`."""
+    split = []
+    is_value = False
+    for tok in args:
+        if is_value:
+            split.append(tok)
+            is_value = False
+            continue
+        while re.match("-[cy][a-z]", tok):  # the only short flags with no value
+            split.append(tok[:2])
+            tok = "-" + tok[2:]
+        if tok[:2] in VALUE_FLAGS and len(tok) > 2:
+            split += [tok[:2], tok[2:].removeprefix("=")]
+        else:
+            split.append(tok)
+            is_value = tok in VALUE_FLAGS
+    return split
 
 
 def _create_target(args):
     """For `gh` argv after the program: the repo name if this is `repo create`."""
-    if len(args) < 2 or args[0] != "repo" or args[1] != "create":
+    if len(args) < 2 or args[0] != "repo" or args[1] not in ("create", "new"):
         return None
-    rest = args[2:]
+    rest = _split_short_flags(args[2:])
     if "--help" in rest:
         return None
     skip = False
@@ -186,8 +273,67 @@ def _create_target(args):
     return ""
 
 
+def _split_path(path):
+    """Splits on slashes, except inside `${...}` or `$(...)`."""
+    cuts = [m.start() for m in RX_EXPANSION_OR_SLASH.finditer(path) if m[0] == "/"]
+    return [path[a + 1:b] for a, b in zip([-1, *cuts], [*cuts, len(path)])]
+
+
+def _full_name(target):
+    """`owner/name` for any form gh takes: a name, HOST/OWNER/REPO or a clone URL."""
+    path = re.sub(r"^[\w.-]+@[\w.-]+:", "", target)  # an SSH clone URL's host
+    parts = _split_path(path.rstrip("/").removesuffix(".git"))[-2:]
+    if len(parts) == 2:
+        return "/".join(parts)
+    # A lone variable may hold the owner too, so it is not shown as the name.
+    return "<owner>/<name>" if "$" in target or not target else f"<owner>/{parts[0]}"
+
+
+def _api_method_and_fields(args):
+    """Return a `gh api` call's explicit method (or None) and its fields."""
+    method, fields = None, []
+    for i, tok in enumerate(args):
+        flag, value = tok, args[i + 1] if i + 1 < len(args) else ""
+        if tok.startswith("--") and "=" in tok:
+            flag, value = tok.split("=", 1)
+        elif tok[:2] in ("-X", "-f", "-F") and len(tok) > 2:
+            flag, value = tok[:2], tok[2:].removeprefix("=")
+        if flag in ("-X", "--method"):
+            method = value.upper()
+        elif flag in FIELD_FLAGS:
+            fields.append(value)
+    return method, fields
+
+
+def _has_input(args):
+    return any(a.split("=", 1)[0] == "--input" for a in args)
+
+
+def _api_method(args):
+    """The method a `gh api` call uses: POST once it has a field or a body."""
+    method, fields = _api_method_and_fields(args)
+    return method or ("POST" if fields or _has_input(args) else "GET")
+
+
+def _is_graphql_create(field):
+    """Says whether a `gh api graphql` field is a query that creates a repository."""
+    key, _, query = field.partition("=")
+    return key == "query" and bool(RX_GRAPHQL_CREATE.search(RX_GRAPHQL_STRING.sub("", query)))
+
+
+def _is_api_create(args):
+    """For `gh` argv after the program: whether `gh api` creates a repository."""
+    if args[:1] != ["api"]:
+        return False
+    if any(RX_GRAPHQL.fullmatch(a) for a in args):
+        _method, fields = _api_method_and_fields(args)
+        return any(_is_graphql_create(f) for f in fields)
+    return any(RX_API_CREATE.fullmatch(a) for a in args) and _api_method(args) == "POST"
+
+
 def _template(args):
-    """Short name of the --template/-p value of a `repo create`, or None."""
+    """Short name of the template a create copies, or None."""
+    args = _split_short_flags(args)
     for i, tok in enumerate(args):
         if tok in ("--template", "-p") and i + 1 < len(args):
             return args[i + 1].split("/")[-1]
@@ -196,42 +342,43 @@ def _template(args):
     return None
 
 
-def _api_write(args):
-    return ("--input" in args or any(a.startswith("--input=") for a in args)
-            or any(args[i] in ("-X", "--method") and i + 1 < len(args)
-                   and args[i + 1].upper() in ("POST", "PUT")
-                   for i in range(len(args)))
-            or any(a.upper() in ("--METHOD=POST", "--METHOD=PUT") for a in args))
+def _fold(name):
+    """Folds case as GitHub does, except in an owner or name that holds a shell variable."""
+    return "/".join(part if "$" in part else part.lower() for part in _split_path(name))
 
 
-def _sets_pages(prog, args, short):
-    if prog != "gh" or args[:1] != ["api"] or not _api_write(args):
+def _writes_to(endpoint, args, full):
+    """Says whether a `gh api` call writes to this repository's `endpoint`."""
+    if args[:1] != ["api"] or _api_method(args) not in ("POST", "PUT"):
         return False
-    targets = any((m := RX_PAGES.search(a)) and short and m.group(2) == short
-                  for a in args)
+    wanted = f"repos/{_fold(full)}/{endpoint}"
+    paths = [re.sub("^" + API_ROOT, "", a).removesuffix("/") for a in args]
+    return any(_fold(path) == wanted for path in paths)
+
+
+def _sets_pages(prog, args, full):
+    if prog != "gh" or not _writes_to("pages", args, full):
+        return False
     # An empty write to the endpoint configures nothing: it must set the
     # source branch or make the site public.
-    sets = any(a.startswith(("source[", "public=")) for a in args)
-    return targets and (sets or "--input" in args
-                        or any(a.startswith("--input=") for a in args))
+    _method, fields = _api_method_and_fields(args)
+    return _has_input(args) or any(f.startswith(("source[", "public=")) for f in fields)
 
 
-def _applies(prog, args, short, full):
+def _applies(prog, args, full):
     if prog == "apply-rulesets.sh":
-        return True
+        # `args` can also hold a redirection, so look anywhere.
+        return _fold(full) in map(_fold, args)
     if prog == "apply-all.sh":
-        if "--apply" not in args:
-            return False
-        names = {a.split("=", 1)[0] for a in args if not a.startswith("-")}
-        return bool(short) and (short in names or full in names)
-    if prog == "gh" and args[:1] == ["api"]:
-        if not _api_write(args):
-            return False
-        for a in args:
-            m = RX_RULESETS.search(a)
-            if m and short and m.group(2) == short:
-                return True
-    return False
+        # It takes bare names and looks for them in one organization.
+        org = APPLIER_ORG
+        if "--org" in args[:-1]:
+            i = args.index("--org")
+            org = args[i + 1]
+            args = args[:i] + args[i + 2:]
+        names = {_fold(f"{org}/{a.split('=', 1)[0]}") for a in args}
+        return "--apply" in args and _fold(full) in names
+    return prog == "gh" and _writes_to("rulesets", args, full)
 
 
 def check_bash(command):
@@ -243,7 +390,7 @@ def check_bash(command):
 def _scan_bash(command):
     """Return (deny reason or None, names of creates whose ruleset is chained)."""
     created = []
-    if simple_commands is None or "repo" not in command or "create" not in command:
+    if simple_commands is None or "repo" not in command.lower():
         return None, created
     # A create wrapped in `bash -c '...'` is one opaque token to shlex, so
     # every command line reachable through a shell's -c is parsed too
@@ -251,35 +398,37 @@ def _scan_bash(command):
     parsed = []
     for line in shell_c_expansions(command):
         cmds = simple_commands(line)
-        if cmds:
-            parsed.extend(_program(argv) for argv in cmds)
+        if cmds is None:
+            print("require-ruleset-on-repo-create: cannot parse the command; not checked",
+                  file=sys.stderr)
+        parsed.extend(_program(argv) for argv in cmds or [])
     for prog, args in parsed:
         if prog != "gh":
             continue
+        if _is_api_create(args):
+            return DENY_API, []
         target = _create_target(args)
         if target is None:
             continue
-        full = target
-        short = target.split("/")[-1] if target else ""
-        if any(_applies(p, a, short, full) for p, a in parsed):
+        full = _full_name(target)
+        if any(_applies(p, a, full) for p, a in parsed):
             tmpl = _template(args)
             if (tmpl in SITE_TEMPLATES
-                    and not any(_sets_pages(p, a, short) for p, a in parsed)):
-                return deny_pages_template().format(full=full or "<owner>/<name>",
-                                         tmpl=tmpl), []
-            created.append(full)
+                    and not any(_sets_pages(p, a, full) for p, a in parsed)):
+                return deny_pages_template().format(full=full, tmpl=tmpl), []
+            created.append(target)
             continue
+        owner, short = _split_path(full)
         return DENY_BASH.format(name=f" {target}" if target else "",
-                                full=full or "<owner>/<name>",
-                                short=short or "<name>"), []
+                                full=full, owner=owner, short=short), []
     return None, created
 
 
 def decide(payload):
     """Return (deny reason or None, additionalContext or None)."""
-    tool = payload.get("tool_name", "")
-    if tool == MCP_CREATE:
-        return DENY_MCP, None
+    tool = payload.get("tool_name") or ""
+    if RX_MCP_CREATE.fullmatch(tool):
+        return DENY_MCP.replace("{tool}", tool), None
     if tool in SHELL_TOOLS:
         cmd = (payload.get("tool_input") or {}).get("command", "")
         if isinstance(cmd, str):
@@ -287,7 +436,7 @@ def decide(payload):
             if reason:
                 return reason, None
             if created:
-                return None, CONFIGURE_NEXT.format(name=" " + ", ".join(created))
+                return None, CONFIGURE_NEXT.format(names=", ".join(created))
     return None, None
 
 

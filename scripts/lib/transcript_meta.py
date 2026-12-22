@@ -137,7 +137,44 @@ _RX_INJECTED_ELEMENT = re.compile(
     rf"^\s*<(?:{_INJECTED_TAGS})\b[^>]*>.*?(?:</(?:{_INJECTED_TAGS})>|\Z)",
     re.S | re.I,
 )
+# A message from another session, a subagent's hand-back included, as the harness
+# writes it: the element, under a lead-in line, a <system-reminder> wrapper, both,
+# or neither, then the harness's note about it (ai-config#6704). The harness
+# indents each line of the agent's text, so only a closing tag at the start of a
+# line ends the element, and a closing tag the agent quotes does not.
+_PEER_LEAD = r"Another Claude session sent a message[^\n]*"
+_RX_PEER_MESSAGE = re.compile(
+    rf"^\s*(?:<system-reminder\b[^>]*>\s*)?(?:{_PEER_LEAD}\n\s*)?"
+    r"<(agent-message|cross-session-message)\b.*?(?:\n</\1>|\Z)"
+    r"(?:\s*That \"other Claude session\"[^\n]*)?(?:\s*</system-reminder\b[^>]*>)?"
+    rf"|^\s*{_PEER_LEAD}(?:\n\s*)?\Z",
+    re.S | re.I)
 _RX_INTERRUPT = re.compile(r"^\s*\[Request interrupted[^\]]*\]?", re.I)
+
+
+# A background task's notice, with the harness's lead-in, or a system reminder.
+# Unlike `_RX_INJECTED_ELEMENT` this leaves out `<command-name>`, which records a
+# slash command the person ran.
+_RX_NOTICE = re.compile(
+    r"^\s*(?:\[SYSTEM NOTIFICATION\b[^\]\n]*\][^<]*)?"
+    r"<(system-reminder|task-notification)\b[^>]*>.*?(?:</\1>|\Z)",
+    re.S | re.I)
+
+
+def has_only_agent_text(text: str) -> bool:
+    """True when `text` holds only other agents' messages and harness notices.
+
+    A subagent's hand-back is such a message. False for an empty text, and for
+    one where anything the person typed or ran remains.
+    """
+    if not isinstance(text, str) or not text.strip():
+        return False
+    rest = text
+    while True:
+        stripped = _RX_NOTICE.sub("", _RX_PEER_MESSAGE.sub("", rest, count=1), count=1)
+        if stripped == rest:
+            return not rest.strip()
+        rest = stripped
 
 
 def strip_injected_text(text: str) -> str:
@@ -150,7 +187,8 @@ def strip_injected_text(text: str) -> str:
     if not isinstance(text, str):
         return ""
     while True:
-        stripped = _RX_INJECTED_ELEMENT.sub("", text, count=1)
+        stripped = _RX_PEER_MESSAGE.sub("", text, count=1)
+        stripped = _RX_INJECTED_ELEMENT.sub("", stripped, count=1)
         stripped = _RX_INTERRUPT.sub("", stripped, count=1)
         if stripped == text:
             return text.strip()
@@ -161,8 +199,8 @@ def is_real_user_turn(entry: dict) -> bool:
     """True when `entry` is a turn the person typed, which opens a new turn.
 
     False for: a non-user record, a sidechain record, a tool_result carrier,
-    a skill body, hook feedback, and a record whose every text is
-    harness-injected. A record mixing an injected prefix with typed text is
+    a skill body, hook feedback, a record the harness marks as a peer's, and a
+    record whose every text is harness-injected, another agent's message included. A record mixing an injected prefix with typed text is
     a real turn.
     """
     if not isinstance(entry, dict):
@@ -170,6 +208,9 @@ def is_real_user_turn(entry: dict) -> bool:
     if (entry.get("type") or entry.get("role")) != "user":
         return False
     if entry.get("isSidechain") or is_skill_load_meta(entry) or is_hook_feedback(entry):
+        return False
+    origin = entry.get("origin")
+    if isinstance(origin, dict) and origin.get("kind") == "peer":
         return False
     msg = entry.get("message")
     content = msg.get("content") if isinstance(msg, dict) else entry.get("content")
@@ -202,8 +243,22 @@ def is_project_session() -> bool:
             or os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "remote_projects")
 
 
+def _holds_a_turn(line: bytes) -> bool:
+    """True when a transcript line is a user or assistant record."""
+    try:
+        entry = json.loads(line)
+    except ValueError:
+        return False
+    return isinstance(entry, dict) and entry.get("type") in ("user", "assistant")
+
+
 def transcript_readable(path) -> bool:
-    """False only in a project thread whose `path` names no file this process can open.
+    """False only in a project thread whose `path` names no transcript with a turn in it.
+
+    The file can be absent, or present and holding only bookkeeping records:
+    a cloud project thread's file held nothing but `pr-link` records
+    (2026-12-16 and 2026-12-22, ai-config#6770), and a gate that read it saw
+    no tool call, as if the turn had made none.
 
     Anywhere else a missing transcript is a fault, not the known gap, so a
     gate there stays as strict as before.
@@ -213,8 +268,8 @@ def transcript_readable(path) -> bool:
     if not isinstance(path, str) or not path:
         return False
     try:
-        with open(path, "rb"):
-            return True
+        with open(path, "rb") as fh:
+            return any(_holds_a_turn(line) for line in fh)
     except OSError:
         return False
 

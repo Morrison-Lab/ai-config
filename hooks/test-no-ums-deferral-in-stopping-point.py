@@ -58,6 +58,14 @@ CASES = [
     ("no stopping point line", [say("UMS not yet run, but this is a status reply.")], False),
     ("in fence", [say("```\n**Stopping Point**: Not clean; UMS not yet run\n```")], False),
     ("earlier turn ignored", [say("**Stopping Point**: UMS not yet run"), user("ok"), say("done")], False),
+    ("a later line supersedes it (#6957)",
+     [reply("**Stopping Point**: Clean; there's no UMS pass to run."), say("More work."),
+      reply("**Stopping Point**: Clean stopping point reached --- session done; UMS executed")], False),
+    ("the last line defers", [say("**Stopping Point**: Clean; UMS executed"),
+                              say("**Stopping Point**: Not clean; UMS pending")], True),
+    ("a later line that omits UMS supersedes nothing",
+     [say("**Stopping Point**: Not clean; UMS not yet run"),
+      say("**Stopping Point**: Not clean; waiting on CI")], True),
     ("empty", [], False),
 ]
 

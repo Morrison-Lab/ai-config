@@ -22,3 +22,13 @@ The check exists to be green, so the defect it found is the work.
 Example: the new equation-render check found 80 "Double subscripts" errors on sds `main` ([sds#249](https://github.com/Morrison-Lab/sds/issues/249)).
 The cause was one macro, `\vecf`, whose `\underset` output took the subscript.
 The root-cause fix is one macro change in the macros repository ([macros#172](https://github.com/Morrison-Lab/macros/pull/172)) plus a pin bump in sds, instead of editing every affected equation.
+
+## When your pull request waits on a red main
+
+The condition you wait for is a green check on `main`, not the merge of the pull request you expect to fix it.
+Another pull request can carry the same fix first.
+
+- **Do:** name the check and wait on `main`: at each wake, read that check on `main`'s tip and the state of the tracking issue.
+- **Don't:** watch only the pull request you expect to fix it.
+  On 2026-12-22, [ai-config#6994](https://github.com/Morrison-Lab/ai-config/pull/6994) sat blocked for about four hours after [ai-config#7005](https://github.com/Morrison-Lab/ai-config/pull/7005) had fixed `main`,
+  because its session watched only [ai-config#6992](https://github.com/Morrison-Lab/ai-config/pull/6992).

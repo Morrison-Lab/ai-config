@@ -593,7 +593,8 @@ def snapshot(root: Path):
         yield wt / root.resolve().relative_to(top.resolve())
     finally:
         if top is not None and wt.exists():
-            proc = subprocess.run(["git", "-C", str(top), "worktree", "remove", "--force", str(wt)],
+            # Twice, since a `worktree add` stopped midway leaves the tree locked.
+            proc = subprocess.run(["git", "-C", str(top), "worktree", "remove", "--force", "--force", str(wt)],
                                   capture_output=True, text=True)
             if proc.returncode != 0:
                 print(f"warning: could not remove snapshot worktree {wt}: {proc.stderr.strip()}; "

@@ -2,8 +2,10 @@
 """Print a Markdown digest of new commits in tracked outside repositories.
 
 ai-config#2231, #2067.  Lists the commits since each `github` row's `baseline`
-(or the state marker of the `--previous` digest) and the manual rows.  Any API or
-input error exits 2, so no source is reported quiet because it was unreadable.
+(or the state marker of the `--previous` digest) and the manual rows.  A source that
+cannot be read is named in the digest and in a warning, and keeps its starting point, so
+it neither stops the others nor passes as quiet.  An input error, or no readable source
+at all, exits 2.
 """
 
 import argparse
@@ -13,7 +15,6 @@ import json
 import os
 import re
 import sys
-import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -23,7 +24,11 @@ SHA = re.compile(r"[0-9a-f]{40}")
 
 
 class DigestError(Exception):
-    """An input or API error that must stop the run."""
+    """An input or API error: for one source it is reported, for the run it exits 2."""
+
+
+class NotFound(DigestError):
+    """The API answered 404: the repository, branch or starting commit is gone."""
 
 
 def http_fetch(api: str, token: str):
@@ -35,8 +40,10 @@ def http_fetch(api: str, token: str):
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 return json.load(resp)
-        except (urllib.error.URLError, http.client.HTTPException, ValueError) as exc:
-            raise DigestError(f"GET {path} failed: {exc}") from exc
+        # OSError covers URLError and a timeout while reading the response.
+        except (OSError, http.client.HTTPException, ValueError) as exc:
+            kind = NotFound if getattr(exc, "code", None) == 404 else DigestError
+            raise kind(f"GET {path} failed: {exc}") from exc
     return fetch
 
 
@@ -66,17 +73,21 @@ MAX_SUBJECT = 200
 MAX_BODY = 60000  # GitHub refuses an issue body over 65536 characters.
 
 
-def inert(subject: str) -> str:
+MAX_ERROR = 1000  # Two compare paths and their reasons fit.
+
+
+def inert(subject: str, limit: int = MAX_SUBJECT) -> str:
     """Render an outside commit subject for a code span, where GitHub links no @mention: a
     backtick, which could end the span, becomes a quote, and "<!--" cannot start a marker.
-    A long subject is cut to MAX_SUBJECT characters plus "..." (main checks the body against
+    A long subject is cut to *limit* characters plus "..." (main checks the body against
     MAX_BODY)."""
-    if len(subject) > MAX_SUBJECT:
-        subject = subject[:MAX_SUBJECT] + "..."
+    if len(subject) > limit:
+        subject = subject[:limit] + "..."
     return subject.replace("`", "'").replace("<!--", "< !--")
 
 
 def review(row: dict, base: str, fetch, max_subjects: int) -> dict:
+    """The source's commits since *base*.  Raises one of SOURCE_ERRORS when it cannot be read."""
     repo = row["source"]
     head = fetch(f"/repos/{repo}/commits/{row['branch']}")["sha"]
     if not (isinstance(head, str) and SHA.fullmatch(head)):
@@ -86,21 +97,59 @@ def review(row: dict, base: str, fetch, max_subjects: int) -> dict:
         cmp = fetch(f"/repos/{repo}/compare/{base}...{head}")
         # An empty commit message has no first line; show it as an empty subject.
         subjects = [(c["commit"]["message"].splitlines() or [""])[0] for c in cmp["commits"]]
+        if not isinstance(cmp["ahead_by"], int):
+            raise DigestError(f"the API returned a non-integer ahead_by for {repo}")
         out.update(count=cmp["ahead_by"], status=cmp["status"], url=cmp["html_url"],
                    subjects=subjects[-max_subjects:] if max_subjects else [])
     return out
 
 
-def digest(rows: list[dict], state: dict, fetch, max_subjects: int) -> tuple[str, int, int]:
+# What one unreadable source can raise: a failed request, or a response of the wrong shape.
+SOURCE_ERRORS = (DigestError, LookupError, TypeError, ValueError, AttributeError)
+
+
+def review_or_error(row: dict, state: dict, fetch, max_subjects: int) -> dict:
+    """review() from the last sifted head or, when that is not found, from the row's baseline:
+    a force-push can delete the sifted head, and the baseline is the one a person can correct.
+    Any other error may pass by itself, so it never restarts a source.  A source that could
+    not be read carries `error` and keeps its starting point as its head."""
+    baseline = row["baseline"]
+    start = state.get(row["source"], baseline)
+    errors = []
+    for base in dict.fromkeys((start, baseline)):
+        try:
+            return {**review(row, base, fetch, max_subjects), "restarted": base != start}
+        except SOURCE_ERRORS as exc:
+            errors.append(" ".join(f"{type(exc).__name__}: {exc}".split()))
+            if not isinstance(exc, NotFound):
+                break
+    return {"repo": row["source"], "head": start, "count": 0, "moved": False,
+            "error": "; ".join(dict.fromkeys(errors))}
+
+
+def digest(rows: list[dict], state: dict, fetch, max_subjects: int) -> tuple[str, int, int, list[dict]]:
     repos = [r for r in rows if r["kind"] == "github"]
     manual = [r for r in rows if r["kind"] != "github"]
-    results = [review(r, state.get(r["source"], r["baseline"]), fetch, max_subjects) for r in repos]
+    results = [review_or_error(r, state, fetch, max_subjects) for r in repos]
+    unread = [r for r in results if "error" in r]
+    if unread and len(unread) == len(results):
+        raise DigestError("no source could be read: " + "; ".join(r["error"] for r in unread))
     total = sum(r["count"] for r in results)
     moved = [r for r in results if r["moved"]]
+    restarted = [r["repo"] for r in results if r.get("restarted")]
     lines = ["New commits in `memories/tracked-sources.csv`. Sift them into issues for ideas worth "
              "adopting, then close this issue as completed.", "",
-             f"Repositories examined: {len(results)} (moved: {len(moved)}, new commits: {total}). "
-             f"Manual sources listed: {len(manual)}.", ""]
+             f"Repositories examined: {len(results) - len(unread)} (moved: {len(moved)}, new commits: {total}). "
+             f"Repositories not read: {len(unread)}. Manual sources listed: {len(manual)}.", ""]
+    if unread:
+        lines.append("### Not read")
+        lines += [f"- {r['repo']}: `{inert(r['error'], MAX_ERROR)}`" for r in unread]
+        lines += ["", "Each keeps its starting point, so a later digest lists what this one missed. "
+                  "If the same error repeats, the repository may have moved or rewritten its history: "
+                  "correct its row in `memories/tracked-sources.csv`.", ""]
+    if restarted:
+        lines += ["Compared from the CSV baseline, since the last sifted head is gone: "
+                  + ", ".join(restarted) + ".", ""]
     # A head that moved back (status "behind") has no new commits but is still listed.
     for r in moved:
         lines.append(f"### [{r['repo']}]({r['url']}): {r['status']}, new commits: {r['count']}")
@@ -113,7 +162,7 @@ def digest(rows: list[dict], state: dict, fetch, max_subjects: int) -> tuple[str
         lines += [f"- {m['source']} ({m['fetch']}): {m['note']}" for m in manual] + [""]
     new_state = json.dumps({r["repo"]: r["head"] for r in results}, sort_keys=True)
     lines.append(f"<!-- tracked-sources-state: {new_state} -->")
-    return "\n".join(lines) + "\n", total, len(moved)
+    return "\n".join(lines) + "\n", total, len(moved), unread
 
 
 def main(argv: list[str] | None = None, fetch=None) -> int:
@@ -126,7 +175,8 @@ def main(argv: list[str] | None = None, fetch=None) -> int:
     ap.add_argument("--footer", type=Path,
                     help="print the footer state of this digest body as sorted JSON (empty if none) and exit")
     ap.add_argument("--github-output", type=Path,
-                    help="append new_commits=<n> and moved=<number of repositories> to this file")
+                    help="append new_commits=<n>, moved=<number of repositories> and "
+                         "unread=<JSON list of repositories not read> to this file")
     args = ap.parse_args(argv)
     if args.max_subjects < 0:
         ap.error("--max-subjects must be 0 or more")
@@ -143,18 +193,21 @@ def main(argv: list[str] | None = None, fetch=None) -> int:
         if bad:
             raise DigestError(f"the previous digest's state has a non-sha head for {bad}")
         fetch = fetch or http_fetch(args.api, os.environ.get(args.token_env, ""))
-        text, total, moved = digest(rows, state, fetch, args.max_subjects)
+        text, total, moved, unread = digest(rows, state, fetch, args.max_subjects)
         if len(text) > MAX_BODY:
             raise DigestError(f"the digest is {len(text)} characters, over {MAX_BODY}; "
                               "lower --max-subjects")
         if args.github_output:
             with args.github_output.open("a", encoding="utf-8") as fh:
-                fh.write(f"new_commits={total}\nmoved={moved}\n")
+                fh.write(f"new_commits={total}\nmoved={moved}\n"
+                         f"unread={json.dumps([r['repo'] for r in unread])}\n")
     except (DigestError, OSError, LookupError, TypeError, ValueError, AttributeError, csv.Error) as exc:
-        # Besides DigestError and OSError: an API response or CSV row of the wrong shape,
-        # bad JSON, a file that is not UTF-8, or a CSV field over the parser's limit.
+        # Besides DigestError and OSError: a CSV row of the wrong shape, bad JSON,
+        # a file that is not UTF-8, or a CSV field over the parser's limit.
         print(f"tracked-sources-digest: {exc!r}", file=sys.stderr)
         return 2
+    for r in unread:  # stderr, since stdout is the digest; Actions reads commands from both
+        print(f"::warning::tracked-sources-digest: {r['repo']} was not read: {r['error']}", file=sys.stderr)
     sys.stdout.write(text)
     return 0
 

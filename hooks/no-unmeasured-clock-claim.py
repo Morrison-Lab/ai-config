@@ -87,6 +87,11 @@ _AGENT_NOTICE_LIB = os.path.join(
 if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
+try:
+    from tool_names import standard_lines  # ai-config#7004
+except ImportError as _exc:  # broken install: miss a renamed server's calls only
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+    standard_lines = iter
 
 _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
 if _LIB not in sys.path:
@@ -650,7 +655,7 @@ def _iter_records(path):
     path = _resolve_transcript_path(path)
     raw_recs = []
     with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line_no, line in enumerate(fh, 1):
+        for line_no, line in enumerate(standard_lines(fh), 1):
             try:
                 m = json.loads(line)
             except Exception:

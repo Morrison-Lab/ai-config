@@ -19,6 +19,25 @@ An idle agent with an unowned backlog is a defect, not a rest.
 
 The check is [`scripts/check-unowned-issues.py`](../../scripts/check-unowned-issues.py) (below), and the reviewer layer is the "Filed issues with no owner" item in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#filed-issues-with-no-owner).
 
+## Always be working on something
+
+Ezra, 2026-12-22: "always be working on something".
+
+The rule above and [A waiting thread takes the next issue](#a-waiting-thread-takes-the-next-issue) cover issues.
+This section covers every other open item in a project, such as the next step of its plan or a follow-up with no issue.
+When a piece of work finishes, or can go no further without Ezra, the coordinator starts the next open item in the same turn.
+In a session with no coordinator, the session starts it itself.
+A question waiting on Ezra stops only the work that depends on the answer.
+Look in the plan, the trackers and project memory before concluding that nothing is open.
+The rule gives no merge authority, and it licenses no unrequested [sweep](no-sweeps-by-default.md).
+
+- **Do:** report what finished, and name the next item as already started.
+- **Don't:** ask Ezra to say "next", ask whether to start the next item, or sit idle while one item waits on his answer.
+
+`hooks/no-manual-step-ask.py` denies a few common wordings of those asks.
+Other wordings, and a turn that just ends quietly, get past it;
+the reviewer item [Open work left waiting for "next"](../../.claude/agents/adversarial-reviewer.md#open-work-left-waiting-for-next) covers both.
+
 ## A backlog thread keeps going
 
 The thread that takes the top issue does not stop after one issue or one batch while unowned backlog remains (coordinator correction, 2026-11-05: a backlog thread stopped after finishing one split and a few closes, and had to be told to continue).
@@ -61,7 +80,8 @@ Pass `--repo` to read a project's own repos, and `--any` to add P3 issues and ex
 A waiting thread picking its next issue passes both, since that issue can be a P3.
 It exits 1 when a P1 issue, or an issue labeled `owed-followup`, has been unowned for more than an hour.
 It cannot see threads, so the coordinator checks the live thread list for each issue it reports before starting a thread on it.
-It exits 2 when a repo cannot be read, after reporting the rest.
+Otherwise it exits 2 when a repo could not be read.
+It always reports the repos it did read, and says why it could not read each other one.
 The check works on its own: it does not depend on the scheduled task.
 
 ## Deciding whether an agent is working

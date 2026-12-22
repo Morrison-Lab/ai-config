@@ -36,6 +36,11 @@ _LIB = os.path.join(
 )
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
+try:
+    from tool_names import standard_lines  # ai-config#7004
+except ImportError as _exc:  # broken install: miss a renamed server's calls only
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+    standard_lines = iter
 
 REPORT_TOOL = re.compile(
     r"^mcp__hearthbot__(?:post_message|message_coordinator|message_thread|edit_message)$"
@@ -106,7 +111,7 @@ def read_check_runs_this_turn(path):
     pending = set()
     seen = False
     with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
+        for line in standard_lines(fh):
             try:
                 entry = json.loads(line)
             except ValueError:

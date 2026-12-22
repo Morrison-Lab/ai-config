@@ -78,10 +78,16 @@ When you configure a repository, always give it a branch ruleset, and follow the
   `qmt`, `qet` and `grt` get theirs from [qmt#14](https://github.com/Morrison-Lab/qmt/pull/14), [qet#3](https://github.com/Morrison-Lab/qet/pull/3) and [grt#3](https://github.com/Morrison-Lab/grt/pull/3) (2026-10-22), and carry one once those merge.
 - A template without an example gets one by its own pull request, modelled on the closest template that has one, before any repo is made from it.
   A repo with no template uses `examples/branch-rulesets/base.json`.
-- `hooks/require-ruleset-on-repo-create.py` enforces this at creation: it denies a `gh repo create` unless the same command chain also applies the ruleset, and denies `mcp__github__create_repository` (Morrison-Lab/answer-space shipped with none on 2026-11-17).
+- `hooks/require-ruleset-on-repo-create.py` enforces this at creation: it denies a `gh repo create` unless it names the owner and the same command chain also applies the ruleset to that repository, and denies outright a `gh api` call that creates a repository and every MCP server's `create_repository` tool (Morrison-Lab/answer-space shipped with none on 2026-11-17).
   The [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#repositories-created-without-a-branch-ruleset) checklist looks for the same defect.
+- [`scripts/check-org-rulesets.py`](../../scripts/check-org-rulesets.py) finds a repository that got past the hook, such as one made on the GitHub website.
+  It runs daily in [`org-rulesets.yml`](../../.github/workflows/org-rulesets.yml) and fails unless active rulesets block both deletion and force-pushes on every default branch.
+  It reads rulesets only, so a repository on classic branch protection is reported too.
+  It covers private repositories only when the `RULESET_AUDIT_TOKEN` secret is set.
 
-- **Do:** create a repository and apply its ruleset in one command, `gh repo create <owner>/<name> ... && examples/branch-rulesets/apply-all.sh --apply <name>`, from a host with repo admin, then confirm `gh api repos/<owner>/<name>/rulesets` is not `[]`.
+- **Do:** create a repository and apply its ruleset in one command, `gh repo create Morrison-Lab/<name> ... && examples/branch-rulesets/apply-all.sh --apply <name>`, from a host with repo admin, then confirm `gh api repos/Morrison-Lab/<name>/rules/branches/main` is not `[]`.
+  For another owner, add `--org <owner>` to `apply-all.sh`, which otherwise looks in Morrison-Lab.
+  The `rules/branches/main` call lists the rules in force on `main`, so it also catches a ruleset that exists but covers no branch (2026-12-21: one private lab repository had the right rules and an empty list of branches).
 - **Don't:** create the repository first and plan to protect it later.
   Answer-space sat unprotected until Ezra asked why.
 - Apply it with the template's `apply-rulesets.sh` (idempotent by ruleset name), or audit and apply across the org with

@@ -195,11 +195,28 @@ def main():
     wrapped = win.replace("needs.filter.outputs.relevant == 'true'", "${{ needs.filter.outputs.relevant == 'true' }}")
     check("the filter condition may be written inside ${{ }}", win_check(off, text=wrapped).status == "exempt")
     for cond in ("github.event.pull_request.draft == false", "needs.gone.outputs.relevant == 'true'",
+                 "needs.filter.outputs.relevant != 'true'", "needs.filter.outputs.relevant == 'false'",
                  "needs.filter.outputs.relevant == 'true' && github.actor != 'x'"):
         other = win.replace("needs.filter.outputs.relevant == 'true'", cond)
         check(f"a preview job skipped by `if: {cond}` is not exempt", win_check(off, text=other).status == "missing")
     check("a skipped job that shares its name with one that ran is not exempt",
           win_check(off + [{"id": 10, "name": "build", "conclusion": "success", "steps": []}]).status == "missing")
+    setup = win.replace("needs: filter\n", "needs: [filter, setup]\n") + "  setup:\n    steps:\n      - run: make\n"
+    check("a preview job that needs a second job is not exempt",
+          win_check(off + [{"id": 12, "name": "setup", "conclusion": "skipped", "steps": []}], text=setup)
+          .status == "missing")
+    check("the filter may be the one entry of a `needs:` list",
+          win_check(off, text=win.replace("needs: filter\n", "needs: [filter]\n")).status == "exempt")
+    for ended in ("skipped", "failure"):
+        check(f"a filter job that ended {ended} does not exempt",
+              win_check([dict(filt, conclusion=ended)] + off[1:]).status == "missing")
+    named_filter = win.replace("  filter:\n", "  filter:\n    name: Detect changes\n")
+    check("the filter job's display name is the one compared",
+          win_check([dict(filt, name="Detect changes")] + off[1:], text=named_filter).status == "exempt")
+    site = win + "  site:\n    steps:\n      - uses: Morrison-Lab/gha/preview@v3\n"
+    check("a job that ran gha's preview action keeps the gate closed",
+          win_check(off + [{"id": 13, "name": "site", "conclusion": "success", "steps": []}], text=site)
+          .status == "missing")
     step_job = ("  pages:\n    needs: filter\n    if: needs.filter.outputs.relevant == 'true'\n"
                 "    steps:\n      - uses: rossjrw/pr-preview-action@v1\n")
     pages = {"id": 11, "name": "pages", "conclusion": "success", "steps": []}
@@ -215,14 +232,16 @@ def main():
           all(p.endswith(f"?ref={HEAD}") for p in seen_win if "/contents/" in p))
     both = {99: built, 98: off}
 
-    def per_run(path):
+    def per_run(path, newest_first=False):
         if "/jobs?" in path:
             return {"jobs": both[int(path.split("/runs/")[1].split("/")[0])]}
-        return fake(runs=[run(started="2026-12-09T22:00:00Z"), dict(run(), id=98)], comments=[],
-                    workflow_yaml=win)(path)
+        runs = [run(started="2026-12-09T22:00:00Z"), dict(run(), id=98)]
+        return fake(runs=runs[::-1] if newest_first else runs, comments=[], workflow_yaml=win)(path)
 
     check("a label event's run that skipped the build does not hide an earlier real build",
           pd.check(REPO, N, per_run, ok200).status == "missing")
+    check("the same holds when the runs are listed newest first, as GitHub does",
+          pd.check(REPO, N, lambda p: per_run(p, True), ok200).status == "missing")
 
 
     r = pd.check(REPO, N, fake(runs=[run(conclusion="skipped")]), ok200)

@@ -208,6 +208,8 @@ def render_bypassed(repo: str, run_id, fetch: Fetch) -> bool:
     return bool(bypass) and not built
 
 
+# gha's `preview` composite builds and deploys the preview from a step.
+PREVIEW_ACTION_RX = re.compile(r"^Morrison-Lab/gha/preview@", re.I)
 # The one `if:` that marks a filter job's decision. Any other condition (a
 # draft, a label, an actor) does not say the PR leaves the site unchanged.
 FILTER_IF_RX = re.compile(r"^\s*(?:\$\{\{)?\s*needs\.([\w-]+)\.outputs\.[\w-]+\s*==\s*'true'\s*(?:\}\})?\s*$")
@@ -216,9 +218,11 @@ FILTER_IF_RX = re.compile(r"^\s*(?:\$\{\{)?\s*needs\.([\w-]+)\.outputs\.[\w-]+\s
 def filtered_preview_jobs(text: str) -> "dict[str, str]":
     """{display name of a preview job: display name of the job that filters it}.
 
-    A preview job is one that `uses:` what CONTENT_RX names, itself or in a
-    step. Returns {} unless every such job has exactly the FILTER_IF_RX
-    condition, so any other shape leaves the gate closed.
+    A preview job is one that `uses:` what CONTENT_RX or PREVIEW_ACTION_RX
+    names, itself or in a step. Returns {} unless every such job has exactly
+    the FILTER_IF_RX condition and needs only that filter job, so any other
+    shape leaves the gate closed. A second needed job could skip the preview
+    job by being skipped itself, whatever the filter said.
     """
     try:
         import yaml  # type: ignore
@@ -234,10 +238,10 @@ def filtered_preview_jobs(text: str) -> "dict[str, str]":
     out = {}
     for key, job in jobs.items():
         used = [job.get("uses")] + [s.get("uses") for s in job.get("steps") or [] if isinstance(s, dict)]
-        if not any(CONTENT_RX.search(f"uses: {u}") for u in used if u):
+        if not any(CONTENT_RX.search(f"uses: {u}") or PREVIEW_ACTION_RX.match(str(u)) for u in used if u):
             continue
         cond = FILTER_IF_RX.match(str(job.get("if", "")))
-        if cond is None or cond.group(1) not in jobs:
+        if cond is None or cond.group(1) not in jobs or job.get("needs") not in (cond.group(1), [cond.group(1)]):
             return {}
         out[str(job.get("name") or key)] = str(jobs[cond.group(1)].get("name") or cond.group(1))
     return out

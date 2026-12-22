@@ -130,6 +130,8 @@ def chapters_read(transcript_path, guides):
         tool = block.get("name") or ""
         text = " ".join(
             str(inp.get(k) or "") for k in ("file_path", "path", "command", "url"))
+        # A Windows Read names the file with backslashes (ai-config#6689).
+        text = text.replace("\\", "/")
         if tool == "Bash":
             if not READ_CMD_RE.search(text):
                 continue

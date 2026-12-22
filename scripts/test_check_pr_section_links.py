@@ -36,6 +36,31 @@ def _load(name: str, path: Path):
 cli = _load("check_pr_section_links", HERE / "check-pr-section-links.py")
 fully_clean = _load("check_pr_fully_clean", HERE / "check-pr-fully-clean.py")
 
+class RenderGlobs(unittest.TestCase):
+    def test_a_folder_of_included_subfiles_is_not_rendered(self):
+        """psc's render list: a chapter's subfiles sit in a folder of its name (ai-config#6617)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("index.qmd", "README.md", "chapters/style.qmd", "chapters/style/clean.qmd",
+                         "chapters/style/deep/x.qmd", "appendix/a.qmd"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text("x\n", encoding="utf-8")
+
+            def pages(*render):
+                (root / "_quarto.yml").write_text(json.dumps({"project": {"render": list(render)}}))
+                return sorted(sl.rendered_pages(root))
+            self.assertEqual(pages("*.qmd", "chapters/*.qmd", "!chapters/*/"),
+                             ["appendix/a.qmd", "chapters/style.qmd", "index.qmd"])
+            self.assertEqual(pages("chapters/*.qmd"), ["chapters/style.qmd"])
+            self.assertEqual(pages("chapters/**"),
+                             ["chapters/style.qmd", "chapters/style/clean.qmd", "chapters/style/deep/x.qmd"])
+            self.assertEqual(pages("/*.qmd"), ["index.qmd"])
+            self.assertEqual(pages("*.qmd", "!chapters"), ["appendix/a.qmd", "index.qmd"])
+            self.assertEqual(pages("a.qmd", "index.qmd"), ["index.qmd"])  # a plain name is read from the root
+            self.assertEqual(pages("chapters/*"), pages("chapters/**"))  # a matched folder is walked
+            self.assertEqual(pages("inde[wxy].qmd"), ["index.qmd"])
+
+
 QUARTO_YML = """project:
   type: website
   render:

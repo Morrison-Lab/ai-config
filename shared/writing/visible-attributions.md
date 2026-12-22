@@ -80,6 +80,30 @@ Keep the cross-reference link to the group's page.
 - **Do:** flag an existing credit to the group's own work for removal in review.
 - **Don't:** report a credit to the group's own work as missing in review, or add one.
 
+## Logan Sizemore's materials may be used freely with attribution
+
+Ezra, 2026-12-22: "we can use Logan's materials freely with attribution".
+This records Ezra's statement.
+The agent that wrote it down has not read the grant it rests on.
+Logan is read as Logan Sizemore, whose Spring 2025 lectures the lds notes credit.
+
+So an agent may copy, adapt, move between the lab's repositories and publish Logan's lecture notes, exercises and figures,
+without looking for the grant first.
+Each item keeps a credit to Logan by name that readers can see, placed as in "Where the credit goes" below.
+The credit moves with the item.
+
+The statement covers Logan's own work only:
+
+- It does not cover Kameron Decker Harris's or Brian Hutchinson's material.
+  Brian Hutchinson's permission has conditions, so read its file before touching that material
+  ([lds `CLAUDE.md`](https://github.com/Morrison-Lab/lds/blob/main/CLAUDE.md), "Permissions to use other people's material").
+- It does not cover a figure or passage that Logan's lectures took from someone else.
+- It does not change which repository holds graded questions and their answers.
+
+- **Do:** move an exercise adapted from Logan's lectures to the site that teaches its topic, with its "Source" credit inside the div.
+- **Don't:** hold Logan's material back to look for a grant file,
+  as a session did on 2026-12-22 with two surface exercises for [vcods#23](https://github.com/Morrison-Lab/vcods/issues/23).
+
 ## The group's tools and templates are its own work too
 
 The rule covers the group's tooling, not only its content.

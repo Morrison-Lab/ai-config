@@ -64,6 +64,15 @@ expect("calling it as an attribute refuses",
        chdd.passes("print(agent_notice.stop_notice(p, m, 'h'))\n", frozenset({"stop_notice"})), True)
 expect("calling a non-refusing helper does not refuse",
        chdd.passes("print(context_notice(msg))\n", frozenset({"stop_notice"})), False)
+expect("exit(2) in a comment is not a refusal", chdd.passes("# then exit(2) to deny\n" + WARN), False)
+expect("exit(2) in a message string is not a refusal",
+       chdd.passes('MSG = "a deny hook would call sys.exit(2)"\n' + WARN), False)
+expect("exit(2) in the docstring is not a refusal",
+       chdd.passes('"""Never calls sys.exit(2)."""\n' + WARN), False)
+expect("raise SystemExit(2) refuses", chdd.passes("raise SystemExit(2)\n"), True)
+expect("os._exit(2) refuses", chdd.passes("os._exit(2)\n"), True)
+expect("sys.exit(1) is not a refusal", chdd.passes("sys.exit(1)\n"), False)
+expect("unparsable source with exit(2) falls back to the text", chdd.passes("def (:\nsys.exit(2)\n"), True)
 expect("unparsable source has no docstring", chdd.module_docstring("def (:\n"), "")
 expect("unparsable warn-only source fails",
        chdd.passes('"""Hook.\n\nWhy not deny: see #4741.\n"""\ndef (:\n'), False)

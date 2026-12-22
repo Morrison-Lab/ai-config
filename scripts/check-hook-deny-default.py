@@ -169,10 +169,33 @@ def called_names(source):
     return names
 
 
+def exits_2(source):
+    """True when the hook's code calls exit(2), sys.exit(2), os._exit(2), or
+    raises SystemExit(2).
+
+    Read from the parsed code, so `exit(2)` in a comment, docstring, or message
+    string does not count. Falls back to the text match when the file will not
+    parse.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return bool(EXIT_2.search(source))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or not node.args:
+            continue
+        func = node.func
+        name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", None)
+        arg = node.args[0]
+        if name in {"exit", "_exit", "SystemExit"} and isinstance(arg, ast.Constant) and arg.value == 2:
+            return True
+    return False
+
+
 def can_refuse(source, helpers=frozenset()):
     """True when the hook exits 2, holds a decision key and a deny or block value,
     or calls a shared helper that can refuse."""
-    if EXIT_2.search(source):
+    if exits_2(source):
         return True
     strings = code_strings(source)
     if strings is None:

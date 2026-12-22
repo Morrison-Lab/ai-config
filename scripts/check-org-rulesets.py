@@ -34,7 +34,6 @@ Requires `gh`, signed in.
 import argparse
 import fnmatch
 import json
-import re
 import subprocess
 import sys
 
@@ -145,11 +144,16 @@ def matches_ref(pattern, ref):
 
     GitHub uses Ruby's `File.fnmatch` with `FNM_PATHNAME`: `*` stops at a
     slash, `**/` stands for any number of directories, including none, and a
-    final `**` is a plain `*`. Ruby also takes `[^m]` for "not m" and a
-    backslash for an escape, which Python's `fnmatch` writes `[!m]` and `[x]`.
+    final `**` is a plain `*`. A set such as `[0-9]` works, but GitHub does
+    not support `[^0-9]` or a backslash:
+    https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository
+
+    Raises:
+      AuditError: the pattern uses syntax that GitHub does not support.
     """
-    globs = re.sub(r"\\(.)", r"[\1]", pattern).replace("[^", "[!")
-    return matches_parts(globs.split("/"), ref.split("/"))
+    if "[^" in pattern or "\\" in pattern:
+        raise AuditError("a branch pattern uses syntax GitHub does not support")
+    return matches_parts(pattern.split("/"), ref.split("/"))
 
 
 def matches_parts(globs, parts):

@@ -121,19 +121,17 @@ class IsProtectedTest(unittest.TestCase):
             with self.subTest(pattern=pattern, ref=ref):
                 self.assertEqual(audit.matches_ref(pattern, ref), expected)
 
-    def test_brackets_and_backslashes_are_read_as_ruby_does(self):
-        cases = [
-            ("refs/heads/[lm]ain", True),
-            ("refs/heads/v[0-9]*", False),
-            ("refs/heads/[^m]*", False),
-            ("refs/heads/[!m]*", False),
-            ("refs/heads/[^x]*", True),
-            ("refs/heads/\\main", True),
-        ]
+    def test_character_sets_are_read(self):
+        cases = [("refs/heads/[lm]ain", True), ("refs/heads/v[0-9]*", False)]
         for pattern, expected in cases:
             with self.subTest(pattern):
                 matched = audit.matches_ref(pattern, "refs/heads/main")
                 self.assertEqual(matched, expected)
+
+    def test_syntax_github_does_not_support_gives_no_verdict(self):
+        for pattern in ("refs/heads/[^r]*", "refs/heads/\\main"):
+            with self.subTest(pattern), self.assertRaises(audit.AuditError):
+                audit.matches_ref(pattern, "refs/heads/main")
 
     def test_empty_repository_is_still_checked(self):
         empty = {"isEmpty": True, "defaultBranchRef": None}

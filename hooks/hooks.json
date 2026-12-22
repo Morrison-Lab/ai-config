@@ -1336,7 +1336,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*__create_repository",
+        "matcher": "PowerShell|mcp__.*__create_repository",
         "hooks": [
           {
             "type": "command",

@@ -22,7 +22,7 @@ lose track of a pending repository between turns or sessions.
 
 ## The condition
 
-A Bash command that runs `gh repo create` or its alias `gh repo new` (at
+A shell command that runs `gh repo create` or its alias `gh repo new` (at
 command position, found with
 `scripts/lib/shellcmd.py`, so an echoed, grepped or heredoc-quoted create is
 inert) is DENIED unless the create names the repository's owner and one of the
@@ -80,9 +80,11 @@ deleting the ruleset by hand.
   for those, but it sees private repositories only once the
   `RULESET_AUDIT_TOKEN` secret is set.
 * A create inside a quoted `"$(...)"` or backticks, or behind a wrapper that
-  takes its own arguments (`timeout 60 gh ...`), is not seen.
-* An owner held in a variable (`gh repo create "$repo"`) cannot be read, so it
-  counts as no owner. `Morrison-Lab/$name` works, spelled the same in both steps.
+  takes its own arguments (`timeout 60 gh ...`), is not seen. An applier there is
+  not seen either, so its create is denied: run the applier directly.
+* One variable holding the whole `owner/name` (`gh repo create "$repo"`) cannot
+  be read, so it counts as no owner. `Morrison-Lab/$name` and `$owner/$name`
+  work, spelled the same in both steps.
 * The `gh api` parsing covers the ordinary spellings, not every one gh accepts.
   Short flags joined to `-i` (`-if name=x`) are not read, and a GraphQL block
   string or comment can hide a create or look like one. This hook stops an
@@ -130,8 +132,6 @@ VALUE_FLAGS = frozenset({
     "-l", "--license", "-p", "--template", "-r", "--remote", "-s", "--source",
     "-t", "--team",
 })
-# A redirection operator as shellcmd splits it off, such as `>`, `>&` or `>>`.
-RX_REDIRECT = re.compile(r"&?[<>]+[&|]?")
 # The organization apply-all.sh works on unless it is given --org.
 APPLIER_ORG = "Morrison-Lab"
 RX_RULESETS = re.compile(r"repos/([^/\s]+)/([^/\s]+)/rulesets/?$")
@@ -154,8 +154,9 @@ DENY_BASH = (
     "or, for a repo made from a template, run the template's own "
     "`.github/scripts/apply-rulesets.sh {full}` in the same chain. Then verify "
     "with `gh api repos/{full}/rules/branches/main` (not `[]`).\n\n"
-    "Write the owner out, as in `Morrison-Lab/$name`: this hook cannot read one "
-    "held in a variable."
+    "Write `owner/name` with its slash, as in `Morrison-Lab/$name`: this hook "
+    "cannot read a single variable that holds both. Run the applier directly, not "
+    "behind `timeout` or another wrapper."
 )
 CHAIN = (
     "  gh repo create <owner>/<name> ... && "
@@ -203,24 +204,9 @@ CONFIGURE_NEXT = (
 )
 
 
-def _without_redirects(argv):
-    """`argv` without its redirections: descriptor number, operator and target."""
-    kept, skip = [], False
-    for tok in argv:
-        if skip:
-            skip = False
-        elif RX_REDIRECT.fullmatch(tok):
-            skip = True
-            if kept and kept[-1].isdigit():
-                kept.pop()
-        else:
-            kept.append(tok)
-    return kept
-
-
 def _program(argv):
     """Name of the program a simple command runs, looking through a shell, and its arguments."""
-    _env, rest = strip_env(_without_redirects(argv))
+    _env, rest = strip_env(argv)
     if not rest:
         return None, []
     prog = os.path.basename(rest[0]).removesuffix(".exe")
@@ -346,9 +332,8 @@ def _sets_pages(prog, args, full):
 
 def _applies(prog, args, full):
     if prog == "apply-rulesets.sh":
-        # It works on its last argument that is not a flag.
-        repos = [a for a in args if not a.startswith("-")]
-        return bool(repos) and repos[-1].lower() == full.lower()
+        # `args` can also hold a redirection or a closing brace, so look anywhere.
+        return full.lower() in [a.lower() for a in args]
     if prog == "apply-all.sh":
         # It takes bare names and looks for them in one organization.
         org = args[args.index("--org") + 1] if "--org" in args[:-1] else APPLIER_ORG

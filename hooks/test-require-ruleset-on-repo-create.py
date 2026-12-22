@@ -92,6 +92,10 @@ ALLOW = [
     (C + " Morrison-Lab/x" + OWN + " Morrison-Lab/x >/dev/null", "output discarded"),
     (C + " Morrison-Lab/x" + OWN + " Morrison-Lab/x &> log.txt", "output to a file"),
     (C + " -cp Morrison-Lab/rpt Morrison-Lab/x && " + APPLY + " --apply x", "joined flags"),
+    (C + " Morrison-Lab/x; if ($?) { bash .github/scripts/apply-rulesets.sh Morrison-Lab/x }",
+     "a PowerShell 5.1 chain"),
+    (C + " Morrison-Lab/213 && " + APPLY + " --apply 213 > log.txt", "a name that is a number"),
+    (C + ' "$owner/$name" && ' + APPLY + ' --org "$owner" --apply "$name"', "owner and name in variables"),
     (C + ' "Morrison-Lab/$name" && ' + APPLY + ' --apply "$name"', "name in a variable"),
     (C + " --help", "help is not a create"),
     ("bash -c '" + C + " Morrison-Lab/x && " + APPLY + " --apply x'", "bash -c with applier"),
@@ -188,7 +192,7 @@ with open(os.path.join(os.path.dirname(HOOK), "hooks.json"), encoding="utf-8") a
     groups = json.load(fh)["hooks"]["PreToolUse"]
 matchers = [g["matcher"] for g in groups
             if any(h.get("script") == "require-ruleset-on-repo-create.py" for h in g["hooks"])]
-MUST_REACH = MCP_BLOCK + ["Bash"]
+MUST_REACH = MCP_BLOCK + ["Bash", "PowerShell"]
 for tool in MUST_REACH:
     if not any(re.fullmatch(m, tool) for m in matchers):
         fails += 1

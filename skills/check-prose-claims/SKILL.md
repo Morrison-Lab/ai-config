@@ -61,7 +61,8 @@ Return **`Pre-flight: NOT READY`** instead of a report, with remediation instruc
 ## Step 3 --- Check factual claims
 
 Check each factual claim against domain knowledge first.
-Where it is checkable against an external source (a package's own docs, a spec, a paper, a dataset's documentation), fetch that source **from the local `sources/` corpus**.
+Where it is checkable against an external source (a package's own docs, a spec, a paper, a dataset's documentation), fetch that source **from the local `sources/` corpus**,
+or, for a cited book that Step 2 found in a book store, from its converted text (`$d/book.txt` in the scratch directory).
 Do **not** fall back to the open web (`WebFetch`) for a cited source missing from the local corpus;
 `WebFetch` is for rendered previews (step 5), not for cited works.
 If a local source turns out to be incomplete (a missing chapter, for example), abort and return **`Pre-flight: NOT READY`**.

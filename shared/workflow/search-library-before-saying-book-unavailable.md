@@ -33,7 +33,9 @@ pdftotext -layout "$d/book.pdf" "$d/book.txt"
 
 The scratch directory keeps the copyrighted PDF out of the checkout,
 so a read-only check can run the recipe without editing the repository.
-Then search `$d/book.txt` with the Grep tool.
+Then search `$d/book.txt` with the Grep tool,
+and when the check is done, delete the copy with `rm -rf "$d"`,
+so the copyrighted PDF does not stay in the temp directory.
 On 2026-12-22 a circuits PR swapped checked-looking section numbers for a coarser chapter locator,
 because the review called them unverifiable;
 the Arora and Barak PDF in mlr confirmed all four sections, and the swap was reverted

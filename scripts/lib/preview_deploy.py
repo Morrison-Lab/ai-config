@@ -299,7 +299,10 @@ class _StopAtPagesAuth(urllib.request.HTTPRedirectHandler):
 
 
 def http_status(url: str) -> int:
-    """The URL's status; PAGES_AUTH when it redirects to a private site's login.
+    """The URL's status; PAGES_AUTH when it redirects to a private site's login;
+    PROXY_BLOCKED when the session's agent proxy refuses the tunnel to the host.
+
+    Any other fetch failure raises PreviewError.
 
     urlopen would follow that redirect to the login page and answer 200, which
     would pass a preview that does not exist.
@@ -687,7 +690,8 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
             return Result("exempt", repo, number, head, NO_PAGES_DETAIL)
         return Result("missing", repo, number, head, why, url)
     code = probe(url)
-    if (code == PAGES_AUTH and state == "unknown" and not split and fetch_text is not None
+    unprobed = "private site" if code == PAGES_AUTH else "this session's network proxy refuses the Pages host"
+    if (code in (PAGES_AUTH, PROXY_BLOCKED) and state == "unknown" and not split and fetch_text is not None
             and deploy_unchanged(repo, run.get("id"), fetch, fetch_text)):
         # The head's build changed nothing, so the newest preview commit, from
         # before it, is this head's preview if Pages published it.
@@ -696,7 +700,7 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
         if state == "deployed":
             return Result("deployed", repo, number, head,
                           "build changed nothing; the earlier preview commit's Pages deployment checked; "
-                          "private site, URL not probed", url)
+                          f"{unprobed}, URL not probed", url)
         return Result("missing", repo, number, head, why, url)
     if code == PAGES_AUTH and state == "deployed":
         return Result("deployed", repo, number, head,

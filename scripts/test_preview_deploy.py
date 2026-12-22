@@ -359,6 +359,12 @@ def main():
         except pd.PreviewError:
             raised = True
         check("http_status: any other fetch failure still raises", raised)
+
+        def site_forbids(*a, **k):
+            raise pd.urllib.error.HTTPError("https://x.github.io/", 403, "Forbidden", {}, None)
+        pd.urllib.request.build_opener = lambda *a: type("O", (), {"open": staticmethod(site_forbids)})()
+        check("http_status: the site's own 403 stays an HTTP status, not PROXY_BLOCKED",
+              pd.http_status("https://x.github.io/") == 403)
     finally:
         pd.urllib.request.build_opener = real_opener
 
@@ -419,6 +425,11 @@ def main():
                                jobs=[{"id": 7, "conclusion": "failure"}]), login,
                  fetch_text=lambda path: noop)
     check("a no-change log from a failed job does not count", r.status == "missing")
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_commits=old, pages_runs=old_ok, jobs=job), lambda url: pd.PROXY_BLOCKED,
+                 fetch_text=lambda path: noop)
+    check("ai-config#7011: a proxy-refused no-change rebuild whose earlier preview commit Pages published "
+          "is deployed", r.status == "deployed" and "changed nothing" in r.detail and "proxy" in r.detail)
     # grt, a template with Pages off: its guard logs a warning, the build
     # succeeds and no preview comment ever comes (grt#21, 2026-12-10).
     off = f"{stamp}##[warning]GitHub Pages is not enabled for this repository, so nothing was published.\n"

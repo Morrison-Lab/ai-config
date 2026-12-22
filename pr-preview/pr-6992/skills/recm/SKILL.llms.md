@@ -102,6 +102,7 @@ Always enforce these strict repository principles:
 1.  **Local Inference Prohibited**:
     - **Never** run Ollama, LM Studio, llama.cpp, or on-device local models.
     - Local inference can crash the user’s computer.
+    - Exception: [batch jobs on the WWU CS cluster](../../memories/wwu-cs-it-instructions.md#llm-batch-jobs) (Ezra, 2026-12-22).
     - “Local” strictly means *reachable through this computer’s CLI* (hosted/cloud models), not running on local hardware.
 2.  **No LLM Algorithmic Thinking**:
     - **Never** rely on LLM probabilistic reasoning for counting, sorting, arithmetic, regex verification, math derivations, or AST linting.

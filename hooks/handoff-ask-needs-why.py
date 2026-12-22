@@ -717,7 +717,7 @@ def main() -> int:
         if not reason and not menu and transcript_readable is not None and transcript_readable(path):
             reason = input_claim_reason(text, "", path)
         if reason:
-            reason += MENU_HINT if is_menu(text, "") and not claim_reason(text) else ""
+            reason += MENU_HINT if is_menu(text, "") and reason != claim_reason(text) else ""
             print(stop_notice(payload, reason, "handoff-ask-needs-why"))
         return 0
     tool = str(payload.get("tool_name") or "")
@@ -752,7 +752,7 @@ def main() -> int:
             return 0
         reason = input_claim_reason(text, tool, path, tool_input)
     if reason:
-        reason += MENU_HINT if is_menu(text, tool) and not claim_reason(text) else ""
+        reason += MENU_HINT if is_menu(text, tool) and reason != claim_reason(text) else ""
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",

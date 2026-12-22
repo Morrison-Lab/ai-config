@@ -644,8 +644,21 @@ def main() -> int:
 
     # The refusal names the quote form only where a quote would lift it.
     for name, text, want in (("hint on an unquoted menu", MENU.split("\n\n", 1)[1], True),
-                             ("no hint on a cannot-do claim", "I can't push the branch.\n- a\n- b", False)):
-        out = run({"tool_name": POST, "tool_input": {"text": text}})
+                             ("no hint on a cannot-do claim", "I can't push the branch.\n- a\n- b", False),
+                             ("no hint on a stop with a cannot-do claim", None, False),
+                             ("hint on a card that says cannot", CARD, True)):
+        path = transcript([typed(MENU_ASK)])
+        call = {"tool_name": POST, "tool_input": {"text": text}}
+        if text is None:
+            call = {"hook_event_name": "Stop", "session_id": "test-hint-" + uuid.uuid4().hex,
+                    "last_assistant_message": "I can't push the branch.\n- a\n- b"}
+        elif text is CARD:
+            question = "I can't push the branch. Which option do you want?"
+            call = {"tool_name": DECIDE, "tool_input": {**CARD, "question": question}}
+        try:
+            out = run({**call, "transcript_path": path})
+        finally:
+            os.unlink(path)
         if not out.strip() or ("You asked:" in out) != want:
             failures += 1
             print(f"FAIL {name}: {out[-200:]!r}")
@@ -656,7 +669,7 @@ def main() -> int:
 
     failures += blind_cases()
 
-    total = len(CASES) + len(CLAIM_CASES) + len(INPUT_CASES) + 8 + 10 + 2 + 2
+    total = len(CASES) + len(CLAIM_CASES) + len(INPUT_CASES) + 8 + 10 + 2 + 4
     print(f"{total - failures}/{total} passed")
     return 1 if failures else 0
 

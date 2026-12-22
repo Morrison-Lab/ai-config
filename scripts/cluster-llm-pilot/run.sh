@@ -102,9 +102,10 @@ ready=
 for _ in $(seq 120); do
   kill -0 "$server" 2>/dev/null || fail "model server exited early"
   # /health needs no key, so another job's server on this port would pass it.
-  # /v1/models needs ours. The header goes on stdin to keep the key out of ps.
+  # /props needs ours (/v1/models does not on older servers). The header goes on
+  # stdin to keep the key out of ps.
   if printf 'header = "Authorization: Bearer %s"\n' "$LLAMA_API_KEY" |
-    curl -K - -sf -m 10 -o /dev/null "http://127.0.0.1:$port/v1/models"; then
+    curl -K - -sf -m 10 -o /dev/null "http://127.0.0.1:$port/props"; then
     ready=1
     break
   fi

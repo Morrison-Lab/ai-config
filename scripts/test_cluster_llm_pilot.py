@@ -146,16 +146,20 @@ class RunScriptTest(unittest.TestCase):
                 env=env,
                 capture_output=True,
                 encoding="utf-8",
+                stdin=subprocess.DEVNULL,
                 timeout=60,
             )
             result.outputs = {p.name: p.read_text(encoding="utf-8") for p in Path(tmp).glob("*.*")}
             return result
 
+    # Downloads succeed; the only probe that passes reads its header on stdin and asks for /props.
+    CURL = 'case "$*" in *.gguf) ;; "-K - "*/props) cat > curl_config.txt ;; *) exit 22 ;; esac'
+
     def test_triage_starts_the_server_and_writes_results(self):
         # The server stub stays up until cleanup kills it.
         stubs = {
             "apptainer": 'case "$*" in "run --nv"*) exec sleep 30 ;; *) echo apptainer ;; esac',
-            "curl": "cat > curl_config.txt",
+            "curl": self.CURL,
             "python3": '[ "$1" = triage.py ] && echo "$LLAMA_API_KEY" > "$4" || echo python',
         }
         result = self.run_script(mode="triage", stubs=stubs)
@@ -170,12 +174,19 @@ class RunScriptTest(unittest.TestCase):
         cases = {
             "model server exited early": {
                 "apptainer": 'case "$*" in "run --nv"*) exit 1 ;; *) echo apptainer ;; esac',
-                "curl": 'case "$*" in *v1/models*) exit 1 ;; esac',
+                "curl": 'case "$*" in */props) exit 22 ;; esac',
+                "python3": "echo python",
+            },
+            "model server did not become ready": {
+                # The server must outlive the loop, so it cannot use the stubbed sleep.
+                "apptainer": 'case "$*" in "run --nv"*) exec /bin/sleep 60 ;; *) echo apptainer ;; esac',
+                "curl": 'case "$*" in */props) exit 22 ;; esac',
+                "sleep": "exit 0",
                 "python3": "echo python",
             },
             "triage failed": {
                 "apptainer": 'case "$*" in "run --nv"*) exec sleep 30 ;; *) echo apptainer ;; esac',
-                "curl": "exit 0",
+                "curl": self.CURL,
                 "python3": '[ "$1" != triage.py ]',
             },
         }

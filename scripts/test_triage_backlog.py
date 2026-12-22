@@ -197,6 +197,11 @@ with tempfile.TemporaryDirectory() as tmp:
           "left 3 proposed closes for the attended pass" in run.stderr)
     check("and prints no close command", " close " not in run.stdout)
 
+# `gh api` itself replaces {owner} and {repo} with the checkout's repository
+# (https://cli.github.com/manual/gh_api), so the literal braces are correct.
+check("with no -R, gh fills in the checkout's repository",
+      tb.repo_path(None) == "repos/{owner}/{repo}" and tb.repo_path("o/r") == "repos/o/r")
+
 check("comment count reads ints", tb.comment_count(3) == 3)
 check("comment count reads lists", tb.comment_count([{}, {}]) == 2)
 check("comment count reads gh totalCount objects", tb.comment_count({"totalCount": 4}) == 4)

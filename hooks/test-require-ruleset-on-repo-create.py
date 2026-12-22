@@ -72,6 +72,8 @@ BLOCK = [
     (C + " Morrison-Lab/x" + OWN, "the template's applier names no repository"),
     (C + " Morrison-Lab/x" + OWN + " --yes Morrison-Lab/other", "the template's applier names another"),
     (C + " Morrison-Lab/x && " + APPLY + " --apply Morrison-Lab/x", "the applier takes bare names"),
+    (C + " me/me && " + C + " me/x && " + APPLY + " --org me --apply x",
+     "a repository named like its owner, which only --org names"),
     ("gh repo new Morrison-Lab/x --public", "the alias of repo create"),
     ("gh.exe repo create Morrison-Lab/x", "the Windows program name"),
     ("repo=Morrison-Lab/x; " + C + ' "$repo"' + OWN + ' "$repo"', "owner hidden in a variable"),

@@ -97,6 +97,7 @@ deleting the ruleset by hand.
 * A fork is out of scope here and in that run: lab forks follow upstream.
 * The hook does not check that the applier SUCCEEDED or comes after the create.
   Chain it after the create with `&&` so a failed apply fails the command visibly.
+  A redirection's file name (`2> x`) is read as one of the applier's arguments.
 * Fails OPEN on an unreadable payload or a broken `shellcmd` import (one
   stderr line), like the other Bash-parsing hooks here.
 """
@@ -339,7 +340,11 @@ def _applies(prog, args, full):
         return full.lower() in [a.lower() for a in args]
     if prog == "apply-all.sh":
         # It takes bare names and looks for them in one organization.
-        org = args[args.index("--org") + 1] if "--org" in args[:-1] else APPLIER_ORG
+        org = APPLIER_ORG
+        if "--org" in args[:-1]:
+            i = args.index("--org")
+            org = args[i + 1]
+            args = args[:i] + args[i + 2:]
         names = {f"{org}/{a.split('=', 1)[0]}".lower() for a in args}
         return "--apply" in args and full.lower() in names
     return prog == "gh" and _writes_to(RX_RULESETS, args, full)

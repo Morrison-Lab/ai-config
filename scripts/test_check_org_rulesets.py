@@ -163,7 +163,7 @@ class AuditTest(unittest.TestCase):
 
     def test_incomplete_read_gives_no_verdict(self):
         protected = repo("a", ruleset())
-        private = repo("p", ruleset(), isPrivate=True)
+        private = repo("hidden", ruleset(), isPrivate=True)
         require = "--require-private"
         results = {
             "short read": run([[protected]], total=2),

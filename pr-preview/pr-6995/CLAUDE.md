@@ -66,7 +66,7 @@ Use `/clear`'s menu when there is nothing left to carry forward; use `compress-s
 Manage quota continuously with three levers, unasked: route each dispatched agent's model tier per [`when-to-orchestrate`](shared/workflow/when-to-orchestrate.md) and recommend a conductor-tier change rather than ignore a mismatch;
 compress or recommend `/clear` under visible usage pressure;
 and fix a procedure that is expensive by construction in its own issue or PR.
-Local and on-device models are prohibited.
+Local and on-device models are prohibited, except in [batch jobs on the WWU CS cluster](memories/wwu-cs-it-instructions.md#llm-batch-jobs).
 Detail, rationale, and cases: [`shared/workflow/manage-quota.md`](shared/workflow/manage-quota.md).
 
 ## Keep a running on-disk session lab notebook

@@ -48,8 +48,9 @@ check("old P2 is reported but never overdue", len(found) == 1 and not found[0]["
 found = cui.find_unowned([issue(7, ["owed-followup"])], NOW)
 check("owed-followup issue is overdue after the grace period",
       len(found) == 1 and found[0]["overdue"])
+check("an owed-followup with no P-label ranks 3", found[0]["rank"] == 3)
 
-found = cui.find_unowned([issue(8, ["P2"]), issue(9, ["P1"])], NOW)
+found = cui.find_unowned([issue(8,["P2"]), issue(9, ["P1"])], NOW)
 check("P1 sorts before P2", [i["number"] for i in found] == [9, 8])
 
 for body in ["Owner: alice", "Owner: @alice", "owner:bob", "Claimed by X"]:

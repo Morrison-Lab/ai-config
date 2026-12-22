@@ -91,15 +91,16 @@ BUMP_WORD = re.compile(
 MANIFEST = re.compile(r"\bpackage\.json\b|\bDESCRIPTION\b|\brequirements\.txt\b|\bpyproject\.toml\b")
 
 
-def names_infra(part, text):
-    """True when `part` calls a PR infrastructure; `text` is the whole message.
+def names_infra(part, context, text):
+    """True when `part` calls a PR infrastructure.
 
-    A bump word alone settles it only when the message names no PR: a content PR
+    `context` is what the offer can refer to; `text` is the whole message.
+    A bump word alone settles it only when the context names no PR: a content PR
     can carry a bump, so a named PR is judged by its changed paths instead.
     """
     if INFRA_WORD.search(part):
         return True
-    return bool(BUMP_WORD.search(part) and not MANIFEST.search(text) and not refs(text))
+    return bool(BUMP_WORD.search(part) and not MANIFEST.search(text) and not refs(context))
 
 
 NOT_A_REPO = frozenset({"pr", "prs", "main", "master", "the", "it", "this", "that", "all", "and"})
@@ -334,7 +335,7 @@ def main() -> int:
         if is_card and MERGE_WORD.search(text):
             # A merge question on a card is the ask; judge the whole card.
             found = refs(text)
-            if names_infra(text, text) and not GRANT_STATED.search(text):
+            if names_infra(text, text, text) and not GRANT_STATED.search(text):
                 deny(REASON.format(ref="these PRs", why="the card calls them infrastructure"))
                 return 0
             why_ref = first_infra_ref(found, time.monotonic() + TOTAL_BUDGET_S)
@@ -343,17 +344,21 @@ def main() -> int:
             return 0
         sentences = SENTENCE_SPLIT.split(text)
         # A grant report ("merged under the infra grant") says nothing about an offer.
-        earlier = "\n".join(s for s in sentences if not GRANT_STATED.search(s))
+        before = []  # the sentences an offer can point back to
         for sentence in sentences:
             if GRANT_STATED.search(sentence):
                 continue
+            earlier = "\n".join(before)
+            before.append(sentence)
+            context = "\n".join(before)
             offer = MERGE_OFFER.search(sentence)
             if not (offer or MERGE_ASK.search(sentence)):
                 continue
             # An offer that only points back takes its subject from the message.
             back = offer and BACK_REF.search(sentence) and not refs(sentence)
             named = refs(earlier) if back else []
-            if names_infra(sentence, text) or (back and not named and names_infra(earlier, text)):
+            if names_infra(sentence, context, text) or (
+                    back and not named and names_infra(earlier, context, text)):
                 deny(REASON.format(ref="the PRs it names", why="the message calls them infrastructure"))
                 return 0
             hit = first_infra_ref(named, time.monotonic() + TOTAL_BUDGET_S) if named else None

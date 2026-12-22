@@ -103,6 +103,11 @@ CASES = [
      False),
     ("back reference to infra PRs", POST,
      "The bumps are clean: gha#2174 and ai-config#6008.\nIf you say merge, I'll merge both.", True),
+    ("back reference ignores a later PR", POST,
+     "If you say merge, I'll merge both.\ngha#2174 is ready for review.", False),
+    ("bump offer before an unrelated PR", POST,
+     "If you say \"merge\", I'll merge the dependency bumps.\n"
+     "lds#3057 is ready for review.", True),
     ("content offer beside landed infra", POST,
      "The CI config PR already landed.\n"
      "If you say merge, I'll merge the chapter rewrite.", False),

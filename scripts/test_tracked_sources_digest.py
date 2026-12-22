@@ -3,10 +3,15 @@
 import contextlib
 import importlib.util
 import io
+import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+
+import yaml
 
 SPEC = importlib.util.spec_from_file_location(
     "tracked_sources_digest", Path(__file__).with_name("tracked-sources-digest.py"))
@@ -228,6 +233,53 @@ class DigestTest(unittest.TestCase):
                 code, out, err, _, gh = run(csv_text, previous)
                 self.assertEqual((code, out, gh), (2, "", ""))
                 self.assertIn("tracked-sources-digest:", err)
+
+
+# Stands in for gh in the workflow's posting step: issue 7 is the newest open digest.
+FAKE_GH = """#!/usr/bin/env bash
+echo "$*" >> "$RUNNER_TEMP/calls"
+case "$*" in
+  "issue list"*"--limit 1 "*) cat "$RUNNER_TEMP/7.md" ;;
+  "issue list"*) printf '7\\n8\\n' ;;
+  "issue view "*) cat "$RUNNER_TEMP/$3.md" ;;
+  "issue create"*) echo https://example.test/issues/9 ;;
+esac
+"""
+
+
+# The workflow runs on ubuntu only, and on Windows a bare "bash" can start WSL.
+@unittest.skipUnless(os.name == "posix" and shutil.which("bash") and shutil.which("jq"), "needs POSIX, bash and jq")
+class PostingStepTest(unittest.TestCase):
+    def closed(self, unread, older):
+        """The issues the step closes when this run's digest has a/x at 0 and a/y at 2, issue 7
+        has a/x at 1, and issue 8's body is *older*."""
+        workflow = yaml.safe_load((tsd.ROOT / ".github/workflows/tracked-sources.yml").read_text(encoding="utf-8"))
+        steps = workflow["jobs"]["digest"]["steps"]
+        script = next(s["run"] for s in steps if s.get("name") == "Open the digest issue")
+        marker = '<!-- tracked-sources-state: {"a/x": "%s", "a/y": "%s"} -->'
+        with tempfile.TemporaryDirectory() as name:
+            tmp = Path(name)
+            for file, text in (("digest.md", marker % (0, 2)), ("7.md", marker % (1, 1)),
+                               ("8.md", older), ("gh", FAKE_GH)):
+                (tmp / file).write_text(text, encoding="utf-8")
+            (tmp / "gh").chmod(0o755)
+            env = {**os.environ, "PATH": f"{tmp}{os.pathsep}{os.environ['PATH']}", "RUNNER_TEMP": name,
+                   "REPO": "o/r", "TITLE": "t", "UNREAD": unread}
+            subprocess.run(["bash", "-e", "-c", script], cwd=tsd.ROOT, env=env, check=True, stdout=subprocess.DEVNULL)
+            calls = (tmp / "calls").read_text(encoding="utf-8").splitlines()
+        return [c.split()[2] for c in calls if c.startswith("issue close")]
+
+    def test_only_covered_digests_are_superseded(self):
+        same = '<!-- tracked-sources-state: {"a/x": "0", "a/y": "1"} -->'
+        no_key = '<!-- tracked-sources-state: {"a/y": "1"} -->'
+        for unread, older, closed in (
+            ("[]", same, ["7", "8"]),  # every source was read
+            ('["a/x"]', same, ["8"]),  # 7 lists a/x commits that this run could not read
+            ('["a/x"]', no_key, ["8"]),  # 8 predates a/x, so it lists none of its commits
+            ('["a/x"]', "no marker", []),  # what 8 lists is unknown
+        ):
+            with self.subTest(unread=unread, older=older):
+                self.assertEqual(self.closed(unread, older), closed)
 
 
 if __name__ == "__main__":

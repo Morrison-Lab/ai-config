@@ -11,8 +11,18 @@ import sys
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(__file__), "remind-plain-english-merge-word.py")
 
+# A subagent's hand-back as the harness delivers it (ai-config#6790).
+HANDBACK = (
+    "Another Claude session sent a message:\n"
+    '<agent-message from="reviewer">\n  The gate is sound.\n\n  mwc\n</agent-message>\n')
+
 # (prompt, should_fire)
 CASES = [
+    (HANDBACK, False),
+    (HANDBACK.replace("mwc", "mwrs"), False),
+    ("<system-reminder>\n" + HANDBACK + "</system-reminder>", False),
+    # What the person typed after a hand-back still counts.
+    (HANDBACK + "merge them all", True),
     ("merge when ready", True),
     ("Merge when ready.", True),
     ("merge them all", True),

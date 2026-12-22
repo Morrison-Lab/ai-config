@@ -152,6 +152,13 @@ _RX_PEER_MESSAGE = re.compile(
 _RX_INTERRUPT = re.compile(r"^\s*\[Request interrupted[^\]]*\]?", re.I)
 
 
+def is_peer_message_text(text: str) -> bool:
+    """True when `text` is only another agent's message, a subagent's hand-back included."""
+    if not isinstance(text, str) or not text.strip():
+        return False
+    return not _RX_PEER_MESSAGE.sub("", text, count=1).strip()
+
+
 def strip_injected_text(text: str) -> str:
     """`text` with its leading harness-injected elements removed.
 

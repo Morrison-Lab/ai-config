@@ -86,8 +86,8 @@ deleting the ruleset by hand.
 * A GraphQL create names its template by id, so the Pages step is not
   required of it.
 * A create that names no owner lands in the account `gh` is signed in to, which
-  the hook cannot see, so no `apply-all.sh` satisfies it, not even one with the
-  right `--org`. Naming the owner in the create does.
+  the hook cannot see, so no `apply-all.sh` or `gh api` write counts for it, not
+  even one that names the right account. Name the owner in the create.
 * `create_repository` is refused from every MCP server, one for another forge
   included, because the tool's name does not say which forge it writes to.
 * A fork is out of scope here and in that run: lab forks follow upstream.
@@ -307,8 +307,7 @@ def _writes_to(pattern, args, full):
     if args[:1] != ["api"] or _api_method(args) not in ("POST", "PUT"):
         return False
     matches = [m for m in map(pattern.search, args) if m]
-    return any(full.replace("<owner>", m[1]).lower() == f"{m[1]}/{m[2]}".lower()
-               for m in matches)
+    return any(f"{m[1]}/{m[2]}".lower() == full.lower() for m in matches)
 
 
 def _sets_pages(prog, args, full):

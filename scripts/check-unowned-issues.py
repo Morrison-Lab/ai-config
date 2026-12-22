@@ -33,7 +33,9 @@ REPOS = ["lds", "mds", "pds", "sds", "mcs", "psw", "ai-config", "gha", "macros",
          "mlg", "data571"]
 ORG = "Morrison-Lab"
 # A claim naming its holder or its issue, which claim_text.py does not read (ai-config#5248).
-NAMED_CLAIM = re.compile(r"^\W*(?:claimed by\b|owner:|claiming\s+\[?[\w/.-]*#\d)", re.I | re.M)
+NAMED_CLAIM = re.compile(
+    r"^\W*(?:(?:claimed by\b|owner:)(?!\W*(?:nobody|no[ -]?one|none|unassigned|tbd)\b)"
+    r"|I(?:'ll| will) claim\b|claiming\s+\[?[\w/.-]*#\d)", re.I | re.M)
 PRIORITY = {"P1": 1, "P2": 2, "P3": 3}
 
 
@@ -145,9 +147,9 @@ def load_repo(repo: str, include_p3: bool = False) -> list[dict]:
 
 
 def unread_reason(stderr: str) -> str:
-    """Why a repo could not be read. GitHub answers 404 for a missing repo and a hidden one alike."""
+    """Why a repo could not be read. GitHub answers 404 for a missing item and a hidden one alike."""
     if "HTTP 404" in stderr:
-        return "it does not exist, or this token cannot see it"
+        return "it, or one of its issues, does not exist or this token cannot see it"
     if "HTTP 403" in stderr:
         return "access was refused"
     return "the request failed"

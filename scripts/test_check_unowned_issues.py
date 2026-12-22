@@ -56,7 +56,7 @@ check("P1 sorts before P2", [i["number"] for i in found] == [9, 8])
 CLAIM_PR = ("Working on this --- please hold off until I'm done.\n\n"
             "_Posted by Claude Code (AI agent) --- not written by a human._")
 for body in ["Owner: alice", "Owner: @alice", "owner:bob", "Claimed by X", "**Claimed by** X",
-             "Reproduced.\nClaimed by X", "Working on this.", "I'll take this one.", CLAIM_PR,
+             "Reproduced.\nClaimed by X", "Working on this.", "I'll take this one.", "I'll claim this.", CLAIM_PR,
              "Claiming #5704 and #5503: fixing both", "Claiming [ai-config#6719](https://x.test/6719) now"]:
     check(f"claim recognized: {body!r}",
           cui.find_unowned([issue(10, ["P1"], comments=[body])], NOW) == [])
@@ -64,6 +64,7 @@ for bodies in [["No one is working on this yet."], ["Nobody has claimed this."],
                ["This is not claimed by anyone."], ["Not claimed by anyone."],
                ["Is anyone working on this?"], ["> Working on this."],
                ["The parser claims the file is empty."],
+               ["Claimed by nobody."], ["**Owner:** unassigned"],
                [CLAIM_PR, "Done --- unclaiming this."]]:
     check(f"not a live claim: {bodies!r}",
           len(cui.find_unowned([issue(12, ["P1"], comments=bodies)], NOW)) == 1)

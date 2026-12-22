@@ -30,8 +30,10 @@ server=
 cleanup() {
   if [[ -n $server ]]; then
     kill "$server" 2>/dev/null || true
+    wait "$server" 2>/dev/null || true
   fi
-  rm -rf "$work"
+  # A leftover file must not cost the quota record; HTCondor removes scratch anyway.
+  rm -rf "$work" || echo "cleanup of $work failed" >&2
   record_quota after >> "$scratch/node_info.txt"
 }
 trap cleanup EXIT

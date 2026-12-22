@@ -60,6 +60,7 @@ query($org: String!, $endCursor: String) {
   }
 }
 """
+REPO_FIELDS = {"name", "isPrivate", "isArchived", "isFork"}
 REQUIRED_RULES = {"DELETION", "NON_FAST_FORWARD"}
 # The workflow's run summary shows this as Markdown, which drops a bare <name>.
 FIX = (
@@ -118,7 +119,7 @@ def fetch_repos(org, api):
         total = found[0]["totalCount"]
     except (KeyError, TypeError, IndexError) as exc:
         raise AuditError(f"unexpected GraphQL response ({exc!r})") from exc
-    if None in repos:
+    if any(repo is None or not REPO_FIELDS <= repo.keys() for repo in repos):
         raise AuditError("a repository is unreadable")
     n_read = len(repos)
     if n_read == 0 or n_read != total:

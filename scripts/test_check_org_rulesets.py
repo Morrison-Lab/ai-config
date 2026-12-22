@@ -175,6 +175,7 @@ class AuditTest(unittest.TestCase):
             "unreadable rulesets": run([[unreadable]]),
             "unreadable rules": run([[no_rules]]),
             "unreadable repository": run([[protected, None]]),
+            "repository missing a field": run([[protected, {"name": "x"}]]),
             "misses private": run([[private]], require, private_total=2),
             "unknown count": run([[private]], require, private_total=None),
         }

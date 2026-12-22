@@ -12,6 +12,9 @@ The default normalizers also hide 9+ digit numbers, hex words of 7-40
 characters, and a retry delay such as `Retrying in 10.71s` (other durations
 still differ, since a changed timeout is real); pass --no-default-normalizers
 when that matters.
+A run at GitHub's cap of 10 annotations per step is compared by its log too
+(scripts/lib/annotation_log.py), so a finding past the cap still differs
+(ai-config#6883). Such a run whose log cannot be read always differs.
 
 Exit 0: no difference, or every differing name passed with --explained.
 Exit 1: an untraced difference. Exit 2: a failed or incomplete read, an
@@ -27,6 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import annotation_cache  # noqa: E402
+import annotation_log  # noqa: E402
 
 PER_PAGE = 100
 DEFAULT_NORMALIZERS = [
@@ -84,7 +88,7 @@ def normalize(text, patterns):
     return text
 
 
-def collect(api, repo, sha, levels, patterns, cache_dir=None):
+def collect(api, repo, sha, levels, patterns, cache_dir=None, log=annotation_log.gh_log):
     """Return ({name: Counter of (path, message)}, runs read, annotations read)."""
     by_name = collections.defaultdict(collections.Counter)
     runs = check_runs(api, repo, sha)
@@ -92,7 +96,17 @@ def collect(api, repo, sha, levels, patterns, cache_dir=None):
     for run in runs:
         if not (run.get("output") or {}).get("annotations_count"):
             continue
-        for ann in annotations(api, repo, run, cache_dir):
+        anns = annotations(api, repo, run, cache_dir)
+        if annotation_log.capped(run, anns):
+            try:
+                extra = annotation_log.read_extra(repo, run, anns, log, cache_dir)
+            except annotation_log.LogError:
+                extra = {}
+                by_name[run["name"]][("log", f"unread log of run {run['id']}")] += 1
+            for (level, message), n in extra.items():
+                if level in levels:
+                    by_name[run["name"]][("log", normalize(message, patterns))] += n
+        for ann in anns:
             n_ann += 1
             if ann["annotation_level"] in levels:
                 key = (normalize(ann["path"], patterns),
@@ -115,7 +129,7 @@ def total(by_name):
     return sum(sum(c.values()) for c in by_name.values())
 
 
-def main(argv=None, api=gh_api, cache_dir=None):
+def main(argv=None, api=gh_api, cache_dir=None, log=annotation_log.gh_log):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--repo", required=True, help="OWNER/REPO")
     p.add_argument("--head", required=True, help="head commit sha")
@@ -137,8 +151,8 @@ def main(argv=None, api=gh_api, cache_dir=None):
     defaults = [] if args.no_default_normalizers else DEFAULT_NORMALIZERS
     patterns = defaults + args.normalize
     try:
-        base, b_runs, b_ann = collect(api, args.repo, args.base, levels, patterns, cache_dir)
-        head, h_runs, h_ann = collect(api, args.repo, args.head, levels, patterns, cache_dir)
+        base, b_runs, b_ann = collect(api, args.repo, args.base, levels, patterns, cache_dir, log)
+        head, h_runs, h_ann = collect(api, args.repo, args.head, levels, patterns, cache_dir, log)
     except (ReadError, KeyError, json.JSONDecodeError) as exc:
         print(f"ERROR: incomplete read: {exc}", file=sys.stderr)
         return 2

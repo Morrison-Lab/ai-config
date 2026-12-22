@@ -7,6 +7,10 @@ are grouped; a group is known only if every member is, and each unknown
 member's path:line is printed. Last line: ids for --annotations-read.
 Completed runs are read through a cache keyed by check-run id
 (ai-config#6032), so a re-read of a head spends no annotation calls.
+GitHub keeps at most 10 annotations per step at each level, so a job with 10 or
+more at one level can have printed others. Its log is read, and each message the
+annotations lack is listed as LOG ONLY (scripts/lib/annotation_log.py, ai-config#6883).
+A log that cannot be read is a NOTE.
 Exit 0 all read; 2 a failed, unfinished or short read; 3 stopped at the floor."""
 import argparse
 import collections
@@ -20,6 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import annotation_cache  # noqa: E402
+import annotation_log  # noqa: E402
 
 PER_PAGE = 100
 
@@ -76,7 +81,7 @@ def known_label(ann):
     return None
 
 
-def main(argv=None, api=gh_api, sleep=time.sleep, cache_dir=None):
+def main(argv=None, api=gh_api, sleep=time.sleep, cache_dir=None, log=annotation_log.gh_log):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--repo", required=True, help="OWNER/REPO")
     p.add_argument("--sha", required=True, help="head commit; reads every run with annotations")
@@ -85,7 +90,7 @@ def main(argv=None, api=gh_api, sleep=time.sleep, cache_dir=None):
                    help="stop before the core budget would fall below this (default 500)")
     args = p.parse_args(argv)
     groups = collections.defaultdict(lambda: {"n": 0, "labels": set(), "unknown": []})
-    done, bad, stopped = [], [], None
+    done, bad, stopped, hidden = [], [], None, {}
     try:
         runs = [r for r in pages(api, f"repos/{args.repo}/commits/{args.sha}/check-runs",
                                  "check_runs")
@@ -113,8 +118,18 @@ def main(argv=None, api=gh_api, sleep=time.sleep, cache_dir=None):
                     g["unknown"].append(f"{ann['path']}:{ann.get('start_line')}")
             if len(anns) != count:
                 bad.append(f"run {rid}: read {len(anns)} annotations, GitHub reports {count}")
-            else:
-                done.append(rid)
+                continue
+            if annotation_log.capped(run, anns):
+                sleep(args.pause)
+                try:
+                    hidden[f"{rid} ({run.get('name')})"] = annotation_log.read_extra(
+                        args.repo, run, anns, log, cache_dir)
+                except annotation_log.LogError as exc:
+                    # Its annotations were read, so the run is still listed.
+                    print(f"NOTE: run {rid} is at GitHub's cap of {annotation_log.STEP_CAP} "
+                          f"annotations per step, and {exc}; it may have printed others",
+                          file=sys.stderr)
+            done.append(rid)
     except (ReadError, KeyError, ValueError) as exc:
         print(f"ERROR: incomplete read: {exc}", file=sys.stderr)
         return 2
@@ -125,6 +140,9 @@ def main(argv=None, api=gh_api, sleep=time.sleep, cache_dir=None):
         print(f"{g['n']:5d}  {level:8s} [{tag}] {msg}")
         for where in g["unknown"]:
             print(f"         at {where}")
+    for run_name, extra in hidden.items():
+        for (level, msg), n in extra.most_common():
+            print(f"{n:5d}  {level:8s} [LOG ONLY: run {run_name}] {msg[:200]}")
     for why in bad:
         print(f"INCOMPLETE: {why}; not listed for --annotations-read", file=sys.stderr)
     if stopped:

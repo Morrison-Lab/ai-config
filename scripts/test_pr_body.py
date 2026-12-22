@@ -66,7 +66,7 @@ class CurrentBody(unittest.TestCase):
             def git(*args):
                 subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@localhost", *args],
                                cwd=repo, check=True, capture_output=True)
-            git("init", "-q")
+            git("init", "-q", "-b", "main")
             git("commit", "-q", "--allow-empty", "-m", "base")
             (Path(repo) / "shared").mkdir()
             (Path(repo) / "shared" / "rule.md").write_text("A rule.\n", encoding="utf-8")

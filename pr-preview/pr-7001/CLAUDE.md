@@ -66,7 +66,7 @@ Use `/clear`'s menu when there is nothing left to carry forward; use `compress-s
 Manage quota continuously with three levers, unasked: route each dispatched agent's model tier per [`when-to-orchestrate`](shared/workflow/when-to-orchestrate.md) and recommend a conductor-tier change rather than ignore a mismatch;
 compress or recommend `/clear` under visible usage pressure;
 and fix a procedure that is expensive by construction in its own issue or PR.
-Local and on-device models are prohibited.
+Local and on-device models are prohibited, except in [batch jobs on the WWU CS cluster](memories/wwu-cs-it-instructions.md#llm-batch-jobs).
 Detail, rationale, and cases: [`shared/workflow/manage-quota.md`](shared/workflow/manage-quota.md).
 
 ## Keep a running on-disk session lab notebook
@@ -335,7 +335,7 @@ A new symptom of a tracked defect family is a comment on that family's issue, no
 While a project repo has an unowned open issue, start a thread on the top one, even while other threads are busy;
 a thread whose next step waits on someone takes the next issue rather than stopping.
 Start the next open item, a plan step too, without waiting for "next" (Ezra, 2026-12-22).
-It licenses no merges (ai-config#4967, ai-config#6999).
+It licenses no merges ([ai-config#4967](https://github.com/Morrison-Lab/ai-config/issues/4967), [ai-config#6999](https://github.com/Morrison-Lab/ai-config/issues/6999)).
 
 ## If you see something, say something --- file an issue for every noticed mistake, concern, or idea, your own mistakes included
 
@@ -1380,16 +1380,16 @@ An absence finding (a missing test, an uncited claim) is exempt from quoting and
 
 ## Useful prompt formats for coding agents
 
-<!-- Vendored from Morrison-Lab/wai; edit there, not here. See README, "Shared content". -->
-[shared/vendored/prompt-formats.md](shared/vendored/prompt-formats.md)
+<!-- Copied into Morrison-Lab/wai; edit here, not there. See README, "Shared content". -->
+[shared/workflow/prompt-formats.md](shared/workflow/prompt-formats.md)
 
 ## Review with Copilot before requesting human review
 
 This is shared lab guidance on getting an automated review before asking a human reviewer.
 When *I* iterate a PR, the ARDI loop above is the mechanism — it already addresses whatever the `@claude` or Copilot reviewer flags — so read this as the lab-member-facing statement of the same principle, not a second loop to run.
 
-<!-- Vendored from Morrison-Lab/wai; edit there, not here. See README, "Shared content". -->
-[shared/vendored/copilot-review-before-human.md](shared/vendored/copilot-review-before-human.md)
+<!-- Copied into Morrison-Lab/wai; edit here, not there. See README, "Shared content". -->
+[shared/workflow/copilot-review-before-human.md](shared/workflow/copilot-review-before-human.md)
 
 ## Growth mindset: seek resources rather than accept limitations
 

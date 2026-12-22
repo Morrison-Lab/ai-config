@@ -73,7 +73,9 @@
 - **Do:** use hosted/cloud models for delegated work and adversarial review; if
   hosted quota is unavailable, report the blocker or use deterministic checks instead.
 - **Don't:** run Ollama, LM Studio, llama.cpp, or any other local/on-device model.
-  Local inference can crash the user's computer. (User directive, 2026-08-30.)
+  Local inference can crash the user's computer.
+  (User directive, 2026-08-30.)
+  [Batch jobs on the WWU CS cluster](wwu-cs-it-instructions.md#llm-batch-jobs) are the exception (Ezra, 2026-12-22).
 - **Never use LLMs for algorithmic thinking --- use validated algorithmic software**:
   Do not rely on probabilistic language model reasoning in-context for arithmetic, counting, algebra, derivatives, integrals, linear algebra, sorting, or mathematical proof verification.
   Use validated deterministic tools (e.g. `wc -l`, `grep -c`, Python `len()`/`math`, SymPy, NumPy, R, Computer Algebra Systems, or formal proof assistants).
@@ -681,7 +683,7 @@
   It outranks `hooks/no-unreviewed-pr.py` and `shared/workflow/pr-on-claim.md`'s request-the-reviewer step.
   State the directive as the reason when a PR ships without one, and re-verify at the expiry.
   Full statement, measurements, and Do/Don't pair: [`gh-cli.md`](gh-cli.md), "Restated and widened 2026-08-19".
-- Per [`copilot-review-before-human.md`](../shared/vendored/copilot-review-before-human.md) and [`automated-review-before-human`](../shared/workflow/automated-review-before-human.md), request AI review after completing code pushes, and do NOT request human review until after the AI review produces a clean/approved verdict (or an impasse/deadlock occurs).
+- Per [`copilot-review-before-human.md`](../shared/workflow/copilot-review-before-human.md) and [`automated-review-before-human`](../shared/workflow/automated-review-before-human.md), request AI review after completing code pushes, and do NOT request human review until after the AI review produces a clean/approved verdict (or an impasse/deadlock occurs).
 - During ARDI loops: if a round has only Rebut/Defer dispositions (no code pushed), still explicitly re-request review --- the push won't auto-trigger the reviewer bot.
   BUT the converse: when a round DID push code, the push already triggers the review workflow --- do NOT also post "@claude review again".
   On workflows with `concurrency: cancel-in-progress` (Morrison-Lab/gha) the two runs cancel each other, leaving the latest commit with a canceled, never-posted verdict.
@@ -883,7 +885,9 @@
   See `memories/claude-code.md`'s "`TaskCreate`/`TaskGet`/`TaskUpdate`/`TaskList`/`TodoWrite` availability depends on invocation context" section.
 
 - When a request matches "add/build/create a skill" (skill-builder's own trigger phrases), invoke the `skill-builder` skill via the Skill tool rather than freehand-implementing the scaffold-and-ship flow.
-  Skill-builder encodes steps that are easy to skip when done ad hoc: the extend-first check, running the four local validation scripts (`validate-skills.py`, `check-links.py`, `check-vendored-drift.py`, `markdownlint-cli2`) before pushing, registering any cited MCP tool in `tool-mappings.yml`, updating `skills.qmd`'s count from the actual `skills/` directory count (not a manual +1), cross-linking related skills, and explicitly requesting a human reviewer after AI review passes. (Learned on ai-config#338 --- the `prompt-me`/`pm` skill was built and shipped without invoking `skill-builder`, so none of those steps ran; CI happened to catch what the scripts would have.
+  Skill-builder encodes steps that are easy to skip when done ad hoc: the extend-first check, running the three local validation scripts (`validate-skills.py`, `check-links.py`, `markdownlint-cli2`) before pushing, registering any cited MCP tool in `tool-mappings.yml`, updating `skills.qmd`'s count from the actual `skills/` directory count (not a manual +1), cross-linking related skills, and explicitly requesting a human reviewer after AI review passes.
+  (Learned on ai-config#338 --- the `prompt-me`/`pm` skill was built and shipped without invoking `skill-builder`, so none of those steps ran;
+  CI happened to catch what the scripts would have.
   Reinforced on ai-config#347 --- `resolve-pr-threads` was hand-authored and needed a review round to catch a `tool-mappings.yml` gap `skill-builder` already documented from a near-identical miss in `push-memory` #311.)
 - Claim a PR before pushing iterative commits to it, even when you opened the PR yourself in the same session --- this repo's `@claude` review workflow can fire and interleave with an in-flight push.
   Post the claim comment from `claim-pr` right after opening the PR, not just for PRs you're joining mid-flight. (Missed on ai-config#338: several commits were pushed across an ARDI-style review loop with no claim comment posted.)

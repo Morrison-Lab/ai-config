@@ -101,6 +101,8 @@ ALLOW = [
     (SITE + " && gh api repos/Morrison-Lab/x/pa" + "ges -f 'source[branch]=gh-pages'",
      "Pages write by gh's default method"),
     (C + " https://github.com/Morrison-Lab/x && " + APPLY + " --apply x", "create by URL"),
+    (C + " https://github.com/Morrison-Lab/x.git && " + APPLY + " --apply x", "create by clone URL"),
+    (C + " https://github.com/Morrison-Lab/x/ && " + APPLY + " --apply x", "URL with a final slash"),
     (C + " github.com/Morrison-Lab/x && gh api -X POST repos/Morrison-Lab/x/rulesets --input r.json",
      "create by HOST/OWNER/REPO"),
     (ORG + " --paginate", "listing an org's repositories"),

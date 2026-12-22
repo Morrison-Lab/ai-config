@@ -139,7 +139,8 @@ class AuditTest(unittest.TestCase):
         status, out, _ = run(pages, "--org", "other")
         self.assertEqual(status, 1)
         self.assertIn("- bare\n", out)
-        self.assertIn("apply-all.sh --org other --apply <name>", out)
+        self.assertIn("\n\nFix: `", out)
+        self.assertIn("apply-all.sh --org other --apply <name>`", out)
 
     def test_archived_and_forked_repositories_are_out_of_scope(self):
         archived = repo("old", isArchived=True)

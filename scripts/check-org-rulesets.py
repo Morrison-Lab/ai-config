@@ -61,9 +61,10 @@ query($org: String!, $endCursor: String) {
 }
 """
 REQUIRED_RULES = {"DELETION", "NON_FAST_FORWARD"}
+# The workflow's run summary shows this as Markdown, which drops a bare <name>.
 FIX = (
-    "Fix: examples/branch-rulesets/apply-all.sh --org {org} --apply <name>, from "
-    "a computer signed in with repository admin rights. If that reports the "
+    "\nFix: `examples/branch-rulesets/apply-all.sh --org {org} --apply <name>`, "
+    "from a computer signed in with repository admin rights. If that reports the "
     "repository as ok, its ruleset is disabled, does not cover the default branch "
     "or lacks a rule, so correct that ruleset; or it covers only tags, so add a "
     "branch ruleset."

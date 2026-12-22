@@ -74,9 +74,9 @@ deleting the ruleset by hand.
 ## Limits
 
 * A repository created in the GitHub web UI, by another tool (`curl`, a
-  script), or by the `@claude` agent is not seen. The daily
-  `.github/workflows/org-rulesets.yml` run is the backstop for those. So is a
-  GraphQL mutation read from a file.
+  script), by a GraphQL mutation read from a file, or by the `@claude` agent is
+  not seen. The daily `.github/workflows/org-rulesets.yml` run is the backstop
+  for those.
 * The `gh api` parsing covers the ordinary spellings, not every one gh accepts.
   Short flags joined to `-i` (`-if name=x`) are not read, and a GraphQL block
   string or comment can hide a create or look like one. This hook stops an
@@ -226,6 +226,12 @@ def _create_target(args):
     return ""
 
 
+def _full_name(target):
+    """`owner/name` for any form gh takes: a name, HOST/OWNER/REPO or a clone URL."""
+    parts = target.rstrip("/").removesuffix(".git").split("/")[-2:]
+    return "/".join(parts) if len(parts) == 2 else f"<owner>/{parts[0] or '<name>'}"
+
+
 def _api_method_and_fields(args):
     """Return a `gh api` call's explicit method (or None) and its fields."""
     method, fields = None, []
@@ -347,8 +353,7 @@ def _scan_bash(command):
             target = _api_create_target(args)
         if target is None:
             continue
-        # gh also takes a URL or HOST/OWNER/REPO, so only the last two parts count.
-        full = "/".join(target.split("/")[-2:]) if "/" in target else f"<owner>/{target or '<name>'}"
+        full = _full_name(target)
         if any(_applies(p, a, full) for p, a in parsed):
             tmpl = _template(args)
             if (tmpl in SITE_TEMPLATES

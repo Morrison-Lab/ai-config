@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HOOK = Path(sys.argv[1]).resolve()
@@ -55,6 +56,7 @@ RECORD = '''import json, os, sys
 p = json.load(sys.stdin)
 with open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "log.jsonl"), "a", encoding="utf-8") as fh:
     t = p.get("transcript_path")
+    p["ran_in"], p["ran_root"] = os.getcwd(), os.environ.get("CLAUDE_PLUGIN_ROOT")
     fh.write(json.dumps([os.path.basename(__file__), p, open(t, encoding="utf-8").read() if t else None]) + "\\n")
 '''
 
@@ -72,6 +74,7 @@ STANDINS = {
     "exit2.py": RECORD + "print('refused on stderr', file=sys.stderr)\nsys.exit(2)\n",
     "crash.py": RECORD + "raise RuntimeError('broken')\n",
     "slow.py": RECORD + "import time\ntime.sleep(30)\n",
+    "stop.py": RECORD + "print(json.dumps({'continue': False, 'stopReason': 'stop here', 'systemMessage': 'told'}))\n",
     "wide.py": RECORD,
     "post.py": RECORD + "print(json.dumps({'decision': 'block', 'reason': 'seen after'}))\n",
 }
@@ -84,6 +87,7 @@ GROUPS = [
     ("PreToolUse", "mcp__github__exit_tool", ["exit2.py"]),
     ("PreToolUse", "mcp__github__crash_tool", ["crash.py", "note.py"]),
     ("PreToolUse", "mcp__github__slow_tool", ["slow.py", "note.py"]),
+    ("PreToolUse", "mcp__github__stop_tool", ["stop.py"]),
     ("PreToolUse", "mcp__.*", ["wide.py"]),
     ("PostToolUse", "mcp__github__.*|Bash", ["post.py"]),
 ]
@@ -132,8 +136,18 @@ with tempfile.TemporaryDirectory() as tmp:
         check(f"{tool} is forwarded",
               out.get("hookSpecificOutput", {}).get("additionalContext") == "a note", out)
     calls()
-    run(hook, pre("mcp__0f3a__merge_pull_request"))
-    check("a merge tool on any server is forwarded", [c[0] for c in calls()] == ["all.py"])
+    for tool in ("merge_pull_request", "enable_pr_auto_merge"):
+        run(hook, pre(f"mcp__0f3a__{tool}"))
+        check(f"{tool} on any server is forwarded", [c[0] for c in calls()] == ["all.py"])
+    (Path(tmp) / "work").mkdir()
+    run(hook, pre("mcp__github-local__other_tool", cwd=str(Path(tmp) / "work")))
+    ((_, given, _),) = calls()
+    check("a hook runs in the call's folder", os.path.samefile(given["ran_in"], Path(tmp) / "work"), given)
+    check("a hook is told the plugin's root", os.path.samefile(given["ran_root"], tmp), given)
+    _, out, _ = run(hook, pre("mcp__github-local__stop_tool"))
+    calls()
+    check("a stop and a message to the user are passed on", out.get("continue") is False
+          and out.get("stopReason") == "stop here" and out.get("systemMessage") == "told", out)
     run(hook, pre("mcp__0f3a__get_me"))
     check("another tool on an unrelated server is not", not calls())
 
@@ -156,6 +170,18 @@ with tempfile.TemporaryDirectory() as tmp:
     _, out, err = run(hook, pre("mcp__github-local__slow_tool"))
     check("a timeout is reported and decides nothing",
           decision(out) is None and "slow.py did not finish" in err, err)
+    quick = hook.with_name("quick.py")
+    text = hook.read_text(encoding="utf-8")
+    quick.write_text(text.replace("DEADLINE_S = 80", "DEADLINE_S = 1"), encoding="utf-8")
+    catalog_file = hook.with_name("hooks.json")
+    catalog_text = catalog_file.read_text(encoding="utf-8")
+    catalog_file.write_text(catalog_text.replace('"timeout": 2}', '"timeout": 20}'), encoding="utf-8")
+    began = time.monotonic()
+    _, out, err = run(quick, pre("mcp__github-local__slow_tool"))
+    check("past the deadline the hooks that answered are heard, without waiting for the rest",
+          time.monotonic() - began < 15 and "slow.py was still running" in err
+          and out["hookSpecificOutput"]["additionalContext"] == "a note", (out, err))
+    catalog_file.write_text(catalog_text, encoding="utf-8")
 
     _, out, _ = run(hook, {"hook_event_name": "PostToolUse", "tool_name": "mcp__github-local__x"})
     check("PostToolUse hooks run, and a block is a block",
@@ -167,6 +193,8 @@ with tempfile.TemporaryDirectory() as tmp:
         {"message": {"content": [{"type": "tool_use", "name": "mcp__github-local__search_issues"}]}},
         {"message": {"content": [{"type": "text", "text": 'say "name": "mcp__github-local__x" \u00e9'}]}},
         {"message": {"content": [{"type": "tool_use", "name": "mcp__slack__post"}]}},
+        {"name": "call_mcp_tool", "args": {"ServerName": "slack", "ToolName": "post"}},
+        {"name": "call_mcp_tool", "args": {"ServerName": "github-local", "ToolName": "get_commit"}},
     ]
     before = "".join(json.dumps(ln, ensure_ascii=False) + "\n" for ln in lines)
     transcript.write_text(before, encoding="utf-8")
@@ -176,7 +204,12 @@ with tempfile.TemporaryDirectory() as tmp:
     seen = [json.loads(ln) for ln in read.splitlines()]
     check("the hook reads standard tool names",
           seen[0]["message"]["content"][0]["name"] == "mcp__github__search_issues", seen)
-    check("prose and other tools are unchanged", seen[1:] == lines[1:], seen)
+    check("prose and other tools are unchanged", seen[1:4] == lines[1:4], seen)
+    check("a server recorded apart from its tool gets the standard name",
+          seen[4]["args"] == {"ServerName": "github", "ToolName": "get_commit"}, seen)
+    beside = Path(given["transcript_path"]).with_name("session-1")
+    check("the subagents' transcripts are reachable beside the copy",
+          os.name == "nt" or (beside / "subagents").is_dir(), beside)
     check("the copy keeps the session's file name",
           Path(given["transcript_path"]).name == "session-1.jsonl"
           and given["transcript_path"] != str(transcript))
@@ -206,6 +239,24 @@ with tempfile.TemporaryDirectory() as tmp:
           copy.parts[-3:] == agent.parts[-3:] and "mcp__github__search_issues" in read, copy)
     check("the parent session's copy has standard names",
           "mcp__github__search_issues" in parent.read_text(encoding="utf-8"))
+
+    blocked = Path(tmp) / "blocked.jsonl"
+    blocked.write_text(before, encoding="utf-8")
+    run(hook, pre("mcp__github-local__other_tool", transcript_path=str(blocked)))
+    folder = Path(calls()[0][1]["transcript_path"]).parent
+    shutil.rmtree(folder)
+    folder.write_text("in the way", encoding="utf-8")
+    _, out, _ = run(hook, pre("mcp__github-local__other_tool", transcript_path=str(blocked)))
+    check("a transcript that cannot be copied denies", decision(out) == "deny" and not calls(), out)
+    folder.unlink()
+    if os.name != "nt":
+        elsewhere = Path(tmp) / "elsewhere"
+        elsewhere.mkdir()
+        folder.symlink_to(elsewhere)
+        _, out, _ = run(hook, pre("mcp__github-local__other_tool", transcript_path=str(blocked)))
+        check("a linked copy folder is refused",
+              decision(out) == "deny" and not calls() and not list(elsewhere.iterdir()), out)
+        folder.unlink()
 
     short = Path(tmp) / "antigravity" / "transcript.jsonl"
     short.parent.mkdir()
@@ -260,7 +311,15 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a copy that stays in use is read as it is",
           target.read_text(encoding="utf-8") == "earlier" and not partial.exists() and len(tries) > 1)
     partial.write_text("new", encoding="utf-8")
-    mod.os.replace = lambda a, b: real_replace(a, b) if len(tries) > 25 else refuse()
+    os.utime(target, (time.time() - 60,) * 2)
+    try:
+        mod.replace_file(str(partial), str(target))
+        refused = False
+    except PermissionError:
+        refused = True
+    check("an older copy in use is not read", refused)
+    tries.clear()
+    mod.os.replace = lambda a, b: real_replace(a, b) if len(tries) > 5 else refuse()
     mod.replace_file(str(partial), str(target))
     check("a copy in use for a moment is replaced", target.read_text(encoding="utf-8") == "new")
     mod.os.replace, mod.time.sleep = real_replace, real_sleep

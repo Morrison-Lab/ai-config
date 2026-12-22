@@ -2614,7 +2614,7 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/forward-renamed-github-mcp.py\"",
             "timeout": 90,
             "script": "forward-renamed-github-mcp.py",
-            "why": "ai-config#6986: on Ezra's Windows PC the GitHub MCP server is registered as `github-local`, so 23 of the 26 hooks bound to a merge, no-unauthorized-merge.py among them, never ran on its tools. Runs every hook bound to mcp__github__<tool> for a GitHub tool under another server name, with the standard name in the payload and the transcript, and returns the strictest answer. Exits at once under the standard name."
+            "why": "ai-config#6986: on Ezra's Windows PC the GitHub MCP server is registered as `github-local`, so 24 of the 27 hooks bound to a merge, no-unauthorized-merge.py among them, never ran on its tools. Runs every hook bound to mcp__github__<tool> for a GitHub tool under another server name, with the standard name in the payload and the transcript, and returns the strictest answer. Exits at once under the standard name."
           }
         ]
       },

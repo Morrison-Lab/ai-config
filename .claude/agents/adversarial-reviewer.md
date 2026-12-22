@@ -711,7 +711,8 @@ See [`advisor`](../../skills/advisor/SKILL.md#4-never-fall-back-to-the-callers-f
 On a diff that adds or edits a hook on GitHub MCP tools, check that its matcher and script use the standard `mcp__github__...` names and that its command is the plain `python3` form, since `hooks/forward-renamed-github-mcp.py` runs only such hooks for a server registered under another name.
 Flag a second server name (`mcp__github-local__`) spelled out in a matcher or a script.
 Also flag a new hook that reads the transcript for GitHub calls on another event, such as `Stop`, and accepts only `mcp__github__...` there, since the forwarder does not standardize names for it.
-Read the matcher and the script yourself; do not report the output of `hooks/test-forward-renamed-github-mcp.py` as your finding.
+Read the matcher and the script yourself;
+do not report the output of `hooks/test-forward-renamed-github-mcp.py` as your finding.
 The writer rule is in [`hook-first-push`](../../shared/workflow/hook-first-push.md).
 
 ## Bash where a cloud MCP tool exists

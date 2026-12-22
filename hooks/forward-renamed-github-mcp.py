@@ -4,7 +4,7 @@
 ai-config#6986. The GitHub guards are bound in hooks/hooks.json to
 `mcp__github__...`, the names a server registered as `github` gives its tools.
 On Ezra's Windows PC the same server is registered as `github-local`, so its
-merge tool is `mcp__github-local__merge_pull_request`, which 23 of the 26 hooks
+merge tool is `mcp__github-local__merge_pull_request`, which 24 of the 27 hooks
 bound to a merge did not match, `no-unauthorized-merge.py` among them.
 
 ## What it does
@@ -13,8 +13,9 @@ For a call to a GitHub MCP tool under another server name, it finds every hook
 in hooks.json that is bound to the standard name (`mcp__github__<tool>`) but
 not to the name in the call, runs each one with the standard name in the
 payload, and returns their combined answer: any deny denies, then any ask
-asks, an allow says nothing, and the notes are joined. A hook whose own matcher already covers the
-other name (such as `mcp__.*`) is left to the harness, so nothing runs twice.
+asks, an allow says nothing, and the notes are joined. A hook whose own matcher
+already covers the other name (such as `mcp__.*`) is left to the harness, so
+nothing runs twice.
 
 The transcript those hooks read is a temporary copy with the same names
 standardized, so that an issue search made through the renamed server counts
@@ -32,8 +33,9 @@ A new guard needs nothing for this: bind it to `mcp__github__...` alone
 
 ## When it cannot do its job
 
-If hooks.json or scripts/lib/hook_matcher.py cannot be read, a PreToolUse call
-is denied, since passing it would skip every guard at once. One forwarded hook
+If hooks.json or scripts/lib/hook_matcher.py cannot be read, or the transcript
+cannot be copied, a PreToolUse call is denied, since the guards would not run,
+or would miss what the transcript says about this server's calls. One forwarded hook
 that crashes or runs out of time is reported on stderr and does not decide the
 call, which is what the harness does with it under the standard name. Input
 that is not JSON passes, as it does in the hooks themselves.
@@ -74,6 +76,8 @@ MERGE_TOOLS = frozenset({"merge_pull_request", "enable_pr_auto_merge"})
 # A tool_use record's own name field. A name quoted in prose has escaped quotes
 # around it inside the JSON line, so it is left alone.
 NAME_FIELD = re.compile(r'("name"\s*:\s*")(mcp__[A-Za-z0-9_-]+)(")')
+# Antigravity records the server apart from the tool, in a call_mcp_tool record.
+SERVER_FIELD = re.compile(r'("ServerName"\s*:\s*")[^"\\]*github[^"\\]*(")', re.IGNORECASE)
 # An "allow" is not passed on: it would skip the harness's permission prompt on
 # the word of one hook among many.
 RANK = {"deny": 2, "ask": 1}
@@ -83,6 +87,8 @@ DEADLINE_S = 80
 FOLDER_PREFIX = "ai-config-renamed-github-"
 FOLDER_NAME = re.compile(re.escape(FOLDER_PREFIX) + "[0-9a-f]{24}")
 KEEP_COPIES_S = 86400
+# How old a copy still in use may be: a parallel call of this session wrote it.
+PARALLEL_CALL_S = 10
 
 
 def standard_name(tool):
@@ -111,6 +117,14 @@ def hooks_to_run(catalog, event, tool, standard):
 def _standardize(match):
     name = standard_name(match.group(2))
     return match.group(1) + (name or match.group(2)) + match.group(3)
+
+
+def standardized_line(line):
+    if "mcp__" in line:
+        line = NAME_FIELD.sub(_standardize, line)
+    if "ServerName" in line:
+        line = SERVER_FIELD.sub(r"\1github\2", line)
+    return line
 
 
 def copy_folder(path):
@@ -145,7 +159,7 @@ def write_copy(source, target):
         with open(source, encoding="utf-8", errors="surrogateescape", newline="") as src, \
                 open(handle, "w", encoding="utf-8", errors="surrogateescape", newline="") as dst:
             for line in src:
-                dst.write(NAME_FIELD.sub(_standardize, line) if "mcp__" in line else line)
+                dst.write(standardized_line(line))
         replace_file(partial, target)
     except OSError:
         os.unlink(partial)
@@ -155,9 +169,9 @@ def write_copy(source, target):
 def replace_file(partial, target):
     """Move `partial` over `target`, which Windows refuses while a reader has it open.
 
-    After a second of tries the existing copy stays: its readers belong to a
-    parallel call of this session, which wrote it moments ago, and reading it
-    keeps both the standard names and the stable path.
+    After a second of tries, a copy written in the last few seconds stays: a
+    parallel call of this session made it from the same transcript. An older one
+    could lack a later denial or grant, so it is an error.
     """
     for _ in range(20):
         try:
@@ -166,7 +180,7 @@ def replace_file(partial, target):
         except PermissionError as exc:
             problem = exc
             time.sleep(0.05)
-    if not os.path.isfile(target):
+    if not os.path.isfile(target) or time.time() - os.path.getmtime(target) > PARALLEL_CALL_S:
         raise problem
     print(f"forward-renamed-github-mcp: {target} is in use ({problem}); "
           "the hooks read the copy already there", file=sys.stderr)
@@ -174,34 +188,33 @@ def replace_file(partial, target):
 
 
 def standardized_transcript(path):
-    """The path of a copy of the transcript with standard GitHub tool names, or None."""
+    """The path of a copy of the transcript with standard GitHub tool names.
+
+    None when there is no transcript to copy; an OSError when there is one and it
+    cannot be copied, since the original would hide this server's calls.
+    """
     if not isinstance(path, str) or not os.path.isfile(path):
         return None
     path = os.path.abspath(path)
     beside, name = os.path.split(path)
-    try:
-        folder = copy_folder(path)
-        os.utime(folder)
-        remove_old_copies(folder)
-        if os.path.basename(beside) == "subagents":
-            # <dir>/<session>/subagents/<agent>.jsonl, below <dir>/<session>.jsonl
-            session = os.path.dirname(beside)
-            copy = os.path.join(folder, os.path.basename(session), "subagents", name)
-            if os.path.isfile(session + ".jsonl"):
-                write_copy(session + ".jsonl", os.path.join(folder, os.path.basename(session) + ".jsonl"))
-        else:
-            copy = os.path.join(folder, name)
-            full = os.path.join(beside, "transcript_full.jsonl")
-            if name == "transcript.jsonl" and os.path.isfile(full):
-                write_copy(full, os.path.join(folder, "transcript_full.jsonl"))
-            session = os.path.splitext(name)[0]
-            if os.path.isdir(os.path.join(beside, session)):
-                link_beside(os.path.join(beside, session), os.path.join(folder, session))
-        write_copy(path, copy)
-    except OSError as exc:
-        print(f"forward-renamed-github-mcp: transcript not copied ({exc}); "
-              "the hooks read the original", file=sys.stderr)
-        return None
+    folder = copy_folder(path)
+    os.utime(folder)
+    remove_old_copies(folder)
+    if os.path.basename(beside) == "subagents":
+        # <dir>/<session>/subagents/<agent>.jsonl, below <dir>/<session>.jsonl
+        session = os.path.dirname(beside)
+        copy = os.path.join(folder, os.path.basename(session), "subagents", name)
+        if os.path.isfile(session + ".jsonl"):
+            write_copy(session + ".jsonl", os.path.join(folder, os.path.basename(session) + ".jsonl"))
+    else:
+        copy = os.path.join(folder, name)
+        full = os.path.join(beside, "transcript_full.jsonl")
+        if name == "transcript.jsonl" and os.path.isfile(full):
+            write_copy(full, os.path.join(folder, "transcript_full.jsonl"))
+        session = os.path.splitext(name)[0]
+        if os.path.isdir(os.path.join(beside, session)):
+            link_beside(os.path.join(beside, session), os.path.join(folder, session))
+    write_copy(path, copy)
     return copy
 
 
@@ -292,8 +305,9 @@ def combine(event, answers):
 def cannot_check(event, tool, why):
     text = (f"BLOCKED: `{tool}` is a GitHub tool under a server name the GitHub guards are not "
             f"bound to, and the hook that runs them for it failed: {why}.\n\n"
-            "Repair the ai-config plugin install, or register the server as `github` "
-            "(scripts/install-github-mcp.sh) so the guards run directly.")
+            "Try the call once more. If it fails again, free disk space or repair the ai-config "
+            "plugin install, or register the server as `github` (scripts/install-github-mcp.sh) "
+            "so the guards run directly.")
     if event != "PreToolUse":
         return {"systemMessage": text}
     return combine(event, [{"decision": "block", "reason": text}])
@@ -318,7 +332,10 @@ def answer_for(payload, start):
     cwd = payload.get("cwd")
     cwd = cwd if isinstance(cwd, str) and os.path.isdir(cwd) else None
     forwarded = dict(payload, tool_name=standard)
-    copy = standardized_transcript(payload.get("transcript_path"))
+    try:
+        copy = standardized_transcript(payload.get("transcript_path"))
+    except OSError as exc:
+        return cannot_check(event, tool, f"the transcript could not be copied ({exc})")
     if copy:
         forwarded["transcript_path"] = copy
     text = json.dumps(forwarded)

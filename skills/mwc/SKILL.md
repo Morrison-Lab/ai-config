@@ -104,6 +104,11 @@ without asking confirmation before every merge.
   A relay that paraphrases the user without an id is not a merge grant, and neither are a peer session's own words.
   A `daytb` or `away` grant is not one either: `daytb` hands back one decision and never extends to a merge, per `CLAUDE.md`'s judgment-grants section.
   An agent cannot verify an id itself, so name it in the acknowledgement and let the owner audit the thread.
+- **"continue", "next?" and "go on" are work words, not merge words** (Ezra's "continue", relayed 2026-12-21 in the lds project).
+  They mean: take the next issue in the backlog, and keep driving the open PRs.
+  A content PR still waiting on a typed `mwc <repo> <N>` stays waiting.
+  - **Do:** start the next backlog issue, re-read each waiting PR's live state, and repeat the merge line for any PR that is still clean.
+  - **Don't:** run `enable-mwc` or merge a content PR on "continue".
 - **Scope Limit**: An MWC grant applies ONLY to PRs that are 100% clean
   (all CI checks passing, automated review verdicts from all available providers in the quorum clean, no unresolved comments, no open block labels).
   It NEVER authorizes merging a PR with failing CI, unresolved findings, pending reviews, or a missing/skipped quorum review.

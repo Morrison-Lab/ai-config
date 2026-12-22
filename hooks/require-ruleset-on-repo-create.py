@@ -274,10 +274,15 @@ def _create_target(args):
     return ""
 
 
+def _split_path(path):
+    """Splits on slashes, except inside `${...}` or `$(...)`."""
+    return re.split(r"/(?![^{}]*\}|[^()]*\))", path)
+
+
 def _full_name(target):
     """`owner/name` for any form gh takes: a name, HOST/OWNER/REPO or a clone URL."""
     path = re.sub(r"^[\w.-]+@[\w.-]+:", "", target)  # an SSH clone URL's host
-    parts = path.rstrip("/").removesuffix(".git").split("/")[-2:]
+    parts = _split_path(path.rstrip("/").removesuffix(".git"))[-2:]
     if len(parts) == 2:
         return "/".join(parts)
     # A lone variable may hold the owner too, so it is not shown as the name.
@@ -339,7 +344,7 @@ def _template(args):
 
 def _fold(name):
     """Folds case as GitHub does, except in an owner or name that holds a shell variable."""
-    return "/".join(part if "$" in part else part.lower() for part in name.split("/"))
+    return "/".join(part if "$" in part else part.lower() for part in _split_path(name))
 
 
 def _writes_to(pattern, args, full):

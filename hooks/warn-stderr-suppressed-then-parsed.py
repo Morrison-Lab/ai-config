@@ -238,7 +238,8 @@ def _mask_heredocs(command):
     Length preservation is what lets the report slice the ORIGINAL command by
     an index derived from the masked copy.
 
-    The terminator must be the whole line modulo horizontal whitespace, so
+    The terminator must be the whole line modulo horizontal whitespace and a
+    CRLF line ending's carriage return (ai-config#5371), so
     `EOF # comment` is not mistaken for it. Tolerating any leading spaces or
     tabs there is the same approximation
     `warn-heredoc-doubled-backslash.py` documents: bash
@@ -260,7 +261,7 @@ def _mask_heredocs(command):
         if line_end == -1:
             return "".join(out)
         term = re.compile(
-            r"^[ \t]*" + re.escape(match.group(3)) + r"[ \t]*(?=\n|\Z)", re.M)
+            r"^[ \t]*" + re.escape(match.group(3)) + r"[ \t\r]*(?=\n|\Z)", re.M)
         hit = term.search(command, line_end + 1)
         body_end = len(command) if hit is None else hit.start()
         _blank(out, line_end + 1, body_end)

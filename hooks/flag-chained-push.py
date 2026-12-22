@@ -108,10 +108,10 @@ import sys
 # Delimiter class is not `\w+`: a shell delimiter can contain hyphens, dots,
 # etc. (`END-MSG`, `EOF.1`), and standard POSIX allows backslash-escaped tags
 # (`<<\EOF`), where quote-removal strips the backslash so the terminator is
-# `EOF`. Group 6 is a carriage return directly after the word, which bash keeps
+# `EOF`. Group 6 is any carriage return directly after the word, which bash keeps
 # as part of the delimiter in a command with CRLF line endings (ai-config#5371).
 HEREDOC_START = re.compile(
-    r"(?<!<)<<(-?)[ \t]*(?:(['\"])([^\s'\"<>&|;()`$]+)\2|\\([^\s'\"<>&|;()`$]+)|([^\s'\"<>&|;()`$]+))(\r?)"
+    r"(?<!<)<<(-?)[ \t]*(?:(['\"])([^\s'\"<>&|;()`$]+)\2|\\([^\s'\"<>&|;()`$]+)|([^\s'\"<>&|;()`$]+))(\r*)"
 )
 
 # A backslash immediately followed by a newline is a line CONTINUATION, not a

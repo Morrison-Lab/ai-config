@@ -145,11 +145,11 @@ import shlex
 # corrupts nothing --- and a mutation restoring `\s` kills no case. Read that
 # survivor as an unmotivated-by-a-bug change, not as missing coverage.
 #
-# Group 4 is a carriage return directly after the word. Bash does not treat CR
+# Group 4 is any carriage return directly after the word. Bash does not treat CR
 # as a blank, so in a command with CRLF line endings the delimiter IS `EOF\r`
 # (ai-config#5371). It is a group of its own so that group 3 stays the plain
 # word for the hooks that import this pattern.
-RX_HEREDOC_OPEN = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)([^\s'\"<>&|;()`$]+)\2(\r?)")
+RX_HEREDOC_OPEN = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)([^\s'\"<>&|;()`$]+)\2(\r*)")
 
 # No `export` alternative here on purpose. `shlex` splits `export FOO=1` into
 # TWO tokens, so an `export`-prefixed assignment never reaches this pattern as

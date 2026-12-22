@@ -14,7 +14,8 @@ scratch=${_CONDOR_SCRATCH_DIR:?run this as an HTCondor job}
 # A missing transfer_output_files entry puts the job on hold, so create them first.
 : > node_info.txt
 if [[ $mode == triage ]]; then
-  echo '{}' > results.json
+  # triage.py overwrites this, so a copied-back file with an error means it never finished.
+  echo '{"error": "run did not finish; see triage.err"}' > results.json
 fi
 
 # Accept only a known local filesystem. A network one (NFS, Lustre, GPFS, CIFS)
@@ -100,7 +101,10 @@ fail() {
 ready=
 for _ in $(seq 120); do
   kill -0 "$server" 2>/dev/null || fail "model server exited early"
-  if curl -sf -m 10 -o /dev/null "http://127.0.0.1:$port/health"; then
+  # /health needs no key, so another job's server on this port would pass it.
+  # /v1/models needs ours. The header goes on stdin to keep the key out of ps.
+  if printf 'header = "Authorization: Bearer %s"\n' "$LLAMA_API_KEY" |
+    curl -K - -sf -m 10 -o /dev/null "http://127.0.0.1:$port/v1/models"; then
     ready=1
     break
   fi

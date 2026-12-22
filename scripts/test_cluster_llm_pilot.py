@@ -155,7 +155,7 @@ class RunScriptTest(unittest.TestCase):
         # The server stub stays up until cleanup kills it.
         stubs = {
             "apptainer": 'case "$*" in "run --nv"*) exec sleep 30 ;; *) echo apptainer ;; esac',
-            "curl": "exit 0",
+            "curl": "cat > curl_config.txt",
             "python3": '[ "$1" = triage.py ] && echo "$LLAMA_API_KEY" > "$4" || echo python',
         }
         result = self.run_script(mode="triage", stubs=stubs)
@@ -163,6 +163,29 @@ class RunScriptTest(unittest.TestCase):
         self.assertEqual(len(result.outputs["results.json"].strip()), 32)
         self.assertIn("setup_seconds", result.outputs["node_info.txt"])
         self.assertIn("home quota (after)", result.outputs["node_info.txt"])
+        key = result.outputs["results.json"].strip()
+        self.assertIn(f"Authorization: Bearer {key}", result.outputs["curl_config.txt"])
+
+    def test_failure_leaves_an_error_marker_and_the_quota(self):
+        cases = {
+            "model server exited early": {
+                "apptainer": 'case "$*" in "run --nv"*) exit 1 ;; *) echo apptainer ;; esac',
+                "curl": 'case "$*" in *v1/models*) exit 1 ;; esac',
+                "python3": "echo python",
+            },
+            "triage failed": {
+                "apptainer": 'case "$*" in "run --nv"*) exec sleep 30 ;; *) echo apptainer ;; esac',
+                "curl": "exit 0",
+                "python3": '[ "$1" != triage.py ]',
+            },
+        }
+        for message, stubs in cases.items():
+            with self.subTest(message=message):
+                result = self.run_script(mode="triage", stubs=stubs)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(message, result.stderr)
+                self.assertIn("error", json.loads(result.outputs["results.json"]))
+                self.assertIn("home quota (after)", result.outputs["node_info.txt"])
 
     def test_unknown_mode_is_refused_before_any_work(self):
         result = self.run_script(mode="traige")
@@ -175,6 +198,8 @@ class RunScriptTest(unittest.TestCase):
             with self.subTest(fstype=fstype):
                 result = self.run_script(fstype)
                 self.assertEqual(result.returncode, 0, result.stderr)
+                for when in ("before", "after"):
+                    self.assertIn(f"home quota ({when})", result.outputs["node_info.txt"])
 
     def test_network_scratch_is_refused(self):
         for fstype in ("nfs4", "lustre", "gpfs", "cifs", "ceph"):

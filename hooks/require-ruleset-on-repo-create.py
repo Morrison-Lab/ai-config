@@ -136,7 +136,7 @@ RX_API_CREATE = re.compile(
     API_ROOT +
     r"(?:orgs/[^/\s]+/repos|user/repos|repos/[^/\s]+(?:/[^/\s]+)?/generate)"
     r"/?(?:\?.*)?")
-RX_PATH_PART = re.compile(r"(?:^|/)((?:\$\{[^{}]*\}|\$\([^()]*\)|[^/])*)")
+RX_EXPANSION_OR_SLASH = re.compile(r"\$\{[^{}]*\}|\$\([^()]*\)|/")
 RX_GRAPHQL = re.compile(API_ROOT + r"graphql/?(?:\?.*)?")
 RX_GRAPHQL_CREATE = re.compile(r"\b(?:createRepository|cloneTemplateRepository)\s*\(")
 RX_GRAPHQL_STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.DOTALL)
@@ -275,7 +275,8 @@ def _create_target(args):
 
 def _split_path(path):
     """Splits on slashes, except inside `${...}` or `$(...)`."""
-    return RX_PATH_PART.findall(path)
+    cuts = [m.start() for m in RX_EXPANSION_OR_SLASH.finditer(path) if m[0] == "/"]
+    return [path[a + 1:b] for a, b in zip([-1, *cuts], [*cuts, len(path)])]
 
 
 def _full_name(target):

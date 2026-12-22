@@ -17,7 +17,8 @@ A PR *changes a rule or a check* when it adds, modifies or renames into
 Such a PR must also change a `skills/<name>/SKILL.md`, or say why none
 applies in its body, on a line `skill-impact: none - <reason>`.  An empty
 reason does not count.  The body arrives in the PR_BODY environment variable
-or `--body-file`.
+or `--body-file`; with PR_BODY_TOKEN set, the current one is read from the API,
+so a re-run after a body edit sees the edit.
 
 The check cannot judge whether the skills changed are the ones that run the
 governed task, or whether a `none` reason holds; the adversarial reviewer's
@@ -35,6 +36,9 @@ import os
 import re
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from pr_body import current_body  # noqa: E402
 
 RULE = re.compile(r"^(?:(?:shared|memories)/.+\.md|AGENTS\.md|CLAUDE\.md)$")
 CHECK = re.compile(
@@ -133,7 +137,7 @@ def main():
     args = ap.parse_args()
     if args.self_test:
         return self_test()
-    body = os.environ.get("PR_BODY", "")
+    body = current_body(os.environ.get("PR_BODY", ""))
     if args.body_file:
         with open(args.body_file, encoding="utf-8") as f:
             body = f.read()

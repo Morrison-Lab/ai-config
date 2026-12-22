@@ -655,6 +655,9 @@ def test_termination_removes_the_snapshot():
                 time.sleep(0.05)
                 step_pid = started.read_text(encoding="utf-8") if started.exists() else ""
             during = len(worktrees())
+            # As `git worktree add` leaves the tree when a signal stops it midway.
+            tree = next(line.split()[0] for line in worktrees() if "rlv-snapshot-" in line)
+            subprocess.run(["git", "worktree", "lock", tree], cwd=repo, check=True, env=env)
             proc.send_signal(signum)
             rc = proc.wait(timeout=60)
             check(f"{signum.name} during a step exits {128 + signum} and removes the snapshot worktree "

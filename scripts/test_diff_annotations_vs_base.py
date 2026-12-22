@@ -60,6 +60,49 @@ def run(argv, api, cache_dir=None):
 
 ARGS = ["--repo", "o/r", "--base", "b" * 40, "--head", "a" * 40]
 
+# An unfinished Dependabot updater run does not hold the comparison (ai-config#6776).
+for name, want in (("Dependabot", 0), ("lint", 2)):
+    base_api = fake_api({"b" * 40: [("a", [ann("x")]), (name, [])], "a" * 40: [("a", [ann("x")])]})
+
+    def one_pending(path, name=name, base_api=base_api):
+        data = base_api(path)
+        if "/commits/" in path:
+            data["check_runs"] = [dict(r, status="in_progress") if r["name"] == name else r
+                                  for r in data["check_runs"]]
+        return data
+    code, out = run(ARGS, one_pending)
+    check(f"an unfinished {name} run on the base exits {want}",
+          code == want and ("skipped 1 unfinished Dependabot" in out) == (want == 0))
+
+# A run at GitHub's cap is compared by its log too (ai-config#6883).
+tenfold = [ann(f"kept {i}") for i in range(10)]
+capped_api = fake_api({"b" * 40: [("lint", tenfold)], "a" * 40: [("lint", tenfold)]})
+
+
+def actions_api(path):
+    data = capped_api(path)
+    if "/commits/" in path:
+        data["check_runs"] = [dict(r, app={"slug": "github-actions"}) for r in data["check_runs"]]
+    return data
+
+
+def run_log(head_line, unread=False):
+    def log(repo, job):
+        if unread:
+            raise dav.annotation_log.LogError("HTTP 410")
+        lines = [f"##[error]kept {i}" for i in range(10)] + ["##[error]past the cap"]
+        return "\n".join(lines + ([head_line] if job == 1002 else []))
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        code = dav.main(ARGS, api=actions_api, log=log)
+    return code, out.getvalue()
+
+
+check("the same findings past the cap on both commits match", run_log("")[0] == 0)
+code, out = run_log("##[error]a new one")
+check("a new finding past the cap differs", code == 1 and "+head 1 log: a new one" in out)
+check("a capped run whose log cannot be read differs", run_log("", unread=True)[0] == 1)
+
 # Same 150 runs in a different order: page 1 alone covers different subsets.
 many = [(f"job-{i}", [ann(f"err {i}")]) for i in range(150)]
 code, out = run(ARGS, fake_api({"b" * 40: many, "a" * 40: many[::-1]}))

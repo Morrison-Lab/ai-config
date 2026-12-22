@@ -144,6 +144,12 @@ import shlex
 # scan below frames each line from the match's own end, so a straddling match
 # corrupts nothing --- and a mutation restoring `\s` kills no case. Read that
 # survivor as an unmotivated-by-a-bug change, not as missing coverage.
+#
+# The pattern has no quote state, so it also matches a `<<` inside a message.
+# Widening it to every delimiter spelling (`E"O"F`, `'E O'`) let it eat the
+# quote that ends the message in `-m 'fix <<'\''EOF'\'' x' && git push`, which
+# hid the push. So those spellings stay misread, and `heredoc_delimiter` only
+# reinterprets what the pattern already matches (ai-config#3321).
 RX_HEREDOC_OPEN = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)([^\s'\"<>&|;()`$]+)\2")
 
 # No `export` alternative here on purpose. `shlex` splits `export FOO=1` into
@@ -190,6 +196,35 @@ _SHELL_OPS = set("();|&")
 # option.
 GIT_VALUE_OPTS = frozenset({"-C", "-c", "--git-dir", "--work-tree",
                             "--namespace", "--config-env", "--attr-source"})
+
+
+def heredoc_delimiter(opener):
+    r"""The delimiter word a `RX_HEREDOC_OPEN` match names.
+
+    A backslash outside quotes only quotes the next character, so the body of
+    `<<\EOF` ends at `EOF`. Every caller of the pattern reads the word here.
+    """
+    word = opener.group(3)
+    return word if opener.group(2) else re.sub(r"\\(.)", r"\1", word)
+
+
+def heredoc_terminator(opener):
+    """A pattern for the line that ends the heredoc `opener` opens.
+
+    Nothing may follow the delimiter. Bash requires the terminator line to
+    match exactly --- verified directly: a body line `EOF  ` does not close the
+    heredoc, the body continues past it. Accepting trailing whitespace read
+    such a line as the terminator, so the rest of the body was parsed as live
+    commands and a harmless call was refused.
+
+    A carriage return directly after the word is part of the delimiter, so in
+    CRLF text the body ends at `EOF\\r`; missing that hid every later command
+    (ai-config#5371). After anything else, `EOF\\r` is an ordinary body line.
+    """
+    indent = r"[\t]*" if opener.group(1) else ""
+    end = r"\r$" if opener.string.startswith("\r", opener.end()) else "$"
+    return re.compile("^" + indent + re.escape(heredoc_delimiter(opener)) + end,
+                      re.M)
 
 
 def _heredoc_free(command):
@@ -244,7 +279,7 @@ def _heredoc_free(command):
         # as live text. Different route, same defect.
         line_end = command.find("\n", m.end())
         scan_end = len(command) if line_end == -1 else line_end
-        delims = []
+        terminators = []
         cursor = pos
         while m is not None and m.start() < scan_end:
             # THE REST OF THE OPENER'S LINE IS NOT BODY, and dropping it was
@@ -255,7 +290,7 @@ def _heredoc_free(command):
             # went silent on a real chain. Keep it; only the BODY is blanked.
             out.append(command[cursor:m.start()])
             out.append(" << ")
-            delims.append((m.group(1), m.group(3)))
+            terminators.append(heredoc_terminator(m))
             cursor = m.end()
             m = RX_HEREDOC_OPEN.search(command, cursor)
         out.append(command[cursor:scan_end])
@@ -263,15 +298,7 @@ def _heredoc_free(command):
             return "".join(out)
         out.append("\n")
         pos = line_end + 1
-        for dash, delim in delims:
-            indent = r"[\t]*" if dash else ""
-            # Nothing may follow the delimiter. Bash requires the terminator
-            # line to match exactly --- verified directly: a body line
-            # `EOF  ` does not close the heredoc, the body continues past it.
-            # Accepting trailing whitespace read such a line as the
-            # terminator, so the rest of the body was parsed as live commands
-            # and a harmless call was refused.
-            term = re.compile(r"^" + indent + re.escape(delim) + r"$", re.M)
+        for term in terminators:
             hit = term.search(command, pos)
             if hit is None:
                 return "".join(out)
@@ -279,10 +306,12 @@ def _heredoc_free(command):
         # Drop the terminator's newline: the opener's was kept, and a second
         # becomes `;;` once newlines are `;`, which ends a `case` arm
         # (ai-config#3178).
-        if command.startswith("\r\n", pos):
-            pos += 2
-        elif command.startswith("\n", pos):
+        if command.startswith("\n", pos):
             pos += 1
+
+
+RX_COMMENT_END = re.compile(r"[^\n]*")
+RX_TICK_COMMENT_END = re.compile(r"(?:\\.|[^\n`\\]|\\(?=\n|\Z))*")
 
 
 def _comment_free(command):
@@ -328,8 +357,12 @@ def _comment_free(command):
     substitution, a process substitution, an array) opens one inside a word.
     A `case` pattern's `)` inside `$(...)` is read as closing it, so a `#`
     right after that substitution is still taken as a comment.
+
+    A comment inside backticks ends at the closing backtick, not at the end of
+    the line, because the shell cuts the substitution's text out first. Reading
+    on to the newline hid every command after it (ai-config#6334).
     """
-    single = double = False
+    single = double = tick = False
     parens = []  # one entry per open unquoted `(`: True when it is `$(`
     word_end = True  # whether a token may start at the next character
     out = []
@@ -351,6 +384,9 @@ def _comment_free(command):
             double = not double
         elif single or double:
             pass
+        elif ch == "`":
+            tick = not tick
+            word_end = tick
         elif ch == "(":
             parens.append(i > 0 and command[i - 1] in "$<>=")
             word_end = True
@@ -360,10 +396,8 @@ def _comment_free(command):
             word_end = True
         elif ch == "#":
             if starts:
-                j = command.find("\n", i)
-                if j == -1:
-                    break
-                i = j
+                end = RX_TICK_COMMENT_END if tick else RX_COMMENT_END
+                i = end.match(command, i).end()
                 continue
         out.append(ch)
         i += 1
@@ -525,7 +559,11 @@ def strip_env(argv):
         # grammar would be its own parser, so instead look ahead a bounded
         # distance for the git token and drop what precedes it. Nothing is
         # consumed unless git is actually found, so a wrapper running something
-        # else is left alone.
+        # else is left alone. `nice mycommand git push` therefore reads as a
+        # push (ai-config#3321), and that is kept: stopping at the first bare
+        # word instead missed the real pushes in `nohup setsid git push` and
+        # `nohup > log git push`, and no list of programs that run their
+        # arguments is ever complete.
         if after_wrapper:
             window = rest[1:1 + WRAPPER_ARG_WINDOW]
             hit = next((i for i, t in enumerate(window, start=1)

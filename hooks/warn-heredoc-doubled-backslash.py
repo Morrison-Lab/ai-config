@@ -72,12 +72,12 @@ try:
         "scripts", "lib")
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
-    from shellcmd import RX_HEREDOC_OPEN
+    from shellcmd import RX_HEREDOC_OPEN, heredoc_delimiter
 except Exception as _exc:  # broken install; fail open and say so
     print(f"warn-heredoc-doubled-backslash: cannot load "
           f"scripts/lib/shellcmd.py ({_exc}); not evaluating",
           file=sys.stderr)
-    RX_HEREDOC_OPEN = None
+    RX_HEREDOC_OPEN = heredoc_delimiter = None
 
 _DOUBLED_BACKSLASH = re.compile(r"\\\\")
 
@@ -140,7 +140,7 @@ def _heredoc_bodies(command):
         delims = []
         first_opener_start = m.start()
         while m is not None and m.start() < line_end:
-            delims.append(m.group(3))
+            delims.append(heredoc_delimiter(m))
             m = RX_HEREDOC_OPEN.search(command, m.end())
         opener_line = command[
             command.rfind("\n", 0, first_opener_start) + 1:line_end]

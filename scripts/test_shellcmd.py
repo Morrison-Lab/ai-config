@@ -168,10 +168,52 @@ check("mutation: without heredoc blanking the body's push is a command",
                                 "", HEREDOC_CASE) or []),
       True)
 check("mutation: keeping the terminator's newline reintroduces `;;`",
-      ";;" in (_mutant_tokens('        elif command.startswith("\\n", pos):\n'
+      ";;" in (_mutant_tokens('        if command.startswith("\\n", pos):\n'
                               "            pos += 1\n", "",
                               HEREDOC_CASE) or []),
       True)
+# A CRLF terminator closes its heredoc (ai-config#5371).
+check("a CRLF heredoc ends at its terminator",
+      shellcmd.shell_tokens("cat <<A\r\nx\r\nA\r\nls"), ["cat", "<<", ";", "ls"])
+check("a push after a CRLF heredoc is seen",
+      subs("cat <<'EOF'\r\nx\r\nEOF\r\ngit push\r\n"), ["push"])
+check("a CRLF body line that only starts with the delimiter closes nothing",
+      subs("cat <<A\r\nA x\r\ngit push\r\nA\r\n"), [])
+check("a bare delimiter line does not close a CRLF heredoc",
+      subs("cat <<A\r\nA\ncat <<Z\nA\r\ngit push"), ["push"])
+check("a carriage return after a redirect is no part of the delimiter",
+      subs("cat <<EOF >f\r\nEOF\r\nit's\nEOF\ngit push"), ["push"])
+check("a carriage return under an LF opener closes nothing",
+      subs("cat <<EOF\nEOF\r\ngit push\nEOF"), [])
+check("adjacent quotes after a quoted `<<` open no heredoc",
+      subs("echo 'a <<''b'\ngit push"), ["push"])
+
+# A backslash in an unquoted delimiter is no part of the word (ai-config#3321).
+for _open in (r"\EOF", r"E\OF", "'EOF'", '"EOF"', "EOF"):
+    check(f"heredoc delimiter {_open}: the body is not a command, what follows is",
+          subs(f"cat <<{_open}\ngit commit -m x\nEOF\ngit push"), ["push"])
+check("a backslash inside a quoted delimiter is part of the word",
+      subs("cat <<'\\EOF'\nEOF\ngit commit\n\\EOF\ngit push"), ["push"])
+for _cmd in (r"git commit -m 'fix <<'\''EOF'\'' x' && git push",
+             r"git commit -m 'use <<EOF'\''s body' && git push",
+             r"git commit -m 'a <<b\' && git push"):
+    check(f"a `<<` in a message hides no push: {_cmd}",
+          subs(_cmd), ["commit", "push"])
+check("a quoted `<<` does not open a heredoc that hides a later push",
+      subs("git commit -m 'a << b' && git push -o 'c'\nls"), ["commit", "push"])
+
+# A comment inside backticks ends at the closing backtick (ai-config#6334).
+check("a push after a backtick comment is seen",
+      subs("echo `echo #x`; git push"), ["push"])
+check("a comment opening the backticks ends there too",
+      subs("`#x`; git push"), ["push"])
+check("an apostrophe in a backtick comment opens no quote",
+      subs("echo `true # don't`; git push"), ["push"])
+check("a `#` inside a word that holds backticks is no comment",
+      subs("echo `x`#y; git push"), ["push"])
+check("a comment outside the backticks still runs to the newline",
+      subs("echo `x` # a `b`; git push\nls"), [])
+
 check("shell_tokens drops a comment",
       shellcmd.shell_tokens("git status # git push\nls"),
       ["git", "status", ";", "ls"])
@@ -305,6 +347,20 @@ check("bare git is not a subcommand",
       shellcmd.git_subcommand(["git"]), None)
 check("global options only is not a subcommand",
       shellcmd.git_subcommand(["git", "-C", "/r"]), None)
+# Another program, or a redirection, between the wrapper and git hides no push.
+for _argv in ("nohup setsid git push", "sudo flock /tmp/l git push",
+              "nohup > /tmp/log git push", "timeout 60 2>/dev/null git push",
+              # Runs `mycommand`; read as a push on purpose (ai-config#3321).
+              "nice mycommand git push"):
+    check(f"`{_argv}` is read as a push", subs(_argv), ["push"])
+for _argv in ("sudo -u me -H git push", "timeout 60 git push",
+              "timeout -s KILL 1m git push", "timeout infinity git push",
+              "nice -n 5 git push", "env -i git push", "sudo -H FOO=1 git push",
+              "sudo -u me env FOO=1 git push", "sudo timeout infinity git push",
+              "timeout $T git push", "nice -5 git push", "env -u X git push",
+              "stdbuf -oL git push", "ionice -c 3 nice git push"):
+    check(f"`{_argv}` is a push",
+          (shellcmd.git_subcommand(_argv.split()) or [None])[0], "push")
 check("a non-git command", shellcmd.git_subcommand(["echo", "git", "push"]),
       None)
 # The reason the subcommand is returned verbatim for an `==` comparison:

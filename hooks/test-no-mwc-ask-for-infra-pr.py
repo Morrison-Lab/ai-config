@@ -104,7 +104,8 @@ CASES = [
     ("back reference to infra PRs", POST,
      "The bumps are clean: gha#2174 and ai-config#6008.\nIf you say merge, I'll merge both.", True),
     ("content offer beside landed infra", POST,
-     "The CI config PR already landed. If you say merge, I'll merge the chapter rewrite.", False),
+     "The CI config PR already landed.\n"
+     "If you say merge, I'll merge the chapter rewrite.", False),
 ]
 
 

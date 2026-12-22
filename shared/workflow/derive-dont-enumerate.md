@@ -631,7 +631,9 @@ The pass covered one job of the file, and a `uses:` step has no `run:` line, so 
 (Since then the same job has gained an advisory `run:` step, so it is no longer invisible to such a scan,
 but its `uses:` step still is.)
 `run-local-validation.py` already covers that job: it maps the `uses:` step to the vendored copy, `scripts/vendor/gha-check-new-line-breaks.py`, and runs it with the job's own `with:` inputs.
-When only that one check is wanted, scope the same derived run to it rather than retyping the job's `with:` inputs by hand:
+It also runs every sibling job's own `run:` steps against `--base` ([ai-config#5656](https://github.com/Morrison-Lab/ai-config/issues/5656)).
+Export the PR description as `PR_BODY` when a step should read it, such as for a `skill-impact:` line.
+When only that one job is wanted, scope the same derived run to it rather than retyping the job's `with:` inputs by hand:
 
 ```bash
 python3 scripts/run-local-validation.py --base origin/main --only new-line-breaks

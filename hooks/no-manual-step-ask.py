@@ -130,7 +130,7 @@ ASKS = (
         r"|next(?=[.!,]?(?:\s*$|\s*\n)|[.!,]\s|\s+(?:and\s+I\b|to\s+(?:start|continue|begin)\b"
         r"|(?:when(?:ever)?|if)\s+you)))"
         # Only a question that opens a sentence, so "they want me to" passes.
-        r"|(?:^|[.!?\n:]\s*)(?:(?:(?:do\s+you\s+)?want|would\s+you\s+like)\s+me|(?:shall|should)\s+I)\s+(?:to\s+)?"
+        + r"|(?:^|[.!?\n:]\s*)(?:(?:(?:do\s+you\s+)?want|would\s+you\s+like)\s+me|(?:shall|should)\s+I)\s+(?:to\s+)?"
         r"(?:start|begin|take(?:\s+on)?|pick\s+up|move\s+(?:on\s+)?to|continue\s+(?:to|with))\s+"
         r"(?:on\s+)?the\s+next\b"
         r"|\bready\s+(?:for|to\s+start)\s+the\s+next\b[^.\n]{0,40}\bwhen(?:ever)?\s+you(?:'re|\s+are)\b",

@@ -176,6 +176,8 @@ one of:
   link to def-natural-numbers?", after which the two PRs that had repointed
   those links ([csci201#254](https://github.com/Morrison-Lab/csci201/pull/254)
   and a private grading-repository PR) were closed unmerged.
+  A check for it is proposed in
+  [gha#2581](https://github.com/Morrison-Lab/gha/issues/2581).
 - **Doubled type word** --- the mention writes the type name in front of a
   crossref that already supplies it; drop the hand-written word.
 

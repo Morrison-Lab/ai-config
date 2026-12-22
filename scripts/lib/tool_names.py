@@ -149,8 +149,8 @@ def reply_text(name, inp) -> str:
 # standard spelling of a GitHub MCP tool.
 GITHUB_PREFIX = "mcp__github__"
 MERGE_TOOLS = frozenset({"merge_pull_request", "enable_pr_auto_merge"})
-# A tool_use record's own name field. A name quoted in prose has escaped quotes
-# around it inside the JSON line, so it is left alone.
+# A `name` field of the record, at any depth. A name quoted in prose has escaped
+# quotes around it inside the JSON line, so it is left alone.
 _NAME_FIELD = re.compile(r'("name"\s*:\s*")(mcp__[A-Za-z0-9_-]+)(")')
 # Antigravity records the server apart from the tool, in a call_mcp_tool record,
 # and its short transcript puts escaped quotes around the value.

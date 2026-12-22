@@ -84,7 +84,7 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
     from tool_names import reply_text, standard_lines
-except ImportError as _exc:  # broken install: read assistant text blocks only
+except Exception as _exc:  # broken install: read text blocks only, miss a renamed server's calls
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
 
     def reply_text(name, inp):  # noqa: D103

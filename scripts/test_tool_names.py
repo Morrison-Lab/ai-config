@@ -186,12 +186,14 @@ check("a renamed create call opens a PR", pr_create.creates_pr("mcp__github-loca
 check("a renamed file write pushes", pr_create.pushes("mcp__github-local__push_files", {}), True)
 check("another server's push_files does not push", pr_create.pushes("mcp__other__push_files", {}), False)
 
+# Imported afresh: a reload keeps old names, which would hide a missing fallback.
 sys.modules["tool_names"] = None  # what a missing module looks like to `import`
-importlib.reload(pr_create)
-check("broken install: pr_create still sees the standard create call",
-      pr_create.creates_pr("mcp__github__create_pull_request", {}), True)
-sys.modules["tool_names"] = tool_names
-importlib.reload(pr_create)
+del sys.modules["pr_create"]
+broken = importlib.import_module("pr_create")
+check("broken install: pr_create still sees the standard create call, and only that",
+      [broken.creates_pr(f"mcp__{server}__create_pull_request", {}) for server in ("github", "github-local")],
+      [True, False])
+sys.modules.update(tool_names=tool_names, pr_create=pr_create)
 
 
 def load_hook(name):
@@ -233,6 +235,9 @@ READERS = [
      "get_commit", {}, "ok", []),
     ("flag-idea-without-issue", lambda m, p: m._last_create_index(p), "create_pull_request", {}, "ok", []),
     ("flag-unread-commit-citation", lambda m, p: m._discharged_since(p, 0), "get_commit", {"sha": SHA}, "ok", []),
+    # Its own reader, for when the sibling hook it borrows one from is missing.
+    ("flag-unread-commit-citation", lambda m, p: setattr(m, "_iter_records", None) or m._discharged_since(p, 0),
+     "get_commit", {"sha": SHA}, "ok", []),
     ("no-final-head-unread-checks", lambda m, p: m.read_check_runs_this_turn(p),
      "pull_request_read", dict(PULL, method="get_check_runs"), "ok", []),
     ("no-idle-stop-with-open-pr", lambda m, p: m.scan(p), "create_pull_request", {}, PR_URL, []),
@@ -271,6 +276,15 @@ with tempfile.TemporaryDirectory() as tmp:
             seen[server] = repr(read(module, path))
         check(f"{hook}: a renamed {action} reads like the standard one", seen["github-local"], seen["github"])
         check(f"{hook}: the {action} call matters to that reading", seen["other"] != seen["github"], True)
+        with open(path, "w", encoding="utf-8") as fh:
+            for record in [PROMPT, *before, use(f"mcp__github__{action}", inp), result(said)]:
+                fh.write(json.dumps(record) + "\n")
+        sys.modules["tool_names"] = None
+        try:
+            broken_reading = repr(read(load_hook(hook), path))
+        finally:
+            sys.modules["tool_names"] = tool_names
+        check(f"broken install: {hook} still reads a standard {action}", broken_reading, seen["github"])
 
 # Without the module, each of them still runs and says what is missing.
 with tempfile.TemporaryDirectory() as tmp:

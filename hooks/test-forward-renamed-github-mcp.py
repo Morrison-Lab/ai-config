@@ -5,7 +5,9 @@ The first half runs the forwarder over small stand-in hooks, to pin which hooks
 run, what they are given and how their answers combine. The second half runs it
 over the real hooks.json.
 """
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import shutil
@@ -180,15 +182,18 @@ with tempfile.TemporaryDirectory() as tmp:
           and given["transcript_path"] != str(transcript))
     check("the original is unchanged", transcript.read_text(encoding="utf-8") == before)
     first = given["transcript_path"]
-    old = Path(TEMP) / "github-mcp-old"
-    old.mkdir()
-    os.utime(old, (0, 0))
+    old = Path(TEMP) / ("ai-config-renamed-github-" + "0" * 24)
+    others = [Path(TEMP) / "github-mcp-server", Path(TEMP) / "ai-config-renamed-github-notes"]
+    for folder in (old, *others):
+        folder.mkdir()
+        os.utime(folder, (0, 0))
     transcript.write_text(before + json.dumps({"last": 1}) + "\n", encoding="utf-8")
     run(hook, pre("mcp__github-local__other_tool", transcript_path=str(transcript)))
     ((_, given, read),) = calls()
     check("the copy has the same path on every call", given["transcript_path"] == first)
     check("the copy is refreshed on every call", read.endswith('{"last": 1}\n'), read)
     check("a day-old copy is removed", not old.exists())
+    check("no other folder is removed", all(folder.exists() for folder in others))
     check("the copy is private", os.name == "nt" or Path(first).parent.stat().st_mode & 0o077 == 0)
 
     agent = Path(tmp) / "session-1" / "subagents" / "agent-1.jsonl"
@@ -201,6 +206,16 @@ with tempfile.TemporaryDirectory() as tmp:
           copy.parts[-3:] == agent.parts[-3:] and "mcp__github__search_issues" in read, copy)
     check("the parent session's copy has standard names",
           "mcp__github__search_issues" in parent.read_text(encoding="utf-8"))
+
+    short = Path(tmp) / "antigravity" / "transcript.jsonl"
+    short.parent.mkdir()
+    for file in (short, short.with_name("transcript_full.jsonl")):
+        file.write_text(before, encoding="utf-8")
+    run(hook, pre("mcp__github-local__other_tool", transcript_path=str(short)))
+    ((_, given, _),) = calls()
+    full = Path(given["transcript_path"]).with_name("transcript_full.jsonl")
+    check("the full transcript beside a short one has standard names too",
+          "mcp__github__search_issues" in full.read_text(encoding="utf-8"))
 
     _, out, err = run(hook, pre("mcp__github-local__deny_tool", tool_input={"b": "\u201chi\u201d"}),
                       PYTHONIOENCODING="cp1252")
@@ -227,6 +242,40 @@ spec = importlib.util.spec_from_file_location("forwarder", HOOK)
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 catalog = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+
+with tempfile.TemporaryDirectory() as tmp:
+    target, partial = Path(tmp) / "copy", Path(tmp) / "partial"
+    target.write_text("earlier", encoding="utf-8")
+    partial.write_text("new", encoding="utf-8")
+    real_replace, real_sleep = mod.os.replace, mod.time.sleep
+    tries = []
+
+    def refuse(*_):
+        tries.append(1)
+        raise PermissionError("in use")
+
+    mod.time.sleep = lambda _: None
+    mod.os.replace = refuse
+    mod.replace_file(str(partial), str(target))
+    check("a copy that stays in use is read as it is",
+          target.read_text(encoding="utf-8") == "earlier" and not partial.exists() and len(tries) > 1)
+    partial.write_text("new", encoding="utf-8")
+    mod.os.replace = lambda a, b: real_replace(a, b) if len(tries) > 25 else refuse()
+    mod.replace_file(str(partial), str(target))
+    check("a copy in use for a moment is replaced", target.read_text(encoding="utf-8") == "new")
+    mod.os.replace, mod.time.sleep = real_replace, real_sleep
+
+    def broken(*_):
+        raise RuntimeError("can't start new thread")
+
+    real_answer, mod.answer_for = mod.answer_for, broken
+    real_stdin, sys.stdin = sys.stdin, io.TextIOWrapper(io.BytesIO(json.dumps(pre("mcp__github-local__x")).encode()))
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        mod.main()
+    sys.stdin, mod.answer_for = real_stdin, real_answer
+    check("an unexpected failure denies", decision(json.loads(said.getvalue())) == "deny", said.getvalue())
+
 bound = 0
 for event, groups in catalog["hooks"].items():
     for group in groups:

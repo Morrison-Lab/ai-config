@@ -80,7 +80,8 @@ RANK = {"deny": 2, "ask": 1}
 # Under the 90 s that hooks.json gives this hook, past which the harness would
 # drop every answer, and over the longest timeout of a forwarded hook (60 s).
 DEADLINE_S = 80
-FOLDER_PREFIX = "github-mcp-"
+FOLDER_PREFIX = "ai-config-renamed-github-"
+FOLDER_NAME = re.compile(re.escape(FOLDER_PREFIX) + "[0-9a-f]{24}")
 KEEP_COPIES_S = 86400
 
 
@@ -127,7 +128,7 @@ def remove_old_copies(keep):
     parent = os.path.dirname(keep)
     for name in os.listdir(parent):
         folder = os.path.join(parent, name)
-        if not name.startswith(FOLDER_PREFIX) or folder == keep or os.path.islink(folder):
+        if not FOLDER_NAME.fullmatch(name) or folder == keep or os.path.islink(folder):
             continue
         try:
             if time.time() - os.path.getmtime(folder) > KEEP_COPIES_S:
@@ -145,10 +146,31 @@ def write_copy(source, target):
                 open(handle, "w", encoding="utf-8", errors="surrogateescape", newline="") as dst:
             for line in src:
                 dst.write(NAME_FIELD.sub(_standardize, line) if "mcp__" in line else line)
-        os.replace(partial, target)
+        replace_file(partial, target)
     except OSError:
         os.unlink(partial)
         raise
+
+
+def replace_file(partial, target):
+    """Move `partial` over `target`, which Windows refuses while a reader has it open.
+
+    After a second of tries the existing copy stays: its readers belong to a
+    parallel call of this session, which wrote it moments ago, and reading it
+    keeps both the standard names and the stable path.
+    """
+    for _ in range(20):
+        try:
+            os.replace(partial, target)
+            return
+        except PermissionError as exc:
+            problem = exc
+            time.sleep(0.05)
+    if not os.path.isfile(target):
+        raise problem
+    print(f"forward-renamed-github-mcp: {target} is in use ({problem}); "
+          "the hooks read the copy already there", file=sys.stderr)
+    os.unlink(partial)
 
 
 def standardized_transcript(path):
@@ -169,10 +191,12 @@ def standardized_transcript(path):
                 write_copy(session + ".jsonl", os.path.join(folder, os.path.basename(session) + ".jsonl"))
         else:
             copy = os.path.join(folder, name)
-            for extra in (os.path.splitext(name)[0], "transcript_full.jsonl"):
-                source, link = os.path.join(beside, extra), os.path.join(folder, extra)
-                if os.path.exists(source) and not os.path.lexists(link):
-                    link_beside(source, link)
+            full = os.path.join(beside, "transcript_full.jsonl")
+            if name == "transcript.jsonl" and os.path.isfile(full):
+                write_copy(full, os.path.join(folder, "transcript_full.jsonl"))
+            session = os.path.splitext(name)[0]
+            if os.path.isdir(os.path.join(beside, session)):
+                link_beside(os.path.join(beside, session), os.path.join(folder, session))
         write_copy(path, copy)
     except OSError as exc:
         print(f"forward-renamed-github-mcp: transcript not copied ({exc}); "
@@ -275,7 +299,7 @@ def cannot_check(event, tool, why):
     return combine(event, [{"decision": "block", "reason": text}])
 
 
-def answer_for(payload):
+def answer_for(payload, start):
     """The combined answer for one hook payload, {} when there is nothing to say."""
     tool = payload.get("tool_name")
     standard = standard_name(tool)
@@ -300,20 +324,27 @@ def answer_for(payload):
     text = json.dumps(forwarded)
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=len(hooks))
     runs = {pool.submit(run_hook, hook, text, cwd): hook["script"] for hook in hooks}
-    done, late = concurrent.futures.wait(runs, timeout=DEADLINE_S)
+    done, late = concurrent.futures.wait(runs, timeout=max(0, start + DEADLINE_S - time.monotonic()))
     for run in late:
         print(f"forward-renamed-github-mcp: {runs[run]} was still running", file=sys.stderr)
     return combine(event, [run.result() for run in runs if run in done])
 
 
 def main():
+    start = time.monotonic()
     try:
         # Not json.load(sys.stdin): a Windows code page cannot decode every payload.
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
     except ValueError as exc:
         print(f"forward-renamed-github-mcp: unreadable hook input ({exc})", file=sys.stderr)
         return 0
-    answer = answer_for(payload) if isinstance(payload, dict) else {}
+    if not isinstance(payload, dict):
+        return 0
+    try:
+        answer = answer_for(payload, start)
+    except Exception as exc:  # an exit code of 1 would let the call pass unchecked
+        answer = cannot_check(payload.get("hook_event_name") or "PreToolUse",
+                              payload.get("tool_name"), repr(exc))
     if answer:
         print(json.dumps(answer))
     return 0

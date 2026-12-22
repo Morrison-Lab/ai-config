@@ -1,4 +1,4 @@
-BLOCKED: `gh repo create {full}` from the site template {tmpl} with no Pages setup in the same command.
+BLOCKED: creating {full} from the site template {tmpl} with no Pages setup in the same command.
 
 A publish run does not turn Pages on,
 and a cloud session gets 403 from the Pages API,

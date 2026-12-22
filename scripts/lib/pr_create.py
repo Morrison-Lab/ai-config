@@ -20,6 +20,7 @@ missed creation lets a resolve through.
 """
 import os
 import re
+import sys
 
 from shellcmd import (
     COMMAND_WRAPPERS,
@@ -31,12 +32,22 @@ from shellcmd import (
     simple_commands,
 )
 
+try:
+    from tool_names import standard_github_name
+except ImportError as _exc:  # broken install: miss a renamed server's calls only
+    print(f"pr_create.py: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+
+    def standard_github_name(tool):
+        return None
+
 try:  # the splitter's own pre-pass; private, so a rename must not crash callers
     from shellcmd import _heredoc_free
 except ImportError:  # pragma: no cover
     def _heredoc_free(command):
         return command
 
+# Both match the standard name, which `standard_github_name` gives a tool of a
+# GitHub server registered under another name (ai-config#7004).
 CREATE_PR_TOOL = re.compile(r"^mcp__github__create_pull_request(?:_with_copilot)?$")
 # MCP tools that write commits to a branch, the push route cloud sessions use.
 PUSH_TOOL = re.compile(r"^mcp__github__(?:push_files|create_or_update_file|delete_file)$")
@@ -321,14 +332,14 @@ def _xargs_command(args):
 
 def pushes(tool, args):
     """True when the tool call (name, input dict) writes commits to a remote branch."""
-    if PUSH_TOOL.match(str(tool or "")):
+    if PUSH_TOOL.match(standard_github_name(tool) or str(tool or "")):
         return True
     return tool == "Bash" and isinstance(args, dict) and command_pushes(args.get("command"))
 
 
 def creates_pr(tool, args):
     """True when the tool call (name, input dict) opens a PR."""
-    if CREATE_PR_TOOL.match(str(tool or "")):
+    if CREATE_PR_TOOL.match(standard_github_name(tool) or str(tool or "")):
         return True
     if tool == "Bash" and isinstance(args, dict):
         return command_creates_pr(args.get("command"))

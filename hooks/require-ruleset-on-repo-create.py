@@ -75,6 +75,10 @@ deleting the ruleset by hand.
   script), or by the `@claude` agent is not seen. The daily
   `.github/workflows/org-rulesets.yml` run is the backstop for those. So is a
   GraphQL mutation read from a file.
+* The `gh api` parsing covers the ordinary spellings, not every one gh accepts.
+  Short flags joined to `-i` (`-if name=x`) are not read, and a GraphQL block
+  string or comment can hide a create or look like one. This hook stops an
+  honest mistake; the daily run catches whatever gets past it.
 * A GraphQL create names its template by id, so the Pages step is not
   required of it.
 * A fork is out of scope here and in that run: lab forks follow upstream.
@@ -106,6 +110,7 @@ RX_API_CREATE = re.compile(
     r"(?:https://api\.github\.com)?/?"
     r"(?:orgs/(?P<org>[^/\s]+)/repos|user/repos|repos/[^/\s]+/(?P<template>[^/\s]+)/generate)"
     r"/?(?:\?.*)?")
+RX_GRAPHQL = re.compile(r"(?:https://api\.github\.com)?/?graphql")
 RX_GRAPHQL_CREATE = re.compile(r"\b(?:createRepository|cloneTemplateRepository)\s*\(")
 RX_GRAPHQL_STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.DOTALL)
 FIELD_FLAGS = ("-f", "-F", "--field", "--raw-field")
@@ -153,7 +158,7 @@ DENY_MCP = (
 )
 # The Pages deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
 DENY_PAGES_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages", "require-ruleset-pages.md")
-DENY_PAGES_FALLBACK = ("BLOCKED: `gh repo create {full}` from the site template {tmpl} with no Pages setup in the "
+DENY_PAGES_FALLBACK = ("BLOCKED: creating {full} from the site template {tmpl} with no Pages setup in the "
                        "same command. Turn Pages on in this session (shared/workflow/repo-templates.md).")
 
 
@@ -247,7 +252,8 @@ def _api_create_target(args):
     if args[:1] != ["api"]:
         return None
     method, fields = _api_method_and_fields(args)
-    if "graphql" in args and any(_is_graphql_create(f) for f in fields):
+    is_graphql = any(RX_GRAPHQL.fullmatch(a) for a in args)
+    if is_graphql and any(_is_graphql_create(f) for f in fields):
         return ""
     endpoint = next((m for m in map(RX_API_CREATE.fullmatch, args) if m), None)
     if endpoint is None:

@@ -54,6 +54,8 @@ BLOCK = [
      "GraphQL create"),
     ("gh api graphql -f query='mutation{cloneTemplateRepository(input:{name:\"x\"}){clientMutationId}}'",
      "GraphQL create from a template"),
+    ("gh api https://api.github.com/graphql -f query='mutation{createRepository(input:{name:\"x\"})"
+     "{clientMutationId}}'", "GraphQL create by full URL"),
     (ORG + " --input b.json && " + APPLY + " --apply x", "API create whose name cannot be read"),
     ("gh api repos/Morrison-Lab/qwt/generate -f name=x && " + APPLY + " --apply x",
      "API create from a site template, no Pages"),

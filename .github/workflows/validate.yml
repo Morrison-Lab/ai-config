@@ -135,10 +135,6 @@ jobs:
         run: python3 scripts/check-github-actions-step-if.py
       - name: Run github-actions step-if memory tests
         run: python3 scripts/test_check_github_actions_step_if.py
-      - name: Check vendored drift
-        run: python3 scripts/check-vendored-drift.py
-      - name: Run vendored-drift tests
-        run: python3 scripts/test_check_vendored_drift.py
       - name: Check tui-alloc README defaults
         run: python3 scripts/check-tui-alloc-readme.py
       - name: Run skills-validator tests

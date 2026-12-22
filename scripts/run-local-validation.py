@@ -544,31 +544,6 @@ def _populated_submodules(top: Path) -> List[str]:
 
 
 @contextlib.contextmanager
-def exit_on_termination():
-    """Turn SIGTERM and SIGHUP into SystemExit(128 + signum) inside the block.
-
-    Python's default action ends the process without unwinding, so `timeout`,
-    or a harness that stops a background task, left the snapshot worktree
-    registered in the repository (ai-config#6822). Later signals are ignored,
-    so a second one cannot interrupt the cleanup.
-    """
-    signums = [getattr(signal, n) for n in ("SIGTERM", "SIGHUP") if hasattr(signal, n)]  # no SIGHUP on Windows
-
-    def stop(signum, _frame):
-        for s in signums:
-            signal.signal(s, signal.SIG_IGN)
-        old.clear()  # stay deaf until the process exits
-        raise SystemExit(128 + signum)
-
-    old = {s: signal.signal(s, stop) for s in signums}
-    try:
-        yield
-    finally:
-        for signum, handler in old.items():
-            signal.signal(signum, handler)
-
-
-@contextlib.contextmanager
 def snapshot(root: Path):
     """Yield where to run: root's place inside a detached worktree of the working tree.
 
@@ -626,6 +601,34 @@ def snapshot(root: Path):
                       "`git worktree prune` clears its record once the directory is gone",
                       file=sys.stderr)
         shutil.rmtree(holder, ignore_errors=True)
+
+
+@contextlib.contextmanager
+def exit_on_termination():
+    """Turn SIGTERM and SIGHUP into SystemExit, so that snapshot() cleans up.
+
+    Python's default action for both ends the process without running any
+    `finally`, so a run stopped by `timeout` or by the harness left its
+    snapshot worktree registered (ai-config#6822). The exit status stays
+    128 plus the signal number. A signal the caller already ignores (nohup)
+    stays ignored, and a second signal cannot interrupt the cleanup.
+    """
+    names = ("SIGTERM", "SIGHUP")  # Windows has no SIGHUP
+    signals = [getattr(signal, name) for name in names if hasattr(signal, name)]
+    previous = {s: signal.getsignal(s) for s in signals if signal.getsignal(s) != signal.SIG_IGN}
+
+    def stop(signum, _frame):
+        for s in previous:
+            signal.signal(s, signal.SIG_IGN)
+        raise SystemExit(128 + signum)
+
+    for s in previous:
+        signal.signal(s, stop)
+    try:
+        yield
+    finally:
+        for s, handler in previous.items():
+            signal.signal(s, handler)
 
 
 def dirty_tree(root: Path) -> List[str]:

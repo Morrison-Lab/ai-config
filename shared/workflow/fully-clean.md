@@ -743,9 +743,10 @@ An agent-posted clean review of the head counts as that login's latest verdict, 
 - carries a `Reviewed-Commit:` line naming the head;
 - names no other reviewer anywhere.
 
-**A clean comment that names the current head clears the same login's earlier verdicts, whatever its other wording.**
-The comment names the head in its opening line (`Independent review of head <sha>`, or a review or read title ending in `, head <sha>`) or in the `commit_sha` of its `review-data` payload ([ai-config#4869](https://github.com/Morrison-Lab/ai-config/pull/4869)).
+**A clean comment that names the current head clears the same login's earlier comment verdicts.**
+The comment must read as a clean verdict and name the head in its opening line (`Independent review of head <sha>`, or a review or read title with `, head <sha>` in it) or in the `commit_sha` of its `review-data` payload ([ai-config#4869](https://github.com/Morrison-Lab/ai-config/pull/4869)).
 It needs no report headings.
+It does not clear a formal `CHANGES_REQUESTED` review.
 This applies to any commenter whose comment speaks for their own login, not only an owner or member, as the structured-report rule does.
 Such a clean never counts toward quorum, and a clean that names an older head is not admitted.
 The opening line `Independent review of head <sha>` and the payload also keep the comment out of the unanswered-maintainer-feedback check.

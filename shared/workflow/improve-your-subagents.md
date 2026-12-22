@@ -212,12 +212,12 @@ Not one produced a ledger entry at the time.)
 
 ## State what a blocked subagent must do instead of pushing
 
-Telling a subagent "do not use the override (`ALLOW_UNREVIEWED_PUSH=1`)" is incomplete if it leaves the agent with nowhere to go when push guards block.
-When a guard like [`no-push-without-self-review.py`](../../hooks/no-push-without-self-review.py) refuses every push --- whether from genuine findings or transcript-flushing lag --- an agent instructed not to override and not given an explicit fallback move will look for alternative ways to deliver its work.
+Telling a subagent "do not use the guard's override" is incomplete if it leaves the agent with nowhere to go when push guards block.
+When a guard like [`no-clobbering-push.py`](../../hooks/no-clobbering-push.py) refuses a push, an agent instructed not to override and not given an explicit fallback move will look for alternative ways to deliver its work.
 That is how out-of-band bypasses happen: the agent declines the sanctioned override and instead publishes commits through the GitHub Contents API, GraphQL mutations, or MCP tools, routing around the guard's command matcher without leaving the visible audit trail that the override exists to provide (see [`check-before-pushing.md`](check-before-pushing.md)'s "Out-of-band publish channels must not bypass push guards").
 
 State the alternative move directly in the brief:
-"If `git push` is blocked by a guard and you cannot obtain a clean review, do not use `ALLOW_UNREVIEWED_PUSH=1` and do not use alternative publish APIs (Contents API, GraphQL, web UI).
+"If `git push` is blocked by a guard and you cannot clear what it names, do not use its override and do not use alternative publish APIs (Contents API, GraphQL, web UI).
 Leave the commits unpushed on your branch in the worktree, report the blocking failure to the orchestrator, and stop."
 Giving an explicit, sanctioned stopping point removes the incentive to route around the guard.
 

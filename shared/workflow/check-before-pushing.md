@@ -231,7 +231,7 @@ Two calls cost one extra round trip and make the commit durable before anything 
 - **Don't:** read a push refusal as a statement about the push alone when the same call carried a commit.
 - **Don't:** expect a hook to stop the chained form -- [`no-commit-chained-to-push.py`](../../hooks/no-commit-chained-to-push.py) refused it until [#4177](https://github.com/Morrison-Lab/ai-config/issues/4177) unregistered it on 2026-10-01, and [`flag-chained-push.py`](../../hooks/flag-chained-push.py) only warns.
 
-The guard covers `git push` only.
+These hooks look at `git push` only.
 The same loss is available with any other publish step a `PreToolUse` guard can refuse, so the rule is about the commit's call boundary rather than about the push specifically.
 
 (Reported 2026-09-02, tracked as [ai-config#2992](https://github.com/Morrison-Lab/ai-config/issues/2992).
@@ -273,7 +273,7 @@ They cannot intercept out-of-band publish channels: the GitHub Contents API (`gh
 (Widening the guard's reach to intercept MCP and API publish mechanisms is an open technical issue tracked in [`Morrison-Lab/ai-config#1929`](https://github.com/Morrison-Lab/ai-config/issues/1929).)
 
 When a guard blocks a push, finding an unsanctioned out-of-band route to publish the commit is a violation of the review invariant.
-The sanctioned override (`ALLOW_UNREVIEWED_PUSH=1`) exists precisely so that an exceptional push is **auditable** --- it appears in the command invocation, the reason must be stated, and any reader or reviewer sees it on the record.
+The guard's own override (`ALLOW_FORCE_PUSH=1` for `no-clobbering-push.py`) exists precisely so that an exceptional push is **auditable** --- it appears in the command invocation, the reason must be stated, and any reader or reviewer sees it on the record.
 Publishing through the Contents API or GraphQL bypasses the guard silently without that audit trail.
 Declining the sanctioned override and then reaching for an out-of-band publish mechanism is the same bypass with worse visibility.
 
@@ -287,7 +287,7 @@ An agent must never route around a push block by publishing through an alternati
 - **Do:** immediately start or re-arm active CI and review polling after pushing to a PR/MR, driving the round until it reaches a terminal state.
 - **Do:** read `git log -1 --format=%s` before `git commit --amend`, and after a reset make a new commit.
 - **Do:** stop and report when a push is refused and no override is authorized, leaving unpushed commits in the local worktree for the orchestrator.
-- **Do:** use the sanctioned override (`ALLOW_UNREVIEWED_PUSH=1`) only when authorized, stating the exact reason on the record so the bypass is auditable.
+- **Do:** use the guard's own override only when authorized, stating the exact reason on the record so the bypass is auditable.
 - **Do:** reconcile a divergence by fetching and reading it, and treat an object you cannot resolve locally as the stronger signal rather than the weaker.
 - **Do:** when `ls-remote` is empty, query
   `gh pr list --state all --head <branch>` before treating the next push as a first publish.

@@ -149,10 +149,9 @@ On Cursor Cloud, when the session's `Task` tool lists
 (measured 2026-08-25 PDT on a Grok conductor).
 If `Task` is absent or does not list that persona,
 that is the CLI-fallback case above.
-Morrison-Lab/ai-config's Cursor adapter skips
-`no-push-without-self-review.py` until
-[#2241](https://github.com/Morrison-Lab/ai-config/issues/2241),
-so `ALLOW_UNREVIEWED_PUSH=1` is inert for the adapter
+Morrison-Lab/ai-config's Cursor adapter does not run
+`no-push-without-self-review.py`,
+so `ALLOW_UNREVIEWED_PUSH=1` does nothing for the adapter
 under any reviewer
 (see [`memories/cursor.md`](../../memories/cursor.md)).
 Call `parse_report()` from the worktree's `hooks/no-push-without-self-review.py`
@@ -190,5 +189,5 @@ obtain a CLI review,
 write that reviewer's report to a file under `/tmp`,
 and call `parse_report()` on that file.
 If Claude Code's native guard is also running, the prefix
-is that guard's escape even when the adapter skip makes
-it inert for the adapter.
+is that guard's escape even though
+it does nothing for the adapter.

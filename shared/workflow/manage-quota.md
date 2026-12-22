@@ -24,6 +24,7 @@ models via Zen, operationalized by `delegate-to-opencode`), `agy` CLI
 OpenRouter (free stealth previews only, never its pay-as-you-go prepaid balance).
 Local and on-device models are prohibited because they can crash the user's
 computer.
+The one exception is [batch jobs on the WWU CS cluster](../../memories/wwu-cs-it-instructions.md#llm-batch-jobs) (Ezra, 2026-12-22).
 When hosted quota is unavailable, report the blocker or use
 deterministic checks instead of starting a local inference runtime.
 `agy` (Google Antigravity)'s **API** route was retired for dispatched work on 2026-08-20 (ai-config#1776), and a 2026-09-01 retest (`workflow_dispatch` run 33557587761) still failed, now with `request failed (code 403): Spend cap breached` rather than the original 429.

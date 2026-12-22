@@ -23,7 +23,7 @@ import os
 import re
 import subprocess
 import time
-from typing import Callable, Dict, List
+from typing import Callable, Dict, List, Tuple
 
 SEARCH_QUERY = '"claude-projects-attribution" is:pull-request is:open'
 # Without an owner qualifier the query matches every public repository on
@@ -92,9 +92,9 @@ def _search_page(fetch, page: int) -> Dict:
     return data
 
 
-def open_prs_by_thread(fetch) -> Dict[str, List[str]]:
-    """Map each thread id to the URLs of the open PRs whose body names it."""
-    owned: Dict[str, List[str]] = {}
+def open_attributed_prs(fetch) -> List[Tuple[str, str]]:
+    """(URL, body) of every open PR whose body carries the attribution marker."""
+    found: List[Tuple[str, str]] = []
     seen = 0
     total = None
     for page in range(1, MAX_PAGES + 1):
@@ -109,18 +109,30 @@ def open_prs_by_thread(fetch) -> Dict[str, List[str]]:
             if not isinstance(item, dict):
                 continue
             seen += 1
-            url = str(item.get("html_url") or "")
-            for tid in set(THREAD_IN_BODY.findall(str(item.get("body") or ""))):
-                owned.setdefault(tid, []).append(url)
+            found.append((str(item.get("html_url") or ""), str(item.get("body") or "")))
         if seen >= total or len(items) < PER_PAGE:
             break
     if total is None or seen < total:
         raise ThreadPrsUnknown(f"read {seen} of {total} open attributed PRs")
+    return found
+
+
+def open_prs_by_thread(fetch) -> Dict[str, List[str]]:
+    """Map each thread id to the URLs of the open PRs whose body names it."""
+    owned: Dict[str, List[str]] = {}
+    for url, body in open_attributed_prs(fetch):
+        for tid in set(THREAD_IN_BODY.findall(body)):
+            owned.setdefault(tid, []).append(url)
     return owned
 
 
 def pr_state(fetch, owner: str, repo: str, number: int) -> str:
     """Return 'open', 'merged' or 'closed' for one PR, by a live read."""
+    return pr_state_and_body(fetch, owner, repo, number)[0]
+
+
+def pr_state_and_body(fetch, owner: str, repo: str, number: int) -> Tuple[str, str]:
+    """Return ('open', 'merged' or 'closed', body) for one PR, by a live read."""
     out = fetch(["api", f"repos/{owner}/{repo}/pulls/{number}"])
     try:
         data = json.loads(out)
@@ -128,9 +140,9 @@ def pr_state(fetch, owner: str, repo: str, number: int) -> str:
         raise ThreadPrsUnknown(f"{owner}/{repo}#{number} read is not JSON") from exc
     if not isinstance(data, dict):
         raise ThreadPrsUnknown(f"{owner}/{repo}#{number} read is not an object")
-    state = str(data.get("state") or "")
+    state, body = str(data.get("state") or ""), str(data.get("body") or "")
     if state == "open":
-        return "open"
+        return "open", body
     if state == "closed":
-        return "merged" if data.get("merged") or data.get("merged_at") else "closed"
+        return ("merged" if data.get("merged") or data.get("merged_at") else "closed"), body
     raise ThreadPrsUnknown(f"{owner}/{repo}#{number} has no state")

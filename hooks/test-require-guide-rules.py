@@ -9,6 +9,8 @@ import tempfile
 HOOK = os.path.join(os.path.dirname(os.path.realpath(__file__)), "require-guide-rules.py")
 PSC = [("Read", {"file_path": "/home/u/psc/chapters/coding-style.qmd"}),
        ("Read", {"file_path": "/home/u/psc/chapters/coding-practices.qmd"})]
+PSC_WINDOWS = [("Read", {"file_path": "C:\\Users\\u\\psc\\chapters\\" + name})
+               for name in ("coding-style.qmd", "coding-practices.qmd")]
 PDV = [("Read", {"file_path": "/home/u/pdv/chapters/colors.qmd"}),
        ("Read", {"file_path": "/home/u/pdv/chapters/interactive-figures.qmd"}),
        ("Read", {"file_path": "/home/u/pdv/chapters/legends.qmd"})]
@@ -55,6 +57,7 @@ check("R file denied with no reads", "psc/" in reason(run(edit("/repo/R/f.R", []
 check("py file denied", run(edit("/repo/tools/a.py", [])) is not None)
 check("jl file denied", run(edit("/repo/src/a.jl", [])) is not None)
 check("R file allowed after psc reads", run(edit("/repo/R/f.R", PSC)) is None)
+check("R file allowed after psc reads by Windows paths", run(edit("/repo/R/f.R", PSC_WINDOWS)) is None)
 check("partial psc read names the missing chapter",
       "coding-practices" in reason(run(edit("/repo/R/f.R", PSC[:1]))))
 check("qmd with an R chunk denied", "psc/" in reason(run(edit("/repo/chapters/a.qmd", [], R_CHUNK))))

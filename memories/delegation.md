@@ -698,6 +698,7 @@ I don't care if they run on this computer or in the cloud."
 - **Don't (user directive, 2026-08-30):** run Ollama, LM Studio, llama.cpp,
   or another local/on-device model.
   Local inference can crash the user's computer.
+  [Batch jobs on the WWU CS cluster](wwu-cs-it-instructions.md#llm-batch-jobs) are the exception (Ezra, 2026-12-22).
   This later directive supersedes the 2026-08-27 inclusion of local
   Ollama in the cost ladder without changing the CLI-reachable meaning of
   "local" for hosted tools.

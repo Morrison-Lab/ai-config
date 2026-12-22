@@ -28,6 +28,19 @@ CASES = [
     ("grant for one PR, ask for another", POST, "gha#1628 merges under the infra grant already. mwc needed for macros#99 too.", True),
     ("comma-joined grant and ask", POST, "Needs mwc for macros#99, though gha#1628 merges under the infra grant already.", True),
     ("one grant covers a list", POST, "Both macros#99 and gha#1628 merge under the infra grant, no mwc needed for either.", False),
+    ("infra issue linked beside a content PR", POST,
+     "Type mwc to merge lds#2063. See [gha#2320](https://github.com/Morrison-Lab/gha/issues/2320) "
+     "and [Morrison-Lab/ai-config#7003](https://github.com/Morrison-Lab/ai-config/issues/7003).", False),
+    ("infra issue in the ask's own sentence", POST,
+     "Type mwc to merge lds#2063, for [gha#2320](https://github.com/Morrison-Lab/gha/issues/2320).", False),
+    ("infra PR asked for by its issues address", POST,
+     "Type mwc to merge [gha#2320](https://github.com/Morrison-Lab/gha/issues/2320).", True),
+    ("infra PR asked for by its issues address, in bold", POST,
+     "Type mwc to merge PR **[gha#2320](https://github.com/Morrison-Lab/gha/issues/2320)**.", True),
+    ("infra ref whose link goes to another repo's issue", POST,
+     "Your mwc for [gha#2320](https://github.com/Morrison-Lab/lds/issues/1) please.", True),
+    ("infra PR link still denied", POST,
+     "Type mwc to merge [gha#2320](https://github.com/Morrison-Lab/gha/pull/2320).", True),
     ("d-morrison macros", POST, "Needs mwc: d-morrison/macros#12.", True),
     ("Quarto extension repo", POST, "Type merge quarto-callouty-theorem 39 when ready.", True),
     ("template repo", POST, "Needs mwc: Morrison-Lab/qwt#228.", True),
@@ -143,8 +156,16 @@ def blind_cases():
     fd, empty = tempfile.mkstemp(suffix=".jsonl")
     with os.fdopen(fd, "w") as fh:
         fh.write(json.dumps({"type": "user", "message": {"role": "user", "content": "go"}}) + "\n")
+    # A cloud project thread's file holds only bookkeeping records (ai-config#6770).
+    fd, stub = tempfile.mkstemp(suffix=".jsonl")
+    with os.fdopen(fd, "w") as fh:
+        fh.write(json.dumps({"type": "pr-link", "prNumber": 2174}) + "\n")
     try:
         for name, card, path, base, want_deny, want_notice in (
+                ("transcript with no turn: fixed card passes with a notice", FIXED_CARD, stub, PROJECT_ENV, False, True),
+                ("transcript with no turn: other infra card still refused", OTHER_CARD, stub, PROJECT_ENV, True, False),
+                ("not a project thread: transcript with no turn, fixed card refused", FIXED_CARD, stub, os.environ,
+                 True, False),
                 ("missing transcript: fixed card passes with a notice", FIXED_CARD, gone, PROJECT_ENV, False, True),
                 ("missing transcript: other infra card still refused", OTHER_CARD, gone, PROJECT_ENV, True, False),
                 ("readable transcript, no denial: fixed card refused", FIXED_CARD, empty, PROJECT_ENV, True, False),
@@ -157,10 +178,14 @@ def blind_cases():
             got_deny = '"permissionDecision": "deny"' in p.stdout
             got_notice = "ai-config#6755" in p.stdout
             ok = p.returncode == 0 and got_deny == want_deny and got_notice == want_notice
+            # A refusal in a blind session spells out the card that passes.
+            blind = base is PROJECT_ENV and path in (gone, stub)
+            ok = ok and ("Can I merge PR?" in p.stdout) == (blind and want_deny)
             print(("  ok      " if ok else "  FAIL    ") + name + ("" if ok else f" {p.stdout!r}"))
             fails += 0 if ok else 1
     finally:
         os.unlink(empty)
+        os.unlink(stub)
     return fails
 
 
@@ -176,7 +201,7 @@ def main():
     print(("  ok      " if ok else "  FAIL    ") + "fails open on garbage stdin")
     fails += 0 if ok else 1
     fails += blind_cases()
-    total = len(CASES) + 1 + 4
+    total = len(CASES) + 1 + 7
     print(f"\n{total - fails}/{total} correct")
     return 1 if fails else 0
 

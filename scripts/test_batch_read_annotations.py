@@ -12,6 +12,8 @@ spec = importlib.util.spec_from_file_location(
 bra = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bra)
 
+alog = bra.annotation_log
+
 passes = failures = 0
 
 
@@ -109,6 +111,65 @@ check("the floor stops the read (exit 3), names budget, reset and the unfinished
       and not any("/check-runs/13/" in c for c in calls))
 code, out, err = run([], fake_api(RUNS, fail=True)[0])
 check("a failed read exits 2 and prints no id list", code == 2 and out == "" and "HTTP 403" in err)
+
+# GitHub keeps 10 annotations per step at each level (ai-config#6883).
+ACTIONS = {"slug": "github-actions"}
+kept = [ann(f"letter {i}\nsecond line", level="failure") for i in range(10)]
+anns = kept + [ann("w", level="warning")]
+full_log = "\n".join([f"2026-12-17T00:00:00Z ##[error]letter {i}" for i in range(12)]
+                    + ["2026-12-17T00:00:00Z ##[warning]w", "2026-12-17T00:00:00Z a plain line"])
+check("a run at the cap at one level is capped; one below it, or not an Actions job, is not",
+      alog.capped({"app": ACTIONS}, anns) and not alog.capped({"app": ACTIONS}, anns[1:])
+      and not alog.capped({"app": {"slug": "other"}}, anns))
+check("log_only counts what the log prints beyond the annotations",
+      dict(alog.log_only(full_log, anns)) == {("failure", "letter 10"): 1, ("failure", "letter 11"): 1})
+check("a script line the log echoes is no finding",
+      not alog.log_only('2026-12-17T00:00:00Z \x1b[36;1m  echo "##[error]bad"\x1b[0m', []))
+check("a problem matcher's annotation accounts for the whole line it was cut from",
+      dict(alog.log_only("\n".join(["##[error]a.ts(1,2): error TS1005: semicolon expected."] * 3),
+                         [ann("semicolon expected.", level="failure")] * 2))
+      == {("failure", "a.ts(1,2): error TS1005: semicolon expected."): 1})
+
+
+check("the job id comes from the run's URL, else from its own id",
+      alog.job_id({"id": 5, "details_url": "https://github.com/o/r/actions/runs/1/job/77"}) == 77
+      and alog.job_id({"id": 5, "details_url": "https://x.org"}) == 5)
+asked = []
+with contextlib.redirect_stdout(io.StringIO()):
+    alog.read_extra("o/r", {"id": 5, "details_url": "https://github.com/o/r/actions/runs/1/job/77"}, [],
+                    log=lambda repo, job: asked.append(job) or "")
+check("the log is asked for by that job id", asked == [77])
+
+
+def run_capped(log, cache_dir=None):
+    api, _ = fake_api({61: anns})
+
+    def with_app(path):
+        data = api(path)
+        if "/commits/" in path:
+            data = {"check_runs": [dict(r, app=ACTIONS, name="lint") for r in data["check_runs"]]}
+        return data
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = bra.main(["--repo", "o/r", "--sha", "a" * 40], api=with_app, sleep=lambda s: None, log=log, cache_dir=cache_dir)
+    return code, out.getvalue(), err.getvalue()
+
+
+code, out, err = run_capped(lambda repo, job: full_log)
+check("a capped run lists the log's extra findings and is still read",
+      code == 0 and "[LOG ONLY: run 61 (lint)] letter 11" in out and out.strip().splitlines()[-1] == "61")
+
+
+def no_log(repo, job):
+    raise alog.LogError("HTTP 410")
+
+
+code, out, err = run_capped(no_log)
+check("a capped run whose log cannot be read is listed, with a NOTE",
+      code == 0 and "NOTE: run 61" in err and "HTTP 410" in err and out.strip().splitlines()[-1] == "61")
+with tempfile.TemporaryDirectory() as cache:
+    first = run_capped(lambda repo, job: full_log, cache)
+    check("a cached re-read of a capped run needs no log", run_capped(no_log, cache) == first and first[0] == 0)
 
 # The cache keyed by check-run id (ai-config#6032).
 with tempfile.TemporaryDirectory() as cache:

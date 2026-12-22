@@ -20,6 +20,22 @@ These four lines are what is written down; IT's exact words are not.
 When a design question touches IT's wishes and this list does not settle it, ask Ezra for IT's exact words.
 Do not paraphrase a question into a looser rule, and do not fill the gap with a guess about what IT would accept.
 
+## LLM batch jobs
+
+Ezra, 2026-12-22 06:19 UTC, asked about running LLMs on the cluster: "they say it's ok, only through the job queue".
+This is Ezra's report of IT's answer, not IT's exact words.
+
+The same day Ezra approved an exception to the local-model ban for models run as batch work on the cluster ([ai-config#6988](https://github.com/Morrison-Lab/ai-config/issues/6988)).
+The ban stays for Ezra's own machines.
+
+- **Do:** run the model inside one HTCondor job, and start and stop any model server within that job.
+- **Don't:** leave a model server running to serve interactive subagents, or run a model on a head node or on `cf463-01`/`cf463-02`.
+
+Ezra, 2026-12-22 06:19 UTC: "make sure not to fill my cluster home dir".
+
+- **Do:** set `HOME`, `TMPDIR`, `XDG_CACHE_HOME`, `HF_HOME`, `APPTAINER_CACHEDIR` and `APPTAINER_TMPDIR` to the execute node's scratch directory, name `transfer_output_files` explicitly so weights are never copied back, and read `quota -s` before and after.
+- **Don't:** download weights or container images with the default cache paths, which are in the 5 GB home.
+
 ## Ezra's head-node rule
 
 Ezra, 2026-12-04: "make sure we never compute on the head nodes;

@@ -69,6 +69,21 @@ SAME_REPO = [call("b1", command="gh api repos/Morrison-Lab/mcsg/pulls/52 --jq .s
              result("b1")]
 GHVIEW_URL = [call("b1", command="gh pr view https://github.com/Morrison-Lab/mcsg/pull/52"),
               result("b1")]
+# ai-config#7003: a renamed repo is read under its old name; the result gives the new one.
+RENAMED_BODY = ('{"html_url": "https://github.com/Morrison-Lab/mcsg/pull/52", '
+                '"mergeable_state": "clean"}')
+RENAMED = [call("b1", command="gh api repos/Morrison-Lab/oldname/pulls/52"),
+           result("b1", RENAMED_BODY)]
+RENAMED_OTHER = [call("b1", command="gh api repos/Morrison-Lab/oldname/pulls/53"),
+                 result("b1", RENAMED_BODY)]
+# Another repository's PR with the same number, printed by a second command or a second read.
+SAME_NUMBER_SEARCH = [call("b1", command="gh api repos/Morrison-Lab/dds/pulls/52 --jq .state; "
+                                         "gh api 'search/issues?q=x'"), result("b1", RENAMED_BODY)]
+SAME_NUMBER_VIEW = [call("b1", command="gh pr view 52 -R Morrison-Lab/dds --json mergeable; "
+                                       "gh pr view 52 -R Morrison-Lab/mds --json url"),
+                    result("b1", RENAMED_BODY)]
+SAME_NUMBER_BOTH = [call("b1", command="gh api repos/Morrison-Lab/dds/pulls/52"),
+                    result("b1", RENAMED_BODY + RENAMED_BODY.replace("mcsg", "dds"))]
 # ai-config#5694: two reads in one call, each with its own -R flag.
 TWO_VIEWS = [call("b1", command="gh pr view 57 -R Morrison-Lab/dds --json state -q .state; "
                                 "gh pr view 27 -R Morrison-Lab/dlg --json state -q .state"),
@@ -177,6 +192,12 @@ CASES = [
     ([USER] + OTHER_REPO, INCIDENT, True, "a fetch of another repo's #52 does not cover mcsg#52"),
     ([USER] + SAME_REPO, REVIEW, False, "a fetch of mcsg#52 by repo covers mcsg#52"),
     ([USER] + GHVIEW_URL, REVIEW, False, "gh pr view with a PR URL passes"),
+    ([USER] + RENAMED, REVIEW, False, "a read under a renamed repo's old name covers the new name"),
+    ([USER] + RENAMED, READY, False, "and so does its mergeability"),
+    ([USER] + SAME_NUMBER_SEARCH, REVIEW, True, "a second command's same-numbered PR covers nothing"),
+    ([USER] + SAME_NUMBER_VIEW, READY, True, "nor does a second read of the same number"),
+    ([USER] + SAME_NUMBER_BOTH, REVIEW, True, "nor a result that names two repos for the number"),
+    ([USER] + RENAMED_OTHER, REVIEW, True, "a link to another number in the result covers nothing"),
     ([USER] + GHVIEW_URL, INCIDENT, True,
      "plain gh pr view output carries no mergeability"),
     ([USER] + TWO_VIEWS, "dlg#27 is awaiting review.", False,

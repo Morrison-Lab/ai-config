@@ -29,7 +29,7 @@ Before any message that asks a person to review, check these on the current head
    - the repo's review workflow, by whichever trigger its caller documents.
      ai-config's `.github/workflows/claude-review.yml` runs on `pull_request` events (not for a bot sender), on a `/review` comment, and on `workflow_dispatch`, but a dispatch issued by `claude[bot]` fails, so an agent session uses `/review`;
      [`ardi`](../../skills/ardi/SKILL.md) covers the `@claude review` and dispatch-only cases.
-   - Copilot, per [`copilot-review-before-human`](../vendored/copilot-review-before-human.md).
+   - Copilot, per [`copilot-review-before-human`](copilot-review-before-human.md).
    - On GitLab, the MR pipeline's review job: find it in `.gitlab-ci.yml`'s `include:` list, per [`self-review-fallback`](self-review-fallback.md), and run it or start a new MR pipeline.
 
    Where the review runs on push by itself, let that run rather than adding a duplicate, but confirm it actually started and finished on this head.

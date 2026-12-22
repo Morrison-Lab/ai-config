@@ -524,7 +524,7 @@ cookieconsent.run({
 <h2 class="anchored" data-anchor-id="notes">Notes</h2>
 <ul>
 <li>This skill edits <code>.gitattributes</code> only. It does not touch <code>.gitignore</code> (what’s tracked at all) or CI config — those are separate concerns even though they’re often edited in the same session.</li>
-<li>Existing <code>.gitattributes</code> precedent in this corpus: <code>shared/vendored/</code> and <code>_extensions/</code> directories in consumer repos are natural <code>linguist-vendored</code> candidates; check whether the target repo already attributes them before adding a duplicate line.</li>
+<li>In consumer repos, <code>_extensions/</code> and <code>shared/vendored/</code> (the folder gha’s <code>sync-shared-fragments</code> example writes to) are natural <code>linguist-vendored</code> candidates; check whether the target repo already attributes them before adding a duplicate line.</li>
 <li><strong>GitHub’s own mergeable/conflict indicator doesn’t evaluate a merge driver configured here.</strong> The PR page’s conflict banner and the <code>mergeable_state</code> API field reflect GitHub’s own merge check, which does not invoke <code>merge=&lt;driver&gt;</code> declarations. A merge GitHub reports as conflicting can auto-resolve cleanly under a real local <code>git merge</code> that honors <code>.gitattributes</code> (or the reverse). See <a href="../../shared/workflow/ultracode-merge-conflicts.md"><code>ultracode-merge-conflicts</code></a> for when this matters enough to verify with a real local merge instead of trusting the platform’s flag.</li>
 </ul>
 

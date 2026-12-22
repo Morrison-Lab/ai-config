@@ -94,7 +94,8 @@ def _heredoc_bodies(command):
     body's closer searched from where the previous body ended.
 
     THE CLOSER REQUIRES THE DELIMITER TO BE THE WHOLE LINE, modulo leading/
-    trailing horizontal whitespace: `[ \t]*<delim>[ \t]*` followed by a
+    trailing horizontal whitespace: `[ \t]*<delim>[ \t\r]*` (the CR closes a
+    heredoc written with CRLF line endings, ai-config#5371) followed by a
     lookahead on `\n` or end of string, rather than a bare `\b` word
     boundary -- `EOF # comment` is not mistaken for the terminator, since
     anything other than trailing whitespace before the newline fails the
@@ -147,7 +148,7 @@ def _heredoc_bodies(command):
         pos = line_end + 1
         for delim in delims:
             term = re.compile(
-                r"^[ \t]*" + re.escape(delim) + r"[ \t]*(?=\n|\Z)", re.M)
+                r"^[ \t]*" + re.escape(delim) + r"[ \t\r]*(?=\n|\Z)", re.M)
             hit = term.search(command, pos)
             if hit is None:
                 # Unterminated heredoc runs to the end of the input, as the

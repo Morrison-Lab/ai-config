@@ -168,7 +168,7 @@ check("mutation: without heredoc blanking the body's push is a command",
                                 "", HEREDOC_CASE) or []),
       True)
 check("mutation: keeping the terminator's newline reintroduces `;;`",
-      ";;" in (_mutant_tokens('        elif command.startswith("\\n", pos):\n'
+      ";;" in (_mutant_tokens('        if command.startswith("\\n", pos):\n'
                               "            pos += 1\n", "",
                               HEREDOC_CASE) or []),
       True)
@@ -231,6 +231,29 @@ check("a here-string is not a heredoc opener",
       subs("cat <<< word\ngit commit -m x\ngit push"), ["commit", "push"])
 check("a here-string on a git command likewise",
       subs("git hash-object -w --stdin <<< text\ngit push"), ["hash-object", "push"])
+
+# CRLF LINE ENDINGS (ai-config#5371). Bash keeps the CR as part of the delimiter
+# word, so a command that is CRLF throughout closes its heredoc and RUNS what
+# follows. Expecting a bare `A` blanked everything after the opener, and every
+# guard on this module went silent. Each expectation was read off bash itself.
+check("a CRLF heredoc closes, and the next command is seen",
+      shellcmd.shell_tokens("cat <<A\r\nx\r\nA\r\ngit push --force"),
+      ["cat", "<<", ";", "git", "push", "--force"])
+check("a CRLF heredoc with a quoted delimiter closes too",
+      shellcmd.shell_tokens("cat <<'A'\r\nx\r\nA\r\ngit push --force"),
+      ["cat", "<<", ";", "git", "push", "--force"])
+check("a CRLF heredoc's body is still blanked",
+      shellcmd.shell_tokens("cat <<A\r\ngit push\r\nA\r\nls"),
+      ["cat", "<<", ";", "ls"])
+check("a CR on the terminator line alone does not close, as in bash",
+      shellcmd.shell_tokens("cat <<A\nx\nA\r\ngit push"), ["cat", "<<", ";"])
+check("a CR after a later word is not part of the delimiter",
+      shellcmd.shell_tokens("cat <<A && ls\r\nx\r\nA\ngit push"),
+      ["cat", "<<", "&&", "ls", ";", "git", "push"])
+check("mutation: a delimiter without its CR hides the command after it",
+      "push" in (_mutant_tokens("m.group(3) + m.group(4)", "m.group(3)",
+                                "cat <<A\r\nx\r\nA\r\ngit push") or []),
+      False)
 
 # ORDERING: heredoc blanking must run BEFORE the backslash-continuation join.
 # A heredoc body is literal text and a backslash in it continues nothing, but

@@ -47,7 +47,8 @@ class RenderGlobs(unittest.TestCase):
                 (root / name).write_text("x\n", encoding="utf-8")
 
             def pages(*render):
-                (root / "_quarto.yml").write_text(json.dumps({"project": {"render": list(render)}}))
+                (root / "_quarto.yml").write_text(json.dumps({"project": {"render": list(render)}}),
+                                                   encoding="utf-8")
                 return sorted(sl.rendered_pages(root))
             self.assertEqual(pages("*.qmd", "chapters/*.qmd", "!chapters/*/"),
                              ["appendix/a.qmd", "chapters/style.qmd", "index.qmd"])

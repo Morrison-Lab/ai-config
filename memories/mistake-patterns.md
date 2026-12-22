@@ -259,18 +259,8 @@ A clean automated review from every available provider evaluating the current HE
   reads as a small ergonomic fix while quietly admitting shapes the base
   version rejected --- and the admitted shapes are exactly where a real
   finding hides.
-- **Example**: 2026-08-27, ai-config#2419: six review rounds on one
-  exemption.
-  Each round's fix looked safe on paper; execution against `origin/main`'s
-  classifier found a wider acceptance set four times (examples: untagged
-  prose findings swallowed, `+`/`1)` list forms escaping a veto, a
-  lookbehind swallowing a still-open "previously-blocking" statement, a
-  bullet strip feeding vocabulary the base's char class never resolved).
-  The round that finally stuck REUSED the base's own regex on the
-  unstripped line --- parity by reuse, not by re-derivation --- and the
-  local pre-push review round verified acceptance-set parity by running
-  both versions over a vocabulary corpus (that verification lives in the
-  unposted local round, not on the PR record).
+- **Example**: see [`mistake-patterns.cases.md`](mistake-patterns.cases.md) Pattern 15 for
+  the 2026-08-27 case (ai-config#2419), where successive fixes that looked safe on paper widened the acceptance set four times.
 - **Canonical Rule**: `shared/principles/fail-fast.md` (a guard's pass path
   must not be reachable by its failure path) and
   `shared/workflow/check-purpose-before-reusing.md` (structural fit is
@@ -304,16 +294,8 @@ A clean automated review from every available provider evaluating the current HE
   of the author, per `adversarial-self-review.md` line 21 --- it is not a
   weaker version of independence, it is the specific thing dispatching was
   meant to buy and did not.
-- **Example**: 2026-08-27, ai-config#2434 (a memory-only PR).
-  `Agent type 'adversarial-reviewer' not found` fired on the first review
-  attempt.
-  Fell back to a same-vendor `general-purpose` subagent for both review
-  rounds and pushed with `ALLOW_UNREVIEWED_PUSH=1`, without running
-  `which codex`/`which opencode`/`which agy` first.
-  A later check in the same session showed `opencode` and `agy` both
-  resolved on `PATH` (only `codex` was absent), so the documented stronger
-  fallback --- `delegate-to-opencode` --- was available the whole time and
-  simply never tried.
+- **Example**: see [`mistake-patterns.cases.md`](mistake-patterns.cases.md) Pattern 16 for
+  the 2026-08-27 case (ai-config#2434), where two CLIs were on `PATH` the whole time.
 - **Canonical Rule**: [`separate-reviewer-dispatch.md`](../shared/workflow/separate-reviewer-dispatch.md)
   ("No Agent tool, or no reviewer registered here?
   A separate CLI is the same move and a stronger one ---
@@ -329,16 +311,8 @@ A clean automated review from every available provider evaluating the current HE
 ## Pattern 17: Theorizing a Cause for a Guard Refusal Instead of Running Its Own Reader
 - **Mistake**: When `hooks/no-push-without-self-review.py` refuses a push citing "The latest adversarial self-review returned a blocking verdict" despite believing the most recent dispatch was clean, attributing the refusal to session/harness mechanics (the transcript lagging the current turn) instead of executing the guard's own `read_latest_review`/`parse_report` against the live transcript and reading what it actually parsed.
   The refusal message is a true statement about the guard's parsed history and a false one about the session's real state whenever the cause is a malformed report, so the two failure modes produce an identical message and only execution distinguishes them.
-- **Example**: 2026-08-27, ai-config#2444, across two concurrent branches --- `fix/2409-driver-comments` and `ums-2409-fail-open-lessons`.
-  Three dispatches ran in one turn --- `needs_work` at `5a45e7fd`, `needs_work` at `446fa0ee`, then a clean `Ready for merge` at `cf08d05f` --- and a later dispatch also returned a clean `Ready for merge` at `629cca1b`.
-  The push was refused.
-  An issue was filed attributing this to the transcript not being flushed for same-turn tool results.
-  Running `read_latest_review` directly against the transcript returned `('needs_work', '446fa0eecaec6a58e2d65e1b8d24265e67e13138', True)` twice, minutes apart --- ruling out a lag that would have resolved on its own.
-  The cause that execution established: the two later reports used a heading-then-separate-line `## Verdict` / `Ready for merge` shape, which `VERDICT_LINE` does not match (it requires the phrase on the same line as `Verdict:`), so `parse_report` returned no verdict for both and the held value never advanced past the second dispatch.
-  A second cause sat unexamined in the same evidence, and naming it is the point of this entry rather than a footnote to it.
-  `git merge-base --is-ancestor` puts `5a45e7fd` and `629cca1b` on `fix/2409-driver-comments` and `446fa0ee` and `cf08d05f` on `ums-2409-fail-open-lessons`, so the four dispatches spanned two branches --- and the guard holds ONE global latest verdict rather than one per branch, so a review of either branch displaces the other's regardless of format.
-  Fixing the format alone would not have made those pushes independent.
-  The near-miss is that the format explanation is sufficient for the observed refusal, arrives first, and is confirmable --- which is exactly when [`metacognitive-monitoring`](../shared/workflow/metacognitive-monitoring.md)'s cause check is owed and feels least necessary.
+- **Example**: see [`mistake-patterns.cases.md`](mistake-patterns.cases.md) Pattern 17 for
+  the 2026-08-27 case (ai-config#2444), where a format cause was confirmed and a second cause sat unexamined.
 - **Canonical Rule**: [`self-review-verdict-mechanics.md`](../shared/workflow/self-review-verdict-mechanics.md#a-verdict-phrase-separated-from-its-heading-by-a-line-break-is-no-verdict), "A verdict phrase separated from its heading by a line break is no verdict."
 - **Fix**: When a guard's refusal contradicts your own read of the session, run the guard's own parsing function against the actual artifact it reads (the transcript, a file, a comment body) and print its result per input, before writing down a mechanism-level explanation.
   State `Verdict: <phrase>` on one line in every review brief, whatever is dispatching it.
@@ -493,18 +467,10 @@ A clean automated review from every available provider evaluating the current HE
 - **Do**: When merging two independently grown versions of a file (whether resolved through a merge conflict or merged cleanly by git's auto-merge heuristics) --- one side's structure extended or modified alongside the other side's changes --- write adversarial tests against the **union** itself before trusting it: negated forms, failing (non-matching) inputs, and combinations that exercise one side's extensions inside the other side's structure.
   Also check that alternation branches under a shared quantifier stay disjoint on their first character, so no starting position offers the engine more than one branch to try.
 - **Don't**: Read "both sides' full suites pass" or "git auto-merged with no conflict" as evidence the union is sound --- each suite covers only its own side's cases by construction, and defects live in the cross terms neither side had any reason to test.
-- **Example**: 2026-08-30, `Morrison-Lab/ai-config` PR [#2668](https://github.com/Morrison-Lab/ai-config/pull/2668): the PR and main's #2684 had both rewritten the same two regexes in `scripts/check-pr-fully-clean.py` (`RESOLVED_BLOCKING_SUFFIX` and `_is_resolved_blocking_mention`'s prefix).
-  In the session driving that PR, the conflict was resolved as a union: main's tense-checked, sentence-scoped structure extended with the PR's prefixes (`earlier`, `round-\d+`), plural verbs (`are`/`were`), and a parenthesized-aside branch in the clause scan. (As of this entry's date the resolution lived in that session's working tree, not yet on the PR's pushed head --- verify the specifics against PR #2668 as merged before citing them as its content.)
-  The union passed both sides' full suites (344 tests, as counted in that session's united suite) yet carried two defects, both found only by adversarial probes against the union: (1) a negation fail-open --- "None of the earlier blocking findings were resolved." was exempted as a resolved mention, so `classify_verdict` lost a not-clean verdict;
-  in the union the exemption passes main's tense-checked structure only via two PR-side extensions, the prefix `earlier` and the plural verb `were`;
-  the same input also fails open on the PR side alone, whose suffix check requires no verb and whose negation test covers only suffix forms (`not (yet) X`, `remains open`), so a quantifier negator preceding `blocking` escapes it --- the union thus inherited a vulnerability main's structure alone would have blocked;
-  fixed with a negator check (`none|no|not|never|neither|nothing`) on the prefix window before the past-state marker;
-  (2) catastrophic backtracking (51 seconds measured) --- the new paren-aside branch `\([^()\n]{0,120}\)` overlapped the char-class branch `[^,:;.!?]` (both could consume `(`), so a failing enumeration input like `"(1) " * 24` was exponential;
-  fixed by excluding `()` from the char class so the branches are disjoint --- a stray unmatched paren then fails the clause scan, which fails safe (the mention stays blocking).
-
-  2026-08-31, `Morrison-Lab/ai-config` PR [#2736](https://github.com/Morrison-Lab/ai-config/pull/2736): merge `80398b90` auto-merged `scripts/check-pr-fully-clean.py` with **no conflict at all** (359 lines from `main`, 109 from the branch);
-  the only conflicted path in that merge was `memories/mistake-patterns.md` itself.
-  Yet the post-merge adversarial review of the cleanly merged files (`scripts/check-pr-fully-clean.py` and `scripts/pre-push-review.py`, commit `cea1a533`) returned twelve findings, five of them letting not-clean artifacts score clean across the newly combined review-matching, payload-extraction, and disclosure-footer mechanisms (admitting all comments with Claude Code disclosure footers as automated reviews, first-payload-wins admitting quoted prompt templates with clean verdicts, unmasked code spans/blocks, unclosed details tags, and stripped HTML comments ignoring NOT_CLEAN payloads).
+- **Example**: see [`mistake-patterns.cases.md`](mistake-patterns.cases.md) Pattern 28 for
+  the 2026-08-30 ([#2668](https://github.com/Morrison-Lab/ai-config/pull/2668)) and 2026-08-31 ([#2736](https://github.com/Morrison-Lab/ai-config/pull/2736)) cases.
+  In #2668 the united file passed both sides' suites and still carried two defects: a negated sentence read as resolved, and a regex whose branches overlapped backtracked for 51 seconds.
+  In #2736 the merge had no conflict in the file, and its review still found twelve defects.
 - **Canonical Rule**: [`batch-merge-and-resolve.md`](../shared/workflow/batch-merge-and-resolve.md)'s "Five silent failure modes arrive through a merge nothing flags" section establishes that defects arrive through cleanly-resolved merges and clean auto-merges;
   this pattern covers both the case where the conflict *was* seen and resolved, and the clean auto-merge where no conflict was raised.
   [`fact-check-code-logic.md`](../shared/coding/fact-check-code-logic.md) covers verifying the implementation rather than trusting its green suite.
@@ -514,7 +480,7 @@ A clean automated review from every available provider evaluating the current HE
   The first-character-disjointness check on alternation branches under a quantifier is mechanically decidable and would have caught the backtracking defect;
   regex-timeout linters (or a bounded `re` probe in the test suite) catch the symptom generically.
   Union-level adversarial test *generation* stays judgment.
-  The negator and disjointness fixes were made in that driving session's resolution (see the caveat in the Example above about verifying them against PR #2668 as merged).
+  The fixes for both #2668 defects were made in the session that resolved its conflict (see the caveat in Pattern 28's case record about verifying them against PR #2668 as merged).
 
 ## Pattern 29: Claiming formal completion of an admin tracking step without actually modifying the tracking file
 - **Do**: When announcing that an administrative, tracking,
@@ -526,15 +492,8 @@ A clean automated review from every available provider evaluating the current HE
 - **Don't**: Claim a tracking step is "formally closed out"
   just because the underlying implementation work (like merging a PR) is done,
   without actually opening and updating the tracking file itself.
-- **Example**: 2026-08-30 session (`Morrison-Lab/gha`):
-  The agent successfully squash-merged a PR delivering the `conductor` orchestration setup
-  and announced, "This successfully completes the delivery of the Conductor orchestration scaffolding
-  and formally closes out this implementation track."
-  However, `conductor/tracks.md` remained entirely empty;
-  the agent had not registered or closed the track in the file.
-  The user correctly flagged this as an "empty promise"
-  because the agent claimed a tracking closure on the record
-  without shipping the corresponding file change.
+- **Example**: see [`mistake-patterns.cases.md`](mistake-patterns.cases.md) Pattern 29 for
+  the 2026-08-30 case (`Morrison-Lab/gha`), where `conductor/tracks.md` was still empty.
 - **Canonical Rule**: [`no-empty-promises.md`](../shared/workflow/no-empty-promises.md)
   establishes that a promise leaves a problem addressed *on the record*
   without changing any files, concealing the unaddressed state.
@@ -758,25 +717,14 @@ A clean automated review from every available provider evaluating the current HE
   then read the harness denying the hand-building commands as the instrument
   being unrunnable,
   and hand the user a BLOCKER with options that all cost them a step.
-- **Example**: 2026-09-01 on `Morrison-Lab/ai-config`, the GIA session that
-  merged [#2896](https://github.com/Morrison-Lab/ai-config/pull/2896) and
-  [#2932](https://github.com/Morrison-Lab/ai-config/pull/2932):
-  `check-pr-fully-clean.py --from-json` needs a payload file,
-  the session transcribed MCP tool output into it through Bash heredocs,
-  the auto-mode classifier denied those commands three times,
-  and the two clean PRs sat unmerged for hours behind a boxed BLOCKER.
-  `python3 scripts/check-pr-fully-clean.py --help` names
-  `scripts/build-pr-payload.py OWNER/REPO N FILE`, which builds the payload
-  from plain REST in one command;
-  run once, it scored six PRs FULLY CLEAN and they merged within minutes.
-  The near-miss is that the report looked diligent (three attempts, a clear
-  blocker box) while the cheapest check was never run.
+- **Example**: see [`mistake-patterns.cases.md`](mistake-patterns.cases.md) Pattern 42 for
+  the 2026-09-01 case, where two clean PRs waited hours behind a boxed BLOCKER.
 - **Canonical Rule**:
   [`growth-mindset.md`](../shared/workflow/growth-mindset.md),
   [`research-before-asking.md`](../shared/workflow/research-before-asking.md),
   and [`get-under-the-hood.md`](../shared/principles/get-under-the-hood.md).
-- **Fix**: `fully-clean.md` now names the builder beside the `--from-json`
-  sentence, so the fragment that governs the gate carries the remote-session
+- **Fix**: `fully-clean.md` now names the payload builder, `scripts/build-pr-payload.py`,
+  beside its sentence on `check-pr-fully-clean.py --from-json`, so the fragment that governs the gate carries the remote-session
   route ([#2938](https://github.com/Morrison-Lab/ai-config/issues/2938)).
 - **Algorithmatizable?**
   Partly.
@@ -942,15 +890,8 @@ A clean automated review from every available provider evaluating the current HE
 ## Pattern 49: The Documented Fix for One Push Guard Arms Another Push Guard
 - **Mistake**: Working around `hooks/no-push-without-self-review.py`'s command-text parsing (Pattern 21 above) by pushing with a literal worktree path and an explicit `<sha>:refs/heads/<branch>` refspec, then treating the resulting successful push as fully discharged.
   That refspec form lands the commit but sets no upstream tracking branch.
-- **Example**: 2026-09-05, ai-config#3279:
-  four branches in one sweep --- those of PRs #3198, #3173, #3269 and #3189 ---
-  were pushed via `git -C /literal/path push origin <sha>:refs/heads/<branch>`
-  to satisfy the self-review guard's inability to expand `"$W"`.
-  #3279 documents the guard's blindness on one of them;
-  the repeated refspec form, and the missing upstream it leaves behind,
-  are recorded here rather than there.
-  Do not cite #3280 for this --- that issue is unrelated `opencode` CLI drift.
-  `hooks/no-unshipped-commit.py` then measured `@{upstream}..HEAD`, found no upstream configured, and reported the branch's commits as "not on its upstream," instructing a push that had already succeeded and whose commit was already on the remote.
+- **Example**: see [`mistake-patterns.cases.md`](mistake-patterns.cases.md) Pattern 49 for
+  the 2026-09-05 case (ai-config#3279), where refspec pushes of four branches set no upstream, and commits already pushed read as unshipped.
 - **Canonical Rule**: [`no-unshipped-commit.py`](../hooks/no-unshipped-commit.py) treats a branch with no upstream as undefined rather than shipped --- a refspec push (`<sha>:refs/heads/<branch>`) satisfies the first guard's ref-resolution requirement without ever running the `-u`/`--set-upstream-to` step the second guard checks for.
   Neither guard's message mentions the other, so the interaction is discoverable only by reading both hooks' source or by hitting the second refusal cold.
 - **Fix**: After a refspec-form push used to work around Pattern 21, immediately run `git -C <literal-path> push -u origin <branch>` (or `git -C <literal-path> branch --set-upstream-to=origin/<branch> <branch>`) to set the upstream the first push skipped, before ending the turn.
@@ -1003,19 +944,8 @@ A clean automated review from every available provider evaluating the current HE
   `hooks/no-push-without-self-review.py` and trusting the guard's stated
   reason for refusal, when the variable resolves to a *different* worktree
   than the one actually pushed.
-- **Example**: 2026-09-06, ai-config#3319.
-  `cd "$WT" && git push ...` was refused with "The clean verdict is for
-  commit 988e7da89..., but this push would ship 19ca0ff67385" --- where
-  `19ca0ff67385` was the SESSION worktree's `HEAD`, not the commit the
-  variable-resolved `cd` actually pushed.
-  The byte-identical command with the literal path substituted for `$WT`
-  pushed successfully.
-  This is a residual of closed ai-config#2680, which fixed the case where the
-  guard cannot resolve a variable `cd` target at all and refuses admitting
-  ignorance ("could not be resolved").
-  The residual is worse: the guard now resolves *something*, just not the
-  worktree the command actually targets, and reports that wrong resolution
-  as fact rather than as an unknown.
+- **Example**: see [`mistake-patterns.cases.md`](mistake-patterns.cases.md) Pattern 52 for
+  the 2026-09-06 case (ai-config#3319), where the refusal named the session worktree's `HEAD`.
 - **Canonical Rule**: A guard that reads command text literally (Pattern 21,
   Pattern 50) cannot expand a shell variable inside an in-command `cd`, so it
   falls back to a value that is not the one the command will use --- and a

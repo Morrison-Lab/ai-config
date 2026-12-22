@@ -3,7 +3,12 @@
 # Everything large stays under the execute node's scratch directory.
 set -euo pipefail
 
-mode=${1:?usage: run.sh probe|triage}
+mode=${1:-}
+# Anything else would fall through to triage, which downloads the model.
+case $mode in
+  probe | triage) ;;
+  *) echo "usage: run.sh probe|triage" >&2; exit 2 ;;
+esac
 scratch=${_CONDOR_SCRATCH_DIR:?run this as an HTCondor job}
 
 # A missing transfer_output_files entry puts the job on hold, so create them first.

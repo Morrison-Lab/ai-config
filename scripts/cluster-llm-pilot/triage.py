@@ -46,8 +46,15 @@ def classify(base, row):
         },
     )
     with urllib.request.urlopen(request, timeout=300) as response:
-        content = json.load(response)["choices"][0]["message"]["content"]
-    return json.loads(content)["priority"]
+        reply = response.read()
+    try:
+        content = json.loads(reply)["choices"][0]["message"]["content"]
+        priority = json.loads(content)["priority"]
+    except (ValueError, KeyError, IndexError, TypeError):
+        priority = None
+    if priority not in PRIORITIES:
+        sys.exit(f"issue {row['number']}: unexpected model reply: {reply[:500]!r}")
+    return priority
 
 
 def main(base, issues_path, results_path):

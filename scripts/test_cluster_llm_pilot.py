@@ -49,6 +49,41 @@ class TriageTest(unittest.TestCase):
             self.run_main([])
 
 
+class ClassifyTest(unittest.TestCase):
+    ROW = {"number": 7, "title": "Title", "body": "Body"}
+
+    def classify(self, reply):
+        with mock.patch.dict(os.environ, {"LLAMA_API_KEY": "key"}):
+            with mock.patch("urllib.request.urlopen", return_value=io.BytesIO(reply)) as opened:
+                priority = triage.classify("http://unused", self.ROW)
+        return priority, opened.call_args[0][0]
+
+    @staticmethod
+    def reply(content):
+        return json.dumps({"choices": [{"message": {"content": content}}]}).encode()
+
+    def test_sends_the_issue_with_the_key(self):
+        priority, request = self.classify(self.reply('{"priority": "P1"}'))
+        self.assertEqual(priority, "P1")
+        self.assertEqual(request.full_url, "http://unused/v1/chat/completions")
+        self.assertEqual(request.get_header("Authorization"), "Bearer key")
+        self.assertEqual(json.loads(request.data)["messages"][1]["content"], "Title\n\nBody")
+
+    def test_bad_reply_stops_with_the_issue_number(self):
+        replies = [
+            b"not json",
+            b"{}",
+            b'{"choices": []}',
+            self.reply(None),
+            self.reply("P1"),
+            self.reply('{"priority": "P4"}'),
+        ]
+        for reply in replies:
+            with self.subTest(reply=reply):
+                with self.assertRaisesRegex(SystemExit, "issue 7: unexpected model reply"):
+                    self.classify(reply)
+
+
 class FetchIssuesTest(unittest.TestCase):
     def test_search_names_a_user_agent(self):
         with mock.patch("urllib.request.urlopen", return_value=io.BytesIO(b'{"items": []}')) as opened:
@@ -67,44 +102,84 @@ class FetchIssuesTest(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "P1 failed: name resolution failed"):
                 fetch_issues.search("P1")
 
+    def test_main_writes_labelled_truncated_rows(self):
+        limit = fetch_issues.BODY_CHARS
+        item = {"number": 1, "title": "t", "body": "x" * (limit + 1)}
+        items = [[item], [dict(item, body=None)], [item]]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "issues.jsonl")
+            with mock.patch.object(fetch_issues, "search", side_effect=items):
+                fetch_issues.main(path)
+            rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([r["label"] for r in rows], ["P1", "P2", "P3"])
+        self.assertEqual([len(r["body"]) for r in rows], [limit, 0, limit])
+
+    def test_main_stops_when_a_priority_has_no_issues(self):
+        with mock.patch.object(fetch_issues, "search", return_value=[]):
+            with self.assertRaisesRegex(SystemExit, "no P1 issues found"):
+                fetch_issues.main("unused")
+
 
 @unittest.skipIf(os.name == "nt", "run.sh runs on the Linux cluster")
 class RunScriptTest(unittest.TestCase):
-    def run_probe(self, fstype):
+    def run_script(self, fstype="ext4", mode="probe", stubs=()):
         with tempfile.TemporaryDirectory() as tmp:
             bin_dir = Path(tmp, "bin")
             bin_dir.mkdir()
             # Stubs stand in for the execute node's tools; curl must not go out.
-            stubs = {
+            all_stubs = {
                 "df": f"printf 'Filesystem Type\\n/dev/x {fstype}\\n'",
                 "quota": "echo quota",
                 "nvidia-smi": "echo gpu",
                 "apptainer": "echo apptainer",
                 "curl": "printf 200",
+                **dict(stubs),
             }
-            for name, body in stubs.items():
+            for name, body in all_stubs.items():
                 stub = bin_dir / name
                 stub.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
                 stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
             env = dict(os.environ, _CONDOR_SCRATCH_DIR=tmp, PATH=f"{bin_dir}:{os.environ['PATH']}")
-            return subprocess.run(
-                ["bash", str(PILOT / "run.sh"), "probe"],
+            result = subprocess.run(
+                ["bash", str(PILOT / "run.sh"), mode],
                 cwd=tmp,
                 env=env,
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
+                timeout=60,
             )
+            result.outputs = {p.name: p.read_text(encoding="utf-8") for p in Path(tmp).glob("*.*")}
+            return result
+
+    def test_triage_starts_the_server_and_writes_results(self):
+        # The server stub stays up until cleanup kills it.
+        stubs = {
+            "apptainer": 'case "$*" in "run --nv"*) exec sleep 30 ;; *) echo apptainer ;; esac',
+            "curl": "exit 0",
+            "python3": '[ "$1" = triage.py ] && echo "$LLAMA_API_KEY" > "$4" || echo python',
+        }
+        result = self.run_script(mode="triage", stubs=stubs)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(result.outputs["results.json"].strip()), 32)
+        self.assertIn("setup_seconds", result.outputs["node_info.txt"])
+        self.assertIn("home quota (after)", result.outputs["node_info.txt"])
+
+    def test_unknown_mode_is_refused_before_any_work(self):
+        result = self.run_script(mode="traige")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("usage: run.sh", result.stderr)
+        self.assertEqual(result.outputs, {})
 
     def test_local_scratch_runs_the_probe(self):
         for fstype in ("ext2", "ext3", "ext4", "xfs", "btrfs", "zfs", "tmpfs"):
             with self.subTest(fstype=fstype):
-                result = self.run_probe(fstype)
+                result = self.run_script(fstype)
                 self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_network_scratch_is_refused(self):
         for fstype in ("nfs4", "lustre", "gpfs", "cifs", "ceph"):
             with self.subTest(fstype=fstype):
-                result = self.run_probe(fstype)
+                result = self.run_script(fstype)
                 self.assertEqual(result.returncode, 1)
                 self.assertIn("not a known local filesystem", result.stderr)
 

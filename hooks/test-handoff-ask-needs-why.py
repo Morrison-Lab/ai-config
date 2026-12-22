@@ -260,7 +260,7 @@ CLAIM_CASES = [
 # ai-config#6904: the person asked for a menu, so picking from it is their step.
 MENU_ASK = ("suggest up to three things you could start for me next. Favor work you can take all "
             "the way to a pull request I can merge.")
-MENU = ("1. Fix the export bug, ending in a pull request you can merge.\n"
+MENU = ("You asked: \"suggest up to three things\"\n\n1. Fix the export bug, ending in a pull request you can merge.\n"
         "2. Draft the methods section, which waits on your pick of a journal.\n"
         "3. Tidy the figures.\n\nTo start any of them, reply with their numbers. "
         "This is waiting on your pick, and you'll need to merge the pull request.")
@@ -271,24 +271,20 @@ INPUT_CASES = [
     ("menu the person asked for", POST, {"text": MENU}, [typed(MENU_ASK)], False),
     ("menu asked for in a wake", POST, {"text": MENU},
      [wake("mention", f'<message trigger="true" from="human" trust="principal">{MENU_ASK}</message>')], False),
-    ("card after asking for options", DECIDE, CARD, [typed("What are my options here?")], False),
-    ("which should we do, card", DECIDE, CARD, [typed("which one should we fix first?")], False),
+    ("card quoting a request for options", DECIDE, {**CARD, "reason": 'You asked: "what are my OPTIONS"'},
+     [typed("So, what are my\noptions here?")], False),
+    ("card with no quote", DECIDE, CARD, [typed("What are my options here?")], True),
+    ("quote the person never said", DECIDE, {**CARD, "reason": 'You asked: "give me three options"'},
+     [typed("Fix the bug.")], True),
+    ("quote that asks for no choices", DECIDE, {**CARD, "reason": 'You asked: "fix the parser bug"'},
+     [typed("Please fix the parser bug.")], True),
+    ("menu with no quote", POST, {"text": MENU.split("\n\n", 1)[1]}, [typed(MENU_ASK)], True),
     ("the same menu, unasked", POST, {"text": MENU}, None, True),
     ("asked for a menu in an earlier turn", POST, {"text": MENU}, [typed(MENU_ASK), USER], True),
     ("asked for a menu, reply is one hand-off", POST, {"text": "Please press merge on #12."},
      [typed(MENU_ASK)], True),
-    ("asked for a menu, reply lists changes", POST,
-     {"text": "- Fixed a.\n- Fixed b.\n\nYou'll need to merge the pull request."}, [typed(MENU_ASK)], True),
-    *((f"no menu asked for: {said}", DECIDE, CARD, [typed(said)], True) for said in (
-        "Fix the recommendation engine bug.", "Don't give me options, just do it.",
-        "Remove the --options flag from the CLI.", "No more suggestions, ship it.",
-        "Don't suggest anything, fix it.", "Address the review's suggestions.")),
-    *((f"menu asked for: {said}", DECIDE, CARD, [typed(said)], False) for said in (
-        "Can you recommend a next step?", "ok, give me a few options", "any other ideas?",
-        "What would you suggest?")),
-    ("a factual which", DECIDE, CARD, [typed("which PR broke the build?")], True),
     ("suggest, said by the assistant in a wake", POST, {"text": MENU},
-     [wake("mention", '<message trigger="false" from="assistant" trust="relay">I suggest options</message>\n'
+     [wake("mention", '<message trigger="false" from="assistant" trust="relay">I suggest up to three things</message>\n'
            '      <message trigger="true" from="human" trust="principal">next</message>')], True),
     ("menu with an unchecked cannot-do claim", POST, {"text": MENU + "\nI can't push the branch."},
      [typed(MENU_ASK)], True),

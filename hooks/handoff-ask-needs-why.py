@@ -64,9 +64,11 @@ since a standing grant does not clear a classifier denial. A message gets no
 such pass. The why-and-tries check still runs.
 
 ai-config#6904: the hand-off check and the third check do not run on a menu the
-person asked for. Their last turn asks for suggestions, options or a choice
-("suggest up to three things"), and the message offers a list of at least two
-choices to pick from, or is a request_decision card. Picking from that menu was always their step.
+person asked for: a list of at least two choices, or a request_decision card,
+that quotes the request in one exact form, `You asked: "suggest up to three
+things"`. The quote must be in the person's last turn and hold a word that asks
+for choices. Guessing the request from their English let real hand-offs through
+after "show me the options parser", so the message states it instead.
 The claim that a step cannot be done is still checked.
 
 ai-config#6370 (2026-12-02), three false refusals in a project coordinator:
@@ -422,19 +424,13 @@ def person_turn(entry: dict) -> bool:
 
 # The words of a person inside a wake or a relay: only these are theirs.
 HUMAN_BODY = re.compile(r"(?:" + HUMAN_WORDS.pattern + r")[^>]*>(.*?)</(?:message|cited)>", re.I | re.S)
-# A request for a menu, not a mention of one: "fix the recommendation engine"
-# and "don't give me options" ask for none, so a verb must open its clause.
-_MENU = r"(?:options|choices|ideas|alternatives|suggestions|recommendations)"
-MENU_REQUEST = re.compile(
-    r"(?:^|[.?!:;,\n>])[ \t]*(?:(?:please|then|and|now|also)[ \t]+)*(?:(?:can|could|would)[ \t]+you[ \t]+(?:please[ \t]+)?)?"
-    r"(?:suggest\b|recommend\b|(?:give|show|offer|list|send)[ \t]+(?:me|us)\b[^.?!\n]{0,40}\b" + _MENU + r"\b)"
-    r"|\bwhat(?:'s|[ \t]+are|[ \t]+other)?[ \t]+(?:(?:my|our|the|your)[ \t]+)?" + _MENU + r"\b"
-    r"|\bany[ \t]+(?:other[ \t]+)?" + _MENU + r"[^.?!\n]{0,40}\?"
-    r"|\bwhat[ \t]+(?:do|would|should)[ \t]+you[ \t]+(?:suggest|recommend)\b"
-    r"|\bwhich\b[^.?!\n]{0,60}\b(?:should|would|could)[ \t]+(?:i|we|you)\b", re.I)
+# The one form in which a message says that the person asked for this menu.
+MENU_QUOTE = re.compile(r"\bYou asked: [\"\u201c]([^\"\u201c\u201d\n]{8,200})[\"\u201d]")
+MENU_WORD = re.compile(
+    r"\b(?:suggest(?:ions?)?|recommend(?:ations?)?|options|choices|ideas|alternatives|which|pick|choose)\b", re.I)
+MENU_HINT = (" If the user's last message asked for choices and this message is that menu, quote their request in "
+             "it, in this form: You asked: \"<their words>\" (ai-config#6904).")
 MENU_ITEM = re.compile(r"^[ \t]*(?:\d+[.)]|[-*])[ \t]+\S", re.M)
-# The list is offered as choices, not as a log of changes.
-MENU_OFFER = re.compile(r"\b(?:pick|choose|select|which|reply with|say which|your (?:call|choice))\b", re.I)
 
 
 def person_words(entry: dict) -> str:
@@ -445,10 +441,10 @@ def person_words(entry: dict) -> str:
     return "\n".join(m.group(1) for m in HUMAN_BODY.finditer(text))
 
 
-def person_asked_for_menu(path: str) -> bool:
-    """True when the person's last turn asks for suggestions, options or a choice (ai-config#6904)."""
+def last_person_words(path: str) -> str:
+    """What the person said in their last turn, or "" when the transcript does not show it."""
     if not path or is_real_user_turn is None:
-        return False
+        return ""
     words = ""
     try:
         with open(path, encoding="utf-8", errors="ignore") as handle:
@@ -460,15 +456,26 @@ def person_asked_for_menu(path: str) -> bool:
                 if isinstance(entry, dict) and not entry.get("isSidechain") and person_turn(entry):
                     words = person_words(entry)
     except OSError:
-        return False
-    return bool(MENU_REQUEST.search(words))
+        return ""
+    return words
+
+
+def is_menu(text: str, tool: str) -> bool:
+    """True when the message is a decision card or lists at least two items."""
+    return tool.endswith("request_decision") or len(MENU_ITEM.findall(text)) >= 2
 
 
 def requested_menu(text: str, tool: str, path: str) -> bool:
     """True when the message is the menu of choices that the person asked for."""
-    is_menu = tool.endswith("request_decision") or (
-        len(MENU_ITEM.findall(text)) >= 2 and bool(MENU_OFFER.search(text)))
-    return is_menu and person_asked_for_menu(path)
+    quote = MENU_QUOTE.search(text)
+    if not (quote and is_menu(text, tool) and MENU_WORD.search(quote.group(1))):
+        return False
+    return _flat(quote.group(1)) in _flat(last_person_words(path))
+
+
+def _flat(words: str) -> str:
+    """`words` in lower case with single spaces, for comparing a quote with its source."""
+    return " ".join(words.lower().split())
 
 
 _TURN_CACHE = {}
@@ -710,6 +717,7 @@ def main() -> int:
         if not reason and not menu and transcript_readable is not None and transcript_readable(path):
             reason = input_claim_reason(text, "", path)
         if reason:
+            reason += MENU_HINT if is_menu(text, "") else ""
             print(stop_notice(payload, reason, "handoff-ask-needs-why"))
         return 0
     tool = str(payload.get("tool_name") or "")
@@ -744,6 +752,7 @@ def main() -> int:
             return 0
         reason = input_claim_reason(text, tool, path, tool_input)
     if reason:
+        reason += MENU_HINT if is_menu(text, tool) else ""
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",

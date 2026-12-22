@@ -360,6 +360,8 @@ jobs:
         # discriminates a loaded skill's body from a scheduled check-in
         # continuation, both of which carry isMeta: true.
         run: python3 scripts/test_transcript_meta.py
+      - name: Test reading the current pull request body
+        run: python3 scripts/test_pr_body.py
       - name: Run session-pause library tests
         # ai-config#3911: scripts/lib/session_pause.py reads a pause from the
         # transcript, and agent_notice.stop_notice never blocks while paused.
@@ -1048,6 +1050,7 @@ jobs:
         # that an empty diff passes only as "no check added".
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_BODY_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/check-check-has-instructions.py --self-test
           python3 scripts/check-check-has-instructions.py --base "${{ github.event.pull_request.base.sha }}"
@@ -1058,6 +1061,7 @@ jobs:
         # passes only as "no rule or check changed".
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_BODY_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/check-skill-impact.py --self-test
           python3 scripts/check-skill-impact.py --base "${{ github.event.pull_request.base.sha }}"

@@ -106,7 +106,8 @@ gh issue list -R <owner>/<repo> --state open --label "P2" --limit 5
 ```
 
 - Select the top P1 or P2 issue, summarize its scope, and recommend claiming and implementing it (`gi <number>`).
-- If no high-priority issues exist, recommend wrapping up cleanly (`wrap-up`).
+- If no high-priority issues exist, check the plan, the trackers and project memory for other open items.
+  Recommend wrapping up cleanly (`wrap-up`) only when none is open.
 
 ## Recommendation Categories
 
@@ -115,6 +116,10 @@ A recommendation produced by `whats-next` falls into one of three categories:
 1. **Agent Action:** Work the agent should execute immediately under standing grants (e.g., "Implement issue #4363 in a dedicated worktree", "Address review feedback on PR #123", "Run UMS and wrap up").
 2. **User Decision / Action:** Action required from the user before work can proceed (e.g., "Confirm preferred API syntax for feature X", "Review and merge external PR #456").
 3. **Session Lifecycle:** Session boundary transitions (e.g., "Archive session and start fresh in a new conversation to reset context", "Wrap up and file follow-up issues").
+
+An Agent Action that is the next open item is started in the same turn, and reported as started.
+Never ask the user to say "next" or whether to start it
+([Always be working on something](../../shared/workflow/keep-agent-on-backlog.md#always-be-working-on-something)).
 
 ## Relationship to other skills
 

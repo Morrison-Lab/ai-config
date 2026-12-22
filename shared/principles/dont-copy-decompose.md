@@ -33,7 +33,7 @@ Decomposing pays the cost once, and every later fix lands everywhere.
 - **A move:** a port moves content to its new home, so the source is removed or stops being canonical, and one copy remains ([`port-by-script`](../workflow/port-by-script.md)).
 - **A caller of a shared component:** a thin caller of a `gha` reusable workflow is the decomposed form, so copying a sibling's caller stub is how a repository uses the component ([`upgrade-to-gha`](../workflow/upgrade-to-gha.md)).
   A sibling workflow that runs its own steps instead of calling one is the setup to decompose first.
-- **A synced copy:** a sync workflow, not an agent, writes the copy from one canonical source (`shared/vendored/`, Quarto `_extensions/`).
+- **A synced copy:** a sync workflow, not an agent, writes the copy from one canonical source (wai's `shared/workflow/`, Quarto `_extensions/`).
 
 Beyond those, a copy is right only when the two places must differ in a way no input can express.
 Say which case applies in the issue or PR, as [`centralize-or-distribute`](../workflow/centralize-or-distribute.md) asks.

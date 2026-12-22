@@ -79,10 +79,11 @@ A fitting shape is not evidence, so treat the reviewer failure as an open questi
 Six `@shared/...` fragments carry that comment as of 2026-08-08 (`grep -c 'Shared with the lab manual' CLAUDE.md`): `shared/coding/avoid-nesting.md`, `prefer-packaged-functions.md`, `per-operation-grouping.md`, `avoid-hardcoding-external-data.md`, `shared/writing/plain-prose.md`, and `ai-tells.md` --- all small (17-209 lines), not the corpus's heaviest closure fragments.
 `shared/workflow/fully-clean.md`, `ardi.md`, and `address-every-comment.md` do NOT carry the marker, despite an earlier version of this entry claiming otherwise;
 they are large but ai-config-only, so restructuring them (e.g. ai-config#1236's `fully-clean.md` split) needs no manual coordination.
-The two `shared/vendored/**` copies are the same kind of shared-source file as the six marked fragments.
+The fragments that Morrison-Lab/wai copies (README, "Copied into wai") are the same kind of shared-source file as the six marked fragments:
+wai publishes each one whole, so an edit reaches its pages at the next refresh.
 The manual transcludes each one with `{{< include .ai-config/shared/<area>/<topic>.md >}}` through its `.ai-config` git submodule (README, "Shared content"), rendering the file as it stands.
 So any edit to such a fragment's content or structure reaches the manual too: splitting part of it into a new sibling drops that part from the rendered manual, and a relative link to a companion the manual does not `include` dangles there.
-A corpus-restructuring pass that alters fragment content must therefore EXCLUDE the lab-manual-shared and `shared/vendored/**` fragments, or coordinate with the manual.
+A corpus-restructuring pass that alters fragment content must therefore EXCLUDE the lab-manual-shared and wai-copied fragments, or coordinate with the manual and wai.
 This is why a 2026-08 case-record-extraction pass touched only the ai-config-only fragments (those without the marker);
 the lab-manual-shared ones are tracked in Morrison-Lab/ai-config#1191 (move records out) and #1192 (condense them in place).
 

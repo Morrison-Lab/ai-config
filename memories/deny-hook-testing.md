@@ -34,3 +34,15 @@ Diffing from any other base drags main's newer commits in as reversions.
 - **Do:** stack the second PR on its own branch.
   Ezra granted any number of branches (2026-12-01).
 - **Don't:** hold the second PR back for a merge of the first.
+
+## Write hook suites that also run on Windows
+
+The weekly [`cross-platform.yml`](../.github/workflows/cross-platform.yml) run is the only place a hook suite meets Windows, so a POSIX assumption shows up a week later, and it can hide a hook that guards nothing there.
+In [#7029](https://github.com/Morrison-Lab/ai-config/pull/7029) (2026-12-22), a suite that crashed on a bare `bash` had also been reporting that `no-unauthorized-merge.py` let every write to the grant ledger through on Windows.
+
+- **Do:** get the shell from `findbash.native_bash()`, put fake commands on `PATH` with `shell_fixtures.write_fake_exe()`, and write a path into a command with `sh_path()`.
+- **Do:** compare paths in one form, with `/`, before matching text such as `/projects/`; `os.path` returns `\` on Windows.
+- **Do:** set `USERPROFILE` beside `HOME` when a test moves the home directory.
+- **Do:** check a branch by dispatching `cross-platform.yml` on it with `changed` set.
+- **Don't:** run a bare `"bash"` from `subprocess` on Windows; it starts the WSL launcher, whatever `PATH` says.
+- **Don't:** patch around a Windows-only failure in the test before asking whether the hook itself has the same fault.

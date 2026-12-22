@@ -53,6 +53,12 @@ creates, and this hook cannot know that a ruleset call will follow it. Create
 the repository from a host with repo admin (Remote Control) as a
 `gh repo create ... && apply-all.sh --apply ...` chain.
 
+The matcher takes any server name, not the standard `mcp__github__` one that
+`shared/workflow/hook-first-push.md` asks for. For this tool,
+`forward-renamed-github-mcp.py` does not cover a connector whose server name
+lacks `github`, such as one named by an id. It skips a hook that already matches
+the name in the call, so this one never runs twice.
+
 ## The hand-off to configure-repo
 
 An ALLOWED create (the ruleset is chained) gets `additionalContext` naming the

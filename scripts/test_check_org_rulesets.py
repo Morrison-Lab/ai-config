@@ -99,8 +99,9 @@ class IsProtectedTest(unittest.TestCase):
                 self.assertFalse(audit.is_protected(repo("x", rules)))
 
     def test_rules_split_over_two_rulesets_add_up(self):
-        halves = ruleset(rules=["DELETION"]), ruleset(rules=["NON_FAST_FORWARD"])
-        self.assertTrue(audit.is_protected(repo("x", *halves)))
+        deletion = ruleset(rules=["DELETION"])
+        force_push = ruleset(rules=["NON_FAST_FORWARD"])
+        self.assertTrue(audit.is_protected(repo("x", deletion, force_push)))
 
     def test_single_star_stops_at_a_slash(self):
         nested = {"defaultBranchRef": {"name": "release/1"}}
@@ -184,7 +185,8 @@ class AuditTest(unittest.TestCase):
                 self.assertNotIn("hidden", err)
 
     def test_gh_error_text_is_withheld_unless_asked_for(self):
-        failed = subprocess.CompletedProcess([], 1, "", "no access: secret-name")
+        error = "no access: secret-name"
+        failed = subprocess.CompletedProcess([], 1, "", error)
         for flags, is_shown in (([], False), (["--show-private"], True)):
             err = io.StringIO()
             with (
@@ -204,9 +206,17 @@ class AuditTest(unittest.TestCase):
 class ApplyAllTest(unittest.TestCase):
     def test_unreadable_repositories_are_all_reported_and_fail(self):
         # On an error, gh prints the response body to stdout and exits 1.
-        fake_gh = "gh() { echo '{\"message\":\"Not Found\"}'; return 1; }; export -f gh; "
-        command = [shutil.which("bash"), "-c", fake_gh + 'bash "$0" gone lost', APPLY_ALL.as_posix()]
-        done = subprocess.run(command, capture_output=True, text=True, check=False)
+        script = """
+            gh() { echo '{"message":"Not Found"}'; return 1; }
+            export -f gh
+            bash "$0" gone lost
+        """
+        done = subprocess.run(
+            [shutil.which("bash"), "-c", script, APPLY_ALL.as_posix()],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
         self.assertEqual(done.returncode, 1, done.stderr)
         self.assertEqual(done.stdout.count("unreadable"), 2)
         self.assertNotIn("Not Found", done.stdout)

@@ -76,11 +76,13 @@ deleting the ruleset by hand.
 * A repository created in the GitHub web UI, by another tool (`curl`, a
   script), by a GraphQL mutation read from a file, or by the `@claude` agent is
   not seen. The daily `.github/workflows/org-rulesets.yml` run is the backstop
-  for those.
+  for those, but it sees private repositories only once the
+  `RULESET_AUDIT_TOKEN` secret is set.
 * The `gh api` parsing covers the ordinary spellings, not every one gh accepts.
   Short flags joined to `-i` (`-if name=x`) are not read, and a GraphQL block
   string or comment can hide a create or look like one. This hook stops an
-  honest mistake; the daily run catches what gets past it in Morrison-Lab.
+  honest mistake; the daily run, within the limit above, catches what gets
+  past it in Morrison-Lab.
 * A GraphQL create names its template by id, so the Pages step is not
   required of it.
 * A create that names no owner lands in the account `gh` is signed in to, which

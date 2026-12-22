@@ -63,11 +63,13 @@ query($org: String!, $endCursor: String) {
 REQUIRED_RULES = {"DELETION", "NON_FAST_FORWARD"}
 # The workflow's run summary shows this as Markdown, which drops a bare <name>.
 FIX = (
-    "\nFix: `examples/branch-rulesets/apply-all.sh --org {org} --apply <name>`, "
-    "from a computer signed in with repository admin rights. If that reports the "
-    "repository as ok, its ruleset is disabled, does not cover the default branch "
-    "or lacks a rule, so correct that ruleset; or it covers only tags, so add a "
-    "branch ruleset."
+    "\nFix: "
+    "`examples/branch-rulesets/apply-all.sh --org {org} --apply <name>`, "
+    "from a computer signed in with repository admin rights. "
+    "If that reports the repository as ok, its ruleset is disabled, "
+    "does not cover the default branch or lacks a rule, "
+    "so correct that ruleset; "
+    "or it covers only tags, so add a branch ruleset."
 )
 
 
@@ -75,7 +77,7 @@ class AuditError(Exception):
     """The audit could not read what it needs, so it has no verdict.
 
     Attributes:
-      detail: text from outside this script, which may name a private repository.
+      detail: text from outside this script; it may name a private repository.
     """
 
     def __init__(self, message, detail=""):
@@ -221,7 +223,9 @@ def build_report(org, repos, show_private):
     if n_missing == 0:
         return 0, lines[0]
     shown = [
-        repo["name"] for repo in missing if show_private or not repo["isPrivate"]
+        repo["name"]
+        for repo in missing
+        if show_private or not repo["isPrivate"]
     ]
     lines += [f"- {name}" for name in sorted(shown)]
     n_withheld = n_missing - len(shown)

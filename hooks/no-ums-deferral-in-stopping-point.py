@@ -14,10 +14,15 @@ WHAT IT CHECKS
 --------------
 Any user-visible output of the current turn (reply-tool payload or assistant
 text since the person last wrote), outside code fences, has a line that opens
-with `Stopping Point` and says UMS was not run: "UMS not (yet) run /
+with `Stopping Point`, and the last such line says UMS was not run: "UMS not (yet) run /
 executed / done / completed", "UMS pending / owed / skipped / deferred",
 "UMS still to run", "will run UMS later", "no UMS". The remedy is to run the
 `ums` skill now and restate the line in the past tense ("UMS executed").
+
+Only the last line counts, because a later one supersedes it. The turn can hold
+an older one: a message that reaches a session in a form the turn boundary does
+not know keeps the earlier replies in the turn, and the hook then quoted the
+first reply's line at every later stop (ai-config#6957, #6897, #6879).
 
 Why a deny and not a reminder: no state can tell the hook the pass is not
 owed, because the rule has no exemption -- every pause runs it first. Blocks
@@ -85,12 +90,10 @@ if load_sibling is not None:
 
 
 def find_deferral(text):
-    """The first Stopping Point line saying UMS was not run, or None."""
-    prose = strip_fences(text)
-    for m in RX_LINE.finditer(prose):
-        line = m.group().strip()
-        if RX_DEFER.search(line):
-            return line
+    """The last Stopping Point line, when it says UMS was not run, else None."""
+    lines = RX_LINE.findall(strip_fences(text))
+    if lines and RX_DEFER.search(lines[-1]):
+        return lines[-1].strip()
     return None
 
 

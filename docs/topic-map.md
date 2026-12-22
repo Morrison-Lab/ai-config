@@ -288,7 +288,6 @@ its description does not use (ai-config#949).
 | `shared/coding/type-stable-outputs.md` | Prefer calls whose output type you can predict from the call itself, and declare the type when the language lets you. A type-unstable call is a silent-failur... |  |
 | `shared/coding/use-memoisation.md` | Memoise a function --- cache its results, keyed by its arguments --- when caching would actually pay off. Three conditions have to hold together, not just on... |  |
 | `shared/coding/yaml-embedded-script-double-dedent.md` | A GitHub Actions `run: \|` step is a YAML block scalar. `yaml.safe_load` already removes that block's own indentation when it parses the file --- the returne... |  |
-| `shared/principles/README.md` | The central home for our big-picture development principles. Each principle gets a short statement here plus links to the specific rules and skills that oper... |  |
 | `shared/principles/admitting-vs-branching-site.md` | When enabling a new condition, trigger, or input case, that condition must be handled at two distinct sites that must agree: |  |
 | `shared/principles/dead-code-is-tech-debt.md` | Dead code is not harmless surplus; it is active technical debt that accumulates carrying costs on every reader, coding agent, search tool, and test suite pas... |  |
 | `shared/principles/deterministic-tools.md` | **Automate everything.** Never do by hand any work that can be automated. |  |
@@ -306,6 +305,7 @@ its description does not use (ai-config#949).
 | `shared/principles/prefer-optionality-over-removal.md` | Never remove existing functionality entirely when you can add optionality instead. When changing default behavior, addressing an edge-case bug, or refactorin... |  |
 | `shared/principles/prefer-systemic-solutions-over-one-off-fixes.md` | When addressing a defect, failure, edge case, or recurring mistake, prefer systemic, structural solutions over one-off, ad-hoc patches. Fix the underlying me... |  |
 | `shared/principles/proactively-suggest-alternatives.md` | When asked to accomplish a goal using a specific approach, suggest a better alternative if one exists. Do not treat the proposed mechanism as an immutable re... |  |
+| `shared/principles/README.md` | The central home for our big-picture development principles. Each principle gets a short statement here plus links to the specific rules and skills that oper... |  |
 | `shared/principles/refactor-before-modifying-substance.md` | Always refactor before modifying substance, and do the modifications in a separate PR stacked on top of the refactor PR, so it is easier to see what is actua... |  |
 | `shared/principles/silence-is-not-permission.md` | When no rule addresses an action, do not conclude that the action is allowed, required or forbidden. Silence is not a grant, a requirement or a prohibition.... |  |
 | `shared/principles/specific-beats-general.md` | Specific beats general. When two instructions, policies, configurations, or design rules apply to the same decision, the narrower, more specific rule takes p... |  |

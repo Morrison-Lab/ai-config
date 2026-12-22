@@ -1,0 +1,150 @@
+"""Tests for scripts/check-org-rulesets.py on fixture API responses."""
+
+import contextlib
+import importlib.util
+import io
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).with_name("check-org-rulesets.py")
+SPEC = importlib.util.spec_from_file_location("check_org_rulesets", SCRIPT)
+audit = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(audit)
+
+
+def ruleset(include=("~DEFAULT_BRANCH",), exclude=(), **changes):
+    """Builds an active branch ruleset, with any field replaced."""
+    ref_name = {"include": include, "exclude": exclude}
+    default = {
+        "target": "BRANCH",
+        "enforcement": "ACTIVE",
+        "conditions": {"refName": ref_name},
+    }
+    return {**default, **changes}
+
+
+def repo(name, *rulesets, **changes):
+    """Builds a public repository on `main`, with any field replaced."""
+    default = {
+        "name": name,
+        "isPrivate": False,
+        "isArchived": False,
+        "isFork": False,
+        "defaultBranchRef": {"name": "main"},
+        "rulesets": {"nodes": rulesets},
+    }
+    return {**default, **changes}
+
+
+def run(pages, *args, total=None, private_total=0):
+    """Runs the check on fixture pages; returns (status, stdout, stderr)."""
+    n_nodes = sum(len(page) for page in pages)
+    count = n_nodes if total is None else total
+    connections = [{"totalCount": count, "nodes": page} for page in pages]
+    response = [
+        {"data": {"organization": {"repositories": connection}}}
+        for connection in connections
+    ]
+
+    def api(call):
+        if call[0] == "graphql":
+            return response
+        if private_total is None:
+            return {}
+        return {"total_private_repos": private_total}
+
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        status = audit.main(args, api=api)
+    return status, out.getvalue(), err.getvalue()
+
+
+class IsProtectedTest(unittest.TestCase):
+    def test_rulesets_that_cover_the_default_branch(self):
+        covering = [
+            ruleset(),
+            ruleset(include=["~ALL"]),
+            ruleset(include=["refs/heads/main"]),
+            ruleset(include=["refs/heads/m*"]),
+        ]
+        for rules in covering:
+            with self.subTest(rules):
+                self.assertTrue(audit.is_protected(repo("x", rules)))
+
+    def test_rulesets_that_do_not(self):
+        useless = [
+            ruleset(target="TAG"),
+            ruleset(enforcement="DISABLED"),
+            ruleset(enforcement="EVALUATE"),
+            ruleset(include=["refs/heads/release"]),
+            ruleset(include=[]),
+            ruleset(include=["~ALL"], exclude=["refs/heads/main"]),
+            ruleset(conditions=None),
+        ]
+        for rules in useless:
+            with self.subTest(rules):
+                self.assertFalse(audit.is_protected(repo("x", rules)))
+
+    def test_empty_repository_is_still_checked(self):
+        bare = repo("x", defaultBranchRef=None)
+        covered = repo("x", ruleset(), defaultBranchRef=None)
+        self.assertFalse(audit.is_protected(bare))
+        self.assertTrue(audit.is_protected(covered))
+
+
+class AuditTest(unittest.TestCase):
+    def test_all_protected_across_pages(self):
+        pages = [[repo("a", ruleset())], [repo("b", ruleset())]]
+        status, out, _ = run(pages)
+        self.assertEqual(status, 0)
+        self.assertIn("Examined 2 repositories (2 public, 0 private); 0", out)
+
+    def test_unprotected_repository_on_the_last_page_fails(self):
+        status, out, _ = run([[repo("a", ruleset())], [repo("bare")]])
+        self.assertEqual(status, 1)
+        self.assertIn("- bare\n", out)
+
+    def test_archived_and_forked_repositories_are_out_of_scope(self):
+        archived = repo("old", isArchived=True)
+        fork = repo("fork", isFork=True)
+        status, out, _ = run([[repo("a", ruleset()), archived, fork]])
+        self.assertEqual(status, 0)
+        self.assertIn("Examined 1 repositories", out)
+
+    def test_private_name_is_withheld_unless_asked_for(self):
+        pages = [[repo("secret-name", isPrivate=True), repo("open-name")]]
+        status, out, err = run(pages)
+        self.assertEqual(status, 1)
+        self.assertNotIn("secret-name", out + err)
+        self.assertIn("- 1 private (names withheld", out)
+        self.assertIn("- open-name", out)
+        _, shown, _ = run(pages, "--show-private")
+        self.assertIn("- secret-name", shown)
+
+    def test_incomplete_read_gives_no_verdict(self):
+        protected = repo("a", ruleset())
+        private = repo("p", ruleset(), isPrivate=True)
+        unreadable = repo("hidden", rulesets=None)
+        require = "--require-private"
+        results = {
+            "short read": run([[protected]], total=2),
+            "nothing visible": run([[]]),
+            "no pages": run([]),
+            "unreadable rulesets": run([[unreadable]]),
+            "misses private": run([[private]], require, private_total=2),
+            "unknown count": run([[private]], require, private_total=None),
+        }
+        for case, (status, out, err) in results.items():
+            with self.subTest(case):
+                self.assertEqual((status, out), (2, ""))
+                self.assertIn("no verdict", err)
+                self.assertNotIn("hidden", err)
+
+    def test_require_private_passes_when_all_are_seen(self):
+        pages = [[repo("p", ruleset(), isPrivate=True)]]
+        status, _, _ = run(pages, "--require-private", private_total=1)
+        self.assertEqual(status, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -35,10 +35,16 @@ inert) is DENIED unless one of its simple commands also:
 
 `gh repo create --help` is not a create and passes.
 
-`mcp__github__create_repository` is DENIED outright. A cloud session's proxy
-refuses ruleset writes (403), so a repository created through it would be
-left unprotected by construction; create it from a host with repo admin
-(Remote Control) as a `gh repo create ... && apply-all.sh --apply ...` chain.
+The same condition holds for a create sent through `gh api`: a write to
+`orgs/<org>/repos`, `user/repos` or `repos/<owner>/<template>/generate`. The
+new repository's name is read from its `name=` field; a body given with
+`--input` hides the name, so only `apply-rulesets.sh` discharges that form.
+
+An MCP `create_repository` tool is DENIED outright, whatever its server is
+called (`mcp__github__`, `mcp__github-local__`, a connector's id). No MCP tool
+writes a ruleset, so a repository created through one would be left
+unprotected by construction; create it from a host with repo admin (Remote
+Control) as a `gh repo create ... && apply-all.sh --apply ...` chain.
 
 ## The hand-off to configure-repo
 
@@ -61,9 +67,9 @@ deleting the ruleset by hand.
 
 ## Limits
 
-* A repository created in the GitHub web UI, by another tool, or by the
-  `@claude` agent is not seen. The periodic `apply-all.sh` dry run proposed in
-  ai-config#5610 is the backstop for those.
+* A repository created in the GitHub web UI, by another tool (`curl`, a
+  script), or by the `@claude` agent is not seen. The daily
+  `.github/workflows/org-rulesets.yml` run is the backstop for those.
 * The hook does not check that the applier SUCCEEDED. Chain with `&&` so a
   failed apply fails the command visibly.
 * Fails OPEN on an unreadable payload or a broken `shellcmd` import (one
@@ -87,7 +93,11 @@ except Exception as _exc:  # broken install: degrade, never block every call
 
 SHELL_TOOLS = frozenset({"Bash", "bash", "PowerShell", "run_command",
                          "execute_command", "terminal", "shell"})
-MCP_CREATE = "mcp__github__create_repository"
+RX_MCP_CREATE = re.compile(r"mcp__.+__create_repository")
+RX_API_CREATE = re.compile(
+    r"(?:https://api\.github\.com)?/?"
+    r"(?:orgs/[^/\s]+/repos|user/repos|repos/[^/\s]+/[^/\s]+/generate)/?")
+FIELD_FLAGS = ("-f", "-F", "--field", "--raw-field")
 SHELLS = frozenset({"bash", "sh", "zsh", "dash"})
 # gh repo create flags that take a value, so their value is not the repo name.
 VALUE_FLAGS = frozenset({
@@ -102,7 +112,7 @@ RX_PAGES = re.compile(r"repos/([^/\s]+)/([^/\s]+)/pages/?$")
 SITE_TEMPLATES = frozenset({"qwt", "qbt"})
 
 DENY_BASH = (
-    "BLOCKED: `gh repo create{name}` with no branch ruleset applied in the same "
+    "BLOCKED: creating a repository{name} with no branch ruleset applied in the same "
     "command.\n\n"
     "Every new repository gets a ruleset at creation "
     "(shared/workflow/repo-templates.md; Morrison-Lab/answer-space shipped "
@@ -117,8 +127,8 @@ DENY_BASH = (
     "`gh api repos/{full}/rulesets` (non-empty)."
 )
 DENY_MCP = (
-    "BLOCKED: `mcp__github__create_repository` cannot give the new repository a "
-    "branch ruleset: the cloud proxy refuses ruleset writes (403), so the "
+    "BLOCKED: `{tool}` cannot give the new repository a branch ruleset, and no "
+    "other MCP tool can, so the "
     "repository would ship with an unprotected default branch "
     "(Morrison-Lab/answer-space, 2026-11-17; ai-config#5610).\n\n"
     "Create it from a host with repo admin (a Remote Control session) as one "
@@ -186,6 +196,38 @@ def _create_target(args):
     return ""
 
 
+def _api_method_and_fields(args):
+    """Return a `gh api` call's explicit method (or None) and its fields."""
+    method, fields = None, []
+    for i, tok in enumerate(args):
+        flag, value = tok, args[i + 1] if i + 1 < len(args) else ""
+        if tok.startswith("--") and "=" in tok:
+            flag, value = tok.split("=", 1)
+        elif tok[:2] in ("-X", "-f", "-F") and len(tok) > 2:
+            flag, value = tok[:2], tok[2:].removeprefix("=")
+        if flag in ("-X", "--method"):
+            method = value.upper()
+        elif flag in FIELD_FLAGS:
+            fields.append(value)
+    return method, fields
+
+
+def _api_create_target(args):
+    """For `gh` argv after the program: the new name if `gh api` creates a repo.
+
+    Returns "" when the name cannot be read, and None when this is no create.
+    """
+    if args[:1] != ["api"] or not any(RX_API_CREATE.fullmatch(a) for a in args):
+        return None
+    method, fields = _api_method_and_fields(args)
+    # gh sends POST once a field or a body is given, unless told otherwise.
+    has_body = fields or any(a.split("=", 1)[0] == "--input" for a in args)
+    if (method or ("POST" if has_body else "GET")) != "POST":
+        return None
+    names = [f.split("=", 1)[1] for f in fields if f.startswith("name=")]
+    return names[-1] if names else ""
+
+
 def _template(args):
     """Short name of the --template/-p value of a `repo create`, or None."""
     for i, tok in enumerate(args):
@@ -243,7 +285,7 @@ def check_bash(command):
 def _scan_bash(command):
     """Return (deny reason or None, names of creates whose ruleset is chained)."""
     created = []
-    if simple_commands is None or "repo" not in command or "create" not in command:
+    if simple_commands is None or "repo" not in command:
         return None, created
     # A create wrapped in `bash -c '...'` is one opaque token to shlex, so
     # every command line reachable through a shell's -c is parsed too
@@ -257,6 +299,8 @@ def _scan_bash(command):
         if prog != "gh":
             continue
         target = _create_target(args)
+        if target is None:
+            target = _api_create_target(args)
         if target is None:
             continue
         full = target
@@ -278,8 +322,8 @@ def _scan_bash(command):
 def decide(payload):
     """Return (deny reason or None, additionalContext or None)."""
     tool = payload.get("tool_name", "")
-    if tool == MCP_CREATE:
-        return DENY_MCP, None
+    if RX_MCP_CREATE.fullmatch(tool):
+        return DENY_MCP.replace("{tool}", tool), None
     if tool in SHELL_TOOLS:
         cmd = (payload.get("tool_input") or {}).get("command", "")
         if isinstance(cmd, str):

@@ -97,6 +97,9 @@ jobs:
       - name: Run github-mcp-server installer tests
         # ai-config#6265: the installer replaces an earlier entry and restores it when the new add fails.
         run: python3 scripts/test_install_github_mcp.py
+      - name: Run check-org-rulesets tests
+        # ai-config#5610: the daily check that a ruleset covers every lab repository's default branch.
+        run: python3 scripts/test_check_org_rulesets.py
       - name: Run tracked-sources-digest tests
         run: python3 scripts/test_tracked_sources_digest.py
       - name: Run check-stop-hook-shapes tests

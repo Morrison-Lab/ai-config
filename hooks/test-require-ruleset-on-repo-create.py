@@ -6,12 +6,16 @@ The trigger is assembled from pieces so this file's own text never contains it
 as one token (the guard inspects Bash command text).
 """
 import json
+import os
+import re
 import subprocess
 import sys
 
 HOOK = sys.argv[1]
 C = "gh repo " + "create"
 APPLY = "examples/branch-rulesets/apply-all.sh"
+ORG = "gh api orgs/Morrison-Lab/repos"
+GEN = "gh api repos/Morrison-Lab/qmt/generate"
 PAGES = " && gh api -X POST repos/Morrison-Lab/x/pa" + "ges -f 'source[branch]=gh-pages'"
 
 BLOCK = [
@@ -38,6 +42,14 @@ BLOCK = [
      " && gh api -X POST repos/Morrison-Lab/y/pa" + "ges", "Pages for another repo"),
     (C + " Morrison-Lab/x --template Morrison-Lab/qwt && " + APPLY + " --apply x"
      " && gh api -X POST repos/Morrison-Lab/x/pa" + "ges", "empty Pages write sets nothing"),
+    (ORG + " -f name=x", "API create in an org, POST implied by the field"),
+    (ORG + " -X POST --input body.json", "API create with the name in a body"),
+    ("gh api -XPOST /user/repos -fname=x", "API create for the user, attached flags"),
+    ("gh api --method=POST https://api.github.com/orgs/Morrison-Lab/repos --field=name=x",
+     "API create by full URL, = flags"),
+    (GEN + " -f owner=Morrison-Lab -f name=x", "API create from a template"),
+    (GEN + " -f name=x && " + APPLY + " --apply other", "API create, applier names another repo"),
+    (ORG + " --input b.json && " + APPLY + " --apply x", "API create whose name cannot be read"),
 ]
 
 ALLOW = [
@@ -56,6 +68,12 @@ ALLOW = [
     ("ls", "unrelated"),
     (C + " Morrison-Lab/x --template Morrison-Lab/rpt && " + APPLY + " --apply x",
      "package template needs no Pages"),
+    (ORG + " -f name=x && " + APPLY + " --apply x", "API create with applier"),
+    (GEN + " -f name=x && " + APPLY + " --apply x=qmt", "API template create with applier"),
+    (ORG + " --paginate", "listing an org's repositories"),
+    (ORG + " -X GET -f per_page=100", "listing with a query field"),
+    ("gh api repos/Morrison-Lab/x/issues -f title=repos", "another API write"),
+    ("echo '" + ORG + " -f name=x'", "API create quoted in echo"),
 ]
 
 
@@ -90,13 +108,27 @@ for cmd, why in ALLOW:
     if run(bash(cmd)):
         fails += 1
         print(f"FAIL (should allow): {why}: {cmd}")
-if not run({"tool_name": "mcp__github__create_repository",
-            "tool_input": {"name": "x", "organization": "Morrison-Lab"}}):
-    fails += 1
-    print("FAIL (should block): MCP create_repository")
-if run({"tool_name": "mcp__github__get_me", "tool_input": {}}):
-    fails += 1
-    print("FAIL (should allow): unrelated MCP tool")
+MCP_BLOCK = ["mcp__github__create_repository", "mcp__github-local__create_repository",
+             "mcp__plugin_github_github__create_repository"]
+MCP_ALLOW = ["mcp__github__get_me", "mcp__github-local__create_branch"]
+for tool in MCP_BLOCK:
+    if not run({"tool_name": tool, "tool_input": {"name": "x", "organization": "Morrison-Lab"}}):
+        fails += 1
+        print(f"FAIL (should block): {tool}")
+for tool in MCP_ALLOW:
+    if run({"tool_name": tool, "tool_input": {}}):
+        fails += 1
+        print(f"FAIL (should allow): {tool}")
+
+# The hook only runs on the tools hooks.json sends it, so the matcher is tested too.
+with open(os.path.join(os.path.dirname(HOOK), "hooks.json"), encoding="utf-8") as fh:
+    groups = json.load(fh)["hooks"]["PreToolUse"]
+matchers = [g["matcher"] for g in groups
+            if any(h.get("script") == "require-ruleset-on-repo-create.py" for h in g["hooks"])]
+for tool in MCP_BLOCK + ["Bash"]:
+    if not any(re.fullmatch(m, tool) for m in matchers):
+        fails += 1
+        print(f"FAIL (hooks.json never sends the hook): {tool}")
 
 for cmd, why in HANDOFF:
     if not context(bash(cmd)):
@@ -107,6 +139,7 @@ for cmd, why in NO_HANDOFF:
         fails += 1
         print(f"FAIL (should add no context): {why}: {cmd}")
 
-total = len(BLOCK) + len(ALLOW) + 2 + len(HANDOFF) + len(NO_HANDOFF)
+total = (len(BLOCK) + len(ALLOW) + 2 * len(MCP_BLOCK) + 1 + len(MCP_ALLOW)
+         + len(HANDOFF) + len(NO_HANDOFF))
 print(f"{total - fails} of {total} passed")
 sys.exit(1 if fails else 0)

@@ -335,6 +335,33 @@ def main():
     check("ai-config#6961: an unreadable repo read keeps the missing-deployment gate closed",
           r.status == "missing" and "has started" in r.detail)
 
+    blocked = lambda url: pd.PROXY_BLOCKED  # noqa: E731
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv]), blocked)
+    check("ai-config#6995: a proxy-refused URL whose Pages deploy succeeded is deployed",
+          r.status == "deployed" and "proxy" in r.detail)
+    r = pd.check(REPO, N, fake(flows=[csc], contents=mcsg, runs=[run(workflow_id=5)], comments=[priv],
+                               pages_runs=[dict(PAGES_OK[0], status="in_progress", conclusion=None)]), blocked)
+    check("ai-config#6995: a proxy-refused URL with its Pages deploy still running is not deployed",
+          r.status == "missing" and "running" in r.detail)
+
+    def tunnel_refused(*args, **kwargs):
+        raise OSError("<urlopen error Tunnel connection failed: 403 Forbidden>")
+    real_opener = pd.urllib.request.build_opener
+    pd.urllib.request.build_opener = lambda *a: type("O", (), {"open": staticmethod(tunnel_refused)})()
+    try:
+        check("http_status: a proxy tunnel refusal is PROXY_BLOCKED, not an error",
+              pd.http_status("https://x.github.io/") == pd.PROXY_BLOCKED)
+        raised = False
+        pd.urllib.request.build_opener = lambda *a: type(
+            "O", (), {"open": staticmethod(lambda *x, **k: (_ for _ in ()).throw(OSError("timed out")))})()
+        try:
+            pd.http_status("https://x.github.io/")
+        except pd.PreviewError:
+            raised = True
+        check("http_status: any other fetch failure still raises", raised)
+    finally:
+        pd.urllib.request.build_opener = real_opener
+
     def unreadable(path):
         raise pd.PreviewError("gh: HTTP 502")
     check("has_pages: an unreadable repo read counts as Pages on, so the gate stays closed",

@@ -89,6 +89,13 @@ BRANCH_RX = re.compile(r"Built to branch \[`([^`]+)`\]")
 # an HTTP status, so a real 401 is not read as a private site (mcsg, 2026-12-10).
 PAGES_AUTH_RX = re.compile(r"^https://github\.com/pages/auth")
 PAGES_AUTH = -1
+# A cloud session's agent proxy can refuse the Pages host outright (a CONNECT
+# answered 403, "Tunnel connection failed"), so the URL cannot be probed from
+# there either; step 3 is then the only evidence, as for a private site
+# (ai-config#6995, 2026-12-22). A refusal by the site itself is an HTTP status
+# and is still read as one.
+PROXY_BLOCKED = -2
+PROXY_BLOCKED_RX = re.compile(r"Tunnel connection failed: 403")
 PAGES_RUN_PREFIX = "dynamic/pages/"
 
 
@@ -305,6 +312,8 @@ def http_status(url: str) -> int:
     except urllib.error.HTTPError as exc:
         return exc.code
     except Exception as exc:  # noqa: BLE001 - reported, not swallowed
+        if PROXY_BLOCKED_RX.search(str(exc)):
+            return PROXY_BLOCKED
         raise PreviewError(f"could not fetch {url}: {exc}") from exc
 
 
@@ -692,6 +701,13 @@ def check(repo: str, number: str, fetch: Fetch = gh_api, probe: Probe = http_sta
     if code == PAGES_AUTH and state == "deployed":
         return Result("deployed", repo, number, head,
                       "build, preview commit and Pages deployment checked; private site, URL not probed", url)
+    if code == PROXY_BLOCKED and state == "deployed":
+        return Result("deployed", repo, number, head,
+                      "build, preview commit and Pages deployment checked; "
+                      "this session's network proxy refuses the Pages host, URL not probed", url)
+    if code == PROXY_BLOCKED:
+        return Result("missing", repo, number, head,
+                      f"this session's network proxy refuses {url}, so the URL cannot be probed; {why}", url)
     if code == PAGES_AUTH:
         return Result("missing", repo, number, head,
                       f"{url} is on a private Pages site and cannot be probed; {why}", url)

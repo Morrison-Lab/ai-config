@@ -327,6 +327,56 @@ def _test_own_actions_job():
     check("a Copilot job with no step list still blocks (#6414)",
           not ok and len(blocking(issues)) == 1)
 
+    # OpenCode review lost to an outage (ai-config#6976): run 777 holds the
+    # review job 9101 and the require-review gate 9102.
+    oc_url = "https://github.com/Morrison-Lab/x/actions/runs/777"
+    oc_runs = json.dumps({"check_runs": [
+        {"name": "review / review", "status": "completed", "conclusion": "failure",
+         "html_url": f"{oc_url}/job/9101"},
+        {"name": "review / require-review", "status": "completed", "conclusion": "failure",
+         "html_url": f"{oc_url}/job/9102"}]})
+    lost = {"steps": [
+        {"name": "Run OpenCode review", "conclusion": "success"},
+        {"name": "Fail the check unless the review completed", "conclusion": "failure"}]}
+    broken = {"steps": [
+        {"name": "Install OpenCode", "conclusion": "failure"},
+        {"name": "Fail the check unless the review completed", "conclusion": "skipped"}]}
+    gate = {"steps": [{"name": "Assert OpenCode review succeeded", "conclusion": "failure"}]}
+
+    def opencode_score(review_job, out_of_quota):
+        def routed(c):
+            if "check-runs" in c[-1]:
+                return oc_runs
+            if "actions/jobs/9101" in c[-1]:
+                return json.dumps(review_job)
+            if "actions/jobs/9102" in c[-1]:
+                return json.dumps(gate)
+            if "actions/runs/777/jobs" in c[-1]:
+                return json.dumps({"jobs": [
+                    {"id": 9101, "conclusion": "failure"},
+                    {"id": 9102, "conclusion": "failure"}]})
+            return "{}"
+        reset()
+        with patch.dict(os.environ, _actions_env(), clear=True), \
+                patch.object(checker, "_OUT_OF_QUOTA", out_of_quota), \
+                patch.object(checker, "run_cmd", side_effect=routed):
+            ok, issues = checker.check_ci_runs("sha123", TEST_REPO)
+        reset()
+        return ok, issues
+
+    ok, issues = opencode_score(lost, set())
+    check("a lost OpenCode review blocks without --reviewer-out-of-quota (#6976)",
+          not ok and len(blocking(issues)) == 2)
+    ok, issues = opencode_score(lost, {"opencode"})
+    check("a lost OpenCode review and its gate are NOTEs with opencode out of quota (#6976)",
+          ok and sum("#6976" in i for i in issues) == 2 and not blocking(issues))
+    ok, issues = opencode_score(broken, {"opencode"})
+    check("an OpenCode run failing in another step still blocks, gate included (#6976)",
+          not ok and len(blocking(issues)) == 2)
+    ok, issues = opencode_score(lost, {"copilot"})
+    check("a lost OpenCode review still blocks when only copilot is out of quota (#6976)",
+          not ok and len(blocking(issues)) == 2)
+
     ok, issues, calls, on_head = score(_actions_env())
     check("outside GitHub Actions the in-progress review job still blocks",
           not ok and len(blocking(issues)) == 2 and not on_head

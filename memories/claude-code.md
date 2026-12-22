@@ -836,6 +836,12 @@ rather than by hand; ai-config#765 added it, and the repo's own
 `ardi` at 80 lines against 403 and `ums` at 94 against 365, so the session was
 running materially older versions of its own review procedures.)
 
+**The upload script and workflow were removed on 2026-12-22** ([ai-config#5816](https://github.com/Morrison-Lab/ai-config/issues/5816)), and these claims above did not hold up:
+
+- The script never matched an existing skill in the 75 uploading runs from 2026-10-17 to 2026-11-16, so it neither versioned (#769) nor skipped (#2596) any, and each run created a new copy of every skill ([ai-config#7023](https://github.com/Morrison-Lab/ai-config/issues/7023)).
+- #769 blamed the stale copies in `~/.claude/skills` on these uploads.
+  Anthropic's docs say (read 2026-12-22) that skills uploaded through the API [are separate from Claude Code's](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview#cross-surface-availability), and the synced skills in a cloud container checked that day included none of this repo's.
+
 ## Custom slash commands have been merged into skills
 
 `.claude/commands/deploy.md` and `.claude/skills/deploy/SKILL.md` both create

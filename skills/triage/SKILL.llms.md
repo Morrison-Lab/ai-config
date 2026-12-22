@@ -15,8 +15,8 @@ Commands are annotated with their abstract operation token; in a session without
 ### 1. Build the plan
 
 ``` sh
-python3 scripts/triage-backlog.py -R <owner>/<repo> --json > /tmp/triage-plan.json   # LIST_ISSUES
-python3 scripts/triage-backlog.py -R <owner>/<repo>
+python3 scripts/triage-backlog.py -R <owner>/<repo> --limit 10000 --json > /tmp/triage-plan.json   # LIST_ISSUES
+python3 scripts/triage-backlog.py -R <owner>/<repo> --limit 10000
 ```
 
 The stderr summary reports `examined N open issues` and the per-bucket counts. `N` must equal the repo’s open-issue count; a smaller number means the fetch was truncated.
@@ -28,8 +28,8 @@ Read every proposed `P1`, `not-planned`, and `duplicate` row. The heuristic keys
 ### 3. Apply
 
 ``` sh
-python3 scripts/triage-backlog.py -R <owner>/<repo> --override N=P ... --apply --dry-run
-python3 scripts/triage-backlog.py -R <owner>/<repo> --override N=P ... --apply   # LABEL_ISSUE, CLOSE_ISSUE
+python3 scripts/triage-backlog.py -R <owner>/<repo> --limit 10000 --override N=P ... --apply --dry-run
+python3 scripts/triage-backlog.py -R <owner>/<repo> --limit 10000 --override N=P ... --apply   # LABEL_ISSUE, CLOSE_ISSUE
 ```
 
 Adding a label the repo lacks creates it with GitHub’s default colour.

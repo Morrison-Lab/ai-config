@@ -28,11 +28,15 @@ which attaches mlr and dispatches it again.
 Then fetch one PDF and convert it in a single Bash call:
 
 ```bash
-d=$(mktemp -d) && echo "$d"
+set -euo pipefail
+d=$(mktemp -d)
+echo "${d:?}"
 gh api -H "Accept: application/vnd.github.raw" \
-  "repos/Morrison-Lab/mlr/contents/books/<file>.pdf" > "$d/book.pdf"
-pdftotext -layout "$d/book.pdf" "$d/book.txt"
+  "repos/Morrison-Lab/mlr/contents/books/<file>.pdf" > "${d:?}/book.pdf"
+pdftotext -layout "${d:?}/book.pdf" "${d:?}/book.txt"
 ```
+
+`set -e` stops the block when `gh api` fails, since on a 404 it writes a JSON error body to the PDF path.
 
 The scratch directory keeps the copyrighted PDF out of the checkout,
 so a read-only check can run the recipe without editing the repository.

@@ -46,7 +46,7 @@ Otherwise, before evaluating any claim against an external source, check whether
 
 A cited book missing from the repository may still be in the lab's book stores.
 Before calling it missing, search the project library and `Morrison-Lab/mlr`'s `books/`,
-and convert the PDF with `pdftotext`.
+and convert the PDF with `pdftotext` into a `mktemp -d` scratch directory, wherever the PDF came from.
 From a cloud session, follow the recipe in
 [`search-library-before-saying-book-unavailable`](../../shared/workflow/search-library-before-saying-book-unavailable.md#from-a-cloud-session),
 which writes only to a scratch directory outside the checkout.
@@ -62,7 +62,7 @@ Return **`Pre-flight: NOT READY`** instead of a report, with remediation instruc
 
 Check each factual claim against domain knowledge first.
 Where it is checkable against an external source (a package's own docs, a spec, a paper, a dataset's documentation), fetch that source **from the local `sources/` corpus**,
-or, for a cited book that Step 2 found in a book store, from its converted text (`book.txt` at the scratch path the recipe printed).
+or, for a cited book that Step 2 found in a book store, from its converted text (the `.txt` file in that scratch directory).
 Do **not** fall back to the open web (`WebFetch`) for a cited source missing from the local corpus;
 `WebFetch` is for rendered previews (step 5), not for cited works.
 If a local source turns out to be incomplete (a missing chapter, for example), abort and return **`Pre-flight: NOT READY`**.
@@ -100,7 +100,8 @@ Verify it against what was actually produced:
 
 1. Check whether the project has a **PR-preview deploy**: a sticky preview-link comment on the PR, or a preview workflow named in the project's `CLAUDE.md` or `.github/workflows/` (such as `preview.yml` + `preview-deploy.yml` built on `rossjrw/pr-preview-action`, which deploy to a `gh-pages` branch under `pr-preview/pr-<N>/<path>`).
 2. If a live preview exists, fetch the rendered page (`WebFetch`) and read the actual value or figure off it.
-3. If no preview covers the changed page yet, render a scratch copy with the project's render command (`quarto render <chapter.qmd> --to html` in an R/Quarto repo) and check that render instead of skipping the check.
+3. If no preview covers the changed page yet, copy the project into a `mktemp -d` scratch directory, render the copy there with the project's render command (`quarto render <chapter.qmd> --to html` in an R/Quarto repo), and check that render instead of skipping the check.
+   Rendering in the checkout itself writes `_site/` and `_freeze/`, which Step 6 forbids.
 4. Compare what's rendered against what the prose claims.
    A mismatch is a finding even if the prose sounds right: the rendered output is ground truth, not the sentence describing it.
 
@@ -120,7 +121,8 @@ Return the report only, one row per unit checked:
 A unit you genuinely could not check is **Unverifiable**, with the reason.
 Then, separately, list **additional citations worth adding**, anywhere a pointer to a source would help a reader, not only where a claim is flagged as uncited.
 Do not edit or write anything in the checkout, even with `Bash`.
-A file under a `mktemp -d` scratch directory, such as Step 2's converted book, is the one exception.
+Files under a `mktemp -d` scratch directory outside the checkout are the one exception:
+Step 2's converted book and Step 5's scratch render both go there.
 
 ## Runs forked; `background: false` for synchronous return
 

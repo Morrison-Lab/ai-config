@@ -7,8 +7,8 @@ reported issue.  It is a plain report plus an exit code, not a warning: exit 1
 when a P1 issue or an `owed-followup` issue has been unowned for more than
 `--grace-minutes` (default 60), so it can gate a routine or CI step.
 
-`--any` also reads P3 issues and exits 1 when any unowned issue exists,
-whatever its priority or age.  Pair it with `--repo`: each issue read costs
+`--any` also reads P3 issues and exits 1 when any unowned P1, P2, P3 or
+`owed-followup` issue exists, whatever its age.  Pair it with `--repo`: each issue read costs
 two more API requests, so P3 across every repo is left out of the default.
 
 Data comes from `gh api`; tests inject it through `find_unowned(issues, ...)`.
@@ -146,7 +146,7 @@ def main() -> int:
     parser.add_argument("--grace-minutes", type=int, default=60)
     parser.add_argument("--repo", action="append", help="limit to these repos")
     parser.add_argument("--any", action="store_true",
-                        help="include P3 and exit 1 on any unowned issue")
+                        help="include P3 and exit 1 on any unowned labeled issue")
     args = parser.parse_args()
     issues, failed = load(args.repo or REPOS, args.any)
     for repo in failed:

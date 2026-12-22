@@ -29,15 +29,18 @@ Do not stop merely because the remaining issues look large.
 ## A waiting thread takes the next issue
 
 Ezra, 2026-12-22: "always be working on something" ([ai-config#6999](https://github.com/Morrison-Lab/ai-config/issues/6999)).
-He said it while a project's one running thread was stuck on a CI cluster outage and a device approval.
+He sent it to the bcs project while its one running thread was stuck on a CI cluster outage and a device approval,
+and to the Machine Learning course project the same hour.
 
 A thread whose next step waits on someone (a merge line, a decision, CI, an outage, an approval) is not working on that step.
 In the same turn, after saying what it waits on, it takes the next unowned issue (`P1`, `P2`, `P3`, then age) and says which.
-The waiting issue stays owned, so nobody duplicates it.
+Before moving on, make sure the waiting issue carries a claim comment or a linked open PR,
+so the check does not report it as unowned and nobody duplicates it.
 In a project where one thread per item is the practice, the thread asks the coordinator to start the next one instead.
 
 This binds every project's coordinator, not only the one that holds the scheduled task under [Mechanism](#mechanism).
-A project with open issues and no hourly check of its own arms one over its own repos.
+A project with open issues and no hourly check of its own arms one (one per project) over its own repos,
+since a scheduled task wakes only the session it was made for.
 
 It licenses no merge and no work the session lacks the access or data for.
 When every remaining issue is owned or cannot be worked, say which of those it is.
@@ -46,6 +49,7 @@ When every remaining issue is owned or cannot be worked, say which of those it i
 - **Don't:** treat a `FINAL` report or a passing `no-idle-stop-with-open-pr.py` as leave to stop with unowned backlog.
 
 No hook enforces this.
+`no-owner-silence-while-pr-waits.py` covers one case, a PR wait, and only after an hour of silence.
 A Stop hook would have to read every open issue with its comments and timeline at each stop, against an API budget all sessions share,
 so the hourly check is the enforcement.
 
@@ -98,6 +102,8 @@ Each firing has the coordinator run the check above.
 The coordinator starts a thread on every issue the check reports as overdue, whether or not other threads are working.
 It also starts a thread on the top unowned issue, whether or not other threads are working.
 Its prompt exists only in the scheduled task, so this file holds the source text, and the task is updated from it.
+Step 2 of the prompt below still opens "if no thread is working", which [The rule](#the-rule) forbids;
+the next edit of the live task should drop that condition.
 Prompt as of 2026-11-29 (read back from the live task after the edit):
 
 > Hourly backlog check (Ezra's rule, ai-config#4967 / #4968 / #5088).

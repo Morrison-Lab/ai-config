@@ -68,11 +68,34 @@ MERGE_ASK = re.compile(
     r"|\bmerg\w*[^.?!\n]{0,40}\b(?:needs?|awaits?|awaiting|waits?\s+(?:on|for))\s+(?:your|you|ezra|the\s+user)\b"
     r"|\b(?:needs?|awaits?|awaiting|waits?\s+(?:on|for))\s+(?:your|you|ezra|the\s+user)\b[^.?!\n]{0,40}\bmerg",
     re.I)
+# A conditional offer is an ask too: 'If you say "merge", I'll merge the four
+# ready ones' (2026-12-21, over dependency bumps).
+MERGE_OFFER = re.compile(
+    r"\b(?:if|once|when)\s+you\s+(?:say|reply)\s+[\"'`*\u201c]*merge\b"
+    r"|\b(?:say|reply)\s+[\"'`*\u201c]*merge[\"'`*\u201d]*\s+and\s+I\b"
+    r"|\b(?:say|give(?:\s+me)?)\s+the\s+word\b[^.?!\n]{0,40}\bmerg",
+    re.I)
+# An offer whose object points back to something named earlier in the message.
+BACK_REF = re.compile(
+    r"\bmerge\s+(?:them|these|those|all|both)\b|\bmerge\s+the\s+(?:\w+\s+){0,3}ones\b", re.I)
 # Words that call the PRs infrastructure, so no lookup is needed to know.
 INFRA_WORD = re.compile(
     r"\binfra(?:structure)?\b|\b(?:caller|workflow|ci|tooling|hook|config(?:uration)?)\s+(?:pr|prs|pull\s+requests?)\b"
     r"|\.github/",
     re.I)
+BUMP_WORD = re.compile(
+    r"\bdependabot\b|\b(?:dependency|submodule|lockfile|actions?)(?:[- ](?:version|pointer|pin))?"
+    r"[- ](?:bumps?|updates?)\b",
+    re.I)
+# A bump that edits a manifest can add a dependency, so it is not on the infra list.
+MANIFEST = re.compile(r"\bpackage\.json\b|\bDESCRIPTION\b|\brequirements\.txt\b|\bpyproject\.toml\b")
+
+
+def names_infra(part, text):
+    """True when `part` calls a PR infrastructure; `text` is the whole message."""
+    return bool(INFRA_WORD.search(part) or (BUMP_WORD.search(part) and not MANIFEST.search(text)))
+
+
 NOT_A_REPO = frozenset({"pr", "prs", "main", "master", "the", "it", "this", "that", "all", "and"})
 
 REASON = (
@@ -305,18 +328,30 @@ def main() -> int:
         if is_card and MERGE_WORD.search(text):
             # A merge question on a card is the ask; judge the whole card.
             found = refs(text)
-            if INFRA_WORD.search(text) and not GRANT_STATED.search(text):
+            if names_infra(text, text) and not GRANT_STATED.search(text):
                 deny(REASON.format(ref="these PRs", why="the card calls them infrastructure"))
                 return 0
             why_ref = first_infra_ref(found, time.monotonic() + TOTAL_BUDGET_S)
             if why_ref:
                 deny(REASON.format(ref=why_ref[0], why=why_ref[1]))
             return 0
-        for sentence in SENTENCE_SPLIT.split(text):
-            if MERGE_ASK.search(sentence) and INFRA_WORD.search(sentence) and not GRANT_STATED.search(sentence):
+        sentences = SENTENCE_SPLIT.split(text)
+        # A grant report ("merged under the infra grant") says nothing about an offer.
+        earlier = "\n".join(s for s in sentences if not GRANT_STATED.search(s))
+        for sentence in sentences:
+            if GRANT_STATED.search(sentence):
+                continue
+            offer = MERGE_OFFER.search(sentence)
+            if not (offer or MERGE_ASK.search(sentence)):
+                continue
+            # An offer that only points back takes its subject from the message.
+            if names_infra(sentence, text) or (
+                    offer and BACK_REF.search(sentence) and not refs(sentence)
+                    and names_infra(earlier, text)):
                 deny(REASON.format(ref="the PRs it names", why="the message calls them infrastructure"))
                 return 0
-        if not (MWC.search(text) or MERGE_LINE.search(text) or MERGE_ASK.search(text)):
+        if not (MWC.search(text) or MERGE_LINE.search(text) or MERGE_ASK.search(text)
+                or MERGE_OFFER.search(text)):
             return 0
         deadline = time.monotonic() + TOTAL_BUDGET_S
         checked = 0
@@ -324,7 +359,7 @@ def main() -> int:
         said_mwc = bool(MWC.search(text))
         for sentence in SENTENCE_SPLIT.split(text):
             found = refs(sentence)
-            if not said_mwc and MERGE_ASK.search(sentence):
+            if not said_mwc and (MERGE_ASK.search(sentence) or MERGE_OFFER.search(sentence)):
                 pass  # every PR a merge ask names is asked about
             elif not said_mwc:
                 # Only the PRs a merge line names are asked about.

@@ -72,6 +72,28 @@ CASES = [
     ("coordinator relay infra", COORD, "Shall I merge the caller PRs, or does Ezra want to look first?", True),
     ("content merge ask", POST, "lds#3057 needs your go-ahead to merge.", False),
     ("merged report", POST, "Merged the six caller PRs under the infra grant.", False),
+    # 2026-12-21: a conditional offer over dependency bumps got through.
+    ("if you say merge, dependency bumps", POST,
+     "The Dependabot bumps are clean.\nIf you say \"merge\", I'll merge the four ready ones.", True),
+    ("if you say merge, named in one sentence", POST,
+     "If you say merge, I'll merge the four dependency bumps.", True),
+    ("say the word, submodule bump", POST, "Say the word and I'll merge the submodule bumps.", True),
+    ("conditional offer on content", POST, "If you say merge, I'll merge lds#3057.", False),
+    ("bump report", POST, "I merged both dependency bumps.", False),
+    ("offer linking infra repo PRs", POST,
+     "If you say merge, I'll merge gha#2174 and ai-config#6008.", True),
+    ("say merge and I", POST, 'Say "merge" and I\'ll merge the four dependency bumps.', True),
+    ("once you say merge", POST, "Once you say merge, I will merge the submodule bumps.", True),
+    ("give the word", POST, "If you give the word, I'll merge the dependency bumps.", True),
+    ("give the word and merge", POST, "Give the word and I'll merge the lockfile bumps.", True),
+    ("pointer bumps", POST, "If you say merge, I'll merge the submodule pointer bumps.", True),
+    ("manifest bump ask", POST,
+     "The Dependabot bump edits package.json, so it needs your word to merge.", False),
+    ("content offer after grant report", POST,
+     "I merged the dependabot bumps under the infra grant.\nIf you say merge, I'll merge the chapter rewrite.",
+     False),
+    ("content offer beside landed infra", POST,
+     "The CI config PR already landed. If you say merge, I'll merge the chapter rewrite.", False),
 ]
 
 

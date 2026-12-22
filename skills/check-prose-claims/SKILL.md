@@ -44,6 +44,12 @@ Otherwise, before evaluating any claim against an external source, check whether
 2. **Is the required source present but unconverted?**
    For example, a `.pdf`, `.docx`, or `.epub` file without a corresponding Markdown conversion.
 
+A cited book missing from the repository may still be in the lab's book stores.
+Before calling it missing, search the project library and `Morrison-Lab/mlr`'s `books/`,
+and convert the PDF with `pdftotext`.
+From a cloud session, follow the recipe in
+[`search-library-before-saying-book-unavailable`](../../shared/workflow/search-library-before-saying-book-unavailable.md#from-a-cloud-session).
+
 If either holds, **refuse to run**:
 do not silently narrow scope, do not partially check around the gap, and do not fall back to memory or the open web for the missing sources.
 Return **`Pre-flight: NOT READY`** instead of a report, with remediation instructions, such as "Populate the `sources/` directory with Markdown conversions of the cited works so they can be verified locally."

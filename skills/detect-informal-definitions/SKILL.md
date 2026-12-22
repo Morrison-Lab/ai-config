@@ -72,6 +72,9 @@ read it before running this skill; the steps below are the short version.
    and no example, usage rule or rationale inside the div.
    Two of these are mechanical, so run the instrument rather than reading for them: `python3 scripts/check-definition-divs.py operators <file>` lists definition divs with more than one defining operator, and `python3 scripts/check-definition-divs.py repeated-displays _site/<page>.html` lists display math repeated on the rendered page.
    Each prints what it examined, and each hit is a candidate to read, not a finding.
+   Check, too, that each noun's definition says what the term is, not what it does:
+   `python3 scripts/check-definition-divs.py predicate <file>` lists definitions whose first sentence puts an action verb ("assigns", "maps") before any "is"
+   ([`informal-definitions`](../../shared/writing/informal-definitions.md#a-definition-says-what-the-term-is-not-what-it-does)).
    Check, too, that the definition cites the Wiktionary entry of the bolded defined word as a `[@key]` citation, not a link on the bold, or, for a defined phrase, the entry of each longest run of its words with a Wiktionary entry or Wikipedia article, so a phrase with an entry of its own gets one citation: [`informal-definitions`](../../shared/writing/informal-definitions.md#cite-the-wiktionary-entries-of-a-defined-phrases-meaningful-parts).
 5. **Fix each confirmed finding**, per the fragment's fix menu:
    - Wrap it in its own formal-definition div, with its own id and

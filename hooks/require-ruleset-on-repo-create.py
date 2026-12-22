@@ -43,8 +43,8 @@ hook cannot see, so it could not tell whether the ruleset reaches it.
 
 A create sent through `gh api` is DENIED outright: a write to
 `orgs/<org>/repos`, `user/repos` or `repos/<owner>/<template>/generate`, or a
-GraphQL `createRepository` or `cloneTemplateRepository` mutation given on the
-command line. Which repository such a call makes can depend on a body, a
+GraphQL `createRepository` or `cloneTemplateRepository` mutation written out in
+a `query` field. Which repository such a call makes can depend on a body, a
 variable or the signed-in account, and `gh repo create` does the same work.
 
 An MCP `create_repository` tool is DENIED outright, whatever its server is
@@ -76,7 +76,8 @@ deleting the ruleset by hand.
 
 * A repository created in the GitHub web UI, by another tool (`curl`, a
   script), in Claude Code's PowerShell tool (ai-config#6997), by a GraphQL
-  mutation read from a file, or by the `@claude` agent is not seen. The daily
+  mutation read from a file, standard input, a heredoc or a variable, or by
+  the `@claude` agent is not seen. The daily
   `.github/workflows/org-rulesets.yml` run is the backstop for those, but it
   sees private repositories only once the `RULESET_AUDIT_TOKEN` secret is set.
 * A create inside a quoted `"$(...)"` or backticks, or behind a wrapper that

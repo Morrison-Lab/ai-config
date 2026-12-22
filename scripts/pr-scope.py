@@ -164,7 +164,8 @@ def normalize_pr(raw):
     return {
         "number": number,
         "title": raw.get("title", ""),
-        "url": raw.get("url", raw.get("html_url", raw.get("web_url", ""))),
+        # In a REST payload `url` is the API address, so the page address goes first.
+        "url": raw.get("html_url") or raw.get("web_url") or raw.get("url", ""),
         "author": author,
         "assignees": assignees,
         "head": ref_name(
@@ -297,30 +298,34 @@ def load_payload(text):
     raise InputError("payload is not a list of PRs or a recognized wrapper")
 
 
+PER_PAGE = 100
+
+
+def gh_rest(path):
+    """One REST read. `gh pr` goes through GraphQL, which cloud sessions refuse (ai-config#5890)."""
+    proc = subprocess.run(
+        ["gh", "api", path], capture_output=True, text=True, encoding="utf-8", check=False
+    )
+    if proc.returncode != 0:
+        raise InputError(f"gh failed: {proc.stderr.strip() or proc.returncode}")
+    return load_payload(proc.stdout)
+
+
 def fetch(repo, limit, number=None):
     """Fetch PR metadata with `gh`. Fails loudly rather than returning [].
 
     Kept out of the classification path so the tests run offline.
     """
-    if number is None:
-        cmd = [
-            "gh", "pr", "list", "--repo", repo, "--state", "open",
-            "--limit", str(limit),
-            "--json", "number,title,url,author,assignees,headRefName,"
-                      "baseRefName,isDraft",
-        ]
-    else:
-        cmd = [
-            "gh", "pr", "view", str(number), "--repo", repo,
-            "--json", "number,title,url,author,assignees,headRefName,"
-                      "baseRefName,isDraft",
-        ]
-    proc = subprocess.run(
-        cmd, capture_output=True, text=True, encoding="utf-8", check=False
-    )
-    if proc.returncode != 0:
-        raise InputError(f"gh failed: {proc.stderr.strip() or proc.returncode}")
-    return load_payload(proc.stdout)
+    if number is not None:
+        return gh_rest(f"repos/{repo}/pulls/{number}")
+    prs = []
+    while len(prs) < limit:
+        page = len(prs) // PER_PAGE + 1
+        batch = gh_rest(f"repos/{repo}/pulls?state=open&per_page={PER_PAGE}&page={page}")
+        prs += batch
+        if len(batch) < PER_PAGE:
+            break
+    return prs[:limit]
 
 
 def main(argv=None):

@@ -14,6 +14,7 @@ import importlib.util
 import io
 import json
 import sys
+import types
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -228,6 +229,45 @@ check("None normalizes to the empty string rather than raising",
       pr_scope.normalize_login(None) == "")
 
 # --- Argument parsing -----------------------------------------------------
+
+# --- --repo reads REST only: `gh pr` uses GraphQL, which a cloud session refuses ---
+
+
+def rest_pr(number):
+    return {"number": number, "title": "t", "user": {"login": ME}, "assignees": [],
+            "url": f"https://api.github.com/repos/o/r/pulls/{number}",
+            "html_url": f"https://github.com/o/r/pull/{number}",
+            "head": {"ref": "topic"}, "base": {"ref": "main"}, "draft": False}
+
+
+def fake_gh(open_count, calls):
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        path = cmd[2]
+        if "?" in path:
+            page = int(path.rsplit("page=", 1)[1])
+            body = [rest_pr(n) for n in range(1, open_count + 1)][(page - 1) * 100:page * 100]
+        else:
+            body = rest_pr(int(path.rsplit("/", 1)[1]))
+        return types.SimpleNamespace(returncode=0, stdout=json.dumps(body), stderr="")
+    return run
+
+
+real_run = pr_scope.subprocess.run
+try:
+    calls = []
+    pr_scope.subprocess.run = fake_gh(150, calls)
+    one = pr_scope.scope(pr_scope.fetch("o/r", 200, 7), [ME], set(), set(), True)["prs"][0]
+    check("--number reads one PR over REST",
+          calls == [["gh", "api", "repos/o/r/pulls/7"]] and one["number"] == 7 and one["in_scope"])
+    check("a REST PR reports its page address, not its API address",
+          one["url"] == "https://github.com/o/r/pull/7")
+    check("the open list is read page by page", len(pr_scope.fetch("o/r", 200)) == 150 and len(calls) == 3)
+    check("the open list stops at the limit", len(pr_scope.fetch("o/r", 120)) == 120)
+    calls.clear()
+    check("a limit of one page reads one page", len(pr_scope.fetch("o/r", 100)) == 100 and len(calls) == 1)
+finally:
+    pr_scope.subprocess.run = real_run
 
 check("comma-separated numbers parse",
       pr_scope.split_numbers(["1,2, 3"]) == {1, 2, 3})

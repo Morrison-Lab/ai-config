@@ -8,5 +8,3 @@ and Ezra asked "why didn't you do that in the first place".
 Chain:
   gh api -X POST repos/{full}/pages -f 'source[branch]=gh-pages' -f 'source[path]=/' && gh api -X PUT repos/{full}/pages -F public=true -F https_enforced=true
 (push a gh-pages branch first if the template copy has none).
-If you were creating it with `gh api` and an `--input` body, switch to `gh repo create`:
-the hook cannot read the name in that body.

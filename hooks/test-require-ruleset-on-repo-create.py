@@ -16,8 +16,8 @@ C = "gh repo " + "create"
 APPLY = "examples/branch-rulesets/apply-all.sh"
 ORG = "gh api orgs/Morrison-Lab/repos"
 GEN = "gh api repos/Morrison-Lab/qmt/generate"
-SITE = ("gh api repos/Morrison-Lab/qwt/generate -f owner=Morrison-Lab -f name=x && " + APPLY
-        + " --apply x")
+SITE = C + " Morrison-Lab/x --template Morrison-Lab/qwt"
+OWN = " && .github/scripts/apply-rulesets.sh"
 PAGES = " && gh api -X POST repos/Morrison-Lab/x/pa" + "ges -f 'source[branch]=gh-pages'"
 
 BLOCK = [
@@ -50,7 +50,11 @@ BLOCK = [
     ("gh api --method=POST https://api.github.com/orgs/Morrison-Lab/repos --field=name=x",
      "API create by full URL, = flags"),
     (GEN + " -f owner=Morrison-Lab -f name=x", "API create from a template"),
-    (GEN + " -f name=x && " + APPLY + " --apply other", "API create, applier names another repo"),
+    (ORG + " -f name=x && " + APPLY + " --apply x", "API create, even with the applier"),
+    (GEN + " -f owner=Morrison-Lab -f name=x" + OWN + " Morrison-Lab/x",
+     "API template create, even with the template's applier"),
+    ("gh api graphql -f query='mutation{createRepository(input:{name:\"x\"}){id}}'" + OWN,
+     "GraphQL create, even with the template's applier"),
     ("gh api -X POST 'orgs/Morrison-Lab/repos?x=1' -f name=x", "API create with a query string"),
     ("gh api graphql -f query='mutation{createRepository(input:{name:\"x\"}){clientMutationId}}'",
      "GraphQL create"),
@@ -58,18 +62,13 @@ BLOCK = [
      "GraphQL create from a template"),
     ("gh api https://api.github.com/graphql -f query='mutation{createRepository(input:{name:\"x\"})"
      "{clientMutationId}}'", "GraphQL create by full URL"),
-    (ORG + " --input b.json && " + APPLY + " --apply x", "API create whose name cannot be read"),
-    (SITE, "API create from a site template, no Pages"),
-    ("gh api user/repos -f name=x && " + APPLY + " --apply x", "applier looks in the organization"),
     (C + " x && " + APPLY + " --apply x", "a bare name lands in the user's account"),
-    (GEN + " -f name=x && " + APPLY + " --apply x", "a template create with no owner does too"),
     (C + " x && gh api -X POST repos/Morrison-Lab/x/rulesets --input r.json",
      "a bare name, ruleset written in the organization"),
-    ("gh api user/repos -f name=x && gh api -X POST repos/Morrison-Lab/x/rulesets --input r.json",
-     "a user create, ruleset written in the organization"),
-    (C + " x --template Morrison-Lab/qwt && .github/scripts/apply-rulesets.sh" + PAGES,
-     "a bare name, Pages set in the organization"),
-    (GEN + " -f owner=someone -f name=x && " + APPLY + " --apply x", "another owner"),
+    (C + " x" + OWN + " Morrison-Lab/x", "a bare name, the template's applier in the organization"),
+    (C + " someone/x && " + APPLY + " --apply x", "another owner, applier looks in the organization"),
+    (C + " Morrison-Lab/x" + OWN, "the template's applier names no repository"),
+    (C + " Morrison-Lab/x" + OWN + " --yes Morrison-Lab/other", "the template's applier names another"),
     (C + " Morrison-Lab/x && " + APPLY + " --apply Morrison-Lab/x", "the applier takes bare names"),
     ("gh repo new Morrison-Lab/x --public", "the alias of repo create"),
 ]
@@ -78,8 +77,8 @@ ALLOW = [
     (C + " Morrison-Lab/x --public && " + APPLY + " --apply x", "applier by short name"),
     (C + " other/x && " + APPLY + " --org other --apply x", "applier for another organization"),
     (C + " Morrison-Lab/x && bash " + APPLY + " --apply x", "applier through bash"),
-    (C + " Morrison-Lab/x --template Morrison-Lab/qwt --clone && cd x && "
-     ".github/scripts/apply-rulesets.sh" + PAGES, "template's own applier, with Pages"),
+    (SITE + " --clone && cd x" + OWN + " --yes Morrison-Lab/x" + PAGES,
+     "template's own applier, with Pages"),
     (C + " Morrison-Lab/x && gh api -X POST repos/Morrison-Lab/x/rulesets --input r.json",
      "direct ruleset POST"),
     (C + " --help", "help is not a create"),
@@ -91,9 +90,6 @@ ALLOW = [
     (C + " Morrison-Lab/x --template Morrison-Lab/rpt && " + APPLY + " --apply x",
      "package template needs no Pages"),
     (C + " other/x && bash " + APPLY + " --org other --apply x", "another organization through bash"),
-    (ORG + " -f name=x && " + APPLY + " --apply x", "API create with applier"),
-    (GEN + " -f owner=Morrison-Lab -f name=x && " + APPLY + " --apply x=qmt",
-     "API template create with applier"),
     ("gh api graphql -f query='{viewer{login}} # repos'", "a GraphQL read"),
     ("gh api graphql -f query='{repository(name:\"createRepository\"){id}}'",
      "a GraphQL read that names the mutation"),
@@ -101,10 +97,9 @@ ALLOW = [
      "{addComment(input:{body:$b}){clientMutationId}}'", "a comment variable about the mutation"),
     ("gh api graphql -f query='mutation{addComment(input:{body:\"see createRepository(\"})"
      "{clientMutationId}}'", "a comment string about the mutation"),
-    (SITE + PAGES, "API create from a site template, with Pages"),
-    (SITE + " && gh api -XPOST repos/Morrison-Lab/x/pa" + "ges -f 'source[branch]=gh-pages'",
+    (SITE + " && " + APPLY + " --apply x && gh api -XPOST repos/Morrison-Lab/x/pa" + "ges -f 'source[branch]=gh-pages'",
      "Pages write with an attached method"),
-    (SITE + " && gh api repos/Morrison-Lab/x/pa" + "ges -f 'source[branch]=gh-pages'",
+    (SITE + " && " + APPLY + " --apply x && gh api repos/Morrison-Lab/x/pa" + "ges -f 'source[branch]=gh-pages'",
      "Pages write by gh's default method"),
     (C + " https://github.com/Morrison-Lab/x && " + APPLY + " --apply x", "create by URL"),
     (C + " https://github.com/Morrison-Lab/x.git && " + APPLY + " --apply x", "create by clone URL"),
@@ -131,10 +126,11 @@ def run(payload):
 
 # A refusal has to name the owner, or following it creates the repository elsewhere.
 MESSAGES = [
-    (ORG + " -f name=x", "gh repo create Morrison-Lab/x "),
-    ("gh api user/repos -f name=x", "gh repo create <owner>/x "),
+    (ORG + " -f name=x", "gh repo create <owner>/<name> "),
+    (C + " x && " + APPLY + " --apply x", "gh repo create <owner>/x "),
+    (C + " other/x", "apply-rulesets.sh other/x"),
     (C + " other/x", "--org other --apply x"),
-    (SITE, "repos/Morrison-Lab/x/pages"),
+    (SITE + " && " + APPLY + " --apply x", "repos/Morrison-Lab/x/pages"),
 ]
 
 
@@ -148,9 +144,7 @@ def context(payload):
 
 # An allowed create hands off to configure-repo (2026-12-09, dsa and afl);
 # anything else that is allowed carries no such context.
-UNNAMED = ("gh api graphql -f query='mutation{createRepository(input:{name:\"x\"}){id}}'"
-           " && .github/scripts/apply-rulesets.sh", "GraphQL create with the template applier")
-HANDOFF = [ALLOW[0], ALLOW[3], UNNAMED]
+HANDOFF = [ALLOW[0], ALLOW[3]]
 NO_HANDOFF = [ALLOW[5], ALLOW[7], ALLOW[10]]
 
 

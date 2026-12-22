@@ -25,26 +25,27 @@ lose track of a pending repository between turns or sessions.
 A Bash command that runs `gh repo create` or its alias `gh repo new` (at
 command position, found with
 `scripts/lib/shellcmd.py`, so an echoed, grepped or heredoc-quoted create is
-inert) is DENIED unless one of its simple commands also:
+inert) is DENIED unless the create names the repository's owner and one of the
+command's other steps applies a ruleset to that same repository:
 
-* runs `apply-all.sh --apply` with the new repository's bare name, the
-  org-wide applier in `examples/branch-rulesets/`. The repository has to be
-  created in the organization that script looks in, Morrison-Lab or the one
-  its `--org` names; or
-* runs `apply-rulesets.sh`, the per-repository applier every template
-  carries in `.github/scripts/`; or
-* writes a ruleset with a `gh api` POST or PUT to
-  `repos/<owner>/<name>/rulesets`.
+* `apply-all.sh --apply <name>`, the org-wide applier in
+  `examples/branch-rulesets/`. It takes bare names and looks for them in
+  Morrison-Lab or the organization its `--org` names; or
+* `apply-rulesets.sh <owner>/<name>`, the per-repository applier every
+  template carries in `.github/scripts/`. Without that argument it works on
+  whatever checkout it runs in, so it does not count; or
+* a `gh api` POST or PUT to `repos/<owner>/<name>/rulesets`.
+
+A create with no owner lands in the account `gh` is signed in to, which the
+hook cannot see, so it could not tell whether the ruleset reaches it.
 
 `gh repo create --help` is not a create and passes.
 
-The same condition holds for a create sent through `gh api`: a write to
+A create sent through `gh api` is DENIED outright: a write to
 `orgs/<org>/repos`, `user/repos` or `repos/<owner>/<template>/generate`, or a
 GraphQL `createRepository` or `cloneTemplateRepository` mutation given on the
-command line. The new repository's name is read from a REST call's `name=`
-field. A GraphQL create's name and one in an `--input` body are never read, so
-only `apply-rulesets.sh` discharges those forms, and nothing discharges an
-`--input` create from a site template: use `gh repo create`.
+command line. Which repository such a call makes can depend on a body, a
+variable or the signed-in account, and `gh repo create` does the same work.
 
 An MCP `create_repository` tool is DENIED outright, whatever its server is
 called (`mcp__github__`, `mcp__github-local__`, a connector's id). No MCP tool
@@ -83,11 +84,6 @@ deleting the ruleset by hand.
   string or comment can hide a create or look like one. This hook stops an
   honest mistake; the daily run, within the limit above, catches what gets
   past it in Morrison-Lab.
-* A GraphQL create names its template by id, so the Pages step is not
-  required of it.
-* A create that names no owner lands in the account `gh` is signed in to, which
-  the hook cannot see, so no `apply-all.sh` or `gh api` write counts for it, not
-  even one that names the right account. Name the owner in the create.
 * `create_repository` is refused from every MCP server, one for another forge
   included, because the tool's name does not say which forge it writes to.
 * A fork is out of scope here and in that run: lab forks follow upstream.
@@ -117,7 +113,7 @@ SHELL_TOOLS = frozenset({"Bash", "bash", "PowerShell", "run_command",
 RX_MCP_CREATE = re.compile(r"mcp__.+__create_repository")
 RX_API_CREATE = re.compile(
     r"(?:https://api\.github\.com)?/?"
-    r"(?:orgs/(?P<org>[^/\s]+)/repos|user/repos|repos/[^/\s]+/(?P<template>[^/\s]+)/generate)"
+    r"(?:orgs/[^/\s]+/repos|user/repos|repos/[^/\s]+/[^/\s]+/generate)"
     r"/?(?:\?.*)?")
 RX_GRAPHQL = re.compile(r"(?:https://api\.github\.com)?/?graphql")
 RX_GRAPHQL_CREATE = re.compile(r"\b(?:createRepository|cloneTemplateRepository)\s*\(")
@@ -139,8 +135,8 @@ RX_PAGES = re.compile(r"repos/([^/\s]+)/([^/\s]+)/pages/?$")
 SITE_TEMPLATES = frozenset({"qwt", "qbt"})
 
 DENY_BASH = (
-    "BLOCKED: creating a repository{name} with no branch ruleset applied in the same "
-    "command.\n\n"
+    "BLOCKED: creating a repository{name} without naming its owner and applying a "
+    "branch ruleset to that same repository in the same command.\n\n"
     "Every new repository gets a ruleset at creation "
     "(shared/workflow/repo-templates.md; Morrison-Lab/answer-space shipped "
     "without one on 2026-11-17, and 32 qwt course repos on 2026-11-12, "
@@ -150,11 +146,21 @@ DENY_BASH = (
     "  gh repo create {full} ... && "
     "<ai-config>/examples/branch-rulesets/apply-all.sh --org {owner} --apply {short}\n"
     "or, for a repo made from a template, run the template's own "
-    "`.github/scripts/apply-rulesets.sh` in the same chain. Then verify with "
-    "`gh api repos/{full}/rules/branches/main` (not `[]`).\n\n"
-    "If you were creating it with `gh api`, switch to the `gh repo create` line "
-    "above, which shows this hook the owner and name that `apply-all.sh` has to "
-    "match. If you were only listing repositories, add `-X GET`."
+    "`.github/scripts/apply-rulesets.sh {full}` in the same chain. Then verify "
+    "with `gh api repos/{full}/rules/branches/main` (not `[]`)."
+)
+CHAIN = (
+    "  gh repo create <owner>/<name> ... && "
+    "<ai-config>/examples/branch-rulesets/apply-all.sh --org <owner> --apply <name>\n"
+    "using the matching template (shared/workflow/repo-templates.md)."
+)
+DENY_API = (
+    "BLOCKED: creating a repository with `gh api`. This hook cannot tell from "
+    "the call which repository it makes, so it cannot check that the repository "
+    "gets a branch ruleset (Morrison-Lab/answer-space shipped without one on "
+    "2026-11-17; ai-config#5610).\n\n"
+    "Create it from a host with repo admin as one chain:\n" + CHAIN + "\n\n"
+    "If you were only listing repositories, add `-X GET`."
 )
 DENY_MCP = (
     "BLOCKED: `{tool}` cannot give the new repository a branch ruleset, and no "
@@ -162,10 +168,7 @@ DENY_MCP = (
     "repository would ship with an unprotected default branch "
     "(Morrison-Lab/answer-space, 2026-11-17; ai-config#5610).\n\n"
     "Create it from a host with repo admin (a Remote Control session) as one "
-    "chain:\n"
-    "  gh repo create <owner>/<name> ... && "
-    "<ai-config>/examples/branch-rulesets/apply-all.sh --org <owner> --apply <name>\n"
-    "using the matching template (shared/workflow/repo-templates.md)."
+    "chain:\n" + CHAIN
 )
 # The Pages deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
 DENY_PAGES_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages", "require-ruleset-pages.md")
@@ -184,18 +187,12 @@ def deny_pages_template() -> str:
 
 
 CONFIGURE_NEXT = (
-    "The ruleset is chained onto the create{name}. Creation is only the first "
+    "The ruleset is chained onto the create of {names}. Creation is only the first "
     "step: run the `configure-repo` skill on the new repository next "
     "(skills/configure-repo/SKILL.md). Its first PR wires AGENTS.md to "
     "ai-config, adds the baseline gha CI and review workflows and the "
     "repo's own notes."
 )
-
-
-def _named(created):
-    """` of a, b` for the names that could be read, or nothing."""
-    names = ", ".join(name for name in created if name)
-    return f" of {names}" if names else ""
 
 
 def _program(argv):
@@ -269,31 +266,18 @@ def _is_graphql_create(field):
     return key == "query" and bool(RX_GRAPHQL_CREATE.search(RX_GRAPHQL_STRING.sub("", query)))
 
 
-def _api_create_target(args):
-    """For `gh` argv after the program: the new repo if `gh api` creates one.
-
-    Returns `owner/name`, or the bare name when no owner is given, "" when the
-    name cannot be read, and None when this is no create.
-    """
+def _is_api_create(args):
+    """For `gh` argv after the program: whether `gh api` creates a repository."""
     if args[:1] != ["api"]:
-        return None
-    _method, fields = _api_method_and_fields(args)
-    is_graphql = any(RX_GRAPHQL.fullmatch(a) for a in args)
-    if is_graphql and any(_is_graphql_create(f) for f in fields):
-        return ""
-    endpoint = next((m for m in map(RX_API_CREATE.fullmatch, args) if m), None)
-    if endpoint is None or _api_method(args) != "POST":
-        return None
-    values = dict(f.split("=", 1) for f in fields if "=" in f)
-    name, owner = values.get("name", ""), endpoint["org"] or values.get("owner")
-    return f"{owner}/{name}" if name and owner else name
+        return False
+    if any(RX_GRAPHQL.fullmatch(a) for a in args):
+        _method, fields = _api_method_and_fields(args)
+        return any(_is_graphql_create(f) for f in fields)
+    return any(RX_API_CREATE.fullmatch(a) for a in args) and _api_method(args) == "POST"
 
 
 def _template(args):
     """Short name of the template a create copies, or None."""
-    if args[:1] == ["api"]:
-        matches = [RX_API_CREATE.fullmatch(a) for a in args]
-        return next((m["template"] for m in matches if m), None)
     for i, tok in enumerate(args):
         if tok in ("--template", "-p") and i + 1 < len(args):
             return args[i + 1].split("/")[-1]
@@ -321,7 +305,9 @@ def _sets_pages(prog, args, full):
 
 def _applies(prog, args, full):
     if prog == "apply-rulesets.sh":
-        return True
+        # It works on its last argument that is not a flag.
+        repos = [a for a in args if not a.startswith("-")]
+        return bool(repos) and repos[-1].lower() == full.lower()
     if prog == "apply-all.sh":
         # It takes bare names and looks for them in one organization.
         org = args[args.index("--org") + 1] if "--org" in args[:-1] else APPLIER_ORG
@@ -352,9 +338,9 @@ def _scan_bash(command):
     for prog, args in parsed:
         if prog != "gh":
             continue
+        if _is_api_create(args):
+            return DENY_API, []
         target = _create_target(args)
-        if target is None:
-            target = _api_create_target(args)
         if target is None:
             continue
         full = _full_name(target)
@@ -383,7 +369,7 @@ def decide(payload):
             if reason:
                 return reason, None
             if created:
-                return None, CONFIGURE_NEXT.format(name=_named(created))
+                return None, CONFIGURE_NEXT.format(names=", ".join(created))
     return None, None
 
 

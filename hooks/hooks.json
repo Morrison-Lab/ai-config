@@ -2607,7 +2607,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*github.*__.*|mcp__.*GitHub.*__.*|mcp__.*Github.*__.*|mcp__.*GITHUB.*__.*|mcp__.*__merge_pull_request|mcp__.*__enable_pr_auto_merge",
+        "matcher": "mcp__.*github.*|mcp__.*GitHub.*|mcp__.*Github.*|mcp__.*GITHUB.*|mcp__.*merge_pull_request|mcp__.*enable_pr_auto_merge",
         "hooks": [
           {
             "type": "command",
@@ -2810,7 +2810,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*github.*__.*|mcp__.*GitHub.*__.*|mcp__.*Github.*__.*|mcp__.*GITHUB.*__.*|mcp__.*__merge_pull_request|mcp__.*__enable_pr_auto_merge",
+        "matcher": "mcp__.*github.*|mcp__.*GitHub.*|mcp__.*Github.*|mcp__.*GITHUB.*|mcp__.*merge_pull_request|mcp__.*enable_pr_auto_merge",
         "hooks": [
           {
             "type": "command",

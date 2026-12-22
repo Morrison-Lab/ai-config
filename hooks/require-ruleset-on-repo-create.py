@@ -47,10 +47,6 @@ GraphQL `createRepository` or `cloneTemplateRepository` mutation given on the
 command line. Which repository such a call makes can depend on a body, a
 variable or the signed-in account, and `gh repo create` does the same work.
 
-A create in the PowerShell tool is DENIED outright too. PowerShell's grammar is
-not Bash's, so a chain there cannot be checked; the Bash tool runs the same one.
-The one exception is a chain given to `bash -c`, which is Bash and is read as such.
-
 An MCP `create_repository` tool is DENIED outright, whatever its server is
 called (`mcp__github__`, `mcp__github-local__`, a connector's id). No MCP tool
 writes a ruleset, so a repository created through one would be left
@@ -79,8 +75,8 @@ deleting the ruleset by hand.
 ## Limits
 
 * A repository created in the GitHub web UI, by another tool (`curl`, a
-  script), by a GraphQL mutation read from a file, or by the `@claude` agent is
-  not seen. The daily `.github/workflows/org-rulesets.yml` run is the backstop
+  script), in Claude Code's PowerShell tool (ai-config#6997), by a GraphQL
+  mutation read from a file, or by the `@claude` agent is not seen. The daily `.github/workflows/org-rulesets.yml` run is the backstop
   for those, but it sees private repositories only once the
   `RULESET_AUDIT_TOKEN` secret is set.
 * A create inside a quoted `"$(...)"` or backticks, or behind a wrapper that
@@ -90,8 +86,6 @@ deleting the ruleset by hand.
   be read, so it counts as no owner. `Morrison-Lab/$name` and `$owner/$name`
   work, spelled the same in both steps.
 * A script path held in a variable (`bash "$A"`) is not seen as an applier.
-* In PowerShell, a here-string that holds a quotation mark can make text about
-  `gh repo create` look like a create. A `gh api` create there is read as Bash.
 * The `gh api` parsing covers the ordinary spellings, not every one gh accepts.
   Short flags joined to `-i` (`-if name=x`) are not read, and a GraphQL block
   string or comment can hide a create or look like one. This hook stops an
@@ -128,11 +122,6 @@ RX_API_CREATE = re.compile(
     r"(?:https://api\.github\.com)?/?"
     r"(?:orgs/[^/\s]+/repos|user/repos|repos/[^/\s]+/[^/\s]+/generate)"
     r"/?(?:\?.*)?")
-# `gh repo create` where a PowerShell command can start, by name or by path.
-RX_POWERSHELL_CREATE = re.compile(
-    r"""(?:^|[;{(=&|])[ \t]*(?:["'][^"'\n]*[\\/]|[^\s;{(=&|"']*[\\/])?"""
-    r"""gh(?:\.exe)?["']?[ \t]+repo[ \t]+(?:create|new)\b(?!.*--help)""", re.MULTILINE)
-RX_POWERSHELL_STRING = re.compile(r"""'[^']*'|"[^"]*\"""")
 RX_GRAPHQL = re.compile(r"(?:https://api\.github\.com)?/?graphql")
 RX_GRAPHQL_CREATE = re.compile(r"\b(?:createRepository|cloneTemplateRepository)\s*\(")
 RX_GRAPHQL_STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.DOTALL)
@@ -182,12 +171,6 @@ DENY_API = (
     "2026-11-17; ai-config#5610).\n\n"
     "Create it from a host with repo admin as one Bash chain:\n" + CHAIN + "\n\n"
     "If you were only listing repositories, add `-X GET`."
-)
-DENY_POWERSHELL = (
-    "BLOCKED: creating a repository in PowerShell. This hook reads Bash, so it "
-    "cannot check here that the repository gets a branch ruleset "
-    "(ai-config#5610).\n\n"
-    "Run it in the Bash tool, from a host with repo admin, as one chain:\n" + CHAIN
 )
 DENY_MCP = (
     "BLOCKED: `{tool}` cannot give the new repository a branch ruleset, and no "
@@ -366,14 +349,6 @@ def check_bash(command):
     return reason
 
 
-def _is_powershell_create(command):
-    """Whether a PowerShell command creates a repository, ignoring text in strings."""
-    # A quoted path to gh is the program itself, so that string stays.
-    bare = RX_POWERSHELL_STRING.sub(
-        lambda m: m[0] if m[0][1:-1].endswith(("gh", "gh.exe")) else '""', command)
-    return bool(RX_POWERSHELL_CREATE.search(bare))
-
-
 def _scan_bash(command):
     """Return (deny reason or None, names of creates whose ruleset is chained)."""
     created = []
@@ -417,8 +392,6 @@ def decide(payload):
     if tool in SHELL_TOOLS:
         cmd = (payload.get("tool_input") or {}).get("command", "")
         if isinstance(cmd, str):
-            if tool == "PowerShell" and _is_powershell_create(cmd):
-                return DENY_POWERSHELL, None
             reason, created = _scan_bash(cmd)
             if reason:
                 return reason, None

@@ -34,6 +34,7 @@ Requires `gh`, signed in.
 import argparse
 import fnmatch
 import json
+import re
 import subprocess
 import sys
 
@@ -77,7 +78,7 @@ class AuditError(Exception):
     """The audit could not read what it needs, so it has no verdict.
 
     Attributes:
-      detail: text from outside this script; it may name a private repository.
+      detail: text that may name a private repository.
     """
 
     def __init__(self, message, detail=""):
@@ -144,12 +145,11 @@ def matches_ref(pattern, ref):
 
     GitHub uses Ruby's `File.fnmatch` with `FNM_PATHNAME`: `*` stops at a
     slash, `**/` stands for any number of directories, including none, and a
-    final `**` is a plain `*`. Python and Ruby read brackets and backslashes
-    differently, so a pattern with either gives no verdict.
+    final `**` is a plain `*`. Ruby also takes `[^m]` for "not m" and a
+    backslash for an escape, which Python's `fnmatch` writes `[!m]` and `[x]`.
     """
-    if "[" in pattern or "\\" in pattern:
-        raise AuditError("a ruleset's branch pattern has a bracket or backslash")
-    return matches_parts(pattern.split("/"), ref.split("/"))
+    globs = re.sub(r"\\(.)", r"[\1]", pattern).replace("[^", "[!")
+    return matches_parts(globs.split("/"), ref.split("/"))
 
 
 def matches_parts(globs, parts):
@@ -200,7 +200,12 @@ def is_protected(repo):
       AuditError: the default branch or a ruleset is unreadable, which is
         neither protected nor unprotected.
     """
-    return REQUIRED_RULES <= rules_on_default_branch(repo)
+    try:
+        rules_in_force = rules_on_default_branch(repo)
+    except AuditError as exc:
+        name = repo.get("name")
+        raise AuditError(str(exc), detail=f"Repository: {name}") from exc
+    return REQUIRED_RULES <= rules_in_force
 
 
 def check_private_coverage(org, repos, api):
@@ -259,7 +264,7 @@ def parse_args(argv):
     parser.add_argument(
         "--show-private",
         action="store_true",
-        help="print private names and gh errors (never in a public log)",
+        help="print private names and error details (never in a public log)",
     )
     return parser.parse_args(argv)
 
@@ -277,7 +282,7 @@ def main(argv=None, api=gh_json):
         if exc.detail and args.show_private:
             print(exc.detail, file=sys.stderr)
         elif exc.detail:
-            print("Error text withheld; see --show-private.", file=sys.stderr)
+            print("Details withheld; see --show-private.", file=sys.stderr)
         return 2
     print(text)
     return status

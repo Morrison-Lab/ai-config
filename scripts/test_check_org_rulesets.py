@@ -121,11 +121,19 @@ class IsProtectedTest(unittest.TestCase):
             with self.subTest(pattern=pattern, ref=ref):
                 self.assertEqual(audit.matches_ref(pattern, ref), expected)
 
-    def test_unread_pattern_syntax_gives_no_verdict(self):
-        # Ruby reads `[^m]` as "not m" and a backslash as an escape.
-        for pattern in ("refs/heads/[^m]*", "refs/heads/\\main"):
-            with self.subTest(pattern), self.assertRaises(audit.AuditError):
-                audit.matches_ref(pattern, "refs/heads/main")
+    def test_brackets_and_backslashes_are_read_as_ruby_does(self):
+        cases = [
+            ("refs/heads/[lm]ain", True),
+            ("refs/heads/v[0-9]*", False),
+            ("refs/heads/[^m]*", False),
+            ("refs/heads/[!m]*", False),
+            ("refs/heads/[^x]*", True),
+            ("refs/heads/\\main", True),
+        ]
+        for pattern, expected in cases:
+            with self.subTest(pattern):
+                matched = audit.matches_ref(pattern, "refs/heads/main")
+                self.assertEqual(matched, expected)
 
     def test_empty_repository_is_still_checked(self):
         empty = {"isEmpty": True, "defaultBranchRef": None}
@@ -211,6 +219,15 @@ class AuditTest(unittest.TestCase):
                 status, out, err = run([[record]])
                 self.assertEqual((status, out), (2, ""))
                 self.assertNotIn("hidden", err)
+
+    def test_unreadable_repository_is_named_only_when_asked_for(self):
+        broken = ruleset(conditions=None)
+        pages = [[repo("hidden", ruleset(), broken, isPrivate=True)]]
+        for flags, is_shown in (([], False), (["--show-private"], True)):
+            with self.subTest(flags):
+                status, _, err = run(pages, *flags)
+                self.assertEqual(status, 2)
+                self.assertEqual("hidden" in err, is_shown)
 
     def test_read_rejects_a_missing_field_or_a_record_of_another_type(self):
         for record in ({}, [], None, "text"):

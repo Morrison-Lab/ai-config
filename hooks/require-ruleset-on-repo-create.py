@@ -237,7 +237,12 @@ def _program(argv):
 def _split_short_flags(args):
     """`gh repo create` arguments with `-cp V` and `-pV` written as `-c -p V`."""
     split = []
+    is_value = False
     for tok in args:
+        if is_value:
+            split.append(tok)
+            is_value = False
+            continue
         if re.match("-c[a-z]", tok):  # -c is the only short flag with no value
             split.append("-c")
             tok = "-" + tok[2:]
@@ -245,6 +250,7 @@ def _split_short_flags(args):
             split += [tok[:2], tok[2:].removeprefix("=")]
         else:
             split.append(tok)
+            is_value = tok in VALUE_FLAGS
     return split
 
 

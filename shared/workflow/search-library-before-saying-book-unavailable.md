@@ -25,12 +25,15 @@ then list `books/` with `gh api repos/Morrison-Lab/mlr/contents/books`
 and fetch one PDF by its blob sha, which handles files over the contents API's size limit:
 
 ```bash
+d=$(mktemp -d)
 gh api -H "Accept: application/vnd.github.raw" \
-  repos/Morrison-Lab/mlr/git/blobs/<sha> > book.pdf
-pdftotext -layout book.pdf book.txt
+  repos/Morrison-Lab/mlr/git/blobs/<sha> > "$d/book.pdf"
+pdftotext -layout "$d/book.pdf" "$d/book.txt"
 ```
 
-Then search `book.txt` with the Grep tool.
+The scratch directory keeps the copyrighted PDF out of the checkout,
+so a read-only check can run the recipe without editing the repository.
+Then search `$d/book.txt` with the Grep tool.
 On 2026-12-22 a circuits PR swapped checked-looking section numbers for a coarser chapter locator,
 because the review called them unverifiable;
 the Arora and Barak PDF in mlr confirmed all four sections, and the swap was reverted

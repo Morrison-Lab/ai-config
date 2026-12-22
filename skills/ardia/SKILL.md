@@ -67,7 +67,7 @@ mutates a PR stays serial.
      so read each draft's state rather than sorting by the flag:
      - **Skip a driven draft.**
        Any of these marks one:
-       the head commit is still the `start:` scaffold (the implementer is mid-flight),
+       the head commit is still the `start:` scaffold and the draft had a push or comment in the last 2 hours (the implementer is mid-flight),
        a still-live claim comment stands (claims expire after 2 hours with no push or comment --- [`claim-pr`](../../shared/workflow/claim-pr.md)),
        another actor pushed recently,
        or the draft is deliberately held as a merge-order gate (`CLAUDE.md`'s "Surface merge-order constraints", surface 3).
@@ -78,6 +78,10 @@ mutates a PR stays serial.
        The review bot skips drafts in most repos,
        so once its content passes the repo's checks,
        mark it ready for review --- a clean verdict is unreachable while it stays draft.
+     - **Report an abandoned scaffold.**
+       A head that is still the `start:` scaffold, with no push or comment for 2 hours (the [`claim-pr`](../../shared/workflow/claim-pr.md) expiry), no live claim and no merge-order hold, has no work to drive.
+       Do not push to it;
+       link it in the scope report as abandoned, so the user can close it or reassign it ([#1431](https://github.com/Morrison-Lab/ai-config/issues/1431)).
      Name each draft's disposition, and the signal that decided it, in the scope report,
      so the user can veto before the loop touches it.
    - **A green PR with no review check run is parked, not finished.**

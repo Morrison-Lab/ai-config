@@ -73,6 +73,8 @@ deleting the ruleset by hand.
   script), or by the `@claude` agent is not seen. The daily
   `.github/workflows/org-rulesets.yml` run is the backstop for those. So is a
   GraphQL mutation read from a file.
+* A GraphQL create names its template by id, so the Pages step is not
+  required of it.
 * A fork is out of scope here and in that run: lab forks follow upstream.
 * The hook does not check that the applier SUCCEEDED. Chain with `&&` so a
   failed apply fails the command visibly.

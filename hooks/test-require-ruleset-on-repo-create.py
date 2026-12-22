@@ -137,7 +137,8 @@ with open(os.path.join(os.path.dirname(HOOK), "hooks.json"), encoding="utf-8") a
     groups = json.load(fh)["hooks"]["PreToolUse"]
 matchers = [g["matcher"] for g in groups
             if any(h.get("script") == "require-ruleset-on-repo-create.py" for h in g["hooks"])]
-for tool in MCP_BLOCK + ["Bash"]:
+MUST_REACH = MCP_BLOCK + ["Bash"]
+for tool in MUST_REACH:
     if not any(re.fullmatch(m, tool) for m in matchers):
         fails += 1
         print(f"FAIL (hooks.json never sends the hook): {tool}")
@@ -151,7 +152,7 @@ for cmd, why in NO_HANDOFF:
         fails += 1
         print(f"FAIL (should add no context): {why}: {cmd}")
 
-total = (len(BLOCK) + len(ALLOW) + 2 * len(MCP_BLOCK) + 1 + len(MCP_ALLOW)
+total = (len(BLOCK) + len(ALLOW) + len(MCP_BLOCK) + len(MCP_ALLOW) + len(MUST_REACH)
          + len(HANDOFF) + len(NO_HANDOFF))
 print(f"{total - fails} of {total} passed")
 sys.exit(1 if fails else 0)

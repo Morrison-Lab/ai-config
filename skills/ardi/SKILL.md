@@ -489,3 +489,6 @@ guidance given along the way -- is complete as of the verdict.
 Always provide a clickable link to the MR/PR in the final message.
 
 Report the final verdict and round count. Don't merge unless asked.
+
+Waiting for the merge is not a reason to stop.
+In the same turn, take the next unowned backlog issue, as [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#a-waiting-thread-takes-the-next-issue) sets out.

@@ -147,7 +147,7 @@ _RX_PEER_MESSAGE = re.compile(
     rf"^\s*(?:<system-reminder\b[^>]*>\s*)?(?:{_PEER_LEAD}\n\s*)?"
     r"<(agent-message|cross-session-message)\b.*?(?:\n</\1>|\Z)"
     r"(?:\s*That \"other Claude session\"[^\n]*)?(?:\s*</system-reminder\b[^>]*>)?"
-    rf"|^\s*{_PEER_LEAD}\s*\Z",
+    rf"|^\s*{_PEER_LEAD}(?:\n\s*)?\Z",
     re.S | re.I)
 _RX_INTERRUPT = re.compile(r"^\s*\[Request interrupted[^\]]*\]?", re.I)
 

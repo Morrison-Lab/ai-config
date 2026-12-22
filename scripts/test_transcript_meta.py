@@ -277,6 +277,16 @@ check("is_real_user_turn: two stacked injected elements alone are not a turn",
                                   "<task-notification>b</task-notification>")))
 check("strip_injected_text: non-string yields empty", strip_injected_text(None) == "")
 
+# A lead-in line with a long run of spaces took 44 s at 100,000 of them.
+import time  # noqa: E402
+_LEAD = "Another Claude session sent a message:"
+_start = time.monotonic()
+_kept = strip_injected_text(_LEAD + " " * 100_000 + "\nx")
+check("strip_injected_text: a long run of spaces after the lead-in is read quickly",
+      _kept.endswith("x") and time.monotonic() - _start < 5)
+check("strip_injected_text: a lead-in alone is removed",
+      strip_injected_text(_LEAD) == strip_injected_text(_LEAD + " \n \n") == "")
+
 print(f"\n{passed} passed, {failed} failed")
 if failed:
     sys.exit(1)

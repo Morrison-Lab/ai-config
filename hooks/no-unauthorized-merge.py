@@ -7986,8 +7986,8 @@ def _real_path(path: str) -> str:
     return _slashed(os.path.realpath(os.path.expanduser(path)))
 
 
-def _norm_path(path: str) -> str:
-    return _slashed(os.path.normpath(path))
+def _norm_path(raw: str) -> str:
+    return _slashed(os.path.normpath(raw))
 
 
 def _rest_under(arg: str, root_name: str):

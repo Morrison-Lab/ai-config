@@ -98,6 +98,7 @@ def live_pid(bash):
     Git Bash numbers processes itself, so `kill -0` there finds no process
     under the PID that Python knows it by.
     """
+    # Leaving the block closes stdin before it waits, so `read` ends then.
     with subprocess.Popen([bash, "-c", "echo $$; read -r _"], text=True,
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
         yield proc.stdout.readline().strip()

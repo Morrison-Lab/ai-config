@@ -22,11 +22,17 @@ import re
 import subprocess
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from claim_text import (  # noqa: E402
+    is_claim_text, is_person_claim, is_release, own_words, own_working)
 
 REPOS = ["lds", "mds", "pds", "sds", "mcs", "psw", "ai-config", "gha", "macros",
          "mlg", "data571"]
 ORG = "Morrison-Lab"
-CLAIM = re.compile(r"\b(claim(ed|ing)?|working on|taking this)\b|\bowner:", re.I)
+# A claim naming its holder or its issue, which claim_text.py does not read (ai-config#5248).
+NAMED_CLAIM = re.compile(r"^\W*(?:claimed by\b|owner:|claiming\s+\[?[\w/.-]*#\d)", re.I | re.M)
 PRIORITY = {"P1": 1, "P2": 2, "P3": 3}
 
 
@@ -48,6 +54,19 @@ def wanted(labels: list[str], include_p3: bool) -> bool:
     return rank is not None and (include_p3 or rank < 3)
 
 
+def is_claimed(comments: list[str]) -> bool:
+    """True when the comments, oldest first, leave a claim that no later one releases."""
+    claimed = False
+    for body in comments:
+        words = own_words(body)
+        if (is_claim_text(words) or is_person_claim(words) or own_working(words)
+                or NAMED_CLAIM.search(words)):
+            claimed = True
+        elif is_release(words):
+            claimed = False
+    return claimed
+
+
 def find_unowned(issues: list[dict], now: datetime, grace_minutes: int = 60,
                  include_p3: bool = False) -> list[dict]:
     """Return unowned issues, each with `overdue`, oldest-P1 first.
@@ -55,7 +74,7 @@ def find_unowned(issues: list[dict], now: datetime, grace_minutes: int = 60,
     P3 issues are included only with `include_p3`.
 
     Each input issue: repo, number, title, labels (names), created_at,
-    open_pr_refs (count of linked open PRs), comments (list of body strings).
+    open_pr_refs (count of linked open PRs), comments (body strings, oldest first).
     """
     out = []
     for issue in issues:
@@ -66,7 +85,7 @@ def find_unowned(issues: list[dict], now: datetime, grace_minutes: int = 60,
             continue
         if issue["open_pr_refs"] > 0:
             continue
-        if any(CLAIM.search(body) for body in issue["comments"]):
+        if is_claimed(issue["comments"]):
             continue
         age = (now - parse_time(issue["created_at"])).total_seconds() / 60
         overdue = (rank == 1 or owed) and age > grace_minutes

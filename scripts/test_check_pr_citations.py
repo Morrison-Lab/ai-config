@@ -22,18 +22,18 @@ def make_repo(tmp_path: Path, body: str) -> Path:
     git(tmp_path, "init", "-q", "-b", "main")
     git(tmp_path, "config", "user.email", "t@example.invalid")  # phi-allow
     git(tmp_path, "config", "user.name", "t")
-    (tmp_path / "a.md").write_text("# Title\n")
+    (tmp_path / "a.md").write_text("# Title\n", encoding="utf-8")
     git(tmp_path, "add", "-A")
     git(tmp_path, "commit", "-q", "-m", "base")
     git(tmp_path, "branch", "base")
-    (tmp_path / "a.md").write_text("# Title\n\n" + body)
+    (tmp_path / "a.md").write_text("# Title\n\n" + body, encoding="utf-8")
     git(tmp_path, "commit", "-qam", "change")
     return tmp_path
 
 
 def run(root: Path, states: dict, *extra: str) -> str:
     sf = root / "states.json"
-    sf.write_text(json.dumps(states))
+    sf.write_text(json.dumps(states), encoding="utf-8")
     out = subprocess.run(
         [sys.executable, str(SCRIPT), "--root", str(root), "--base", "base",
          "--states-file", str(sf), *extra],

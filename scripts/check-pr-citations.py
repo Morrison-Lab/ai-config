@@ -201,7 +201,7 @@ def main() -> int:
 
     root = Path(args.root).resolve()
     added = load_added_lines()(root, args.base)
-    states = json.loads(Path(args.states_file).read_text()) if args.states_file else None
+    states = json.loads(Path(args.states_file).read_text(encoding="utf-8")) if args.states_file else None
     cache: dict[str, str] = {}
     examined = resolved = skipped_self = 0
     findings: list[tuple[str, int, str, str, str]] = []

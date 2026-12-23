@@ -277,6 +277,14 @@ On a message or PR comment that calls a head final, check that the transcript or
 A verdict alone is not that evidence.
 See [`fully-clean`](../../shared/workflow/fully-clean.md#read-the-check-runs-before-calling-a-head-final).
 
+## PR citations that disagree with the PR's state
+
+On added prose that cites a PR by number, read each cited PR's live state, whether or not `scripts/check-pr-citations.py` ran.
+Flag a sentence that says the PR's change happened ("which is what #1413 then did") when the PR is open or closed unmerged.
+Flag a hedge ("not yet merged", "once it merges") on a PR that has merged.
+Re-read the state at the head you review, since a PR can merge between rounds.
+See [`learn-from-review-findings`](../../shared/workflow/learn-from-review-findings.md).
+
 ## Standing promises and ready claims in messages
 
 On a message, relay or PR comment that makes a standing first-person promise ("from now on, I'll", "I'll always", "until the hook lands, I'll"), check that the same paragraph names a hook, script or workflow file that exists on the default branch and does what the promise says.

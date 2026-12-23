@@ -42,7 +42,7 @@ jobs:
 """
 STUB = """import json, os, sys
 open(os.path.join(os.environ["STUB_LOG"], os.path.basename(__file__) + ".env"), "w", encoding="utf-8").write(
-    json.dumps({k: v for k, v in os.environ.items() if k.startswith(("TERM_LINKS_", "NLB_", "CTR_", "CAW_", "QL_"))}))
+    json.dumps({k: v for k, v in os.environ.items() if k.startswith(("TERM_LINKS_", "NLB_", "CTR_", "RC_", "CAW_", "QL_"))}))
 code = int(open(".stub-exit", encoding="utf-8").read().strip()) if os.path.exists(".stub-exit") else 0
 if code:
     print("::error file=chapters/a.qmd,line=3::unlinked-first-use: model")
@@ -73,6 +73,7 @@ def stub_dir():
     g = tempfile.mkdtemp(prefix="npc-gha-")
     for sub, name in (("check-term-links", "check-term-links.py"), ("check-new-line-breaks", "check-new-line-breaks.py"),
                       ("check-title-references", "check-title-references.py"),
+                      ("check-self-credits", "check-self-credits.py"),
                       ("check-avoided-words", "check-avoided-words.py"),
                       ("check-quarto-links", "check-quarto-links.py")):
         os.makedirs(os.path.join(g, sub))
@@ -286,6 +287,38 @@ verdict, _ = run("git push origin feat", gated, 0, extra={"CTR_GLOBS": "*.nothin
 env_ctr = json.load(open(os.path.join(LOG, "check-title-references.py.env"), encoding="utf-8"))
 expect("T49 caller CTR_ variables do not leak into a check", env_ctr.get("CTR_GLOBS"), None)
 
+# psw#761: psw#755's first push failed CI on check-self-credits, which no local step ran.
+SELF_CREDITS = """name: Check self-credits
+on:
+  pull_request:
+jobs:
+  check:
+    uses: Morrison-Lab/gha/.github/workflows/check-self-credits.yml@v3
+    with:
+      config: '.github/works.yml'
+      paths-ignore: '_extensions/**,latex-macros/**'
+"""
+
+
+def self_credits_env(workflows, extra=None):
+    run("git push origin feat", make_repo(workflows), 0, extra=extra)
+    return json.load(open(os.path.join(LOG, "check-self-credits.py.env"), encoding="utf-8"))
+
+
+env_rc = self_credits_env({"c.yml": SELF_CREDITS}, extra={"RC_GLOBS": "*.nothing"})
+expect("T92 self-credits runs with the repo's config and paths-ignore",
+       (env_rc.get("RC_CONFIG"), env_rc.get("RC_PATHS_IGNORE")),
+       (".github/works.yml", "_extensions/**,latex-macros/**"))
+expect("T93 caller RC_ variables do not leak into a check", env_rc.get("RC_GLOBS"), None)
+expect("T94 with no fail: input, self-credits keeps gha's warn-only default", env_rc.get("RC_FAIL"), "false")
+env_rc = self_credits_env({"c.yml": SELF_CREDITS + "      fail: true\n"})
+expect("T95 fail: true makes self-credits blocking", env_rc.get("RC_FAIL"), "true")
+env_rc = self_credits_env({"c.yml": SELF_CREDITS, "annotation-gate.yml": GATE})
+expect("T96 an annotation gate makes self-credits blocking", env_rc.get("RC_FAIL"), "true")
+verdict, out = run("git push origin feat", make_repo({"c.yml": SELF_CREDITS + "      fail: true\n"}), 1)
+expect("T97 a failing self-credits check denies the push and is named",
+       (verdict, "check-self-credits failed" in json.dumps(out)), ("DENY", True))
+
 # ai-config#4986: lds's cluster-checks.yml runs its diff-scoped checks as run-check.sh lines.
 BUNDLED = """name: Cluster checks
 on:
@@ -449,6 +482,20 @@ if real:
     git(r, "add", "-A"); git(r, "commit", "-qm", "bad")
     verdict, _ = run("git push origin feat", r, 0, gha=real)
     expect("R1 real nlb script denies a packed line", verdict, "DENY")
+    own_works = "urls:\n  - morrison-lab.github.io\n"
+    lds = "[ethics chapter](https://morrison-lab.github.io/lds/chapters/ethics.html)"
+    for label, line, want in (
+        ("R2 real self-credits script denies a credit to a lab site", f"This section is adapted from the {lds}.", "DENY"),
+        ("R3 real self-credits script passes further reading", f"For the first sentence, see the {lds}.", "silent"),
+        ("R4 real self-credits script passes an outside credit", "This section is adapted from [Gelman](https://example.org/x).", "silent"),
+    ):
+        workflow = NLB.replace("check-new-line-breaks", "check-self-credits")
+        r = make_repo({"check-self-credits.yml": workflow})
+        open(os.path.join(r, ".github", "own-works.yml"), "w", encoding="utf-8").write(own_works)
+        open(os.path.join(r, "page.md"), "w", encoding="utf-8").write(f"# T\n\n{line}\n")
+        git(r, "add", "-A"); git(r, "commit", "-qm", "page")
+        verdict, _ = run("git push origin feat", r, 0, gha=real)
+        expect(label, verdict, want)
 
 if fails:
     sys.exit("FAILED:\n" + "\n".join(fails))

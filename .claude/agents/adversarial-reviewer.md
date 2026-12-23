@@ -1271,6 +1271,14 @@ On a diff that edits a line carrying a `check-term-links: allow` pragma, check t
 Flag a pragma that calls a word plain English when the edited sentence now uses it in its defined sense.
 See [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md).
 
+## Credit to the lab's own work
+
+On a notes diff, check each added credit ("adapted from", "source", "courtesy of", "thanks to", "built from") for a lab site, repository, tool or template as the credited party.
+Flag one even when gha's `check-self-credits` passes, since that check knows only the names and URLs in the repository's `.github/own-works.yml`.
+Name the missing entry too.
+Do not flag a plain link for further reading, or a credit to an outside person.
+See [`visible-attributions`](../../shared/writing/visible-attributions.md#the-groups-tools-and-templates-are-its-own-work-too) ([psw#761](https://github.com/Morrison-Lab/psw/issues/761)).
+
 ## Weaker design chosen to avoid a dependency
 
 On a diff or transcript that hand-rolls what a maintained package already does, or that asks the user before adding a package, check whether the only reason given is keeping the dependency list short.

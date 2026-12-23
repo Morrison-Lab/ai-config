@@ -11,9 +11,10 @@ What it does, for each `git push` in the command:
 
   1. Reads the repo's own caller workflows (`.github/workflows/*.yml`) for jobs
      that `uses:` Morrison-Lab/gha's `check-term-links.yml`,
-     `check-new-line-breaks.yml` or `check-title-references.yml` (added after
-     lds#2793 failed CI on it, 2026-11-18), and takes their literal `with:` inputs (globs,
-     paths-ignore, terms-file, allow-file, clause settings). The repo's CI
+     `check-new-line-breaks.yml`, `check-title-references.yml` (added after
+     lds#2793 failed CI on it, 2026-11-18) or `check-self-credits.yml` (added after
+     psw#755 failed CI on it, psw#761), and takes their literal `with:` inputs (globs,
+     paths-ignore, terms-file, allow-file, clause settings, config). The repo's CI
      configuration stays the single source; nothing is hard-coded per repo, so
      every repo that calls those workflows is covered (as of 2026-10-26: lds,
      sds, pds, mds and rme; psw and ids once they adopt the two checks).
@@ -90,6 +91,15 @@ CHECKS = {
         "inputs": {"globs": "GLOBS", "paths-ignore": "PATHS_IGNORE"},
         "base": "BASE_REF",
         "fail": "FAIL",
+    },
+    "check-self-credits": {
+        "script": "check-self-credits/check-self-credits.py",
+        "prefix": "RC_",
+        "inputs": {"globs": "GLOBS", "paths-ignore": "PATHS_IGNORE", "config": "CONFIG"},
+        "base": "BASE_REF",
+        "fail": "FAIL",
+        # Unlike the three checks above, gha's workflow only warns unless the caller sets `fail: true`.
+        "fail_default": "false",
     },
 }
 CHECK_PREFIXES = tuple(spec["prefix"] for spec in CHECKS.values())
@@ -527,16 +537,17 @@ def run_check(git_root: str, gha_dir: str, call: dict, base: str, terms_dirs: st
     script = os.path.join(gha_dir, spec["script"])
     if not os.path.isfile(script):
         return call["name"], "error", f"{spec['script']} not found in gha checkout"
-    # Start from a clean slate: a stray TERM_LINKS_*, NLB_* or CTR_* in the caller's shell is not CI.
+    # Start from a clean slate: a stray TERM_LINKS_*, NLB_*, CTR_* or RC_* in the caller's shell is not CI.
     env = {k: v for k, v in os.environ.items() if not k.startswith(CHECK_PREFIXES)}
     for k, v in call["inputs"].items():
         suffix = spec["inputs"].get(k)
         if suffix:
             env[spec["prefix"] + suffix] = v
     env[spec["prefix"] + spec["base"]] = base
-    # CI's default is blocking; a repo that sets `fail: false` is not predicted to fail, so honor
-    # it, unless the repo runs the annotation gate, which fails CI on the check's warnings anyway.
-    fail = "true" if call.get("gated") else call["inputs"].get("fail", "true")
+    # Use the workflow's own default (blocking unless `fail_default` says otherwise). A check that
+    # only warns is not predicted to fail, so honor that, unless the repo runs the annotation gate,
+    # which fails CI on the check's warnings anyway.
+    fail = "true" if call.get("gated") else call["inputs"].get("fail", spec.get("fail_default", "true"))
     env[spec["prefix"] + spec["fail"]] = fail
     env.update(spec.get("extra", {}))
     if terms_dirs and call["name"] == "check-term-links":

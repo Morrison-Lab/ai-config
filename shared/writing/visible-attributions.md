@@ -118,7 +118,8 @@ Before a push, `hooks/no-push-with-failing-notes-checks.py` runs it on the added
 ([psw#761](https://github.com/Morrison-Lab/psw/issues/761)).
 The hook covers a repository that calls `check-self-credits.yml` or runs the check on a `run-check.sh` line,
 not one that gets it only through gha's `content-checks.yml` bundle.
-It denies the push only when the check blocks in that repository's CI.
+It denies the push only when the check blocks in that repository's CI,
+and only notes a credit that is still uncommitted.
 So word a pointer to a lab page as further reading the first time.
 
 - **Do:** write "see the [chapter on ethics](https://morrison-lab.github.io/lds/chapters/ethics.html) in lds".

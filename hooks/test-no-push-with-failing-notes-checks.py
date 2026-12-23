@@ -320,20 +320,28 @@ expect("T97 a failing self-credits check denies the push and is named",
        (verdict, "check-self-credits failed" in json.dumps(out)), ("DENY", True))
 
 # A tracked edit that the push does not carry must not deny it: CI never sees that edit.
-for label, commit_failure, want in (
-    ("T98 a failure only in an uncommitted edit does not deny", False, "silent"),
-    ("T99 a failure in the commit still denies beside an uncommitted edit", True, "DENY"),
+# HEAD's a.qmd holds the one line "y", and the working copy adds a second, uncommitted line.
+dirty = make_repo({})
+os.symlink("a.qmd", os.path.join(dirty, "link.qmd"))
+git(dirty, "add", "link.qmd"); git(dirty, "commit", "-qm", "link")
+open(os.path.join(dirty, "a.qmd"), "w", encoding="utf-8").write("y\nuncommitted\n")
+open(os.path.join(dirty, "new, file.qmd"), "w", encoding="utf-8").write("new\n")
+git(dirty, "add", "new, file.qmd")
+NEW_LINE, OLD_LINE = "::error file=a.qmd,line=2::bad", "::error file=a.qmd,line=1::bad"
+for label, output, want in (
+    ("T98 a finding on an uncommitted line", NEW_LINE, True),
+    ("T98 a warning on an uncommitted line, with a title", "::warning title=t,file=a.qmd,line=2::bad", True),
+    ("T98 a file that HEAD does not hold, with an escaped name", "::error file=new%2C file.qmd,line=1::bad", True),
+    ("T99 a finding on a committed line", OLD_LINE, False),
+    ("T99 one finding of each kind", NEW_LINE + "\n" + OLD_LINE, False),
+    ("T99 a finding with no place beside an uncommitted one", NEW_LINE + "\n::error::bad config", False),
+    ("T99 a place named only in the message", "::error title=t::see,file=a.qmd,line=2", False),
+    ("T99 a crash with no finding", "Traceback (most recent call last):", False),
+    ("T99 a line past the end of the file", "::error file=a.qmd,line=99::bad", False),
+    ("T99 a committed symlink, which git shows as its target's path", "::error file=link.qmd,line=1::bad", False),
+    ("T99 a file that is not there", "::error file=gone.qmd,line=1::bad", False),
 ):
-    dirty = make_repo({"c.yml": SELF_CREDITS + "      fail: true\n"})
-    if commit_failure:
-        open(os.path.join(dirty, ".stub-exit"), "w", encoding="utf-8").write("1")
-        git(dirty, "add", ".stub-exit"); git(dirty, "commit", "-qm", "bad")
-    open(os.path.join(dirty, "a.qmd"), "w", encoding="utf-8").write("uncommitted\n")
-    verdict, _ = run("git push origin feat", dirty, 1)
-    expect(label, verdict, want)
-    expect(label + ", and leaves no worktree and keeps the edit",
-           (len(git(dirty, "worktree", "list").splitlines()), open(os.path.join(dirty, "a.qmd"), encoding="utf-8").read()),
-           (1, "uncommitted\n"))
+    expect(f"{label}: only uncommitted is {want}", hook.only_uncommitted(dirty, output), want)
 
 # ai-config#4986: lds's cluster-checks.yml runs its diff-scoped checks as run-check.sh lines.
 BUNDLED = """name: Cluster checks
@@ -516,8 +524,12 @@ if real:
         verdict, _ = run("git push origin feat", r, 0, gha=real)
         expect(label, verdict, want)
     open(os.path.join(r, "page.md"), "a", encoding="utf-8").write(f"\nThis section is adapted from the {lds}.\n")
+    verdict, out = run("git push origin feat", r, 0, gha=real)
+    expect("R5 real self-credits script only notes a credit left uncommitted",
+           (verdict, "check-self-credits reports only uncommitted text" in out.get("systemMessage", "")), ("NOTE", True))
+    git(r, "commit", "-qam", "credit")
     verdict, _ = run("git push origin feat", r, 0, gha=real)
-    expect("R5 real self-credits script passes a credit left uncommitted", verdict, "silent")
+    expect("R6 real self-credits script denies that credit once committed", verdict, "DENY")
 
 if fails:
     sys.exit("FAILED:\n" + "\n".join(fails))

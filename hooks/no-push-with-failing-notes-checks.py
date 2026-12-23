@@ -25,8 +25,10 @@ What it does, for each `git push` in the command:
      shows the tag or branch moved, since `v3` slides; the daily stamp is the
      offline fallback; override with `GHA_CHECKS_DIR` for a checkout), against
      `origin/main`.
-  3. DENIES the push when any check exits non-zero, naming the findings. A
-     check's `fail: false` is honored, except in a repo that also calls gha's
+  3. DENIES the push when any check exits non-zero, naming the findings.
+     A check whose every finding is on uncommitted text gives a note instead,
+     since this push does not carry that text.
+     A check's `fail: false` is honored, except in a repo that also calls gha's
      annotation gate, which fails CI on the warnings a non-failing check emits.
 
 `check-term-links` also learns terms from the prerequisite sites (mds, pds, sds, ...),
@@ -53,9 +55,9 @@ import shlex
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import unquote
 
 GHA_URL = "https://github.com/Morrison-Lab/gha.git"
 CACHE_ROOT = os.path.join(os.path.expanduser("~"), ".cache", "ai-config")
@@ -168,7 +170,8 @@ if _SIBLING is None:
 
 def _git(args, cwd=None, timeout=10):
     try:
-        res = subprocess.run(["git"] + args, capture_output=True, text=True, cwd=cwd, timeout=timeout)
+        res = subprocess.run(["git"] + args, capture_output=True, encoding="utf-8", errors="replace",
+                             cwd=cwd, timeout=timeout)
     except (OSError, subprocess.SubprocessError):
         return None
     return res.stdout.strip() if res.returncode == 0 else None
@@ -597,25 +600,38 @@ def run_bundled(git_root: str, gha_dir: str, call: dict, base: str):
     return name, ("ok" if proc.returncode == 0 else "fail"), out
 
 
-def recheck_commit(git_root: str, failed: list, base: str) -> list:
-    """Run each failed (gha_dir, call, terms_dirs) again on HEAD alone, and return its results.
+FINDING_AT = re.compile(r"^::(?:error|warning) (?:[^:]*?,)?file=([^,:]+),(?:[^:]*?,)?line=(\d+)")
 
-    Most of gha's scripts read the working tree, so an edit to a tracked file that this push
-    does not carry can fail one that CI would pass. HEAD is checked out in a temporary worktree,
-    with no git hooks run, so the user's own files are never touched."""
-    base_sha = _git(["rev-parse", base + "^{commit}"], cwd=git_root)
-    with tempfile.TemporaryDirectory(prefix="ai-config-push-") as parent:
-        tree = os.path.join(parent, "head")
-        no_hooks = ["-c", f"core.hooksPath={os.devnull}"]
-        added = _git([*no_hooks, "worktree", "add", "-q", "--detach", tree, "HEAD"],
-                     cwd=git_root, timeout=CHECK_TIMEOUT)
-        if added is None or not base_sha:
-            why = "it fails on uncommitted edits, and the commit could not be checked out alone"
-            return [(call["name"], "error", why) for _, call, _ in failed]
-        try:
-            return [run_check(tree, gha_dir, call, base_sha, terms) for gha_dir, call, terms in failed]
-        finally:
-            _git(["worktree", "remove", "--force", tree], cwd=git_root, timeout=CHECK_TIMEOUT)
+
+def only_uncommitted(git_root: str, output: str) -> bool:
+    """True when every finding sits on a line of text that HEAD's copy of the file does not hold.
+
+    Most of gha's scripts read the working tree, so they also report an edit this push does not
+    carry, which CI never sees. A finding with no file and line, or in a file with no uncommitted
+    edit, counts as committed. One case is let through for CI to catch: a committed violation that
+    an uncommitted edit hides, by changing its line or by giving the check an earlier finding."""
+    reported = [ln for ln in output.splitlines() if ln.startswith(("::error", "::warning"))]
+    places = [FINDING_AT.match(ln) for ln in reported]
+    if not places or not all(places):
+        return False
+    diff = ["-c", "core.quotepath=false", "diff", "--name-only", "--no-renames"]
+    edited = (_git([*diff, "HEAD"], cwd=git_root) or "").splitlines()
+    added = (_git([*diff, "--diff-filter=A", "HEAD"], cwd=git_root) or "").splitlines()
+    try:
+        for place in places:
+            path, number = unquote(place[1]), int(place[2])
+            if path in added:
+                continue
+            committed = _git(["show", f"HEAD:{path}"], cwd=git_root) if path in edited else None
+            if committed is None:
+                return False
+            with open(os.path.join(git_root, path), encoding="utf-8") as handle:
+                line = handle.read().split("\n")[number - 1].strip()
+            if line in {ln.strip() for ln in committed.split("\n")}:
+                return False
+    except (OSError, ValueError, IndexError):
+        return False
+    return True
 
 
 def findings(output: str, limit: int = 25) -> str:
@@ -772,14 +788,18 @@ def evaluate(command: str):
                 if not fetched[slug]:
                     notes.append(f"check-term-links: could not fetch {slug} for its terms, "
                                  "so it knows fewer terms than CI.")
-            jobs = [(gha_dir, call, " ".join(fetched[r] for r in terms_from(git_root, call) if fetched.get(r)))
-                    for call, gha_dir in runnable]
-            results = list(pool.map(lambda job: run_check(git_root, job[0], job[1], base, job[2]), jobs))
-        redo = [i for i, (_, status, _) in enumerate(results) if status == "fail"]
-        if redo and _git(["status", "--porcelain", "--untracked-files=no"], cwd=git_root):
-            for i, result in zip(redo, recheck_commit(git_root, [jobs[i] for i in redo], base)):
-                results[i] = result
-        failed = [(n, out) for n, status, out in results if status == "fail"]
+            results = list(pool.map(
+                lambda cg: run_check(
+                    git_root, cg[1], cg[0], base,
+                    " ".join(fetched[r] for r in terms_from(git_root, cg[0]) if fetched.get(r))),
+                runnable))
+        failed = []
+        for n, status, out in results:
+            if status == "fail" and only_uncommitted(git_root, out):
+                notes.append(f"{n} reports only uncommitted text, which this push does not carry. Fix it before "
+                             f"you commit it; CI still checks the committed text:\n{findings(out)}")
+            elif status == "fail":
+                failed.append((n, out))
         unrun = [n for n, status, _ in results if status == "error"]
         for n, status, out in results:
             if status == "error":

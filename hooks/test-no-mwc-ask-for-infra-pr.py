@@ -9,6 +9,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import write_fake_exe  # noqa: E402
+
 # A project-thread marker in the environment running these tests would turn on
 # the no-transcript pass (ai-config#6755); the blind cases set it themselves.
 os.environ.pop("CLAUDE_CODE_PROJECTS_SESSION", None)
@@ -474,10 +477,7 @@ def state_cases():
     """Cases that need GitHub's answer, served by a stub `gh` first on PATH."""
     fails = 0
     with tempfile.TemporaryDirectory() as bindir:
-        stub = os.path.join(bindir, "gh")
-        with open(stub, "w", encoding="utf-8") as fh:
-            fh.write(STUB.format(python=sys.executable, table=json.dumps(ISSUES)))
-        os.chmod(stub, 0o755)
+        write_fake_exe(bindir, "gh", STUB.format(python=sys.executable, table=json.dumps(ISSUES)))
         env = dict(os.environ, PATH=bindir + os.pathsep + os.environ.get("PATH", ""))
         env.pop("NO_MWC_INFRA_HOOK_DISABLE_FETCH", None)
         for name, tool, body, deny in STATE_CASES:

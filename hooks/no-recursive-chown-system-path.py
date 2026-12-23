@@ -172,7 +172,7 @@ try:
     from shellcmd import (COMMAND_WRAPPERS, SHELL_KEYWORDS, _comment_free,
                           _heredoc_free, resolve_cd_target, shell_c_expansions,
                           simple_commands_with_scope)
-    from system_paths import protected_path_reason
+    from system_paths import protected_path_reason, shell_path
 except Exception as _exc:  # broken install: say so, then allow
     print(f"no-recursive-chown-system-path: cannot load scripts/lib "
           f"({_exc}); not evaluating", file=sys.stderr)
@@ -711,23 +711,6 @@ def _shown(text):
     return text.replace(SUB, "$(...)").replace(PWD_SUB, "$(pwd)")
 
 
-def _shell_path(path):
-    """PATH as a shell writes it, so the operands of a command compare with it.
-
-    The harness and `os.path` name a directory natively, which on Windows is
-    `C:\\Users\\me` where Git Bash says `/c/Users/me`. A path that is already
-    POSIX comes back unchanged, and None stays None.
-    """
-    if path is None:
-        return None
-    if os.sep == "\\":
-        path = path.replace("\\", "/")
-    drive = re.match(r"([A-Za-z]):[/\\]", path)
-    if drive:
-        path = f"/{drive.group(1).lower()}/" + path[3:].replace("\\", "/")
-    return path
-
-
 def _user_home(name):
     """What a shell's `~name` expands to.
 
@@ -736,7 +719,7 @@ def _user_home(name):
     """
     if os.name == "nt" and name == "root":
         return "/root"
-    return _shell_path(os.path.expanduser("~" + name))
+    return shell_path(os.path.expanduser("~" + name))
 
 
 def _above(path, here):
@@ -904,7 +887,7 @@ def _scan(piece, cwd, home, outer, level=0, ctx=None):
                 cd_words = [lead[0]] + [g[0] if g and g is not UNREAD and not g[1] else None
                                         for g in got]
                 unknown = None in cd_words or any(SUB in tok for tok in lead)
-                new = None if unknown else _shell_path(resolve_cd_target(cd_words, here))
+                new = None if unknown else shell_path(resolve_cd_target(cd_words, here))
                 # From an unknown directory only an absolute target is known.
                 new = new if new and (here or posixpath.isabs(new)) and len(new) <= PATH_MAX else None
                 news, fork, stay = [new], maybe, here
@@ -1090,9 +1073,9 @@ def main() -> int:
     if not isinstance(command, str):
         return 0
     cwd = payload.get("cwd")
-    cwd = _shell_path(cwd if isinstance(cwd, str) and cwd else os.getcwd())
+    cwd = shell_path(cwd if isinstance(cwd, str) and cwd else os.getcwd())
     # A shell's `~` is $HOME, which expanduser ignores on Windows.
-    home = posixpath.normpath(_shell_path(os.environ.get("HOME") or os.path.expanduser("~")))
+    home = posixpath.normpath(shell_path(os.environ.get("HOME") or os.path.expanduser("~")))
     hit = _hit(command, cwd, home)
     if not hit:
         return 0

@@ -9,6 +9,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import sh_path  # noqa: E402
+
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-oversized-pr-push.py")
 ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
@@ -374,15 +377,15 @@ def main():
         ("unmarked generator output still counts", run("git push", gen_unmarked), True),
         ("ALLOW_LARGE_PR=1 prefix passes", run("ALLOW_LARGE_PR=1 git push", sweep), False),
         ("chained push is still measured", run("git fetch && git push origin feature", sweep), True),
-        ("git -C path push is measured at that path", run(f"git -C {sweep} push", small), True),
+        ("git -C path push is measured at that path", run(f"git -C {sh_path(sweep)} push", small), True),
         ("cd into the big repo then push is measured there (#5101)",
-         run(f"cd {sweep} && git push", small), True),
+         run(f"cd {sh_path(sweep)} && git push", small), True),
         ("cd into the small repo then push passes (#5101)",
-         run(f"cd {small} && git push", sweep), False),
+         run(f"cd {sh_path(small)} && git push", sweep), False),
         ("a cd in a closed subshell does not move the later push (#5101)",
-         run(f"(cd {sweep}) && git push", small), False),
+         run(f"(cd {sh_path(sweep)}) && git push", small), False),
         ("cd then git -C . push is measured in the cd target (#5101)",
-         run(f"cd {sweep} && git -C . push", small), True),
+         run(f"cd {sh_path(sweep)} && git -C . push", small), True),
         ("a non-push command passes", run("git status", sweep), False),
         ("the word push in prose passes", run("echo 'git pushing is fun'", sweep), False),
         ("not a Bash call passes", run("", sweep, raw=json.dumps(

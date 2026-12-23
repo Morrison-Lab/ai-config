@@ -11,6 +11,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from findbash import native_bash  # noqa: E402
+
 HOOK = sys.argv[1]
 C = "gh repo " + "create"
 APPLY = "examples/branch-rulesets/apply-all.sh"
@@ -320,7 +323,7 @@ guide_chain = [line.replace("<name>", "x").replace("<template>", "qwt")
                for line in guide[start:start + len(chain)]]
 order = [next((i for i, line in enumerate(chain) if text in line), -1)
          for text in (C, "apply-all.sh", "branches/gh-pages", "-X POST", "-X PUT")]
-syntax = subprocess.run(["bash", "-n", "-c", "\n".join(chain)], capture_output=True, check=False)
+syntax = subprocess.run([native_bash(), "-n", "-c", "\n".join(chain)], capture_output=True, check=False)
 
 
 def run_chain(reads_before_branch):
@@ -342,7 +345,7 @@ def run_chain(reads_before_branch):
         }
     """
     script = fakes + "\n".join(chain).replace(APPLY, "applier")
-    done = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False,
+    done = subprocess.run([native_bash(), "-c", script], capture_output=True, text=True, check=False,
                           env={**os.environ, "MISSES": str(reads_before_branch)})
     calls = done.stdout.split()
     return done.returncode, calls.count("read"), [c for c in calls if c != "read"]

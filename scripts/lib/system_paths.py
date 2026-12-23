@@ -6,6 +6,7 @@ guards protect the same places.
 """
 from __future__ import annotations
 
+import os
 import re
 
 TOP_LEVEL = {"bin", "boot", "dev", "etc", "home", "lib", "lib32", "lib64", "libx32",
@@ -23,6 +24,23 @@ APP_TREES = ("/var/lib", "/var/log", "/var/spool")
 WEB_ROOTS = ("/usr/share/nginx/html",)
 VAR_CORE = {"dpkg", "apt", "rpm", "dnf", "yum", "pacman", "systemd", "sudo",
             "polkit-1", "PackageKit", "ucf"}
+
+
+def shell_path(path):
+    """PATH as a shell writes it, so the operands of a command compare with it.
+
+    The harness and `os.path` name a directory natively, which on Windows is
+    `C:\\Users\\me` where Git Bash says `/c/Users/me`. A path that is already
+    POSIX comes back unchanged, and None stays None.
+    """
+    if path is None:
+        return None
+    if os.sep == "\\":
+        path = path.replace("\\", "/")
+    drive = re.match(r"([A-Za-z]):[/\\]", path)
+    if drive:
+        path = f"/{drive.group(1).lower()}/" + path[3:].replace("\\", "/")
+    return path
 
 
 def protected_path_reason(path, home, weak=False):

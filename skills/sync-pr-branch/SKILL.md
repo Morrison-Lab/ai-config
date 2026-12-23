@@ -16,6 +16,8 @@ Merge the remote branch in whenever it has moved.
 Being behind `main` is not a reason to sync: a PR that is only behind `main` merges on its current head.
 Merge `main` in only when the branch conflicts with it, needs a named fix on it (`MERGE_MAIN_FOR=<sha|#PR>` on the merge command), the checker refuses the head as stale because `main` changed `.github/workflows/`, or its runs name a stacked base that merged and was deleted (`MERGE_MAIN_FOR=base:<branch>`, ai-config#6001) (Ezra, 2026-11-20, ai-config#5988;
 `hooks/no-routine-main-merge.py` denies the rest).
+GitHub can report a conflict that a local trial merge does not show: a submodule pin moved on both sides, or a branch with two merge bases.
+Push the branch first, so its HEAD is the PR's head, and the hook then reads the PR's `mergeable` field ([ai-config#6463](https://github.com/Morrison-Lab/ai-config/issues/6463)).
 A link target or anchor that a just-merged PR added counts as a named fix:
 psw#767 linked an example anchor that psw#764 had added, and `MERGE_MAIN_FOR='#764' git merge --no-edit origin/main` went through where the bare merge was denied (2026-12-03).
 Fetch `main` in an earlier command, and stash uncommitted edits around the merge.

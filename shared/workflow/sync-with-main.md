@@ -3,7 +3,8 @@ Every merge of `main` moves the head, which re-runs the PR's whole CI and voids 
 A PR that is only behind `main` merges on its current head.
 The branch takes `main` in exactly five cases:
 
-- **(a) Conflict:** the branch conflicts with `main`.
+- **(a) Conflict:** the branch conflicts with `main`, by a local trial merge or by GitHub's `mergeable: false` on the open PR.
+  GitHub reports two conflicts that local git does not: a submodule pin moved on both sides, and a branch with two merge bases ([ai-config#6463](https://github.com/Morrison-Lab/ai-config/issues/6463)).
 - **(b) A named fix:** the branch needs a specific commit or PR on `main`, such as the fix for a check it fails.
   Name it on the merge command: `MERGE_MAIN_FOR=<sha> git merge origin/main` or `MERGE_MAIN_FOR='#<PR>' git merge origin/main`.
   A re-run of the failed check does not stand in for this merge: it replays the PR's old merge commit, so a fix to a check's config on `main`, such as a link-checker exclusion, never reaches it ([mds#929](https://github.com/Morrison-Lab/mds/pull/929) after [mds#930](https://github.com/Morrison-Lab/mds/pull/930), 2026-11-30).
@@ -34,7 +35,7 @@ The branch takes `main` in exactly five cases:
   Dispatching the `workflow_dispatch` workflows by hand does not stand in for it, since build and preview run only on `pull_request`.
 
 `hooks/no-routine-main-merge.py` denies any other `git merge` or `git pull` of `main` into a PR branch, and every server-side update-branch call, since those cannot say why.
-It checks (a) with `git merge-tree`, (c) with a diff of `.github/workflows/`, and (b) by finding the named commit or PR on `main` and missing from the branch.
+It checks (a) with `git merge-tree` and then by reading the PR's `mergeable` field, which needs HEAD pushed as the PR's head, (c) with a diff of `.github/workflows/`, and (b) by finding the named commit or PR on `main` and missing from the branch.
 It checks (d) with `git ls-remote`, which must find no such branch on the remote, and by finding a `Merge pull request #N from <owner>/<branch>` commit on `main` that the branch lacks, or a stale remote-tracking ref for the base whose tip is on `main`, with `main` ahead of the branch.
 A squash-merged base leaves neither trace, so the hook denies it.
 When a squash-merged base leaves the stacked PR's required checks unstarted, name the squash commit as the fix under (b): `MERGE_MAIN_FOR=<squash sha> git merge origin/main` (psw#823 after psw#822, 2026-12-15, where `base:` and `no-pr-ci` were both refused).

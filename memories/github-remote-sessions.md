@@ -504,7 +504,7 @@ Issuing one operation per call is worth doing on that evidence, and it also make
 The distinction is whether the second attempt changes the *shape* of the request or merely repeats it hoping the classifier lands differently.
 One unbundled retry of an action you can state plainly is defensible, since it asks a different question --- whether the bundling was the objection --- rather than the same one twice.
 A third rephrasing is bypassing the intent.
-When the single-purpose form is still refused, that is the answer: [`mistake-patterns`](mistake-patterns.md)'s Pattern 43 governs from there --- stop after the classifier's second denial of the same goal and hand the user the decision, which may be a Bash permission rule.
+When the single-purpose form is still refused, that is the answer: [`mistake-patterns`](mistake-patterns.md)'s Pattern 43 governs from there --- retry the identical call once, then stop after its second denial and hand the user the decision, which may be a Bash permission rule.
 Its Don't half also rules out routing the refused action through a peer session, a separately-billed CLI, or the MCP write tools, each of which launders the user's decision rather than satisfying it.
 
 **A read-only call on a sensitive path is refused too, which is easy to misread as the write having failed.**

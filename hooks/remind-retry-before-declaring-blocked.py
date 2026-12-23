@@ -169,13 +169,11 @@ relented is not one to warn about. The number still cannot tell three
 phrasings of one goal from three unrelated commands, so the text says "if they
 are rephrasings of one goal" rather than asserting it.
 
-On the second denial itself the hook states the tension and stops. Pattern
-43's Do bullet says to stop probing after the second denial of the same goal
-and hand the user the decision; #2994 measured a success after three denials.
-Both are in this corpus, neither has been retired, and a guard is the wrong
-place to settle it -- so the message puts both to the user, which is what
-Pattern 43's Do bullet asks for anyway. Reconciling the two texts is tracked
-as ai-config#3008.
+On the second denial itself the hook states the rule Ezra settled on
+ai-config#3008 (2026-12-23): retry the identical call once, never reworded or
+rerouted, and after its second denial stop and hand the user the decision.
+#2994's success after more denials is background for that decision, not a
+license to keep retrying.
 
 TWO LIMITATIONS, STATED RATHER THAN HIDDEN
 ------------------------------------------
@@ -458,29 +456,21 @@ def message(label, stretch, total, shapes=1):
     )
     if stretch == 1:
         act = (
-            "A denial is a decision to report, not a wall to push past. "
-            "Ezra's standing rule is not to push past auto-mode classifier "
-            "denials: stop, tell the user what was denied, and ask. "
+            "The rule (ai-config#3008, Ezra, 2026-12-23): retry the "
+            "identical call once, never reworded or rerouted; after its "
+            "second denial, stop, tell the user what was denied, and ask. "
             "ai-config#2994 measured a byte-identical command succeeding "
-            "after three denials; that is background for the user's "
-            "decision, not an instruction to retry.\n"
+            "after three denials; one retry is the allowance.\n"
         )
     else:
-        # Deliberately NOT a verdict either way. The corpus is in genuine
-        # tension here: Pattern 43's Do bullet says stop probing after the
-        # second denial of the same goal and hand the user the decision,
-        # while #2994 measured the same command succeeding after three
-        # denials. This hook is not the place to settle that, so it states
-        # both and gives the decision to the person the Do bullet names.
+        # Ezra settled this on ai-config#3008 (2026-12-23): one identical
+        # retry, then stop and hand the user the decision.
         act = (
-            "You have already re-run it, and the corpus pulls both ways from "
-            "here. mistake-patterns Pattern 43 says to stop probing after "
-            "the classifier's second denial of the same goal and hand the "
-            "user the decision (push manually, restart the session, add a "
-            "permission rule); #2994 measured a byte-identical command "
-            "succeeding after three denials. Put both to the user and let "
-            "them choose, rather than settling it by declaring the path "
-            "closed.\n"
+            "You have already re-run it once. The rule (ai-config#3008, "
+            "Ezra, 2026-12-23): retry the identical call once, never "
+            "reworded or rerouted; after its second denial, stop and hand "
+            "the user the decision (push manually, restart the session, add "
+            "a permission rule).\n"
         )
     warn = ""
     if shapes > 1:

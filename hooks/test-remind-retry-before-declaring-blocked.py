@@ -565,7 +565,7 @@ try:
                   *[t for t, _ in noreset]):
             os.unlink(p)
     content += [
-        ("tell the user what was denied, and ask" in out_one,
+        ("retry the identical call once" in out_one,
          "one denial: advises a single retry"),
         ("denied once so far" in out_one,
          "one denial: supplies the measured wording"),
@@ -593,12 +593,12 @@ try:
          "the session total is reported alongside it"),
         ("denied 2 times so far" in out_reset,
          "the wording to report quotes the total, not the stretch"),
-        ("tell the user what was denied, and ask" in out_reset,
+        ("retry the identical call once" in out_reset,
          "an allowed run restores the retry advice"),
         ("denied a tool call once in a row" in out_failed,
          "a run the classifier allowed resets it even if it failed"),
         ("git push origin alpha" in out_interleaved.split("denied:")[1]
-         .split("A denial is a decision to report")[0],
+         .split("The rule (ai-config#3008")[0],
          "interleaved denials: ordered by each command's FIRST denial"),
         ("gh secret delete TOKEN -R Morrison-Lab/qmt 2>&1\n"
          in out_multiline,
@@ -607,7 +607,7 @@ try:
          "and is not collapsed into a different shell command"),
         ("denied a tool call once in this session" in out_replayed,
          "a replayed record is not a second denial"),
-        ("tell the user what was denied, and ask" in out_replayed,
+        ("retry the identical call once" in out_replayed,
          "so the retry advice is not withheld by a replay"),
         ("denied a tool call once in this session" in out_no_uuid,
          "a record with no uuid is still counted"),
@@ -621,20 +621,15 @@ try:
          "and hedges, because it cannot tell variants from unrelated work"),
         ("stop generating new shapes" not in out_one,
          "a single denied command gets no variation warning"),
-        # Pattern 43's Do bullet and #2994's measurement pull opposite ways
-        # here. A guard is the wrong place to settle that, so the message
-        # states both and hands the decision over -- which is what the Do
-        # bullet asks for.
-        ("Pattern 43 says to stop probing" in out_two,
-         "two denials: states Pattern 43's rule"),
-        ("succeeding after three denials" in out_two,
-         "two denials: states #2994's measurement beside it"),
-        ("let them choose" in out_two,
+        # ai-config#3008: one identical retry, then stop and ask.
+        ("retry the identical call once" in out_two,
+         "two denials: states the one-retry rule"),
+        ("stop and hand the user the decision" in out_two,
          "two denials: hands the decision to the user"),
     ]
     content += [("denied 2 times so far" in out, desc)
                 for out, desc in out_noreset]
-    content += [("Pattern 43 says to stop probing" in out,
+    content += [("stop and hand the user the decision" in out,
                  desc.replace("does not reset the stretch",
                               "leaves the stretch at 2")
                      .replace("still does not reset it",

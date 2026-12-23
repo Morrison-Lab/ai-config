@@ -730,10 +730,11 @@ A clean automated review from every available provider evaluating the current HE
   of that script; not built yet.
 
 ## Pattern 43: Auto-Mode Push-Guard Deadlock --- Stale Plugin-Cache Hook Plus Classifier-Denied Overrides
-- **Do**: stop probing after the classifier's second denial of the same goal and hand the user the decision (push manually, restart the session, or add a permission rule).
-- **Do**: on a fresh denial, retry the exact same command once, unrephrased,
+- **Do**: on a fresh denial, retry the exact same call once, unrephrased and not rerouted,
   before escalating --- measured 2026-09-06/07 to recover the goal three
   separate times with no settings change.
+- **Do**: after the second denial of that same call, stop and hand the user the decision (push manually, restart the session, or add a permission rule).
+  Ezra settled the count on [#3008](https://github.com/Morrison-Lab/ai-config/issues/3008) (2026-12-23): one retry, then stop.
 - **Don't**: keep rephrasing the override or the dispatch --- each denied variant makes the classifier more suspicious, locking out even the sanctioned paths;
   and don't route the push around the guard through a peer session, a separately-billed CLI, or the MCP GitHub write tools ---
   each is permission laundering:

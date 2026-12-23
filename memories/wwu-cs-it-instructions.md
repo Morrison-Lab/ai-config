@@ -60,16 +60,17 @@ queue commands, common shell built-ins, viewing and editing files, light git, `s
   Desktops have Apptainer and R, no Quarto; set `request_disk`.
 - The other two heads take the same key and `GSSAPIAuthentication=no` from `cf463-02`, on port 22 and by full name:
   `csci-head.cluster.cs.wwu.edu` (checked 2026-12-23) and `cse-head.cluster.cs.wwu.edu` (checked 2026-12-16).
-  - **Do:** `ssh -p 22 morri313@csci-head.cluster.cs.wwu.edu condor_q`.
+  - **Do:** `ssh -p 22 -i ~/.ssh/id_ed25519_condor -o GSSAPIAuthentication=no morri313@csci-head.cluster.cs.wwu.edu condor_q`.
   - **Don't:** reuse port 922, which fails there with "No route to host", or the short name `csci-head`, which `cf463-02` does not resolve.
 - Plain `condor_status` does not show GPUs.
-  List them with `condor_status -constraint 'TotalGPUs > 0' -af:h Machine State TotalGPUs GPUs GPUs_DeviceName GPUs_GlobalMemoryMb`.
-  On 2026-12-23 the `csci-head` pool had 3 H100 (81 GB) and 27 RTX 2080 Ti (11 GB) GPUs, and the `csci-lab-head` pool had desktop cards up to the 24 GB RTX 4090.
+  List them with `condor_status -constraint 'TotalGPUs > 0' -af:h Machine State TotalGPUs GPUs GPUs_DeviceName GPUs_GlobalMemoryMb`, where `GPUs` counts the free ones on an unclaimed slot.
+  Over ssh, put double quotes around the whole remote command, or the remote shell reads `> 0` as a redirect and writes a file named `0`.
+  On 2026-12-23 the `csci-head` pool had 3 H100 (81 GB) and 27 RTX 2080 Ti (11 GB) GPUs free, and the `csci-lab-head` pool had desktop cards up to the 24 GB RTX 4090.
 - `quota` is not installed on `cf463-02` (checked 2026-12-23).
 - The lab research folder is `/cluster/research-groups/morrison` (5 TB), mounted on `cse-head` and `csci-head` but not on `csci-lab-head` (checked 2026-12-16).
   On a head, use it only for viewing and moving files.
   A glob such as `ls -d /*/*` on a head hangs on `/afs`.
-- The WWU hosts resolve on the Mac only while the OpenVPN tunnel is up.
+- On the Mac, `cf463-02.cs.wwu.edu` did not resolve with the OpenVPN tunnel down (checked 2026-12-22), so an ssh "Could not resolve hostname" there means checking the VPN first.
   Test with `dscacheutil -q host -a name <host>` or `ssh`, since `host` bypasses the macOS VPN resolver and reports NXDOMAIN even when the tunnel is up (checked 2026-12-16).
 - Execute nodes mount the NFS home, and jobs run as the submitter (`condor-batch` once ran jobs in the home with `should_transfer_files = NO`).
   So a credential file already in the home is readable by a job under the same Unix permissions as on the head.

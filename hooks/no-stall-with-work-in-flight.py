@@ -54,6 +54,7 @@ try:
 except Exception:
     sys.exit(0)
 
+# transcript-shapes-skip: antigravity -- sbatch and nohup launches are Claude Code Bash tool calls; an Antigravity transcript has none to read.
 # structured-output: none: LAUNCH_RX only recognizes a command in a transcript; no model is called.
 HOOK = "no-stall-with-work-in-flight"
 MESSAGE = os.path.join(_HERE, "messages", f"{HOOK}.md")

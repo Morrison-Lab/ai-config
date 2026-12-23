@@ -26,6 +26,8 @@ Four more misses sent [#5615](https://github.com/Morrison-Lab/ai-config/pull/561
 - **Don't:** push a new hook, test, README row and rule section together without counting them.
 - **Do:** run `python3 scripts/check-personal-identifiers.py` before pushing an edit to a shared rule, skill, hook or script, and move any machine name, home path or account into per-user configuration (`hooks/no-push-with-personal-identifiers.py` denies the push otherwise, ai-config#5187).
 - **Don't:** report a head as final while `validate` is red on it.
+- **Do:** edit one `skills/*/SKILL.md` in the same PR as a new hook or shared rule, or put `skill-impact: none - <reason>` in the PR body, because gha's `new-line-breaks` job fails a rule change with neither.
+- **Do:** pass `encoding="utf-8"` to every text-mode `open()` in a hook test (`scripts/check-text-encoding.py`), and join a relative `git -C <path>` onto the session cwd in a hook that reads it.
 - **Do:** add the `README.md` hook-catalog row in the same commit as the hook (`check-hook-catalog.py`).
 - **Don't:** leave the row for the review round.
 - **Do:** give every algorithmic check both a writer rule and a reviewer instruction, then commit and run `python3 scripts/check-check-has-instructions.py`.

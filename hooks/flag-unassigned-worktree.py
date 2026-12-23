@@ -458,7 +458,10 @@ CROSS_REPO_NOTE = (
 
 # Not preceded by a word character, `.`, `:`, `/`, `~` or `-`, so URL paths and
 # relative paths are not read as absolute ones.
-_ABS_PATH = re.compile(r"(?<![\w.:/~-])~?/[\w.@+-]+(?:/[\w.@+-]+)*")
+if os.name == "nt":  # `C:\x` or `C:/x`; a short name such as `RUNNER~1` holds a `~`
+    _ABS_PATH = re.compile(r"(?<![\w.:/\\~-])(?:~|[A-Za-z]:)?[/\\][\w.@+~/\\-]+")
+else:
+    _ABS_PATH = re.compile(r"(?<![\w.:/~-])~?/[\w.@+-]+(?:/[\w.@+-]+)*")
 MAX_PATHS = 20
 # Seconds for the whole path scan, so slow git calls stay inside the hook timeout.
 SCAN_BUDGET = 5

@@ -119,9 +119,10 @@ Recorded from the Machine Learning course project (2026-10-12 to 2026-10-16, wit
   This is a case of [`dont-reinvent-wheel`](../shared/principles/dont-reinvent-wheel.md): our own in-flight work counts as an existing solution.
   2nd occurrence, 2026-12-23: a thread opened [ai-config#7145](https://github.com/Morrison-Lab/ai-config/pull/7145) and only then, from its reviewer, learned that [ai-config#7048](https://github.com/Morrison-Lab/ai-config/pull/7048) already made the same removal.
 - **A cloud thread can lose every tool call when too many sessions run at once.**
-  On 2026-12-23 each call, including the ones that post to the thread, failed in the ai-config plugin's hooks with
-  the message that the session's cloud environment could not start because too many chats, tasks, or sessions were running.
-  **Do:** stop after a couple of refusals, leave the next step on a scheduled message, and retry when something wakes the thread.
+  On 2026-12-23 each call, including the ones that post to the thread, failed in the ai-config plugin's hooks,
+  which reported that the session's cloud environment could not start because too many chats, tasks, or sessions were running.
+  **Do:** schedule a wake before a long wait, and once calls are refused, stop after a couple of tries,
+  state the next step in the turn's final text, and retry when something wakes the thread.
   **Don't:** keep retrying inside the same turn.
 - **Transfer GitHub issues from a device session.**
   GitHub has no REST endpoint for an issue transfer: it needs the GraphQL `transferIssue` mutation,

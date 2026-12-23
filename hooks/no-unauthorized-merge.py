@@ -3374,7 +3374,9 @@ def submodule_bump_applies(target: str, number: int, paths: set) -> bool:
 #     `[submodule "..."]` sections whose `path` is a removed gitlink;
 #   - in each other file, every hunk deletes at least as many lines as it
 #     adds, every deleted line names a removed submodule, and no added line
-#     does, so an edit can only drop or reword a line that named it.
+#     does, so an edit can only drop or reword a line that named it;
+#   - in a root Quarto config, comment lines are left out of that count and
+#     may change freely, since a reader sees none of them.
 # Anything else, including a file outside that list, denies.
 
 _REMOVAL_TEXT_FILES = re.compile(r"_quarto(?:-[\w.-]+)?\.ya?ml|LICENSE\.md|README\.md")

@@ -652,6 +652,7 @@ cookieconsent.run({
 <li><strong>Don’t:</strong> run an unpinned merge under the infra grant; unpinned merges deny because the guard cannot verify that the merged commit matches what it inspected.</li>
 <li><strong>Don’t:</strong> read a refusal as the PR not being infra until the command names one PR number, one target, and pins the matching head commit SHA.</li>
 <li><strong>Don’t:</strong> expect this grant to clear Claude Code’s own auto-mode permission checker, which is separate from this hook and may still need a permission rule.</li>
+<li><strong>Don’t:</strong> offer to merge an infra PR or a dependency bump “if you say merge” (Ezra, 2026-12-21: “dependency bumps are infra”). <code>hooks/no-mwc-ask-for-infra-pr.py</code> refuses the offer.</li>
 </ul>
 <p><code>NO_UNAUTHORIZED_MERGE_DISABLE_INFRA_GRANT=1</code> turns the grant off; nothing turns it on. The hook’s test suite sets it so that no subprocess case depends on a live PR’s files.</p>
 </section>

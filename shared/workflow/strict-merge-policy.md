@@ -67,7 +67,9 @@ The agent writes a card's text, so the hook counts a tap only when all of these 
 - The tapped option's consequence is "I merge" followed by each pull request, as `owner/repo#N` or its `github.com` pull URL, and nothing else.
   Join several with commas or "and": "I merge owner/repo#1 and owner/other#2."
   The waiver covers the pull requests named there and no other.
-  The hook does not read the card's question.
+  This hook does not read the card's question.
+  On an infrastructure PR, `hooks/no-mwc-ask-for-infra-pr.py` does:
+  ask whether to waive the check, as in "Waive the check for owner/repo#1?", and leave the word "merge" out of the question.
 - The platform verified the tap, and the session that merges is the session that posted the card.
 
 A waiver in another session's note, or a tap relayed from another thread, does not count.
@@ -325,6 +327,7 @@ apart from a page split's renamed headings and reworded overview, a changed word
   So a hyperlink-only, crossref-fix or rewrap-only PR merges through the merge tool with its head SHA pinned and no override.
   The guard cannot yet see a new id or a render-identical LaTeX change, so read the diff to classify those.
   `hooks/no-mwc-ask-for-infra-pr.py` denies a reply that asks otherwise (ai-config#5097), including a reply that asks the user to type a merge line such as `merge gha 2152 <sha>` for one (ai-config#6021).
+  A report of an infra PR that has already merged passes, and so does the "Waive the check" card (ai-config#6110, ai-config#7033).
   It also denies a decision card or a coordinator relay that asks to merge infra PRs, such as "Merge the six caller PRs?",
   because Ezra answered that card with "infra has permanent mwc in all repos" (2026-11-21, ai-config#6054).
 - **Do:** merge a caller, workflow or other infra PR with its number and head SHA written literally, as exactly `gh api -X PUT repos/<owner>/<repo>/pulls/2174/merge -f merge_method=squash -f sha=<40-hex>` and nothing else in the command.

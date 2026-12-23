@@ -91,9 +91,8 @@ from the rule.
 The tell is the verdict "this one points forward correctly, so it stays".
 That sentence restates the definition of the thing being looked for, so it is
 never a reason to keep a pointer.
-The one real defence is different in kind: a deliberate scene-setting overview
-previewing a document's structure, which the reader is not meant to resolve
-immediately.
+The one real defence is different in kind: a deliberate structural preview,
+which the reader is not meant to resolve immediately.
 Say which of the two is meant, since "it points the right way" and "this is a
 deliberate structural preview" are different claims and only the second one
 excuses a pointer.

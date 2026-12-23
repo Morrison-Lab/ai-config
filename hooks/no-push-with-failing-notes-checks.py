@@ -608,21 +608,24 @@ def only_uncommitted(git_root: str, output: str) -> bool:
 
     Most of gha's scripts read the working tree, so they also report an edit this push does not
     carry, which CI never sees. A finding with no file and line, or in a file with no uncommitted
-    edit, or in a file renamed but not committed, counts as committed. One case is let through for CI to catch: a committed violation that
-    an uncommitted edit hides, by changing or moving its line or by giving an earlier finding."""
+    edit, counts as committed. A renamed file is compared with the text under its old name.
+    One case is let through for CI to catch: a committed violation that an uncommitted edit
+    hides, by changing or moving its line or by giving the check an earlier finding."""
     reported = [ln for ln in output.splitlines() if ln.startswith(("::error", "::warning"))]
     places = [FINDING_AT.match(ln) for ln in reported]
     if not places or not all(places):
         return False
-    diff = ["-c", "core.quotepath=false", "diff", "--name-only", "-M"]
-    edited = (_git([*diff, "HEAD"], cwd=git_root) or "").splitlines()
-    added = (_git([*diff, "--diff-filter=A", "HEAD"], cwd=git_root) or "").splitlines()
+    status = _git(["-c", "core.quotepath=false", "diff", "--name-status", "-M", "HEAD"], cwd=git_root) or ""
+    rows = [row.split("\t") for row in status.splitlines()]
+    committed_as = {row[-1]: None if row[0] == "A" else row[1] for row in rows}
     try:
         for place in places:
             path, number = unquote(place[1]), int(place[2])
-            if path in added:
+            if path not in committed_as:
+                return False
+            if committed_as[path] is None:
                 continue
-            committed = _git(["show", f"HEAD:{path}"], cwd=git_root) if path in edited else None
+            committed = _git(["show", f"HEAD:{committed_as[path]}"], cwd=git_root)
             if committed is None:
                 return False
             with open(os.path.join(git_root, path), encoding="utf-8") as handle:

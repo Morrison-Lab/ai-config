@@ -327,6 +327,8 @@ with open(os.path.join(dirty, "old.qmd"), "w", encoding="utf-8") as fh:
     fh.write("A committed line that is long enough to be found again.\n")
 git(dirty, "add", "link.qmd", "old.qmd"); git(dirty, "commit", "-qm", "link")
 git(dirty, "mv", "old.qmd", "renamed.qmd")
+with open(os.path.join(dirty, "renamed.qmd"), "a", encoding="utf-8") as fh:
+    fh.write("A new line.\n")
 open(os.path.join(dirty, "a.qmd"), "w", encoding="utf-8").write("y\nuncommitted\n")
 open(os.path.join(dirty, "new, file.qmd"), "w", encoding="utf-8").write("new\n")
 git(dirty, "add", "new, file.qmd")
@@ -335,6 +337,7 @@ for label, output, want in (
     ("T98 a finding on an uncommitted line", NEW_LINE, True),
     ("T98 a warning on an uncommitted line, with a title", "::warning title=t,file=a.qmd,line=2::bad", True),
     ("T98 a file that HEAD does not hold, with an escaped name", "::error file=new%2C file.qmd,line=1::bad", True),
+    ("T98 a new line in a file renamed since", "::error file=renamed.qmd,line=2::bad", True),
     ("T99 a finding on a committed line", OLD_LINE, False),
     ("T99 one finding of each kind", NEW_LINE + "\n" + OLD_LINE, False),
     ("T99 a finding with no place beside an uncommitted one", NEW_LINE + "\n::error::bad config", False),

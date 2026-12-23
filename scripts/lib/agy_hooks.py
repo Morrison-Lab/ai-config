@@ -449,7 +449,7 @@ def assert_cmd_safe(path: str, role: str) -> None:
         )
 
 
-# Makes Python read the payload as UTF-8, not in the console encoding (ai-config#5468).
+# Makes Python read the payload as UTF-8, not in the ANSI code page (ai-config#5468).
 UTF8_FLAG = "-X utf8 "
 
 

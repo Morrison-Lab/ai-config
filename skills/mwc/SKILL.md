@@ -804,11 +804,11 @@ When the user gives an MWC grant (e.g. `/mwc` or "merge when confident"):
      use `--merge` in place of `--squash` when open PRs target the PR's branch, per [`merge-it`](../merge-it/SKILL.md)'s dependents exception;
      on a base that requires a merge queue, stop and report instead, per
      [#3030](https://github.com/Morrison-Lab/ai-config/issues/3030).
-     In a cloud session, merge with the MCP `merge_pull_request` tool, passing `owner`, `repo`, `pullNumber`, `merge_method: squash` and `expectedHeadSha: <pinned-sha>` ([`AGENTS.md`](../../AGENTS.md)'s "Cloud sessions use MCP tools").
+     In a cloud session, merge with the MCP `merge_pull_request` tool, passing `owner`, `repo`, `pullNumber`, `merge_method: squash` (`merge` when open PRs target this PR's branch) and `expectedHeadSha: <pinned-sha>` ([`AGENTS.md`](../../AGENTS.md)'s "Cloud sessions use MCP tools").
      `gh pr merge` goes through GraphQL, which the cloud proxy refuses with HTTP 403 before anything merges (measured on Morrison-Lab/lbt#18, 2026-10-05, [#4304](https://github.com/Morrison-Lab/ai-config/issues/4304)).
      If the tool is deferred, load it with `ToolSearch` (`select:mcp__github__merge_pull_request`).
      If the session has no MCP merge tool (the built-in GitHub MCP server was retired on 2026-11-30), merge through the REST endpoint, which worked on lbt#18:
-     `gh api -X PUT repos/<owner>/<repo>/pulls/<n>/merge -f merge_method=squash -f sha=<pinned-sha>`.
+     `gh api -X PUT repos/<owner>/<repo>/pulls/<n>/merge -f merge_method=squash -f sha=<pinned-sha>` (`merge_method=merge` when open PRs target this PR's branch).
      Until 2026-11-30 `hooks/prefer-mcp-over-bash-in-cloud.py` denied `gh api` in a cloud session on every path but `search/` and `graphql`,
      so this step said to stop and report instead.
      The hook passes `gh api` now.

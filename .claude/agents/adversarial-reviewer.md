@@ -1310,3 +1310,10 @@ On a message, comment, doc or script that tells someone where to keep an API key
 Flag setup steps that put the secret in `~/.zshrc`, `~/.bashrc`, a `.env` file or another plain-text file, including wording the hook cannot parse, such as "your shell profile".
 Read the text; do not report `hooks/no-plaintext-secret-storage.py`'s verdict as your finding.
 See [`store-secrets-in-keychain`](../../shared/workflow/store-secrets-in-keychain.md).
+
+## Text a forge write tool will damage
+
+On a message, comment or script that posts a body or commit message through a GitHub MCP write tool, check that no angle-bracket placeholder such as `<gha>` sits in it, including inside a code span or fence, and that a `commit_message` does not end on a leftover heredoc terminator (`MSG`, `EOF`).
+Flag wording the hook cannot parse, such as a placeholder built in a variable and interpolated into the body.
+Read the text; do not report `hooks/warn-mcp-body-artifacts.py`'s verdict as your finding.
+See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md#check-what-a-forge-write-tool-will-keep).

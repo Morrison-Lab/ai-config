@@ -1883,6 +1883,18 @@
         ]
       },
       {
+        "matcher": "mcp__github__issue_write|mcp__github__add_issue_comment|mcp__github__create_pull_request|mcp__github__update_pull_request|mcp__github__add_reply_to_pull_request_comment|mcp__github__pull_request_review_write|mcp__github__add_comment_to_pending_review|mcp__github__merge_pull_request",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/warn-mcp-body-artifacts.py\"'",
+            "timeout": 10,
+            "script": "warn-mcp-body-artifacts.py",
+            "why": "ai-config#1836: text composed elsewhere and pasted into a GitHub MCP write tool arrives damaged. An angle-bracket placeholder such as `<gha>` is stripped from the posted body even inside a code span or fence, and a heredoc terminator (`MSG`, `EOF`) left as the last line of a commit message is on the default branch for good after a merge. WARNS, never blocks, on a `body` or `commit_message` holding an opening-tag-shaped token with no closing partner, or ending in a bare 2-8 character capital line. HTML with a closer, void tags and autolinks pass. Adds context only; fails open on unreadable input."
+          }
+        ]
+      },
+      {
         "matcher": "Agent",
         "hooks": [
           {

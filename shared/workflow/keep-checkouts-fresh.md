@@ -128,6 +128,10 @@ In every session --- at session start, and again periodically during long sessio
    - **Don't:** delete `~/.claude/skills` on presence or on a name match;
      neither distinguishes a leftover from the client's own skills.
    - **Don't:** read a green `consumer_leftovers` as proof `~/.claude/shared` is absent --- the documented symlink is reported outside the leftover list.
+   - **Do:** read `linked_hooks_ref` in the same `python3 scripts/doctor.py` run when `~/.claude/hooks` is a symlink:
+     it names the branch the linked checkout has out and how many commits it is behind `origin/main`, since those hooks run that branch rather than `origin/main` ([#1815](https://github.com/Morrison-Lab/ai-config/issues/1815)).
+   - **Don't:** read "the link exists and resolves" as "the running hooks carry the merged fix";
+     a checkout left on a feature branch has neither the fix nor a warning without this check.
    - **Do:** change the documentation and the exemption together, so exactly one form of a manual step is both recommended and exempted.
    - **Don't:** exempt one form of a step the documentation offers two ways --- a reader who took the other one is red by construction, which is the failure the exemption was meant to remove.
    - **Do:** say the *scope walk* is the shared part when describing the plugin gate, and describe each reader's own within-file rule --- the runner's raw-text grep as well as the check's parsed `enabledPlugins` union.

@@ -1418,9 +1418,53 @@ def main() -> int:
     qs_ok, _qs = checker.check_latest_verdict(
         [stale_copilot, sub_stale], head_oid=HEAD, out_of_quota=["copilot"])
     check("check_latest_verdict: a substitute clean on an older head does not count (#5064)", not qs_ok)
-    qd_ok, _qd = checker.check_latest_verdict([stale_copilot, sub_clean], head_oid=HEAD)
+    stale_other = ("review", "2026-11-07T05:00:00Z",
+                   "### Verdict\n\n**Needs more work**", "1111111aaaa", "", "other-reviewer")
+    qd_ok, _qd = checker.check_latest_verdict([stale_other, sub_clean], head_oid=HEAD)
+    qo_ok, _qo = checker.check_latest_verdict(
+        [stale_other, sub_clean], head_oid=HEAD, out_of_quota=["other-reviewer"])
     check("check_latest_verdict: without the out-of-quota flag the stale veto stands (#5064)",
-          not qd_ok)
+          not qd_ok and qo_ok)
+
+    # ai-config#3033: Copilot reviews a PR once, so its stale not-clean needs
+    # no flag to be replaced, on the same terms as an out-of-quota reviewer.
+    def copilot_answer(sha="1111111", item="- Bug: fixed in abcdef1", when="2026-11-07T06:00:00Z",
+                       who="MEMBER", tail=""):
+        return (when, who, f"Copilot findings answered on {sha}:\n\n{item}\n\n"
+                "_Posted by Claude Code (AI agent) --- not written by a human._\n" + tail)
+
+    c_answer = [copilot_answer()]
+    c1_ok, c1_issues = checker.check_latest_verdict(
+        [stale_copilot, sub_clean], head_oid=HEAD, copilot_answers=c_answer)
+    check("check_latest_verdict: Copilot's stale not-clean is replaced with no flag (#3033)",
+          c1_ok and any("reviews a PR once" in i and "#3033" in i for i in c1_issues))
+    for label, c_items in (
+            ("on the live head", [head_copilot, sub_clean]),
+            ("with no substitute", [stale_copilot]),
+            ("with a substitute on an older head", [stale_copilot, sub_stale])):
+        c_ok, _c = checker.check_latest_verdict(
+            c_items, head_oid=HEAD, copilot_answers=c_answer)
+        check(f"check_latest_verdict: Copilot's not-clean {label} still vetoes (#3033)", not c_ok)
+    no_oid = stale_copilot[:3] + ("",) + stale_copilot[4:]
+    for label, review, answers in (
+            ("with no answer", stale_copilot, []),
+            ("answered before the review", stale_copilot, [copilot_answer(when="2026-11-07T04:00:00Z")]),
+            ("answered in the same second", stale_copilot, [copilot_answer(when="2026-11-07T05:00:00Z")]),
+            ("answered for another commit", stale_copilot, [copilot_answer(sha="2222222")]),
+            ("answered by an outsider", stale_copilot, [copilot_answer(who="CONTRIBUTOR")]),
+            ("answered with no list item", stale_copilot, [copilot_answer(item="All fixed.")]),
+            ("answered with text after the footer", stale_copilot, [copilot_answer(tail="- more")]),
+            ("on an unknown commit", no_oid, c_answer)):
+        c_ok, _c = checker.check_latest_verdict(
+            [review, sub_clean], head_oid=HEAD, copilot_answers=answers)
+        check(f"check_latest_verdict: Copilot's stale not-clean {label} still vetoes (#3033)", not c_ok)
+    earlier = ("review", "2026-11-07T03:00:00Z", stale_copilot[2], "2222222bbbb") + stale_copilot[4:]
+    for label, answers, want in (
+            ("one of two unanswered vetoes", c_answer, False),
+            ("both answered are released", c_answer + [copilot_answer(sha="2222222")], True)):
+        c_ok, _c = checker.check_latest_verdict(
+            [earlier, stale_copilot, sub_clean], head_oid=HEAD, copilot_answers=answers)
+        check(f"check_latest_verdict: Copilot not-cleans, {label} (#3033)", c_ok is want)
 
     # ai-config#5065: a repo with no CI workflows and no check suites has no
     # check runs to find; a repo WITH workflows but no runs is a stalled CI.

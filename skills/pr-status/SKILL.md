@@ -152,10 +152,13 @@ don't request one.**
 Requesting a review is a mutation: it triggers a review job,
 consumes reviewer quota, and can collide with an active `ardi` loop driving
 the same PR. Use the read-only half of
-[`ardi`'s step 2](../ardi/SKILL.md) -- fetch the matched review's body +
-inline comments at the current `commit_id` and require a zero-findings
-verdict -- but skip the `POST /requested_reviewers` call. If no genuine
-Copilot verdict exists at the current head, check for a human's formal
+[`ardi`'s step 2](../ardi/SKILL.md) -- fetch each Copilot review's body +
+inline comments, whichever commit it read, and require a zero-findings
+verdict or the answer comment that step describes -- but skip the
+`POST /requested_reviewers` call.
+Copilot reviews a PR once, so its verdict on an older commit is not a verdict at the head.
+If no genuine external
+verdict exists at the current head, check for a human's formal
 review at the head (next subsection) before reporting `no verdict at head`;
 only when neither exists, report that and
 offer to run `ardi` (which can request one); don't request it yourself here.

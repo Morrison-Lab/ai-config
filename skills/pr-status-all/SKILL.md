@@ -102,20 +102,19 @@ Fill in `<N>`, `<headRefName>`, `<isDraft>`, `<owner>`, `<repo>` for each PR (re
 >    If no genuine verdict already exists at the current head, report that fact -- don't try to produce one; that's `ardi`'s job.
 >    ```bash
 >    set -o pipefail
->    head="$(gh pr view "<N>" --json headRefOid -q .headRefOid)"
 >    review_ids="$(gh api "repos/<owner>/<repo>/pulls/<N>/reviews" --paginate \
->      | jq -r -s --arg h "$head" \
->      '[.[][] | select(.user.login=="copilot-pull-request-reviewer[bot]" and .commit_id==$h)] | .[].id')"
+>      | jq -r -s \
+>      '[.[][] | select(.user.login=="copilot-pull-request-reviewer[bot]")] | .[].id')"
 >    if [ -n "$review_ids" ]; then
 >      comments="$(gh api "repos/<owner>/<repo>/pulls/<N>/comments" --paginate | jq -s '[.[][]]')"
 >      for rid in $review_ids; do
->        gh api "repos/<owner>/<repo>/pulls/<N>/reviews/$rid" --jq '{state, body}'
+>        gh api "repos/<owner>/<repo>/pulls/<N>/reviews/$rid" --jq '{state, commit_id, body}'
 >        jq --arg rid "$rid" \
 >          '.[] | select(.pull_request_review_id == ($rid | tonumber)) | {line: (.line // .original_line), body}' \
 >          <<<"$comments"
 >      done
 >    else
->      echo "no Copilot review exists at the current head"
+>      echo "no Copilot review exists on this PR"
 >    fi
 >    ```
 >    Clean requires **three** things: an affirmative zero-new-findings overview (e.g. "generated no new comments" -- never a literally empty body), zero matched inline comments, **and no suppression block in the body**.

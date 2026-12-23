@@ -51,7 +51,7 @@ Ezra, 2026-12-22: "always be working on something" ([ai-config#6999](https://git
 He sent it to the bcs project while its one running thread was stuck on a CI cluster outage and a device approval,
 and to the Machine Learning course project the same hour.
 
-A thread whose next step waits on someone (a merge line, a decision, CI, an outage, an approval) is not working on that step.
+A thread whose next step waits on someone or something (a merge line, a decision, CI, an outage, a quota reset, an approval) is not working on that step.
 In the same turn, after saying what it waits on, it takes the next unowned issue (`P1`, `P2`, `P3`, then age) and says which.
 Before moving on, make sure the waiting issue carries a claim comment or a linked open PR,
 so the check does not report it as unowned and nobody duplicates it.

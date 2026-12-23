@@ -25,6 +25,8 @@ def check(name, cond, detail=""):
         failures.append(name)
 
 
+HEAD_RULE = (" If this is a head node, only submit jobs to the queue with condor_submit, "
+             "or get an interactive session on a compute node.")
 mac_brief = "On Ezra's Mac, run claude plugin update ai-config@Morrison-Lab."
 
 rc, out = run("PreToolUse", {"instructions": mac_brief, "folder": "/home/morri313/Documents"})
@@ -34,7 +36,7 @@ check("mac brief with a linux folder is denied",
 rc, out = run("PreToolUse", {"instructions": mac_brief, "folder": "/Users/ezra/Documents"})
 check("mac brief with a mac folder passes", out is None, out)
 
-rc, out = run("PreToolUse", {"instructions": "On cf463-02, run the tests.",
+rc, out = run("PreToolUse", {"instructions": "On cf463-02, run the tests." + HEAD_RULE,
                              "folder": "/home/morri313/Documents/GitHub"})
 check("cf463-02 brief with a linux folder passes", out is None, out)
 
@@ -44,8 +46,35 @@ check("linux brief with a mac folder is denied", out is not None, out)
 rc, out = run("PreToolUse", {"instructions": mac_brief})
 check("no folder is left to the approval card", out is None, out)
 
-rc, out = run("PreToolUse", {"instructions": "Run the tests.", "folder": "/home/x"})
+rc, out = run("PreToolUse", {"instructions": "Run the tests." + HEAD_RULE, "folder": "/home/x"})
 check("brief naming no computer passes", out is None, out)
+
+# Ezra, 2026-12-23: a session on a login node only submits jobs (ai-config#7110).
+for label, tool_input in [
+        ("a /home folder", {"instructions": "Clone the repo.", "folder": "/home/x"}),
+        ("cf463-02 and a /home folder", {"instructions": "On cf463-02, run it.", "folder": "/home/x"}),
+        ("no folder and no computer", {"instructions": "Run the tests."}),
+        ("a head named without the queue", {"instructions": "On csci-lab-head, run the tests."})]:
+    rc, out = run("PreToolUse", tool_input)
+    check(f"brief with {label} and no head rule is denied",
+          out and "condor_submit" in out["hookSpecificOutput"]["permissionDecisionReason"], out)
+
+rc, out = run("PreToolUse", {"instructions": "Run it.", "folder": "/Users/ezra"})
+check("a mac folder needs no head rule", out is None, out)
+
+rc, out = run("PreToolUse", {"folder": "/home/x"})
+check("a call with no brief passes", out is None, out)
+
+rc, out = run("PostToolUse", {"instructions": "Run it."},
+              {"status": "started", "device": "csci-lab-head"})
+note = out["hookSpecificOutput"]["additionalContext"] if out else ""
+check("landing on a head is flagged", "login" in note and "NOT done" not in note, out)
+
+rc, out = run("PostToolUse", {"instructions": "On cf463-02, run it."},
+              {"status": "started", "device": "csci-lab-head"})
+note = out["hookSpecificOutput"]["additionalContext"] if out else ""
+check("landing on a head for a cf463-02 brief is also a mismatch",
+      "login" in note and "NOT done" in note, out)
 
 rc, out = run("PostToolUse", {"instructions": mac_brief},
               {"status": "started", "device": "cf463-02 (GitHub)"})

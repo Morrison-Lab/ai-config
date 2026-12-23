@@ -199,6 +199,63 @@ class TestBlocks(unittest.TestCase):
             with self.subTest(command=command):
                 self.assert_allowed(command, nodes=None)
 
+    # -- Only submission on a head (Ezra, 2026-12-23, ai-config#7110) --------
+    def test_anything_but_submission_on_a_head_blocked(self):
+        for command in [
+            "curl -sL https://example.org/a",          # the 2026-12-23 misses
+            "cd ~/x && git clone https://github.com/a/b",
+            "python3 tools/check.py",
+            "uv run pytest",
+            "timeout 60 python3 x.py",
+            "bash run.sh",
+            "bash -c 'python3 x.py'",
+            'echo "$(python3 x.py)"',
+            'echo "$(python3 $(ls))"',
+            "echo `curl u`",
+            "diff <(python3 a.py) b",
+            "find . -name '*.py' -exec wc {} +",
+            "ls | xargs wc",
+            "for f in a b; do python3 $f; done",
+            "git -C d submodule update",
+            "echo 'unbalanced",
+            "Rscript -e 'cat(1)'",
+        ]:
+            with self.subTest(command=command):
+                reason = self.assert_blocked(
+                    command, host="csci-lab-head", nodes=None, condor_head=True)
+                self.assertLess(reason.index("condor_submit job.sub"),
+                                reason.index("condor_submit -interactive"))
+
+    def test_submission_and_file_work_on_a_head_allowed(self):
+        for command in [
+            "condor_submit job.sub && condor_q",
+            "cat > j.sub <<'EOF'\nexecutable = python3\nqueue\nEOF\ncondor_submit j.sub",
+            "condor_submit -append 'arguments = $(Process) 1' j.sub",
+            "condor_submit -interactive <<'EOF'\npython3 x.py\nEOF",
+            "git -C d status && git -C d commit -m 'run python3 in a job'",
+            "for f in a b; do cat $f; done",
+            "while read l; do echo $l; done < f",
+            "if [ -f a ]; then awk '{print $(NF)}' a; fi",
+            "command -v python3",
+            "ssh cf463-02 'python3 x.py'",
+        ]:
+            with self.subTest(command=command):
+                self.assert_allowed(
+                    command, host="csci-lab-head", nodes=None, condor_head=True)
+
+    def test_ssh_download_on_a_head_blocked(self):
+        for command in [
+            "ssh csci-lab-head 'curl -O https://example.org/a'",
+            "ssh csci-lab-head 'git clone https://github.com/a/b'",
+        ]:
+            with self.subTest(command=command):
+                self.assert_blocked(command, nodes=None)
+
+    def test_same_commands_off_a_head_allowed(self):
+        for command in ["curl -sL https://example.org/a", "python3 x.py", "echo 'unbalanced"]:
+            with self.subTest(command=command):
+                self.assert_allowed(command, host="cf463-02", nodes=None, condor_head=False)
+
 
 if __name__ == "__main__":
     # argv[1] is the subject path, not a test name -- hide it from unittest.

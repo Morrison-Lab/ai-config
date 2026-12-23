@@ -435,8 +435,11 @@ See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-ca
 
 ## Compute on a cluster head node
 
-On a diff, script, workflow or command that reaches a cluster, check that a head, login or submit node runs only job submission and queue commands (`condor_submit`, `condor_q`, `sbatch`, `squeue` and the like), never R, Quarto, Python, Julia, a test suite, an agent session or a runner (Ezra, 2026-12-04: "make sure we never compute on the head nodes;
-they are only for job submission").
+On a diff, script, workflow or command that reaches a cluster, check that a head, login or submit node runs only job submission and queue commands (`condor_submit`, `condor_q`, `sbatch`, `squeue` and the like), never R, Quarto, Python, Julia, a test suite, a download, a clone, a script of any size or a runner (Ezra, 2026-12-04: "make sure we never compute on the head nodes;
+they are only for job submission";
+2026-12-23: "get an interactive session on a compute node", "or better, submit jobs to the queue").
+Report an interactive session where a queued batch job would do.
+Report a Remote Control brief that could land on a head node and does not say to submit jobs there.
 Interactive work goes through an interactive job on a compute node: `condor_submit -interactive` or `srun --pty`.
 Count `ssh <head> '<command>'` too, since the work then runs on the head.
 Read the diff; do not report `hooks/no-heavy-work-on-head-node.py`'s verdict as your finding.

@@ -34,6 +34,7 @@ these.
     Head and login nodes are for job submission only (Ezra, 2026-12-04: "make sure we never compute on the head nodes;
     they are only for job submission"), so an agent session never runs on one, however light its work.
     Run the session in a slice (`claude-alloc`), or off the cluster, and reach the cluster only to submit (`sbatch`, `srun`, `condor_submit`) and to query queues.
+    Prefer a queued batch job (`sbatch`, `condor_submit`) to an interactive session (Ezra, 2026-12-23: "or better, submit jobs to the queue").
     For an interactive terminal on the cluster, get an interactive session on a compute node first ("if you need an interactive terminal on the cluster, request an interactive session on a compute node", Ezra, 2026-12-04): `srun --pty` on SLURM, `condor_submit -interactive` on HTCondor.
     The agent's Bash tool can't hold its own persistent interactive `salloc` across calls (each call is a fresh shell), so "the agent manages its own slice" isn't an option --- it's either a user-launched slice (`claude-alloc`) or per-command `srun`/`sbatch`.
   - Defaults: 8 hwthreads (4 physical cores), `--mem=32G`, `--time=48:00:00`,

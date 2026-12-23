@@ -19,7 +19,6 @@ RX_ESCAPED = re.compile(BACKTICK + r"(\r?\n|.)", re.DOTALL)
 # One quoted string, with `''` or `""` for a quote inside it.
 RX_SINGLE = re.compile(r"'((?:[^']|'')*)'")
 RX_DOUBLE = re.compile(r'"((?:[^"' + BACKTICK + r']|""|' + BACKTICK + r'.)*)"', re.DOTALL)
-RX_ASSIGNMENT = re.compile(r"(?:\[[\w.]+\])?\$[\w:.]+(=|\+=)?")
 SEPARATORS = frozenset(";|&(){}\r\n")
 # Words that may stand before a command in the same statement.
 PREFIXES = frozenset({".", "return"})
@@ -65,17 +64,17 @@ def _tokens(text):
 
 
 def _strip_assignment(command):
-    """The command left after `$x =`, `$x=` or `[type]$x =`."""
-    if not command or command[0][1]:
+    """The command left after an assignment, such as `[type] $x =` or `$x.y +=`.
+
+    PowerShell reads a statement that starts with `$` or `[` as an expression,
+    so only what follows its first `=` can be a command.
+    """
+    if not command or command[0][1] or command[0][0][:1] not in ("$", "["):
         return command
-    m = RX_ASSIGNMENT.match(command[0][0])
-    if not m:
-        return command
-    rest = command[0][0][m.end():]
-    if m[1]:
-        return ([(rest, False)] if rest else []) + command[1:]
-    if not rest and len(command) > 1 and command[1][0] in ("=", "+="):
-        return command[2:]
+    for i, (word, quoted) in enumerate(command):
+        if "=" in word and not quoted:
+            rest = word.partition("=")[2]
+            return ([(rest, False)] if rest else []) + command[i + 1:]
     return command
 
 

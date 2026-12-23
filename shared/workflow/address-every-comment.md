@@ -20,7 +20,8 @@ For each flagged item, do exactly one of:
 2. **Defer.** Only when the fix expands the PR's scope (new feature, broader
    refactor, separate concern), the requester has explicitly said this PR
    shouldn't grow, or the flagged content isn't actually yours to fix here
-   (see the `main`-sync case below). File a follow-up issue and reference it
+   (see [an item a `main` sync brought in](#main-sync-item)).
+   File a follow-up issue and reference it
    in a PR comment so the item isn't lost --- except in the `main`-sync case,
    where the "follow-up" is fixing it on `main` directly, not a new issue.
 
@@ -574,6 +575,7 @@ The normalizer was applied to both sides, exactly as the rule above requires,
 and `#` is not in its character class --- so the symmetry held and the check
 still failed.)
 
+<a id="main-sync-item"></a>
 **A flagged item that came in via a `main`-sync merge, not your own diff, is still a Defer --- just one where the follow-up is fixing it on `main` directly, not filing a per-PR issue.** This is not the ARD skill's "Acknowledge" disposition: `skills/ard/SKILL.md` reserves Acknowledge for praise or a no-ask observation, and explicitly warns against stretching it to dodge a real finding --- a redundant config line a reviewer flags is a real finding with an implied fix request, so it needs a real disposition, not a label that means "no change requested." When a reviewer flags something (a redundant config line, a stale pattern) inside a file your branch only touches because you merged `main` in to resolve a conflict, check provenance before fixing it: `git log`/`git blame` the flagged line, or just compare against `origin/main`'s current content. If it's identical to `main`, "fixing" it on your branch alone doesn't fix anything --- it just makes your branch disagree with `main` on unrelated content the next person to touch that file will have to reconcile again. Reply agreeing the finding is correct but out of scope for this PR, and leave it for whoever owns that file's actual content to fix on `main` directly --- no follow-up issue needed, since the fix target is `main` itself, not this PR's own change.
 
 **A reviewer's own "out of scope" note is a scope claim, and one `git diff` query settles it.**

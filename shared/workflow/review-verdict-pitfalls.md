@@ -1,8 +1,8 @@
 Continuation of [`fully-clean.md`](fully-clean.md)'s criterion 2: the several
 distinct ways a review job's check color, or the presence and content of a
 posted comment, can diverge from whether a genuine, complete, correct verdict
-actually exists on the PR --- the "eight numbered cases" that file's own text
-points at. Split out per ai-config#1236, once this material pushed the parent
+actually exists on the PR, as a numbered series of cases.
+Split out per ai-config#1236, once this material pushed the parent
 file past the size gate; moved verbatim, so an "above" or "below" inside this
 file still means what it said before the split, except where noted.
 

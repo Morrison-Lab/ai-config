@@ -498,7 +498,7 @@ cookieconsent.run({
 <li><strong><code>find-overlap</code></strong> — the read-only detector this skill delegates its audit to; it finds and classifies the overlapping memory clusters, consolidate-memory merges the genuine duplicates. (find-overlap : consolidate-memory :: <code>pr-status</code>
 : <code>ardi</code>.)</li>
 <li><strong><code>consolidate-skills</code></strong> — the same operation for the <em>skills</em> corpus. The difference: skills preserve every invocation name via alias stubs; consolidate-memory removes the redundant entry outright (memories aren’t invoked).</li>
-<li><strong><code>memorize</code> / <code>record-learnings</code></strong> — they <em>write</em> memory entries; this <em>merges</em> the redundant ones they accumulate. Step 3’s “check existing notes” in those skills prevents most duplicates; this is the cleanup when one slips through.</li>
+<li><strong><code>memorize</code> / <code>record-learnings</code></strong> — they <em>write</em> memory entries; this <em>merges</em> the redundant ones they accumulate. The search for an existing entry that each of those skills makes before writing prevents most duplicates; this is the cleanup when one slips through.</li>
 <li><strong><code>link-skills</code></strong> — the skills-corpus analogue: for adjacent-but-distinct <em>skills</em> that should cross-reference each other but not merge. For memory cross-links, add the <code>[[link]]</code> manually (as step 2 describes) — <code>link-skills</code> only scans <code>skills/*/SKILL.md</code>.</li>
 </ul>
 </section>

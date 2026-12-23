@@ -123,7 +123,11 @@ ASKS = (
     # The next open item never waits on the word "next" (Ezra, 2026-12-22:
     # "always be working on something"; keep-agent-on-backlog.md).
     (TRIGGER_ASK, re.compile(
-        r"(?:" + LEAD + r")(?:say|type|send|reply|write)\s+(?:with\s+)?"
+        # The second lead-in is a purpose or timing clause: "To start them,
+        # send: next" (ai-config#7113), "When you're ready, send: next".
+        r"(?:" + LEAD + r"|\b(?:to\s+(?:start|begin|continue|resume|launch)|when(?:ever)?\s+you(?:'re|\s+are))\b"
+        r"[^.\n]{0,60}?,\s*(?:just\s+)?)"
+        r"(?:say|type|send|reply|write)(?:\s+with)?(?:\s*:\s*|\s+)"
         r"(?:[`'\"*]+next[`'\"*]+"
         # A bare next counts only as the whole object: what follows it directly is
         # fixed, so "write next chapter" is not this ask.
@@ -133,6 +137,11 @@ ASKS = (
         + r"|(?:^|[.!?\n:]\s*)(?:(?:(?:do\s+you\s+)?want|would\s+you\s+like)\s+me|(?:shall|should)\s+I)\s+(?:to\s+)?"
         r"(?:start|begin|take(?:\s+on)?|pick\s+up|move\s+(?:on\s+)?to|continue\s+(?:to|with))\s+"
         r"(?:on\s+)?the\s+next\b"
+        # "Tell me when you want the next batch started" (ai-config#7113), and
+        # "let me know when to start the next one".
+        r"|\b(?:(?:tell|ping|message|notify|signal)\s+me|let\s+me\s+know)\s+(?:when|if|once|whether)\s+"
+        r"(?:(?:you(?:\s+want|\s+would\s+like|'d\s+like)\b[^.\n]{0,50}\bnext\b)"
+        r"|(?:(?:to|I\s+(?:should|can))\s+(?:start|begin|launch)\s+(?:on\s+)?the\s+next\b))"
         r"|\bready\s+(?:for|to\s+start)\s+the\s+next\b[^.\n]{0,40}\bwhen(?:ever)?\s+you(?:'re|\s+are)\b",
         re.I)),
     ("a merge button or manual merge", re.compile(

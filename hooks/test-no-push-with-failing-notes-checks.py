@@ -323,7 +323,10 @@ expect("T97 a failing self-credits check denies the push and is named",
 # HEAD's a.qmd holds the one line "y", and the working copy adds a second, uncommitted line.
 dirty = make_repo({})
 os.symlink("a.qmd", os.path.join(dirty, "link.qmd"))
-git(dirty, "add", "link.qmd"); git(dirty, "commit", "-qm", "link")
+with open(os.path.join(dirty, "old.qmd"), "w", encoding="utf-8") as fh:
+    fh.write("A committed line that is long enough to be found again.\n")
+git(dirty, "add", "link.qmd", "old.qmd"); git(dirty, "commit", "-qm", "link")
+git(dirty, "mv", "old.qmd", "renamed.qmd")
 open(os.path.join(dirty, "a.qmd"), "w", encoding="utf-8").write("y\nuncommitted\n")
 open(os.path.join(dirty, "new, file.qmd"), "w", encoding="utf-8").write("new\n")
 git(dirty, "add", "new, file.qmd")
@@ -339,6 +342,7 @@ for label, output, want in (
     ("T99 a crash with no finding", "Traceback (most recent call last):", False),
     ("T99 a line past the end of the file", "::error file=a.qmd,line=99::bad", False),
     ("T99 a committed symlink, which git shows as its target's path", "::error file=link.qmd,line=1::bad", False),
+    ("T99 a committed line in a file renamed since", "::error file=renamed.qmd,line=1::bad", False),
     ("T99 a file that is not there", "::error file=gone.qmd,line=1::bad", False),
 ):
     expect(f"{label}: only uncommitted is {want}", hook.only_uncommitted(dirty, output), want)

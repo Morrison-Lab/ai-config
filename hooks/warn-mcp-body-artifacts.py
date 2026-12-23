@@ -22,6 +22,8 @@ closing partner in the same text (`<details>` ... `</details>`), a void tag
 (`<br>`), and autolinks (`<https://...>`, `<a@b.c>`), which the placeholder
 pattern cannot match anyway because it excludes `:`, `/` and `@`.
 
+Why not deny: a body may hold a literal tag or a real closing acronym that no pattern tells from the artifact, and the issue asks for a warning (https://github.com/Morrison-Lab/ai-config/issues/1836)
+
 Fails open on unreadable input.
 """
 import json

@@ -286,6 +286,13 @@ a PR list or a state-only read is not that evidence.
 Read the evidence yourself; do not report the output of `hooks/no-unenforced-promise.py` or `hooks/no-unfetched-pr-state-claim.py` as your finding.
 See [`no-empty-promises`](../../shared/workflow/no-empty-promises.md) (ai-config#6157).
 
+## Overrides the agent ruled out
+
+On a transcript or a report of commands run, find each override used (`ALLOW_...=1`, `FABLE_SUBAGENT_OK=1`, `--force`, `--no-verify`) and look for an earlier message saying it would not be used.
+Flag a use with no message in between that tells the user of the reversal.
+Do not report the output of `hooks/warn-override-reversal.py` as your finding: it reads only one wording of the refusal.
+See [`no-empty-promises`](../../shared/workflow/no-empty-promises.md#going-back-on-an-override-you-ruled-out) (ai-config#3817).
+
 ## Waiting on the user with no action
 
 On a message, relay or status report that says a thread, PR or task is waiting on Ezra, check that the same paragraph names the action he has to take:

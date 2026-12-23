@@ -126,8 +126,9 @@ A `nohup` launcher returning is not the run finishing.
 Ezra's directive (2026-09-02, [ai-config#3073](https://github.com/Morrison-Lab/ai-config/issues/3073)): "have agy run ums every time it makes a mistake".
 When a checker, gate, test or reviewer finds a defect in output an `agy` dispatch produced, dispatch the fix round to `agy` again rather than patching it yourself.
 
-- **Do:** put this line in every `agy` brief: "If you find or are told of a mistake you made, append a dated entry (the pattern to adopt and the anti-pattern to stop) to the memory file named below before you finish."
-  In the fix-round brief, name the owning memory file, quote the defect and the check that found it, and ask for the fix and the entry together.
+- **Do:** put this line in every `agy` brief, naming the agent's memory file in the same brief: "If you find or are told of a mistake you made, append a dated entry (the pattern to adopt and the anti-pattern to stop) to the memory file named in this brief before you finish."
+  In the fix-round brief, also quote the defect and the check that found it, and ask for the fix and the entry together.
+  The owning memory file lives on the default branch, never in the PR branch the agent is working, so the entry reaches the next dispatch ([`improve-your-subagents`](../../shared/workflow/improve-your-subagents.md)).
 - **Do:** before you commit, read the diff and confirm the entry landed in that file (`git diff -- <memory file>`).
 - **Don't:** accept the corrected code alone, or write the memory entry yourself in place of `agy`: the point is that the agent that erred records its own correction.
 

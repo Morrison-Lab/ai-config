@@ -480,6 +480,10 @@ def main() -> int:
     ap.add_argument("--check", action="store_true",
                     help="verify every registered hook path resolves, and exit "
                          "non-zero naming the ones that do not")
+    ap.add_argument("--force", action="store_true",
+                    help="with --fix, register the hooks even though an "
+                         "ai-config plugin is enabled (every hook then fires "
+                         "twice)")
     args = ap.parse_args()
 
     if args.check:
@@ -495,6 +499,10 @@ def main() -> int:
               "makes every\n  hook fire twice -- the plugin and settings.json "
               "paths carry different command\n  strings, so Claude Code keeps "
               "both. Use one path, not both (see README).\n")
+        if args.fix and not args.force:
+            print("REFUSING --fix: nothing was written. Pass --force to "
+                  "register the hooks anyway (ai-config#3145).")
+            return 2
     hooks_dir = cdir / "hooks"
 
     rows = [(e, classify(settings, e, hooks_dir)) for e in entries]

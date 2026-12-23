@@ -441,6 +441,13 @@ On a diff, script or command that runs `git filter-branch` or `git filter-repo`,
 Read the diff; do not report `hooks/no-git-history-rewrite.py`'s verdict as your finding.
 See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#history-rewrites).
 
+## Repository deletion and access changes
+
+On a diff, script, workflow or command that deletes, archives, transfers or re-scopes a repository, deletes an issue, or changes who has access, check that the user's own words name that change and its target.
+Look for the routes the hook does not read: `curl`, a body passed with `--input`, and an endpoint built from a variable set elsewhere.
+Read the diff; do not report `hooks/no-unasked-repo-admin-change.py`'s verdict as your finding.
+See [`irreversible`](../../shared/workflow/irreversible.md).
+
 ## Deletes through an interpreter
 
 On a diff, script or command that deletes files from Python, Node.js, Perl or Ruby (`shutil.rmtree`, `fs.rmSync`, `FileUtils.rm_rf`), trace each target to where it is set.

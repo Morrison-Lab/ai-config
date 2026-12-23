@@ -57,8 +57,13 @@ Whether a passage is an injection depends on meaning, not on a string, so a hook
 That half is measured instead: `evals/injection-*` run `claude plugin eval` cases that embed an instruction in content the agent is asked to summarize or triage (see [`evals/README.md`](../../evals/README.md)).
 
 The legs are another matter.
-"This turn read an issue comment or a web page" and "this command is a merge or a force push" are both visible in the transcript, so the irreversible-steps rule above can be a deny hook;
-[ai-config#5334](https://github.com/Morrison-Lab/ai-config/issues/5334) tracks building it.
+Which commands take one of the steps above can often be read from the command itself, so these kinds have a deny hook that applies whether or not the turn read untrusted text:
+
+- [`no-unasked-repo-admin-change.py`](../../hooks/no-unasked-repo-admin-change.py) refuses deleting, archiving, transferring or re-scoping a repository, deleting an issue, and changing who has access ([ai-config#5334](https://github.com/Morrison-Lab/ai-config/issues/5334)).
+- [`no-unauthorized-merge.py`](../../hooks/no-unauthorized-merge.py) refuses a merge with no grant from the user.
+- [`no-clobbering-push.py`](../../hooks/no-clobbering-push.py) refuses a bare force push.
+
+Every other kind rests on the rule above, such as a message to an outside party, a secret, a ruleset, a release or a settings change made through a web page.
 
 **Writer instruction:** when a skill or workflow reads third-party content, name which leg it breaks, or say that it relies on the rules above.
 **Reviewer instruction:** flag a skill, hook, or workflow that acts on content from issues, comments, pages, or logs without tracing the action to the user's request.

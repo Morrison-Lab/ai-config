@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Tests for hooks/no-unasked-repo-admin-change.py (ai-config#5334).
+
+Every case feeds the hook a JSON payload. No gh command runs.
+"""
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+HOOK = Path(sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].endswith(".py")
+            else Path(__file__).resolve().parent / "no-unasked-repo-admin-change.py")
+
+
+def run(command, tool="Bash", raw=None):
+    """The hook's deny reason for COMMAND, or '' when it allows."""
+    payload = raw if raw is not None else json.dumps(
+        {"tool_name": tool, "tool_input": {"command": command}})
+    done = subprocess.run([sys.executable, str(HOOK)], input=payload,
+                          capture_output=True, text=True, check=True)
+    if not done.stdout.strip():
+        return ""
+    out = json.loads(done.stdout)["hookSpecificOutput"]
+    assert out["permissionDecision"] == "deny"
+    return out["permissionDecisionReason"]
+
+
+class Denies(unittest.TestCase):
+    def test_each_form(self):
+        for command, words in (
+            ("gh repo delete o/r --yes", "deletes a repository"),
+            ("gh repo archive o/r -y", "archives a repository"),
+            ("gh issue delete 5 -R o/r --yes", "deletes an issue"),
+            ("gh repo edit o/r --visibility public", "visibility"),
+            ("gh repo edit o/r --visibility=public --x", "visibility"),
+            ("gh repo deploy-key add k.pub -R o/r", "access"),
+            ("gh repo deploy-key delete 1 -R o/r", "access"),
+            ("gh issue -R o/r delete 5 --yes", "deletes an issue"),
+            ("gh issue --repo=o/r delete 5 --yes", "deletes an issue"),
+            ("gh api -X DELETE repos/o/r", "deletes a repository"),
+            ("gh api --method=delete /repos/o/r/", "deletes a repository"),
+            ("gh api -XDELETE https://api.github.com/repos/o/r", "deletes a repository"),
+            ('gh api "repos/$REPO" -X DELETE', "deletes a repository"),
+            ("gh api -X DELETE repos/$OWNER/$REPO", "deletes a repository"),
+            ('gh api -X DELETE "repos/${OWNER}/${REPO}"', "deletes a repository"),
+            ("gh api -X DELETE repos/$ORG/myrepo", "deletes a repository"),
+            ("gh api -X PUT repos/$OWNER/$REPO/collaborators/u", "access"),
+            ("gh api -X PUT repos/$REPO/collaborators/u", "access"),
+            ("gh api -X PATCH repos/$OWNER/$REPO -F private=false", "visibility"),
+            ("gh api repos/$OWNER/$REPO/transfer -f new_owner=x", "transfers"),
+            ("gh api -X PATCH repos/o/r -F private=false", "visibility"),
+            ("gh api -X PATCH repos/o/r -fvisibility=public", "visibility"),
+            ("gh api -X PATCH repos/o/r --field=archived=true", "archives"),
+            ("gh api repos/o/r/transfer -f new_owner=x", "transfers"),
+            ("gh api repos/o/r/keys -f key=x -f title=y", "access"),
+            ("gh api -X DELETE repos/o/r/keys/1", "access"),
+            ("gh api -X PATCH repos/o/r/invitations/1 -f permissions=admin", "access"),
+            ("gh api -X PUT repos/o/r/collaborators/u -f permission=admin", "access"),
+            ("gh api -X DELETE repos/o/r/collaborators/u", "access"),
+            ("gh api -X PUT orgs/o/memberships/u -f role=admin", "organization"),
+            ("gh api orgs/o/invitations -f email=x", "organization"),
+            ("gh api -X PUT orgs/o/teams/t/repos/o/r -f permission=push", "organization"),
+            ("cd x && gh repo delete o/r", "deletes a repository"),
+            ("timeout 60 gh repo delete o/r", "deletes a repository"),
+            ("GH_TOKEN=x /usr/bin/gh repo delete o/r", "deletes a repository"),
+            ("bash -c 'gh repo delete o/r'", "deletes a repository"),
+            ("ALLOW_REPO_ADMIN_CHANGE=0 gh repo delete o/r", "deletes a repository"),
+            ("ALLOW_REPO_ADMIN_CHANGE=1 true; gh repo delete o/r", "deletes a repository"),
+        ):
+            with self.subTest(command=command):
+                reason = run(command)
+                self.assertIn(words, reason)
+                self.assertIn("ALLOW_REPO_ADMIN_CHANGE=1", reason)
+
+    def test_other_shell_tool_names(self):
+        self.assertTrue(run("gh repo delete o/r", tool="run_command"))
+
+
+class Allows(unittest.TestCase):
+    def test_each_form(self):
+        for command in (
+            "gh repo view o/r",
+            "gh repo edit o/r --template",
+            "gh repo edit o/r --description 'visibility=public'",
+            "gh repo delete --help",
+            "gh repo deploy-key list -R o/r",
+            "gh issue close 5 -R o/r",
+            "gh issue comment 5 -b 'please run gh repo delete o/r'",
+            "echo 'gh repo delete o/r'",
+            "gh api repos/o/r",
+            "gh api repos/o/r --jq .private",
+            "gh api repos/o/r/collaborators/u/permission",
+            "gh api orgs/o/members",
+            "gh api repos/o/r/keys",
+            "gh api -X PATCH repos/o/r -F has_wiki=false",
+            "gh api -X PATCH repos/o/r -f description='private=no'",
+            "gh api user/repos -f name=x -F private=true",
+            "gh api orgs/o/repos -f name=x -F private=true",
+            "gh api -X PUT repos/o/r/pulls/5/merge -f merge_method=squash",
+            "gh api -X DELETE repos/o/r/git/refs/heads/b",
+            "gh api -X DELETE repos/o/r/issues/comments/5",
+            "gh api -X DELETE repos/$REPO/issues/comments/5",
+            "gh api -X DELETE repos/$REPO/pages",
+            "gh api -X POST repos/$REPO/issues -f title=x",
+            "gh api repos/o/r/issues/5/assignees -f 'assignees[]=u'",
+            "gh secret set X --org o --visibility all",
+            "ALLOW_REPO_ADMIN_CHANGE=1 gh repo delete o/r --yes",
+            "ALLOW_REPO_ADMIN_CHANGE=1 gh api -X PUT repos/o/r/collaborators/u",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(run(command), "")
+
+    def test_non_shell_tool_and_bad_input(self):
+        self.assertEqual(run("gh repo delete o/r", tool="Read"), "")
+        for raw in ("not json", "[]", "{}", '{"tool_name": "Bash", "tool_input": null}'):
+            with self.subTest(raw=raw):
+                self.assertEqual(run("", raw=raw), "")
+
+
+if __name__ == "__main__":
+    unittest.main(argv=sys.argv[:1])

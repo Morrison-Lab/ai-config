@@ -22,8 +22,8 @@ After the auto-mode classifier refuses a merge, one ask about that PR passes, as
 card or a message to the user, whatever its wording (`refused_merge_ask`, ai-config#7077). A
 standing grant does not clear a classifier denial, so asking is the only way
 forward, and four earlier fixes that each passed one card wording let the
-deadlock come back (ai-config#6263, #6760, #6950, #6960). The ask must be about
-that one PR: a second PR, a group of PRs, an `mwc`, or a request that the
+deadlock come back (ai-config#6263, #6760, #6950, #6960). The ask must name
+that one PR alone: a second PR, a group of PRs, an `mwc`, or a request that the
 coordinator merge it, is judged as usual. The
 refusal is known in one of two ways:
 
@@ -139,6 +139,9 @@ MERGE_GROUP = re.compile(
     r"\bmerg(?:e|ing)\s+(?:(?:the|and|of)\s+)?"
     r"(?:all|every\w*|any\w*|each|both|others?|rest|remaining|them|(?:these|those)(?!\s+changes?\b))\b"
     r"|\b(?:and|or|plus|with|then)\s+(?:all\s+)?(?:the\s+)?(?:all|every\w*|any\w*|others?|rest|remaining)\b", re.I)
+# A sentence that opens by widening the ask before it: "And the rest?", "Then all others."
+MORE_OF_THEM = re.compile(
+    r"^\s*(?:and|or|also|then|plus|same)\s+(?:for\s+)?(?:all\s+)?(?:the\s+)?(?:rest|others?|remaining|everything)\b", re.I)
 MERGING = re.compile(r"\bmerging\b", re.I)
 # One whole sentence that reports finished merges and nothing more: "gha#1 is
 # merged as 7cca351, so it no longer needs you." or "gha#1 and gha#2 merged under
@@ -273,7 +276,7 @@ def says_merge_refused(sentences, ref):
 
 
 def refused_merge_ask(tool_input, is_card, path):
-    """True when this is an ask about exactly one PR whose merge auto mode refused.
+    """True when this is an ask that names exactly one PR, whose merge auto mode refused.
 
     Prints the notice that goes with the pass. See the module docstring.
     """
@@ -284,11 +287,11 @@ def refused_merge_ask(tool_input, is_card, path):
     if says_mwc(text) or says_mwc(extra):
         return False
     if any(MERGE_WORD.search(s) and (PLURAL_PRS.search(s) or MERGE_GROUP.search(s))
-           for s in everything):
+           or MORE_OF_THEM.search(s) for s in everything):
         return False
-    asked = asked_refs(everything)
-    if is_card:  # a merge question on a card is the ask, whatever its verb form
-        asked |= {ref for _, ref in refs(text)}
+    # Every PR the ask names counts, whatever the words around it ("Also macros#99.").
+    # A card has room for background in its context; a message can leave it out.
+    asked = asked_refs(rest) | {ref for _, ref in refs(text)}
     if len(asked) != 1:
         return False
     owner, repo, number = ref = asked.pop()
@@ -511,7 +514,7 @@ BLIND_NOTE = (
     " If the auto-mode classifier refused this merge, do not retry it: ask. This session keeps "
     "no transcript to show the refusal, so say it in the ask. A message to the user, or a card with this in "
     "its context, passes here when it says \"Auto mode refused my merge of PR.\" and asks about "
-    "that one PR only, where PR is the pull URL. A card in exactly this form passes too: "
+    "that one PR and names no other, where PR is the pull URL. A card in exactly this form passes too: "
     "question \"Can I merge PR?\", option \"Merge it\" with the consequence \"I merge PR\", and "
     "option \"Not now\" with the consequence \"It stays open\". ai-config#6770, #7077."
 )

@@ -333,7 +333,7 @@ Measured 2026-09-10 on Git Bash 2.37.2.windows.2: `cat <(cat f)`, `wc -l <(print
 Write the content to a real file and pass the path.
 
 [`zsh.md`](zsh.md) records a different failure of the same construct, under zsh on Linux, with an explicit non-reproduction on macOS;
-[`claude-code.md`](claude-code.md) points at that entry rather than adding a third measurement.
+[`claude-code-bash-tool.md`](claude-code-bash-tool.md) points at that entry rather than adding a third measurement.
 Two unrelated platform failures of one construct is the argument for suspecting it early rather than diagnosing it again.
 
 - **Do:** write the content to a file when the consumer is a native Windows binary (`git`, and anything else not built against msys).

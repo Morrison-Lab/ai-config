@@ -32,8 +32,8 @@ write tool.
 ### 1. Build the plan
 
 ```sh
-python3 scripts/triage-backlog.py -R <owner>/<repo> --json > /tmp/triage-plan.json   # LIST_ISSUES
-python3 scripts/triage-backlog.py -R <owner>/<repo>
+python3 scripts/triage-backlog.py -R <owner>/<repo> --limit 10000 --json > /tmp/triage-plan.json   # LIST_ISSUES
+python3 scripts/triage-backlog.py -R <owner>/<repo> --limit 10000
 ```
 
 The stderr summary reports `examined N open issues` and the per-bucket
@@ -53,8 +53,8 @@ required.
 ### 3. Apply
 
 ```sh
-python3 scripts/triage-backlog.py -R <owner>/<repo> --override N=P ... --apply --dry-run
-python3 scripts/triage-backlog.py -R <owner>/<repo> --override N=P ... --apply   # LABEL_ISSUE, CLOSE_ISSUE
+python3 scripts/triage-backlog.py -R <owner>/<repo> --limit 10000 --override N=P ... --apply --dry-run
+python3 scripts/triage-backlog.py -R <owner>/<repo> --limit 10000 --override N=P ... --apply   # LABEL_ISSUE, CLOSE_ISSUE
 ```
 
 Adding a label the repo lacks creates it with GitHub's default colour.

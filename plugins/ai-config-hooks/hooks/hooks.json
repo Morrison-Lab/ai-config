@@ -337,7 +337,7 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/require-ruleset-on-repo-create.py\"'",
             "timeout": 10,
             "script": "require-ruleset-on-repo-create.py",
-            "why": "Ezra, 2026-11-17: 'why didn't you add branch protections to Morrison-Lab/answer-space when you created it?' The ruleset-at-creation rule (shared/workflow/repo-templates.md, ai-config#4671) was prose only, and 32 qwt course repos missed it too (ai-config#5610). DENIES a `gh repo create` whose own command chain does not also apply the ruleset (apply-all.sh --apply <name>, a template's apply-rulesets.sh, or a gh api ruleset write), and denies mcp__github__create_repository outright because the cloud proxy refuses ruleset writes. Stateless, so no pending repo can be lost between turns. Fails open on a broken shellcmd import."
+            "why": "Ezra, 2026-11-17: 'why didn't you add branch protections to Morrison-Lab/answer-space when you created it?' The ruleset-at-creation rule (shared/workflow/repo-templates.md, ai-config#4671) was prose only, and 32 qwt course repos missed it too (ai-config#5610). DENIES a `gh repo create` unless it names the owner and its own command chain also applies the ruleset to that repository (apply-all.sh --apply <name>, a template's apply-rulesets.sh <owner>/<name>, or a gh api ruleset write). Denies outright a `gh api` call that creates a repository, because the hook cannot tell which one it makes, and any server's create_repository MCP tool, because it cannot know that a ruleset call will follow. Stateless, so no pending repo can be lost between turns. Fails open on a broken shellcmd import."
           },
           {
             "type": "command",
@@ -640,7 +640,7 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-bare-stash-pop.py\"'",
             "timeout": 15,
             "script": "no-bare-stash-pop.py",
-            "why": "ai-config#1907 and #3584: the stash stack is shared by every worktree, so a bare `git stash pop` or `apply` takes whatever entry is on top, often another session's; a clean pop drops it into the wrong worktree and exits 0. DENIES `git stash pop|apply` naming no entry (redirections are not entries) when the repository it runs in (cwd moved by cd and git -C, nested sh -c lines included) lists more than one live worktree; an explicit ref or SHA, -h and --help are allowed; eval, xargs and a $VAR git are not followed. Override: ALLOW_BARE_STASH_POP=1. Fails open when shellcmd cannot load, the command does not parse, --git-dir, --work-tree, GIT_DIR or GIT_WORK_TREE redirect the repository, or git worktree list fails."
+            "why": "ai-config#936: DENIES a `git stash`, `stash push` or `stash save` that would save nothing (it usually exits 0, so a comparison runs committed code), judged only when earlier commands on the line are read-only; override ALLOW_NOOP_STASH=1. ai-config#1907 and #3584: the stash stack is shared by every worktree, so a bare `git stash pop` or `apply` takes whatever entry is on top, often another session's; a clean pop drops it into the wrong worktree and exits 0. DENIES `git stash pop|apply` naming no entry (redirections are not entries) when the repository it runs in (cwd moved by cd and git -C, nested sh -c lines included) lists more than one live worktree; an explicit ref or SHA, -h and --help are allowed; eval, xargs and a $VAR git are not followed. Override: ALLOW_BARE_STASH_POP=1. Fails open when shellcmd cannot load, the command does not parse, --git-dir, --work-tree, GIT_DIR or GIT_WORK_TREE redirect the repository, or git worktree list fails."
           },
           {
             "type": "command",
@@ -766,7 +766,7 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/flag-chained-push.py\"'",
             "timeout": 10,
             "script": "flag-chained-push.py",
-            "why": "Lacaedemon/sparta, 2026-09-05: three refusals in one session, each a `git push` either chained after another command with `&&`/`;`/`||` or suffixed by a pipe/redirect. no-clobbering-push.py and the plugin's own no-push-without-self-review.py push policy both parse the WHOLE command text for a push rather than the isolated push segment, so a trailing `2>&1` hands either parser a bare `2` sitting where a commit-ish token would sit in other shapes, and a chained prefix reads as part of the same invocation. A PreToolUse deny rejects the whole Bash call, so a refused chain runs NOTHING -- not the commands before the push either -- and the refusal naming only the push invites the misreading that the prefix succeeded. WARNS, never blocks: neither shape is wrong on its own (an ordinary `git fetch && git push`, a push piped to `tee` for a log), so the message asks the author to run the push alone and, after any refusal, re-check state rather than assume the prefix ran."
+            "why": "Lacaedemon/sparta, 2026-09-05: three refusals in one session, each a `git push` either chained after another command with `&&`/`;`/`||` or suffixed by a pipe/redirect. no-clobbering-push.py, and no-push-without-self-review.py until #4177 unregistered it, parse the WHOLE command text for a push rather than the isolated push segment, so a trailing `2>&1` hands the parser a bare `2` sitting where a commit-ish token would sit in other shapes, and a chained prefix reads as part of the same invocation. A PreToolUse deny rejects the whole Bash call, so a refused chain runs NOTHING -- not the commands before the push either -- and the refusal naming only the push invites the misreading that the prefix succeeded. WARNS, never blocks: neither shape is wrong on its own (an ordinary `git fetch && git push`, a push piped to `tee` for a log), so the message asks the author to run the push alone and, after any refusal, re-check state rather than assume the prefix ran."
           },
           {
             "type": "command",
@@ -1175,14 +1175,15 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/warn-agent-spawn-without-backlog-check.py\"'",
             "timeout": 10,
             "script": "warn-agent-spawn-without-backlog-check.py",
-            "why": "shared/workflow/triage-new-asks.md -- Ezra 2026-10-29 (cai): an orchestrator triages a new ask against the open issues/PRs, live threads and memory before spawning work, instead of starting parallel work. The omission happens at the launch, so the launch is checked. Warns once per session, never blocks, when a write-capable Agent/Task launch has no tracker query (MCP search/list of issues or PRs, gh/glab issue|pr|mr list, gh search) earlier in the transcript; read-only searchers (Explore, Plan, claude-code-guide, statusline-setup) are exempt. A query having run is not evidence its result was used, and thread/memory checks are not lexically visible; inert in cloud sessions (ai-config#2004)."
+            "why": "shared/workflow/triage-new-asks.md -- Ezra 2026-10-29 (cai): an orchestrator triages a new ask against the open issues/PRs, live threads and memory before spawning work, instead of starting parallel work. The omission happens at the launch, so the launch is checked. Warns once per session, never blocks, when a write-capable Agent/Task launch has no tracker query (MCP search/list of issues or PRs, gh/glab issue|pr|mr list, gh search) earlier in the transcript; read-only searchers (Explore, Plan, claude-code-guide, statusline-setup) are exempt. A query having run is not evidence its result was used, and thread/memory checks are not lexically visible; needs a transcript on disk, which a cloud project thread can lack (ai-config#6772)."
           },
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/flag-unassigned-worktree.py\"'",
             "timeout": 10,
             "script": "flag-unassigned-worktree.py",
-            "why": "Surfaces a write-capable Agent launch with no `isolation`, so a decided practice cannot lapse silently -- the omission lives in a tool call, the one surface review, tests, and lint all miss.",
+            "why": "Surfaces a write-capable Agent launch with no `isolation`, so a decided practice cannot lapse silently -- the omission lives in a tool call, the one surface review, tests, and lint all miss. Also warns when isolation: worktree is set and the prompt names a path in another repository.",
+            "_note_cross_repo": "ai-config#1594: also warns when isolation: worktree is set and the prompt names an absolute path in another git repository, since the worktree lands in the session's own repo.",
             "_note_warns_never_blocks": [
               "Emits `additionalContext` and a `systemMessage` and nothing else --",
               "no `permissionDecision` key at all, so the normal permission flow is",
@@ -1336,15 +1337,20 @@
         ]
       },
       {
-        "matcher": "mcp__github__.*",
+        "matcher": "mcp__.*__create_repository",
         "hooks": [
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/require-ruleset-on-repo-create.py\"'",
             "timeout": 10,
             "script": "require-ruleset-on-repo-create.py",
-            "why": "Ezra, 2026-11-17: 'why didn't you add branch protections to Morrison-Lab/answer-space when you created it?' The ruleset-at-creation rule (shared/workflow/repo-templates.md, ai-config#4671) was prose only, and 32 qwt course repos missed it too (ai-config#5610). DENIES a `gh repo create` whose own command chain does not also apply the ruleset (apply-all.sh --apply <name>, a template's apply-rulesets.sh, or a gh api ruleset write), and denies mcp__github__create_repository outright because the cloud proxy refuses ruleset writes. Stateless, so no pending repo can be lost between turns. Fails open on a broken shellcmd import."
-          },
+            "why": "Ezra, 2026-11-17: 'why didn't you add branch protections to Morrison-Lab/answer-space when you created it?' The ruleset-at-creation rule (shared/workflow/repo-templates.md, ai-config#4671) was prose only, and 32 qwt course repos missed it too (ai-config#5610). DENIES a `gh repo create` unless it names the owner and its own command chain also applies the ruleset to that repository (apply-all.sh --apply <name>, a template's apply-rulesets.sh <owner>/<name>, or a gh api ruleset write). Denies outright a `gh api` call that creates a repository, because the hook cannot tell which one it makes, and any server's create_repository MCP tool, because it cannot know that a ruleset call will follow. Stateless, so no pending repo can be lost between turns. Fails open on a broken shellcmd import."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__github__.*",
+        "hooks": [
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-unauthorized-merge.py\"'",

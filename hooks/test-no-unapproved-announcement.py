@@ -66,7 +66,10 @@ OTHER = [("Bash", {"command": c}) for c in [
     "gh issue comment 1 --body 'gate POST discussion_topics, https://x'", "grep -nE 'is_announcement|topic' f",
     "echo 'Announcement: see https://x/syllabus' > a.md", "sed -n '/is_announcement/p' post.py",
     "gh api repos/x/y/issues/1/comments -f body='denies curl posts to discussion_topics'",
-    "cat > announcement.md <<'EOF'\nRegrade requests are due.\nEOF", "echo 'canvas announcements create' >> a",
+    "cat > announcement.md <<'EOF'\nRegrade requests are due.\nEOF",
+    "cat > announcement.md <<'EOF'\r\n./gone.sh\r\nEOF\r\n",  # CRLF: the body is still text (ai-config#7036)
+    "cat > announcement.md <<'EOF'\ndraft\nEOF\r\n./gone.sh\nEOF\n",  # a CRLF line does not close an LF heredoc
+    "echo 'canvas announcements create' >> a",
 ]] + [("mcp__github__create_discussion", {}), ("mcp__gitlab__create_discussion", {}),
       ("mcp__hearthbot__post_message", {"text": "Draft announcement. Reply post the announcement to POST it."}),
       ("mcp__canvas__list_announcements", {}), ("Read", {"file_path": "/tmp/announcement.md"})]

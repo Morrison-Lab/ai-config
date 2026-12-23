@@ -113,6 +113,8 @@ Never poll GitHub faster than every 120 s: write
 
 When a hook denies or warns on your work, fix the call and also strengthen the
 writer instruction that should have prevented it.
+When its own rule allows what you did, the hook is wrong: fix the hook, or at
+least file an issue, instead of only rewording.
 """
 
 

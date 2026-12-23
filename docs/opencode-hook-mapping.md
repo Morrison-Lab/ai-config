@@ -126,8 +126,8 @@ Representative classes, after #3168:
 
 | Guard class | Status in OpenCode |
 |---|---|
-| `PreToolUse` Bash guards (`require-gh-repo-flag.py`, `no-clobbering-push.py`, `no-commit-chained-to-push.py`, ...) | work |
-| `no-push-without-self-review.py` | works (fallback transcript + OMO shapes); before #3168 it denied every push in an OpenCode session |
+| `PreToolUse` Bash guards (`require-gh-repo-flag.py`, `no-clobbering-push.py`, ...) | work |
+| `no-push-without-self-review.py` (unregistered since [#4177](https://github.com/Morrison-Lab/ai-config/issues/4177)) | works when run (fallback transcript + OMO shapes); before #3168 it denied every push in an OpenCode session |
 | `Write`/`Edit` guards (`no-whole-file-punct-replace.py`, `warn-stale-issue-edit.py`) | work (`file_path` reaches `tool_input`) |
 | `UserPromptSubmit` injectors (`inject-local-time.sh`, ...) | work (`additionalContext` reaches the model as injected parts) |
 | `UserPromptSubmit` transcript readers (`remind-ums-after-error.py`, ...) | their transcript half no-ops (no `transcript_path` in the payload) |

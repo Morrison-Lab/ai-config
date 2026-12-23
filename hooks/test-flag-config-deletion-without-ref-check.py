@@ -643,6 +643,10 @@ _ATTRIBUTION_CASES = [
      "an apostrophe in a comment does not desynchronize the quote walk"),
     ("cat <<EOF\nit's fine\nEOF\ncat '~/.claude/settings.json'", set(),
      "an apostrophe in a heredoc body does not either"),
+    ("cat <<EOF\r\nit's fine\r\nEOF\r\ncat '~/.claude/settings.json'", set(),
+     "a heredoc with CRLF line endings closes too (ai-config#7036)"),
+    ("cat <<EOF\ndraft\nEOF\r\nit's fine\nEOF\ncat '~/.claude/settings.json'", set(),
+     "a CRLF line does not close an LF heredoc"),
     ("echo ok # it's fine\ncat ~/.claude/settings.json", {"claude"},
      "and a real unquoted read after such a comment still credits"),
     # The terminator is a WHOLE LINE, and `<<-` permits leading tabs. A plain
@@ -650,6 +654,8 @@ _ATTRIBUTION_CASES = [
     # it read as body and a quoted operand there was never neutralized.
     ("cat <<-EOF\n\tEOF\ngrep -rn foo '~/.claude/settings.json'", set(),
      "a tab-indented terminator closes a dash heredoc"),
+    ("cat <<EOF\r\nit's fine\r\nEOF\r\ngrep -rn foo '~/.claude/settings.json'", set(),
+     "a CRLF terminator closes a heredoc"),
     # A first body line merely starting with the delimiter matched at the
     # body's own start, producing a region that mapped its start to itself and
     # hung the walk. This walk runs on every earlier command in a transcript.

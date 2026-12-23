@@ -37,7 +37,11 @@ decidable signature; the rest (below) stay rules in run-ums-proactively.md.
                      strengthen that instruction, not only the call (Ezra,
                      2026-12-08: "any time you catch a mistake with an
                      automated check or hook, revise your skillset to avoid
-                     making that mistake again in the first place").
+                     making that mistake again in the first place"). It asks
+                     first whether the denial was wrong, in which case the
+                     hook gets a fix or an issue instead (Ezra, 2026-12-22:
+                     "when a merge hook blocks incorrectly, the agent should
+                     fix the hook or at least file an issue").
   ci-failure         PreToolUse, any tool (ai-config#1100): the newest batch of
                      tool results holds a JSON check run, job or workflow run
                      whose newest run of that name ended failure, timed_out or
@@ -72,14 +76,8 @@ GRANT = re.compile(
 # error that quotes a hook's line from elsewhere is not read as a denial.
 HOOK_DENIAL = re.compile(r"PreToolUse:\S+ hook error|Hook PreToolUse:\S+ denied|\A\s*\[hook: [\w.-]+\]")
 HOOK_NAME = re.compile(r"\[hook: ([\w.-]+)\]")
-HOOK_CAUGHT = (
-    "The error is a hook denial ({hook}): the check caught a mistake its writer instruction "
-    "did not prevent. Resending the fixed call discharges the call, not the lesson. Strengthen "
-    "the writer instruction where a writer reads it before writing (the fragment or skill the "
-    "hook names, or the always-on header in hooks/inject-core-rules.py for a rule every session "
-    "needs), so the next session gets it right the first time "
-    "(checks-need-writer-and-reviewer-instructions.md, 'When a check catches you'; ai-config#6555)."
-)
+HOOK_CAUGHT_MESSAGE = os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "messages", "remind-ums-hook-denial.md")
 REVERT = re.compile(r"\bgit\s+(?:revert|reset\s+--hard|restore\s+--source)\b")
 
 # Errors that are not mistakes: (command regex, error-text regex) pairs. When
@@ -379,7 +377,8 @@ def tool_error_reminder(path, batch):
         note = MESSAGES["tool-error"].format(tool=name, error=": ".join(shown)[:200])
         if HOOK_DENIAL.search(error):
             hook = HOOK_NAME.search(error)
-            note += " " + HOOK_CAUGHT.format(hook=hook.group(1) if hook else "a hook")
+            with open(HOOK_CAUGHT_MESSAGE, encoding="utf-8") as fh:
+                note += " " + fh.read().strip().format(hook=hook.group(1) if hook else "a hook")
         notes.append(note)
     return "\n\n".join(notes) or None
 

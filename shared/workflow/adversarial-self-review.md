@@ -1,7 +1,7 @@
 Every self-review is an **adversarial review by a separate subagent**.
 Whenever this corpus calls for reviewing your own work --- before a push, as the fallback when the external reviewer is down, or the project-conventions pass a clean verdict does not discharge --- dispatch it to a reviewer with its own context and an adversarial brief, and take its findings as findings.
 The authoring session never reviews its own diff inline.
-`hooks/no-push-without-self-review.py` gates the pre-push case on Claude Code.
+No hook blocks an unreviewed push: `hooks/no-push-without-self-review.py` did until [#4177](https://github.com/Morrison-Lab/ai-config/issues/4177) unregistered it on 2026-10-01, and it stays on disk as a library for other scripts.
 
 [`self-review-fallback`](self-review-fallback.md) governs *when* a self-review is owed and to what standard.
 This governs *who performs it*, which that fragment left to the author by default.
@@ -299,8 +299,7 @@ Read on its own, the heading can sound like a standing preference for
 Claude on review work specifically.
 The same paragraph already says the opposite three sentences later: `main`'s
 `hooks/no-push-without-self-review.py` accepts an `agy --print '<prompt>'`
-discharge directly, so a current hook install needs no Claude reviewer for
-the push gate at all.
+discharge directly, so its verdict parser needs no Claude reviewer at all.
 The carve-out is a ceiling on non-review Claude dispatch, not a floor under
 review dispatch --- check which of the two a given sentence in that entry
 actually states before reading it either way.
@@ -889,18 +888,14 @@ other sessions, it is unbacked-up, and its merge conflict with a moving base
 grows the whole time.
 
 So the gate is per push and the review is of what that push ships.
-Under harnesses without a strict local push guard, once a round's fix is verified ---
+No harness has a strict local push guard now, so once a round's fix is verified ---
 its own tests, its own mutation control, its own measurement ---
 push it, and let the next review run against the pushed head, which is the head that matters.
 
-**Under Claude Code**, however, the `no-push-without-self-review.py` guard
-enforces the loop strictly: a push is rejected by default if the latest review on the branch returned findings.
-The primary remedy is not to bypass the guard by pushing mid-round (which the guard blocks without an override),
-but to keep each round's scope strictly minimal.
-Address the findings, get a clean verdict on that focused diff, and push immediately.
+Keep each round's scope minimal, so its focused diff gets a clean verdict quickly.
 
-- **Do:** (Non-Claude harnesses) push a verified round and let the reviewer read the pushed head.
-- **Do:** (Claude Code) keep the scope of each fix round small so you can achieve a clean verdict quickly, and push the verified round as soon as you obtain a clean local verdict on it.
+- **Do:** push a verified round and let the reviewer read the pushed head.
+- **Do:** keep the scope of each fix round small.
 - **Do:** batch a round's fixes into one push, per
   [`efficient-pr-babysitting`](efficient-pr-babysitting.md), rather than
   trickling or hoarding.

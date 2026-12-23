@@ -6,12 +6,18 @@ The trigger is assembled from pieces so this file's own text never contains it
 as one token (the guard inspects Bash command text).
 """
 import json
+import os
+import re
 import subprocess
 import sys
 
 HOOK = sys.argv[1]
 C = "gh repo " + "create"
 APPLY = "examples/branch-rulesets/apply-all.sh"
+ORG = "gh api orgs/Morrison-Lab/repos"
+GEN = "gh api repos/Morrison-Lab/qmt/generate"
+SITE = C + " Morrison-Lab/x --template Morrison-Lab/qwt"
+OWN = " && .github/scripts/apply-rulesets.sh"
 PAGES = " && gh api -X POST repos/Morrison-Lab/x/pa" + "ges -f 'source[branch]=gh-pages'"
 
 BLOCK = [
@@ -38,16 +44,97 @@ BLOCK = [
      " && gh api -X POST repos/Morrison-Lab/y/pa" + "ges", "Pages for another repo"),
     (C + " Morrison-Lab/x --template Morrison-Lab/qwt && " + APPLY + " --apply x"
      " && gh api -X POST repos/Morrison-Lab/x/pa" + "ges", "empty Pages write sets nothing"),
+    (ORG + " -f name=x", "API create in an org, POST implied by the field"),
+    (ORG + " -X POST --input body.json", "API create with the name in a body"),
+    ("gh api -XPOST /user/repos -fname=x", "API create for the user, attached flags"),
+    ("gh api --method=POST https://api.github.com/orgs/Morrison-Lab/repos --field=name=x",
+     "API create by full URL, = flags"),
+    (GEN + " -f owner=Morrison-Lab -f name=x", "API create from a template"),
+    (ORG + " -f name=x && " + APPLY + " --apply x", "API create, even with the applier"),
+    (GEN + " -f owner=Morrison-Lab -f name=x" + OWN + " Morrison-Lab/x",
+     "API template create, even with the template's applier"),
+    ('gh api "repos/$T/generate" -f name=x', "API template create, template in one variable"),
+    ('gh api "repos/${T}/generate" -f name=x', "API template create, template in braces"),
+    ("gh api graphql -f query='mutation{createRepository(input:{name:\"x\"}){id}}'" + OWN,
+     "GraphQL create, even with the template's applier"),
+    ("gh api -X POST 'orgs/Morrison-Lab/repos?x=1' -f name=x", "API create with a query string"),
+    ("gh api graphql -f query='mutation{createRepository(input:{name:\"x\"}){clientMutationId}}'",
+     "GraphQL create"),
+    ("gh api 'graphql?x=1' -f query='mutation{createRepository(input:{name:\"x\"}){id}}'",
+     "GraphQL create with a query string"),
+    ("gh api graphql -f query='mutation{cloneTemplateRepository(input:{name:\"x\"}){clientMutationId}}'",
+     "GraphQL create from a template"),
+    ("gh api https://api.github.com/graphql -f query='mutation{createRepository(input:{name:\"x\"})"
+     "{clientMutationId}}'", "GraphQL create by full URL"),
+    (C + " x && " + APPLY + " --apply x", "a bare name lands in the user's account"),
+    (C + " x && gh api -X POST repos/Morrison-Lab/x/rulesets --input r.json",
+     "a bare name, ruleset written in the organization"),
+    (C + " x" + OWN + " Morrison-Lab/x", "a bare name, the template's applier in the organization"),
+    (C + " someone/x && " + APPLY + " --apply x", "another owner, applier looks in the organization"),
+    (C + " Morrison-Lab/x" + OWN, "the template's applier names no repository"),
+    (C + " Morrison-Lab/x" + OWN + " --yes Morrison-Lab/other", "the template's applier names another"),
+    (C + " Morrison-Lab/x && " + APPLY + " --apply Morrison-Lab/x", "the applier takes bare names"),
+    (C + " me/me && " + C + " me/x && " + APPLY + " --org me --apply x",
+     "a repository named like its owner, which only --org names"),
+    (C + " Morrison-Lab/x && gh api repos/Morrison-Lab/y/issues -f title=later"
+     " -f body='To do: gh api -X POST repos/Morrison-Lab/x/rulesets'", "ruleset path in an issue's text"),
+    (C + ' "Morrison-Lab/$NAME" && ' + APPLY + ' --apply "$name"', "two variables that differ in case"),
+    (C + ' "Morrison-Lab/${PWD##*/}" && ' + APPLY + ' --apply "${OLDPWD##*/}"',
+     "two folder names that differ"),
+    (C + ' "${PWD##*/}" && ' + APPLY + ' --apply "${PWD##*/}"', "a folder name with no owner"),
+    (C + " Morrison-Lab/x} --private", "a stray brace after the name"),
+    (C + ' "x)"', "a stray parenthesis after a bare name"),
+    (C + " a\0b/c", "a NUL character in the owner"),
+    (C + " -cyp Morrison-Lab/rpt Morrison-Lab/x && " + APPLY + " --apply rpt",
+     "applier names the template, -y among the joined flags"),
+    (C + ' -d "-tMorrison-Lab/x" Morrison-Lab/y && ' + APPLY + " --apply x",
+     "a description that looks like a flag naming the applied repository"),
+    ("gh repo new Morrison-Lab/x --public", "the alias of repo create"),
+    ("gh.exe repo create Morrison-Lab/x", "the Windows program name"),
+    ("repo=Morrison-Lab/x; " + C + ' "$repo"' + OWN + ' "$repo"', "owner hidden in a variable"),
+    (C + " -cp Morrison-Lab/rpt Morrison-Lab/x && " + APPLY + " --apply rpt",
+     "applier names the template, joined flags"),
+    (C + " Morrison-Lab/x -pMorrison-Lab/qwt && " + APPLY + " --apply x",
+     "site template in an attached flag, no Pages"),
 ]
 
 ALLOW = [
     (C + " Morrison-Lab/x --public && " + APPLY + " --apply x", "applier by short name"),
-    (C + " Morrison-Lab/x && " + APPLY + " --apply Morrison-Lab/x", "applier by full name"),
+    (C + " other/x && " + APPLY + " --org other --apply x", "applier for another organization"),
     (C + " Morrison-Lab/x && bash " + APPLY + " --apply x", "applier through bash"),
-    (C + " Morrison-Lab/x --template Morrison-Lab/qwt --clone && cd x && "
-     ".github/scripts/apply-rulesets.sh" + PAGES, "template's own applier, with Pages"),
+    (SITE + " --clone && cd x" + OWN + " --yes Morrison-Lab/x" + PAGES,
+     "template's own applier, with Pages"),
     (C + " Morrison-Lab/x && gh api -X POST repos/Morrison-Lab/x/rulesets --input r.json",
      "direct ruleset POST"),
+    (C + " Morrison-Lab/x && gh api -X POST https://api.github.com/repos/Morrison-Lab/x/rulesets --input r.json",
+     "direct ruleset POST by full URL"),
+    (C + " Morrison-Lab/x && gh api -X POST /repos/Morrison-Lab/x/rulesets --input r.json",
+     "direct ruleset POST with a leading slash"),
+    (C + " Morrison-Lab/x --clone && cd x" + OWN + " Morrison-Lab/x 2>&1 | tail -5",
+     "template's own applier, output piped"),
+    (C + " Morrison-Lab/x" + OWN + " Morrison-Lab/x >/dev/null", "output discarded"),
+    (C + " Morrison-Lab/x" + OWN + " Morrison-Lab/x &> log.txt", "output to a file"),
+    (C + " -cp Morrison-Lab/rpt Morrison-Lab/x && " + APPLY + " --apply x", "joined flags"),
+    (C + " Morrison-Lab/213 && " + APPLY + " --apply 213 > log.txt", "a name that is a number"),
+    (C + ' "$owner/$name" && ' + APPLY + ' --org "$owner" --apply "$name"', "owner and name in variables"),
+    (C + ' "${ORG:-Morrison-Lab}/x"' + OWN + ' "${ORG:-Morrison-Lab}/x"', "owner with a shell default"),
+    (C + ' "Morrison-Lab/$name" && ' + APPLY + ' --apply "$name"', "name in a variable"),
+    (C + " morrison-lab/X && " + APPLY + " --apply x", "a literal name in another case"),
+    (C + ' "Morrison-Lab/${PWD##*/}" && ' + APPLY + ' --apply "${PWD##*/}"', "the folder's name"),
+    (C + ' "Morrison-Lab/${PWD##*/}"' + OWN + ' "Morrison-Lab/${PWD##*/}"',
+     "the folder's name, template applier"),
+    (C + ' "Morrison-Lab/$(basename ~/x)" && ' + APPLY + ' --apply "$(basename ~/x)"',
+     "a name from a command that holds a slash"),
+    (C + ' "Morrison-Lab/${PWD##*/}" && gh api -X POST "repos/Morrison-Lab/${PWD##*/}/rulesets"'
+     " --input r.json", "the folder's name, direct ruleset POST"),
+    (C + ' "Morrison-Lab/$(basename "$PWD")" --template Morrison-Lab/qwt && ' + APPLY
+     + ' --apply "$(basename "$PWD")" && gh api -X POST "repos/Morrison-Lab/$(basename "$PWD")/pa'
+     "ges\" -f 'source[branch]=gh-pages'", "the folder's name from a command, with Pages"),
+    (C + ' -d "-t summary" Morrison-Lab/x && ' + APPLY + " --apply x",
+     "a description that looks like a flag"),
+    (C + ' "morrison-lab/$name" && ' + APPLY + ' --apply "$name"', "a literal owner in another case"),
+    (C + " Morrison-Lab/x && bash -euo pipefail " + APPLY + " --apply x",
+     "applier through bash with an option that takes a value"),
     (C + " --help", "help is not a create"),
     ("bash -c '" + C + " Morrison-Lab/x && " + APPLY + " --apply x'", "bash -c with applier"),
     ("echo '" + C + " Morrison-Lab/x'", "quoted in echo"),
@@ -56,13 +143,51 @@ ALLOW = [
     ("ls", "unrelated"),
     (C + " Morrison-Lab/x --template Morrison-Lab/rpt && " + APPLY + " --apply x",
      "package template needs no Pages"),
+    (C + " other/x && bash " + APPLY + " --org other --apply x", "another organization through bash"),
+    ("gh api graphql -f query='{viewer{login}} # repos'", "a GraphQL read"),
+    ("gh api graphql -f query='{repository(name:\"createRepository\"){id}}'",
+     "a GraphQL read that names the mutation"),
+    ("gh api graphql -f b='a mutation such as createRepository(' -f query='mutation($b:String!)"
+     "{addComment(input:{body:$b}){clientMutationId}}'", "a comment variable about the mutation"),
+    ("gh api graphql -f query='mutation{addComment(input:{body:\"see createRepository(\"})"
+     "{clientMutationId}}'", "a comment string about the mutation"),
+    (SITE + " && " + APPLY + " --apply x && gh api -XPOST repos/Morrison-Lab/x/pa" + "ges -f 'source[branch]=gh-pages'",
+     "Pages write with an attached method"),
+    (SITE + " && " + APPLY + " --apply x && gh api repos/Morrison-Lab/x/pa" + "ges -f 'source[branch]=gh-pages'",
+     "Pages write by gh's default method"),
+    (C + " https://github.com/Morrison-Lab/x && " + APPLY + " --apply x", "create by URL"),
+    (C + " https://github.com/Morrison-Lab/x.git && " + APPLY + " --apply x", "create by clone URL"),
+    (C + " https://github.com/Morrison-Lab/x/ && " + APPLY + " --apply x", "URL with a final slash"),
+    (C + " git@github.com:Morrison-Lab/x.git && " + APPLY + " --apply x", "create by SSH URL"),
+    (C + " github.com/Morrison-Lab/x && gh api -X POST repos/Morrison-Lab/x/rulesets --input r.json",
+     "create by HOST/OWNER/REPO"),
+    (ORG + " --paginate", "listing an org's repositories"),
+    (ORG + " -X GET -f per_page=100", "listing with a query field"),
+    ("gh api repos/Morrison-Lab/x/issues -f title=repos", "another API write"),
+    ("echo '" + ORG + " -f name=x'", "API create quoted in echo"),
 ]
 
 
-def run(payload):
+def output(payload):
     out = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
                          capture_output=True, text=True, check=False)
-    return '"deny"' in out.stdout
+    return out.stdout
+
+
+def run(payload):
+    return '"deny"' in output(payload)
+
+
+# A refusal has to name the owner, or following it creates the repository elsewhere.
+MESSAGES = [
+    (ORG + " -f name=x", "gh repo create <owner>/<name> "),
+    (C + " x && " + APPLY + " --apply x", "gh repo create <owner>/x "),
+    (C + " other/x", "apply-rulesets.sh other/x"),
+    (C + ' "$repo"', "gh repo create <owner>/<name> "),
+    (C + " other/x", "--org other --apply x"),
+    (C + ' "${REPO%/*}/x"', "--org ${REPO%/*} --apply x"),
+    (SITE + " && " + APPLY + " --apply x", "repos/Morrison-Lab/x/pages"),
+]
 
 
 def bash(cmd):
@@ -70,15 +195,14 @@ def bash(cmd):
 
 
 def context(payload):
-    out = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
-                         capture_output=True, text=True, check=False)
-    return "configure-repo" in out.stdout
+    return "configure-repo" in output(payload)
 
 
 # An allowed create hands off to configure-repo (2026-12-09, dsa and afl);
 # anything else that is allowed carries no such context.
 HANDOFF = [ALLOW[0], ALLOW[3]]
-NO_HANDOFF = [ALLOW[5], ALLOW[7], ALLOW[10]]
+NO_HANDOFF = [(C + " --help", "help"), ("echo '" + C + " Morrison-Lab/x'", "quoted"),
+              ("ls", "unrelated")]
 
 
 fails = 0
@@ -90,13 +214,35 @@ for cmd, why in ALLOW:
     if run(bash(cmd)):
         fails += 1
         print(f"FAIL (should allow): {why}: {cmd}")
-if not run({"tool_name": "mcp__github__create_repository",
-            "tool_input": {"name": "x", "organization": "Morrison-Lab"}}):
-    fails += 1
-    print("FAIL (should block): MCP create_repository")
-if run({"tool_name": "mcp__github__get_me", "tool_input": {}}):
-    fails += 1
-    print("FAIL (should allow): unrelated MCP tool")
+MCP_BLOCK = ["mcp__github__create_repository", "mcp__github-local__create_repository",
+             "mcp__plugin_github_github__create_repository"]
+MCP_ALLOW = ["mcp__github__get_me", "mcp__github-local__create_branch"]
+for tool in MCP_BLOCK:
+    if not run({"tool_name": tool, "tool_input": {"name": "x", "organization": "Morrison-Lab"}}):
+        fails += 1
+        print(f"FAIL (should block): {tool}")
+for tool in MCP_ALLOW:
+    if run({"tool_name": tool, "tool_input": {}}):
+        fails += 1
+        print(f"FAIL (should allow): {tool}")
+
+# The hook only runs on the tools hooks.json sends it, so the matcher is tested too.
+with open(os.path.join(os.path.dirname(HOOK), "hooks.json"), encoding="utf-8") as fh:
+    groups = json.load(fh)["hooks"]["PreToolUse"]
+matchers = [g["matcher"] for g in groups
+            if any(h.get("script") == "require-ruleset-on-repo-create.py" for h in g["hooks"])]
+MUST_REACH = MCP_BLOCK + ["Bash"]
+for tool in MUST_REACH:
+    if not any(re.fullmatch(m, tool) for m in matchers):
+        fails += 1
+        print(f"FAIL (hooks.json never sends the hook): {tool}")
+
+REFUSALS = [(bash(cmd), text) for cmd, text in MESSAGES]
+REFUSALS.append(({"tool_name": MCP_BLOCK[0]}, "--org <owner> --apply <name>"))
+for payload, text in REFUSALS:
+    if text not in output(payload):
+        fails += 1
+        print(f"FAIL (refusal should say {text!r}): {payload}")
 
 for cmd, why in HANDOFF:
     if not context(bash(cmd)):
@@ -107,6 +253,7 @@ for cmd, why in NO_HANDOFF:
         fails += 1
         print(f"FAIL (should add no context): {why}: {cmd}")
 
-total = len(BLOCK) + len(ALLOW) + 2 + len(HANDOFF) + len(NO_HANDOFF)
+total = (len(BLOCK) + len(ALLOW) + len(MCP_BLOCK) + len(MCP_ALLOW) + len(MUST_REACH)
+         + len(REFUSALS) + len(HANDOFF) + len(NO_HANDOFF))
 print(f"{total - fails} of {total} passed")
 sys.exit(1 if fails else 0)

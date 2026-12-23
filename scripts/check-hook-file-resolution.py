@@ -132,7 +132,7 @@ same over-reach the tuple arm has, with the same remedy.
 Each unseen shape above was measured at zero offenders against this checker,
 and each was then swept for in `hooks/` and `plugins/ai-config/`: none occurs.
 Closing them needs real dataflow, so the instrument enforces the common
-members of the class stated in `memories/hooks.md` rather than the whole
+members of the class stated in `memories/hook-lessons.md` rather than the whole
 class -- and says which members those are.
 
 Measuring rather than reasoning is the point of that paragraph: an earlier
@@ -388,7 +388,7 @@ def main() -> int:
               "container literal or store binds the container, so a name "
               "beside `__file__` is reported too. Split that assignment "
               "rather than changing the call. "
-              "See memories/hooks.md and ai-config#2981.", file=sys.stderr)
+              "See memories/hook-lessons.md and ai-config#2981.", file=sys.stderr)
         return FAILURE_EXIT
 
     print(f"checked {len(paths)} hook and adapter files; "

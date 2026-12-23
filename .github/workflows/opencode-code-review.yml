@@ -46,3 +46,7 @@ jobs:
       # 2026-12-22 (ai-config#6976). After a hang, the next attempt uses this
       # model from the flat-rate OpenCode Go plan.
       opencode-fallback-model: opencode-go/beam-contributor
+      # The reusable workflow denies the shell but its prompt does not say so.
+      # On ai-config#7053 the model kept calling `bash` until the CLI quit.
+      prompt-addendum: |
+        - You have no shell: never call a `bash` tool. Use `read`, `grep` and `glob` only, and do not try to run the tests.

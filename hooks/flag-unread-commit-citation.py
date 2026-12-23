@@ -259,6 +259,11 @@ _LIB = os.path.join(os.path.dirname(HERE), "scripts", "lib")
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
+    from tool_names import standard_lines  # ai-config#7004
+except ImportError as _exc:  # broken install: miss a renamed server's calls only
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+    standard_lines = iter
+try:
     from sibling import load_sibling
 except ImportError as _exc:
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/sibling.py "
@@ -559,7 +564,7 @@ def _collect_tool_uses(path):
             records_iter = _iter_records(path)
         else:
             with open(path, encoding="utf-8", errors="ignore") as fh:
-                records_iter = [(idx, json.loads(line)) for idx, line in enumerate(fh, 1) if line.strip()]
+                records_iter = [(idx, json.loads(line)) for idx, line in enumerate(standard_lines(fh), 1) if line.strip()]
         for i, m in records_iter:
             if m.get("type") == "PLANNER_RESPONSE" and isinstance(m.get("tool_calls"), list):
                 for tc in m["tool_calls"]:

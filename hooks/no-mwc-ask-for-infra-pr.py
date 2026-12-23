@@ -32,10 +32,40 @@ In a claude.ai project thread, which keeps no transcript on disk, when
 elsewhere a missing transcript is still judged strictly), no denial can be seen, so the fixed-form card passes with
 a notice instead (ai-config#6760, #6755), and a refusal of any other ask spells
 out that card (ai-config#6770, #6950, #6960).
+
+Three things that are not asks pass, each decided by a fact or a fixed form
+rather than by more wording patterns:
+
+- A reference GitHub says is already merged, or is an issue rather than a pull
+  request, since neither can wait on a merge word (ai-config#6110, #6134). The
+  read happens only for a reference about to be denied, and a read that fails
+  or runs out of time leaves the denial standing. A text that still asks once
+  each sentence that only reports a finished merge (`MERGE_REPORT`) is taken
+  out, or a merge card, must also name an open PR the ask can be about. Without one, the ask is
+  about a PR it does not name ("the fix for ai-config#6063 needs your mwc").
+- `mwc` inside a URL, a file name or a hook name (ai-config#5595, #5777, #6574).
+- The "Waive the check" card of strict-merge-policy.md, recognized by
+  block-merge-without-clean-checker.py's own matcher (ai-config#7033). Its
+  question must ask to waive and say nothing of merging, no part may say `mwc`,
+  and only the sentence that asks to waive may call the PR infrastructure. Any
+  PR it names beyond the waived ones is judged as usual.
+
+LIMIT: a sentence that calls its PRs infrastructure and asks to merge is denied
+without a lookup, even when each PR it names is merged, because the ask can be
+about the PRs it does not name ("gha#1 is merged; the other caller PRs need
+your word to merge"). A report of a finished merge in a sentence that neither
+`MERGE_REPORT` nor `GRANT_STATED` matches can be denied too, and the refusal
+names a form that passes. The other way round, an ask that leans on a report
+line without its own merge wording ("gha#1 merged on your mwc.", then "Same for
+the next one?") passes, and an unnamed infra PR passes when the
+same text names an open PR to ask about ("lds#7 and the fix for ai-config#6063
+need your mwc"): the ask is then taken to be about the open one.
 """
+import functools
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 
@@ -44,6 +74,14 @@ REPLY_TOOL = re.compile(
     r"request_decision|message_coordinator)$")
 CARD_TOOL = re.compile(r"request_decision$")
 MWC = re.compile(r"\bmwc\b", re.I)
+# One word of a message, split at the punctuation that surrounds a name or a link.
+TOKEN = re.compile(r"[^\s()<>\[\]{}`'\",;|=\u2013\u2014\u2018\u2019\u201c\u201d]+")
+# A word that is a name holding "mwc", not the grant: a URL, a file name, the
+# skill's own directory, or a hook name with "mwc" between hyphens.
+NAME_WITH_MWC = re.compile(
+    r"https?://\S*|[\w./-]*\.(?:py|md|qmd|sh|json|ya?ml|csv|txt)(?:[:#][\w-]*)?"
+    r"|(?:[\w.-]*/)*skills/mwc/?|(?=\S*\w-mwc-\w)[\w./-]+",
+    re.I)
 GRANT_STATED = re.compile(
     r"infra(?:structure)?[- ](?:pr )?grant|standing (?:infra|mwc|merge)|\bno mwc\b|"
     r"without (?:an? )?(?:fresh )?mwc|merg(?:e|es|ed|ing) under",
@@ -110,6 +148,20 @@ def names_infra(part, context, text):
     return bool(BUMP_WORD.search(part) and not MANIFEST.search(text) and not refs(context))
 
 
+# One whole sentence that reports finished merges and nothing more: "gha#1 is
+# merged as 7cca351, so it no longer needs you." or "gha#1 and gha#2 merged under
+# the standing mwc." It is matched end to end on purpose. A looser pattern has to
+# guess whether the words around it are an ask, and each guess left a way past.
+_NAMED = (r"(?:\[[\w./-]*#\d+\]\(https?://[^\s()]+\)|https?://github\.com/[\w.-]+/[\w.-]+/pull/\d+"
+          r"|[\w./-]+#\d+)")
+MERGE_REPORT = re.compile(
+    rf"\s*(?:[-*]\s+)?{_NAMED}(?:(?:,\s*and|,|\s+and)\s+{_NAMED})*"
+    r"\s+(?:(?:is|are|was|were|has|have)\s+)?(?:already\s+)?merged"
+    r"(?:\s+as\s+`?[0-9a-f]{7,40}`?)?"
+    r"(?:,?\s+(?:under|on|with)\s+(?:(?:the|your|his|ezra['\u2019]s)\s+)?(?:(?:standing|infra)\s+)*`?mwc`?(?:\s+grant)?"
+    r"|,?\s+so\s+(?:it\s+no\s+longer|they\s+no\s+longer|nothing)\s+needs?\s+(?:you|your\s+(?:`?mwc`?|word)))?"
+    r"[.!]?\s*", re.I)
+WAIVES = re.compile(r"\bwaiv(?:e|er|ing)\b", re.I)
 NOT_A_REPO = frozenset({"pr", "prs", "main", "master", "the", "it", "this", "that", "all", "and"})
 
 REASON = (
@@ -121,7 +173,7 @@ REASON = (
     "the fully-clean checker exits 0, in a project thread too: a project may have no runner "
     "thread, and Ezra's rule is that the thread that finishes an infra PR merges it "
     "(2026-11-20: \"always handle infra PRs yourself\"; ai-config#6231). Say it merges under "
-    "the infra grant, and drop it from the mwc list. ai-config#5097, #5111."
+    "the infra grant, and drop it from the mwc list. Already merged? Write \"<repo>#<N> merged under the infra grant.\" ai-config#5097, #5111."
 )
 
 
@@ -292,6 +344,86 @@ def classify(owner, repo, number, deadline):
     return None
 
 
+def says_mwc(text):
+    """True when *text* uses `mwc` as a word, not inside a URL, file or hook name."""
+    return any(MWC.search(token) and not NAME_WITH_MWC.fullmatch(token.strip(".:!?*_"))
+               for token in TOKEN.findall(text))
+
+
+_STATE = {}
+
+
+def merge_state(owner, repo, number, deadline):
+    """"settled" for a merged PR or an issue, "open" for any other PR, None when unknown.
+
+    The issues endpoint answers for both, in one read: an issue has no
+    `pull_request` field, and a merged PR has a `merged_at` in it. Any doubt
+    (no `gh`, a failed read, no time left) is None, which keeps the denial.
+    """
+    key = (owner, repo, number)
+    if key not in _STATE:
+        _STATE[key] = _read_state(owner, repo, number, deadline)
+    return _STATE[key]
+
+
+def _read_state(owner, repo, number, deadline):
+    remaining = deadline - time.monotonic()
+    if os.environ.get("NO_MWC_INFRA_HOOK_DISABLE_FETCH") or remaining < 0.5:
+        return None
+    try:
+        done = subprocess.run(["gh", "api", f"repos/{owner}/{repo}/issues/{number}"],
+                              capture_output=True, text=True, timeout=remaining,
+                              stdin=subprocess.DEVNULL)
+        data = json.loads(done.stdout) if done.returncode == 0 else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    if not isinstance(data, dict) or data.get("number") != number:
+        return None
+    if "pull_request" not in data:
+        return "settled"
+    pull = data["pull_request"]
+    if not isinstance(pull, dict):
+        return None
+    return "settled" if pull.get("merged_at") else "open"
+
+
+@functools.lru_cache(maxsize=4)
+def split_text(text):
+    """(whether *text* asks anything beyond its merge reports, every reference in it)."""
+    sentences = SENTENCE_SPLIT.split(text)
+    rest = "\n".join(s for s in sentences if not MERGE_REPORT.fullmatch(s))
+    asks = bool(says_mwc(rest) or MERGE_LINE.search(rest) or MERGE_ASK.search(rest)
+                or MERGE_OFFER.search(rest))
+    return asks, tuple(dict.fromkeys(key for s in sentences for _, key in refs(s)))
+
+
+def needs_no_word(key, text, is_card, deadline):
+    """True when reference *key* is settled and *text* asks nothing about it.
+
+    Either the text names an open PR the ask can be about, or, in a message,
+    nothing that reads as an ask is left once each `MERGE_REPORT` is taken out.
+    Otherwise the ask is about a PR the text does not name ("the fix for
+    ai-config#6063 needs your mwc"), and the denial stands.
+    """
+    if merge_state(*key, deadline) != "settled":
+        return False
+    asks, named = split_text(text)
+    if not is_card and not asks:
+        return True
+    return any(merge_state(*k, deadline) == "open" for k in named)
+
+
+def waiver_card_refs(card):
+    """The (owner/repo, number) pairs a "Waive the check" card names, else an empty set."""
+    if load_sibling is None:
+        return set()
+    question = str(card.get("question") or "") if isinstance(card, dict) else ""
+    if not WAIVES.search(question) or MERGE_WORD.search(question) or says_mwc(user_text(card)):
+        return set()
+    checker = load_sibling(__file__, "block-merge-without-clean-checker.py", "_sib_checker")
+    return checker.waiver_card_refs(card) if checker else set()
+
+
 def user_text(tool_input):
     """The user-visible text of a message, or of a decision card's question and options."""
     if not isinstance(tool_input, dict):
@@ -303,12 +435,16 @@ def user_text(tool_input):
     return "\n".join(p for p in parts if isinstance(p, str))
 
 
-def first_infra_ref(found, deadline):
+def first_infra_ref(found, text, deadline):
     """(ref, why) for the first provably infra PR among `found`, else None."""
-    for checked, (_, (owner, repo, number)) in enumerate(found, 1):
-        if checked > MAX_REFS:
-            continue
+    checked = 0
+    for _, (owner, repo, number) in found:
+        if checked >= MAX_REFS:
+            break
         why = classify(owner, repo, number, deadline)
+        if why and needs_no_word((owner, repo, number), text, True, deadline):
+            continue  # not counted, so settled references cannot use up the cap
+        checked += 1
         if why:
             return f"{repo}#{number}", why
     return None
@@ -375,11 +511,16 @@ def main() -> int:
 
         if is_card and MERGE_WORD.search(text):
             # A merge question on a card is the ask; judge the whole card.
-            found = refs(text)
-            if names_infra(text, text, text) and not GRANT_STATED.search(text):
+            waived = waiver_card_refs(tool_input)
+            # Only the PRs the card would waive are exempt; any other it names is judged.
+            found = [f for f in refs(text)
+                     if (f"{f[1][0]}/{f[1][1]}", f[1][2]) not in waived]
+            judged = "\n".join(s for s in SENTENCE_SPLIT.split(text)
+                               if not (waived and WAIVES.search(s)))
+            if names_infra(judged, text, text) and not GRANT_STATED.search(judged):
                 deny(REASON.format(ref="these PRs", why="the card calls them infrastructure"))
                 return 0
-            why_ref = first_infra_ref(found, time.monotonic() + TOTAL_BUDGET_S)
+            why_ref = first_infra_ref(found, text, time.monotonic() + TOTAL_BUDGET_S)
             if why_ref:
                 deny(REASON.format(ref=why_ref[0], why=why_ref[1]))
             return 0
@@ -402,17 +543,17 @@ def main() -> int:
                     back and not named and names_infra(earlier, context, text)):
                 deny(REASON.format(ref="the PRs it names", why="the message calls them infrastructure"))
                 return 0
-            hit = first_infra_ref(named, time.monotonic() + TOTAL_BUDGET_S) if named else None
+            hit = first_infra_ref(named, text, time.monotonic() + TOTAL_BUDGET_S) if named else None
             if hit:
                 deny(REASON.format(ref=hit[0], why=hit[1]))
                 return 0
-        if not (MWC.search(text) or MERGE_LINE.search(text) or MERGE_ASK.search(text)
+        said_mwc = says_mwc(text)
+        if not (said_mwc or MERGE_LINE.search(text) or MERGE_ASK.search(text)
                 or MERGE_OFFER.search(text)):
             return 0
         deadline = time.monotonic() + TOTAL_BUDGET_S
         checked = 0
         # A grant statement exempts only the PR reference nearest to it.
-        said_mwc = bool(MWC.search(text))
         for sentence in SENTENCE_SPLIT.split(text):
             found = refs(sentence)
             if not said_mwc and (MERGE_ASK.search(sentence) or MERGE_OFFER.search(sentence)):
@@ -425,10 +566,12 @@ def main() -> int:
             for position, (owner, repo, number) in found:
                 if position in exempt:
                     continue
-                checked += 1
-                if checked > MAX_REFS:
+                if checked >= MAX_REFS:
                     return 0
                 why = classify(owner, repo, number, deadline)
+                if why and needs_no_word((owner, repo, number), text, False, deadline):
+                    continue  # not counted, so settled references cannot use up the cap
+                checked += 1
                 if why:
                     deny(REASON.format(ref=f"{repo}#{number}", why=why))
                     return 0

@@ -97,6 +97,9 @@ jobs:
       - name: Run github-mcp-server installer tests
         # ai-config#6265: the installer replaces an earlier entry and restores it when the new add fails.
         run: python3 scripts/test_install_github_mcp.py
+      - name: Run check-org-rulesets tests
+        # ai-config#5610: the daily check that a ruleset covers every lab repository's default branch.
+        run: python3 scripts/test_check_org_rulesets.py
       - name: Run cluster LLM pilot tests
         # ai-config#6988: smoke tests for the HTCondor pilot scripts.
         run: python3 scripts/test_cluster_llm_pilot.py
@@ -916,8 +919,9 @@ jobs:
       - name: Check for chained commit-and-push in fenced blocks
         # ai-config#3199: a fenced bash block is a recipe a reader pastes, so
         # pasted whole it is ONE Bash call. A block whose lines commit and then
-        # push is the shape hooks/no-commit-chained-to-push.py refuses, which
-        # let the corpus prescribe a call its own guard denies. The sweep
+        # push loses the commit when a push guard denies it. The hook
+        # no-commit-chained-to-push.py refused that shape until #4177
+        # unregistered it, and its evaluate() is kept for this sweep, which
         # imports that guard's evaluate() rather than reimplementing it, and
         # reports blocks examined alongside blocks denied so a zero from a
         # clean corpus is distinguishable from a zero from a sweep that never
@@ -1076,9 +1080,8 @@ jobs:
       - name: Check added prose for unverifiable citations (advisory)
         # ai-config#3660. Rides this job for its full-history checkout and its
         # pull_request gate. Non-blocking: main() returns 0 whatever it finds,
-        # since the checks are heuristics over prose. HEAD^1 is the base tip,
-        # because the checkout is GitHub's merge commit for the PR.
-        run: python3 scripts/check-prose-citations.py --base HEAD^1
+        # since the checks are heuristics over prose.
+        run: python3 scripts/check-prose-citations.py --base "${{ github.event.pull_request.base.sha }}"
         continue-on-error: true
 
   lint-markdown:

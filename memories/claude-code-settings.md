@@ -196,12 +196,15 @@ Later, because no worktree hooks were active, the session committed to a peer se
   If it's there, read its `CLAUDE.md`, `AGENTS.md`, and the keyword's `skills/<name>/SKILL.md` before replying, and tell the user a new session will load it properly.
 - **Don't:** read `claude plugin list` saying `loaded` as evidence that the current session has the plugin's skills or hooks.
 
-## A cloud session in ai-config loads no plugin, so `hooks/hooks.json` is inert there unless a skills-directory plugin carries it
+## A cloud session in ai-config once loaded no plugin, so `hooks/hooks.json` was inert there
+
+**Fixed:** as of 2026-10-08, cloud sessions in ai-config load the synced plugin and its hooks fire (seen again on 2026-12-22).
+The rest of this section records the earlier state and how to measure it.
 
 The hook catalog reaches Claude Code only through a **plugin**: a project's
 `.claude/settings.json` can register hooks directly, but `hooks/hooks.json`
 is the plugin-hooks schema and nothing else reads it.
-A remote/web session that opens the ai-config checkout itself never installs
+A remote/web session that opened the ai-config checkout itself did not install
 the marketplace plugin, so every hook was inert there while the skills, which
 Claude Code discovers from `.claude/skills/` directly, loaded fine.
 Measured 2026-09-01 (Claude Code 2.1.258): no `~/.claude/settings.json`, an
@@ -215,7 +218,7 @@ JSONL for `"hookEvent"` and compare against the events the catalog declares.
 A hook that never registered produces the same observable as one that ran
 and approved.
 
-**The fix shape is a hooks-only skills-directory plugin**
+**The first fix was a hooks-only skills-directory plugin, parked since**
 ([#2967](https://github.com/Morrison-Lab/ai-config/pull/2967)):
 any folder under `.claude/skills/` carrying `.claude-plugin/plugin.json`
 loads in place as `<name>@skills-dir`, no marketplace, no cache copy, no

@@ -162,6 +162,10 @@ def main():
         "gh issue comment 5 -R Morrison-Lab/test-repo --body \"$(cat <<'EOF'\n"
         "Claude Code is working on this --- please hold off.\nEOF\n)\""),
         "deny", issue=item(assignees=["alice"]))
+    run("CRLF heredoc claim body", bash(
+        "gh issue comment 5 -R Morrison-Lab/test-repo --body \"$(cat <<'EOF'\r\n"
+        "Claude Code is working on this --- please hold off.\r\nEOF\r\n)\""),
+        "deny", issue=item(assignees=["alice"]))
     run("agent claim under another login", gh_claim(), "deny",
         comments=[comment("alice", "Working on this --- please hold off. "
                           "_Posted by Claude Code (AI agent)._")])

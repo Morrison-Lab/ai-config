@@ -160,6 +160,10 @@ with tempfile.TemporaryDirectory() as multi_root, \
         ("git stash --help", clean, "allow"),
         ("ALLOW_NOOP_STASH=1 git stash", clean, "allow"),
         ("git stash", single_root, "allow"),  # not a repository
+        ('echo "$(echo 2 > a.txt)" && git stash', clean, "allow"),
+        ('echo "`touch a.txt`" && git stash', clean, "allow"),
+        ("git diff --output=a.txt HEAD && git stash", clean, "allow"),
+        ("git stash push -m <(echo msg) -- a.txt", edited, "allow"),
     ]
     for command, cwd, want in saves:
         check(f"{command} in {cwd}", run(command, cwd), want)

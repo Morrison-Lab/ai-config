@@ -49,9 +49,9 @@ INERT_GIT = frozenset({"status", "diff", "log", "show", "rev-parse"})
 EXPANDED = frozenset("$`*?[{~")
 
 NOOP_DENY = (
-    "Refused: `{segment}` would save nothing, because `git status` shows no "
-    "change it would take. It exits 0 anyway, so a comparison that follows "
-    "runs the committed code and reports no difference (ai-config#936). To run "
+    "Refused: `{segment}` would save nothing, because git finds no change it "
+    "would take. It usually exits 0 anyway, so a comparison that follows runs "
+    "the committed code and reports no difference (ai-config#936). To run "
     "another revision, use `git worktree add --detach /tmp/wt <ref>` or "
     "`git show <ref>:<path>`. Override: ALLOW_NOOP_STASH=1. Rule: "
     "memories/git-stash.md.")
@@ -163,11 +163,13 @@ def saves_nothing(directory, untracked, ignored, staged, paths):
 
 
 def inert(argv):
-    """True when `argv` cannot give a later stash something to save."""
+    """True when `argv` cannot give a later stash something to save. A word
+    the shell expands can run a command, and `--output` writes a file."""
     _env, rest = strip_env(argv)
     if not rest:
         return False
-    if any(REDIR.match(a) for a in rest[1:]):
+    if any(REDIR.match(a) or "$" in a or "`" in a or a.startswith("--output")
+           for a in rest[1:]):
         return False
     if os.path.basename(rest[0]) == "git":
         sub, args, _e = git_subcommand(argv) or (None, [], None)
@@ -234,7 +236,9 @@ def evaluate(command, cwd, environ=None, depth=0):
                 if reason:
                     return reason
         save = None
-        if judge_save and saves_on and env_value(env, NOOP_OVERRIDE) != "1":
+        # `<(...)` splits the command at `)`, losing the stash's real words.
+        whole = "<(" not in command and ">(" not in command
+        if judge_save and whole and saves_on and env_value(env, NOOP_OVERRIDE) != "1":
             save = stash_save(argv)
         take = take_on and bare_take(argv)
         if save is None and not take:

@@ -131,6 +131,10 @@ CASES = [
      "The merge-ask hook is fixed. Shall I merge ai-config#7078?", True),
     ("hyphenated verb ask stays visible", POST, "Shall I merge-and-delete ai-config#7078?", True),
     ("auto-merge ask stays visible", POST, "Shall I auto-merge ai-config#7078?", True),
+    ("prefixed auto-merge ask stays visible", POST, "May I have your word to x-auto-merge ai-config#7078?", True),
+    ("prefixed merge-and-delete ask stays visible", POST,
+     "May I have your word to foo-merge-and-delete ai-config#7078?", True),
+    ("re-merge ask stays visible", POST, "May I have your word to re-merge ai-config#7078?", True),
     ("content offer beside landed infra", POST,
      "The CI config PR already landed.\n"
      "If you say merge, I'll merge the chapter rewrite.", False),

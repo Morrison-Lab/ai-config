@@ -136,14 +136,14 @@ try:
         "scripts", "lib")
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
-    from shellcmd import (RX_HEREDOC_OPEN, _heredoc_free, resolve_cd_target,
-                          simple_commands_with_scope, strip_env)
+    from shellcmd import (RX_HEREDOC_OPEN, _heredoc_free, heredoc_terminator,
+                          resolve_cd_target, simple_commands_with_scope, strip_env)
 except Exception as _exc:  # broken install; fall back to the lexical path
     print("flag-config-deletion-without-ref-check: cannot load "
           "scripts/lib/shellcmd.py ({0}); using the lexical fallback"
           .format(_exc), file=sys.stderr)
     resolve_cd_target = simple_commands_with_scope = strip_env = None
-    RX_HEREDOC_OPEN = None
+    RX_HEREDOC_OPEN = heredoc_terminator = None
     _heredoc_free = None
 
 # Configuration roots whose files are typically referenced by a manifest rather
@@ -725,7 +725,7 @@ def neutralize_quoted_expansions(command):
     out = list(command)
     quote = None
     index = 0
-    delimiters = []
+    terminators = []
     while index < len(command):
         char = command[index]
         if char == BACKSLASH and quote in (None, '"'):
@@ -749,23 +749,21 @@ def neutralize_quoted_expansions(command):
         if quote is None and command.startswith("<<", index):
             match = RX_HEREDOC_OPEN.match(command, index)
             if match:
-                delimiters.append((match.group(1), match.group(3)))
+                terminators.append(heredoc_terminator(match))
                 index = match.end()
                 continue
         if quote is not None and _trigger_at(command, index, quote):
             out[index] = INERT
-        if quote is None and char == "\n" and delimiters:
+        if quote is None and char == "\n" and terminators:
             cursor = index + 1
-            for dash, delimiter in delimiters:
-                indent = r"[\t]*" if dash else ""
-                term = re.compile(r"^" + indent + re.escape(delimiter) + r"$", re.M)
+            for term in terminators:
                 found = term.search(command, cursor)
                 stop = len(command) if found is None else found.end()
                 cursor = stop
                 if found is None:
                     break
             index = cursor
-            delimiters = []
+            terminators = []
             continue
         index += 1
     return "".join(out)

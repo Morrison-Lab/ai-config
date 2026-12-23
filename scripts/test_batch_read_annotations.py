@@ -61,10 +61,9 @@ def run(argv, api, sleeps=None, cache_dir=None):
 UBUNTU = '"The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026."'
 NODE = ("Node.js 20 is deprecated. The following actions target Node.js 20 "
         "but are being forced to run on Node.js 24")
-LEADIN = "lead-in says two but 3 item(s) follow"
 RUNS = {
     11: [ann(UBUNTU)] * 3,
-    12: [ann(NODE, line=3), ann(LEADIN, path="bad.md", line=5, level="failure")],
+    12: [ann(NODE, line=3)],
     13: [ann("Skipping list-item merge splice check"),
          ann("examined 0 files -- the check did not run", level="failure"),
          ann("real problem here", level="warning")],
@@ -77,20 +76,22 @@ code, out, err = run(["--pause", "0.25"], api, sleeps)
 check("a full read exits 0, ends with the ids, and groups and counts identical messages",
       code == 0 and out.strip().splitlines()[-1] == "11,12,13,14"
       and "    3  notice   [known: ubuntu-latest migration notice]" in out)
-check("every recorded notice and fixture is known; an unrecorded one is UNKNOWN at path:line",
+check("every recorded notice is known; an unrecorded one is UNKNOWN at path:line",
       all(f"known: {label}" in out for label, _ in bra.KNOWN)
       and "[UNKNOWN] real problem here\n         at .github:1\n" in out and out.index("[UNKNOWN]") < out.index("[known:"))
+check("a check that examined nothing is a real finding (ai-config#5415)",
+      "[UNKNOWN] examined 0 files -- the check did not run" in out)
 check("runs are paused between, budget read before each, 150 annotations over two pages",
       sleeps == [0.25] * 3 and calls.count("rate_limit") == 4
       and sum("/check-runs/14/" in c for c in calls) == 2)
 check("a workflow-file warning about Node.js 20 is not the runner notice",
       bra.known_label(ann(NODE, path=".github/workflows/ci.yml", line=9)) is None)
 
-# The fixture on bad.md:5 must not excuse the same message in a real file.
-api, _ = fake_api({21: [ann(LEADIN, path="docs/x.md", line=5), ann(LEADIN, path="bad.md", line=5)]})
+# The runner notice at .github must not excuse the same message on a real file.
+api, _ = fake_api({21: [ann(NODE, path="docs/x.md", line=5), ann(NODE, line=5)]})
 code, out, _ = run([], api)
 check("a group is known only when every member matches",
-      f"[UNKNOWN] {LEADIN}\n         at docs/x.md:5\n" in out and "known:" not in out)
+      f"[UNKNOWN] {NODE}\n         at docs/x.md:5\n" in out and "known:" not in out)
 
 # An unfinished run and a short read are named and left out of the id list.
 api, calls = fake_api({31: [ann("a")], 32: [ann("b")], 33: [ann("c")]},

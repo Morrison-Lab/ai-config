@@ -324,7 +324,7 @@ def parse_run_check_lines(text: str) -> list[dict]:
         command = argv[split + 1:]
         # The pushed repo writes this line: run only .gha/<name>/<name>.py from a named
         # gha ref, with no arguments, one prefix and only the VALUE_SAFE_KEYS under it.
-        if not SAFE_REF.fullmatch(ref or "") or re.fullmatch(r"[0-9a-fA-F]{40}", ref or ""):
+        if not SAFE_REF.fullmatch(ref or "") or COMMIT_PIN.fullmatch(ref or ""):
             unhandled.append(f"gha ref {ref} is not a named tag or branch")
         prefixes = check_prefixes(assigns)
         if len(prefixes) != 1:
@@ -349,6 +349,7 @@ SAFE_PYTHON_FLAGS = ("-u", "-I", "-B")
 # only these suffixes, which select files to read or how to report, may follow the prefix.
 VALUE_SAFE_KEYS = ("BASE_REF", "WHOLE_TREE", "GLOBS", "PATHS_IGNORE", "FAIL", "CLAUSE_BREAKS",
                    "CLAUSE_MIN_LENGTH", "LIBRARY", "MACROS_FILE")
+COMMIT_PIN = re.compile(r"[0-9a-fA-F]{40}")
 # A ref that names a cache directory inside CACHE_ROOT/gha: no "..", no leading "." or "-".
 SAFE_REF = re.compile(r"(?!.*\.\.)[A-Za-z0-9][\w.\-/]*")
 # Prefixes whose variables change how a loader, interpreter or git behaves.
@@ -416,21 +417,21 @@ def ensure_gha(ref: str) -> str | None:
     override = os.environ.get("GHA_CHECKS_DIR")
     if override:
         return override if os.path.isdir(override) else None
-    if not SAFE_REF.fullmatch(ref):
+    # GitHub serves a fork's commits through the parent repository, so a commit pin
+    # could name a fork's scripts, and this hook would run them (ai-config#5933).
+    if not SAFE_REF.fullmatch(ref) or COMMIT_PIN.fullmatch(ref):
         return None
     dest = os.path.join(CACHE_ROOT, "gha", re.sub(r"[^\w.\-]", "_", ref))
     stamp = os.path.join(dest, ".git", "refreshed")
     try:
         if os.path.isdir(os.path.join(dest, ".git")):
             last = os.path.getmtime(stamp) if os.path.exists(stamp) else 0
-            # A commit pin is immutable, so only a tag or branch pin is ever refreshed.
             # A tag such as v3 moves when gha slides it, so the remote's sha is read on
             # every push; the daily stamp is only the fallback when the remote is unreachable.
-            pinned = re.fullmatch(r"[0-9a-f]{40}", ref) is not None
-            moved = None if pinned else remote_moved(dest, ref)
+            moved = remote_moved(dest, ref)
             if moved is None:
                 moved = time.time() - last > REFRESH_SECONDS
-            if not pinned and moved:
+            if moved:
                 # Stamp first, so an offline machine retries once a day, not on every push.
                 with open(stamp, "w", encoding="utf-8") as fh:
                     fh.write(str(time.time()))
@@ -441,18 +442,10 @@ def ensure_gha(ref: str) -> str | None:
                                    capture_output=True, timeout=30)
             return dest
         os.makedirs(os.path.dirname(dest), exist_ok=True)
-        if re.fullmatch(r"[0-9a-f]{40}", ref):
-            # A commit pin cannot be a `--branch`: fetch that one commit instead.
-            steps = [["git", "init", "-q", dest],
-                     ["git", "-C", dest, "remote", "add", "origin", GHA_URL],
-                     ["git", "-C", dest, "fetch", "-q", "--depth", "1", "origin", ref],
-                     ["git", "-C", dest, "checkout", "-q", "FETCH_HEAD"]]
-        else:
-            steps = [["git", "clone", "-q", "--depth", "1", "--branch", ref, GHA_URL, dest]]
+        clone = ["git", "clone", "-q", "--depth", "1", "--branch", ref, GHA_URL, dest]
         try:
-            for step in steps:
-                if subprocess.run(step, capture_output=True, timeout=CLONE_TIMEOUT).returncode != 0:
-                    raise OSError(f"{step[:3]} failed")
+            if subprocess.run(clone, capture_output=True, timeout=CLONE_TIMEOUT).returncode != 0:
+                raise OSError("git clone failed")
         except (OSError, subprocess.SubprocessError):
             # Never leave a half-built checkout behind: the next run would treat it as a cache.
             shutil.rmtree(dest, ignore_errors=True)
@@ -731,7 +724,9 @@ def evaluate(command: str):
             if by_ref[call["ref"]]:
                 runnable.append((call, by_ref[call["ref"]]))
             else:
-                notes.append(f"{call['name']} skipped: could not fetch gha@{call['ref']}.")
+                why = ("a commit pin is not fetched, since it can name a fork's commit"
+                       if COMMIT_PIN.fullmatch(call["ref"]) else "could not fetch it")
+                notes.append(f"{call['name']} skipped, gha@{call['ref']}: {why}.")
         wanted = sorted({r for c, _ in runnable if c["name"] == "check-term-links"
                          for r in terms_from(git_root, c)})
         with ThreadPoolExecutor(max_workers=max(1, len(runnable), len(wanted))) as pool:

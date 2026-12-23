@@ -437,6 +437,10 @@ git(first, "remote", "set-url", "origin", "/nonexistent-origin")
 expect("T43 an unreadable remote falls back to the stamp", hook.remote_moved(first, "v3"), None)
 expect("T84 a .. ref is refused before any clone or cleanup",
        (hook.ensure_gha(".."), hook.ensure_gha("."), os.path.isdir(first)), (None, None, True))
+stale = os.path.join(hook.CACHE_ROOT, "gha", old_sha)
+os.makedirs(os.path.join(stale, ".git"))
+expect("T87 a commit pin is refused, even one an older version cached (ai-config#5933)",
+       (hook.ensure_gha(new_sha), hook.ensure_gha(old_sha), hook.ensure_gha(new_sha.upper())), (None, None, None))
 
 real = os.environ.get("GHA_REAL_DIR")
 if real:

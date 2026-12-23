@@ -2707,18 +2707,26 @@ def _read_payload():
 
 
 def _emit(decision: dict, is_antigravity: bool = False) -> None:
-    """Serialize and print hook decision, omitting Claude-specific fields under Antigravity."""
-    out = dict(decision) if isinstance(decision, dict) else {"decision": "deny", "reason": "Malformed decision"}
-    if is_antigravity:
-        out.pop("hookSpecificOutput", None)
-    print(json.dumps(out))
+    """Print the decision in the one shape the calling harness reads.
+
+    Claude Code's top-level `decision` takes only `approve` or `block`, and a
+    `deny` there made it drop the whole output, denial included (ai-config#4863).
+    So Claude Code gets only `hookSpecificOutput`, and Antigravity only the rest.
+    """
+    out = dict(decision) if isinstance(decision, dict) else deny("Malformed decision")
+    specific = out.pop("hookSpecificOutput", None)
+    print(json.dumps(out if is_antigravity else {"hookSpecificOutput": specific}))
 
 
 def main():
     payload, is_dry_run = _read_payload()
     if payload is None:
-        _emit(deny("Hook could not parse its input payload"), False)
-        return
+        # Unreadable input names no harness. Claude Code blocks on exit 2
+        # whatever stdout holds, so stdout carries Antigravity's shape.
+        reason = "Hook could not parse its input payload"
+        _emit(deny(reason), True)
+        print(reason, file=sys.stderr)
+        sys.exit(2)
     if not payload:
         _emit(ALLOW, False)
         return
@@ -2739,7 +2747,8 @@ def main():
             tool_input = {}
         cmd = tool_input.get("command") or tool_input.get("CommandLine") or tool_input.get("cmd") or ""
         cwd = payload.get("cwd") or "."
-        is_antigravity = False
+        # A null `toolCall` names no tool, but still says who is asking.
+        is_antigravity = "toolCall" in payload and "tool_name" not in payload
 
     is_shell_tool = tool_name in (
         "Bash", "bash", "run_command", "execute_command", "terminal", "shell"

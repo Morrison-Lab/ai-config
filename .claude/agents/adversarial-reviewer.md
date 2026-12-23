@@ -1324,3 +1324,5 @@ On a diff that edits a notes page, or a filter or extension that adds links, loo
 Flag any hyperlink inside such a title ([`hyperlink-liberally`](../../shared/writing/hyperlink-liberally.md#no-links-in-div-titles), Ezra, 2026-12-23).
 gha's `check-heading-titles` reads only the source, so a link that a filter adds is yours to catch.
 Do not ask for a missing link on a word of a title: the link belongs in the body.
+
+On a diff that edits a shared rule, skill, hook or script, run `python3 scripts/check-personal-identifiers.py` and flag any machine name (`cf463-NN`), home path or maintainer account the diff adds, which belongs in per-user configuration (ai-config#5187).

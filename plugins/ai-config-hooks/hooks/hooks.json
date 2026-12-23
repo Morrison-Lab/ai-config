@@ -707,6 +707,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-push-with-personal-identifiers.py\"'",
+            "timeout": 70,
+            "script": "no-push-with-personal-identifiers.py",
+            "why": "ai-config#5187. An agent pushed a shared rule naming lab machines without running scripts/check-personal-identifiers.py, and CI's validate job failed on it. DENIES a `git push` from a repository that carries that script when the script exits 1 (a file's count above its baseline, or a baseline gone stale), the same check CI runs, taking about a second. Clearable with an ALLOW_PERSONAL_IDENTIFIERS=1 prefix once the baseline is updated. Fails open on parse trouble, a missing script, a timeout, and any other exit status."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/warn-override-reversal.py\"'",
             "timeout": 10,
             "script": "warn-override-reversal.py",

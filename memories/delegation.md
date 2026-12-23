@@ -84,7 +84,8 @@ Institution-provisioned budgets (`delegate-to-databricks`) are not Ezra's own pa
 **The rule is global, not only for delegation (Ezra, 2026-10-17): we do not use pay-per-use APIs anywhere.**
 It covers CI workflows, scripts and tools too, and holds however the API authenticates, whether by static key or identity federation.
 Do not add a workflow or script that needs one, and remove one that does.
-A free Anthropic "Evaluation access" workspace key does work for the Skills API (the Upload Skills run on 2026-10-17 created 220 skills), so the Upload Skills workflow stays (ai-config#4397).
+The Upload Skills workflow, which copied this repo's skills to an Anthropic API workspace, was removed on Ezra's word (2026-12-23, "let's remove upload skills?"), after its key had returned HTTP 401 on every push to `main` since November ([ai-config#5816](https://github.com/Morrison-Lab/ai-config/issues/5816)).
+This replaces the 2026-10-17 decision to keep it ([ai-config#4397](https://github.com/Morrison-Lab/ai-config/issues/4397)).
 
 **Three of these are metered plans, and the rule is to try all three before
 Claude's: `codex`, `agy`, and OpenCode's `opencode-go/*` tier.

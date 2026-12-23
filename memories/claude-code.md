@@ -708,6 +708,7 @@ Fixed in ai-config#769: an existing skill now gets a new version
 Refined in ai-config#2596 with content change detection (skipping unchanged skills
 without creating redundant API versions), deletion propagation (pruning managed skills
 removed from the repo), and a CI workflow (`upload-skills.yml`) to run on merge to `main`.
+The script, its tests and the workflow were removed on 2026-12-23, so nothing in this repo updates a workspace copy now, and a copy uploaded earlier stays at its last version until someone deletes it.
 The predicted shape of the drift, while the bug was live, was that the stale
 set was exactly the long-standing skills, while anything added since the
 last upload was still a working symlink -- worth knowing if diagnosing an

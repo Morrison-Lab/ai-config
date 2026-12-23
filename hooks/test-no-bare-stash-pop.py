@@ -160,6 +160,11 @@ with tempfile.TemporaryDirectory() as multi_root, \
         ("git stash --help", clean, "allow"),
         ("ALLOW_NOOP_STASH=1 git stash", clean, "allow"),
         ("git stash", single_root, "allow"),  # not a repository
+        ("sh -c 'git stash'", clean, "deny"),
+        ("sh -c 'git stash'", edited, "allow"),
+        ("echo 2 > a.txt && sh -c 'git stash'", clean, "allow"),
+        ("sh -c 'echo 2 > a.txt && git stash'", clean, "allow"),
+        ("ALLOW_NOOP_STASH=1 sh -c 'git stash'", clean, "allow"),
         ('echo "$(echo 2 > a.txt)" && git stash', clean, "allow"),
         ('echo "`touch a.txt`" && git stash', clean, "allow"),
         ("git diff --output=a.txt HEAD && git stash", clean, "allow"),

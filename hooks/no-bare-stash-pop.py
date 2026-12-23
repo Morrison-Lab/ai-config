@@ -213,7 +213,7 @@ def worktree_count(directory):
         1 for b in blocks if b.startswith("worktree ") and "\nprunable" not in b)
 
 
-def evaluate(command, cwd, environ=None, depth=0):
+def evaluate(command, cwd, environ=None, depth=0, fresh=True):
     """The deny reason, or None. A nested `sh -c` line (three levels deep at
     most) is checked from the directory its shell starts in, and inherits an
     override or redirect prefixed to it; `eval`, `xargs`, `$VAR` git are not."""
@@ -222,7 +222,7 @@ def evaluate(command, cwd, environ=None, depth=0):
         return None
     takes_on = environ.get(OVERRIDE) != "1"
     saves_on = environ.get(NOOP_OVERRIDE) != "1"
-    unchanged = depth == 0  # nothing earlier on the line could have edited
+    unchanged = fresh  # nothing earlier on the line could have edited
     for argv, env, _rest, cur in walk_dirs(
             simple_commands_with_scope(command) or [], cwd):
         judge_save, unchanged = unchanged, unchanged and inert(argv)
@@ -230,11 +230,15 @@ def evaluate(command, cwd, environ=None, depth=0):
                 env_value(env, v) is not None for v in ("GIT_DIR", "GIT_WORK_TREE")):
             continue
         take_on = takes_on and env_value(env, OVERRIDE) != "1"
-        if take_on:
-            for inner in nested_shell_commands(argv) if depth < 3 else []:
-                reason = evaluate(inner, cur, environ, depth + 1)
-                if reason:
-                    return reason
+        inner_env = dict(environ)
+        if not take_on:
+            inner_env[OVERRIDE] = "1"
+        if env_value(env, NOOP_OVERRIDE) == "1":
+            inner_env[NOOP_OVERRIDE] = "1"
+        for inner in nested_shell_commands(argv) if depth < 3 else []:
+            reason = evaluate(inner, cur, inner_env, depth + 1, judge_save)
+            if reason:
+                return reason
         save = None
         # `<(...)` splits the command at `)`, losing the stash's real words.
         whole = "<(" not in command and ">(" not in command

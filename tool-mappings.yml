@@ -53,8 +53,8 @@ models:
 #
 # Never chain a commit into a push inside one cli value. A PreToolUse deny
 # rejects the whole Bash invocation, so a refused push discards the commit
-# along with it, and hooks/no-commit-chained-to-push.py refuses that shape
-# outright. This registry is a place a model copies a command from verbatim,
+# along with it. No hook refuses that shape (#4177 unregistered
+# hooks/no-commit-chained-to-push.py on 2026-10-01). This registry is a place a model copies a command from verbatim,
 # so a chained example here becomes a chained call there.
 # hooks/test-no-commit-chained-to-push.py enforces this by sweeping every
 # `cli` value in this file through that guard, so a chained value
@@ -275,7 +275,7 @@ operations:
       Create or update file(s) on a branch. The MCP tools do it in one call;
       the CLI path is two Bash calls, never one --- stage and commit here,
       then run the PUSH operation separately;
-      hooks/no-commit-chained-to-push.py refuses the chained form.
+      a refused push in one call would discard the commit too.
     cli: git add "<path>" && git commit -m "..."
     github_mcp: mcp__github__create_or_update_file (one file) / mcp__github__push_files (multiple)
   - id: LIST_SECRETS

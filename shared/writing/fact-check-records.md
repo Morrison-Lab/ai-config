@@ -53,6 +53,8 @@ One message said a re-wrap brought a line "into the corpus's 60-to-80 range"
 when the three resulting lines measured 54, 84 and 81, none of them in range.
 Its replacement said the split "replaced a 143-character line with three of 54, 84 and 81"
 when it produced two, the third having pre-existed --- `git show --stat` on `f9068299` reporting 2 insertions and 1 deletion.
+That commit is the pull request's own head, which the squash merge left on no branch,
+so run `git fetch origin refs/pull/3060/head` before reading it.
 The two errors have different causes, and only the second is about neighbouring state:
 the first misread a range against the two lines the commit created,
 while the second counted a line the commit never touched as one it had produced ---

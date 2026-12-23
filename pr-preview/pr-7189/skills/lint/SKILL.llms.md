@@ -39,7 +39,9 @@ Before committing a change to R code or to a `.qmd` or `.Rmd` file with R chunks
 
     Remove each link that prints (`rm -f <name>`, which deletes only the link), run `lintr::lint_dir()` with the linters step 2 chose (`Rscript -e 'lintr::lint_dir(linters = lms::default_linters(nested_calls = TRUE))'` when CI uses `lms`, a bare `lintr::lint_dir()` otherwise), then restore it with `git checkout -- <name>`. Step 3’s per-file lint never meets the link, so prefer it whenever the change is known.
 
-5.  **Report** the findings grouped by file, each with its line number, the linter that fired, and a one-line fix. Fix only findings in code your change added or edited, since the lab’s rule is that unrelated pre-existing lint stays out of the PR; say so when none remain. Also read each changed call for argument layout: `lms::one_argument_per_line_linter()` is off by default, so most repositories do not run it yet ([one argument per line](../../shared/workflow/post-feedback-to-pr.md#one-argument-per-line-in-calls-with-two-or-more-named-arguments)).
+5.  **Report** the findings grouped by file, each with its line number, the linter that fired, and a one-line fix. Fix only findings in code your change added or edited, since the lab’s rule is that unrelated pre-existing lint stays out of the PR; say so when none remain.
+
+6.  **Check argument layout by eye where the linter does not run.** `lms::one_argument_per_line_linter()` runs only where the workflow passes `nested_calls = TRUE` and pins an `lms` version later than 0.4.0. Elsewhere, read each call your change added or edited, and fix any that breaks [one argument per line](../../shared/workflow/post-feedback-to-pr.md#one-argument-per-line-in-calls-with-two-or-more-named-arguments).
 
 ## Relationship to other skills
 

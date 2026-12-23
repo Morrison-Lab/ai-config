@@ -139,7 +139,7 @@ When that happens, the merger follows one path, which the hooks leave open ([ai-
    Ask in the message only when a hook refuses the card.
 3. Post a decision card, last in the turn, in exactly this form: the question "Can I merge https://github.com/owner/repo/pull/N?", and two options, "Merge it" with the consequence "I merge https://github.com/owner/repo/pull/N" and "Hold it" with the consequence "Nothing changes."
    Name the PR by its full pull URL, since `hooks/no-bare-repo-ref.py` refuses a bare owner/repo#N on a card, and name the repository even when the refused call named none (`gh pr merge N` in a checkout).
-   Besides the required `recommended` index the card may have a reason, and the reason may hold no number, no PR word, no merge, push, squash, ship or land verb, and no word of scope such as "all", "every", "also" or "always";
+   Besides the `recommended` index and the `update_type` that the tool requires, the card may have a reason, and the reason may hold no number, no PR word, no merge, push, squash, ship or land verb, and no word of scope such as "all", "every", "also" or "always";
    "It is fully clean at head f9863d1." is fine.
 4. On the user's tap of "Merge it", or his typed line naming the PR, retry the identical call once.
    If the refused call named no repository the hook can read (a bare `gh pr merge N`, or a pull URL), the retry names the card's repository (`gh pr merge N --repo owner/repo`), since a retry that names none stays refused.

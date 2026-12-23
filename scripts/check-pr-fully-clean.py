@@ -1617,6 +1617,71 @@ def workflow_edit_adds_no_check(entry: dict) -> bool:
     return not any(WORKFLOW_GATE_LINE.match(line) for line in patch.splitlines())
 
 
+# Triggers that start no run for a pull request. `workflow_call` is left out:
+# another workflow can call the new one on a pull request.
+NON_PR_TRIGGERS = {"schedule", "workflow_dispatch"}
+
+
+def pr_file_entries(pr) -> List[List[str]]:
+    """Each file the PR changes, as [path] or, for a rename, [new, old].
+
+    Raises RuntimeError or PayloadError when the list cannot be read.
+    """
+    raw = fetch(["gh", "api", f"repos/{pr.repo}/pulls/{pr.pr_num}/files",
+                 "--paginate", "--jq",
+                 '.[] | [.filename, (.previous_filename // empty)] | join("\\t")'])
+    return [[n.strip() for n in line.split("\t") if n.strip()]
+            for line in str(raw or "").splitlines() if line.strip()]
+
+
+def added_file_text(entry: dict) -> Optional[str]:
+    """The whole text of a file the diff adds, or None if the patch lacks any of it."""
+    head, _, body = (entry.get("patch") or "").partition("\n")
+    size = re.match(r"@@ -0,0 \+1(?:,(\d+))? @@", head)
+    lines = [line for line in body.splitlines() if not line.startswith("\\")]
+    if (entry.get("status") != "added" or not size or len(lines) != int(size[1] or 1)
+            or not all(line.startswith("+") for line in lines)):
+        return None
+    return "\n".join(line[1:] for line in lines)
+
+
+def new_workflow_skips(entry: dict, pr_paths: Optional[Set[str]]) -> bool:
+    """True for a new top-level workflow that could not have run on this PR.
+
+    Every trigger must be one that starts no run for a pull request, or a
+    `pull_request` whose `paths` are plain file names the PR does not change.
+    Anything else, a pattern or an unreadable file included, is False
+    (ai-config#7049).
+    """
+    name = entry.get("filename") or ""
+    text = added_file_text(entry)
+    if text is None or "/" in name[len(WORKFLOW_DIR):] or not name.endswith((".yml", ".yaml")):
+        return False
+    try:
+        import yaml
+        doc = yaml.safe_load(text)
+    except Exception:  # noqa: BLE001 -- no parser, or no parse: the caller blocks
+        return False
+    # YAML 1.1 reads a bare `on` key as the boolean True.
+    triggers = (doc.get(True) or doc.get("on")) if isinstance(doc, dict) else None
+    if isinstance(triggers, str):
+        triggers = [triggers]
+    if isinstance(triggers, list):
+        triggers = {str(t): None for t in triggers}
+    if not isinstance(triggers, dict) or not triggers:
+        return False
+    for trigger, options in triggers.items():
+        if trigger in NON_PR_TRIGGERS:
+            continue
+        paths = options.get("paths") if isinstance(options, dict) else None
+        if (trigger != "pull_request" or pr_paths is None
+                or not isinstance(paths, list) or not paths
+                or not all(isinstance(p, str) and re.fullmatch(r"[\w./-]+", p) for p in paths)
+                or pr_paths & set(paths)):
+            return False
+    return True
+
+
 def check_base_drift(pr) -> Tuple[bool, List[str]]:
     """Refuse a head the base branch has added a CI gate behind.
 
@@ -1633,7 +1698,8 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
     An edit to an existing top-level workflow that changes no trigger, filter,
     condition or job is also a NOTE: it adds no check the head never ran, and
     blocking on it reset every PR on a repository whose workflows change
-    faster than one CI run (ai-config#4911).
+    faster than one CI run (ai-config#4911). So is a new workflow that could
+    not have run on this PR (`new_workflow_skips`, ai-config#7049).
     """
     if pr.state and pr.state != "OPEN":
         return True, []
@@ -1666,6 +1732,18 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
     gates = sorted({(f.get("filename") or "") for f in entries
                     if (f.get("filename") or "").startswith(WORKFLOW_DIR)
                     and not workflow_edit_adds_no_check(f)})
+    skipped = []
+    if any(f.get("status") == "added" and f.get("filename") in gates for f in entries):
+        try:
+            changed = pr_file_entries(pr)
+        except (RuntimeError, PayloadError):
+            changed = []
+        pr_paths = {n for names in changed for n in names}
+        if not changed or len(changed) >= PR_FILES_CAP:
+            pr_paths = None
+        skipped = sorted({f["filename"] for f in entries
+                          if f.get("filename") in gates and new_workflow_skips(f, pr_paths)})
+        gates = [g for g in gates if g not in skipped]
     if not gates:
         if len(files) >= COMPARE_FILE_CAP:
             return False, [
@@ -1673,6 +1751,10 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
                 f"and the comparison lists {len(files)} files, the endpoint's "
                 f"cap, so a {WORKFLOW_DIR} change cannot be ruled out. Merge "
                 f"{base} into the branch and let CI re-run (ai-config#2982)"]
+        if skipped:
+            return True, [f"NOTE: head is {behind} commit(s) behind {base}; the new "
+                          f"workflow(s) {', '.join(skipped)} could not have run on this "
+                          "PR (ai-config#7049)"]
         return True, [f"NOTE: head is {behind} commit(s) behind {base}; none "
                       f"of them changed {WORKFLOW_DIR} (ai-config#2982)"]
     shown = ", ".join(gates[:5]) + (" ..." if len(gates) > 5 else "")
@@ -6501,20 +6583,15 @@ def check_mwr_ci_edits(pr) -> List[str]:
 
     Fails closed: a file list that cannot be read, or that reaches the
     endpoint's cap, blocks too. A rename counts on both its old and new path.
-    Each line is one file entry, with a rename's old path after a tab, so the
-    cap is counted in entries, as the endpoint counts it.
+    The cap is counted in entries, as the endpoint counts it.
     """
-    cmd = ["gh", "api", f"repos/{pr.repo}/pulls/{pr.pr_num}/files",
-           "--paginate", "--jq",
-           '.[] | [.filename, (.previous_filename // empty)] | join("\\t")']
     try:
-        raw = fetch(cmd)
+        entries = pr_file_entries(pr)
     except (RuntimeError, PayloadError) as exc:
         return [f"mwr could not read the PR's changed files ({exc}), so it cannot "
                 f"rule out a change to the CI under {MWR_CI_DIR}; merge it under "
                 "mwc instead (ai-config#3946)"]
-    entries = [line for line in str(raw or "").splitlines() if line.strip()]
-    names = [n.strip() for line in entries for n in line.split("\t") if n.strip()]
+    names = [n for entry in entries for n in entry]
     if not names:
         return [f"mwr read no changed files for this PR, so it cannot rule out a "
                 f"change to the CI under {MWR_CI_DIR}; merge it under mwc instead "

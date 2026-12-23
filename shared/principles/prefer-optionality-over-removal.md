@@ -33,6 +33,19 @@ When a behavior needs to change:
 4. **Test both branches.**
    Ensure regression tests cover both the default path and the opt-in configuration path.
 
+## Deleting the thing that fails is not a fix
+
+When a feature, setting, dependency or test causes an error, repair it.
+Deleting it, disabling it or commenting it out also makes the checks pass,
+so no check can tell that change from a repair.
+Ask instead whether the system can still do everything it could do before the change.
+A fix keeps every capability, and a deletion loses one.
+
+If the repair is out of reach, look for a working example in a sibling repository or in the documentation.
+If it stays out of reach, leave the failure visible and file an issue.
+Remove the feature only when the user asks for that, or when one of the exceptions below applies
+([ai-config#1746](https://github.com/Morrison-Lab/ai-config/issues/1746)).
+
 ## When wholesale removal is legitimate
 
 This rule does not mean dead or dangerous code must be kept forever.
@@ -71,10 +84,13 @@ was made opt-in via `HAC_SKIP_MERGE_COMMITS=true` rather than deleted outright.)
 - **Do:** document the configuration toggle and its default value clearly in templates, manuals, or docstrings.
 - **Do:** test both the default behavior and the opt-in behavior in automated test suites.
 - **Don't:** delete a working feature, guard, or workflow step to fix a default behavior issue when it could be preserved as a configuration option.
+- **Do:** repair the setting that breaks a build, and confirm that every output it produced is still produced.
+- **Don't:** delete that setting, or comment out a failing test, and report the passing build as the fix.
 - **Don't:** break backwards compatibility for existing consumers when an opt-in parameter achieves the fix safely.
 
 ## In review
 
 Flag diffs that completely delete working logic, guards, or features to fix an issue:
 - Ask whether the previous behavior has valid use cases that should be preserved under an opt-in configuration parameter.
+- Ask of each error fix whether the system can still do everything it could do before.
 - Require both default and opt-in paths to be tested and documented.

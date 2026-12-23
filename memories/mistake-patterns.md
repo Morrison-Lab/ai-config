@@ -129,11 +129,8 @@ When a new entry lands after `main` has appended one of its own, take the next n
   disabling a feature to make CI green,
   commenting out a failing test,
   removing a dependency instead of fixing the integration.
-- **Canonical Rule**: none states this case directly --- the nearest is
-  [`dont-incur-technical-debt.md`](../shared/principles/dont-incur-technical-debt.md)
-  ("shipping the version that routes around it"), which covers routing around a
-  needed change rather than deleting the feature that exposed it.
-  Tracked as a gap in Morrison-Lab/ai-config#1746.
+- **Canonical Rule**: [`prefer-optionality-over-removal.md`](../shared/principles/prefer-optionality-over-removal.md#deleting-the-thing-that-fails-is-not-a-fix)
+  ("Deleting the thing that fails is not a fix").
 - **Fix**: Diagnose the root cause and fix it while preserving the feature.
   If unsure how, use a subagent to research the correct approach
   or check sibling repos for the working pattern.

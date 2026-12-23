@@ -94,7 +94,7 @@ For standing instructions that should always be in context:
 1. **Recognize the learning moment** — you just solved something, discovered
    something, or the user told you something worth remembering
 2. **Categorize** — is it user-wide, repo-specific, or a reusable workflow?
-3. **Check existing notes** — read the target file first to maintain
+3. **Check existing notes**: read the target file first to maintain
    organization, then run the corpus-wide search in
    [`ums`](../ums/SKILL.md) step 3 to avoid duplicates; a rule may already be
    owned by a `shared/` fragment, a skill, or a hook

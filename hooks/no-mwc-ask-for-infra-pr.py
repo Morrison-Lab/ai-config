@@ -187,6 +187,19 @@ MERGE_REPORT = re.compile(
     r"(?:,?\s+(?:under|on|with)\s+(?:(?:the|your|his|ezra['\u2019]s)\s+)?(?:(?:standing|infra)\s+)*`?mwc`?(?:\s+grant)?"
     r"|,?\s+so\s+(?:it\s+no\s+longer|they\s+no\s+longer|nothing)\s+needs?\s+(?:you|your\s+(?:`?mwc`?|word)))?"
     r"[.!]?\s*", re.I)
+# A hyphenated name holding "merge" ("merge-ask hook", "no-merge-gate"), not a
+# merge request (ai-config#7079). Blanked to same-length filler so positions hold.
+# A token with a merge verb in it ("auto-merge it", "re-merge", "x-merge-and-delete
+# it") is an ask, so it stays visible wherever the verb sits in the token.
+MERGE_NAME = re.compile(r"(?<![\w-])(?=[\w-]*merg)\w+(?:-\w+)+", re.I)
+MERGE_VERB_FORM = re.compile(r"(?:^|-)(?:auto|re)-merg|(?:^|-)merg\w*-(?:and|then|it|them)\b", re.I)
+
+
+def blank_merge_names(text):
+    """*text* with each hyphenated merge name blanked, and each merge-verb token kept."""
+    return MERGE_NAME.sub(
+        lambda m: m.group() if MERGE_VERB_FORM.search(m.group()) else "x" * len(m.group()), text)
+
 WAIVES = re.compile(r"\bwaiv(?:e|er|ing)\b", re.I)
 NOT_A_REPO = frozenset({"pr", "prs", "main", "master", "the", "it", "this", "that", "all", "and"})
 
@@ -592,6 +605,8 @@ def main() -> int:
             return 0
         tool_input = payload.get("tool_input")
         text = user_text(tool_input)
+        if text:
+            text = blank_merge_names(text)
         is_card = bool(CARD_TOOL.search(payload["tool_name"]))
         if not text:
             return 0

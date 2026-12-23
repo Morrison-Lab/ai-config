@@ -197,6 +197,10 @@ jobs:
         run: python3 scripts/check-text-encoding.py
       - name: Run text-encoding check tests
         run: python3 scripts/test_check_text_encoding.py
+      - name: Run section-reference check tests
+        # ai-config#1766: `scripts/check-section-refs.py` reports a quoted
+        # section title that a link's target no longer carries.
+        run: python3 scripts/test_check_section_refs.py
       - name: Run cardinality-vocabulary measurement tests
         # ai-config#3904: `scripts/measure-cardinality-vocabulary.py`'s failure
         # mode is a VACUOUS PASS -- a comparison reporting perfect stability
@@ -379,6 +383,11 @@ jobs:
         # ai-config#2992: scripts/lib/shellcmd.py argv splitting, heredoc
         # blanking, and git-invocation classification.
         run: python3 scripts/test_shellcmd.py
+      - name: Run shell-fixture library tests
+        # ai-config#5704: scripts/lib/shell_fixtures.py and findbash.py, which
+        # give the hook suites a shell and fake commands that start on Windows,
+        # and scripts/lib/zones.py.
+        run: python3 scripts/test_shell_fixtures.py
       - name: Run tool-name alias tests
         # ai-config#4266: scripts/lib/tool_names.py, the shared spellings of
         # the subagent, write and shell tools across harnesses.
@@ -509,11 +518,6 @@ jobs:
       - name: Run check-mwc-carry tests
         # ai-config#5967, over throwaway git repos.
         run: python3 -m pytest scripts/test_check_mwc_carry.py
-      - name: Run upload-skills tests
-        # Only the tests run here. upload_skills.sh itself requires a live
-        # workspace API key, so the offline test suite exercises change
-        # detection, deletion propagation, and state caching with mock curl.
-        run: python3 scripts/test_upload_skills.py
       - name: Run context-closure tests
         run: python3 scripts/test_check_context_closure.py
       - name: Run ai-session MWC grant tests
@@ -838,6 +842,9 @@ jobs:
         # ai-config#3660: each check's negative control, so a zero from the
         # advisory step in new-line-breaks is evidence rather than silence.
         run: python3 scripts/test_check_prose_citations.py
+      - name: Run PR-citation state check tests
+        # ai-config#1445.
+        run: python3 scripts/test_check_pr_citations.py
       - name: Run backlog-triage instrument tests
         run: python3 scripts/test_triage_backlog.py
       - name: Run check-rendered-page tests
@@ -1083,6 +1090,17 @@ jobs:
         # since the checks are heuristics over prose.
         run: python3 scripts/check-prose-citations.py --base "${{ github.event.pull_request.base.sha }}"
         continue-on-error: true
+      - name: Check PR-number citations against live PR state (advisory)
+        # ai-config#1445. Flags an unhedged citation of an open PR and a stale
+        # hedge on a merged one. Non-blocking: main() returns 0 whatever it
+        # finds; --self-test is the negative control and does gate.
+        env:
+          # Named like check-skill-impact's token, so a local run drops it
+          # and `gh` uses its own login; main() maps it onto GH_TOKEN.
+          PR_BODY_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/check-pr-citations.py --self-test
+          python3 scripts/check-pr-citations.py --base "${{ github.event.pull_request.base.sha }}"
 
   lint-markdown:
     uses: Morrison-Lab/gha/.github/workflows/lint-markdown.yml@v3

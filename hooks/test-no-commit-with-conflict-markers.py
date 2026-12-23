@@ -16,6 +16,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import sh_path  # noqa: E402
+
 sys.dont_write_bytecode = True
 
 HOOK = os.path.realpath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(
@@ -293,7 +296,7 @@ def run_hook(hook_path, builder, command):
     """The parsed hook output ({} when silent)."""
     repo = _repo(builder)
     if command.startswith("@"):
-        cwd, command = ELSEWHERE, command[1:].format(repo=repo)
+        cwd, command = ELSEWHERE, command[1:].format(repo=sh_path(repo))
     elif command.startswith("%"):  # run from the repo's `sub/` directory
         cwd, command = os.path.join(repo, "sub"), command[1:]
     else:

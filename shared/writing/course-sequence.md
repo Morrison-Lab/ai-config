@@ -63,6 +63,26 @@ mcs -> mds -> lads -> vcods -> pds -> sds -+-> lds   (prediction-focused statist
   as rme's statistics appendices are moving into sds,
   the later site then links back to the earlier site for it.
 
+## Organize by topic, never by course syllabus
+
+Ezra, 2026-11-05, on whether to split functional programming and discrete structures out of mcs ([ai-config#5012](https://github.com/Morrison-Lab/ai-config/issues/5012)): "I don't like organizing materials around course syllabi;
+they should be organized by topic."
+Course sites compose topic repos, so a topic's home does not depend on which course uses it.
+
+When deciding where content lives, or whether to split a repo, argue from two things:
+
+- the topic's coherence: does the material hang together as one subject?
+- its place in the dependency order above: which site's readers need it first?
+
+Which course uses the material is a consequence of those two answers, not a reason for either.
+
+- **Do:** write "this is one coherent topic, and mds is the earliest site whose readers need it".
+- **Don't:** write "the rest is CSCI 201 course content" or "no other course links to it" as a reason to leave content where it is or to split it out.
+  Both start from the course, which is the wrong starting point.
+
+This rule is prose, not a hook or a check, because no tool can tell what reasoning a placement argument used.
+It asks for a judgment each time content is placed or a repo is split.
+
 ## When a full render runs too long, consider splitting the repo
 
 Ezra, 2026-11-12 (`cai:`, [ai-config#5568](https://github.com/Morrison-Lab/ai-config/issues/5568)): "when full-repo renders in notes projects are taking excessively long, consider whether it's time to split the repo into multiple repos".

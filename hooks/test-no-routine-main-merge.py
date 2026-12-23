@@ -7,6 +7,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import sh_path, write_fake_exe  # noqa: E402
+
 HOOK = sys.argv[1]
 FAILS = []
 LAST = [""]  # the deny reason of the latest run, shown when a case fails
@@ -72,7 +75,7 @@ with tempfile.TemporaryDirectory() as root:
         M[1:], "git merge --no-edit origin/main", "git merge -m 'sync' origin/main 2>&1 | tail -1",
         "git merge refs/remotes/origin/main", "git merge origin", "git merge origin/HEAD",
         "git pull origin main", "git pull --no-rebase origin main", "git -C . merge origin/main",
-        "bash -c 'git merge origin/main'", "cd / && cd " + repo + " &&" + M,
+        "bash -c 'git merge origin/main'", "cd / && cd " + sh_path(repo) + " &&" + M,
         "MERGE_MAIN_FOR='#99'" + M, "MERGE_MAIN_FOR=" + M, "MERGE_MAIN_FOR=1" + M,
         "MERGE_MAIN_FOR=yes" + M, "MERGE_MAIN_FOR=deadbeefdead" + M, "MERGE_MAIN_FOR='#42' true &&" + M]
     allow = [  # Not main (own remote, a feature branch, no-ops), then (b) holding.
@@ -234,14 +237,13 @@ with tempfile.TemporaryDirectory() as root:
     # `gh` answers from JSON files, so the hook's own GitHub reads are tested.
     stub = os.path.join(root, "stub")
     os.makedirs(stub)
-    write(os.path.join(stub, "gh"), "#!/usr/bin/env python3\n"
+    write_fake_exe(stub, "gh", "#!/usr/bin/env python3\n"
           "import os, sys\n"
           "a = ' '.join(sys.argv[1:])\n"
           "n = 'pulls' if '/commits/' in a else 'runs'\n"
           "p = os.path.join(os.environ['FAKE_GH'], n + '.json')\n"
           "if not os.path.exists(p):\n    sys.exit(1)\n"
           "print(open(p, encoding='utf-8').read())\n")
-    os.chmod(os.path.join(stub, "gh"), 0o755)
     fake = os.path.join(root, "fake")
     os.makedirs(fake)
     gh_env = {"PATH": stub + os.pathsep + os.environ["PATH"], "FAKE_GH": fake}

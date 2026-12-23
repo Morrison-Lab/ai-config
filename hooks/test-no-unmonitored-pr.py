@@ -201,6 +201,14 @@ def run_main(reply, stop_hook_active=False, started=True):
 # transcript() wraps each block in an assistant record
 # ({"type": "assistant", "message": {"content": [block]}}), the shape last_reply reads.
 assert subject.last_reply(transcript([{"type": "text", "text": "a"}, {"type": "text", "text": "b"}])) == "b"
+# A Projects thread replies through post_message, not a text block (ai-config#5075).
+posted = transcript([{"type": "tool_use", "name": "mcp__hearthbot__post_message",
+                      "input": {"text": "Waiting on CI for the PR."}}])
+assert subject.last_reply(posted) == "Waiting on CI for the PR."
+assert subject.WAITING.search(subject.last_reply(posted))
+# A work tool call is not a reply, so its input is never read as one.
+assert subject.last_reply(transcript([{"type": "tool_use", "name": "Bash",
+                                       "input": {"text": "waiting on CI"}}])) == ""
 waiting = "CI checks are still running; I'll merge once the review is clean."
 for phrase in ("Waiting on CI for the new head.",
                "The checks are still running.",

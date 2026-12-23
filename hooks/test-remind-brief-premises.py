@@ -34,6 +34,10 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from findbash import native_bash  # noqa: E402
+from shell_fixtures import sh_path, write_fake_exe  # noqa: E402
+
 if len(sys.argv) < 2:
     sys.exit(f"Usage: python3 {sys.argv[0]} <path-to-hook>")
 HOOK = os.path.realpath(sys.argv[1])
@@ -519,7 +523,7 @@ _tp3 = transcript(ROUNDS + FOREIGN_PR)
 try:
     _vals = hook.transcript_derivations(_tp3)[2][0]
     _want = f"{len(_vals)} rounds, {sum(_vals)} findings"
-    _bare = subprocess.run(_BARE_GREP.replace("{t}", _tp3), shell=True,
+    _bare = subprocess.run([native_bash(), "-c", _BARE_GREP.replace("{t}", sh_path(_tp3))],
                            capture_output=True, text=True)
     ok = _bare.returncode == 0 and _bare.stdout.strip() != _want
     wrong += not ok
@@ -527,8 +531,8 @@ try:
           f"agg_vals (bare {_bare.stdout.strip()!r}, scoped {_want!r})")
     CONTRACT_EXTRA += 1
     if shutil.which("jq"):
-        _cmd = hook.AGGREGATE_DERIVATION.replace("{t}", _tp3)
-        _ran = subprocess.run(_cmd, shell=True, capture_output=True, text=True)
+        _cmd = hook.AGGREGATE_DERIVATION.replace("{t}", sh_path(_tp3))
+        _ran = subprocess.run([native_bash(), "-c", _cmd], capture_output=True, text=True)
         ok = _ran.returncode == 0 and _ran.stdout.strip() == _want
         wrong += not ok
         print(f"  {'ok    ' if ok else 'WRONG '} the prescribed derivation "
@@ -579,10 +583,7 @@ def gh_stub(body):
     left it unpinned would move with whatever a real `gh` reported.
     """
     d = tempfile.mkdtemp()
-    exe = os.path.join(d, "gh")
-    with open(exe, "w", encoding="utf-8") as fh:
-        fh.write("#!/bin/sh\n" + body + "\n")
-    os.chmod(exe, 0o755)
+    write_fake_exe(d, "gh", "#!/bin/sh\n" + body + "\n")
     return d
 
 

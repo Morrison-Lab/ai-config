@@ -3,11 +3,14 @@
 import contextlib
 import importlib.util
 import io
-import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from findbash import native_bash  # noqa: E402
 
 SCRIPT = Path(__file__).with_name("check-org-rulesets.py")
 APPLY_ALL = SCRIPT.parent.parent / "examples/branch-rulesets/apply-all.sh"
@@ -260,7 +263,7 @@ class ApplyAllTest(unittest.TestCase):
             bash "$0" gone lost
         """
         done = subprocess.run(
-            [shutil.which("bash"), "-c", script, APPLY_ALL.as_posix()],
+            [native_bash(), "-c", script, APPLY_ALL.as_posix()],
             capture_output=True,
             text=True,
             check=False,
@@ -273,7 +276,7 @@ class ApplyAllTest(unittest.TestCase):
         """Runs apply-all.sh with no names, on a fake `gh` with this body."""
         script = f"gh() {{ {gh_body}; }}; export -f gh; bash \"$0\""
         return subprocess.run(
-            [shutil.which("bash"), "-c", script, APPLY_ALL.as_posix()],
+            [native_bash(), "-c", script, APPLY_ALL.as_posix()],
             capture_output=True,
             text=True,
             check=False,
@@ -295,6 +298,28 @@ class ApplyAllTest(unittest.TestCase):
         done = self.run_listing(gh_body)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(done.stdout.count("has: main"), 2)
+
+    def test_a_named_template_is_used_and_an_unnamed_run_lists_the_repositories(self):
+        script = """
+            gh() {
+              case "$*" in
+                "repo list"*) printf '%s\\n' one two ;;
+              esac
+            }
+            export -f gh
+            bash "$0" mcs=qwt && bash "$0"
+        """
+        done = subprocess.run(
+            [native_bash(), "-c", script, APPLY_ALL.as_posix()],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        rows = [line.split()[:3] for line in done.stdout.splitlines()]
+        self.assertIn(["mcs", "qwt", "MISSING"], rows)
+        self.assertIn(["one", "-", "MISSING"], rows)
+        self.assertIn(["two", "-", "MISSING"], rows)
 
 
 if __name__ == "__main__":

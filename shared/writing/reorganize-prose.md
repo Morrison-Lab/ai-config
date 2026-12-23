@@ -737,27 +737,17 @@ after the merge lands it is a separate PR nobody has a reason to open.
 - [`migrate-referenced-assets.md`](../workflow/migrate-referenced-assets.md)
   is the asset-specific half of "what a move has to preserve," cited above.
 
-(`Morrison-Lab/ai-config#1413`, merged 2026-08-13 as `65d8886d`: a cap-forced
-split moved case records out of two fragments ---
-`shared/workflow/ardi.md` 98,655 to 92,734 bytes, and
-`shared/principles/fail-fast.md` 94,469 to 91,244 --- into their `.cases.md`
-companions.
-Review found one stranded positional reference, `the checks below` in
-`ardi.cases.md`, whose Do/Don't list had stayed in `ardi.md`.
-Deriving the class found two more in `fail-fast.cases.md`, both missed by the
-reviewer's enumeration: `the rate-limit truncation above` and
-`in both forms above`.
-All three carried `above` or `below`, so
-[`forward-references.md`](forward-references.md)'s general directional
-pattern would have flagged every one of them as a candidate --- the sweep was
-complete and was simply never run, which is the argument for attaching it to
-the failing check rather than restating it.
-Fixed in `fd5cd1a5` by naming each subject.
-The two fragments sat at 92,734 and 91,244 bytes on `main` as of 2026-08-13,
-against the 100,000-byte cap, so the same split recurs within days at the
-growth rate that produced this one.)
-
 (User directive, 2026-08-09: "when writing and editing prose, you can
 rearrange sections (and subsections, paragraphs, sentences, etc) of the
 larger document to improve the flow... in multi-document repos (for example
 websites), you can also rearrange content across documents when helpful.")
+
+## A quoted section title is not checked by `check-links.py`
+
+`check-links.py` proves a link's file and fragment exist and never reads a section title quoted beside the link.
+After renaming or moving a heading, run `python3 scripts/check-section-refs.py` and fix each quote it reports ([ai-config#1766](https://github.com/Morrison-Lab/ai-config/issues/1766)).
+It reports a quote only when the quote once matched a heading of its target, so a paraphrase passes.
+It needs history, so unshallow a shallow clone first.
+
+- **Do:** run it after a heading rename and update each citing quote.
+- **Don't:** read a clean `check-links.py` run as proof that a quoted title still exists.

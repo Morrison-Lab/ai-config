@@ -1138,6 +1138,7 @@ session_c = f"mwc-c-{os.getpid()}"
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "lib"))
+from shell_fixtures import write_fake_exe  # noqa: E402
 from findbash import find_bash  # noqa: E402
 
 BASH = find_bash(script_path)
@@ -1165,14 +1166,28 @@ ai_session("enable-mwc", "--id", session_c)
 import re  # noqa: E402
 import tempfile  # noqa: E402
 
-_real_home = os.environ.get("HOME")
+
+# expanduser() reads USERPROFILE on Windows and HOME elsewhere.
+HOME_VARS = ("HOME", "USERPROFILE")
+
+
+def set_home(values):
+    """Point the home variables at `values`; a None unsets one."""
+    for name, value in zip(HOME_VARS, values):
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
+
+
+_real_home = [os.environ.get(name) for name in HOME_VARS]
 _ledger_home = tempfile.mkdtemp(prefix="nua-ledger-")
 _ledger_dir = Path(_ledger_home) / ".claude" / "ai-config-state" / "merge-grants"
 _ledger_dir.mkdir(parents=True)
 for _sid in (session_a, session_b, session_c):
     (_ledger_dir / (re.sub(r"[^A-Za-z0-9._-]", "_", _sid) + ".jsonl")).write_text(
         json.dumps({"event": "grant", "time": 0}) + "\n", encoding="utf-8")
-os.environ["HOME"] = _ledger_home
+set_home([_ledger_home] * 2)
 
 try:
     # Session A (sanitized) has MWC enabled -> allowed
@@ -1253,10 +1268,7 @@ finally:
     ai_session("release", "--id", session_a)
     ai_session("release", "--id", session_b)
     ai_session("release", "--id", session_c)
-    if _real_home is None:
-        os.environ.pop("HOME", None)
-    else:
-        os.environ["HOME"] = _real_home
+    set_home(_real_home)
 
 # Both scanners below were quadratic once, and both fixes are worth a
 # regression test. The command-position anchor makes every `;`, `&`, backtick
@@ -1340,6 +1352,11 @@ SCAN_TARGET_REPS = 2
 # Fail on that rather than blaming the scanner for it.
 SCAN_FLOOR_SECONDS = 0.001
 
+# A sample repeats its call until it has lasted this long, so that a clock
+# ticking every ~15ms reads a ~6ms scan as more than zero. One call is enough
+# elsewhere.
+SCAN_SAMPLE_SECONDS = 0.15 if os.name == "nt" else 0.0
+
 # A liveness ceiling, deliberately absurd rather than a runtime budget: the
 # ratio is blind to a constant-factor blowup, and this hook runs before EVERY
 # Bash call, so a scan burning half a minute of CPU is broken whatever its
@@ -1363,9 +1380,12 @@ def fastest_scan(scan, text, reps):
     """
     best = float("inf")
     for _ in range(reps):
-        started = time.process_time()
-        scan(text)
-        best = min(best, time.process_time() - started)
+        started, calls, elapsed = time.process_time(), 0, 0.0
+        while not calls or elapsed < SCAN_SAMPLE_SECONDS:
+            scan(text)
+            calls += 1
+            elapsed = time.process_time() - started
+        best = min(best, elapsed / calls)
         if best > SCAN_ABSURD_SECONDS:
             break
     return best
@@ -3431,6 +3451,49 @@ _link_case("a link around math that also changes the math is not infra", "BLOCK"
 _link_case("a link-shaped span inside math is compared as written", "BLOCK",
            [r"the set $\{x\}$ here."],
            [r"the set $[x](#def-x)$ here."])
+# A labeled equation on one line closes on that line (shaped on itds#262).
+_LABELED = "---\ntitle: x\n---\n" + r"$$\entropyf{X} \le \log k,$$ {#eq-bound}" + "\n\n" + "prose\n" * 6
+_link_case("a repointed link below a one-line labeled equation is infra", "allow",
+           ["with equality when $X$ is [uniform](https://example.org/p.html#def-uniform)."],
+           ["with equality when $X$ is [uniform](https://example.org/p.html#def-uniform-set)."],
+           file_text=_LABELED, start=6)
+_link_case("a repointed link between two one-line labeled equations is infra", "allow",
+           ["so $X$ is [uniform](#def-uniform)."],
+           ["so $X$ is [uniform](#def-uniform-set)."],
+           file_text=_LABELED + "\n$$y = 1$$ {#eq-y}\n", start=6)
+_link_case("a changed link inside a display block that ends in a label is not infra", "BLOCK",
+           ["[a](#def-a)"], ["[a](#def-b)"],
+           file_text="---\ntitle: x\n---\n$$\nx\n[a](#def-a)\n$$ {#eq-z}\nprose\n", start=6)
+_link_case("a changed link in the paragraph after a stray `$$` is infra", "allow",
+           ["[a](#def-a)"], ["[a](#def-b)"],
+           file_text="---\ntitle: x\n---\n$$x = 1 {#eq-z}\n\n[a](#def-a)\nprose\n", start=6)
+_link_case("a changed link in the paragraph of a stray `$$` is not infra", "BLOCK",
+           ["[a](#def-a)"], ["[a](#def-b)"],
+           file_text="---\ntitle: x\n---\n$$x = 1 {#eq-z}\n[a](#def-a)\nprose\n", start=5)
+# Each of these heads puts the changed link inside display math, as Pandoc reads
+# it. Pairing each `$$` with the next one gets many of them wrong, so the guard
+# takes the whole paragraph (itds#262).
+_IN_MATH = {
+    "a labeled equation, then a block": ["$$x = 1$$ {#eq-a}", "", "$$", "[a](#def-b)", "$$"],
+    "two displays on a line, the second left open": ["$$a$$ $$ {#eq-b}", "[a](#def-b)", "$$"],
+    "an opener in mid-line": ["$$x = 1$$ {#eq-a}", "", "so that $$", "[a](#def-b)", "$$"],
+    "a closer at the end of a line": ["$$y", "= 2$$", "", "$$", "[a](#def-b)", "$$"],
+    "a label that also has a class": ["$$x = 1$$ {#eq-a .c}", "", "$$", "[a](#def-b)", "$$"],
+    "a period after an equation": ["$$x$$.", "", "$$", "[a](#def-b)", "$$"],
+    "a block in a list item": ["- $$", "[a](#def-b)", "$$"],
+    "a block in a quote": ["> $$", "[a](#def-b)", "> $$"],
+    "a comment that holds a mark": ["<!-- $$ -->", "$$", "[a](#def-b)", "$$", "<!-- $$ -->"],
+    "adjacent inline formulas": ["$a$$b$ text", "$$", "[a](#def-b)", "$$", "and $c$$d$."],
+    "adjacent inline formulas on the opener's line": ["$a$$b$ $$", "[a](#def-b)", "$$ $c$$d$"],
+}
+for _where, _lines in _IN_MATH.items():
+    _link_case(f"a changed link in display math after {_where} is not infra", "BLOCK",
+               ["[a](#def-a)"], ["[a](#def-b)"],
+               file_text="\n".join(["---", "title: x", "---"] + _lines + ["", "prose", ""]),
+               start=4 + _lines.index("[a](#def-b)"))
+_link_case("a repointed link below a code span that shows `$$` and a one-macro formula is infra", "allow",
+           ["[a](#def-a)"], ["[a](#def-b)"],
+           file_text="---\ntitle: x\n---\nWrite `$$` around $\\p$.\n\n[a](#def-a)\nprose\n", start=6)
 # Cross-reference fixes are infra (Ezra, 2026-11-28: "fixing hyperlinks and/or
 # crossrefs counts as infra"; ai-config#6197).
 # Since Ezra's 2026-12-17 rule ("citations and references are infra; only prose,
@@ -3849,6 +3912,9 @@ _move_case("a pure-move check that raises denies", "BLOCK", _AB, {(_L, 15, "diff
 _link_case("a link edit inside display math is not infra", "BLOCK",
            ["see the docs"], ["see the [docs](#def-docs)"], file_text=_CODE, start=9)
 _link_case("a link edit in prose beside code and math blocks is infra", "allow",
+           ["see the docs"], ["see the [docs](#def-docs)"],
+           file_text=_CODE.replace("prose\n$$", "prose\n\n$$"), start=7)
+_link_case("a link edit in the same paragraph as a display is not infra", "BLOCK",
            ["see the docs"], ["see the [docs](#def-docs)"], file_text=_CODE, start=7)
 _link_case("a link change that drops a hard break is not infra", "BLOCK",
            ["see the docs  "], ["see the [docs](#def-docs)"])
@@ -5039,10 +5105,7 @@ def _amwr_verdict(records, merge, agents_md):
     Morrison-Lab/mcsg default branch has `agents_md` (None: no file)."""
     saved = dict(os.environ)
     with tempfile.TemporaryDirectory() as gh_dir:
-        gh = os.path.join(gh_dir, "gh")
-        with open(gh, "w", encoding="utf-8") as fh:
-            fh.write(_AMWR_GH)
-        os.chmod(gh, 0o755)
+        write_fake_exe(gh_dir, "gh", _AMWR_GH)
         try:
             os.environ.pop("AI_CONFIG_AMWR_OFF", None)
             os.environ["PATH"] = gh_dir + os.pathsep + saved.get("PATH", "")
@@ -5678,8 +5741,8 @@ print("\nnamed grant from the typed-grant ledger (ai-config#6873):")
 import tempfile as _tf6873  # noqa: E402
 
 _home6873 = _tf6873.mkdtemp(prefix="nua-named-")
-_old_home6873 = os.environ.get("HOME")
-os.environ["HOME"] = _home6873
+_old_home6873 = [os.environ.get(name) for name in HOME_VARS]
+set_home([_home6873] * 2)
 try:
     _det = _guard._load_merge_word_detector()
     _wake = ('<wake reason="mention" current-time="2026-12-17T12:00:00Z"><project id="p" type="project">'
@@ -5706,10 +5769,7 @@ try:
     _det.record_grant_event(_pay, _wake.format("stop merging"))
     _check("a revocation clears the named grant", not _det.ledger_named_grants(_sid))
 finally:
-    if _old_home6873 is None:
-        os.environ.pop("HOME", None)
-    else:
-        os.environ["HOME"] = _old_home6873
+    set_home(_old_home6873)
 
 # ai-config#6833: a recently written `gh` script on PATH refuses merge-shaped
 # gh commands.

@@ -195,7 +195,8 @@ def scan(path):
                         if HOOK_WORK.search(blob):
                             done_at = i
                         # A project thread's reply is a tool input, not a
-                        # text block (remind-ums-after-error.py, 2026-11-12).
+                        # text block (remind-ums-after-error.py, 2026-11-12):
+                        # a post_message call is read here through _reply_text.
                         said = _reply_text(b.get("name"), b.get("input"))
                         if said.strip():
                             prose = visible_prose(said)

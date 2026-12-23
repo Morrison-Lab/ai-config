@@ -101,6 +101,17 @@ is the reason the scope goes unquestioned.**
 See [`address-every-comment.cases.md`](address-every-comment.cases.md),
 "A finding's site list spans every branch in the stack".
 
+**A clean verdict and an open finding can coexist, and a merge on the verdict drops the finding.**
+A PR that merges mid-round takes its review thread with it, so a finding you confirmed but had not landed has no home.
+
+- **Do:** land the round's fixes before you report the PR ready, not in parallel with reporting it.
+- **Do:** when a PR merges with a confirmed finding still open, file the follow-up and say so in the merged PR's thread before the session moves on.
+- **Do:** build a multi-line `old_string` from a fresh `Read` of the file, never from a reviewer's quotation, or use a single line, which cannot mismatch on indent.
+- **Don't:** treat a failed edit as done because you said you were making it.
+  Re-run it or file it.
+
+See [`address-every-comment.cases.md`](address-every-comment.cases.md), "A raised finding stranded on main when the PR merged mid-round".
+
 **A review names instances, never the class: call sites across a codebase or control-flow branches within a function.**
 A reviewer samples a class and cites what it found,
 so its list is evidence that the defect exists rather than a census of where.

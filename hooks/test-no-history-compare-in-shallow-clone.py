@@ -37,6 +37,11 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
+    "scripts", "lib"))
+from shell_fixtures import remove_readonly, sh_path  # noqa: E402
+
 HOOK = os.path.realpath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-history-compare-in-shallow-clone.py")
 
@@ -137,7 +142,7 @@ def build(root):
         git("add", name, cwd=broken)
         commit(name, broken)
     gone = git("rev-parse", "HEAD~1", cwd=broken).strip()
-    os.remove(os.path.join(broken, ".git", "objects", gone[:2], gone[2:]))
+    remove_readonly(os.path.join(broken, ".git", "objects", gone[:2], gone[2:]))
     write(os.path.join(shallow, "local.txt"), "L")
     git("add", "local.txt", cwd=shallow)
     commit("L", shallow)
@@ -578,26 +583,27 @@ def main():
                "broken: failed filtered walk not refused")
 
         mb = "git merge-base origin/main origin/side"
-        expect(f"git -C {shallow} {mb[4:]}", full, "deny", "git -C <shallow> not refused")
+        full_sh, shallow_sh = sh_path(full), sh_path(shallow)
+        expect(f"git -C {shallow_sh} {mb[4:]}", full, "deny", "git -C <shallow> not refused")
         expect(f"git -C shallow {mb[4:]}", root, "deny", "relative -C <shallow> not refused")
         expect(f"git -C full {mb[4:]}", root, None, "relative -C <full> refused")
         # Value-taking global options before -C must be skipped as a pair, or
         # the -C after them is never read and the guard fails open (#5391).
-        expect(f"git --config-env core.x=HOME -C {shallow} {mb[4:]}", full, "deny",
+        expect(f"git --config-env core.x=HOME -C {shallow_sh} {mb[4:]}", full, "deny",
                "--config-env before -C <shallow> not refused")
-        expect(f"git --attr-source HEAD -C {shallow} {mb[4:]}", full, "deny",
+        expect(f"git --attr-source HEAD -C {shallow_sh} {mb[4:]}", full, "deny",
                "--attr-source before -C <shallow> not refused")
-        expect(f"cd {shallow} && {mb}", full, "deny", "cd <shallow> not refused")
-        expect(f"cd {full} && {mb}", shallow, None, "cd <full> refused from a shallow cwd")
+        expect(f"cd {shallow_sh} && {mb}", full, "deny", "cd <shallow> not refused")
+        expect(f"cd {full_sh} && {mb}", shallow, None, "cd <full> refused from a shallow cwd")
         expect(f"cd $SOMEWHERE && {mb}", shallow, None, "unresolvable cd not skipped")
-        expect(f"env -C {shallow} {mb}", full, "deny", "env -C <shallow> not refused")
-        expect(f"env -C {full} {mb}", shallow, None, "env -C <full> refused")
-        expect(f"git --git-dir={full}/.git {mb[4:]}", shallow, None, "--git-dir=<full> refused")
-        expect(f"git --git-dir {full}/.git {mb[4:]}", shallow, None, "--git-dir <full> refused")
-        expect(f"git --git-dir={shallow}/.git {mb[4:]}", full, "deny", "--git-dir=<shallow> not refused")
-        expect(f"git --git-dir {shallow}/.git {mb[4:]}", full, "deny", "--git-dir <shallow> not refused")
-        expect(f"GIT_DIR={full}/.git {mb}", shallow, None, "GIT_DIR=<full> refused")
-        expect(f"git -c core.pager=cat -C {shallow} {mb[4:]}", full, "deny", "-c before -C mis-read")
+        expect(f"env -C {shallow_sh} {mb}", full, "deny", "env -C <shallow> not refused")
+        expect(f"env -C {full_sh} {mb}", shallow, None, "env -C <full> refused")
+        expect(f"git --git-dir={full_sh}/.git {mb[4:]}", shallow, None, "--git-dir=<full> refused")
+        expect(f"git --git-dir {full_sh}/.git {mb[4:]}", shallow, None, "--git-dir <full> refused")
+        expect(f"git --git-dir={shallow_sh}/.git {mb[4:]}", full, "deny", "--git-dir=<shallow> not refused")
+        expect(f"git --git-dir {shallow_sh}/.git {mb[4:]}", full, "deny", "--git-dir <shallow> not refused")
+        expect(f"GIT_DIR={full_sh}/.git {mb}", shallow, None, "GIT_DIR=<full> refused")
+        expect(f"git -c core.pager=cat -C {shallow_sh} {mb[4:]}", full, "deny", "-c before -C mis-read")
         expect(mb, root, None, "refused outside a repository")
 
         for raw in ('{"tool_name": "Read", "tool_input": {"file_path": "x"}}',

@@ -444,5 +444,29 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a second run finds nothing outdated",
           install().returncode == 0)
 
+# --- --fix refuses while an ai-config plugin is enabled (ai-config#3145) ------
+def run_fix(home, *extra):
+    env = dict(os.environ, CLAUDE_HOME=str(home), PYTHONIOENCODING="utf-8")
+    return subprocess.run([sys.executable, str(INSTALLER), "--fix", *extra],
+                          capture_output=True, text=True, env=env)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    home = Path(tmp) / "claude"
+    plugin_settings = {"enabledPlugins": {"ai-config@Morrison-Lab": True}}
+    write_settings(home, plugin_settings)
+    before = (home / "settings.json").read_bytes()
+    result = run_fix(home)
+    check("--fix exits non-zero while an ai-config plugin is enabled",
+          result.returncode != 0 and "REFUSING" in result.stdout)
+    check("--fix writes nothing when it refuses",
+          (home / "settings.json").read_bytes() == before
+          and not list(home.glob("settings.json.bak-*")))
+    # Negative control: the override must reach the write path, or the refusal
+    # above is indistinguishable from a script that always exits early.
+    result = run_fix(home, "--force")
+    check("--fix --force proceeds past the plugin check",
+          "REFUSING" not in result.stdout and "backed up" in result.stdout)
+
 print(NL + f"{passes} passed, {failures} failed")
 sys.exit(1 if failures else 0)

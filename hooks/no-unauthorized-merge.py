@@ -4319,8 +4319,15 @@ def _load_fences():
 
 
 def code_or_math_lines(text: str) -> set | None:
-    """0-based indices of lines inside a fenced code block or a `$$` display
-    block, or None when the fences cannot be read."""
+    """0-based indices of lines inside a fenced code block or in a paragraph
+    that holds a `$$`, or None when the fences cannot be read.
+
+    Pandoc ends no display math across a blank line, so a run of lines with no
+    blank line between them holds every display that starts in it. Taking the
+    whole run needs no guess about which `$$` opens and which closes. Pairing
+    them once left `$$x = 1$$ {#eq-x}` open, which refused a links-only PR
+    (itds#262) and read the next real display as prose. A blank line inside a
+    fence does not end a run."""
     fences = _load_fences()
     if fences is None:
         return None
@@ -4331,19 +4338,17 @@ def code_or_math_lines(text: str) -> set | None:
     if unclosed:
         return None
     lines = set(fenced)
-    inside = False
-    for i, line in enumerate(text.split("\n")):
-        s = line.strip()
-        if inside:
-            lines.add(i)
-        if s.startswith("$$"):
-            if inside:
-                inside = False
-            elif len(s) >= 4 and s.endswith("$$"):
-                lines.add(i)
-            else:
-                inside = True
-                lines.add(i)
+    run = []
+    has_math = False
+    for i, line in enumerate(text.split("\n") + [""]):
+        if line.strip() or i in fenced:
+            run.append(i)
+            has_math = has_math or "$$" in line
+            continue
+        if has_math:
+            lines.update(run)
+        run = []
+        has_math = False
     return lines
 
 
@@ -8246,15 +8251,39 @@ def _unresolved(path: str) -> bool:
     return path.startswith("$") or _is_relative_path(path)
 
 
+def _slashed(path: str) -> str:
+    """A path with forward slashes, the form every path test below matches on.
+
+    `os.path` hands back backslashes on Windows, where a test for `/projects/`
+    then matched nothing and let every write through (ai-config#5704).
+    """
+    return path.replace(os.sep, "/")
+
+
+# Git Bash writes a drive as a directory: `/c/Users/me` is `C:/Users/me`.
+_GIT_BASH_DRIVE = re.compile(r"^/([A-Za-z])(?=/|$)")
+
+
+def _real_path(path: str) -> str:
+    """The real path a shell or a file tool means by `path`, slashed."""
+    if os.name == "nt":
+        path = _GIT_BASH_DRIVE.sub(r"\1:", path)
+    return _slashed(os.path.realpath(os.path.expanduser(path)))
+
+
+def _norm_path(raw: str) -> str:
+    return _slashed(os.path.normpath(raw))
+
+
 def _rest_under(arg: str, root_name: str):
     """The part of `arg` below ~/.claude/<root_name> ("" for the root), or None; judged
     by realpath (`//`, `..`, symlinks), or by normalised text when unresolved."""
     if _unresolved(arg):
-        low = os.path.normpath(arg).lower().rstrip("/") + "/"
+        low = _norm_path(arg).lower().rstrip("/") + "/"
         marker = f".claude/{root_name}/"
         return low.split(marker, 1)[1] if marker in low else None
-    root = os.path.realpath(os.path.expanduser(f"~/.claude/{root_name}")).lower()
-    real = os.path.realpath(os.path.expanduser(arg)).lower()
+    root = _real_path(f"~/.claude/{root_name}").lower()
+    real = _real_path(arg).lower()
     if real == root:
         return ""
     return real[len(root) + 1:] + "/" if real.startswith(root + "/") else None
@@ -8271,7 +8300,7 @@ def _in_projects_tree(path: str) -> bool:
 
 def _transcript_predicate(transcript):
     """A predicate for paths that name a session transcript (this session's, or any under ~/.claude/projects/)."""
-    own = os.path.realpath(transcript) if isinstance(transcript, str) and transcript.strip() else None
+    own = _real_path(transcript) if isinstance(transcript, str) and transcript.strip() else None
 
     def is_transcript(path: str) -> bool:
         if not path:
@@ -8281,12 +8310,13 @@ def _transcript_predicate(transcript):
         rest = _rest_under(path, "projects")
         if rest is not None:
             return "/memory/" not in "/" + rest
-        return bool(own) and os.path.realpath(os.path.expanduser(path)) == own
+        return bool(own) and _real_path(path) == own
     return is_transcript
 
 
 def _is_relative_path(path: str) -> bool:
-    return not path.startswith(("/", "~", "$"))
+    # A drive (`C:/x`) is absolute; splitdrive() finds one only on Windows.
+    return not path.startswith(("/", "~", "$")) and not os.path.splitdrive(path)[0]
 
 
 def _cwd_walk(segments: list, start=None) -> list:
@@ -8297,7 +8327,7 @@ def _cwd_walk(segments: list, start=None) -> list:
     the relative path, since the ledger and transcript tests match on substrings.
     """
     walk = []
-    cwd = os.path.normpath(os.path.expanduser(start)) if isinstance(start, str) and start.strip() else None
+    cwd = _norm_path(os.path.expanduser(start)) if isinstance(start, str) and start.strip() else None
     previous, cdpath = None, None
     for seg in segments:
         if not seg:
@@ -8315,11 +8345,11 @@ def _cwd_walk(segments: list, start=None) -> list:
                 continue
             previous = cwd
             if _is_relative_path(target) and cdpath and not target.startswith("."):
-                cwd = os.path.normpath(os.path.join(cdpath, target))
+                cwd = _norm_path(os.path.join(cdpath, target))
             elif _is_relative_path(target) and cwd:
-                cwd = os.path.normpath(os.path.join(cwd, target))
+                cwd = _norm_path(os.path.join(cwd, target))
             else:
-                cwd = os.path.normpath(target)
+                cwd = _norm_path(target)
             continue
         walk.append((seg, words, cwd))
     return walk
@@ -8452,15 +8482,14 @@ def _is_claude_ancestor(path: str) -> bool:
     """Whether a path is the home directory or ~/.claude itself."""
     if not path or _unresolved(path):
         return False
-    real = os.path.realpath(os.path.expanduser(path))
-    home = os.path.realpath(os.path.expanduser("~"))
-    return real in (home, os.path.join(home, ".claude"))
+    home = _real_path("~")
+    return _real_path(path) in (home, f"{home}/.claude")
 
 
 def _ledger_token(token: str, here) -> bool:
     """Whether a path token names the ledger. A token with no `/` and no known
     working directory (a word such as `ai-config-state`) does not count."""
-    if "/" not in token and not here:
+    if "/" not in _slashed(token) and not here:
         return False
     return _at(here, _names_ledger)(token)
 
@@ -8645,13 +8674,13 @@ def file_tool_denial(payload: dict):
         raw = inp.get("file_path") or inp.get("notebook_path") or ""
         if not isinstance(raw, str) or not raw.strip():
             return None
-        path = os.path.realpath(os.path.expanduser(raw.strip()))
-        state_dir = os.path.realpath(os.path.expanduser("~/.claude/ai-config-state"))
-        if path == state_dir or path.startswith(state_dir + os.sep):
+        path = _real_path(raw.strip())
+        state_dir = _real_path("~/.claude/ai-config-state")
+        if path == state_dir or path.startswith(state_dir + "/"):
             return LEDGER_WRITE_TEXT.format(segment=f"{payload.get('tool_name')}({raw[:200]})")
         transcript = payload.get("transcript_path") or payload.get("transcriptPath")
-        projects = os.path.realpath(os.path.expanduser("~/.claude/projects"))
-        if (path.startswith(projects + os.sep) and path.lower().endswith(".jsonl")
+        projects = _real_path("~/.claude/projects")
+        if (path.startswith(projects + "/") and path.lower().endswith(".jsonl")
                 and "/memory/" not in path[len(projects):]) \
                 or (path.lower().endswith(".jsonl") and _transcript_predicate(transcript)(path)):
             return TRANSCRIPT_WRITE_TEXT.format(segment=f"{payload.get('tool_name')}({raw[:200]})")

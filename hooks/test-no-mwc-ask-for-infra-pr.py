@@ -9,6 +9,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import write_fake_exe  # noqa: E402
+
 # A project-thread marker in the environment running these tests would turn on
 # the no-transcript pass (ai-config#6755); the blind cases set it themselves.
 os.environ.pop("CLAUDE_CODE_PROJECTS_SESSION", None)
@@ -121,6 +124,20 @@ CASES = [
     ("bump offer before an unrelated PR", POST,
      "If you say \"merge\", I'll merge the dependency bumps.\n"
      "lds#3057 is ready for review.", True),
+    # ai-config#7079: a hyphenated name holding "merge" is not a merge ask.
+    ("card about the merge-ask hook", DECIDE,
+     {"question": "Stop patching the merge-ask hook in Morrison-Lab/ai-config#7078?",
+      "options": [{"label": "Stop", "consequence": "The merge-ask hook stays as is."},
+                  {"label": "Keep going", "consequence": "One more fix to the merge-gate."}]}, False),
+    ("post naming a merge-gate hook", POST, "The merge-gate hook in ai-config#7078 needs your review.", False),
+    ("real merge ask beside a merge-ask name", POST,
+     "The merge-ask hook is fixed. Shall I merge ai-config#7078?", True),
+    ("hyphenated verb ask stays visible", POST, "Shall I merge-and-delete ai-config#7078?", True),
+    ("auto-merge ask stays visible", POST, "Shall I auto-merge ai-config#7078?", True),
+    ("prefixed auto-merge ask stays visible", POST, "May I have your word to x-auto-merge ai-config#7078?", True),
+    ("prefixed merge-and-delete ask stays visible", POST,
+     "May I have your word to foo-merge-and-delete ai-config#7078?", True),
+    ("re-merge ask stays visible", POST, "May I have your word to re-merge ai-config#7078?", True),
     ("content offer beside landed infra", POST,
      "The CI config PR already landed.\n"
      "If you say merge, I'll merge the chapter rewrite.", False),
@@ -460,10 +477,7 @@ def state_cases():
     """Cases that need GitHub's answer, served by a stub `gh` first on PATH."""
     fails = 0
     with tempfile.TemporaryDirectory() as bindir:
-        stub = os.path.join(bindir, "gh")
-        with open(stub, "w", encoding="utf-8") as fh:
-            fh.write(STUB.format(python=sys.executable, table=json.dumps(ISSUES)))
-        os.chmod(stub, 0o755)
+        write_fake_exe(bindir, "gh", STUB.format(python=sys.executable, table=json.dumps(ISSUES)))
         env = dict(os.environ, PATH=bindir + os.pathsep + os.environ.get("PATH", ""))
         env.pop("NO_MWC_INFRA_HOOK_DISABLE_FETCH", None)
         for name, tool, body, deny in STATE_CASES:

@@ -731,7 +731,7 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-push-with-failing-notes-checks.py\"'",
             "timeout": 120,
             "script": "no-push-with-failing-notes-checks.py",
-            "why": "Coordinator, 2026-10-26: lds#1409, lds#1422 and lds#1424 each failed CI's check-term-links or check-new-line-breaks within an hour because the thread skipped the local run that lds .claude/project-memory.md already prescribes. DENIES a `git push` when the repo's own doc checks fail locally. It reads the repo's caller workflows for Morrison-Lab/gha check-term-links, check-new-line-breaks and check-title-references jobs and their literal `with:` inputs, and every diff-scoped `.gha/run-check/run-check.sh` line of a bundled-checks workflow such as lds's cluster-checks.yml (ai-config#4986), so every notes repo is covered with no per-repo list, runs gha's own scripts at the pinned ref (a bundled line runs only its own check's script, with no arguments, from a named ref, with only its prefix and a fixed set of suffixes, each value held to the form its suffix allows) from a daily-refreshed cache in ~/.cache/ai-config/gha against origin/main, and names the findings. Clearable with an AI_CONFIG_SKIP_PUSH_CHECKS='<reason>' prefix (a bare 1 is refused; each bypass is appended to ~/.cache/ai-config/push-check-bypass.log). Fails open with a visible note when gha cannot be fetched, a check times out or origin/main is missing. Covers repos that only call the reusable workflow, the gap warn-new-line-breaks-on-push.py leaves (ai-config#3747)."
+            "why": "Coordinator, 2026-10-26: lds#1409, lds#1422 and lds#1424 each failed CI's check-term-links or check-new-line-breaks within an hour because the thread skipped the local run that lds .claude/project-memory.md already prescribes. DENIES a `git push` when the repo's own doc checks fail locally, and only notes findings that are all on uncommitted text. It reads the repo's caller workflows for Morrison-Lab/gha check-term-links, check-new-line-breaks, check-title-references and check-self-credits (psw#761) jobs and their literal `with:` inputs, and every diff-scoped `.gha/run-check/run-check.sh` line of a bundled-checks workflow such as lds's cluster-checks.yml (ai-config#4986), so every notes repo is covered with no per-repo list, runs gha's own scripts at the pinned ref (a bundled line runs only its own check's script, with no arguments, from a named ref, with only its prefix and a fixed set of suffixes, each value held to the form its suffix allows) from a daily-refreshed cache in ~/.cache/ai-config/gha against origin/main, and names the findings. Clearable with an AI_CONFIG_SKIP_PUSH_CHECKS='<reason>' prefix (a bare 1 is refused; each bypass is appended to ~/.cache/ai-config/push-check-bypass.log). Fails open with a visible note when gha cannot be fetched, a check times out or origin/main is missing. Covers repos that only call the reusable workflow, the gap warn-new-line-breaks-on-push.py leaves (ai-config#3747)."
           },
           {
             "type": "command",
@@ -1859,6 +1859,18 @@
         ]
       },
       {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-edit-main-checkout-from-worktree.py\"'",
+            "timeout": 10,
+            "script": "no-edit-main-checkout-from-worktree.py",
+            "why": "ai-config#1765, third occurrence: a worktree session ran Edit on the bare main checkout's hooks/no-stale-pr-status.py because the prompt's additional-working-directories field lists that path. The checkout is on whatever branch another session left it on, so the edit lands there with no error. DENIES an Edit, Write, MultiEdit or NotebookEdit whose target resolves into the main checkout of the repository the session has a linked worktree for, naming the same file under the worktree; clearable with ALLOW_MAIN_CHECKOUT_EDIT=1 in the session environment. Reads .git entries only, no git process; fails open on any resolution trouble."
+          }
+        ]
+      },
+      {
         "matcher": "mcp__github__update_issue_comment",
         "hooks": [
           {
@@ -1867,6 +1879,18 @@
             "timeout": 15,
             "script": "no-mcp-overwrite-others-comment.py",
             "why": "ai-config#5153, the MCP counterpart of no-patch-comment-id.py (#1152). `mcp__github__update_issue_comment` replaces a comment by id and never passes the Bash hook. DENIES the call when GitHub reports the comment's author as a different login from the authenticated account (for example a claude[bot] review), since the overwrite leaves no edit history to restore from. Editing your own comment is allowed. A comment the agent posted carries the account holder's login, so this separates yours from someone else's, not an agent's from a human's. Fails open when either lookup fails; `ALLOW_COMMENT_PATCH=1` clears it."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__github__issue_write|mcp__github__add_issue_comment|mcp__github__create_pull_request|mcp__github__update_pull_request|mcp__github__add_reply_to_pull_request_comment|mcp__github__pull_request_review_write|mcp__github__add_comment_to_pending_review|mcp__github__merge_pull_request",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/warn-mcp-body-artifacts.py\"'",
+            "timeout": 10,
+            "script": "warn-mcp-body-artifacts.py",
+            "why": "ai-config#1836: text composed elsewhere and pasted into a GitHub MCP write tool arrives damaged. An angle-bracket placeholder such as `<gha>` is stripped from the posted body even inside a code span or fence, and a heredoc terminator (`MSG`, `EOF`) left as the last line of a commit message is on the default branch for good after a merge. WARNS, never blocks, on a `body` or `commit_message` holding an opening-tag-shaped token with no closing partner, or ending in a bare 2-8 character capital line. HTML with a closer, void tags and autolinks pass. Adds context only; fails open on unreadable input."
           }
         ]
       },
@@ -2901,6 +2925,13 @@
             "timeout": 10,
             "script": "no-idle-stop-with-open-step.py",
             "why": "ai-config#6899. On 2026-12-17 a project thread closed on 'Next is the rest of lds#3843, and then the remaining per-site issues.', ended its turn with that step unstarted on its checklist, and sat idle for an hour; the phrase hooks missed the impersonal wording, an open class. Keys on state instead: blocks a stop, once per turn, while the latest update_progress_checklist has an unstarted or in-progress step, unless a send_later is still pending, a trigger, decision card, coordinator or thread message, or background task was started this turn, a PR subscription is live, or the turn's last post names a blocker or wait or asks a question. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-stall-with-work-in-flight.py\"'",
+            "timeout": 10,
+            "script": "no-stall-with-work-in-flight.py",
+            "why": "ai-config#1774. On 2026-08-19/20 a session ended two turns on an offer ('I'll keep digging unless you'd rather...') while a SLURM array it had launched was still running; nothing woke it and 2.5 and 2 hours were lost against a deadline. Blocks a stop, once per turn, when a launch outside the harness (sbatch, condor_submit, nohup, a background codex exec) shows no sign of finishing, no Monitor, trigger, background wait or future send_later was armed after it, and the turn's last message ends in a question or an offer. Fails open on parse trouble."
           },
           {
             "type": "command",

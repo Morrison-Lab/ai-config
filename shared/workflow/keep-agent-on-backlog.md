@@ -222,3 +222,14 @@ A checklist lists only the agent's own steps, so an open step at the end of a tu
 - **Don't:** close on an announcement of the next step ("Next is X", "X is next", "Still to do: X") and end the turn with that step open.
 
 `hooks/no-idle-stop-with-open-step.py` blocks such a stop once per turn, from the latest checklist in the transcript, whatever the closing wording.
+
+## Never end a turn on a question while launched work is still running
+
+[ai-config#1774](https://github.com/Morrison-Lab/ai-config/issues/1774).
+Twice on 2026-08-19/20 a session ended a turn with "I'll keep digging unless you'd rather..." while a SLURM array it had launched was still running.
+Nothing woke it, and the user had to send `status?` both times: 2.5 hours and 2 hours were lost against a hard deadline.
+
+- **Do:** after launching work the harness does not track (`sbatch`, `condor_submit`, `nohup`, a background `codex exec`), arm a `Monitor` or `send_later` that resumes you, or check the work and report whether it finished, before the turn ends.
+- **Don't:** close a turn on a question or an offer ("want me to...?", "unless you'd rather") while that work is still running and nothing will wake you.
+
+`hooks/no-stall-with-work-in-flight.py` blocks such a stop once per turn, from the launch, wake and closing message in the transcript.

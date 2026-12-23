@@ -323,6 +323,9 @@ DENY = (
     "Pass `isolation: \"worktree\"` -- one parameter -- and brief the agent to "
     "stay inside its assigned worktree and never run `git checkout`/"
     "`git switch` in the primary checkout.\n\n"
+    "If `isolation: \"worktree\"` is refused too (a cloud project thread can "
+    "refuse it), commit and push first: then no work can be stranded, and this "
+    "launch passes.\n\n"
     "If this specific launch is genuinely safe despite the above, set "
     f"`{OVERRIDE_ENV}=1` for THIS command only (never export it for the "
     "session) and say why."
@@ -458,7 +461,10 @@ CROSS_REPO_NOTE = (
 
 # Not preceded by a word character, `.`, `:`, `/`, `~` or `-`, so URL paths and
 # relative paths are not read as absolute ones.
-_ABS_PATH = re.compile(r"(?<![\w.:/~-])~?/[\w.@+-]+(?:/[\w.@+-]+)*")
+if os.name == "nt":  # `C:\x` or `C:/x`; a short name such as `RUNNER~1` holds a `~`
+    _ABS_PATH = re.compile(r"(?<![\w.:/\\~-])(?:~|[A-Za-z]:)?[/\\][\w.@+~/\\-]+")
+else:
+    _ABS_PATH = re.compile(r"(?<![\w.:/~-])~?/[\w.@+-]+(?:/[\w.@+-]+)*")
 MAX_PATHS = 20
 # Seconds for the whole path scan, so slow git calls stay inside the hook timeout.
 SCAN_BUDGET = 5

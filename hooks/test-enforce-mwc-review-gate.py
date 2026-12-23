@@ -18,6 +18,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import write_fake_exe  # noqa: E402
+
 HOOK = (
     sys.argv[1]
     if len(sys.argv) > 1 and not sys.argv[1].startswith("-") and os.path.isfile(sys.argv[1])
@@ -56,9 +59,7 @@ elif "/pulls/" in path and "--jq" in args:
 else:
     sys.exit(1)
 '''
-with open(os.path.join(_INFRA_GH_DIR.name, "gh"), "w", encoding="utf-8") as _fh:
-    _fh.write(_INFRA_GH)
-os.chmod(os.path.join(_INFRA_GH_DIR.name, "gh"), 0o755)
+write_fake_exe(_INFRA_GH_DIR.name, "gh", _INFRA_GH)
 
 
 def infra_gh(files):
@@ -161,8 +162,6 @@ def not_clean_pr_state():
 MWR_REPO = "Morrison-Lab/psw"
 # The plugin root the clean-checker hook trusts for an mwr merge (round 4,
 # finding 2): a fixture checkout whose checker blob is origin/main's.
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
-                                "scripts", "lib"))
 from mwr_checker_fixture import trusted_checker_root  # noqa: E402
 
 _MWR_ROOT_DIR = tempfile.TemporaryDirectory()

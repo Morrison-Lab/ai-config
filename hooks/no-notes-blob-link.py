@@ -162,7 +162,7 @@ def rendered_url(repo: str, rel: str) -> str:
             if parent is None:
                 return ""
             current = parent
-        page = os.path.relpath(current, root)
+        page = os.path.relpath(current, root).replace(os.sep, "/")  # a URL path
         url = site + re.sub(r"\.qmd$", ".html", page)
         return url + (f"#{anchor}" if anchor else "")
     if os.path.basename(rel).startswith("_"):

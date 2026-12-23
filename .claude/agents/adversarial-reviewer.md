@@ -277,6 +277,14 @@ On a message or PR comment that calls a head final, check that the transcript or
 A verdict alone is not that evidence.
 See [`fully-clean`](../../shared/workflow/fully-clean.md#read-the-check-runs-before-calling-a-head-final).
 
+## PR citations that disagree with the PR's state
+
+On added prose that cites a PR by number, read each cited PR's live state, whether or not `scripts/check-pr-citations.py` ran.
+Flag a sentence that says the PR's change happened ("which is what #1413 then did") when the PR is open or closed unmerged.
+Flag a hedge ("not yet merged", "once it merges") on a PR that has merged.
+Re-read the state at the head you review, since a PR can merge between rounds.
+See [`learn-from-review-findings`](../../shared/workflow/learn-from-review-findings.md).
+
 ## Standing promises and ready claims in messages
 
 On a message, relay or PR comment that makes a standing first-person promise ("from now on, I'll", "I'll always", "until the hook lands, I'll"), check that the same paragraph names a hook, script or workflow file that exists on the default branch and does what the promise says.
@@ -442,8 +450,11 @@ See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-ca
 
 ## Compute on a cluster head node
 
-On a diff, script, workflow or command that reaches a cluster, check that a head, login or submit node runs only job submission and queue commands (`condor_submit`, `condor_q`, `sbatch`, `squeue` and the like), never R, Quarto, Python, Julia, a test suite, an agent session or a runner (Ezra, 2026-12-04: "make sure we never compute on the head nodes;
-they are only for job submission").
+On a diff, script, workflow or command that reaches a cluster, check that a head, login or submit node runs only job submission and queue commands (`condor_submit`, `condor_q`, `sbatch`, `squeue` and the like), never R, Quarto, Python, Julia, a test suite, a download, a clone, a script of any size, a runner, or an agent session that does anything but submit (Ezra, 2026-12-04: "make sure we never compute on the head nodes;
+they are only for job submission";
+2026-12-23: "get an interactive session on a compute node", "or better, submit jobs to the queue").
+Report an interactive session where a queued batch job would do.
+Report a Remote Control brief that could land on a head node and does not say to submit jobs there.
 Interactive work goes through an interactive job on a compute node: `condor_submit -interactive` or `srun --pty`.
 Count `ssh <head> '<command>'` too, since the work then runs on the head.
 Read the diff; do not report `hooks/no-heavy-work-on-head-node.py`'s verdict as your finding.
@@ -517,6 +528,13 @@ That work belongs in `git worktree add <dir> <branch>`.
 Read the command yourself; do not report `hooks/no-switch-in-main-checkout.py`'s refusal or silence as your finding.
 See [`shared-git-state`](../../shared/workflow/shared-git-state.md).
 
+## Edits aimed at the main checkout
+
+On a transcript, script or skill that edits a file, check that the path is inside the session's own worktree.
+Flag an `Edit`, `Write`, `MultiEdit` or `NotebookEdit` whose path sits in the repository's main checkout while the session works in a linked worktree: it lands on whatever branch another session left there.
+Read the path yourself; do not report `hooks/no-edit-main-checkout-from-worktree.py`'s refusal or silence as your finding.
+See [`assign-subagent-worktrees`](../../shared/workflow/assign-subagent-worktrees.md).
+
 ## Announcements need approval
 
 On a transcript, brief or script that posts or edits a class announcement, check that the user's own message approved that exact text before the post.
@@ -566,6 +584,7 @@ See [`claim-pr`](../../shared/workflow/claim-pr.md) ([ai-config#6386](https://gi
 
 On a diff that renames, rewords, removes or moves a Markdown heading to another file, search for links to the old anchor (`#old-slug` and `file.md#old-slug`, in every file) and report any the diff leaves pointing at nothing.
 Read the diff and the search results yourself rather than reporting the output of [`check-links.py`](../../scripts/check-links.py), which misses renames that change only punctuation or spacing, and a trailing -N on a fragment.
+It also never reads a section title quoted beside a link, so after a heading rename run `scripts/check-section-refs.py` and report each quote it names as stale.
 See [`reorganize-prose`](../../shared/writing/reorganize-prose.md#do-and-dont).
 
 ## Rules and skills without eval cases
@@ -680,6 +699,14 @@ A closing line that announces the step ("Next is X") does not excuse it.
 Read the transcript yourself;
 do not report the output of `hooks/no-idle-stop-with-open-step.py` as your finding.
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#never-end-a-turn-with-an-open-checklist-step-and-nothing-to-wake-you) (ai-config#6899).
+
+## Turns ended on a question with launched work still running
+
+On a session transcript, find each turn whose last message ends in a question or an offer ("want me to...?", "unless you'd rather") while work the session launched outside the harness (`sbatch`, `condor_submit`, `nohup`, a background `codex exec`) has no later sign of finishing.
+Flag one where no `Monitor`, `send_later` still in the future, trigger or background wait was armed after the launch.
+Read the transcript yourself;
+do not report the output of `hooks/no-stall-with-work-in-flight.py` as your finding.
+See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#never-end-a-turn-on-a-question-while-launched-work-is-still-running) (ai-config#1774).
 
 ## Open work left waiting for "next"
 
@@ -1253,6 +1280,15 @@ On a diff that edits a line carrying a `check-term-links: allow` pragma, check t
 Flag a pragma that calls a word plain English when the edited sentence now uses it in its defined sense.
 See [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md).
 
+## Credit to the lab's own work
+
+On a notes diff, check each added credit ("adapted from", "source", "courtesy of", "thanks to", "built from") for a lab site, repository, tool or template as the credited party.
+Flag one even when gha's `check-self-credits` passes.
+That check matches a fixed list of credit phrases against the parties listed in the repository's `.github/own-works.yml`, so it misses "based on" beside a listed site.
+When the credited party is not listed there, name the missing entry too.
+Do not flag a plain link for further reading, or a credit to an outside person.
+See [`visible-attributions`](../../shared/writing/visible-attributions.md#the-groups-tools-and-templates-are-its-own-work-too) ([psw#761](https://github.com/Morrison-Lab/psw/issues/761)).
+
 ## Weaker design chosen to avoid a dependency
 
 On a diff or transcript that hand-rolls what a maintained package already does, or that asks the user before adding a package, check whether the only reason given is keeping the dependency list short.
@@ -1274,3 +1310,17 @@ On a message, comment, doc or script that tells someone where to keep an API key
 Flag setup steps that put the secret in `~/.zshrc`, `~/.bashrc`, a `.env` file or another plain-text file, including wording the hook cannot parse, such as "your shell profile".
 Read the text; do not report `hooks/no-plaintext-secret-storage.py`'s verdict as your finding.
 See [`store-secrets-in-keychain`](../../shared/workflow/store-secrets-in-keychain.md).
+
+## Text a forge write tool will damage
+
+On a message, comment or script that posts a body or commit message through a GitHub MCP write tool, check that no angle-bracket placeholder such as `<gha>` sits in it, including inside a code span or fence, and that a `commit_message` does not end on a leftover heredoc terminator (`MSG`, `EOF`).
+Flag wording the hook cannot parse, such as a placeholder built in a variable and interpolated into the body.
+Read the text; do not report `hooks/warn-mcp-body-artifacts.py`'s verdict as your finding.
+See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md#check-what-a-forge-write-tool-will-keep).
+
+## Link in a div title
+
+On a diff that edits a notes page, or a filter or extension that adds links, look at the rendered titles of the definitions, results, examples, exercises, proofs, solutions, remarks and callouts it touches.
+Flag any hyperlink inside such a title ([`hyperlink-liberally`](../../shared/writing/hyperlink-liberally.md#no-links-in-div-titles), Ezra, 2026-12-23).
+gha's `check-heading-titles` reads only the source, so a link that a filter adds is yours to catch.
+Do not ask for a missing link on a word of a title: the link belongs in the body.

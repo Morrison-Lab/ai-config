@@ -12,7 +12,7 @@
 // Databricks pay-per-token limits and OAICopilot behavior were verified on
 // 2026-08-26. The context values below are operational quota-aware defaults,
 // not provider maximums. See WAI's tbl-databricks-oaicopilot-defaults:
-// https://github.com/Morrison-Lab/wai/blob/main/chapters/ai-tools/byok-vscode-databricks.qmd#tbl-databricks-oaicopilot-defaults
+// https://github.com/Morrison-Lab/wai/blob/main/chapters/ai-tools/agent-customization/byok-vscode-databricks.qmd#tbl-databricks-oaicopilot-defaults
 // A 64000 context with 16000 output exposes about 48000 input tokens. If a large
 // agent harness cannot fit, reduce loaded tools/instructions or raise context only
 // after checking the workspace quota or provisioned-throughput capacity.

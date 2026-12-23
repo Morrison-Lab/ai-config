@@ -92,3 +92,7 @@ A review whose verdict reads clean can still fail `require-clean-verdict` as `un
   Put the comment above the key.
 - A PR preview comment lands about two minutes before GitHub Pages serves the new page (2026-11-23).
   Before checking a preview, confirm the page's `last-modified` header is newer than the push, or wait for the page to return 200.
+- A self-hosted runner applies its `.env` variables to the job's `Runner.Worker` process, not to `Runner.Listener` (cf463-02, 2026-11-06, ai-config#5041).
+  After a restart, the listener's `/proc/<pid>/environ` lacks a correctly applied setting such as `WAIT_MAX_WORKERS=3`, so checking it reports a false "not applied".
+  **Do:** verify a `.env` change in a live worker's environ (`pgrep -f <runner dir>/bin/Runner.Worker`) or in a job log.
+  **Don't:** read the listener's environ to decide whether a restart took the setting.

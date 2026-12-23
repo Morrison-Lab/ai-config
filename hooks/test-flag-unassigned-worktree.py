@@ -371,6 +371,18 @@ wrong += v_cleared == "DENY"
 print(f"  {v_denied:<6} without the override -- must DENY")
 print(f"  {v_cleared:<6} with ALLOW_UNISOLATED_AGENT_LAUNCH=1 -- must clear the deny")
 
+# ai-config#7081: the refusal names "commit and push first" as a way past it.
+_reason_run = subprocess.run([sys.executable, HOOK], input=json.dumps(ESCAPE_HATCH_PAYLOAD),
+                             capture_output=True, text=True,
+                             env={k: v for k, v in os.environ.items()
+                                  if k != "ALLOW_UNISOLATED_AGENT_LAUNCH"})
+try:
+    _reason = json.loads(_reason_run.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+except (ValueError, KeyError):
+    _reason = f"(hook crashed or printed no deny: exit {_reason_run.returncode}) {_reason_run.stderr[-200:]}"
+wrong += "commit and push first" not in _reason
+print(f"  {'ok' if 'commit and push first' in _reason else 'WRONG':<6} deny text names commit-and-push-first")
+
 # ai-config#1594: `isolation: "worktree"` with a prompt naming another repo.
 print("\ncross-repository dispatch:")
 _HOME_REPO = _no_origin_repo()
@@ -417,12 +429,12 @@ for payload, expected, desc in CROSS_CASES:
     print(f"  {v:<6} {desc} -- expect {expected}")
 
 v_tilde = verdict(dispatch(f"Edit ~/{os.path.basename(_OTHER_REPO)}/base.txt"),
-                  env={"HOME": os.path.dirname(_OTHER_REPO)})
+                  env=dict.fromkeys(("HOME", "USERPROFILE"), os.path.dirname(_OTHER_REPO)))
 wrong += v_tilde != "WARN"
 print(f"  {v_tilde:<6} a ~/ path into another repository -- expect WARN")
 
 total = (len(SHOULD_WARN) + len(SHOULD_STAY_SILENT) + len(SHOULD_DENY)
         + len(SHOULD_NOT_DENY) + 2 + 2 + len(TASK_CASES) + 2
-        + len(CROSS_CASES) + 1)
+        + len(CROSS_CASES) + 2)
 print(f"\n{total - wrong}/{total} correct" + ("" if wrong == 0 else f"  ({wrong} WRONG)"))
 sys.exit(1 if wrong else 0)

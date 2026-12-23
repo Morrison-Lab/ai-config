@@ -13,6 +13,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import write_fake_exe  # noqa: E402
+
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-resolve-with-open-pr.py")
 RESOLVE = "mcp__hearthbot__set_thread_resolved"
@@ -229,10 +232,7 @@ def run(tool_input, entries, fixture, tmp, extra_env=None):
 def main() -> int:
     failures = 0
     with tempfile.TemporaryDirectory() as tmp:
-        gh = os.path.join(tmp, "gh")
-        with open(gh, "w", encoding="utf-8") as fh:
-            fh.write(FAKE_GH.replace("#!/usr/bin/env python3", f"#!{sys.executable}", 1))
-        os.chmod(gh, 0o755)
+        write_fake_exe(tmp, "gh", FAKE_GH.replace("#!/usr/bin/env python3", f"#!{sys.executable}", 1))
         cases = [(*case, None) for case in CASES]
         cases += [(name, {**R, **({"thread_id": fixture["arg"]} if "arg" in fixture else {})}, entries, fixture, want, env) for name, entries, fixture, env, want in BLIND_CASES]
         for name, tool_input, entries, fixture, want, env in cases:

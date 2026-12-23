@@ -1131,3 +1131,12 @@ In that file it rewrote one sentence of a bullet and left the sentence just abov
 The CI review bot caught the contradiction inside the one bullet, and the PR's third commit fixed it.
 So the miss was not an unvisited file but an unread neighbour in a file already open.
 Re-reading the whole bullet, or grepping the open file for `add_repo`, before the first push would have found it.)
+
+## A raised finding stranded on main when the PR merged mid-round
+
+([ai-config#1542](https://github.com/Morrison-Lab/ai-config/pull/1542) and [ai-config#1554](https://github.com/Morrison-Lab/ai-config/pull/1554), issue [ai-config#1555](https://github.com/Morrison-Lab/ai-config/issues/1555).
+The review of #1542 returned Ready for merge with one finding, a subject-verb agreement slip at `skills/ardia/SKILL.md:72`.
+The session confirmed it and issued the edit, which failed with `String to replace not found in file`: its multi-line `old_string` came from the review's quotation, so its continuation indent did not match.
+Before the retry, #1542 was squash-merged as `66038084`.
+Nothing tracked the finding, since the closed PR took its thread with it, and one word needed a whole follow-up PR.
+Landing the fix before reporting ready, or a single-line `old_string`, would each have prevented it.)

@@ -115,13 +115,16 @@ ls -d <gha-checkout>/check-* | sed 's|.*/||'
 Run at least the ones that match the edit, per each check's `README` or `action.yml`:
 
 - prose: `check-new-line-breaks`, `check-heading-titles`, `check-heading-siblings`, `check-avoided-words`, `check-hybrid-sentences`, `check-self-reference`, `check-term-links`, `check-definite-antecedents`;
-- structure: `check-one-div-per-subfile`, `check-div-ids`, `check-exercise-before-result`, `check-multipart-exercises`, `check-solution-citations`;
+- structure: `check-page-length`, `check-one-div-per-subfile`, `check-div-ids`, `check-exercise-before-result`, `check-multipart-exercises`, `check-solution-citations`;
 - math and figures: `check-macro-expansions`, `check-literal-math-letters`, `check-equation-renders`, `check-self-contained-captions`, `check-figure-placement`;
 - text hygiene: `check-non-standard-chars`, `check-typos`, `check-links`.
 
 ```bash
 NLB_GLOBS='*.qmd' NLB_BASE_REF=origin/main python3 <gha-checkout>/check-new-line-breaks/check-new-line-breaks.py
 ```
+
+If `check-page-length` flags the page, split it along its existing headings, even when it holds one topic
+([`grouping-levels`](../../shared/writing/grouping-levels.md#page-scope)).
 
 Then render the page to every format the site builds, and read the rendered output against the prose.
 A renamed heading changes its anchor: grep the repository for the old `#slug` before pushing.

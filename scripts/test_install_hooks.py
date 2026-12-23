@@ -412,5 +412,37 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a same-named script outside the user hooks dir is not drifted",
           result.returncode == 0 and "drifted=0" in result.stdout)
 
+# --- entries written before the UTF-8 flag (ai-config#5468) --------------------
+
+with tempfile.TemporaryDirectory() as tmp:
+    home = Path(tmp) / "claude"
+    (home / "hooks").mkdir(parents=True)
+    for source in (INSTALLER.parent.parent / "hooks").iterdir():
+        if source.is_file():
+            (home / "hooks" / source.name).write_bytes(source.read_bytes())
+    env = dict(os.environ, CLAUDE_HOME=str(home), PYTHONIOENCODING="utf-8")
+
+    def install(*args):
+        return subprocess.run([sys.executable, str(INSTALLER), *args],
+                              capture_output=True, text=True, env=env)
+
+    write_settings(home, {})
+    fresh = install("--fix")
+    settings_path = home / "settings.json"
+    current = settings_path.read_text(encoding="utf-8")
+    check("a fresh --fix registers flagged commands",
+          fresh.returncode == 0 and "python3 -X utf8" in current)
+    settings_path.write_text(current.replace("python3 -X utf8 ", "python3 "),
+                             encoding="utf-8")
+    report = install()
+    check("a run without --fix reports the unflagged entries",
+          report.returncode == 1 and "OUTDATED" in report.stdout)
+    upgraded = install("--fix")
+    check("--fix adds the flag in place and registers nothing twice",
+          upgraded.returncode == 0
+          and settings_path.read_text(encoding="utf-8") == current)
+    check("a second run finds nothing outdated",
+          install().returncode == 0)
+
 print(NL + f"{passes} passed, {failures} failed")
 sys.exit(1 if failures else 0)

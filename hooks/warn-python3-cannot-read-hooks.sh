@@ -57,7 +57,7 @@ as a corrupt plugin cache: the file is there, the interpreter cannot see it.'
 
 if ! resolved=$(command -v python3 2>/dev/null) || [ -z "$resolved" ]; then
     printf '[ai-config] Every Python hook is inert this session: `python3` is not on PATH.\n\n'
-    printf 'Hooks are registered as `python3 "<plugin root>/hooks/<name>.py"`. A PreToolUse\n'
+    printf 'Hooks are registered as `python3 -X utf8 "<plugin root>/hooks/<name>.py"`. A PreToolUse\n'
     printf 'hook that cannot launch DENIES the tool call, so Bash, Edit, Write and Agent\n'
     printf 'will all fail with errors that name a hook rather than the missing interpreter.\n\n'
     printf 'Install Python 3, or expose it under the name `python3`.\n'
@@ -82,7 +82,7 @@ if [ "$status" -eq 1 ]; then
     # format is implementation-defined, and this one has to survive dash, bash
     # and whatever /bin/sh a consumer's machine provides.
     printf 'packaged-app filesystem view with no access to %%APPDATA%%\\Claude.\n\n'
-    printf 'Every hook is registered as `python3 "<plugin root>/hooks/<name>.py"`, so all of\n'
+    printf 'Every hook is registered as `python3 -X utf8 "<plugin root>/hooks/<name>.py"`, so all of\n'
     printf 'them fail with "[Errno 2] No such file or directory" on a file that is plainly\n'
     printf 'there. A PreToolUse hook that cannot launch DENIES the call, so Bash, Edit,\n'
     printf 'Write and Agent are all blocked, each with an error naming a hook.\n\n'
@@ -94,7 +94,7 @@ printf '[ai-config] Every Python hook may be inert this session: the `python3` o
 printf 'could not run a one-line probe.\n\n'
 printf '  python3 resolves to: %s\n' "$resolved"
 printf '  probe exit status:   %s\n\n' "$status"
-printf 'Hooks are registered as `python3 "<plugin root>/hooks/<name>.py"`, and a\n'
+printf 'Hooks are registered as `python3 -X utf8 "<plugin root>/hooks/<name>.py"`, and a\n'
 printf 'PreToolUse hook that cannot launch DENIES the tool call. Run that interpreter\n'
 printf 'by hand to see what it reports.\n'
 exit 0

@@ -138,6 +138,13 @@ def load_settings(path: Path) -> dict:
                  "first -- a broken settings.json disables all of its settings.")
 
 
+# The command prefix this script wrote before ai-config#5468, and the one it
+# writes now. Without the flag, Windows decodes the payload in the console
+# encoding, so the hook cannot parse it and fails open.
+OLD_PYTHON = 'python3 "'
+NEW_PYTHON = 'python3 -X utf8 "'
+
+
 def command_for(entry: dict) -> str:
     """The command string as it appears in settings.json.
 
@@ -188,7 +195,15 @@ def classify(settings: dict, entry: dict, hooks_dir: Path) -> str:
         return "missing"
     if not (hooks_dir / entry["script"]).exists():
         return "stale"
+    if found["command"].startswith(OLD_PYTHON):
+        return "outdated"
     return "registered"
+
+
+def upgrade_entry(settings: dict, entry: dict) -> None:
+    """Add the UTF-8 flag to an entry an earlier version of this script wrote."""
+    found = find_entry(settings, entry)
+    found["command"] = found["command"].replace(OLD_PYTHON, NEW_PYTHON, 1)
 
 
 def add_entry(settings: dict, entry: dict) -> None:
@@ -476,7 +491,8 @@ def check_registered_paths() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--fix", action="store_true",
-                    help="register the missing hooks (backs settings.json up first)")
+                    help="register the missing hooks and update the outdated ones "
+                         "(backs settings.json up first)")
     ap.add_argument("--check", action="store_true",
                     help="verify every registered hook path resolves, and exit "
                          "non-zero naming the ones that do not")
@@ -500,22 +516,24 @@ def main() -> int:
     rows = [(e, classify(settings, e, hooks_dir)) for e in entries]
     width = max(len(e["script"]) for e in entries)
     for entry, status in rows:
-        mark = {"registered": "ok", "missing": "MISSING", "stale": "STALE"}[status]
+        mark = {"registered": "ok", "missing": "MISSING", "stale": "STALE",
+                "outdated": "OUTDATED"}[status]
         print(f"  {mark:<9} {entry['script']:<{width}}  {entry['event']}")
 
     counts = {s: sum(1 for _, st in rows if st == s)
-              for s in ("registered", "missing", "stale")}
+              for s in ("registered", "missing", "stale", "outdated")}
     print(f"\nexamined {len(rows)} hook(s) declared in hooks/hooks.json against "
           f"{settings_path}")
     print(f"  registered={counts['registered']} missing={counts['missing']} "
-          f"stale={counts['stale']}")
+          f"stale={counts['stale']} outdated={counts['outdated']}")
 
-    if not (counts["missing"] or counts["stale"]):
+    if not (counts["missing"] or counts["stale"] or counts["outdated"]):
         print("\nAll hooks registered.")
         return 0
 
     if not args.fix:
-        print("\nRe-run with --fix to register the missing hooks.")
+        print("\nRe-run with --fix to register the missing hooks and "
+              "add `-X utf8` to the outdated ones.")
         print("Note --fix only edits settings.json and never places the "
               "scripts themselves. On a fresh machine, install the Claude "
               "Code plugin instead (it registers the full catalog with no "
@@ -545,6 +563,9 @@ def main() -> int:
             add_entry(settings, entry)
             added += 1
             print(f"  registered {entry['script']} on {entry['event']}")
+        elif status == "outdated":
+            upgrade_entry(settings, entry)
+            print(f"  updated {entry['script']} on {entry['event']}")
         elif status == "stale":
             print(f"  STALE {entry['script']} names a path that does not exist "
                   "-- left alone; fix the install, not settings.json")

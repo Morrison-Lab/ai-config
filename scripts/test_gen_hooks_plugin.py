@@ -80,12 +80,43 @@ check("a shell hook named after python needs no flag",
 
 for bad in ('python3 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
             'X=1 python3 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
-            'python "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"'):
+            'python "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
+            '/usr/bin/python3 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
+            'py -3 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
+            'python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py" && '
+            'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/y.py"'):
     try:
         gen.rewrite_command(bad)
         check(f"rejected without -X utf8: {bad}", False)
     except ValueError as err:
         check(f"rejected without -X utf8: {bad}", "utf8" in str(err))
+
+check("environment settings before the flagged interpreter are accepted",
+      gen.rewrite_command(
+          'X=1 python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"'))
+
+
+def commands(node):
+    """Yield every `command` string in a parsed hook manifest."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "command" and isinstance(value, str):
+                yield value
+            else:
+                yield from commands(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from commands(value)
+
+
+# The generator reads hooks/hooks.json alone, so the other manifests are held
+# to the flag here.
+for manifest in ("plugins/ai-config/codex-hooks.json",
+                 "plugins/ai-config/hooks.json", ".cursor/hooks.json"):
+    found = [c for c in commands(json.loads(
+        (gen.ROOT / manifest).read_text(encoding="utf-8"))) if ".py" in c]
+    check(f"every Python hook command in {manifest} has the flag",
+          found and all(c.startswith(gen.UTF8_FLAG) for c in found))
 
 # The flag is what makes the payload readable where the console is not UTF-8.
 # An ASCII locale stands in for Windows' cp1252, which Linux cannot select.

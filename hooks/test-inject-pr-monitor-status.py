@@ -121,8 +121,8 @@ with tempfile.TemporaryDirectory() as d:
     finally:
         subject.STATE_DIR = orig_dir
 
-# A state file with no error_streak (a per-PR watcher, a pre-fix daemon)
-# surfaces its error on appearance and never persistently -- ai-config#2035.
+# A state file with no error_streak (a poller started before the streak
+# existed) surfaces its error on appearance and never persistently.
 with tempfile.TemporaryDirectory() as d:
     orig_dir = subject.STATE_DIR
     try:
@@ -134,6 +134,29 @@ with tempfile.TemporaryDirectory() as d:
         assert run_main() == ""
     finally:
         subject.STATE_DIR = orig_dir
+
+# ai-config#2035: the states the per-PR poller itself writes are reported on
+# the first error and once more when the same error has repeated.
+_poller_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])),
+                            "no-unmonitored-pr.py")
+_poller_spec = importlib.util.spec_from_file_location("poller", _poller_path)
+poller = importlib.util.module_from_spec(_poller_spec)
+_poller_spec.loader.exec_module(poller)
+with tempfile.TemporaryDirectory() as d:
+    orig_dir = subject.STATE_DIR
+    orig_sleep = poller.time.sleep
+    outputs = []
+    answers = [(None, "gh down")] * 4 + [({"state": "MERGED"}, None)]
+    try:
+        subject.STATE_DIR = d
+        poller.gh_pr_view = lambda *_a, **_k: answers.pop(0)
+        poller.time.sleep = lambda _s: outputs.append(run_main())
+        poller.poll("https://github.com/o/r/pull/1", os.path.join(d, "pr.json"))
+    finally:
+        subject.STATE_DIR = orig_dir
+        poller.time.sleep = orig_sleep
+    assert ["gh down" in text for text in outputs] == [True, False, True, False], outputs
+    assert '"error_streak": 3' in outputs[2], outputs
 
 # ai-config#3999: a per-PR state is emitted as a summary, not raw check runs,
 # and a re-poll that changes only timestamps is silent.

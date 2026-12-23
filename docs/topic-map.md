@@ -291,6 +291,7 @@ its description does not use (ai-config#949).
 | `shared/principles/README.md` | The central home for our big-picture development principles. Each principle gets a short statement here plus links to the specific rules and skills that oper... |  |
 | `shared/principles/admitting-vs-branching-site.md` | When enabling a new condition, trigger, or input case, that condition must be handled at two distinct sites that must agree: |  |
 | `shared/principles/dead-code-is-tech-debt.md` | Dead code is not harmless surplus; it is active technical debt that accumulates carrying costs on every reader, coding agent, search tool, and test suite pas... |  |
+| `shared/principles/defense-in-depth.md` | A rule that matters is enforced by several independent layers, and each layer works with the others switched off. Ezra, 2026-11-07: "cai: build defense in de... |  |
 | `shared/principles/deterministic-tools.md` | **Automate everything.** Never do by hand any work that can be automated. |  |
 | `shared/principles/dont-copy-decompose.md` | When a second place needs something that already exists in another place, do not copy it. Factor the shared part into one reusable component, and have every... |  |
 | `shared/principles/dont-incur-technical-debt.md` | Don't incur technical debt. When the right way to do the work in front of you needs a change you have not made yet, make that change as part of the work, rat... |  |

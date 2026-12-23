@@ -200,7 +200,8 @@ A reviewer that ran and returned not-clean is not unavailable.
   (measured 2026-08-22 in a throwaway repo:
   squash conflicted and a merge commit synced clean; [ai-config#1950](https://github.com/Morrison-Lab/ai-config/issues/1950)).
   Before choosing the method, list the dependents:
-  `gh pr list -R "<owner>/<repo>" --state open --base "<head-ref of the PR>"`.
+  `gh pr list -R "<owner>/<repo>" --state open --base "<head branch name of the PR, headRefName>"`.
+  Leave the head branch undeleted in that case, since each dependent targets it.
   When that returns anything, merge with `--merge` (`merge_method=merge`), and say in the report which PRs it spared.
   `cascade` step 3 only remediates the squash case, so this check removes the cost that step cleans up.
 - Give the squash an accurate **commit title and body** when the PR body has

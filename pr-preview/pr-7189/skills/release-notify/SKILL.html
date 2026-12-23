@@ -413,7 +413,7 @@ cookieconsent.run({
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="st">&lt;migration instructions&gt;"</span></span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> push origin vN   <span class="co"># PUSH</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>A cloud session cannot push a tag (403), so say at the start that the user creates it, and give a prefilled release link once the commit has merged (<a href="../../memories/github-remote-sessions.md"><code>github-remote-sessions</code></a>).</p></li>
+<p>A cloud session cannot push a tag (403). Use a Remote Control session on a device the user has granted, or give the user a prefilled release link (<a href="../../memories/gha-reusable-workflows.md"><code>gha-reusable-workflows</code></a>, “403 caveat”).</p></li>
 <li><p><strong>Identify affected consumer repos.</strong> Use multiple strategies (don’t rely on any single one):</p>
 <ul>
 <li><p>Check <code>REVDEPS.md</code> if the repo has one (advisory — not authoritative).</p></li>

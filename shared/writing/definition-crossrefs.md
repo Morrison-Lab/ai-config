@@ -17,6 +17,8 @@ every mention:
   A link in an earlier div or passage does not carry over, because
   readers jump into the middle of a page.
   Link once per div or passage, not at every mention.
+  A div's title takes no link, so the first use in the body carries it
+  ([`hyperlink-liberally`](hyperlink-liberally.md#no-links-in-div-titles)).
   A bare mention of a term the reader hasn't been given a definition for
   forces them to search instead of click.
   One exception: you may leave out the pointer when the passage motivates

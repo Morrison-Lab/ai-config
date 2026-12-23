@@ -101,6 +101,22 @@ check("a URL port is not a path-line citation", kinds(d) == [])
 d = run("Connect to example.com:443 or host.local:8080 directly.\n")
 check("a bare host:port is not a path-line citation", kinds(d) == [])
 
+# The possessive form carries no verb of quotation (ai-config#1196).
+d = run("See `hooks/guard.py`'s \"refuses every pull while blocking\" line.\n")
+check("possessive misquote is reported", kinds(d) == ["quote-in-file"])
+d = run("See [`guard.py`](hooks/guard.py)'s \"refuses every pull while blocking\".\n")
+check("linked possessive misquote resolves through the link",
+      kinds(d) == ["quote-in-file"])
+d = run("See `hooks/guard.py`'s \"refuses every push while blocking\" line.\n")
+check("possessive quote that is present is not reported", kinds(d) == [])
+d = run("See `hooks/guard.py`'s \"Refuses every push while blocking\" line.\n")
+check("possessive quote differing only in case is not reported", kinds(d) == [])
+d = run("`hooks/guard.py`'s docstring says \"refuses every pull while blocking\".\n")
+check("possessive plus verb reports once", kinds(d) == ["quote-in-file"])
+d = run("`hooks/guard.py`'s output is \"refuses every pull while blocking\".\n")
+check("a quote not adjacent to the possessive is left alone", kinds(d) == [])
+
+
 # The default (non-JSON) output: one ::warning:: per finding, then a summary.
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)

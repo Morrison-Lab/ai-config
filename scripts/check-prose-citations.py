@@ -22,6 +22,7 @@ on what the corpus already said.
 * ``quote-in-file`` --- a sentence that names a file, uses a verb of quotation
   (says, reads, states, ...), and carries a double-quoted phrase.  The phrase
   must appear in that file, compared with whitespace collapsed.
+  The possessive form, `file`'s "phrase" (linked or not), needs no verb.
 * ``quote-in-issue`` --- the same shape naming `#N` instead of a file.  This
   one needs the network, so it runs only with `--issues` and reads the issue
   body through `gh api`.
@@ -71,6 +72,12 @@ QUOTED_RE = re.compile(
     "\"(?P<text>[^\"]*)\"|\u201c(?P<curly>[^\u201c\u201d]*)\u201d"
 )
 MIN_QUOTE = 12
+# `file.md`'s "phrase", linked or not: a quotation with no verb to mark it.
+POSSESSIVE_RE = re.compile(
+    "`(?P<path>[\\w.-]+(?:/[\\w.-]+)*\\.[A-Za-z]{1,5})(?::\\d+(?:-\\d+)?)?`"
+    "(?:\\]\\((?P<link>[^)\\s#]*)[^)\\s]*\\))?['\u2019]s\\s+"
+    "(?:\"(?P<text>[^\"]*)\"|\u201c(?P<curly>[^\u201c\u201d]*)\u201d)"
+)
 # A `host:port` reads like `name.ext:N`; these "extensions" are domains.
 DOMAIN_EXTS = {"com", "org", "net", "io", "dev", "edu", "gov", "ai", "co",
                "local", "app", "info", "us", "uk"}
@@ -134,6 +141,11 @@ def resolve(root: Path, citing: str, cited: str) -> Path | None:
 
 def squash(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
+
+
+def loose(text: str) -> str:
+    """Ignore case and em-dash spelling: a cited heading is often recased."""
+    return squash(text).replace("\u2014", "---").casefold()
 
 
 def issue_body(num: str, repo: str | None, cache: dict[str, str | None]) -> str | None:
@@ -202,6 +214,18 @@ def check_line(root: Path, citing: str, text: str, issues: bool,
             if sources and not any(squash(q) in body for _, body in sources):
                 names = ", ".join(name for name, _ in sources)
                 findings.append((kind, f"\"{q}\" is not in {names}"))
+    for m in POSSESSIVE_RE.finditer(text):
+        quote = m.group("text") or m.group("curly") or ""
+        target = resolve(root, citing, m.group("path"))
+        if target is None and m.group("link"):
+            target = resolve(root, citing, m.group("link"))
+        if len(quote) < MIN_QUOTE or target is None:
+            continue
+        body = loose(target.read_text(encoding="utf-8", errors="replace"))
+        finding = ("quote-in-file",
+                   f"\"{quote}\" is not in `{m.group('path')}`")
+        if loose(quote) not in body and finding not in findings:
+            findings.append(finding)
     if CORPUS_STATE_RE.search(text) and not DERIVED_RE.search(text):
         findings.append(("corpus-state",
                          "claim about corpus state with no query beside it"))

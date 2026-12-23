@@ -3338,13 +3338,17 @@ _SAFE_NEGATION = (
 # a hyphen or dash ("0-day", or U+2010 to U+2015), a decimal ("0.5s"), or a
 # ratio ("0/5"). A bare "0 tests cover X" has no contrast word (#5389).
 # "No new tests cover the error branch" is itself a finding, so "no new" is
-# not an all-clear before a word for a test (ai-config#2418). Before any
-# other noun ("No new docs explain X") "no new" still reads as an all-clear.
+# not an all-clear before a word for a test (ai-config#2418), nor when the
+# noun is followed by a verb for missing documentation ("No new comments
+# explain the retry"). Any other "no new ..." reads as an all-clear, as it did
+# before #2418.
 _TEST_NOUN = r"(?:tests?|test\s*cases?|assertions?|fixtures?|coverage)\b"
+_MISSING_DOC_VERB = r"(?:explain|document|describe|mention|cover)s?\b"
 _RISKY_NEGATION = (
     r"(?:nothing\b|0\b(?![.,]\d|/|[-\u2010-\u2015])"
     r"|no\s+(?:\w+\s+){0,3}(?:findings|issues|bugs|violations|blockers)"
-    r"|no\s+new\b(?!\s+(?:\w+\s+)?" + _TEST_NOUN + r"(?!\s+failures?\b)))"
+    r"|no\s+new\b(?!\s+(?:\w+\s+)?" + _TEST_NOUN + r"(?!\s+failures?\b))"
+    r"(?!\s+(?:\w+\s+){1,2}" + _MISSING_DOC_VERB + r"))"
     + _CONTRAST_GUARD
 )
 NOT_CLEAN_NEGATION_SUFFIX = re.compile(

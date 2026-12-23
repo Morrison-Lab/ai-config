@@ -1353,6 +1353,8 @@ def main() -> int:
         ("a listed item after 'None.' under Nits", "## Nits\n\nNone.\n\n- P1: crash on empty input"),
         ("'No new tests cover' under Nits", "### Nits\n\nNo new tests cover the error branch."),
         ("'No new tests cover' as an item", "### Findings\n\n- No new tests cover the error branch"),
+        ("'No new comments explain' under Nits", "### Nits\n\nNo new comments explain the retry."),
+        ("'No new user docs describe' under Findings", "### Findings\n\nNo new user docs describe the flag."),
         ("'No new test covers the bug'", "### Findings\n\nNo new test covers the bug."),
         ("a finding on the verdict label line", "### Findings\n\nNone.\n\n"
          "**Verdict:** Ready for merge. P1: a.py:3 leaks a handle."),

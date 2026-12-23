@@ -61,15 +61,17 @@ HOME_EXPR = (
 LITERAL = r"(?:[rbufRBUF]{0,2}'[^'\n]*'|[rbufRBUF]{0,2}\"[^\"\n]*\"|`[^`\n]*`)"
 EXPANDED = r"(?:\w+\s*\.\s*){0,2}(?:expanduser|expand_path)\s*\(\s*['\"][^'\"\n]*['\"]\s*\)"
 ARGUMENT = rf"(?:{EXPANDED}|{HOME_EXPR}|{LITERAL})"
-DELETE_CALL = re.compile(
-    r"(?<![\w$])(?:"
-    r"rmtree|remove_tree|removedirs|rm_rf|rm_r|remove_dir|remove_entry(?:_secure)?"
+DELETE_NAME = (
+    r"(?:rmtree|remove_tree|removedirs|rm_rf|rm_r|remove_dir|remove_entry(?:_secure)?"
     r"|rmSync|rmdirSync|unlinkSync|unlink"
     r"|os\s*\.\s*(?:remove|rmdir)"
     r"|FileUtils\s*\.\s*rm(?:_f)?"
     r"|File\s*\.\s*delete"
-    r"|(?:fsp?|promises|require\(\s*['\"](?:node:)?fs(?:/promises)?['\"]\s*\))\s*\.\s*(?:rm|rmdir)"
-    r")(?!\w)\s*\(?\s*\[?\s*(?:path\s*=\s*)?"
+    r"|(?:fsp?|promises|require\(\s*['\"](?:node:)?fs(?:/promises)?['\"]\s*\))\s*\.\s*(?:rm|rmdir))"
+)
+DELETE_CALL = re.compile(
+    rf"(?<![\w$]){DELETE_NAME}(?!\w)"
+    r"\s*\(?\s*\[?\s*(?:path\s*=\s*)?"
     rf"(?P<args>{ARGUMENT}(?:\s*,\s*{ARGUMENT})*)"
     # `'/home' + x`, `'/usr' / x` and `'/usr'.y` are computed paths.
     r"(?!\s*[+/%.])")

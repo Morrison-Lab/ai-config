@@ -38,16 +38,21 @@ except Exception as _exc:  # broken install: say so, then allow
 OVERRIDE = "ALLOW_HISTORY_REWRITE"
 REWRITERS = {"filter-branch", "filter-repo"}
 HARMLESS = {"--help", "-h", "--version", "--analyze", "--dry-run"}
-DENY = (
-    "Refused: `git {name}` rewrites every commit it touches. Force-pushing the "
-    "result discards the base of every other clone and open pull request"
-    "{extra}. To undo one change, use `git revert`; to drop a file from now "
-    "on, use `git rm` in a new commit. If a leaked secret is the reason, "
-    "revoke it first, since a rewrite does not unpublish it. If the user asked "
-    "for a rewrite, run it in a fresh throwaway clone with `{override}=1` "
-    "before the command, and say why "
-    "(shared/workflow/destructive-actions-catalog.md)."
-)
+# The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
+DENY_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                         "messages", "no-git-history-rewrite.md")
+DENY_FALLBACK = ("Refused: `git {name}` rewrites history{extra}. If the user asked "
+                 "for it, run it in a throwaway clone with `{override}=1`.")
+
+
+def _deny_text(name, extra):
+    """The deny text from DENY_FILE, or DENY_FALLBACK if unreadable."""
+    try:
+        with open(DENY_FILE, encoding="utf-8") as handle:
+            template = handle.read().strip()
+    except OSError:
+        template = DENY_FALLBACK
+    return template.format(name=name, extra=extra, override=OVERRIDE)
 
 
 def _rewriter(argv):
@@ -93,7 +98,7 @@ def main() -> int:
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
-        "permissionDecisionReason": DENY.format(name=name, extra=extra, override=OVERRIDE),
+        "permissionDecisionReason": _deny_text(name, extra),
     }}))
     return 0
 

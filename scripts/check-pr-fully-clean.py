@@ -1087,6 +1087,14 @@ _ANNOTATIONS_READ: set = set()
 # --reviewer-out-of-quota (ai-config#5064).
 _OUT_OF_QUOTA: set = set()
 
+# What the user waived by name: reviewers from --waive-reviewer, check-run ids
+# from --waive-check-run, and what each one was applied to (ai-config#5046,
+# #5566; Ezra's card, 2026-12-23).
+_WAIVED_REVIEWERS: set = set()
+_WAIVED_RUNS: set = set()
+_WAIVED: List[str] = []
+WAIVED_EXIT = 3
+
 # The base commit (a sha, or `auto` for the base branch's tip) whose
 # annotations set aside identical ones on the head, from --annotations-base
 # (ai-config#6972). None compares nothing.
@@ -1457,6 +1465,9 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
             # review was preempted by a newer one. A `failure` is never
             # excused this way.
             if conclusion == "cancelled" and key and successes.get(key):
+                continue
+            if cr.get("id") in _WAIVED_RUNS:
+                _WAIVED.append(f"check run '{name}' ({cr['id']}, {conclusion})")
                 continue
             # Copilot's reviewer fails inside its own agent step when its
             # quota or service is out (ai-config#6414). With the reviewer
@@ -6224,6 +6235,17 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
         if is_bot_author or state in ("CHANGES_REQUESTED", "REJECTED"):
             all_items.append(("review", submitted_at, body, commit_oid, state, author_login))
 
+    # A reviewer the user waived by name neither blocks nor counts. Only items
+    # from a bot account or in the relayed-review form leave. A person's
+    # objection stands, also when its text carries a reviewer's marker.
+    for name in sorted(_WAIVED_REVIEWERS):
+        waived = [it for it in all_items
+                  if _reviewer_identity(it[2], it[5]).lower() == name
+                  and (_is_bot_author(it[5]) or _is_relay_identity(_reviewer_identity(it[2], it[5])))]
+        if waived:
+            _WAIVED.append(f"reviewer {name} ({len(waived)} item(s))")
+            all_items = [it for it in all_items if it not in waived]
+
     if not all_items:
         # Say WHY there is no review when the reason is knowable, because the
         # two cases look identical and need opposite responses. On a ready PR
@@ -6594,6 +6616,28 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
              "CI (ai-config#6976).",
     )
     parser.add_argument(
+        "--waive-reviewer", action="append", default=[], metavar="NAME",
+        help="Repeatable. A bot or relayed reviewer (as `per-reviewer:` names "
+             "it) that the user waived by name for this PR. Its verdicts neither "
+             "block nor count toward the quorum. Needs --waiver-words.",
+    )
+    parser.add_argument(
+        "--waive-check-run", action="append", default=[], type=int, metavar="ID",
+        help="Repeatable. One failed check run, by id, that the user waived by "
+             "name for this PR. A re-run has a new id. Needs --waiver-words. A "
+             "check the ruleset requires stays blocked, since GitHub refuses "
+             "that merge itself.",
+    )
+    parser.add_argument(
+        "--waiver-words", default="", metavar="TEXT",
+        help="The user's own words, or the tapped option and its card's question, "
+             "naming every reviewer and check waived. Whole names are matched, "
+             "but not meaning: pass words that waive, never ones that refuse. "
+             "A pass under a waiver "
+             f"prints CLEAN EXCEPT WAIVED and exits {WAIVED_EXIT}, never FULLY "
+             "CLEAN (ai-config#5046, #5566).",
+    )
+    parser.add_argument(
         "--mwr", action="store_true",
         help="Skip the review-verdict axis and keep every other gate, for a "
              "merge under a typed mwr or mwrs grant (ai-config#3946; the "
@@ -6713,9 +6757,50 @@ def _auto_build_payload(repo: str, pr_number: str) -> str:
     return path
 
 
+def _names(words: str, name: str) -> bool:
+    """Whether WORDS hold NAME whole: `build` is not in `preview-build-docs`."""
+    return re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", words) is not None
+
+
+def _waiver_problems(pr, words: str) -> List[str]:
+    """Why a waiver on the command line cannot be used, as blocking items.
+
+    A waiver that matched nothing is a typo or belongs to an earlier head, and
+    one the user's words do not name was not given.
+    """
+    problems = []
+    applied = " ".join(_WAIVED)
+    said = " ".join(words.lower().split())
+    for name in sorted(_WAIVED_REVIEWERS):
+        if f"reviewer {name} (" not in applied:
+            problems.append(f"--waive-reviewer {name}: no verdict from a bot or relayed "
+                            "reviewer of that name on this PR")
+        if not _names(said, name):
+            problems.append(f"--waiver-words does not name the reviewer {name}")
+    for run_id in sorted(_WAIVED_RUNS):
+        entry = next((w for w in _WAIVED if f"({run_id}, " in w), None)
+        if entry is None:
+            problems.append(f"--waive-check-run {run_id}: no failed check run with that id "
+                            f"on HEAD {pr.head_sha[:8]}")
+            continue
+        run_name = entry[len("check run '"):entry.rindex("' (")].lower()
+        failed = [r for r in pr.get_check_runs() if r.name.lower() == run_name
+                  and (r.conclusion or "success") not in ("success", "neutral", "skipped")]
+        if not (_names(said, str(run_id)) or len(failed) == 1 and _names(said, run_name)):
+            shared = f"; {len(failed)} failed runs share it, so give the id" * (len(failed) > 1)
+            problems.append(f"--waiver-words does not name the check run '{run_name}' "
+                            f"({run_id}){shared}")
+    return problems
+
+
 def main():
     global _FETCHER
     args = parse_args()
+    _WAIVED_REVIEWERS.update(n.strip().lower() for n in getattr(args, "waive_reviewer", None) or [] if n.strip())
+    _WAIVED_RUNS.update(getattr(args, "waive_check_run", None) or [])
+    waiving = bool(_WAIVED_REVIEWERS or _WAIVED_RUNS)
+    if waiving and args.mwr:
+        die("--mwr and a waiver cannot be combined: --mwr already skips the review verdict")
     # A payload the caller supplied (not the cloud auto-build below) is never
     # merge evidence (ai-config#5959), so its pass line must not match the
     # FULLY CLEAN pattern on any channel, a relayed one included.
@@ -6833,6 +6918,10 @@ def main():
             "human's change request and another reviewer's verdict are not "
             "covered by this and still stand (ai-config#4521)")
 
+    if waiving:
+        all_issues += _waiver_problems(pr, args.waiver_words)
+        all_issues += [f"NOTE: WAIVED by the user: {item}" for item in _WAIVED]
+
     # NOTE-prefixed issues are informational (unreadable-format warnings) and
     # do not block -- only real findings or missing reviews cause a failure.
     notes = [i for i in all_issues if i.startswith("NOTE: ")]
@@ -6854,7 +6943,8 @@ def main():
         # Still exit 1: the head has not run the new gate.
         if all(i in drift_issues for i in blocking):
             base = pr.base_ref or "the base branch"
-            print(f"\n\u23f8\ufe0f {repo}#{pr_num} is CLEAN EXCEPT BASE DRIFT on HEAD {sha[:8]}: "
+            waived_too = f" and what the user waived ({'; '.join(_WAIVED)})" if _WAIVED else ""
+            print(f"\n\u23f8\ufe0f {repo}#{pr_num} is CLEAN EXCEPT BASE DRIFT{waived_too} on HEAD {sha[:8]}: "
                   f"merge {base} into it only when it is next to merge (ai-config#6028)")
         sys.exit(1)
 
@@ -6864,6 +6954,14 @@ def main():
         print(f"\n\u2705 {repo}#{pr_num} is MERGE-READY under mwr (review not evaluated) "
               f"on HEAD {sha}! [stale-base rule]")
         sys.exit(0)
+    if waiving:
+        # Worded and exited apart from a pass: no gate that reads the FULLY
+        # CLEAN line or exit 0 may take a waived head for a clean one.
+        unproved = f" {PAYLOAD_PASS_NOTE}" if caller_payload else ""
+        print(f"\n\u26a0\ufe0f {repo}#{pr_num} is CLEAN EXCEPT WAIVED{unproved} on HEAD {sha}: "
+              f"{'; '.join(_WAIVED)}. The merge still needs the user's waiver of the "
+              "check (shared/workflow/strict-merge-policy.md)")
+        sys.exit(WAIVED_EXIT)
     if waiver_line:
         # Directly before the FULLY CLEAN line, where the merge hook reads it.
         print(f"\n{waiver_line}")

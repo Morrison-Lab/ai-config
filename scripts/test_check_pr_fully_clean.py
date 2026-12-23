@@ -330,6 +330,131 @@ def _test_own_actions_job():
     check("a Copilot job with no step list still blocks (#6414)",
           not ok and len(blocking(issues)) == 1)
 
+    # The user's waiver of one failed check run or one reviewer, by name
+    # (ai-config#5046, #5566).
+    waived_runs = json.dumps({"check_runs": [
+        {"id": 40, "name": "lint", "status": "completed", "conclusion": "success"},
+        {"id": 41, "name": "validate (macos)", "status": "completed", "conclusion": "failure"},
+        {"id": 42, "name": "build", "status": "completed", "conclusion": "failure"},
+        {"id": 43, "name": "build", "status": "completed", "conclusion": "failure"}]})
+
+    def waived_main(*argv, failing=(41,), comments=()):
+        runs = json.loads(waived_runs)
+        runs["check_runs"] = [r for r in runs["check_runs"] if r["id"] in (40, *failing)]
+        reset()
+        for held in (checker._WAIVED_REVIEWERS, checker._WAIVED_RUNS, checker._WAIVED):
+            held.clear()
+        pr = PullRequest.__new__(PullRequest)
+        pr.pr_num, pr.repo = "5", TEST_REPO
+        pr._fetcher = lambda c: checker.run_cmd(c)
+        pr._data = {"headRefOid": "a" * 40, "headRefName": "b", "state": "OPEN",
+                    "reviewDecision": "", "comments": list(comments), "reviews": []}
+        pr._check_runs = None
+        out = io.StringIO()
+        quiet = {name: (True, []) for name in (
+            "check_review_threads", "check_maintainer_feedback", "check_copilot_suppressed",
+            "check_base_drift", "check_required_checks", "check_section_links",
+            "check_preview_deployed", "check_merge_blockers")}
+        with contextlib.ExitStack() as stack:
+            for name, value in quiet.items():
+                stack.enter_context(patch.object(checker, name, return_value=value))
+            stack.enter_context(patch.object(
+                checker, "check_review_comments",
+                *([original_check_review_comments] if comments else []),
+                **({} if comments else {"return_value": (True, [])})))
+            stack.enter_context(patch.object(checker, "check_ci_runs", original_check_ci_runs))
+            stack.enter_context(patch.object(checker, "_commit_status_issues", return_value=[]))
+            stack.enter_context(patch.dict(os.environ, _actions_env(CLAUDE_CODE_REMOTE=""), clear=True))
+            stack.enter_context(patch.object(checker, "get_pr_info", return_value=pr))
+            stack.enter_context(patch.object(checker, "resolve_repo", return_value=TEST_REPO))
+            stack.enter_context(patch.object(checker, "_commit_activity", return_value=None))
+            stack.enter_context(patch.object(
+                checker, "run_cmd",
+                side_effect=lambda c: json.dumps(runs) if "check-runs" in c[-1] else "{}"))
+            stack.enter_context(patch.object(sys, "argv", ["checker", "5", "-R", TEST_REPO, *argv]))
+            stack.enter_context(contextlib.redirect_stdout(out))
+            try:
+                checker.main()
+                code = 0
+            except SystemExit as exc:
+                code = exc.code
+        for held in (checker._WAIVED_REVIEWERS, checker._WAIVED_RUNS, checker._WAIVED):
+            held.clear()
+        reset()
+        return code, out.getvalue()
+
+    words = ("--waiver-words", "waive validate (macos) on PR 5")
+    code, text = waived_main("--waive-check-run", "41", *words)
+    check("a waived check run passes with its own exit code and line (#5566)",
+          code == checker.WAIVED_EXIT and f"CLEAN EXCEPT WAIVED on HEAD {'a' * 40}" in text
+          and "validate (macos)" in text and "FULLY CLEAN" not in text)
+    code, text = waived_main("--waive-check-run", "41", *words, failing=(41, 42))
+    check("a waiver covers the named run and no other (#5566)",
+          code == 1 and "'build'" in text and "EXCEPT WAIVED" not in text)
+    code, text = waived_main("--waive-check-run", "41", "--waiver-words", "go ahead")
+    check("words that do not name the run waive nothing (#5566)",
+          code == 1 and "does not name the check run" in text)
+    code, text = waived_main("--waive-check-run", "42", "--waiver-words",
+                             "waive preview-build-docs", failing=(42,))
+    check("a name inside a longer one is not named (#5566)", code == 1)
+    code, text = waived_main("--waive-check-run", "42", "--waive-check-run", "43",
+                             "--waiver-words", "waive build", failing=(42, 43))
+    check("a name two failed runs share does not say which is waived (#5566)",
+          code == 1 and "2 failed runs share it" in text)
+    code, text = waived_main("--waive-check-run", "42", "--waive-check-run", "43",
+                             "--waiver-words", "waive builds 42 and 43", failing=(42, 43))
+    check("ids tell two runs of one name apart (#5566)", code == checker.WAIVED_EXIT)
+    code, text = waived_main("--waive-check-run", "99", "--waiver-words", "waive 99", failing=())
+    check("a waiver for a run not on this head blocks (#5566)",
+          code == 1 and "no failed check run with that id" in text)
+    code, text = waived_main("--waive-check-run", "41", "--mwr", *words)
+    check("a waiver cannot be combined with --mwr", code == checker.USAGE_EXIT)
+
+    def bot_comment(body, login, when):
+        return {"body": body, "author": {"login": login}, "createdAt": when,
+                "authorAssociation": "NONE"}
+
+    copilot_no = bot_comment("### Verdict\n\n**Needs more work.**",
+                             "copilot-pull-request-reviewer[bot]", "2026-12-01T00:00:00Z")
+    claude_yes = bot_comment(
+        "**Claude finished review**\n\n### Findings\nNone.\n\n### Verdict\n\n"
+        f"**Ready for merge**\n\nReviewed commit: {'a' * 40}", "github-actions[bot]",
+        "2026-12-02T00:00:00Z")
+    name = checker._reviewer_identity(copilot_no["body"], copilot_no["author"]["login"])
+    both = (copilot_no, claude_yes)
+    code, text = waived_main(failing=(), comments=both)
+    check("a standing not-clean reviewer blocks without a waiver (#5046)",
+          code == 1 and name in text)
+    code, text = waived_main("--waive-reviewer", name, "--waiver-words", "go ahead",
+                             failing=(), comments=both)
+    check("words that do not name the reviewer waive nothing (#5046)",
+          code == 1 and "does not name the reviewer" in text)
+    say = ("--waiver-words", f"merge PR 5 without {name}")
+    code, text = waived_main("--waive-reviewer", name, *say, failing=(), comments=both)
+    check("a waived reviewer no longer blocks (#5046)",
+          code == checker.WAIVED_EXIT and f"reviewer {name.lower()}" in text)
+    code, text = waived_main("--waive-reviewer", name, *say, failing=(), comments=(copilot_no,))
+    check("a waived reviewer leaves the quorum to the others (#5046)",
+          code == 1 and "No automated review" in text)
+    code, text = waived_main("--waive-reviewer", "nobody", "--waiver-words", "waive nobody",
+                             failing=(), comments=(claude_yes,))
+    check("a waiver for an unknown reviewer blocks (#5046)",
+          code == 1 and "no verdict from a bot or relayed reviewer" in text)
+    human_no = dict(bot_comment("### Verdict\n\n**Needs more work.**", "octo", "2026-12-01T00:00:00Z"),
+                    authorAssociation="MEMBER")
+    code, text = waived_main("--waive-reviewer", "octo", "--waiver-words", "waive octo",
+                             failing=(), comments=(human_no, claude_yes))
+    check("a person's objection cannot be waived as a reviewer (#5046)",
+          code == 1 and "from octo" in text and "WAIVED by the user" not in text)
+
+    marked_no = dict(bot_comment("Verdict: Block. This deletes user data.", "octo",
+                                 "2026-12-01T00:00:00Z"), authorAssociation="MEMBER")
+    marker = checker._reviewer_identity(marked_no["body"], "octo")
+    code, text = waived_main("--waive-reviewer", marker, "--waiver-words", f"waive {marker}",
+                             failing=(), comments=(marked_no, claude_yes))
+    check("a person's objection stands under a reviewer's marker too (#5046)",
+          marker != "octo" and code == 1 and "WAIVED by the user" not in text)
+
     # OpenCode review lost to an outage (ai-config#6976): run 777 holds the
     # review job 9101 and the require-review gate 9102.
     oc_url = "https://github.com/Morrison-Lab/x/actions/runs/777"

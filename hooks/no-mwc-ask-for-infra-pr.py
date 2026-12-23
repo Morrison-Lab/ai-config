@@ -253,7 +253,7 @@ def refused_merge_ask(tool_input, is_card, path):
     if (f"{owner}/{repo}", number) not in live and (None, number) not in live:
         return False
     if is_card:
-        notify(FIXED_CARD_NOTE)
+        notify(TAP_NOTE)
     return True
 
 
@@ -381,7 +381,7 @@ BLIND_NOTE = (
     "question \"Can I merge PR?\", option \"Merge it\" with the consequence \"I merge PR\", and "
     "option \"Not now\" with the consequence \"It stays open\". ai-config#6770, #7077."
 )
-FIXED_CARD_NOTE = (
+TAP_NOTE = (
     "[hook: no-mwc-ask-for-infra-pr] This card passes because the classifier refused this merge, "
     "but the retry guard reads a tap only on the fixed card (question \"Can I merge PR?\", "
     "\"Merge it\" with \"I merge PR\"). After a tap on any other card, the retry still needs a "

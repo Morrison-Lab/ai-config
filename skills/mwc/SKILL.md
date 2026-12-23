@@ -667,6 +667,10 @@ a citation that takes the closing punctuation onto its own line, an added lint-p
 and a block moved into a new subfile while its old file takes those edits
 ([ai-config#6921](https://github.com/Morrison-Lab/ai-config/issues/6921)),
 so try the pinned merge without the override first.
+A crossref-only batch counts too (Ezra, 2026-12-23: "crossref only batches should count as infra"):
+each changed line only turns a back-reference written in words ("the exercise just before this one") into a crossref to the same item.
+The guard does not pass it, so read the diff and clear it with `ALLOW_MERGE=1`;
+a reworded task or a new sentence in the same PR makes it content.
 
 The grant is decided by what the PR changes,
 so the guard reads the PR's file list from GitHub (`gh api .../pulls/N/files`,

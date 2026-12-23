@@ -58,6 +58,12 @@ queue commands, common shell built-ins, viewing and editing files, light git, `s
 
 - Working route: `ssh -p 922 morri313@csci-lab-head` with key `~/.ssh/id_ed25519_condor` from `cf463-02`, `GSSAPIAuthentication=no`, `+CSCI_GrpDesktop = True`.
   Desktops have Apptainer and R, no Quarto; set `request_disk`.
+- The GPU pool's head, `csci-head`, takes the same key and option from `cf463-02`, under its full name `csci-head.cluster.cs.wwu.edu` on port 22;
+  port 922 there answers "No route to host" (checked 2026-12-23).
+  `condor_status` and `condor_q` answered on both heads;
+  no GPU job has been submitted to `csci-head` yet, so whether it accepts Ezra's is untested.
+- A plain `condor_status` does not show GPUs; use `condor_status -constraint 'TotalGPUs > 0' -af:h Machine State TotalGPUs GPUs GPUs_DeviceName GPUs_GlobalMemoryMb`.
+- `quota` is not installed on `cf463-02` (checked 2026-12-23).
 - Execute nodes mount the NFS home, and jobs run as the submitter (`condor-batch` once ran jobs in the home with `should_transfer_files = NO`).
   So a credential file already in the home is readable by a job under the same Unix permissions as on the head.
   A value passed through the submit file's `environment` is different: it lands in the job ClassAd, which any pool user can read with `condor_q -l`.

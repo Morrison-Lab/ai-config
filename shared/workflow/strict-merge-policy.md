@@ -165,6 +165,12 @@ A new sentence that states what the source says is still content, since its word
 A line holding only a bracketed citation, added or deleted, passes too.
 Code spans and `$` math are compared as written, and a changed line inside fenced code or `$$` math denies, where `@` starts a decorator or a macro.
 A citation that moves a sentence's period, or a new further-reading bullet, still reads as new words to the guard, so read the diff to classify it ([ai-config#6572](https://github.com/Morrison-Lab/ai-config/issues/6572)), and the fully-clean review judges that no prose, code or math changed.
+A crossref-only batch counts as infrastructure too (Ezra, 2026-12-23: "crossref only batches should count as infra", of the mcsg [#399](https://github.com/Morrison-Lab/mcsg/issues/399) batches such as [mcsg#408](https://github.com/Morrison-Lab/mcsg/pull/408)).
+Such a batch replaces a back-reference written in words, such as "the exercise just before this one", with a crossref to the same item, such as `@exr-merge-sort-running-time`.
+It may adjust the words around that phrase so the sentence still reads, such as "in" or "from" before the crossref, and changes nothing else a reader sees.
+A reworded task, a new sentence, or edited math in the same PR is content.
+A student-test report that the batch adds under `reports/` is not read by students, so it does not make the batch content.
+`hooks/no-unauthorized-merge.py` does not decide this itself, since the deleted words have no partner on the added line, so read the diff to classify it, and the fully-clean review judges that only back-references changed.
 A pure move counts as infrastructure too, within one repo or between repos (Ezra, 2026-11-28: "pure moves count as infra, even between repos").
 Ezra restated it on 2026-12-13 for the content-repo split: "pure content moves are infra".
 A pure move deletes lines in one place and adds them unchanged in another: a split, a reorder, or a move from lds to dds.

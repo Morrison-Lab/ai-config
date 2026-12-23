@@ -2,10 +2,10 @@
 
 Satellite of [`tools.md`](tools.md), split when that file was within 30 lines of its 1,250-line limit ([#1306](https://github.com/Morrison-Lab/ai-config/issues/1306)).
 
-## Personal machine setup (shiva cluster — not shared in project repos)
+## Personal machine setup (shiva cluster --- not shared in project repos)
 
 Personal, machine-specific tooling on the user's shiva login node (UCD PHS HPC),
-deliberately NOT documented in shared project repos — collaborators don't have
+deliberately NOT documented in shared project repos --- collaborators don't have
 these.
 
 - **GitHub PAT stored encrypted, never as plaintext.** The user won't keep auth
@@ -15,14 +15,14 @@ these.
     `~/.local/bin/encrypt-gh-token.sh`.
   - **Unlock for a session:** `gh-unlock` (a zsh function) decrypts and exports
     `GH_TOKEN`; `gh-lock` clears it. `gh` then picks `GH_TOKEN` up from the env.
-  - **Never run `gh auth login`** — it re-writes plaintext to
+  - **Never run `gh auth login`** --- it re-writes plaintext to
     `~/.config/gh/hosts.yml`. If asked to authenticate `gh` on this machine,
     remind the user to run `gh-unlock` instead.
   - **Git-over-HTTPS fallback** when `gh-unlock` can't run (an expired gpg-agent
     passphrase cache needs an interactive pinentry a non-interactive Bash tool
     can't supply): if `gh auth status` already shows a token from `hosts.yml`,
-    route git through gh's credential helper inline —
-    `git -c credential.helper='!gh auth git-credential' fetch/push ...` — putting
+    route git through gh's credential helper inline ---
+    `git -c credential.helper='!gh auth git-credential' fetch/push ...` --- putting
     the `-c` directly on the git command (don't pass it via a shell variable; zsh
     mangles the quoting).
   - SLURM jobs don't need the PAT; it's only for interactive `gh` / Claude Code.
@@ -60,7 +60,7 @@ these.
     node's whole ~772G and locks everyone else out.
   - **Name the conda env for bcs work:** `ALLOC_CONDA_ENV=bcs claude-alloc`. A
     `chpwd` hook sets it automatically inside `~/Projects/bcs*` checkouts. The
-    launchers are otherwise project-agnostic — they only read `ALLOC_CONDA_ENV`.
+    launchers are otherwise project-agnostic --- they only read `ALLOC_CONDA_ENV`.
   - **Exit takes two steps** (salloc -> srun --pty zsh -> agent): quit the agent
     (`/exit`) to drop to the allocation shell (slice still held), then `exit` the
     shell to release the slice. Force-release with `scancel $SLURM_JOB_ID`; check

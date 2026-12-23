@@ -5,12 +5,12 @@ Satellite of [`github-actions.md`](github-actions.md), split when that file was 
 
 - **A bare `devtools::test()` in a gating CI step never fails the job.**
   `devtools::test()`'s signature sets `stop_on_failure = FALSE` and forwards
-  it to `testthat::test_local()` — overriding `test_local()`'s own `TRUE`
-  default (verified in `r-lib/devtools` `R/test.R`) — so under
+  it to `testthat::test_local()` --- overriding `test_local()`'s own `TRUE`
+  default (verified in `r-lib/devtools` `R/test.R`) --- so under
   `shell: Rscript {0}` the step exits 0 even when tests fail. Pass
   `stop_on_failure = TRUE` explicitly in any step whose purpose is to gate.
   (gha#272: `update-snapshots.yml`'s post-`snapshot_accept()` verification
-  re-run shipped this way for the capability's whole released life — a
+  re-run shipped this way for the capability's whole released life --- a
   still-failing suite exited 0 and the broken snapshots were committed and
   pushed anyway; surfaced only when the new reference page's description of
   the gate was fact-checked against the implementation in review.)
@@ -33,7 +33,8 @@ Satellite of [`github-actions.md`](github-actions.md), split when that file was 
   gha `check-news.yml`) skips with the `no changelog` label. Both workflows trigger on
   `labeled`/`unlabeled`, so adding the labels re-runs and clears them with no push. For a
   CI-only / workflow-only PR (no user-visible R-package change), apply **both** labels
-  rather than bumping `DESCRIPTION` and editing `NEWS.md`. (Verified on ucdavis/bcs#236 —
+  rather than bumping `DESCRIPTION` and editing `NEWS.md`.
+  (Verified on ucdavis/bcs#236 ---
   corrects an earlier note that claimed `version-check` had no bypass.)
 - **That bypass is per-repo, not a property of the shared workflow.**
   `UCD-SERG/serocalculator`'s `version-check.yaml` gates every later step on a
@@ -57,7 +58,7 @@ Satellite of [`github-actions.md`](github-actions.md), split when that file was 
   `.github/workflows/`-only, both red for this reason.)
 - **bcs `docs` build (altdoc) EXECUTES the rendered man-page examples.** altdoc
   renders each `man/*.Rd` to a `man/*.qmd` and runs the example chunk, so
-  `@examplesIf FALSE` does NOT protect an example — the code still runs and a
+  `@examplesIf FALSE` does NOT protect an example --- the code still runs and a
   data-dependent call fails the `docs` job (`object 'pt_a' not found`). For any
   example that needs the protected/real cohort, use `\dontrun{}` (altdoc renders
   it without evaluating), matching the existing convention (e.g.
@@ -114,7 +115,7 @@ Satellite of [`github-actions.md`](github-actions.md), split when that file was 
 
 - **bcs `test-coverage` (codecov) is NOT a required check.** A coverage drop
   leaves the PR `mergeable_state: unstable` (not `blocked`) and does not block
-  the merge — `docs`, `version-check`, the R-CMD-check matrix, lint, and
+  the merge --- `docs`, `version-check`, the R-CMD-check matrix, lint, and
   spellcheck are the required ones. So a PR that adds integration code only
   exercisable against protected data (which inherently lowers coverage) can
   still merge once the required checks are green. (Verified merging #238.)
@@ -138,12 +139,12 @@ Satellite of [`github-actions.md`](github-actions.md), split when that file was 
   `grep -r "old phrase" vignettes/` to find and update matching captions.
   (bcs#253 round 3.)
 - **Check the column's scale before writing an axis label.**
-  A `prep_*()` column computed as `mean(...) * 100` is a 0–100 percentage;
-  the axis label must say `%`, not `"Probability of …"` (which implies 0–1).
+  A `prep_*()` column computed as `mean(...) * 100` is a 0-100 percentage;
+  the axis label must say `%`, not `"Probability of …"` (which implies 0-1).
   Inspect the prep function's body or roxygen `@returns` to confirm the scale.
-  (bcs#253: `pct_annual` was 0–100, not 0–1 — label was wrong.)
+  (bcs#253: `pct_annual` was 0-100, not 0-1 --- label was wrong.)
 - **Use `geom_point() + geom_errorbar()` for data with a meaningful non-zero minimum.**
-  `geom_col()` draws bars from 0; for enrollment-age data (40–70+) this wastes
+  `geom_col()` draws bars from 0; for enrollment-age data (40-70+) this wastes
   most of the chart area and makes ±SD intervals visually tiny. Use
   `geom_point(size = 3) + geom_errorbar(...)` when 0 is not a meaningful
   reference point. (bcs#253: `plot_results_baseline` switch from `geom_col`.)
@@ -151,4 +152,5 @@ Satellite of [`github-actions.md`](github-actions.md), split when that file was 
   testthat 3 auto-sources `tests/testthat/helper-*.R` before any tests run.
   Put shared setup (e.g. `make_pt_data()`) in a `helper-*.R` rather than
   repeating it across test files. One test file per source file is the bcs
-  convention — `test-plot_fn.R` for `R/plot_fn.R`. (bcs#253.)
+  convention --- `test-plot_fn.R` for `R/plot_fn.R`.
+  (bcs#253.)

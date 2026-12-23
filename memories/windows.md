@@ -54,7 +54,7 @@ from Settings > Apps > Advanced app settings > App execution aliases`
 instead of running the script, with a nonzero exit code. The `py` launcher
 (the standard Windows Python launcher, installed alongside python.org
 Python) works fine and should be the first thing tried when `python3 -c
-"..."` fails with that specific message — don't waste a retry loop guessing
+"..."` fails with that specific message --- don't waste a retry loop guessing
 at other causes. When scripting a small one-off transform inline (e.g. a
 Bash tool call doing a targeted string replacement Edit's exact-match
 failed on), resolve which launcher actually works before using it, rather
@@ -63,8 +63,8 @@ than relying on the combined exit status of `A || B` (which tells you
 non-mutating and stop if neither works, rather than assuming the last one
 must be fine. Use `if`/`elif`, not a `||`-chained subshell assignment
 (`(cmd && VAR=x) || ...` looks like it works but the subshell's `VAR=x`
-never reaches the parent shell — verified this by testing both forms
-before publishing this note) —
+never reaches the parent shell --- verified this by testing both forms
+before publishing this note) ---
 ```sh
 if python3 -c "pass" >/dev/null 2>&1; then PY=python3
 elif py -c "pass" >/dev/null 2>&1; then PY=py

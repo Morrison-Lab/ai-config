@@ -59,6 +59,11 @@ The matcher takes any server name, not the standard `mcp__github__` one that
 lacks `github`, such as one named by an id. It skips a hook that already matches
 the name in the call, so this one never runs twice.
 
+A create in Claude Code's PowerShell tool is DENIED outright, chained or not, and
+the agent is sent to the Bash tool (ai-config#6997). Its commands are found with
+`scripts/lib/pwshcmd.py`, because PowerShell read as Bash gave wrong answers both
+ways. A `bash -c "..."` run there is checked as Bash.
+
 ## The hand-off to configure-repo
 
 An ALLOWED create (the ruleset is chained) gets `additionalContext` naming the
@@ -84,7 +89,7 @@ These are the known gaps. Shell has more spellings than this hook reads, so it
 stops an ordinary mistake and leaves the rest to the daily run named below.
 
 * A repository created in the GitHub web UI, by another tool (`curl`, a
-  script), in Claude Code's PowerShell tool (ai-config#6997), by a GraphQL
+  script), by a GraphQL
   mutation read from a file, standard input, a heredoc or a variable, or by
   the `@claude` agent is not seen. The daily
   `.github/workflows/org-rulesets.yml` run is the backstop for those, but it
@@ -93,6 +98,8 @@ stops an ordinary mistake and leaves the rest to the daily run named below.
   takes its own arguments (`timeout 60 gh ...`), is not seen. An applier there is
   not seen either, so its create is denied: run the applier directly.
 * A create in `eval`, or in a heredoc fed to a shell (`bash <<EOF`), is not seen.
+* In the PowerShell tool, a create in `Invoke-Expression`, a nested `pwsh -Command`,
+  `cmd /c`, or a `$(...)` inside a double-quoted string is not seen.
 * One variable holding the whole `owner/name` (`gh repo create "$repo"`) cannot
   be read, so it counts as no owner. `Morrison-Lab/$name` and `$owner/$name`
   work, spelled the same in both steps.
@@ -113,8 +120,10 @@ stops an ordinary mistake and leaves the rest to the daily run named below.
   import (one stderr line), like the other Bash-parsing hooks here.
 """
 import json
+import ntpath
 import os
 import re
+import shlex
 import sys
 
 _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
@@ -122,14 +131,15 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
+    from pwshcmd import pwsh_commands
     from shellcmd import simple_commands, strip_env, shell_c_expansions
 except Exception as _exc:  # broken install: degrade, never block every call
-    print(f"require-ruleset-on-repo-create: cannot load scripts/lib/shellcmd.py "
+    print(f"require-ruleset-on-repo-create: cannot load its command parsers "
           f"({_exc}); no gate will run", file=sys.stderr)
-    simple_commands = strip_env = shell_c_expansions = None
+    pwsh_commands = simple_commands = strip_env = shell_c_expansions = None
 
-SHELL_TOOLS = frozenset({"Bash", "bash", "PowerShell", "run_command",
-                         "execute_command", "terminal", "shell"})
+SHELL_TOOLS = frozenset({"Bash", "bash", "run_command", "execute_command",
+                         "terminal", "shell"})
 RX_MCP_CREATE = re.compile(r"mcp__.+__create_repository")
 API_ROOT = r"(?:https://api\.github\.com)?/?"
 RX_API_CREATE = re.compile(
@@ -184,6 +194,11 @@ DENY_API = (
     "2026-11-17; ai-config#5610).\n\n"
     "Create it from a host with repo admin as one Bash chain:\n" + CHAIN + "\n\n"
     "If you were only listing repositories, add `-X GET`."
+)
+DENY_POWERSHELL = (
+    "BLOCKED: creating a repository in the PowerShell tool, where this hook cannot "
+    "check that the repository gets a branch ruleset (ai-config#6997).\n\n"
+    "Run it in the Bash tool, from a host with repo admin, as one chain:\n" + CHAIN
 )
 DENY_MCP = (
     "BLOCKED: `{tool}` creates a repository without a branch ruleset, and this "
@@ -428,15 +443,38 @@ def _scan_bash(command):
     return None, created
 
 
+def _scan_powershell(command):
+    """Return what _scan_bash does, for a PowerShell command.
+
+    Every create is refused, chained or not, so no PowerShell chain is ever
+    checked. A command handed to a shell (`bash -c "..."`) is Bash, and is
+    checked as Bash.
+    """
+    created = []
+    if pwsh_commands is None or "repo" not in command.lower():
+        return None, created
+    for program, *args in pwsh_commands(command):
+        prog = ntpath.basename(program).lower().removesuffix(".exe")
+        if prog == "gh" and (_is_api_create(args) or _create_target(args) is not None):
+            return DENY_POWERSHELL, []
+        if prog in SHELLS:
+            reason, chained = _scan_bash(shlex.join([prog, *args]))
+            if reason:
+                return reason, []
+            created += chained
+    return None, created
+
+
 def decide(payload):
     """Return (deny reason or None, additionalContext or None)."""
     tool = payload.get("tool_name") or ""
     if RX_MCP_CREATE.fullmatch(tool):
         return DENY_MCP.replace("{tool}", tool), None
-    if tool in SHELL_TOOLS:
+    if tool in SHELL_TOOLS or tool == "PowerShell":
         cmd = (payload.get("tool_input") or {}).get("command", "")
         if isinstance(cmd, str):
-            reason, created = _scan_bash(cmd)
+            scan = _scan_powershell if tool == "PowerShell" else _scan_bash
+            reason, created = scan(cmd)
             if reason:
                 return reason, None
             if created:

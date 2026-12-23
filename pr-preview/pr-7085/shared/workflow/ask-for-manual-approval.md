@@ -150,7 +150,7 @@ The redo hook spells out the card in its refusal.
 A tap of "Hold it" never releases it, and it answers the card: the hooks give no second card a pass, so do not ask again.
 While that denial is live, `hooks/no-mwc-ask-for-infra-pr.py`, `hooks/no-merge-ask-in-post-message.py` and the needs-your-input check of `hooks/handoff-ask-needs-why.py` give that card a pass;
 the refusals of the first two point at the card, instead of saying to merge, when the refused ask names the PR's number.
-`hooks/no-mwc-ask-for-infra-pr.py` also passes any other card or message that asks the user about that one PR alone, whatever its wording ([ai-config#7077](https://github.com/Morrison-Lab/ai-config/issues/7077)).
+`hooks/no-mwc-ask-for-infra-pr.py` also passes any other card or message that asks the user about that one PR and names no other, whatever its wording ([ai-config#7077](https://github.com/Morrison-Lab/ai-config/issues/7077)).
 Passing one card wording at a time let the deadlock come back four times;
 on 2026-12-22 the card tool's new `update_type` field was enough to refuse the exact card.
 A project thread usually keeps no transcript, so there that hook cannot see the refusal, and the ask has to state it: "Auto mode refused my merge of <pull URL>."

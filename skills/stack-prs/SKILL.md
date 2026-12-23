@@ -144,10 +144,13 @@ with the `> [!IMPORTANT]` alert `CLAUDE.md`'s "Surface merge-order
 constraints" section prescribes: the plain `Stacked on #<base-N>` line reads
 as ordinary prose on a crowded PR page, and the alert does not. Report the
 order in chat under that section's boxed `### 🔀 MERGE ORDER` marker too.
-Skip its third surface, draft-gating --- `base` already points at the base
-branch, so GitHub cannot merge this PR into `main` out of order in the first
-place. The alert and the marker serve the human's reading order; they aren't
-enforcing a constraint the stack itself already enforces.
+When a person may merge the stack, use its third surface, draft-gating, too:
+open the dependent PR as a draft (add `--draft`) and keep it one until the base merges.
+Setting `base` to the base branch keeps this PR from merging into `main` early,
+but it does not stop anyone from merging it into the base branch after that branch has merged,
+and then its commits never reach `main` (the case is at the end of step 4).
+A draft does not start the review bot, so request each review yourself.
+Leave the PR ready only when you are the one who merges the whole stack.
 
 If the dependent work is being opened up front per
 [`pr-on-claim`](../../shared/workflow/pr-on-claim.md), open it as a draft from

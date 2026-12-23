@@ -23,7 +23,16 @@ Three surfaces, escalating in strength; use as many as the situation earns.
    GitHub won't merge a draft,
    so this makes the wrong action unavailable rather than merely discouraged.
 
-Draft-gating is the last resort, not the default, because it costs something real:
+A PR stacked on another PR's branch is a draft from the start whenever a person may merge the stack.
+Its open base is a live merge target, so a person can merge it into a branch that has already merged,
+and its commits then never reach `main`
+([`stack-prs`](../../skills/stack-prs/SKILL.md), steps 2 and 4).
+Request its reviews explicitly, since a draft does not start the review bot.
+
+- **Do:** open a stacked PR as a draft when a person may merge it, and retarget it to `main` and mark it ready once the base merges.
+- **Don't:** open a stacked PR as ready because its `base` keeps it out of `main`.
+
+For every other pair, draft-gating is the last resort, not the default, because it costs something real:
 converting a ready PR to draft **drops auto-merge and merge-queue membership**,
 and a draft doesn't trigger the `@claude` review bot (see `shared/workflow/pr-on-claim.md`),
 so drafting an unreviewed PR stalls its own ARDI loop.

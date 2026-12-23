@@ -366,6 +366,9 @@ committed pass.
    `python3 scripts/check-links.py`, and `markdownlint` on the changed files.
    Also run `python3 scripts/check-personal-identifiers.py`,
    which fails a shared file that gains a machine name, home path or account.
+   After the commit and before the push, run `python3 scripts/check-prose-citations.py --base origin/main`,
+   and open the cited file for each `quote-in-file` finding (ai-config#1196).
+   It checks a quotation only, so reread the source of every paraphrased citation yourself.
    Run `python3 scripts/check-copied-constants.py`, which fails a note whose copied number no longer matches the named file;
    name the constant instead of copying its value (ai-config#6534).
    An entry recording where a fact was measured names the machine by its kind,

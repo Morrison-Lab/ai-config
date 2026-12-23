@@ -298,7 +298,7 @@ tracker
   If the repo has both subpackage tests and a root-level lint step,
   run both
 - Commit with a message referencing the issue:
-  `fix: handle auth timeout on slow networks (closes #12)`
+  `fix: handle auth timeout on slow networks (refs #12)`
 
 ### 10. Push and mark the PR ready for review
 

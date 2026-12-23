@@ -165,7 +165,7 @@ git checkout -b <type>/<slug> origin/main   # CREATE_BRANCH — fix/ feat/ docs/
 - Implement (code, tests, docs), researching existing libraries/functions before
   hand-rolling custom code, run the repo's standard checks, and push the
   implementation onto the PR, committing with a message referencing the issue
-  (`fix: … (closes #N)`).
+  (`fix: … (refs #N)`).
 - **Mark the PR ready for review** (`gh pr ready <N>` — `MARK_PR_READY`) and
   request `the repository owner` as reviewer (`request-pr-review`).
 - **ARDI** the PR to a clean verdict (`ardi`). Don't merge unless asked.

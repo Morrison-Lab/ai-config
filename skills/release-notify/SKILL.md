@@ -29,8 +29,9 @@ release and file migration issues on every affected consumer repo.
    git push origin vN   # PUSH
    ```
    A cloud session cannot push a tag (403).
-   Dispatch the repository's tag workflow if it has one, else use a Remote Control session on a device the user has granted, else give the user a prefilled release link
-   ([`gha-reusable-workflows`](../../memories/gha-reusable-workflows.md), "403 caveat").
+   Take the other routes in order from the "403 caveat" in
+   [`gha-reusable-workflows`](../../memories/gha-reusable-workflows.md),
+   and never dispatch a workflow that slides the old major tag to publish a breaking release.
 
 3. **Identify affected consumer repos.** Use multiple strategies (don't rely
    on any single one):

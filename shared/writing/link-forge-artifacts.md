@@ -130,3 +130,13 @@ Tracked in [ai-config#4570](https://github.com/Morrison-Lab/ai-config/issues/457
 
 - **Do:** in a chat reply, link every `repo#N` as `[psw#542](https://github.com/Morrison-Lab/psw/pull/542)`, checking pull versus issue.
   `hooks/no-bare-repo-ref.py` denies a bare one in a hearthbot reply (Ezra, 2026-11-09, [ai-config#5164](https://github.com/Morrison-Lab/ai-config/issues/5164)).
+
+## Check what a forge write tool will keep
+
+Text pasted into a GitHub MCP write tool can arrive damaged, and the damage cannot be seen in the text you sent.
+GitHub strips an angle-bracket placeholder such as `<gha>` from a posted body, in prose, in a code span and in a fence alike, so a quoted command loses its argument ([`memories/github-mcp-tools.md`](../../memories/github-mcp-tools.md)).
+A heredoc terminator left as the last line of a `commit_message` lands on the default branch for good once the merge runs.
+`hooks/warn-mcp-body-artifacts.py` warns on both, and never blocks ([ai-config#1836](https://github.com/Morrison-Lab/ai-config/issues/1836)).
+
+- **Do:** write a placeholder as `$NAME` or `path/to/name`, and end a `commit_message` on its last sentence.
+- **Don't:** read a code span or fence as protection for an angle-bracket token, or paste a message composed for `git commit -F -` into a tool call with its terminator.

@@ -1320,7 +1320,7 @@ See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md#check-
 
 ## Link in a div title
 
-On a diff that edits a notes page, or a filter or extension that adds links, look at the rendered titles of the definitions, results, examples, exercises, remarks and callouts it touches.
+On a diff that edits a notes page, or a filter or extension that adds links, look at the rendered titles of the definitions, results, examples, exercises, proofs, solutions, remarks and callouts it touches.
 Flag any hyperlink inside such a title ([`hyperlink-liberally`](../../shared/writing/hyperlink-liberally.md#no-links-in-div-titles), Ezra, 2026-12-23).
 gha's `check-heading-titles` reads only the source, so a link that a filter adds is yours to catch.
 Do not ask for a missing link on a word of a title: the link belongs in the body.

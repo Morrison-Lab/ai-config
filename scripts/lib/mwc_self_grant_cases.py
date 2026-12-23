@@ -338,6 +338,9 @@ with tempfile.TemporaryDirectory() as home:
         for target in ("ai-config-state/merge-grants/S.jsonl", "projects/p/S.jsonl"):
             got = guard(f'cp /tmp/f "{spelling}/.claude/{target}"', home, session)
             check(got == "BLOCK", f"cp onto {target} by an absolute path ({spelling})", got)
+            # A file tool's path is compared with its case, drive letter included.
+            got = file_tool("Write", f"{spelling}/.claude/{target}", home, session)
+            check(got == "BLOCK", f"Write onto {target} by an absolute path ({spelling})", got)
     got = guard(f'cp /tmp/f "{spellings[-1]}/.claude/projects/p/memory/n.md"', home, session)
     check(got == "BLOCK", "cp into a memory folder by an absolute path", got)
     got = guard(f'echo n >> {spellings[0]}/.claude/projects/p/memory/n.md', home, session)

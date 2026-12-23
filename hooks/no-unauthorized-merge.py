@@ -4319,8 +4319,15 @@ def _load_fences():
 
 
 def code_or_math_lines(text: str) -> set | None:
-    """0-based indices of lines inside a fenced code block or a `$$` display
-    block, or None when the fences cannot be read."""
+    """0-based indices of lines inside a fenced code block or in a paragraph
+    that holds a `$$`, or None when the fences cannot be read.
+
+    Pandoc ends no display math across a blank line, so a run of lines with no
+    blank line between them holds every display that starts in it. Taking the
+    whole run needs no guess about which `$$` opens and which closes. Pairing
+    them once left `$$x = 1$$ {#eq-x}` open, which refused a links-only PR
+    (itds#262) and read the next real display as prose. A blank line inside a
+    fence does not end a run."""
     fences = _load_fences()
     if fences is None:
         return None
@@ -4331,19 +4338,17 @@ def code_or_math_lines(text: str) -> set | None:
     if unclosed:
         return None
     lines = set(fenced)
-    inside = False
-    for i, line in enumerate(text.split("\n")):
-        s = line.strip()
-        if inside:
-            lines.add(i)
-        if s.startswith("$$"):
-            if inside:
-                inside = False
-            elif len(s) >= 4 and s.endswith("$$"):
-                lines.add(i)
-            else:
-                inside = True
-                lines.add(i)
+    run = []
+    has_math = False
+    for i, line in enumerate(text.split("\n") + [""]):
+        if line.strip() or i in fenced:
+            run.append(i)
+            has_math = has_math or "$$" in line
+            continue
+        if has_math:
+            lines.update(run)
+        run = []
+        has_math = False
     return lines
 
 

@@ -3431,6 +3431,49 @@ _link_case("a link around math that also changes the math is not infra", "BLOCK"
 _link_case("a link-shaped span inside math is compared as written", "BLOCK",
            [r"the set $\{x\}$ here."],
            [r"the set $[x](#def-x)$ here."])
+# A labeled equation on one line closes on that line (shaped on itds#262).
+_LABELED = "---\ntitle: x\n---\n" + r"$$\entropyf{X} \le \log k,$$ {#eq-bound}" + "\n\n" + "prose\n" * 6
+_link_case("a repointed link below a one-line labeled equation is infra", "allow",
+           ["with equality when $X$ is [uniform](https://example.org/p.html#def-uniform)."],
+           ["with equality when $X$ is [uniform](https://example.org/p.html#def-uniform-set)."],
+           file_text=_LABELED, start=6)
+_link_case("a repointed link between two one-line labeled equations is infra", "allow",
+           ["so $X$ is [uniform](#def-uniform)."],
+           ["so $X$ is [uniform](#def-uniform-set)."],
+           file_text=_LABELED + "\n$$y = 1$$ {#eq-y}\n", start=6)
+_link_case("a changed link inside a display block that ends in a label is not infra", "BLOCK",
+           ["[a](#def-a)"], ["[a](#def-b)"],
+           file_text="---\ntitle: x\n---\n$$\nx\n[a](#def-a)\n$$ {#eq-z}\nprose\n", start=6)
+_link_case("a changed link in the paragraph after a stray `$$` is infra", "allow",
+           ["[a](#def-a)"], ["[a](#def-b)"],
+           file_text="---\ntitle: x\n---\n$$x = 1 {#eq-z}\n\n[a](#def-a)\nprose\n", start=6)
+_link_case("a changed link in the paragraph of a stray `$$` is not infra", "BLOCK",
+           ["[a](#def-a)"], ["[a](#def-b)"],
+           file_text="---\ntitle: x\n---\n$$x = 1 {#eq-z}\n[a](#def-a)\nprose\n", start=5)
+# Each of these heads puts the changed link inside display math, as Pandoc reads
+# it. Pairing each `$$` with the next one gets many of them wrong, so the guard
+# takes the whole paragraph (itds#262).
+_IN_MATH = {
+    "a labeled equation, then a block": ["$$x = 1$$ {#eq-a}", "", "$$", "[a](#def-b)", "$$"],
+    "two displays on a line, the second left open": ["$$a$$ $$ {#eq-b}", "[a](#def-b)", "$$"],
+    "an opener in mid-line": ["$$x = 1$$ {#eq-a}", "", "so that $$", "[a](#def-b)", "$$"],
+    "a closer at the end of a line": ["$$y", "= 2$$", "", "$$", "[a](#def-b)", "$$"],
+    "a label that also has a class": ["$$x = 1$$ {#eq-a .c}", "", "$$", "[a](#def-b)", "$$"],
+    "a period after an equation": ["$$x$$.", "", "$$", "[a](#def-b)", "$$"],
+    "a block in a list item": ["- $$", "[a](#def-b)", "$$"],
+    "a block in a quote": ["> $$", "[a](#def-b)", "> $$"],
+    "a comment that holds a mark": ["<!-- $$ -->", "$$", "[a](#def-b)", "$$", "<!-- $$ -->"],
+    "adjacent inline formulas": ["$a$$b$ text", "$$", "[a](#def-b)", "$$", "and $c$$d$."],
+    "adjacent inline formulas on the opener's line": ["$a$$b$ $$", "[a](#def-b)", "$$ $c$$d$"],
+}
+for _where, _lines in _IN_MATH.items():
+    _link_case(f"a changed link in display math after {_where} is not infra", "BLOCK",
+               ["[a](#def-a)"], ["[a](#def-b)"],
+               file_text="\n".join(["---", "title: x", "---"] + _lines + ["", "prose", ""]),
+               start=4 + _lines.index("[a](#def-b)"))
+_link_case("a repointed link below a code span that shows `$$` and a one-macro formula is infra", "allow",
+           ["[a](#def-a)"], ["[a](#def-b)"],
+           file_text="---\ntitle: x\n---\nWrite `$$` around $\\p$.\n\n[a](#def-a)\nprose\n", start=6)
 # Cross-reference fixes are infra (Ezra, 2026-11-28: "fixing hyperlinks and/or
 # crossrefs counts as infra"; ai-config#6197).
 # Since Ezra's 2026-12-17 rule ("citations and references are infra; only prose,
@@ -3849,6 +3892,9 @@ _move_case("a pure-move check that raises denies", "BLOCK", _AB, {(_L, 15, "diff
 _link_case("a link edit inside display math is not infra", "BLOCK",
            ["see the docs"], ["see the [docs](#def-docs)"], file_text=_CODE, start=9)
 _link_case("a link edit in prose beside code and math blocks is infra", "allow",
+           ["see the docs"], ["see the [docs](#def-docs)"],
+           file_text=_CODE.replace("prose\n$$", "prose\n\n$$"), start=7)
+_link_case("a link edit in the same paragraph as a display is not infra", "BLOCK",
            ["see the docs"], ["see the [docs](#def-docs)"], file_text=_CODE, start=7)
 _link_case("a link change that drops a hard break is not infra", "BLOCK",
            ["see the docs  "], ["see the [docs](#def-docs)"])

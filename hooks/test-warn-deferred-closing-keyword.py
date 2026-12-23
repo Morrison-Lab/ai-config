@@ -18,6 +18,9 @@ import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import sh_path  # noqa: E402
+
 HERE = os.path.dirname(os.path.realpath(__file__))
 HOOK = os.path.join(HERE, "warn-deferred-closing-keyword.py")
 
@@ -149,7 +152,7 @@ class CommandExtraction(unittest.TestCase):
     def test_body_file_is_read(self):
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".md", delete=False) as handle:
             handle.write("A separate PR will close #77 afterwards.\n")
-            path = handle.name
+            path = sh_path(handle.name)
         try:
             note = run_hook(bash(f"gh pr create --title t --body-file {path}"))
             self.assertIn("close #77", note)
@@ -161,7 +164,7 @@ class CommandExtraction(unittest.TestCase):
         # scan.
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".md", delete=False) as handle:
             handle.write("The follow-up will close #88.\n")
-            path = handle.name
+            path = sh_path(handle.name)
         try:
             note = run_hook(bash(
                 f"gh api -X PATCH repos/o/r/issues/1 -F body=@{path}"
@@ -191,7 +194,7 @@ class CommentsAreOutOfScope(unittest.TestCase):
     def test_gh_api_comments_endpoint_is_silent(self):
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".md", delete=False) as handle:
             handle.write(self.BODY + "\n")
-            path = handle.name
+            path = sh_path(handle.name)
         try:
             self.assertEqual(
                 run_hook(bash(

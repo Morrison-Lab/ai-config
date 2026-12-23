@@ -151,7 +151,8 @@ class DigestTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             code, out, err, _, _ = run_in(Path(name), CSV, None, "2", output=".")
         self.assertEqual((code, out), (2, ""))
-        self.assertIn("IsADirectoryError", err)
+        # Windows refuses to open a directory with PermissionError instead.
+        self.assertRegex(err, "IsADirectoryError|PermissionError")
 
     def test_unreadable_source_does_not_stop_the_others(self):
         base = "e1" * 20

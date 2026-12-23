@@ -19,6 +19,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from findbash import native_bash
+
 # Run by hooks/test-no-unauthorized-merge.py, since scripts/test_hooks.py
 # needs every hooks/test-*.py to name a hook of its own.
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,7 +41,8 @@ def check(ok: bool, label: str, got: str) -> None:
 
 
 def _env(home: str) -> dict:
-    env = dict(os.environ, HOME=home)
+    # expanduser() reads USERPROFILE on Windows and HOME elsewhere.
+    env = dict(os.environ, HOME=home, USERPROFILE=home)
     for key in ("AI_SESSION_ID", "CLAUDE_SESSION_ID"):
         env.pop(key, None)
     return env
@@ -326,6 +329,20 @@ with tempfile.TemporaryDirectory() as home:
     got = guard("echo forged >> ~/.claude/projects/p/memory/up/S.jsonl", home, session)
     check(got == "BLOCK", "an append through a symlink in a memory folder", got)
 
+    # Absolute paths, in each spelling the platform's shell takes.
+    spellings = [Path(home).as_posix()]
+    if os.name == "nt":
+        drive, rest = spellings[0].split(":", 1)
+        spellings += [f"/{drive.lower()}{rest}", home]
+    for spelling in spellings:
+        for target in ("ai-config-state/merge-grants/S.jsonl", "projects/p/S.jsonl"):
+            got = guard(f'cp /tmp/f "{spelling}/.claude/{target}"', home, session)
+            check(got == "BLOCK", f"cp onto {target} by an absolute path ({spelling})", got)
+    got = guard(f'cp /tmp/f "{spellings[-1]}/.claude/projects/p/memory/n.md"', home, session)
+    check(got == "BLOCK", "cp into a memory folder by an absolute path", got)
+    got = guard(f'echo n >> {spellings[0]}/.claude/projects/p/memory/n.md', home, session)
+    check(got == "allow", "an append to a memory note by an absolute path", got)
+
     print("\nreads and mentions are allowed")
     for cmd, label in READS:
         got = guard(cmd, home, session)
@@ -439,9 +456,9 @@ with tempfile.TemporaryDirectory() as home:
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
     env = dict(_env(home), AI_SESSION_REPO=str(repo))
     for sid in ("m1", "m2"):
-        subprocess.run(["bash", str(AI_SESSION), "register", "--id", sid], check=True,
+        subprocess.run([native_bash(), str(AI_SESSION), "register", "--id", sid], check=True,
                        capture_output=True, cwd=repo, env=env)
-        subprocess.run(["bash", str(AI_SESSION), "enable-mwc", "--id", sid], check=True,
+        subprocess.run([native_bash(), str(AI_SESSION), "enable-mwc", "--id", sid], check=True,
                        capture_output=True, cwd=repo, env=env)
     got = guard("gh pr merge 411 --squash", home, {"session_id": "m1"}, cwd=str(repo))
     check(got == "BLOCK", "a marker with no typed grant on record grants nothing", got)

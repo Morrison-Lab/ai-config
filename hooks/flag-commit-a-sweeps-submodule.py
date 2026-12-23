@@ -565,12 +565,10 @@ def _rel(spec, real_cwd, real_top):
     if top:
         rel = os.path.normpath(body or ".")
     else:
-        if os.name == "nt":
-            body = body.replace("\\", "/")  # Windows separators only
         rel = os.path.relpath(os.path.normpath(os.path.join(real_cwd, body)),
                               real_top)
-        if os.name == "nt":
-            rel = rel.replace("\\", "/")
+    if os.name == "nt":  # on POSIX a backslash is part of the name
+        rel = rel.replace("\\", "/")
     return rel.lower() if icase else rel
 
 

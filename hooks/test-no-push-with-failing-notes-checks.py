@@ -88,7 +88,7 @@ fails = []
 
 def run(command, cwd, exit_code=0, gha=GHA, extra=None):
     open(os.path.join(cwd, ".stub-exit"), "w", encoding="utf-8").write(str(exit_code))
-    env = {**os.environ, "HOME": HOME, "STUB_LOG": LOG, **({"GHA_CHECKS_DIR": gha} if gha else {}), **(extra or {})}
+    env = {**os.environ, "HOME": HOME, "USERPROFILE": HOME, "STUB_LOG": LOG, **({"GHA_CHECKS_DIR": gha} if gha else {}), **(extra or {})}
     p = subprocess.run([sys.executable, HOOK], input=json.dumps({"tool_name": "Bash", "tool_input": {"command": command}}),
                        capture_output=True, text=True, cwd=cwd, env=env)
     if p.returncode != 0:

@@ -479,7 +479,9 @@ def main():
     # it in 2.07-2.10s and a slower machine in 2.25-2.40s while the scan was
     # linear and capped (ai-config#3456). Assert the two properties as
     # ratios of the same machine's own timings instead, best of three runs
-    # each so one scheduling hiccup cannot decide it:
+    # each so one scheduling hiccup cannot decide it. CPU time, not wall time,
+    # since the other suites run beside this one (ratio 3.24 on a busy Windows
+    # runner for the same linear scan, ai-config#5704):
     #   - linear below the cap: doubling the input from half the cap to the
     #     cap should about double the time (quadratic would be about 4x);
     #   - capped above it: doubling again, to twice the cap, should leave
@@ -487,9 +489,9 @@ def main():
     def _best_of_three(payload):
         best = None
         for _ in range(3):
-            t0 = _time.perf_counter()
+            t0 = _time.process_time()
             _hook._paths(payload)
-            dt = _time.perf_counter() - t0
+            dt = _time.process_time() - t0
             best = dt if best is None or dt < best else best
         return best
 

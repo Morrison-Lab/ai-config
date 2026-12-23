@@ -527,7 +527,8 @@ try:
                                              "hc2-gitlab/main...HEAD"},
                               "cwd": REPO_ROOT}),
             capture_output=True, text=True,
-            env=dict(os.environ, HOME=_home),
+            # expanduser() reads USERPROFILE on Windows and HOME elsewhere.
+            env=dict(os.environ, HOME=_home, USERPROFILE=_home),
         )
         total += 1
         _ok = _proc.returncode == 0 and not _proc.stdout.strip()

@@ -429,7 +429,7 @@ for payload, expected, desc in CROSS_CASES:
     print(f"  {v:<6} {desc} -- expect {expected}")
 
 v_tilde = verdict(dispatch(f"Edit ~/{os.path.basename(_OTHER_REPO)}/base.txt"),
-                  env={"HOME": os.path.dirname(_OTHER_REPO)})
+                  env=dict.fromkeys(("HOME", "USERPROFILE"), os.path.dirname(_OTHER_REPO)))
 wrong += v_tilde != "WARN"
 print(f"  {v_tilde:<6} a ~/ path into another repository -- expect WARN")
 

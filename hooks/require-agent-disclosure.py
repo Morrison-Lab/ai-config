@@ -784,7 +784,8 @@ def file_body(segment):
         if not path or path == "-":
             continue
         # A path this cannot resolve statically is exactly the unreadable case.
-        if any(ch in path for ch in "$*?~"):
+        # A `~` is only expanded at the start; Windows short names hold one inside.
+        if path.startswith("~") or any(ch in path for ch in "$*?"):
             continue
         try:
             candidate = pathlib.Path(path)

@@ -61,6 +61,7 @@ queue commands, common shell built-ins, viewing and editing files, light git, `s
 - The other two heads take the same key and `GSSAPIAuthentication=no` from `cf463-02`, on port 22 and by full name:
   `csci-head.cluster.cs.wwu.edu` (checked 2026-12-23) and `cse-head.cluster.cs.wwu.edu` (checked 2026-12-16).
   - **Do:** `ssh -p 22 -i ~/.ssh/id_ed25519_condor -o GSSAPIAuthentication=no morri313@csci-head.cluster.cs.wwu.edu condor_q`.
+  - `condor_status` and `condor_q` answered on both heads; no GPU job has been submitted to `csci-head` yet, so whether it accepts Ezra's is untested (checked 2026-12-23).
   - **Don't:** reuse port 922, which fails there with "No route to host", or the short name `csci-head`, which `cf463-02` does not resolve.
 - Plain `condor_status` does not show GPUs.
   List them with `condor_status -constraint 'TotalGPUs > 0' -af:h Machine State TotalGPUs GPUs GPUs_DeviceName GPUs_GlobalMemoryMb`, where `GPUs` counts the free ones on an unclaimed slot.

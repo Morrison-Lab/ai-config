@@ -20,20 +20,18 @@
 #   With repo names given, only those repos are checked.
 #   `repo=template` names the template for a repo GitHub records none for
 #   (for example `mcs=qwt`).
-# Requires: gh, jq.
+# Requires: gh, jq. Runs in the bash 3.2 that macOS ships.
 
 set -euo pipefail
 
 org="Morrison-Lab"
 apply=0
 unread=0
-repos=()
-declare -A over   # repo=template overrides, for repos GitHub records no template for
+repos=()   # each a repo, or repo=template for one GitHub records no template for
 while [ $# -gt 0 ]; do
   case "$1" in
     --apply) apply=1 ;;
     --org) shift; org="$1" ;;
-    *=*) over["${1%%=*}"]="${1#*=}"; repos+=("${1%%=*}") ;;
     *) repos+=("$1") ;;
   esac
   shift
@@ -49,15 +47,17 @@ if [ ${#repos[@]} -eq 0 ]; then
     echo "apply-all.sh: no repositories found in $org" >&2
     exit 1
   fi
-  mapfile -t repos <<< "$listing"
+  # A read loop, not mapfile: macOS ships bash 3.2, which lacks mapfile.
+  while IFS= read -r name; do repos+=("$name"); done <<< "$listing"
 fi
 
 printf '%-28s %-10s %-8s %s\n' repo template status action
-for name in "${repos[@]}"; do
+for entry in "${repos[@]}"; do
+  name="${entry%%=*}"
   full="$org/$name"
   tmpl=$(gh api "repos/$full" --jq '.template_repository.name // ""' 2>/dev/null || true)
   [[ "$tmpl" =~ ^[A-Za-z0-9._-]+$ ]] || tmpl=""
-  tmpl="${over[$name]:-$tmpl}"
+  case "$entry" in *=?*) tmpl="${entry#*=}" ;; esac
   # Test the exit status: on an error gh prints the response body to stdout.
   if ! live=$(gh api "repos/$full/rulesets" --jq '[.[].name] | join(",")' 2>/dev/null); then
     printf '%-28s %-10s %-8s %s\n' "$name" "${tmpl:--}" "unreadable" "no such repo, no access, or the request failed"

@@ -15,6 +15,10 @@ import tempfile
 HERE = os.path.dirname(os.path.realpath(__file__))
 WRAPPER = os.path.join(HERE, "github-mcp-server.sh")
 
+sys.path.insert(0, os.path.join(HERE, "lib"))
+from findbash import isolated_bash  # noqa: E402
+from shell_fixtures import sh_path, system_env  # noqa: E402
+
 
 def write_exe(path, body):
     with open(path, "w", encoding="utf-8") as fh:
@@ -23,12 +27,14 @@ def write_exe(path, body):
 
 
 def run(args, env_extra, path_dirs=()):
+    bash, system_dirs = isolated_bash()
     env = {
+        **system_env(),
         "HOME": env_extra.pop("HOME"),
-        "PATH": os.pathsep.join(list(path_dirs) + ["/usr/bin", "/bin"]),
+        "PATH": os.pathsep.join([*path_dirs, *system_dirs]),
     }
     env.update(env_extra)
-    return subprocess.run(["bash", WRAPPER, *args], env=env, capture_output=True,
+    return subprocess.run([bash, WRAPPER, *args], env=env, capture_output=True,
                           text=True, timeout=60, check=False)
 
 
@@ -83,7 +89,9 @@ def main():
                   'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then echo junk > "$2"; fi; shift; done\n')
         scratch = os.path.join(tmp, "scratch")
         os.makedirs(scratch)
-        r = run(["--fetch"], {"HOME": home, "TMPDIR": scratch}, path_dirs=[bindir])
+        # The script pins no checksum for Windows, so give it one to mismatch.
+        pin = {"GITHUB_MCP_SERVER_SHA256": "0" * 64} if os.name == "nt" else {}
+        r = run(["--fetch"], {"HOME": home, "TMPDIR": scratch, **pin}, path_dirs=[bindir])
         check("mismatch exit", r.returncode != 0, r.stdout)
         check("mismatch temp removed", os.listdir(scratch) == [], str(os.listdir(scratch)))
         check("mismatch message", "checksum mismatch" in r.stderr, r.stderr)
@@ -114,7 +122,7 @@ def main():
         goodbin = os.path.join(tmp, "goodbin")
         os.makedirs(goodbin)
         write_exe(os.path.join(goodbin, "curl"), "#!/bin/sh\n"
-                  'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then cp "' + archive + '" "$2"; fi; shift; done\n')
+                  'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then cp "' + sh_path(archive) + '" "$2"; fi; shift; done\n')
         good_env = {"GITHUB_MCP_SERVER_VERSION": "0.0.0-test",
                     "GITHUB_MCP_SERVER_SHA256": good_sha, "GH_TOKEN": "tok7"}
         r = run([], {"HOME": home, **good_env}, path_dirs=[goodbin])
@@ -146,7 +154,7 @@ def main():
         badbin = os.path.join(tmp, "badbin")
         os.makedirs(badbin)
         write_exe(os.path.join(badbin, "curl"), "#!/bin/sh\n"
-                  'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then cp "' + bad_archive + '" "$2"; fi; shift; done\n')
+                  'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then cp "' + sh_path(bad_archive) + '" "$2"; fi; shift; done\n')
         r = run([], {"HOME": home, "GITHUB_MCP_SERVER_VERSION": "0.0.0-bad",
                      "GITHUB_MCP_SERVER_SHA256": bad_sha, "GH_TOKEN": "tok8"},
                 path_dirs=[badbin])

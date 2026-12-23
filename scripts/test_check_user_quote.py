@@ -26,6 +26,9 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "scripts" / "lib"))
+from shell_fixtures import allow_read, deny_read, ignores_permissions  # noqa: E402
+
 SCRIPT = REPO / "scripts" / "check-user-quote.py"
 spec = importlib.util.spec_from_file_location("cuq", SCRIPT)
 cuq = importlib.util.module_from_spec(spec)
@@ -350,16 +353,19 @@ def main() -> int:
         check("an unreadable file makes the run degraded, not absent", code == 2)
         check("...and names it", "UNREADABLE" in out)
 
-    if getattr(os, "geteuid", lambda: 1)() != 0:
+    if not ignores_permissions():
         with tempfile.TemporaryDirectory() as root:
             write(root, "top.jsonl", [user("a real turn", human=True)])
             hidden = Path(root) / "hidden"
             write(root, "hidden/x.jsonl", [user("SENTINEL_INSIDE", human=True)])
-            hidden.chmod(0o000)
+            deny_read(hidden)
             try:
-                check("an unreadable DIRECTORY is not swallowed", run(root, "SENTINEL_INSIDE")[0] == 2)
+                code, out = run(root, "SENTINEL_INSIDE")
+                check(f"an unreadable DIRECTORY is not swallowed (exit {code})", code == 2)
+                if code != 2:
+                    print(out)
             finally:
-                hidden.chmod(0o755)
+                allow_read(hidden)
     else:
         skip("unreadable directory", "running as root; permission bits do not apply")
 

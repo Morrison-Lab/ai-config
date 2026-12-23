@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import os
+import posixpath
 import re
 import sys
 
@@ -37,7 +38,7 @@ try:
         sys.path.insert(0, _LIB)
     from shellcmd import (COMMAND_WRAPPERS, SHELL_KEYWORDS, env_value,
                           shell_c_expansions, simple_commands)
-    from system_paths import protected_path_reason
+    from system_paths import protected_path_reason, shell_path
     from tool_names import is_shell_tool, shell_command
 except Exception as _exc:  # broken install: say so, then allow
     print(f"no-interpreter-delete-system-path: cannot load scripts/lib ({_exc}); "
@@ -89,7 +90,7 @@ def _interpreter(argv):
     """`(env, index)` of the interpreter ARGV runs; index None when none."""
     env, wrapped = [], False
     for index, word in enumerate(argv):
-        name = os.path.basename(word)
+        name = posixpath.basename(word)
         if INTERPRETER.match(name):
             return env, index
         if ASSIGNMENT.match(word):
@@ -138,7 +139,7 @@ def _path(argument, home):
         text = home
     if not text.startswith("/"):
         return None
-    return os.path.normpath(text).replace("//", "/")
+    return posixpath.normpath(text).replace("//", "/")
 
 
 def _hit(command, home):
@@ -154,7 +155,7 @@ def _hit(command, home):
                         path = _path(argument, home)
                         why = path and protected_path_reason(path, home)
                         if why:
-                            return os.path.basename(argv[index]), path, why
+                            return posixpath.basename(argv[index]), path, why
     return None
 
 
@@ -168,8 +169,9 @@ def main() -> int:
     if (simple_commands is None or not isinstance(payload, dict)
             or not is_shell_tool(payload.get("tool_name"))):
         return 0
-    hit = _hit(shell_command(payload.get("tool_input")),
-               os.path.normpath(os.path.expanduser("~")))
+    # A shell's `~` is $HOME, which expanduser ignores on Windows.
+    home = posixpath.normpath(shell_path(os.environ.get("HOME") or os.path.expanduser("~")))
+    hit = _hit(shell_command(payload.get("tool_input")), home)
     if not hit:
         return 0
     program, target, why = hit

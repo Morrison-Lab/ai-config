@@ -66,6 +66,14 @@ misfires is worse than a missing one" -- no `permissionDecision`, ever.
     mistaking a lowercase `i` inside an unrelated argument (`-Ilib`,
     `lib` itself carries an `i`) for the flag.
 
+## What it reaches through
+
+A `sed -i` run by `find -exec` (`-execdir`, `-ok`, `-okdir`) or by `xargs`
+is judged like a bare one (ai-config#1912), since a bulk in-place edit is
+where a non-global substitution does the most damage.  Other wrappers
+(`parallel`, `watch`, ...) are still not followed: each has its own argument
+shape, and a warn-only hook that over-reaches gets switched off.
+
 Fails OPEN on any parse trouble, same as every guard here.
 """
 import json
@@ -235,20 +243,63 @@ def find_offenses(command):
     return out
 
 
+_FIND_EXEC = {"-exec", "-execdir", "-ok", "-okdir"}
+# xargs options that take a separate value; an attached value (`-n1`,
+# `-I{}`) is one token and needs no entry.  GNU `-i` and `-l` take only an
+# attached optional value, so they are absent; so are long options with `=`.
+_XARGS_VALUE_FLAGS = {"-I", "-n", "-P", "-L", "-s", "-d", "-E", "-a", "-J",
+                      "--max-args", "--max-procs", "--max-lines",
+                      "--max-chars", "--delimiter", "--arg-file"}
+
+
+def _nested_commands(rest):
+    """The argv a `find -exec` or `xargs` runs, so a `sed -i` reached through
+    either is judged like a bare one (ai-config#1912).
+
+    A `find` command's `;` terminator already ends the segment, since the
+    shared splitter cuts on it, and a `+` terminator is dropped here.
+    Following only these two wrappers is deliberate: each further wrapper
+    has its own argument shape, and the issue asks to widen only if the
+    miss shows up in practice.  Only the first `-exec` of a `find` is read:
+    a later one sits after a `;` terminator the splitter already cut on."""
+    word = rest[0].split("/")[-1]
+    if word == "find":
+        for k, arg in enumerate(rest):
+            if arg in _FIND_EXEC:
+                nested = rest[k + 1:]
+                if nested and nested[-1] == "+":
+                    nested = nested[:-1]
+                return [nested] if nested else []
+    elif word == "xargs":
+        k = 1
+        while k < len(rest) and rest[k].startswith("-"):
+            k += 2 if rest[k] in _XARGS_VALUE_FLAGS else 1
+        return [rest[k:]] if k < len(rest) else []
+    return []
+
+
+def _strip_lead(argv):
+    """ARGV without its assignments and lead words (`env`, `sudo`, ...)."""
+    i = 0
+    while i < len(argv) and (ASSIGNMENT.match(argv[i])
+                              or argv[i] in LEAD_WORDS):
+        i += 1
+    return argv[i:]
+
+
 def _piece_offenses(command):
-    """`find_offenses` for one shell's command line, without descent."""
+    """`find_offenses` for one shell's command line, following `find -exec`
+    and `xargs` into the command they run (no other descent)."""
     cmds = _simple_commands(command)
     if cmds is None:
         return []
     out = []
-    for argv in cmds:
-        i = 0
-        while i < len(argv) and (ASSIGNMENT.match(argv[i])
-                                  or argv[i] in LEAD_WORDS):
-            i += 1
-        rest = argv[i:]
+    queue = [argv for argv in cmds]
+    while queue:
+        rest = _strip_lead(queue.pop(0))
         if not rest:
             continue
+        queue.extend(_nested_commands(rest))
         cmd_word = rest[0].split("/")[-1]
         if not _has_inplace_flag(cmd_word, rest[1:]):
             continue

@@ -159,6 +159,7 @@ from __future__ import annotations
 import json
 from collections import ChainMap
 import os
+import posixpath
 import re
 import shlex
 import sys
@@ -171,7 +172,7 @@ try:
     from shellcmd import (COMMAND_WRAPPERS, SHELL_KEYWORDS, _comment_free,
                           _heredoc_free, resolve_cd_target, shell_c_expansions,
                           simple_commands_with_scope)
-    from system_paths import protected_path_reason
+    from system_paths import protected_path_reason, shell_path
 except Exception as _exc:  # broken install: say so, then allow
     print(f"no-recursive-chown-system-path: cannot load scripts/lib "
           f"({_exc}); not evaluating", file=sys.stderr)
@@ -430,7 +431,7 @@ def _program(argv):
     with the program chown, chmod or chgrp; for any other program, the
     pair `([], override present)`."""
     start, override = _peeled(argv)
-    if start is None or os.path.basename(argv[start]) not in PROGRAMS:
+    if start is None or posixpath.basename(argv[start]) not in PROGRAMS:
         return [], override
     return argv[start:], override
 
@@ -445,7 +446,7 @@ def _peeled(argv):
     """
     override, wrapper, after_option, positionals = False, None, False, 0
     for i, tok in enumerate(argv):
-        name = os.path.basename(tok)
+        name = posixpath.basename(tok)
         if after_option:
             after_option = False  # the value of the option before it
         elif name in PROGRAMS:
@@ -530,7 +531,7 @@ def _expand(text, home, assigned, here, depth=0, effects=None):
     text = re.sub(r"\A~([+-])(?=/|\Z)",
                   lambda m: "${PWD}" if m.group(1) == "+" else "${OLDPWD}", text)
     text = re.sub(r"\A~([A-Za-z0-9_.-]*)(?=/|\Z)",
-                  lambda m: os.path.expanduser("~" + m.group(1)) if m.group(1) else home,
+                  lambda m: _user_home(m.group(1)) if m.group(1) else home,
                   text)
     guessed, undecidable, capped = [], [], []
 
@@ -710,6 +711,17 @@ def _shown(text):
     return text.replace(SUB, "$(...)").replace(PWD_SUB, "$(pwd)")
 
 
+def _user_home(name):
+    """What a shell's `~name` expands to.
+
+    Windows has no root account, so `expanduser` guesses `C:\\Users\\root`
+    there, but the command may be meant for a shell that does have one.
+    """
+    if os.name == "nt" and name == "root":
+        return "/root"
+    return shell_path(os.path.expanduser("~" + name))
+
+
 def _above(path, here):
     """Whether PATH is a directory above HERE."""
     return path != here and (path == "/" or here.startswith(path.rstrip("/") + "/"))
@@ -719,7 +731,7 @@ def _ancestors(path):
     """Every directory above PATH, nearest first, up to `/`."""
     out = []
     while path not in ("/", ""):
-        path = os.path.dirname(path)
+        path = posixpath.dirname(path)
         out.append(path)
     return out
 
@@ -875,9 +887,9 @@ def _scan(piece, cwd, home, outer, level=0, ctx=None):
                 cd_words = [lead[0]] + [g[0] if g and g is not UNREAD and not g[1] else None
                                         for g in got]
                 unknown = None in cd_words or any(SUB in tok for tok in lead)
-                new = None if unknown else resolve_cd_target(cd_words, here)
+                new = None if unknown else shell_path(resolve_cd_target(cd_words, here))
                 # From an unknown directory only an absolute target is known.
-                new = new if new and (here or os.path.isabs(new)) and len(new) <= PATH_MAX else None
+                new = new if new and (here or posixpath.isabs(new)) and len(new) <= PATH_MAX else None
                 news, fork, stay = [new], maybe, here
                 stay_weak = _here_weak(assigned)  # the world the `cd` leaves in place
                 operand = _cd_operand(lead)
@@ -917,7 +929,7 @@ def _scan(piece, cwd, home, outer, level=0, ctx=None):
                     # in the first world and unknown in the second.
                     # When the `cd` may not run, the shell may also stay put.
                     # From an unknown directory only an absolute value is read.
-                    path = os.path.normpath(os.path.join(here or "/", reading[0]))
+                    path = posixpath.normpath(posixpath.join(here or "/", reading[0]))
                     path = path if len(path) <= PATH_MAX else None
                     fork, weak_here = True, True
                     if path == here:  # `cd "${OUT}."`: it stays, weakly, or moves
@@ -1007,7 +1019,7 @@ def _judge(words, home, assigned, here):
     head, override = _program(words)
     if not head or override:
         return None
-    program = os.path.basename(head[0])
+    program = posixpath.basename(head[0])
     for target in _targets(program, head):
         expanded = _expand(target, home, assigned, here)
         if expanded is UNREAD:
@@ -1030,10 +1042,10 @@ def _judge(words, home, assigned, here):
             if not cand.startswith("/"):
                 if here is None:
                     continue
-                cand, weak = os.path.join(here, cand), weak or _here_weak(assigned)
-            path = os.path.normpath(cand).replace("//", "/")
-            if ALL_GLOB.match(os.path.basename(path)):
-                path = os.path.dirname(path)
+                cand, weak = posixpath.join(here, cand), weak or _here_weak(assigned)
+            path = posixpath.normpath(cand).replace("//", "/")
+            if ALL_GLOB.match(posixpath.basename(path)):
+                path = posixpath.dirname(path)
             why = protected_path_reason(path, home, weak)
             if why:
                 return _shown(" ".join(words)), program, _shown(target), path, why
@@ -1061,8 +1073,9 @@ def main() -> int:
     if not isinstance(command, str):
         return 0
     cwd = payload.get("cwd")
-    cwd = cwd if isinstance(cwd, str) and cwd else os.getcwd()
-    home = os.path.normpath(os.path.expanduser("~"))
+    cwd = shell_path(cwd if isinstance(cwd, str) and cwd else os.getcwd())
+    # A shell's `~` is $HOME, which expanduser ignores on Windows.
+    home = posixpath.normpath(shell_path(os.environ.get("HOME") or os.path.expanduser("~")))
     hit = _hit(command, cwd, home)
     if not hit:
         return 0

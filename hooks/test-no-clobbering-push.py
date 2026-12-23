@@ -26,6 +26,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import sh_path  # noqa: E402
+
 HOOK = os.path.realpath(sys.argv[1])
 _TMPDIRS = []
 
@@ -127,7 +130,7 @@ def _second_worktree(path, branch, start="HEAD", leaf="wt"):
     _TMPDIRS.append(holder)
     target = os.path.join(holder, leaf)
     _run(path, "worktree", "add", "-q", "-b", branch, target, start)
-    return target
+    return sh_path(target)
 
 
 def _diverged_peer_worktree(path, branch, leaf="wt", target=None):
@@ -152,7 +155,7 @@ def _diverged_peer_worktree(path, branch, leaf="wt", target=None):
     else:
         os.makedirs(os.path.dirname(target), exist_ok=True)
         _run(path, "worktree", "add", "-q", "-b", branch, target, "HEAD~1")
-        wt = target
+        wt = sh_path(target)
     _commit(wt, "peer.txt", "peer\n")
     _run(wt, "push", "-q", "origin", branch)
     _run(path, "push", "-q", "-f", "origin", f"main:{branch}")
@@ -929,7 +932,7 @@ def alternative_cd_case(path, bare):
     what preceded it FAILED.
     """
     wt = _diverged_peer_worktree(path, "peer-alt")
-    return f"cd {path} || cd {wt}; git push origin HEAD:peer-alt"
+    return f"cd {sh_path(path)} || cd {wt}; git push origin HEAD:peer-alt"
 
 
 def branch_body_cd_case(path, bare):
@@ -1148,7 +1151,7 @@ def git_global_option_case(path, bare):
     """`git -C <dir> push` is still a push; the global option must be skipped
     before `push` is looked for."""
     _local_advances(path)
-    return f"git -C {path} push --force origin HEAD"
+    return f"git -C {sh_path(path)} push --force origin HEAD"
 
 
 # ---------------------------------------------------------------- cases
@@ -1457,7 +1460,7 @@ def _reconcile_runs(context, want_dir):
             argv = shlex.split(line, comments=True)
         except ValueError:
             return False
-        if len(argv) < 3 or argv[2] != want_dir:
+        if len(argv) < 3 or os.path.realpath(argv[2]) != os.path.realpath(want_dir):
             return False
     return True
 

@@ -23,6 +23,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "lib"))
+from shell_fixtures import write_fake_exe  # noqa: E402
+
 HOOK = Path(sys.argv[1] if len(sys.argv) > 1 else
             os.path.join(os.path.dirname(__file__), "refresh-stale-plugin-pin-cloud.py"))
 failures = []
@@ -71,10 +74,8 @@ def scenario(remote=True, advance=True, extra=None, synced=False, scope="user"):
     pin = old
     (d / "installed_plugins.json").write_text(json.dumps({"plugins": {
         "ai-config@m": [{"scope": scope, "gitCommitSha": pin}]}}), encoding="utf-8")
-    fake = d / "claude"
-    fake.write_text(FAKE, encoding="utf-8")
-    fake.chmod(0o755)
-    env = {**ENV, "AI_CONFIG_PLUGINS_DIR": str(d), "AI_CONFIG_CLAUDE_BIN": str(fake),
+    fake = write_fake_exe(d, "claude", FAKE)
+    env = {**ENV, "AI_CONFIG_PLUGINS_DIR": str(d), "AI_CONFIG_CLAUDE_BIN": fake,
            **({"FAKE_ADVANCE": "1"} if advance else {}),
            **(extra or {})}
     env.pop("CLAUDE_CODE_REMOTE", None)

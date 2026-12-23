@@ -103,6 +103,9 @@ those forms — this skill is what it hands off to once memory is the answer.
    Grep every topical file, not just the one you picked -- a fact about
    `gh workflow run` could plausibly have landed in `github.md` or
    `github-actions.md`.
+   Search the whole corpus, not only `memories/`: a `shared/` fragment, a skill,
+   or a hook docstring may already own the rule.
+   Run the recipe in [`ums`](../ums/SKILL.md) step 3.
    If it's already recorded, update in place rather than stacking a second
    copy, and say so.
    Delete a memory that turns out wrong instead of leaving a contradiction.

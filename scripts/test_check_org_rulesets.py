@@ -142,7 +142,7 @@ class AuditTest(unittest.TestCase):
             "unreadable repository": run([[protected, None]]),
             "unknown public count": run([[protected]], public_repos=None),
             "misses private": run(
-                [[private, archived, fork]], "--min-private", "2"
+                [[private, protected, archived, fork]], "--min-private", "2"
             ),
         }
         for case, (status, out, err) in results.items():

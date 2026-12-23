@@ -1866,6 +1866,18 @@
         ]
       },
       {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-edit-main-checkout-from-worktree.py\"",
+            "timeout": 10,
+            "script": "no-edit-main-checkout-from-worktree.py",
+            "why": "ai-config#1765, third occurrence: a worktree session ran Edit on the bare main checkout's hooks/no-stale-pr-status.py because the prompt's additional-working-directories field lists that path. The checkout is on whatever branch another session left it on, so the edit lands there with no error. DENIES an Edit, Write, MultiEdit or NotebookEdit whose target resolves into the main checkout of the repository the session has a linked worktree for, naming the same file under the worktree; clearable with ALLOW_MAIN_CHECKOUT_EDIT=1 in the session environment. Reads .git entries only, no git process; fails open on any resolution trouble."
+          }
+        ]
+      },
+      {
         "matcher": "mcp__github__update_issue_comment",
         "hooks": [
           {

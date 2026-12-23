@@ -528,6 +528,13 @@ That work belongs in `git worktree add <dir> <branch>`.
 Read the command yourself; do not report `hooks/no-switch-in-main-checkout.py`'s refusal or silence as your finding.
 See [`shared-git-state`](../../shared/workflow/shared-git-state.md).
 
+## Edits aimed at the main checkout
+
+On a transcript, script or skill that edits a file, check that the path is inside the session's own worktree.
+Flag an `Edit`, `Write`, `MultiEdit` or `NotebookEdit` whose path sits in the repository's main checkout while the session works in a linked worktree: it lands on whatever branch another session left there.
+Read the path yourself; do not report `hooks/no-edit-main-checkout-from-worktree.py`'s refusal or silence as your finding.
+See [`assign-subagent-worktrees`](../../shared/workflow/assign-subagent-worktrees.md).
+
 ## Announcements need approval
 
 On a transcript, brief or script that posts or edits a class announcement, check that the user's own message approved that exact text before the post.

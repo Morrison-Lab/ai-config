@@ -44,8 +44,8 @@ Changing an existing hook's event or matcher in `hooks/hooks.json` needs the sam
 - **Do:** after any edit to `hooks/hooks.json`, run `python3 scripts/gen-hooks-plugin.py`, update the hook's `README.md` catalog row, and then run `python3 scripts/check-hook-catalog.py`.
 - **Don't:** treat a matcher change as a one-line edit to `hooks/hooks.json`.
 
-On Windows, Python reads standard input in the console encoding, not UTF-8.
-A curly quote in a prompt then stops the hook's JSON parse, and the hook fails open ([#5468](https://github.com/Morrison-Lab/ai-config/issues/5468)).
+On Windows, Python reads a piped standard input in the system's ANSI code page, not UTF-8.
+A right double curly quote in a prompt then stops the hook's JSON parse, and the hook fails open ([#5468](https://github.com/Morrison-Lab/ai-config/issues/5468)).
 
 - **Do:** register every Python hook as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/<name>.py"`.
   `scripts/gen-hooks-plugin.py` stops on a Python command without the flag, and so does `validate`.

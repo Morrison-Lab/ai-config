@@ -139,8 +139,8 @@ def load_settings(path: Path) -> dict:
 
 
 # The command prefix this script wrote before ai-config#5468, and the one it
-# writes now. Without the flag, Windows decodes the payload in the console
-# encoding, so the hook cannot parse it and fails open.
+# writes now. Without the flag, Windows decodes the payload in its ANSI
+# code page, so the hook cannot parse it and fails open.
 OLD_PYTHON = 'python3 "'
 NEW_PYTHON = 'python3 -X utf8 "'
 

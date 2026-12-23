@@ -80,7 +80,7 @@ into the entry list it already consumed.)
 The double-registration case above is about a hook that fires twice.
 This is the opposite failure of the same `settings.json` machinery: a hook that cannot fire at all, because the file it points at is gone.
 
-`install-hooks.py --fix` writes a `PreToolUse` command into `~/.claude/settings.json` of the form `python3 $HOME/.claude/hooks/<script>.py`.
+`install-hooks.py --fix` writes a `PreToolUse` command into `~/.claude/settings.json` of the form `python3 -X utf8 "$HOME/.claude/hooks/<script>.py"`.
 If the repo later removes or renames that script, the settings.json line keeps pointing at a path that no longer exists.
 `python3` cannot open the file, so it exits with **code 2**: the `can't open file '.../hooks/<script>.py': [Errno 2] No such file or directory` startup error always exits `2` (verified).
 That matters because exit code 2 is specifically Claude Code's block signal, not a generic non-zero exit --- [`claude-code.md`](claude-code.md)'s "A `PreToolUse` hook denies on stdout and still exits 0" section records that "Exiting 2 is a genuine blocking mechanism in Claude Code", documented in [`permission-check`](../skills/permission-check/SKILL.md).

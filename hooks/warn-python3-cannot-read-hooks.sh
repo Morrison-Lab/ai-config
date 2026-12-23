@@ -3,7 +3,7 @@
 # in, instead of leaving every Python hook to deny tool calls anonymously.
 #
 # Rationale (ai-config#3624). Every Python hook is registered as
-# `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/<name>.py"`. On Windows, bare `python3`
+# `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/<name>.py"`. On Windows, bare `python3`
 # commonly resolves to the Microsoft Store App Execution Alias, which forwards
 # to a real interpreter but runs it in a packaged-app filesystem view that
 # cannot see `%APPDATA%\Claude`. The plugin lives under exactly that path, so

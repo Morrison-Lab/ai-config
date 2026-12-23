@@ -411,6 +411,7 @@ cookieconsent.run({
 <h2 class="anchored" data-anchor-id="a-repository-split-out-of-another-one">A repository split out of another one</h2>
 <p>When the new repository takes pages from an existing one with their history (<code>git filter-repo --paths-from-file</code>, then a merge with <code>--allow-unrelated-histories</code>):</p>
 <ul>
+<li>Run the filter in a fresh throwaway clone of the source, as <code>ALLOW_HISTORY_REWRITE=1 git filter-repo ...</code>, since <code>hooks/no-git-history-rewrite.py</code> denies it otherwise (<a href="../../shared/workflow/destructive-actions-catalog.md#history-rewrites"><code>destructive-actions-catalog</code></a>).</li>
 <li>Push that history merge straight to the new repository’s <code>main</code>, with the owner’s go, before opening the setup PR. Left inside the PR, gha’s <code>check-merge-drops</code> re-reads every old merge and fails with no pragma to allow it, and every diff-scoped check treats the whole imported history as new (fp#2 and dsc#2, 2026-12-08).</li>
 <li>The filter list must name every path the moved pages use, figures under <code>images/</code> included; the dsc build replaced 31 figures with their alt text when they were left out.</li>
 <li>The template’s <code>.gitignore</code> ignores <code>*.html</code> and lists only its own includes as exceptions; add an exception for each HTML include copied from the source repository, or the copy never reaches git.</li>

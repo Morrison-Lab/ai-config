@@ -39,6 +39,7 @@ A cloud session changes the environment it runs in with `update_environment`, wh
 
 When the new repository takes pages from an existing one with their history (`git filter-repo --paths-from-file`, then a merge with `--allow-unrelated-histories`):
 
+- Run the filter in a fresh throwaway clone of the source, as `ALLOW_HISTORY_REWRITE=1 git filter-repo ...`, since `hooks/no-git-history-rewrite.py` denies it otherwise ([`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#history-rewrites)).
 - Push that history merge straight to the new repository’s `main`, with the owner’s go, before opening the setup PR. Left inside the PR, gha’s `check-merge-drops` re-reads every old merge and fails with no pragma to allow it, and every diff-scoped check treats the whole imported history as new (fp#2 and dsc#2, 2026-12-08).
 - The filter list must name every path the moved pages use, figures under `images/` included; the dsc build replaced 31 figures with their alt text when they were left out.
 - The template’s `.gitignore` ignores `*.html` and lists only its own includes as exceptions; add an exception for each HTML include copied from the source repository, or the copy never reaches git.

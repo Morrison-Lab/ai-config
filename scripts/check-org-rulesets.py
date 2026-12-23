@@ -100,13 +100,14 @@ def read_list(api, what, endpoint):
     """Returns every item of a list that GitHub serves in pages.
 
     Raises:
-      AuditError: the answer is not a list of pages.
+      AuditError: the answer is not a list of pages, or has none. GitHub serves
+        an empty list as one empty page.
     """
     pages = api(what, "--paginate", "--slurp", f"{endpoint}?per_page=100")
     is_paged = isinstance(pages, list) and all(
         isinstance(page, list) for page in pages
     )
-    if not is_paged:
+    if not (is_paged and pages):
         raise AuditError(f"GitHub's answer for {what} is not a list")
     return [item for page in pages for item in page]
 

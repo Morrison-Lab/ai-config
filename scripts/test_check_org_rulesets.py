@@ -175,7 +175,7 @@ class AuditTest(unittest.TestCase):
                 self.assertNotIn("hidden", err)
 
     def test_answer_that_is_not_a_list_gives_no_verdict(self):
-        for answer in (None, {}, [None], [{}], [[], None]):
+        for answer in (None, {}, [], [None], [{}], [[], None]):
             with self.subTest(answer), self.assertRaises(audit.AuditError):
                 audit.is_protected("org", repo("a"), lambda *_, a=answer: a)
 
@@ -230,6 +230,18 @@ class AuditTest(unittest.TestCase):
                     self.assertEqual(audit.main(flags), 2)
                     self.assertIn(expected, err.getvalue())
                     self.assertEqual("secret-name" in err.getvalue(), is_shown)
+
+    def test_output_that_is_not_json_gives_no_verdict(self):
+        for output in ("", "<html>secret-name</html>"):
+            done = subprocess.CompletedProcess([], 0, output, "")
+            with (
+                self.subTest(output),
+                mock.patch.object(audit.subprocess, "run", return_value=done),
+            ):
+                status, out, err = run_main([], audit.gh_json)
+                self.assertEqual((status, out), (2, ""))
+                self.assertIn("no JSON for the repository list", err)
+                self.assertNotIn("secret-name", err)
 
     def test_no_verdict_reaches_the_process_exit_status(self):
         done = subprocess.run(

@@ -548,6 +548,16 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str) -> Dict[str, Any]
     check_runs_raw = rest_get(
         f"{base}/commits/{pr_raw['head']['sha']}/check-runs", token, envelope="check_runs"
     )
+    try:
+        statuses = [
+            {"context": s.get("context"), "state": s.get("state"),
+             "target_url": s.get("target_url")}
+            for s in rest_get(f"{base}/commits/{pr_raw['head']['sha']}/status",
+                              token, envelope="statuses")
+        ]
+    except Exception as exc:  # noqa: BLE001
+        # Recorded, so the checker refuses the payload (ai-config#3106).
+        statuses = {"error": f"fetch failed: {exc}"}
     run_ids = run_ids_from_check_runs(check_runs_raw)
     run_ids += [r for r in run_ids_from_opencode_comments(comments_raw) if r not in run_ids]
     actions_runs = fetch_actions_runs(owner_repo, run_ids, token)
@@ -573,6 +583,7 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str) -> Dict[str, Any]
         review_comments_raw,
         fetch_failed_jobs(owner_repo, check_runs_raw, token),
     )
+    payload["commit_statuses"] = statuses
     # Only needed when the head has no check runs (ai-config#5065); a failed
     # read leaves the key out, and the checker then keeps failing on no runs.
     if not check_runs_raw:

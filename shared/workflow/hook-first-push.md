@@ -50,6 +50,14 @@ A GitHub MCP server can be registered under a name other than `github`, and its 
 - **Do:** bind a hook on GitHub MCP tools to the standard `mcp__github__...` names, on `PreToolUse` or `PostToolUse`, with the plain `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/<name>.py"` command, which is the only form the forwarder reproduces.
 - **Don't:** add a second server name to a matcher or a script, which covers one computer and misses the next.
 
+The forwarder does not run for a hook on another tool or event, such as `Bash` or `Stop`, so that hook's transcript still has the other names ([#7004](https://github.com/Morrison-Lab/ai-config/issues/7004)).
+
+- **Do:** read the transcript through `standard_lines` in `scripts/lib/tool_names.py` (`for line in standard_lines(fh):`) in any hook that looks there for a GitHub MCP call, and add the hook to `READERS` in `scripts/test_tool_names.py`.
+- **Do:** when a hook gains an import from `scripts/lib`, keep what it did before when that one file is missing, and say on stderr that the file is missing, as the hooks in `READERS` do.
+- **Don't:** compare a name from a raw transcript line with `mcp__github__...`.
+  `scripts/test_tool_names.py` fails on a hook that writes such a name in a string and reads a transcript with no `standard_lines` call, unless `EXEMPT` there gives the reason.
+  It does not see a name put together from parts, or a second, raw read beside a standardized one.
+
 A cloud session refuses every tool call when its hook list is over the host's unpublished cap, and one copy of ai-config's hooks is known to load while two are not ([#6752](https://github.com/Morrison-Lab/ai-config/issues/6752)).
 `scripts/check-hook-budget.py` fails `validate` when `hooks/hooks.json` outgrows its budget, and the reviewer checks for the same growth ([`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md)).
 

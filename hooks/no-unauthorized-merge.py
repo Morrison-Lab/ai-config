@@ -19,7 +19,9 @@ ai-config#6189), or that is a page split (reworded_split_applies), or that
 moves blocks into new subfiles included where they stood
 (subfile_extraction_applies, ai-config#6916), or that
 changes only Quarto filter lists besides (quarto_filters_applies,
-ai-config#6309).
+ai-config#6309), or that adds a shared site script copied from
+Morrison-Lab/qwt with its post-render entry (site_script_applies,
+ai-config#7068).
 """
 from __future__ import annotations
 
@@ -3086,11 +3088,17 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
     try:
         if submodule_bump_applies(target.lower(), number, set(paths)):
             return True
+        # Decided here when `.gitmodules` changed, so a PR that read the diff
+        # for this check spends no further fetch budget.
+        if ".gitmodules" in paths:
+            return submodule_removal_applies(target.lower(), number, set(paths))
         if macros_include_applies(target.lower(), number, set(paths), head_sha):
             return True
         if quarto_filters_applies(target.lower(), number, set(paths), head_sha):
             return True
         if gha_copy_applies(target.lower(), number, set(paths), head_sha):
+            return True
+        if site_script_applies(target.lower(), number, set(paths), head_sha):
             return True
         return pure_move_applies(target.lower(), number, set(paths), head_sha)
     except Exception:
@@ -3296,8 +3304,8 @@ def macros_include_applies(target: str, number: int, paths: set, head_sha: str) 
 # named by the submodule's path, and only the diff says the file is a
 # submodule: git writes its mode, 160000, on the `index` line, and the hunk
 # swaps one `Subproject commit` line for another. Adding a submodule (`new
-# file mode 160000`), removing one, or changing `.gitmodules` has any other
-# shape, so it still denies.
+# file mode 160000`) or changing `.gitmodules` has any other shape, so it
+# still denies here; removing one is `submodule_removal_applies`, below.
 
 # With INFRA_FETCH_BUDGET_S and PURE_MOVE_FETCH_BUDGET_S, which can run in the
 # same call, 18s: under the 20s timeout hooks.json gives this hook.
@@ -3351,6 +3359,151 @@ def submodule_bump_applies(target: str, number: int, paths: set) -> bool:
         return False
     bumps = submodule_bump_paths(text)
     return bumps is not None and rest <= bumps
+
+
+# --- Removing a submodule counts as infra (ai-config#7071) ------------------
+#
+# Ezra, 2026-12-22, of ifp#75 (removing the mds submodule with its
+# bibliography line, its cross-page-refs fallback and its render exclusion):
+# "make it infra". A removal changes, outside INFRA_PATH_PATTERNS, the
+# submodule's gitlink (`deleted file mode 160000`), `.gitmodules`, and the
+# lines of a root Quarto config, `LICENSE.md` or `README.md` that name it. It
+# counts when the diff has exactly that shape:
+#   - each removed gitlink's section deletes one `Subproject commit` line;
+#   - `.gitmodules` only loses lines, and those lines are whole
+#     `[submodule "..."]` sections whose `path` is a removed gitlink;
+#   - in each other file, every hunk deletes at least as many lines as it
+#     adds, every deleted line names a removed submodule, and no added line
+#     does, so an edit can only drop or reword a line that named it;
+#   - in a root Quarto config, comment lines are left out of that count and
+#     may change freely, since a reader sees none of them.
+# Anything else, including a file outside that list, denies.
+
+_REMOVAL_TEXT_FILES = re.compile(r"_quarto(?:-[\w.-]+)?\.ya?ml|LICENSE\.md|README\.md")
+_GITMODULES_LINE = re.compile(r"-(?:\[submodule \"[^\"]+\"\]|\t(path|url|branch|update|shallow|ignore) = (.+))")
+
+
+def _diff_sections(text: str) -> dict | None:
+    """Map each path of unified diff `text` to the lines of its section, or
+    None when `text` holds anything before its first header or names a path
+    twice or under two names."""
+    sections: dict = {}
+    current = None
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            m = _DIFF_HEADER.fullmatch(line)
+            if not m or m.group(1) != m.group(2) or m.group(1) in sections:
+                return None
+            current = m.group(1)
+            sections[current] = []
+        elif current is not None:
+            sections[current].append(line)
+        elif line.strip():
+            return None
+    return sections
+
+
+def _hunks(section: list) -> list | None:
+    """The hunks of one diff section, each a list of its `+`, `-` and ` `
+    lines, or None when a line after the first `@@` has another shape."""
+    hunks = []
+    for line in section:
+        if line.startswith("@@ "):
+            hunks.append([])
+        elif hunks:
+            if line[:1] not in ("+", "-", " ") and line != "\\ No newline at end of file":
+                return None
+            hunks[-1].append(line)
+    return hunks
+
+
+def submodule_removal_paths(text: str, paths: set) -> bool:
+    """True when diff `text`, which names every one of `paths`, removes one
+    or more submodules and changes nothing outside INFRA_PATH_PATTERNS but
+    what the removal needs (see the section comment)."""
+    sections = _diff_sections(text)
+    if sections is None or set(sections) != paths:
+        return False
+    removed = set()
+    for path, lines in sections.items():
+        body = [l for l in lines if l.strip()]
+        if (len(body) == 6 and body[0] == "deleted file mode 160000"
+                and re.fullmatch(r"index [0-9a-f]{7,64}\.\.0{7,64}", body[1])
+                and body[2:5] == [f"--- a/{path}", "+++ /dev/null", "@@ -1 +0,0 @@"]
+                and re.fullmatch(r"-Subproject commit [0-9a-f]{40,64}", body[5])):
+            removed.add(path)
+    if not removed or ".gitmodules" not in sections:
+        return False
+    names = {p.rsplit("/", 1)[-1] for p in removed}
+    mention = re.compile(r"(?<![\w-])(?:" + "|".join(re.escape(n) for n in sorted(names)) + r")(?![\w-])")
+    for path, lines in sections.items():
+        if path in removed or is_infra_path(path):
+            continue
+        hunks = _hunks(lines)
+        if not hunks:
+            return False
+        if path == ".gitmodules":
+            gone, headers = set(), 0
+            for hunk in hunks:
+                # Whether the section the current line sits in is being
+                # deleted; a hunk can open mid-section, which counts as kept.
+                in_deleted = False
+                for line in hunk:
+                    if line.startswith("\\"):
+                        # `\ No newline at end of file`: about the line
+                        # above it, not a line of the file.
+                        continue
+                    if line.startswith("+"):
+                        return False
+                    if not line.startswith("-"):
+                        if line[1:].startswith("["):
+                            in_deleted = False
+                        elif line[1:].strip() and in_deleted:
+                            return False
+                        continue
+                    m = _GITMODULES_LINE.fullmatch(line)
+                    if not m:
+                        return False
+                    if m.group(1) is None:
+                        headers += 1
+                        in_deleted = True
+                    elif not in_deleted:
+                        return False
+                    elif m.group(1) == "path":
+                        gone.add(m.group(2))
+            if gone != removed or headers != len(removed):
+                return False
+            continue
+        if not _REMOVAL_TEXT_FILES.fullmatch(path):
+            return False
+        # A comment line in a Quarto config changes nothing a reader sees,
+        # so it may change freely, like the one that explained the fallback.
+        free = _YAML_COMMENT if _ROOT_QUARTO_CONFIG.fullmatch(path) else None
+        for hunk in hunks:
+            minus = [l[1:] for l in hunk if l.startswith("-")]
+            plus = [l[1:] for l in hunk if l.startswith("+")]
+            if free:
+                minus = [l for l in minus if not free.fullmatch(l)]
+                plus = [l for l in plus if not free.fullmatch(l)]
+                if not minus and not plus:
+                    continue
+            if (not minus or len(plus) > len(minus)
+                    or not all(mention.search(l) for l in minus)
+                    or any(mention.search(l) for l in plus)):
+                return False
+    return True
+
+
+def submodule_removal_applies(target: str, number: int, paths: set) -> bool:
+    """True when PR `number` in `target` only removes submodules, with the
+    lines that named them (`submodule_removal_paths`)."""
+    if ".gitmodules" not in paths:
+        return False
+    deadline = time.monotonic() + SUBMODULE_FETCH_BUDGET_S
+    text = fetch_pr_text(target, number, "diff", deadline)
+    if not text or not _diff_names_all(text, paths):
+        return False
+    return submodule_removal_paths(text, paths)
 
 
 # --- Quarto filter lists count as infra (ai-config#6309) --------------------
@@ -3453,12 +3606,13 @@ def _filter_list_line(lines: list, i: int) -> bool:
     return False
 
 
-def quarto_filters_only(text: str, head_text) -> bool:
+def _quarto_config_lines_only(text: str, head_text, added_ok, removed_ok) -> bool:
     """True when every non-infra file of diff `text` is a root Quarto config
-    file (`_quarto.yml`, `_quarto-<profile>.yml`) changed in place, and each
-    line the diff adds is a filter-list line (`_filter_list_line`) of the head
-    file that `head_text(path)` reads (None when unreadable), and each line it
-    removes is one of the base file, rebuilt from the head and the diff."""
+    file (`_quarto.yml`, `_quarto-<profile>.yml`) changed in place, and
+    `added_ok(lines, i)` holds for each line the diff adds to the head file
+    that `head_text(path)` reads (None when unreadable), and `removed_ok` for
+    each line it removes from the base file, rebuilt from the head and the
+    diff."""
     if not _in_place_text_diff(text):
         return False
     found = False
@@ -3484,12 +3638,18 @@ def quarto_filters_only(text: str, head_text) -> bool:
         base, removed = rebuilt
         if not added and not removed:
             return False
-        if not all(_filter_list_line(lines, i) for i in added):
+        if not all(added_ok(lines, i) for i in added):
             return False
-        if not all(_filter_list_line(base, i) for i in removed):
+        if not all(removed_ok(base, i) for i in removed):
             return False
         found = True
     return found
+
+
+def quarto_filters_only(text: str, head_text) -> bool:
+    """True when diff `text` changes only filter-list lines
+    (`_filter_list_line`) of root Quarto config files, besides infra files."""
+    return _quarto_config_lines_only(text, head_text, _filter_list_line, _filter_list_line)
 
 
 def quarto_filters_applies(target: str, number: int, paths: set, head_sha: str) -> bool:
@@ -3502,6 +3662,126 @@ def quarto_filters_applies(target: str, number: int, paths: set, head_sha: str) 
     if not text or not _diff_names_all(text, paths):
         return False
     return quarto_filters_only(text, lambda p: fetch_file_text(target, p, head_sha, deadline))
+
+
+# --- Shared site scripts from qwt count as infra (ai-config#7068) -----------
+#
+# Ezra, 2026-12-22, of itds#260 (a copy of qwt's `anchor-index.py` and the
+# `post-render` entry that runs it): "should 260 be infra", then
+# "approve ai-config#7068". The script reads the rendered pages and writes a
+# JSON list of link targets, so it changes no prose, code or math.
+#
+# The scripts are listed by name, because qwt also shares files that do change
+# what a page shows (its theme picker, its Racket engine): add one here only
+# after checking that it writes to no page. A listed script counts only while
+# it equals qwt main's copy, apart from whole-line `# check-<name>: allow`
+# pragmas, so a local edit is content. A config file may only gain the
+# `post-render:` key of `project:`, entries naming a listed script, and
+# comments beside them. As for filter lists, the YAML is read line by line,
+# and any shape the reading below does not know denies.
+SITE_SCRIPT_REPO = "morrison-lab/qwt"
+SITE_SCRIPT_REF = "main"
+SITE_SCRIPTS = frozenset({"anchor-index.py"})
+SITE_SCRIPT_FETCH_BUDGET_S = 6.0
+_CHECK_PRAGMA_LINE = re.compile(r"# check-[\w-]+: allow(?:-[\w-]+)?(?:[: ].*)?")
+_YAML_PROJECT_KEY = re.compile(r"project:" + _YAML_END)
+_YAML_POST_RENDER_KEY = re.compile(r"( +)post-render:" + _YAML_END)
+_YAML_LIST_ITEM = re.compile(r"( *)- ([\w./-]+)" + _YAML_END)
+
+
+def _without_pragmas(text: str) -> list:
+    """`text`'s lines, less each whole-line check pragma."""
+    return [x for x in text.split("\n") if not _CHECK_PRAGMA_LINE.fullmatch(x)]
+
+
+def _post_render_items(lines: list, i: int) -> dict | None:
+    """{line index: entry} for the block list under the `post-render:` key at
+    line `i` of YAML `lines`; or None unless that key is directly under
+    `project:`, is the only `post-render:` line in the file, and holds
+    nothing but one-word entries at one indent."""
+    m = _YAML_POST_RENDER_KEY.fullmatch(lines[i])
+    if not m or sum("post-render:" in x and not _skippable(x) for x in lines) != 1:
+        return None
+    key = len(m.group(1))
+    holder = next((x for x in reversed(lines[:i]) if not _skippable(x) and _indent(x) < key), "")
+    if not _YAML_PROJECT_KEY.fullmatch(holder):
+        return None
+    items, at = {}, None
+    for j in range(i + 1, len(lines)):
+        if _skippable(lines[j]):
+            continue
+        ind = _indent(lines[j])
+        if ind < key or (ind == key and not lines[j].lstrip().startswith("-")):
+            break
+        item = _YAML_LIST_ITEM.fullmatch(lines[j])
+        if not item or (at is not None and ind != at):
+            return None
+        at = ind
+        items[j] = item.group(2)
+    return items or None
+
+
+def _site_script_line(lines: list, i: int) -> bool:
+    """True when line `i` of YAML `lines` is a `post-render` entry naming a
+    listed script, the `post-render:` key of a list of only those, or a
+    comment directly beside one of these at the same indent."""
+    keys = [j for j, x in enumerate(lines) if _YAML_POST_RENDER_KEY.fullmatch(x)]
+    items = _post_render_items(lines, keys[0]) if len(keys) == 1 else None
+    if not items:
+        return False
+    good = {j for j, name in items.items() if name in SITE_SCRIPTS}
+    # An added key above a list that was already there would turn another
+    # key's entries into post-render steps, so the key needs a list of its own.
+    if len(good) == len(items):
+        good.add(keys[0])
+    if i in good:
+        return True
+    if not _YAML_COMMENT.fullmatch(lines[i]):
+        return False
+    for step in (1, -1):
+        j = i + step
+        while 0 <= j < len(lines) and _YAML_COMMENT.fullmatch(lines[j]):
+            j += step
+        if j in good and _indent(lines[j]) == _indent(lines[i]):
+            return True
+    return False
+
+
+def _diff_without(text: str, drop: frozenset) -> str:
+    """Diff `text` less the sections of files in `drop` changed at one path."""
+    out = []
+    for part in re.split(r"(?m)^(?=diff --git )", text):
+        m = _DIFF_HEADER.fullmatch(part.split("\n", 1)[0])
+        if not (m and m.group(1) == m.group(2) and m.group(1) in drop):
+            out.append(part)
+    return "".join(out)
+
+
+def site_script_applies(target: str, number: int, paths: set, head_sha: str) -> bool:
+    """True when PR `number` in `target` changes nothing outside infra paths
+    but root copies of qwt's SITE_SCRIPTS and the `post-render` entries that
+    run them."""
+    rest = {p for p in paths if not is_infra_path(p)}
+    configs = {p for p in rest if _ROOT_QUARTO_CONFIG.fullmatch(p)}
+    if target == SITE_SCRIPT_REPO or not head_sha or not rest or rest - configs - SITE_SCRIPTS:
+        return False
+    deadline = time.monotonic() + SITE_SCRIPT_FETCH_BUDGET_S
+    # A config entry runs the script the head holds, so that copy is checked
+    # even when the PR leaves it alone.
+    for name in sorted(SITE_SCRIPTS if configs else rest):
+        copy = fetch_file_text(target, name, head_sha, deadline)
+        source = fetch_file_text(SITE_SCRIPT_REPO, name, SITE_SCRIPT_REF, deadline)
+        if not copy or not source or _without_pragmas(copy) != _without_pragmas(source):
+            return False
+    if not configs:
+        return True
+    text = fetch_pr_text(target, number, "diff", deadline)
+    if not text or not _diff_names_all(text, paths):
+        return False
+    return _quarto_config_lines_only(
+        _diff_without(text, SITE_SCRIPTS),
+        lambda p: fetch_file_text(target, p, head_sha, deadline),
+        _site_script_line, lambda lines, i: False)
 
 
 # --- Pure-move PRs count as infra (ai-config#6189) ------------------------
@@ -4039,8 +4319,15 @@ def _load_fences():
 
 
 def code_or_math_lines(text: str) -> set | None:
-    """0-based indices of lines inside a fenced code block or a `$$` display
-    block, or None when the fences cannot be read."""
+    """0-based indices of lines inside a fenced code block or in a paragraph
+    that holds a `$$`, or None when the fences cannot be read.
+
+    Pandoc ends no display math across a blank line, so a run of lines with no
+    blank line between them holds every display that starts in it. Taking the
+    whole run needs no guess about which `$$` opens and which closes. Pairing
+    them once left `$$x = 1$$ {#eq-x}` open, which refused a links-only PR
+    (itds#262) and read the next real display as prose. A blank line inside a
+    fence does not end a run."""
     fences = _load_fences()
     if fences is None:
         return None
@@ -4051,19 +4338,17 @@ def code_or_math_lines(text: str) -> set | None:
     if unclosed:
         return None
     lines = set(fenced)
-    inside = False
-    for i, line in enumerate(text.split("\n")):
-        s = line.strip()
-        if inside:
-            lines.add(i)
-        if s.startswith("$$"):
-            if inside:
-                inside = False
-            elif len(s) >= 4 and s.endswith("$$"):
-                lines.add(i)
-            else:
-                inside = True
-                lines.add(i)
+    run = []
+    has_math = False
+    for i, line in enumerate(text.split("\n") + [""]):
+        if line.strip() or i in fenced:
+            run.append(i)
+            has_math = has_math or "$$" in line
+            continue
+        if has_math:
+            lines.update(run)
+        run = []
+        has_math = False
     return lines
 
 
@@ -8525,6 +8810,14 @@ def main() -> int:
         "by the user, executing under an explicit override (e.g. ALLOW_MERGE=1 or active /mwc), or "
         "merging a PR whose target repo carries a standing grant (see STANDING_MERGE_GRANT_REPOS), "
         "or merging an infra-only PR under the standing infra-PR grant (see INFRA_PATH_PATTERNS).\n\n"
+        "The typed named grant and the infra-PR grant cover one Bash form only: "
+        "`gh api -X PUT repos/<owner>/<repo>/pulls/<N>/merge`, or `--method PUT`, with at most "
+        "`-f merge_method=squash|merge|rebase` and `-f sha=<40-hex head sha>`, each once; "
+        "the infra-PR grant also requires the `-f sha=` field, so an infra merge without it is refused. "
+        "Any extra word (`--jq`, a redirect, a pipe, a quote, `&&`) makes the command a free-form "
+        "merge, which those two grants do not cover, so an infra PR is refused for that alone. "
+        "(The per-repository standing grant has no such form requirement.) "
+        "Re-run the exact form before concluding the PR is not infra.\n\n"
         "A plain-English grant the user typed in this session (`mwc`, `mwr`, `mwrs`, \"merge them all\", "
         "\"merge when ready\") is read from the transcript and needs no command; if one was "
         "given and this still blocks, the words were not recognized, so say so rather than "

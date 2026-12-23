@@ -80,6 +80,31 @@ Keep the cross-reference link to the group's page.
 - **Do:** flag an existing credit to the group's own work for removal in review.
 - **Don't:** report a credit to the group's own work as missing in review, or add one.
 
+## Logan Sizemore's materials may be used freely with attribution
+
+Ezra, 2026-12-22: "we can use Logan's materials freely with attribution".
+Ezra maintains the notes and decides what they may use, so an agent relies on this statement.
+The agent that wrote it down has not read the grant it rests on.
+If you come across that grant and it says less than this, tell Ezra before you use more material.
+Logan is read as Logan Sizemore, whose Spring 2025 lectures the lds notes credit.
+
+So an agent may copy, adapt, move between the lab's repositories and publish Logan's lecture notes, exercises and figures,
+without looking for the grant first.
+Each item keeps a credit to Logan by name that readers can see, placed as in "Where the credit goes" below.
+The credit moves with the item.
+
+The statement covers Logan's own work only:
+
+- It does not cover Kameron Decker Harris's or Brian Hutchinson's material.
+  Brian Hutchinson's permission has conditions, so read its file before touching that material
+  (the paragraph on permissions to use other people's material in [lds's `CLAUDE.md`](https://github.com/Morrison-Lab/lds/blob/main/CLAUDE.md)).
+- It does not cover a figure or passage that Logan's lectures took from someone else.
+- It does not change which repository holds graded questions and their answers.
+
+- **Do:** move an exercise adapted from Logan's lectures to the site that teaches its topic, with its "Source" credit inside the div.
+- **Don't:** hold Logan's material back until a grant file turns up,
+  as a session did on 2026-12-22 with two surface exercises for [vcods#23](https://github.com/Morrison-Lab/vcods/issues/23).
+
 ## The group's tools and templates are its own work too
 
 The rule covers the group's tooling, not only its content.
@@ -89,7 +114,16 @@ Ezra, 2026-10-26, on [psw#362](https://github.com/Morrison-Lab/psw/pull/362): "w
 Credit still goes to outsiders by name, and a plain link for further reading stays.
 The mechanism is gha's `check-self-credits` ([gha#1249](https://github.com/Morrison-Lab/gha/pull/1249)),
 which needs each repository's own tools and templates listed under `names` in `.github/own-works.yml`.
+Before a push, `hooks/no-push-with-failing-notes-checks.py` runs it on the added lines
+([psw#761](https://github.com/Morrison-Lab/psw/issues/761)).
+The hook covers a repository that calls `check-self-credits.yml` or runs the check on a `run-check.sh` line,
+not one that gets it only through gha's `content-checks.yml` bundle.
+It denies the push only when the check blocks in that repository's CI,
+and only notes a credit that is still uncommitted.
+So word a pointer to a lab page as further reading the first time.
 
+- **Do:** write "see the [chapter on ethics](https://morrison-lab.github.io/lds/chapters/ethics.html) in lds".
+- **Don't:** write "adapted from the [chapter on ethics](https://morrison-lab.github.io/lds/chapters/ethics.html) in lds".
 - **Do:** list the group's templates and tools under `names` in `.github/own-works.yml`.
 - **Don't:** end a lab site with an Acknowledgments section that names the lab, its tooling or its templates.
 

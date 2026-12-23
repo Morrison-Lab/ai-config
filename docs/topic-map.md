@@ -329,6 +329,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/ask-when-instruction-contradicts-rule.md` | When the maintainer gives an instruction that seems to contradict a recorded rule or guideline, ask which of these it is, quoting the rule and linking where... |  |
 | `shared/workflow/assign-subagent-worktrees.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/automated-review-before-human.md` | Never ask a person to review work until its automated review is clean or deadlocked. That holds in every repository, project and forge (GitHub, GitLab, or an... |  |
+| `shared/workflow/avoid-approval-prompts.md` | The detail behind `AGENTS.md`'s "Cloud sessions use MCP tools, not Bash, wherever one exists", which holds the rule itself. |  |
 | `shared/workflow/avoid-false-dichotomies.md` | Avoid false dichotomies. When laying out alternatives --- in a question to the user, a design note, a PR description --- test whether they are actually exclu... |  |
 | `shared/workflow/avoid-rabbit-holes.md` | A rabbit hole is a loop of fixes where each round closes one instance of a problem and the next round finds another instance of the same family. Every fix is... |  |
 | `shared/workflow/batch-merge-and-resolve.md` | When several open PRs need syncing or conflict resolution, do them **together in one pass**, not one at a time as each conflict flag appears. Batch merge and... |  |
@@ -371,6 +372,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/freezes-allow-filing.md` | Ezra, 2026-11-12: "a freeze shouldn't prevent you from filing issues" (ai-config#5574). |  |
 | `shared/workflow/fully-clean.md` | "Fully clean" is the terminal state the ARDI review loop drives toward. A GitHub PR is **fully clean** when **both** of these hold, verified via `python3 scr... |  |
 | `shared/workflow/gate-external-communication.md` | Before sending any outward communication to a repository, positively verify that the user is a member of that specific repository. |  |
+| `shared/workflow/generated-artifact-precommit-hook.md` | A repository that commits files a generator writes (`man/` and `NAMESPACE` from roxygen comments, a calendar table from a YAML file) can catch a stale copy b... |  |
 | `shared/workflow/github-relationships.md` | Ezra, 2026-11-03 (`cai:`, ai-config#4907): use GitHub's relationships field for **every** relationship among issues and PRs. Prose such as "Blocked by #N", "... |  |
 | `shared/workflow/global-by-default.md` | An instruction from the user applies to every project and repository unless the user explicitly limits it to one. "We are working on project X" is not a limit. |  |
 | `shared/workflow/going-public.md` | Making a repository public is hard to undo: the contents can be cached and indexed even if the repository is later made private. Follow this order, and chang... |  |

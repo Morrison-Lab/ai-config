@@ -27,11 +27,13 @@ Recorded-safe patterns:
   pattern's text. `--no-markers` ignores markers and reports every finding (the
   negative control).
 
+Exits 1 on any finding, 2 when no scan path exists, and 0 otherwise.
+
 Usage:
   python3 scripts/check_regex_patterns.py
   python3 scripts/check_regex_patterns.py --paths hooks/ scripts/ plugins/
   python3 scripts/check_regex_patterns.py --json
-  python3 scripts/check_regex_patterns.py --timeout 0.25 --strict
+  python3 scripts/check_regex_patterns.py --timeout 0.25
   python3 scripts/check_regex_patterns.py --no-markers
 """
 from __future__ import annotations
@@ -827,11 +829,6 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Emit JSON output instead of text",
     )
-    parser_cli.add_argument(
-        "--strict",
-        action="store_true",
-        help="Exit with non-zero code on any finding or warning",
-    )
     args = parser_cli.parse_args(argv)
 
     scan_dirs = args.paths if args.paths is not None else [ROOT / d for d in DEFAULT_SCAN_DIRS]
@@ -858,10 +855,6 @@ def main(argv: list[str] | None = None) -> int:
 
     vuln_count = sum(len(r.findings) for r in all_reports)
 
-    has_dynamic_timeout = any(f.kind == "dynamic_backtracking_timeout" for r in all_reports for f in r.findings)
-    has_vulnerability = any(f.severity == "vulnerability" for r in all_reports for f in r.findings)
-    should_fail = has_dynamic_timeout or (args.strict and vuln_count > 0) or (args.paths is not None and has_vulnerability)
-
     if args.json:
         payload = {
             "status": "vulnerabilities_found" if vuln_count > 0 else "clean",
@@ -881,11 +874,10 @@ def main(argv: list[str] | None = None) -> int:
             ],
         }
         print(json.dumps(payload, indent=2))
-        return 1 if should_fail else 0
+        return 1 if vuln_count > 0 else 0
 
     if vuln_count > 0:
-        header = "FAILED" if should_fail else "WARNING"
-        print(f"{header}: Found {vuln_count} regex finding(s) across {len(all_reports)} pattern(s):", file=sys.stderr)
+        print(f"FAILED: Found {vuln_count} regex finding(s) across {len(all_reports)} pattern(s):", file=sys.stderr)
         for r in all_reports:
             rel = r.file_path
             try:
@@ -898,8 +890,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"    - [{f.severity.upper()}] {f.kind}: {f.message}", file=sys.stderr)
                 if f.details:
                     print(f"      Details: {f.details}", file=sys.stderr)
-        if should_fail:
-            return 1
+        return 1
 
     print(f"OK: Checked regex patterns across {len(files_to_scan)} Python file(s); no catastrophic backtracking risks found.")
     return 0

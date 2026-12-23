@@ -108,6 +108,21 @@ def main():
     code, _ = run_script(p)
     check("a failed check exits 1 (not clean)", code == 1)
 
+    # --- legacy commit statuses in payload mode (ai-config#3106) ---
+    code, out = run_script(base_payload())
+    check("a payload without commit_statuses says so in a NOTE",
+          code == 0 and "commit statuses not checked" in out)
+    for value, want, needle in (
+        ([], 0, "FULLY CLEAN"),
+        ([{"context": "jules/review", "state": "success"}], 0, "FULLY CLEAN"),
+        ([{"context": "jules/review", "state": "pending"}], 1, "jules/review"),
+        ({"error": "fetch failed: HTTP 502"}, 2, "HTTP 502"),
+        ("oops", 2, "commit_statuses"),
+    ):
+        code, out = run_script({**base_payload(), "commit_statuses": value})
+        check(f"commit_statuses {value!r} exits {want} and says why",
+              code == want and needle in out and "commit statuses not checked" not in out)
+
     # --- merge prerequisites in payload mode (ai-config#6398) ---
     p = base_payload()
     p["merge_blockers"] = ["#41 is open and must merge first"]

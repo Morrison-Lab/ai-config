@@ -1121,7 +1121,10 @@ RX_ASK_CONSEQUENCE = re.compile(
     r"\A\s*I merge " + _ASK_PR + r"\s*\.?\s*\Z", re.IGNORECASE)
 # The card may carry only these keys, and each option only a label and a
 # consequence, so nothing rides in a field no check reads.
-CARD_KEYS = frozenset({"question", "options", "recommended", "reason", "context"})
+# `update_type` labels the card for the app, which requires it, and may hold only
+# one of the app's own values.
+CARD_KEYS = frozenset({"question", "options", "recommended", "reason", "context", "update_type"})
+UPDATE_TYPES = frozenset({"progress", "result", "ready", "needs_you"})
 OPTION_KEYS = frozenset({"label", "consequence"})
 # The reason and context, and the declining option, may explain, but hold no
 # number, no PR word, no merge or landing verb and no word of scope, so they
@@ -1164,6 +1167,8 @@ def card_ref(card):
     if not all(isinstance(o, dict) and set(o) <= OPTION_KEYS for o in opts):
         return None
     if not isinstance(card.get("recommended", 0), int):
+        return None
+    if str(card.get("update_type", "needs_you")) not in UPDATE_TYPES:
         return None
     if not all(isinstance(card.get(k) or "", str) for k in ("reason", "context")):
         return None

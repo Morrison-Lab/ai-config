@@ -91,9 +91,23 @@ exported for the session -- see `no-fable-subagent.py`'s
 `FABLE_SUBAGENT_OK=1`, the same convention), clears the deny and falls
 through to the WARN above unchanged.
 
+## The opposite mistake: `isolation: "worktree"` for another repository
+
+`isolation: "worktree"` puts the worktree in the session's own repository,
+never in one the brief names, so a brief that targets another clone hands the
+agent a valid worktree of the wrong repo and nothing errors (ai-config#1594,
+observed 2026-08-17). The hook WARNs when the field is `"worktree"` and the
+prompt holds an absolute (or `~/`) path inside a git repository whose common
+git directory differs from the one at `cwd`. That is a filesystem fact, not a
+reading of the prose: a path under no repository, or under any worktree of the
+session's own repository, stays silent. It cannot tell a target from a file the
+brief only asks the agent to read, so it never denies. A repository named
+without an absolute path goes unseen.
+
 ## Classifying write-capable
 
-`subagent_type` is the only reliable signal in the payload; prompt text is not.
+`subagent_type` is the only reliable signal in the payload for this; prompt
+text is not.
 Two exemption bases, both contracts rather than tool inventories:
 `Explore` and `Plan` are exempt because the harness defines them as read-only
 **roles** (it grants neither `Edit`, `Write`, nor `NotebookEdit` to either),
@@ -126,8 +140,10 @@ its input is malformed costs more than the omission it reports.
 """
 import json
 import os
+import re
 import subprocess
 import sys
+import time
 
 _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
 if _LIB not in sys.path:
@@ -164,6 +180,9 @@ NOTE = (
     "Either pass `isolation: \"worktree\"`, or decide deliberately that this one "
     "does not need it and say so. Both are fine; leaving it unmarked is what is "
     "not.\n\n"
+    "If the brief targets a DIFFERENT repository, `isolation` cannot help: the "
+    "worktree lands in this session's repo. Brief the agent to make its own "
+    "worktree in the target clone instead.\n\n"
     "If you do assign one: brief the agent to stay inside its assigned worktree, "
     "and to push early. A pushed commit survives anything that happens to a "
     "working tree."
@@ -304,6 +323,9 @@ DENY = (
     "Pass `isolation: \"worktree\"` -- one parameter -- and brief the agent to "
     "stay inside its assigned worktree and never run `git checkout`/"
     "`git switch` in the primary checkout.\n\n"
+    "If `isolation: \"worktree\"` is refused too (a cloud project thread can "
+    "refuse it), commit and push first: then no work can be stranded, and this "
+    "launch passes.\n\n"
     "If this specific launch is genuinely safe despite the above, set "
     f"`{OVERRIDE_ENV}=1` for THIS command only (never export it for the "
     "session) and say why."
@@ -426,6 +448,63 @@ def _should_deny(payload, cwd):
                        stranded=stranded)
 
 
+# ----------------------------------------------------- cross-repository dispatch
+
+CROSS_REPO_NOTE = (
+    "`isolation: \"worktree\"` creates the worktree in THIS session's "
+    "repository, but the prompt names `{path}`, which is in a different one "
+    "(`{repo}`).\n\n"
+    "If the agent is to work there, drop `isolation` and brief it to create its "
+    "own worktree in that clone. If the path is only something to read, carry "
+    "on."
+)
+
+# Not preceded by a word character, `.`, `:`, `/`, `~` or `-`, so URL paths and
+# relative paths are not read as absolute ones.
+_ABS_PATH = re.compile(r"(?<![\w.:/~-])~?/[\w.@+-]+(?:/[\w.@+-]+)*")
+MAX_PATHS = 20
+# Seconds for the whole path scan, so slow git calls stay inside the hook timeout.
+SCAN_BUDGET = 5
+
+
+def _common_git_dir(directory):
+    """The repository's shared git directory, identical for all its worktrees."""
+    out = _git(directory, ["rev-parse", "--git-common-dir"], timeout=2)
+    if not out or not out.strip():
+        return None
+    return os.path.realpath(os.path.join(directory, out.strip()))
+
+
+def cross_repo(payload, cwd):
+    """Return (path, git dir) for a prompt path in another repository while
+    `isolation: "worktree"` is set, else None."""
+    if not is_subagent_tool(payload.get("tool_name")):
+        return None
+    tool_input = payload.get("tool_input")
+    if not isinstance(tool_input, dict) or tool_input.get("isolation") != "worktree":
+        return None
+    prompt = tool_input.get("prompt")
+    if not isinstance(prompt, str):
+        return None
+    home = _common_git_dir(cwd)
+    if home is None:
+        return None  # no session repository to compare against
+
+    deadline = time.monotonic() + SCAN_BUDGET
+    paths = dict.fromkeys(p.rstrip(".") for p in _ABS_PATH.findall(prompt))
+    for path in list(paths)[:MAX_PATHS]:
+        if time.monotonic() > deadline:
+            break
+        directory = os.path.expanduser(path)
+        # A brief may name a file the agent is to create.
+        while not os.path.isdir(directory) and directory != os.path.dirname(directory):
+            directory = os.path.dirname(directory)
+        other = _common_git_dir(directory)
+        if other is not None and other != home:
+            return path, other
+    return None
+
+
 def _read_payload() -> tuple[dict, bool]:
     """Parse payload from sys.argv (--dry-run / --simulate) or sys.stdin."""
     args = sys.argv[1:]
@@ -477,12 +556,31 @@ def main() -> int:
         return 0
 
     subagent_type = unassigned(payload)
-    if subagent_type is None:
-        if is_dry_run:
-            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse"}}))
-        return 0
-
-    note = NOTE.format(subagent_type=subagent_type)
+    if subagent_type is not None:
+        note = NOTE.format(subagent_type=subagent_type)
+        summary = (
+            f"Agent launch without `isolation` (subagent_type: {subagent_type}). "
+            "Assign a worktree or decide deliberately not to."
+        )
+    else:
+        try:
+            found = cross_repo(payload, cwd)
+        except Exception as exc:  # fail open, never crash the launch
+            print(f"flag-unassigned-worktree: could not check the prompt paths ({exc})",
+                  file=sys.stderr)
+            found = None
+        if found is None:
+            if is_dry_run:
+                print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse"}}))
+            return 0
+        repo = found[1]
+        if os.path.basename(repo) == ".git":
+            repo = os.path.dirname(repo)
+        note = CROSS_REPO_NOTE.format(path=found[0], repo=repo)
+        summary = (
+            f"`isolation: \"worktree\"` with a prompt naming another repository "
+            f"({found[0]})."
+        )
 
     out = {
         "hookSpecificOutput": {
@@ -491,10 +589,7 @@ def main() -> int:
         },
     }
     if not os.environ.get("ANTIGRAVITY_AGENT"):
-        out["systemMessage"] = (
-            f"Agent launch without `isolation` (subagent_type: {subagent_type}). "
-            "Assign a worktree or decide deliberately not to."
-        )
+        out["systemMessage"] = summary
     print(json.dumps(out))
     return 0
 

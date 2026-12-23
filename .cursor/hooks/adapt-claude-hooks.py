@@ -60,7 +60,6 @@ ENV_PREFIX = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(\S+)\s+")
 # scripts fail closed or loop until they see one, so running them on
 # Cursor is a lockout rather than a no-op.
 SKIP_WITHOUT_TOOL_RESULT = frozenset({
-    "no-push-without-self-review.py",
     "no-unreviewed-pr.py",
     "no-unmonitored-pr.py",
 })

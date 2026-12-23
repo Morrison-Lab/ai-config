@@ -219,8 +219,12 @@ The [`google-antigravity/antigravity-sdk-python`](https://github.com/google-anti
 
 - In Antigravity / Gemini CLI, `invoke_subagent` dispatches subagents asynchronously in the background, returning `{conversationId, ...}` immediately.
 - The subagent's completed report arrives as an incoming reactive message from the subagent's conversation ID, rather than as the synchronous tool step result of `invoke_subagent`.
-- Consequently, client-side pre-tool hooks (such as `no-push-without-self-review.py`) that parse the direct tool-result output of the subagent tool call will not find the verdict embedded in the initial dispatch step result.
-- Once the asynchronous subagent has finished and returned its verified clean review report and fingerprint, use the authorized prefix `ALLOW_UNREVIEWED_PUSH=1` for the `git push` invocation.
+- So wait for that message, with its verified clean review report and fingerprint, before running `git push`.
+- No hook refuses an unreviewed push now, and the push needs no prefix:
+  [#4177](https://github.com/Morrison-Lab/ai-config/issues/4177) unregistered `hooks/no-push-without-self-review.py` on 2026-10-01.
+- The rest of this list, up to the `gh pr create` item, applies only where an older install still registers that guard.
+- The guard parses the direct result of the subagent call, so it does not find a verdict that arrives in a later message.
+  There, use the prefix `ALLOW_UNREVIEWED_PUSH=1` for the `git push` invocation once the clean report has arrived.
   (Observed in live Antigravity sessions 2026-09-01.)
 - That advice was written when the guard admitted a verdict only from an `Agent`-tool result, and its original parenthetical said the `AGENT_TOOLS` set rejects `Bash`/`run_command` output outright.
   That is no longer true: since #3327 (merged 2026-09-07, six days after the observation above) the guard also admits a `Bash` call in the shape `agy --print '<prompt>'`.

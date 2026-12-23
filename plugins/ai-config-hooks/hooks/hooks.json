@@ -337,7 +337,7 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/require-ruleset-on-repo-create.py\"'",
             "timeout": 10,
             "script": "require-ruleset-on-repo-create.py",
-            "why": "Ezra, 2026-11-17: 'why didn't you add branch protections to Morrison-Lab/answer-space when you created it?' The ruleset-at-creation rule (shared/workflow/repo-templates.md, ai-config#4671) was prose only, and 32 qwt course repos missed it too (ai-config#5610). DENIES a `gh repo create` whose own command chain does not also apply the ruleset (apply-all.sh --apply <name>, a template's apply-rulesets.sh, or a gh api ruleset write), and denies mcp__github__create_repository outright because the cloud proxy refuses ruleset writes. Stateless, so no pending repo can be lost between turns. Fails open on a broken shellcmd import."
+            "why": "Ezra, 2026-11-17: 'why didn't you add branch protections to Morrison-Lab/answer-space when you created it?' The ruleset-at-creation rule (shared/workflow/repo-templates.md, ai-config#4671) was prose only, and 32 qwt course repos missed it too (ai-config#5610). DENIES a `gh repo create` unless it names the owner and its own command chain also applies the ruleset to that repository (apply-all.sh --apply <name>, a template's apply-rulesets.sh <owner>/<name>, or a gh api ruleset write). Denies outright a `gh api` call that creates a repository, because the hook cannot tell which one it makes, and any server's create_repository MCP tool, because it cannot know that a ruleset call will follow. Denies outright any create in the PowerShell tool, except that one run through `bash -c` there is checked as Bash (ai-config#6997). Stateless, so no pending repo can be lost between turns. Fails open on a broken shellcmd import."
           },
           {
             "type": "command",
@@ -510,6 +510,20 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-git-history-rewrite.py\"'",
+            "timeout": 10,
+            "script": "no-git-history-rewrite.py",
+            "why": "ai-config#5477, part of #5317: CC Safety Net v2.7.12 passes `git filter-branch` and `git filter-repo` at its standard level. Both rewrite every commit they touch, so the force push that follows discards the base of every other clone and open pull request, and filter-repo also deletes the origin remote. DENIES both, and the git-filter-repo program. Help, version, --analyze and --dry-run pass. Clearable with ALLOW_HISTORY_REWRITE=1 on the same command. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-interpreter-delete-system-path.py\"'",
+            "timeout": 10,
+            "script": "no-interpreter-delete-system-path.py",
+            "why": "ai-config#5478, part of #5317: CC Safety Net v2.7.12 denies `rm -rf /home` and passes the same deletion written as `python3 -c` with shutil.rmtree. DENIES a python -c, node -e, perl -e or ruby -e text that calls a deletion function on a literal path that scripts/lib/system_paths.py protects: /, a top-level directory, a system tree, or the home directory or a directory containing it. Clearable with ALLOW_INTERPRETER_DELETE=1 on the same command. Fails open on parse trouble, and does not read computed paths or script files."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-recursive-rm-unset-variable.py\"'",
             "timeout": 10,
             "script": "no-recursive-rm-unset-variable.py",
@@ -640,7 +654,7 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-bare-stash-pop.py\"'",
             "timeout": 15,
             "script": "no-bare-stash-pop.py",
-            "why": "ai-config#1907 and #3584: the stash stack is shared by every worktree, so a bare `git stash pop` or `apply` takes whatever entry is on top, often another session's; a clean pop drops it into the wrong worktree and exits 0. DENIES `git stash pop|apply` naming no entry (redirections are not entries) when the repository it runs in (cwd moved by cd and git -C, nested sh -c lines included) lists more than one live worktree; an explicit ref or SHA, -h and --help are allowed; eval, xargs and a $VAR git are not followed. Override: ALLOW_BARE_STASH_POP=1. Fails open when shellcmd cannot load, the command does not parse, --git-dir, --work-tree, GIT_DIR or GIT_WORK_TREE redirect the repository, or git worktree list fails."
+            "why": "ai-config#936: DENIES a `git stash`, `stash push` or `stash save` that would save nothing (it usually exits 0, so a comparison runs committed code), judged only when earlier commands on the line are read-only; override ALLOW_NOOP_STASH=1. ai-config#1907 and #3584: the stash stack is shared by every worktree, so a bare `git stash pop` or `apply` takes whatever entry is on top, often another session's; a clean pop drops it into the wrong worktree and exits 0. DENIES `git stash pop|apply` naming no entry (redirections are not entries) when the repository it runs in (cwd moved by cd and git -C, nested sh -c lines included) lists more than one live worktree; an explicit ref or SHA, -h and --help are allowed; eval, xargs and a $VAR git are not followed. Override: ALLOW_BARE_STASH_POP=1. Fails open when shellcmd cannot load, the command does not parse, --git-dir, --work-tree, GIT_DIR or GIT_WORK_TREE redirect the repository, or git worktree list fails."
           },
           {
             "type": "command",
@@ -693,6 +707,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/warn-override-reversal.py\"'",
+            "timeout": 10,
+            "script": "warn-override-reversal.py",
+            "why": "ai-config#3817. An agent told the user three times that it would not use ALLOW_UNREVIEWED_PUSH=1, then used it without asking. WARNS, never denies, when a command puts an ALLOW_... or FABLE_SUBAGENT_OK override, or --force or --no-verify on git push or git commit, into effect and the latest reply naming it says in the first person that the agent will not use it. A later mention by the user, or by the agent without a refusal, settles it. Silent without a readable transcript."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/warn-sweep-pr-without-ask.py\"'",
             "timeout": 10,
             "script": "warn-sweep-pr-without-ask.py",
@@ -710,7 +731,7 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-push-with-failing-notes-checks.py\"'",
             "timeout": 120,
             "script": "no-push-with-failing-notes-checks.py",
-            "why": "Coordinator, 2026-10-26: lds#1409, lds#1422 and lds#1424 each failed CI's check-term-links or check-new-line-breaks within an hour because the thread skipped the local run that lds .claude/project-memory.md already prescribes. DENIES a `git push` when the repo's own doc checks fail locally. It reads the repo's caller workflows for Morrison-Lab/gha check-term-links, check-new-line-breaks and check-title-references jobs and their literal `with:` inputs, and every diff-scoped `.gha/run-check/run-check.sh` line of a bundled-checks workflow such as lds's cluster-checks.yml (ai-config#4986), so every notes repo is covered with no per-repo list, runs gha's own scripts at the pinned ref (a bundled line runs only its own check's script, with no arguments, from a named ref, with only its prefix and a fixed set of suffixes, each value held to the form its suffix allows) from a daily-refreshed cache in ~/.cache/ai-config/gha against origin/main, and names the findings. Clearable with an AI_CONFIG_SKIP_PUSH_CHECKS='<reason>' prefix (a bare 1 is refused; each bypass is appended to ~/.cache/ai-config/push-check-bypass.log). Fails open with a visible note when gha cannot be fetched, a check times out or origin/main is missing. Covers repos that only call the reusable workflow, the gap warn-new-line-breaks-on-push.py leaves (ai-config#3747)."
+            "why": "Coordinator, 2026-10-26: lds#1409, lds#1422 and lds#1424 each failed CI's check-term-links or check-new-line-breaks within an hour because the thread skipped the local run that lds .claude/project-memory.md already prescribes. DENIES a `git push` when the repo's own doc checks fail locally, and only notes findings that are all on uncommitted text. It reads the repo's caller workflows for Morrison-Lab/gha check-term-links, check-new-line-breaks, check-title-references and check-self-credits (psw#761) jobs and their literal `with:` inputs, and every diff-scoped `.gha/run-check/run-check.sh` line of a bundled-checks workflow such as lds's cluster-checks.yml (ai-config#4986), so every notes repo is covered with no per-repo list, runs gha's own scripts at the pinned ref (a bundled line runs only its own check's script, with no arguments, from a named ref, with only its prefix and a fixed set of suffixes, each value held to the form its suffix allows) from a daily-refreshed cache in ~/.cache/ai-config/gha against origin/main, and names the findings. Clearable with an AI_CONFIG_SKIP_PUSH_CHECKS='<reason>' prefix (a bare 1 is refused; each bypass is appended to ~/.cache/ai-config/push-check-bypass.log). Fails open with a visible note when gha cannot be fetched, a check times out or origin/main is missing. Covers repos that only call the reusable workflow, the gap warn-new-line-breaks-on-push.py leaves (ai-config#3747)."
           },
           {
             "type": "command",
@@ -766,7 +787,7 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/flag-chained-push.py\"'",
             "timeout": 10,
             "script": "flag-chained-push.py",
-            "why": "Lacaedemon/sparta, 2026-09-05: three refusals in one session, each a `git push` either chained after another command with `&&`/`;`/`||` or suffixed by a pipe/redirect. no-clobbering-push.py and the plugin's own no-push-without-self-review.py push policy both parse the WHOLE command text for a push rather than the isolated push segment, so a trailing `2>&1` hands either parser a bare `2` sitting where a commit-ish token would sit in other shapes, and a chained prefix reads as part of the same invocation. A PreToolUse deny rejects the whole Bash call, so a refused chain runs NOTHING -- not the commands before the push either -- and the refusal naming only the push invites the misreading that the prefix succeeded. WARNS, never blocks: neither shape is wrong on its own (an ordinary `git fetch && git push`, a push piped to `tee` for a log), so the message asks the author to run the push alone and, after any refusal, re-check state rather than assume the prefix ran."
+            "why": "Lacaedemon/sparta, 2026-09-05: three refusals in one session, each a `git push` either chained after another command with `&&`/`;`/`||` or suffixed by a pipe/redirect. no-clobbering-push.py, and no-push-without-self-review.py until #4177 unregistered it, parse the WHOLE command text for a push rather than the isolated push segment, so a trailing `2>&1` hands the parser a bare `2` sitting where a commit-ish token would sit in other shapes, and a chained prefix reads as part of the same invocation. A PreToolUse deny rejects the whole Bash call, so a refused chain runs NOTHING -- not the commands before the push either -- and the refusal naming only the push invites the misreading that the prefix succeeded. WARNS, never blocks: neither shape is wrong on its own (an ordinary `git fetch && git push`, a push piped to `tee` for a log), so the message asks the author to run the push alone and, after any refusal, re-check state rather than assume the prefix ran."
           },
           {
             "type": "command",
@@ -1175,14 +1196,15 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/warn-agent-spawn-without-backlog-check.py\"'",
             "timeout": 10,
             "script": "warn-agent-spawn-without-backlog-check.py",
-            "why": "shared/workflow/triage-new-asks.md -- Ezra 2026-10-29 (cai): an orchestrator triages a new ask against the open issues/PRs, live threads and memory before spawning work, instead of starting parallel work. The omission happens at the launch, so the launch is checked. Warns once per session, never blocks, when a write-capable Agent/Task launch has no tracker query (MCP search/list of issues or PRs, gh/glab issue|pr|mr list, gh search) earlier in the transcript; read-only searchers (Explore, Plan, claude-code-guide, statusline-setup) are exempt. A query having run is not evidence its result was used, and thread/memory checks are not lexically visible; inert in cloud sessions (ai-config#2004)."
+            "why": "shared/workflow/triage-new-asks.md -- Ezra 2026-10-29 (cai): an orchestrator triages a new ask against the open issues/PRs, live threads and memory before spawning work, instead of starting parallel work. The omission happens at the launch, so the launch is checked. Warns once per session, never blocks, when a write-capable Agent/Task launch has no tracker query (MCP search/list of issues or PRs, gh/glab issue|pr|mr list, gh search) earlier in the transcript; read-only searchers (Explore, Plan, claude-code-guide, statusline-setup) are exempt. A query having run is not evidence its result was used, and thread/memory checks are not lexically visible; needs a transcript on disk, which a cloud project thread can lack (ai-config#6772)."
           },
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/flag-unassigned-worktree.py\"'",
             "timeout": 10,
             "script": "flag-unassigned-worktree.py",
-            "why": "Surfaces a write-capable Agent launch with no `isolation`, so a decided practice cannot lapse silently -- the omission lives in a tool call, the one surface review, tests, and lint all miss.",
+            "why": "Surfaces a write-capable Agent launch with no `isolation`, so a decided practice cannot lapse silently -- the omission lives in a tool call, the one surface review, tests, and lint all miss. Also warns when isolation: worktree is set and the prompt names a path in another repository.",
+            "_note_cross_repo": "ai-config#1594: also warns when isolation: worktree is set and the prompt names an absolute path in another git repository, since the worktree lands in the session's own repo.",
             "_note_warns_never_blocks": [
               "Emits `additionalContext` and a `systemMessage` and nothing else --",
               "no `permissionDecision` key at all, so the normal permission flow is",
@@ -1336,15 +1358,20 @@
         ]
       },
       {
-        "matcher": "mcp__github__.*",
+        "matcher": "PowerShell|mcp__.*__create_repository",
         "hooks": [
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/require-ruleset-on-repo-create.py\"'",
             "timeout": 10,
             "script": "require-ruleset-on-repo-create.py",
-            "why": "Ezra, 2026-11-17: 'why didn't you add branch protections to Morrison-Lab/answer-space when you created it?' The ruleset-at-creation rule (shared/workflow/repo-templates.md, ai-config#4671) was prose only, and 32 qwt course repos missed it too (ai-config#5610). DENIES a `gh repo create` whose own command chain does not also apply the ruleset (apply-all.sh --apply <name>, a template's apply-rulesets.sh, or a gh api ruleset write), and denies mcp__github__create_repository outright because the cloud proxy refuses ruleset writes. Stateless, so no pending repo can be lost between turns. Fails open on a broken shellcmd import."
-          },
+            "why": "Ezra, 2026-11-17: 'why didn't you add branch protections to Morrison-Lab/answer-space when you created it?' The ruleset-at-creation rule (shared/workflow/repo-templates.md, ai-config#4671) was prose only, and 32 qwt course repos missed it too (ai-config#5610). DENIES a `gh repo create` unless it names the owner and its own command chain also applies the ruleset to that repository (apply-all.sh --apply <name>, a template's apply-rulesets.sh <owner>/<name>, or a gh api ruleset write). Denies outright a `gh api` call that creates a repository, because the hook cannot tell which one it makes, and any server's create_repository MCP tool, because it cannot know that a ruleset call will follow. Denies outright any create in the PowerShell tool, except that one run through `bash -c` there is checked as Bash (ai-config#6997). Stateless, so no pending repo can be lost between turns. Fails open on a broken shellcmd import."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__github__.*",
+        "hooks": [
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-unauthorized-merge.py\"'",
@@ -1832,6 +1859,18 @@
         ]
       },
       {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-edit-main-checkout-from-worktree.py\"'",
+            "timeout": 10,
+            "script": "no-edit-main-checkout-from-worktree.py",
+            "why": "ai-config#1765, third occurrence: a worktree session ran Edit on the bare main checkout's hooks/no-stale-pr-status.py because the prompt's additional-working-directories field lists that path. The checkout is on whatever branch another session left it on, so the edit lands there with no error. DENIES an Edit, Write, MultiEdit or NotebookEdit whose target resolves into the main checkout of the repository the session has a linked worktree for, naming the same file under the worktree; clearable with ALLOW_MAIN_CHECKOUT_EDIT=1 in the session environment. Reads .git entries only, no git process; fails open on any resolution trouble."
+          }
+        ]
+      },
+      {
         "matcher": "mcp__github__update_issue_comment",
         "hooks": [
           {
@@ -1840,6 +1879,18 @@
             "timeout": 15,
             "script": "no-mcp-overwrite-others-comment.py",
             "why": "ai-config#5153, the MCP counterpart of no-patch-comment-id.py (#1152). `mcp__github__update_issue_comment` replaces a comment by id and never passes the Bash hook. DENIES the call when GitHub reports the comment's author as a different login from the authenticated account (for example a claude[bot] review), since the overwrite leaves no edit history to restore from. Editing your own comment is allowed. A comment the agent posted carries the account holder's login, so this separates yours from someone else's, not an agent's from a human's. Fails open when either lookup fails; `ALLOW_COMMENT_PATCH=1` clears it."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__github__issue_write|mcp__github__add_issue_comment|mcp__github__create_pull_request|mcp__github__update_pull_request|mcp__github__add_reply_to_pull_request_comment|mcp__github__pull_request_review_write|mcp__github__add_comment_to_pending_review|mcp__github__merge_pull_request",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/warn-mcp-body-artifacts.py\"'",
+            "timeout": 10,
+            "script": "warn-mcp-body-artifacts.py",
+            "why": "ai-config#1836: text composed elsewhere and pasted into a GitHub MCP write tool arrives damaged. An angle-bracket placeholder such as `<gha>` is stripped from the posted body even inside a code span or fence, and a heredoc terminator (`MSG`, `EOF`) left as the last line of a commit message is on the default branch for good after a merge. WARNS, never blocks, on a `body` or `commit_message` holding an opening-tag-shaped token with no closing partner, or ending in a bare 2-8 character capital line. HTML with a closer, void tags and autolinks pass. Adds context only; fails open on unreadable input."
           }
         ]
       },
@@ -2827,6 +2878,18 @@
         ]
       },
       {
+        "matcher": "mcp__hearthbot__start_thread|mcp__claude-code-remote__create_session|mcp__Claude_Code_Remote__create_session",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/require-model-choice.py\"'",
+            "timeout": 10,
+            "script": "require-model-choice.py",
+            "why": "ai-config#6905: the PreToolUse registration recorded a launch's reasons before the launch ran, so when another hook denied that launch, its corrected retry was refused for copying its own reasons. This registration records them only after a launch has run; the PreToolUse one only checks them. Records only, never blocks."
+          }
+        ]
+      },
+      {
         "matcher": "mcp__hearthbot__start_remote_control",
         "hooks": [
           {
@@ -2862,6 +2925,13 @@
             "timeout": 10,
             "script": "no-idle-stop-with-open-step.py",
             "why": "ai-config#6899. On 2026-12-17 a project thread closed on 'Next is the rest of lds#3843, and then the remaining per-site issues.', ended its turn with that step unstarted on its checklist, and sat idle for an hour; the phrase hooks missed the impersonal wording, an open class. Keys on state instead: blocks a stop, once per turn, while the latest update_progress_checklist has an unstarted or in-progress step, unless a send_later is still pending, a trigger, decision card, coordinator or thread message, or background task was started this turn, a PR subscription is live, or the turn's last post names a blocker or wait or asks a question. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-stall-with-work-in-flight.py\"'",
+            "timeout": 10,
+            "script": "no-stall-with-work-in-flight.py",
+            "why": "ai-config#1774. On 2026-08-19/20 a session ended two turns on an offer ('I'll keep digging unless you'd rather...') while a SLURM array it had launched was still running; nothing woke it and 2.5 and 2 hours were lost against a deadline. Blocks a stop, once per turn, when a launch outside the harness (sbatch, condor_submit, nohup, a background codex exec) shows no sign of finishing, no Monitor, trigger, background wait or future send_later was armed after it, and the turn's last message ends in a question or an offer. Fails open on parse trouble."
           },
           {
             "type": "command",

@@ -56,9 +56,14 @@ A session sifts that issue into issues for ideas worth adopting and closes it as
 A run whose heads have moved since the last sifted digest, and differ from the newest open digest's, opens a new digest and closes the earlier open ones as not planned, since the new digest lists their commits too;
 a run with the same heads posts nothing,
 and so does a run whose heads are back at the last sifted digest's, which leaves any open digest for a session to close.
+A repository that cannot be read is named under "Not read" in the digest and in a warning on the run, and keeps its starting point.
+It does not stop the others: the run posts their digest first and then fails, so the unread one is noticed.
+An open digest that lists commits of a repository the new run could not read stays open.
+A 404 on the compare request usually means the repository rewrote its history and the starting commit is gone:
+set the row's `baseline` to the same commit in the new history (find it by subject and date), as was done for `terrylica/cc-skills` on 2026-12-22.
 Sifting the digests unattended waits on [#5937](https://github.com/Morrison-Lab/ai-config/issues/5937).
 To add a repository, add a `github` row with its default branch and the head sha you last reviewed as `baseline` (`git ls-remote <url> HEAD`).
 The first baselines are the heads on 2026-11-19, when tracking started, except `sembr/skills`, whose baseline is the submodule's pinned commit.
-A row's baseline counts only until a completed digest records the repository: from then on the digest's state marker wins.
-So if a run fails every day on one repository (a bad state value, or a base commit lost to a force-push), edit the state marker at the foot of the newest completed digest rather than the CSV.
+A row's baseline counts only until a completed digest records the repository: from then on the digest's state marker wins, unless its commit is no longer found, when the digest starts from the baseline again and says so.
+So if a run fails every day on a bad state value, edit the state marker at the foot of the newest completed digest rather than the CSV.
 A subreddit row is `manual`: Reddit refused this cloud container's proxy on 2026-11-19 and has not been tried from a GitHub runner, so the digest lists it without fetching it.

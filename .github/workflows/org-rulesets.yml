@@ -1,0 +1,50 @@
+# Daily check that active rulesets block deletion of and force-pushes to every lab
+# repository's default branch (ai-config#5610).
+# The backstop for hooks/require-ruleset-on-repo-create.py, which sees only repositories
+# that an agent session creates.
+#
+# The built-in token sees public repositories only. The optional secret RULESET_AUDIT_TOKEN
+# (an organization owner's fine-grained token for all repositories, Metadata: read) adds
+# the private ones. With it set, the run fails if any private repository is out of its sight.
+# This log is public, so never pass --show-private here.
+name: Organization rulesets
+
+on:
+  schedule:
+    - cron: '45 8 * * *' # Daily at 08:45 UTC
+  workflow_dispatch:
+  # A pull request that changes the check runs it, by default with the built-in token only.
+  # That is not a security boundary: anyone who can push a branch here can edit this file.
+  pull_request:
+    paths:
+      - scripts/check-org-rulesets.py
+      - .github/workflows/org-rulesets.yml
+
+permissions: {}
+
+jobs:
+  audit:
+    name: Check branch rulesets
+    if: github.repository == 'Morrison-Lab/ai-config'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check every repository the token can see
+        env:
+          AUDIT_TOKEN: ${{ github.event_name != 'pull_request' && secrets.RULESET_AUDIT_TOKEN || '' }}
+          BUILT_IN_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ -n "$AUDIT_TOKEN" ]; then
+            args=(--require-private)
+          else
+            echo "Public repositories only: this run has no RULESET_AUDIT_TOKEN." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          GH_TOKEN="${AUDIT_TOKEN:-$BUILT_IN_TOKEN}" \
+            python3 scripts/check-org-rulesets.py "${args[@]}" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"

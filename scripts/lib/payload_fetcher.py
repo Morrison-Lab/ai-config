@@ -51,6 +51,9 @@ PR_FILES_PATH = re.compile(r"^repos/[^/]+/[^/]+/pulls/\d+/files(?:\?.*)?$")
 # (ai-config#6414), with the job id captured.
 ACTIONS_JOB_PATH = re.compile(r"^repos/[^/]+/[^/]+/actions/jobs/(\d+)(?:\?.*)?$")
 
+# The combined commit status, which check runs do not include (ai-config#3106).
+COMMIT_STATUS_PATH = re.compile(r"^repos/[^/]+/[^/]+/commits/[^/]+/status(?:\?|$)")
+
 
 class PayloadError(Exception):
     """A payload was absent, malformed, or missing a key the script needs.
@@ -126,8 +129,8 @@ class PayloadFetcher:
 
         raise PayloadError(
             f"no payload mapping for command: {' '.join(cmd)}.\n"
-            "This fetcher covers `gh pr view`, `gh repo view`, and the four "
-            "`gh api` reads (`/check-runs`, `/actions/runs/`, `/compare/`, and "
+            "This fetcher covers `gh pr view`, `gh repo view`, and the five "
+            "`gh api` reads (`/check-runs`, `/status`, `/actions/runs/`, `/compare/`, and "
             "`graphql`). "
             "A new call site needs a new payload key."
         )
@@ -232,6 +235,24 @@ class PayloadFetcher:
             if not isinstance(surface, dict) or not isinstance(surface.get(key), int):
                 return json.dumps({"_not_in_payload": True})
             return json.dumps({"total_count": surface[key]})
+
+        if COMMIT_STATUS_PATH.match(path):
+            # Absent in a hand-written payload means "not known", which the
+            # checker reports as a NOTE; build-pr-payload.py always records
+            # the read or its failure (ai-config#3106).
+            statuses = self.payload.get("commit_statuses")
+            if statuses is None:
+                return json.dumps({"_not_in_payload": True})
+            if isinstance(statuses, dict) and "error" in statuses:
+                raise PayloadError(
+                    "payload 'commit_statuses' records a failed read: "
+                    f"{statuses['error']}. Rebuild the payload."
+                )
+            if not isinstance(statuses, list) or not all(
+                    isinstance(row, dict) for row in statuses):
+                raise PayloadError(
+                    "payload 'commit_statuses' must be a list of objects.")
+            return json.dumps({"statuses": statuses})
 
         if "/check-runs" in path:
             runs = _require(self.payload, "check_runs", "check-run status")

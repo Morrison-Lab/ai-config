@@ -7,7 +7,9 @@ over the exact prose form the corpus is supposed to keep using ("request the
 repository owner as reviewer" is a role reference and is correct). So the
 cases proving it does NOT fire on prose are what make the gate safe to add.
 """
+import contextlib
 import importlib.util
+import io
 import sys
 from pathlib import Path
 
@@ -111,14 +113,18 @@ def main():
     # --- an empty population is exit 2, not a clean pass. A gate that
     #     examined nothing reports clean and is indistinguishable from one
     #     that passed, which the module docstring claims and the git-error
-    #     handler alone did not deliver.
+    #     handler alone did not deliver. Output is captured, or the runner
+    #     annotates every green run with it (ai-config#5415).
     real_tracked = gate.tracked_files
     gate.tracked_files = lambda: []
+    buffer = io.StringIO()
     try:
-        rc = gate.main()
+        with contextlib.redirect_stderr(buffer):
+            rc = gate.main()
     finally:
         gate.tracked_files = real_tracked
     check("examining zero files exits 2, not 0", rc == 2)
+    check("examining zero files annotates at error level", buffer.getvalue().startswith("::error::"))
 
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0

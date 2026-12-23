@@ -173,7 +173,7 @@ Detail, rationale, and cases: [`shared/workflow/always-reply.md`](shared/workflo
 
 ## Surface merge-order constraints
 
-When merge order changes the outcome, say so where it will be acted on: the `### 🔀 MERGE ORDER` chat marker, a `> [!IMPORTANT]` alert leading each affected PR body, and draft-gating only as a last resort.
+When merge order changes the outcome, say so where it will be acted on: the `### 🔀 MERGE ORDER` chat marker, a `> [!IMPORTANT]` alert leading each affected PR body, and draft-gating, which a stacked PR gets from the start by default and any other PR only as a last resort.
 Derive file-set overlap with `python3 scripts/pr-overlap.py` rather than recalling it, and check dependencies separately, since an empty overlap cannot see them.
 Detail, rationale, and cases: [`shared/workflow/surface-merge-order.md`](shared/workflow/surface-merge-order.md).
 
@@ -332,8 +332,10 @@ A new symptom of a tracked defect family is a comment on that family's issue, no
 
 [shared/workflow/keep-agent-on-backlog.md](shared/workflow/keep-agent-on-backlog.md)
 
-When no thread is working and a project repo has an unowned open issue, start a thread on the top one.
-It licenses no merges (ai-config#4967).
+While a project repo has an unowned open issue, start a thread on the top one, even while other threads are busy;
+a thread whose next step waits on someone takes the next issue rather than stopping.
+Start the next open item, a plan step too, without waiting for "next" (Ezra, 2026-12-22).
+It licenses no merges ([ai-config#4967](https://github.com/Morrison-Lab/ai-config/issues/4967), [ai-config#6999](https://github.com/Morrison-Lab/ai-config/issues/6999)).
 
 ## If you see something, say something --- file an issue for every noticed mistake, concern, or idea, your own mistakes included
 

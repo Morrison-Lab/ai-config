@@ -42,7 +42,7 @@ jobs:
 """
 STUB = """import json, os, sys
 open(os.path.join(os.environ["STUB_LOG"], os.path.basename(__file__) + ".env"), "w", encoding="utf-8").write(
-    json.dumps({k: v for k, v in os.environ.items() if k.startswith(("TERM_LINKS_", "NLB_", "CTR_", "CAW_", "QL_"))}))
+    json.dumps({k: v for k, v in os.environ.items() if k.startswith(("TERM_LINKS_", "NLB_", "CTR_", "RC_", "CAW_", "QL_"))}))
 code = int(open(".stub-exit", encoding="utf-8").read().strip()) if os.path.exists(".stub-exit") else 0
 if code:
     print("::error file=chapters/a.qmd,line=3::unlinked-first-use: model")
@@ -73,6 +73,7 @@ def stub_dir():
     g = tempfile.mkdtemp(prefix="npc-gha-")
     for sub, name in (("check-term-links", "check-term-links.py"), ("check-new-line-breaks", "check-new-line-breaks.py"),
                       ("check-title-references", "check-title-references.py"),
+                      ("check-self-credits", "check-self-credits.py"),
                       ("check-avoided-words", "check-avoided-words.py"),
                       ("check-quarto-links", "check-quarto-links.py")):
         os.makedirs(os.path.join(g, sub))
@@ -286,6 +287,69 @@ verdict, _ = run("git push origin feat", gated, 0, extra={"CTR_GLOBS": "*.nothin
 env_ctr = json.load(open(os.path.join(LOG, "check-title-references.py.env"), encoding="utf-8"))
 expect("T49 caller CTR_ variables do not leak into a check", env_ctr.get("CTR_GLOBS"), None)
 
+# psw#761: psw#755's first push failed CI on check-self-credits, which no local step ran.
+SELF_CREDITS = """name: Check self-credits
+on:
+  pull_request:
+jobs:
+  check:
+    uses: Morrison-Lab/gha/.github/workflows/check-self-credits.yml@v3
+    with:
+      config: '.github/works.yml'
+      paths-ignore: '_extensions/**,latex-macros/**'
+"""
+
+
+def self_credits_env(workflows, extra=None):
+    run("git push origin feat", make_repo(workflows), 0, extra=extra)
+    return json.load(open(os.path.join(LOG, "check-self-credits.py.env"), encoding="utf-8"))
+
+
+env_rc = self_credits_env({"c.yml": SELF_CREDITS}, extra={"RC_GLOBS": "*.nothing"})
+expect("T92 self-credits runs with the repo's config and paths-ignore",
+       (env_rc.get("RC_CONFIG"), env_rc.get("RC_PATHS_IGNORE")),
+       (".github/works.yml", "_extensions/**,latex-macros/**"))
+expect("T93 caller RC_ variables do not leak into a check", env_rc.get("RC_GLOBS"), None)
+expect("T94 with no fail: input, self-credits keeps gha's warn-only default", env_rc.get("RC_FAIL"), "false")
+env_rc = self_credits_env({"c.yml": SELF_CREDITS + "      fail: true\n"})
+expect("T95 fail: true makes self-credits blocking", env_rc.get("RC_FAIL"), "true")
+env_rc = self_credits_env({"c.yml": SELF_CREDITS, "annotation-gate.yml": GATE})
+expect("T96 an annotation gate makes self-credits blocking", env_rc.get("RC_FAIL"), "true")
+verdict, out = run("git push origin feat", make_repo({"c.yml": SELF_CREDITS + "      fail: true\n"}), 1)
+expect("T97 a failing self-credits check denies the push and is named",
+       (verdict, "check-self-credits failed" in json.dumps(out)), ("DENY", True))
+
+# A tracked edit that the push does not carry must not deny it: CI never sees that edit.
+# HEAD's a.qmd holds the one line "y", and the working copy adds a second, uncommitted line.
+dirty = make_repo({})
+os.symlink("a.qmd", os.path.join(dirty, "link.qmd"))
+with open(os.path.join(dirty, "old.qmd"), "w", encoding="utf-8") as fh:
+    fh.write("A committed line that is long enough to be found again.\n")
+git(dirty, "add", "link.qmd", "old.qmd"); git(dirty, "commit", "-qm", "link")
+git(dirty, "mv", "old.qmd", "renamed.qmd")
+with open(os.path.join(dirty, "renamed.qmd"), "a", encoding="utf-8") as fh:
+    fh.write("A new line.\n")
+open(os.path.join(dirty, "a.qmd"), "w", encoding="utf-8").write("y\nuncommitted\n")
+open(os.path.join(dirty, "new, file.qmd"), "w", encoding="utf-8").write("new\n")
+git(dirty, "add", "new, file.qmd")
+NEW_LINE, OLD_LINE = "::error file=a.qmd,line=2::bad", "::error file=a.qmd,line=1::bad"
+for label, output, want in (
+    ("T98 a finding on an uncommitted line", NEW_LINE, True),
+    ("T98 a warning on an uncommitted line, with a title", "::warning title=t,file=a.qmd,line=2::bad", True),
+    ("T98 a file that HEAD does not hold, with an escaped name", "::error file=new%2C file.qmd,line=1::bad", True),
+    ("T98 a new line in a file renamed since", "::error file=renamed.qmd,line=2::bad", True),
+    ("T99 a finding on a committed line", OLD_LINE, False),
+    ("T99 one finding of each kind", NEW_LINE + "\n" + OLD_LINE, False),
+    ("T99 a finding with no place beside an uncommitted one", NEW_LINE + "\n::error::bad config", False),
+    ("T99 a place named only in the message", "::error title=t::see,file=a.qmd,line=2", False),
+    ("T99 a crash with no finding", "Traceback (most recent call last):", False),
+    ("T99 a line past the end of the file", "::error file=a.qmd,line=99::bad", False),
+    ("T99 a committed symlink, which git shows as its target's path", "::error file=link.qmd,line=1::bad", False),
+    ("T99 a committed line in a file renamed since", "::error file=renamed.qmd,line=1::bad", False),
+    ("T99 a file that is not there", "::error file=gone.qmd,line=1::bad", False),
+):
+    expect(f"{label}: only uncommitted is {want}", hook.only_uncommitted(dirty, output), want)
+
 # ai-config#4986: lds's cluster-checks.yml runs its diff-scoped checks as run-check.sh lines.
 BUNDLED = """name: Cluster checks
 on:
@@ -403,11 +467,14 @@ REFUSED = [
 ]
 for value in ("CAW_FAIL='${{ github.event_name == 'pull_request' && 'true' || 'false' }}'",
               "CAW_BASE_REF=--output=/tmp/x", "CAW_MACROS_FILE=/etc/passwd", "CAW_MACROS_FILE=' /etc/passwd'", "CAW_LIBRARY='x /root/.netrc'",
+              "CAW_CONFIG=.github/../../x.yml", "CAW_CONFIG=/etc/passwd", "CAW_CONFIG=.git/config", "CAW_CONFIG='a.yml b.yml'",
               "CAW_LIBRARY=~/x", "CAW_GLOBS='*.qmd ../../etc/*'", "CAW_WHOLE_TREE=true", "CAW_FAIL=-x"):
     REFUSED.append(("T68/T85/T86 " + value, FAIL, FAIL + " " + value, value.split("=")[0] + "="))
 for case, before, after, reason in REFUSED:
     refused = hook.parse_run_check_lines(BUNDLED.replace(before, after))
     expect(f"{case} is not run", any(reason in u for u in refused[0]["unhandled"]), True)
+with_config = hook.parse_run_check_lines(BUNDLED.replace(FAIL, FAIL + " CAW_CONFIG='.github/own-works.yml'"))
+expect("T100 a config file under .github/ is runnable, as lds passes to check-self-credits", with_config[0]["unhandled"], [])
 expect("T72 interpreter flags are allowed, and any argument after the script is refused",
        [hook.gha_script_command(f"python3 -I -u .gha/check-x/check-x.py{a}".split(), "check-x") for a in ("", " -o x")], [True, False])
 expect("T78 a check name not of the form check-<words> runs nothing",
@@ -437,6 +504,10 @@ git(first, "remote", "set-url", "origin", "/nonexistent-origin")
 expect("T43 an unreadable remote falls back to the stamp", hook.remote_moved(first, "v3"), None)
 expect("T84 a .. ref is refused before any clone or cleanup",
        (hook.ensure_gha(".."), hook.ensure_gha("."), os.path.isdir(first)), (None, None, True))
+stale = os.path.join(hook.CACHE_ROOT, "gha", old_sha)
+os.makedirs(os.path.join(stale, ".git"))
+expect("T87 a commit pin is refused, even one an older version cached (ai-config#5933)",
+       (hook.ensure_gha(new_sha), hook.ensure_gha(old_sha), hook.ensure_gha(new_sha.upper())), (None, None, None))
 
 real = os.environ.get("GHA_REAL_DIR")
 if real:
@@ -445,6 +516,27 @@ if real:
     git(r, "add", "-A"); git(r, "commit", "-qm", "bad")
     verdict, _ = run("git push origin feat", r, 0, gha=real)
     expect("R1 real nlb script denies a packed line", verdict, "DENY")
+    own_works = "urls:\n  - morrison-lab.github.io\n"
+    lds = "[ethics chapter](https://morrison-lab.github.io/lds/chapters/ethics.html)"
+    for label, line, want in (
+        ("R2 real self-credits script denies a credit to a lab site", f"This section is adapted from the {lds}.", "DENY"),
+        ("R3 real self-credits script passes further reading", f"For the first sentence, see the {lds}.", "silent"),
+        ("R4 real self-credits script passes an outside credit", "This section is adapted from [Gelman](https://example.org/x).", "silent"),
+    ):
+        workflow = NLB.replace("check-new-line-breaks", "check-self-credits")
+        r = make_repo({"check-self-credits.yml": workflow})
+        open(os.path.join(r, ".github", "own-works.yml"), "w", encoding="utf-8").write(own_works)
+        open(os.path.join(r, "page.md"), "w", encoding="utf-8").write(f"# T\n\n{line}\n")
+        git(r, "add", "-A"); git(r, "commit", "-qm", "page")
+        verdict, _ = run("git push origin feat", r, 0, gha=real)
+        expect(label, verdict, want)
+    open(os.path.join(r, "page.md"), "a", encoding="utf-8").write(f"\nThis section is adapted from the {lds}.\n")
+    verdict, out = run("git push origin feat", r, 0, gha=real)
+    expect("R5 real self-credits script only notes a credit left uncommitted",
+           (verdict, "check-self-credits reports only uncommitted text" in out.get("systemMessage", "")), ("NOTE", True))
+    git(r, "commit", "-qam", "credit")
+    verdict, _ = run("git push origin feat", r, 0, gha=real)
+    expect("R6 real self-credits script denies that credit once committed", verdict, "DENY")
 
 if fails:
     sys.exit("FAILED:\n" + "\n".join(fails))

@@ -408,6 +408,7 @@ cookieconsent.run({
   <li><a href="#confirm-opencode-is-available-and-pick-a-tier" id="toc-confirm-opencode-is-available-and-pick-a-tier" class="nav-link" data-scroll-target="#confirm-opencode-is-available-and-pick-a-tier">1. Confirm opencode is available and pick a tier</a></li>
   <li><a href="#prepare-the-prompt" id="toc-prepare-the-prompt" class="nav-link" data-scroll-target="#prepare-the-prompt">2. Prepare the prompt</a></li>
   <li><a href="#run-it" id="toc-run-it" class="nav-link" data-scroll-target="#run-it">3. Run it</a></li>
+  <li><a href="#a.-send-the-fix-for-an-opencode-mistake-back-to-opencode-with-its-own-ums-pass" id="toc-a.-send-the-fix-for-an-opencode-mistake-back-to-opencode-with-its-own-ums-pass" class="nav-link" data-scroll-target="#a.-send-the-fix-for-an-opencode-mistake-back-to-opencode-with-its-own-ums-pass">3a. Send the fix for an OpenCode mistake back to OpenCode, with its own UMS pass</a></li>
   <li><a href="#detect-failure" id="toc-detect-failure" class="nav-link" data-scroll-target="#detect-failure">4. Detect failure</a></li>
   <li><a href="#collect-validate-synthesize" id="toc-collect-validate-synthesize" class="nav-link" data-scroll-target="#collect-validate-synthesize">5. Collect, validate, synthesize</a></li>
   </ul></li>
@@ -899,6 +900,10 @@ cookieconsent.run({
 <li><strong>Do:</strong> when every free model stalls on a whole diff, send the core files alone and say in the review which files were left out.</li>
 <li><strong>Don’t:</strong> retry the same whole-diff prompt on another free model after a timeout, or read the silence as a model failure.</li>
 </ul>
+</section>
+<section id="a.-send-the-fix-for-an-opencode-mistake-back-to-opencode-with-its-own-ums-pass" class="level3">
+<h3 class="anchored" data-anchor-id="a.-send-the-fix-for-an-opencode-mistake-back-to-opencode-with-its-own-ums-pass">3a. Send the fix for an OpenCode mistake back to OpenCode, with its own UMS pass</h3>
+<p>Inferred from Ezra’s <code>agy</code> directive (2026-09-02, <a href="https://github.com/Morrison-Lab/ai-config/issues/3073">ai-config#3073</a>). His wording named <code>agy</code> only. When a checker, gate, test or reviewer finds a defect in OpenCode output, re-dispatch the fix to the same model, name the owning memory file in the brief, and ask for the fix and a dated entry (pattern to adopt, anti-pattern to stop) together. Confirm the entry landed with <code>git diff -- &lt;memory file&gt;</code> before committing. The full rule is in <a href="../../skills/delegate-to-agy/SKILL.html"><code>delegate-to-agy</code></a> step 4a.</p>
 </section>
 <section id="detect-failure" class="level3">
 <h3 class="anchored" data-anchor-id="detect-failure">4. Detect failure</h3>

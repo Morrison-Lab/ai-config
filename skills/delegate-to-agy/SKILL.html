@@ -395,6 +395,7 @@ cookieconsent.run({
   <li><a href="#write-a-self-contained-brief" id="toc-write-a-self-contained-brief" class="nav-link" data-scroll-target="#write-a-self-contained-brief">2. Write a self-contained brief</a></li>
   <li><a href="#dispatch-headless-in-the-background" id="toc-dispatch-headless-in-the-background" class="nav-link" data-scroll-target="#dispatch-headless-in-the-background">3. Dispatch headless, in the background</a></li>
   <li><a href="#verify-what-came-back" id="toc-verify-what-came-back" class="nav-link" data-scroll-target="#verify-what-came-back">4. Verify what came back</a></li>
+  <li><a href="#a.-send-the-fix-for-an-agy-mistake-back-to-agy-with-its-own-ums-pass" id="toc-a.-send-the-fix-for-an-agy-mistake-back-to-agy-with-its-own-ums-pass" class="nav-link" data-scroll-target="#a.-send-the-fix-for-an-agy-mistake-back-to-agy-with-its-own-ums-pass">4a. Send the fix for an <code>agy</code> mistake back to <code>agy</code>, with its own UMS pass</a></li>
   <li><a href="#posting-a-cross-harness-review-to-a-pr" id="toc-posting-a-cross-harness-review-to-a-pr" class="nav-link" data-scroll-target="#posting-a-cross-harness-review-to-a-pr">5. Posting a cross-harness review to a PR</a></li>
   <li><a href="#default-cross-harness-reviewer-argon" id="toc-default-cross-harness-reviewer-argon" class="nav-link" data-scroll-target="#default-cross-harness-reviewer-argon">Default cross-harness reviewer: Argon</a></li>
   <li><a href="#fall-back-for-failures-only" id="toc-fall-back-for-failures-only" class="nav-link" data-scroll-target="#fall-back-for-failures-only">6. Fall back for failures only</a></li>
@@ -502,6 +503,16 @@ cookieconsent.run({
 <li>Re-derive every number it reports. <code>agy</code> has miscounted lines while reading correctly.</li>
 <li>Do not edit the allow list or skip permissions on your own to make a run succeed. On Linux 1.3.4 a command outside <code>permissions.allow</code> in <code>~/.gemini/antigravity-cli/settings.json</code> was auto-denied, so the list does gate headless runs. Upstream issue #548 reports that some versions ignore that file’s <code>command()</code> grants, so smoke-test a rule before relying on it. The allow list is Ezra’s call. The memory allows <code>--dangerously-skip-permissions</code> only for a fully trusted brief, and this skill never uses it. For read-only work, embed the material in the brief instead.</li>
 </ul>
+</section>
+<section id="a.-send-the-fix-for-an-agy-mistake-back-to-agy-with-its-own-ums-pass" class="level3">
+<h3 class="anchored" data-anchor-id="a.-send-the-fix-for-an-agy-mistake-back-to-agy-with-its-own-ums-pass">4a. Send the fix for an <code>agy</code> mistake back to <code>agy</code>, with its own UMS pass</h3>
+<p>Ezra’s directive (2026-09-02, <a href="https://github.com/Morrison-Lab/ai-config/issues/3073">ai-config#3073</a>): “have agy run ums every time it makes a mistake”. When a checker, gate, test or reviewer finds a defect in output an <code>agy</code> dispatch produced, dispatch the fix round to <code>agy</code> again rather than patching it yourself.</p>
+<ul>
+<li><strong>Do:</strong> put this line in every <code>agy</code> brief, naming the agent’s memory file in the same brief: “If you find or are told of a mistake you made, append a dated entry (the pattern to adopt and the anti-pattern to stop) to the memory file named in this brief before you finish.” In the fix-round brief, also quote the defect and the check that found it, and ask for the fix and the entry together. The owning memory file lives on the default branch, never in the PR branch the agent is working, so the entry reaches the next dispatch (<a href="../../shared/workflow/improve-your-subagents.md"><code>improve-your-subagents</code></a>).</li>
+<li><strong>Do:</strong> before you commit, read the diff and confirm the entry landed in that file (<code>git diff -- &lt;memory file&gt;</code>).</li>
+<li><strong>Don’t:</strong> accept the corrected code alone, or write the memory entry yourself in place of <code>agy</code>: the point is that the agent that erred records its own correction.</li>
+</ul>
+<p>Ezra’s wording named <code>agy</code>. Applying the same rule to <code>delegate-to-codex</code> and <code>delegate-to-opencode</code> is an inference, recorded in those skills.</p>
 </section>
 <section id="posting-a-cross-harness-review-to-a-pr" class="level3">
 <h3 class="anchored" data-anchor-id="posting-a-cross-harness-review-to-a-pr">5. Posting a cross-harness review to a PR</h3>

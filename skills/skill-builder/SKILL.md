@@ -69,6 +69,9 @@ Rule out extending an existing skill *before* scaffolding anything:
 
    - **Do:** search `scripts/` and `hooks/` alongside `skills/` before
      concluding that a capability does not already exist.
+   - **Do:** read the rows of [`docs/topic-map.md`](../../docs/topic-map.md),
+     which summarizes every skill and shared fragment, when the search finds
+     nothing.
    - **Do:** name the paths the search covered when stating the
      extend-or-create decision.
    - **Don't:** read a clean grep over `skills/*/SKILL.md` as evidence that

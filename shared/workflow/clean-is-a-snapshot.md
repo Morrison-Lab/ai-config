@@ -30,6 +30,8 @@ a GIA session merged it under `mwc`,
 and `validate` on `main` went red at `da1a2d03` until [#2983](https://github.com/Morrison-Lab/ai-config/pull/2983) regenerated the manifest.
 `check-pr-fully-clean.py` now reads the compare endpoint and exits 1 when the base gained commits that touch anything under `.github/workflows/` since the head's merge base ([#2982](https://github.com/Morrison-Lab/ai-config/issues/2982)).
 It also exits 1 when the list reaches 300 files, the cap [GitHub's compare endpoint](https://docs.github.com/en/rest/commits/commits#compare-two-commits) documents, since a workflow change may then be unlisted.
+A workflow edit that changes no trigger, condition or job is a NOTE instead, and so is a new workflow that could not have run on the pull request:
+one with no pull request trigger, or whose `paths` are plain file names the pull request does not change ([#7049](https://github.com/Morrison-Lab/ai-config/issues/7049)).
 Drift that touches no workflow file is a NOTE, and a `--from-json` payload built before this check (no `base_compare` key) passes with a NOTE saying the check did not run.
 That would have caught #2965, but no path diff can prove the base gained no check through a script or a reusable workflow.
 

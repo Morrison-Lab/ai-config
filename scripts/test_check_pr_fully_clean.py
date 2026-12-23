@@ -11445,7 +11445,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     from types import SimpleNamespace
 
     def drift(compare, state="OPEN", base="main", sha="sha123"):
-        pr = SimpleNamespace(state=state, base_ref=base, head_sha=sha, repo=TEST_REPO)
+        pr = SimpleNamespace(state=state, base_ref=base, head_sha=sha, repo=TEST_REPO, pr_num=7)
         calls = []
 
         def fake_fetch(cmd):
@@ -11556,6 +11556,51 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         {"filename": ".github/workflows/new.yml", "status": "added", "patch": "+name: n"}]})
     check("check_base_drift: a new workflow beside a step edit blocks, naming only it (#4911)",
           not ok and "new.yml" in issues[0] and "annotation-gate" not in issues[0])
+
+    # ai-config#7049: a new workflow that could not have run on this PR is no gate.
+    def new_wf(on, pr_files="scripts/a.py", status="added", name="new.yml", cut=False):
+        lines = ["name: n", *on.splitlines(), "jobs: {}"]
+        text = "\n".join(f"+{line}" for line in (lines[:-1] if cut else lines))
+        entry = {"filename": f".github/workflows/{name}", "status": status,
+                 "patch": f"@@ -0,0 +1,{len(lines)} @@\n{text}"}
+        pr = SimpleNamespace(state="OPEN", base_ref="main", head_sha="sha123",
+                             repo=TEST_REPO, pr_num=7)
+
+        def fake_fetch(cmd):
+            if "/files" not in cmd[2]:
+                return json.dumps({"ahead_by": 1, "files": [entry]})
+            if pr_files is None:
+                raise RuntimeError("HTTP 502")
+            return pr_files
+
+        with patch.object(checker, "fetch", side_effect=fake_fetch):
+            return checker.check_base_drift(pr)
+
+    filtered = "on:\n  schedule:\n    - cron: '1 2 * * *'\n  pull_request:\n    paths:\n      - scripts/b.py"
+    ok, issues = new_wf(filtered)
+    check("check_base_drift: a new workflow whose paths miss the PR is a NOTE naming it (#7049)",
+          ok and issues[0].startswith("NOTE") and "new.yml" in issues[0])
+    for label, on in (("a string trigger", "on: workflow_dispatch"),
+                      ("a list of triggers", "on: [schedule, workflow_dispatch]")):
+        check(f"check_base_drift: a new workflow with only {label} that skips PRs is a NOTE (#7049)",
+              new_wf(on)[0])
+    for label, on, kwargs in (
+            ("whose paths match the PR", filtered, {"pr_files": "scripts/b.py"}),
+            ("whose paths match a renamed file's old path", filtered, {"pr_files": "scripts/c.py\tscripts/b.py"}),
+            ("when the PR's files cannot be read", filtered, {"pr_files": None}),
+            ("when the PR's file list is empty", filtered, {"pr_files": ""}),
+            ("with a path pattern", "on:\n  pull_request:\n    paths: ['docs/**']", {}),
+            ("with paths-ignore", "on:\n  pull_request:\n    paths-ignore: [scripts/a.py]", {}),
+            ("on every pull request", "on: [pull_request, schedule]", {}),
+            ("on workflow_call", "on: workflow_call", {}),
+            ("on push", "on:\n  push:\n    paths: [scripts/b.py]", {}),
+            ("on pull_request_target", "on:\n  pull_request_target:\n    paths: [scripts/b.py]", {}),
+            ("that is not valid YAML", "on: [", {}),
+            ("with a cut-off patch", filtered, {"cut": True}),
+            ("in a subdirectory", filtered, {"name": "sub/new.yml"}),
+            ("that was renamed", filtered, {"status": "renamed"})):
+        check(f"check_base_drift: a new workflow {label} still blocks (#7049)",
+              not new_wf(on, **kwargs)[0])
 
     # A cloud container (CLAUDE_CODE_REMOTE=true plus a token, and -R) builds
     # its own REST payload; anywhere else main() leaves `gh` in charge.

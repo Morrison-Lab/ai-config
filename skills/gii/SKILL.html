@@ -461,7 +461,7 @@ cookieconsent.run({
 </section>
 <section id="c.-decide-the-next-base-branch-stacking" class="level4">
 <h4 class="anchored" data-anchor-id="c.-decide-the-next-base-branch-stacking">c.&nbsp;Decide the next base branch (stacking)</h4>
-<p>A clean-but-unmerged MR is <strong>not</strong> a stopping point. Merging is human-gated (you don’t self-merge), but that gates only the merge, not the loop — keep going to the next issue instead of pausing to wait for a human to merge first. Stacking is what lets the loop keep moving without merges. See <a href="../../shared/workflow/stack-dont-pause.md"><code>stack-dont-pause</code></a>.</p>
+<p>A clean-but-unmerged MR is <strong>not</strong> a stopping point. Merging is human-gated (you don’t self-merge), but that gates only the merge, not the loop — keep going to the next issue instead of pausing to wait for a human to merge first. Stacking is what lets the loop keep moving without merges. See <a href="../../shared/workflow/stack-dont-pause.md"><code>stack-dont-pause</code></a>. A PR still in CI is not a stopping point either. ARDI’s wait for CI is where the loop moves on: once the PR is pushed and its check-in is armed, start the next issue, and return to the PR’s ARDI when that check-in or a PR event wakes you (<a href="../../shared/workflow/keep-agent-on-backlog.md#a-waiting-thread-takes-the-next-issue"><code>keep-agent-on-backlog</code></a>).</p>
 <p>After ARDI completes clean on the current MR/PR:</p>
 <ul>
 <li><p><strong>If the MR was merged</strong> (user said “merge” or auto-merge is on): base the next branch on <code>origin/main</code> (which now includes the fix).</p></li>

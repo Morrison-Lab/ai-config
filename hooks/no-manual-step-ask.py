@@ -138,20 +138,20 @@ ASKS = (
         # next item must be started, or end the sentence, so that "if you want
         # the exam moved to next week" stays an ordinary question.
         r"|\b(?:(?:tell|ping|message|notify|signal)\s+me|let\s+me\s+know)\s+(?:when|if|once|whether)\s+"
-        r"(?:you(?:\s+want|\s+would\s+like|['’]d\s+like)\s+"
+        r"(?:you(?:\s+want|\s+would\s+like|['\u2019]d\s+like)\s+"
         r"(?:me\s+to\s+(?:start|begin|launch|take(?:\s+on)?)\s+(?:on\s+)?the\s+next\b"
         r"|the\s+next\s+\w+(?:(?:\s+\w+)?\s+(?:started|begun|launched)\b|(?=\s*(?:[.!?]|$|\n))))"
-        r"|you(?:['’]re|\s+are)\s+ready\s+(?:for|to\s+start)\s+the\s+next\b"
+        r"|you(?:['\u2019]re|\s+are)\s+ready\s+(?:for|to\s+start)\s+the\s+next\b"
         r"|(?:to|I\s+(?:should|can))\s+(?:start|begin|launch)\s+(?:on\s+)?the\s+next\b)"
         # A purpose or timing clause before the verb: "To start them, send:
         # next" (ai-config#7113). Here next must end the sentence, so debugger
         # and loop prose ("to resume, type 'next' at the prompt") passes.
         r"|\b(?:to\s+(?:start|begin|continue|resume|launch|proceed)\b"
-        r"|(?:when(?:ever)?|once|if)\s+you(?:['’]re|\s+are)\s+ready\b)"
+        r"|(?:when(?:ever)?|once|if)\s+you(?:['\u2019]re|\s+are)\s+ready\b)"
         r"[^.\n]{0,60}?,\s*(?:just\s+)?(?:say|send|reply)(?:\s+with)?(?:\s*:\s*|\s+)"
-        r"(?:the\s+word\s+)?[`'\"*‘’“”]*next[`'\"*‘’“”]*"
+        r"(?:the\s+word\s+)?[`'\"*\u2018\u2019\u201c\u201d]*next[`'\"*\u2018\u2019\u201c\u201d]*"
         r"(?=[.!]?\s*(?:$|\n)|[.!]\s|\s+and\s+I\b)"
-        r"|\bready\s+(?:for|to\s+start)\s+the\s+next\b[^.\n]{0,40}\bwhen(?:ever)?\s+you(?:['’]re|\s+are)\b",
+        r"|\bready\s+(?:for|to\s+start)\s+the\s+next\b[^.\n]{0,40}\bwhen(?:ever)?\s+you(?:['\u2019]re|\s+are)\b",
         re.I)),
     ("a merge button or manual merge", re.compile(
         r"\b(?:click|press|hit|tap)\b[^.\n]{0,30}\bmerge\b[^.\n]{0,20}\bbutton\b"

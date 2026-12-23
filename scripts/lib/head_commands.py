@@ -59,7 +59,16 @@ UNPARSED = "a command this guard cannot parse (split it into simpler ones)"
 # ssh options that take an argument (OpenSSH ssh(1)).
 SSH_OPTS_WITH_ARG = set("BbcDEeFIiJLlmOoPpQRSWw")
 
-_PATTERNS = r"\(?[^()\s;]+(?:\s*\|\s*[^()\s;]+)*\)"
+# shellcmd's splitter dequotes before it looks for operators, so a quoted `'|'`
+# would split a command. `normalize` swaps the operators that quotes or a
+# backslash make literal for private characters, and `commands` swaps them back.
+OPERATORS = "();|&<>"
+MASK = {ord(c): 0xE000 + n for n, c in enumerate(OPERATORS)}
+UNMASK = {private: ord_c for ord_c, private in MASK.items()}
+
+# One `|`-separated list of case patterns. No class may match `|`, or a long
+# list backtracks exponentially.
+_PATTERNS = r"\(?[^()\s;|]+(?:\s*\|\s*[^()\s;|]+)*\s*\)"
 _CASE_HEAD = re.compile(r"\bcase\s+\S+\s+in\s+" + _PATTERNS)
 _CASE_NEXT = re.compile(r";;\s*(?:" + _PATTERNS + r")?")
 _FUNCTION = re.compile(r"(?:\bfunction\s+)?([\w-]+)\s*\(\s*\)")
@@ -69,9 +78,15 @@ def _closing(text, start):
     """Index just past the `)` that closes a `(` opened just before `start`."""
     depth, i = 1, start
     while i < len(text) and depth:
-        depth += {"(": 1, ")": -1}.get(text[i], 0)
+        if text[i] == "\\":
+            i += 1
+        elif text[i] in "'\"":
+            end = text.find(text[i], i + 1)
+            i = end if end > 0 else i
+        else:
+            depth += {"(": 1, ")": -1}.get(text[i], 0)
         i += 1
-    return i
+    return min(i, len(text))
 
 
 def normalize(command):
@@ -80,8 +95,8 @@ def normalize(command):
     `text` is `command` without heredoc bodies and comments, with every
     command substitution, `<(...)`, arithmetic, array literal, `[[ ... ]]`,
     case pattern and function header replaced by a plain word. The commands
-    inside substitutions come back separately, since they run too. Text in
-    single quotes is left alone, as the shell leaves it.
+    inside substitutions come back separately, since they run too. Quoted text
+    is left alone except that its operators are masked.
     """
     text = _comment_free(_heredoc_free(command))
     out, inner, functions = [], [], set()
@@ -99,7 +114,7 @@ def normalize(command):
         char, two = text[i], text[i:i + 2]
         word_start = i == 0 or text[i - 1] in " \t\n;&|("
         if char == "\\":
-            out.append(two)
+            out.append(two.translate(MASK))
             i += 2
         elif char == '"':
             quoted = not quoted
@@ -108,7 +123,7 @@ def normalize(command):
         elif char == "'" and not quoted:
             end = text.find("'", i + 1)
             end = len(text) if end < 0 else end + 1
-            out.append(text[i:end])
+            out.append(text[i:end].translate(MASK))
             i = end
         elif text.startswith("$((", i):
             i = replace(_closing(text, i + 2), i + 3, "0")
@@ -124,8 +139,10 @@ def normalize(command):
             out.append("X")
             i = end + 1
         elif quoted:
-            out.append(char)
+            out.append(char.translate(MASK))
             i += 1
+        elif two == "+=":
+            i += 1             # `files+=(a)` is an assignment like `files=(a)`
         elif two == "((" and word_start:
             i = replace(_closing(text, i + 1), i + 2, "true")
         elif two == "=(":
@@ -181,23 +198,39 @@ def _program(words):
     return i
 
 
+def _heredoc_bodies(command):
+    """The body of each heredoc in `command`, in order."""
+    bodies, position = [], 0
+    while opener := RX_HEREDOC_OPEN.search(command, position):
+        start = command.find("\n", max(opener.end(), position)) + 1
+        end = heredoc_terminator(opener).search(command, start) if start else None
+        bodies.append(command[start:end.start() if end else None] if start else "")
+        position = opener.end()
+        if end and "<<" not in command[opener.end():start]:
+            position = end.end()
+    return bodies
+
+
 def commands(command, depth=0):
-    """Yield (argv, program index, function names) for every command that runs.
+    """Yield (argv, program index, function names, heredoc) for each command run.
 
     Looks inside substitutions and `bash -c '...'`. The argv has no
-    redirections, and is None where the text cannot be parsed.
+    redirections, and is None where the text cannot be parsed. The heredoc is
+    the body the command reads on standard input, or ''.
     """
+    bodies = iter(_heredoc_bodies(command))
     text, inner, functions = normalize(command)
     split = simple_commands(text)
     if split is None or depth > MAX_DEPTH:
-        yield None, 0, functions
+        yield None, 0, functions, ""
         return
     for argv in split:
-        words = _without_redirects(argv)
+        heredoc = "".join(next(bodies, "") for token in argv if token == "<<")
+        words = [word.translate(UNMASK) for word in _without_redirects(argv)]
         i = _program(words)
         if i >= len(words):
             continue
-        yield words, i, functions
+        yield words, i, functions, heredoc
         if os.path.basename(words[i]) in SHELLS:
             flag = next((k for k in range(i + 1, len(words)) if DASH_C.match(words[k])), None)
             inner.extend(words[flag + 1:flag + 2] if flag else [])
@@ -230,7 +263,7 @@ def _problem(name, args, functions):
 
 def head_violation(command):
     """The first program in `command` a head node may not run, else None."""
-    for words, i, functions in commands(command):
+    for words, i, functions, _ in commands(command):
         if words is None:
             return UNPARSED
         problem = _problem(os.path.basename(words[i]), words[i + 1:], functions)
@@ -239,21 +272,9 @@ def head_violation(command):
     return None
 
 
-def _ssh_heredoc(command):
-    """The body of the first heredoc opened on a line that calls ssh, else ''."""
-    for opener in RX_HEREDOC_OPEN.finditer(command):
-        line = command[command.rfind("\n", 0, opener.start()) + 1:opener.start()]
-        start = command.find("\n", opener.end()) + 1
-        if not start or not re.search(r"\bssh\s", line):
-            continue
-        end = heredoc_terminator(opener).search(command, start)
-        return command[start:end.start() if end else len(command)]
-    return ""
-
-
 def ssh_remotes(command):
     """Yield (host, remote script) for each ssh that `command` runs."""
-    for words, i, _ in commands(command):
+    for words, i, _, heredoc in commands(command):
         if words is None or os.path.basename(words[i]) != "ssh":
             continue
         i += 1
@@ -262,7 +283,8 @@ def ssh_remotes(command):
             i += 2 if len(flag) == 2 and flag[1] in SSH_OPTS_WITH_ARG else 1
         if i >= len(words):
             continue
-        script = " ".join(words[i + 1:])
+        remote = words[i + 1:]
+        script = " ".join(remote[1:] if remote[:1] == ["--"] else remote)
         if not script or SHELL_ON_STDIN.match(script):
-            script = _ssh_heredoc(command) or script
+            script = heredoc or script
         yield words[i], script

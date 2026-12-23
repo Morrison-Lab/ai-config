@@ -59,9 +59,11 @@ for label, tool_input in [
     check(f"brief with {label} and no head rule is denied",
           out and "condor_submit" in out["hookSpecificOutput"]["permissionDecisionReason"], out)
 
-rc, out = run("PreToolUse", {"folder": "/home/x", "instructions":
-                             "On the head node, clone the repo, run the tests, and submit a PR."})
-check("submitting a PR is not submitting a job", out is not None, out)
+for brief in ["On the head node, clone the repo, run the tests, and submit a PR.",
+              "On the head node, clone and push; then the merge queue will take it.",
+              "On csci-lab-head, clone the repo. Submit the PR once CI jobs pass."]:
+    rc, out = run("PreToolUse", {"folder": "/home/x", "instructions": brief})
+    check(f"not a job submission: {brief}", out is not None, out)
 
 for rule in ["On a cluster head, use srun --pty or salloc.", "On a login node, submit it as a job."]:
     rc, out = run("PreToolUse", {"instructions": rule, "folder": "/home/x"})

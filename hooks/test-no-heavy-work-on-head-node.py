@@ -11,6 +11,7 @@ import io
 import json
 import os
 import sys
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -248,6 +249,12 @@ class TestBlocks(unittest.TestCase):
             "git commit -m 'use `foo bar` here'",
             "awk '{print $(NF-1)}' f",
             "for i in $(seq 1 3); do condor_q; done",
+            "awk -F '|' '{print $2}' f",
+            "cut -d ';' -f1 f && sort -t \"|\" -k2 f",
+            "tr ';' ' ' < f",
+            "find . \\( -name a -o -name b \\) -print",
+            "files+=(a.txt); msg+=foo; ls ${files[@]}",
+            "echo \"$(grep -c ')' f)\"",
             "case $x in a|b) ls;; c) cat f;; *) echo no;; esac",
             "echo don\\'t # it's `curl`",
         ]:
@@ -262,6 +269,8 @@ class TestBlocks(unittest.TestCase):
             "ssh csci-lab-head <<'EOF'\ncurl u\nEOF",
             "ssh csci-lab-head bash -s <<'EOF'\npython3 x.py\nEOF",
             "timeout 60 ssh csci-lab-head python3 x.py",
+            "ssh cf463-02 <<'A'\nls\nA\nssh csci-head <<'B'\npython3 x\nB",
+            "ssh csci-head 'grep \"|\" f | python3 x.py'",
             "bash -c 'ssh csci-lab-head python3 x.py'",
         ]:
             with self.subTest(command=command):
@@ -277,6 +286,10 @@ class TestBlocks(unittest.TestCase):
             'ssh csci-lab-head "cat $(python3 name.py)"',
             "ssh csci-lab-head <<'EOF'\ncondor_submit job.sub\nEOF",
             "ssh csci-lab-head bash -s <<'EOF'\ncondor_q\nEOF\npython3 x.py",
+            "ssh cf463-02 <<'A'\npython3 x\nA\nssh csci-head <<'B'\ncondor_q\nB",
+            "cat <<'A'\npython3 x\nA\nssh csci-head <<'A'\ncondor_q\nA",
+            "ssh csci-head -- condor_q",
+            "ssh csci-head 'grep -c \")\" f'",
         ]:
             with self.subTest(command=command):
                 self.assert_allowed(command, nodes=None)
@@ -290,6 +303,14 @@ class TestBlocks(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIn(f"Blocked: `{label}`", self.assert_blocked(
                     command, host="csci-lab-head", nodes=None, condor_head=True))
+
+    def test_a_long_case_list_is_fast(self):
+        """The check runs on every machine, so a slow parse would stall them all."""
+        globs = "|".join(f"*.{n}" for n in range(200))
+        command = f"case $f in {globs}|\\\n  *.ts) echo $f;; {globs} esac"
+        started = time.monotonic()
+        self.assert_allowed(command, host="cf463-02", nodes=None, condor_head=False)
+        self.assertLess(time.monotonic() - started, 2)
 
     def test_same_commands_off_a_head_allowed(self):
         for command in ["curl -sL https://example.org/a", "python3 x.py", "echo 'unbalanced"]:

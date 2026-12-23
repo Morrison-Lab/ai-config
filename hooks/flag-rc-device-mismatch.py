@@ -61,8 +61,8 @@ HEAD_DEVICE = re.compile(r"\b(?:cse|csci|csci-lab)-head\b", re.IGNORECASE)
 HEAD_WORD = re.compile(r"\b(head|login)[ -]?nodes?\b|\bcluster heads?\b|\b[\w-]+-head\b", re.IGNORECASE)
 # A bare "submit" is not enough: "submit a PR" says nothing about the queue.
 QUEUE_WORD = re.compile(
-    r"\b(?:condor_submit|sbatch|salloc|srun --pty|queued?|"
-    r"submit\w*\s+(?:\S+\s+){0,4}jobs?|compute node)\b", re.IGNORECASE)
+    r"\b(?:condor_submit|sbatch|salloc|srun --pty|(?<!merge )queued?|"
+    r"submit\w*\s+(?:(?!PRs?\b)\S+\s+){0,4}jobs?|compute node)\b", re.IGNORECASE)
 HEAD_SENTENCE = (
     "If this computer is a cluster head (login) node, such as csci-lab-head, run "
     "nothing on it but job submission: submit the work to the queue with "

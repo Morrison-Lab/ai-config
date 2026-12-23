@@ -43,6 +43,11 @@ CASES = [
      "declarative 'worth its own issue' with no filing blocks"),
     ([say("That regex gap needs a tracking issue.")], True,
      "'needs a tracking issue' blocks"),
+    # Projects threads reply through post_message, not a text block (#5075).
+    ([{"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "mcp__hearthbot__post_message",
+         "input": {"text": "That regex gap needs a tracking issue."}}]}}], True,
+     "a post_message reply that defers a finding blocks"),
     ([say("This should be filed separately.")], True,
      "'should be filed' blocks"),
     ([say("Worth tracking separately from the current work.")], True,

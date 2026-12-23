@@ -146,6 +146,13 @@ def scan(path):
                         blob = (b.get("name") or "") + " " + json.dumps(b.get("input") or {})
                         if RX_FILE.search(blob):
                             last_file = i
+                        # A Projects thread replies through post_message, not a
+                        # text block (ai-config#5050, #5075).
+                        posted = (b.get("input") or {}).get("text")
+                        if (re.search(r"(^|__)(reply|post_message|update_message)$", str(b.get("name") or ""), re.I)
+                                and isinstance(posted, str) and posted.strip()):
+                            text = posted
+                            last_say = i
                     elif b.get("type") == "text" and role == "assistant":
                         if b.get("text", "").strip():
                             text = b["text"]

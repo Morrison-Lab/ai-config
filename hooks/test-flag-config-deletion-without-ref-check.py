@@ -643,6 +643,10 @@ _ATTRIBUTION_CASES = [
      "an apostrophe in a comment does not desynchronize the quote walk"),
     ("cat <<EOF\nit's fine\nEOF\ncat '~/.claude/settings.json'", set(),
      "an apostrophe in a heredoc body does not either"),
+    ("cat <<EOF\r\nit's fine\r\nEOF\r\ncat '~/.claude/settings.json'", set(),
+     "a heredoc with CRLF line endings closes too (ai-config#7036)"),
+    ("cat <<EOF\ndraft\nEOF\r\nit's fine\nEOF\ncat '~/.claude/settings.json'", set(),
+     "a CRLF line does not close an LF heredoc"),
     ("echo ok # it's fine\ncat ~/.claude/settings.json", {"claude"},
      "and a real unquoted read after such a comment still credits"),
     # The terminator is a WHOLE LINE, and `<<-` permits leading tabs. A plain

@@ -469,6 +469,7 @@ See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-ca
 ## Stash entries taken without a ref
 
 On a transcript, script, skill or rule that runs `git stash pop` or `git stash apply`, check that it names the entry by a SHA found through its own unique push message, not by a position such as `stash@{0}` read after the push, and that it checked the push saved something.
+Flag a "no difference from the old code" result obtained by stashing, unless the output shows the stash saved something: on committed work it saves nothing and both runs use the same code.
 Flag a bare pop or apply, and a stash-then-pop pair that assumes the top entry is its own: the stack is shared by every worktree.
 Read the command yourself; do not report `hooks/no-bare-stash-pop.py`'s refusal or silence as your finding.
 See [`shared-git-state`](../../shared/workflow/shared-git-state.md).

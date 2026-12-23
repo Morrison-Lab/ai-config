@@ -1317,3 +1317,10 @@ On a message, comment or script that posts a body or commit message through a Gi
 Flag wording the hook cannot parse, such as a placeholder built in a variable and interpolated into the body.
 Read the text; do not report `hooks/warn-mcp-body-artifacts.py`'s verdict as your finding.
 See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md#check-what-a-forge-write-tool-will-keep).
+
+## Link in a div title
+
+On a diff that edits a notes page, or a filter or extension that adds links, look at the rendered titles of the definitions, results, examples, exercises, remarks and callouts it touches.
+Flag any hyperlink inside such a title ([`hyperlink-liberally`](../../shared/writing/hyperlink-liberally.md#no-links-in-div-titles), Ezra, 2026-12-23).
+gha's `check-heading-titles` reads only the source, so a link that a filter adds is yours to catch.
+Do not ask for a missing link on a word of a title: the link belongs in the body.

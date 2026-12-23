@@ -17,9 +17,12 @@ The token decides what is examined: one that cannot see private repositories
 leaves them out, and the count in the report shows it. GitHub lists the
 repository list and the branch rules under "Metadata: read":
 https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens
-The organization's own record, which has the repository counts, needs no
-permission, but only an owner's token gets the private count:
-https://docs.github.com/en/rest/orgs/orgs#get-an-organization
+The organization's own record, which has the public repository count, needs no
+permission: https://docs.github.com/en/rest/orgs/orgs#get-an-organization
+GitHub left the private count out of it for an owner's fine-grained token with
+only "Metadata: read" (seen 2026-12-23), so the script cannot tell when a few
+private repositories are missing. `--min-private` catches a token that sees
+none of them, or far fewer than it should.
 
 Names of private repositories are withheld unless `--show-private` is given,
 because the scheduled run's log is public. GitHub's own error text is withheld
@@ -31,9 +34,7 @@ Exit status:
   1: at least one is not.
   2: no verdict, because
      - a read failed or came back short; or
-     - `--require-private` was given and the token misses private repositories
-       or does not belong to an organization owner. GitHub tells only an owner
-       how many private repositories exist.
+     - the token sees fewer private repositories than `--min-private`.
 
 Requires `gh`, signed in.
 """
@@ -141,27 +142,27 @@ def fetch_repos(org, api):
     return repos
 
 
-def check_coverage(org, repos, api, require_private):
-    """Checks the list against the organization's own repository counts.
+def check_coverage(org, repos, api, min_private):
+    """Checks that the list is as long as it should be.
 
     Raises:
-      AuditError: the number of public repositories differs, or that of
-        private ones when `require_private` is set.
+      AuditError: the number of public repositories is not the organization's
+        own count, or there are fewer than `min_private` private ones.
     """
-    counts = api("the organization", f"orgs/{org}")
+    organization = api("the organization", f"orgs/{org}")
+    n_expected = read(organization, "public_repos")
     n_private = sum(read(repo, "private") for repo in repos)
     n_public = len(repos) - n_private
-    n_expected = read(counts, "public_repos")
-    expected = [("public", n_public, n_expected)]
-    if require_private:
-        n_expected = read(counts, "total_private_repos")
-        expected.append(("private", n_private, n_expected))
-    for kind, n_seen, n_expected in expected:
-        if n_seen != n_expected:
-            raise AuditError(
-                f"this token sees {n_seen} {kind} repositories, "
-                f"but GitHub counts {n_expected}"
-            )
+    if n_public != n_expected:
+        raise AuditError(
+            f"this token sees {n_public} public repositories, "
+            f"but GitHub counts {n_expected}"
+        )
+    if n_private < min_private:
+        raise AuditError(
+            f"this token sees {n_private} private repositories, "
+            f"fewer than --min-private {min_private}"
+        )
 
 
 def rules_on_default_branch(org, repo, api):
@@ -235,9 +236,11 @@ def parse_args(argv):
     parser = argparse.ArgumentParser(description="Check branch rulesets.")
     parser.add_argument("--org", default="Morrison-Lab")
     parser.add_argument(
-        "--require-private",
-        action="store_true",
-        help="fail unless every private repository is visible",
+        "--min-private",
+        type=int,
+        default=0,
+        metavar="N",
+        help="fail when the token sees fewer than N private repositories",
     )
     parser.add_argument(
         "--show-private",
@@ -252,7 +255,7 @@ def main(argv=None, api=gh_json):
     args = parse_args(argv)
     try:
         repos = fetch_repos(args.org, api)
-        check_coverage(args.org, repos, api, args.require_private)
+        check_coverage(args.org, repos, api, args.min_private)
         status, text = build_report(args.org, repos, api, args.show_private)
     except AuditError as exc:
         print(f"check-org-rulesets: no verdict: {exc}", file=sys.stderr)

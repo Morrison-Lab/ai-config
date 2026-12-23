@@ -39,15 +39,11 @@ def repo(name, *rules, **changes):
     return {**default, **changes}
 
 
-def fake_api(pages, org="Morrison-Lab", **counts):
+def fake_api(pages, org="Morrison-Lab", **changes):
     """Builds a stand-in for `gh_json` that serves fixture pages."""
     repos = [record for page in pages for record in page if record]
-    n_private = sum(bool(record["private"]) for record in repos)
-    organization = {
-        "public_repos": len(repos) - n_private,
-        "total_private_repos": n_private,
-        **counts,
-    }
+    n_public = sum(not record["private"] for record in repos)
+    organization = {"public_repos": n_public, **changes}
     rules = {
         f"repos/{org}/{record['name']}/rules/branches/main?per_page=100":
             record["rules"]
@@ -135,7 +131,6 @@ class AuditTest(unittest.TestCase):
     def test_incomplete_read_gives_no_verdict(self):
         protected = repo("a", *PROTECTING)
         private = repo("hidden", *PROTECTING, private=True)
-        require = "--require-private"
         results = {
             "misses public": run([[protected]], public_repos=2),
             "sees more than exist": run([[protected]], public_repos=0),
@@ -144,10 +139,7 @@ class AuditTest(unittest.TestCase):
             "no pages": run([]),
             "unreadable repository": run([[protected, None]]),
             "unknown public count": run([[protected]], public_repos=None),
-            "misses private": run([[private]], require, total_private_repos=2),
-            "unknown private count": run(
-                [[private]], require, total_private_repos=None
-            ),
+            "misses private": run([[private]], "--min-private", "2"),
         }
         for case, (status, out, err) in results.items():
             with self.subTest(case):
@@ -155,10 +147,13 @@ class AuditTest(unittest.TestCase):
                 self.assertIn("no verdict", err)
                 self.assertNotIn("hidden", err)
 
-    def test_private_count_matters_only_when_required(self):
+    def test_enough_private_repositories_pass(self):
         pages = [[repo("p", *PROTECTING, private=True)]]
-        self.assertEqual(run(pages, "--require-private")[0], 0)
-        self.assertEqual(run(pages, total_private_repos=None)[0], 0)
+        for flags in ([], ["--min-private", "1"]):
+            with self.subTest(flags):
+                status, out, _ = run(pages, *flags)
+                self.assertEqual(status, 0)
+                self.assertIn("(0 public, 1 private)", out)
 
     def test_unreadable_field_gives_no_verdict(self):
         broken = [
@@ -209,7 +204,7 @@ class AuditTest(unittest.TestCase):
     def test_read_rejects_a_missing_field_or_a_record_of_another_type(self):
         for record in ({}, [], None, "text"):
             with self.subTest(record), self.assertRaises(audit.AuditError):
-                audit.read(record, "total_private_repos")
+                audit.read(record, "public_repos")
 
     def test_gh_error_shows_its_status_but_not_its_text(self):
         cases = [

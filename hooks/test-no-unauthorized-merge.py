@@ -2085,6 +2085,9 @@ _rm_case("adding a submodule section to .gitmodules is not infra", "BLOCK", ["md
                                               "-\turl = https://github.com/Morrison-Lab/mds.git\n+[submodule \"x\"]\n"))
 _rm_case("a removal with a file the diff omits denies", "BLOCK", _RM_PATHS + ["README.md"], _RM_DIFF)
 _rm_case("a removal whose diff is unreadable denies", "BLOCK", _RM_PATHS, "")
+_rm_case("a removal that also deletes a kept submodule's url line is not infra", "BLOCK", _RM_PATHS,
+         _RM_DIFF.replace(" \turl = https://github.com/Morrison-Lab/macros\n",
+                          "-\turl = https://github.com/Morrison-Lab/macros\n"))
 
 
 _AB = ["chapters/a.qmd", "chapters/b.qmd"]

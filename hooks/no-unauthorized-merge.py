@@ -3439,16 +3439,26 @@ def submodule_removal_paths(text: str, paths: set) -> bool:
         if path == ".gitmodules":
             gone, headers = set(), 0
             for hunk in hunks:
+                # Whether the section the current line sits in is being
+                # deleted; a hunk can open mid-section, which counts as kept.
+                in_deleted = False
                 for line in hunk:
                     if line.startswith("+"):
                         return False
                     if not line.startswith("-"):
+                        if line[1:].startswith("["):
+                            in_deleted = False
+                        elif line[1:].strip() and in_deleted:
+                            return False
                         continue
                     m = _GITMODULES_LINE.fullmatch(line)
                     if not m:
                         return False
                     if m.group(1) is None:
                         headers += 1
+                        in_deleted = True
+                    elif not in_deleted:
+                        return False
                     elif m.group(1) == "path":
                         gone.add(m.group(2))
             if gone != removed or headers != len(removed):

@@ -158,7 +158,9 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "  - Put PRs in ready mode when they are ready for review\n" in ctx, ctx
     assert "  - Do\n" not in ctx and "  - Don't\n" not in ctx, ctx
     # The writer rules hooks catch most often ride in the header (ai-config#6555).
-    for rule in ("never \"PR 226\"", "[title](#cmsg_...)", "python3 - <<EOF"):
+    for rule in ("never \"PR 226\"", "[title](#cmsg_...)", "python3 - <<EOF",
+                 "Start each sentence on a new line",
+                 "Before resolving a thread: run `ums`"):
         assert rule in ctx, (rule, ctx)
 
     # 11. Index leads: a bullet before the first heading and Do/Don't

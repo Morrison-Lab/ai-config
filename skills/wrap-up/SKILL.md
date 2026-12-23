@@ -158,6 +158,9 @@ Active Stop hooks validate the close-out response (see [`memories/hooks.md`](../
 - **`no-offer-to-file.py` & `no-unfiled-finding.py`**: File deferred issues or update memories directly in the same turn instead of offering to do so.
 - **`flag-cop-out-offer.py`**: Avoid ending the recap on an open offer for already-authorized tasks.
 - **`no-placeholder-reply.py`**: Deliver a complete, substantive closing report.
+- **`require-ums-before-resolve.py`, `no-resolve-with-open-pr.py` & `require-pr-read-before-resolve.py`**: Before `set_thread_resolved`, take the steps in this order.
+  Run `ums`, call `list_prs`, post the report with its `UMS executed:` line, and `read_thread` that thread.
+  Then resolve it, with `thread_id` if the tool takes one ([ai-config#6766](https://github.com/Morrison-Lab/ai-config/issues/6766)).
 
 ## Relationship to other skills
 

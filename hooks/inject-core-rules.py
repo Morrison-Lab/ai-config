@@ -83,6 +83,7 @@ Writer rules that hooks catch most often, stated here so a post is right the
 first time (checks-need-writer-and-reviewer-instructions.md, "When a check
 catches you"). In every user-visible post:
 
+- Start each sentence on a new line, in a bullet too (indent the next line).
 - Write each PR or issue as a link, `[#226](https://github.com/<owner>/<repo>/pull/226)`,
   never "PR 226" or a bare `repo#226`.
 - Write each thread or session you name as a link: `[title](#cmsg_...)` for a
@@ -94,6 +95,10 @@ catches you"). In every user-visible post:
   `[AGENTS.md](https://github.com/<owner>/<repo>/blob/main/AGENTS.md)`.
 - A counter-example you quote (a bare "PR 226") still trips the hook: put it
   in backticks.
+
+Before resolving a thread: run `ums`, call `list_prs`, post the report with its
+`UMS executed:` line, and `read_thread` that thread. Then resolve it, with
+`thread_id` if the tool takes one.
 
 In every shell command: never feed an interpreter (`python3 - <<EOF`) a
 heredoc whose body holds a backslash or a backtick, even a small patch script.

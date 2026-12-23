@@ -187,6 +187,9 @@ MESSAGES = [
     (C + " other/x", "--org other --apply x"),
     (C + ' "${REPO%/*}/x"', "--org ${REPO%/*} --apply x"),
     (SITE + " && " + APPLY + " --apply x", "repos/Morrison-Lab/x/pages"),
+    # ai-config#6947: one refusal names both missing steps.
+    (SITE, "without naming its owner and applying a branch ruleset"),
+    (SITE, "with no Pages setup in the same command"),
 ]
 
 
@@ -244,6 +247,62 @@ for payload, text in REFUSALS:
         fails += 1
         print(f"FAIL (refusal should say {text!r}): {payload}")
 
+# The chain the Pages refusal prints must itself pass, wait for the gh-pages
+# branch before turning Pages on, and match the guide (ai-config#6947).
+reason = json.loads(output(bash(SITE)))["hookSpecificOutput"]["permissionDecisionReason"]
+chain = [line[2:] for line in reason.split("The whole chain")[1].splitlines() if line.startswith("  ")]
+GUIDE = os.path.join(os.path.dirname(HOOK), "..", "shared", "workflow", "repo-templates.md")
+with open(GUIDE, encoding="utf-8") as fh:
+    guide = [line.strip() for line in fh]
+start = next((i for i, line in enumerate(guide) if line.startswith(C) and line.endswith("&&")), 0)
+guide_chain = [line.replace("<name>", "x").replace("<template>", "qwt")
+               for line in guide[start:start + len(chain)]]
+order = [next((i for i, line in enumerate(chain) if text in line), -1)
+         for text in (C, "apply-all.sh", "branches/gh-pages", "-X POST", "-X PUT")]
+syntax = subprocess.run(["bash", "-n", "-c", "\n".join(chain)], capture_output=True, check=False)
+
+
+def run_chain(reads_before_branch):
+    """Runs the printed chain on a fake `gh`; returns (exit status, branch reads, Pages writes).
+
+    The branch read succeeds from call `reads_before_branch` + 1 on, and the
+    Pages POST fails, as GitHub's does, while the branch is missing.
+    """
+    fakes = """
+        reads=0
+        sleep() { :; }
+        applier() { :; }
+        gh() {
+          case "$*" in
+            *branches/gh-pages*) reads=$((reads + 1)); echo read; [ "$reads" -gt "$MISSES" ] ;;
+            *"-X POST"*) echo POST; [ "$reads" -gt "$MISSES" ] ;;
+            *"-X PUT"*) echo PUT ;;
+          esac
+        }
+    """
+    script = fakes + "\n".join(chain).replace(APPLY, "applier")
+    done = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False,
+                          env={**os.environ, "MISSES": str(reads_before_branch)})
+    calls = done.stdout.split()
+    return done.returncode, calls.count("read"), [c for c in calls if c != "read"]
+
+
+late_branch, no_branch = run_chain(2), run_chain(1000)
+PRINTED = [
+    ("the chain turns Pages on once the branch appears", late_branch == (0, 3, ["POST", "PUT"])),
+    ("the chain stops waiting and fails if the branch never appears",
+     no_branch[0] != 0 and no_branch[1:] == (40, ["POST"])),
+    ("the printed chain passes the hook", not run(bash("\n".join(chain)))),
+    ("the printed chain counts as a create", context(bash("\n".join(chain)))),
+    ("the printed chain is valid bash", syntax.returncode == 0),
+    ("the printed chain has every step in order", order == [0, 1, 2, 3, 4]),
+    ("the guide's chain matches the printed one", guide_chain == chain),
+]
+for why, passed in PRINTED:
+    if not passed:
+        fails += 1
+        print(f"FAIL: {why}: {chain}")
+
 for cmd, why in HANDOFF:
     if not context(bash(cmd)):
         fails += 1
@@ -254,6 +313,6 @@ for cmd, why in NO_HANDOFF:
         print(f"FAIL (should add no context): {why}: {cmd}")
 
 total = (len(BLOCK) + len(ALLOW) + len(MCP_BLOCK) + len(MCP_ALLOW) + len(MUST_REACH)
-         + len(REFUSALS) + len(HANDOFF) + len(NO_HANDOFF))
+         + len(REFUSALS) + len(HANDOFF) + len(NO_HANDOFF) + len(PRINTED))
 print(f"{total - fails} of {total} passed")
 sys.exit(1 if fails else 0)

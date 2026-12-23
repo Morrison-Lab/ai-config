@@ -411,16 +411,20 @@ def _scan_bash(command):
         if target is None:
             continue
         full = _full_name(target)
-        if any(_applies(p, a, full) for p, a in parsed):
-            tmpl = _template(args)
-            if (tmpl in SITE_TEMPLATES
-                    and not any(_sets_pages(p, a, full) for p, a in parsed)):
-                return deny_pages_template().format(full=full, tmpl=tmpl), []
-            created.append(target)
-            continue
         owner, short = _split_path(full)
-        return DENY_BASH.format(name=f" {target}" if target else "",
-                                full=full, owner=owner, short=short), []
+        # Both reasons go in one refusal, so that one retry can fix both.
+        reasons = []
+        if not any(_applies(p, a, full) for p, a in parsed):
+            reasons.append(DENY_BASH.format(name=f" {target}" if target else "",
+                                            full=full, owner=owner, short=short))
+        tmpl = _template(args)
+        if (tmpl in SITE_TEMPLATES
+                and not any(_sets_pages(p, a, full) for p, a in parsed)):
+            reasons.append(deny_pages_template().format(
+                full=full, tmpl=tmpl, owner=owner, short=short))
+        if reasons:
+            return "\n\n".join(reasons), []
+        created.append(target)
     return None, created
 
 

@@ -117,11 +117,12 @@ Generic Actions-authoring material stays there.
   **`git push --dry-run` gives a FALSE POSITIVE here** (it prints `* [new tag] …` because the negotiation succeeds, but the real push 403s on the ref update).
   A POST to `git/refs` for the tag is refused as well, even after the user approves the tag (psc's `lms-v0.4.0`, 2026-12-23).
   Don't retry the 403 (policy denial, not transient).
-  So cut the tag another way, trying these in order:
+  So create the tag another way, trying these in order:
 
-  1. dispatch the repository's own tag workflow where it has one, as gha's `slide-major-tag.yml` was dispatched from a cloud session above;
+  1. dispatch a repository workflow that creates the tag you need, where one exists.
+     gha's `slide-major-tag.yml` is not one: it moves the existing major tag, so dispatching it for a breaking release would ship the break to that tag's consumers;
   2. push the tag from a Remote Control session on a device the user has granted;
-  3. give the user a prefilled `https://github.com/<o>/<r>/releases/new?tag=<tag>&target=<branch>&title=<title>` link to publish.
+  3. give the user a prefilled `https://github.com/<o>/<r>/releases/new?tag=<tag>&target=<branch>&title=<title>` link to publish, with any tag message in the release notes.
      GitHub documents `target` with a branch name, so when the tag belongs on an older commit, ask the user to check the target the form shows.
 
   - **Do:** when a plan includes a tag, find out before the merge which of those routes will create it.

@@ -466,6 +466,7 @@ cookieconsent.run({
 </section>
 <section id="slide-the-tag" class="level3">
 <h3 class="anchored" data-anchor-id="slide-the-tag">4. Slide the tag</h3>
+<p>In a cloud session these tag pushes and deletes return 403: see the “403 caveat” in <a href="../../memories/gha-reusable-workflows.md"><code>gha-reusable-workflows</code></a>. Dispatch the repository’s slide workflow if it has one, else run this step in a Remote Control session on a device the user has granted. A release link cannot move an existing tag.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> tag <span class="at">-d</span> <span class="op">&lt;</span>tag<span class="op">&gt;</span></span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> tag <span class="op">&lt;</span>tag<span class="op">&gt;</span> <span class="op">&lt;</span>target<span class="op">&gt;</span></span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> push origin :refs/tags/<span class="op">&lt;</span>tag<span class="op">&gt;</span>   <span class="co"># DELETE_REF</span></span>

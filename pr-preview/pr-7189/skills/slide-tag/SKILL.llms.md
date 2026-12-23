@@ -63,6 +63,8 @@ Before sliding, confirm that every review this session requested or is waiting o
 
 ### 4. Slide the tag
 
+In a cloud session these tag pushes and deletes return 403: see the “403 caveat” in [`gha-reusable-workflows`](../../memories/gha-reusable-workflows.md). Dispatch the repository’s slide workflow if it has one, else run this step in a Remote Control session on a device the user has granted. A release link cannot move an existing tag.
+
 ``` bash
 git tag -d <tag>
 git tag <tag> <target>

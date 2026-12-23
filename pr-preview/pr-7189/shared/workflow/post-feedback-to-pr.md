@@ -69,9 +69,9 @@ Per-PR scope also holds for tests, review fixes and infra: one concern per PR ([
 
 When a call has two or more **named** arguments, put every argument on its own line, in R chunks and everywhere else, including calls inside `summarise()` and `mutate()`.
 A call with fewer than two named arguments, such as `mean(x, na.rm = TRUE)` or `head(data, 1)`, may stay on one line.
-A multi-line `{` block, or a function or formula whose body is one, may start on the line of the argument before it, as in `tryCatch(expr = f(), error = function(e) {`.
+One exception: an argument that is a multi-line `{` block, or a function or formula with such a block as its body, may start on the previous argument's line, as in `tryCatch(expr = f(), error = function(e) {`.
 Ezra raised the layout on 2026-12-02 ("swc", on a `dplyr::summarize(n = dplyr::n(), mean = mean(balance), var = var(balance))` line in the [lds#3589](https://github.com/Morrison-Lab/lds/pull/3589) preview), and set the two-named-arguments threshold on 2026-12-23, choosing it on a decision card for [psc#197](https://github.com/Morrison-Lab/psc/issues/197).
-[psc#227](https://github.com/Morrison-Lab/psc/pull/227) (open as of 2026-12-23) writes the rule into psc's Name Function Arguments section and adds `lms::one_argument_per_line_linter()`, off by default.
+[psc#227](https://github.com/Morrison-Lab/psc/pull/227) (merged 2026-12-23) states the same rule and exception in psc and adds `lms::one_argument_per_line_linter()`, off by default.
 Until a repository runs that linter, reviewers flag the miss.
 
 - **Do:** count the named arguments, and at two or more give every argument, named or not, its own line, apart from the block exception above.

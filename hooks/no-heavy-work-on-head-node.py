@@ -240,21 +240,21 @@ def deny(reason: str) -> int:
     return 0
 
 
-CONDOR_ADVICE = (
-    "Head (login) nodes are for job submission only (Ezra, 2026-12-04 and "
-    "2026-12-23: \"don't compute on cluster login nodes\"). Downloads, clones "
-    "and small scripts count.\n\n"
-    "Preferred: put the command in a script and submit it to the queue, "
-    "bundled into one job rather than many tiny ones:\n\n"
-    "    condor_submit job.sub\n\n"
-    "Otherwise, get an interactive session on a compute node and run the "
-    "command inside it:\n\n"
-    "    condor_submit -interactive -append 'request_cpus=4' "
-    "-append 'request_memory=8G'\n\n"
-    "Allowed on the head: condor_* and SLURM queue commands, shell built-ins, "
-    "viewing and editing files, light git (status, diff, commit, push, fetch), "
-    "ssh and scp."
-)
+ADVICE_FILE = os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "messages", "no-heavy-work-on-head-node.md")
+ADVICE_FALLBACK = ("Head nodes are for job submission only (Ezra, 2026-12-23). Submit a queued job "
+                   "with condor_submit job.sub, or get a compute node with condor_submit -interactive.")
+
+
+def condor_advice() -> str:
+    """What to do instead, read from ADVICE_FILE; ADVICE_FALLBACK if it is missing."""
+    try:
+        with open(ADVICE_FILE, encoding="utf-8") as fh:
+            return fh.read()
+    except OSError as exc:
+        print(f"no-heavy-work-on-head-node: cannot read {ADVICE_FILE} ({exc}); "
+              "using the short advice", file=sys.stderr)
+        return ADVICE_FALLBACK
 
 
 def _read_payload() -> tuple[dict, bool]:
@@ -301,7 +301,7 @@ def main() -> int:
         host, remote_cmd, problem = remote
         return deny(
             f"Blocked: `{problem}` on the cluster head `{host}` over ssh.\n\n"
-            f"    {remote_cmd}\n\n" + CONDOR_ADVICE
+            f"    {remote_cmd}\n\n" + condor_advice()
         )
 
     # The text is judged first, so condor_config_val runs only when it matters.
@@ -310,7 +310,7 @@ def main() -> int:
         host = platform.node().split(".")[0]
         return deny(
             f"Blocked: `{problem}` on the HTCondor head node ({host}).\n\n"
-            f"    {command.strip()[:300]}\n\n" + CONDOR_ADVICE
+            f"    {command.strip()[:300]}\n\n" + condor_advice()
         )
 
     # Cheap test first: the sinfo call below only runs for a command that would

@@ -92,7 +92,7 @@ Follow the shared Morrison-Lab writing and technical standards:
 - **LaTeX Math Macros**: When writing mathematical notation, use the shared semantic macros from `Morrison-Lab/macros` (e.g. `\E`, `\Prob`, `\Var`, `\Cov`, `\indic`, `\R`, etc., per `use-math-macros`).
 - **Callout Enclosures**: Use GitHub or Quarto callouts (`> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, theorem/lemma environments) where appropriate.
 - **Tone & Style**: Clear, pedagogical, direct, concise, avoiding passive voice and avoiding AI prose tells (per `find-ai-tells` and `psw`).
-- **Links**: Link every hyperlinkable phrase.
+- **Links**: Link every hyperlinkable phrase, except in the title of a div, whose words you link in the body instead ([`hyperlink-liberally`](../../shared/writing/hyperlink-liberally.md#no-links-in-div-titles)).
   A topic that no notes repo covers gets an external reference such as Wikipedia, or a new notes page or repository;
   never leave it without a link ([`hyperlink-liberally`](../../shared/writing/hyperlink-liberally.md#a-topic-no-notes-repo-covers-still-gets-a-link)).
 - **Figures**: Add a figure to any passage you touch that a figure would make clearer.

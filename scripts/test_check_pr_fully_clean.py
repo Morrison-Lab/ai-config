@@ -1475,6 +1475,7 @@ def main() -> int:
     class _NoRunsPR:
         repo = "Morrison-Lab/stats-allowlist"
         head_sha = "ebbb8d39" + "0" * 32
+        base_ref = "main"
 
         def get_check_runs(self):
             return []
@@ -1487,6 +1488,10 @@ def main() -> int:
         }
 
         def _fake_fetch(cmd):
+            if "/git/trees/" in cmd[-1]:
+                return _json.dumps({"tree": [], "truncated": False})
+            if cmd[-1].endswith("/status"):
+                return _json.dumps({"total_count": 0, "statuses": []})
             for key, value in replies.items():
                 if key in cmd[-1]:
                     if value is None:
@@ -1509,6 +1514,84 @@ def main() -> int:
     check("check_ci_runs: no workflows but a check suite on the head still fails (#5065)", not ns_ok)
     ne_ok, _ne = _no_ci_score(None, 0)
     check("check_ci_runs: an unreadable workflow count keeps failing (#5065)", not ne_ok)
+
+    # ai-config#5892: an app's empty suite, or a workflow on another branch, is not CI.
+    def _suite(slug="claude", runs=0):
+        return {"app": {"slug": slug}, "latest_check_runs_count": runs}
+
+    def _wf(path=".github/workflows/lint.yaml"):
+        return {"path": path, "state": "active"}
+
+    def _tree(*paths, truncated=False):
+        return {"tree": [{"path": p} for p in paths], "truncated": truncated}
+
+    _plain = _tree("README.md", "docs/.github/workflows/x.yml")
+    _with_wf = _tree("README.md", ".github/workflows/lint.yaml")
+
+    def _surface(workflows=(), suites=(), head=_plain, base=_plain, default=_plain,
+                 base_ref="rel/1", total=None, tip_suites=(), statuses=(), payload=False):
+        class _PR(_NoRunsPR):
+            pass
+        _PR.base_ref = base_ref
+
+        def _reply(cmd):
+            url = cmd[-1]
+            if "/status?" in url:
+                return _json.dumps({"statuses": []})
+            if "/actions/workflows" in url:
+                return _json.dumps({"total_count": len(workflows) if total is None else total,
+                                    "workflows": list(workflows)})
+            if "/check-suites" in url:
+                rows = suites if _NoRunsPR.head_sha in url else (
+                    tip_suites if "/HEAD/" in url else ())
+                return _json.dumps({"total_count": len(rows), "check_suites": list(rows)})
+            if url.endswith("/commits/rel%2F1/status"):
+                return _json.dumps({"total_count": len(statuses), "statuses": list(statuses)})
+            if url.endswith("/commits/HEAD/status"):
+                return _json.dumps({"total_count": 0, "statuses": []})
+            tree = {f"/git/trees/{_NoRunsPR.head_sha}?": head, "/git/trees/rel%2F1?": base,
+                    "/git/trees/HEAD?": default}
+            got = next(v for k, v in tree.items() if k in url)
+            if got is None:
+                raise RuntimeError("HTTP 502")
+            return _json.dumps(got)
+
+        with patch.object(checker, "fetch", side_effect=_reply), \
+                patch.object(checker, "_FETCHER", object() if payload else None):
+            return original_check_ci_runs(_PR())[0]
+
+    _copilot = _wf("dynamic/copilot-swe-agent/copilot")
+    for label, want, kw in (
+        ("empty app suites", True, {"suites": [_suite(), _suite("cursor")]}),
+        ("a suite with a run", False, {"suites": [_suite(), _suite("codecov", 1)]}),
+        ("a suite with no run count", False, {"suites": [{"app": {"slug": "codecov"}}]}),
+        ("an empty GitHub Actions suite", False, {"suites": [_suite("github-actions")]}),
+        ("a suite with no app", False, {"suites": [{"latest_check_runs_count": 0}]}),
+        ("an outside CI service's empty suite", False, {"suites": [_suite("circleci-checks")]}),
+        ("an unregistered workflow on the head", False, {"suites": [_suite()], "head": _with_wf}),
+        ("an unregistered workflow and no suite", False, {"head": _with_wf}),
+        ("no workflow, suite or status anywhere", True, {}),
+        ("a suite whose app name is a list", False, {"suites": [_suite(["x"])]}),
+        ("a CI suite on the default branch", False,
+         {"suites": [_suite()], "tip_suites": [_suite("circleci-checks", 1)]}),
+        ("a commit status on the base branch", False,
+         {"suites": [_suite()], "statuses": [{"context": "jenkins", "state": "success"}]}),
+        ("a payload with no workflows", True, {"payload": True}),
+        ("a payload with a workflow", False, {"payload": True, "workflows": [_wf()]}),
+        ("a workflow on the default branch", False, {"workflows": [_wf()], "default": _with_wf}),
+        ("a malformed tree", False,
+         {"workflows": [_wf()], "head": {"tree": ["x"], "truncated": False}}),
+        ("workflows on another branch only", True, {"workflows": [_wf(), _copilot]}),
+        ("a workflow on the head", False, {"workflows": [_wf()], "head": _with_wf}),
+        ("a workflow on the base", False, {"workflows": [_wf()], "base": _with_wf}),
+        ("a code scanning workflow", False,
+         {"workflows": [_wf("dynamic/github-code-scanning/codeql")]}),
+        ("a workflow list cut short", False, {"workflows": [_wf()], "total": 101}),
+        ("a cut tree", False, {"workflows": [_wf()], "head": _tree("README.md", truncated=True)}),
+        ("an unreadable base tree", False, {"workflows": [_wf()], "base": None}),
+        ("no known base branch", False, {"workflows": [_wf()], "base_ref": None}),
+    ):
+        check(f"check_ci_runs: no runs with {label} -> {want} (#5892)", _surface(**kw) is want)
 
     # ai-config#3106: a legacy commit status is not a check run.
     def _status_issues(reply):

@@ -67,10 +67,12 @@ Per-PR scope also holds for tests, review fixes and infra: one concern per PR ([
 
 ## One argument per line in multi-argument calls
 
-Put each argument of a call with two or more arguments on its own line, in R chunks and everywhere else, including calls inside `summarise()` and `mutate()` (Ezra, 2026-12-02, "swc", on a `dplyr::summarize(n = dplyr::n(), mean = mean(balance), var = var(balance))` line in the [lds#3589](https://github.com/Morrison-Lab/lds/pull/3589) preview).
-psc's [function calls](https://github.com/Morrison-Lab/psc/blob/main/chapters/coding-practices/function-calls.qmd) section says the same, but its argument-naming examples show single-line calls, so the two chapters disagree.
-[psc#197](https://github.com/Morrison-Lab/psc/issues/197) tracks reconciling them and adding a linter.
-Until then no check enforces the rule, and reviewers flag it.
+When a call has two or more **named** arguments, put every argument on its own line, in R chunks and everywhere else, including calls inside `summarise()` and `mutate()`.
+A call with fewer than two named arguments, such as `mean(x, na.rm = TRUE)` or `head(data, 1)`, may stay on one line.
+Ezra raised the layout on 2026-12-02 ("swc", on a `dplyr::summarize(n = dplyr::n(), mean = mean(balance), var = var(balance))` line in the [lds#3589](https://github.com/Morrison-Lab/lds/pull/3589) preview), and set the two-named-arguments threshold on 2026-12-23, choosing it on a decision card for [psc#197](https://github.com/Morrison-Lab/psc/issues/197).
+[psc#227](https://github.com/Morrison-Lab/psc/pull/227) states the rule and its multi-line-block exception in psc's [Name Function Arguments](https://morrison-lab.github.io/psc/chapters/coding-style.html#sec-name-arguments) section, and adds `lms::one_argument_per_line_linter()`.
+The linter is off by default, so until a repository turns it on, reviewers flag the miss.
 
-- **Do:** write each `name = value` argument on its own line.
+- **Do:** count the named arguments, and at two or more give every argument, named or not, its own line.
+- **Don't:** split a call that has one named argument on this rule's account.
 - **Don't:** pack several arguments onto one line because each is short.

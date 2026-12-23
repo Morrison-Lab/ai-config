@@ -197,6 +197,12 @@ GraphQL is blocked too, per the GraphQL bullet above and [ai-config#3653](https:
 - **Do:** for a multi-repo edit with no local checkout, run `git clone --depth 1`, branch, commit, `git ls-remote --heads origin <branch>`, then `git push` in its own command, and open the PR with `gh api repos/{o}/{r}/pulls --input file.json`.
 - **Don't:** assemble the commit through `git/trees` and `git/refs` POSTs, or conclude REST writes are blocked wholesale because those two return 403 --- the proxy leaves the PR, label, and push paths open.
 
+Pushing a **tag** is refused as well, although pushing a branch works: on 2026-12-23, `git push origin <tag>` in a cloud project session returned 403, and so did a POST to `git/refs` for the same tag after Ezra approved it.
+So a release that needs a new tag ends with a step only the user can take.
+
+- **Do:** when a plan includes a tag, say at the start that the user creates it, and give a prefilled `https://github.com/<o>/<r>/releases/new?tag=<tag>&target=<sha>&title=<title>` link once the commit has merged.
+- **Don't:** offer to "merge and tag" on one card, since the session can do only the first half.
+
 ## The merge call is not blocked by the proxy, and is still refused --- by the client
 
 The bullet above ends "Merging is not similarly blocked", which is true of the

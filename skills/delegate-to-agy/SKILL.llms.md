@@ -49,7 +49,7 @@ Read the roster from `agy models` itself, never from a remembered list. If the b
 
 ### 2. Write a self-contained brief
 
-Headless `agy` cannot read repo files or run `git diff` on its own. Embed the full text of every file the task needs, and for a review embed the diff too, regenerated before every re-dispatch round. Set `WORK=<scratchpad>/agy-run` and write the brief to `$WORK/prompt.txt` with the Write tool, not a heredoc. Embed anything from the network yourself. Keep the brief under about 100 KB. The prompt travels as one command-line argument, and Linux caps a single argument at 128 KiB (not measured with `agy`). Split a larger job into several briefs.
+Headless `agy` cannot read repo files or run `git diff` on its own. Embed the full text of every file the task needs, and for a review embed the diff too, regenerated before every re-dispatch round. Set `WORK=<scratchpad>/agy-run` and write the brief to `$WORK/prompt.txt` with the Write tool, not a heredoc. Embed anything from the network yourself. For a diff review, open the brief with the sentence “Do not run any tools, the full diff is below.” and paste the diff after it. Without that line `agy` 1.5.2 tried a command and the run produced no verdict, because headless mode auto-denied the permission ([ai-config#5028](https://github.com/Morrison-Lab/ai-config/issues/5028), measured 2026-11-06 on two reviews). Keep the brief under about 100 KB. The prompt travels as one command-line argument, and Linux caps a single argument at 128 KiB (not measured with `agy`). Split a larger job into several briefs.
 
 ### 3. Dispatch headless, in the background
 

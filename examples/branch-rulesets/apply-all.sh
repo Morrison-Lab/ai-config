@@ -42,8 +42,14 @@ done
 here="$(cd "$(dirname "$0")" && pwd)"
 
 if [ ${#repos[@]} -eq 0 ]; then
-  mapfile -t repos < <(gh repo list "$org" -L 500 --no-archived --source \
+  # Assign first: `set -e` sees a failed assignment, not a failed `< <(...)`.
+  listing=$(gh repo list "$org" -L 500 --no-archived --source \
     --json name --jq '.[].name')
+  if [ -z "$listing" ]; then
+    echo "apply-all.sh: no repositories found in $org" >&2
+    exit 1
+  fi
+  mapfile -t repos <<< "$listing"
 fi
 
 printf '%-28s %-10s %-8s %s\n' repo template status action

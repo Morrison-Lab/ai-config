@@ -174,8 +174,9 @@ Who may trigger the bot, and which comments count as a mention, live in
   PR shows all-green with no review having actually run. Don't read "CI green,
   no `@claude` comment" as "review ran clean" on a PR that touches
   `claude-code-review.yml` — check the `claude-review` job log for the
-  `self_mod=true` notice, and do a manual review in its place (same playbook as
-  the quota-skip case below). (d-morrison/altdoc#14.)
+  `self_mod=true` notice, and do a manual review in its place, as
+  [`self-review-fallback`](../shared/workflow/self-review-fallback.md) describes.
+  (d-morrison/altdoc#14.)
 - **`grep -qxF` for literal fixed-string line matching in workflow files.** Flags: `-q`
   = quiet, `-x` = full-line match, `-F` = treat pattern as a fixed string (not a
   regex). Omitting `-F` makes `.` in file paths (e.g.

@@ -620,6 +620,13 @@ the same path there, or a known vendored source such as `build-dependency-graph/
 [ai-config#6749](https://github.com/Morrison-Lab/ai-config/pull/6749)).
 It reads gha at check time, so a re-sync of an edited copy, a deletion, an unreadable gha file, or a PR that also changes content denies.
 
+`site_script_applies` does the same for a script named in `SITE_SCRIPTS` (`anchor-index.py`) that a site copies from `Morrison-Lab/qwt` main,
+and it also passes the `post-render` entry in `_quarto*.yml` that runs the script
+(Ezra, 2026-12-22, "approve ai-config#7068";
+[ai-config#7068](https://github.com/Morrison-Lab/ai-config/issues/7068)).
+The script has to equal qwt's current copy, apart from `# check-<name>: allow` lines,
+so copy it from qwt and not from a sibling site, whose copy can be older.
+
 A top-level `scripts/` is deliberately absent, because in a content repository it can hold analysis code.
 So are the other `tools/` files: figure, data and content generators, and build steps that shape the published site (the extension installer excepted, above).
 `scripts/merge-infra-pr` reads this same list from a fresh clone of ai-config's `main`, adding only `changelog.d/`.

@@ -19,7 +19,9 @@ ai-config#6189), or that is a page split (reworded_split_applies), or that
 moves blocks into new subfiles included where they stood
 (subfile_extraction_applies, ai-config#6916), or that
 changes only Quarto filter lists besides (quarto_filters_applies,
-ai-config#6309).
+ai-config#6309), or that adds a shared site script copied from
+Morrison-Lab/qwt with its post-render entry (site_script_applies,
+ai-config#7068).
 """
 from __future__ import annotations
 
@@ -3092,6 +3094,8 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
             return True
         if gha_copy_applies(target.lower(), number, set(paths), head_sha):
             return True
+        if site_script_applies(target.lower(), number, set(paths), head_sha):
+            return True
         return pure_move_applies(target.lower(), number, set(paths), head_sha)
     except Exception:
         return False
@@ -3453,12 +3457,13 @@ def _filter_list_line(lines: list, i: int) -> bool:
     return False
 
 
-def quarto_filters_only(text: str, head_text) -> bool:
+def _quarto_config_lines_only(text: str, head_text, added_ok, removed_ok) -> bool:
     """True when every non-infra file of diff `text` is a root Quarto config
-    file (`_quarto.yml`, `_quarto-<profile>.yml`) changed in place, and each
-    line the diff adds is a filter-list line (`_filter_list_line`) of the head
-    file that `head_text(path)` reads (None when unreadable), and each line it
-    removes is one of the base file, rebuilt from the head and the diff."""
+    file (`_quarto.yml`, `_quarto-<profile>.yml`) changed in place, and
+    `added_ok(lines, i)` holds for each line the diff adds to the head file
+    that `head_text(path)` reads (None when unreadable), and `removed_ok` for
+    each line it removes from the base file, rebuilt from the head and the
+    diff."""
     if not _in_place_text_diff(text):
         return False
     found = False
@@ -3484,12 +3489,18 @@ def quarto_filters_only(text: str, head_text) -> bool:
         base, removed = rebuilt
         if not added and not removed:
             return False
-        if not all(_filter_list_line(lines, i) for i in added):
+        if not all(added_ok(lines, i) for i in added):
             return False
-        if not all(_filter_list_line(base, i) for i in removed):
+        if not all(removed_ok(base, i) for i in removed):
             return False
         found = True
     return found
+
+
+def quarto_filters_only(text: str, head_text) -> bool:
+    """True when diff `text` changes only filter-list lines
+    (`_filter_list_line`) of root Quarto config files, besides infra files."""
+    return _quarto_config_lines_only(text, head_text, _filter_list_line, _filter_list_line)
 
 
 def quarto_filters_applies(target: str, number: int, paths: set, head_sha: str) -> bool:
@@ -3502,6 +3513,126 @@ def quarto_filters_applies(target: str, number: int, paths: set, head_sha: str) 
     if not text or not _diff_names_all(text, paths):
         return False
     return quarto_filters_only(text, lambda p: fetch_file_text(target, p, head_sha, deadline))
+
+
+# --- Shared site scripts from qwt count as infra (ai-config#7068) -----------
+#
+# Ezra, 2026-12-22, of itds#260 (a copy of qwt's `anchor-index.py` and the
+# `post-render` entry that runs it): "should 260 be infra", then
+# "approve ai-config#7068". The script reads the rendered pages and writes a
+# JSON list of link targets, so it changes no prose, code or math.
+#
+# The scripts are listed by name, because qwt also shares files that do change
+# what a page shows (its theme picker, its Racket engine): add one here only
+# after checking that it writes to no page. A listed script counts only while
+# it equals qwt main's copy, apart from whole-line `# check-<name>: allow`
+# pragmas, so a local edit is content. A config file may only gain the
+# `post-render:` key of `project:`, entries naming a listed script, and
+# comments beside them. As for filter lists, the YAML is read line by line,
+# and any shape the reading below does not know denies.
+SITE_SCRIPT_REPO = "morrison-lab/qwt"
+SITE_SCRIPT_REF = "main"
+SITE_SCRIPTS = frozenset({"anchor-index.py"})
+SITE_SCRIPT_FETCH_BUDGET_S = 6.0
+_CHECK_PRAGMA_LINE = re.compile(r"# check-[\w-]+: allow(?:-[\w-]+)?(?:[: ].*)?")
+_YAML_PROJECT_KEY = re.compile(r"project:" + _YAML_END)
+_YAML_POST_RENDER_KEY = re.compile(r"( +)post-render:" + _YAML_END)
+_YAML_LIST_ITEM = re.compile(r"( *)- ([\w./-]+)" + _YAML_END)
+
+
+def _without_pragmas(text: str) -> list:
+    """`text`'s lines, less each whole-line check pragma."""
+    return [x for x in text.split("\n") if not _CHECK_PRAGMA_LINE.fullmatch(x)]
+
+
+def _post_render_items(lines: list, i: int) -> dict | None:
+    """{line index: entry} for the block list under the `post-render:` key at
+    line `i` of YAML `lines`; or None unless that key is directly under
+    `project:`, is the only `post-render:` line in the file, and holds
+    nothing but one-word entries at one indent."""
+    m = _YAML_POST_RENDER_KEY.fullmatch(lines[i])
+    if not m or sum("post-render:" in x and not _skippable(x) for x in lines) != 1:
+        return None
+    key = len(m.group(1))
+    holder = next((x for x in reversed(lines[:i]) if not _skippable(x) and _indent(x) < key), "")
+    if not _YAML_PROJECT_KEY.fullmatch(holder):
+        return None
+    items, at = {}, None
+    for j in range(i + 1, len(lines)):
+        if _skippable(lines[j]):
+            continue
+        ind = _indent(lines[j])
+        if ind < key or (ind == key and not lines[j].lstrip().startswith("-")):
+            break
+        item = _YAML_LIST_ITEM.fullmatch(lines[j])
+        if not item or (at is not None and ind != at):
+            return None
+        at = ind
+        items[j] = item.group(2)
+    return items or None
+
+
+def _site_script_line(lines: list, i: int) -> bool:
+    """True when line `i` of YAML `lines` is a `post-render` entry naming a
+    listed script, the `post-render:` key of a list of only those, or a
+    comment directly beside one of these at the same indent."""
+    keys = [j for j, x in enumerate(lines) if _YAML_POST_RENDER_KEY.fullmatch(x)]
+    items = _post_render_items(lines, keys[0]) if len(keys) == 1 else None
+    if not items:
+        return False
+    good = {j for j, name in items.items() if name in SITE_SCRIPTS}
+    # An added key above a list that was already there would turn another
+    # key's entries into post-render steps, so the key needs a list of its own.
+    if len(good) == len(items):
+        good.add(keys[0])
+    if i in good:
+        return True
+    if not _YAML_COMMENT.fullmatch(lines[i]):
+        return False
+    for step in (1, -1):
+        j = i + step
+        while 0 <= j < len(lines) and _YAML_COMMENT.fullmatch(lines[j]):
+            j += step
+        if j in good and _indent(lines[j]) == _indent(lines[i]):
+            return True
+    return False
+
+
+def _diff_without(text: str, drop: frozenset) -> str:
+    """Diff `text` less the sections of files in `drop` changed at one path."""
+    out = []
+    for part in re.split(r"(?m)^(?=diff --git )", text):
+        m = _DIFF_HEADER.fullmatch(part.split("\n", 1)[0])
+        if not (m and m.group(1) == m.group(2) and m.group(1) in drop):
+            out.append(part)
+    return "".join(out)
+
+
+def site_script_applies(target: str, number: int, paths: set, head_sha: str) -> bool:
+    """True when PR `number` in `target` changes nothing outside infra paths
+    but root copies of qwt's SITE_SCRIPTS and the `post-render` entries that
+    run them."""
+    rest = {p for p in paths if not is_infra_path(p)}
+    configs = {p for p in rest if _ROOT_QUARTO_CONFIG.fullmatch(p)}
+    if target == SITE_SCRIPT_REPO or not head_sha or not rest or rest - configs - SITE_SCRIPTS:
+        return False
+    deadline = time.monotonic() + SITE_SCRIPT_FETCH_BUDGET_S
+    # A config entry runs the script the head holds, so that copy is checked
+    # even when the PR leaves it alone.
+    for name in sorted(SITE_SCRIPTS if configs else rest):
+        copy = fetch_file_text(target, name, head_sha, deadline)
+        source = fetch_file_text(SITE_SCRIPT_REPO, name, SITE_SCRIPT_REF, deadline)
+        if not copy or not source or _without_pragmas(copy) != _without_pragmas(source):
+            return False
+    if not configs:
+        return True
+    text = fetch_pr_text(target, number, "diff", deadline)
+    if not text or not _diff_names_all(text, paths):
+        return False
+    return _quarto_config_lines_only(
+        _diff_without(text, SITE_SCRIPTS),
+        lambda p: fetch_file_text(target, p, head_sha, deadline),
+        _site_script_line, lambda lines, i: False)
 
 
 # --- Pure-move PRs count as infra (ai-config#6189) ------------------------

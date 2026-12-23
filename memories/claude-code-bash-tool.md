@@ -3,19 +3,20 @@
 Satellite of [`claude-code.md`](claude-code.md), split when that file was 9 lines under its 1,250-line limit ([#1306](https://github.com/Morrison-Lab/ai-config/issues/1306)).
 [`shell.md`](shell.md) and [`zsh.md`](zsh.md) cover the shells themselves.
 
-## Bash tool runs under zsh — avoid bash-isms & reserved variable names
+## Bash tool runs under zsh --- avoid bash-isms & reserved variable names
 - The Bash tool's shell is zsh-initialized, where some names are **read-only
   special variables**: `status`, `path`, `pipestatus`, `argv`, `options`, `?`.
   Assigning to them (e.g. `status=$(...)` in a poll loop) fails with
   `read-only variable: status` and aborts the command.
-- Use neutral names instead — `st`, `rc`, `out`, `p`. Bit a `gh run view`
-  status-poll loop once; renaming `status`→`st` fixed it.
-- **No bash-only builtins.** `mapfile`/`readarray` are undefined in zsh —
+- Use neutral names instead --- `st`, `rc`, `out`, `p`.
+  Bit a `gh run view` status-poll loop once; renaming `status`→`st` fixed it.
+- **No bash-only builtins.**
+  `mapfile`/`readarray` are undefined in zsh ---
   `mapfile -t arr < <(cmd)` fails with `command not found: mapfile`. Iterate the
   glob/list directly instead, e.g. `for d in skills/*/; do s=$(basename "$d");
   …; done`, rather than slurping into an array first. This matters double for
   **skill command blocks**: the user's local shell is zsh too, so a command
-  block I write into a skill gets run under zsh — keep it bash/zsh-portable.
+  block I write into a skill gets run under zsh --- keep it bash/zsh-portable.
   (A `mapfile` loop in the link-skills draft failed this way; PR #71.)
 - **Process substitution breaks in a pipeline.**
   `diff <(a) <(b)` works alone but fails under zsh once it feeds a pipe, with `/proc/self/fd/N: No such file or directory` --- and a downstream `grep -c` then reports a false `0`.
@@ -40,24 +41,24 @@ replacing the original content with just a filename or count) is
 the tell. (Sparta gii-ffdb93 session, 2026-07-14: caught only by comparing the monitor's silence
 against a manual `gh pr checks` call showing the check had already resolved.)
 
-## Bash tool cwd persists across calls — an easy trap when juggling sibling repo checkouts
+## Bash tool cwd persists across calls --- an easy trap when juggling sibling repo checkouts
 
 The Bash tool's working directory carries over from one tool call to the
 next within a session (per its own tool description), not just within a
 single multi-line script. When a task touches several sibling repo
 checkouts in the same session (e.g. `rme`, `epi204`, and their shared
 `macros` submodule, each at its own path), a command issued without an
-explicit `cd` silently runs wherever the *previous* call left off — not in
+explicit `cd` silently runs wherever the *previous* call left off --- not in
 the repo the command's own text implies. This produced several
 wrong-directory mistakes in one session: a `git log --oneline -1` meant for
 `epi204/macros` instead reported `epi204`'s own root HEAD, and a `git push`
 meant for `epi204` silently ran again in `rme` and printed
-"Everything up-to-date" (which reads like a real, if uninteresting, result —
-not an obvious error — so the mistake wasn't visually distinct from success).
+"Everything up-to-date" (which reads like a real, if uninteresting, result ---
+not an obvious error --- so the mistake wasn't visually distinct from success).
 When issuing single-line Bash calls across multiple repo checkouts in the
 same session, either prefix every command with an explicit `cd
 /path/to/repo &&`, or use `git -C /path/to/repo <command>` for read-only
-checks — don't rely on remembering which directory the last call left you
+checks --- don't rely on remembering which directory the last call left you
 in. (Session sliding the `macros` submodule pin in `d-morrison/rme` and
 `ucdavis/epi204`, 2026-07-04.)
 

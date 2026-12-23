@@ -22,7 +22,7 @@ Merge stacked PRs’ **base branches into the PRs stacked on top of them** — i
 
     (`checkout -B` inside the worktree resets to the remote tip even when a stale local branch of that name exists; a branch already checked out in another worktree can’t be checked out here — reuse that worktree for it instead.)
 
-3.  **Resolve squash-stack conflicts to the branch side.** When the base advanced by squash-merging PRs whose commits the branch already carries (the normal stacked-PR lifecycle), the three-way merge sees the same content twice under different SHAs and conflicts on every co-touched file. The branch side already contains the base’s content, so:
+3.  **Resolve squash-stack conflicts to the branch side.** When the base advanced by squash-merging PRs whose commits the branch already carries (the normal stacked-PR lifecycle), the three-way merge sees the same content twice under different SHAs and conflicts on every co-touched file. `merge-it` avoids this cost at the source: it merges a PR that has open dependents with a merge commit instead of a squash ([ai-config#1950](https://github.com/Morrison-Lab/ai-config/issues/1950)). The branch side already contains the base’s content, so:
 
     ``` bash
     while IFS= read -r -d '' f; do git checkout --ours "$f"; done \

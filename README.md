@@ -184,20 +184,21 @@ build-time alternative.
 
 The paragraph above covers skills and commands.
 Hooks are different: `hooks/hooks.json` reaches Claude Code only through the
-ai-config **plugin**, and a session that opens this checkout itself never
-installs that plugin, so every enforcement hook was inert in ai-config's own
-web sessions ([#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)).
+ai-config **plugin**.
+On 2026-09-01, a session that opened this checkout itself did not get that
+plugin, so every enforcement hook was inert in ai-config's own web sessions
+([#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)).
+Those sessions now get the hooks from the synced plugin (measured 2026-10-08).
 
 [`plugins/ai-config-hooks/`](plugins/ai-config-hooks/README.md) holds a
-hooks-only plugin meant to close that gap.
+hooks-only plugin that was written to close that gap.
 It used to live in `skills/`, where it loaded in place as
 `ai-config-hooks@skills-dir` through the `.claude/skills` symlink.
 It is parked outside `skills/` because a plugin manifest there is the
 suspected cause of the claude.ai marketplace sync failing since 2026-09-02,
 which dropped ai-config from every cloud session;
 `scripts/validate-skills.py` now refuses one.
-So the gap is open again until the plugin has a home that does not ship
-inside `skills/`.
+While the synced plugin reaches these sessions, they do not need the parked one.
 Its `hooks/hooks.json` is still generated from the canonical catalog by
 `scripts/gen-hooks-plugin.py` (CI fails when the two drift), and each
 command runs through `run-hook.sh`, which stands down when an `ai-config@*`

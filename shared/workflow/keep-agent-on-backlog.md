@@ -159,7 +159,7 @@ The task's prompt can be changed only from the session it posts into, or by a th
 "No browser use" in that prompt means the Claude in Chrome plugin (Ezra, 2026-11-19: "i meant the claude in browser plugin");
 the next edit of the live task should say "no Claude in Chrome" instead.
 
-Hooks do not run in cloud sessions ([#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)), so the scheduled task is the only enforcement there.
+No hook starts a thread on an unowned issue, so the scheduled task is the only enforcement, in cloud sessions and on a device.
 Update or delete that task rather than adding a second one.
 
 ## Reopen a resolved thread before sending it new work
@@ -196,7 +196,8 @@ On 2026-11-08 an owner thread posted nothing for 90 minutes while its PR waited 
 `hooks/no-owner-silence-while-pr-waits.py` blocks a stop once per user turn when the thread has created or subscribed to a PR, has not resolved itself, and its last `post_message` or `message_coordinator` is over an hour old.
 A Stop hook can read that time, because every transcript entry carries a timestamp.
 It cannot read whether the PR is still open, so a merged PR in an unresolved thread also triggers it.
-Hooks do not run in cloud sessions ([#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)), so the hourly check above is the enforcement there.
+Cloud sessions load hooks too (measured 2026-10-08, [#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)), but a cloud project thread can lack a transcript on disk (measured 2026-12-15 and 2026-12-16, [#6772](https://github.com/Morrison-Lab/ai-config/issues/6772)).
+This hook allows the stop there, so the hourly check above is the enforcement.
 
 ## Never end a turn on an idle PR with nothing to wake you
 

@@ -1929,7 +1929,7 @@ def check_maintainer_feedback(pr) -> Tuple[bool, List[str]]:
 
 # The comment opening that answers Copilot's suppressed findings (ai-config#3170).
 SUPPRESSED_ANSWER_RE = re.compile(
-    r"\s*Suppressed findings:[ \t]*\S", re.IGNORECASE)
+    r"Suppressed findings:[ \t]*\S", re.IGNORECASE)
 
 
 def check_copilot_suppressed(pr) -> Tuple[bool, List[str]]:
@@ -1941,8 +1941,8 @@ def check_copilot_suppressed(pr) -> Tuple[bool, List[str]]:
     since a later clean verdict clears that verdict and not the finding. The
     answer is an agent reply from a maintainer login that opens with
     `Suppressed findings:`, posted after the review. One exact form, so a
-    comment that mentions the block, quotes the form, or is itself a review
-    does not answer it."""
+    comment that mentions the block, quotes the form, or puts the line under
+    a heading, as a review does, does not answer it."""
     data = getattr(pr, "_data", {}) or {}
     comments, reviews = data.get("comments") or [], data.get("reviews") or []
     maintainers = maintainer_logins()

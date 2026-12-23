@@ -122,6 +122,9 @@ def pending(path):
     return opened and not armed
 
 
+POST_MESSAGE_TOOL = re.compile(r"(^|__)(reply|post_message|update_message)$", re.I)
+
+
 def last_reply(path):
     """The text of the transcript's last assistant record that has text, or ''.
 
@@ -139,6 +142,15 @@ def last_reply(path):
             continue
         parts = [block.get("text", "") for block in content
                  if isinstance(block, dict) and block.get("type") == "text"]
+        # A Projects thread replies through a post_message tool call, not a
+        # text block (ai-config#5050, #5075), so its input text is the reply.
+        parts += [
+            (block.get("input") or {}).get("text") or ""
+            for block in content
+            if isinstance(block, dict) and block.get("type") == "tool_use"
+            and POST_MESSAGE_TOOL.search(str(block.get("name") or ""))
+        ]
+        parts = [part for part in parts if isinstance(part, str) and part.strip()]
         if parts:
             text = "\n".join(parts)
     return text

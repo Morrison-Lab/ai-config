@@ -206,6 +206,12 @@ def scan_transcript(path: str):
                             last_path_write_cmd = cmd
                         if RX_STATUS_QUERY.search(cmd):
                             last_status_read_idx = i
+                        # A Projects thread replies through post_message, not a
+                        # text block (ai-config#5050, #5075).
+                        posted = inp.get("text")
+                        if (re.search(r"(^|__)(reply|post_message|update_message)$", str(b.get("name") or ""), re.I)
+                                and isinstance(posted, str) and posted.strip()):
+                            text = posted
                     elif b.get("type") == "text" and role == "assistant":
                         if b.get("text", "").strip():
                             text = b["text"]

@@ -19,11 +19,12 @@ whose changed paths all match no-unauthorized-merge.py's INFRA_PATH_PATTERNS
 under the infra grant is allowed. Fails open on any parse or lookup trouble.
 
 After the auto-mode classifier refuses a merge, one ask about that PR passes, as a
-card or a message, whatever its wording (`refused_merge_ask`, ai-config#7077). A
+card or a message to the user, whatever its wording (`refused_merge_ask`, ai-config#7077). A
 standing grant does not clear a classifier denial, so asking is the only way
 forward, and four earlier fixes that each passed one card wording let the
 deadlock come back (ai-config#6263, #6760, #6950, #6960). The ask must be about
-that one PR: a second PR, a group of PRs or an `mwc` is judged as usual. The
+that one PR: a second PR, a group of PRs, an `mwc`, or a request that the
+coordinator merge it, is judged as usual. The
 refusal is known in one of two ways:
 
   * a readable transcript shows it, with no release since
@@ -48,8 +49,8 @@ REPLY_TOOL = re.compile(
     r"^mcp__hearthbot__(?:reply|post_message|update_message|edit_message|"
     r"request_decision|message_coordinator)$")
 CARD_TOOL = re.compile(r"request_decision$")
-# Not inside a hyphenated name: a report naming this hook asks for nothing (ai-config#7077).
-MWC = re.compile(r"(?<![\w-])mwc(?![\w-])", re.I)
+# A report that names this hook asks for nothing (ai-config#7077).
+MWC = re.compile(r"\bmwc\b(?!-ask-for-infra-pr)", re.I)
 GRANT_STATED = re.compile(
     r"infra(?:structure)?[- ](?:pr )?grant|standing (?:infra|mwc|merge)|\bno mwc\b|"
     r"without (?:an? )?(?:fresh )?mwc|merg(?:e|es|ed|ing) under",
@@ -93,11 +94,15 @@ MERGE_REFUSED = re.compile(
     rf"{_REFUSER}[^.?!\n]{{0,40}}{_REFUSED}|{_REFUSED}\s+by\s+(?:the\s+)?{_REFUSER}", re.I)
 NOT_ASSERTED = re.compile(
     r"\b(?:if|unless|whether|in\s+case|not|never|no|nothing|might|may|could|would)\b|n't\b", re.I)
+# "No checks fail, but auto mode refused": the negation belongs to the first part.
+CONTRAST = re.compile(r";|\bbut\b", re.I)
 # An ask that reaches past one PR, in a sentence that speaks of merging.
 PLURAL_PRS = re.compile(r"\b(?:PRs|pull\s+requests)\b", re.I)
 MERGE_GROUP = re.compile(
     r"\bmerg(?:e|ing)\s+(?:(?:the|and|of)\s+)?"
-    r"(?:all|every\w*|any\w*|each|both|others?|rest|remaining|them|these|those)\b", re.I)
+    r"(?:all|every\w*|any\w*|each|both|others?|rest|remaining|them|(?:these|those)(?!\s+changes?\b))\b"
+    r"|\b(?:and|or|plus|with|then)\s+(?:all\s+)?(?:the\s+)?(?:all|every\w*|any\w*|others?|rest|remaining)\b", re.I)
+MERGING = re.compile(r"\bmerging\b", re.I)
 NOT_A_REPO = frozenset({"pr", "prs", "main", "master", "the", "it", "this", "that", "all", "and"})
 
 REASON = (
@@ -192,7 +197,7 @@ def asked_refs(sentences):
     asked = set()
     for sentence in sentences:
         found = refs(sentence)
-        if not MERGE_ASK.search(sentence):
+        if not (MERGE_ASK.search(sentence) or MERGING.search(sentence)):
             spans = [line.span(1) for line in MERGE_LINE.finditer(sentence)]
             found = [f for f in found if any(a <= f[0] < b for a, b in spans)]
         asked.update(ref for _, ref in found)
@@ -206,7 +211,9 @@ def says_merge_refused(sentences, ref):
     """
     for sentence in sentences:
         m = MERGE_REFUSED.search(sentence)
-        if not m or not MERGE_WORD.search(sentence) or NOT_ASSERTED.search(sentence[:m.end()]):
+        if not m or not MERGE_WORD.search(sentence):
+            continue
+        if NOT_ASSERTED.search(CONTRAST.split(sentence[:m.end()])[-1]):
             continue
         named = {r for _, r in refs(sentence)}
         if not named or ref in named:
@@ -368,7 +375,7 @@ _TEXT = ""
 
 BLIND_NOTE = (
     " If the auto-mode classifier refused this merge, do not retry it: ask. This session keeps "
-    "no transcript to show the refusal, so say it in the ask. A message, or a card with this in "
+    "no transcript to show the refusal, so say it in the ask. A message to the user, or a card with this in "
     "its context, passes here when it says \"Auto mode refused my merge of PR.\" and asks about "
     "that one PR only, where PR is the pull URL. A card in exactly this form passes too: "
     "question \"Can I merge PR?\", option \"Merge it\" with the consequence \"I merge PR\", and "
@@ -429,7 +436,9 @@ def main() -> int:
         if is_card and blind_fixed_card(tool_input, path):
             blind_notice(path)
             return 0
-        if refused_merge_ask(tool_input, is_card, path):
+        # The coordinator cannot answer for the user, so handing it the merge is no ask.
+        to_user = not payload["tool_name"].endswith("message_coordinator")
+        if to_user and refused_merge_ask(tool_input, is_card, path):
             return 0
 
         if is_card and MERGE_WORD.search(text):

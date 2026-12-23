@@ -140,7 +140,7 @@ ASKS = (
         r"|\b(?:(?:tell|ping|message|notify|signal)\s+me|let\s+me\s+know)\s+(?:when|if|once|whether)\s+"
         r"(?:you(?:\s+want|\s+would\s+like|['’]d\s+like)\s+"
         r"(?:me\s+to\s+(?:start|begin|launch|take(?:\s+on)?)\s+(?:on\s+)?the\s+next\b"
-        r"|the\s+next\s+\w+(?:\s+\w+)?(?:\s+(?:started|begun|launched)\b|(?=\s*(?:[.!?]|$|\n))))"
+        r"|the\s+next\s+\w+(?:(?:\s+\w+)?\s+(?:started|begun|launched)\b|(?=\s*(?:[.!?]|$|\n))))"
         r"|you(?:['’]re|\s+are)\s+ready\s+(?:for|to\s+start)\s+the\s+next\b"
         r"|(?:to|I\s+(?:should|can))\s+(?:start|begin|launch)\s+(?:on\s+)?the\s+next\b)"
         # A purpose or timing clause before the verb: "To start them, send:
@@ -148,7 +148,7 @@ ASKS = (
         # and loop prose ("to resume, type 'next' at the prompt") passes.
         r"|\b(?:to\s+(?:start|begin|continue|resume|launch|proceed)\b"
         r"|(?:when(?:ever)?|once|if)\s+you(?:['’]re|\s+are)\s+ready\b)"
-        r"[^.\n]{0,60}?,\s*(?:just\s+)?(?:say|type|send|reply)(?:\s+with)?(?:\s*:\s*|\s+)"
+        r"[^.\n]{0,60}?,\s*(?:just\s+)?(?:say|send|reply)(?:\s+with)?(?:\s*:\s*|\s+)"
         r"(?:the\s+word\s+)?[`'\"*‘’“”]*next[`'\"*‘’“”]*"
         r"(?=[.!]?\s*(?:$|\n)|[.!]\s|\s+and\s+I\b)"
         r"|\bready\s+(?:for|to\s+start)\s+the\s+next\b[^.\n]{0,40}\bwhen(?:ever)?\s+you(?:['’]re|\s+are)\b",

@@ -258,7 +258,8 @@ def _nested_commands(rest):
     shared splitter cuts on it, and a `+` terminator is dropped here.
     Following only these two wrappers is deliberate: each further wrapper
     has its own argument shape, and the issue asks to widen only if the
-    miss shows up in practice."""
+    miss shows up in practice.  Only the first `-exec` of a `find` is read:
+    a later one sits after a `;` terminator the splitter already cut on."""
     word = rest[0].split("/")[-1]
     if word == "find":
         for k, arg in enumerate(rest):
@@ -285,7 +286,8 @@ def _strip_lead(argv):
 
 
 def _piece_offenses(command):
-    """`find_offenses` for one shell's command line, without descent."""
+    """`find_offenses` for one shell's command line, following `find -exec`
+    and `xargs` into the command they run (no other descent)."""
     cmds = _simple_commands(command)
     if cmds is None:
         return []

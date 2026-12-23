@@ -947,7 +947,7 @@ class Allows(unittest.TestCase):
     def test_one_long_command_across_many_ways_is_read_once(self):
         guards = "".join(f"if {c}; then cd {c}; fi; " for c in "abcd")
         command = guards + "chmod -R u+w ./x " + "y " * (guard.MAX_WORK // 2)
-        self.assertLess(self.count_calls("_why", command), guard.MAX_WORK)
+        self.assertLess(self.count_calls("protected_path_reason", command), guard.MAX_WORK)
 
     def test_deep_subshells_chain_at_most_max_scope_maps(self):
         real, widest = guard.ChainMap, [0]

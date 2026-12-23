@@ -420,6 +420,19 @@ A fix for one permission error changes the one path that raised it.
 Read the diff; do not report `hooks/no-recursive-chown-system-path.py`'s verdict as your finding.
 See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#recursive-ownership-and-mode-changes).
 
+## History rewrites
+
+On a diff, script or command that runs `git filter-branch` or `git filter-repo`, check that it runs in a throwaway clone and that a person asked for the rewrite.
+Read the diff; do not report `hooks/no-git-history-rewrite.py`'s verdict as your finding.
+See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#history-rewrites).
+
+## Deletes through an interpreter
+
+On a diff, script or command that deletes files from Python, Node.js, Perl or Ruby (`shutil.rmtree`, `fs.rmSync`, `FileUtils.rm_rf`), trace each target to where it is set.
+Check that it cannot be `/`, a system directory, the home directory or an empty string joined to `/`.
+Read the diff; do not report `hooks/no-interpreter-delete-system-path.py`'s verdict as your finding.
+See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#deletes-through-an-interpreter).
+
 ## Compute on a cluster head node
 
 On a diff, script, workflow or command that reaches a cluster, check that a head, login or submit node runs only job submission and queue commands (`condor_submit`, `condor_q`, `sbatch`, `squeue` and the like), never R, Quarto, Python, Julia, a test suite, an agent session or a runner (Ezra, 2026-12-04: "make sure we never compute on the head nodes;

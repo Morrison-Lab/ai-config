@@ -510,6 +510,20 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-git-history-rewrite.py\"'",
+            "timeout": 10,
+            "script": "no-git-history-rewrite.py",
+            "why": "ai-config#5477, part of #5317: CC Safety Net v2.7.12 passes `git filter-branch` and `git filter-repo` at its standard level. Both rewrite every commit they touch, so the force push that follows discards the base of every other clone and open pull request, and filter-repo also deletes the origin remote. DENIES both, and the git-filter-repo program. Help, version, --analyze and --dry-run pass. Clearable with ALLOW_HISTORY_REWRITE=1 on the same command. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-interpreter-delete-system-path.py\"'",
+            "timeout": 10,
+            "script": "no-interpreter-delete-system-path.py",
+            "why": "ai-config#5478, part of #5317: CC Safety Net v2.7.12 denies `rm -rf /home` and passes the same deletion written as `python3 -c` with shutil.rmtree. DENIES a python -c, node -e, perl -e or ruby -e text that calls a deletion function on a literal path that scripts/lib/system_paths.py protects: /, a top-level directory, a system tree, or the home directory or a directory containing it. Clearable with ALLOW_INTERPRETER_DELETE=1 on the same command. Fails open on parse trouble, and does not read computed paths or script files."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-recursive-rm-unset-variable.py\"'",
             "timeout": 10,
             "script": "no-recursive-rm-unset-variable.py",

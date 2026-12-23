@@ -65,6 +65,10 @@ idea and almost no wording.
 So list the directories, read the titles, and grep for the stable part of the
 concept rather than the volatile part.
 
+The titles of every skill and shared fragment are collected in [`docs/topic-map.md`](../../docs/topic-map.md), with a one-line summary of each.
+Read its rows before saying a concept is uncovered.
+When a search misses a file that does cover the concept, add the word you searched to that file's `keywords:` frontmatter and regenerate the map ([ai-config#949](https://github.com/Morrison-Lab/ai-config/issues/949)).
+
 Two mechanisms by which a well-intentioned grep misses text that is
 genuinely present --- a wrong guessed spelling, and a phrase spanning a
 semantic line break --- are already written up in

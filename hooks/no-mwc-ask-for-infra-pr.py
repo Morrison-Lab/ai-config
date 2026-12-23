@@ -40,8 +40,8 @@ rather than by more wording patterns:
   request, since neither can wait on a merge word (ai-config#6110, #6134). The
   read happens only for a reference about to be denied, and a read that fails
   or runs out of time leaves the denial standing. A text that still asks once
-  its reports of finished merges (`SETTLED_WORDS`) are taken out, or a merge
-  card, must also name an open PR the ask can be about. Without one, the ask is
+  each sentence that only reports a finished merge (`MERGE_REPORT`) is taken
+  out, or a merge card, must also name an open PR the ask can be about. Without one, the ask is
   about a PR it does not name ("the fix for ai-config#6063 needs your mwc").
 - `mwc` inside a URL, a file name or a hook name (ai-config#5595, #5777, #6574).
 - The "Waive the check" card of strict-merge-policy.md, recognized by
@@ -53,7 +53,9 @@ rather than by more wording patterns:
 LIMIT: a sentence that calls its PRs infrastructure and asks to merge is denied
 without a lookup, even when each PR it names is merged, because the ask can be
 about the PRs it does not name ("gha#1 is merged; the other caller PRs need
-your word to merge"). The other way round, an unnamed infra PR passes when the
+your word to merge"). A report of a finished merge that says `mwc` in a sentence
+of another form than `MERGE_REPORT` is denied too, and the refusal names the
+form that passes. The other way round, an unnamed infra PR passes when the
 same text names an open PR to ask about ("lds#7 and the fix for ai-config#6063
 need your mwc"): the ask is then taken to be about the open one.
 """
@@ -113,14 +115,19 @@ INFRA_WORD = re.compile(
     r"\binfra(?:structure)?\b|\b(?:caller|workflow|ci|tooling|hook|config(?:uration)?)\s+(?:pr|prs|pull\s+requests?)\b"
     r"|\.github/",
     re.I)
-# Words that report a merge as done or a wait as over. Everything else that
-# trips this hook is still an ask, so new wordings of an ask stay denied.
-SETTLED_WORDS = re.compile(
-    r"\bmerged[,\s]+(?:as\s+`?\w+`?[,\s]+)?(?:under|on|with)\s+"
-    r"(?:(?:the|a|your|his|ezra['\u2019]s|standing|infra(?:structure)?)\s+){0,3}`?mwc\b`?"
-    r"|\b(?:no\s+longer|nothing|not|never)\s+(?:needs?|awaits?|waits?\s+(?:on|for))\s+"
-    r"(?:you|your|ezra|his)\b(?:\s+`?(?:mwc|word|go-ahead)\b`?)?",
-    re.I)
+# One whole sentence that reports finished merges and nothing more: "gha#1 is
+# merged as 7cca351, so it no longer needs you." or "gha#1 and gha#2 merged under
+# the standing mwc." It is matched end to end on purpose. A looser pattern has to
+# guess whether the words around it are an ask, and each guess left a way past.
+_NAMED = (r"(?:\[[\w./-]*#\d+\]\(https?://[^\s()]+\)|https?://github\.com/[\w.-]+/[\w.-]+/pull/\d+"
+          r"|[\w./-]+#\d+)")
+MERGE_REPORT = re.compile(
+    rf"\s*(?:[-*]\s+)?{_NAMED}(?:(?:,\s*and|,|\s+and)\s+{_NAMED})*"
+    r"\s+(?:(?:is|are|was|were|has|have)\s+)?(?:already\s+)?merged"
+    r"(?:\s+as\s+`?[0-9a-f]{7,40}`?)?"
+    r"(?:,?\s+(?:under|on|with)\s+(?:(?:the|your|his|ezra['\u2019]s)\s+)?(?:(?:standing|infra)\s+)*`?mwc`?(?:\s+grant)?"
+    r"|,?\s+so\s+(?:it\s+no\s+longer|they\s+no\s+longer|nothing)\s+needs?\s+(?:you|your\s+(?:`?mwc`?|word)))?"
+    r"[.!]?\s*", re.I)
 WAIVES = re.compile(r"\bwaiv(?:e|er|ing)\b", re.I)
 NOT_A_REPO = frozenset({"pr", "prs", "main", "master", "the", "it", "this", "that", "all", "and"})
 
@@ -133,7 +140,7 @@ REASON = (
     "the fully-clean checker exits 0, in a project thread too: a project may have no runner "
     "thread, and Ezra's rule is that the thread that finishes an infra PR merges it "
     "(2026-11-20: \"always handle infra PRs yourself\"; ai-config#6231). Say it merges under "
-    "the infra grant, and drop it from the mwc list. ai-config#5097, #5111."
+    "the infra grant, and drop it from the mwc list. Already merged? Write \"{ref} merged under the infra grant.\" ai-config#5097, #5111."
 )
 
 
@@ -351,13 +358,13 @@ def needs_no_word(key, text, is_card, deadline):
     """True when reference *key* is settled and *text* asks nothing about it.
 
     Either the text names an open PR the ask can be about, or, in a message,
-    nothing that reads as an ask is left once `SETTLED_WORDS` are taken out.
+    nothing that reads as an ask is left once each `MERGE_REPORT` is taken out.
     Otherwise the ask is about a PR the text does not name ("the fix for
     ai-config#6063 needs your mwc"), and the denial stands.
     """
     if merge_state(*key, deadline) != "settled":
         return False
-    rest = SETTLED_WORDS.sub(" ", text)
+    rest = "\n".join(s for s in SENTENCE_SPLIT.split(text) if not MERGE_REPORT.fullmatch(s))
     if not is_card and not (says_mwc(rest) or MERGE_LINE.search(rest) or MERGE_ASK.search(rest)):
         return True
     named = {k for sentence in SENTENCE_SPLIT.split(text) for _, k in refs(sentence)}

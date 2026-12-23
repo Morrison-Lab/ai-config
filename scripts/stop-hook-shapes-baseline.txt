@@ -13,7 +13,6 @@ no-incomplete-check-enumeration.py post_message
 no-memory-only-learning.py antigravity
 no-memory-only-learning.py post_message
 no-merge-word-gate-on-drafting.py post_message
-no-mistake-without-a-hook.py post_message
 no-reauth-without-host-check.py antigravity
 no-stale-pr-status.py post_message
 no-unchecked-empty-pr-claim.py antigravity
@@ -28,4 +27,3 @@ no-user-correction-without-mechanism.py post_message
 remind-mergeability-on-status.py antigravity
 remind-mergeability-on-status.py post_message
 warn-bash-command-for-powershell-user.py antigravity
-warn-stale-test-claim.py post_message

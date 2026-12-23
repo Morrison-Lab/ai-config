@@ -54,6 +54,16 @@ CASES = [
     (
         [
             bash_tool("git checkout -q origin/main -- website/"),
+            {"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "name": "Bash",
+                 "input": {"text": "Audit complete.\n\n**Stopping Point**: Clean stopping point"}}]}},
+        ],
+        False,
+        "a non-reply tool's input text is not read as a clean claim",
+    ),
+    (
+        [
+            bash_tool("git checkout -q origin/main -- website/"),
             say_claude("Audit complete.\n\n**Stopping Point**: Clean stopping point"),
         ],
         True,

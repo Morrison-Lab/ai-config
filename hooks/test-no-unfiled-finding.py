@@ -48,6 +48,11 @@ CASES = [
         {"type": "tool_use", "name": "mcp__hearthbot__post_message",
          "input": {"text": "That regex gap needs a tracking issue."}}]}}], True,
      "a post_message reply that defers a finding blocks"),
+    # A work tool's input text is not a reply, so it never counts as saying it.
+    ([{"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "Bash",
+         "input": {"text": "That regex gap needs a tracking issue."}}]}}], False,
+     "a non-reply tool's input text is not read as a reply"),
     ([say("This should be filed separately.")], True,
      "'should be filed' blocks"),
     ([say("Worth tracking separately from the current work.")], True,

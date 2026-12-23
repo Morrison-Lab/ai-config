@@ -610,7 +610,7 @@ An infra PR is one where every changed path is tooling or agent configuration
 - a Quarto project's root `filters/*.lua` (ai-config#6309)
 - the root `latex-macros` submodule pin (Ezra, 2026-12-01: "count a macros pin bump as infra";
   ai-config#6315);
-  `.gitmodules` is not, so adding or removing the submodule still denies
+  `.gitmodules` is not, so adding a submodule still denies
 - Quarto extensions: `_extensions/**` at any depth, and `tools/install-extensions.py`, which fetches the ones not vendored (Ezra, 2026-12-10: "quarto extensions count as infra";
   [ai-config#6623](https://github.com/Morrison-Lab/ai-config/issues/6623))
 
@@ -619,6 +619,14 @@ the same path there, or a known vendored source such as `build-dependency-graph/
 (Ezra, 2026-12-15, "daytb" on classifying vendored re-syncs by content;
 [ai-config#6749](https://github.com/Morrison-Lab/ai-config/pull/6749)).
 It reads gha at check time, so a re-sync of an edited copy, a deletion, an unreadable gha file, or a PR that also changes content denies.
+
+`submodule_removal_applies` counts removing a submodule as infra
+(Ezra, 2026-12-22, of [ifp#75](https://github.com/Morrison-Lab/ifp/pull/75): "make it infra";
+[ai-config#7071](https://github.com/Morrison-Lab/ai-config/issues/7071)):
+the deleted gitlink, its whole `.gitmodules` section,
+and hunks in a root Quarto config, `LICENSE.md` or `README.md` that only drop or reword lines naming the removed submodule.
+Comment lines in a Quarto config change freely.
+Any other change, or an added line that still names the submodule, denies.
 
 A top-level `scripts/` is deliberately absent, because in a content repository it can hold analysis code.
 So are the other `tools/` files: figure, data and content generators, and build steps that shape the published site (the extension installer excepted, above).

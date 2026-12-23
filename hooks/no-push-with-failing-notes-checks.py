@@ -11,9 +11,10 @@ What it does, for each `git push` in the command:
 
   1. Reads the repo's own caller workflows (`.github/workflows/*.yml`) for jobs
      that `uses:` Morrison-Lab/gha's `check-term-links.yml`,
-     `check-new-line-breaks.yml` or `check-title-references.yml` (added after
-     lds#2793 failed CI on it, 2026-11-18), and takes their literal `with:` inputs (globs,
-     paths-ignore, terms-file, allow-file, clause settings). The repo's CI
+     `check-new-line-breaks.yml`, `check-title-references.yml` (added after
+     lds#2793 failed CI on it, 2026-11-18) or `check-self-credits.yml` (added after
+     psw#755 failed CI on it, psw#761), and takes their literal `with:` inputs (globs,
+     paths-ignore, terms-file, allow-file, clause settings, config). The repo's CI
      configuration stays the single source; nothing is hard-coded per repo, so
      every repo that calls those workflows is covered (as of 2026-10-26: lds,
      sds, pds, mds and rme; psw and ids once they adopt the two checks).
@@ -24,8 +25,10 @@ What it does, for each `git push` in the command:
      shows the tag or branch moved, since `v3` slides; the daily stamp is the
      offline fallback; override with `GHA_CHECKS_DIR` for a checkout), against
      `origin/main`.
-  3. DENIES the push when any check exits non-zero, naming the findings. A
-     check's `fail: false` is honored, except in a repo that also calls gha's
+  3. DENIES the push when any check exits non-zero, naming the findings.
+     A check whose every finding is on uncommitted text gives a note instead,
+     since this push does not carry that text.
+     A check's `fail: false` is honored, except in a repo that also calls gha's
      annotation gate, which fails CI on the warnings a non-failing check emits.
 
 `check-term-links` also learns terms from the prerequisite sites (mds, pds, sds, ...),
@@ -54,6 +57,7 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import unquote
 
 GHA_URL = "https://github.com/Morrison-Lab/gha.git"
 CACHE_ROOT = os.path.join(os.path.expanduser("~"), ".cache", "ai-config")
@@ -90,6 +94,15 @@ CHECKS = {
         "inputs": {"globs": "GLOBS", "paths-ignore": "PATHS_IGNORE"},
         "base": "BASE_REF",
         "fail": "FAIL",
+    },
+    "check-self-credits": {
+        "script": "check-self-credits/check-self-credits.py",
+        "prefix": "RC_",
+        "inputs": {"globs": "GLOBS", "paths-ignore": "PATHS_IGNORE", "config": "CONFIG"},
+        "base": "BASE_REF",
+        "fail": "FAIL",
+        # Unlike the three checks above, gha's workflow only warns unless the caller sets `fail: true`.
+        "fail_default": "false",
     },
 }
 CHECK_PREFIXES = tuple(spec["prefix"] for spec in CHECKS.values())
@@ -157,7 +170,8 @@ if _SIBLING is None:
 
 def _git(args, cwd=None, timeout=10):
     try:
-        res = subprocess.run(["git"] + args, capture_output=True, text=True, cwd=cwd, timeout=timeout)
+        res = subprocess.run(["git"] + args, capture_output=True, encoding="utf-8", errors="replace",
+                             cwd=cwd, timeout=timeout)
     except (OSError, subprocess.SubprocessError):
         return None
     return res.stdout.strip() if res.returncode == 0 else None
@@ -348,7 +362,7 @@ SAFE_PYTHON_FLAGS = ("-u", "-I", "-B")
 # The pushed line chooses the check, so a key such as TYPOS_BIN_DIR would choose code to run:
 # only these suffixes, which select files to read or how to report, may follow the prefix.
 VALUE_SAFE_KEYS = ("BASE_REF", "WHOLE_TREE", "GLOBS", "PATHS_IGNORE", "FAIL", "CLAUSE_BREAKS",
-                   "CLAUSE_MIN_LENGTH", "LIBRARY", "MACROS_FILE")
+                   "CLAUSE_MIN_LENGTH", "LIBRARY", "MACROS_FILE", "CONFIG")
 COMMIT_PIN = re.compile(r"[0-9a-fA-F]{40}")
 # A ref that names a cache directory inside CACHE_ROOT/gha: no "..", no leading "." or "-".
 SAFE_REF = re.compile(r"(?!.*\.\.)[A-Za-z0-9][\w.\-/]*")
@@ -358,6 +372,8 @@ RESERVED_PREFIXES = ("LD_", "DYLD_", "GIT_", "GITHUB_", "RUNNER_", "ACTIONS_", "
                      "XDG_", "SSH_", "GCONV_", "MALLOC_", "PERL", "RUBY", "NODE_", "JAVA_", "TCL_", "TK_")
 # A piece of a path or glob value: relative, with no "..", and no leading "-", "." or "~".
 SAFE_PIECE = re.compile(r"(?!.*\.\.)[\w*?][\w.*?/\-]*")
+# The one hidden directory a _CONFIG value may sit in, as in `.github/own-works.yml`.
+CONFIG_DIR = ".github/"
 
 
 def unsafe_value(key: str, value: str) -> bool:
@@ -369,6 +385,8 @@ def unsafe_value(key: str, value: str) -> bool:
         return value != "false"
     if key.endswith(("_FAIL", "_CLAUSE_BREAKS", "_CLAUSE_MIN_LENGTH")):
         return not re.fullmatch(r"\w*", value)
+    if key.endswith("_CONFIG"):
+        return not SAFE_PIECE.fullmatch(value.removeprefix(CONFIG_DIR))
     pieces = re.split(r"[\s,]+", value.strip()) if value.strip() else []  # split as the checks do
     return key.endswith("_MACROS_FILE") and len(pieces) != 1 or not all(map(SAFE_PIECE.fullmatch, pieces))
 
@@ -527,16 +545,17 @@ def run_check(git_root: str, gha_dir: str, call: dict, base: str, terms_dirs: st
     script = os.path.join(gha_dir, spec["script"])
     if not os.path.isfile(script):
         return call["name"], "error", f"{spec['script']} not found in gha checkout"
-    # Start from a clean slate: a stray TERM_LINKS_*, NLB_* or CTR_* in the caller's shell is not CI.
+    # Start from a clean slate: a stray TERM_LINKS_*, NLB_*, CTR_* or RC_* in the caller's shell is not CI.
     env = {k: v for k, v in os.environ.items() if not k.startswith(CHECK_PREFIXES)}
     for k, v in call["inputs"].items():
         suffix = spec["inputs"].get(k)
         if suffix:
             env[spec["prefix"] + suffix] = v
     env[spec["prefix"] + spec["base"]] = base
-    # CI's default is blocking; a repo that sets `fail: false` is not predicted to fail, so honor
-    # it, unless the repo runs the annotation gate, which fails CI on the check's warnings anyway.
-    fail = "true" if call.get("gated") else call["inputs"].get("fail", "true")
+    # Use the workflow's own default (blocking unless `fail_default` says otherwise). A check that
+    # only warns is not predicted to fail, so honor that, unless the repo runs the annotation gate,
+    # which fails CI on the check's warnings anyway.
+    fail = "true" if call.get("gated") else call["inputs"].get("fail", spec.get("fail_default", "true"))
     env[spec["prefix"] + spec["fail"]] = fail
     env.update(spec.get("extra", {}))
     if terms_dirs and call["name"] == "check-term-links":
@@ -579,6 +598,43 @@ def run_bundled(git_root: str, gha_dir: str, call: dict, base: str):
         return name, "error", str(exc)
     out = (proc.stdout + proc.stderr).strip()
     return name, ("ok" if proc.returncode == 0 else "fail"), out
+
+
+FINDING_AT = re.compile(r"^::(?:error|warning) (?:[^:]*?,)?file=([^,:]+),(?:[^:]*?,)?line=(\d+)")
+
+
+def only_uncommitted(git_root: str, output: str) -> bool:
+    """True when every finding sits on a line of text that HEAD's copy of the file does not hold.
+
+    Most of gha's scripts read the working tree, so they also report an edit this push does not
+    carry, which CI never sees. A finding with no file and line, or in a file with no uncommitted
+    edit, counts as committed. A renamed file is compared with the text under its old name.
+    One case is let through for CI to catch: a committed violation that an uncommitted edit
+    hides, by changing or moving its line or by giving the check an earlier finding."""
+    reported = [ln for ln in output.splitlines() if ln.startswith(("::error", "::warning"))]
+    places = [FINDING_AT.match(ln) for ln in reported]
+    if not places or not all(places):
+        return False
+    status = _git(["-c", "core.quotepath=false", "diff", "--name-status", "-M", "HEAD"], cwd=git_root) or ""
+    rows = [row.split("\t") for row in status.splitlines()]
+    committed_as = {row[-1]: None if row[0] == "A" else row[1] for row in rows}
+    try:
+        for place in places:
+            path, number = unquote(place[1]), int(place[2])
+            if path not in committed_as:
+                return False
+            if committed_as[path] is None:
+                continue
+            committed = _git(["show", f"HEAD:{committed_as[path]}"], cwd=git_root)
+            if committed is None:
+                return False
+            with open(os.path.join(git_root, path), encoding="utf-8") as handle:
+                line = handle.read().split("\n")[number - 1].strip()
+            if line in {ln.strip() for ln in committed.split("\n")}:
+                return False
+    except (OSError, ValueError, IndexError):
+        return False
+    return True
 
 
 def findings(output: str, limit: int = 25) -> str:
@@ -740,7 +796,13 @@ def evaluate(command: str):
                     git_root, cg[1], cg[0], base,
                     " ".join(fetched[r] for r in terms_from(git_root, cg[0]) if fetched.get(r))),
                 runnable))
-        failed = [(n, out) for n, status, out in results if status == "fail"]
+        failed = []
+        for n, status, out in results:
+            if status == "fail" and only_uncommitted(git_root, out):
+                notes.append(f"{n} reports only uncommitted text, which this push does not carry. Fix it before "
+                             f"you commit it; CI still checks the committed text:\n{findings(out)}")
+            elif status == "fail":
+                failed.append((n, out))
         unrun = [n for n, status, _ in results if status == "error"]
         for n, status, out in results:
             if status == "error":

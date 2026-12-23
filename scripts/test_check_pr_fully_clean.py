@@ -1372,6 +1372,8 @@ def main() -> int:
          "**Verdict:** Ready for merge\n\n- [Defect] a.py:3 drops the last row"),
         ("an item after a bold commit label", "## Nits\n\nNone.\n\n**Reviewed commit:** abc1234"
          "\n\n- P1: crash on empty input"),
+        ("an item under a finding-part label", "**Nits**\n\nNone.\n\n**Location:**\n\n"
+         "- The loop leaks a handle."),
         ("a bold line that only starts with 'Verdict'", "### Findings\n\nNone.\n\n"
          "**Verdict on the lexer**: it leaks a handle"),
     ):
@@ -1379,6 +1381,8 @@ def main() -> int:
               checker._unresolved_finding_pattern(body + ready) is not None)
     for label, body in (
         ("a bold heading with a bold 'None.'", "**Nits**\n\n**None.**\n\n**Verdict:** Clean"),
+        ("an item under a later bold section", "**Nits**\n\nNone.\n\n**Fixed since last round**\n\n"
+         "- The loop closes its handle."),
         ("a bold verdict label after 'None.'", "## Nits\n\nNone.\n\n**Verdict: Ready for merge**"),
         ("a reviewed-commit line after 'None.'", "## Nits\n\nNone.\n\n---\n\n**Reviewed commit:** `abc1234`"),
         ("an outcome listed under a bold verdict label", "## Nits\n\nNone.\n\n**Verdict**\n\n- Ready for merge"),

@@ -3338,8 +3338,8 @@ _SAFE_NEGATION = (
 # a hyphen or dash ("0-day", or U+2010 to U+2015), a decimal ("0.5s"), or a
 # ratio ("0/5"). A bare "0 tests cover X" has no contrast word (#5389).
 # "No new tests cover the error branch" is itself a finding, so "no new" is
-# not an all-clear before a word for a test (ai-config#2418). Other nouns
-# ("No new docs explain X") still read as one.
+# not an all-clear before a word for a test (ai-config#2418). Before any
+# other noun ("No new docs explain X") "no new" still reads as an all-clear.
 _TEST_NOUN = r"(?:tests?|test\s*cases?|assertions?|fixtures?|coverage)\b"
 _RISKY_NEGATION = (
     r"(?:nothing\b|0\b(?![.,]\d|/|[-\u2010-\u2015])"
@@ -4416,8 +4416,9 @@ _FINDINGS_TRAILER_SUFFIX = re.compile(
 
 
 # Where a section ends: the next `#` heading. A section opened by a bold line
-# (`**Nits**`) also ends at the next bold line that stands alone, so an item
-# under a bold sub-heading of such a section is not seen. Lines that only give
+# (`**Nits**`) also ends at the next bold line that stands alone, except a
+# label for one part of a finding (`**Location:**`). An item under any other
+# bold sub-heading of such a section is not seen. Lines that only give
 # the review's outcome or commit are dropped from the end of a section, where
 # no finding can follow them. A label line with any other text on it stays,
 # since that text may be the finding.
@@ -4433,8 +4434,10 @@ _REVIEW_LABEL_LINE = re.compile(
     r")[ \t.*_`]*\r?$"
 )
 _SECTION_END = re.compile(r"(?m)^#{1,6}\s")
+_FINDING_PART_LABEL = r"(?:location|files?|lines?|severity|problem|impact|(?:suggested\s+)?fix)"
 _BOLD_SECTION_END = re.compile(
-    r"(?m)^(?:#{1,6}\s|[ \t]*\*\*[^*\n]+\*\*:?[ \t]*\r?$)")
+    r"(?im)^(?:#{1,6}\s|[ \t]*\*\*(?!" + _FINDING_PART_LABEL
+    + r"[ \t]*:?\*\*)[^*\n]+\*\*:?[ \t]*\r?$)")
 
 
 def _findings_section_resolves_empty(

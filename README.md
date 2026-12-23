@@ -863,7 +863,7 @@ through the skills-directory plugin registration computes its directory as
 `session-start.sh`, none of the Python hooks a sibling import would look for.
 A fail-closed guard then denies every command it can no longer classify, and a
 fail-open one silently runs without its sibling's helpers.
-See `memories/hooks.md` and ai-config#2981.
+See `memories/hook-lessons.md` and ai-config#2981.
 
 A **`PreToolUse`** hook that emits **both** channels should gate its
 `systemMessage` on `ANTIGRAVITY_AGENT` being unset.

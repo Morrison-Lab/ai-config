@@ -373,7 +373,9 @@ print(f"  {v_cleared:<6} with ALLOW_UNISOLATED_AGENT_LAUNCH=1 -- must clear the 
 
 # ai-config#7081: the refusal names "commit and push first" as a way past it.
 _reason_run = subprocess.run([sys.executable, HOOK], input=json.dumps(ESCAPE_HATCH_PAYLOAD),
-                             capture_output=True, text=True)
+                             capture_output=True, text=True,
+                             env={k: v for k, v in os.environ.items()
+                                  if k != "ALLOW_UNISOLATED_AGENT_LAUNCH"})
 _reason = json.loads(_reason_run.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
 wrong += "commit and push first" not in _reason
 print(f"  {'ok' if 'commit and push first' in _reason else 'WRONG':<6} deny text names commit-and-push-first")

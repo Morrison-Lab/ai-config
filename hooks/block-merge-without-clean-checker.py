@@ -1166,6 +1166,41 @@ def _declines(option):
                 and not RX_PROCEEDS.search(consequence))
 
 
+def _waived_by_option(opts, idx):
+    """{(repo, number)} that tapping option *idx* of *opts* waives, by shape alone.
+
+    `tapped_waivers` lists the conditions on the options.
+    """
+    if not isinstance(opts, list) or not all(isinstance(o, dict) for o in opts):
+        return set()
+    if not RX_WAIVE_LABEL.match(str(opts[idx].get("label") or "").strip()):
+        return set()
+    if not any(_declines(o) for i, o in enumerate(opts) if i != idx):
+        return set()
+    named = str(opts[idx].get("consequence") or "")
+    if not RX_WAIVE_CONSEQUENCE.match(named):
+        return set()
+    return {((m.group(1) or m.group(3)).lower(), int(m.group(2) or m.group(4)))
+            for m in RX_CARD_PR.finditer(named)}
+
+
+def waiver_card_refs(card):
+    """{(repo, number)} a decision card asks to waive the checker for.
+
+    Empty unless one option is the waiver and every other option declines.
+    no-mwc-ask-for-infra-pr.py lets exactly this card through (ai-config#7033),
+    so the card this hook requires is one an agent can post.
+    """
+    opts = card.get("options") if isinstance(card, dict) else None
+    if not isinstance(opts, list):
+        return set()
+    for idx in range(len(opts)):
+        waived = _waived_by_option(opts, idx)
+        if waived and all(_declines(o) for i, o in enumerate(opts) if i != idx):
+            return waived
+    return set()
+
+
 def tapped_waivers(path):
     """{(repo, number)} the user waived the checker for by tapping a card.
 
@@ -1207,22 +1242,9 @@ def tapped_waivers(path):
             opts = card.get("options") if isinstance(card, dict) else None
             if not isinstance(opts, list) or idx is None or idx >= len(opts):
                 continue
-            if not all(isinstance(o, dict) for o in opts):
+            if not isinstance(opts[idx], dict) or str(opts[idx].get("label") or "").strip() != option:
                 continue
-            chosen = opts[idx]
-            if str(chosen.get("label") or "").strip() != option:
-                continue
-            if not RX_WAIVE_LABEL.match(option):
-                continue
-            others = [o for i, o in enumerate(opts) if i != idx]
-            if not any(_declines(o) for o in others):
-                continue
-            named = str(chosen.get("consequence") or "")
-            if not RX_WAIVE_CONSEQUENCE.match(named):
-                continue
-            for m in RX_CARD_PR.finditer(named):
-                waived.add(((m.group(1) or m.group(3)).lower(),
-                            int(m.group(2) or m.group(4))))
+            waived |= _waived_by_option(opts, idx)
     return waived
 
 

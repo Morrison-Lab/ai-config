@@ -123,7 +123,8 @@ ASKS = (
     # The next open item never waits on the word "next" (Ezra, 2026-12-22:
     # "always be working on something"; keep-agent-on-backlog.md).
     (TRIGGER_ASK, re.compile(
-        r"(?:" + LEAD + r")(?:say|type|send|reply|write)\s+(?:with\s+)?"
+        r"(?:" + LEAD + r")"
+        r"(?:say|type|send|reply|write)(?:\s+with)?(?:\s*:\s*|\s+)"
         r"(?:[`'\"*]+next[`'\"*]+"
         # A bare next counts only as the whole object: what follows it directly is
         # fixed, so "write next chapter" is not this ask.
@@ -133,7 +134,28 @@ ASKS = (
         + r"|(?:^|[.!?\n:]\s*)(?:(?:(?:do\s+you\s+)?want|would\s+you\s+like)\s+me|(?:shall|should)\s+I)\s+(?:to\s+)?"
         r"(?:start|begin|take(?:\s+on)?|pick\s+up|move\s+(?:on\s+)?to|continue\s+(?:to|with))\s+"
         r"(?:on\s+)?the\s+next\b"
-        r"|\bready\s+(?:for|to\s+start)\s+the\s+next\b[^.\n]{0,40}\bwhen(?:ever)?\s+you(?:'re|\s+are)\b",
+        r"|\bready\s+(?:for|to\s+start)\s+the\s+next\b[^.\n]{0,40}\bwhen(?:ever)?\s+you(?:['\u2019]re|\s+are)\b",
+        re.I)),
+    # "Tell me when you want the next batch started" (ai-config#7113). The
+    # next item must be started, or end the sentence, so that "if you want
+    # the exam moved to next week" stays an ordinary question.
+    (TRIGGER_ASK, re.compile(
+        r"\b(?:(?:tell|ping|message|notify|signal)\s+me|let\s+me\s+know)\s+(?:when|if|once|whether)\s+"
+        r"(?:you(?:\s+want|\s+would\s+like|['\u2019]d\s+like)\s+"
+        r"(?:me\s+to\s+(?:start|begin|launch|take(?:\s+on)?)\s+(?:on\s+)?the\s+next\b"
+        r"|the\s+next\s+\w+(?:(?:\s+\w+)?\s+(?:started|begun|launched)\b|(?=\s*(?:[.!?]|$|\n))))"
+        r"|you(?:['\u2019]re|\s+are)\s+ready\s+(?:for|to\s+start)\s+the\s+next\b"
+        r"|(?:to|I\s+(?:should|can))\s+(?:start|begin|launch)\s+(?:on\s+)?the\s+next\b)",
+        re.I)),
+    # A purpose or timing clause before the verb: "To start them, send:
+    # next" (ai-config#7113). Here next must end the sentence, so debugger
+    # and loop prose ("to resume, type 'next' at the prompt") passes.
+    (TRIGGER_ASK, re.compile(
+        r"\b(?:to\s+(?:start|begin|continue|resume|launch|proceed)\b"
+        r"|(?:when(?:ever)?|once|if)\s+you(?:['\u2019]re|\s+are)\s+ready\b)"
+        r"[^.\n]{0,60}?,\s*(?:just\s+)?(?:say|send|reply)(?:\s+with)?(?:\s*:\s*|\s+)"
+        r"(?:the\s+word\s+)?[`'\"*\u2018\u2019\u201c\u201d]*next[`'\"*\u2018\u2019\u201c\u201d]*"
+        r"(?=[.!]?\s*(?:$|\n)|[.!]\s|\s+and\s+I\b)",
         re.I)),
     ("a merge button or manual merge", re.compile(
         r"\b(?:click|press|hit|tap)\b[^.\n]{0,30}\bmerge\b[^.\n]{0,20}\bbutton\b"

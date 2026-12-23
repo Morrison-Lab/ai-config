@@ -51,7 +51,7 @@ Ezra, 2026-12-22: "always be working on something" ([ai-config#6999](https://git
 He sent it to the bcs project while its one running thread was stuck on a CI cluster outage and a device approval,
 and to the Machine Learning course project the same hour.
 
-A thread whose next step waits on someone (a merge line, a decision, CI, an outage, an approval) is not working on that step.
+A thread whose next step waits on someone or something (a merge line, a decision, CI, an outage, a quota reset, an approval) is not working on that step.
 In the same turn, after saying what it waits on, it takes the next unowned issue (`P1`, `P2`, `P3`, then age) and says which.
 Before moving on, make sure the waiting issue carries a claim comment or a linked open PR,
 so the check does not report it as unowned and nobody duplicates it.
@@ -116,6 +116,20 @@ It restarts any owner with no post or PR event in the last 60 minutes whose repo
 An owner whose repo has nothing open is left alone.
 "Any thread working" never ends the run early.
 
+A coordinator also restarts any thread, owner or not, that stopped with work still queued,
+such as one whose last report says `Not a clean stopping point`.
+It does so when it sees the report, without waiting for an hourly run or the 60 minutes.
+It [reads that thread's transcript first](status-requests-act.md#read-a-threads-transcript-before-nudging-it),
+and leaves alone a thread that the transcript shows will wake by itself (a pending timer, PR event or background task)
+or is waiting on an open decision card.
+
+Neither restart overrides a hold.
+A thread or project the user [paused](../../skills/pause/SKILL.md) or told to stop stays stopped,
+and under a [freeze](freezes-allow-filing.md) or [`finish-wave`](../../skills/finish-wave/SKILL.md), a restart starts no work that the hold bars.
+
+- **Do:** message the stopped thread with its next queued item.
+- **Don't:** leave it stopped because nothing woke the coordinator about it.
+
 ## Mechanism
 
 An hourly scheduled task, `trig_01N2XJVzro32Mtpv6ZrGLKPu`, fires into the project coordinator session ([ai-config#4968](https://github.com/Morrison-Lab/ai-config/issues/4968), created 2026-11-05 with Ezra's OK).
@@ -145,7 +159,7 @@ The task's prompt can be changed only from the session it posts into, or by a th
 "No browser use" in that prompt means the Claude in Chrome plugin (Ezra, 2026-11-19: "i meant the claude in browser plugin");
 the next edit of the live task should say "no Claude in Chrome" instead.
 
-Hooks do not run in cloud sessions ([#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)), so the scheduled task is the only enforcement there.
+No hook starts a thread on an unowned issue, so the scheduled task is the only enforcement, in cloud sessions and on a device.
 Update or delete that task rather than adding a second one.
 
 ## Reopen a resolved thread before sending it new work
@@ -182,7 +196,8 @@ On 2026-11-08 an owner thread posted nothing for 90 minutes while its PR waited 
 `hooks/no-owner-silence-while-pr-waits.py` blocks a stop once per user turn when the thread has created or subscribed to a PR, has not resolved itself, and its last `post_message` or `message_coordinator` is over an hour old.
 A Stop hook can read that time, because every transcript entry carries a timestamp.
 It cannot read whether the PR is still open, so a merged PR in an unresolved thread also triggers it.
-Hooks do not run in cloud sessions ([#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)), so the hourly check above is the enforcement there.
+Cloud sessions load hooks too (measured 2026-10-08, [#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)), but a cloud project thread can lack a transcript on disk (measured 2026-12-15 and 2026-12-16, [#6772](https://github.com/Morrison-Lab/ai-config/issues/6772)).
+This hook allows the stop there, so the hourly check above is the enforcement.
 
 ## Never end a turn on an idle PR with nothing to wake you
 
@@ -207,3 +222,14 @@ A checklist lists only the agent's own steps, so an open step at the end of a tu
 - **Don't:** close on an announcement of the next step ("Next is X", "X is next", "Still to do: X") and end the turn with that step open.
 
 `hooks/no-idle-stop-with-open-step.py` blocks such a stop once per turn, from the latest checklist in the transcript, whatever the closing wording.
+
+## Never end a turn on a question while launched work is still running
+
+[ai-config#1774](https://github.com/Morrison-Lab/ai-config/issues/1774).
+Twice on 2026-08-19/20 a session ended a turn with "I'll keep digging unless you'd rather..." while a SLURM array it had launched was still running.
+Nothing woke it, and the user had to send `status?` both times: 2.5 hours and 2 hours were lost against a hard deadline.
+
+- **Do:** after launching work the harness does not track (`sbatch`, `condor_submit`, `nohup`, a background `codex exec`), arm a `Monitor` or `send_later` that resumes you, or check the work and report whether it finished, before the turn ends.
+- **Don't:** close a turn on a question or an offer ("want me to...?", "unless you'd rather") while that work is still running and nothing will wake you.
+
+`hooks/no-stall-with-work-in-flight.py` blocks such a stop once per turn, from the launch, wake and closing message in the transcript.

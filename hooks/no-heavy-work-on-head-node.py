@@ -32,8 +32,16 @@ SLURM check above never saw. Two more cases are denied:
     as the runner hosts do, is not a head.
   * an `ssh` command whose host is a head (name matching HEAD_HOST, by default
     `<anything>-head`, overridable with AI_CONFIG_HEAD_HOST_REGEX) and whose
-    remote command runs a compute program. The local-host check cannot see
+    remote command is not allowed there. The local-host check cannot see
     this case, since the work runs on the far side of the ssh.
+
+What an HTCondor head allows is a short list, in scripts/lib/head_commands.py:
+queue commands, common shell built-ins, file viewing and editing, light git,
+ssh and scp. Everything else is denied (Ezra, 2026-12-23: "don't compute on cluster
+login nodes", "get an interactive session on a compute node", "or better,
+submit jobs to the queue"). Until then only R and quarto were judged on the
+head itself, so `curl`, `git clone`, `python3` and `uv run` all passed on
+csci-lab-head (ai-config#7110). The SLURM check above is unchanged.
 """
 import json
 import os
@@ -42,6 +50,22 @@ import re
 import shlex
 import subprocess
 import sys
+
+_LIB = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "scripts", "lib")
+sys.path.insert(0, _LIB)
+try:
+    from head_commands import head_violation, ssh_remotes
+except ImportError as exc:
+    print(f"no-heavy-work-on-head-node: cannot load scripts/lib/head_commands.py ({exc}); "
+          "judging only R and quarto on a head, and no ssh", file=sys.stderr)
+
+    def ssh_remotes(command):
+        return []
+
+    def head_violation(command):
+        """Fallback: the R/quarto check this hook had before the allowlist."""
+        hit = offending(command)
+        return hit[0] if hit else None
 
 # Where an R/quarto interpreter is actually *invoked*: at the start of the
 # command or just after a shell operator, allowing VAR=value assignments.
@@ -182,37 +206,13 @@ HEAD_HOST = re.compile(
     os.environ.get("AI_CONFIG_HEAD_HOST_REGEX", r"(?:^|@)[\w-]+-head(?:\.[\w.-]+)?$")
 )
 
-# A program that computes, rather than submits. Any of these run on a head over
-# ssh is compute on the head; condor_submit, condor_q, sbatch and the like are
-# not listed, so submission passes.
-REMOTE_COMPUTE = re.compile(
-    r"(?:^|&&|\|\||;|\||\n|\(|`|\$\()\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*"
-    r"(?:[\w./-]*/)?(R|Rscript|quarto|python3?|julia|apptainer|singularity|"
-    r"make|claude|agy|node|deno|run\.sh|Runner\.Listener)\b"
-)
-
-# ssh options that take an argument (OpenSSH ssh(1)).
-SSH_OPTS_WITH_ARG = set("BbcDEeFIiJLlmOoPpQRSWw")
-
 
 def ssh_to_head(command: str):
-    """(host, remote command) for an ssh to a head that runs compute, else None."""
-    for match in re.finditer(r"(?:^|&&|\|\||;|\||\n)\s*(?:[\w./-]*/)?ssh\s+", command):
-        try:
-            words = shlex.split(command[match.end():invocation_end(command, match.end())])
-        except ValueError:
-            continue
-        i = 0
-        while i < len(words) and words[i].startswith("-"):
-            flag = words[i]
-            if len(flag) == 2 and flag[1] in SSH_OPTS_WITH_ARG:
-                i += 1         # the option's argument is the next word
-            i += 1
-        if i >= len(words) or not HEAD_HOST.search(words[i]):
-            continue
-        remote = " ".join(words[i + 1:])
-        if REMOTE_COMPUTE.search(remote):
-            return words[i], remote
+    """(host, remote command, problem) for an ssh running disallowed work on a head."""
+    for host, remote in ssh_remotes(command):
+        problem = HEAD_HOST.search(host) and head_violation(remote)
+        if problem:
+            return host, remote, problem
     return None
 
 
@@ -227,15 +227,21 @@ def deny(reason: str) -> int:
     return 0
 
 
-CONDOR_ADVICE = (
-    "Head nodes are for job submission only (Ezra, 2026-12-04). Submit the "
-    "work as a batch job with condor_submit, bundled into one job rather than "
-    "many tiny ones, or, for an interactive terminal, get a session on a "
-    "compute node first:\n\n"
-    "    condor_submit -interactive -append 'request_cpus=4' "
-    "-append 'request_memory=8G'\n\n"
-    "and run the command inside that session."
-)
+ADVICE_FILE = os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "messages", "no-heavy-work-on-head-node.md")
+ADVICE_FALLBACK = ("Head nodes are for job submission only (Ezra, 2026-12-23). Submit a queued job "
+                   "with condor_submit job.sub, or get a compute node with condor_submit -interactive.")
+
+
+def condor_advice() -> str:
+    """What to do instead, read from ADVICE_FILE; ADVICE_FALLBACK if it is missing."""
+    try:
+        with open(ADVICE_FILE, encoding="utf-8") as fh:
+            return fh.read()
+    except OSError as exc:
+        print(f"no-heavy-work-on-head-node: cannot read {ADVICE_FILE} ({exc}); "
+              "using the short advice", file=sys.stderr)
+        return ADVICE_FALLBACK
 
 
 def _read_payload() -> tuple[dict, bool]:
@@ -279,10 +285,19 @@ def main() -> int:
 
     remote = ssh_to_head(command)
     if remote:
-        host, remote_cmd = remote
+        host, remote_cmd, problem = remote
         return deny(
-            f"Blocked: compute on the cluster head `{host}` over ssh.\n\n"
-            f"    {remote_cmd}\n\n" + CONDOR_ADVICE
+            f"Blocked: `{problem}` on the cluster head `{host}` over ssh.\n\n"
+            f"    {remote_cmd}\n\n" + condor_advice()
+        )
+
+    # The text is judged first, so condor_config_val runs only when it matters.
+    problem = head_violation(command)
+    if problem and condor_head():
+        host = platform.node().split(".")[0]
+        return deny(
+            f"Blocked: `{problem}` on the HTCondor head node ({host}).\n\n"
+            f"    {command.strip()[:300]}\n\n" + condor_advice()
         )
 
     # Cheap test first: the sinfo call below only runs for a command that would
@@ -292,14 +307,6 @@ def main() -> int:
         if is_dry_run:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse"}}))
         return 0
-
-    if condor_head():
-        label, segment = hit
-        host = platform.node().split(".")[0]
-        return deny(
-            f"Blocked: `{label}` on the HTCondor head node ({host}).\n\n"
-            f"    {segment}\n\n" + CONDOR_ADVICE
-        )
 
     nodes = compute_nodes()
     if nodes is None:

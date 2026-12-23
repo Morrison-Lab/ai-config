@@ -27,9 +27,22 @@ A plain `gh repo create` produces an empty repository that lacks the lab's workf
 - Name the template in the brief when a Remote Control session does the creating, because a cloud session cannot create organization repositories (it gets a 403).
 - Creating the repository is only the first step: run the [`configure-repo`](../../skills/configure-repo/SKILL.md) skill on it next.
   Its first PR wires `AGENTS.md` to ai-config and adds the baseline CI, the review workflows and the repository's own notes.
-- For a site template (`qwt`, `qbt`), turn on Pages in the same Remote Control session that creates the repository, never as a later ask:
-  `gh api -X POST repos/Morrison-Lab/<name>/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'`, then
-  `gh api -X PUT repos/Morrison-Lab/<name>/pages -F public=true -F https_enforced=true` for a site readers use.
+- For a site template (`qwt`, `qbt`), turn on Pages in the same Remote Control session that creates the repository, never as a later ask.
+  Run the whole chain from an ai-config checkout, in the background or with a timeout over 10 minutes:
+
+  ```bash
+  gh repo create Morrison-Lab/<name> --template Morrison-Lab/<template> --private &&
+  examples/branch-rulesets/apply-all.sh --org Morrison-Lab --apply <name> &&
+  for i in $(seq 40); do gh api repos/Morrison-Lab/<name>/branches/gh-pages --silent && break; sleep 15; done &&
+  gh api -X POST repos/Morrison-Lab/<name>/pages -f 'source[branch]=gh-pages' -f 'source[path]=/' &&
+  gh api -X PUT repos/Morrison-Lab/<name>/pages -F public=true
+  ```
+
+  The loop waits up to 10 minutes for the copy's first publish run to make the `gh-pages` branch.
+  If the branch is still missing then, the Pages call fails with GitHub's error: read the publish run, and run the last two lines again once the branch exists.
+  Without the wait the Pages call can fail with a 422, "The gh-pages branch must exist before GitHub Pages can be built" (2026-12-19, csci481, [#6947](https://github.com/Morrison-Lab/ai-config/issues/6947)).
+  For a public repository, write `--public` and drop the last step.
+  Do not add `https_enforced=true` there: right after the POST it returned a 404, "The certificate does not exist yet", and the POST had already turned HTTPS on.
   A publish run does not turn Pages on, a cloud session gets a 403 from the Pages API, and a private repository's site stays private unless `public` is set
   (lds and data571 are private repositories with public sites).
   Confirm with `gh api repos/Morrison-Lab/<name>/pages` that `html_url` is `https://morrison-lab.github.io/<name>/`.
@@ -79,6 +92,7 @@ When you configure a repository, always give it a branch ruleset, and follow the
 - A template without an example gets one by its own pull request, modelled on the closest template that has one, before any repo is made from it.
   A repo with no template uses `examples/branch-rulesets/base.json`.
 - `hooks/require-ruleset-on-repo-create.py` enforces this at creation: it denies a `gh repo create` unless it names the owner and the same command chain also applies the ruleset to that repository, and denies outright a `gh api` call that creates a repository and every MCP server's `create_repository` tool (Morrison-Lab/answer-space shipped with none on 2026-11-17).
+  It refuses every create in Claude Code's PowerShell tool, chained or not, unless it runs through `bash -c`, so on Windows run the chain in the Bash tool.
   The [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#repositories-created-without-a-branch-ruleset) checklist looks for the same defect.
 - [`scripts/check-org-rulesets.py`](../../scripts/check-org-rulesets.py) finds a repository that got past the hook, such as one made on the GitHub website.
   It runs daily in [`org-rulesets.yml`](../../.github/workflows/org-rulesets.yml) and fails unless active rulesets block both deletion and force-pushes on every default branch.

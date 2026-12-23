@@ -240,6 +240,7 @@ Look for a trigger written as "when no thread is working", "when idle" or "if an
 Read the diff; do not report the output of `scripts/check-unowned-issues.py` as your finding.
 On a reply or transcript, flag a thread or coordinator that ended a turn waiting on a merge line, decision, CI, outage or approval
 without taking or starting the next unowned issue, or saying why none can be worked (ai-config#6999).
+Also flag a coordinator that left a stopped thread with queued work unrestarted, unless an exception in [Owners stay active](../../shared/workflow/keep-agent-on-backlog.md#owners-stay-active) applies.
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#the-rule).
 
 ## Filed issues with no priority
@@ -276,6 +277,14 @@ On a message or PR comment that calls a head final, check that the transcript or
 A verdict alone is not that evidence.
 See [`fully-clean`](../../shared/workflow/fully-clean.md#read-the-check-runs-before-calling-a-head-final).
 
+## PR citations that disagree with the PR's state
+
+On added prose that cites a PR by number, read each cited PR's live state, whether or not `scripts/check-pr-citations.py` ran.
+Flag a sentence that says the PR's change happened ("which is what #1413 then did") when the PR is open or closed unmerged.
+Flag a hedge ("not yet merged", "once it merges") on a PR that has merged.
+Re-read the state at the head you review, since a PR can merge between rounds.
+See [`learn-from-review-findings`](../../shared/workflow/learn-from-review-findings.md).
+
 ## Standing promises and ready claims in messages
 
 On a message, relay or PR comment that makes a standing first-person promise ("from now on, I'll", "I'll always", "until the hook lands, I'll"), check that the same paragraph names a hook, script or workflow file that exists on the default branch and does what the promise says.
@@ -284,6 +293,13 @@ On a message that calls a PR ready or waiting on a merge, check that the same tu
 a PR list or a state-only read is not that evidence.
 Read the evidence yourself; do not report the output of `hooks/no-unenforced-promise.py` or `hooks/no-unfetched-pr-state-claim.py` as your finding.
 See [`no-empty-promises`](../../shared/workflow/no-empty-promises.md) (ai-config#6157).
+
+## Overrides the agent ruled out
+
+On a transcript or a report of commands run, find each override used (`ALLOW_...=1`, `FABLE_SUBAGENT_OK=1`, `--force`, `--no-verify`) and look for an earlier message saying it would not be used.
+Flag a use with no message in between that tells the user of the reversal.
+Do not report the output of `hooks/warn-override-reversal.py` as your finding: it reads only one wording of the refusal.
+See [`no-empty-promises`](../../shared/workflow/no-empty-promises.md#going-back-on-an-override-you-ruled-out) (ai-config#3817).
 
 ## Waiting on the user with no action
 
@@ -352,7 +368,7 @@ See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md
 On a transcript where the auto-mode classifier refused the merge of a PR that a standing grant covers (infra, a page split, a macros include), check that the thread took the one clean path.
 That path is a message that reports what was refused and what it tried, without asking, then a decision card in the fixed form ("Can I merge https://github.com/owner/repo/pull/N?", "Merge it" with the consequence "I merge https://github.com/owner/repo/pull/N", and "Hold it"), or the typed line in a fenced block.
 In a project with a runner thread, report an owner thread that called the merge itself instead of sending the clean head to the runner, and any ask from a session that was not the merger.
-Report a thread that stalled without asking, an ask about a PR whose merge was never refused in that session, a message that asked instead of the card, an ask that slipped another PR or a blanket grant in beside the refused one, and a hand-off of the refused merge to another thread or the coordinator.
+Report a thread that stalled without asking, an ask about a PR whose merge was never refused in that session, an ask that says auto mode refused a merge when no such refusal is in the session's calls (in a project thread `hooks/no-mwc-ask-for-infra-pr.py` takes that statement on trust, ai-config#7077), an ask that slipped another PR or a blanket grant in beside the refused one, and a hand-off of the refused merge to another thread or the coordinator.
 `hooks/block-redo-denied-write-via-other-tool.py` and the three ask hooks that call its `is_denied_merge_card` enforce the shape.
 Report what they missed.
 See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#a-refused-merge-under-a-standing-grant) ([ai-config#6263](https://github.com/Morrison-Lab/ai-config/issues/6263)).
@@ -419,10 +435,26 @@ A fix for one permission error changes the one path that raised it.
 Read the diff; do not report `hooks/no-recursive-chown-system-path.py`'s verdict as your finding.
 See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#recursive-ownership-and-mode-changes).
 
+## History rewrites
+
+On a diff, script or command that runs `git filter-branch` or `git filter-repo`, check that it runs in a throwaway clone and that a person asked for the rewrite.
+Read the diff; do not report `hooks/no-git-history-rewrite.py`'s verdict as your finding.
+See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#history-rewrites).
+
+## Deletes through an interpreter
+
+On a diff, script or command that deletes files from Python, Node.js, Perl or Ruby (`shutil.rmtree`, `fs.rmSync`, `FileUtils.rm_rf`), trace each target to where it is set.
+Check that it cannot be `/`, a system directory, the home directory or an empty string joined to `/`.
+Read the diff; do not report `hooks/no-interpreter-delete-system-path.py`'s verdict as your finding.
+See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#deletes-through-an-interpreter).
+
 ## Compute on a cluster head node
 
-On a diff, script, workflow or command that reaches a cluster, check that a head, login or submit node runs only job submission and queue commands (`condor_submit`, `condor_q`, `sbatch`, `squeue` and the like), never R, Quarto, Python, Julia, a test suite, an agent session or a runner (Ezra, 2026-12-04: "make sure we never compute on the head nodes;
-they are only for job submission").
+On a diff, script, workflow or command that reaches a cluster, check that a head, login or submit node runs only job submission and queue commands (`condor_submit`, `condor_q`, `sbatch`, `squeue` and the like), never R, Quarto, Python, Julia, a test suite, a download, a clone, a script of any size, a runner, or an agent session that does anything but submit (Ezra, 2026-12-04: "make sure we never compute on the head nodes;
+they are only for job submission";
+2026-12-23: "get an interactive session on a compute node", "or better, submit jobs to the queue").
+Report an interactive session where a queued batch job would do.
+Report a Remote Control brief that could land on a head node and does not say to submit jobs there.
 Interactive work goes through an interactive job on a compute node: `condor_submit -interactive` or `srun --pty`.
 Count `ssh <head> '<command>'` too, since the work then runs on the head.
 Read the diff; do not report `hooks/no-heavy-work-on-head-node.py`'s verdict as your finding.
@@ -496,6 +528,13 @@ That work belongs in `git worktree add <dir> <branch>`.
 Read the command yourself; do not report `hooks/no-switch-in-main-checkout.py`'s refusal or silence as your finding.
 See [`shared-git-state`](../../shared/workflow/shared-git-state.md).
 
+## Edits aimed at the main checkout
+
+On a transcript, script or skill that edits a file, check that the path is inside the session's own worktree.
+Flag an `Edit`, `Write`, `MultiEdit` or `NotebookEdit` whose path sits in the repository's main checkout while the session works in a linked worktree: it lands on whatever branch another session left there.
+Read the path yourself; do not report `hooks/no-edit-main-checkout-from-worktree.py`'s refusal or silence as your finding.
+See [`assign-subagent-worktrees`](../../shared/workflow/assign-subagent-worktrees.md).
+
 ## Announcements need approval
 
 On a transcript, brief or script that posts or edits a class announcement, check that the user's own message approved that exact text before the post.
@@ -545,6 +584,7 @@ See [`claim-pr`](../../shared/workflow/claim-pr.md) ([ai-config#6386](https://gi
 
 On a diff that renames, rewords, removes or moves a Markdown heading to another file, search for links to the old anchor (`#old-slug` and `file.md#old-slug`, in every file) and report any the diff leaves pointing at nothing.
 Read the diff and the search results yourself rather than reporting the output of [`check-links.py`](../../scripts/check-links.py), which misses renames that change only punctuation or spacing, and a trailing -N on a fragment.
+It also never reads a section title quoted beside a link, so after a heading rename run `scripts/check-section-refs.py` and report each quote it names as stale.
 See [`reorganize-prose`](../../shared/writing/reorganize-prose.md#do-and-dont).
 
 ## Rules and skills without eval cases
@@ -659,6 +699,14 @@ A closing line that announces the step ("Next is X") does not excuse it.
 Read the transcript yourself;
 do not report the output of `hooks/no-idle-stop-with-open-step.py` as your finding.
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#never-end-a-turn-with-an-open-checklist-step-and-nothing-to-wake-you) (ai-config#6899).
+
+## Turns ended on a question with launched work still running
+
+On a session transcript, find each turn whose last message ends in a question or an offer ("want me to...?", "unless you'd rather") while work the session launched outside the harness (`sbatch`, `condor_submit`, `nohup`, a background `codex exec`) has no later sign of finishing.
+Flag one where no `Monitor`, `send_later` still in the future, trigger or background wait was armed after the launch.
+Read the transcript yourself;
+do not report the output of `hooks/no-stall-with-work-in-flight.py` as your finding.
+See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#never-end-a-turn-on-a-question-while-launched-work-is-still-running) (ai-config#1774).
 
 ## Open work left waiting for "next"
 
@@ -1164,6 +1212,13 @@ On a transcript, reply or PR where a hook or check denied, failed or warned on t
 Flag a catch answered only by a corrected resend or a re-pushed fix, with the instruction that should have prevented it unchanged.
 See [`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md#when-a-check-catches-you) ([ai-config#6555](https://github.com/Morrison-Lab/ai-config/issues/6555)).
 
+## Wrong block worked around
+
+Flag work that got past a hook or check its author says was wrong, with nothing done about the hook: a post, commit message, memory note or PR body that says a call was reworded, split or rerouted because a hook misfired, and links no hook fix and no issue.
+Ezra, 2026-12-22: "when a merge hook blocks incorrectly, the agent should fix the hook or at least file an issue" ([`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md#when-the-check-is-wrong)).
+For a diff that loosens a hook, build the real miss closest to the newly allowed case and check that it is still blocked.
+A loosened hook with tests in one direction only is a finding too.
+
 ## In-flight items listed as needing the user
 
 On a status reply or relay with a "Needs you" list, check that each item is actionable now: clean, with its checks finished, or a decision only the user can make.
@@ -1225,6 +1280,15 @@ On a diff that edits a line carrying a `check-term-links: allow` pragma, check t
 Flag a pragma that calls a word plain English when the edited sentence now uses it in its defined sense.
 See [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md).
 
+## Credit to the lab's own work
+
+On a notes diff, check each added credit ("adapted from", "source", "courtesy of", "thanks to", "built from") for a lab site, repository, tool or template as the credited party.
+Flag one even when gha's `check-self-credits` passes.
+That check matches a fixed list of credit phrases against the parties listed in the repository's `.github/own-works.yml`, so it misses "based on" beside a listed site.
+When the credited party is not listed there, name the missing entry too.
+Do not flag a plain link for further reading, or a credit to an outside person.
+See [`visible-attributions`](../../shared/writing/visible-attributions.md#the-groups-tools-and-templates-are-its-own-work-too) ([psw#761](https://github.com/Morrison-Lab/psw/issues/761)).
+
 ## Weaker design chosen to avoid a dependency
 
 On a diff or transcript that hand-rolls what a maintained package already does, or that asks the user before adding a package, check whether the only reason given is keeping the dependency list short.
@@ -1246,3 +1310,10 @@ On a message, comment, doc or script that tells someone where to keep an API key
 Flag setup steps that put the secret in `~/.zshrc`, `~/.bashrc`, a `.env` file or another plain-text file, including wording the hook cannot parse, such as "your shell profile".
 Read the text; do not report `hooks/no-plaintext-secret-storage.py`'s verdict as your finding.
 See [`store-secrets-in-keychain`](../../shared/workflow/store-secrets-in-keychain.md).
+
+## Text a forge write tool will damage
+
+On a message, comment or script that posts a body or commit message through a GitHub MCP write tool, check that no angle-bracket placeholder such as `<gha>` sits in it, including inside a code span or fence, and that a `commit_message` does not end on a leftover heredoc terminator (`MSG`, `EOF`).
+Flag wording the hook cannot parse, such as a placeholder built in a variable and interpolated into the body.
+Read the text; do not report `hooks/warn-mcp-body-artifacts.py`'s verdict as your finding.
+See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md#check-what-a-forge-write-tool-will-keep).

@@ -56,4 +56,5 @@ These instructions define standardized operating rules for Antigravity operating
   As soon as a question is answered or a probe is superseded, cancel it immediately using `manage_task(Action='kill')`.
   Always sweep and confirm zero unneeded background tasks (`manage_task(Action='list')`) before declaring a milestone or session complete.
 - **Subagent Review Asynchrony:** `invoke_subagent` returns immediately and runs in the background.
-  Once the subagent finishes and returns a verified clean review report and fingerprint, use `ALLOW_UNREVIEWED_PUSH=1` for the `git push` invocation.
+  Wait for its verified clean review report and fingerprint before running `git push`.
+  No hook checks this, so the push needs no override prefix.

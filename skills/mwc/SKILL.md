@@ -610,7 +610,7 @@ An infra PR is one where every changed path is tooling or agent configuration
 - a Quarto project's root `filters/*.lua` (ai-config#6309)
 - the root `latex-macros` submodule pin (Ezra, 2026-12-01: "count a macros pin bump as infra";
   ai-config#6315);
-  `.gitmodules` is not, so adding or removing the submodule still denies
+  `.gitmodules` is not, so adding a submodule still denies
 - Quarto extensions: `_extensions/**` at any depth, and `tools/install-extensions.py`, which fetches the ones not vendored (Ezra, 2026-12-10: "quarto extensions count as infra";
   [ai-config#6623](https://github.com/Morrison-Lab/ai-config/issues/6623))
 
@@ -619,6 +619,21 @@ the same path there, or a known vendored source such as `build-dependency-graph/
 (Ezra, 2026-12-15, "daytb" on classifying vendored re-syncs by content;
 [ai-config#6749](https://github.com/Morrison-Lab/ai-config/pull/6749)).
 It reads gha at check time, so a re-sync of an edited copy, a deletion, an unreadable gha file, or a PR that also changes content denies.
+
+`site_script_applies` does the same for a script named in `SITE_SCRIPTS` (`anchor-index.py`) that a site copies from `Morrison-Lab/qwt` main,
+and it also passes the `post-render` entry in `_quarto*.yml` that runs the script
+(Ezra, 2026-12-22, "approve ai-config#7068";
+[ai-config#7068](https://github.com/Morrison-Lab/ai-config/issues/7068)).
+The script has to equal qwt's current copy, apart from `# check-<name>: allow` lines,
+so copy it from qwt and not from a sibling site, whose copy can be older.
+
+`submodule_removal_applies` counts removing a submodule as infra
+(Ezra, 2026-12-22, of [ifp#75](https://github.com/Morrison-Lab/ifp/pull/75): "make it infra";
+[ai-config#7071](https://github.com/Morrison-Lab/ai-config/issues/7071)):
+the deleted gitlink, its whole `.gitmodules` section,
+and hunks in a root Quarto config, `LICENSE.md` or `README.md` that only drop or reword lines naming the removed submodule.
+Comment lines in a Quarto config change freely.
+Any other change, or an added line that still names the submodule, denies.
 
 A top-level `scripts/` is deliberately absent, because in a content repository it can hold analysis code.
 So are the other `tools/` files: figure, data and content generators, and build steps that shape the published site (the extension installer excepted, above).
@@ -652,6 +667,10 @@ a citation that takes the closing punctuation onto its own line, an added lint-p
 and a block moved into a new subfile while its old file takes those edits
 ([ai-config#6921](https://github.com/Morrison-Lab/ai-config/issues/6921)),
 so try the pinned merge without the override first.
+A crossref-only batch counts too (Ezra, 2026-12-23: "crossref only batches should count as infra"):
+each changed line only turns a back-reference written in words ("the exercise just before this one") into a crossref to the same item.
+The guard does not pass it, so read the diff and clear it with `ALLOW_MERGE=1`;
+a reworded task or a new sentence in the same PR makes it content.
 
 The grant is decided by what the PR changes,
 so the guard reads the PR's file list from GitHub (`gh api .../pulls/N/files`,
@@ -684,6 +703,8 @@ Run `check-pr-fully-clean.py` first.
   unpinned merges deny because the guard cannot verify that the merged commit matches what it inspected.
 - **Don't:** read a refusal as the PR not being infra until the command names one PR number, one target, and pins the matching head commit SHA.
 - **Don't:** expect this grant to clear Claude Code's own auto-mode permission checker, which is separate from this hook and may still need a permission rule.
+- **Don't:** offer to merge an infra PR or a dependency bump "if you say merge" (Ezra, 2026-12-21: "dependency bumps are infra").
+  `hooks/no-mwc-ask-for-infra-pr.py` refuses the offer.
 
 `NO_UNAUTHORIZED_MERGE_DISABLE_INFRA_GRANT=1` turns the grant off; nothing turns it on.
 The hook's test suite sets it so that no subprocess case depends on a live PR's files.

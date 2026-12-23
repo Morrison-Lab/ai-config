@@ -36,10 +36,27 @@ def frontmatter(text: str) -> tuple[dict[str, str], str]:
     if not m:
         return {}, text
     fields: dict[str, str] = {}
+    key = None
     for line in m.group(1).splitlines():
+        if not line.strip():
+            continue  # a blank line inside a block scalar keeps the key open
+        if line.startswith((" ", "\t", "-")) and key is not None:
+            # A block scalar's continuation or a list item belongs to the open key.
+            part = line.strip().lstrip("- ").strip()
+            fields[key] = f"{fields[key]}, {part}" if fields[key] and line.lstrip().startswith("-") \
+                else f"{fields[key]} {part}".strip()
+            continue
         k, sep, v = line.partition(":")
-        if sep and not line.startswith((" ", "-")):
-            fields[k.strip()] = v.strip().strip("\"'")
+        if not sep:
+            key = None
+            continue
+        key = k.strip()
+        v = v.strip()
+        if v in (">", "|", ">-", "|-", ">+", "|+"):
+            v = ""
+        elif len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+            v = v[1:-1]
+        fields[key] = v
     return fields, text[m.end():]
 
 
@@ -54,7 +71,12 @@ def first_paragraph(body: str) -> str:
 
 def clip(s: str, n: int = 160) -> str:
     s = s.replace("|", "\\|").replace(chr(0x2014), " --- ").replace(chr(0x2192), "->")
-    return s if len(s) <= n else s[: n - 3].rstrip() + "..."
+    if len(s) <= n:
+        return s
+    s = s[: n - 3].rstrip()
+    if s.count("`") % 2:
+        s = s[: s.rindex("`")].rstrip()  # drop the code span the cut opened
+    return s + "..."
 
 
 def submodule_paths(root: Path) -> list[str]:
@@ -88,6 +110,7 @@ def rows(root: Path) -> list[tuple[str, str, str, str]]:
 
 
 def render(root: Path) -> str:
+    all_rows = rows(root)
     lines = [
         "# Topic map",
         "",
@@ -101,7 +124,7 @@ def render(root: Path) -> str:
     for kind, title, path in (("skill", "Skills", "skills/{}/SKILL.md"),
                               ("shared", "Shared fragments", "shared/{}")):
         lines += [f"## {title}", "", "| File | Covers | Keywords |", "| --- | --- | --- |"]
-        for k, name, desc, kw in rows(root):
+        for k, name, desc, kw in all_rows:
             if k == kind:
                 lines.append(f"| `{path.format(name)}` | {clip(desc)} | {clip(kw)} |")
         lines.append("")
@@ -120,6 +143,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{OUT.as_posix()} is stale; run python3 scripts/gen-topic-map.py", file=sys.stderr)
             return 1
         return 0
+    target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8", newline="\n")
     print(f"wrote {OUT.as_posix()}")
     return 0

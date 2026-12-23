@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""Compare PR-number citations in added prose against each PR's live state.
+
+ai-config#1445.  A citation and the PR it names can disagree in two ways, and
+both are decidable from one API field per citation:
+
+* ``unhedged-open`` -- the sentence asserts the PR's effect ("which is what
+  #1413 then did") while the PR is open or was closed without merging.
+* ``stale-hedge`` -- the sentence hedges ("not yet merged", "still open",
+  "once it merges") while the PR has merged.
+
+`shared/workflow/ardi.md`'s `main`-merge sweep greps for hedge forms, so it
+sees only the second direction; the first has no hedge to match.
+
+Only the ADDED lines of Markdown and Quarto files in `git diff <base>...HEAD`
+are read, outside fenced code and inline code spans (a quoted citation is not
+a claim).  Consecutive added lines form one paragraph and each paragraph is
+split into sentences after whitespace is collapsed, so a citation and its hedge
+may straddle a semantic line break.
+
+A citation is `#N`, `owner/repo#N`, or a github.com `/pull/N` URL.  `#N` means
+`--repo` (default Morrison-Lab/ai-config).  `--self N` excludes the PR's own
+number.  A number that is an issue, not a PR, is skipped and counted.
+
+Advisory: exits 0 whatever it finds, since both rules are heuristics over
+prose.  It reports `N citations examined, M resolved, K flagged` so a run that
+resolved nothing reads differently from a clean one
+(shared/principles/fail-fast.md).  `--self-test` is the negative control: it
+runs the classifier over known cases in both directions and exits 1 if any is
+wrong.
+
+Usage:
+    python3 scripts/check-pr-citations.py --self-test
+    python3 scripts/check-pr-citations.py --base origin/main --self 7102
+    python3 scripts/check-pr-citations.py --base origin/main --states-file s.json
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+DEFAULT_REPO = "Morrison-Lab/ai-config"
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+CODE_SPAN_RE = re.compile(r"(`+)(?:(?!\1).)+?\1", re.DOTALL)
+LINK_RE = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+QUOTED_RE = re.compile("\"[^\"]*\"|\u201c[^\u201c\u201d]*\u201d")
+PR_LINK_RE = re.compile(
+    r"\[[^\]]*\]\(https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)[^)]*\)")
+URL_RE = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)\S*")
+CITE_RE = re.compile(r"(?<![\w/&])(?:(?P<repo>[\w.-]+/[\w.-]+))?#(?P<num>\d{1,6})\b")
+SENTENCE_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z#`\[(*_\"'])")
+
+# What a sentence says when it treats the PR's change as having happened.
+CLAIM_RE = re.compile(
+    r"\b(merged|landed|shipped|delivered|did|added|introduced|fixed|fixes|"
+    r"removed|replaced|renamed|moved|made|now (?:has|carries|says|reads)|"
+    r"already|since|after|then)\b",
+    re.IGNORECASE,
+)
+# Any hedge: the sentence already says the PR may not have merged.
+HEDGE_RE = re.compile(
+    r"\b(not yet|still open|still pending|pending|awaiting|unmerged|in flight|"
+    r"in review|being reviewed|once\b.{0,60}\bmerges?|until\b.{0,60}\bmerges?|"
+    r"if\b.{0,60}\bmerges?|will (?:live|land|merge|be)|would (?:land|merge)|"
+    r"proposed|proposes|proposing|open (?:PR|pull)|is open|as of|draft)\b",
+    re.IGNORECASE,
+)
+# Hedges that are false once the PR has merged ("proposed in" stays true).
+STALE_RE = re.compile(
+    r"\b(not yet merged|not merged yet|still open|still pending|pending|"
+    r"awaiting (?:review|merge)|unmerged|once\b.{0,60}\bmerges?|"
+    r"until\b.{0,60}\bmerges?|will (?:live|land|merge)|in flight|"
+    r"as of this writing|open (?:PR|pull))\b",
+    re.IGNORECASE,
+)
+
+
+def load_added_lines():
+    path = Path(__file__).resolve().parent / "check-prose-citations.py"
+    spec = importlib.util.spec_from_file_location("check_prose_citations", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.added_lines
+
+
+def prose_paragraphs(root: Path, rel: str, added: list[tuple[int, str]]):
+    """Yield (first_line, text) for each run of consecutive added prose lines,
+    skipping lines inside fences (tracked from the top of the file at HEAD)."""
+    wanted = {n for n, _ in added}
+    try:
+        lines = (root / rel).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        lines = []
+    fence = None
+    run: list[tuple[int, str]] = []
+    for n, text in enumerate(lines, 1):
+        m = FENCE_RE.match(text)
+        if m:
+            mark = m.group(1)[0]
+            if fence is None:
+                fence = mark
+            elif fence == mark:
+                fence = None
+            skip = True
+        else:
+            skip = fence is not None
+        if n in wanted and not skip and text.strip():
+            run.append((n, text))
+            continue
+        if run:
+            yield run[0][0], " ".join(t for _, t in run)
+            run = []
+    if run:
+        yield run[0][0], " ".join(t for _, t in run)
+
+
+def citations(paragraph: str, default_repo: str):
+    """Yield (sentence, repo, number) for each citation outside code."""
+    text = CODE_SPAN_RE.sub(" ", paragraph)
+    text = QUOTED_RE.sub(" ", text)  # a quoted citation is discussed, not claimed
+    text = PR_LINK_RE.sub(lambda m: f"{m.group(1)}#{m.group(2)}", text)
+    text = LINK_RE.sub(lambda m: m.group(1) or " ", text)
+    text = URL_RE.sub(lambda m: f"{m.group(1)}#{m.group(2)}", text)
+    text = re.sub(r"\s+", " ", text)
+    for sentence in SENTENCE_RE.split(text):
+        for m in CITE_RE.finditer(sentence):
+            yield sentence, m.group("repo") or default_repo, int(m.group("num"))
+
+
+def classify(sentence: str, state: str) -> str | None:
+    """`state` is open, closed, merged, or issue.  Returns a finding kind."""
+    if state == "issue":
+        return None
+    hedged = HEDGE_RE.search(sentence)
+    if state == "merged":
+        return "stale-hedge" if STALE_RE.search(sentence) else None
+    if CLAIM_RE.search(sentence) and not hedged:
+        return "unhedged-open" if state == "open" else "unhedged-closed"
+    return None
+
+
+def live_state(repo: str, number: int) -> str:
+    proc = subprocess.run(
+        ["gh", "api", f"repos/{repo}/pulls/{number}", "--jq",
+         'if .merged_at then "merged" else .state end'],
+        capture_output=True, text=True, check=False)
+    if proc.returncode == 0:
+        return proc.stdout.strip()
+    if "404" in proc.stderr or "Not Found" in proc.stderr:
+        return "issue"
+    return "error"
+
+
+SELF_TEST_CASES = [
+    # (sentence, state, expected)
+    ("This is what #1413 then did.", "open", "unhedged-open"),
+    ("This is what #1413 then did.", "closed", "unhedged-closed"),
+    ("Proposed in #1413, not yet merged as of this writing.", "merged", "stale-hedge"),
+    ("The fix lands once #1413 merges.", "merged", "stale-hedge"),
+    ("The fix lands once #1413 merges.", "open", None),
+    ("Proposed in #1413, not yet merged.", "open", None),
+    ("#1413 added the check.", "merged", None),
+    ("#1413 added the check.", "issue", None),
+    ("Proposed in #1413.", "merged", None),
+]
+
+
+def self_test() -> int:
+    bad = 0
+    for sentence, state, want in SELF_TEST_CASES:
+        got = classify(sentence, state)
+        if got != want:
+            bad += 1
+            print(f"SELF-TEST FAIL: {sentence!r} [{state}] -> {got}, want {want}")
+    quoted = list(citations("See `#1413 then did` for the form.", DEFAULT_REPO))
+    linked = list(citations("[#7](https://github.com/o/r/pull/7) did it.", DEFAULT_REPO))
+    if quoted or [(r, n) for _, r, n in linked] != [("o/r", 7)]:
+        bad += 1
+        print(f"SELF-TEST FAIL: extraction quoted={quoted} linked={linked}")
+    total = len(SELF_TEST_CASES) + 2
+    print(f"self-test: {total - bad} of {total} cases passed")
+    return 1 if bad else 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--base", default="origin/main")
+    ap.add_argument("--root", default=".")
+    ap.add_argument("--repo", default=DEFAULT_REPO)
+    ap.add_argument(
+        "--self", dest="self_number", type=int, default=None,
+        help="this PR's number; defaults to the one in GITHUB_REF (refs/pull/N/merge)",
+    )
+    ap.add_argument("--states-file", help="JSON {'owner/repo#N': state}; skips the API")
+    ap.add_argument("--self-test", action="store_true")
+    args = ap.parse_args()
+    if args.self_test:
+        return self_test()
+
+    if os.environ.get("PR_BODY_TOKEN") and not os.environ.get("GH_TOKEN"):
+        os.environ["GH_TOKEN"] = os.environ["PR_BODY_TOKEN"]
+    if args.self_number is None:
+        ref = re.fullmatch(r"refs/pull/(\d+)/merge", os.environ.get("GITHUB_REF", ""))
+        args.self_number = int(ref.group(1)) if ref else None
+    root = Path(args.root).resolve()
+    try:
+        added = load_added_lines()(root, args.base)
+    except subprocess.CalledProcessError as exc:
+        print(f"::warning::check-pr-citations: git diff against {args.base} "
+              f"failed, so nothing was examined: {(exc.stderr or '').strip()}")
+        return 0
+    states = json.loads(Path(args.states_file).read_text(encoding="utf-8")) if args.states_file else None
+    cache: dict[str, str] = {}
+    examined = resolved = skipped_self = 0
+    findings: list[tuple[str, int, str, str, str]] = []
+    errors: list[str] = []
+    for rel, lines in sorted(added.items()):
+        for first, paragraph in prose_paragraphs(root, rel, lines):
+            for sentence, repo, number in citations(paragraph, args.repo):
+                if repo == args.repo and number == args.self_number:
+                    skipped_self += 1
+                    continue
+                examined += 1
+                key = f"{repo}#{number}"
+                if key not in cache:
+                    cache[key] = (states.get(key, "error") if states is not None
+                                  else live_state(repo, number))
+                state = cache[key]
+                if state == "error":
+                    errors.append(key)
+                    continue
+                resolved += 1
+                kind = classify(sentence, state)
+                if kind:
+                    findings.append((rel, first, kind, key, sentence))
+    for rel, line, kind, key, sentence in findings:
+        print(f"::warning file={rel},line={line}::{kind}: {key} -- {sentence[:140]}")
+    unresolved = sorted(set(errors))
+    print(f"{examined} citations examined, {resolved} resolved, "
+          f"{len(findings)} flagged ({skipped_self} self-citations skipped, "
+          f"{len(unresolved)} unresolved{': ' + ', '.join(unresolved) if unresolved else ''}).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

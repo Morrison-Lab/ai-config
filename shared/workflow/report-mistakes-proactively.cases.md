@@ -85,6 +85,9 @@ gh issue list --repo O/R --state open --search "..." --json number,title --limit
 gh issue create -R O/R --title "..." --body-file /tmp/body.md
 ```
 
+(The call is quoted as it ran.
+A dupe-check before a create takes `--state all`, since `--state open` cannot see a closed duplicate: see [`check-open-prs-before-duplicating`](check-open-prs-before-duplicating.md).)
+
 The search returned the right match --- #1737,
 "semantic-line-breaks.py has no clause-break mode, so it disagrees with
 new-line-breaks CI and reverts manual fixes" --- and #1952 was created anyway.

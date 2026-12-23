@@ -131,7 +131,7 @@ It also denied when a claim that names a different session was newer than yours,
 The hook's docstring lists its known limits: an own claim's age and most release wordings were not evaluated (a peer claim on a PR idle over 2 hours only warned), a PR from a fork was not seen, and two sessions sharing one checkout could not be told apart.
 A claim that named no session only warned, pending session lines on every claim emitter ([#4160](https://github.com/Morrison-Lab/ai-config/issues/4160)).
 The check read `repos/<owner>/<repo>/activity?ref=refs/heads/<branch>`.
-Hooks are inert in remote and web sessions, so a cloud session relies on its own instructions to read the PR's claim comments and that activity endpoint before it commits or pushes.
+No hook makes this check in any session, so read the PR's claim comments and that activity endpoint yourself before you commit or push.
 
 - **Do:** post the claim, with a `Session worktree:` or `Session id:` line, before the first commit on a PR branch you did not just create.
 - **Do:** read the activity endpoint (or `git ls-remote` plus `git log`) for pushes you did not make before every push, and treat one as a peer.

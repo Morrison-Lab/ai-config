@@ -67,7 +67,9 @@ The agent writes a card's text, so the hook counts a tap only when all of these 
 - The tapped option's consequence is "I merge" followed by each pull request, as `owner/repo#N` or its `github.com` pull URL, and nothing else.
   Join several with commas or "and": "I merge owner/repo#1 and owner/other#2."
   The waiver covers the pull requests named there and no other.
-  The hook does not read the card's question.
+  This hook does not read the card's question.
+  On an infrastructure PR, `hooks/no-mwc-ask-for-infra-pr.py` does:
+  ask whether to waive the check, as in "Waive the check for owner/repo#1?", and leave the word "merge" out of the question.
 - The platform verified the tap, and the session that merges is the session that posted the card.
 
 A waiver in another session's note, or a tap relayed from another thread, does not count.
@@ -109,6 +111,12 @@ So are Quarto extensions: a vendored `_extensions/` directory at any depth, the 
 [ai-config#6623](https://github.com/Morrison-Lab/ai-config/issues/6623)).
 Of the rest of `tools/`, only preview and CI helpers named in the list count: each one changes only what a PR preview or a CI run does, never what the published site shows, such as `tools/skip-pdf-in-previews.py` (Ezra, 2026-11-11, of lds#2319: "the infra grant should cover this").
 Figure, data and content generators stay out, and so do build steps that shape the published site, such as `build_math_macros.py`.
+A shared site script that changes no page is infrastructure, together with the `post-render` entry that runs it
+(Ezra, 2026-12-22, of [itds#260](https://github.com/Morrison-Lab/itds/pull/260): "should 260 be infra", then "approve ai-config#7068";
+[ai-config#7068](https://github.com/Morrison-Lab/ai-config/issues/7068)).
+The scripts are listed by name in the guard's `SITE_SCRIPTS`, which holds `anchor-index.py`.
+Copy the script from the current `main` of [`Morrison-Lab/qwt`](https://github.com/Morrison-Lab/qwt), not from another site,
+because the guard compares the copy with that one and ignores only `# check-<name>: allow` lines.
 Every other rule in this section still binds, including the clean automated review on the current head,
 so a quota-skipped review still holds the merge.
 The test is effect rather than file type: infrastructure is whatever does not directly change the repo's consumer's experience.
@@ -157,6 +165,12 @@ A new sentence that states what the source says is still content, since its word
 A line holding only a bracketed citation, added or deleted, passes too.
 Code spans and `$` math are compared as written, and a changed line inside fenced code or `$$` math denies, where `@` starts a decorator or a macro.
 A citation that moves a sentence's period, or a new further-reading bullet, still reads as new words to the guard, so read the diff to classify it ([ai-config#6572](https://github.com/Morrison-Lab/ai-config/issues/6572)), and the fully-clean review judges that no prose, code or math changed.
+A crossref-only batch counts as infrastructure too (Ezra, 2026-12-23: "crossref only batches should count as infra", of the mcsg [#399](https://github.com/Morrison-Lab/mcsg/issues/399) batches such as [mcsg#408](https://github.com/Morrison-Lab/mcsg/pull/408)).
+Such a batch replaces a back-reference written in words, such as "the exercise just before this one", with a crossref to the same item, such as `@exr-merge-sort-running-time`.
+It may adjust the words around that phrase so the sentence still reads, such as "in" or "from" before the crossref, and changes nothing else a reader sees.
+A reworded task, a new sentence, or edited math in the same PR is content.
+A student-test report that the batch adds under `reports/` is not read by students, so it does not make the batch content.
+`hooks/no-unauthorized-merge.py` does not decide this itself, since the deleted words have no partner on the added line, so read the diff to classify it, and the fully-clean review judges that only back-references changed.
 A pure move counts as infrastructure too, within one repo or between repos (Ezra, 2026-11-28: "pure moves count as infra, even between repos").
 Ezra restated it on 2026-12-13 for the content-repo split: "pure content moves are infra".
 A pure move deletes lines in one place and adds them unchanged in another: a split, a reorder, or a move from lds to dds.
@@ -319,8 +333,10 @@ apart from a page split's renamed headings and reworded overview, a changed word
   So a hyperlink-only, crossref-fix or rewrap-only PR merges through the merge tool with its head SHA pinned and no override.
   The guard cannot yet see a new id or a render-identical LaTeX change, so read the diff to classify those.
   `hooks/no-mwc-ask-for-infra-pr.py` denies a reply that asks otherwise (ai-config#5097), including a reply that asks the user to type a merge line such as `merge gha 2152 <sha>` for one (ai-config#6021).
+  A report of an infra PR that has already merged passes, and so does the "Waive the check" card (ai-config#6110, ai-config#7033).
   It also denies a decision card or a coordinator relay that asks to merge infra PRs, such as "Merge the six caller PRs?",
   because Ezra answered that card with "infra has permanent mwc in all repos" (2026-11-21, ai-config#6054).
+  The one exception is an ask about a single PR whose merge auto mode refused ([`ask-for-manual-approval`](ask-for-manual-approval.md#a-refused-merge-under-a-standing-grant), ai-config#7077).
 - **Do:** merge a caller, workflow or other infra PR with its number and head SHA written literally, as exactly `gh api -X PUT repos/<owner>/<repo>/pulls/2174/merge -f merge_method=squash -f sha=<40-hex>` and nothing else in the command.
   The infra grant covers no other Bash shape (ai-config#6814).
   The merge guard reads both to fetch the changed paths and pin the head, so a loop over `pulls/$n/merge`, or `sha=$(...)`, fails closed and reads as a missing grant

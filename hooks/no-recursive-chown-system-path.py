@@ -13,7 +13,8 @@ DENIES `chown`, `chmod` or `chgrp` run with `-R`/`--recursive` (directly, under
 `sudo` or another wrapper, inside `sh -c`, or inside a command substitution)
 when a target is:
 
-  * `/`, or a standard top-level directory (`TOP_LEVEL`: `/usr`, `/etc`,
+  * `/`, or a standard top-level directory (`TOP_LEVEL` in
+    `scripts/lib/system_paths.py`: `/usr`, `/etc`,
     `/home`, `/opt`, ...). A project root such as a container's `/app` is
     not one of them;
   * anything inside a system tree (`SYSTEM_TREES`), with two carve-outs for
@@ -171,8 +172,9 @@ try:
     from shellcmd import (COMMAND_WRAPPERS, SHELL_KEYWORDS, _comment_free,
                           _heredoc_free, resolve_cd_target, shell_c_expansions,
                           simple_commands_with_scope)
+    from system_paths import protected_path_reason
 except Exception as _exc:  # broken install: say so, then allow
-    print(f"no-recursive-chown-system-path: cannot load scripts/lib/shellcmd.py "
+    print(f"no-recursive-chown-system-path: cannot load scripts/lib "
           f"({_exc}); not evaluating", file=sys.stderr)
     simple_commands_with_scope = None
 
@@ -260,21 +262,6 @@ LOOPS = {"while", "until", "for", "select"}
 DECLARE_BUILTINS = ("export", "local", "declare", "readonly", "typeset")
 # chmod's own short options (GNU and BSD); any other `-w` or `-x` is a mode.
 CHMOD_OPTIONS = set("cfvRHLPh")
-TOP_LEVEL = {"bin", "boot", "dev", "etc", "home", "lib", "lib32", "lib64", "libx32",
-             "media", "mnt", "opt", "proc", "root", "run", "sbin", "srv", "sys",
-             "tmp", "usr", "var", "Applications", "Library", "System", "Users",
-             "Volumes", "cores", "private"}
-SYSTEM_TREES = ("/usr", "/etc", "/bin", "/sbin", "/lib", "/lib32", "/lib64",
-                "/libx32", "/boot", "/var/lib", "/var/log", "/var/spool",
-                "/System", "/Library", "/var/db",
-                # root's home on macOS, where `~root` expands to it rather
-                # than to the top-level `/root` (ai-config#5494).
-                "/var/root")
-USR_LOCAL_CORE = {"bin", "sbin", "etc", "lib", "libexec", "include", "share"}
-APP_TREES = ("/var/lib", "/var/log", "/var/spool")
-WEB_ROOTS = ("/usr/share/nginx/html",)
-VAR_CORE = {"dpkg", "apt", "rpm", "dnf", "yum", "pacman", "systemd", "sudo",
-            "polkit-1", "PackageKit", "ucf"}
 ASSIGNMENT = re.compile(r"\A[A-Za-z_][A-Za-z0-9_]*=")
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 SUB = "__AICFG_CMDSUB__"  # a lifted command substitution (see `_lift`)
@@ -696,35 +683,6 @@ def _assignments(argv, store, visible, home, here):
     return True
 
 
-def _why(path, home, weak):
-    """Why PATH is protected, or `None`.
-
-    A WEAK path counts only as the root, a system tree or the home directory:
-    `$OUT/dist` with OUT unset is `/dist`, which is no reason to refuse.
-    """
-    if path == "/":
-        return "the filesystem root"
-    # On macOS `/etc`, `/tmp` and `/var` are links into `/private`.
-    path = re.sub(r"\A/private(?=/(?:etc|tmp|var)(?:/|\Z))", "", path)
-    parts = path.split("/")
-    if path.startswith("/usr/local/") and (len(parts) > 4 or parts[3] not in USR_LOCAL_CORE):
-        return None
-    if any(path == root or path.startswith(root + "/") for root in WEB_ROOTS):
-        return None
-    for tree in APP_TREES:
-        depth = tree.count("/") + 1
-        if path.startswith(tree + "/") and parts[depth] not in VAR_CORE:
-            return None
-    for tree in SYSTEM_TREES:
-        if path == tree or path.startswith(tree + "/"):
-            return f"inside the system tree `{tree}`"
-    if home and (path == home or home.startswith(path + "/")):
-        return "the home directory or a directory that contains it"
-    if len(parts) == 2 and parts[1] in TOP_LEVEL and not weak:
-        return "a top-level directory"
-    return None
-
-
 def _split(piece):
     """`(scoped argvs, inner substitutions)`; `(None, [])` on a parse error."""
     # Drop the `<<` each blanked body leaves behind: the split blanks heredocs
@@ -1105,7 +1063,7 @@ def _judge(words, home, assigned, here):
             path = posixpath.normpath(cand).replace("//", "/")
             if ALL_GLOB.match(posixpath.basename(path)):
                 path = posixpath.dirname(path)
-            why = _why(path, home, weak)
+            why = protected_path_reason(path, home, weak)
             if why:
                 return _shown(" ".join(words)), program, _shown(target), path, why
     return None

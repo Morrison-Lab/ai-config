@@ -12,15 +12,16 @@ while it lived in `skills/`.
 It moved to `plugins/` because a plugin manifest under `skills/`
 is the suspected cause of the claude.ai marketplace sync failure
 (no sync since 2026-09-02, "No plugins in this marketplace").
-Here it does not load in place,
-so hooks are inert again in ai-config's own sessions.
+Here it does not load in place.
+ai-config's own cloud sessions now get their hooks from the synced ai-config plugin instead
+(measured 2026-10-08, and again on 2026-12-22).
 
 It exists because the canonical hook catalog,
 [`hooks/hooks.json`](../../hooks/hooks.json),
 reaches Claude Code only through the ai-config marketplace plugin,
-and a session that opens this checkout itself
-(every remote/web session in ai-config) never installs that plugin,
-so every hook is inert there
+and at the time a session that opened this checkout itself
+(every remote/web session in ai-config) did not get that plugin,
+so every hook was inert there
 ([#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)).
 
 ## Contents

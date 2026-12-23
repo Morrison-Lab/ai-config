@@ -172,7 +172,7 @@ and the default branch for each issue:
 >    so this worktree's work is visible to the other parallel workers and no one double-grabs the issue (see [`pr-on-claim`](../../shared/workflow/pr-on-claim.md)).
 >    Give the branch a diff with an empty commit, push,
 >    and open a **draft** PR into `<default-branch>` referencing `Closes #<N>`:
->    `git commit --allow-empty -m "start: <title> (closes #<N>)"`,
+>    `git commit --allow-empty -m "start: <title> (refs #<N>)"`,
 >    then `git push -u origin HEAD` (retry with backoff on a network error),
 >    then `gh pr create --draft …` (or `mcp__github__create_pull_request` with `draft: true`).
 >    If drafting the PR body in a temporary file, use a unique per-agent path (e.g. `pr-<N>.md` or `mktemp`) per [`use-subagents`](../../shared/workflow/use-subagents.md), never a shared static path like `pr.md`.

@@ -20,7 +20,8 @@ For each flagged item, do exactly one of:
 2. **Defer.** Only when the fix expands the PR's scope (new feature, broader
    refactor, separate concern), the requester has explicitly said this PR
    shouldn't grow, or the flagged content isn't actually yours to fix here
-   (see the `main`-sync case below). File a follow-up issue and reference it
+   (see [an item a `main` sync brought in](#main-sync-item)).
+   File a follow-up issue and reference it
    in a PR comment so the item isn't lost --- except in the `main`-sync case,
    where the "follow-up" is fixing it on `main` directly, not a new issue.
 
@@ -99,6 +100,17 @@ is the reason the scope goes unquestioned.**
 
 See [`address-every-comment.cases.md`](address-every-comment.cases.md),
 "A finding's site list spans every branch in the stack".
+
+**A clean verdict and an open finding can coexist, and a merge on the verdict drops the finding.**
+A PR that merges mid-round takes its review thread with it, so a finding you confirmed but had not landed has no home.
+
+- **Do:** land the round's fixes before you report the PR ready, not in parallel with reporting it.
+- **Do:** when a PR merges with a confirmed finding still open, file the follow-up and say so in the merged PR's thread before the session moves on.
+- **Do:** build a multi-line `old_string` from a fresh `Read` of the file, never from a reviewer's quotation, or use a single line, which cannot mismatch on indent.
+- **Don't:** treat a failed edit as done because you said you were making it.
+  Re-run it or file it.
+
+See [`address-every-comment.cases.md`](address-every-comment.cases.md), "A raised finding stranded on main when the PR merged mid-round".
 
 **A review names instances, never the class: call sites across a codebase or control-flow branches within a function.**
 A reviewer samples a class and cites what it found,
@@ -286,6 +298,14 @@ exclude another spelling of the very same claim (an issue-reopen date).
   underlying word or fact once more and treat a non-empty result as
   informative --- even inside the commit whose own message claims
   completeness.
+- **Do:** search every tracked text file (`git grep -I`, with no `*.md` or
+  `*.py` filter), then read the whole section around each hit for a sentence
+  that says the same thing in other words.
+  On [ai-config#7064](https://github.com/Morrison-Lab/ai-config/pull/7064)
+  (2026-12-22) a search limited by file type missed the `why` text in
+  `hooks/hooks.json`, and "the gap is open again" two paragraphs below an
+  edited line stated the old claim without its search words.
+  Each miss cost a review round.
 - **Don't:** assume a single per-section note discharges a claim restated in
   other sections of the same file, even after a whole-file grep already
   confirmed every wording variant of the search term.
@@ -574,6 +594,7 @@ The normalizer was applied to both sides, exactly as the rule above requires,
 and `#` is not in its character class --- so the symmetry held and the check
 still failed.)
 
+<a id="main-sync-item"></a>
 **A flagged item that came in via a `main`-sync merge, not your own diff, is still a Defer --- just one where the follow-up is fixing it on `main` directly, not filing a per-PR issue.** This is not the ARD skill's "Acknowledge" disposition: `skills/ard/SKILL.md` reserves Acknowledge for praise or a no-ask observation, and explicitly warns against stretching it to dodge a real finding --- a redundant config line a reviewer flags is a real finding with an implied fix request, so it needs a real disposition, not a label that means "no change requested." When a reviewer flags something (a redundant config line, a stale pattern) inside a file your branch only touches because you merged `main` in to resolve a conflict, check provenance before fixing it: `git log`/`git blame` the flagged line, or just compare against `origin/main`'s current content. If it's identical to `main`, "fixing" it on your branch alone doesn't fix anything --- it just makes your branch disagree with `main` on unrelated content the next person to touch that file will have to reconcile again. Reply agreeing the finding is correct but out of scope for this PR, and leave it for whoever owns that file's actual content to fix on `main` directly --- no follow-up issue needed, since the fix target is `main` itself, not this PR's own change.
 
 **A reviewer's own "out of scope" note is a scope claim, and one `git diff` query settles it.**

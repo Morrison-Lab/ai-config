@@ -272,6 +272,33 @@ class ApplyAllTest(unittest.TestCase):
         self.assertEqual(done.stdout.count("unreadable"), 2)
         self.assertNotIn("Not Found", done.stdout)
 
+    def run_listing(self, gh_body):
+        """Runs apply-all.sh with no names, on a fake `gh` with this body."""
+        script = f"gh() {{ {gh_body}; }}; export -f gh; bash \"$0\""
+        return subprocess.run(
+            [native_bash(), "-c", script, APPLY_ALL.as_posix()],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_failed_listing_stops_the_script(self):
+        done = self.run_listing("echo 'could not resolve owner' >&2; return 1")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("could not resolve owner", done.stderr)
+        self.assertEqual(done.stdout, "")
+
+    def test_empty_listing_fails(self):
+        done = self.run_listing("return 0")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("no repositories found in Morrison-Lab", done.stderr)
+
+    def test_listed_repositories_are_checked(self):
+        gh_body = 'if [ "$1" = repo ]; then printf "one\\ntwo\\n"; else echo main; fi'
+        done = self.run_listing(gh_body)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.count("has: main"), 2)
+
     def test_a_named_template_is_used_and_an_unnamed_run_lists_the_repositories(self):
         script = """
             gh() {

@@ -263,6 +263,11 @@ Learned on [ai-config#7010](https://github.com/Morrison-Lab/ai-config/pull/7010)
   GitHub runs a pull request's own copy of the workflow, so the blocked pull request can carry the change and test it on itself.
   In [run 51144876543](https://github.com/Morrison-Lab/ai-config/actions/runs/51144876543), the retry on `opencode-go/beam-contributor` gave a full review after `opencode/big-pickle` hung.
 - **Don't:** re-run the hung review on the same model for hours, or ask for a waiver of the check, before you set a second model.
+- **Do:** when the review job still says `in_progress` after about 10 minutes, read its steps with `gh api repos/<owner>/<repo>/actions/runs/<run id>/jobs`.
+  If the last step has completed, the runner died and no review will come: cancel the run, then re-run the failed jobs once.
+  On [ai-config#7064](https://github.com/Morrison-Lab/ai-config/pull/7064) (2026-12-22) the runner got a shutdown signal after 2 minutes, but the job stayed `in_progress` for the full 30-minute limit.
+  The re-run posted a review in 6 minutes.
+- **Don't:** wait out the 30-minute limit before you look at the steps.
 - **Do:** answer a false OpenCode finding in the diff, with a code comment or a test, and push.
 - **Don't:** post a rebuttal comment and re-run.
   The review does not read the pull request's comments, and the re-run on that pull request repeated the rebutted finding.

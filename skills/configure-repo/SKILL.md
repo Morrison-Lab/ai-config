@@ -123,6 +123,8 @@ If the service rejects the call, put the change in a PR to the reference script 
 When the new repository takes pages from an existing one with their history
 (`git filter-repo --paths-from-file`, then a merge with `--allow-unrelated-histories`):
 
+- Run the filter in a fresh throwaway clone of the source, as `ALLOW_HISTORY_REWRITE=1 git filter-repo ...`,
+  since `hooks/no-git-history-rewrite.py` denies it otherwise ([`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#history-rewrites)).
 - Push that history merge straight to the new repository's `main`, with the owner's go, before opening the setup PR.
   Left inside the PR, gha's `check-merge-drops` re-reads every old merge and fails with no pragma to allow it,
   and every diff-scoped check treats the whole imported history as new (fp#2 and dsc#2, 2026-12-08).

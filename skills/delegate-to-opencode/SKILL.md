@@ -582,6 +582,18 @@ Without it, a quoted `NOT CLEAN` reads to the checker as the user's own verdict,
 Post the full envelope from the first relay, and see the Do/Don't pair in [`adversarial-self-review`](../../shared/workflow/adversarial-self-review.md) for the re-review a findings section requires.
 Never use Codex for this routing.
 
+## When the CI OpenCode review hangs
+
+A `review / review` job that prints only the session banner and ends with exit 124 is a hang, not a verdict on the diff (2026-12-22: [gha#2573](https://github.com/Morrison-Lab/gha/issues/2573), then [gha#2642](https://github.com/Morrison-Lab/gha/issues/2642), whose cause was the workspace's free usage limit, as [gha#2643](https://github.com/Morrison-Lab/gha/pull/2643) documents).
+It turns `require-review` red on every PR the check covers, so the PR cannot show a non-Claude review of its own.
+The coordinator asked for this routine on 2026-12-22, for [psw#868](https://github.com/Morrison-Lab/psw/pull/868).
+
+- **Do:** run the Go review in the thread, on the final head, with the streamed `curl` recipe above, and post it in the envelope with `Reviewed-Commit:`.
+- **Do:** search the gha tracker across all states for the hang before filing, and read the fix PR's merge time against the `v3` tag (`gh api repos/Morrison-Lab/gha/compare/<merge sha>...<tag sha>`), since a merged fix reaches consumers only when the tag slides.
+- **Do:** after the tag slides, re-run all jobs on the PR.
+  A failed-jobs re-run replays the old workflow.
+- **Don't:** file a second issue for a hang an existing issue already covers, or treat the red check as a finding on the diff.
+
 ## Ollama Cloud when Go is exhausted
 
 Ollama Cloud is a hosted route for a cross-model review in a cloud session ([ai-config#5197](https://github.com/Morrison-Lab/ai-config/issues/5197)).

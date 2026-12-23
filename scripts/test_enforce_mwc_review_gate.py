@@ -2566,9 +2566,16 @@ class TestMain(unittest.TestCase):
     def test_malformed_stdin_fails_closed(self):
         stdout = io.StringIO()
         with patch.object(sys, "stdin", io.StringIO("not json")), \
-             patch.object(sys, "stdout", stdout):
+             patch.object(sys, "stdout", stdout), \
+             patch.object(sys, "stderr", io.StringIO()) as stderr, \
+             self.assertRaises(SystemExit) as stop:
             gate.main()
-        self.assertEqual(json.loads(stdout.getvalue())["decision"], "deny")
+        # Exit 2 with stderr blocks in Claude Code; Antigravity reads stdout.
+        self.assertEqual(stop.exception.code, 2)
+        self.assertIn("could not parse", stderr.getvalue())
+        out = json.loads(stdout.getvalue())
+        self.assertEqual(out["decision"], "deny")
+        self.assertNotIn("hookSpecificOutput", out)
 
     def test_graphql_merge_denied_via_main_without_gh_call(self):
         """The GraphQL denial must be reachable from main()'s trigger, and

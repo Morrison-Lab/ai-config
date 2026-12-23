@@ -286,8 +286,6 @@ Learned on [ai-config#6442](https://github.com/Morrison-Lab/ai-config/pull/6442)
 
 - `check-pr-fully-clean.py --annotations-read` takes one comma-separated list (`id1,id2`).
   A space-separated list failed with "unrecognized arguments".
-- A passing `validate` job carried three failure-level annotations (`bad.md`, "examined 0 files -- the check did not run", "examined 0 files -- the gate did not run").
-  They are the checkers' own negative-control fixtures, so the dispositions comment calls them false positives.
 - The checker credits only a comment that begins `Annotation dispositions for head <sha7>:`.
   A comment that opened with other words, and listed the same items, was not credited.
 - Two probes of the wrong Ollama route did not show that Ollama Cloud was unreachable.

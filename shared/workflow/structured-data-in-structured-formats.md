@@ -41,6 +41,8 @@ Nobody types the fact a second time, in a page, a config file or another reposit
   A generator's own `--check` mode does this,
   and so does gha's reusable `check-generated-files` ([gha#2382](https://github.com/Morrison-Lab/gha/pull/2382)), which runs any generator command.
   Call it rather than writing another `--check` mode ([`dont-copy-decompose`](../principles/dont-copy-decompose.md)).
+  For a local guard before the commit, add the
+  [pre-commit hook pattern](generated-artifact-precommit-hook.md).
 - **Where the fact has a recognizable shape, CI also fails on a hand-typed copy,** such as a date typed into a page instead of a variable.
   Such a check is repository-specific, because only the repository knows the fact's shape.
 - **Another repository reads the file;** it never keeps a copy.

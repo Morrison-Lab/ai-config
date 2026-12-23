@@ -128,8 +128,8 @@ import sys
 # imported rather than restated. Its delimiter class is an ordinary shell word
 # rather than a `\w+` run, so `END-MSG` and `EOF.1` are recognized, and its
 # `(?<!<)` lookbehind tells a heredoc from a here-string, whose second `<`
-# would otherwise open a body that swallows the rest of the command. Group 3
-# is the delimiter. `hooks/warn-heredoc-doubled-backslash.py` imports it the
+# would otherwise open a body that swallows the rest of the command.
+# `heredoc_delimiter` reads the delimiter from a match. `hooks/warn-heredoc-doubled-backslash.py` imports it the
 # same way, with the same fail-open-and-say-so convention on a broken install.
 try:
     _LIB = os.path.join(
@@ -137,12 +137,12 @@ try:
         "scripts", "lib")
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
-    from shellcmd import RX_HEREDOC_OPEN
+    from shellcmd import RX_HEREDOC_OPEN, heredoc_delimiter
 except Exception as _exc:  # broken install; fail open and say so
     print(f"warn-stderr-suppressed-then-parsed: cannot load "
           f"scripts/lib/shellcmd.py ({_exc}); not evaluating",
           file=sys.stderr)
-    RX_HEREDOC_OPEN = None
+    RX_HEREDOC_OPEN = heredoc_delimiter = None
 
 MAXLEN = 90
 
@@ -261,7 +261,7 @@ def _mask_heredocs(command):
         if line_end == -1:
             return "".join(out)
         term = re.compile(
-            r"^[ \t]*" + re.escape(match.group(3)) + r"[ \t\r]*(?=\n|\Z)", re.M)
+            r"^[ \t]*" + re.escape(heredoc_delimiter(match)) + r"[ \t\r]*(?=\n|\Z)", re.M)
         hit = term.search(command, line_end + 1)
         body_end = len(command) if hit is None else hit.start()
         _blank(out, line_end + 1, body_end)

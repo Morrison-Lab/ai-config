@@ -427,6 +427,7 @@ def test_cancelled_run_superseded_end_to_end():
         payload = build_pr_payload.build_payload(
             "o/r", PR_RAW, [], [], COMMITS_RAW, cancelled_then_green, actions_runs
         )
+        payload["commit_statuses"] = []
         checker._FETCHER = PayloadFetcher(payload)
         try:
             pr = checker.get_pr_info(str(PR_RAW["number"]), "o/r")
@@ -587,6 +588,7 @@ def test_review_comments_handling():
 def test_fetch_payload_integration():
     compare_calls = []
     compare_fail = []
+    status_calls = []
 
     def fake_rest_get(endpoint, token, envelope=None):
         if "/compare/" in endpoint:
@@ -595,6 +597,11 @@ def test_fetch_payload_integration():
                 raise RuntimeError("HTTP 502")
             return {"ahead_by": 2, "commits": [{"sha": "x"}],
                     "files": [{"filename": ".github/workflows/v.yml", "status": "modified", "patch": "+x"}]}
+        if endpoint.endswith("/status"):
+            status_calls.append((endpoint, envelope))
+            if compare_fail:
+                raise RuntimeError("HTTP 502")
+            return [{"context": "ci/x", "state": "pending", "target_url": None, "id": 9}]
         if "/pulls/123/comments" in endpoint:
             return [{"user": {"login": "Copilot"}, "commit_id": "c1", "original_commit_id": "c0"}]
         if "/pulls/123/reviews" in endpoint:
@@ -623,8 +630,15 @@ def test_fetch_payload_integration():
                 head, base = PR_RAW["head"]["sha"], PR_RAW["base"]["ref"]
                 check("fetch_payload compares head...base, in that order",
                       compare_calls and compare_calls[-1].endswith(f"/compare/{head}...{base}"))
+                check("fetch_payload carries the head's commit statuses (ai-config#3106)",
+                      payload.get("commit_statuses") == [
+                          {"context": "ci/x", "state": "pending", "target_url": None}]
+                      and status_calls[-1][0].endswith(f"/commits/{head}/status")
+                      and status_calls[-1][1] == "statuses")
                 compare_fail.append(True)
                 payload = build_pr_payload.fetch_payload("example-org/example-repo", 123, "token")
+                check("a failed commit-status read is recorded, not omitted (ai-config#3106)",
+                      "HTTP 502" in payload["commit_statuses"].get("error", ""))
                 check("a failed comparison is recorded, not omitted",
                       "error" in (payload.get("base_compare") or {}))
     failed_run = {

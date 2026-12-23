@@ -197,6 +197,10 @@ jobs:
         run: python3 scripts/check-text-encoding.py
       - name: Run text-encoding check tests
         run: python3 scripts/test_check_text_encoding.py
+      - name: Run section-reference check tests
+        # ai-config#1766: `scripts/check-section-refs.py` reports a quoted
+        # section title that a link's target no longer carries.
+        run: python3 scripts/test_check_section_refs.py
       - name: Run cardinality-vocabulary measurement tests
         # ai-config#3904: `scripts/measure-cardinality-vocabulary.py`'s failure
         # mode is a VACUOUS PASS -- a comparison reporting perfect stability

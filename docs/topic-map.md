@@ -365,6 +365,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/encode-reusable-feedback.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/fetch-untrusted-files.md` | Ezra, 2026-10-15: use best practice to reach useful resources without taking unnecessary risk. A PDF, web page or archive can carry malware or hidden instruc... |  |
 | `shared/workflow/file-pre-existing-violations.md` | This policy specializes the lab's general "If you see something, say something" rule to pre-existing guideline violations and software maintenance drift. Whe... |  |
+| `shared/workflow/fix-clean-review-findings-in-pr.md` | A Clean verdict can still list non-blocking findings. When a finding concerns content the PR touches or documents, fix it in that PR before reporting the hea... | clean review, non-blocking finding, same PR, sibling PRs, final head |
 | `shared/workflow/fixing-mistakes-is-top-priority.md` | When an error, mistake, bad merge, regression, broken test, or policy violation is identified in your work: - **Remediating it is the absolute top priority**... |  |
 | `shared/workflow/fixtures-are-not-evidence.md` | A test fixture records what someone believed the real thing looks like. Reasoning from a fixture back to the real thing is circular, so a fixture -- or a tes... |  |
 | `shared/workflow/flag-practice-slippage.md` | Say so when a practice is slipping, not only when an artifact is wrong. |  |

@@ -1927,9 +1927,9 @@ def check_maintainer_feedback(pr) -> Tuple[bool, List[str]]:
     return False, [f"Maintainer feedback no agent reply has answered: {item}" for item in unread]
 
 
-# The one line that answers Copilot's suppressed findings (ai-config#3170).
+# The comment opening that answers Copilot's suppressed findings (ai-config#3170).
 SUPPRESSED_ANSWER_RE = re.compile(
-    r"^Suppressed findings:[ \t]*\S", re.IGNORECASE | re.MULTILINE)
+    r"\s*Suppressed findings:[ \t]*\S", re.IGNORECASE)
 
 
 def check_copilot_suppressed(pr) -> Tuple[bool, List[str]]:
@@ -1939,9 +1939,10 @@ def check_copilot_suppressed(pr) -> Tuple[bool, List[str]]:
     Such a finding makes no inline comment and states no verdict, so no other
     check here sees it. A review that also reads as not clean is checked too,
     since a later clean verdict clears that verdict and not the finding. The
-    answer is an agent reply from a maintainer login with a line that starts
+    answer is an agent reply from a maintainer login that opens with
     `Suppressed findings:`, posted after the review. One exact form, so a
-    comment that only mentions the block does not answer it."""
+    comment that mentions the block, quotes the form, or is itself a review
+    does not answer it."""
     data = getattr(pr, "_data", {}) or {}
     comments, reviews = data.get("comments") or [], data.get("reviews") or []
     maintainers = maintainer_logins()
@@ -1954,7 +1955,7 @@ def check_copilot_suppressed(pr) -> Tuple[bool, List[str]]:
          for item in [*comments, *reviews]
          if login(item).lower() in maintainers
          and AGENT_REPLY_RE.search(item.get("body") or "")
-         and SUPPRESSED_ANSWER_RE.search(item.get("body") or "")),
+         and SUPPRESSED_ANSWER_RE.match(item.get("body") or "")),
         default="")
 
     issues: List[str] = []
@@ -1970,8 +1971,8 @@ def check_copilot_suppressed(pr) -> Tuple[bool, List[str]]:
         issues.append(
             f"Copilot review at {when} has a collapsed findings block "
             f"({'; '.join(labels)}) that no agent reply has answered: read it in the "
-            "review body, fix or rebut each finding, and post a PR comment with a "
-            "line that starts `Suppressed findings:` and says what you did with "
+            "review body, fix or rebut each finding, and post a PR comment "
+            "that opens with `Suppressed findings:` and says what you did with "
             "each (ai-config#3170)")
     if not issues:
         print("✓ No collapsed Copilot findings block is unanswered.")

@@ -43,8 +43,6 @@ except ImportError:  # imported flat, with scripts/lib on sys.path
 _WORD = re.compile(r"\bsuppressed\b", re.IGNORECASE)
 _SUMMARY = re.compile(r"<summary\b[^<>\n]{0,200}>([^\n]{0,400})", re.IGNORECASE)
 _HEADING = re.compile(r"(?:^|\n)[ ]{0,3}#{1,6}[ \t]([^\n]{0,400})")
-# What ends a labeled block: the region's closer, or the next heading.
-_BLOCK_END = re.compile(r"</details\b|\n[ ]{0,3}#{1,6}[ \t]", re.IGNORECASE)
 _ZERO_COUNT = re.compile(r"\(\s*0\s*\)")
 _TAG = re.compile(r"<[^<>\n]{0,200}>")
 
@@ -54,13 +52,12 @@ def suppressed_block_labels(
     cited: bytearray,
     match_is_cited: Callable[[bytearray, int, int], bool],
 ) -> List[str]:
-    """Labels of the live, non-empty suppressed blocks in a Copilot body.
+    """Labels of the live suppressed blocks in a Copilot body.
 
     ``scan`` and ``cited`` are the pair
     ``strip_cited_finding_vocab_with_mask`` returns, which has already blanked
     code spans, fences, and quotations. A label inside an HTML comment is not
-    live either. A block with
-    nothing under its label, or a label that counts ``(0)``, holds no finding.
+    live either, and a label that counts ``(0)`` holds no finding.
     """
     comments = _find_html_comment_spans(scan, cited, match_is_cited)
     comment_starts = [start for start, _ in comments]
@@ -72,7 +69,7 @@ def suppressed_block_labels(
     for pattern, needs_details in ((_SUMMARY, False), (_HEADING, True)):
         for match in pattern.finditer(scan):
             start = match_content_start(match)
-            label, closer, _rest = match.group(1).partition("</summary>")
+            label = match.group(1).partition("</summary>")[0]
             if not _WORD.search(label) or _ZERO_COUNT.search(label):
                 continue
             if _position_in_spans(start, comment_starts, comments):
@@ -80,9 +77,5 @@ def suppressed_block_labels(
             if needs_details and not _position_in_spans(
                     start, details_starts, details):
                 continue
-            body_start = match.start(1) + len(label) + len(closer)
-            end = _BLOCK_END.search(scan, body_start)
-            body = scan[body_start:end.start() if end else len(scan)]
-            if _TAG.sub("", body).strip():
-                candidates.append((start, _TAG.sub("", label).strip()))
+            candidates.append((start, _TAG.sub("", label).strip()))
     return [label for _start, label in sorted(candidates)]

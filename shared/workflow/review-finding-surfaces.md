@@ -126,7 +126,7 @@ and the verdict's own conclusion every round.**
   tool.
 
   The checker blocks on a suppressed block until an agent reply answers it.
-  Post that reply as a PR comment after the Copilot review, under a maintainer login, with one line in this form:
+  Post that reply as a PR comment after the Copilot review, under a maintainer login, and open it with this line:
 
   ```text
   Suppressed findings: fixed the loop bound in a.py; the second one is wrong because the caller checks it.
@@ -220,8 +220,8 @@ and the verdict's own conclusion every round.**
   having performed this section --- it covers check runs and verdict-bearing
   review items, thread state, and Copilot's suppressed block, and a body that
   carries findings under no parsable verdict is outside what it counts.
-- **Do:** answer a suppressed block with a later PR comment holding a
-  `Suppressed findings:` line that says what you did with each.
+- **Do:** answer a suppressed block with a later PR comment that opens
+  with `Suppressed findings:` and says what you did with each.
 
 **A comment can be evidence-dense, correct throughout, and state no verdict at
 all --- and its density is what gets read as the conclusion.**

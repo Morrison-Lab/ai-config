@@ -332,7 +332,6 @@ NO_BLOCK = {
         "The loop never ends.", "Detects suppressed Copilot findings."),
     "sentence": "## Pull request overview\n\nAligns guidance on suppressed Copilot findings.\n",
     "zero count": BLOCK_SUMMARY.replace("(1)", "(0)"),
-    "empty block": "<details>\n<summary>Suppressed comments (1)</summary>\n\n</details>\n",
     "code fence": "```html\n" + BLOCK_SUMMARY + "```\n",
     "html comment": "<!--\n" + BLOCK_SUMMARY + "-->\n",
     "heading outside details": "### Suppressed comments (1)\n\nThe loop never ends.\n",
@@ -382,6 +381,10 @@ class TestCopilotSuppressed(unittest.TestCase):
             "does not name the block": ([comment(REPLY)], EARLIER),
             "only mentions the block": ([comment(
                 "CI is green. I did not look at the suppressed findings: later.\n\n" + REPLY)], EARLIER),
+            "quotes the form": ([comment(
+                "To answer, post:\n\n```text\n" + ANSWER + "\n```\n\n" + REPLY)], EARLIER),
+            "is itself a review": ([comment(
+                "### Independent review of head abc1234\n\n" + ANSWER)], EARLIER),
             "empty answer line": ([comment("Suppressed findings:\n\n" + REPLY)], EARLIER),
             "no agent marker": ([comment("Suppressed findings: they are fine.")], EARLIER),
             "not a maintainer": ([comment(ANSWER, login="someone")], EARLIER),

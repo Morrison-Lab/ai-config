@@ -135,7 +135,8 @@ When that happens, the merger follows one path, which the hooks leave open ([ai-
 1. Do not retry.
    `hooks/block-redo-denied-write-via-other-tool.py` refuses even the identical call until the user answers, so the one retry the section above allows is already spent on that refusal.
 2. Post a message that reports the refused call, its stated reason, and what you tried.
-   The message reports and does not ask: the ask hooks give a message no pass, whatever PR it names.
+   The message reports, and the card asks, since the retry guard reads a tap on the card.
+   Ask in the message only when a hook refuses the card.
 3. Post a decision card, last in the turn, in exactly this form: the question "Can I merge https://github.com/owner/repo/pull/N?", and two options, "Merge it" with the consequence "I merge https://github.com/owner/repo/pull/N" and "Hold it" with the consequence "Nothing changes."
    Name the PR by its full pull URL, since `hooks/no-bare-repo-ref.py` refuses a bare owner/repo#N on a card, and name the repository even when the refused call named none (`gh pr merge N` in a checkout).
    Besides the `recommended` index and the `update_type` that the tool requires, the card may have a reason, and the reason may hold no number, no PR word, no merge, push, squash, ship or land verb, and no word of scope such as "all", "every", "also" or "always";
@@ -147,9 +148,13 @@ When that happens, the merger follows one path, which the hooks leave open ([ai-
 
 The redo hook spells out the card in its refusal.
 A tap of "Hold it" never releases it, and it answers the card: the hooks give no second card a pass, so do not ask again.
-While that denial is live, `hooks/no-mwc-ask-for-infra-pr.py`, `hooks/no-merge-ask-in-post-message.py` and the needs-your-input check of `hooks/handoff-ask-needs-why.py` give that card a pass, and judge every other card and message as before;
+While that denial is live, `hooks/no-mwc-ask-for-infra-pr.py`, `hooks/no-merge-ask-in-post-message.py` and the needs-your-input check of `hooks/handoff-ask-needs-why.py` give that card a pass;
 the refusals of the first two point at the card, instead of saying to merge, when the refused ask names the PR's number.
-The fixed form is what keeps a second PR, a condition and the common shapes of a blanket grant out of the ask: two rounds of review showed that no reading of free text could.
+`hooks/no-mwc-ask-for-infra-pr.py` also passes any other card or message that asks the user about that one PR and names no other, whatever its wording ([ai-config#7077](https://github.com/Morrison-Lab/ai-config/issues/7077)).
+Passing one card wording at a time let the deadlock come back four times;
+on 2026-12-22 the card tool's new `update_type` field was enough to refuse the exact card.
+A project thread usually keeps no transcript, so there that hook cannot see the refusal, and the ask has to state it: "Auto mode refused my merge of <pull URL>."
+The fixed form is still what the retry guard reads where a transcript is readable, because it keeps a second PR, a condition and the common shapes of a blanket grant out of the tap.
 No word list catches every way to phrase a blanket grant, so the release does not depend on it: a tap releases only a retry that itself names the card's repository and PR (`--repo`, the API path or the MCP owner and repo), and a card naming several PRs releases none.
 A retry that names no repository, such as a bare `gh pr merge N`, a `cd` into another checkout, `GH_REPO` or a pull URL, stays refused, since gh could resolve it to another repository's PR.
 Before 2026-12-02 the hooks refused every ask, so a thread could neither merge nor ask (gha#2271, ai-config#6337).
@@ -159,9 +164,8 @@ The mwc and fully-clean gates still decide whether the merge may run.
 - **Do:** in a project with a runner thread, send a clean infra head to the runner without calling the merge yourself.
 - **Do:** as the merger, report in a message, then ask on the fixed card about the refused PR alone.
 - **Don't:** call the merge from an owner thread and then hand the refused merge to the runner thread or the coordinator, which routes around the denial (see the hand-off bullet below).
-- **Don't:** ask in the message, or vary the card: name another PR, add a condition, or reword the question.
-  Only the fixed card gets the pass;
-  any other ask is judged as it would be with no refusal.
+- **Do:** in a project thread, say in the message or the card's context that auto mode refused the merge, and why.
+- **Don't:** name another PR, a group of PRs, `mwc` or a condition in the ask, or say that auto mode refused a merge you never called.
 
 ## Merge-gate comments
 

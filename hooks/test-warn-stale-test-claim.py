@@ -68,6 +68,10 @@ CASES = [
         {"type": "tool_use", "name": "Bash",
          "input": {"text": "The suite passed."}}]}}], False,
      "a non-reply tool's input text is not read as a claim"),
+    ([edit(), {"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "mcp__hearthbot__post_message",
+         "input": "not a dict"}]}}, say("The suite passed.")], True,
+     "a reply tool with a non-dict input does not abort the scan"),
     ([edit(), say("The suite passed.")], True,
      "'the suite passed' (past tense) still warns"),
     ([edit(), say("The probe cases passed.")], True,

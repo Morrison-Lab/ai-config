@@ -127,16 +127,19 @@ state in the reply which record was misread.
 
 **One escape valve, and a documented ceiling on how far to push it.**
 An inline `VAR=1 command` form of that override was denied outright by a separate auto-mode permission classifier layered in front of the shell on the one occasion it was tried, while the functionally identical `env VAR=1 command` form passed on its own single attempt.
-[`mistake-patterns`](mistake-patterns.md) Pattern 43 already covers what this classifier does under repeated denials --- it reads each new phrasing of the same goal as more suspicious, and can end up denying even a legitimately-shaped review dispatch --- so treat one alternate form as the full budget: try `env VAR=1 command` once, and if a second, differently-shaped denial follows, stop probing per Pattern 43 and hand the decision to the user rather than trying further phrasings.
-(For a denial of a command you could not have phrased differently, [#3008](https://github.com/Morrison-Lab/ai-config/issues/3008) allows one retry of the identical call, never a reworded or rerouted one, then stop.)
+[`mistake-patterns`](mistake-patterns.md) Pattern 43 already covers what this classifier does under repeated denials --- it reads each new phrasing of the same goal as more suspicious, and can end up denying even a legitimately-shaped review dispatch --- so the budget is the one identical retry that [#3008](https://github.com/Morrison-Lab/ai-config/issues/3008) allows, never a reworded or rerouted call, counting any alternate form as that retry.
+If the second denial of the same call follows, stop per Pattern 43 and hand the decision to the user rather than trying further phrasings.
+(The one occasion measured here passed `env VAR=1 command` after its inline form was denied.
+That is history, not an allowance to reword.)
 Nothing in a single trial of each form settles why the second one passed, and no claim about that cause is made here beyond the bare fact that it did.
 
 - **Do:** run the reader's own parser against the transcript, and read the record it holds, before accepting or overriding a flagged verdict --- confirm it discusses the diff actually being pushed.
 - **Do:** try a fresh, correctly-cited review first, once the held record has been read, before reaching for the override.
-- **Do:** treat one alternate override phrasing (`env VAR=1 command` for an inline form the classifier denied) as the full budget before stopping and following Pattern 43.
+- **Do:** retry the identical denied call once, then stop and follow Pattern 43.
+  An alternate override phrasing counts as that one retry.
 - **Don't:** assume a "fresher record" remedy will land last in a session with ongoing concurrent activity --- it can be overtaken again before the push runs.
 - **Don't:** treat a `needs_work` verdict as applying to your push merely because it is the last one a position-keyed reader found, or because a raw phrase search surfaced it.
-- **Don't:** keep rephrasing a denied override past one alternate form --- each further attempt is what Pattern 43 says makes the classifier more suspicious, not less.
+- **Don't:** keep rephrasing a denied override past the one retry --- each further attempt is what Pattern 43 says makes the classifier more suspicious, not less.
 
 (Measured 2026-09-06 in a Claude Agent SDK harness session, tracked as [ai-config#3311](https://github.com/Morrison-Lab/ai-config/issues/3311).
 A `no-push-without-self-review.py` push was blocked citing "the latest adversarial self-review returned a blocking verdict" after six genuine, foreground `adversarial-reviewer` dispatches against the actual diff, the last two of which returned a clean verdict with zero findings and a `Reviewed-Commit` line matching the pushed SHA exactly.

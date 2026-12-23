@@ -584,6 +584,7 @@ See [`claim-pr`](../../shared/workflow/claim-pr.md) ([ai-config#6386](https://gi
 
 On a diff that renames, rewords, removes or moves a Markdown heading to another file, search for links to the old anchor (`#old-slug` and `file.md#old-slug`, in every file) and report any the diff leaves pointing at nothing.
 Read the diff and the search results yourself rather than reporting the output of [`check-links.py`](../../scripts/check-links.py), which misses renames that change only punctuation or spacing, and a trailing -N on a fragment.
+It also never reads a section title quoted beside a link, so after a heading rename run `scripts/check-section-refs.py` and report each quote it names as stale.
 See [`reorganize-prose`](../../shared/writing/reorganize-prose.md#do-and-dont).
 
 ## Rules and skills without eval cases

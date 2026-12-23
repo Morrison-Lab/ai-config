@@ -761,3 +761,13 @@ growth rate that produced this one.)
 rearrange sections (and subsections, paragraphs, sentences, etc) of the
 larger document to improve the flow... in multi-document repos (for example
 websites), you can also rearrange content across documents when helpful.")
+
+## A quoted section title is not checked by `check-links.py`
+
+`check-links.py` proves a link's file and fragment exist and never reads a section title quoted beside the link.
+After renaming or moving a heading, run `python3 scripts/check-section-refs.py` and fix each quote it reports ([ai-config#1766](https://github.com/Morrison-Lab/ai-config/issues/1766)).
+It reports a quote only when the quote once matched a heading of its target, so a paraphrase passes.
+It needs history, so unshallow a shallow clone first.
+
+- **Do:** run it after a heading rename and update each citing quote.
+- **Don't:** read a clean `check-links.py` run as proof that a quoted title still exists.

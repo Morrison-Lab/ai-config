@@ -28,6 +28,9 @@ release and file migration issues on every affected consumer repo.
    <migration instructions>"
    git push origin vN   # PUSH
    ```
+   A cloud session cannot push a tag (403), so say at the start that the user creates it,
+   and give a prefilled release link once the commit has merged
+   ([`github-remote-sessions`](../../memories/github-remote-sessions.md)).
 
 3. **Identify affected consumer repos.** Use multiple strategies (don't rely
    on any single one):

@@ -268,6 +268,13 @@ worse in ways that compound: polling costs N calls per round per PR, sees
 only the PRs you remembered to watch, and structurally cannot notice a PR
 another session opened.
 
+The same applies to a skill that will not load
+(on 2026-12-22 the `Skill` tool refused `ums` because its file had changed after the session listed it).
+Read `skills/<name>/SKILL.md` from an ai-config checkout and follow it by hand.
+
+- **Do:** follow the skill's file when the loader refuses it.
+- **Don't:** replace the skill with your own shorter version of its job.
+
 Often the equivalent is already installed and merely disabled.
 So when a named mechanism is missing, enumerate what the servers you *do*
 have can actually do before accepting the degraded path.

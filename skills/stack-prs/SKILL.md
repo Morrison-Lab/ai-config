@@ -370,6 +370,16 @@ and [mds#929](https://github.com/Morrison-Lab/mds/pull/929) had to carry them.
 - **Do:** hand over a stack with the dependent PR in draft, and retarget it to `main` and mark it ready once the base merges.
 - **Don't:** open a stacked PR as ready because its `base` keeps it out of `main`, or rely on a "merge this one first" message to keep it out of a stale base branch.
 
+A closing keyword in the dependent PR's body works only when that PR merges into the default branch
+([`github-closing-keywords`](../../memories/github-closing-keywords.md)).
+Retargeting it to `main` before the merge is enough.
+A dependent PR that merges into its base branch instead leaves its issues open, even after the base reaches `main`.
+On 2026-12-03 [mlr#65](https://github.com/Morrison-Lab/mlr/pull/65) said "Closes #63" and merged into the branch of [mlr#64](https://github.com/Morrison-Lab/mlr/pull/64).
+[mlr#63](https://github.com/Morrison-Lab/mlr/issues/63) stayed open after mlr#64 merged into `main`.
+
+- **Do:** once the base branch reaches `main`, close each issue that the dependent PR's body names with a closing keyword, in a comment that links both PRs.
+- **Don't:** assume that "Closes #N" on a stacked PR closed the issue.
+
 ### 5. If the base PR is abandoned or closed unmerged
 
 Re-target the dependent branch onto `main` directly and drop the base PR's

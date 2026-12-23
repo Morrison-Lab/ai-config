@@ -135,7 +135,8 @@ When that happens, the merger follows one path, which the hooks leave open ([ai-
 1. Do not retry.
    `hooks/block-redo-denied-write-via-other-tool.py` refuses even the identical call until the user answers, so the one retry the section above allows is already spent on that refusal.
 2. Post a message that reports the refused call, its stated reason, and what you tried.
-   The message reports and does not ask, since the card is the ask whose tap the retry guard reads.
+   The message reports, and the card asks, since the retry guard reads a tap on the card.
+   Ask in the message only when a hook refuses the card.
 3. Post a decision card, last in the turn, in exactly this form: the question "Can I merge https://github.com/owner/repo/pull/N?", and two options, "Merge it" with the consequence "I merge https://github.com/owner/repo/pull/N" and "Hold it" with the consequence "Nothing changes."
    Name the PR by its full pull URL, since `hooks/no-bare-repo-ref.py` refuses a bare owner/repo#N on a card, and name the repository even when the refused call named none (`gh pr merge N` in a checkout).
    Besides the required `recommended` index the card may have a reason, and the reason may hold no number, no PR word, no merge, push, squash, ship or land verb, and no word of scope such as "all", "every", "also" or "always";

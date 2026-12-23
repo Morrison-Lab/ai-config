@@ -183,8 +183,9 @@ On [ai-config#3154](https://github.com/Morrison-Lab/ai-config/pull/3154) it rais
 
 ## A second push while a review is running turns `require-review` red on the first commit
 
+Call this case push racing push.
 The review workflow cancels an in-flight review when a newer commit arrives, so the superseded commit's `require-review` has no verdict and concludes failure.
-Nothing is wrong with that commit, and the red check stays in the PR's history ([ai-config#1991](https://github.com/Morrison-Lab/ai-config/issues/1991), seen on ai-config#1911).
+Nothing is wrong with that commit, and the red check stays in the PR's history ([ai-config#1991](https://github.com/Morrison-Lab/ai-config/issues/1991), seen on [ai-config#1911](https://github.com/Morrison-Lab/ai-config/pull/1911)).
 Compare the failing check's `head_sha` with the PR's current head before investigating: a mismatch means the run was superseded, not rejected.
 
 Two waits look alike and differ in kind.

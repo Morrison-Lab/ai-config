@@ -1091,12 +1091,12 @@ jobs:
         # hedge on a merged one. Non-blocking: main() returns 0 whatever it
         # finds; --self-test is the negative control and does gate.
         env:
-          GH_TOKEN: ${{ github.token }}
+          # Named like check-skill-impact's token, so a local run drops it
+          # and `gh` uses its own login; main() maps it onto GH_TOKEN.
+          PR_BODY_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/check-pr-citations.py --self-test
-          python3 scripts/check-pr-citations.py \
-            --base "${{ github.event.pull_request.base.sha }}" \
-            --self "${{ github.event.pull_request.number }}"
+          python3 scripts/check-pr-citations.py --base "${{ github.event.pull_request.base.sha }}"
 
   lint-markdown:
     uses: Morrison-Lab/gha/.github/workflows/lint-markdown.yml@v3

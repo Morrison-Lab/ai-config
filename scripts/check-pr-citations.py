@@ -39,6 +39,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
@@ -192,13 +193,21 @@ def main() -> int:
     ap.add_argument("--base", default="origin/main")
     ap.add_argument("--root", default=".")
     ap.add_argument("--repo", default=DEFAULT_REPO)
-    ap.add_argument("--self", dest="self_number", type=int, default=None)
+    ap.add_argument(
+        "--self", dest="self_number", type=int, default=None,
+        help="this PR's number; defaults to the one in GITHUB_REF (refs/pull/N/merge)",
+    )
     ap.add_argument("--states-file", help="JSON {'owner/repo#N': state}; skips the API")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
     if args.self_test:
         return self_test()
 
+    if os.environ.get("PR_BODY_TOKEN") and not os.environ.get("GH_TOKEN"):
+        os.environ["GH_TOKEN"] = os.environ["PR_BODY_TOKEN"]
+    if args.self_number is None:
+        ref = re.fullmatch(r"refs/pull/(\d+)/merge", os.environ.get("GITHUB_REF", ""))
+        args.self_number = int(ref.group(1)) if ref else None
     root = Path(args.root).resolve()
     added = load_added_lines()(root, args.base)
     states = json.loads(Path(args.states_file).read_text(encoding="utf-8")) if args.states_file else None

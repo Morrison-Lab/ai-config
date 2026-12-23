@@ -25,7 +25,7 @@ Scope: R-package PR CI gates (the repository owner / UCD-SERG R packages, e.g. `
 - The **Spellcheck** job (`spelling::spell_check_package()`) fails on any word not in `inst/WORDLIST`.
   For one-off non-dictionary words in NEWS/prose, prefer rewording (e.g. "uncaptioned" → "without captions") over polluting WORDLIST;
   add to WORDLIST only for real domain terms you'll reuse.
-  - **When the offending token is a code identifier or a literal log/warning message** (e.g. quoting `non-integer #successes in a binomial glm!` in a NEWS entry, which tripped on `glm`), wrap it in backticks as inline code instead — the spellcheck parses markdown and skips code spans, and backticking a `pkg::fn()`/identifier/message is the correct markdown style anyway.
+  - **When the offending token is a code identifier or a literal log/warning message** (e.g. quoting `non-integer #successes in a binomial glm!` in a NEWS entry, which tripped on `glm`), wrap it in backticks as inline code instead, because the spellcheck parses markdown and skips code spans, and backticking a `pkg::fn()`/identifier/message is the correct markdown style anyway.
     Cleaner than both rewording and a WORDLIST add.
     ([ucdavis/ettbc#30](https://github.com/ucdavis/ettbc/pull/30).)
   - **Cross-repo issue refs and bare domain names are spellable-token sources too, not just code identifiers.**
@@ -90,6 +90,6 @@ Scope: R-package PR CI gates (the repository owner / UCD-SERG R packages, e.g. `
   avoid generalizing to other escape sequences without direct evidence.
   ([d-morrison/altdoc#30](https://github.com/d-morrison/altdoc/pull/30), 2026-07-22.)
 - **Internal helper functions as default argument values appear literally in `.Rd` usage blocks.**
-  If you write `foo = .helper_default()` as a parameter default, the roxygen `\usage{}` section shows `.helper_default()` verbatim — which is confusing to users copy-pasting the signature.
+  If you write `foo = .helper_default()` as a parameter default, the roxygen `\usage{}` section shows `.helper_default()` verbatim, which is confusing to users copy-pasting the signature.
   Inline the literal value directly in the function signature instead.
   ([d-morrison/altdoc#30](https://github.com/d-morrison/altdoc/pull/30).)

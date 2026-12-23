@@ -19,6 +19,7 @@ Merge `main` in only when the branch conflicts with it, needs a named fix on it 
 A link target or anchor that a just-merged PR added counts as a named fix:
 psw#767 linked an example anchor that psw#764 had added, and `MERGE_MAIN_FOR='#764' git merge --no-edit origin/main` went through where the bare merge was denied (2026-12-03).
 Fetch `main` in an earlier command, and stash uncommitted edits around the merge.
+Stash only when `git status` shows edits: on a clean tree the stash saves nothing, and `hooks/no-bare-stash-pop.py` denies it (ai-config#936).
 See [`sync-with-main`](../../shared/workflow/sync-with-main.md).
 
 Synonyms: `sync`, `resync-branch`, `merge-main` — all route here.

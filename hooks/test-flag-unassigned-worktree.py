@@ -376,7 +376,10 @@ _reason_run = subprocess.run([sys.executable, HOOK], input=json.dumps(ESCAPE_HAT
                              capture_output=True, text=True,
                              env={k: v for k, v in os.environ.items()
                                   if k != "ALLOW_UNISOLATED_AGENT_LAUNCH"})
-_reason = json.loads(_reason_run.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+try:
+    _reason = json.loads(_reason_run.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+except (ValueError, KeyError):
+    _reason = f"(hook crashed or printed no deny: exit {_reason_run.returncode}) {_reason_run.stderr[-200:]}"
 wrong += "commit and push first" not in _reason
 print(f"  {'ok' if 'commit and push first' in _reason else 'WRONG':<6} deny text names commit-and-push-first")
 
@@ -432,6 +435,6 @@ print(f"  {v_tilde:<6} a ~/ path into another repository -- expect WARN")
 
 total = (len(SHOULD_WARN) + len(SHOULD_STAY_SILENT) + len(SHOULD_DENY)
         + len(SHOULD_NOT_DENY) + 2 + 2 + len(TASK_CASES) + 2
-        + len(CROSS_CASES) + 1)
+        + len(CROSS_CASES) + 2)
 print(f"\n{total - wrong}/{total} correct" + ("" if wrong == 0 else f"  ({wrong} WRONG)"))
 sys.exit(1 if wrong else 0)

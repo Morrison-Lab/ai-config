@@ -129,6 +129,12 @@ CASES = [
     ("squeue lists no job", turn(
         LAUNCH, bash("2026-08-20T17:30:00Z", "squeue -u me",
                      result="JOBID PARTITION NAME USER ST TIME")), False),
+    ("a failed squeue query does not show the work finished", turn(
+        LAUNCH, bash("2026-08-20T17:30:00Z", "squeue -u me",
+                     result="squeue: error: Unable to contact slurm controller")), True),
+    ("a wake armed between two launches covers only the first", turn(
+        LAUNCH, tool("2026-08-20T17:10:00Z", "Monitor", {"command": "tail -f log"}),
+        bash("2026-08-20T17:20:00Z", "sbatch --array=1-8 retry.sh")), True),
     ("squeue lists a job row", turn(
         LAUNCH, bash("2026-08-20T17:30:00Z", "squeue -u me",
                      result="JOBID PARTITION NAME USER ST TIME\n 4417 cpu fits me R 3:00")), True),

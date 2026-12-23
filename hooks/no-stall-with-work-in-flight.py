@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stop: warn when a turn ends on a question while launched work is still running.
+"""Stop: block once when a turn ends on a question while launched work is still running.
 
 Issue: ai-config#1774.
 
@@ -11,7 +11,7 @@ user had to send `status?` both times: 2.5 hours and 2 hours were lost.
 A rule existed and did not fire, because from the inside the turn looked
 complete. The condition is decidable, so this hook checks it at Stop.
 
-Rule. Warn, once per turn, when all three hold:
+Rule. Block the stop, once per turn, when all three hold:
 
   1. The session launched external work that the harness does not track
      (`sbatch`, `condor_submit`, `nohup`, or `codex exec` sent to the
@@ -27,7 +27,11 @@ right. The conjunction is what makes the hook specific: the session is
 waiting on something it cannot be woken for and has handed the next move to
 a person who may not be watching.
 
-It warns and does not stop for good: `stop_notice` blocks at most once per
+Any background `Bash`, `Agent` or `Task` call counts as a wake, even one
+unrelated to the launch (such as `sleep 5`); narrowing that adds complexity,
+so it is an accepted trade-off.
+
+It blocks but not for good: `stop_notice` blocks at most once per
 turn and never while `stop_hook_active` is set. A false positive costs one
 line; a false negative costs hours, which justifies the hook.
 
@@ -156,7 +160,13 @@ def finished(command, output):
         return False
     if LIVE_RX.search(output):
         return False
-    return bool(TERMINAL_RX.search(output)) or not JOB_ROW_RX.search(output)
+    if TERMINAL_RX.search(output):
+        return True
+    # "No job" must be a real answer, not a failed query such as
+    # "squeue: error: Unable to contact slurm controller".
+    if re.search(r"\b(?:error|unable|fatal|failed|refused)\b", output, re.I):
+        return False
+    return not JOB_ROW_RX.search(output)
 
 
 def in_flight(uses, results, clock, sibling):

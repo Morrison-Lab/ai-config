@@ -43,9 +43,8 @@ what the 2026-09-30 collision looked like from the forge side.
 
 ## What it does not do
 
-It cannot see the cloud half: hooks are inert in remote and web sessions
-(ai-config#2004), so a cloud session is only covered by its own instructions or
-a server-side check. This is the local half of #4155 only.
+It does not run in any session: it was unregistered on 2026-10-01
+(ai-config#4177), so claim-pr.md's own checks are what cover #4155.
 
 claim-pr.md's 2-hour expiry is applied to a PEER's claim only, through the
 PR's `updated_at` (which over-approximates freshness, so a stale verdict is

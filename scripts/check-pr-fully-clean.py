@@ -35,13 +35,10 @@ scripts/lib/payload_fetcher.py, which governs the `--from-json` path, maps
 `gh pr view --json`, `gh api graphql` for review threads, the `/check-runs`
 read in scripts/lib/pull_request.py, the commit `/status` read,
 `gh repo view` for repo resolution, and the
-three `/actions/runs/` reads below (the third is the own-job lookup). No `<summary>`-scoped match on `suppressed`
-exists in this file either, so a Copilot finding inside a collapsed `<details>`
-block is invisible too (ai-config#3170): it creates no inline comment and
-states no verdict, so no count performed here can see it. The one exception is a Copilot review
-carrying its own heading verdict (ai-config#3066): `copilot_verdict` matches
-`Suppressed comments` anywhere in that body, so a collapsed block there
-reads as not-clean; every other path is still blind to it.
+three `/actions/runs/` reads below (the third is the own-job lookup).
+A Copilot finding inside a collapsed `<details>` block creates no inline comment
+and states no verdict, so `check_copilot_suppressed` looks for the block's label
+and blocks until an agent reply answers it (ai-config#3170).
 Measured on ai-config#3167, where this
 script printed FULLY CLEAN twice over a standing finding -- an inline comment
 at head 16544c50, and a suppressed "previously missed" item at head 7e1294b0.
@@ -50,7 +47,7 @@ Both are pre-squash heads, reachable from no branch: fetch them from
 A caller reporting a PR ready runs the fragment's three queries alongside
 this script --- `pulls/<N>/comments`, `pulls/<N>/reviews` and
 `issues/<N>/comments` --- unfiltered by head SHA and printing each body. Two
-of them cover the blind spots named above; the third is there because a
+of them print what those findings say; the third is there because a
 verdict-bearing review body can land as an issue comment rather than as a
 review, which this script's own scan reads but a caller checking only the
 `pulls` endpoints would miss.
@@ -118,7 +115,9 @@ from fences import (  # noqa: E402
     strip_code_spans,
 )
 from payload_fetcher import PayloadError, PayloadFetcher  # noqa: E402
-from maintainer_feedback import unread_maintainer_feedback  # noqa: E402
+from copilot_suppressed import suppressed_block_labels  # noqa: E402
+from maintainer_feedback import (  # noqa: E402
+    AGENT_REPLY_RE, REVIEW_COMMENT_RE, maintainer_logins, unread_maintainer_feedback)
 from pull_request import extract_request_names  # noqa: E402
 import section_links  # noqa: E402
 import preview_deploy  # noqa: E402
@@ -1926,6 +1925,54 @@ def check_maintainer_feedback(pr) -> Tuple[bool, List[str]]:
         print(f"✓ No maintainer feedback is unanswered by an agent reply{inline_note}.")
         return True, []
     return False, [f"Maintainer feedback no agent reply has answered: {item}" for item in unread]
+
+
+def check_copilot_suppressed(pr) -> Tuple[bool, List[str]]:
+    """Fail when a Copilot review holds a collapsed block of suppressed
+    findings that no later agent reply answers (ai-config#3170).
+
+    Such a finding makes no inline comment and states no verdict, so no other
+    check here sees it. A review `classify_verdict` already reads as not-clean
+    is skipped: it blocks on its own, and a later clean verdict clears it. A
+    maintainer login's agent reply that uses the word "suppressed" answers
+    every block posted before it, so a disposition written for something else
+    does not."""
+    data = getattr(pr, "_data", {}) or {}
+    comments, reviews = data.get("comments") or [], data.get("reviews") or []
+    maintainers = maintainer_logins()
+
+    def login(item) -> str:
+        return (item.get("author") or {}).get("login") or ""
+
+    answered = max(
+        (item.get("createdAt") or item.get("submittedAt") or ""
+         for item in [*comments, *reviews]
+         if login(item).lower() in maintainers
+         and AGENT_REPLY_RE.search(item.get("body") or "")
+         and not REVIEW_COMMENT_RE.search(item.get("body") or "")
+         and re.search(r"\bsuppressed\b", item.get("body") or "", re.IGNORECASE)),
+        default="")
+
+    issues: List[str] = []
+    for review in reviews:
+        body, author = review.get("body") or "", login(review)
+        if _reviewer_identity(body, author) != "Copilot":
+            continue
+        labels = suppressed_block_labels(
+            *strip_cited_finding_vocab_with_mask(body), match_is_cited)
+        when = review.get("submittedAt") or ""
+        if not labels or (answered and answered > when):
+            continue
+        if classify_verdict(body, review.get("state") or "", author) == "not-clean":
+            continue
+        issues.append(
+            f"Copilot review at {when} has a collapsed findings block "
+            f"({'; '.join(labels)}) that no agent reply has answered: read it in the "
+            "review body, fix or rebut each finding, and post a PR comment that "
+            "says what you did with the suppressed findings (ai-config#3170)")
+    if not issues:
+        print("✓ No collapsed Copilot findings block is unanswered.")
+    return not issues, issues
 
 
 def check_section_links(pr) -> Tuple[bool, List[str]]:
@@ -6716,6 +6763,7 @@ def main():
     ci_ok, ci_issues = check_ci_runs(pr)
     threads_ok, thread_issues = check_review_threads(pr)
     feedback_ok, feedback_issues = check_maintainer_feedback(pr)
+    _, suppressed_issues = check_copilot_suppressed(pr)
     # Under an `mwr` grant (ai-config#3946: "Skip review, keep green CI",
     # Ezra 2026-11-19) a merge needs no clean review verdict and no quorum.
     # A formal CHANGES_REQUESTED or REJECTED still blocks: it is somebody's
@@ -6755,7 +6803,7 @@ def main():
     # Kept under --mwr too: merge order is not a review verdict.
     _, blocker_issues = check_merge_blockers(pr)
 
-    all_issues = (ci_issues + thread_issues + feedback_issues + review_issues
+    all_issues = (ci_issues + thread_issues + feedback_issues + suppressed_issues + review_issues
                   + mwr_issues + drift_issues + required_issues + section_issues
                   + preview_issues + blocker_issues)
 

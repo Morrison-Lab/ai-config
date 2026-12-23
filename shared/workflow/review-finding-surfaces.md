@@ -110,36 +110,28 @@ and the verdict's own conclusion every round.**
   Re-fetch `get_review_comments` on every review wake and act on the whole
   set, never on the wake's own payload.
 
-- **The instrument that prints `FULLY CLEAN` reads the verdict body and its
-  conclusion, and none of the other surfaces --- and its verdict is what gets
-  mistaken for this section having been performed.**
+- **The instrument that prints `FULLY CLEAN` reads four surfaces, and its
+  verdict is what gets mistaken for this section having been performed.**
   Every bullet above says no single check sees all the surfaces.
   What none of them says is *which* check, and that omission is where the
   section loses its force: a reader who runs
   `scripts/check-pr-fully-clean.py`, gets `FULLY CLEAN`, and reports the PR
-  ready has run the tool this fragment's own criteria are named after, in
-  the vocabulary this fragment uses, and has consulted exactly one surface.
-  The instrument is sound for what it measures --- check runs, and the
-  verdict-bearing review items --- and the gap is in what a pre-merge check
-  must *additionally run*, not in the tool.
+  ready has run the tool this fragment's own criteria are named after, and
+  has read what that tool reads.
+  That is check runs, verdict-bearing review items, unresolved review threads
+  ([#3079](https://github.com/Morrison-Lab/ai-config/issues/3079)), and
+  Copilot's collapsed suppressed block
+  ([#3170](https://github.com/Morrison-Lab/ai-config/issues/3170)).
+  The gap is in what a pre-merge check must *additionally run*, not in the
+  tool.
 
-  Two of the surfaces above are outside it mechanically rather than by
-  oversight.
-  Both halves of the mechanism have to be checked, because
-  `scripts/lib/payload_fetcher.py` governs only the `--from-json` path ---
-  reading it alone would miss a call added on the default one.
-  It covers, in its own words, "`gh pr view`, `gh repo view`, and the two
-  `gh api` reads".
-  The default path's call sites are the other half, and there are five:
-  `gh pr view --json` and the `/check-runs` read in
-  `scripts/lib/pull_request.py`, `gh repo view` for repo resolution, and two
-  `/actions/runs/` reads in the checker itself.
-  `pulls/<N>/comments` appears in neither half, so **inline comments are
-  never fetched at all** --- not fetched and left unresolved, never fetched.
-  And no `<summary>`-scoped match on `suppressed` exists anywhere under
-  `scripts/`, so the check prescribed by "A clean overview can hide a
-  collapsed findings block" above is prescribed and not implemented.
-  A third surface sits outside it for a different reason.
+  The checker blocks on a suppressed block until an agent reply answers it.
+  Post that reply as a PR comment after the Copilot review, say what you did
+  with each suppressed finding, and use the word "suppressed" in it.
+  A reply that does not use the word leaves the block standing, so a
+  disposition written for something else cannot clear it.
+
+  One surface stays outside it.
   A body carrying findings under no parsable verdict *is* fetched, and
   simply not counted, because the verdict scan has nothing to key on.
   No query fixes that one --- only your reading the body does.
@@ -149,7 +141,7 @@ and the verdict's own conclusion every round.**
   section:
 
   ```bash
-  # inline review comments -- never fetched by the instrument at all
+  # inline review comments -- the checker reads their threads' state, not what they say
   gh api repos/<owner>/<repo>/pulls/<N>/comments --paginate \
     --jq '.[] | "\(.user.login) \(.path):\(.line // .original_line)\n\(.body)\n"'
   # formal review bodies -- where a collapsed suppressed block hides
@@ -188,12 +180,9 @@ and the verdict's own conclusion every round.**
   them from `refs/pull/3167/head`; the squash commit on `main` is
   `d29d33c71`.
   Both were genuine, both were fixed, and neither was reachable from what
-  the instrument reads.
-  The instrument-side gaps are tracked as
-  [#3079](https://github.com/Morrison-Lab/ai-config/issues/3079) (threads)
-  and [#3170](https://github.com/Morrison-Lab/ai-config/issues/3170)
-  (the suppressed block); until they close, the queries above are the
-  coverage.
+  the instrument read then.
+  It reads both surfaces now, and the queries above still show what each
+  finding says.
 
 - **Do:** read all review surfaces before calling a PR clean,
   every round,
@@ -226,8 +215,10 @@ and the verdict's own conclusion every round.**
   however many the round posted, and it never says which.
 - **Don't:** read `FULLY CLEAN` from `scripts/check-pr-fully-clean.py` as
   having performed this section --- it covers check runs and verdict-bearing
-  review items, and the inline comments and the suppressed block are outside
-  what it fetches.
+  review items, thread state, and Copilot's suppressed block, and a body that
+  carries findings under no parsable verdict is outside what it counts.
+- **Do:** answer a suppressed block with a later PR comment that names the
+  suppressed findings and what you did with each.
 
 **A comment can be evidence-dense, correct throughout, and state no verdict at
 all --- and its density is what gets read as the conclusion.**

@@ -313,6 +313,95 @@ class TestCheckerGate(unittest.TestCase):
         self.assertEqual(data["reviewComments"], [])
 
 
+COPILOT = "copilot-pull-request-reviewer"
+# The block shapes Copilot has used, on ai-config#1029, #660 and #3084.
+BLOCK_SUMMARY = (
+    "## Pull request overview\n\nCopilot reviewed 3 files and generated no new comments.\n\n"
+    "<details>\n<summary>Suppressed comments (1)</summary>\n\n"
+    "**a.py:3**\n* The loop never ends.\n\n</details>\n")
+BLOCK_LOW_CONFIDENCE = BLOCK_SUMMARY.replace(
+    "Suppressed comments (1)", "Comments suppressed due to low confidence (1)")
+BLOCK_HEADING = (
+    "## Pull request overview\n\nCopilot reviewed 3 files and generated no new comments.\n\n"
+    "<details>\n<summary>Review details</summary>\n\n### Suppressed comments (1)\n\n"
+    "**a.py:3**\n* The loop never ends.\n\n- **Files reviewed:** 1/1\n</details>\n")
+# ai-config#1036 and #1038 use the word with no block.
+NO_BLOCK = {
+    "table row": BLOCK_SUMMARY.replace(
+        "Suppressed comments (1)", "Show a summary per file").replace(
+        "The loop never ends.", "Detects suppressed Copilot findings."),
+    "sentence": "## Pull request overview\n\nAligns guidance on suppressed Copilot findings.\n",
+    "zero count": BLOCK_SUMMARY.replace("(1)", "(0)"),
+    "empty block": "<details>\n<summary>Suppressed comments (1)</summary>\n\n</details>\n",
+    "code fence": "```html\n" + BLOCK_SUMMARY + "```\n",
+    "html comment": "<!--\n" + BLOCK_SUMMARY + "-->\n",
+    "heading outside details": "### Suppressed comments (1)\n\nThe loop never ends.\n",
+}
+ANSWER = REPLY.replace("Done in abc1234.", "Fixed the suppressed finding in abc1234.")
+
+
+class TestCopilotSuppressed(unittest.TestCase):
+    """A collapsed Copilot finding blocks until it is answered (ai-config#3170)."""
+
+    def run_check(self, data):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ok, issues = checker.check_copilot_suppressed(FakePR(data, []))
+        self.assertEqual(ok, not issues)
+        return issues
+
+    def test_each_block_shape_blocks(self):
+        for body in (BLOCK_SUMMARY, BLOCK_LOW_CONFIDENCE, BLOCK_HEADING):
+            with self.subTest(body=body):
+                issues = self.run_check(pr_data(reviews=[review(body, COPILOT)]))
+                self.assertEqual(len(issues), 1)
+                self.assertIn("uppressed", issues[0])
+
+    def test_no_live_block_passes(self):
+        for name, body in NO_BLOCK.items():
+            with self.subTest(name):
+                self.assertEqual(self.run_check(pr_data(reviews=[review(body, COPILOT)])), [])
+
+    def test_another_reviewer_is_not_read(self):
+        self.assertEqual(
+            self.run_check(pr_data(reviews=[review(BLOCK_SUMMARY, "claude")])), [])
+
+    def test_a_later_reply_naming_the_suppressed_finding_answers(self):
+        reviews = [review(BLOCK_SUMMARY, COPILOT, when=EARLIER)]
+        self.assertEqual(self.run_check(pr_data([comment(ANSWER)], reviews)), [])
+        self.assertEqual(
+            self.run_check(pr_data(reviews=[*reviews, review(ANSWER)])), [])
+
+    def test_other_comments_do_not_answer(self):
+        cases = {
+            "before the review": ([comment(ANSWER, when=EARLIER)], LATER),
+            "does not name the block": ([comment(REPLY)], EARLIER),
+            "no agent marker": ([comment("The suppressed finding is fine.")], EARLIER),
+            "not a maintainer": ([comment(ANSWER, login="someone")], EARLIER),
+        }
+        for name, (comments, when) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(len(self.run_check(pr_data(
+                    comments, [review(BLOCK_SUMMARY, COPILOT, when=when)]))), 1)
+
+    def test_a_reply_answers_only_earlier_blocks(self):
+        issues = self.run_check(pr_data([comment(ANSWER, when=PUSHED)], [
+            review(BLOCK_SUMMARY, COPILOT, when=EARLIER),
+            review(BLOCK_HEADING, COPILOT, when=LATER)]))
+        self.assertEqual(len(issues), 1)
+        self.assertIn(LATER, issues[0])
+
+    def test_main_reports_it(self):
+        data = pr_data([comment("Nit.", when=EARLIER), comment(REPLY)],
+                       [review(BLOCK_SUMMARY, COPILOT)])
+        code, text = TestCheckerGate.run_main(self, data)
+        self.assertEqual(code, 1)
+        self.assertIn("collapsed findings block", text)
+        code, _ = TestCheckerGate.run_main(self, pr_data(
+            [comment(ANSWER)], [review(BLOCK_SUMMARY, COPILOT, when=EARLIER)]))
+        self.assertEqual(code, 0)
+
+
 class TestConfiguredMaintainers(unittest.TestCase):
     """The three standalone copies resolve maintainers the same way."""
 

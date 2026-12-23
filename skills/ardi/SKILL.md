@@ -143,6 +143,7 @@ sits unread.
      The stakes are why this matters: from round 3 of ai-config#1029 onward *every* substantive finding arrived suppressed, under a "generated no new comments" overview with zero inline comments -- including CRLF silently disabling a failure path repo-wide.
      So a suppressed finding is not a lower-value one, on the evidence available here --- which is a run of valuable suppressed findings, not a measured correlation.
      GitHub's own docs do not document suppression at all, so expect the label to keep moving and key on the stable token within that scope.
+     `scripts/check-pr-fully-clean.py` blocks on such a block until a later agent comment answers it, so post one that says what you did with each suppressed finding and uses the word "suppressed" (ai-config#3170).
      And dispositioning a finding-bearing review's comments yourself does **not** make that same review the all-clear -- the fully-clean bar needs a *later* review, at the still-current head, that doesn't re-raise them.
      So the all-clear is either (a) a review with a zero-new-findings overview, zero inline comments, and no suppressed- findings block, or (b) a later review at the same head as a finding-bearing one, confirming nothing remains -- never the finding-bearing review itself, however thoroughly you addressed its findings.
      A review object existing at the current `commit_id` with unresolved findings inside it is not clean, it's just current.

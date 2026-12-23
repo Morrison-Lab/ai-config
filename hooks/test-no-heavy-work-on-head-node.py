@@ -11,6 +11,7 @@ import io
 import json
 import os
 import sys
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -198,6 +199,123 @@ class TestBlocks(unittest.TestCase):
         ]:
             with self.subTest(command=command):
                 self.assert_allowed(command, nodes=None)
+
+    # -- Only submission on a head (Ezra, 2026-12-23, ai-config#7110) --------
+    def test_anything_but_submission_on_a_head_blocked(self):
+        for command in [
+            "curl -sL https://example.org/a",          # the 2026-12-23 misses
+            "cd ~/x && git " + "clone https://github.com/a/b",
+            "python3 tools/check.py",
+            "uv run pytest",
+            "timeout 60 python3 x.py",
+            "bash run.sh",
+            "bash -c 'python3 x.py'",
+            'echo "$(python3 x.py)"',
+            'echo "$(python3 $(ls))"',
+            "echo `curl u`",
+            "diff <(python3 a.py) b",
+            "find . -name '*.py' -exec wc {} +",
+            "ls | xargs wc",
+            "for f in a b; do python3 $f; done",
+            "git -C d submodule update",
+            "echo 'unbalanced",
+            "Rscript -e 'cat(1)'",
+        ]:
+            with self.subTest(command=command):
+                reason = self.assert_blocked(
+                    command, host="csci-lab-head", nodes=None, condor_head=True)
+                self.assertLess(reason.index("condor_submit job.sub"),
+                                reason.index("condor_submit -interactive"))
+
+    def test_submission_and_file_work_on_a_head_allowed(self):
+        for command in [
+            "condor_submit job.sub && condor_q",
+            "cat > j.sub <<'EOF'\nexecutable = python3\nqueue\nEOF\ncondor_submit j.sub",
+            "condor_submit -append 'arguments = $(Process) 1' j.sub",
+            "condor_submit -interactive <<'EOF'\npython3 x.py\nEOF",
+            "git -C d status && git -C d commit -m 'run python3 in a job'",
+            "for f in a b; do cat $f; done",
+            "while read l; do echo $l; done < f",
+            "if [ -f a ]; then awk '{print $(NF)}' a; fi",
+            "command -v python3",
+            "ssh cf463-02 'python3 x.py'",
+            "timeout 5 condor_q",
+            "stdbuf -oL tail f",
+            "if [[ -f a && -n $b ]]; then cat a; fi",
+            "i=0; while (( i < 3 )); do condor_q; i=$((i+1)); sleep 60; done",
+            "a=(1 2 3); echo ${a[@]}",
+            "2>/dev/null ls &> out",
+            "f() { condor_q; }; f",
+            "git commit -m 'use `foo bar` here'",
+            "awk '{print $(NF-1)}' f",
+            "for i in $(seq 1 3); do condor_q; done",
+            "awk -F '|' '{print $2}' f",
+            "cut -d ';' -f1 f && sort -t \"|\" -k2 f",
+            "tr ';' ' ' < f",
+            "find . \\( -name a -o -name b \\) -print",
+            "files+=(a.txt); msg+=foo; ls ${files[@]}",
+            "echo \"$(grep -c ')' f)\"",
+            "case $x in a|b) ls;; c) cat f;; *) echo no;; esac",
+            "echo don\\'t # it's `curl`",
+        ]:
+            with self.subTest(command=command):
+                self.assert_allowed(
+                    command, host="csci-lab-head", nodes=None, condor_head=True)
+
+    def test_ssh_download_on_a_head_blocked(self):
+        for command in [
+            "ssh csci-lab-head 'curl -O https://example.org/a'",
+            "ssh csci-lab-head 'git " + "clone https://github.com/a/b'",
+            "ssh csci-lab-head <<'EOF'\ncurl u\nEOF",
+            "ssh csci-lab-head bash -s <<'EOF'\npython3 x.py\nEOF",
+            "timeout 60 ssh csci-lab-head python3 x.py",
+            "ssh cf463-02 <<'A'\nls\nA\nssh csci-head <<'B'\npython3 x\nB",
+            "ssh csci-head 'grep \"|\" f | python3 x.py'",
+            "bash -c 'ssh csci-lab-head python3 x.py'",
+        ]:
+            with self.subTest(command=command):
+                self.assert_blocked(command, nodes=None)
+
+    def test_local_work_beside_an_ssh_to_a_head_allowed(self):
+        """Only the far side of the ssh is on the head."""
+        for command in [
+            "ssh csci-lab-head condor_q; curl -s https://example.org/a",
+            "ssh csci-lab-head 'mkdir -p x'; rsync -a x csci-lab-head:x",
+            "ssh csci-lab-head condor_q > q.txt\nfor j in 1 2; do npm test; done",
+            "ssh csci-lab-head condor_q | python3 parse.py",
+            'ssh csci-lab-head "cat $(python3 name.py)"',
+            "ssh csci-lab-head <<'EOF'\ncondor_submit job.sub\nEOF",
+            "ssh csci-lab-head bash -s <<'EOF'\ncondor_q\nEOF\npython3 x.py",
+            "ssh cf463-02 <<'A'\npython3 x\nA\nssh csci-head <<'B'\ncondor_q\nB",
+            "cat <<'A'\npython3 x\nA\nssh csci-head <<'A'\ncondor_q\nA",
+            "ssh csci-head -- condor_q",
+            "ssh csci-head 'grep -c \")\" f'",
+        ]:
+            with self.subTest(command=command):
+                self.assert_allowed(command, nodes=None)
+
+    def test_the_denial_names_the_program(self):
+        for command, label in [
+            ("timeout 60 python3 x.py", "python3"),
+            ("nice -n 10 make", "make"),
+            ("X=1 git -C d submodule update", "git submodule"),
+        ]:
+            with self.subTest(command=command):
+                self.assertIn(f"Blocked: `{label}`", self.assert_blocked(
+                    command, host="csci-lab-head", nodes=None, condor_head=True))
+
+    def test_a_long_case_list_is_fast(self):
+        """The check runs on every machine, so a slow parse would stall them all."""
+        globs = "|".join(f"*.{n}" for n in range(200))
+        command = f"case $f in {globs}|\\\n  *.ts) echo $f;; {globs} esac"
+        started = time.monotonic()
+        self.assert_allowed(command, host="cf463-02", nodes=None, condor_head=False)
+        self.assertLess(time.monotonic() - started, 2)
+
+    def test_same_commands_off_a_head_allowed(self):
+        for command in ["curl -sL https://example.org/a", "python3 x.py", "echo 'unbalanced"]:
+            with self.subTest(command=command):
+                self.assert_allowed(command, host="cf463-02", nodes=None, condor_head=False)
 
 
 if __name__ == "__main__":

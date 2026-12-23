@@ -40,11 +40,19 @@ Ezra, 2026-12-22 06:19 UTC: "make sure not to fill my cluster home dir".
 
 Ezra, 2026-12-04: "make sure we never compute on the head nodes;
 they are only for job submission", and "if you need an interactive terminal on the cluster, request an interactive session on a compute node".
+Ezra, 2026-12-23: "don't compute on cluster login nodes", "get an interactive session on a compute node", "or better, submit jobs to the queue".
+So submit a queued batch job first, and use an interactive session only for work that needs one.
 The heads are `cse-head.cluster.cs.wwu.edu`, `csci-head.cluster.cs.wwu.edu` and `csci-lab-head.cs.wwu.edu` (each runs `COLLECTOR NEGOTIATOR SCHEDD`; checked 2026-12-04).
 On a head, run only submission and queue commands (`condor_submit`, `condor_q`, `condor_wait`, `condor_rm`, `condor_status`);
-for interactive work use `condor_submit -interactive` and work inside that job.
+for work that has to be interactive, use `condor_submit -interactive` and work inside that job.
+Downloads, clones and small scripts are work too: on 2026-12-23 one session ran `curl` on `csci-lab-head`, and another was started there to clone repositories and run Python ([ai-config#7110](https://github.com/Morrison-Lab/ai-config/issues/7110)).
+A Remote Control session with a `/home/` folder can start on `csci-lab-head`, so its brief says what to do on a head node ([`lab-operating-rules`](../shared/workflow/lab-operating-rules.md#remote-control)).
 The runner hosts `cf463-01` and `cf463-02` are lab desktops in no pool, not heads (2026-12-04 audit).
-`hooks/no-heavy-work-on-head-node.py` denies heavy work on a head and compute sent to a `*-head` host over ssh.
+`hooks/no-heavy-work-on-head-node.py` denies everything on an HTCondor head, or sent to a `*-head` host over ssh, except the short list in `scripts/lib/head_commands.py`:
+queue commands, common shell built-ins, viewing and editing files, light git, `ssh` and `scp`.
+
+- **Do:** write the commands in a script, `condor_submit` it, and read the output file.
+- **Don't:** run "just a quick" `curl`, `git clone` or `python3` on the head.
 
 ## Route notes (how jobs reach the cluster; not IT instructions)
 

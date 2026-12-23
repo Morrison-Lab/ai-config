@@ -173,7 +173,7 @@ Detail, rationale, and cases: [`shared/workflow/always-reply.md`](shared/workflo
 
 ## Surface merge-order constraints
 
-When merge order changes the outcome, say so where it will be acted on: the `### 🔀 MERGE ORDER` chat marker, a `> [!IMPORTANT]` alert leading each affected PR body, and draft-gating, which a stacked PR a person may merge gets from the start and any other PR only as a last resort.
+When merge order changes the outcome, say so where it will be acted on: the `### 🔀 MERGE ORDER` chat marker, a `> [!IMPORTANT]` alert leading each affected PR body, and draft-gating, which a stacked PR gets from the start by default and any other PR only as a last resort.
 Derive file-set overlap with `python3 scripts/pr-overlap.py` rather than recalling it, and check dependencies separately, since an empty overlap cannot see them.
 Detail, rationale, and cases: [`shared/workflow/surface-merge-order.md`](shared/workflow/surface-merge-order.md).
 

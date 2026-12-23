@@ -145,13 +145,13 @@ with the `> [!IMPORTANT]` alert `CLAUDE.md`'s "Surface merge-order
 constraints" section prescribes: the plain `Stacked on #<base-N>` line reads
 as ordinary prose on a crowded PR page, and the alert does not. Report the
 order in chat under that section's boxed `### 🔀 MERGE ORDER` marker too.
-When a person may merge the stack, use its third surface, draft-gating, too:
-open the dependent PR as a draft, as the block above does, and keep it one until the base merges.
+Use its third surface, draft-gating, by default:
+the block above opens the dependent PR as a draft, and it stays one until the base merges.
+Drop `--draft` (or `draft: true`) only when you, and no person, will merge the whole stack.
 Setting `base` to the base branch keeps this PR from merging into `main` early,
 but it does not stop anyone from merging it into the base branch after that branch has merged,
 and then its commits never reach `main` (the case is at the end of step 4).
 A draft does not start the review bot, so request each review yourself.
-Drop `--draft` only when you are the one who merges the whole stack.
 
 If the dependent work is being opened up front per
 [`pr-on-claim`](../../shared/workflow/pr-on-claim.md), open it from an empty

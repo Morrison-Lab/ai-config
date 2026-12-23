@@ -23,7 +23,7 @@ Three surfaces, escalating in strength; use as many as the situation earns.
    GitHub won't merge a draft,
    so this makes the wrong action unavailable rather than merely discouraged.
 
-A PR stacked on another PR's branch is a draft from the start whenever a person may merge the stack.
+A PR stacked on another PR's branch is a draft from the start, unless you, and no person, will merge the whole stack.
 Its open base is a live merge target, so a person can merge it into a branch that has already merged,
 and its commits then never reach `main`
 ([mds#928](https://github.com/Morrison-Lab/mds/pull/928), 2026-11-30).

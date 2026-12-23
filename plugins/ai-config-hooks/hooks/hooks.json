@@ -2916,6 +2916,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-stall-with-work-in-flight.py\"'",
+            "timeout": 10,
+            "script": "no-stall-with-work-in-flight.py",
+            "why": "ai-config#1774. On 2026-08-19/20 a session ended two turns on an offer ('I'll keep digging unless you'd rather...') while a SLURM array it had launched was still running; nothing woke it and 2.5 and 2 hours were lost against a deadline. Blocks a stop, once per turn, when a launch outside the harness (sbatch, condor_submit, nohup, a background codex exec) shows no sign of finishing, no Monitor, trigger, background wait or future send_later was armed after it, and the turn's last message ends in a question or an offer. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/no-offer-to-file.py\"'",
             "timeout": 10,
             "script": "no-offer-to-file.py",

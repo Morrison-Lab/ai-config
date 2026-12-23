@@ -700,6 +700,14 @@ Read the transcript yourself;
 do not report the output of `hooks/no-idle-stop-with-open-step.py` as your finding.
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#never-end-a-turn-with-an-open-checklist-step-and-nothing-to-wake-you) (ai-config#6899).
 
+## Turns ended on a question with launched work still running
+
+On a session transcript, find each turn whose last message ends in a question or an offer ("want me to...?", "unless you'd rather") while work the session launched outside the harness (`sbatch`, `condor_submit`, `nohup`, a background `codex exec`) has no later sign of finishing.
+Flag one where no `Monitor`, `send_later` still in the future, trigger or background wait was armed after the launch.
+Read the transcript yourself;
+do not report the output of `hooks/no-stall-with-work-in-flight.py` as your finding.
+See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#never-end-a-turn-on-a-question-while-launched-work-is-still-running) (ai-config#1774).
+
 ## Open work left waiting for "next"
 
 On a project-chat or thread transcript, find each point where a piece of work finished or became blocked on Ezra.

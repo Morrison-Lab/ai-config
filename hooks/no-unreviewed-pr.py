@@ -21,29 +21,10 @@ a hook rather than a rule to remember:
     a PR was created or marked ready this session
     AND no reviewer request came after it
 
-A reviewer request is per-HEAD, not per-PR, so the same obligation re-arms on
-every push that re-heads a tracked PR. Without that the guard is armed once and
-PERMANENTLY discharged by the first request: round 2 pushes a new head, nothing
-re-arms, and the PR carries a review of a commit that is no longer its head
-(ai-config#1274, where round 1's Copilot request at 6a4101e5 was never renewed
-at 76e619aa and nothing warned).
-
-Attribution is the hard part, and it is answered by EXCLUSION rather than by
-guessing. A push almost never names the PR it re-heads. Measured over this
-machine's transcript corpus (204 transcripts, 20102 tool_use records): 718
-`git push` commands, against 51 tool results anywhere carrying a PR's
-`headRefName`. So branch-matching a push to a PR is unavailable for most
-pushes, and a guard built on it would rarely fire.
-So a push re-arms only when the session has exactly ONE live tracked PR, which
-is the case where the push has only one PR it COULD re-head. With two or more
-the push is genuinely unattributable and nothing is re-armed: arming all of
-them would demand N requests for one push and wedge the session, which costs
-more than the gap it closes.
-
-Arming is the SAFE direction (an over-warn), so unlike every discharge path it
-does not wait for a result and does not read `is_error`. Only releasing changes
-need positive evidence of success -- see shared/principles/fail-fast-guards.md, "A
-guard's discharge fires on positive success".
+One Copilot review per PR is all that is asked (Ezra, 2026-12-23). A push
+re-arms nothing: later heads rely on the Claude and OpenCode reviews. Until that
+decision every push re-armed the request (ai-config#1274), and each re-request
+spent GitHub AI credits from a monthly pool (ai-config#3033).
 
 Correlation is by tool_use identity, not by position or by a scalar
 timestamp. Three facts make that necessary, each an independently-reproduced
@@ -103,7 +84,6 @@ import stat
 import subprocess
 import sys
 import tempfile
-import time
 
 try:
     _LIB = os.path.join(os.path.dirname(os.path.dirname(
@@ -141,19 +121,22 @@ def _gh_cmd():
     return shutil.which("gh") or "gh"
 
 
+COPILOT_LOGINS = {"copilot", "copilot-pull-request-reviewer"}
+
+
 def _check_live_pr(num, repo=None):
-    """Query live PR state and reviews via gh to inspect terminal state or answered head.
+    """Ask gh whether a PR is closed, or Copilot has already reviewed it.
 
     Returns True if the PR should be retired because:
     1. The PR is in a terminal state (state is MERGED or CLOSED, or closed=True).
        A merged or closed PR cannot receive code pushes, and GitHub rejects or
        drops reviewer requests on merged PRs, making obligations unsatisfiable
        (ai-config#1279, #3889).
-    2. Copilot has already submitted a review matching the current head commit
-       (headRefOid). A reviewer request has already been answered for this head.
+    2. Copilot has already reviewed the PR, at any commit. One review per PR is
+       all that is asked (Ezra, 2026-12-23).
 
-    Returns False if the PR is still open and unreviewed at its current head,
-    or if gh is unavailable or errors (fail-safe fallback to transcript tracking).
+    Returns False if the PR is open and Copilot has not reviewed it, or if gh is
+    unavailable or errors (fail-safe fallback to transcript tracking).
     """
     if os.environ.get("NO_UNREVIEWED_PR_DISABLE_LIVE_CHECK"):
         return False
@@ -164,7 +147,7 @@ def _check_live_pr(num, repo=None):
     # `gh_pr_view` falls back to REST where a cloud session refuses GraphQL
     # (ai-config#4733).
     data, _error = gh_pr_view(
-        ["state", "closed", "headRefOid", "reviews"],
+        ["state", "closed", "reviews"],
         target=num,
         repo=str(repo) if repo and "/" in str(repo) else None,
         gh=_gh_cmd(),
@@ -179,17 +162,15 @@ def _check_live_pr(num, repo=None):
     if closed:
         return True
 
-    head_oid = str(data.get("headRefOid") or "")
     reviews = data.get("reviews") or []
-    if head_oid and isinstance(reviews, list):
+    if isinstance(reviews, list):
         for r in reviews:
             if not isinstance(r, dict):
                 continue
             author = (r.get("author") or {}).get("login") or (r.get("user") or {}).get("login") or ""
-            if "copilot" in author.lower():
-                commit_oid = (r.get("commit") or {}).get("oid") or r.get("commit_id") or ""
-                if commit_oid and (head_oid.startswith(commit_oid) or commit_oid.startswith(head_oid)):
-                    return True
+            if (author.lower().removesuffix("[bot]") in COPILOT_LOGINS
+                    and "unable to review this pull request" not in str(r.get("body") or "").lower()):
+                return True
     return False
 
 # --- Copilot moratorium ----------------------------------------------------
@@ -942,9 +923,7 @@ PUSH_LONG_OPTS = frozenset({
 # Ambiguity is the reason this returns a sentinel rather than just resolving.
 # `--re` matches --receive-pack and --recurse-submodules and git REFUSES it, so
 # neither hook may silently pick one: no-push-without-self-review.py bails to
-# indeterminate on it (the fail-closed direction for a refspec walk), and
-# _push_re_heads below need not care, since the command never runs. Distinct
-# from this file's `_AMBIGUOUS`, which marks a PR number seen in two repos.
+# indeterminate on it (the fail-closed direction for a refspec walk).
 AMBIGUOUS_OPTION = object()
 
 
@@ -978,11 +957,9 @@ def resolve_long_opt(head: str):
 def walk_push_options(rest):
     """Yield git's reading of each token after `push` as (kind, head, value).
 
-    The one walk over git's push-option grammar that both this hook and
-    no-push-without-self-review.py consume (ai-config#1935, #1920): this
-    hook to decide whether the command re-heads anything, that one to find
-    the refspecs it ships. Two hand-rolled walks disagreed about how git
-    takes values, which is the class of bug both are meant to catch.
+    The one walk over git's push-option grammar, kept here for
+    no-push-without-self-review.py, which finds the refspecs a push ships
+    with it (ai-config#1935, #1920).
 
     kind "positional": `head` is the token; everything after a bare `--` is
     positional whatever it looks like (`refs/heads/-dash` is a valid ref).
@@ -1058,7 +1035,7 @@ def _argv_push(argv):
     Structural, exactly like _argv_request/_argv_draft: `git push` counts only
     as the argv of an actual `git` invocation, never as a quoted example inside
     another command's string argument (this hook's own docs and tests are full
-    of literal `git push` text, which must not arm anything).
+    of literal `git push` text).
 
     Global options are skipped so `git -C <dir> push` and `git -c k=v push`
     are recognised. Two push forms are excluded because they do NOT re-head the
@@ -1134,8 +1111,8 @@ def expand_push_alias(rest, read_alias):
     """The push argv a git alias expands to, None, or UNRESOLVED_ALIAS.
 
     `_argv_push` matches only the literal subcommand `push`, so `git p origin`
-    under `alias.p = push` reached neither push hook (ai-config#1993). Both
-    hooks expand through this one loop, each supplying its own way of reading
+    under `alias.p = push` reached neither push hook (ai-config#1993). The
+    caller supplies its own way of reading
     config: `read_alias(prefix, word)` returns the value of `alias.<word>` as
     git would read it for a command whose words before the subcommand are
     `prefix`, or None when it is unset, and raises TimeoutError when it ran
@@ -1182,103 +1159,9 @@ def expand_push_alias(rest, read_alias):
             return rest
 
 
-_ASSIGNMENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
-
-# Total time push_ident may spend reading aliases in one scan. The Stop hook is
-# registered with a 10-second timeout and still has live PR checks to run, so
-# the reads get a slice of it; past the slice a read raises TimeoutError, which
-# arms, the safe direction.
-_ALIAS_READ_BUDGET = 3.0
-_alias_cache = {}
-_alias_deadline = None
-
-
-def _read_alias(env, prefix, word):
-    """`alias.<word>` as git reads it for `prefix` under `env`, or None.
-
-    `prefix` is the command's words before the subcommand, so its `-C`, `-c`,
-    `--git-dir` and `--work-tree` reach the read as they reach git, and `env`
-    is the command's leading assignments, so a `GIT_CONFIG_COUNT` alias is
-    read too. Cached, since one session repeats its aliases.
-    """
-    global _alias_deadline
-    key = (tuple(env), tuple(prefix), word)
-    if key in _alias_cache:
-        return _alias_cache[key]
-    now = time.monotonic()
-    if _alias_deadline is None:
-        _alias_deadline = now + _ALIAS_READ_BUDGET
-    remaining = _alias_deadline - now
-    if remaining <= 0:
-        raise TimeoutError("alias read budget spent")
-    child_env = dict(os.environ)
-    child_env.update(a.split("=", 1) for a in env)
-    try:
-        proc = subprocess.run(
-            ["git", *prefix[1:], "config", "--get", f"alias.{word}"],
-            capture_output=True, text=True, encoding="utf-8",
-            errors="replace", timeout=remaining, env=child_env, **NO_WINDOW,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise TimeoutError("alias read timed out") from exc
-    except OSError as exc:
-        # The push already ran, so git existed; a spawn failure here (EAGAIN,
-        # EMFILE) is an alias that could not be read, not an unset one.
-        raise LookupError("git config could not run") from exc
-    else:
-        if proc.returncode not in (0, 1):
-            # 1 is git's "key not set"; anything else (128 for a corrupt
-            # config or a bad -C path) means the alias could not be read.
-            raise LookupError(f"git config exited {proc.returncode}")
-        value = proc.stdout.strip() if proc.returncode == 0 else None
-    _alias_cache[key] = value
-    return value
-
-
-def push_ident(cmd):
-    """True if `cmd` contains a genuine `git push` simple command.
-
-    Deliberately returns no `last` flag, unlike request_ident/draft_ident/
-    close_ident/probe_ident. Those all decide a RELEASING change, which may fire
-    only on positive evidence of its own success, so each needs to know whether
-    the call's is_error belongs to it. Arming is the safe over-warn direction, so a
-    push arms whether it succeeded or not -- a failed push that arms costs one
-    warning, while waiting for proof would silently skip a real new head
-    whenever the push shared a call with anything else (which, measured on this
-    corpus, is nearly every push).
-
-    A git alias of `push` arms like the push it expands to, and so does an
-    alias whose expansion cannot be read, since arming is the safe direction
-    (ai-config#1993). Leading `NAME=value` assignments are skipped first, so
-    `GIT_CONFIG_COUNT=1 ... git p` and an assignment ahead of a literal push
-    are both seen.
-
-    Fails toward NOT-a-push on a parse error, so a malformed command never arms.
-    """
-    cmds = _simple_commands(cmd)
-    if cmds is None:
-        return False
-    for argv in cmds:
-        n = 0
-        while n < len(argv) and _ASSIGNMENT_RE.match(argv[n]):
-            n += 1
-        env, rest = argv[:n], argv[n:]
-        if _argv_push(rest):
-            return True
-        if expand_push_alias(
-                rest, lambda prefix, word: _read_alias(env, prefix, word)
-        ) is not None:
-            return True
-    return False
-
-
 RX_CMD_MERGE = re.compile(
     r"(?:https?://[^/\s]+)?/?(?:api/v3/)?"
     r"repos/([\w.-]+)/([\w.-]+)/pulls?/(\d+)/merge(?:[?#]|$)", re.I)
-
-RX_CMD_UPDATE_BRANCH = re.compile(
-    r"(?:https?://[^/\s]+)?/?(?:api/v3/)?"
-    r"repos/([\w.-]+)/([\w.-]+)/pulls?/(\d+)/update-branch(?:[?#]|$)", re.I)
 
 
 def _argv_close(argv):
@@ -1310,35 +1193,6 @@ def _argv_close(argv):
             m = RX_CMD_MERGE.match(t)
             if m:
                 return True, m.group(3), f"{m.group(1)}/{m.group(2)}"
-    return False, None, None
-
-
-def _argv_update_branch(argv):
-    """(is_update, num, repo) for a command that updates a PR branch."""
-    if not argv:
-        return False, None, None
-    if argv[0] == "gh" and len(argv) >= 3 and argv[1] == "pr" and argv[2] == "update-branch":
-        num, repo = _verb_ident(argv)
-        return True, num, repo
-    api = (argv[0] == "gh" and len(argv) >= 2 and argv[1] == "api") \
-        or argv[0] in ("curl", "wget")
-    if api:
-        for t in _api_path_tokens(argv):
-            m = RX_CMD_UPDATE_BRANCH.match(t)
-            if m:
-                return True, m.group(3), f"{m.group(1)}/{m.group(2)}"
-    return False, None, None
-
-
-def update_branch_ident(cmd):
-    """(is_update, num, repo): True if cmd updates a PR's branch."""
-    cmds = _simple_commands(cmd)
-    if cmds is None:
-        return False, None, None
-    for a in cmds:
-        ok, num, repo = _argv_update_branch(a)
-        if ok:
-            return True, num, repo
     return False, None, None
 
 
@@ -1769,22 +1623,21 @@ def exempt_ident(cmd):
 
 
 def _exempt(obligations, live, num, repo):
-    """Retire EVERY outstanding obligation for an exempted PR, and stop arming.
+    """Retire EVERY outstanding obligation for an exempted PR.
 
     Exemption is a property of the PR's CONTENT, not of one head: the removed
     side of the diff still carries the redacted literal after the next push, so
-    unlike a reviewer request -- which is per-head -- this survives later pushes.
-    Hence the pop from `live`, and hence retiring every obligation for the PR
-    rather than the single best-ranked one _clear() removes. An open's
-    obligation and a push's re-armed one can both be outstanding at once, and
-    leaving one behind would reproduce the unsatisfiable state this exists to
-    end.
+    this survives later pushes. Hence the pop from `live`, and hence retiring
+    every obligation for the PR rather than the single best-ranked one _clear()
+    removes: an open's obligation and a later `ready`'s can both be outstanding,
+    and leaving one behind would reproduce the unsatisfiable state this exists
+    to end.
     """
     if num is None:
         return
     obligations[:] = [o for o in obligations
                       if not (o["num"] == num and _repo_ok(o["repo"], repo))]
-    live.pop(num, None)
+    live.discard(num)
 
 
 def _opens_in(cmd):
@@ -1835,9 +1688,6 @@ SHELL_TOOLS = {"Bash", "bash", "run_command", "execute_command", "terminal", "sh
 OPEN_TOOLS = {"create_pull_request", "mcp__github__create_pull_request"}
 EDIT_TOOLS = {"update_pull_request", "mcp__github__update_pull_request"}
 REQ_TOOLS = {"request_copilot_review", "mcp__github__request_copilot_review"}
-# Structured tools that commit to a branch, re-heading whatever PR it backs.
-PUSH_TOOLS = {"push_files", "mcp__github__push_files",
-              "create_or_update_file", "mcp__github__create_or_update_file"}
 CLOSE_TOOLS = {"merge_pull_request", "mcp__github__merge_pull_request"}
 # Structured tools that READ one PR's state. Every other structured path here
 # has an MCP twin and this one did not, so a remote/web session -- where `gh` is
@@ -2060,7 +1910,7 @@ def result_idents(body):
 _OBL_SEQ = 0
 
 
-def _new_obl(num, repo, tid, self_, slast, srnum, srrepo, push=False, cidx=None):
+def _new_obl(num, repo, tid, self_, slast, srnum, srrepo, cidx=None):
     """One outstanding-open record.
 
     `self_` marks an open whose SAME action also requested a reviewer, so the
@@ -2069,15 +1919,10 @@ def _new_obl(num, repo, tid, self_, slast, srnum, srrepo, push=False, cidx=None)
     same fail-safe guard as pending[tid] (discharge only on a last/atomic,
     same-PR, non-failed request). They are unread when `self_` is False.
 
-    `push` marks an obligation re-armed by a push rather than by an open, so the
-    warning can say the head moved instead of claiming the PR was never
-    reviewed at all.
-
     `seq` is a monotonic birth index. The deferred `nonlast` sweep needs it:
-    applied at end of scan with no ordering, a chained request already
-    superseded by a credited standalone one would mark an obligation created
-    afterwards, and the block would blame chaining for a head that simply moved
-    (adversarial review on ai-config#3024).
+    applied at end of scan with no ordering, a chained request would mark an
+    obligation created after it, and the block would blame chaining for a
+    request that could not have been about that obligation (ai-config#3024).
 
     `cidx` records which `gh pr create` invocation in the command this open
     corresponds to when multiple creates exist in one command.
@@ -2085,269 +1930,32 @@ def _new_obl(num, repo, tid, self_, slast, srnum, srrepo, push=False, cidx=None)
     global _OBL_SEQ
     _OBL_SEQ += 1
     return {"num": num, "repo": repo, "tid": tid, "self": self_,
-            "slast": slast, "srnum": srnum, "srrepo": srrepo, "push": push,
+            "slast": slast, "srnum": srnum, "srrepo": srrepo,
             "seq": _OBL_SEQ, "cidx": cidx, "res": False}
 
 
-# A PR number seen in two DIFFERENT repositories. `live` is keyed by number
-# alone -- deliberately, because a number's repo is often unknown at append time
-# and backfills from the result, so keying by (num, repo) would file one PR
-# under two keys and permanently suppress arming. The cost is that the same
-# number in two repos collapses to one key, which would report ONE live PR when
-# there are two and arm a push that is genuinely unattributable. Marking the
-# number ambiguous keeps the exactly-one-live rule honest instead.
-_AMBIGUOUS = object()
+def _note_live(live, num):
+    """Record a PR this session opened or readied, once its number is known.
 
-
-def _note_live(live, num, repo):
-    """Record a PR this session opened or readied, once its number is known."""
-    if num is None:
-        return
-    prev = live.get(num)
-    if prev is _AMBIGUOUS:
-        return
-    if prev is not None and repo is not None and prev != repo:
-        live[num] = _AMBIGUOUS      # same number, two repositories
-        return
-    live[num] = repo or prev
-
-
-def _turn_transitions(blocks):
-    """(PR number, tool_use_id) THIS turn drafts or retires; number None if
-    unresolved.
-
-    The arm and the transitions run on different clocks, and that difference is
-    the whole defect. An arm fires synchronously while the tool_use is read; a
-    draft or terminal transition is DEFERRED to its own tool_result, for the
-    fail-safe reason that a releasing change may fire only on positive evidence
-    it succeeded. So at the moment an arm fires, no transition from the same
-    turn has been applied yet, and `live` still holds a PR the turn is about to
-    retire.
-
-    Scoping the check to the push's OWN command closed only the case where both
-    sit in one chained Bash line. A turn can just as well carry them as separate
-    tool_use blocks, and then neither order helps: read the push first and the
-    sibling's transition is not registered yet, read it second and the
-    transition is registered but still deferred. Asking about the TURN answers
-    both, and subsumes the chained case, since the push's own block is one of
-    the blocks examined here.
-
-    A transition in an EARLIER turn is not a race: its tool_result arrives in
-    the user message before the next assistant turn, so it has already been
-    applied by the time any later arm fires.
-
-    Returning a bare boolean was wrong, and wrong in the DANGEROUS direction. A
-    turn-wide flag suppressed the arm for the live PR whenever any transition
-    appeared anywhere in the turn, including one for a different, untracked PR
-    -- the routine "merge an approved PR while still pushing fixes on the one I
-    am driving" shape. That is a silent under-warn: the tracked PR gets a new
-    head, nothing arms, and the guard never reports the very thing it exists
-    for. So identity is resolved here exactly as every other function in this
-    file resolves it, from the specific command rather than from anything else
-    in the turn.
-
-    `None` means a transition whose PR could not be resolved -- a bare
-    `gh pr merge` or `gh pr ready --undo`, which act on the CURRENT branch's PR.
-    Those suppress, on the same reasoning _note_drafted uses for the bare form:
-    with one live PR the current branch's PR is that one.
-
-    `gh pr create --draft` is deliberately NOT a target. It OPENS a new draft
-    rather than transitioning a live PR, so treating it as one suppressed the
-    arm for an unrelated PR that was never touched.
-
-    Each transition carries its own tool_use_id, because knowing that a turn
-    ATTEMPTED a transition is not knowing that the transition HAPPENED. The
-    attempt is all this function can see -- it reads tool_use blocks, and a
-    result exists for none of them yet -- so an arm suppressed on the attempt
-    alone is suppressed on no evidence. A `gh pr ready --undo` that fails
-    leaves the PR ready, unreviewed, and freshly re-headed by the push, which
-    is the exact silent under-warn this hook exists to report. The id is what
-    lets _rearm DEFER the decision to that transition's own result, the same
-    way pending_clear and pending_close already defer their discharges.
-
-    Fails toward "no transition" on anything unparseable, which only permits an
-    arm -- the over-warn direction, per shared/principles/fail-fast.md.
+    `live` is the set of those PRs that are still ready. Its one use is to tell
+    when none is left, so that an obligation that never learned its number can
+    be dropped with the last of them.
     """
-    out = []
-    for b in blocks:
-        if not isinstance(b, dict) or b.get("type") != "tool_use":
-            continue
-        name = b.get("name") or ""
-        tid = b.get("id")
-        inp = b.get("input")
-        inp = inp if isinstance(inp, dict) else {}
-        if name in CLOSE_TOOLS:
-            out.append((input_ident(inp)[0], tid))
-            continue
-        if name in EDIT_TOOLS:
-            if inp.get("draft") is True \
-                    or str(inp.get("state") or "").lower() == "closed":
-                out.append((input_ident(inp)[0], tid))
-            continue
-        if name in SHELL_TOOLS:
-            cmds = _simple_commands(inp.get("command") or "")
-            if cmds is None:
-                continue
-            for argv in cmds:
-                ok, num, _repo = _argv_close(argv)
-                if ok:
-                    out.append((num, tid))
-                    continue
-                # `gh pr ready [<N>] --undo` only. The create form that
-                # _argv_draft also matches opens a new PR instead.
-                if len(argv) >= 3 and argv[0] == "gh" and argv[1] == "pr" \
-                        and argv[2] == "ready" and _has_flag(argv[3:], "--undo"):
-                    out.append((_verb_ident(argv)[0], tid))
-    return out
+    if num is not None:
+        live.add(num)
 
 
 def _note_drafted(live, num):
-    """A PR went back to draft, so it leaves the live set and stops re-arming.
+    """A PR went back to draft, so it leaves the live set.
 
-    The number is frequently absent: a bare `gh pr ready --undo` is the ordinary
-    way to draft the CURRENT branch's PR, exactly as a bare `gh pr ready` is the
-    ordinary way to ready it, so draft_ident yields num=None. Popping only on a
-    known number would leave the entry in `live` and let a later push re-arm
-    review for a PR that is legitimately drafted and needs none.
-
-    With one live PR the bare form is unambiguous -- that PR is the one on the
-    current branch -- so it is popped outright. With several, the transition
-    cannot be attributed to any of them, and the honest answer is that `live` no
-    longer supports the exactly-one-live rule _rearm depends on: every entry is
-    marked ambiguous, which withholds arming rather than guessing which PR is
-    still ready.
+    The number is often absent: a bare `gh pr ready --undo` drafts the CURRENT
+    branch's PR, so draft_ident yields num=None. With one live PR that PR is the
+    one drafted. With several, which one was drafted is unknown and all stay.
     """
     if num is not None:
-        live.pop(num, None)
+        live.discard(num)
     elif len(live) == 1:
         live.clear()
-    else:
-        for key in live:
-            live[key] = _AMBIGUOUS
-
-
-def _mark_uncertain(live, uncertain, num):
-    """Record that a transition may have retired a PR, without proof that it did.
-
-    The number is frequently absent, for the reason _note_drafted gives: a bare
-    `gh pr merge` or `gh pr ready --undo` is the ordinary way to act on the
-    CURRENT branch's PR. The same tie-break applies here -- with one live PR the
-    bare form is unambiguous, so that PR is the one marked.
-
-    With several the transition cannot be attributed, and nothing is marked.
-    That costs nothing: two or more live PRs already withhold the arm on their
-    own, so there is no rival to de-count and no arm to rescue.
-    """
-    if num is None and len(live) == 1:
-        num = next(iter(live))
-    if num is not None:
-        uncertain.add(num)
-
-
-def _rearm(obligations, live, tid, turn_targets=(), pending_arm=None,
-           uncertain=()):
-    """Re-arm the reviewer obligation for the sole live PR, if a push earns it.
-
-    Three gates, each of which alone withholds the arm:
-
-      * EXACTLY ONE live PR, counting only the CERTAIN ones (see `uncertain`
-        below). With none the push belongs to no tracked PR at all (the
-        overwhelming majority of pushes -- a session that opened no PR must
-        never be nagged). With two or more the push is unattributable, and
-        arming every candidate would demand N requests for one push and wedge
-        the session.
-      * NO obligation already outstanding for that PR. Without this, N pushes
-        between two requests stack N obligations that one request cannot clear,
-        so the guard would nag forever after the user did exactly what it asked.
-      * A number is known. An obligation with num=None can never be cleared by
-        _clear(), so arming one would wedge the session.
-
-    The synthetic `tid` can never equal a real tool_use_id, so a re-armed
-    obligation is never mistaken for the open that a tool_result resolves.
-
-    A same-turn transition targeting this PR DEFERS the arm rather than
-    cancelling it. Suppressing outright treated the mere ATTEMPT as proof the
-    PR was retired, and a transition that fails retires nothing: the PR stays
-    ready, the push still re-headed it, and nothing would ever report it. That
-    is the silent under-warn direction, and withholding an arm has the same
-    effect as discharging one, so it owes the same positive evidence every
-    other releasing path here owes (shared/principles/fail-fast.md). The
-    candidate is parked under the transition's own tool_use_id and resolved by
-    _resolve_arm when that result arrives.
-
-    `uncertain` holds PRs a transition tried to retire without an attributable
-    result. Membership in `live` answers two questions that pull in OPPOSITE
-    safe directions once the answer is uncertain, which is why one flag cannot
-    serve both:
-
-      * "may a future push arm THIS PR?" -- keeping it is the over-warn
-        direction, so an uncertain entry is still armable.
-      * "does this entry make the push unattributable?" -- keeping it is the
-        UNDER-warn direction, because a stale entry pushes the count past one
-        and silently disables arming for every OTHER PR for the rest of the
-        session.
-
-    So an uncertain entry is skipped when counting rivals, and armed only when
-    it is the sole live PR. A PR merged by a command chained ahead of a push no
-    longer suppresses a later, unrelated PR's arm, while the sole-PR recovery
-    that bounds the cost of ambiguity is kept.
-    """
-    certain = {n: r for n, r in live.items() if n not in uncertain}
-    if len(certain) == 1:
-        num, repo = next(iter(certain.items()))
-    elif not certain and len(live) == 1:
-        num, repo = next(iter(live.items()))
-    else:
-        return
-    if num is None or repo is _AMBIGUOUS:
-        return
-    # This turn is drafting or retiring THIS PR, so the arm waits for that
-    # transition's result. A transition for some OTHER PR is none of this
-    # push's business and does not defer anything.
-    hits = [t for (tnum, t) in turn_targets if tnum is None or tnum == num]
-    if hits:
-        if pending_arm is not None:
-            for ttid in hits:
-                pending_arm.setdefault(ttid, tid)
-        return
-    for ob in obligations:
-        if ob["num"] == num and _repo_ok(ob["repo"], repo):
-            return
-    obligations.append(
-        _new_obl(num, repo, "rearm:%s" % (tid,), False, False, None, None,
-                 push=True))
-
-
-def _resolve_arm(pending_arm, rid, failed, obligations, live, uncertain=()):
-    """Settle an arm a same-turn transition deferred, now that its result is in.
-
-    Fires only on POSITIVE evidence the transition FAILED. That asymmetry is
-    deliberate, and it is narrower than "not confirmed to have succeeded":
-
-      * FAILED -- the transition did not happen, so the PR is still ready and
-        the push that re-headed it still owes a reviewer. Arm.
-      * SUCCEEDED -- the PR is drafted or retired and owes nothing. Withhold.
-      * AMBIGUOUS -- a transition chained ahead of another command shares one
-        combined exit status with them, and which command produced it is not
-        recoverable here (the operators are discarded, and a failing transition
-        short-circuits a following `&&`), so this call cannot attribute an
-        outcome to the transition at all (the combined-result rule in
-        shared/principles/fail-fast.md). Withhold, which is what
-        the draft and terminal discharges in this same call already do on the
-        same input: an ambiguous call changes nothing in either direction
-        rather than acting on ambiguity in one of them.
-
-    Withholding on ambiguity is bounded in a way a wrong discharge is not: the
-    PR stays in `live` precisely because that same ambiguity withheld its own
-    pop, so the NEXT push re-arms. The miss costs one push, not the session.
-
-    _rearm re-runs its own gates here, so a sibling transition that succeeded
-    earlier in this same result message has already removed the PR from `live`
-    and no arm fires.
-    """
-    ptid = pending_arm.pop(rid, None)
-    if ptid is not None and failed:
-        _rearm(obligations, live, ptid, uncertain=uncertain)
 
 
 def _repo_ok(a, b):
@@ -2366,21 +1974,12 @@ def _mark_nonlast(obligations, num, repo, seq=None, tid=None):
     Message-only: nothing here discharges or arms.
 
     Applied from a sweep after `scan`'s loop rather than where the request is
-    seen, because the obligation it speaks about may not exist yet (`_rearm`
-    appends on the push path) and may not know its number yet (a bare
-    `gh pr create`/`ready` backfills it from the RESULT).
+    seen, because the obligation it speaks about may not know its number yet (a
+    bare `gh pr create`/`ready` backfills it from the RESULT).
 
-    `seq` and `tid` restore the ordering that deferral gives up. Without them a
-    chained request already SUPERSEDED by a credited standalone one marks an
-    obligation created afterwards, and the block blames chaining for a head
-    that simply moved. An obligation born at or before the request is one the
-    request could speak about; one born later is only reachable when the same
-    tool_use created it, which is the push-in-the-same-call case
-    (adversarial review on ai-config#3024).
-
-    `_rearm` prefixes its own tid with ``rearm:``, so that spelling is admitted
-    too -- without it the push-in-the-same-call case, which is the whole reason
-    the tid escape exists, never matches.
+    `seq` and `tid` restore the ordering that deferral gives up. An obligation
+    born at or before the request is one the request could speak about; one born
+    later is reachable only when the same tool_use created it (ai-config#3024).
     """
     if num is None:
         return
@@ -2389,7 +1988,7 @@ def _mark_nonlast(obligations, num, repo, seq=None, tid=None):
                 or not _repo_ok(ob["repo"], repo):
             continue
         if seq is not None and ob.get("seq", 0) > seq \
-                and ob["tid"] not in (tid, "rearm:%s" % (tid,)):
+                and ob["tid"] != tid:
             continue
         ob["nonlast"] = True
 
@@ -2450,17 +2049,9 @@ def scan(path):
     # tool_use_id -> (num, repo) for a `no-ai-review` label add, whose discharge
     # waits on positive evidence the label actually landed.
     pending_exempt = {}
-    # transition tool_use_id -> the push tool_use_id whose arm it deferred. An
-    # arm may not be cancelled by a transition that merely tried and failed.
-    pending_arm = {}
-    # PR numbers a transition tried to retire without an attributable result.
-    # They stay armable on their own, and stop counting as rivals that would
-    # make some LATER PR's push unattributable. See _rearm.
-    uncertain = set()
-    # num -> repo for PRs this session opened or readied and still open. A
-    # PR leaves on a draft transition and on any terminal state, so a later
-    # push never re-arms review for a PR that can no longer take one.
-    live = {}
+    # Numbers of the PRs this session opened or readied that are still ready.
+    # A PR leaves on a draft transition and on any terminal state.
+    live = set()
     text = ""
     # A compacted session's transcript can carry its pre-compaction history
     # twice (measured on ai-config#2996: 4000 of 5135 `uuid`s repeated). Read
@@ -2507,12 +2098,6 @@ def scan(path):
                             "name": tname,
                             "input": targs if isinstance(targs, dict) else {},
                         })
-            # Which PRs THIS turn drafts or retires, computed over the whole
-            # turn before any of its blocks are read -- a sibling call is
-            # invisible to the push's own command, in either block order. Only
-            # a transition targeting the live PR defers its arm, and only that
-            # transition's own result decides whether the arm is cancelled.
-            turn_targets = _turn_transitions(blocks)
             for b in blocks:
                 if not isinstance(b, dict):
                     continue
@@ -2606,7 +2191,7 @@ def scan(path):
                             resolved_any = True
                         if ob["repo"] is None and orepo_i:
                             ob["repo"] = orepo_i
-                        _note_live(live, ob["num"], ob["repo"])
+                        _note_live(live, ob["num"])
                         if ob["self"]:
                             same_pr = (ob["srnum"] is None
                                        or ob["srnum"] == ob["num"])
@@ -2674,24 +2259,9 @@ def scan(path):
                     # rather than narrowing it to cut nags.
                     if rid in pending_clear:
                         cnum, crepo, clast = pending_clear.pop(rid)
-                        clear_failed = (not clast) or failed
-                        if not clear_failed:
+                        if clast and not failed:
                             _clear(obligations, cnum, crepo)
                             _note_drafted(live, cnum)
-                            uncertain.discard(cnum)
-                        elif failed:
-                            # It certainly did NOT retire the PR.
-                            uncertain.discard(cnum)
-                        else:
-                            # Non-last, non-failed: the outcome is unknowable,
-                            # so the PR stays armable but stops blocking a
-                            # later PR's arm.
-                            _mark_uncertain(live, uncertain, cnum)
-                        # This same result settles any arm the draft deferred:
-                        # a draft that FAILED left the PR ready, so the push
-                        # that re-headed it still owes a reviewer.
-                        _resolve_arm(pending_arm, rid, failed, obligations,
-                                     live, uncertain)
                     # A PR that MERGED or CLOSED is past the point where a
                     # reviewer request does anything: the POST this guard
                     # prescribes returns HTTP 200 on a merged PR and adds
@@ -2706,30 +2276,13 @@ def scan(path):
                     # discharge above does.
                     if rid in pending_close:
                         xnum, xrepo, xlast = pending_close.pop(rid)
-                        # Same settlement as the draft clear above: a merge or
-                        # close that FAILED retired nothing, so an arm it
-                        # deferred is owed after all.
-                        _resolve_arm(pending_arm, rid, failed, obligations,
-                                     live, uncertain)
                         if xlast and not failed:
                             xnum, xrepo = xnum or rnum, xrepo or rrepo
                             _clear_all(obligations, xnum, xrepo)
-                            # Terminal, so it can gain no further reviewable
-                            # head: it leaves the live set, and no later push in
-                            # this session re-arms review for it.
-                            live.pop(xnum, None)
-                            uncertain.discard(xnum)
+                            live.discard(xnum)
                             if not live:
                                 obligations[:] = [o for o in obligations
                                                   if o["num"] is not None]
-                        elif failed:
-                            uncertain.discard(xnum or rnum)
-                        else:
-                            # A terminal command chained ahead of something
-                            # else. Whether it retired the PR is unknowable, so
-                            # the entry stays for its own sake and stops
-                            # counting against a later PR (see _rearm).
-                            _mark_uncertain(live, uncertain, xnum or rnum)
                     # A PR merged OUTSIDE this session (by a human, or by the
                     # merge queue) leaves no action in the transcript -- only an
                     # observation. Discharged on POSITIVE evidence only: the
@@ -2739,7 +2292,7 @@ def scan(path):
                         pnum, prepo, plast = pending_probe.pop(rid)
                         if plast and not failed and RX_TERMINAL_STATE.search(body):
                             _clear_all(obligations, pnum, prepo)
-                            live.pop(pnum, None)
+                            live.discard(pnum)
                             if not live:
                                 obligations[:] = [o for o in obligations
                                                   if o["num"] is not None]
@@ -2778,15 +2331,7 @@ def scan(path):
                         obligations.append(_new_obl(
                             num, repo, tid, bool(inp.get("reviewers")),
                             True, num, repo))
-                        _note_live(live, num, repo)
-                    continue
-                if name in PUSH_TOOLS:
-                    # These commit to a named branch, which re-heads whatever PR
-                    # that branch backs. A write to the default branch is not a
-                    # PR head, so it never arms.
-                    if str(inp.get("branch") or "") not in ("", "main", "master"):
-                        _rearm(obligations, live, tid, turn_targets,
-                               pending_arm, uncertain)
+                        _note_live(live, num)
                     continue
                 if name in EDIT_TOOLS:
                     num, repo = input_ident(inp)
@@ -2796,7 +2341,7 @@ def scan(path):
                         pending_close[tid] = (num, repo, True)
                         continue
                     if inp.get("draft") is False:
-                        _note_live(live, num, repo)
+                        _note_live(live, num)
                     if inp.get("draft") is True:
                         # Converting a ready PR back to draft defers review, but
                         # only if it SUCCEEDS. Clearing at tool_use time would
@@ -2885,8 +2430,6 @@ def scan(path):
                 reqs_parsed = _requests_in(cmd_raw)
                 reqs_found, _split_reqs = reqs_parsed
                 requested, rnum, rrepo, rlast = request_ident(cmd_raw, _reqs=reqs_parsed)
-                pushed = push_ident(cmd_raw)
-                uok, unum, urepo = update_branch_ident(cmd_raw)
                 # Draft is checked: `gh pr ready --undo` matches RX_OPEN too,
                 # and it is the draft action that decides for that PR. The clear is
                 # deferred to the command's own non-failed result.
@@ -2901,7 +2444,7 @@ def scan(path):
                     if requested and not rlast and rnum is None and onum is None \
                             and _repo_ok(orepo, rrepo):
                         obligations[-1]["nonlast"] = True
-                    _note_live(live, onum, orepo)
+                    _note_live(live, onum)
                 elif len(opens_found) > 1:
                     for idx_cmd, onum, orepo, cidx in opens_found:
                         self_k, rnum_k, rrepo_k = False, None, None
@@ -2927,7 +2470,7 @@ def scan(path):
                         if self_k and not slast_k and rnum_k is None and onum is None \
                                 and _repo_ok(orepo, rrepo_k):
                             obligations[-1]["nonlast"] = True
-                        _note_live(live, onum, orepo)
+                        _note_live(live, onum)
                 opened = bool(opens_found)
                 # A create --reviewer both opens and requests; its `self` flag
                 # discharges it on the create's own result, so it is not also a
@@ -2967,8 +2510,7 @@ def scan(path):
                     # (ai-config#3017).
                     #
                     # DEFERRED to after the loop rather than applied here: the
-                    # obligation this request speaks about may not exist yet
-                    # (`_rearm` appends on the push path) and may not know its
+                    # obligation this request speaks about may not know its
                     # number yet (a bare `gh pr create`/`ready` backfills it
                     # from the RESULT, which arrives in a later block). Only a
                     # sweep at the end sees every obligation in its final
@@ -2984,55 +2526,22 @@ def scan(path):
                 pok, pnum, prepo, plast = probe_ident(cmd_raw)
                 if pok:
                     pending_probe[tid] = (pnum, prepo, plast)
-                # A redaction PR must not reach an automated reviewer at all, so
-                # its exemption is registered here, BEFORE the push arm below:
-                # the env form takes effect immediately (it depends on no API
-                # outcome), so a call that both asserts the exemption and pushes
-                # finds an empty `live` and arms nothing.
+                # A redaction PR must not reach an automated reviewer at all.
+                # The env form takes effect immediately, since it depends on no
+                # API outcome.
                 #
                 # The label form waits for its own result, and that result can
                 # only be attributed when the label add is the chain's LAST
-                # simple command. So `<label add> && git push` does NOT
-                # discharge: the push arms synchronously here, the label's
-                # result is ambiguous (elast2 False), and the guard keeps
-                # warning even though the label genuinely landed. That is the
-                # safe direction, and it is deliberately NOT fixed by dropping
-                # the `last` requirement -- doing so would read a later
-                # command's exit status as the label add's own, which is the
-                # silent-discharge class every other releasing path here
-                # blocks. Run the label add on its own, exactly as
-                # shared/workflow/pr-on-claim.md already requires of the
-                # reviewer-request POST for the same reason; the reverse
-                # ordering (`git push && <label add>`) also discharges, since
-                # the label add is last.
+                # simple command. Run the label add on its own, as
+                # shared/workflow/pr-on-claim.md requires of the
+                # reviewer-request POST for the same reason. Dropping the `last`
+                # requirement would read a later command's exit status as the
+                # label add's own.
                 ekind, enum, erepo, elast = exempt_ident(cmd_raw)
                 if ekind == "env":
                     _exempt(obligations, live, enum, erepo)
                 elif ekind == "label":
                     pending_exempt[tid] = (enum, erepo, elast)
-                # A push re-heads the PR, so the per-head reviewer request is
-                # owed again. Checked last: a call that both pushes and requests
-                # (`git push && gh api ... -X POST`) arms here and is discharged
-                # by that same call's result, which is correct -- the request
-                # came after the push. Arming needs no result, per push_ident.
-                #
-                # But NOT when the same call also drafts, merges, or closes a
-                # PR. Those two transitions are DEFERRED to this call's result
-                # while the arm fires here, synchronously, so a chained `gh pr
-                # merge 1038 --squash && git push -u origin next-branch` would
-                # arm 1038 off a `live` set the same call is about to empty.
-                # That direction is not a harmless over-warn: a merged PR cannot
-                # take a reviewer (ai-config#1279, defect 3), and when the
-                # terminal command is not last its own discharge is withheld as
-                # ambiguous, so the arm it raced would stand unsatisfiable. One
-                # call cannot both retire a PR and owe review on it, so the arm
-                # yields to the transition -- but only DEFERS to it, since a
-                # transition that fails retires nothing (see _resolve_arm).
-                if pushed or uok:
-                    if uok and unum is not None:
-                        _note_live(live, unum, urepo)
-                    _rearm(obligations, live, tid, turn_targets, pending_arm,
-                           uncertain)
     # One sweep, after every obligation exists and every number is backfilled.
     for _rn, _rr, _rs, _rt in nonlast_reqs:
         _mark_nonlast(obligations, _rn, _rr, _rs, _rt)
@@ -3056,7 +2565,7 @@ def main() -> int:
         return 0
 
     # Filter out obligations for PRs that are already merged/closed in live state,
-    # or whose current head commit has already been reviewed by Copilot (ai-config#3889).
+    # or that Copilot has already reviewed (ai-config#3889).
     active_obligations = []
     for ob in obligations:
         num = ob.get("num")
@@ -3078,18 +2587,7 @@ def main() -> int:
     named = sorted({o["num"] for o in obligations if o["num"]}, key=int)
     which = ", ".join("#" + n for n in named) if named else "a PR"
 
-    # An obligation re-armed by a push states a different fact from one armed by
-    # an open -- the PR was reviewed, at a commit that is no longer its head --
-    # so it gets its own lead paragraph. Both can be outstanding at once.
-    pushed_only = all(o["push"] for o in obligations)
     lead = (
-        "You pushed a new head to {w} in this session and no SUCCESSFUL "
-        "reviewer request follows that push.\n\n"
-        "A reviewer request is per-HEAD, not per-PR: an earlier round's "
-        "request was answered at a commit that is no longer this PR's head, so "
-        "nothing has read the code you just pushed. Nothing re-requests a "
-        "reviewer on your behalf."
-    ) if pushed_only else (
         "You opened or readied {w} in this session and no SUCCESSFUL "
         "reviewer request follows for it.\n\n"
         "Opening a PR auto-triggers the repo's own review workflow but does "
@@ -3099,11 +2597,9 @@ def main() -> int:
     )
 
     # Sentinel scoped to this transcript AND this message, so a later session
-    # ending with the same recap text does not silently skip the guard. The
-    # mode is part of the key so a push re-arm is not suppressed by an earlier
-    # open-block that happened to name the same PR from the same message.
+    # ending with the same recap text does not silently skip the guard.
     key = hashlib.sha256(
-        (transcript + "\0" + text + "\0" + which + "\0" + str(pushed_only))
+        (transcript + "\0" + text + "\0" + which)
         .encode()).hexdigest()[:16]
     sentinel = os.path.join(tempfile.gettempdir(), f".claude-unreviewed-pr-{key}")
     if os.path.exists(sentinel):
@@ -3170,17 +2666,15 @@ def main() -> int:
             "    gh api \"repos/<owner>/<repo>/pulls/<N>/requested_reviewers\" "
             "\\\n      -X POST -f "
             "'reviewers[]=copilot-pull-request-reviewer[bot]'\n\n"
-            "Then, in a SEPARATE call, verify a review actually lands at the "
-            "current head -- the request itself can 422, and a pending request "
-            "can vanish from both `reviewRequests` and the GET endpoint (see "
-            "memories/gh-cli.md). Note the list below is per-PR, not "
-            "per-head: a review satisfies THIS head only when its `sha` "
-            "equals `head`, so read those two rather than the number of "
-            "reviews.\n\n"
-            "    gh pr view \"<N>\" --json headRefOid,reviews \\\n"
-            "      --jq '{head: .headRefOid[0:8], copilot: [.reviews[] "
+            "Then, in a SEPARATE call, verify a review actually lands -- the "
+            "request itself can 422, and a pending request can vanish from "
+            "both `reviewRequests` and the GET endpoint (see "
+            "memories/gh-cli.md). One Copilot review covers the PR, whatever "
+            "commit it read: a later push needs no new request.\n\n"
+            "    gh pr view \"<N>\" --json reviews \\\n"
+            "      --jq '[.reviews[] "
             "| select((.author.login // \"\") | startswith(\"copilot\")) "
-            "| {sha: .commit.oid[0:8], at: .submittedAt}]}'\n\n"
+            "| {sha: .commit.oid[0:8], at: .submittedAt}]'\n\n"
             "Three legitimate reasons to defer, and none is silence:\n\n"
             "  * The PR is CLOSED without merging, or already MERGED. Nothing "
             "is owed there: GitHub answers the request POST with HTTP 200 and "

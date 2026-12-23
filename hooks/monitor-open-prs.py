@@ -10,6 +10,13 @@ import sys
 import tempfile
 import time
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(
+    os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+
+from poll_errors import record_poll_error  # noqa: E402
+
 POLL_SECONDS = 120
 # How much of a CLI's own output an error entry keeps. The entry reaches the
 # next prompt through inject-pr-monitor-status.py, so it is bounded. It is
@@ -377,19 +384,7 @@ def poll_once(state):
                     functools.partial(host_merge_requests, host))
 
     state["data"] = data
-    if not errors:
-        state.pop("error", None)
-        state["error_streak"] = 0
-    else:
-        message = json.dumps(errors, sort_keys=True)
-        # The streak counts consecutive polls of the SAME error text, so a
-        # text change starts a fresh streak and earns its own persistent
-        # report downstream; state still holds the previous poll's error here.
-        if "error" in state and state["error"] == message:
-            state["error_streak"] = int(state.get("error_streak") or 0) + 1
-        else:
-            state["error_streak"] = 1
-        state["error"] = message
+    record_poll_error(state, json.dumps(errors, sort_keys=True) if errors else None)
     write_state(state)
     return state
 

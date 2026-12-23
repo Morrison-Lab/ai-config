@@ -677,6 +677,45 @@ def check_consumer_leftovers() -> Dict[str, Any]:
     }
 
 
+def check_linked_hooks_ref() -> Dict[str, Any]:
+    """Report which ref a symlinked `~/.claude/hooks` runs, and whether it is behind.
+
+    A hooks directory linked into a checkout runs whatever branch that checkout
+    has out, not `origin/<default>`, so a merged hook fix can fail to reach the
+    running guards (ai-config#1815). Nothing here fails on a plain directory or
+    an absent link: only a link into a git checkout has a ref to report.
+    """
+    link = claude_home() / "hooks"
+    name = "linked_hooks_ref"
+    if not link.is_symlink():
+        return {"name": name, "ok": True, "status": "OK",
+                "details": f"{link} is not a symlink; no linked checkout to compare."}
+    target = link.resolve()
+    if not target.is_dir():
+        return {"name": name, "ok": False, "status": "WARN",
+                "details": f"{link} points at {target}, which is not a directory."}
+    checkout = target.parent
+    code, branch, err = run_cmd(["git", "-C", str(checkout), "branch", "--show-current"])
+    if code != 0:
+        return {"name": name, "ok": False, "status": "WARN",
+                "details": f"{checkout} is not a readable git checkout: {err or 'git failed'}"}
+    branch = branch or "detached HEAD"
+    code, count, err = run_cmd(
+        ["git", "-C", str(checkout), "rev-list", "--count", "HEAD..origin/main"])
+    if code != 0:
+        return {"name": name, "ok": False, "status": "WARN",
+                "details": f"{checkout} is on '{branch}' but origin/main is unreadable "
+                           f"({err or 'git failed'}); run `git fetch` there."}
+    behind = int(count or 0)
+    if branch != "main" or behind:
+        return {"name": name, "ok": False, "status": "WARN", "branch": branch,
+                "behind": behind,
+                "details": f"Running hooks come from {checkout} on '{branch}', "
+                           f"{behind} commit(s) behind origin/main."}
+    return {"name": name, "ok": True, "status": "OK", "branch": branch, "behind": 0,
+            "details": f"Running hooks come from {checkout} on main, level with origin/main."}
+
+
 def run_doctor() -> Dict[str, Any]:
     """Execute all diagnostic health checks."""
     checks = [
@@ -689,6 +728,7 @@ def run_doctor() -> Dict[str, Any]:
         check_jsonc_configs(),
         check_ai_clis(),
         check_consumer_leftovers(),
+        check_linked_hooks_ref(),
     ]
 
     all_ok = all(c["ok"] for c in checks)

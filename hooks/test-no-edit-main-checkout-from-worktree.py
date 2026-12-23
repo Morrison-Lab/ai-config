@@ -30,7 +30,7 @@ def git(cwd: pathlib.Path, *args: str) -> None:
 def make_repo(path: pathlib.Path) -> None:
     path.mkdir(parents=True)
     git(path, "init", "-q", "-b", "main")
-    (path / "a.txt").write_text("x\n")
+    (path / "a.txt").write_text("x\n", encoding="utf-8")
     git(path, "add", "a.txt")
     git(path, "commit", "-q", "-m", "init")
 
@@ -79,7 +79,9 @@ def main() -> int:
         # A submodule-style `.git` file: points at `.git/modules`, not a worktree.
         subm = root / "subm"
         subm.mkdir()
-        (subm / ".git").write_text(f"gitdir: {main_repo}/.git/modules/subm\n")
+        (subm / ".git").write_text(
+            f"gitdir: {main_repo}/.git/modules/subm\n", encoding="utf-8"
+        )
 
         # --- DENY: the incident and its variants -------------------------
         for tool, key in (("Edit", "file_path"), ("Write", "file_path"),
@@ -161,7 +163,9 @@ def main() -> int:
         # A worktree whose main checkout was deleted: `.git` file dangling.
         dangling = root / "dangling"
         dangling.mkdir()
-        (dangling / ".git").write_text("gitdir: /nonexistent/.git/worktrees/x\n")
+        (dangling / ".git").write_text(
+            "gitdir: /nonexistent/.git/worktrees/x\n", encoding="utf-8"
+        )
         rc, out, err = run_hook("Edit", {"file_path": str(dangling / "f")}, dangling)
         check("fail open: dangling worktree pointer", rc == 0 and not out.strip() and not err.strip(),
               f"{rc} {out!r} {err!r}")

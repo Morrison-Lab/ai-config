@@ -129,6 +129,8 @@ CASES = [
     ("post naming a merge-gate hook", POST, "The merge-gate hook in ai-config#7078 needs your review.", False),
     ("real merge ask beside a merge-ask name", POST,
      "The merge-ask hook is fixed. Shall I merge ai-config#7078?", True),
+    ("hyphenated verb ask stays visible", POST, "Shall I merge-and-delete ai-config#7078?", True),
+    ("auto-merge ask stays visible", POST, "Shall I auto-merge ai-config#7078?", True),
     ("content offer beside landed infra", POST,
      "The CI config PR already landed.\n"
      "If you say merge, I'll merge the chapter rewrite.", False),

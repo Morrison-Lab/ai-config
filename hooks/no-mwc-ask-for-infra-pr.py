@@ -189,7 +189,10 @@ MERGE_REPORT = re.compile(
     r"[.!]?\s*", re.I)
 # A hyphenated name holding "merge" ("merge-ask hook", "no-merge-gate"), not a
 # merge request (ai-config#7079). Blanked to same-length filler so positions hold.
-MERGE_NAME = re.compile(r"(?<![\w-])(?:\w+-)+merg\w*(?:-\w+)*|(?<![\w-])merg\w*(?:-\w+)+", re.I)
+# "auto-merge it" and "merge-and-delete it" are asks, so they stay visible.
+MERGE_NAME = re.compile(
+    r"(?<![\w-])(?!auto-merg)(?:\w+-)+merg\w*(?:-\w+)*"
+    r"|(?<![\w-])(?!merg\w*-(?:and|then|it|them)\b)merg\w*(?:-\w+)+", re.I)
 WAIVES = re.compile(r"\bwaiv(?:e|er|ing)\b", re.I)
 NOT_A_REPO = frozenset({"pr", "prs", "main", "master", "the", "it", "this", "that", "all", "and"})
 

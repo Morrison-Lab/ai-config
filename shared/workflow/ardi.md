@@ -83,7 +83,8 @@ Tracked as ai-config#1571.)
 
 **One session owns each PR's review dispatch.**
 When you delegate work that opens a PR, the brief says who dispatches its review, and by default that is whoever opens it.
-The run listing below is not atomic, so two sessions can both find it empty; the single owner is what closes that gap.
+The run listing below is not atomic, so two sessions can both find it empty.
+The single owner is what closes that gap.
 Before dispatching for a PR, list the runs for its branch at its current head, and wait rather than dispatch if one is not `completed`.
 Match on the branch and head SHA, because a dispatched run's title is the workflow's name, not the PR's.
 An empty list is not proof that nothing is running: a dispatch without `--ref` and a `/review` comment run are recorded on `main`.

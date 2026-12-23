@@ -6,6 +6,22 @@ No hook blocks an unreviewed push: `hooks/no-push-without-self-review.py` did un
 [`self-review-fallback`](self-review-fallback.md) governs *when* a self-review is owed and to what standard.
 This governs *who performs it*, which that fragment left to the author by default.
 
+## When the review has to come before the push
+
+Two steps wait for a clean self-review of the exact head (Ezra, 2026-09, [#3316](https://github.com/Morrison-Lab/ai-config/issues/3316)):
+
+- **A push that starts an automated review.**
+  One example is a push to an open pull request whose reviewer runs on each push, drafts included where it reads drafts.
+  Pushing work that is not ready spends a review round on it.
+- **Opening a pull request ready for review, or marking a draft ready.**
+  This holds wherever a skill or fragment says to mark a pull request ready, whether or not that text names the review.
+
+Every other push goes early and often, without waiting for a review.
+Commits on the remote cannot be lost with a container, and collaborators can see them.
+
+- **Do:** push unfinished commits to a branch with no pull request, then get the review before opening one that is ready.
+- **Don't:** hold unpushed commits for a review when the push would start none.
+
 ## Why the authoring session cannot be the reviewer
 
 A reviewer's job is to read what the diff **says**.

@@ -338,7 +338,8 @@ ending "shall we accept the current state?".
 
 - **The local checks.**
   The self-apply-your-conventions rule directly above already requires running
-  the project's own review skills against your own diff before every push.
+  the project's own review skills against your own diff before every push that
+  starts a review.
   The increment at round three is to name the one check that would have caught
   *this* round's findings, and to run it from then on.
 - **The approach.**
@@ -353,7 +354,7 @@ ending "shall we accept the current state?".
   rather than for another fix.
 - **The independence of the reviewer.**
   The pre-push checklist below already requires an `adversarial-reviewer`
-  subagent pass on every push, and that pass is same-family by construction.
+  subagent pass on every push that starts a review, and that pass is same-family by construction.
   The increment at round three is a *cross-family* round on top of it, never in
   place of it.
   A forge round is metered and slower than a local one --- the three rounds on
@@ -414,7 +415,7 @@ Three rounds of unrelated classes point at the approach instead.
   a comparable count next round is the more likely reading while style, trimming, and caveat findings remain in scope.
 - **Don't:** read the cross-family round as where local review begins;
   [`adversarial-self-review`](adversarial-self-review.md) requires a local pass
-  on every push, from the first.
+  on every push that starts a review, from the first.
 - **Don't:** report having considered the process when nothing about the next
   round changed;
   the round count is a prompt to change something, not a step to record.

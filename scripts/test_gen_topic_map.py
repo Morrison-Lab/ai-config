@@ -89,6 +89,16 @@ class TopicMapTest(unittest.TestCase):
         text = (self.root / "docs" / "topic-map.md").read_text(encoding="utf-8")
         self.assertIn("| Folded first. Folded second. | alpha, beta |", text)
 
+    def test_blank_line_inside_block_scalar_keeps_later_paragraphs(self):
+        d = self.root / "skills" / "paras"
+        d.mkdir()
+        d.joinpath("SKILL.md").write_text(
+            "---\nname: paras\ndescription: >\n  First para.\n\n  Second para.\n---\nbody\n",
+            encoding="utf-8")
+        run(self.root)
+        text = (self.root / "docs" / "topic-map.md").read_text(encoding="utf-8")
+        self.assertIn("First para. Second para.", text)
+
     def test_empty_block_scalar_falls_back_to_first_paragraph(self):
         d = self.root / "skills" / "empty"
         d.mkdir()

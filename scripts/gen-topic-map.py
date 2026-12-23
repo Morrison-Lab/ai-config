@@ -38,6 +38,8 @@ def frontmatter(text: str) -> tuple[dict[str, str], str]:
     fields: dict[str, str] = {}
     key = None
     for line in m.group(1).splitlines():
+        if not line.strip():
+            continue  # a blank line inside a block scalar keeps the key open
         if line.startswith((" ", "\t", "-")) and key is not None:
             # A block scalar's continuation or a list item belongs to the open key.
             part = line.strip().lstrip("- ").strip()

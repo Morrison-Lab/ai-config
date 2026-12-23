@@ -1274,8 +1274,9 @@ See [`definition-crossrefs`](../../shared/writing/definition-crossrefs.md).
 ## Credit to the lab's own work
 
 On a notes diff, check each added credit ("adapted from", "source", "courtesy of", "thanks to", "built from") for a lab site, repository, tool or template as the credited party.
-Flag one even when gha's `check-self-credits` passes, since that check knows only the names and URLs in the repository's `.github/own-works.yml`.
-Name the missing entry too.
+Flag one even when gha's `check-self-credits` passes.
+That check matches a fixed list of credit phrases against the parties listed in the repository's `.github/own-works.yml`, so it misses "based on" beside a listed site.
+When the credited party is not listed there, name the missing entry too.
 Do not flag a plain link for further reading, or a credit to an outside person.
 See [`visible-attributions`](../../shared/writing/visible-attributions.md#the-groups-tools-and-templates-are-its-own-work-too) ([psw#761](https://github.com/Morrison-Lab/psw/issues/761)).
 

@@ -319,6 +319,22 @@ verdict, out = run("git push origin feat", make_repo({"c.yml": SELF_CREDITS + " 
 expect("T97 a failing self-credits check denies the push and is named",
        (verdict, "check-self-credits failed" in json.dumps(out)), ("DENY", True))
 
+# A tracked edit that the push does not carry must not deny it: CI never sees that edit.
+for label, commit_failure, want in (
+    ("T98 a failure only in an uncommitted edit does not deny", False, "silent"),
+    ("T99 a failure in the commit still denies beside an uncommitted edit", True, "DENY"),
+):
+    dirty = make_repo({"c.yml": SELF_CREDITS + "      fail: true\n"})
+    if commit_failure:
+        open(os.path.join(dirty, ".stub-exit"), "w", encoding="utf-8").write("1")
+        git(dirty, "add", ".stub-exit"); git(dirty, "commit", "-qm", "bad")
+    open(os.path.join(dirty, "a.qmd"), "w", encoding="utf-8").write("uncommitted\n")
+    verdict, _ = run("git push origin feat", dirty, 1)
+    expect(label, verdict, want)
+    expect(label + ", and leaves no worktree and keeps the edit",
+           (len(git(dirty, "worktree", "list").splitlines()), open(os.path.join(dirty, "a.qmd"), encoding="utf-8").read()),
+           (1, "uncommitted\n"))
+
 # ai-config#4986: lds's cluster-checks.yml runs its diff-scoped checks as run-check.sh lines.
 BUNDLED = """name: Cluster checks
 on:
@@ -436,11 +452,14 @@ REFUSED = [
 ]
 for value in ("CAW_FAIL='${{ github.event_name == 'pull_request' && 'true' || 'false' }}'",
               "CAW_BASE_REF=--output=/tmp/x", "CAW_MACROS_FILE=/etc/passwd", "CAW_MACROS_FILE=' /etc/passwd'", "CAW_LIBRARY='x /root/.netrc'",
+              "CAW_CONFIG=.github/../../x.yml", "CAW_CONFIG=/etc/passwd", "CAW_CONFIG=.git/config", "CAW_CONFIG='a.yml b.yml'",
               "CAW_LIBRARY=~/x", "CAW_GLOBS='*.qmd ../../etc/*'", "CAW_WHOLE_TREE=true", "CAW_FAIL=-x"):
     REFUSED.append(("T68/T85/T86 " + value, FAIL, FAIL + " " + value, value.split("=")[0] + "="))
 for case, before, after, reason in REFUSED:
     refused = hook.parse_run_check_lines(BUNDLED.replace(before, after))
     expect(f"{case} is not run", any(reason in u for u in refused[0]["unhandled"]), True)
+with_config = hook.parse_run_check_lines(BUNDLED.replace(FAIL, FAIL + " CAW_CONFIG='.github/own-works.yml'"))
+expect("T100 a config file under .github/ is runnable, as lds passes to check-self-credits", with_config[0]["unhandled"], [])
 expect("T72 interpreter flags are allowed, and any argument after the script is refused",
        [hook.gha_script_command(f"python3 -I -u .gha/check-x/check-x.py{a}".split(), "check-x") for a in ("", " -o x")], [True, False])
 expect("T78 a check name not of the form check-<words> runs nothing",
@@ -496,6 +515,9 @@ if real:
         git(r, "add", "-A"); git(r, "commit", "-qm", "page")
         verdict, _ = run("git push origin feat", r, 0, gha=real)
         expect(label, verdict, want)
+    open(os.path.join(r, "page.md"), "a", encoding="utf-8").write(f"\nThis section is adapted from the {lds}.\n")
+    verdict, _ = run("git push origin feat", r, 0, gha=real)
+    expect("R5 real self-credits script passes a credit left uncommitted", verdict, "silent")
 
 if fails:
     sys.exit("FAILED:\n" + "\n".join(fails))

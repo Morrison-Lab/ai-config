@@ -53,6 +53,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -358,7 +359,7 @@ SAFE_PYTHON_FLAGS = ("-u", "-I", "-B")
 # The pushed line chooses the check, so a key such as TYPOS_BIN_DIR would choose code to run:
 # only these suffixes, which select files to read or how to report, may follow the prefix.
 VALUE_SAFE_KEYS = ("BASE_REF", "WHOLE_TREE", "GLOBS", "PATHS_IGNORE", "FAIL", "CLAUSE_BREAKS",
-                   "CLAUSE_MIN_LENGTH", "LIBRARY", "MACROS_FILE")
+                   "CLAUSE_MIN_LENGTH", "LIBRARY", "MACROS_FILE", "CONFIG")
 COMMIT_PIN = re.compile(r"[0-9a-fA-F]{40}")
 # A ref that names a cache directory inside CACHE_ROOT/gha: no "..", no leading "." or "-".
 SAFE_REF = re.compile(r"(?!.*\.\.)[A-Za-z0-9][\w.\-/]*")
@@ -368,6 +369,8 @@ RESERVED_PREFIXES = ("LD_", "DYLD_", "GIT_", "GITHUB_", "RUNNER_", "ACTIONS_", "
                      "XDG_", "SSH_", "GCONV_", "MALLOC_", "PERL", "RUBY", "NODE_", "JAVA_", "TCL_", "TK_")
 # A piece of a path or glob value: relative, with no "..", and no leading "-", "." or "~".
 SAFE_PIECE = re.compile(r"(?!.*\.\.)[\w*?][\w.*?/\-]*")
+# The one hidden directory a _CONFIG value may sit in, as in `.github/own-works.yml`.
+CONFIG_DIR = ".github/"
 
 
 def unsafe_value(key: str, value: str) -> bool:
@@ -379,6 +382,8 @@ def unsafe_value(key: str, value: str) -> bool:
         return value != "false"
     if key.endswith(("_FAIL", "_CLAUSE_BREAKS", "_CLAUSE_MIN_LENGTH")):
         return not re.fullmatch(r"\w*", value)
+    if key.endswith("_CONFIG"):
+        return not SAFE_PIECE.fullmatch(value.removeprefix(CONFIG_DIR))
     pieces = re.split(r"[\s,]+", value.strip()) if value.strip() else []  # split as the checks do
     return key.endswith("_MACROS_FILE") and len(pieces) != 1 or not all(map(SAFE_PIECE.fullmatch, pieces))
 
@@ -592,6 +597,27 @@ def run_bundled(git_root: str, gha_dir: str, call: dict, base: str):
     return name, ("ok" if proc.returncode == 0 else "fail"), out
 
 
+def recheck_commit(git_root: str, failed: list, base: str) -> list:
+    """Run each failed (gha_dir, call, terms_dirs) again on HEAD alone, and return its results.
+
+    Most of gha's scripts read the working tree, so an edit to a tracked file that this push
+    does not carry can fail one that CI would pass. HEAD is checked out in a temporary worktree,
+    with no git hooks run, so the user's own files are never touched."""
+    base_sha = _git(["rev-parse", base + "^{commit}"], cwd=git_root)
+    with tempfile.TemporaryDirectory(prefix="ai-config-push-") as parent:
+        tree = os.path.join(parent, "head")
+        no_hooks = ["-c", f"core.hooksPath={os.devnull}"]
+        added = _git([*no_hooks, "worktree", "add", "-q", "--detach", tree, "HEAD"],
+                     cwd=git_root, timeout=CHECK_TIMEOUT)
+        if added is None or not base_sha:
+            why = "it fails on uncommitted edits, and the commit could not be checked out alone"
+            return [(call["name"], "error", why) for _, call, _ in failed]
+        try:
+            return [run_check(tree, gha_dir, call, base_sha, terms) for gha_dir, call, terms in failed]
+        finally:
+            _git(["worktree", "remove", "--force", tree], cwd=git_root, timeout=CHECK_TIMEOUT)
+
+
 def findings(output: str, limit: int = 25) -> str:
     lines = [ln for ln in output.splitlines() if ln.startswith("::error") or ln.startswith("::warning")]
     lines = lines or output.splitlines()[-limit:]
@@ -746,11 +772,13 @@ def evaluate(command: str):
                 if not fetched[slug]:
                     notes.append(f"check-term-links: could not fetch {slug} for its terms, "
                                  "so it knows fewer terms than CI.")
-            results = list(pool.map(
-                lambda cg: run_check(
-                    git_root, cg[1], cg[0], base,
-                    " ".join(fetched[r] for r in terms_from(git_root, cg[0]) if fetched.get(r))),
-                runnable))
+            jobs = [(gha_dir, call, " ".join(fetched[r] for r in terms_from(git_root, call) if fetched.get(r)))
+                    for call, gha_dir in runnable]
+            results = list(pool.map(lambda job: run_check(git_root, job[0], job[1], base, job[2]), jobs))
+        redo = [i for i, (_, status, _) in enumerate(results) if status == "fail"]
+        if redo and _git(["status", "--porcelain", "--untracked-files=no"], cwd=git_root):
+            for i, result in zip(redo, recheck_commit(git_root, [jobs[i] for i in redo], base)):
+                results[i] = result
         failed = [(n, out) for n, status, out in results if status == "fail"]
         unrun = [n for n, status, _ in results if status == "error"]
         for n, status, out in results:

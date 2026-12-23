@@ -114,13 +114,15 @@ Ezra, 2026-10-26, on [psw#362](https://github.com/Morrison-Lab/psw/pull/362): "w
 Credit still goes to outsiders by name, and a plain link for further reading stays.
 The mechanism is gha's `check-self-credits` ([gha#1249](https://github.com/Morrison-Lab/gha/pull/1249)),
 which needs each repository's own tools and templates listed under `names` in `.github/own-works.yml`.
-Before a push from a repository that calls the check, `hooks/no-push-with-failing-notes-checks.py` runs it on the added lines
-([psw#761](https://github.com/Morrison-Lab/psw/issues/761)),
-and denies the push only where the repository's CI would fail.
+Before a push, `hooks/no-push-with-failing-notes-checks.py` runs it on the added lines
+([psw#761](https://github.com/Morrison-Lab/psw/issues/761)).
+The hook covers a repository that calls `check-self-credits.yml` or runs the check on a `run-check.sh` line,
+not one that gets it only through gha's `content-checks.yml` bundle.
+It denies the push only when the check blocks in that repository's CI.
 So word a pointer to a lab page as further reading the first time.
 
-- **Do:** write "see the [chapter on ethics](https://morrison-lab.github.io/lds/) in lds".
-- **Don't:** write "adapted from the lds chapter on ethics".
+- **Do:** write "see the [chapter on ethics](https://morrison-lab.github.io/lds/chapters/ethics.html) in lds".
+- **Don't:** write "adapted from the [chapter on ethics](https://morrison-lab.github.io/lds/chapters/ethics.html) in lds".
 - **Do:** list the group's templates and tools under `names` in `.github/own-works.yml`.
 - **Don't:** end a lab site with an Acknowledgments section that names the lab, its tooling or its templates.
 

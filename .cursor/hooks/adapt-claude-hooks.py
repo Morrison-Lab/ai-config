@@ -480,7 +480,7 @@ def run_script(
 ) -> tuple[int, str, str]:
     path = hooks_dir() / script
     if script.endswith(".py"):
-        argv = [sys.executable, str(path)]
+        argv = [sys.executable, "-X", "utf8", str(path)]
     else:
         argv = ["sh", str(path)]
     # Missing paths must fail closed. Claude `python3 missing.py` exits 2;

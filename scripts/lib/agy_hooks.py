@@ -335,18 +335,18 @@ def unquotable_path_problems(command: str) -> list[str]:
     reading side too.
 
     The test is the token count, which works here because the canonical form
-    is exactly `<interpreter> <script>` and carries no arguments -- every one
-    of the manifest's commands has two tokens. A third token therefore means
-    whitespace inside a path rather than a flag. That reasoning does not
-    survive a manifest whose commands take arguments, so it is stated rather
-    than left for a reader to infer from the count.
+    is exactly `<interpreter> -X utf8 <script>`, and `UTF8_FLAG` is dropped
+    before counting. A third token left after that means whitespace inside a
+    path rather than a flag. That reasoning does not survive a manifest whose
+    commands take other arguments, so it is stated rather than left for a
+    reader to infer from the count.
     """
     if not command.strip():
         return []
-    if len(command.split()) <= 2:
+    if len(command.replace(f" {UTF8_FLAG}", " ", 1).split()) <= 2:
         return []
     return [
-        "has more than the canonical two tokens, so a path in it contains a "
+        "has more tokens than an interpreter, the UTF-8 flag and a script, so a path in it contains a "
         "space; a Windows hook command cannot be quoted "
         "(https://github.com/Morrison-Lab/ai-config/issues/3091), and "
         "cmd.exe would split it. Install under a path without spaces."
@@ -449,6 +449,10 @@ def assert_cmd_safe(path: str, role: str) -> None:
         )
 
 
+# Makes Python read the payload as UTF-8, not in the console encoding (ai-config#5468).
+UTF8_FLAG = "-X utf8 "
+
+
 def render_command(command: str, python_exe: str, plugin_dir: str, windows: bool) -> str:
     """Render one canonical command for the target platform.
 
@@ -459,11 +463,13 @@ def render_command(command: str, python_exe: str, plugin_dir: str, windows: bool
     if problems:
         raise ValueError(f"cannot render {command!r}: {'; '.join(problems)}")
     script = command[len(CANONICAL_INTERPRETER) + 1:].strip()
+    flag = UTF8_FLAG if script.startswith(UTF8_FLAG) else ""
+    script = script[len(flag):]
     script = script.replace(CANONICAL_PLUGIN_DIR, plugin_dir, 1)
     if windows:
         assert_cmd_safe(python_exe, "interpreter")
         assert_cmd_safe(script, "hook script")
-    return f"{python_exe} {script}"
+    return f"{python_exe} {flag}{script}"
 
 
 def render_manifest(manifest: dict, windows: bool, python_exe: str = "", plugin_dir: str = "") -> dict:

@@ -2,6 +2,8 @@
 """Tests for gen-hooks-plugin.py (ai-config#2004)."""
 import importlib.util
 import json
+import os
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -34,10 +36,10 @@ CATALOG = {
                 "matcher": "Bash",
                 "hooks": [
                     {"type": "command",
-                     "command": 'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/a.py"',
+                     "command": 'python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/a.py"',
                      "timeout": 10, "script": "a.py"},
                     {"type": "command",
-                     "command": 'X=1 python3 "${CLAUDE_PLUGIN_ROOT}/hooks/b.py"'},
+                     "command": 'X=1 python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/b.py"'},
                 ],
             }
         ],
@@ -63,7 +65,7 @@ check("every command points two levels up at the checkout's hooks/",
       and not any("${CLAUDE_PLUGIN_ROOT}/hooks/" in c for c in cmds))
 check("env-assignment form is preserved inside the quoted command",
       cmds[1] == "${CLAUDE_PLUGIN_ROOT}/run-hook.sh "
-                 "'X=1 python3 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/b.py\"'")
+                 "'X=1 python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/b.py\"'")
 check("the generated comment says it is generated",
       any("GENERATED" in line for line in out["_comment"]))
 
@@ -73,8 +75,39 @@ try:
 except ValueError:
     check("a command without ${CLAUDE_PLUGIN_ROOT}/hooks/ is rejected", True)
 
+check("a shell hook named after python needs no flag",
+      gen.rewrite_command('"${CLAUDE_PLUGIN_ROOT}/hooks/warn-python3-x.sh"'))
+
+for bad in ('python3 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
+            'X=1 python3 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
+            'python "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"'):
+    try:
+        gen.rewrite_command(bad)
+        check(f"rejected without -X utf8: {bad}", False)
+    except ValueError as err:
+        check(f"rejected without -X utf8: {bad}", "utf8" in str(err))
+
+# The flag is what makes the payload readable where the console is not UTF-8.
+# An ASCII locale stands in for Windows' cp1252, which Linux cannot select.
+READER = "import json, sys; print(json.load(sys.stdin)['prompt'] == chr(0x201c))"
+CURLY = json.dumps({"prompt": chr(0x201c)}, ensure_ascii=False).encode("utf-8")
+ENV = {k: v for k, v in os.environ.items() if k != "PYTHONIOENCODING"}
+ENV.update(LC_ALL="C", PYTHONCOERCECLOCALE="0", PYTHONUTF8="0")
+
+
+def read_payload(*flags):
+    done = subprocess.run([sys.executable, *flags, "-c", READER], input=CURLY,
+                          env=ENV, capture_output=True)
+    return done.stdout.strip()
+
+
+check("negative control: a non-UTF-8 stdin misreads a curly quote",
+      read_payload() == b"False")
+check("-X utf8 reads the curly quote under the same locale",
+      read_payload("-X", "utf8") == b"True")
+
 try:
-    gen.rewrite_command("python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/x.py\" 'q'")
+    gen.rewrite_command("python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/x.py\" 'q'")
     check("a command containing a single quote is rejected", False)
 except ValueError:
     check("a command containing a single quote is rejected", True)

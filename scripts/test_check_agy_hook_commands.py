@@ -135,16 +135,22 @@ class TestWindowsStaleAndMetacharacters(unittest.TestCase):
         # something else can still carry it, and --installed reads that one.
         findings = agy_hooks.windows_problems(
             "C:/Program Files/Python/python.exe C:/x.py")
-        self.assertTrue(any("canonical two tokens" in f for f in findings))
+        self.assertTrue(any("more tokens than" in f for f in findings))
 
     def test_a_space_in_the_script_path_is_reported(self):
         findings = agy_hooks.windows_problems(
             "C:/Python313/python.exe C:/Users/x/my hooks/h.py")
-        self.assertTrue(any("canonical two tokens" in f for f in findings))
+        self.assertTrue(any("more tokens than" in f for f in findings))
 
     def test_the_canonical_two_token_shape_passes(self):
         self.assertEqual(
             agy_hooks.windows_problems("C:/Python313/python.exe C:/x.py"), [])
+
+    def test_the_utf8_flag_is_not_a_space_in_a_path(self):
+        self.assertEqual(
+            agy_hooks.windows_problems("C:/Python313/python.exe -X utf8 C:/x.py"), [])
+        self.assertTrue(
+            agy_hooks.windows_problems("C:/Python313/python.exe -X utf8 C:/a b/x.py"))
 
     def test_a_bare_program_name_is_left_to_path_resolution(self):
         findings = agy_hooks.windows_problems("py C:/Users/x/.gemini/hooks/x.py")

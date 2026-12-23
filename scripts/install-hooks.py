@@ -150,7 +150,7 @@ def command_for(entry: dict) -> str:
     cdir = claude_dir()
     base = "$HOME/.claude" if cdir.resolve() == default.resolve() else str(cdir)
     rel = f'"{base}/hooks/{entry["script"]}"'
-    return rel if entry["script"].endswith(".sh") else f"python3 {rel}"
+    return rel if entry["script"].endswith(".sh") else f"python3 -X utf8 {rel}"
 
 
 def enabled_ai_config_plugin(settings: dict) -> str | None:

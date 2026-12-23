@@ -1155,6 +1155,9 @@ python3 scripts/gen-hooks-plugin.py          # regenerate the mirror
 python3 scripts/gen-hooks-plugin.py --check  # confirm; exits 1 when out of sync
 ```
 
+Register a Python hook as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/<name>.py"`.
+The script stops on a Python command without `-X utf8`, since Windows would otherwise decode the payload in the console encoding ([#5468](https://github.com/Morrison-Lab/ai-config/issues/5468)).
+
 Never hand-edit the generated copy --- run the script, which is also the fix when `--check` fails.
 
 Worth stating here rather than leaving to the check, because the check is the only thing that says so and it speaks after a push.

@@ -33,4 +33,6 @@ Open the PR.
   Use several homes only when the memory applies in each.
 - **Do:** leave a project memory store, where one still exists, holding no more than pointers to those files.
 - **Don't:** write anything sensitive into a repository that is or may become public: student information, private third-party materials, permission requests.
+- **Do:** when a rule belongs in a split fragment, put its statement and Do/Don't pair in the fragment, its exposition in the `.rationale.md` companion, and its dated case record in the `.cases.md` file ([ai-config#1474](https://github.com/Morrison-Lab/ai-config/issues/1474)).
+- **Don't:** append a full section (statement, exposition, commands and case record) to a trimmed fragment, since the auto-loaded skeleton regrows the way it did before the split.
 - **Don't:** offer to upstream it, or ask which repo --- decide and do it, surfacing the choice only when it is genuinely ambiguous or architecturally significant.

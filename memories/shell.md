@@ -595,6 +595,14 @@ On [ai-config#5974](https://github.com/Morrison-Lab/ai-config/pull/5974) a foreg
 - **Do:** start it with the Bash tool's `run_in_background`, wait for its exit notice, and read the table.
 - **Don't:** wrap it in a foreground `timeout` and then report "no failure before the timeout" as a local pass.
 
+## A new `validate.yml` step avoids expressions the local run cannot resolve
+
+`run-local-validation.py` treats a `run:` step that still holds a `${{ github.* }}` expression as not runnable, and `scripts/test_run_local_validation.py` plus the dogfood test over `validate.yml` fail when a real step lands in that state (2026-12-22, a step added for [ai-config#7103](https://github.com/Morrison-Lab/ai-config/pull/7103)'s check).
+`${{ secrets.GITHUB_TOKEN }}` and `${{ github.token }}` can be supplied locally, while `${{ github.event.* }}` cannot.
+
+- **Do:** pass the value a new step needs through a plain script argument or a flag with a local default, and run `python3 scripts/run-local-validation.py --list` to see the step's status before pushing.
+- **Don't:** write `${{ github.event.* }}` into a new step's `run:` body when the script can read the value another way.
+
 ## A hook that judges shell loops keeps state per loop, not per command
 
 `simple_commands` returns a flat list, with `do`, `done` and `if` as leading tokens.

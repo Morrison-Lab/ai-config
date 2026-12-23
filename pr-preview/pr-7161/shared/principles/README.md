@@ -434,6 +434,14 @@ When a reviewer offers several fixes, take the one that meets the rule.
 Full statement: [`no-cheap-fixes`](no-cheap-fixes.md).
 Related: [`no-gameable-rules`](no-gameable-rules.md), the same gap seen from the rule author's side.
 
+## Build defense in depth
+
+A rule that matters is enforced by several independent layers (writer instruction, gate, audit, delivery check), and each layer works with the others switched off.
+Prose alone is not a layer, since a rule about unkept promises cannot rest on a promise.
+
+Full statement: [`defense-in-depth`](defense-in-depth.md).
+Related: [`prefer-systemic-solutions-over-one-off-fixes`](prefer-systemic-solutions-over-one-off-fixes.md), which guards the whole class of defects.
+
 ## Always refactor before modifying substance
 
 Always refactor before modifying substance,

@@ -469,10 +469,10 @@ cookieconsent.run({
 <section id="process" class="level2">
 <h2 class="anchored" data-anchor-id="process">Process</h2>
 <ol type="1">
-<li><strong>Recognize the learning moment</strong> — you just solved something, discovered something, or the user told you something worth remembering</li>
-<li><strong>Categorize</strong> — is it user-wide, repo-specific, or a reusable workflow?</li>
+<li><strong>Recognize the learning moment</strong>: you just solved something, discovered something, or the user told you something worth remembering</li>
+<li><strong>Categorize</strong>: is it user-wide, repo-specific, or a reusable workflow?</li>
 <li><strong>Check existing notes</strong>: read the target file first to maintain organization, then run the corpus-wide search in <a href="../../skills/ums/SKILL.html"><code>ums</code></a> step 3 to avoid duplicates; a rule may already be owned by a <code>shared/</code> fragment, a skill, or a hook</li>
-<li><strong>Write concisely with temporal qualifications</strong> — bullet points, not prose. Include the <em>why</em> not just the <em>what</em>. When recording facts about any software, tools, APIs, harnesses, or technologies, always attach explicit temporal bounds and provenance (e.g.&nbsp;<code>Measured YYYY-MM against version X / snapshot reference</code>) and state that third-party behavior evolves across releases. If you created a <em>new</em> file under <code>/memories/</code>, also add a row for it to <code>memories/MEMORY.md</code> (the index)</li>
+<li><strong>Write concisely with temporal qualifications</strong>: bullet points, not prose. Include the <em>why</em> not just the <em>what</em>. When recording facts about any software, tools, APIs, harnesses, or technologies, always attach explicit temporal bounds and provenance (e.g.&nbsp;<code>Measured YYYY-MM against version X / snapshot reference</code>) and state that third-party behavior evolves across releases. If you created a <em>new</em> file under <code>/memories/</code>, also add a row for it to <code>memories/MEMORY.md</code> (the index)</li>
 <li><strong>Deliver, per where step 2/3 routed it:</strong>
 <ul>
 <li><strong>Repository-specific fact, a repo we own</strong> — commit it to that repo’s own agent docs via a PR (<code>CLAUDE.md</code>, <code>.github/copilot-instructions.md</code>, or whatever it already has). If that repo has no agent-doc infrastructure yet, write to its local Claude project memory instead as short-lived staging only (update that directory’s <code>MEMORY.md</code> as an index entry), and hand off that a PR adding agent-doc infrastructure (plus migrating the staged memory there) is still needed.</li>

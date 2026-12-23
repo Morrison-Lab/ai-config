@@ -624,6 +624,18 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
+# ai-config#2036: a daemon that cannot be spawned ends the controller with the
+# cause on stderr, which ensure-open-pr-monitor.py reports.
+with tempfile.TemporaryDirectory() as empty_dir:
+    with patch.object(subject, "STATE_PATH", os.path.join(empty_dir, "s.json")), \
+            patch.object(subject.subprocess, "Popen", side_effect=OSError("no memory")):
+        try:
+            subject.ensure()
+        except SystemExit as stopped:
+            assert "no memory" in str(stopped), stopped
+        else:
+            raise AssertionError("ensure() hid a failed spawn")
+
 with tempfile.TemporaryDirectory() as pydir:
     py_exe = Path(pydir) / "python.exe"
     pyw_exe = Path(pydir) / "pythonw.exe"

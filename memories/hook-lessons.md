@@ -271,7 +271,7 @@ Measured 2026-10-01 on host shiva (48 cores, load about 1.6): `python3 scripts/t
 A Bash call with `run_in_background` and `timeout: 600000` was killed before the run finished.
 Its output had gone only to the task output file, so it was lost with the task.
 
-- **Do:** launch it with `run_in_background: true` and `timeout: 1800000`, redirecting the full log inside the command to a scratchpad file: `python3 -u scripts/test_hooks.py > <scratchpad>/hooks.log 2>&1`, with no trailing `&` (see the double-backgrounding entry in [`claude-code.md`](claude-code.md)).
+- **Do:** launch it with `run_in_background: true` and `timeout: 1800000`, redirecting the full log inside the command to a scratchpad file: `python3 -u scripts/test_hooks.py > <scratchpad>/hooks.log 2>&1`, with no trailing `&` (see the double-backgrounding entry in [`claude-code-bash-tool.md`](claude-code-bash-tool.md)).
   Use `-u` to keep the log in order: redirected to a file, stdout is block-buffered while stderr is line-buffered, so without `-u` a failing suite's stderr dump can land above the still-buffered `FAIL:` summary line it belongs under.
   Then `grep -E '^FAIL: hooks/|^FAIL: [^ ]+ (now has|is in)|suites passed' <scratchpad>/hooks.log` lists every non-case `FAIL` line by path: failing suites, subject mismatches, and coverage failures.
 - **Don't:** run it in the foreground or under a 10-minute timeout.

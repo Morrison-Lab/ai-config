@@ -607,6 +607,7 @@ committed pass.
 
 - [ ] Did I follow a skill but miss a step? → Update the skill
 - [ ] Did a hook or check deny, fail or warn on my work? → strengthen the writer instruction for its rule where a writer reads it before acting, not only the call, per [`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md#when-a-check-catches-you)
+- [ ] Did a hook or check block something its own rule allows? → fix the hook with tests in both directions, or file or comment on an issue, not only a reworded call, per [`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md#when-the-check-is-wrong)
 - [ ] Did this pass add or edit a rule (a `shared/` fragment, `AGENTS.md`, `CLAUDE.md`, a `memories/` note) or a check (a hook, a `scripts/check-*.py`)? → update, in the same PR, the skills that run the task it governs, or write `skill-impact: none - <reason>` in the PR body, per [`write-know-how-into-skills`](../../shared/workflow/write-know-how-into-skills.md#when-you-add-or-edit-a-rule-or-a-check) (`scripts/check-skill-impact.py` fails the PR otherwise)
 - [ ] Did this pass add a hook? → make it deny unless the evidence shows a deny would be wrong.
   Give that evidence in a `Why not deny:` line of its docstring, per [`hook-deny-default`](../../shared/workflow/hook-deny-default.md),

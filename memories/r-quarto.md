@@ -261,7 +261,7 @@ on this runtime.)
   For a **non-user-visible** PR (CI/workflow-only), the
   `no changelog` + `no version increment` labels may skip both, but that
   bypass is per-repo and serodynamics has none: see the label-bypass note in
-  `memories/github-actions.md`.
+  `memories/r-package-ci.md`.
   **This per-PR dev-bump convention is what `Morrison-Lab/gha`'s new
   `bump-dev-version`/`version-check` capabilities ([gha#390](https://github.com/Morrison-Lab/gha/pull/390), tracking [gha#388](https://github.com/Morrison-Lab/gha/issues/388))
   exist to retire** --- both were engineered as a direct fix for the
@@ -275,7 +275,7 @@ on this runtime.)
   hatch for a genuine manual release-version bump
   (`usethis::use_version()`, which still exists outside this automation);
   and the whole "bump above main, re-bump after every merge" chore described
-  above and in `memories/github-actions.md`/`memories/claude-bot-workflows.md`
+  above and in `memories/r-package-ci.md`/`memories/claude-bot-workflows.md`
   no longer applies. As of this writing (2026-07-31) no lab repo has migrated
   yet --- check a given repo's own `.github/workflows/version-check.yml` /
   `version-check.yaml` before assuming which regime it's under. The

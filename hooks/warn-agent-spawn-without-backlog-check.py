@@ -27,8 +27,8 @@ LIMITS
 ------
 A query ran is not evidence its result was read or shaped the routing, and
 the thread and memory halves of the pass are not lexically visible, so only
-the tracker half is checked. Hooks are inert in cloud and web sessions
-(ai-config#2004). Fails open on any parse trouble.
+the tracker half is checked. A cloud project thread can lack a transcript on
+disk (ai-config#6772), and the check needs one. Fails open on any parse trouble.
 """
 from __future__ import annotations
 

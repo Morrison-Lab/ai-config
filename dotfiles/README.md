@@ -17,7 +17,7 @@ puts its files where that machine expects them.
 They are personal and machine-specific, so they don't belong in a shared
 project repo where collaborators would inherit tooling they can't run.
 ai-config is already the home for machine-specific agent configuration, and
-`memories/tools.md` already documents this tooling's behavior.
+`memories/personal-machines.md` already documents this tooling's behavior.
 Documenting behavior is not a backup, though.
 Until these were tracked, the scripts existed in exactly one place, on one
 cluster filesystem, with no history.

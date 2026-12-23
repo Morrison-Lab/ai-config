@@ -1165,6 +1165,13 @@ On a transcript, reply or PR where a hook or check denied, failed or warned on t
 Flag a catch answered only by a corrected resend or a re-pushed fix, with the instruction that should have prevented it unchanged.
 See [`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md#when-a-check-catches-you) ([ai-config#6555](https://github.com/Morrison-Lab/ai-config/issues/6555)).
 
+## Wrong block worked around
+
+Flag work that got past a hook or check its author says was wrong, with nothing done about the hook: a post, commit message, memory note or PR body that says a call was reworded, split or rerouted because a hook misfired, and links no hook fix and no issue.
+Ezra, 2026-12-22: "when a merge hook blocks incorrectly, the agent should fix the hook or at least file an issue" ([`checks-need-writer-and-reviewer-instructions`](../../shared/workflow/checks-need-writer-and-reviewer-instructions.md#when-the-check-is-wrong)).
+For a diff that loosens a hook, build the real miss closest to the newly allowed case and check that it is still blocked.
+A loosened hook with tests in one direction only is a finding too.
+
 ## In-flight items listed as needing the user
 
 On a status reply or relay with a "Needs you" list, check that each item is actionable now: clean, with its checks finished, or a decision only the user can make.

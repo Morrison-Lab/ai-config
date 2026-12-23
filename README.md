@@ -184,20 +184,21 @@ build-time alternative.
 
 The paragraph above covers skills and commands.
 Hooks are different: `hooks/hooks.json` reaches Claude Code only through the
-ai-config **plugin**, and a session that opens this checkout itself never
-installs that plugin, so every enforcement hook was inert in ai-config's own
-web sessions ([#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)).
+ai-config **plugin**.
+On 2026-09-01, a session that opened this checkout itself did not get that
+plugin, so every enforcement hook was inert in ai-config's own web sessions
+([#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)).
+Those sessions now get the hooks from the synced plugin (measured 2026-10-08).
 
 [`plugins/ai-config-hooks/`](plugins/ai-config-hooks/README.md) holds a
-hooks-only plugin meant to close that gap.
+hooks-only plugin that was written to close that gap.
 It used to live in `skills/`, where it loaded in place as
 `ai-config-hooks@skills-dir` through the `.claude/skills` symlink.
 It is parked outside `skills/` because a plugin manifest there is the
 suspected cause of the claude.ai marketplace sync failing since 2026-09-02,
 which dropped ai-config from every cloud session;
 `scripts/validate-skills.py` now refuses one.
-So the gap is open again until the plugin has a home that does not ship
-inside `skills/`.
+While the synced plugin reaches these sessions, they do not need the parked one.
 Its `hooks/hooks.json` is still generated from the canonical catalog by
 `scripts/gen-hooks-plugin.py` (CI fails when the two drift), and each
 command runs through `run-hook.sh`, which stands down when an `ai-config@*`
@@ -569,7 +570,7 @@ The payload gaps that remain and the per-guard status are in
 | `no-owner-silence-while-pr-waits.py` | `Stop` | blocks a stop once per user turn when the thread owns a PR and its last post to the user or coordinator is over an hour old (#5116) |
 | `no-idle-stop-with-open-pr.py` | `Stop` | blocks a stop once per turn when a PR the session subscribed to or created is open with no check running, no FINAL report since the last push, and no pending wake (#6506) |
 | `no-idle-stop-with-open-step.py` | `Stop` | blocks a stop once per turn while the latest `update_progress_checklist` has an unstarted or in-progress step and nothing will wake the thread (no pending `send_later`, trigger, PR subscription, background task, decision card or coordinator message), unless the last post names a blocker or wait or asks a question (#6899) |
-| `no-mwc-ask-for-infra-pr.py` | `PreToolUse` (mcp__hearthbot__.*) | denies a user-visible reply that mentions `mwc`, or asks for a typed `merge <repo> <N> [sha]` line, for a PR provably infrastructure (any PR in a `STANDING_MERGE_GRANT_REPOS` repository, or one whose changed paths all match `INFRA_PATH_PATTERNS`); infra PRs merge under the standing grant (#5097, #6021); an ask about one PR whose merge auto mode refused passes, as a card or a message (#7077) |
+| `no-mwc-ask-for-infra-pr.py` | `PreToolUse` (mcp__hearthbot__.*) | denies a user-visible reply that mentions `mwc`, or asks for a typed `merge <repo> <N> [sha]` line, for a PR provably infrastructure (any PR in a `STANDING_MERGE_GRANT_REPOS` repository, or one whose changed paths all match `INFRA_PATH_PATTERNS`); infra PRs merge under the standing grant; a PR GitHub says is already merged, an issue, `mwc` inside a file or hook name, and the "Waive the check" card pass, and so does an ask about one PR whose merge auto mode refused, as a card or a message (#5097, #6021, #6110, #7077) |
 | `no-ask-to-slide-tag.py` | `PreToolUse` (mcp__hearthbot__.*) | denies a hearthbot message, coordinator or thread message, or decision card that asks leave to slide a floating tag or hands the slide to a runner thread or the user; the agent that finished the infra PR slides it once the gates pass (#6052) |
 | `inject-subagent-rules.py` | `SubagentStart` | injects `shared/workflow/subagent-core-rules.md` into every dispatched subagent, which otherwise starts with only its brief; adds context, never blocks (#4698) |
 | `warn-hedged-checkable-claim.py` | `PreToolUse` (mcp__hearthbot__.*\|mcp__github__add_issue_comment\|mcp__github__update_issue_comment\|mcp__github__add_reply_to_pull_request_comment\|mcp__github__add_comment_to_pending_review\|mcp__github__pull_request_review_write) | warns, never blocks, when a hedge ("likely", "probably", "presumably", "I think", "should be") shares a sentence with a PR or issue reference, a CI or check word, or merged, open or closed: the user's rule is to check it and state the result. |

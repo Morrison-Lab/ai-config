@@ -131,6 +131,8 @@ class AuditTest(unittest.TestCase):
     def test_incomplete_read_gives_no_verdict(self):
         protected = repo("a", *PROTECTING)
         private = repo("hidden", *PROTECTING, private=True)
+        archived = repo("old", private=True, archived=True)
+        fork = repo("fork", private=True, fork=True)
         results = {
             "misses public": run([[protected]], public_repos=2),
             "sees more than exist": run([[protected]], public_repos=0),
@@ -139,7 +141,9 @@ class AuditTest(unittest.TestCase):
             "no pages": run([]),
             "unreadable repository": run([[protected, None]]),
             "unknown public count": run([[protected]], public_repos=None),
-            "misses private": run([[private]], "--min-private", "2"),
+            "misses private": run(
+                [[private, archived, fork]], "--min-private", "2"
+            ),
         }
         for case, (status, out, err) in results.items():
             with self.subTest(case):

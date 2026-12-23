@@ -34,7 +34,7 @@ Exit status:
   1: at least one is not.
   2: no verdict, because
      - a read failed or came back short; or
-     - the token sees fewer private repositories than `--min-private`.
+     - there are fewer private repositories to examine than `--min-private`.
 
 Requires `gh`, signed in.
 """
@@ -142,12 +142,11 @@ def fetch_repos(org, api):
     return repos
 
 
-def check_coverage(org, repos, api, min_private):
-    """Checks that the list is as long as it should be.
+def check_public_count(org, repos, api):
+    """Checks the list against the organization's own public count.
 
     Raises:
-      AuditError: the number of public repositories is not the organization's
-        own count, or there are fewer than `min_private` private ones.
+      AuditError: the two differ.
     """
     organization = api("the organization", f"orgs/{org}")
     n_expected = read(organization, "public_repos")
@@ -158,9 +157,27 @@ def check_coverage(org, repos, api, min_private):
             f"this token sees {n_public} public repositories, "
             f"but GitHub counts {n_expected}"
         )
+
+
+def select_in_scope(repos):
+    """Returns the repositories that are neither archived nor forks."""
+    return [
+        repo
+        for repo in repos
+        if not (read(repo, "archived") or read(repo, "fork"))
+    ]
+
+
+def check_private_count(in_scope, min_private):
+    """Checks that enough private repositories are there to examine.
+
+    Raises:
+      AuditError: there are fewer than `min_private`.
+    """
+    n_private = sum(read(repo, "private") for repo in in_scope)
     if n_private < min_private:
         raise AuditError(
-            f"this token sees {n_private} private repositories, "
+            f"this token gives {n_private} private repositories to examine, "
             f"fewer than --min-private {min_private}"
         )
 
@@ -193,13 +210,8 @@ def is_protected(org, repo, api):
     return REQUIRED_RULES <= rules_in_force
 
 
-def build_report(org, repos, api, show_private):
+def build_report(org, in_scope, api, show_private):
     """Returns the exit status and the text to print."""
-    in_scope = [
-        repo
-        for repo in repos
-        if not (read(repo, "archived") or read(repo, "fork"))
-    ]
     with ThreadPoolExecutor(N_WORKERS) as pool:
         results = pool.map(lambda repo: is_protected(org, repo, api), in_scope)
         missing = [
@@ -240,7 +252,7 @@ def parse_args(argv):
         type=int,
         default=0,
         metavar="N",
-        help="fail when the token sees fewer than N private repositories",
+        help="fail with fewer than N private repositories to examine",
     )
     parser.add_argument(
         "--show-private",
@@ -255,8 +267,10 @@ def main(argv=None, api=gh_json):
     args = parse_args(argv)
     try:
         repos = fetch_repos(args.org, api)
-        check_coverage(args.org, repos, api, args.min_private)
-        status, text = build_report(args.org, repos, api, args.show_private)
+        check_public_count(args.org, repos, api)
+        in_scope = select_in_scope(repos)
+        check_private_count(in_scope, args.min_private)
+        status, text = build_report(args.org, in_scope, api, args.show_private)
     except AuditError as exc:
         print(f"check-org-rulesets: no verdict: {exc}", file=sys.stderr)
         if exc.detail and args.show_private:

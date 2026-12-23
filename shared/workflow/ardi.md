@@ -81,6 +81,14 @@ Tracked as ai-config#1571.)
   If one is in flight, the retry cancels it.
 - **Don't:** read a green, nothing-pending PR as reviewed on such a repo --- that is also what an invisible cancelled gate looks like.
 
+**One session owns each PR's review dispatch.**
+When you delegate work that opens a PR, the brief says who dispatches its review, and by default that is whoever opens it.
+Before dispatching for a PR, list the runs for its branch and skip the dispatch if one is not `completed`.
+Match on the branch, because a run's title is the workflow's name, not the PR's.
+
+- **Do:** run `gh api "repos/<owner>/<repo>/actions/workflows/<file>/runs?branch=<PR-branch>" --jq '.workflow_runs[] | select(.status != "completed") | .id'` first, and dispatch only when it prints nothing.
+- **Don't:** dispatch because a delegated agent's PR shows no review check yet --- the agent may have dispatched seconds earlier, and your run cancels it (ai-config#1331).
+
 **A cancelled run is invisible to a session READING the PR and loud to one
 SUBSCRIBED to it, and the second is the dangerous direction.**
 

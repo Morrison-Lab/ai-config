@@ -3443,6 +3443,10 @@ def submodule_removal_paths(text: str, paths: set) -> bool:
                 # deleted; a hunk can open mid-section, which counts as kept.
                 in_deleted = False
                 for line in hunk:
+                    if line.startswith("\\"):
+                        # `\ No newline at end of file`: about the line
+                        # above it, not a line of the file.
+                        continue
                     if line.startswith("+"):
                         return False
                     if not line.startswith("-"):

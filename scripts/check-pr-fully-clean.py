@@ -117,7 +117,7 @@ from fences import (  # noqa: E402
 from payload_fetcher import PayloadError, PayloadFetcher  # noqa: E402
 from copilot_suppressed import suppressed_block_labels  # noqa: E402
 from maintainer_feedback import (  # noqa: E402
-    AGENT_REPLY_RE, REVIEW_COMMENT_RE, maintainer_logins, unread_maintainer_feedback)
+    AGENT_REPLY_RE, maintainer_logins, unread_maintainer_feedback)
 from pull_request import extract_request_names  # noqa: E402
 import section_links  # noqa: E402
 import preview_deploy  # noqa: E402
@@ -1927,16 +1927,21 @@ def check_maintainer_feedback(pr) -> Tuple[bool, List[str]]:
     return False, [f"Maintainer feedback no agent reply has answered: {item}" for item in unread]
 
 
+# The one line that answers Copilot's suppressed findings (ai-config#3170).
+SUPPRESSED_ANSWER_RE = re.compile(
+    r"^Suppressed findings:[ \t]*\S", re.IGNORECASE | re.MULTILINE)
+
+
 def check_copilot_suppressed(pr) -> Tuple[bool, List[str]]:
     """Fail when a Copilot review holds a collapsed block of suppressed
     findings that no later agent reply answers (ai-config#3170).
 
     Such a finding makes no inline comment and states no verdict, so no other
-    check here sees it. A review `classify_verdict` already reads as not-clean
-    is skipped: it blocks on its own, and a later clean verdict clears it. A
-    maintainer login's agent reply that uses the word "suppressed" answers
-    every block posted before it, so a disposition written for something else
-    does not."""
+    check here sees it. A review that also reads as not clean is checked too,
+    since a later clean verdict clears that verdict and not the finding. The
+    answer is an agent reply from a maintainer login with a line that starts
+    `Suppressed findings:`, posted after the review. One exact form, so a
+    comment that only mentions the block does not answer it."""
     data = getattr(pr, "_data", {}) or {}
     comments, reviews = data.get("comments") or [], data.get("reviews") or []
     maintainers = maintainer_logins()
@@ -1949,8 +1954,7 @@ def check_copilot_suppressed(pr) -> Tuple[bool, List[str]]:
          for item in [*comments, *reviews]
          if login(item).lower() in maintainers
          and AGENT_REPLY_RE.search(item.get("body") or "")
-         and not REVIEW_COMMENT_RE.search(item.get("body") or "")
-         and re.search(r"\bsuppressed\b", item.get("body") or "", re.IGNORECASE)),
+         and SUPPRESSED_ANSWER_RE.search(item.get("body") or "")),
         default="")
 
     issues: List[str] = []
@@ -1963,13 +1967,12 @@ def check_copilot_suppressed(pr) -> Tuple[bool, List[str]]:
         when = review.get("submittedAt") or ""
         if not labels or (answered and answered > when):
             continue
-        if classify_verdict(body, review.get("state") or "", author) == "not-clean":
-            continue
         issues.append(
             f"Copilot review at {when} has a collapsed findings block "
             f"({'; '.join(labels)}) that no agent reply has answered: read it in the "
-            "review body, fix or rebut each finding, and post a PR comment that "
-            "says what you did with the suppressed findings (ai-config#3170)")
+            "review body, fix or rebut each finding, and post a PR comment with a "
+            "line that starts `Suppressed findings:` and says what you did with "
+            "each (ai-config#3170)")
     if not issues:
         print("✓ No collapsed Copilot findings block is unanswered.")
     return not issues, issues

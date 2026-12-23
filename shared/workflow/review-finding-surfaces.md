@@ -126,10 +126,13 @@ and the verdict's own conclusion every round.**
   tool.
 
   The checker blocks on a suppressed block until an agent reply answers it.
-  Post that reply as a PR comment after the Copilot review, say what you did
-  with each suppressed finding, and use the word "suppressed" in it.
-  A reply that does not use the word leaves the block standing, so a
-  disposition written for something else cannot clear it.
+  Post that reply as a PR comment after the Copilot review, under a maintainer login, with one line in this form:
+
+  ```text
+  Suppressed findings: fixed the loop bound in a.py; the second one is wrong because the caller checks it.
+  ```
+
+  A later clean review does not replace the reply, and a comment that only mentions the block does not answer it.
 
   One surface stays outside it.
   A body carrying findings under no parsable verdict *is* fetched, and
@@ -217,8 +220,8 @@ and the verdict's own conclusion every round.**
   having performed this section --- it covers check runs and verdict-bearing
   review items, thread state, and Copilot's suppressed block, and a body that
   carries findings under no parsable verdict is outside what it counts.
-- **Do:** answer a suppressed block with a later PR comment that names the
-  suppressed findings and what you did with each.
+- **Do:** answer a suppressed block with a later PR comment holding a
+  `Suppressed findings:` line that says what you did with each.
 
 **A comment can be evidence-dense, correct throughout, and state no verdict at
 all --- and its density is what gets read as the conclusion.**

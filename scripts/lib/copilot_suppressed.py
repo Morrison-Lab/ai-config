@@ -57,8 +57,9 @@ def suppressed_block_labels(
     """Labels of the live, non-empty suppressed blocks in a Copilot body.
 
     ``scan`` and ``cited`` are the pair
-    ``strip_cited_finding_vocab_with_mask`` returns. A label inside a code
-    span, a fence, or an HTML comment is quoted rather than live. A block with
+    ``strip_cited_finding_vocab_with_mask`` returns, which has already blanked
+    code spans, fences, and quotations. A label inside an HTML comment is not
+    live either. A block with
     nothing under its label, or a label that counts ``(0)``, holds no finding.
     """
     comments = _find_html_comment_spans(scan, cited, match_is_cited)
@@ -73,8 +74,6 @@ def suppressed_block_labels(
             start = match_content_start(match)
             label, closer, _rest = match.group(1).partition("</summary>")
             if not _WORD.search(label) or _ZERO_COUNT.search(label):
-                continue
-            if match_is_cited(cited, start, match.end(1)):
                 continue
             if _position_in_spans(start, comment_starts, comments):
                 continue

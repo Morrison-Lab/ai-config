@@ -337,7 +337,9 @@ NO_BLOCK = {
     "html comment": "<!--\n" + BLOCK_SUMMARY + "-->\n",
     "heading outside details": "### Suppressed comments (1)\n\nThe loop never ends.\n",
 }
-ANSWER = REPLY.replace("Done in abc1234.", "Fixed the suppressed finding in abc1234.")
+ANSWER = "Suppressed findings: fixed the loop in abc1234.\n\n" + REPLY
+# ai-config#3084 holds a block under a heading that reads as not clean.
+NOT_CLEAN_BLOCK = "### \U0001f7e1 Changes recommended\n\n" + BLOCK_HEADING
 
 
 class TestCopilotSuppressed(unittest.TestCase):
@@ -351,7 +353,9 @@ class TestCopilotSuppressed(unittest.TestCase):
         return issues
 
     def test_each_block_shape_blocks(self):
-        for body in (BLOCK_SUMMARY, BLOCK_LOW_CONFIDENCE, BLOCK_HEADING):
+        self.assertEqual(checker.classify_verdict(
+            NOT_CLEAN_BLOCK, "COMMENTED", COPILOT), "not-clean")
+        for body in (BLOCK_SUMMARY, BLOCK_LOW_CONFIDENCE, BLOCK_HEADING, NOT_CLEAN_BLOCK):
             with self.subTest(body=body):
                 issues = self.run_check(pr_data(reviews=[review(body, COPILOT)]))
                 self.assertEqual(len(issues), 1)
@@ -376,13 +380,21 @@ class TestCopilotSuppressed(unittest.TestCase):
         cases = {
             "before the review": ([comment(ANSWER, when=EARLIER)], LATER),
             "does not name the block": ([comment(REPLY)], EARLIER),
-            "no agent marker": ([comment("The suppressed finding is fine.")], EARLIER),
+            "only mentions the block": ([comment(
+                "CI is green. I did not look at the suppressed findings: later.\n\n" + REPLY)], EARLIER),
+            "empty answer line": ([comment("Suppressed findings:\n\n" + REPLY)], EARLIER),
+            "no agent marker": ([comment("Suppressed findings: they are fine.")], EARLIER),
             "not a maintainer": ([comment(ANSWER, login="someone")], EARLIER),
         }
         for name, (comments, when) in cases.items():
             with self.subTest(name):
                 self.assertEqual(len(self.run_check(pr_data(
                     comments, [review(BLOCK_SUMMARY, COPILOT, when=when)]))), 1)
+
+    def test_a_later_clean_review_does_not_answer(self):
+        reviews = [review(NOT_CLEAN_BLOCK, COPILOT, when=EARLIER),
+                   review("### Verdict\n\nReady for merge.\n", COPILOT)]
+        self.assertEqual(len(self.run_check(pr_data(reviews=reviews))), 1)
 
     def test_a_reply_answers_only_earlier_blocks(self):
         issues = self.run_check(pr_data([comment(ANSWER, when=PUSHED)], [

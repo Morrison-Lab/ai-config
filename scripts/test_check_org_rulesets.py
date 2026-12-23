@@ -3,6 +3,7 @@
 import contextlib
 import importlib.util
 import io
+import os
 import subprocess
 import sys
 import unittest
@@ -135,6 +136,7 @@ class AuditTest(unittest.TestCase):
         require = "--require-private"
         results = {
             "misses public": run([[protected]], public_repos=2),
+            "sees more than exist": run([[protected]], public_repos=0),
             "lists one twice": run([[protected], [protected]]),
             "nothing visible": run([[]]),
             "no pages": run([]),
@@ -224,6 +226,17 @@ class AuditTest(unittest.TestCase):
                     self.assertEqual(audit.main(flags), 2)
                     self.assertIn(expected, err.getvalue())
                     self.assertEqual("secret-name" in err.getvalue(), is_shown)
+
+    def test_no_verdict_reaches_the_process_exit_status(self):
+        done = subprocess.run(
+            [sys.executable, str(SCRIPT)],
+            env={**os.environ, "PATH": ""},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(done.returncode, 2, done.stderr)
+        self.assertIn("no verdict: cannot run gh", done.stderr)
 
 
 class ApplyAllTest(unittest.TestCase):

@@ -801,6 +801,7 @@ When the user gives an MWC grant (e.g. `/mwc` or "merge when confident"):
    - **Merge**:
      `gh pr merge "<number>" -R "<owner>/<repo>" --squash --delete-branch --match-head-commit "<pinned-sha>"`,
      the pin being the `headRefOid` recorded before the instrument ran;
+     use `--merge` in place of `--squash` when open PRs target the PR's branch, per [`merge-it`](../merge-it/SKILL.md)'s dependents exception;
      on a base that requires a merge queue, stop and report instead, per
      [#3030](https://github.com/Morrison-Lab/ai-config/issues/3030).
      In a cloud session, merge with the MCP `merge_pull_request` tool, passing `owner`, `repo`, `pullNumber`, `merge_method: squash` and `expectedHeadSha: <pinned-sha>` ([`AGENTS.md`](../../AGENTS.md)'s "Cloud sessions use MCP tools").

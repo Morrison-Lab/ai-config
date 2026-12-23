@@ -194,6 +194,15 @@ A reviewer that ran and returned not-clean is not unavailable.
   (and/or a merge-of-main commit) — it gives `main` one clean commit. Use a
   plain merge commit only if the user asks or the repo clearly prefers it; don't
   stop to ask for a method on a routine feature PR.
+- **Exception: a PR with open dependents gets a merge commit, not a squash.**
+  Squash gives the base PR's commits a new SHA, while each stacked branch still carries the originals,
+  so every dependent then conflicts on each co-touched file and costs a deconflict, a CI run and a review round
+  (measured 2026-08-22 in a throwaway repo:
+  squash conflicted and a merge commit synced clean; [ai-config#1950](https://github.com/Morrison-Lab/ai-config/issues/1950)).
+  Before choosing the method, list the dependents:
+  `gh pr list -R "<owner>/<repo>" --state open --base "<head-ref of the PR>"`.
+  When that returns anything, merge with `--merge` (`merge_method=merge`), and say in the report which PRs it spared.
+  `cascade` step 3 only remediates the squash case, so this check removes the cost that step cleans up.
 - Give the squash an accurate **commit title and body** when the PR body has
   gone stale across the review loop — pass `commit_title` / `commit_message`
   rather than letting GitHub paste the outdated description. Keep `Closes #N` in

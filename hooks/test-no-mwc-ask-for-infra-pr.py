@@ -155,6 +155,128 @@ def blind_cases():
     return fails
 
 
+GHA = "https://github.com/Morrison-Lab/gha/pull/2174"
+REFUSED = "auto mode blocked my merge as destructive"
+# The asks refused on lds#4244 on 2026-12-22 (ai-config#7077), about an infra PR
+# this test can classify with no lookup.
+FULL_CARD = {"question": f"Can I merge {GHA}?",
+             "context": f"You resumed the backlog, and [this fix]({GHA}) passes reviews and checks, but {REFUSED}.",
+             "options": [{"label": "Merge it", "consequence": f"I merge {GHA}"},
+                         {"label": "Not now", "consequence": "It stays open"}],
+             "recommended": 0, "update_type": "ready",
+             "see_more": "I counted it under your infra grant because of your Dec 1 \"yes\" on "
+                         "[lds#3517](https://github.com/Morrison-Lab/lds/pull/3517).\n\n"
+                         "Merging would put commit c077719 on main, which republishes the site."}
+LINE_MESSAGE = ("The [preview of gha#2174](https://example.org/pr-2174/) is up.\nTo merge it, type this here:\n\n"
+                "```\nmerge gha#2174\n```\n\n"
+                "What I tried: my own merge (auto mode refused it) and an approval card (a hook refused it twice).\n"
+                "No other way works without your line.")
+FIRST_MESSAGE = (f"[gha#2174]({GHA}) is ready for you to merge. To merge it, type:\n\n```\nmerge gha#2174\n```\n\n"
+                 "All 14 affected pages now build as PDFs.")
+COORD_REPORT = (f"Auto mode refused my merge of {GHA}, so I told Ezra it is open and needs a go-ahead. Please route an "
+                "ai-config defect: hooks/no-mwc-ask-for-infra-pr refused a request_decision card.")
+
+
+def said(sentence, ask="Can I merge gha#2174?"):
+    """A message with *sentence* before an ask."""
+    return {"text": f"{sentence} {ask}"}
+
+
+# (name, tool, tool_input, denied when no transcript is readable, denied when a
+# transcript shows that auto mode refused gha#2174, denied when one shows nothing)
+REFUSAL_CASES = [
+    ("the full card with context, see_more and update_type", DECIDE, FULL_CARD, False, False, True),
+    ("a message with a copyable line that says the merge was refused", POST, {"text": LINE_MESSAGE},
+     False, False, True),
+    ("a message with a copyable line that says nothing of a refusal", POST, {"text": FIRST_MESSAGE},
+     True, False, True),
+    ("a report to the coordinator that names this hook", COORD, {"text": COORD_REPORT}, False, False, False),
+    ("a card in other words", DECIDE, dict(OTHER_CARD, context="The classifier denied my merge."), False, False, True),
+    ("a card in other words, no statement", DECIDE, OTHER_CARD, True, False, True),
+    ("passive wording", POST, said("My merge was blocked by auto mode."), False, False, True),
+    ("a second infra PR", POST, said("Auto mode refused my merge.", "Can I merge gha#2174 and macros#99?"),
+     True, True, True),
+    ("a second PR asked for in see_more", DECIDE, dict(FULL_CARD, see_more="Also merge macros 99."), True, True, True),
+    ("a group of PRs beside it", POST,
+     said("Auto mode refused my merge.", "Can I merge gha#2174 and the caller PRs?"), True, True, True),
+    ("the rest beside it", POST, said("Auto mode refused my merge.", "Can I merge gha#2174 and the rest?"),
+     True, True, True),
+    ("a second PR asked for as merging", POST,
+     said("Auto mode refused my merge.", "Can I merge gha#2174? Please also approve merging macros#99."),
+     True, True, True),
+    ("a remark about these changes", POST,
+     said("Auto mode refused my merge.", "Can I merge gha#2174? Merging these changes only touches CI."),
+     False, False, True),
+    ("a second PR named with no merge verb", POST,
+     said("Auto mode refused my merge.", "Can I merge gha#2174? Also macros#99."), True, True, True),
+    ("the rest in a sentence of its own", POST,
+     said("Auto mode refused my merge.", "Can I merge gha#2174? Then the rest."), True, True, True),
+    ("and the others too", POST,
+     said("Auto mode refused my merge.", "Can I merge gha#2174? And the others too?"), True, True, True),
+    ("a remark about the rest of CI", POST,
+     said("Auto mode refused my merge.", "Can I merge gha#2174? Also the rest of CI passes. Then everything is green."),
+     False, False, True),
+    ("a remark about all checks", POST,
+     said("Auto mode refused my merge.", "Can I merge gha#2174? CI passes and all reviews are clean."),
+     False, False, True),
+    ("a hyphenated mwc", POST, said("Auto mode refused my merge.", "Does gha#2174 need an mwc-grant?"),
+     True, True, True),
+    ("an unrelated negation before the statement", POST,
+     said("No checks are failing, but auto mode refused my merge."), False, False, True),
+    ("the coordinator asked to merge it", COORD, said("Auto mode refused my merge.", "Please merge gha#2174."),
+     True, True, True),
+    ("every ready one beside it", DECIDE, dict(FULL_CARD, see_more="Yes also means I merge every ready one."),
+     True, True, True),
+    ("an mwc asked for beside it", POST, said("Auto mode refused my merge.", "Type mwc to merge gha#2174."),
+     True, True, True),
+    ("another PR's merge was refused", POST, said("Auto mode refused my merge of macros#99."), True, True, True),
+    ("a conditional", POST, said("If auto mode refused my merge I would say so."), True, False, True),
+    ("a negated statement", POST, said("My merge was not refused by auto mode."), True, False, True),
+    ("a hook, not auto mode, refused it", POST, said("A hook refused my merge."), True, False, True),
+    ("auto mode refused something else", POST, said("Auto mode refused my push."), True, False, True),
+]
+
+
+def denied_transcript():
+    """Records of a session whose merge of gha#2174 the classifier refused."""
+    command = "gh api -X PUT repos/Morrison-Lab/gha/pulls/2174/merge -f merge_method=squash"
+    why = "Permission for this action was denied by the Claude Code auto mode classifier. Reason: Destructive."
+    return [
+        {"type": "user", "message": {"role": "user", "content": "go"}},
+        {"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": command}}]}},
+        {"type": "user", "toolDenialKind": "automode-blocked", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": "t1", "is_error": True,
+             "content": [{"type": "text", "text": why}]}]}}]
+
+
+def refusal_cases():
+    """ai-config#7077: one ask about a refused merge passes, whatever its form."""
+    fails = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        shown, silent = os.path.join(tmp, "denied.jsonl"), os.path.join(tmp, "none.jsonl")
+        for path, records in ((shown, denied_transcript()), (silent, denied_transcript()[:1])):
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.writelines(json.dumps(r) + "\n" for r in records)
+        for name, tool, tool_input, *wants in REFUSAL_CASES:
+            # An empty path is what lds#4244's thread had.
+            for where, path, want in zip(("no transcript", "refusal shown", "no refusal shown"),
+                                         ("", shown, silent), wants):
+                payload = {"tool_name": tool, "tool_input": tool_input, "transcript_path": path}
+                p = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), capture_output=True,
+                                   text=True, env=dict(PROJECT_ENV, NO_MWC_INFRA_HOOK_DISABLE_FETCH="1"))
+                spec = json.loads(p.stdout)["hookSpecificOutput"] if p.stdout else {}
+                got = spec.get("permissionDecision") == "deny"
+                ok = p.returncode == 0 and got == want
+                # A blind refusal of an ask says how to ask; a blind pass says what it could not see.
+                if ok and not path and got:
+                    ok = "Auto mode refused my merge of PR." in spec["permissionDecisionReason"]
+                print(("  ok      " if ok else "  FAIL    ") + f"{name} ({where})"
+                      + ("" if ok else f" {p.stdout!r}"))
+                fails += 0 if ok else 1
+    return fails
+
+
 # What the stub `gh` answers for `repos/<repo>/issues/<N>`; anything else fails.
 ISSUES = {
     "morrison-lab/gha/issues/1": {"number": 1, "pull_request": {"merged_at": "2026-12-22T00:00:00Z"}},
@@ -322,11 +444,12 @@ def main():
     print(("  ok      " if ok else "  FAIL    ") + "fails open on garbage stdin")
     fails += 0 if ok else 1
     fails += blind_cases()
+    fails += refusal_cases()
     fails += state_cases()
     rc, out = run(POST, "a-mwc-" * 30000 + "~", timeout=5)
     print(("  ok      " if rc == 0 else "  FAIL    ") + "a long hyphenated token stays fast")
     fails += 0 if rc == 0 else 1
-    total = len(CASES) + 2 + 7 + len(STATE_CASES)
+    total = len(CASES) + 2 + 7 + 3 * len(REFUSAL_CASES) + len(STATE_CASES)
     print(f"\n{total - fails}/{total} correct")
     return 1 if fails else 0
 

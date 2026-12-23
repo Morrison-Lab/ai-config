@@ -850,6 +850,14 @@ Cutting the diff to the action and its scripts (about 10 KB, tests and docs left
 - **Do:** when every free model stalls on a whole diff, send the core files alone and say in the review which files were left out.
 - **Don't:** retry the same whole-diff prompt on another free model after a timeout, or read the silence as a model failure.
 
+### 3a. Send the fix for an OpenCode mistake back to OpenCode, with its own UMS pass
+
+Inferred from Ezra's `agy` directive (2026-09-02, [ai-config#3073](https://github.com/Morrison-Lab/ai-config/issues/3073)).
+His wording named `agy` only.
+When a checker, gate, test or reviewer finds a defect in OpenCode output, re-dispatch the fix to the same model, name the owning memory file in the brief, and ask for the fix and a dated entry (pattern to adopt, anti-pattern to stop) together.
+Confirm the entry landed with `git diff -- <memory file>` before committing.
+The full rule is in [`delegate-to-agy`](../delegate-to-agy/SKILL.md) step 4a.
+
 ### 4. Detect failure
 
 With no `-o` capture file, key on the exit status and on empty stdout.

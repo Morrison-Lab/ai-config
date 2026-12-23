@@ -121,6 +121,20 @@ A `nohup` launcher returning is not the run finishing.
   The memory allows `--dangerously-skip-permissions` only for a fully trusted brief, and this skill never uses it.
   For read-only work, embed the material in the brief instead.
 
+### 4a. Send the fix for an `agy` mistake back to `agy`, with its own UMS pass
+
+Ezra's directive (2026-09-02, [ai-config#3073](https://github.com/Morrison-Lab/ai-config/issues/3073)): "have agy run ums every time it makes a mistake".
+When a checker, gate, test or reviewer finds a defect in output an `agy` dispatch produced, dispatch the fix round to `agy` again rather than patching it yourself.
+
+- **Do:** put this line in every `agy` brief, naming the agent's memory file in the same brief: "If you find or are told of a mistake you made, append a dated entry (the pattern to adopt and the anti-pattern to stop) to the memory file named in this brief before you finish."
+  In the fix-round brief, also quote the defect and the check that found it, and ask for the fix and the entry together.
+  The owning memory file lives on the default branch, never in the PR branch the agent is working, so the entry reaches the next dispatch ([`improve-your-subagents`](../../shared/workflow/improve-your-subagents.md)).
+- **Do:** before you commit, read the diff and confirm the entry landed in that file (`git diff -- <memory file>`).
+- **Don't:** accept the corrected code alone, or write the memory entry yourself in place of `agy`: the point is that the agent that erred records its own correction.
+
+Ezra's wording named `agy`.
+Applying the same rule to `delegate-to-codex` and `delegate-to-opencode` is an inference, recorded in those skills.
+
 ### 5. Posting a cross-harness review to a PR
 
 When posting an `agy` review to a PR under a user or Remote Control session,

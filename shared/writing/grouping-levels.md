@@ -273,6 +273,11 @@ within it: a title, or a table of contents, can signal that a page is
 carrying two topics instead of one --- a grouping that never earned its
 place because it should not exist at all.
 
+psw states the rule for readers and writers, with a worked example of a split:
+[Give each page one topic](https://morrison-lab.github.io/psw/chapters/paper-organization.html#one-topic-per-page)
+([psw#695](https://github.com/Morrison-Lab/psw/issues/695)).
+This section is the review-side restatement of it.
+
 Length alone is a weak signal.
 A long title naming one concept ("Maximum Likelihood Inference") is fine,
 and near-synonyms joined by "and" ("Exploratory and Descriptive Methods")

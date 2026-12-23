@@ -33,7 +33,7 @@ def decide(command, cwd):
     m = PUSH.search(command)
     if not m or ALLOW.search(command):
         return None
-    where = m.group(1) or cwd
+    where = os.path.join(cwd, m.group(1)) if m.group(1) else cwd
     if not where or not os.path.isdir(where):
         return None
     script = os.path.join(where, SCRIPT)

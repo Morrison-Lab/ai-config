@@ -24,7 +24,8 @@ def make_repo(rule_text, with_script=True, baseline="{}"):
     if with_script:
         shutil.copy(os.path.join(ROOT, "scripts", "check-personal-identifiers.py"),
                     os.path.join(d, "scripts"))
-    with open(os.path.join(d, "scripts", "personal-identifiers-baseline.json"), "w") as f:
+    with open(os.path.join(d, "scripts", "personal-identifiers-baseline.json"), "w",
+              encoding="utf-8") as f:
         f.write(baseline)
     with open(os.path.join(d, "shared", "rule.md"), "w", encoding="utf-8") as f:
         f.write(rule_text)

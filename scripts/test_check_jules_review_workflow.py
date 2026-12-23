@@ -52,7 +52,7 @@ on:
 jobs:
   review:
     steps:
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "24"
       - id: preflight
@@ -184,15 +184,15 @@ TRAILING_PROSE = tweak(
 )
 
 MISSING_SETUP_NODE = tweak(
-    "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020\n"
+    "      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce\n"
     '        with:\n          node-version: "24"\n',
     '          node-version: "24"\n',
 )
 
 # Substring still present; line-anchored finder must still fail.
 COMMENTED_SETUP_NODE = tweak(
-    "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020\n",
-    "      # uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020\n",
+    "      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce\n",
+    "      # uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce\n",
 )
 
 WRONG_NODE_VERSION = tweak(

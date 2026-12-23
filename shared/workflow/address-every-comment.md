@@ -287,6 +287,14 @@ exclude another spelling of the very same claim (an issue-reopen date).
   underlying word or fact once more and treat a non-empty result as
   informative --- even inside the commit whose own message claims
   completeness.
+- **Do:** search every tracked text file (`git grep -I`, with no `*.md` or
+  `*.py` filter), then read the whole section around each hit for a sentence
+  that says the same thing in other words.
+  On [ai-config#7064](https://github.com/Morrison-Lab/ai-config/pull/7064)
+  (2026-12-22) a search limited by file type missed the `why` text in
+  `hooks/hooks.json`, and "the gap is open again" two paragraphs below an
+  edited line stated the old claim without its search words.
+  Each miss cost a review round.
 - **Don't:** assume a single per-section note discharges a claim restated in
   other sections of the same file, even after a whole-file grep already
   confirmed every wording variant of the search term.

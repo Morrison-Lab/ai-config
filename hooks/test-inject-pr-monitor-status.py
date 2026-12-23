@@ -137,7 +137,7 @@ with tempfile.TemporaryDirectory() as d:
 
 # ai-config#2035: the states the per-PR poller itself writes are reported on
 # the first error and once more when the same error has repeated.
-_poller_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])),
+_poller_path = os.path.join(os.path.dirname(os.path.realpath(sys.argv[1])),
                             "no-unmonitored-pr.py")
 _poller_spec = importlib.util.spec_from_file_location("poller", _poller_path)
 poller = importlib.util.module_from_spec(_poller_spec)

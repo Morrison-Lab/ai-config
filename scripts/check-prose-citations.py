@@ -75,9 +75,13 @@ MIN_QUOTE = 12
 # `file.md`'s "phrase", linked or not: a quotation with no verb to mark it.
 POSSESSIVE_RE = re.compile(
     "`(?P<path>[\\w.-]+(?:/[\\w.-]+)*\\.[A-Za-z]{1,5})(?::\\d+(?:-\\d+)?)?`"
-    "(?:\\]\\((?P<link>[^)\\s#]*)[^)\\s]*\\))?['\u2019]s\\s+"
+    "(?:\\]\\((?P<link>[^)\\s#]*)(?:#[^)\\s]*)?\\))?['\u2019]s\\s+"
+    "(?:(?:own|section|heading|rule)\\s+)?[*_]{0,2}"
     "(?:\"(?P<text>[^\"]*)\"|\u201c(?P<curly>[^\u201c\u201d]*)\u201d)"
 )
+# Where a quotation is elided, and the blockquote markers a wrap leaves behind.
+ELLIPSIS_RE = re.compile("\\[?(?:\\.\\.\\.|\u2026)\\]?")
+BLOCKQUOTE_RE = re.compile(r"(?m)^[ \t]*(?:>[ \t]*)+")
 # A `host:port` reads like `name.ext:N`; these "extensions" are domains.
 DOMAIN_EXTS = {"com", "org", "net", "io", "dev", "edu", "gov", "ai", "co",
                "local", "app", "info", "us", "uk"}
@@ -132,10 +136,13 @@ def resolve(root: Path, citing: str, cited: str) -> Path | None:
     for candidate in (root / cited, (root / citing).parent / cited):
         # Never read outside the repository: a `../` citation would otherwise
         # report facts about files the PR does not own into the CI log.
-        if not candidate.resolve().is_relative_to(root.resolve()):
+        try:
+            if not candidate.resolve().is_relative_to(root.resolve()):
+                continue
+            if candidate.is_file():
+                return candidate
+        except OSError:  # e.g. a link component too long for the file system
             continue
-        if candidate.is_file():
-            return candidate
     return None
 
 
@@ -144,8 +151,38 @@ def squash(text: str) -> str:
 
 
 def loose(text: str) -> str:
-    """Ignore case and em-dash spelling: a cited heading is often recased."""
-    return squash(text).replace("\u2014", "---").casefold()
+    """Ignore differences that do not change what was quoted: case, wrapping,
+    markdown emphasis and links, curly quotes, and the em-dash spelling."""
+    text = BLOCKQUOTE_RE.sub("", text)
+    text = re.sub(r"\[([^\]\n]*)\]\([^)\s]*\)", r"\1", text)
+    text = text.replace("\u2014", "---").replace("\u2019", "'")
+    text = text.replace("\u201c", '"').replace("\u201d", '"')
+    return squash(re.sub(r"[*`]", "", text)).casefold()
+
+
+def quoted_in(quote: str, body: str) -> bool:
+    """Whether each piece of `quote` around an ellipsis is in `body`, in order."""
+    haystack = loose(body)
+    at = 0
+    for piece in ELLIPSIS_RE.split(quote):
+        needle = loose(piece).strip(" .,;:!?")
+        at = haystack.find(needle, at)
+        if at < 0:
+            return False
+        at += len(needle)
+    return True
+
+
+def possessive_target(root: Path, citing: str, path: str,
+                      link: str | None) -> Path | None:
+    """The file a `path`'s quotation is about: the linked one, when linked."""
+    if link and "://" in link:  # another repository's file, or a web page
+        return None
+    if link:
+        target = resolve(root, citing, (Path(citing).parent / link).as_posix())
+        if target is not None:
+            return target
+    return resolve(root, citing, path)
 
 
 def issue_body(num: str, repo: str | None, cache: dict[str, str | None]) -> str | None:
@@ -169,7 +206,8 @@ def issue_body(num: str, repo: str | None, cache: dict[str, str | None]) -> str 
 
 
 def check_line(root: Path, citing: str, text: str, issues: bool,
-               repo: str | None, cache: dict) -> list[tuple[str, str]]:
+               repo: str | None, cache: dict,
+               next_line: str = "") -> list[tuple[str, str]]:
     findings: list[tuple[str, str]] = []
     for m in PATH_LINE_RE.finditer(text):
         cited = m.group("path")
@@ -187,8 +225,27 @@ def check_line(root: Path, citing: str, text: str, issues: bool,
         elif last > count:
             findings.append(("path-line",
                              f"`{cited}:{last}` is past the end ({count} lines)"))
+    checked: set[str] = set()  # possessive quotes, judged by their own file
+    # The quotation may wrap: read on, but only for a match starting here.
+    joined = f"{text} {BLOCKQUOTE_RE.sub('', next_line).strip()}"
+    for m in POSSESSIVE_RE.finditer(joined):
+        if m.start() >= len(text):
+            break
+        quote = m.group("text") or m.group("curly") or ""
+        target = possessive_target(root, citing, m.group("path"),
+                                   m.group("link"))
+        if target is None:
+            continue
+        checked.add(quote)
+        name = target.resolve().relative_to(root.resolve()).as_posix()
+        finding = ("quote-in-file", f"\"{quote}\" is not in `{name}`")
+        if (len(quote) >= MIN_QUOTE and finding not in findings
+                and not quoted_in(quote, target.read_text(
+                    encoding="utf-8", errors="replace"))):
+            findings.append(finding)
     quotes = [q for m in QUOTED_RE.finditer(text)
-              if len(q := (m.group("text") or m.group("curly") or "")) >= MIN_QUOTE]
+              if len(q := (m.group("text") or m.group("curly") or "")) >= MIN_QUOTE
+              and q not in checked]
     if quotes and QUOTE_VERB_RE.search(text):
         # A line naming several sources (files, and #N with --issues) may
         # quote only one of them, so a quote is reported only when NONE of
@@ -214,18 +271,6 @@ def check_line(root: Path, citing: str, text: str, issues: bool,
             if sources and not any(squash(q) in body for _, body in sources):
                 names = ", ".join(name for name, _ in sources)
                 findings.append((kind, f"\"{q}\" is not in {names}"))
-    for m in POSSESSIVE_RE.finditer(text):
-        quote = m.group("text") or m.group("curly") or ""
-        target = resolve(root, citing, m.group("path"))
-        if target is None and m.group("link"):
-            target = resolve(root, citing, m.group("link"))
-        if len(quote) < MIN_QUOTE or target is None:
-            continue
-        body = loose(target.read_text(encoding="utf-8", errors="replace"))
-        finding = ("quote-in-file",
-                   f"\"{quote}\" is not in `{m.group('path')}`")
-        if loose(quote) not in body and finding not in findings:
-            findings.append(finding)
     if CORPUS_STATE_RE.search(text) and not DERIVED_RE.search(text):
         findings.append(("corpus-state",
                          "claim about corpus state with no query beside it"))
@@ -263,13 +308,16 @@ def main(argv: list[str] | None = None) -> int:
                   f"but not readable at HEAD, so it was not examined")
             continue
         files_examined += 1
-        fenced, _, _ = find_fence_spans(full.read_text(encoding="utf-8", errors="replace"))
+        source = full.read_text(encoding="utf-8", errors="replace")
+        fenced, _, _ = find_fence_spans(source)
+        source_lines = source.splitlines()
         for lineno, text in lines:
             if lineno - 1 in fenced:
                 continue
             examined += 1
             for kind, detail in check_line(root, path, text, args.issues,
-                                           args.repo, cache):
+                                           args.repo, cache,
+                                           "".join(source_lines[lineno:lineno + 1])):
                 results.append({"file": path, "line": lineno, "kind": kind,
                                 "detail": detail})
 

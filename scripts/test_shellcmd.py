@@ -878,6 +878,44 @@ for argv, is_push in (
     check(f"no-unreviewed-pr's _argv_push reads {argv} as a push",
           _unreviewed._argv_push(argv), is_push)
 
+# ai-config#1915: the words of a redirection are not arguments.
+for command, want in (
+    ("git push origin main > log 2>&1", ["git", "push", "origin", "main"]),
+    ("git push &>> log origin", ["git", "push", "origin"]),
+    ("cat < in", ["cat"]),
+    ("git commit -F - <<'EOF' --amend\nmsg\nEOF",
+     ["git", "commit", "-F", "-", "--amend"]),
+    ("bash <<< 'x y' -x", ["bash", "-x"]),
+    ("git push origin 2", ["git", "push", "origin", "2"]),
+):
+    check(f"without_redirections: {command!r}",
+          shellcmd.without_redirections(shellcmd.simple_commands(command)[0]),
+          want)
+
+# ai-config#1890: text a shell runs from stdin, and text that is only data.
+for command, want in (
+    ("bash <<EOF\nrun me\nEOF", ["run me\n"]),
+    ("cat <<EOF | tee f | sudo bash -s\nrun me\nEOF", ["run me\n"]),
+    ("cat <<EOF |\nrun me\nEOF\nsh", []),  # accepted: shell on a later line
+    ("bash -o pipefail <<EOF\nrun me\nEOF", ["run me\n"]),
+    ("bash /dev/stdin <<EOF\nrun me\nEOF", ["run me\n"]),
+    ("cat <<A > n; sh <<-B\ndata\nA\n\trun me\n\tB", ["\trun me\n"]),
+    ("sh <<A\nunterminated", ["unterminated"]),
+    ("bash <<< 'run me'", ["run me"]),
+    ("echo 'run me' | sh", ["run me"]),
+    ("printf 'run me\\n' | sh", ["run me\n"]),
+    ("cat <<EOF\nrun me\nEOF", []),
+    ("cat <<EOF > f && bash g\nrun me\nEOF", []),
+    ("bash s.sh <<EOF\nrun me\nEOF", []),
+    ("bash -c cat <<EOF\nrun me\nEOF", []),
+    ("echo 'run me' | grep sh", []),
+    ("sh | echo 'run me'", []),
+    ("echo 'run me'; sh", []),
+):
+    check(f"stdin_shell_scripts: {command!r}",
+          [script for script, _shell in shellcmd.stdin_shell_scripts(command)],
+          want)
+
 if failures:
     print("FAILED:")
     for line in failures:

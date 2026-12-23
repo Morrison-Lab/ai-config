@@ -291,7 +291,9 @@ force push.
 
   M5  a command line nested in a shell's `-c` argument is matched too, via
       `scripts/lib/shellcmd.py`'s `shell_c_expansions`, and `env -S`'s single
-      argument counts as one. A nested piece can only ever produce a REFUSAL,
+      argument counts as one. So is a script fed to a shell on stdin by a
+      heredoc, a here-string, `echo` or `printf`, via `stdin_shell_scripts`
+      (ai-config#1890). A nested piece can only ever produce a REFUSAL,
       never a reading: its starting directory depends on `cd`s in the outer
       shell and is not knowable here, and a reading against the wrong
       repository is what `evaluate`'s Pass 2 already declines to do.
@@ -319,12 +321,13 @@ try:
         sys.path.insert(0, _LIB)
     from shellcmd import (shell_c_expansions, nested_shell_commands,
                           COMMAND_WRAPPERS, native_path, shell_tokens,
-                          is_operator_token, GIT_VALUE_OPTS)
+                          is_operator_token, GIT_VALUE_OPTS,
+                          stdin_shell_scripts, without_redirections)
 except Exception as _exc:  # broken install: degrade, do not fail open further
     print(f"no-clobbering-push: cannot load scripts/lib/shellcmd.py ({_exc}); "
           f"a force push will be refused unchecked", file=sys.stderr)
     shell_c_expansions = nested_shell_commands = shell_tokens = None
-    is_operator_token = None
+    is_operator_token = stdin_shell_scripts = without_redirections = None
     COMMAND_WRAPPERS = GIT_VALUE_OPTS = frozenset()
 
     def native_path(path, is_windows=None):
@@ -673,7 +676,7 @@ def _push_argv(argv):
             i += 1
     if i >= len(argv) or argv[i] != "push":
         return None, False, ()
-    return argv[i + 1:], override, tuple(cdirs)
+    return without_redirections(argv[i + 1:]), override, tuple(cdirs)
 
 
 # `cd` moves the directory a later push runs in; `pushd`/`popd` move it too,
@@ -854,8 +857,8 @@ def _target(positionals, repo_opt, cwd):
 
     Handles the shapes that occur: a bare `git push`, `git push origin`,
     `git push origin HEAD`, `git push origin <branch>`, `git push -u origin
-    HEAD`, `git push origin HEAD:branch`, a leading `+`, and `--repo
-    <repository>`.
+    HEAD`, `git push origin HEAD:branch`, a leading `+`, and a `--repo
+    <repository>` with no positional remote.
 
     `source` is the LOCAL ref being pushed, and it is not always `HEAD`.
     `git push origin feature-x` run while `main` is checked out pushes local
@@ -884,14 +887,13 @@ def _target(positionals, repo_opt, cwd):
     if head == "HEAD":
         head = None  # detached; no branch to reason about
 
-    # `--repo <repository>` names the remote when no positional one does, so
-    # the first positional is then the refspec rather than the remote.
-    if repo_opt:
-        remote, specs = repo_opt, positionals
-    elif positionals:
+    # The first positional is always the remote, even beside `--repo`:
+    # `git push --repo upstream HEAD` fails because no repository is named
+    # `HEAD` (measured on git 2.43, ai-config#3291).
+    if positionals:
         remote, specs = positionals[0], positionals[1:]
     else:
-        remote, specs = None, []
+        remote, specs = repo_opt, []
 
     if remote is None:
         remote = "origin"
@@ -1323,19 +1325,16 @@ def _override_by_piece(command, _depth=0):
     # `echo` in front detaches it (ai-config#3645 self-review, finding 1).
     region = 0
     for scope, raw, sep, after in scoped:
-        argv = list(raw)
         # `env VAR=1 bash -c "<push>"` really does set the variable for the
         # inner `git`, and was refused with no way to comply (round 4 finding
-        # 8). A leading wrapper run is skipped so the assignment behind it
-        # still reads as a prefix.
-        while argv and os.path.basename(argv[0]) in COMMAND_WRAPPERS:
-            argv = argv[1:]
-        reaches = _prefix_override(argv) or _scope_exported(scope, exported)
+        # 8). `_heads_with_override` skips a leading wrapper run so the
+        # assignment behind it still reads as a prefix.
+        reaches = _heads_with_override(raw) or _scope_exported(scope, exported)
         # The pieces come from the UNSTRIPPED argv, because
         # `nested_shell_commands` resolves the program through
         # `command_program`, whose bounded look-ahead handles a wrapper with
-        # its own arguments -- `timeout 5 bash -c ...` -- that the `while`
-        # strip above cannot. Walking the stripped argv instead made this map
+        # its own arguments -- `timeout 5 bash -c ...` -- that the wrapper
+        # skip above cannot. Walking the stripped argv instead made this map
         # disagree with `shell_c_expansions`' own walk, and a piece the map
         # never saw defaulted to no override: deny-preserving, but it meant a
         # verdict reached by accident rather than by the prefix rule, and the
@@ -1514,6 +1513,39 @@ def _retires_override(argv):
 _OVERRIDE_PREFIX_WINDOW = 6
 
 
+def _stdin_pieces(command, _depth=0):
+    """Each command line COMMAND runs through a shell's stdin, mapped to
+    whether the override reaches it.
+
+    The stdin counterpart of `_override_by_piece`, with the same rule for a
+    repeated piece. An override heading the shell reaches the script; an
+    earlier `export` is not followed here, and one written inside the script
+    always works.
+    """
+    out = {}
+    if _depth >= _OVERRIDE_PIECE_DEPTH:
+        return out
+    # `bash -c "echo '<push>' | sh"` pipes inside the operand, so each `-c`
+    # operand is searched too. A heredoc inside one is not seen: the splitter
+    # reads `<<` without knowing it is quoted.
+    carried = _override_by_piece(command)
+    for outer in shell_c_expansions(command):
+        for script, shell in stdin_shell_scripts(outer):
+            reaches = carried.get(outer, False) or _heads_with_override(shell)
+            nested = {script: False, **_override_by_piece(script),
+                      **_stdin_pieces(script, _depth + 1)}
+            for piece, inner in nested.items():
+                out[piece] = out.get(piece, True) and (reaches or inner)
+    return out
+
+
+def _heads_with_override(argv):
+    """Does the override head ARGV, behind any transparent wrapper?"""
+    while argv and os.path.basename(argv[0]) in COMMAND_WRAPPERS:
+        argv = argv[1:]
+    return _prefix_override(argv)
+
+
 def evaluate_every_shell(command, base_cwd=None):
     """`evaluate` over COMMAND, plus a DENY-ONLY pass over each nested shell.
 
@@ -1564,14 +1596,15 @@ def evaluate_every_shell(command, base_cwd=None):
     from a variable remain invisible, as they are to the reference
     implementation in `hooks/no-empty-promise.py`.
     """
-    pieces = []
+    pieces, from_stdin = [], {}
     if shell_c_expansions is not None:
         try:
             pieces = shell_c_expansions(command)[1:]
+            from_stdin = _stdin_pieces(command)
         except Exception as exc:  # never let the descent break the base guard
             print(f"no-clobbering-push: could not expand nested shells ({exc}); "
                   f"evaluating the outer command only", file=sys.stderr)
-            pieces = []
+            pieces, from_stdin = [], {}
 
     # REFUSALS FIRST, across the outer command AND every nested piece, before
     # any reading. `evaluate`'s own docstring states the invariant -- "a
@@ -1592,6 +1625,9 @@ def evaluate_every_shell(command, base_cwd=None):
     # deliberately loose, matching this module's existing choice on the same
     # question: "a refused override sends the author looking for a bypass".
     overrides = _override_by_piece(command)
+    for piece, reaches in from_stdin.items():
+        overrides[piece] = overrides.get(piece, True) and reaches
+    pieces += [piece for piece in from_stdin if piece not in pieces]
     # The OUTER command is deliberately not in this loop. It used to be, with
     # a `piece is not command` guard keeping the carried override off it --
     # and that guard was unobservable, because the unconditional

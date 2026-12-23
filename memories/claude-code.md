@@ -708,7 +708,6 @@ Fixed in ai-config#769: an existing skill now gets a new version
 Refined in ai-config#2596 with content change detection (skipping unchanged skills
 without creating redundant API versions), deletion propagation (pruning managed skills
 removed from the repo), and a CI workflow (`upload-skills.yml`) to run on merge to `main`.
-The script, its tests and the workflow were removed on 2026-12-23, so nothing in this repo updates a workspace copy now, and a copy uploaded earlier stays at its last version until someone deletes it.
 The predicted shape of the drift, while the bug was live, was that the stale
 set was exactly the long-standing skills, while anything added since the
 last upload was still a working symlink -- worth knowing if diagnosing an
@@ -720,6 +719,12 @@ rather than by hand; ai-config#765 added it, and the repo's own
 (ai-config#755/#765, 2026-07-28: 42 of 172 skills were stale in one container,
 `ardi` at 80 lines against 403 and `ums` at 94 against 365, so the session was
 running materially older versions of its own review procedures.)
+
+**The upload script and workflow were removed on 2026-12-23** ([ai-config#5816](https://github.com/Morrison-Lab/ai-config/issues/5816)), and these claims above did not hold up:
+
+- The script never matched an existing skill in the 75 uploading runs from 2026-10-17 to 2026-11-16, so it neither versioned (#769) nor skipped (#2596) any, and each run created a new copy of every skill ([ai-config#7023](https://github.com/Morrison-Lab/ai-config/issues/7023)).
+- #769 blamed the stale copies in `~/.claude/skills` on these uploads.
+  Anthropic's docs say (read 2026-12-23) that skills uploaded through the API [are separate from Claude Code's](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview#cross-surface-availability).
 
 ## Custom slash commands have been merged into skills
 

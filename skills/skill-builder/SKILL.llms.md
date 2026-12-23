@@ -15,12 +15,14 @@ Rule out extending an existing skill *before* scaffolding anything:
 1.  **Search the whole corpus, not only `skills/`**, for something that already owns (or is adjacent to) this concern:
 
     ``` bash
-    cd "${CLAUDE_PLUGIN_ROOT:-$(git -C ~/.claude/skills/skill-builder rev-parse --show-toplevel 2>/dev/null || pwd)}"   # the ai-config repo
-    ls skills/ scripts/ hooks/
-    grep -ril "<keywords>" skills/ scripts/ hooks/ shared/ memories/ CLAUDE.md
+    (
+      repo="${CLAUDE_PLUGIN_ROOT:-$(git -C ~/.claude/skills/skill-builder rev-parse --show-toplevel 2>/dev/null || git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+      test -f "$repo/CLAUDE.md" && test -d "$repo/shared" || { echo "not an ai-config checkout: $repo" >&2; exit 1; }
+      cd "$repo" && ls skills/ scripts/ hooks/ && grep -rilIF -- "<keywords>" skills/ scripts/ hooks/ shared/ memories/ CLAUDE.md AGENTS.md .claude/agents/
+    )
     ```
 
-    If a skill already covers it, **extend that skill** (a new alias, a new section, an extra trigger phrase) rather than adding a near-duplicate. If a **script or hook** already performs it, the skill you were about to author is a wrapper around that instrument, so document the instrument instead of restating its procedure as prose.
+    The guard fails closed, because the `|| pwd` fallback would otherwise grep an unrelated directory and return zero hits that read as “no owner exists”. `-I` keeps `.pyc` caches out of the hits, and the subshell keeps the `cd` and `exit` out of your shell. `AGENTS.md` and `.claude/agents/` own rules too, so they are on the path list. `-F` reads `<keywords>` as one literal string, so run the search once per keyword. [`ums`](../../skills/ums/SKILL.llms.md) step 3 carries the same recipe. If a skill already covers it, **extend that skill** (a new alias, a new section, an extra trigger phrase) rather than adding a near-duplicate. If a **script or hook** already performs it, the skill you were about to author is a wrapper around that instrument, so document the instrument instead of restating its procedure as prose.
 
     **`scripts/` and `hooks/` are the paths most often left out of this search, and they are where prior art for a procedural skill is likeliest to sit.** A skill describing a procedure is frequently a wrapper around an instrument that already exists, because [`deterministic-tools`](../../shared/principles/deterministic-tools.md) pushes every recurring judgment task toward a script. So an instrument in `scripts/` is prior art for a skill exactly as another skill is. A search confined to `skills/*/SKILL.md` answers the narrower question “does a skill exist”, rather than the one actually being asked, “does this capability exist”.
 

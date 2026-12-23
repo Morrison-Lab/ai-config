@@ -120,6 +120,10 @@ one of:
   If a term it excuses is now used in its defined sense, link the term and drop it from the pragma.
   The checker cannot tell: a pragma that still suppresses a finding passes even when its reason has become false
   ([lds#3966](https://github.com/Morrison-Lab/lds/pull/3966), Ezra, 2026-12-12: "isnt train a technical term here?").
+- **Allow marker added to a flagged term** --- link the term to an existing anchor, on this site or a sibling course site, instead of adding `<!-- check-term-links: allow -->` (Ezra, 2026-11-05, after HW3 terms went unlinked, [mlg#285](https://github.com/Morrison-Lab/mlg/issues/285): link a flagged term to an existing course anchor).
+  Keep the marker only where no target exists anywhere, and name each such term in the PR description so a reviewer can look for a target.
+  No hook can tell whether a target exists, so this is a writer and reviewer rule;
+  a diff that adds the marker with no term named in the PR body is a review finding ([ai-config#5015](https://github.com/Morrison-Lab/ai-config/issues/5015)).
 - **Flagged term** --- `check-term-links` flags a term as unlinked or undefined;
   link it to its definition, and write the definition first if none exists.
   Never delete or swap out the term to quiet the check (Ezra, 2026-11-20:

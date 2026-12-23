@@ -63,7 +63,7 @@ A repository's `CLAUDE.md` pre-commit checklist usually names this step.
    Step 3's per-file lint never meets the link, so prefer it whenever the change is known.
 
 5. **Check argument layout by eye where the linter does not run.**
-   `lms::one_argument_per_line_linter()` runs only where the lint workflow or `.lintr.R` passes `nested_calls = TRUE` with an `lms` version later than 0.4.0.
+   `lms::one_argument_per_line_linter()` needs an `lms` version later than 0.4.0, and runs where the linters from step 2 include it, as `nested_calls = TRUE` makes them do.
    Elsewhere, read each call your change added or edited, and report every call that breaks
    [one argument per line](../../shared/workflow/post-feedback-to-pr.md#one-argument-per-line-in-calls-with-two-or-more-named-arguments).
 

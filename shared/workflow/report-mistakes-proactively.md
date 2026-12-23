@@ -609,7 +609,7 @@ answer is never consulted, because the search and the `gh issue create` it
 gates were placed in **one** Bash call:
 
 ```bash
-gh issue list -R O/R --state open --search "..." --json number,title
+gh issue list -R O/R --state all --search "..." --json number,title
 gh issue create -R O/R --title "..." --body-file /tmp/body.md
 ```
 

@@ -26,11 +26,9 @@ Three surfaces, escalating in strength; use as many as the situation earns.
 A PR stacked on another PR's branch is a draft from the start whenever a person may merge the stack.
 Its open base is a live merge target, so a person can merge it into a branch that has already merged,
 and its commits then never reach `main`
-([`stack-prs`](../../skills/stack-prs/SKILL.md), steps 2 and 4).
+([mds#928](https://github.com/Morrison-Lab/mds/pull/928), 2026-11-30).
+[`stack-prs`](../../skills/stack-prs/SKILL.md) gives the command in step 2, and the case and the Do / Don't pair at the end of step 4.
 Request its reviews explicitly, since a draft does not start the review bot.
-
-- **Do:** open a stacked PR as a draft when a person may merge it, and retarget it to `main` and mark it ready once the base merges.
-- **Don't:** open a stacked PR as ready because its `base` keeps it out of `main`.
 
 For every other pair, draft-gating is the last resort, not the default, because it costs something real:
 converting a ready PR to draft **drops auto-merge and merge-queue membership**,

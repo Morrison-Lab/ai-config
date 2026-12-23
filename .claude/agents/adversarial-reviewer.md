@@ -240,6 +240,7 @@ Look for a trigger written as "when no thread is working", "when idle" or "if an
 Read the diff; do not report the output of `scripts/check-unowned-issues.py` as your finding.
 On a reply or transcript, flag a thread or coordinator that ended a turn waiting on a merge line, decision, CI, outage or approval
 without taking or starting the next unowned issue, or saying why none can be worked (ai-config#6999).
+Also flag a coordinator that left a stopped thread with queued work unrestarted, unless an exception in [Owners stay active](../../shared/workflow/keep-agent-on-backlog.md#owners-stay-active) applies.
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#the-rule).
 
 ## Filed issues with no priority

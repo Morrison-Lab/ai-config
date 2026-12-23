@@ -40,10 +40,7 @@ PRIORITY = {"P1": 1, "P2": 2, "P3": 3}
 
 
 def priority(labels: list[str]) -> int | None:
-    for name in labels:
-        if name in PRIORITY:
-            return PRIORITY[name]
-    return None
+    return min((PRIORITY[name] for name in labels if name in PRIORITY), default=None)
 
 
 def parse_time(text: str) -> datetime:

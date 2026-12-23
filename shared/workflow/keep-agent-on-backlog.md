@@ -116,6 +116,20 @@ It restarts any owner with no post or PR event in the last 60 minutes whose repo
 An owner whose repo has nothing open is left alone.
 "Any thread working" never ends the run early.
 
+A coordinator also restarts any thread, owner or not, that stopped with work still queued,
+such as one whose last report says `Not a clean stopping point`.
+It does so when it sees the report, without waiting for an hourly run or the 60 minutes.
+It [reads that thread's transcript first](status-requests-act.md#read-a-threads-transcript-before-nudging-it),
+and leaves alone a thread that the transcript shows will wake by itself (a pending timer, PR event or background task)
+or is waiting on an open decision card.
+
+Neither restart overrides a hold.
+A thread or project the user [paused](../../skills/pause/SKILL.md) or told to stop stays stopped,
+and under a [freeze](freezes-allow-filing.md) or [`finish-wave`](../../skills/finish-wave/SKILL.md), a restart starts no work that the hold bars.
+
+- **Do:** message the stopped thread with its next queued item.
+- **Don't:** leave it stopped because nothing woke the coordinator about it.
+
 ## Mechanism
 
 An hourly scheduled task, `trig_01N2XJVzro32Mtpv6ZrGLKPu`, fires into the project coordinator session ([ai-config#4968](https://github.com/Morrison-Lab/ai-config/issues/4968), created 2026-11-05 with Ezra's OK).

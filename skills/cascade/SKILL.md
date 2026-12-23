@@ -66,6 +66,8 @@ this skill exists to pin the meaning.)
    already carries (the normal stacked-PR lifecycle),
    the three-way merge sees the same content twice under different SHAs
    and conflicts on every co-touched file.
+   `merge-it` avoids this cost at the source:
+   it merges a PR that has open dependents with a merge commit instead of a squash ([ai-config#1950](https://github.com/Morrison-Lab/ai-config/issues/1950)).
    The branch side already contains the base's content, so:
 
    ```bash

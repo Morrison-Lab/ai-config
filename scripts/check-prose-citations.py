@@ -76,7 +76,7 @@ MIN_QUOTE = 12
 POSSESSIVE_RE = re.compile(
     "`(?P<path>[\\w.-]+(?:/[\\w.-]+)*\\.[A-Za-z]{1,5})(?::\\d+(?:-\\d+)?)?`"
     "(?:\\]\\((?P<link>[^)\\s#]*)(?:#[^)\\s]*)?\\))?['\u2019]s\\s+"
-    "(?:(?:own|section|heading|rule)\\s+)?[*_]{0,2}"
+    "(?:(?:own|section|heading|rule)\\s+)?[*_]{0,3}"
     "(?:\"(?P<text>[^\"]*)\"|\u201c(?P<curly>[^\u201c\u201d]*)\u201d)"
 )
 # Where a quotation is elided, and the blockquote markers a wrap leaves behind.
@@ -225,7 +225,7 @@ def check_line(root: Path, citing: str, text: str, issues: bool,
         elif last > count:
             findings.append(("path-line",
                              f"`{cited}:{last}` is past the end ({count} lines)"))
-    checked: set[str] = set()  # possessive quotes, judged by their own file
+    checked: set[int] = set()  # where a possessive quote opens: judged here
     # The quotation may wrap: read on, but only for a match starting here.
     joined = f"{text} {BLOCKQUOTE_RE.sub('', next_line).strip()}"
     for m in POSSESSIVE_RE.finditer(joined):
@@ -236,7 +236,8 @@ def check_line(root: Path, citing: str, text: str, issues: bool,
                                    m.group("link"))
         if target is None:
             continue
-        checked.add(quote)
+        group = "curly" if m.group("curly") is not None else "text"
+        checked.add(m.start(group) - 1)
         name = target.resolve().relative_to(root.resolve()).as_posix()
         finding = ("quote-in-file", f"\"{quote}\" is not in `{name}`")
         if (len(quote) >= MIN_QUOTE and finding not in findings
@@ -245,7 +246,7 @@ def check_line(root: Path, citing: str, text: str, issues: bool,
             findings.append(finding)
     quotes = [q for m in QUOTED_RE.finditer(text)
               if len(q := (m.group("text") or m.group("curly") or "")) >= MIN_QUOTE
-              and q not in checked]
+              and m.start() not in checked]
     if quotes and QUOTE_VERB_RE.search(text):
         # A line naming several sources (files, and #N with --issues) may
         # quote only one of them, so a quote is reported only when NONE of
@@ -310,14 +311,15 @@ def main(argv: list[str] | None = None) -> int:
         files_examined += 1
         source = full.read_text(encoding="utf-8", errors="replace")
         fenced, _, _ = find_fence_spans(source)
-        source_lines = source.splitlines()
+        source_lines = source.split("\n")  # as git numbers them
         for lineno, text in lines:
             if lineno - 1 in fenced:
                 continue
             examined += 1
+            after = "" if lineno in fenced else "".join(
+                source_lines[lineno:lineno + 1])
             for kind, detail in check_line(root, path, text, args.issues,
-                                           args.repo, cache,
-                                           "".join(source_lines[lineno:lineno + 1])):
+                                           args.repo, cache, after):
                 results.append({"file": path, "line": lineno, "kind": kind,
                                 "detail": detail})
 

@@ -132,6 +132,14 @@ check("an elided quote whose pieces are in order is not reported", kinds(d) == [
 d = run("`fmt.md`'s \"list of rules ... The guard's output\"\n", FORMATTED)
 check("an elided quote with pieces out of order is reported",
       kinds(d) == ["quote-in-file"])
+d = run("pre\x0cpost\n\nSee `hooks/guard.py`'s\n\"refuses every pull while blocking\".\n")
+check("a form feed does not shift the wrapped line", kinds(d) == ["quote-in-file"])
+d = run("`fmt.md`'s \"guard\u2019s output is\" and `hooks/guard.py` says "
+        "\"guard\u2019s output is\".\n", FORMATTED)
+check("a possessive match does not excuse the same words said of another file",
+      kinds(d) == ["quote-in-file"])
+d = run("`hooks/guard.py`'s \"refuses every push\n```\"while blocking\"\nx\n```\n")
+check("a fence opener is not joined to the line above", kinds(d) == [])
 d = run("`hooks/guard.py`'s \"short one\" is fine.\n")
 check("a possessive quote under the length floor is skipped", kinds(d) == [])
 SUB = {"README.md": "Root text is here only.\n"}

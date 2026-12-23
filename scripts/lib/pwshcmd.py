@@ -19,9 +19,8 @@ RX_ESCAPED = re.compile(BACKTICK + r"(\r?\n|.)", re.DOTALL)
 # One quoted string, with `''` or `""` for a quote inside it.
 RX_SINGLE = re.compile(r"'((?:[^']|'')*)'")
 RX_DOUBLE = re.compile(r'"((?:[^"' + BACKTICK + r']|""|' + BACKTICK + r'.)*)"', re.DOTALL)
+RX_EXPRESSION = re.compile(r"[$\[\]]|[-+*/%?]*=")
 SEPARATORS = frozenset(";|&(){}\r\n")
-# Words that may stand before a command in the same statement.
-PREFIXES = frozenset({".", "return"})
 
 
 def _tokens(text):
@@ -63,18 +62,22 @@ def _tokens(text):
     yield None
 
 
-def _strip_assignment(command):
-    """The command left after an assignment, such as `[type] $x =` or `$x.y +=`.
+def _strip_assignments(command):
+    """The command left after `return` and each assignment (`$x = [type] $y.z += ...`).
 
     PowerShell reads a statement that starts with `$` or `[` as an expression,
-    so only what follows its first `=` can be a command.
+    so only what follows an `=` in it can be a command. `]` and an operator
+    start what is left of `$x[(1)] =` and `$x.f() +=` after a parenthesis.
     """
-    if not command or command[0][1] or command[0][0][:1] not in ("$", "["):
-        return command
-    for i, (word, quoted) in enumerate(command):
-        if "=" in word and not quoted:
-            rest = word.partition("=")[2]
-            return ([(rest, False)] if rest else []) + command[i + 1:]
+    if command and command[0][0].lower() == "return" and not command[0][1]:
+        command = command[1:]
+    while command and not command[0][1] and RX_EXPRESSION.match(command[0][0]):
+        end = next((i for i, (word, quoted) in enumerate(command)
+                    if "=" in word and not quoted), None)
+        if end is None:
+            break
+        rest = command[end][0].partition("=")[2]
+        command = ([(rest, False)] if rest else []) + command[end + 1:]
     return command
 
 
@@ -89,10 +92,10 @@ def pwsh_commands(text):
         if token is not None:
             current.append(token)
             continue
-        current = _strip_assignment(current)
+        current = _strip_assignments(current)
         called = False
-        while current and not current[0][1] and current[0][0] in PREFIXES | {"&"}:
-            called = current[0][0] != "return"
+        while current and current[0] in ((".", False), ("&", False)):
+            called = True
             current = current[1:]
         if current and (called or not current[0][1]):
             commands.append([word for word, _quoted in current])

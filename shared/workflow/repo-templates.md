@@ -92,7 +92,7 @@ When you configure a repository, always give it a branch ruleset, and follow the
 - A template without an example gets one by its own pull request, modelled on the closest template that has one, before any repo is made from it.
   A repo with no template uses `examples/branch-rulesets/base.json`.
 - `hooks/require-ruleset-on-repo-create.py` enforces this at creation: it denies a `gh repo create` unless it names the owner and the same command chain also applies the ruleset to that repository, and denies outright a `gh api` call that creates a repository and every MCP server's `create_repository` tool (Morrison-Lab/answer-space shipped with none on 2026-11-17).
-  It refuses every create in Claude Code's PowerShell tool, chained or not, so on Windows run the chain in the Bash tool.
+  It refuses every create in Claude Code's PowerShell tool, chained or not, unless it runs through `bash -c`, so on Windows run the chain in the Bash tool.
   The [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#repositories-created-without-a-branch-ruleset) checklist looks for the same defect.
 - [`scripts/check-org-rulesets.py`](../../scripts/check-org-rulesets.py) finds a repository that got past the hook, such as one made on the GitHub website.
   It runs daily in [`org-rulesets.yml`](../../.github/workflows/org-rulesets.yml) and fails unless active rulesets block both deletion and force-pushes on every default branch.

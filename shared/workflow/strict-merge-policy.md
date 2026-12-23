@@ -109,6 +109,12 @@ So are Quarto extensions: a vendored `_extensions/` directory at any depth, the 
 [ai-config#6623](https://github.com/Morrison-Lab/ai-config/issues/6623)).
 Of the rest of `tools/`, only preview and CI helpers named in the list count: each one changes only what a PR preview or a CI run does, never what the published site shows, such as `tools/skip-pdf-in-previews.py` (Ezra, 2026-11-11, of lds#2319: "the infra grant should cover this").
 Figure, data and content generators stay out, and so do build steps that shape the published site, such as `build_math_macros.py`.
+A shared site script that changes no page is infrastructure, together with the `post-render` entry that runs it
+(Ezra, 2026-12-22, of [itds#260](https://github.com/Morrison-Lab/itds/pull/260): "should 260 be infra", then "approve ai-config#7068";
+[ai-config#7068](https://github.com/Morrison-Lab/ai-config/issues/7068)).
+The scripts are listed by name in the guard's `SITE_SCRIPTS`, which holds `anchor-index.py`.
+Copy the script from the current `main` of [`Morrison-Lab/qwt`](https://github.com/Morrison-Lab/qwt), not from another site,
+because the guard compares the copy with that one and ignores only `# check-<name>: allow` lines.
 Every other rule in this section still binds, including the clean automated review on the current head,
 so a quota-skipped review still holds the merge.
 The test is effect rather than file type: infrastructure is whatever does not directly change the repo's consumer's experience.

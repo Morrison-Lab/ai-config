@@ -27,6 +27,7 @@ Rule out extending an existing skill *before* scaffolding anything:
     Omitting them produces the failure shape [`grep-is-not-coverage`](../../shared/workflow/grep-is-not-coverage.md) describes: a real command, a real null result, and a conclusion wider than the paths that were searched. So report the paths you covered alongside the step 4 decision below, rather than reporting the decision alone.
 
     - **Do:** search `scripts/` and `hooks/` alongside `skills/` before concluding that a capability does not already exist.
+    - **Do:** read the rows of [`docs/topic-map.md`](../../docs/topic-map.md), which summarizes every skill and shared fragment, when the search finds nothing.
     - **Do:** name the paths the search covered when stating the extend-or-create decision.
     - **Don’t:** read a clean grep over `skills/*/SKILL.md` as evidence that the capability is absent; it answers a narrower question.
     - **Don’t:** author a skill describing a procedure without first checking whether an instrument already performs it.

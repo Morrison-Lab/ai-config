@@ -27,7 +27,7 @@ gh issue comment <N> --body "Claude Code CLI (local session) is working on this 
 _Posted by Claude Code (AI agent) --- not written by a human._"   # COMMENT_ISSUE
 ```
 
-The `Session worktree:` line (or a `Session id:` line) is what lets `hooks/no-pr-work-without-claim.py` tell this session’s claim from another session’s under the same login; without it the hook can only warn that the claim names no session, and it denies a commit when the PR has no claim or only another session’s.
+The `Session worktree:` line (or a `Session id:` line) is what tells this session’s claim from another session’s under the same login. `hooks/no-pr-work-without-claim.py` checked for it before a commit until [\#4177](https://github.com/Morrison-Lab/ai-config/issues/4177) unregistered it, so check the PR for another session’s claim yourself.
 
 A review-only session uses the same `hold off` invariant so existing detectors still match, and names the review so authors know when they can push again:
 

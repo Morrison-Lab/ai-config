@@ -416,7 +416,7 @@ cookieconsent.run({
 <p>Before any PR creation — including a repair PR that was not opened through this skill — apply the complete preflight in <a href="../../shared/workflow/check-open-prs-before-duplicating.md"><code>check-open-prs-before-duplicating</code></a>.</p>
 <ol type="1">
 <li>Fetch <code>origin/main</code> and check out a clean branch: <code>feat/&lt;slug&gt;</code> or <code>fix/&lt;slug&gt;</code> (inferred from issue title)</li>
-<li>Create an empty commit with message: <code>"start: &lt;issue title&gt; (closes #&lt;N&gt;)"</code></li>
+<li>Create an empty commit with message: <code>"start: &lt;issue title&gt; (refs #&lt;N&gt;)"</code></li>
 <li>Push the branch with <code>-u origin HEAD</code></li>
 <li>Open a <strong>draft PR</strong> with:
 <ul>

@@ -30,6 +30,9 @@ def _tokens(text):
         ch = text[i]
         piece, step, literal = ch, 1, False
         if m := RX_ESCAPED.match(text, i):
+            # A backtick at a line end separates words. It never joins them: inside
+            # a word PowerShell keeps the newline (ScanGenericToken and Backtick in
+            # its tokenizer.cs), so `g`, backtick, newline, `h` does not run gh.
             newline = m[1].endswith("\n")
             piece, step = " " if newline else m[1], len(m[0])
             literal = not newline

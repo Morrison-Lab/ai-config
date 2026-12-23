@@ -271,6 +271,7 @@ PS_ALLOW = [
     ('bash -c "' + C + " Morrison-Lab/x && " + APPLY + ' --apply x"', "a full chain through bash"),
     (C + " --help", "help"),
     (ORG + " --paginate", "listing repositories"),
+    ("g`\nh repo create Morrison-Lab/x", "a name broken over lines, which PowerShell does not join"),
     ("", "an empty command"),
 ]
 

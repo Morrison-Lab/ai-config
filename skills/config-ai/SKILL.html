@@ -472,8 +472,7 @@ cookieconsent.run({
 <ul>
 <li>Plugin → search known marketplaces (<code>claude plugin marketplace list</code>, <code>codex plugin marketplace list</code>, <code>.cursor-plugin/</code>, <code>claude-plugins-official</code>) per <a href="../../shared/workflow/use-plugins.md"><code>use-plugins</code></a>.</li>
 <li>Skill / subagent → <code>skill-builder</code> step 0 / <code>agent-builder</code> step 0 (search <code>skills/</code>, scan every branch and worktree, check open PRs).</li>
-<li>Memory → grep <code>memories/*.md</code> and <code>CLAUDE.md</code> for the same fact before adding a new bullet.</li>
-<li>Shared fragment → grep <code>shared/**/*.md</code> for the same content before writing a new file.</li>
+<li>Memory or shared fragment → run the corpus-wide search in <a href="../../skills/ums/SKILL.html"><code>ums</code></a> step 3 for the same fact before adding a bullet or a file. The destination decides where an entry lands, not what already exists, so do not search only the directory you picked.</li>
 <li><code>gha</code> capability → <code>ls</code> the repo root for an existing composite that’s adjacent, and check <code>examples/</code> for a stub that already covers it.</li>
 <li>Bot workflow → read the existing <code>claude.yml</code> / <code>claude-code-review.yml</code> end to end first; both skills document the load-bearing patterns not to break.</li>
 </ul>

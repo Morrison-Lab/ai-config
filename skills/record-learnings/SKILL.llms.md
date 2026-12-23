@@ -50,10 +50,10 @@ For standing instructions that should always be in context: - Only for the most 
 
 ## Process
 
-1.  **Recognize the learning moment** — you just solved something, discovered something, or the user told you something worth remembering
-2.  **Categorize** — is it user-wide, repo-specific, or a reusable workflow?
-3.  **Check existing notes** — read the target file first to avoid duplicates and maintain organization
-4.  **Write concisely with temporal qualifications** — bullet points, not prose. Include the *why* not just the *what*. When recording facts about any software, tools, APIs, harnesses, or technologies, always attach explicit temporal bounds and provenance (e.g. `Measured YYYY-MM against version X / snapshot reference`) and state that third-party behavior evolves across releases. If you created a *new* file under `/memories/`, also add a row for it to `memories/MEMORY.md` (the index)
+1.  **Recognize the learning moment**: you just solved something, discovered something, or the user told you something worth remembering
+2.  **Categorize**: is it user-wide, repo-specific, or a reusable workflow?
+3.  **Check existing notes**: read the target file first to maintain organization, then run the corpus-wide search in [`ums`](../../skills/ums/SKILL.llms.md) step 3 to avoid duplicates; a rule may already be owned by a `shared/` fragment, a skill, or a hook
+4.  **Write concisely with temporal qualifications**: bullet points, not prose. Include the *why* not just the *what*. When recording facts about any software, tools, APIs, harnesses, or technologies, always attach explicit temporal bounds and provenance (e.g. `Measured YYYY-MM against version X / snapshot reference`) and state that third-party behavior evolves across releases. If you created a *new* file under `/memories/`, also add a row for it to `memories/MEMORY.md` (the index)
 5.  **Deliver, per where step 2/3 routed it:**
     - **Repository-specific fact, a repo we own** — commit it to that repo’s own agent docs via a PR (`CLAUDE.md`, `.github/copilot-instructions.md`, or whatever it already has). If that repo has no agent-doc infrastructure yet, write to its local Claude project memory instead as short-lived staging only (update that directory’s `MEMORY.md` as an index entry), and hand off that a PR adding agent-doc infrastructure (plus migrating the staged memory there) is still needed.
     - **Repository-specific fact, an external repo we don’t own** — never open a direct PR autonomously; follow `upstream-issues` (policy check, draft, explicit user approval), staging in local project memory (update `MEMORY.md` there too) until approved.

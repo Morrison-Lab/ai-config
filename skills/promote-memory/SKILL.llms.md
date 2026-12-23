@@ -24,7 +24,7 @@ For every staged entry, check:
 
 - **Generality** — does this apply beyond the one session/task it came from, or was it a one-off that won’t recur? A fact tied to a since-closed PR’s specific state usually isn’t general; a tool quirk or a recurring pattern usually is.
 - **Staleness** — is it still accurate right now? Something staged a while ago may have been fixed, superseded, or contradicted since — re-check before promoting, don’t just trust the timestamp.
-- **Redundancy** — does an existing `CLAUDE.md`/`memories/*.md` entry already say this? Grep the likely destination file first. If it’s a near-duplicate, either skip it or fold in anything the existing entry lacks rather than adding a second copy.
+- **Redundancy** — does an existing `CLAUDE.md`/`memories/*.md` entry already say this? Run the corpus-wide search in [`ums`](../../skills/ums/SKILL.llms.md) step 3, since a `shared/` fragment or a skill may own it as easily as the destination file. If it’s a near-duplicate, either skip it or fold in anything the existing entry lacks rather than adding a second copy.
 - **Evidence** — is there a concrete example backing the claim (a command, a file:line, a quoted correction, a PR/issue reference)? A vague impression with no evidence is a hold, not a promote — go verify it before committing it as fact.
 - **Format** — does it fit the destination file’s existing conventions (bullet not paragraph, right category, right section)? Reshape it to match on promotion; don’t paste the raw staged text in verbatim if the destination file has an established style.
 

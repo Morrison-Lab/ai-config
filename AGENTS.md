@@ -302,6 +302,7 @@ Read a request for everything it plainly asks, do every safe step it covers, and
   never ask about one, even on a card.
   Handle it yourself through the merge (Ezra, 2026-11-20).
   Link, id, formatting, reference, citation, render-identical LaTeX, pure-move, dependency-bump and memory changes are infra, in any file or repo;
+  so is a crossref-only batch, which replaces a back-reference written in words with a crossref to the same item (Ezra, 2026-12-23);
   the test is in [`strict-merge-policy`](shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant).
 - **Slide an infra repo's floating tag yourself** once [`slide-tag`](skills/slide-tag/SKILL.md)'s gates pass;
   never ask first or leave it to another thread (Ezra, 2026-11-20).

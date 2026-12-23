@@ -180,3 +180,17 @@ On [ai-config#3154](https://github.com/Morrison-Lab/ai-config/pull/3154) it rais
 
 - **Do:** before the first push, sweep each touched hunk for the corpus's mechanical rules, not only the added lines.
 - **Don't:** take a green added-line gate as covering the lines a hunk reviewer will read.
+
+## A second push while a review is running turns `require-review` red on the first commit
+
+Call this case push racing push.
+The review workflow cancels an in-flight review when a newer commit arrives, so the superseded commit's `require-review` has no verdict and concludes failure.
+Nothing is wrong with that commit, and the red check stays in the PR's history ([ai-config#1991](https://github.com/Morrison-Lab/ai-config/issues/1991), seen on [ai-config#1911](https://github.com/Morrison-Lab/ai-config/pull/1911)).
+Compare the failing check's `head_sha` with the PR's current head before investigating: a mismatch means the run was superseded, not rejected.
+
+Two waits look alike and differ in kind.
+A bounded wait holds a batched fix behind a review that is running now and ends in minutes.
+An unbounded hold waits for a future round to come back clean before pushing anything, and that condition recedes with every fix.
+
+- **Do:** when a review is `in_progress` on the head, batch the next fixes and push once it returns.
+- **Don't:** hold finished work for a round that has not started, or push a second commit minutes after the first.

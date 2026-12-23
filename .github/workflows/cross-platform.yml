@@ -27,6 +27,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read # the description of a dispatched branch's pull request
 
 concurrency:
   group: cross-platform-${{ github.ref }}
@@ -62,7 +63,15 @@ jobs:
           HOOK_TEST_SUITE_TIMEOUT: "1800"
           ONLY: ${{ inputs.only }}
           CHANGED: ${{ inputs.changed }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # check-skill-impact accepts a reason given in the pull request's
+          # description. main has no diff to give a reason for.
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            PR_BODY=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].body // ""')
+            export PR_BODY
+          fi
+          unset GH_TOKEN # the steps are tested without one
           args=(--no-other-workflows --base origin/main)
           if [ -n "$ONLY" ]; then args+=(--only "$ONLY"); fi
           if [ "$CHANGED" = true ]; then args+=(--changed); fi

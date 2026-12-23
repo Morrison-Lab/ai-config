@@ -21,6 +21,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import sh_path, write_fake_exe  # noqa: E402
+
 HOOK = os.path.realpath(sys.argv[1])
 
 if not os.path.isfile(HOOK):
@@ -155,10 +158,7 @@ NON_COMMAND_PAYLOADS = [
 
 def make_fake_glab(config_host):
     d = tempfile.mkdtemp(prefix="fake-glab-", dir=ROOT)
-    path = os.path.join(d, "glab")
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write("#!/bin/sh\necho " + config_host + "\n")
-    os.chmod(path, 0o755)
+    write_fake_exe(d, "glab", "#!/bin/sh\necho " + config_host + "\n")
     return d
 
 
@@ -195,7 +195,7 @@ def verdict(hook_path, data):
 
 
 def case_payload(command, kind):
-    return payload(command.replace("{selfhosted}", CWDS["selfhosted"]), kind)
+    return payload(command.replace("{selfhosted}", sh_path(CWDS["selfhosted"])), kind)
 
 
 wrong = 0

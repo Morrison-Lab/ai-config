@@ -6,6 +6,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import sh_path  # noqa: E402
+
 HOOK = sys.argv[1]
 FAILS = []
 
@@ -51,6 +54,7 @@ with tempfile.TemporaryDirectory() as multi_root, \
     multi = make_repo(multi_root, worktrees=2)
     single = make_repo(single_root, worktrees=1)
     wt = os.path.join(multi_root, "wt0")
+    multi_sh, single_sh = sh_path(multi), sh_path(single)
     # `multi` holds one untracked file, so `stash push -u` there saves it.
     with open(os.path.join(multi, "new.txt"), "w", encoding="utf-8") as fh:
         fh.write("x")
@@ -62,8 +66,8 @@ with tempfile.TemporaryDirectory() as multi_root, \
         ("git stash pop --index", multi, "deny"),
         ("git stash pop -q", multi, "deny"),
         ("git stash && make && git stash pop", multi, "deny"),
-        (f"cd {multi} && git stash pop", single_root, "deny"),
-        (f"git -C {multi} stash pop", single_root, "deny"),
+        (f"cd {multi_sh} && git stash pop", single_root, "deny"),
+        (f"git -C {multi_sh} stash pop", single_root, "deny"),
         ("git -C repo stash pop", multi_root, "deny"),
         ("FOO=1 git stash pop", multi, "deny"),
         ("git stash pop --", multi, "deny"),
@@ -77,7 +81,7 @@ with tempfile.TemporaryDirectory() as multi_root, \
         ("git stash pop &>/dev/null", multi, "deny"),
         ("sh -c 'git stash pop'", multi, "deny"),
         ('bash -c "git stash apply"', multi, "deny"),
-        (f"(cd {multi} && git stash pop)", single_root, "deny"),
+        (f"(cd {multi_sh} && git stash pop)", single_root, "deny"),
         # An explicit entry is allowed.
         ("git stash pop 'stash@{1}'", multi, "allow"),
         ("git stash apply 0", multi, "allow"),
@@ -92,7 +96,7 @@ with tempfile.TemporaryDirectory() as multi_root, \
         ("echo git stash pop", multi, "allow"),
         # A single-worktree repository is allowed; so are overrides.
         ("git stash pop", single, "allow"),
-        (f"cd {single} && git stash pop", multi, "allow"),
+        (f"cd {single_sh} && git stash pop", multi, "allow"),
         ("ALLOW_BARE_STASH_POP=1 git stash pop", multi, "allow"),
         # Fail open outside a repository and on a redirected repository.
         ("git stash pop", multi_root, "allow"),
@@ -106,10 +110,10 @@ with tempfile.TemporaryDirectory() as multi_root, \
         ("ALLOW_BARE_STASH_POP=1 sh -c 'git stash pop'", multi, "allow"),
         ("git stash pop 2>&1 stash@{0}", multi, "allow"),
         ("git stash apply 1 > log", multi, "deny"),  # known: 1 reads as an fd
-        (f"cd {multi} && sh -c 'git stash pop'", single_root, "deny"),
-        (f"cd {multi} && git -C ../wt0 stash pop", single_root, "deny"),
+        (f"cd {multi_sh} && sh -c 'git stash pop'", single_root, "deny"),
+        (f"cd {multi_sh} && git -C ../wt0 stash pop", single_root, "deny"),
         ("git stash pop 2> 'stash@{1}'", multi, "deny"),
-        (f"(cd {single} && git stash pop)", multi, "allow"),
+        (f"(cd {single_sh} && git stash pop)", multi, "allow"),
     ]
     for command, cwd, want in cases:
         check(f"{command} in {cwd}", run(command, cwd), want)
@@ -142,8 +146,8 @@ with tempfile.TemporaryDirectory() as multi_root, \
         ("git stash push -- a.txt", clean, "deny"),
         ("git stash push a.txt", clean, "deny"),
         ("git stash push -- b.txt", edited, "deny"),
-        (f"git -C {clean} stash", edited, "deny"),
-        (f"cd {clean} && git status && git stash push -- a.txt", edited, "deny"),
+        (f"git -C {sh_path(clean)} stash", edited, "deny"),
+        (f"cd {sh_path(clean)} && git status && git stash push -- a.txt", edited, "deny"),
         ("git stash push -S", edited, "deny"),
         ("git stash", edited, "allow"),
         ("git stash push -- a.txt", edited, "allow"),

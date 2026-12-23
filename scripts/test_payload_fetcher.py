@@ -430,7 +430,7 @@ def main():
         path = fh.name
     res = subprocess.run(
         [sys.executable, str(SCRIPT), "2629", "--from-json", path],
-        capture_output=True, encoding="utf-8", check=False, cwd="/tmp",
+        capture_output=True, encoding="utf-8", check=False, cwd=tempfile.gettempdir(),
     )
     Path(path).unlink(missing_ok=True)
     combined = (res.stdout or "") + (res.stderr or "")

@@ -8,6 +8,9 @@ import os
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import sh_path  # noqa: E402
+
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "warn-sweep-pr-without-ask.py")
 
@@ -101,8 +104,8 @@ def with_files(payload, tmp):
     if payload.get("tool_name") != "Bash":
         return payload
     cmd = payload["tool_input"]["command"]
-    cmd = cmd.replace("BODYFILE", os.path.join(tmp, "body.md"))
-    cmd = cmd.replace("AUTHFILE", os.path.join(tmp, "auth.md"))
+    cmd = cmd.replace("BODYFILE", sh_path(os.path.join(tmp, "body.md")))
+    cmd = cmd.replace("AUTHFILE", sh_path(os.path.join(tmp, "auth.md")))
     return bash(cmd)
 
 

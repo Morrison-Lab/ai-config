@@ -115,8 +115,8 @@ def fire_time(inp, ts):
     at = str(inp.get("at") or "")
     m = re.match(r"^(.*?)\[([^\]]+)\]$", at)
     if m:
-        from zoneinfo import ZoneInfo
-        return datetime.datetime.fromisoformat(m.group(1)).replace(tzinfo=ZoneInfo(m.group(2)))
+        from zones import zone_or_latest
+        return datetime.datetime.fromisoformat(m.group(1)).replace(tzinfo=zone_or_latest(m.group(2)))
     return parse_ts(at) if at else None
 
 

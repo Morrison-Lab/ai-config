@@ -296,6 +296,9 @@ def _canonical_cache_path():
 
 def _read_canonical_cache(path, now):
     """(hit, value): hit is False when there is no fresh, trusted entry."""
+    # Windows has no O_NOFOLLOW, so the open below would follow a symlink.
+    if not hasattr(os, "O_NOFOLLOW") and os.path.islink(path):
+        return False, None
     try:
         # O_NONBLOCK so a FIFO planted at the path cannot hang the open.
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)

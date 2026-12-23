@@ -8,6 +8,7 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from card_answer_fixtures import card, relayed_tap, tap  # noqa: E402
+from shell_fixtures import sh_path  # noqa: E402
 
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "no-unnamed-repo-pr.py")
 MCP, TMP, CASE_ENV, failures = "mcp__github__create_pull_request", tempfile.mkdtemp(prefix="nurp-"), {}, 0
@@ -18,7 +19,7 @@ def checkout(name, **remotes):
     subprocess.run(["git", "init", "-q", "-b", "main", path], check=True)
     for remote, url in remotes.items():
         subprocess.run(["git", "-C", path, "remote", "add", remote, url], check=True)
-    return path
+    return sh_path(path)  # the cases paste it into a `cd`
 
 
 HOME = checkout("home", origin="http://proxy@127.0.0.1:4/git/Other-Org/csci201")

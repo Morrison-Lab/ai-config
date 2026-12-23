@@ -18,6 +18,7 @@ Two properties are pinned here:
 Runs against a throwaway git repo, never the real registry: the script keys its
 registry off `git rev-parse --git-common-dir`, so a temp repo isolates it.
 """
+import contextlib
 import os
 import subprocess
 import sys
@@ -80,7 +81,7 @@ def dead_pid(bash):
     # the bound raises rather than returning a live one.
     for _ in range(20):
         p = subprocess.run([bash, "-c", spawn],
-                           capture_output=True, text=True, check=True)
+                           capture_output=True, text=True, encoding="utf-8", check=True)
         pid = p.stdout.strip()
         # Confirm a fresh shell agrees the PID is gone.
         gone = subprocess.run([bash, "-c", f"kill -0 {pid} 2>/dev/null"],
@@ -88,6 +89,19 @@ def dead_pid(bash):
         if gone.returncode != 0:
             return pid
     raise RuntimeError("could not obtain a reliably dead PID")
+
+
+@contextlib.contextmanager
+def live_pid(bash):
+    """Yield the PID of a running process, by ai-session.sh's own numbering.
+
+    Git Bash numbers processes itself, so `kill -0` there finds no process
+    under the PID that Python knows it by.
+    """
+    # Leaving the block closes stdin before it waits, so `read` ends then.
+    with subprocess.Popen([bash, "-c", "echo $$; read -r _"], text=True,
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+        yield proc.stdout.readline().strip()
 
 
 def main() -> int:
@@ -115,7 +129,7 @@ def main() -> int:
 
         def run(*args):
             return subprocess.run([bash, str(SCRIPT), *args], cwd=repo,
-                                  env=env, capture_output=True, text=True)
+                                  env=env, capture_output=True, text=True, encoding="utf-8")
 
         sid = "sess-1279"
         reg = repo / ".git" / "ai-sessions"
@@ -142,7 +156,7 @@ def main() -> int:
         #    reported these disagreeing for one session in one repo.
         p_env = subprocess.run([bash, str(SCRIPT), "check-mwc"], cwd=repo,
                                env=dict(env, AI_SESSION_ID=sid),
-                               capture_output=True, text=True)
+                               capture_output=True, text=True, encoding="utf-8")
         check(p_env.returncode == 0,
               "AI_SESSION_ID resolves the same grant as --id",
               f"rc={p_env.returncode} out={p_env.stdout.strip()}")
@@ -208,8 +222,9 @@ def main() -> int:
         #    cases above cannot pin: a live PID with a long-expired heartbeat is
         #    NOT stale. Without it, collapsing `is_stale()` to the heartbeat
         #    alone would still pass every other case here.
-        rewrite_record(sess, pid=str(os.getpid()), heartbeat=old, started=old)
-        p = run("check-mwc", "--id", sid)
+        with live_pid(bash) as pid:
+            rewrite_record(sess, pid=pid, heartbeat=old, started=old)
+            p = run("check-mwc", "--id", sid)
         check(p.returncode == 0,
               "KEY: a live PID keeps the grant despite an expired heartbeat",
               f"rc={p.returncode} out={p.stdout.strip()}")
@@ -270,7 +285,7 @@ def main() -> int:
                      if k not in ("AI_SESSION_ID", "CLAUDE_SESSION_ID",
                                   "CLAUDE_CODE_SESSION_ID")}
         p = subprocess.run([bash, str(SCRIPT), "check-mwc"],
-                           cwd=repo, capture_output=True, text=True, env=clean_env)
+                           cwd=repo, capture_output=True, text=True, encoding="utf-8", env=clean_env)
         check(p.returncode == 0,
               "check-mwc without --id resolves single live session on host",
               f"rc={p.returncode} out={p.stdout.strip()} err={p.stderr.strip()}")
@@ -279,7 +294,7 @@ def main() -> int:
 
         # Mutating subcommands MUST NOT hijack single live session; they fail closed.
         p_dis = subprocess.run([bash, str(SCRIPT), "disable-mwc"],
-                               cwd=repo, capture_output=True, text=True, env=clean_env)
+                               cwd=repo, capture_output=True, text=True, encoding="utf-8", env=clean_env)
         check(p_dis.returncode != 0,
               "disable-mwc without --id fails closed rather than mutating single live session",
               f"rc={p_dis.returncode}")
@@ -289,13 +304,13 @@ def main() -> int:
         # so a grant made with no --id matches the hook's session.
         code_env = dict(clean_env, CLAUDE_CODE_SESSION_ID=sid)
         p = subprocess.run([bash, str(SCRIPT), "check-mwc"],
-                           cwd=repo, capture_output=True, text=True, env=code_env)
+                           cwd=repo, capture_output=True, text=True, encoding="utf-8", env=code_env)
         check(p.returncode == 0 and "Notice:" not in p.stdout,
               "CLAUDE_CODE_SESSION_ID resolves the session with no --id and no notice",
               f"rc={p.returncode} out={p.stdout.strip()}")
         code_env["AI_SESSION_ID"] = "other-session"
         p = subprocess.run([bash, str(SCRIPT), "check-mwc"],
-                           cwd=repo, capture_output=True, text=True, env=code_env)
+                           cwd=repo, capture_output=True, text=True, encoding="utf-8", env=code_env)
         check(f"session {sid}" not in p.stdout,
               "AI_SESSION_ID outranks CLAUDE_CODE_SESSION_ID", p.stdout.strip())
 
@@ -305,7 +320,7 @@ def main() -> int:
 
         def lab(*a):
             return subprocess.run([bash, str(SCRIPT), *a], cwd=repo,
-                                  capture_output=True, text=True, env=lab_env)
+                                  capture_output=True, text=True, encoding="utf-8", env=lab_env)
         lab("register", "--id", "thread-label")
         pe = lab("enable-mwc", "--id", "thread-label")
         check("harness session id" in pe.stderr,
@@ -320,11 +335,11 @@ def main() -> int:
         (cfg / "transcript-4903.jsonl").write_text("{}\n", encoding="utf-8")
         tenv = dict(lab_env, CLAUDE_CONFIG_DIR=str(Path(td) / "claude"))
         subprocess.run([bash, str(SCRIPT), "register", "--id", "transcript-4903"],
-                       cwd=repo, env=tenv, capture_output=True, text=True)
+                       cwd=repo, env=tenv, capture_output=True, text=True, encoding="utf-8")
         subprocess.run([bash, str(SCRIPT), "enable-mwc", "--id", "transcript-4903"],
-                       cwd=repo, env=tenv, capture_output=True, text=True)
+                       cwd=repo, env=tenv, capture_output=True, text=True, encoding="utf-8")
         pt = subprocess.run([bash, str(SCRIPT), "check-mwc", "--id", "transcript-4903"],
-                            cwd=repo, env=tenv, capture_output=True, text=True)
+                            cwd=repo, env=tenv, capture_output=True, text=True, encoding="utf-8")
         check(pt.returncode == 0,
               "check-mwc accepts an id whose transcript stem exists",
               f"rc={pt.returncode} out={pt.stdout.strip()}")

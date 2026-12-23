@@ -53,12 +53,15 @@ rather than by more wording patterns:
 LIMIT: a sentence that calls its PRs infrastructure and asks to merge is denied
 without a lookup, even when each PR it names is merged, because the ask can be
 about the PRs it does not name ("gha#1 is merged; the other caller PRs need
-your word to merge"). A report of a finished merge that says `mwc` in a sentence
-of another form than `MERGE_REPORT` is denied too, and the refusal names the
-form that passes. The other way round, an unnamed infra PR passes when the
+your word to merge"). A report of a finished merge in a sentence that neither
+`MERGE_REPORT` nor `GRANT_STATED` matches can be denied too, and the refusal
+names a form that passes. The other way round, an ask that leans on a report
+line without its own merge wording ("gha#1 merged on your mwc.", then "Same for
+the next one?") passes, and an unnamed infra PR passes when the
 same text names an open PR to ask about ("lds#7 and the fix for ai-config#6063
 need your mwc"): the ask is then taken to be about the open one.
 """
+import functools
 import json
 import os
 import re
@@ -140,7 +143,7 @@ REASON = (
     "the fully-clean checker exits 0, in a project thread too: a project may have no runner "
     "thread, and Ezra's rule is that the thread that finishes an infra PR merges it "
     "(2026-11-20: \"always handle infra PRs yourself\"; ai-config#6231). Say it merges under "
-    "the infra grant, and drop it from the mwc list. Already merged? Write \"{ref} merged under the infra grant.\" ai-config#5097, #5111."
+    "the infra grant, and drop it from the mwc list. Already merged? Write \"<repo>#<N> merged under the infra grant.\" ai-config#5097, #5111."
 )
 
 
@@ -354,6 +357,15 @@ def _read_state(owner, repo, number, deadline):
     return "settled" if pull.get("merged_at") else "open"
 
 
+@functools.lru_cache(maxsize=4)
+def split_text(text):
+    """(whether *text* asks anything beyond its merge reports, every reference in it)."""
+    sentences = SENTENCE_SPLIT.split(text)
+    rest = "\n".join(s for s in sentences if not MERGE_REPORT.fullmatch(s))
+    asks = bool(says_mwc(rest) or MERGE_LINE.search(rest) or MERGE_ASK.search(rest))
+    return asks, tuple(dict.fromkeys(key for s in sentences for _, key in refs(s)))
+
+
 def needs_no_word(key, text, is_card, deadline):
     """True when reference *key* is settled and *text* asks nothing about it.
 
@@ -364,10 +376,9 @@ def needs_no_word(key, text, is_card, deadline):
     """
     if merge_state(*key, deadline) != "settled":
         return False
-    rest = "\n".join(s for s in SENTENCE_SPLIT.split(text) if not MERGE_REPORT.fullmatch(s))
-    if not is_card and not (says_mwc(rest) or MERGE_LINE.search(rest) or MERGE_ASK.search(rest)):
+    asks, named = split_text(text)
+    if not is_card and not asks:
         return True
-    named = {k for sentence in SENTENCE_SPLIT.split(text) for _, k in refs(sentence)}
     return any(merge_state(*k, deadline) == "open" for k in named)
 
 

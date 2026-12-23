@@ -365,12 +365,13 @@ its description does not use (ai-config#949).
 | `shared/workflow/encode-reusable-feedback.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/fetch-untrusted-files.md` | Ezra, 2026-10-15: use best practice to reach useful resources without taking unnecessary risk. A PDF, web page or archive can carry malware or hidden instruc... |  |
 | `shared/workflow/file-pre-existing-violations.md` | This policy specializes the lab's general "If you see something, say something" rule to pre-existing guideline violations and software maintenance drift. Whe... |  |
+| `shared/workflow/fix-clean-review-findings-in-pr.md` | A Clean verdict can still list non-blocking findings. When a finding concerns content the PR touches or documents, fix it in that PR before reporting the hea... | clean review, non-blocking finding, same PR, sibling PRs, final head |
 | `shared/workflow/fixing-mistakes-is-top-priority.md` | When an error, mistake, bad merge, regression, broken test, or policy violation is identified in your work: - **Remediating it is the absolute top priority**... |  |
 | `shared/workflow/fixtures-are-not-evidence.md` | A test fixture records what someone believed the real thing looks like. Reasoning from a fixture back to the real thing is circular, so a fixture -- or a tes... |  |
 | `shared/workflow/flag-practice-slippage.md` | Say so when a practice is slipping, not only when an artifact is wrong. |  |
 | `shared/workflow/flag-session-boundaries.md` | Proactively tell me --- don't wait to be asked --- when a session has grown long and hits a natural stopping point: a multi-step task or loop (GII/ARDIA/GIP,... |  |
 | `shared/workflow/freezes-allow-filing.md` | Ezra, 2026-11-12: "a freeze shouldn't prevent you from filing issues" (ai-config#5574). |  |
-| `shared/workflow/fully-clean.md` | "Fully clean" is the terminal state the ARDI review loop drives toward. A GitHub PR is **fully clean** when **both** of these hold, verified via `python3 scr... |  |
+| `shared/workflow/fully-clean.md` | "Fully clean" is the terminal state the ARDI review loop drives toward. A GitHub PR is **fully clean** when **both** of these hold, verified via... |  |
 | `shared/workflow/gate-external-communication.md` | Before sending any outward communication to a repository, positively verify that the user is a member of that specific repository. |  |
 | `shared/workflow/generated-artifact-precommit-hook.md` | A repository that commits files a generator writes (`man/` and `NAMESPACE` from roxygen comments, a calendar table from a YAML file) can catch a stale copy b... |  |
 | `shared/workflow/github-relationships.md` | Ezra, 2026-11-03 (`cai:`, ai-config#4907): use GitHub's relationships field for **every** relationship among issues and PRs. Prose such as "Blocked by #N", "... |  |
@@ -483,7 +484,7 @@ its description does not use (ai-config#949).
 | `shared/workflow/verify-changes-before-pushing.md` | The checks to run before pushing to `ai-config`: the three fast checks and the full test suite when shared tools or scripts change. |  |
 | `shared/workflow/verify-comparisons.md` | A comparison, a diff or a drift claim reads two artifacts, so each side can be the wrong one. These sections cover the base of a comparison and claims that t... |  |
 | `shared/workflow/verify-merge-commit-ci.md` | A PR's own CI is not the whole story once it merges. A repo can run a workflow on `push` that it never runs on `pull_request` --- a full or PDF render, a dep... |  |
-| `shared/workflow/verify-running-model.md` | A session cannot report its own model or effort by introspection, so a claim such as "I am on Opus at high effort" is a guess until an instrument reads it. `... |  |
+| `shared/workflow/verify-running-model.md` | A session cannot report its own model or effort by introspection, so a claim such as "I am on Opus at high effort" is a guess until an instrument reads it.... |  |
 | `shared/workflow/verify-the-right-artifact.md` | Before reporting a finding, name the artifact the claim is about, and confirm that is the one you read. |  |
 | `shared/workflow/watch-and-ardi.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/workflow/when-to-orchestrate.md` | When a heavy skill runs, decide whether to fan the work out to a **Workflow** (multi-agent orchestration) instead of handling it inline. This is the shared d... |  |
@@ -495,7 +496,7 @@ its description does not use (ai-config#949).
 | `shared/writing/axis-tick-labels.md` | Name the quantity on each axis in plain words, and add its symbol only as an option (Ezra, 2026-10-26). Write "Probability, p" and "Log-odds, η", not a bare... |  |
 | `shared/writing/citations.md` | When explaining a concept or writing documentation, **cite claims to their primary or authoritative source, thoroughly and by default** --- not only when ask... |  |
 | `shared/writing/course-sequence.md` | The Morrison-Lab course sites form a prerequisite sequence. Place content, and direct links, according to it. |  |
-| `shared/writing/definition-crossrefs.md` | When reviewing prose that defines technical terms or named results via formal cross-reference divs --- Quarto's theorem-like div syntax (`::: {#def-...}`, `{... |  |
+| `shared/writing/definition-crossrefs.md` | When reviewing prose that defines technical terms or named results via formal cross-reference divs --- Quarto's theorem-like div syntax (`::: {#def-...}`,... |  |
 | `shared/writing/dont-hedge-gratuitously.md` | Ezra, 2026-11-10: "cai: don't hedge gratuitously" (ai-config#5263). |  |
 | `shared/writing/exam-answer-space.md` | Every exam question gets room to write that is sized to its answer in the key (Ezra, 2026-12-01, approving the proposal in the course project chat). By defau... |  |
 | `shared/writing/examples-are-scanned.md` | An illustrative example sits inside the document, so a mechanical check that scans the document may scan the example too. When the document's subject *is* a... |  |
@@ -515,19 +516,19 @@ its description does not use (ai-config#949).
 | `shared/writing/math-derivation-steps.md` | When writing or reviewing a mathematical derivation --- an algebraic manipulation, a proof, a statistical argument --- hold it to a stricter completeness bar... |  |
 | `shared/writing/media-links-beside-content.md` | In lecture notes and other teaching pages, put each video or other external media link in a short note right after the exercise, figure or definition it supp... |  |
 | `shared/writing/models-vs-inference.md` | Keep a model's structure and its estimation or inference method separate, in wording as well as in the exposition itself. |  |
-| `shared/writing/no-code-messages.md` | Code in the notes prints its output and no warning or non-output message (Ezra, 2026-10-26, Morrison-Lab/lds#1440). A reader should never see "`geom_smooth()... |  |
+| `shared/writing/no-code-messages.md` | Code in the notes prints its output and no warning or non-output message (Ezra, 2026-10-26, Morrison-Lab/lds#1440). A reader should never see "... |  |
 | `shared/writing/no-rug-pulls.md` | Don't write "rug-pulls": present a model, claim, or picture, and then a sentence or two later retract or replace it. Every individual sentence in a rug-pull... |  |
 | `shared/writing/no-vague-attribution.md` | Name the real source of a claim. When the draft has none, go and find one. That is the fix, not dropping the claim (Ezra, 2026-11-06). Never invent a vague a... |  |
 | `shared/writing/notes-content-rules.md` | Rules from Ezra, starting 2026-10-16. Each has a canonical prose rule in `psw`, possibly still in review. This fragment only points agents to it. |  |
 | `shared/writing/plain-prose.md` | Write user-facing prose in a plain, direct style. This applies to everything a reader sees --- PR/issue/commit text, docs, READMEs, code comments, release no... |  |
 | `shared/writing/quarto-divs-for-typed-content.md` | In Quarto lecture notes, books, and sites, put every block of content that has a type into a div or callout of that type. The box tells the reader what kind... |  |
-| `shared/writing/quarto-figure-captions.md` | In Quarto `.qmd` files, label and caption figures and tables with **div syntax**, not chunk-option syntax. Wrap the code chunk in a `::: {#fig-...}` / `::: {... |  |
+| `shared/writing/quarto-figure-captions.md` | In Quarto `.qmd` files, label and caption figures and tables with **div syntax**, not chunk-option syntax. Wrap the code chunk in a `::: {#fig-...}` /... |  |
 | `shared/writing/quarto-remarks-vs-callouts.md` | In lecture notes where every block sits in a typed div, a reader should be able to tell from the box alone whether a block is part of the mathematical develo... |  |
 | `shared/writing/quarto-revealjs-div-styling.md` | Theorem-like and callout divs (`#def-`, `#thm-`, `#exr-`, `#sol-`, custom callouts) render as boxed, colored blocks in HTML, but the `revealjs` format render... |  |
 | `shared/writing/quarto-visible-chunk-results.md` | In lecture notes and other rendered documents, a code chunk that readers can see should produce a visible result: a figure, a table, or console output. A chu... |  |
 | `shared/writing/record-pattern-and-anti-pattern.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/writing/reorganize-prose.md` | When writing or editing prose, rearranging is part of the edit, not a separate permission to seek. A section, subsection, paragraph, or sentence may move ---... |  |
-| `shared/writing/semantic-line-breaks-local-runs.md` | Split out of `semantic-line-breaks.md` (ai-config#6821). That file states the rule and the advisory-exit-0 trap. This one holds the ways a local run of the `... |  |
+| `shared/writing/semantic-line-breaks-local-runs.md` | Split out of `semantic-line-breaks.md` (ai-config#6821). That file states the rule and the advisory-exit-0 trap. This one holds the ways a local run of the... |  |
 | `shared/writing/semantic-line-breaks.md` | Break lines in prose at major phrase and sentence boundaries  ---  one clause per line, roughly 60 to 80 characters  ---  rather than wrapping at a fixed col... |  |
 | `shared/writing/tag-chat-output.md` | Moved whole from `CLAUDE.md` to keep it out of the always-loaded context; that section keeps the rule's one-sentence core and a link here. |  |
 | `shared/writing/timestamp-volatile-claims.md` | When you state a factual claim about a **condition that can change over time**, attach the time the claim was true --- "as of 2026-07-24", or the abbreviated... |  |

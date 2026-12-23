@@ -3086,6 +3086,10 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
     try:
         if submodule_bump_applies(target.lower(), number, set(paths)):
             return True
+        # Decided here when `.gitmodules` changed, so a PR that read the diff
+        # for this check spends no further fetch budget.
+        if ".gitmodules" in paths:
+            return submodule_removal_applies(target.lower(), number, set(paths))
         if macros_include_applies(target.lower(), number, set(paths), head_sha):
             return True
         if quarto_filters_applies(target.lower(), number, set(paths), head_sha):
@@ -3296,8 +3300,8 @@ def macros_include_applies(target: str, number: int, paths: set, head_sha: str) 
 # named by the submodule's path, and only the diff says the file is a
 # submodule: git writes its mode, 160000, on the `index` line, and the hunk
 # swaps one `Subproject commit` line for another. Adding a submodule (`new
-# file mode 160000`), removing one, or changing `.gitmodules` has any other
-# shape, so it still denies.
+# file mode 160000`) or changing `.gitmodules` has any other shape, so it
+# still denies here; removing one is `submodule_removal_applies`, below.
 
 # With INFRA_FETCH_BUDGET_S and PURE_MOVE_FETCH_BUDGET_S, which can run in the
 # same call, 18s: under the 20s timeout hooks.json gives this hook.
@@ -3351,6 +3355,135 @@ def submodule_bump_applies(target: str, number: int, paths: set) -> bool:
         return False
     bumps = submodule_bump_paths(text)
     return bumps is not None and rest <= bumps
+
+
+# --- Removing a submodule counts as infra (ai-config#7071) ------------------
+#
+# Ezra, 2026-12-22, of ifp#75 (removing the mds submodule with its
+# bibliography line, its cross-page-refs fallback and its render exclusion):
+# "make it infra". A removal changes, outside INFRA_PATH_PATTERNS, the
+# submodule's gitlink (`deleted file mode 160000`), `.gitmodules`, and the
+# lines of a root Quarto config, `LICENSE.md` or `README.md` that name it. It
+# counts when the diff has exactly that shape:
+#   - each removed gitlink's section deletes one `Subproject commit` line;
+#   - `.gitmodules` only loses lines, and those lines are whole
+#     `[submodule "..."]` sections whose `path` is a removed gitlink;
+#   - in each other file, every hunk deletes at least as many lines as it
+#     adds, every deleted line names a removed submodule, and no added line
+#     does, so an edit can only drop or reword a line that named it.
+# Anything else, including a file outside that list, denies.
+
+_REMOVAL_TEXT_FILES = re.compile(r"_quarto(?:-[\w.-]+)?\.ya?ml|LICENSE\.md|README\.md")
+_GITMODULES_LINE = re.compile(r"-(?:\[submodule \"[^\"]+\"\]|\t(path|url|branch|update|shallow|ignore) = (.+))")
+
+
+def _diff_sections(text: str) -> dict | None:
+    """Map each path of unified diff `text` to the lines of its section, or
+    None when `text` holds anything before its first header or names a path
+    twice or under two names."""
+    sections: dict = {}
+    current = None
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            m = _DIFF_HEADER.fullmatch(line)
+            if not m or m.group(1) != m.group(2) or m.group(1) in sections:
+                return None
+            current = m.group(1)
+            sections[current] = []
+        elif current is not None:
+            sections[current].append(line)
+        elif line.strip():
+            return None
+    return sections
+
+
+def _hunks(section: list) -> list | None:
+    """The hunks of one diff section, each a list of its `+`, `-` and ` `
+    lines, or None when a line after the first `@@` has another shape."""
+    hunks = []
+    for line in section:
+        if line.startswith("@@ "):
+            hunks.append([])
+        elif hunks:
+            if line[:1] not in ("+", "-", " ") and line != "\\ No newline at end of file":
+                return None
+            hunks[-1].append(line)
+    return hunks
+
+
+def submodule_removal_paths(text: str, paths: set) -> bool:
+    """True when diff `text`, which names every one of `paths`, removes one
+    or more submodules and changes nothing outside INFRA_PATH_PATTERNS but
+    what the removal needs (see the section comment)."""
+    sections = _diff_sections(text)
+    if sections is None or set(sections) != paths:
+        return False
+    removed = set()
+    for path, lines in sections.items():
+        body = [l for l in lines if l.strip()]
+        if (len(body) == 6 and body[0] == "deleted file mode 160000"
+                and re.fullmatch(r"index [0-9a-f]{7,64}\.\.0{7,64}", body[1])
+                and body[2:5] == [f"--- a/{path}", "+++ /dev/null", "@@ -1 +0,0 @@"]
+                and re.fullmatch(r"-Subproject commit [0-9a-f]{40,64}", body[5])):
+            removed.add(path)
+    if not removed or ".gitmodules" not in sections:
+        return False
+    names = {p.rsplit("/", 1)[-1] for p in removed}
+    mention = re.compile(r"(?<![\w-])(?:" + "|".join(re.escape(n) for n in sorted(names)) + r")(?![\w-])")
+    for path, lines in sections.items():
+        if path in removed or is_infra_path(path):
+            continue
+        hunks = _hunks(lines)
+        if not hunks:
+            return False
+        if path == ".gitmodules":
+            gone, headers = set(), 0
+            for hunk in hunks:
+                for line in hunk:
+                    if line.startswith("+"):
+                        return False
+                    if not line.startswith("-"):
+                        continue
+                    m = _GITMODULES_LINE.fullmatch(line)
+                    if not m:
+                        return False
+                    if m.group(1) is None:
+                        headers += 1
+                    elif m.group(1) == "path":
+                        gone.add(m.group(2))
+            if gone != removed or headers != len(removed):
+                return False
+            continue
+        if not _REMOVAL_TEXT_FILES.fullmatch(path):
+            return False
+        # A comment line in a Quarto config changes nothing a reader sees,
+        # so it may change freely, like the one that explained the fallback.
+        free = _YAML_COMMENT if _ROOT_QUARTO_CONFIG.fullmatch(path) else None
+        for hunk in hunks:
+            minus = [l[1:] for l in hunk if l.startswith("-")]
+            plus = [l[1:] for l in hunk if l.startswith("+")]
+            if free:
+                minus = [l for l in minus if not free.fullmatch(l)]
+                plus = [l for l in plus if not free.fullmatch(l)]
+                if not minus and not plus:
+                    continue
+            if (not minus or len(plus) > len(minus)
+                    or not all(mention.search(l) for l in minus)
+                    or any(mention.search(l) for l in plus)):
+                return False
+    return True
+
+
+def submodule_removal_applies(target: str, number: int, paths: set) -> bool:
+    """True when PR `number` in `target` only removes submodules, with the
+    lines that named them (`submodule_removal_paths`)."""
+    if ".gitmodules" not in paths:
+        return False
+    deadline = time.monotonic() + SUBMODULE_FETCH_BUDGET_S
+    text = fetch_pr_text(target, number, "diff", deadline)
+    if not text or not _diff_names_all(text, paths):
+        return False
+    return submodule_removal_paths(text, paths)
 
 
 # --- Quarto filter lists count as infra (ai-config#6309) --------------------

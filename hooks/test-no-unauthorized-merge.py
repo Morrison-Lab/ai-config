@@ -2034,6 +2034,59 @@ _move_case("a content file beside a submodule bump is not infra", "BLOCK",
            ["mds", "chapters/a.qmd"], {(_MCS, 15, "diff"): _bump("mds")}, repo="mcs")
 
 
+# Submodule removals (ai-config#7071), in the shape GitHub's diff of ifp#75 has.
+_IFP = "morrison-lab/ifp"
+_RM_GITLINK = ("diff --git a/mds b/mds\ndeleted file mode 160000\nindex 0ade39f8..00000000\n"
+               "--- a/mds\n+++ /dev/null\n@@ -1 +0,0 @@\n-Subproject commit " + _OLD_PIN + "\n")
+_RM_GITMODULES = ("diff --git a/.gitmodules b/.gitmodules\nindex 3a4c8949..807c21f7 100644\n"
+                  "--- a/.gitmodules\n+++ b/.gitmodules\n@@ -1,6 +1,3 @@\n"
+                  " [submodule \"latex-macros\"]\n \tpath = latex-macros\n"
+                  " \turl = https://github.com/Morrison-Lab/macros\n"
+                  "-[submodule \"mds\"]\n-\tpath = mds\n-\turl = https://github.com/Morrison-Lab/mds.git\n")
+_RM_QUARTO = ("diff --git a/_quarto.yml b/_quarto.yml\nindex b4bc349a..b701b704 100644\n"
+              "--- a/_quarto.yml\n+++ b/_quarto.yml\n@@ -3,7 +3,6 @@ profile:\n"
+              " \n bibliography:\n   - references.bib\n-  - mds/references.bib\n \n"
+              "@@ -105,7 +104,7 @@ knitr:\n"
+              "-# The submodules whose pages cross-page-refs.lua links to when a cited or\n"
+              "+# No submodule site is a fallback: ids on other lab sites are cited with\n"
+              " cross-page-refs:\n-  fallbacks: [mds]\n+  fallbacks: []\n")
+_RM_LICENSE = ("diff --git a/LICENSE.md b/LICENSE.md\nindex ee81861c..487caa74 100644\n"
+               "--- a/LICENSE.md\n+++ b/LICENSE.md\n@@ -19,7 +19,7 @@ Not covered:\n"
+               "-- **Submodules**: `mds/` and `latex-macros/` carry their own licenses.\n"
+               "+- **Submodules**: `latex-macros/` carries its own license.\n")
+_RM_CLAUDE = ("diff --git a/CLAUDE.md b/CLAUDE.md\nindex 6be199bb..25c4cc9b 100644\n"
+              "--- a/CLAUDE.md\n+++ b/CLAUDE.md\n@@ -125,7 +123,7 @@ x\n"
+              "-- **Submodules**: `latex-macros/` and `mds/` are the git submodules.\n"
+              "+- **Submodules**: `latex-macros/` is the only git submodule.\n")
+_RM_PATHS = ["mds", ".gitmodules", "_quarto.yml", "LICENSE.md", "CLAUDE.md"]
+_RM_DIFF = _RM_GITLINK + _RM_GITMODULES + _RM_QUARTO + _RM_LICENSE + _RM_CLAUDE
+
+
+def _rm_case(desc, want, paths, diff):
+    _move_case(desc, want, paths, {(_IFP, 15, "diff"): diff}, repo="ifp")
+
+
+_rm_case("removing a submodule with the lines naming it is infra (ifp#75)", "allow",
+         _RM_PATHS, _RM_DIFF)
+_rm_case("a removal that also adds a line to _quarto.yml is not infra", "BLOCK", _RM_PATHS,
+         _RM_DIFF.replace("+  fallbacks: []\n", "+  fallbacks: []\n+render: [a.qmd]\n"))
+_rm_case("a removal whose added line still names the submodule is not infra", "BLOCK", _RM_PATHS,
+         _RM_DIFF.replace("+  fallbacks: []", "+  fallbacks: [mds2, mds]"))
+_rm_case("a removal that deletes a _quarto.yml line not naming the submodule is not infra",
+         "BLOCK", _RM_PATHS,
+         _RM_DIFF.replace("   - references.bib\n-  - mds/references.bib", "-  - references.bib\n-  - mds/references.bib"))
+_rm_case("a removal beside a content page is not infra", "BLOCK", _RM_PATHS + ["chapters/a.qmd"],
+         _RM_DIFF + "diff --git a/chapters/a.qmd b/chapters/a.qmd\n--- a/chapters/a.qmd\n"
+         "+++ b/chapters/a.qmd\n@@ -1 +1 @@\n-mds\n+x\n")
+_rm_case(".gitmodules losing a section whose gitlink stays is not infra", "BLOCK",
+         [".gitmodules", "_quarto.yml"], _RM_GITMODULES + _RM_QUARTO)
+_rm_case("adding a submodule section to .gitmodules is not infra", "BLOCK", ["mds", ".gitmodules"],
+         _RM_GITLINK + _RM_GITMODULES.replace("-\turl = https://github.com/Morrison-Lab/mds.git\n",
+                                              "-\turl = https://github.com/Morrison-Lab/mds.git\n+[submodule \"x\"]\n"))
+_rm_case("a removal with a file the diff omits denies", "BLOCK", _RM_PATHS + ["README.md"], _RM_DIFF)
+_rm_case("a removal whose diff is unreadable denies", "BLOCK", _RM_PATHS, "")
+
+
 _AB = ["chapters/a.qmd", "chapters/b.qmd"]
 _L = "morrison-lab/lds"
 _D = "morrison-lab/dds"

@@ -76,7 +76,8 @@ def run_main(args, api):
 
 def run(pages, *args, **changes):
     """Runs the check on fixture pages; `changes` go to `fake_api`."""
-    return run_main(args, fake_api(pages, **changes))
+    api = fake_api(pages, **changes)
+    return run_main(args, api)
 
 
 class AuditTest(unittest.TestCase):
@@ -87,6 +88,7 @@ class AuditTest(unittest.TestCase):
         self.assertIn("Examined 2 repositories (2 public, 0 private); 0", out)
 
     def test_repository_without_both_rules_fails(self):
+        fix = "apply-all.sh --org Morrison-Lab --apply <name>`"
         for rules in ([], ["deletion", "pull_request"], ["non_fast_forward"]):
             with self.subTest(rules):
                 pages = [[repo("a", *PROTECTING)], [repo("bare", *rules)]]
@@ -94,7 +96,7 @@ class AuditTest(unittest.TestCase):
                 self.assertEqual(status, 1)
                 self.assertIn("- bare\n", out)
                 self.assertIn("\n\nFix: `", out)
-                self.assertIn("apply-all.sh --org Morrison-Lab --apply <name>`", out)
+                self.assertIn(fix, out)
 
     def test_another_organization(self):
         status, out, _ = run([[repo("bare")]], "--org", "other", org="other")
@@ -193,8 +195,8 @@ class AuditTest(unittest.TestCase):
         refused = subprocess.CompletedProcess([], 1, "", error)
 
         def api(what, *args):
-            is_rules = "/rules/" in args[-1]
-            return audit.gh_json(what, *args) if is_rules else serve(what, *args)
+            read = audit.gh_json if "/rules/" in args[-1] else serve
+            return read(what, *args)
 
         with mock.patch.object(audit.subprocess, "run", return_value=refused):
             status, out, err = run_main([], api)
@@ -216,11 +218,14 @@ class AuditTest(unittest.TestCase):
         ]
         for error, expected in cases:
             failed = subprocess.CompletedProcess([], 1, "", error)
+            fail = mock.patch.object(
+                audit.subprocess, "run", return_value=failed
+            )
             for flags, is_shown in (([], False), (["--show-private"], True)):
                 err = io.StringIO()
                 with (
                     self.subTest(error, flags=flags),
-                    mock.patch.object(audit.subprocess, "run", return_value=failed),
+                    fail,
                     contextlib.redirect_stderr(err),
                 ):
                     self.assertEqual(audit.main(flags), 2)

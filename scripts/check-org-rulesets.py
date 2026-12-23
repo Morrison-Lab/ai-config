@@ -75,7 +75,8 @@ class AuditError(Exception):
 def gh_json(what, *args):
     """Runs `gh api` with `args` and returns its parsed output.
 
-    `what` says what is read. It reaches a public log, so it names no repository.
+    `what` says what is read. It reaches a public log, so it must not name a
+    repository.
     """
     command = ["gh", "api", *args]
     try:
@@ -101,7 +102,10 @@ def read_list(api, what, endpoint):
       AuditError: the answer is not a list of pages.
     """
     pages = api(what, "--paginate", "--slurp", f"{endpoint}?per_page=100")
-    if not isinstance(pages, list) or not all(isinstance(p, list) for p in pages):
+    is_paged = isinstance(pages, list) and all(
+        isinstance(page, list) for page in pages
+    )
+    if not is_paged:
         raise AuditError(f"GitHub's answer for {what} is not a list")
     return [item for page in pages for item in page]
 
@@ -141,19 +145,22 @@ def check_coverage(org, repos, api, require_private):
     """Checks the list against the organization's own repository counts.
 
     Raises:
-      AuditError: the list misses a public repository, or a private one when
-        `require_private` is set.
+      AuditError: the number of public repositories differs, or that of
+        private ones when `require_private` is set.
     """
     counts = api("the organization", f"orgs/{org}")
     n_private = sum(read(repo, "private") for repo in repos)
-    expected = [("public", len(repos) - n_private, read(counts, "public_repos"))]
+    n_public = len(repos) - n_private
+    n_expected = read(counts, "public_repos")
+    expected = [("public", n_public, n_expected)]
     if require_private:
         n_expected = read(counts, "total_private_repos")
         expected.append(("private", n_private, n_expected))
     for kind, n_seen, n_expected in expected:
         if n_seen != n_expected:
             raise AuditError(
-                f"this token sees {n_seen} of {n_expected} {kind} repositories"
+                f"this token sees {n_seen} {kind} repositories, "
+                f"but GitHub counts {n_expected}"
             )
 
 
@@ -163,7 +170,8 @@ def rules_on_default_branch(org, repo, api):
     GitHub's answer covers active rulesets only, including the organization's.
     """
     name = read(repo, "name")
-    branch = quote(read(repo, "default_branch"), safe="")
+    default_branch = read(repo, "default_branch")
+    branch = quote(default_branch, safe="")
     endpoint = f"repos/{org}/{name}/rules/branches/{branch}"
     rules = read_list(api, "a default branch's rules", endpoint)
     return {read(rule, "type") for rule in rules}
@@ -193,7 +201,9 @@ def build_report(org, repos, api, show_private):
     ]
     with ThreadPoolExecutor(N_WORKERS) as pool:
         results = pool.map(lambda repo: is_protected(org, repo, api), in_scope)
-        missing = [repo for repo, passes in zip(in_scope, results) if not passes]
+        missing = [
+            repo for repo, passes in zip(in_scope, results) if not passes
+        ]
     n_scope = len(in_scope)
     n_missing = len(missing)
     n_private = sum(read(repo, "private") for repo in in_scope)

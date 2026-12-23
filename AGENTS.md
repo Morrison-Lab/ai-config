@@ -191,6 +191,8 @@ On Ezra's Mac, put each task's worktree at `~/Documents/GitHub/worktrees/<repo>/
 `<repo>` is the repository's name, and `<task>` is a single path component, such as `fix-login-test`, that no other worktree under `~/Documents/GitHub/worktrees/<repo>/` uses.
 This one parent directory per repository replaces the several listed in [#3042](https://github.com/Morrison-Lab/ai-config/issues/3042) (Ezra, 2026-11-20).
 Worktrees still share the stash stack and other repository state: see [`shared-git-state`](shared/workflow/shared-git-state.md).
+A session in a worktree edits files under that worktree only, even when the prompt lists the main checkout as a working directory.
+`hooks/no-edit-main-checkout-from-worktree.py` denies an `Edit`, `Write`, `MultiEdit` or `NotebookEdit` aimed at the main checkout ([#1765](https://github.com/Morrison-Lab/ai-config/issues/1765)).
 
 ## No sweeps for new rules by default
 

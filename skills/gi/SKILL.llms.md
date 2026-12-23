@@ -141,7 +141,7 @@ git worktree add ../<repo>-<slug> -b fix/<slug> origin/main         # CREATE_WOR
 cd ../<repo>-<slug>
 ```
 
-`git worktree add` does not change directory, two worktrees on one branch name can silently move the shared ref instead of erroring, and a repo script run from a worktree can still measure the main checkout — [`memories/git-worktrees.md`](../../memories/git-worktrees.md) carries these and the other measured gotchas; the [`session-lock`](../../skills/session-lock/SKILL.llms.md) skill wraps the same step with a collision check. Remove the worktree when the PR merges, per [`post-merge`](../../skills/post-merge/SKILL.llms.md).
+`git worktree add` does not change directory, two worktrees on one branch name can silently move the shared ref instead of erroring, and a repo script run from a worktree can still measure the main checkout — [`memories/git-worktrees.md`](../../memories/git-worktrees.md) carries these and the other measured gotchas; the [`session-lock`](../../skills/session-lock/SKILL.llms.md) skill wraps the same step with a collision check. Once inside the worktree, edit files under its path only. `hooks/no-edit-main-checkout-from-worktree.py` denies an Edit or Write whose target is in the main checkout, and the deny names the same file under the worktree ([\#1765](https://github.com/Morrison-Lab/ai-config/issues/1765)). Remove the worktree when the PR merges, per [`post-merge`](../../skills/post-merge/SKILL.llms.md).
 
 ### 7. Create a branch
 

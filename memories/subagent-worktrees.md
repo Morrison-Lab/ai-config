@@ -231,8 +231,16 @@ that produced round 1, on the strength of an `idleReason: "available"`
 notification --- and named the notification's own semantics as unverified
 only once the writer pointed out the watch had, in fact, been running the
 whole time.
-The same instance resolved when the backgrounded `gh run watch` notification arrived about twelve hours after the run it reported had finished (run `31768015085`: created `03:50:33Z`, finished `03:57:09Z`, notification received about `15:47Z`).
-That is the sharper illustration of "ask, don't infer": the PR sat clean and unreported for half a day because a correctly running mechanism produced a long, uninformative quiet stretch, with nothing wrong at either end.
+A separate event in the same session sharpens the point.
+The backgrounded `gh run watch` notification arrived about twelve hours after
+the run it reported had finished
+(run `31768015085`: created `03:50:33Z`, finished `03:57:09Z`,
+notification received about `15:47Z`).
+The PR sat clean and unreported for half a day
+because a correctly running mechanism produced a long, uninformative quiet stretch,
+with nothing wrong at either end.
+Waiting on the notification was the mistake;
+the ask was `gh run view <id>`, which reports the run's state at once.
 Recorded here as evidence about the field rather than about a worktree,
 since nothing about it involved git state --- the mechanism is identical to
 the first two instances, and the correction came from a message rather than

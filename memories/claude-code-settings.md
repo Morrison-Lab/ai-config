@@ -218,7 +218,7 @@ JSONL for `"hookEvent"` and compare against the events the catalog declares.
 A hook that never registered produces the same observable as one that ran
 and approved.
 
-**The fix shape is a hooks-only skills-directory plugin**
+**The first fix was a hooks-only skills-directory plugin, parked since**
 ([#2967](https://github.com/Morrison-Lab/ai-config/pull/2967)):
 any folder under `.claude/skills/` carrying `.claude-plugin/plugin.json`
 loads in place as `<name>@skills-dir`, no marketplace, no cache copy, no

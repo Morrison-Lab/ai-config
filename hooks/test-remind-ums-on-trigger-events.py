@@ -94,6 +94,10 @@ hook_denied = [{"type": "text", "text": "PreToolUse:Bash hook error: Refused: a 
 check("a hook denial (list content) reminds", "Refused" in pre(transcript("python3 - <<EOF", hook_denied)))
 check("a hook denial names the writer-instruction fix",
       "writer instruction" in pre(transcript("python3 - <<EOF", hook_denied)))
+check("a hook denial asks first whether the hook is wrong",
+      "the hook is wrong: fix it in a PR" in pre(transcript("python3 - <<EOF", hook_denied)))
+check("a plain command error does not mention a wrong hook",
+      "the hook is wrong" not in pre(transcript("gh pr view z", "Exit code 1\nunknown flag: --z")))
 named = "PreToolUse:mcp__hearthbot__post_message hook error: [hook: no-unlinked-session-mention] This post"
 check("a named hook's denial names the hook",
       "(no-unlinked-session-mention)" in pre(transcript("", named, name="mcp__hearthbot__post_message")))

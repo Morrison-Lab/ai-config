@@ -150,6 +150,121 @@ def blind_cases():
     return fails
 
 
+# What the stub `gh` answers for `repos/<repo>/issues/<N>`; anything else fails.
+ISSUES = {
+    "morrison-lab/gha/issues/1": {"number": 1, "pull_request": {"merged_at": "2026-12-22T00:00:00Z"}},
+    "morrison-lab/ai-config/issues/7043": {"number": 7043, "pull_request": {"merged_at": "2026-12-22T00:00:00Z"}},
+    "morrison-lab/ai-config/issues/6063": {"number": 6063},
+    "morrison-lab/gha/issues/2": {"number": 2, "pull_request": {"merged_at": None}},
+    "morrison-lab/gha/issues/3": {"number": 3, "pull_request": None},
+    "morrison-lab/gha/issues/4": {"number": 99},
+    "morrison-lab/gha/issues/5": {"message": "odd"},
+}
+STUB = """#!{python}
+import json, sys
+found = json.loads({table!r}).get(sys.argv[2][len("repos/"):]) if len(sys.argv) == 3 else None
+print(json.dumps(found)) if found else sys.exit(1)
+"""
+
+
+def waive_card(question, consequence, other=("Hold it", "It stays open."), label="Waive the check"):
+    return {"question": question, "options": [
+        {"label": label, "consequence": consequence},
+        {"label": other[0], "consequence": other[1]}]}
+
+
+STATE_CASES = [
+    # ai-config#6110: a report about a merge that already happened is no ask.
+    ("merged, so it no longer needs you", POST,
+     "gha#1 is merged as 7cca351, so it no longer needs you.", False),
+    ("merged under the standing `mwc`", POST,
+     "https://github.com/Morrison-Lab/ai-config/pull/7043 merged, under the standing `mwc`.", False),
+    ("relay: infra merged, content under the user's mwc", COORD,
+     "gha#1 already merged.\nlds#7, lds#8 and lds#9 merged under Ezra's mwc.", False),
+    # ai-config#6134: a merged PR or an issue named beside a content ask.
+    ("content ask beside a merged infra PR", POST, "gha#1 landed.\nlds#3057 needs your mwc.", False),
+    ("content ask beside an issue", POST, "This came from ai-config#6063.\nlds#3057 needs your mwc.", False),
+    ("card naming a merged infra PR as background", DECIDE,
+     {"question": "Merge lds#3057, now that gha#1 is in?",
+      "options": [{"label": "Merge", "consequence": "It merges."},
+                  {"label": "Wait", "consequence": "Nothing merges."}]}, False),
+    # The guard still refuses each real ask.
+    ("open infra PR", POST, "gha#2 needs your go-ahead to merge.", True),
+    ("open infra PR called merged", POST, "gha#2 is merged, so it no longer needs you.", True),
+    ("one merged, one waiting", POST, "gha#1 is merged; gha#2 needs your mwc.", True),
+    ("can be merged when you say so", POST, "gha#2 can be merged once it has your mwc.", True),
+    ("merged PRs cannot use up the reference cap", POST,
+     "Merged: " + ", ".join(["gha#1"] * 9) + ".\ngha#2 needs your mwc.", True),
+    ("unnamed infra PRs beside a merged one", POST,
+     "gha#1 is merged; the other caller PRs need your word to merge.", True),
+    ("merged and open on one card", DECIDE,
+     {"question": "Merge gha#1 and gha#2?",
+      "options": [{"label": "Merge", "consequence": "They merge."},
+                  {"label": "Wait", "consequence": "Nothing merges."}]}, True),
+    # Doubt keeps the denial.
+    ("read fails", POST, "gha#404 needs your mwc.", True),
+    ("pull_request is null", POST, "gha#3 needs your mwc.", True),
+    ("answer is for another number", POST, "gha#4 needs your mwc.", True),
+    ("answer has no number", POST, "gha#5 needs your mwc.", True),
+    # ai-config#5595, #5777, #6574: `mwc` inside a name is not a grant.
+    ("mwc in a skill path", POST,
+     "ai-config#6008 edits [the skill](https://github.com/Morrison-Lab/ai-config/blob/main/skills/mwc/SKILL.md).",
+     False),
+    ("mwc in a hook file name", POST, "gha#2 changes `hooks/enforce-mwc-review-gate.py`.", False),
+    ("mwc in a hook name", POST, "gha#2 fixes no-mwc-ask-for-infra-pr.", False),
+    ("mwc in a script name", POST, "gha#2 adds mwc-batch.py.", False),
+    ("mwc in the skill directory", POST, "gha#2 edits skills/mwc.", False),
+    ("a file name beside a real ask", POST, "gha#2 changes mwc-batch.py and needs your mwc.", True),
+    ("slash command ask", POST, "gha#2 is waiting on /mwc.", True),
+    ("mwc after a slash", POST, "gha#2 waits on your word/mwc.", True),
+    ("mwc in backticks", POST, "gha#2 waits on your `mwc`.", True),
+    ("mwc in bold", POST, "gha#2 waits on your **mwc**.", True),
+    ("mwc in curly quotes", POST, "gha#2: reply \u201cmwc\u201d.", True),
+    ("mwc joined to a link by a dash", POST,
+     "https://github.com/Morrison-Lab/gha/pull/2\u2014mwc?", True),
+    ("mwc before a reference", POST, "Reply mwc:gha#2", True),
+    # ai-config#7033: the documented waiver card.
+    ("waiver card on an infra PR", DECIDE,
+     waive_card("The reviewer's not-clean verdict stands. Waive the check for Morrison-Lab/gha#2?",
+                "I merge Morrison-Lab/gha#2"), False),
+    ("waiver card that calls the PR infrastructure", DECIDE,
+     waive_card("Waive the check on this infra PR?", "I merge https://github.com/Morrison-Lab/gha/pull/2"), False),
+    ("waiver card whose question asks about another PR", DECIDE,
+     waive_card("Merge gha#6 too?", "I merge Morrison-Lab/gha#2"), True),
+    ("waiver label with a condition", DECIDE,
+     waive_card("Waive?", "I merge Morrison-Lab/gha#2", label="Waive the check after CI"), True),
+    ("waiver card whose other option merges", DECIDE,
+     waive_card("Waive?", "I merge Morrison-Lab/gha#2", other=("Merge later", "I merge it tomorrow.")), True),
+    ("waiver card with a free-form consequence", DECIDE,
+     waive_card("Waive?", "I merge Morrison-Lab/gha#2 once CI passes"), True),
+    ("waiver card with a third way to merge", DECIDE,
+     {"question": "Waive?", "options": [
+         {"label": "Waive the check", "consequence": "I merge Morrison-Lab/gha#2"},
+         {"label": "Hold it", "consequence": "It stays open."},
+         {"label": "Merge when clean", "consequence": "I merge gha#2 when clean."}]}, True),
+]
+
+
+def state_cases():
+    """Cases that need GitHub's answer, served by a stub `gh` first on PATH."""
+    fails = 0
+    with tempfile.TemporaryDirectory() as bindir:
+        stub = os.path.join(bindir, "gh")
+        with open(stub, "w", encoding="utf-8") as fh:
+            fh.write(STUB.format(python=sys.executable, table=json.dumps(ISSUES)))
+        os.chmod(stub, 0o755)
+        env = dict(os.environ, PATH=bindir + os.pathsep + os.environ.get("PATH", ""))
+        env.pop("NO_MWC_INFRA_HOOK_DISABLE_FETCH", None)
+        for name, tool, body, deny in STATE_CASES:
+            tool_input = body if isinstance(body, dict) else {"text": body}
+            p = subprocess.run([sys.executable, HOOK], capture_output=True, text=True, env=env,
+                               input=json.dumps({"tool_name": tool, "tool_input": tool_input}))
+            ok = p.returncode == 0 and ('"permissionDecision": "deny"' in p.stdout) == deny
+            print(("  ok      " if ok else "  FAIL    ") + "state: " + name)
+            fails += 0 if ok else 1
+    return fails
+
+
 def main():
     fails = 0
     for name, tool, text, deny in CASES:
@@ -162,7 +277,8 @@ def main():
     print(("  ok      " if ok else "  FAIL    ") + "fails open on garbage stdin")
     fails += 0 if ok else 1
     fails += blind_cases()
-    total = len(CASES) + 1 + 7
+    fails += state_cases()
+    total = len(CASES) + 1 + 7 + len(STATE_CASES)
     print(f"\n{total - fails}/{total} correct")
     return 1 if fails else 0
 

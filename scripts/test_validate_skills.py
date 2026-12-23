@@ -483,6 +483,49 @@ def main() -> int:
             and errors[0].startswith("plugins/hooks/.claude-plugin/"),
         )
 
+    # --- the plugin manifest must list every project subagent (#1921) ---
+    def agent_errors(listed, files):
+        with tempfile.TemporaryDirectory() as agents_td:
+            repo = Path(agents_td)
+            (repo / ".claude-plugin").mkdir()
+            (repo / ".claude" / "agents").mkdir(parents=True)
+            manifest = {"name": "x"}
+            if listed is not None:
+                manifest["agents"] = listed
+            (repo / ".claude-plugin" / "plugin.json").write_text(
+                json.dumps(manifest), encoding="utf-8")
+            for name in files:
+                (repo / ".claude" / "agents" / name).write_text(
+                    "---\nname: a\n---\n", encoding="utf-8")
+            original_root = vs.ROOT
+            vs.ROOT = repo
+            vs.errors.clear()
+            try:
+                vs.check_plugin_agents()
+                return list(vs.errors)
+            finally:
+                vs.ROOT = original_root
+                vs.errors.clear()
+
+    check(
+        "every agent listed is clean",
+        agent_errors(["./.claude/agents/a.md"], ["a.md"]) == [],
+    )
+    errs = agent_errors(["./.claude/agents/a.md"], ["a.md", "b.md"])
+    check(
+        "an agent file missing from the manifest is one error",
+        len(errs) == 1 and ".claude/agents/b.md" in errs[0],
+    )
+    errs = agent_errors(None, ["a.md"])
+    check(
+        "a manifest with no `agents` key errors for each agent file",
+        len(errs) == 1 and ".claude/agents/a.md" in errs[0],
+    )
+    errs = agent_errors(["./.claude/agents/a.md", "./.claude/agents/gone.md"], ["a.md"])
+    check(
+        "a listed agent file that does not exist is one error",
+        len(errs) == 1 and "gone.md" in errs[0],
+    )
 
     check(
         "descriptive trailing parenthetical on a cli value is flagged",

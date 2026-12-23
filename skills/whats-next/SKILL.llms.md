@@ -105,7 +105,7 @@ A recommendation produced by `whats-next` falls into one of three categories:
 2.  **User Decision / Action:** Action required from the user before work can proceed (e.g., “Confirm preferred API syntax for feature X”, “Review and merge external PR \#456”).
 3.  **Session Lifecycle:** Session boundary transitions (e.g., “Archive session and start fresh in a new conversation to reset context”, “Wrap up and file follow-up issues”).
 
-An Agent Action that is the next open item is started in the same turn, and reported as started. Never ask the user to say “next” or whether to start it ([Always be working on something](../../shared/workflow/keep-agent-on-backlog.md#always-be-working-on-something)).
+An Agent Action that is the next open item is started in the same turn, and reported as started. Never ask the user to say “next” or whether to start it ([Always be working on something](../../shared/workflow/keep-agent-on-backlog.md#always-be-working-on-something)). `hooks/no-manual-step-ask.py` denies real asks such as “Tell me when you want the next batch started.” and “To start them, send: next” ([ai-config#7113](https://github.com/Morrison-Lab/ai-config/issues/7113)).
 
 ## Relationship to other skills
 

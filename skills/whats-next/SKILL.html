@@ -506,7 +506,7 @@ cookieconsent.run({
 <li><strong>User Decision / Action:</strong> Action required from the user before work can proceed (e.g., “Confirm preferred API syntax for feature X”, “Review and merge external PR #456”).</li>
 <li><strong>Session Lifecycle:</strong> Session boundary transitions (e.g., “Archive session and start fresh in a new conversation to reset context”, “Wrap up and file follow-up issues”).</li>
 </ol>
-<p>An Agent Action that is the next open item is started in the same turn, and reported as started. Never ask the user to say “next” or whether to start it (<a href="../../shared/workflow/keep-agent-on-backlog.md#always-be-working-on-something">Always be working on something</a>).</p>
+<p>An Agent Action that is the next open item is started in the same turn, and reported as started. Never ask the user to say “next” or whether to start it (<a href="../../shared/workflow/keep-agent-on-backlog.md#always-be-working-on-something">Always be working on something</a>). <code>hooks/no-manual-step-ask.py</code> denies real asks such as “Tell me when you want the next batch started.” and “To start them, send: next” (<a href="https://github.com/Morrison-Lab/ai-config/issues/7113">ai-config#7113</a>).</p>
 </section>
 <section id="relationship-to-other-skills" class="level2">
 <h2 class="anchored" data-anchor-id="relationship-to-other-skills">Relationship to other skills</h2>

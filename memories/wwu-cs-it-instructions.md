@@ -49,7 +49,7 @@ Downloads, clones and small scripts are work too: on 2026-12-23 one session ran 
 A Remote Control session with a `/home/` folder can start on `csci-lab-head`, so its brief says what to do on a head node ([`lab-operating-rules`](../shared/workflow/lab-operating-rules.md#remote-control)).
 The runner hosts `cf463-01` and `cf463-02` are lab desktops in no pool, not heads (2026-12-04 audit).
 `hooks/no-heavy-work-on-head-node.py` denies everything on an HTCondor head, or sent to a `*-head` host over ssh, except the short list in `scripts/lib/head_commands.py`:
-queue commands, shell built-ins, viewing and editing files, light git, `ssh` and `scp`.
+queue commands, common shell built-ins, viewing and editing files, light git, `ssh` and `scp`.
 
 - **Do:** write the commands in a script, `condor_submit` it, and read the output file.
 - **Don't:** run "just a quick" `curl`, `git clone` or `python3` on the head.

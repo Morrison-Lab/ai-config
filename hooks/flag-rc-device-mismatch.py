@@ -27,7 +27,7 @@ PreToolUse (deny): the session could land on a cluster head (a `/home/...`
   folder, or no folder and a brief that names neither the Mac nor the XPS),
   and the brief does not say what to do on a head node.
 
-PostToolUse (flag): the answer names a `<name>-head` computer. The session is
+PostToolUse (flag): the answer names one of the WWU cluster heads. The session is
   on a login node, so this adds the rule for one.
 
 PostToolUse (flag): the brief names computers, and the tool's answer names
@@ -55,9 +55,14 @@ FAMILIES = {
 }
 LINUX_BOXES = {"cf463-01", "cf463-02"}
 
-HEAD_DEVICE = re.compile(r"\b[\w-]+-head\b", re.IGNORECASE)
-HEAD_WORD = re.compile(r"\b(head|login)[ -]?nodes?\b|\b[\w-]+-head\b", re.IGNORECASE)
-QUEUE_WORD = re.compile(r"\b(condor_submit|sbatch|queue|queued|submit)\b", re.IGNORECASE)
+# The heads in memories/wwu-cs-it-instructions.md, not any `-head` word: a branch
+# name such as `fix-over-head` is no computer.
+HEAD_DEVICE = re.compile(r"\b(?:cse|csci|csci-lab)-head\b", re.IGNORECASE)
+HEAD_WORD = re.compile(r"\b(head|login)[ -]?nodes?\b|\bcluster heads?\b|\b[\w-]+-head\b", re.IGNORECASE)
+# A bare "submit" is not enough: "submit a PR" says nothing about the queue.
+QUEUE_WORD = re.compile(
+    r"\b(?:condor_submit|sbatch|salloc|srun --pty|queued?|"
+    r"submit\w*\s+(?:\S+\s+){0,4}jobs?|compute node)\b", re.IGNORECASE)
 HEAD_SENTENCE = (
     "If this computer is a cluster head (login) node, such as csci-lab-head, run "
     "nothing on it but job submission: submit the work to the queue with "
@@ -150,6 +155,10 @@ def post(payload: dict) -> dict | None:
     brief = named(str(tool_input.get("instructions") or ""))
     answer = payload.get("tool_response")
     text = answer if isinstance(answer, str) else json.dumps(answer)
+    # An answer that echoes the brief must not read as naming the brief's computers.
+    instructions = str(tool_input.get("instructions") or "")
+    for echo in filter(None, (instructions, json.dumps(instructions)[1:-1])):
+        text = text.replace(echo, "")
     notes = [note for note in (head_note(text), mismatch_note(brief, text)) if note]
     if not notes:
         return None

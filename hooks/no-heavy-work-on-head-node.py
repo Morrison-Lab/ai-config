@@ -36,8 +36,8 @@ SLURM check above never saw. Two more cases are denied:
     this case, since the work runs on the far side of the ssh.
 
 What an HTCondor head allows is a short list, in scripts/lib/head_commands.py:
-queue commands, shell built-ins, file viewing and editing, light git, ssh and
-scp. Everything else is denied (Ezra, 2026-12-23: "don't compute on cluster
+queue commands, common shell built-ins, file viewing and editing, light git,
+ssh and scp. Everything else is denied (Ezra, 2026-12-23: "don't compute on cluster
 login nodes", "get an interactive session on a compute node", "or better,
 submit jobs to the queue"). Until then only R and quarto were judged on the
 head itself, so `curl`, `git clone`, `python3` and `uv run` all passed on
@@ -54,10 +54,13 @@ import sys
 _LIB = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "scripts", "lib")
 sys.path.insert(0, _LIB)
 try:
-    from head_commands import head_violation
+    from head_commands import head_violation, ssh_remotes
 except ImportError as exc:
     print(f"no-heavy-work-on-head-node: cannot load scripts/lib/head_commands.py ({exc}); "
-          "judging only R and quarto on a head", file=sys.stderr)
+          "judging only R and quarto on a head, and no ssh", file=sys.stderr)
+
+    def ssh_remotes(command):
+        return []
 
     def head_violation(command):
         """Fallback: the R/quarto check this hook had before the allowlist."""
@@ -203,29 +206,13 @@ HEAD_HOST = re.compile(
     os.environ.get("AI_CONFIG_HEAD_HOST_REGEX", r"(?:^|@)[\w-]+-head(?:\.[\w.-]+)?$")
 )
 
-# ssh options that take an argument (OpenSSH ssh(1)).
-SSH_OPTS_WITH_ARG = set("BbcDEeFIiJLlmOoPpQRSWw")
-
 
 def ssh_to_head(command: str):
     """(host, remote command, problem) for an ssh running disallowed work on a head."""
-    for match in re.finditer(r"(?:^|&&|\|\||;|\||\n)\s*(?:[\w./-]*/)?ssh\s+", command):
-        try:
-            words = shlex.split(command[match.end():invocation_end(command, match.end())])
-        except ValueError:
-            continue
-        i = 0
-        while i < len(words) and words[i].startswith("-"):
-            flag = words[i]
-            if len(flag) == 2 and flag[1] in SSH_OPTS_WITH_ARG:
-                i += 1         # the option's argument is the next word
-            i += 1
-        if i >= len(words) or not HEAD_HOST.search(words[i]):
-            continue
-        remote = " ".join(words[i + 1:])
-        problem = head_violation(remote)
+    for host, remote in ssh_remotes(command):
+        problem = HEAD_HOST.search(host) and head_violation(remote)
         if problem:
-            return words[i], remote, problem
+            return host, remote, problem
     return None
 
 

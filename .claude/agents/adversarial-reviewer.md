@@ -435,7 +435,7 @@ See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-ca
 
 ## Compute on a cluster head node
 
-On a diff, script, workflow or command that reaches a cluster, check that a head, login or submit node runs only job submission and queue commands (`condor_submit`, `condor_q`, `sbatch`, `squeue` and the like), never R, Quarto, Python, Julia, a test suite, a download, a clone, a script of any size or a runner (Ezra, 2026-12-04: "make sure we never compute on the head nodes;
+On a diff, script, workflow or command that reaches a cluster, check that a head, login or submit node runs only job submission and queue commands (`condor_submit`, `condor_q`, `sbatch`, `squeue` and the like), never R, Quarto, Python, Julia, a test suite, a download, a clone, a script of any size, a runner, or an agent session that does anything but submit (Ezra, 2026-12-04: "make sure we never compute on the head nodes;
 they are only for job submission";
 2026-12-23: "get an interactive session on a compute node", "or better, submit jobs to the queue").
 Report an interactive session where a queued batch job would do.

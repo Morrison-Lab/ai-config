@@ -203,7 +203,7 @@ class TestBlocks(unittest.TestCase):
     def test_anything_but_submission_on_a_head_blocked(self):
         for command in [
             "curl -sL https://example.org/a",          # the 2026-12-23 misses
-            "cd ~/x && git clone https://github.com/a/b",
+            "cd ~/x && git " + "clone https://github.com/a/b",
             "python3 tools/check.py",
             "uv run pytest",
             "timeout 60 python3 x.py",
@@ -238,6 +238,18 @@ class TestBlocks(unittest.TestCase):
             "if [ -f a ]; then awk '{print $(NF)}' a; fi",
             "command -v python3",
             "ssh cf463-02 'python3 x.py'",
+            "timeout 5 condor_q",
+            "stdbuf -oL tail f",
+            "if [[ -f a && -n $b ]]; then cat a; fi",
+            "i=0; while (( i < 3 )); do condor_q; i=$((i+1)); sleep 60; done",
+            "a=(1 2 3); echo ${a[@]}",
+            "2>/dev/null ls &> out",
+            "f() { condor_q; }; f",
+            "git commit -m 'use `foo bar` here'",
+            "awk '{print $(NF-1)}' f",
+            "for i in $(seq 1 3); do condor_q; done",
+            "case $x in a|b) ls;; c) cat f;; *) echo no;; esac",
+            "echo don\\'t # it's `curl`",
         ]:
             with self.subTest(command=command):
                 self.assert_allowed(
@@ -246,10 +258,38 @@ class TestBlocks(unittest.TestCase):
     def test_ssh_download_on_a_head_blocked(self):
         for command in [
             "ssh csci-lab-head 'curl -O https://example.org/a'",
-            "ssh csci-lab-head 'git clone https://github.com/a/b'",
+            "ssh csci-lab-head 'git " + "clone https://github.com/a/b'",
+            "ssh csci-lab-head <<'EOF'\ncurl u\nEOF",
+            "ssh csci-lab-head bash -s <<'EOF'\npython3 x.py\nEOF",
+            "timeout 60 ssh csci-lab-head python3 x.py",
+            "bash -c 'ssh csci-lab-head python3 x.py'",
         ]:
             with self.subTest(command=command):
                 self.assert_blocked(command, nodes=None)
+
+    def test_local_work_beside_an_ssh_to_a_head_allowed(self):
+        """Only the far side of the ssh is on the head."""
+        for command in [
+            "ssh csci-lab-head condor_q; curl -s https://example.org/a",
+            "ssh csci-lab-head 'mkdir -p x'; rsync -a x csci-lab-head:x",
+            "ssh csci-lab-head condor_q > q.txt\nfor j in 1 2; do npm test; done",
+            "ssh csci-lab-head condor_q | python3 parse.py",
+            'ssh csci-lab-head "cat $(python3 name.py)"',
+            "ssh csci-lab-head <<'EOF'\ncondor_submit job.sub\nEOF",
+            "ssh csci-lab-head bash -s <<'EOF'\ncondor_q\nEOF\npython3 x.py",
+        ]:
+            with self.subTest(command=command):
+                self.assert_allowed(command, nodes=None)
+
+    def test_the_denial_names_the_program(self):
+        for command, label in [
+            ("timeout 60 python3 x.py", "python3"),
+            ("nice -n 10 make", "make"),
+            ("X=1 git -C d submodule update", "git submodule"),
+        ]:
+            with self.subTest(command=command):
+                self.assertIn(f"Blocked: `{label}`", self.assert_blocked(
+                    command, host="csci-lab-head", nodes=None, condor_head=True))
 
     def test_same_commands_off_a_head_allowed(self):
         for command in ["curl -sL https://example.org/a", "python3 x.py", "echo 'unbalanced"]:

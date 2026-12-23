@@ -59,6 +59,18 @@ for label, tool_input in [
     check(f"brief with {label} and no head rule is denied",
           out and "condor_submit" in out["hookSpecificOutput"]["permissionDecisionReason"], out)
 
+rc, out = run("PreToolUse", {"folder": "/home/x", "instructions":
+                             "On the head node, clone the repo, run the tests, and submit a PR."})
+check("submitting a PR is not submitting a job", out is not None, out)
+
+for rule in ["On a cluster head, use srun --pty or salloc.", "On a login node, submit it as a job."]:
+    rc, out = run("PreToolUse", {"instructions": rule, "folder": "/home/x"})
+    check(f"brief passes: {rule}", out is None, out)
+
+rc, out = run("PostToolUse", {"instructions": "Not on csci-lab-head."},
+              {"branch": "fix-over-head", "device": "cf463-02", "brief": "Not on csci-lab-head."})
+check("a branch name or an echoed brief is not a head", out is None, out)
+
 rc, out = run("PreToolUse", {"instructions": "Run it.", "folder": "/Users/ezra"})
 check("a mac folder needs no head rule", out is None, out)
 

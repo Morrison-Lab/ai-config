@@ -9,4 +9,4 @@ Otherwise, get an interactive session on a compute node and run the command insi
 
     condor_submit -interactive -append 'request_cpus=4' -append 'request_memory=8G'
 
-Allowed on the head: `condor_*` and SLURM queue commands, shell built-ins, viewing and editing files, light git (status, diff, commit, push, fetch), `ssh` and `scp`.
+Allowed on the head: `condor_*` and SLURM queue commands, common shell built-ins, viewing and editing files, light git (status, diff, commit, push, fetch), `ssh` and `scp` (the full list is in `scripts/lib/head_commands.py`).

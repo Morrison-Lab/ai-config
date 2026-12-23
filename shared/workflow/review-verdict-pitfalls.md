@@ -16,6 +16,7 @@ Read the posted comment body, not just the check conclusion, before concluding a
 If the check is a **required** check and you've independently confirmed the posted content is genuinely clean, that is still not authorization to merge past it yourself --- a required check failing is exactly the "stop and ask" case even under a merge-when-confident grant (see `mwc`'s scope note); report the evidence and let the human decide whether to override, fix the guard script, or relax branch protection.
 A typed merge line does not get past a required check: the forge refuses the merge while the check is red (lds#4251, lds#4253, lds#4255, 2026-12-23).
 Before offering a merge line over a red check, read `gh api repos/{owner}/{repo}/rules/branches/<branch>`, and when the check is required, say the line takes effect only after the check passes.
+That endpoint lists rulesets only, so also read `gh api repos/{owner}/{repo}/branches/<branch>/protection/required_status_checks` for classic branch protection.
 
 **That inverse has a second mechanism, and under this one the guard is not
 misfiring at all.**

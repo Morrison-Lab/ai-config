@@ -16,8 +16,6 @@ After merging a breaking change to a shared template/library repo, tag the relea
     git push origin vN   # PUSH
     ```
 
-    A cloud session cannot push a tag (403). Take the other routes in order from the “403 caveat” in [`gha-reusable-workflows`](../../memories/gha-reusable-workflows.md), and never dispatch a workflow that slides the old major tag to publish a breaking release.
-
 3.  **Identify affected consumer repos.** Use multiple strategies (don’t rely on any single one):
 
     - Check `REVDEPS.md` if the repo has one (advisory — not authoritative).

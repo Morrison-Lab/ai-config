@@ -24,8 +24,17 @@ cross-referenced **open PRs** --- the check `gi` runs before grabbing an issue.
 ```bash
 git fetch origin main -q
 git checkout -b <type>/<slug> origin/main
-git commit --allow-empty -m "start: <issue title> (closes #<N>)"
+git commit --allow-empty -m "start: <issue title> (refs #<N>)"
 ```
+
+The start commit says `refs`, never a closing keyword.
+A squash merge copies every branch commit message into the merge commit,
+so a keyword there closes the issue even after the PR body drops it
+([#1805](https://github.com/Morrison-Lab/ai-config/issues/1805)).
+The closing keyword goes only in the PR body, which stays editable.
+
+- **Do:** write `(refs #<N>)` in commit messages, and review a branch's messages for closing keywords.
+- **Don't:** put `closes #<N>` or `fixes #<N>` in a commit message.
 
 Then push and open the PR.
 Keep the push out of the commit's own Bash call

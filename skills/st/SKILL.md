@@ -146,7 +146,7 @@ git checkout -b <type>/<slug> origin/main   # CREATE_BRANCH — fix/ feat/ docs/
   branch a diff to open against, kept as a draft so the review bot doesn't run
   on an empty diff (see [`pr-on-claim`](../../shared/workflow/pr-on-claim.md)):
   ```bash
-  git commit --allow-empty -m "start: <title> (closes #<N>)"   # COMMIT
+  git commit --allow-empty -m "start: <title> (refs #<N>)"   # COMMIT
   ```
 
   Push as a separate Bash call, per [`check-before-pushing`](../../shared/workflow/check-before-pushing.md)'s "Keep the commit in its own Bash call":

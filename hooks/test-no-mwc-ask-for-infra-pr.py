@@ -121,6 +121,14 @@ CASES = [
     ("bump offer before an unrelated PR", POST,
      "If you say \"merge\", I'll merge the dependency bumps.\n"
      "lds#3057 is ready for review.", True),
+    # ai-config#7079: a hyphenated name holding "merge" is not a merge ask.
+    ("card about the merge-ask hook", DECIDE,
+     {"question": "Stop patching the merge-ask hook in Morrison-Lab/ai-config#7078?",
+      "options": [{"label": "Stop", "consequence": "The merge-ask hook stays as is."},
+                  {"label": "Keep going", "consequence": "One more fix to the merge-gate."}]}, False),
+    ("post naming a merge-gate hook", POST, "The merge-gate hook in ai-config#7078 needs your review.", False),
+    ("real merge ask beside a merge-ask name", POST,
+     "The merge-ask hook is fixed. Shall I merge ai-config#7078?", True),
     ("content offer beside landed infra", POST,
      "The CI config PR already landed.\n"
      "If you say merge, I'll merge the chapter rewrite.", False),

@@ -187,6 +187,9 @@ MERGE_REPORT = re.compile(
     r"(?:,?\s+(?:under|on|with)\s+(?:(?:the|your|his|ezra['\u2019]s)\s+)?(?:(?:standing|infra)\s+)*`?mwc`?(?:\s+grant)?"
     r"|,?\s+so\s+(?:it\s+no\s+longer|they\s+no\s+longer|nothing)\s+needs?\s+(?:you|your\s+(?:`?mwc`?|word)))?"
     r"[.!]?\s*", re.I)
+# A hyphenated name holding "merge" ("merge-ask hook", "no-merge-gate"), not a
+# merge request (ai-config#7079). Blanked to same-length filler so positions hold.
+MERGE_NAME = re.compile(r"(?<![\w-])(?:\w+-)+merg\w*(?:-\w+)*|(?<![\w-])merg\w*(?:-\w+)+", re.I)
 WAIVES = re.compile(r"\bwaiv(?:e|er|ing)\b", re.I)
 NOT_A_REPO = frozenset({"pr", "prs", "main", "master", "the", "it", "this", "that", "all", "and"})
 
@@ -592,6 +595,8 @@ def main() -> int:
             return 0
         tool_input = payload.get("tool_input")
         text = user_text(tool_input)
+        if text:
+            text = MERGE_NAME.sub(lambda m: "x" * len(m.group()), text)
         is_card = bool(CARD_TOOL.search(payload["tool_name"]))
         if not text:
             return 0

@@ -75,6 +75,12 @@ def test_code_fence_and_span_are_not_claims(tmp_path):
     assert "0 citations examined" in out
 
 
+def test_double_quoted_example_is_not_a_claim(tmp_path):
+    root = make_repo(tmp_path, 'It flags "which is what #1413 then did" in prose.\n')
+    out = run(root, {"Morrison-Lab/ai-config#1413": "open"})
+    assert "0 citations examined" in out
+
+
 def test_self_citation_excluded(tmp_path):
     root = make_repo(tmp_path, "#7102 then did it.\n")
     out = run(root, {"Morrison-Lab/ai-config#7102": "open"}, "--self", "7102")

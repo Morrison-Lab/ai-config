@@ -48,6 +48,7 @@ DEFAULT_REPO = "Morrison-Lab/ai-config"
 FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 CODE_SPAN_RE = re.compile(r"(`+)(?:(?!\1).)+?\1", re.DOTALL)
 LINK_RE = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+QUOTED_RE = re.compile("\"[^\"]*\"|\u201c[^\u201c\u201d]*\u201d")
 PR_LINK_RE = re.compile(
     r"\[[^\]]*\]\(https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)[^)]*\)")
 URL_RE = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)\S*")
@@ -121,6 +122,7 @@ def prose_paragraphs(root: Path, rel: str, added: list[tuple[int, str]]):
 def citations(paragraph: str, default_repo: str):
     """Yield (sentence, repo, number) for each citation outside code."""
     text = CODE_SPAN_RE.sub(" ", paragraph)
+    text = QUOTED_RE.sub(" ", text)  # a quoted citation is discussed, not claimed
     text = PR_LINK_RE.sub(lambda m: f"{m.group(1)}#{m.group(2)}", text)
     text = LINK_RE.sub(lambda m: m.group(1) or " ", text)
     text = URL_RE.sub(lambda m: f"{m.group(1)}#{m.group(2)}", text)

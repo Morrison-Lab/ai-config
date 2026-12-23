@@ -188,7 +188,6 @@ Split out of [`github.md`](github.md) (ai-config#694 pattern) at the 1200-line g
 Measured 2026-10-02 in a claude.ai cloud/project session, through the agent proxy.
 `gh api repos/{o}/{r}/git/trees --input -` (POST) and `gh api repos/{o}/{r}/git/refs -f ref=... -f sha=...` (POST) both failed with `Write access to this GitHub API path is not permitted through this proxy. (HTTP 403)`.
 That is the same proxy refusal the branch-deletion bullet above records for `git/refs`, now measured on creation and on tree writes too.
-This section's `git push` is a branch push: a tag push is refused too, as [`gha-reusable-workflows`](gha-reusable-workflows.md) records under "403 caveat".
 These are the low-level routes a no-checkout multi-repo edit would build commits from.
 The proxy did not refuse `POST repos/{o}/{r}/pulls`, `POST .../issues/{n}/labels`, or `git push` from a shallow clone: a fresh `git clone --depth 1` of Morrison-Lab/psw, a commit, and a push opened [psw#81](https://github.com/Morrison-Lab/psw/pull/81), and the same route served this repo's own PRs.
 The proxy does not refuse `PUT .../pulls/{n}/merge` either, but the client may, as the next section records.

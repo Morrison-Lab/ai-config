@@ -115,18 +115,8 @@ Generic Actions-authoring material stays there.
   Tag pushes are denied.
   In remote/web sessions the proxy rejects any ref that isn't the harness-assigned branch with `HTTP 403` --- including `refs/tags/*`.
   **`git push --dry-run` gives a FALSE POSITIVE here** (it prints `* [new tag] …` because the negotiation succeeds, but the real push 403s on the ref update).
-  A POST to `git/refs` for the tag is refused as well, even after the user approves the tag (psc's `lms-v0.4.0`, 2026-12-23).
+  So you cannot cut tags from such a session --- hand the exact `git tag` + `git push` commands to the user instead.
   Don't retry the 403 (policy denial, not transient).
-  So create the tag another way, trying these in order:
-
-  1. dispatch a repository workflow that creates the tag you need, where one exists.
-     gha's `slide-major-tag.yml` is not one: it moves the existing major tag, so dispatching it for a breaking release would ship the break to that tag's consumers;
-  2. push the tag from a Remote Control session on a device the user has granted;
-  3. give the user a prefilled `https://github.com/<o>/<r>/releases/new?tag=<tag>&target=<branch>&title=<title>` link to publish, with any tag message in the release notes.
-     GitHub documents `target` with a branch name, so when the tag belongs on an older commit, ask the user to check the target the form shows.
-
-  - **Do:** when a plan includes a tag, find out before the merge which of those routes will create it.
-  - **Don't:** offer to "merge and tag" from a cloud session as if it could do both.
 - **A session can be fully READ-ONLY on a repo --- even the harness-assigned branch can be unwritable.**
   Beyond the tag-push case above, some sessions 403 on every write path to a given repo: `git push` to the assigned branch itself (not just other branches --- and `git ls-remote` may show the assigned branch doesn't even exist on the remote yet, so the push 403s trying to create it), plus every GitHub MCP write tool --- `push_files`/branch creation, `create_or_update_file` (contents API), and `add_issue_comment` --- all returning `403 Resource not accessible by integration`.
   Confirm this conclusively by testing 2-3 *distinct* write endpoints (not just retrying the same one) before concluding read-only, since a single 403 could be a branch-scope issue (the case above) rather than a repo-wide one.

@@ -18,6 +18,10 @@ So when you Address a finding --- as opposed to Rebut or Defer it, per [`ardi`](
    That is the mechanism half of `hooks/no-mistake-without-a-hook.py`, one class of mistake over: the reviewer's finding is the incident, and the guard built from it is what turns "the reviewer keeps catching this" into "the reviewer never sees it again".
    For prose, `python3 scripts/check-prose-citations.py` is one such check.
    Before a push it reports `path:N` citations past the end of a file, quotes attributed to a file (or, with `--issues`, an issue) that does not contain them, and claims about corpus state with no query beside them (ai-config#3660).
+   `python3 scripts/check-pr-citations.py --base origin/main --self <your PR number>` is the companion for PR numbers (ai-config#1445).
+   It reads each `#N` in your added prose against that PR's live state, and reports an unhedged citation of a PR that is still open or closed unmerged ("which is what #1413 then did"), and a hedge on a PR that has since merged ("not yet merged").
+   Writer: before a push, hedge or rewrite each flagged sentence, and hedge by stating the PR's state as of a time.
+   Reviewer: re-run it at the head you review, since a PR can merge between rounds, and read its `N citations examined, M resolved` line, because a run that resolved nothing says nothing.
 
 The UMS pass itself now fires earlier than Address: on *reading* the review,
 and on critical feedback or a questioned claim that was wrong, per

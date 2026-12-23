@@ -301,7 +301,7 @@ git -C "$repo" rev-parse --show-toplevel   # name the tree the answer is about
 The cwd deserves that suspicion specifically because it is **carried in** rather
 than chosen: it is set by whatever ran last, so nothing about composing this
 command decided it.
-[`memories/claude-code.md`](../../memories/claude-code.md) records how it
+[`memories/claude-code-bash-tool.md`](../../memories/claude-code-bash-tool.md) records how it
 persists (and, in an agent thread, resets) between calls.
 
 ### The narration can be the unfalsifiable part, while the check is fine
@@ -450,7 +450,7 @@ which is worth saying because reading that guidance is evidently not sufficient
 to follow it.
 
 A second route to the same silence, with a different cause, is recorded in
-[`memories/claude-code.md`](../../memories/claude-code.md): a pipe stage that
+[`memories/claude-code-bash-tool.md`](../../memories/claude-code-bash-tool.md): a pipe stage that
 consumes the content a later stage was meant to read (`grep -q`, `-l`, or `-c`
 upstream of something that greps stdout) starves the loop of anything to emit.
 That one is about what reaches the filter and this one is about what the filter

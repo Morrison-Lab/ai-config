@@ -328,6 +328,13 @@ For a repo-wide sweep of *all* dead worktrees (not just this PR’s), run `clean
 
 If other local branches were **stacked** on this one, offer to rebase them onto the new `main` rather than deleting silently (see `cb` / `clean-branches`).
 
+### 2.5. Close the issues a stacked PR could not close
+
+GitHub ignores a closing keyword in the body of a PR that merges into a branch other than the default one. Read the merged PR’s `base.ref`. When it is not the default branch, wait until that branch reaches the default branch, then read the state of each issue the body names with a closing keyword and close the ones still open, in a comment that links both PRs ([`stack-prs`](../../skills/stack-prs/SKILL.llms.md), step 4).
+
+- **Do:** read each issue’s state after the base branch reaches the default branch.
+- **Don’t:** report an issue closed because the stacked PR’s body said “Closes \#N”.
+
 ### 3. Confirm deferred items are tracked
 
 If the PR’s review loop deferred or acknowledged anything, make sure each has a follow-up issue (preferences: *never leave deferred items untracked*). List them, linked. File any that slipped through.
@@ -437,6 +444,8 @@ The merge actually landed (step 1’s verification, not the notification).
 Step 1.1’s instrument ran against the merge commit and reported clean (exit 0) — not merely that the PR’s own CI was green. When it was pending, that clean reading came from the check-in, and step 4 did not wait for it.
 
 The local branch is tidied and `main` is fast-forwarded.
+
+Each issue the PR’s body closes reads as closed (step 2.5 for a stacked PR).
 
 Every deferred item has a filed follow-up issue.
 

@@ -394,6 +394,7 @@ cookieconsent.run({
   <li><a href="#check-for-reviews-that-landed-just-before-the-merge" id="toc-check-for-reviews-that-landed-just-before-the-merge" class="nav-link" data-scroll-target="#check-for-reviews-that-landed-just-before-the-merge">1.25. Check for reviews that landed just before the merge</a></li>
   <li><a href="#cascade-conflict-scan" id="toc-cascade-conflict-scan" class="nav-link" data-scroll-target="#cascade-conflict-scan">1.5. Cascade conflict scan</a></li>
   <li><a href="#tidy-the-local-branch" id="toc-tidy-the-local-branch" class="nav-link" data-scroll-target="#tidy-the-local-branch">2. Tidy the local branch</a></li>
+  <li><a href="#close-the-issues-a-stacked-pr-could-not-close" id="toc-close-the-issues-a-stacked-pr-could-not-close" class="nav-link" data-scroll-target="#close-the-issues-a-stacked-pr-could-not-close">2.5. Close the issues a stacked PR could not close</a></li>
   <li><a href="#confirm-deferred-items-are-tracked" id="toc-confirm-deferred-items-are-tracked" class="nav-link" data-scroll-target="#confirm-deferred-items-are-tracked">3. Confirm deferred items are tracked</a></li>
   <li><a href="#check-whether-delivery-is-gated-on-a-further-human-action" id="toc-check-whether-delivery-is-gated-on-a-further-human-action" class="nav-link" data-scroll-target="#check-whether-delivery-is-gated-on-a-further-human-action">3.5. Check whether delivery is gated on a further human action</a></li>
   <li><a href="#register-a-merged-hook-since-the-gate-that-forbade-it-earlier-names-no-later-moment" id="toc-register-a-merged-hook-since-the-gate-that-forbade-it-earlier-names-no-later-moment" class="nav-link" data-scroll-target="#register-a-merged-hook-since-the-gate-that-forbade-it-earlier-names-no-later-moment">3.75. Register a merged hook, since the gate that forbade it earlier names no later moment</a></li>
@@ -663,6 +664,14 @@ cookieconsent.run({
 <p>For a repo-wide sweep of <em>all</em> dead worktrees (not just this PR’s), run <code>clean-worktrees</code> (<code>cw</code>).</p>
 <p>If other local branches were <strong>stacked</strong> on this one, offer to rebase them onto the new <code>main</code> rather than deleting silently (see <code>cb</code> / <code>clean-branches</code>).</p>
 </section>
+<section id="close-the-issues-a-stacked-pr-could-not-close" class="level3">
+<h3 class="anchored" data-anchor-id="close-the-issues-a-stacked-pr-could-not-close">2.5. Close the issues a stacked PR could not close</h3>
+<p>GitHub ignores a closing keyword in the body of a PR that merges into a branch other than the default one. Read the merged PR’s <code>base.ref</code>. When it is not the default branch, wait until that branch reaches the default branch, then read the state of each issue the body names with a closing keyword and close the ones still open, in a comment that links both PRs (<a href="../../skills/stack-prs/SKILL.html"><code>stack-prs</code></a>, step 4).</p>
+<ul>
+<li><strong>Do:</strong> read each issue’s state after the base branch reaches the default branch.</li>
+<li><strong>Don’t:</strong> report an issue closed because the stacked PR’s body said “Closes #N”.</li>
+</ul>
+</section>
 <section id="confirm-deferred-items-are-tracked" class="level3">
 <h3 class="anchored" data-anchor-id="confirm-deferred-items-are-tracked">3. Confirm deferred items are tracked</h3>
 <p>If the PR’s review loop deferred or acknowledged anything, make sure each has a follow-up issue (preferences: <em>never leave deferred items untracked</em>). List them, linked. File any that slipped through.</p>
@@ -750,6 +759,7 @@ cookieconsent.run({
 <li><label><input type="checkbox">The merge actually landed (step 1’s verification, not the notification).</label></li>
 <li><label><input type="checkbox">Step 1.1’s instrument ran against the merge commit and reported clean (exit 0) — not merely that the PR’s own CI was green. When it was pending, that clean reading came from the check-in, and step 4 did not wait for it.</label></li>
 <li><label><input type="checkbox">The local branch is tidied and <code>main</code> is fast-forwarded.</label></li>
+<li><label><input type="checkbox">Each issue the PR’s body closes reads as closed (step 2.5 for a stacked PR).</label></li>
 <li><label><input type="checkbox">Every deferred item has a filed follow-up issue.</label></li>
 <li><label><input type="checkbox">Step 3.75 ran <code>install-hooks.py --fix</code> on this ai-config merge, and the counts are reported. Not conditional on the merge having touched <code>hooks/</code>: that lookup is informational, and the drift it catches is usually owed by someone else’s merge rather than by this one. The bare invocation only reports, so “I ran install-hooks” is not evidence that anything was registered.</label></li>
 <li><label><input type="checkbox"><strong>Killer item: step 4’s UMS pass actually executed</strong>, or was deliberately skipped under the recursion guard and that is stated. Marked because reporting this skill complete asserts that its final step ran, and the recorded failure is a <code>post-merge</code> run reported done whose UMS step never happened — which discards the learnings rather than delaying them. Naming what UMS changed (or that nothing durable emerged) is the evidence; “ran UMS” on its own is not. A note saved only to project memory is not a UMS pass: name the repo PR or issue the lessons went to (<a href="../../shared/workflow/wrap-up-merged-pr.md#the-post-merge-ums-lands-in-a-repo-not-only-in-project-memory"><code>wrap-up-merged-pr</code></a>; Ezra, 2026-12-15).</label></li>

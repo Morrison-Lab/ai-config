@@ -538,6 +538,11 @@ cookieconsent.run({
 <li><strong>Do:</strong> hand over a stack with the dependent PR in draft, and retarget it to <code>main</code> and mark it ready once the base merges.</li>
 <li><strong>Don’t:</strong> open a stacked PR as ready because its <code>base</code> keeps it out of <code>main</code>, or rely on a “merge this one first” message to keep it out of a stale base branch.</li>
 </ul>
+<p>A closing keyword in the dependent PR’s body works only when that PR merges into the default branch (<a href="../../memories/github-closing-keywords.md"><code>github-closing-keywords</code></a>). Retargeting it to <code>main</code> before the merge is enough. A dependent PR that merges into its base branch instead leaves its issues open, even after the base reaches <code>main</code>. On 2026-12-03 <a href="https://github.com/Morrison-Lab/mlr/pull/65">mlr#65</a> said “Closes #63” and merged into the branch of <a href="https://github.com/Morrison-Lab/mlr/pull/64">mlr#64</a>. <a href="https://github.com/Morrison-Lab/mlr/issues/63">mlr#63</a> stayed open after mlr#64 merged into <code>main</code>.</p>
+<ul>
+<li><strong>Do:</strong> once the base branch reaches <code>main</code>, close each issue that the dependent PR’s body names with a closing keyword, in a comment that links both PRs.</li>
+<li><strong>Don’t:</strong> assume that “Closes #N” on a stacked PR closed the issue.</li>
+</ul>
 </section>
 <section id="if-the-base-pr-is-abandoned-or-closed-unmerged" class="level3">
 <h3 class="anchored" data-anchor-id="if-the-base-pr-is-abandoned-or-closed-unmerged">5. If the base PR is abandoned or closed unmerged</h3>

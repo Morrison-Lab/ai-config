@@ -243,7 +243,11 @@ How depends on the repo's review trigger first, and on whether this round pushed
    - **Marking a draft ready seconds after its final push is another cancel-in-progress race** --- the ready-event and synchronize runs fire a second apart and the cancellation can land on the newer (current-head) run; see [`pr-on-claim`](../../shared/workflow/pr-on-claim.md) for the diagnosis and the `gh run rerun` remedy.
    - **A review ends up canceled with no comment:** first check whether a **newer run for this same PR** is already in flight.
      Under `concurrency: cancel-in-progress` a fresh dispatch is what cancelled the old run, so a retry cancels the new one --- possibly a review a human just asked for, since `claude-bot.yml`'s `review-workflow-file` re-dispatches this very workflow into the same per-PR group.
-     Attribute each in-flight run to a PR from its own `gather-context` log, since `gh run list`'s branch column reads `main` for all of them, and **wait** rather than retry if one is running.
+     A run dispatched with `--ref` or triggered by `pull_request` carries the PR branch;
+     one dispatched without `--ref`, or a `/review` comment run, reads `main`.
+     Attribute a `main` dispatch to a PR from its `gather-context` log.
+     A `/review` comment run only dispatches, and its `dispatch-on-comment` log names the PR.
+     **Wait** rather than retry if one is running.
      Only when nothing is running, trigger one cleanly via `gh workflow run claude-review.yml --ref <PR-branch> -f pr_number=<N>` (input is `pr_number`) and don't push/comment again until it posts.
      Pass `--ref` rather than omitting it: without it the dispatch runs against the default branch, so the run's check runs attach to `main`'s tip instead of the PR's head commit, leaving the PR's own review check stale and making a check-runs query at that head useless as the in-flight pre-check above.
      See [`review-run-failures`](../../shared/workflow/review-run-failures.md)'s "A `cancelled` review is the one case where retrying is the cause rather than the remedy", and its follow-on on why the cheap PR-side pre-check needs that ref.

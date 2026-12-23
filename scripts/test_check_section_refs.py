@@ -31,7 +31,7 @@ def make_repo(root: Path) -> Path:
     repo = root / "repo"
     (repo / "scripts").mkdir(parents=True)
     shutil.copy(SCRIPT, repo / "scripts" / "check-section-refs.py")
-    sh(repo, "git", "init", "-q")
+    sh(repo, "git", "init", "-q", "-b", "main")
     return repo
 
 
@@ -101,7 +101,7 @@ def main() -> int:
         # A shallow clone cuts the history, so nothing can be reported as stale.
         src = stale_repo(root / "i", '[TARGET.md](TARGET.md) "Old title" rule\n')
         clone = root / "clone"
-        sh(root, "git", "clone", "-q", "--depth", "1", f"file://{src}", str(clone))
+        sh(root, "git", "clone", "-q", "--branch", "main", "--depth", "1", f"file://{src}", str(clone))
         rc, out = run(clone)
         expect("a shallow clone reports it could not judge",
                rc == 0 and "could not be judged" in out, out)

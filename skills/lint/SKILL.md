@@ -67,7 +67,7 @@ A repository's `CLAUDE.md` pre-commit checklist usually names this step.
    Elsewhere, read each call your change added or edited, and report every call that breaks
    [one argument per line](../../shared/workflow/post-feedback-to-pr.md#one-argument-per-line-in-calls-with-two-or-more-named-arguments).
 
-6. **Report** the findings grouped by file, each with its line number, the linter that fired, and a one-line fix.
+6. **Report** the findings grouped by file, each with its line number, the linter that fired (or the rule, for a finding from step 5), and a one-line fix.
    Fix only findings in code your change added or edited, since the lab's rule is that unrelated pre-existing lint stays out of the PR;
    say so when none remain.
 

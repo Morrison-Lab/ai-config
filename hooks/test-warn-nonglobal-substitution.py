@@ -78,6 +78,11 @@ SHOULD_WARN = [
     ("W14", "bash -c \"sed -i 's/a/b/' file.txt\"",
      "wrapped in a shell's -c, which shlex hands over as one opaque token "
      "(ai-config#3641)"),
+    ("W15", "find . -name '*.py' -exec sed -i 's/a/b/' {} +",
+     "sed -i reached through find -exec, the bulk-edit shape "
+     "(ai-config#1912)"),
+    ("W16", "ls | xargs -I{} -n1 sed -i 's/a/b/' {}",
+     "sed -i reached through xargs with option flags (ai-config#1912)"),
     ("W11", "sed -i 's/a#b/c/' file.txt",
      "a pattern containing ANOTHER delimiter character still matches -- the "
      "lookahead is keyed to the delimiter actually in use, so excluding "
@@ -113,6 +118,11 @@ SHOULD_STAY_SILENT = [
      "three delimiter-shaped characters (a genuine `s<delim>..<delim>.."
      "<delim>flags` shape once the `s`-prefix requirement is ignored) with "
      "no leading `s` anywhere nearby -- not a substitution"),
+    ("S13", "find . -name '*.py' -exec sed -i 's/a/b/g' {} +",
+     "a global substitution through find -exec stays silent "
+     "(ai-config#1912)"),
+    ("S14", "find . -name '*.py' -print | xargs grep foo",
+     "find and xargs carrying no sed -i stay silent (ai-config#1912)"),
     ("S12", "bash -c \"sed -i 's/a/b/g' file.txt\"",
      "a global substitution inside a shell's -c: the descent adds no "
      "false positive (ai-config#3641)"),
@@ -279,16 +289,22 @@ MUTATIONS = {
         [('        if "g" not in flags and not any(c.isdigit() for c in '
           'flags):\n            out.append((m.group(0), flags))',
           "        out.append((m.group(0), flags))")],
-        {"S1", "S5", "S10", "S12"},
+        {"S1", "S5", "S10", "S12", "S13"},
     ),
     "M6_lead_skip": (
         "a leading env-assignment (or lead word) is skipped before "
         "matching the invocation",
-        [("        i = 0\n        while i < len(argv) and "
-          "(ASSIGNMENT.match(argv[i])\n                                  "
-          "or argv[i] in LEAD_WORDS):\n            i += 1",
-          "        i = 0")],
+        [("    i = 0\n    while i < len(argv) and "
+          "(ASSIGNMENT.match(argv[i])\n                              "
+          "or argv[i] in LEAD_WORDS):\n        i += 1",
+          "    i = 0")],
         {"W10"},
+    ),
+    "M12_find_xargs_descent": (
+        "a sed -i run by find -exec or xargs is judged like a bare one "
+        "(ai-config#1912)",
+        [("        queue.extend(_nested_commands(rest))", "        pass")],
+        {"W15", "W16"},
     ),
     "M7_s_prefix_required": (
         "a substitution must be introduced by a literal `s`, not merely "

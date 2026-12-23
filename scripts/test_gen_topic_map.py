@@ -79,6 +79,39 @@ class TopicMapTest(unittest.TestCase):
         self.assertNotIn("outside.md", text)
         self.assertIn("fail-fast.md", text)
 
+    def test_block_scalar_description_and_list_keywords(self):
+        d = self.root / "skills" / "folded"
+        d.mkdir()
+        d.joinpath("SKILL.md").write_text(
+            "---\nname: folded\ndescription: >\n  Folded first.\n  Folded second.\n"
+            "keywords:\n  - alpha\n  - beta\n---\nbody\n", encoding="utf-8")
+        run(self.root)
+        text = (self.root / "docs" / "topic-map.md").read_text(encoding="utf-8")
+        self.assertIn("| Folded first. Folded second. | alpha, beta |", text)
+
+    def test_empty_block_scalar_falls_back_to_first_paragraph(self):
+        d = self.root / "skills" / "empty"
+        d.mkdir()
+        d.joinpath("SKILL.md").write_text("---\nname: empty\ndescription: |\n---\nBody text.\n", encoding="utf-8")
+        run(self.root)
+        text = (self.root / "docs" / "topic-map.md").read_text(encoding="utf-8")
+        self.assertIn("| Body text. |", text)
+
+    def test_clip_closes_a_cut_code_span(self):
+        d = self.root / "skills" / "long"
+        d.mkdir()
+        d.joinpath("SKILL.md").write_text(
+            "---\nname: long\ndescription: " + "x" * 150 + " `code span here` tail\n---\n", encoding="utf-8")
+        run(self.root)
+        text = (self.root / "docs" / "topic-map.md").read_text(encoding="utf-8")
+        row = [l for l in text.splitlines() if "skills/long/" in l][0]
+        self.assertEqual(row.count("`") % 2, 0)
+
+    def test_writes_when_docs_dir_is_missing(self):
+        (self.root / "docs").rmdir()
+        self.assertEqual(run(self.root).returncode, 0)
+        self.assertTrue((self.root / "docs" / "topic-map.md").is_file())
+
     def test_check_passes_when_fresh(self):
         run(self.root)
         self.assertEqual(run(self.root, "--check").returncode, 0)

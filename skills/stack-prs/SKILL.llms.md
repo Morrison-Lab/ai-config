@@ -75,7 +75,7 @@ Use the base PR’s `headRefName` (`gh pr view <base-N> --json headRefName -q .h
 ### 2. Open the dependent PR with `base` set to the base branch
 
 ``` bash
-gh pr create --base <base-branch> --title "<title>" --body "> [!IMPORTANT]
+gh pr create --draft --base <base-branch> --title "<title>" --body "> [!IMPORTANT]
 > Merge #<base-N> first --- this PR is stacked on its branch.
 
 Stacked on #<base-N>.
@@ -83,11 +83,11 @@ Stacked on #<base-N>.
 <description>"   # CREATE_PR
 ```
 
-In a remote/web session without `gh`, use `mcp__github__create_pull_request` with `base: "<base-branch>"`. Note the dependency explicitly in the body (`Stacked on #<base-N>`) so anyone scanning the PR list sees the relationship at a glance (`ardia`’s own stacking detection uses `baseRefName`, not the body text — see below).
+In a remote/web session without `gh`, use `mcp__github__create_pull_request` with `base: "<base-branch>"` and `draft: true`. Note the dependency explicitly in the body (`Stacked on #<base-N>`) so anyone scanning the PR list sees the relationship at a glance (`ardia`’s own stacking detection uses `baseRefName`, not the body text — see below).
 
-A stack is the archetypal merge-order constraint, which is why the body leads with the `> [!IMPORTANT]` alert `CLAUDE.md`’s “Surface merge-order constraints” section prescribes: the plain `Stacked on #<base-N>` line reads as ordinary prose on a crowded PR page, and the alert does not. Report the order in chat under that section’s boxed `### 🔀 MERGE ORDER` marker too. Skip its third surface, draft-gating — `base` already points at the base branch, so GitHub cannot merge this PR into `main` out of order in the first place. The alert and the marker serve the human’s reading order; they aren’t enforcing a constraint the stack itself already enforces.
+A stack is the archetypal merge-order constraint, which is why the body leads with the `> [!IMPORTANT]` alert `CLAUDE.md`’s “Surface merge-order constraints” section prescribes: the plain `Stacked on #<base-N>` line reads as ordinary prose on a crowded PR page, and the alert does not. Report the order in chat under that section’s boxed `### 🔀 MERGE ORDER` marker too. Use its third surface, draft-gating, by default: the block above opens the dependent PR as a draft, and it stays one until the base merges. Drop `--draft` (or `draft: true`) only when you, and no person, will merge the whole stack. Setting `base` to the base branch keeps this PR from merging into `main` early, but it does not stop anyone from merging it into the base branch after that branch has merged, and then its commits never reach `main` (the case is at the end of step 4). A draft does not start the review bot, so request each review yourself.
 
-If the dependent work is being opened up front per [`pr-on-claim`](../../shared/workflow/pr-on-claim.md), open it as a draft from an empty commit exactly as that skill describes, just with `--base <base-branch>` instead of `main`.
+If the dependent work is being opened up front per [`pr-on-claim`](../../shared/workflow/pr-on-claim.md), open it from an empty commit exactly as that fragment describes, just with `--base <base-branch>` instead of `main`. It starts as a draft in that case even when you merge the stack yourself.
 
 ### 3. Keep the dependent branch in sync as the base branch moves
 
@@ -175,7 +175,7 @@ Update the PR body to drop the `Stacked on #<base-N>` note — and the `> [!IMPO
 When a human merges the stack, you cannot retarget the dependent in time, so prevent a merge into the stale base mechanically. Convert the dependent PR to a draft until the base merges (`gh api -X POST repos/O/R/pulls/N/ccr/convert_to_draft` in a cloud session), then retarget it to `main` and mark it ready. Alternatively, ask the maintainer to merge only the bottom PR. A message saying “merge the base first, then I will retarget” is not a guard: nothing stops the maintainer from merging both. On 2026-11-30 an agent handed over [mds#926](https://github.com/Morrison-Lab/mds/pull/926) (base `main`) and [mds#928](https://github.com/Morrison-Lab/mds/pull/928) (base `claude/norm-axiom-definitions-v2`, the branch of mds#926), with that message. The maintainer merged both within 13 seconds. mds#928 merged into the already-merged base branch, which was not deleted, so its commits never reached `main`, and [mds#929](https://github.com/Morrison-Lab/mds/pull/929) had to carry them.
 
 - **Do:** hand over a stack with the dependent PR in draft, and retarget it to `main` and mark it ready once the base merges.
-- **Don’t:** rely on a “merge this one first” message to keep a dependent PR out of a stale base branch.
+- **Don’t:** open a stacked PR as ready because its `base` keeps it out of `main`, or rely on a “merge this one first” message to keep it out of a stale base branch.
 
 ### 5. If the base PR is abandoned or closed unmerged
 

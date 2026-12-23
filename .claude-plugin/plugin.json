@@ -4,5 +4,19 @@
   "description": "d-morrison's personal Claude Code skills (PR/review workflow, grading, reprexes, R-package helpers) and slash commands.",
   "author": {
     "name": "d-morrison"
-  }
+  },
+  "agents": [
+    "./.claude/agents/adversarial-reviewer.md",
+    "./.claude/agents/code-editor.md",
+    "./.claude/agents/community-demand-scout.md",
+    "./.claude/agents/dependency-auditor.md",
+    "./.claude/agents/hallucination-detector.md",
+    "./.claude/agents/info-quality-auditor.md",
+    "./.claude/agents/overlap-detector.md",
+    "./.claude/agents/prose-claim-auditor.md",
+    "./.claude/agents/prose-editor.md",
+    "./.claude/agents/prose-fact-checker.md",
+    "./.claude/agents/reproducibility-auditor.md",
+    "./.claude/agents/skill-usage-auditor.md"
+  ]
 }

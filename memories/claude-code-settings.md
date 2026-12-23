@@ -103,6 +103,13 @@ re-verify before assuming these specific fields are ignored:
   to prevent malicious plugins from auto-elevating permissions or executing arbitrary hook scripts.
   Only local `.claude/agents/` definitions or enterprise managed policies can elevate permissions
   or register agent-scoped hooks.
+- **This repo ships its `.claude/agents/*.md` through the plugin** (ai-config#1921):
+  `.claude-plugin/plugin.json` lists each file under `agents`,
+  because that field takes `.md` paths only, never a directory
+  ([manifest reference](https://code.claude.com/docs/en/plugins-reference), read 2026-12-23).
+  Consumers see them namespaced (`ai-config:adversarial-reviewer`), which the pre-push guard already accepts.
+  `scripts/validate-skills.py` fails when an agent file is missing from the list.
+  Every agent here declares only `tools`, so the ignored frontmatter fields above cost nothing.
 
 ## Dynamic and conditional skill activation
 

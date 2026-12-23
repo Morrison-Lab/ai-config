@@ -700,6 +700,43 @@ def check_nested_plugin_manifests() -> None:
                 ".claude-plugin/ directory (see plugins/ai-config-hooks/)")
 
 
+def check_plugin_agents() -> None:
+    """The plugin manifest must list every `.claude/agents/*.md` file.
+
+    The pre-push guard ships to every consumer through the plugin, and the
+    `adversarial-reviewer` persona it demands lives in `.claude/agents/`,
+    which a consumer's session never reads as a project directory (#1921).
+    Claude Code's `agents` manifest field takes `.md` file paths only, never a
+    directory, so a new agent file is invisible to consumers until it is
+    listed. This check turns that silent omission into an error.
+    """
+    manifest = ROOT / ".claude-plugin" / "plugin.json"
+    agents_dir = ROOT / ".claude" / "agents"
+    if not manifest.is_file() or not agents_dir.is_dir():
+        return
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return  # check_json already reports an unreadable manifest
+    declared = data.get("agents") if isinstance(data, dict) else None
+    if isinstance(declared, str):
+        declared = [declared]
+    if not isinstance(declared, list):
+        declared = []
+    listed = {str(p).removeprefix("./") for p in declared}
+    present = {
+        p.relative_to(ROOT).as_posix() for p in agents_dir.glob("*.md")
+    }
+    for rel in sorted(present - listed):
+        errors.append(
+            f".claude-plugin/plugin.json: `agents` does not list {rel}, so "
+            "plugin consumers never get that subagent (#1921)")
+    for rel in sorted(listed - present):
+        errors.append(
+            f".claude-plugin/plugin.json: `agents` lists {rel}, "
+            "which does not exist")
+
+
 def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -714,6 +751,7 @@ def main() -> None:
     check_json(".claude-plugin/marketplace.json", ["name", "owner", "plugins"])
     check_plugin_sources(".claude-plugin/marketplace.json")
     check_json(".claude-plugin/plugin.json", ["name"])
+    check_plugin_agents()
     check_nested_plugin_manifests()
     check_json(".cursor-plugin/marketplace.json", ["name", "owner", "plugins"])
     check_plugin_sources(".cursor-plugin/marketplace.json")

@@ -714,6 +714,13 @@
           },
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/warn-override-reversal.py\"",
+            "timeout": 10,
+            "script": "warn-override-reversal.py",
+            "why": "ai-config#3817. An agent told the user three times that it would not use ALLOW_UNREVIEWED_PUSH=1, then used it without asking. WARNS, never denies, when a command puts an ALLOW_... or FABLE_SUBAGENT_OK override, or --force or --no-verify on git push or git commit, into effect and the latest reply naming it says in the first person that the agent will not use it. A later mention by the user, or by the agent without a refusal, settles it. Silent without a readable transcript."
+          },
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/warn-sweep-pr-without-ask.py\"",
             "timeout": 10,
             "script": "warn-sweep-pr-without-ask.py",

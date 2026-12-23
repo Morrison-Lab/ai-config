@@ -2,9 +2,9 @@
 """Generate the hooks manifest of the hooks-only skills-directory plugin.
 
 `hooks/hooks.json` is the canonical hook catalog. Claude Code loads it only
-through the ai-config marketplace plugin, which a session that opens this
-checkout itself (a remote/web session in ai-config) never installs, so every
-hook is inert there (ai-config#2004).
+through the ai-config marketplace plugin. On 2026-09-01, a remote/web
+session that opened this checkout itself did not get that plugin, so every
+hook was inert there (ai-config#2004). By 2026-10-08 such sessions got it.
 
 `plugins/ai-config-hooks/` is that hooks-only plugin. It used to live in
 `skills/`, where Claude Code discovered it in place through the

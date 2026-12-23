@@ -184,9 +184,11 @@ build-time alternative.
 
 The paragraph above covers skills and commands.
 Hooks are different: `hooks/hooks.json` reaches Claude Code only through the
-ai-config **plugin**, and a session that opens this checkout itself never
-installs that plugin, so every enforcement hook was inert in ai-config's own
-web sessions ([#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)).
+ai-config **plugin**.
+On 2026-09-01, a session that opened this checkout itself did not get that
+plugin, so every enforcement hook was inert in ai-config's own web sessions
+([#2004](https://github.com/Morrison-Lab/ai-config/issues/2004)).
+Those sessions now get the hooks from the synced plugin (measured 2026-10-08).
 
 [`plugins/ai-config-hooks/`](plugins/ai-config-hooks/README.md) holds a
 hooks-only plugin meant to close that gap.

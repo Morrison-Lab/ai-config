@@ -153,8 +153,10 @@ OTHER_CARD = {"question": "Merge gha#2174 now?",
 def blind_cases():
     """ai-config#6760, #6755: with no transcript on disk the classifier denial
     that licenses the fixed-form card cannot be seen, so that card alone passes,
-    with a notice. A readable transcript with no denial still refuses it."""
-    fails = 0
+    with a notice. A readable transcript with no denial still refuses it.
+
+    Returns (failures, cases run)."""
+    fails = ran = 0
     gone = os.path.join(tempfile.gettempdir(), "no-such-transcript-6760.jsonl")
     fd, empty = tempfile.mkstemp(suffix=".jsonl")
     with os.fdopen(fd, "w") as fh:
@@ -188,10 +190,11 @@ def blind_cases():
             ok = ok and ("Can I merge PR?" in p.stdout) == (blind and want_deny)
             print(("  ok      " if ok else "  FAIL    ") + name + ("" if ok else f" {p.stdout!r}"))
             fails += 0 if ok else 1
+            ran += 1
     finally:
         os.unlink(empty)
         os.unlink(stub)
-    return fails
+    return fails, ran
 
 
 GHA = "https://github.com/Morrison-Lab/gha/pull/2174"
@@ -484,13 +487,14 @@ def main():
     ok = rc == 0 and not out
     print(("  ok      " if ok else "  FAIL    ") + "fails open on garbage stdin")
     fails += 0 if ok else 1
-    fails += blind_cases()
+    blind_fails, blind_ran = blind_cases()
+    fails += blind_fails
     fails += refusal_cases()
     fails += state_cases()
     rc, out = run(POST, "a-mwc-" * 30000 + "~", timeout=5)
     print(("  ok      " if rc == 0 else "  FAIL    ") + "a long hyphenated token stays fast")
     fails += 0 if rc == 0 else 1
-    total = len(CASES) + 2 + 7 + 3 * len(REFUSAL_CASES) + len(STATE_CASES)
+    total = len(CASES) + 2 + blind_ran + 3 * len(REFUSAL_CASES) + len(STATE_CASES)
     print(f"\n{total - fails}/{total} correct")
     return 1 if fails else 0
 

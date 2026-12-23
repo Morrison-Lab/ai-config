@@ -159,7 +159,7 @@ Branch naming: - Bug fix → `fix/<issue-slug>` - Feature → `feat/<issue-slug>
 Open the PR **immediately, before implementing**, so the open-PR signal that step 4 relies on fires right away and other sessions can see the issue is being worked (see [`pr-on-claim`](../../shared/workflow/pr-on-claim.md)). Give the branch a diff with an empty commit, push, and open a **draft** PR:
 
 ``` bash
-git commit --allow-empty -m "start: <issue title> (closes #<N>)"   # COMMIT
+git commit --allow-empty -m "start: <issue title> (refs #<N>)"   # COMMIT
 ```
 
 Push as a separate Bash call, per [`check-before-pushing`](../../shared/workflow/check-before-pushing.md)’s “Keep the commit in its own Bash call”:
@@ -196,7 +196,7 @@ Keep it a draft: a draft doesn’t trigger the `@claude` review bot, so no revie
 - Research before writing code: verify that no standard library, upstream package, or lab repo helper already provides what you are about to write (DRW). If custom implementation is needed, record the search and why existing options were unfit
 - Make the changes (code, tests, docs as needed)
 - Run the repo’s standard checks (lint, test, build) before committing Prefer the same commands CI runs. If the repo has both subpackage tests and a root-level lint step, run both
-- Commit with a message referencing the issue: `fix: handle auth timeout on slow networks (closes #12)`
+- Commit with a message referencing the issue: `fix: handle auth timeout on slow networks (refs #12)`
 
 ### 10. Push and mark the PR ready for review
 

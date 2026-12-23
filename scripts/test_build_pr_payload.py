@@ -653,7 +653,9 @@ def test_fetch_payload_integration():
         if "/actions/jobs/77" in endpoint:
             return job
         if "/check-runs" in endpoint:
-            return [failed_run]
+            return [failed_run, dict(failed_run, name="review / require-review")]
+        if "/actions/runs/5/jobs" in endpoint:
+            return [{"id": 77, "name": "review / review", "conclusion": "failure", "url": "u"}]
         return fake_rest_get(endpoint, token, envelope)
 
     compare_fail.clear()
@@ -669,6 +671,9 @@ def test_fetch_payload_integration():
         "fetch_payload carries a failed run's job steps (ai-config#6414)",
         answer.get("steps") == [{"name": "Processing Request", "conclusion": "failure"}],
     )
+    check("fetch_payload carries the jobs of a failed gate's run (ai-config#6976)",
+          failed_payload.get("run_jobs")
+          == {"5": [{"id": 77, "name": "review / review", "conclusion": "failure"}]})
     check("compact_compare marks a non-object comparison as an error",
           "error" in build_pr_payload.compact_compare([]))
     check("compact_compare marks a non-list files as an error",
@@ -762,6 +767,61 @@ def test_fetch_preview_deploy():
           and any(e == "jobs" for kind, _, e in texts if kind == "json"))
 
 
+def test_lost_opencode_gate_is_recognised_through_the_payload():
+    """The checker excuses a lost OpenCode review's gate job from a built payload (ai-config#6976)."""
+    import importlib.util
+    from unittest.mock import patch
+
+    here = Path(__file__).parent
+    sys.path.insert(0, str(here / "lib"))
+    from payload_fetcher import PayloadFetcher  # noqa: E402
+
+    spec = importlib.util.spec_from_file_location("gate_checker", here / "check-pr-fully-clean.py")
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
+
+    def run_url(job):
+        return f"https://github.com/o/r/actions/runs/5/job/{job}"
+
+    review = {"id": 1, "name": "review / review", "conclusion": "failure", "html_url": run_url(71)}
+    gate = {"id": 2, "name": "review / require-review", "conclusion": "failure", "html_url": run_url(72)}
+    other = {"id": 3, "name": "lint", "conclusion": "failure",
+             "html_url": "https://github.com/o/r/actions/runs/6/job/73"}
+    lost = "Fail the check unless the review completed"
+
+    def verdict(review_step, listing_fails=False):
+        asked = []
+
+        def rest(path, token, envelope=None):
+            asked.append(path)
+            if "/runs/5/jobs" in path:
+                if listing_fails:
+                    raise build_pr_payload.PayloadBuildError("HTTP 502")
+                return [{"id": 71, "name": "review / review", "conclusion": "failure"},
+                        {"id": 72, "name": "review / require-review", "conclusion": "failure"},
+                        {"id": 74, "name": "review / notify", "conclusion": "success"}]
+            step = review_step if path.endswith("/71") else "Assert OpenCode review succeeded"
+            return {"steps": [{"name": step, "conclusion": "failure"}]}
+
+        rows = [review, gate, other]
+        with patch.object(build_pr_payload, "rest_get", side_effect=rest):
+            jobs = build_pr_payload.fetch_failed_jobs("o/r", rows, "t")
+            listed = build_pr_payload.fetch_gate_run_jobs("o/r", rows, "t")
+        payload = build_pr_payload.build_payload(
+            "o/r", PR_RAW, [], [], COMMITS_RAW, rows, None, None, None, jobs)
+        payload["run_jobs"] = listed
+        with patch.object(checker, "fetch", PayloadFetcher(payload)):
+            return checker._opencode_review_lost(gate, "o/r"), asked
+
+    excused, asked = verdict(lost)
+    check("the gate job of a lost review is excused", excused is True)
+    check("only the gate's run is listed",
+          [a for a in asked if a.endswith("filter=latest")]
+          == ["/repos/o/r/actions/runs/5/jobs?filter=latest"])
+    check("a review job that failed elsewhere still blocks", verdict("Run tests")[0] is False)
+    check("a run that could not be listed still blocks", verdict(lost, True)[0] is False)
+
+
 def main():
     test_fetch_preview_deploy()
     test_run_ids_from_check_runs()
@@ -779,6 +839,7 @@ def main():
     test_rest_get_paginates_enveloped_check_runs()
     test_main_fails_fast_with_no_token()
     test_failed_job_steps_reach_the_checker_through_the_payload()
+    test_lost_opencode_gate_is_recognised_through_the_payload()
     test_review_threads_handling()
     test_review_comments_handling()
     test_fetch_payload_integration()

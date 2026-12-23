@@ -245,9 +245,11 @@ def find_offenses(command):
 
 _FIND_EXEC = {"-exec", "-execdir", "-ok", "-okdir"}
 # xargs options that take a separate value; an attached value (`-n1`,
-# `-I{}`) is one token and needs no entry.
+# `-I{}`) is one token and needs no entry.  GNU `-i` and `-l` take only an
+# attached optional value, so they are absent; so are long options with `=`.
 _XARGS_VALUE_FLAGS = {"-I", "-n", "-P", "-L", "-s", "-d", "-E", "-a", "-J",
-                      "-i", "-l"}
+                      "--max-args", "--max-procs", "--max-lines",
+                      "--max-chars", "--delimiter", "--arg-file"}
 
 
 def _nested_commands(rest):

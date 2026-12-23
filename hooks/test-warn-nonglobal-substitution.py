@@ -83,6 +83,11 @@ SHOULD_WARN = [
      "(ai-config#1912)"),
     ("W16", "ls | xargs -I{} -n1 sed -i 's/a/b/' {}",
      "sed -i reached through xargs with option flags (ai-config#1912)"),
+    ("W17", "ls | xargs -i sed -i 's/a/b/' {}",
+     "GNU xargs -i takes only an attached value, so the next word is the "
+     "command (ai-config#1912)"),
+    ("W18", "ls | xargs --max-procs 4 sed -i 's/a/b/' {}",
+     "a long xargs option with a separate value is skipped (ai-config#1912)"),
     ("W11", "sed -i 's/a#b/c/' file.txt",
      "a pattern containing ANOTHER delimiter character still matches -- the "
      "lookahead is keyed to the delimiter actually in use, so excluding "
@@ -304,7 +309,7 @@ MUTATIONS = {
         "a sed -i run by find -exec or xargs is judged like a bare one "
         "(ai-config#1912)",
         [("        queue.extend(_nested_commands(rest))", "        pass")],
-        {"W15", "W16"},
+        {"W15", "W16", "W17", "W18"},
     ),
     "M7_s_prefix_required": (
         "a substitution must be introduced by a literal `s`, not merely "

@@ -1970,9 +1970,9 @@ def _move_case(desc, want, files, texts, repo="lds", number=15, sha=TEST_HEAD_SH
         key = (target, path, at)
         if key in texts:
             return texts[key]
-        # gha main holds no file a case does not name, so the gha-copy rule
-        # finds no counterpart unless the case supplies one.
-        return None if target == "morrison-lab/gha" else _synth_head(texts, target, path)
+        # gha main and qwt main hold no file a case does not name, so the
+        # copy rules find no counterpart unless the case supplies one.
+        return None if target in ("morrison-lab/gha", "morrison-lab/qwt") else _synth_head(texts, target, path)
 
     _guard.fetch_pr_changed_paths = fake_fetch
     _guard.fetch_pr_text = fake_text
@@ -2303,6 +2303,77 @@ _gc_case("a copy whose head cannot be read (a deletion) is content", "BLOCK",
          ["dependency-graph.js"], None, _GC_JS)
 _gc_case("a file matching gha by same path is infra", "allow", ["scripts/x.sh"], "echo hi\n", None,
          extra={(_GHA, "scripts/x.sh", "main"): "echo hi\n"})
+
+
+# A shared site script copied from qwt, with the post-render entry that runs
+# it, is infra (Ezra, 2026-12-22, "approve ai-config#7068"; itds#260's shape).
+_SS = "anchor-index.py"
+_SS_PY = "#!/usr/bin/env python3\nprint('index')\n"
+_SS_PRAGMA = "#!/usr/bin/env python3\n# check-one-function-per-file: allow-multiple\nprint('index')\n"
+_SS_HEAD = ["project:", "  type: website", "  pre-render: python3 tools/x.py",
+            "  # Writes _site/anchor-index.json.", "  # Other sites read it.", "  post-render:",
+            "    - anchor-index.py", "  resources:", "    - dependency-graph.js", ""]
+_SS_DIFF = (f"diff --git a/{_SS} b/{_SS}\nnew file mode 100755\nindex 0000000..3333333\n"
+            f"--- /dev/null\n+++ b/{_SS}\n@@ -0,0 +1,2 @@\n+#!/usr/bin/env python3\n+print('index')\n")
+
+
+def _ss_case(desc, want, head=_SS_HEAD, added=(3, 4, 5, 6), copy=_SS_PY, source=_SS_PY, script=True,
+             diff=None, files=None):
+    """`head` is the config at the PR head, and `added` the lines the PR added."""
+    body = [("+" if i in added else " ") + x for i, x in enumerate(head[:-1])]
+    diff = diff or _qf_diff(body, start=1) + (_SS_DIFF if script else "")
+    files = files or [_QF_P] + [_SS] * script
+    _move_case(desc, want, files,
+               {(_L, 15, "diff"): diff, (_L, _QF_P, TEST_HEAD_SHA): "\n".join(head),
+                (_L, _SS, TEST_HEAD_SHA): copy, ("morrison-lab/qwt", _SS, "main"): source})
+
+
+def _born_line(path):
+    return (f"diff --git a/{path} b/{path}\nnew file mode 100644\nindex 0000000..2222222\n"
+            f"--- /dev/null\n+++ b/{path}\n@@ -0,0 +1 @@\n+Some prose.\n")
+
+
+def _ss_with(at, *new, cut=0):
+    return _SS_HEAD[:at] + list(new) + _SS_HEAD[at + cut:]
+
+
+_ss_case("a qwt site script and its post-render entry are infra", "allow")
+_ss_case("a site script differing from qwt's by a check pragma is infra", "allow", copy=_SS_PRAGMA)
+_ss_case("a re-sync of a site script alone is infra", "allow", files=[_SS], diff=_SS_DIFF)
+_ss_case("an entry for a site script already in the repo is infra", "allow", script=False)
+_ss_case("a site script entry added to a post-render list is infra", "allow",
+         head=_ss_with(6, "    - tools/other.py"), added=(7,))
+_ss_case("an edited copy of a site script is content", "BLOCK", copy=_SS_PY + "print('more')\n")
+_ss_case("an entry running an edited copy the PR leaves alone is content", "BLOCK",
+         copy=_SS_PY + "print('more')\n", script=False)
+_ss_case("a site script whose qwt copy cannot be read is content", "BLOCK", source=None)
+_ss_case("a deleted site script is content", "BLOCK", copy=None)
+_ss_case("a post-render entry for another script is content", "BLOCK",
+         head=_ss_with(7, "    - tools/build_math_macros.py"), added=(3, 4, 5, 6, 7))
+_ss_case("another script added beside a site script entry is content", "BLOCK",
+         head=_ss_with(7, "    - tools/build_math_macros.py"), added=(7,))
+_ss_case("a site script entry under pre-render is content", "BLOCK", head=_ss_with(5, "  pre-render:", cut=1))
+_ss_case("a site script entry in the resources list is content", "BLOCK",
+         head=_ss_with(8, "    - anchor-index.py"), added=(8,))
+_ss_case("a post-render key outside project is content", "BLOCK", head=_ss_with(0, "format:", cut=1))
+_ss_case("a post-render key that takes over another key's list is content", "BLOCK",
+         head=_ss_with(7, "    - tools/x.py"), added=(3, 4, 5, 6))
+_ss_case("a second post-render key is content", "BLOCK",
+         head=_ss_with(9, "  post-render: tools/x.py"))
+_ss_case("a site script entry with an argument is content", "BLOCK",
+         head=_ss_with(6, "    - anchor-index.py --out index.html", cut=1))
+_ss_case("a site script entry that a deeper line continues is content", "BLOCK",
+         head=_ss_with(7, "      --out index.html"), added=(3, 4, 5, 6, 7))
+_ss_case("a site script entry plus another setting is content", "BLOCK",
+         head=_ss_with(7, "  output-dir: docs"), added=(3, 4, 5, 6, 7))
+_ss_case("a comment away from the post-render list is content", "BLOCK",
+         head=_ss_with(1, "  # A comment."), added=(1, 4, 5, 6, 7))
+_ss_case("a site script entry that replaces a setting is content", "BLOCK",
+         diff=_qf_diff([" project:", "   type: website", "   pre-render: python3 tools/x.py",
+                        "-  post-render: tools/x.py", *("+" + x for x in _SS_HEAD[3:7]),
+                        "   resources:", "     - dependency-graph.js"], start=1) + _SS_DIFF)
+_ss_case("a site script plus a page is content", "BLOCK", files=[_QF_P, _SS, "index.qmd"],
+         diff=_qf_diff([" project:"], start=1) + _SS_DIFF + _born_line("index.qmd"))
 
 
 # A file reorganization counts as infra (ai-config#6274): subfiles move into

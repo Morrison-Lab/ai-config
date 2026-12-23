@@ -30,8 +30,8 @@ Status as of 2026-11-12.
 - **A plugin update reaches the next session, not the running one.**
   Claude Code runs a plugin's hooks from the pinned cache snapshot it started with, so a refreshed pin takes effect only after a restart.
   In a cloud session, [`refresh-live-ai-config.py`](../hooks/refresh-live-ai-config.py) also keeps `main` in `~/.claude/ai-config-live/`, outside the plugin directory.
-  The merge checker and the merge gates run from that copy when it is newer ([#6401](https://github.com/Morrison-Lab/ai-config/issues/6401)).
-  Every other hook still waits for a restart.
+  The merge checker runs from that copy when it is newer, and so does every Python hook, which [`_live.py`](../hooks/_live.py) starts ([#6401](https://github.com/Morrison-Lab/ai-config/issues/6401)).
+  A new hook, a changed matcher or a changed timeout still waits for a restart.
 - **The local freshness check warns but does not update.**
   `warn-stale-plugin-pin.py` compares the pin with the local marketplace clone and with the tip of origin's default branch, which it reads with `git ls-remote` rather than a fetch, since the clone can itself be weeks behind ([#3149](https://github.com/Morrison-Lab/ai-config/issues/3149), [#3437](https://github.com/Morrison-Lab/ai-config/issues/3437)).
   In a cloud container it skips the origin read for the user-scope pin, which `refresh-stale-plugin-pin-cloud.py` updates itself unless `AI_CONFIG_NO_AUTO_REFRESH` is set.

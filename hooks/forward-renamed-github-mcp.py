@@ -199,7 +199,7 @@ def link_beside(source, link):
 def run_hook(hook, text, cwd):
     """One hook's answer as a dict, {} when it says nothing or fails."""
     script = hook["script"]
-    argv = [sys.executable, "-X", "utf8", os.path.join(_HERE, script)]
+    argv = [sys.executable, "-X", "utf8", os.path.join(_HERE, "_live.py"), script]
     env = dict(os.environ, CLAUDE_PLUGIN_ROOT=_ROOT)
     try:
         proc = subprocess.run(argv, input=text, capture_output=True, text=True, encoding="utf-8",

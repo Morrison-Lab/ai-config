@@ -103,6 +103,7 @@ def fixture(folder):
     (root / "hooks" / "log").mkdir(parents=True)
     (root / "scripts" / "lib").mkdir(parents=True)
     shutil.copy(HOOK, root / "hooks" / HOOK.name)
+    shutil.copy(ROOT / "hooks" / "_live.py", root / "hooks")
     for name in ("hook_matcher.py", "tool_names.py"):
         shutil.copy(ROOT / "scripts" / "lib" / name, root / "scripts" / "lib")
     for name, body in STANDINS.items():
@@ -373,7 +374,7 @@ for event, groups in catalog["hooks"].items():
             continue
         for entry in group["hooks"]:
             bound += 1
-            plain = f'python3 -X utf8 "${{CLAUDE_PLUGIN_ROOT}}/hooks/{entry["script"]}"'
+            plain = f'python3 -X utf8 "${{CLAUDE_PLUGIN_ROOT}}/hooks/_live.py" {entry["script"]}'
             check(f"{entry['script']} is a command the forwarder reproduces",
                   entry["command"] == plain and "if" not in entry, entry["command"])
             check(f"{entry['script']} is on an event the forwarder is bound to",

@@ -16,7 +16,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HOOK = "hooks/refresh-live-ai-config.py"
+LAUNCHER = "hooks/_live.py"
 LIB = "scripts/lib/live_copy.py"
+CHECK = "scripts/lib/snapshot_check.py"
 # Prints which copy ran and its arguments, after offering the run to a newer copy.
 PROBE = ('import sys\nfrom pathlib import Path\n'
          'sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))\n'
@@ -40,7 +42,7 @@ def write(path, text):
 
 def fill(root, name):
     """A minimal ai-config tree whose probe script prints NAME."""
-    for relative in (HOOK, LIB):
+    for relative in (HOOK, LAUNCHER, LIB, CHECK):
         write(root / relative, (ROOT / relative).read_text(encoding="utf-8"))
     write(root / "hooks" / "hooks.json", "{}")
     write(root / ".claude-plugin" / "plugin.json", "{}")
@@ -185,21 +187,102 @@ class LiveCopy(unittest.TestCase):
         time.sleep(1)
         self.assertFalse(self.live.exists())
 
-    def merge_with_live_gate(self, code):
-        """The merge gate's (output before, output after) `main` gains a gate running CODE."""
+    def launch(self, name="guard.py", **env):
+        """Run a hook as hooks.json does, in the loaded copy."""
+        where = {"CLAUDE_PLUGIN_ROOT": str(self.loaded), **env}
+        done = self.python(self.loaded / LAUNCHER, name, stdin="caf\u00e9", **where)
+        return done.stdout.strip(), done.returncode, done.stderr
+
+    GUARD = ("import os, sys\nfrom sibling import NAME\n"
+             "print(NAME, sys.stdin.read() == 'caf\\u00e9', os.path.basename(__file__), "
+             "os.path.basename(sys.argv[0]), os.environ['CLAUDE_PLUGIN_ROOT'] == "
+             "os.path.dirname(os.path.dirname(__file__)))\nsys.exit(2)\n")
+
+    def guards(self, newer=GUARD):
+        """A hook that differs only in its sibling module, or runs NEWER on main."""
+        for root, name, code in ((self.loaded, "loaded", self.GUARD), (self.origin, "main", newer)):
+            write(root / "hooks" / "guard.py", code)
+            write(root / "hooks" / "sibling.py", f"NAME = {name!r}\n")
+        self.commit("a guard")
+        self.refresh("--loaded", str(self.loaded))
+
+    def test_a_hook_runs_from_the_newer_copy_as_if_started_directly(self):
+        write(self.loaded / "hooks" / "guard.py", self.GUARD)
+        write(self.loaded / "hooks" / "sibling.py", "NAME = 'loaded'\n")
+        fine = "True guard.py guard.py True"
+        self.assertEqual(self.launch(), (f"loaded {fine}", 2, ""))
+        self.guards()
+        self.assertEqual(self.launch(), (f"main {fine}", 2, ""))
+        for env in ({"CLAUDE_CODE_REMOTE": ""}, {"AI_CONFIG_NO_LIVE_COPY": "1"}):
+            self.assertEqual(self.launch(**env), (f"loaded {fine}", 2, ""))
+        self.date(self.loaded, time.time())  # the platform synced a new copy
+        self.assertEqual(self.launch(), (f"loaded {fine}", 2, ""))
+
+    def test_a_broken_hook_on_main_falls_back_to_the_loaded_one(self):
+        for broken in ("import sys\nsys.stdin.read()\nraise ValueError('no')\n", "def (:\n",
+                       "print('{}')\nraise ValueError('after output')\n",
+                       "print('{}')\nraise SystemExit(1)\n", "import sys\nsys.exit('why')\n"):
+            self.guards(newer=broken)
+            self.refresh("--now", "--loaded", str(self.loaded))
+            output, code, said = self.launch()
+            self.assertEqual((output, code), ("loaded True guard.py guard.py True", 2))
+            self.assertIn("running the loaded copy", said)
+
+    def test_a_commit_whose_hooks_cannot_load_is_not_used(self):
+        """A hook that swallows its import error would allow every call."""
+        hook = "try:\n    from shared import deny\nexcept Exception:\n    deny = None\n"
+        write(self.origin / "hooks" / "guard.py", hook)
+        write(self.origin / "hooks" / "hooks.json",
+              '{"hooks": {"PreToolUse": [{"hooks": [{"script": "guard.py"}]}]}}')
+        write(self.origin / "scripts" / "lib" / "shared.py", "def deny(): pass\n")
+        good = self.commit("a good library")
+        self.refresh()
+        self.assertEqual(self.held(), good)
+        for broken in ("def refuse(): pass\n", "raise ImportError('x')\n", "def (:\n"):
+            write(self.origin / "scripts" / "lib" / "shared.py", broken)
+            self.commit("a broken library")
+            done = self.refresh("--now")
+            self.assertIn("guard.py", done.stderr)
+            self.assertEqual(self.held(), good)
+
+    def test_an_invalid_byte_reaches_the_hook_as_on_a_direct_start(self):
+        self.guards(newer="import sys\nprint(ascii(sys.stdin.read()))\n")
+        done = subprocess.run(
+            [sys.executable, "-X", "utf8", str(self.loaded / LAUNCHER), "guard.py"],
+            input=b"\xff", capture_output=True, env=self.env, timeout=60)
+        self.assertEqual(done.stdout.strip(), rb"'\udcff'")
+
+    def test_a_hook_only_the_loaded_copy_has_still_runs(self):
+        self.guards()
+        write(self.loaded / "hooks" / "retired.py", "print('retired')")
+        self.assertEqual(self.launch("retired.py"), ("retired", 0, ""))
+
+    def test_the_refresh_hook_still_serves_the_loaded_copy_when_launched(self):
+        self.guards()
+        payload = json.dumps({"session_id": "s9", "hook_event_name": "UserPromptSubmit"})
+        done = self.python(self.loaded / LAUNCHER, "refresh-live-ai-config.py", stdin=payload,
+                           CLAUDE_PLUGIN_ROOT=str(self.loaded))
+        self.assertIn(self.held()[:12], done.stdout, done.stderr)
+
+    def merge_output(self, **env):
+        """What the merge gate says about a merge, or None."""
+        payload = json.dumps({"tool_name": "Bash",
+                              "tool_input": {"command": "gh pr merge 5 -R o/r"}})
+        done = self.python(ROOT / "hooks" / "block-merge-from-stale-plugin.py", stdin=payload,
+                           **{"AI_CONFIG_SELF_ROOT": str(self.loaded), **env})
+        return json.loads(done.stdout)["hookSpecificOutput"] if done.stdout else None
+
+    def merge_with_live_gate(self, code, **env):
+        """The merge gate's answer after `main` gains a gate running CODE."""
         write(self.origin / "hooks" / "gate.py", code)
         write(self.origin / "hooks" / "hooks.json", json.dumps({"hooks": {"PreToolUse": [
             {"matcher": "Bash", "hooks": [{
                 "type": "command", "script": "gate.py", "timeout": 10,
                 "command": 'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/gate.py"'}]}]}}))
         self.commit("a new gate")
-        payload = json.dumps({"tool_name": "Bash",
-                              "tool_input": {"command": "gh pr merge 5 -R o/r"}})
-        gate = ROOT / "hooks" / "block-merge-from-stale-plugin.py"
-        where = {"AI_CONFIG_SELF_ROOT": str(self.loaded)}
-        self.assertEqual(self.python(gate, stdin=payload, **where).stdout, "")
+        self.assertIsNone(self.merge_output(**env))
         self.refresh()
-        return json.loads(self.python(gate, stdin=payload, **where).stdout)["hookSpecificOutput"]
+        return self.merge_output(**env)
 
     def test_a_new_gate_on_main_denies_a_merge(self):
         out = self.merge_with_live_gate(
@@ -207,6 +290,13 @@ class LiveCopy(unittest.TestCase):
             '"permissionDecision":"deny","permissionDecisionReason":"new gate"}}))')
         self.assertEqual(out["permissionDecision"], "deny")
         self.assertIn("new gate", out["permissionDecisionReason"])
+
+    def test_a_launched_merge_gate_runs_only_the_gates_the_session_lacks(self):
+        out = self.merge_with_live_gate(
+            'print(\'{"decision": "block", "reason": "new gate"}\')', AI_CONFIG_SESSION_ROOT=str(self.loaded))
+        self.assertIn("new gate", out["permissionDecisionReason"])
+        shutil.copy(self.origin / "hooks" / "hooks.json", self.loaded / "hooks")
+        self.assertIsNone(self.merge_output(AI_CONFIG_SESSION_ROOT=str(self.loaded)))
 
     def test_a_crashing_gate_on_main_does_not_block_its_own_fix(self):
         out = self.merge_with_live_gate("raise SystemExit(1)")

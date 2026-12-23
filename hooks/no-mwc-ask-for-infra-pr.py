@@ -119,11 +119,41 @@ MERGE_ASK = re.compile(
     r"|\bmerg\w*[^.?!\n]{0,40}\b(?:needs?|awaits?|awaiting|waits?\s+(?:on|for))\s+(?:your|you|ezra|the\s+user)\b"
     r"|\b(?:needs?|awaits?|awaiting|waits?\s+(?:on|for))\s+(?:your|you|ezra|the\s+user)\b[^.?!\n]{0,40}\bmerg",
     re.I)
+# A conditional offer is an ask too: 'If you say "merge", I'll merge the four
+# ready ones' (2026-12-21, over dependency bumps).
+MERGE_OFFER = re.compile(
+    r"\b(?:if|once|when)\s+you\s+(?:say|reply)\s+[\"'`*\u201c]*merge\b"
+    r"|\b(?:say|reply)\s+[\"'`*\u201c]*merge[\"'`*\u201d]*\s+and\s+I\b"
+    r"|\b(?:say|give(?:\s+me)?)\s+the\s+word\b[^.?!\n]{0,40}\bmerg",
+    re.I)
+# An offer whose object points back to something named earlier in the message.
+BACK_REF = re.compile(
+    r"\bmerge\s+(?:them|these|those|all|both)\b|\bmerge\s+the\s+(?:\w+\s+){0,3}ones\b", re.I)
 # Words that call the PRs infrastructure, so no lookup is needed to know.
 INFRA_WORD = re.compile(
     r"\binfra(?:structure)?\b|\b(?:caller|workflow|ci|tooling|hook|config(?:uration)?)\s+(?:pr|prs|pull\s+requests?)\b"
     r"|\.github/",
     re.I)
+BUMP_WORD = re.compile(
+    r"\bdependabot\b|\b(?:dependency|submodule|lockfile|actions?)(?:[- ](?:version|pointer|pin))?"
+    r"[- ](?:bumps?|updates?)\b",
+    re.I)
+# A bump that edits a manifest can add a dependency, so it is not on the infra list.
+MANIFEST = re.compile(r"\bpackage\.json\b|\bDESCRIPTION\b|\brequirements\.txt\b|\bpyproject\.toml\b")
+
+
+def names_infra(part, context, text):
+    """True when `part` calls a PR infrastructure.
+
+    `context` is what the offer can refer to; `text` is the whole message.
+    A bump word alone settles it only when the context names no PR: a content PR
+    can carry a bump, so a named PR is judged by its changed paths instead.
+    """
+    if INFRA_WORD.search(part):
+        return True
+    return bool(BUMP_WORD.search(part) and not MANIFEST.search(text) and not refs(context))
+
+
 # "Auto mode refused my merge", "my merge was blocked by the classifier" (ai-config#7077).
 _REFUSER = r"\b(?:auto[- ]mode|classifier)\b"
 _REFUSED = r"\b(?:refused|denied|blocked|rejected|declined|stopped)\b"
@@ -451,7 +481,8 @@ def split_text(text):
     """(whether *text* asks anything beyond its merge reports, every reference in it)."""
     sentences = SENTENCE_SPLIT.split(text)
     rest = "\n".join(s for s in sentences if not MERGE_REPORT.fullmatch(s))
-    asks = bool(says_mwc(rest) or MERGE_LINE.search(rest) or MERGE_ASK.search(rest))
+    asks = bool(says_mwc(rest) or MERGE_LINE.search(rest) or MERGE_ASK.search(rest)
+                or MERGE_OFFER.search(rest))
     return asks, tuple(dict.fromkeys(key for s in sentences for _, key in refs(s)))
 
 
@@ -587,26 +618,46 @@ def main() -> int:
                      if (f"{f[1][0]}/{f[1][1]}", f[1][2]) not in waived]
             judged = "\n".join(s for s in SENTENCE_SPLIT.split(text)
                                if not (waived and WAIVES.search(s)))
-            if INFRA_WORD.search(judged) and not GRANT_STATED.search(judged):
+            if names_infra(judged, text, text) and not GRANT_STATED.search(judged):
                 deny(REASON.format(ref="these PRs", why="the card calls them infrastructure"))
                 return 0
             why_ref = first_infra_ref(found, text, time.monotonic() + TOTAL_BUDGET_S)
             if why_ref:
                 deny(REASON.format(ref=why_ref[0], why=why_ref[1]))
             return 0
-        for sentence in SENTENCE_SPLIT.split(text):
-            if MERGE_ASK.search(sentence) and INFRA_WORD.search(sentence) and not GRANT_STATED.search(sentence):
+        sentences = SENTENCE_SPLIT.split(text)
+        # A grant report ("merged under the infra grant") says nothing about an offer.
+        before = []  # the sentences an offer can point back to
+        for sentence in sentences:
+            if GRANT_STATED.search(sentence):
+                continue
+            earlier = "\n".join(before)
+            before.append(sentence)
+            context = "\n".join(before)
+            offer = MERGE_OFFER.search(sentence)
+            if not (offer or MERGE_ASK.search(sentence)):
+                continue
+            # An offer that only points back takes its subject from the message.
+            back = offer and BACK_REF.search(sentence) and not refs(sentence)
+            named = refs(earlier) if back else []
+            if names_infra(sentence, context, text) or (
+                    back and not named and names_infra(earlier, context, text)):
                 deny(REASON.format(ref="the PRs it names", why="the message calls them infrastructure"))
                 return 0
+            hit = first_infra_ref(named, text, time.monotonic() + TOTAL_BUDGET_S) if named else None
+            if hit:
+                deny(REASON.format(ref=hit[0], why=hit[1]))
+                return 0
         said_mwc = says_mwc(text)
-        if not (said_mwc or MERGE_LINE.search(text) or MERGE_ASK.search(text)):
+        if not (said_mwc or MERGE_LINE.search(text) or MERGE_ASK.search(text)
+                or MERGE_OFFER.search(text)):
             return 0
         deadline = time.monotonic() + TOTAL_BUDGET_S
         checked = 0
         # A grant statement exempts only the PR reference nearest to it.
         for sentence in SENTENCE_SPLIT.split(text):
             found = refs(sentence)
-            if not said_mwc and MERGE_ASK.search(sentence):
+            if not said_mwc and (MERGE_ASK.search(sentence) or MERGE_OFFER.search(sentence)):
                 pass  # every PR a merge ask names is asked about
             elif not said_mwc:
                 # Only the PRs a merge line names are asked about.

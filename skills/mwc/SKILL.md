@@ -699,6 +699,8 @@ Run `check-pr-fully-clean.py` first.
   unpinned merges deny because the guard cannot verify that the merged commit matches what it inspected.
 - **Don't:** read a refusal as the PR not being infra until the command names one PR number, one target, and pins the matching head commit SHA.
 - **Don't:** expect this grant to clear Claude Code's own auto-mode permission checker, which is separate from this hook and may still need a permission rule.
+- **Don't:** offer to merge an infra PR or a dependency bump "if you say merge" (Ezra, 2026-12-21: "dependency bumps are infra").
+  `hooks/no-mwc-ask-for-infra-pr.py` refuses the offer.
 
 `NO_UNAUTHORIZED_MERGE_DISABLE_INFRA_GRANT=1` turns the grant off; nothing turns it on.
 The hook's test suite sets it so that no subprocess case depends on a live PR's files.

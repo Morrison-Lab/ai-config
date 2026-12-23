@@ -85,6 +85,45 @@ CASES = [
     ("coordinator relay infra", COORD, "Shall I merge the caller PRs, or does Ezra want to look first?", True),
     ("content merge ask", POST, "lds#3057 needs your go-ahead to merge.", False),
     ("merged report", POST, "Merged the six caller PRs under the infra grant.", False),
+    # 2026-12-21: a conditional offer over dependency bumps got through.
+    ("if you say merge, dependency bumps", POST,
+     "The Dependabot bumps are clean.\nIf you say \"merge\", I'll merge the four ready ones.", True),
+    ("if you say merge, named in one sentence", POST,
+     "If you say merge, I'll merge the four dependency bumps.", True),
+    ("say the word, submodule bump", POST, "Say the word and I'll merge the submodule bumps.", True),
+    ("conditional offer on content", POST, "If you say merge, I'll merge lds#3057.", False),
+    ("bump report", POST, "I merged both dependency bumps.", False),
+    ("offer linking infra repo PRs", POST,
+     "If you say merge, I'll merge gha#2174 and ai-config#6008.", True),
+    ("say merge and I", POST, 'Say "merge" and I\'ll merge the four dependency bumps.', True),
+    ("once you say merge", POST, "Once you say merge, I will merge the submodule bumps.", True),
+    ("give the word", POST, "If you give the word, I'll merge the dependency bumps.", True),
+    ("give the word and merge", POST, "Give the word and I'll merge the lockfile bumps.", True),
+    ("pointer bumps", POST, "If you say merge, I'll merge the submodule pointer bumps.", True),
+    ("manifest bump ask", POST,
+     "The Dependabot bump edits package.json, so it needs your word to merge.", False),
+    ("content offer after grant report", POST,
+     "I merged the dependabot bumps under the infra grant.\nIf you say merge, I'll merge the chapter rewrite.",
+     False),
+    ("content PR carrying a bump", POST,
+     "lds#3057 adds the section and the submodule bump it needs, so it needs your word to merge.", False),
+    ("content card carrying a bump", DECIDE,
+     {"question": "Can I merge lds#3057?",
+      "options": [{"label": "Merge", "consequence": "Chapter rewrite and its submodule bump land."},
+                  {"label": "Wait", "consequence": "Nothing merges."}]}, False),
+    ("back reference to content PRs", POST,
+     "I merged the submodule bump.\nTwo chapter PRs are clean: lds#1 and lds#2.\nIf you say merge, I'll merge both.",
+     False),
+    ("back reference to infra PRs", POST,
+     "The bumps are clean: gha#2174 and ai-config#6008.\nIf you say merge, I'll merge both.", True),
+    ("back reference ignores a later PR", POST,
+     "If you say merge, I'll merge both.\ngha#2174 is ready for review.", False),
+    ("bump offer before an unrelated PR", POST,
+     "If you say \"merge\", I'll merge the dependency bumps.\n"
+     "lds#3057 is ready for review.", True),
+    ("content offer beside landed infra", POST,
+     "The CI config PR already landed.\n"
+     "If you say merge, I'll merge the chapter rewrite.", False),
 ]
 
 
@@ -114,8 +153,10 @@ OTHER_CARD = {"question": "Merge gha#2174 now?",
 def blind_cases():
     """ai-config#6760, #6755: with no transcript on disk the classifier denial
     that licenses the fixed-form card cannot be seen, so that card alone passes,
-    with a notice. A readable transcript with no denial still refuses it."""
-    fails = 0
+    with a notice. A readable transcript with no denial still refuses it.
+
+    Returns (failures, cases run)."""
+    fails = ran = 0
     gone = os.path.join(tempfile.gettempdir(), "no-such-transcript-6760.jsonl")
     fd, empty = tempfile.mkstemp(suffix=".jsonl")
     with os.fdopen(fd, "w") as fh:
@@ -149,10 +190,11 @@ def blind_cases():
             ok = ok and ("Can I merge PR?" in p.stdout) == (blind and want_deny)
             print(("  ok      " if ok else "  FAIL    ") + name + ("" if ok else f" {p.stdout!r}"))
             fails += 0 if ok else 1
+            ran += 1
     finally:
         os.unlink(empty)
         os.unlink(stub)
-    return fails
+    return fails, ran
 
 
 GHA = "https://github.com/Morrison-Lab/gha/pull/2174"
@@ -333,6 +375,8 @@ STATE_CASES = [
     ("the fix for an issue", POST, "The fix for ai-config#6063 is ready; it needs your mwc.", True),
     ("the follow-up to a merged PR", POST, "The follow-up to gha#1 is green and needs your mwc.", True),
     ("the ask in the next sentence", POST, "The follow-up to gha#1 is green. It needs your mwc.", True),
+    ("an offer to merge the follow-up", POST,
+     "If you say `merge`, I'll merge the follow-up to gha#1.", True),
     ("a merge line for the fix", POST, "OK to merge the fix for ai-config#6063?", True),
     ("bare mwc for the fix", POST, "The fix for ai-config#6063 is ready for mwc.", True),
     ("mwc is needed", POST, "The fix for ai-config#6063 is green. Your mwc is needed.", True),
@@ -443,13 +487,14 @@ def main():
     ok = rc == 0 and not out
     print(("  ok      " if ok else "  FAIL    ") + "fails open on garbage stdin")
     fails += 0 if ok else 1
-    fails += blind_cases()
+    blind_fails, blind_ran = blind_cases()
+    fails += blind_fails
     fails += refusal_cases()
     fails += state_cases()
     rc, out = run(POST, "a-mwc-" * 30000 + "~", timeout=5)
     print(("  ok      " if rc == 0 else "  FAIL    ") + "a long hyphenated token stays fast")
     fails += 0 if rc == 0 else 1
-    total = len(CASES) + 2 + 7 + 3 * len(REFUSAL_CASES) + len(STATE_CASES)
+    total = len(CASES) + 2 + blind_ran + 3 * len(REFUSAL_CASES) + len(STATE_CASES)
     print(f"\n{total - fails}/{total} correct")
     return 1 if fails else 0
 

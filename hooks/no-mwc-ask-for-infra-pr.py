@@ -141,7 +141,7 @@ MERGE_GROUP = re.compile(
     r"|\b(?:and|or|plus|with|then)\s+(?:all\s+)?(?:the\s+)?(?:all|every\w*|any\w*|others?|rest|remaining)\b", re.I)
 # A whole sentence that only widens the ask before it: "And the rest?", "Then all others."
 MORE_OF_THEM = re.compile(
-    r"\s*(?:(?:and|or|also|then|plus)\s+)*(?:for\s+)?(?:all\s+)?(?:the\s+)?(?:rest|others?|remaining)"
+    r"\s*(?:(?:and|or|also|plus)\s+)?(?:then\s+)?(?:for\s+)?(?:all\s+)?(?:the\s+)?(?:rest|others?|remaining)"
     r"(?:\s+(?:ones?|PRs?|pull\s+requests?))?(?:\s+(?:too|as\s+well))?\s*[.?!]*\s*", re.I)
 MERGING = re.compile(r"\bmerging\b", re.I)
 # One whole sentence that reports finished merges and nothing more: "gha#1 is

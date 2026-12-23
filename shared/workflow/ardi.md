@@ -83,10 +83,13 @@ Tracked as ai-config#1571.)
 
 **One session owns each PR's review dispatch.**
 When you delegate work that opens a PR, the brief says who dispatches its review, and by default that is whoever opens it.
-Before dispatching for a PR, list the runs for its branch and skip the dispatch if one is not `completed`.
-Match on the branch, because a run's title is the workflow's name, not the PR's.
+Before dispatching for a PR, list the runs for its branch at its current head, and wait rather than dispatch if one is not `completed`.
+Match on the branch and head SHA, because a dispatched run's title is the workflow's name, not the PR's.
+An empty list is not proof that nothing is running: a dispatch without `--ref` and a `/review` comment run are recorded on `main`.
+[`ardi`](../../skills/ardi/SKILL.md)'s cancelled-review step says how to attribute those.
+A run whose review jobs were all skipped, such as after a bot push, reviews nothing, so check its jobs once it finishes.
 
-- **Do:** run `gh api "repos/<owner>/<repo>/actions/workflows/<file>/runs?branch=<PR-branch>" --jq '.workflow_runs[] | select(.status != "completed") | .id'` first, and dispatch only when it prints nothing.
+- **Do:** run `gh api "repos/<owner>/<repo>/actions/workflows/<file>/runs?branch=<PR-branch>&head_sha=<PR-head>" --jq '.workflow_runs[] | select(.status != "completed") | .id'` first.
 - **Don't:** dispatch because a delegated agent's PR shows no review check yet --- the agent may have dispatched seconds earlier, and your run cancels it (ai-config#1331).
 
 **A cancelled run is invisible to a session READING the PR and loud to one

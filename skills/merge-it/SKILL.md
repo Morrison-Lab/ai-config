@@ -229,7 +229,7 @@ A reviewer that ran and returned not-clean is not unavailable.
   merge authorization does **not** cover it (see `preferences.md`).
 
 ```bash
-# MERGE_PR — remote/web (GitHub MCP); use merge_method=merge, not squash, when the PR has open dependents:
+# MERGE_PR: remote/web (GitHub MCP); use merge_method=merge, not squash, when the PR has open dependents:
 #   mcp__github__merge_pull_request  merge_method=squash  expectedHeadSha=<pinned-sha>  commit_title=…  commit_message=…
 # local (the pin is the headRefOid recorded before the readiness check; --merge, not --squash, with open dependents):
 gh pr merge "<N>" -R "<owner>/<repo>" --squash --match-head-commit "<pinned-sha>" --subject "<title>" --body "<accurate summary; Closes #N>"

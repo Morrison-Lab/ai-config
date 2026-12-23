@@ -188,6 +188,6 @@ or produced a report whose fingerprint cannot be recovered
 obtain a CLI review,
 write that reviewer's report to a file under `/tmp`,
 and call `parse_report()` on that file.
-If Claude Code's native guard is also running, the prefix
-is that guard's escape even though
-it does nothing for the adapter.
+Where an older install still registers the native guard,
+the prefix is that guard's escape,
+though it does nothing for the adapter.

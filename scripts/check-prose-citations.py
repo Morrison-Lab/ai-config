@@ -219,7 +219,8 @@ def check_line(root: Path, citing: str, text: str, issues: bool,
         if target is None:
             findings.append(("path-line", f"`{cited}` does not exist at HEAD"))
             continue
-        count = len(target.read_text(encoding="utf-8", errors="replace").splitlines())
+        body = target.read_text(encoding="utf-8", errors="replace")
+        count = len(body.removesuffix("\n").split("\n")) if body else 0
         if int(m.group("start")) == 0:
             findings.append(("path-line", f"`{m.group(0)}`: lines are numbered from 1"))
         elif last > count:

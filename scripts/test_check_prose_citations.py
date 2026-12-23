@@ -138,8 +138,13 @@ d = run("`fmt.md`'s \"guard\u2019s output is\" and `hooks/guard.py` says "
         "\"guard\u2019s output is\".\n", FORMATTED)
 check("a possessive match does not excuse the same words said of another file",
       kinds(d) == ["quote-in-file"])
-d = run("`hooks/guard.py`'s \"refuses every push\n```\"while blocking\"\nx\n```\n")
+d = run("`hooks/guard.py`'s \"refuses every pull while\n```\"blocking\"\nx\n```\n")
 check("a fence opener is not joined to the line above", kinds(d) == [])
+d = run("`hooks/guard.py`'s ***\"refuses every pull while blocking\"***.\n")
+check("bold italic does not hide a possessive misquote", kinds(d) == ["quote-in-file"])
+d = run("See `ff.md:3` here.\n", {"ff.md": "one\x0cstill one\ntwo\n"})
+check("a form feed does not count as a line of the cited file",
+      kinds(d) == ["path-line"])
 d = run("`hooks/guard.py`'s \"short one\" is fine.\n")
 check("a possessive quote under the length floor is skipped", kinds(d) == [])
 SUB = {"README.md": "Root text is here only.\n"}

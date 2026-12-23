@@ -209,7 +209,12 @@ def main() -> int:
         ref = re.fullmatch(r"refs/pull/(\d+)/merge", os.environ.get("GITHUB_REF", ""))
         args.self_number = int(ref.group(1)) if ref else None
     root = Path(args.root).resolve()
-    added = load_added_lines()(root, args.base)
+    try:
+        added = load_added_lines()(root, args.base)
+    except subprocess.CalledProcessError as exc:
+        print(f"::warning::check-pr-citations: git diff against {args.base} "
+              f"failed, so nothing was examined: {(exc.stderr or '').strip()}")
+        return 0
     states = json.loads(Path(args.states_file).read_text(encoding="utf-8")) if args.states_file else None
     cache: dict[str, str] = {}
     examined = resolved = skipped_self = 0

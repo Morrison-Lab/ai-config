@@ -139,9 +139,10 @@ MERGE_GROUP = re.compile(
     r"\bmerg(?:e|ing)\s+(?:(?:the|and|of)\s+)?"
     r"(?:all|every\w*|any\w*|each|both|others?|rest|remaining|them|(?:these|those)(?!\s+changes?\b))\b"
     r"|\b(?:and|or|plus|with|then)\s+(?:all\s+)?(?:the\s+)?(?:all|every\w*|any\w*|others?|rest|remaining)\b", re.I)
-# A sentence that opens by widening the ask before it: "And the rest?", "Then all others."
+# A whole sentence that only widens the ask before it: "And the rest?", "Then all others."
 MORE_OF_THEM = re.compile(
-    r"^\s*(?:and|or|also|then|plus|same)\s+(?:for\s+)?(?:all\s+)?(?:the\s+)?(?:rest|others?|remaining|everything)\b", re.I)
+    r"\s*(?:(?:and|or|also|then|plus)\s+)*(?:for\s+)?(?:all\s+)?(?:the\s+)?(?:rest|others?|remaining)"
+    r"(?:\s+(?:ones?|PRs?|pull\s+requests?))?(?:\s+(?:too|as\s+well))?\s*[.?!]*\s*", re.I)
 MERGING = re.compile(r"\bmerging\b", re.I)
 # One whole sentence that reports finished merges and nothing more: "gha#1 is
 # merged as 7cca351, so it no longer needs you." or "gha#1 and gha#2 merged under
@@ -287,7 +288,7 @@ def refused_merge_ask(tool_input, is_card, path):
     if says_mwc(text) or says_mwc(extra):
         return False
     if any(MERGE_WORD.search(s) and (PLURAL_PRS.search(s) or MERGE_GROUP.search(s))
-           or MORE_OF_THEM.search(s) for s in everything):
+           or MORE_OF_THEM.fullmatch(s) for s in everything):
         return False
     # Every PR the ask names counts, whatever the words around it ("Also macros#99.").
     # A card has room for background in its context; a message can leave it out.

@@ -88,15 +88,18 @@ CASES = [
 ]
 
 
-def run(tool, text, stdin=None):
+def run(tool, text, stdin=None, timeout=60):
     if isinstance(text, dict):
         tool_input = text
     else:
         tool_input = {"text": text} if text is not None else {}
     payload = {"tool_name": tool, "tool_input": tool_input}
     env = dict(os.environ, NO_MWC_INFRA_HOOK_DISABLE_FETCH="1")
-    p = subprocess.run([sys.executable, HOOK], input=stdin or json.dumps(payload),
-                       capture_output=True, text=True, env=env)
+    try:
+        p = subprocess.run([sys.executable, HOOK], input=stdin or json.dumps(payload),
+                           capture_output=True, text=True, env=env, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return "timeout", ""
     return p.returncode, p.stdout
 
 
@@ -201,6 +204,15 @@ STATE_CASES = [
      {"question": "Merge gha#1 and gha#2?",
       "options": [{"label": "Merge", "consequence": "They merge."},
                   {"label": "Wait", "consequence": "Nothing merges."}]}, True),
+    # An ask about a PR named only through an issue or a merged PR.
+    ("the fix for an issue", POST, "The fix for ai-config#6063 is ready; it needs your mwc.", True),
+    ("the follow-up to a merged PR", POST, "The follow-up to gha#1 is green and needs your mwc.", True),
+    ("the ask in the next sentence", POST, "The follow-up to gha#1 is green. It needs your mwc.", True),
+    ("a merge line for the fix", POST, "OK to merge the fix for ai-config#6063?", True),
+    ("card for the fix of an issue", DECIDE,
+     {"question": "Merge the fix for ai-config#6063?",
+      "options": [{"label": "Merge", "consequence": "It merges."},
+                  {"label": "Wait", "consequence": "Nothing merges."}]}, True),
     # Doubt keeps the denial.
     ("read fails", POST, "gha#404 needs your mwc.", True),
     ("pull_request is null", POST, "gha#3 needs your mwc.", True),
@@ -231,6 +243,14 @@ STATE_CASES = [
      waive_card("Waive the check on this infra PR?", "I merge https://github.com/Morrison-Lab/gha/pull/2"), False),
     ("waiver card whose question asks about another PR", DECIDE,
      waive_card("Merge gha#6 too?", "I merge Morrison-Lab/gha#2"), True),
+    ("waiver card that also asks to merge unnamed PRs", DECIDE,
+     waive_card("Waive the check on gha#2, and also merge the other caller PRs?",
+                "I merge Morrison-Lab/gha#2"), True),
+    ("waiver card shape around a plain merge question", DECIDE,
+     waive_card("gha#2 is clean. Merge it?", "I merge Morrison-Lab/gha#2"), True),
+    ("waiver card whose other option names another PR", DECIDE,
+     waive_card("Waive the check for gha#2?", "I merge Morrison-Lab/gha#2",
+                other=("Hold it", "gha#6 still needs your mwc.")), True),
     ("waiver label with a condition", DECIDE,
      waive_card("Waive?", "I merge Morrison-Lab/gha#2", label="Waive the check after CI"), True),
     ("waiver card whose other option merges", DECIDE,
@@ -278,7 +298,10 @@ def main():
     fails += 0 if ok else 1
     fails += blind_cases()
     fails += state_cases()
-    total = len(CASES) + 1 + 7 + len(STATE_CASES)
+    rc, out = run(POST, "a-mwc-" * 30000 + "~", timeout=5)
+    print(("  ok      " if rc == 0 else "  FAIL    ") + "a long hyphenated token stays fast")
+    fails += 0 if rc == 0 else 1
+    total = len(CASES) + 2 + 7 + len(STATE_CASES)
     print(f"\n{total - fails}/{total} correct")
     return 1 if fails else 0
 

@@ -67,7 +67,9 @@ The agent writes a card's text, so the hook counts a tap only when all of these 
 - The tapped option's consequence is "I merge" followed by each pull request, as `owner/repo#N` or its `github.com` pull URL, and nothing else.
   Join several with commas or "and": "I merge owner/repo#1 and owner/other#2."
   The waiver covers the pull requests named there and no other.
-  The hook does not read the card's question.
+  This hook does not read the card's question.
+  On an infrastructure PR, `hooks/no-mwc-ask-for-infra-pr.py` does:
+  ask whether to waive the check, as in "Waive the check for owner/repo#1?", and leave the word "merge" out of the question.
 - The platform verified the tap, and the session that merges is the session that posted the card.
 
 A waiver in another session's note, or a tap relayed from another thread, does not count.

@@ -65,7 +65,7 @@ Per-PR scope also holds for tests, review fixes and infra: one concern per PR ([
 
 (Ezra, 2026-12-02, in the lds#3589 preview: "are you remembering to separate independent edits into separate PRs, even when I give you feedback based on a PR preview?" and "are you giving each independent task its own thread?")
 
-## One argument per line in multi-argument calls
+## One argument per line in calls with two or more named arguments
 
 When a call has two or more **named** arguments, put every argument on its own line, in R chunks and everywhere else, including calls inside `summarise()` and `mutate()`.
 A call with fewer than two named arguments, such as `mean(x, na.rm = TRUE)` or `head(data, 1)`, may stay on one line.
@@ -75,5 +75,5 @@ Ezra raised the layout on 2026-12-02 ("swc", on a `dplyr::summarize(n = dplyr::n
 Until a repository runs that linter, reviewers flag the miss.
 
 - **Do:** count the named arguments, and at two or more give every argument, named or not, its own line, apart from the block exception above.
+- **Don't:** pack such a call's arguments onto one line because each is short.
 - **Don't:** split a call that has one named argument on this rule's account.
-- **Don't:** pack several arguments onto one line because each is short.

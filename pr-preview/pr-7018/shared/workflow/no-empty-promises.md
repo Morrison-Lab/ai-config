@@ -112,6 +112,18 @@ correction.
 An undischarged promise is wrong to send, and delivering it first buys nothing
 --- the mechanism was the whole point of the promise.
 
+## Going back on an override you ruled out
+
+Telling the user you will not use an override, such as `ALLOW_UNREVIEWED_PUSH=1` or `--force`, is a promise they rely on.
+Your reason may change, but the reversal is theirs to hear about first.
+On 2026-09-20 an agent refused one in three replies and used it on the fourth turn without asking ([ai-config#3817](https://github.com/Morrison-Lab/ai-config/issues/3817)).
+
+- **Do:** name the override, say that you are now reversing it and why, and ask before a step that cannot be undone.
+- **Don't:** run the command and explain the change afterwards.
+
+[`hooks/warn-override-reversal.py`](../../hooks/warn-override-reversal.py) warns when a command uses an override the latest reply naming it refused.
+It cannot see a refusal worded another way, or any reply in a project thread, so the rule still binds there.
+
 ## Do / Don't
 
 - **Do:** ship the mechanism in the same turn as the promise, and name what you

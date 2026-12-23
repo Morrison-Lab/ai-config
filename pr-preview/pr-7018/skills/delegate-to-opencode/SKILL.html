@@ -399,6 +399,7 @@ cookieconsent.run({
   <li><a href="#hosted-only-routing-rule" id="toc-hosted-only-routing-rule" class="nav-link" data-scroll-target="#hosted-only-routing-rule">Hosted-only routing rule</a></li>
   <li><a href="#a-third-destination-openrouter-for-models-neither-tier-carries" id="toc-a-third-destination-openrouter-for-models-neither-tier-carries" class="nav-link" data-scroll-target="#a-third-destination-openrouter-for-models-neither-tier-carries">A third destination: OpenRouter, for models neither tier carries</a></li>
   <li><a href="#cloud-sessions-opencode-go-over-http-keyless-where-the-proxy-holds-the-key" id="toc-cloud-sessions-opencode-go-over-http-keyless-where-the-proxy-holds-the-key" class="nav-link" data-scroll-target="#cloud-sessions-opencode-go-over-http-keyless-where-the-proxy-holds-the-key">Cloud sessions: OpenCode Go over HTTP, keyless where the proxy holds the key</a></li>
+  <li><a href="#when-the-ci-opencode-review-hangs" id="toc-when-the-ci-opencode-review-hangs" class="nav-link" data-scroll-target="#when-the-ci-opencode-review-hangs">When the CI OpenCode review hangs</a></li>
   <li><a href="#ollama-cloud-when-go-is-exhausted" id="toc-ollama-cloud-when-go-is-exhausted" class="nav-link" data-scroll-target="#ollama-cloud-when-go-is-exhausted">Ollama Cloud when Go is exhausted</a></li>
   <li><a href="#opencode-2.0" id="toc-opencode-2.0" class="nav-link" data-scroll-target="#opencode-2.0">OpenCode 2.0</a></li>
   <li><a href="#where-opencode-sits-in-the-budget-ladder" id="toc-where-opencode-sits-in-the-budget-ladder" class="nav-link" data-scroll-target="#where-opencode-sits-in-the-budget-ladder">Where opencode sits in the budget ladder</a></li>
@@ -755,6 +756,16 @@ cookieconsent.run({
 <li><p><strong>Don’t:</strong> relay two models under one plural header (“Cross-model reviews by OpenCode Go …, from models <code>a</code> and <code>b</code>”). On ai-config#6271 (2026-12-01) such a relay, ending in <code>VERDICT: NOT_CLEAN</code>, was not read at all. The checker now reads it but fails closed, so no single model’s later clean releases it (<a href="https://github.com/Morrison-Lab/ai-config/issues/6281">ai-config#6281</a>).</p></li>
 </ul>
 <p>Post the full envelope from the first relay, and see the Do/Don’t pair in <a href="../../shared/workflow/adversarial-self-review.md"><code>adversarial-self-review</code></a> for the re-review a findings section requires. Never use Codex for this routing.</p>
+</section>
+<section id="when-the-ci-opencode-review-hangs" class="level2">
+<h2 class="anchored" data-anchor-id="when-the-ci-opencode-review-hangs">When the CI OpenCode review hangs</h2>
+<p>A <code>review / review</code> job that prints only the session banner and ends with exit 124 is a hang, not a verdict on the diff (2026-12-22: <a href="https://github.com/Morrison-Lab/gha/issues/2573">gha#2573</a>, then <a href="https://github.com/Morrison-Lab/gha/issues/2642">gha#2642</a>, whose cause was the workspace’s free usage limit, as <a href="https://github.com/Morrison-Lab/gha/pull/2643">gha#2643</a> documents). It turns <code>require-review</code> red on every PR the check covers, so the PR cannot show a non-Claude review of its own. The coordinator asked for this routine on 2026-12-22, for <a href="https://github.com/Morrison-Lab/psw/pull/868">psw#868</a>.</p>
+<ul>
+<li><strong>Do:</strong> run the Go review in the thread, on the final head, with the streamed <code>curl</code> recipe above, and post it in the envelope with <code>Reviewed-Commit:</code>.</li>
+<li><strong>Do:</strong> search the gha tracker across all states for the hang before filing, and read the fix PR’s merge time against the <code>v3</code> tag (<code>gh api repos/Morrison-Lab/gha/compare/&lt;merge sha&gt;...&lt;tag sha&gt;</code>), since a merged fix reaches consumers only when the tag slides.</li>
+<li><strong>Do:</strong> after the tag slides, re-run all jobs on the PR. A failed-jobs re-run replays the old workflow.</li>
+<li><strong>Don’t:</strong> file a second issue for a hang an existing issue already covers, or treat the red check as a finding on the diff.</li>
+</ul>
 </section>
 <section id="ollama-cloud-when-go-is-exhausted" class="level2">
 <h2 class="anchored" data-anchor-id="ollama-cloud-when-go-is-exhausted">Ollama Cloud when Go is exhausted</h2>

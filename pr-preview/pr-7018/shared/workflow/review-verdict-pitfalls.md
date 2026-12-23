@@ -1,8 +1,8 @@
 Continuation of [`fully-clean.md`](fully-clean.md)'s criterion 2: the several
 distinct ways a review job's check color, or the presence and content of a
 posted comment, can diverge from whether a genuine, complete, correct verdict
-actually exists on the PR --- the "eight numbered cases" that file's own text
-points at. Split out per ai-config#1236, once this material pushed the parent
+actually exists on the PR, as a numbered series of cases.
+Split out per ai-config#1236, once this material pushed the parent
 file past the size gate; moved verbatim, so an "above" or "below" inside this
 file still means what it said before the split, except where noted.
 
@@ -14,6 +14,9 @@ context, same as `fully-clean.md`'s own.
 The inverse, easy to miss: a review job reporting FAILURE can still have posted a complete, genuine "Ready for merge" verdict with real findings-review content --- some guard scripts that gate the job's own pass/fail on detecting a verdict string can misfire and report failure even though a full review ran and passed.
 Read the posted comment body, not just the check conclusion, before concluding a PR is or isn't clean.
 If the check is a **required** check and you've independently confirmed the posted content is genuinely clean, that is still not authorization to merge past it yourself --- a required check failing is exactly the "stop and ask" case even under a merge-when-confident grant (see `mwc`'s scope note); report the evidence and let the human decide whether to override, fix the guard script, or relax branch protection.
+A typed merge line does not get past a required check: the forge refuses the merge while the check is red (lds#4251, lds#4253, lds#4255, 2026-12-23).
+Before offering a merge line over a red check, read `gh api repos/{owner}/{repo}/rules/branches/<branch>`, and when the check is required, say the line takes effect only after the check passes.
+That endpoint lists rulesets only, so also read `gh api repos/{owner}/{repo}/branches/<branch>/protection/required_status_checks` for classic branch protection.
 
 **That inverse has a second mechanism, and under this one the guard is not
 misfiring at all.**

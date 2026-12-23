@@ -231,6 +231,16 @@ that produced round 1, on the strength of an `idleReason: "available"`
 notification --- and named the notification's own semantics as unverified
 only once the writer pointed out the watch had, in fact, been running the
 whole time.
+A separate event in the same session sharpens the point.
+The backgrounded `gh run watch` notification arrived about twelve hours after
+the run it reported had finished
+(run `31768015085`: created `03:50:33Z`, finished `03:57:09Z`,
+notification received about `15:47Z`).
+The PR sat clean and unreported for half a day
+because a correctly running mechanism produced a long, uninformative quiet stretch,
+with nothing wrong at either end.
+Waiting on the notification was the mistake;
+the ask was `gh run view <id>`, which reports the run's state at once.
 Recorded here as evidence about the field rather than about a worktree,
 since nothing about it involved git state --- the mechanism is identical to
 the first two instances, and the correction came from a message rather than
@@ -491,7 +501,7 @@ Read it with `git worktree list --porcelain`, not the bare listing, which prints
 Parse that PID and run `ps -o stat= -p <pid>`, reading the STATE rather than the exit code: a leading `Z` is dead.
 A bare `ps -p <pid>` is not sufficient.
 An unreaped child stays in the process table, so `ps -p` exits 0 over a process that has already gone.
-That is the trap [`claude-code`](claude-code.md)'s entry on `kill -0` records, and for the same reason: both read the process table alone.
+That is the trap [`claude-code-bash-tool`](claude-code-bash-tool.md)'s entry on `kill -0` records, and for the same reason: both read the process table alone.
 This is a distinct signal from `session-lock`'s registry (`ai-session.sh`'s `find_agent_pid` plus `kill -0`), which covers only the sessions that skill registers and never calls `git worktree lock`.
 
 - **Do:** parse the PID from `git worktree list --porcelain`'s lock reason and run `ps -o stat= -p <pid>` before reclaiming a dispatched agent's worktree, treating both a `Z` state and empty output (exit 1, the PID fully reaped) as dead.
@@ -870,7 +880,7 @@ The aliasing is invisible to the agent doing the copying --- `cp`'s own message 
 - **Don't:** reuse a scratchpad subdirectory another agent created, however idle it looks.
 
 (Filed as [ai-config#3753](https://github.com/Morrison-Lab/ai-config/issues/3753).
-This is the same `mktemp -d`-per-run discipline `memories/claude-code-hooks.md` prescribes for mutation-testing a guard, arrived at from the opposite direction: there the hazard is two batteries corrupting one copy, here it is two agents sharing one path.)
+This is the same `mktemp -d`-per-run discipline [`hook-mutation-testing.md`](hook-mutation-testing.md) prescribes for mutation-testing a guard, arrived at from the opposite direction: there the hazard is two batteries corrupting one copy, here it is two agents sharing one path.)
 
 ## A fixer's "done" can leave its edits uncommitted
 

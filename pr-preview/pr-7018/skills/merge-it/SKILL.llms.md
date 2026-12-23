@@ -96,7 +96,7 @@ A refused merge has one path, which the hooks leave open. Steps 1 and 3 to 5, wi
 1.  Do not retry, and do not hand the merge to another thread or the coordinator. `hooks/block-redo-denied-write-via-other-tool.py` refuses even the identical call until the user answers. When the user clears the refusal by editing the project instructions, run the merge in a session started after the edit, since a running session read those instructions at its start.
 2.  Launch a separate subagent briefed to refute **adversarially** that the user’s input is needed, by finding a route without the user (`hooks/handoff-ask-needs-why.py` reads the turn for that brief). If it finds a route, take it and stop here.
 3.  Post a message that reports the refused call, its stated reason, and every route you tried with its result. The message reports; it does not ask.
-4.  Post the fixed decision card as the turn’s last call, in the exact form `ask-for-manual-approval` gives, naming the PR by its full pull URL. Never send the card in parallel with the message or before it.
+4.  Post the fixed decision card as the turn’s last call, in the exact form `ask-for-manual-approval` gives, naming the PR by its full pull URL. Never send the card in parallel with the message or before it. If a hook still refuses the card, say in its context “Auto mode refused my merge of PR.”, which `hooks/no-mwc-ask-for-infra-pr.py` accepts on any card or message to the user about that one PR ([ai-config#7077](https://github.com/Morrison-Lab/ai-config/issues/7077)).
 5.  On the user’s tap, or a typed line naming the PR, retry the identical call once, naming the repository.
 
 - **Do:** check the fragment’s card wording before each hand-off, since the hooks match it exactly.

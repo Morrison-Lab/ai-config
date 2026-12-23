@@ -141,7 +141,7 @@ git worktree add ../<repo>-<slug> -b fix/<slug> origin/main         # CREATE_WOR
 cd ../<repo>-<slug>
 ```
 
-`git worktree add` does not change directory, two worktrees on one branch name can silently move the shared ref instead of erroring, and a repo script run from a worktree can still measure the main checkout — [`memories/git-worktrees.md`](../../memories/git-worktrees.md) carries these and the other measured gotchas; the [`session-lock`](../../skills/session-lock/SKILL.llms.md) skill wraps the same step with a collision check. Remove the worktree when the PR merges, per [`post-merge`](../../skills/post-merge/SKILL.llms.md).
+`git worktree add` does not change directory, two worktrees on one branch name can silently move the shared ref instead of erroring, and a repo script run from a worktree can still measure the main checkout — [`memories/git-worktrees.md`](../../memories/git-worktrees.md) carries these and the other measured gotchas; the [`session-lock`](../../skills/session-lock/SKILL.llms.md) skill wraps the same step with a collision check. Once inside the worktree, edit files under its path only. `hooks/no-edit-main-checkout-from-worktree.py` denies an Edit or Write whose target is in the main checkout, and the deny names the same file under the worktree ([\#1765](https://github.com/Morrison-Lab/ai-config/issues/1765)). Remove the worktree when the PR merges, per [`post-merge`](../../skills/post-merge/SKILL.llms.md).
 
 ### 7. Create a branch
 
@@ -159,7 +159,7 @@ Branch naming: - Bug fix → `fix/<issue-slug>` - Feature → `feat/<issue-slug>
 Open the PR **immediately, before implementing**, so the open-PR signal that step 4 relies on fires right away and other sessions can see the issue is being worked (see [`pr-on-claim`](../../shared/workflow/pr-on-claim.md)). Give the branch a diff with an empty commit, push, and open a **draft** PR:
 
 ``` bash
-git commit --allow-empty -m "start: <issue title> (closes #<N>)"   # COMMIT
+git commit --allow-empty -m "start: <issue title> (refs #<N>)"   # COMMIT
 ```
 
 Push as a separate Bash call, per [`check-before-pushing`](../../shared/workflow/check-before-pushing.md)’s “Keep the commit in its own Bash call”:
@@ -196,7 +196,7 @@ Keep it a draft: a draft doesn’t trigger the `@claude` review bot, so no revie
 - Research before writing code: verify that no standard library, upstream package, or lab repo helper already provides what you are about to write (DRW). If custom implementation is needed, record the search and why existing options were unfit
 - Make the changes (code, tests, docs as needed)
 - Run the repo’s standard checks (lint, test, build) before committing Prefer the same commands CI runs. If the repo has both subpackage tests and a root-level lint step, run both
-- Commit with a message referencing the issue: `fix: handle auth timeout on slow networks (closes #12)`
+- Commit with a message referencing the issue: `fix: handle auth timeout on slow networks (refs #12)`
 
 ### 10. Push and mark the PR ready for review
 

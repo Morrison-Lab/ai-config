@@ -18,10 +18,11 @@ DENIES these `gh` commands, directly, under a wrapper such as `xargs`, inside
 
 ALLOWS reads, `--help`, and a `gh` command that starts with
 `ALLOW_REPO_ADMIN_CHANGE=1`, for a change the user asked for in their own words,
-which the reply must quote. It goes on the `gh` command itself, or on the
-`xargs` that runs it. One set on a `sh -c` is deliberately not followed into the
-quotes, so that command is refused, which is the safe error. The refusal names
-the spelling that works, with the override inside the quotes.
+which the reply must quote. It goes at the start of the command that runs `gh`,
+so before a wrapper such as `timeout` or `xargs`. One set on a `sh -c` is
+deliberately not followed into the quotes, so that command is refused, which is
+the safe error. The refusal names the spelling that works, with the override
+inside the quotes.
 
 NOT COVERED, by choice: merges, force pushes and branch deletions, which have
 their own guards; `gh repo rename`, which GitHub redirects; `curl`; GraphQL; a

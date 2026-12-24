@@ -132,7 +132,7 @@ class Denies(unittest.TestCase):
             with self.subTest(command=command):
                 reason = run(command)
                 self.assertIn(words, reason)
-                self.assertIn("ALLOW_REPO_ADMIN_CHANGE=1` right before the `gh` itself", reason)
+                self.assertIn("ALLOW_REPO_ADMIN_CHANGE=1` at the start of the command", reason)
 
     def test_other_shell_tool_names(self):
         self.assertTrue(run("gh repo delete o/r", tool="run_command"))
@@ -200,6 +200,8 @@ class Allows(unittest.TestCase):
             "gh api repos/o/r/issues/5/assignees -f 'assignees[]=u'",
             "gh secret set X --org o --visibility all",
             "ALLOW_REPO_ADMIN_CHANGE=1 gh repo delete o/r --yes",
+            "ALLOW_REPO_ADMIN_CHANGE=1 timeout 60 gh repo delete o/r",
+            "cat l | ALLOW_REPO_ADMIN_CHANGE=1 xargs gh repo delete",
             "bash -c 'ALLOW_REPO_ADMIN_CHANGE=1 gh repo delete o/r'",
             "ALLOW_REPO_ADMIN_CHANGE=1 gh api -X PUT repos/o/r/collaborators/u",
         ):

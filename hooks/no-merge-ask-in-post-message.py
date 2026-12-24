@@ -52,6 +52,12 @@ ASKS = [
         r"\b(?:awaiting|waiting\s+(?:for|on)|needs?)\s+(?:your|ezra'?s?)\s+"
         r"(?:merge|approval|ok|okay|go-ahead)\b", re.I),
     re.compile(r"\b(?:waiting|awaiting)\s+(?:for\s+)?(?:you|ezra)\s+to\s+merge\b", re.I),
+    # The line he types is a merge ask under another name, and so is the line
+    # itself printed for him to paste (ai-config#6017).
+    re.compile(r"\b(?:your|ezra's)\s+(?:typed\s+)?merge\s+line\b", re.I),
+    # A plain "typed line" may approve something else, so it must name the runner thread.
+    re.compile(r"\b(?:your|ezra's)\s+typed\s+line\s+in\s+the\s+runner\s+thread\b", re.I),
+    re.compile(r"^[ \t]*`?mwc[ \t]+[\w./-]+[ \t#]+\d+(?:[ \t]+[0-9a-f]{7,40})?`?[ \t]*$", re.I | re.M),
 ]
 
 # There is deliberately no negation check. A negated mention ("I am not asking for

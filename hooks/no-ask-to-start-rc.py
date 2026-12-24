@@ -36,7 +36,7 @@ SENTENCE_BREAK = re.compile(
 
 # Quoted words mention an ask, they do not make one.
 QUOTED = re.compile(
-    r"```.*?```|^>.*$|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d|(?<!\w)'[^'\n]{3,}'(?!\w)"
+    r"```.*?```|^>[^\n]*|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d|(?<!\w)'[^'\n]{3,}'(?!\w)"
     r"|`(?!\s*claude\b)[^`\n]*`", re.S | re.M)
 # A PR or issue body lists the agent's own plan and record as bullets and numbered steps.
 # A bare item is the agent's own step, by design; an ask to the user carries a cue.

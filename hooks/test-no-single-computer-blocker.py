@@ -25,6 +25,8 @@ CF = rc_call("/home/morri313/Documents/GitHub")
 
 # (name, text, transcript lines, should_deny)
 CASES = [
+    ("blocker after a quoted line", "> earlier note\n\nThe Mac is offline. Waiting on it before I continue.", [], True),
+    ("blocker only inside a quoted line", "> The Mac is offline. Waiting on it.\n\nThe run finished.", [], False),
     ("mac closed, waiting", "The MacBook app is closed, so I'm waiting for it to come back online.", [], True),
     ("mac closed, one device tried", "The Mac is offline. Waiting on it before I continue.", [MAC], True),
     ("wait in next sentence", "cf463-02 is unreachable. I will wait until it reconnects.", [], True),

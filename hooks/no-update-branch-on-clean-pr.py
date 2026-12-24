@@ -19,6 +19,10 @@ an up-to-date branch (`mergeable_state 'behind'`). Drift that is only other
 PRs' content is not one of them: Ezra decided on 2026-11-14 that such a PR
 merges on its current head (ai-config#5675). A PR with no clean line in the
 transcript is untouched, so syncing a not-yet-clean PR stays free.
+A call pinned to a full head sha other than the clean one (the MCP tool's
+`expectedHeadSha`, or `expected_head_sha=` on the `gh api` call) is allowed
+too: GitHub refuses the update unless that sha is the PR's head, so the clean
+head is no longer the one being moved (ai-config#5095).
 
 A Bash command is split into simple commands by scripts/lib/shellcmd.py, the
 splitter the other command-parsing hooks share: it keeps each quoted string
@@ -98,6 +102,8 @@ REMOTE = re.compile(r"(?:github\.com[:/]|/git/)([\w.-]+/[\w.-]+?)(?:\.git)?/?$")
 # One whole argument of `gh api`; `?...` query parameters are allowed.
 API_PATH = re.compile(r"/?repos/([\w.-]+)/([\w.-]+)/pulls/(\d+)/update-branch(?:\?.*)?\Z")
 
+FULL_SHA = re.compile(r"\A[0-9a-fA-F]{40}\Z")
+
 REASON = """\
 [hook: no-update-branch-on-clean-pr] {repo}#{num} is already fully clean on \
 HEAD {sha} in this session, and merging the base into it moves the head, so \
@@ -140,7 +146,7 @@ def drift_after(text, repo, num, after):
 
 
 def targets_of(tool, tool_input, cwd=None):
-    """Every (owner, name, number) the update call names; empty when none.
+    """Every (owner, name, number, pinned head) the update call names.
 
     The MCP tool names all three. A Bash command counts when it runs `gh api`
     on `repos/<owner>/<name>/pulls/<N>/update-branch`, or
@@ -151,7 +157,7 @@ def targets_of(tool, tool_input, cwd=None):
         owner, name = tool_input.get("owner"), tool_input.get("repo")
         num = tool_input.get("pullNumber")
         if isinstance(owner, str) and isinstance(name, str) and num is not None:
-            return [(owner, name, str(num))]
+            return [(owner, name, str(num), full_sha(tool_input.get("expectedHeadSha")))]
         return []
     if tool != "Bash" or not isinstance(tool_input.get("command"), str):
         return []
@@ -177,12 +183,35 @@ def targets_of(tool, tool_input, cwd=None):
             state[scope] = (where, repo_env)
             args = gh_args(argv)
             if args and args[0] == "api":
-                found += [m.groups() for m in map(API_PATH.match, args[1:]) if m]
+                found += [(*m.groups(), pinned_head(args)) for m in map(API_PATH.match, args[1:]) if m]
             elif args and args[:2] == ["pr", "update-branch"]:
                 prefix = argv[:len(argv) - len(args)]
                 target = pr_update_target(args[2:], gh_repo(prefix) or repo_env, where)
-                found += [target] if target else []
+                found += [(*target, None)] if target else []
     return found
+
+
+FIELD_FLAGS = ("-f", "--raw-field", "-F", "--field")
+
+
+def full_sha(value):
+    """*value* in lower case when it is a full commit sha, else None."""
+    return value.lower() if isinstance(value, str) and FULL_SHA.match(value) else None
+
+
+def pinned_head(args):
+    """The head a `gh api` call's only `expected_head_sha=` field names, or None.
+
+    Only the value of a field flag is sent, and with `--input` the fields go to
+    the query string instead of the body, so neither other shape is a pin.
+    A second mention in any other shape, such as `--field=...`, voids the pin.
+    """
+    if any(a.startswith("--input") for a in args):
+        return None
+    values = [a.split("=", 1)[1] for flag, a in zip(args, args[1:])
+              if flag in FIELD_FLAGS and a.startswith("expected_head_sha=")]
+    mentions = sum("expected_head_sha=" in a for a in args)
+    return full_sha(values[0]) if len(values) == mentions == 1 else None
 
 
 def gh_repo(tokens):
@@ -287,10 +316,12 @@ def main() -> int:
             text = f.read()
     except (OSError, TypeError, ValueError):
         return 0
-    for owner, name, num in targets:
+    for owner, name, num, pinned in targets:
         repo = f"{owner}/{name}".lower()
         clean = last_clean(text, repo, num)
-        if clean is not None and not drift_after(text, repo, num, clean[0]):
+        if clean is None or drift_after(text, repo, num, clean[0]):
+            continue
+        if pinned is None or pinned.startswith(clean[1].lower()):
             break
     else:
         return 0

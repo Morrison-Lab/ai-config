@@ -39,6 +39,10 @@ OWN_PROSE = call("mcp__github__add_issue_comment", body="I will grep for def-ran
 
 # (transcript entries, tool_name, tool_input, expect deny, label)
 CASES = [
+    ([USER], "mcp__github__add_issue_comment", {"body": "> earlier note\n\n" + CLAIM}, True,
+     "the claim after a quoted line"),
+    ([USER], "mcp__github__add_issue_comment", {"body": "> " + CLAIM + "\n\nI linked them."}, False,
+     "the claim only inside a quoted line"),
     ([USER], "mcp__github__add_issue_comment", {"body": CLAIM}, True,
      "the reported incident: claim with no search"),
     ([USER], "mcp__github__add_reply_to_pull_request_comment", {"body": CLAIM}, True,

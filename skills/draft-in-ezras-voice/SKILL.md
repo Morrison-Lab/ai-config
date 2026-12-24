@@ -31,6 +31,12 @@ Those keep the agent marker and follow [use-preferred-style](../use-preferred-st
 1. Read [references/ezra-voice.md](references/ezra-voice.md) before drafting.
 2. Draft with its traits, and apply [use-preferred-style](../use-preferred-style/SKILL.md)
    underneath (plain words, active voice, few dependent clauses).
+   Run it on every letter or other prose drafted for him, and again after each edit he asks for
+   (Ezra, 2026-12-01, [ai-config#6314](https://github.com/Morrison-Lab/ai-config/issues/6314)).
+   - **Do:** after a cut, merge a paragraph left with one sentence into its neighbor.
+   - **Do:** keep "I am writing to recommend ..." as a recommendation letter's opening.
+     It is not filler there.
+   - **Don't:** count a [find-ai-tells](../find-ai-tells/SKILL.md) pass as the style pass.
 3. Show the draft as a draft.
    Never send it for him without his go-ahead.
    A class announcement waits for his review and approval of its exact text (Ezra, 2026-10-27, [ai-config#4780](https://github.com/Morrison-Lab/ai-config/issues/4780)).

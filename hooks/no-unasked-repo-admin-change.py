@@ -14,7 +14,14 @@ DENIES these `gh` commands, directly, under a wrapper such as `xargs`, inside
   `visibility` or `archived` field; a POST to its `transfer`; and any write
   under its `collaborators`, `invitations` or `keys`, or under an
   organization's `memberships`, `members`, `invitations`,
-  `outside_collaborators` or `teams`.
+  `outside_collaborators`, `teams`, `organization-roles` or
+  `security-managers`, or under the older `teams/ID`; and DELETE on `orgs/O`,
+  which deletes its repositories too.
+
+These are the access routes that accept a write in GitHub's published list
+(github.com/github/rest-api-description, version 1.1.4, read 2026-12-24).
+`repos/O/R/teams` is not one: it accepts only GET, and a team's access to a
+repository is written at `orgs/O/teams/T/repos/O/R` or `teams/ID/repos/O/R`.
 
 GitHub's REST API has no route that deletes an issue: DELETE exists only on
 parts of one, such as its lock (docs.github.com/en/rest/issues/issues, read
@@ -36,8 +43,10 @@ their own guards; `gh repo rename`, which GitHub redirects; `curl`; GraphQL; a
 body passed with `--input`; an endpoint built in an earlier command or fed to
 `xargs` on its input; a command run by `find -exec`, by process substitution,
 or from a heredoc; the other shell spellings listed in ai-config#7037, such as
-an unquoted `$(...)` inside the `gh` command's own arguments; and settings that
-leave access alone, such as secrets, rulesets and releases. It does not test
+an unquoted `$(...)` inside the `gh` command's own arguments; the signed-in
+account's own keys and invitations (`user/...`); Copilot spaces; and settings
+that leave access alone, such as secrets, branch protection, rulesets and
+releases. It does not test
 whether the turn read untrusted text, since the user's own words are needed
 either way. Fails open on input it cannot parse.
 """
@@ -82,7 +91,9 @@ API_HOST = re.compile(
     r"\Ahttps?://(?:api\.github\.com(?::\d+)?|[^/]+/api/v3)(?=/)", re.I)
 ACCESS_PATHS = {"collaborators", "invitations", "keys"}
 ORG_ACCESS = re.compile(
-    r"\Aorgs/[^/]+/(?:memberships|members|invitations|outside_collaborators|teams)(?:/|\Z)")
+    r"\A(?:teams/|orgs/[^/]+/(?:memberships|members|invitations|outside_collaborators"
+    r"|teams|organization-roles|security-managers)(?:/|\Z))")
+ORG = re.compile(r"\Aorgs/[^/]+\Z")
 # Options with no value, so a `--help` after one is a request for help.
 BOOLEAN_OPTS = {"-y", "--yes", "--confirm", "-w", "--allow-write"}
 SETTING = re.compile(r"\A(?:private|visibility|archived)=")
@@ -123,6 +134,8 @@ def _api_change(args):
     path = re.sub(r"\Arepositories/", "repos/by-id/", path)
     if ORG_ACCESS.match(path):
         return "changes who has access to an organization"
+    if method == "DELETE" and ORG.match(path):
+        return "deletes an organization and its repositories"
     for pattern in REPO_ENDPOINTS:
         found = pattern.match(path)
         what = found and _repo_change(method, fields, **found.groupdict())

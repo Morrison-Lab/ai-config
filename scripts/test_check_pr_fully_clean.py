@@ -1529,13 +1529,16 @@ def main() -> int:
     _with_wf = _tree("README.md", ".github/workflows/lint.yaml")
 
     def _surface(workflows=(), suites=(), head=_plain, base=_plain, default=_plain,
-                 base_ref="rel/1", total=None, tip_suites=(), statuses=(), payload=False):
+                 base_ref="rel/1", total=None, tip_suites=(), base_suites=(),
+                 head_statuses=(), statuses=(), tip_statuses=(), broken="", payload=False):
         class _PR(_NoRunsPR):
             pass
         _PR.base_ref = base_ref
 
         def _reply(cmd):
             url = cmd[-1]
+            if broken and url.endswith(broken):
+                raise RuntimeError("HTTP 502")
             if "/status?" in url:
                 return _json.dumps({"statuses": []})
             if "/actions/workflows" in url:
@@ -1543,12 +1546,12 @@ def main() -> int:
                                     "workflows": list(workflows)})
             if "/check-suites" in url:
                 rows = suites if _NoRunsPR.head_sha in url else (
-                    tip_suites if "/HEAD/" in url else ())
+                    tip_suites if "/HEAD/" in url else base_suites)
                 return _json.dumps({"total_count": len(rows), "check_suites": list(rows)})
-            if url.endswith("/commits/rel%2F1/status"):
-                return _json.dumps({"total_count": len(statuses), "statuses": list(statuses)})
-            if url.endswith("/commits/HEAD/status"):
-                return _json.dumps({"total_count": 0, "statuses": []})
+            if url.endswith("/status"):
+                rows = {"HEAD": tip_statuses, "rel%2F1": statuses,
+                        _NoRunsPR.head_sha: head_statuses}[url.split("/")[-2]]
+                return _json.dumps({"total_count": len(rows), "statuses": list(rows)})
             tree = {f"/git/trees/{_NoRunsPR.head_sha}?": head, "/git/trees/rel%2F1?": base,
                     "/git/trees/HEAD?": default}
             got = next(v for k, v in tree.items() if k in url)
@@ -1561,6 +1564,8 @@ def main() -> int:
             return original_check_ci_runs(_PR())[0]
 
     _copilot = _wf("dynamic/copilot-swe-agent/copilot")
+    _green = [{"context": "jenkins", "state": "success"}]
+    _head = _NoRunsPR.head_sha
     for label, want, kw in (
         ("empty app suites", True, {"suites": [_suite(), _suite("cursor")]}),
         ("a suite with a run", False, {"suites": [_suite(), _suite("codecov", 1)]}),
@@ -1574,8 +1579,19 @@ def main() -> int:
         ("a suite whose app name is a list", False, {"suites": [_suite(["x"])]}),
         ("a CI suite on the default branch", False,
          {"suites": [_suite()], "tip_suites": [_suite("circleci-checks", 1)]}),
-        ("a commit status on the base branch", False,
-         {"suites": [_suite()], "statuses": [{"context": "jenkins", "state": "success"}]}),
+        ("a CI suite on the base branch", False, {"base_suites": [_suite("circleci-checks", 1)]}),
+        ("a commit status on the base branch", False, {"suites": [_suite()], "statuses": _green}),
+        ("a commit status on the default branch", False, {"tip_statuses": _green}),
+        ("a passing commit status on the head", False, {"head_statuses": _green}),
+        ("a suite row that is not an object", False, {"suites": ["x"]}),
+        ("a CircleCI config on the head", False, {"head": _tree(".circleci/config.yml")}),
+        ("a Jenkinsfile on the base", False, {"base": _tree("Jenkinsfile")}),
+        ("a Travis config on the default branch", False, {"default": _tree(".travis.yml")}),
+        ("a Jenkinsfile kept as documentation", True, {"head": _tree("docs/Jenkinsfile")}),
+        *((f"an unreadable {url}", False, {"broken": url}) for url in (
+            "/actions/workflows?per_page=100",
+            *(f"/{ref}{tail}" for ref in (_head, "rel%2F1", "HEAD")
+              for tail in ("/check-suites?per_page=100", "/status", "?recursive=1")))),
         ("a payload with no workflows", True, {"payload": True}),
         ("a payload with a workflow", False, {"payload": True, "workflows": [_wf()]}),
         ("a workflow on the default branch", False, {"workflows": [_wf()], "default": _with_wf}),

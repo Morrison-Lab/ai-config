@@ -1281,8 +1281,28 @@ def _listed(data: object, key: str) -> Optional[list]:
     return rows if all(isinstance(r, dict) for r in rows) else None
 
 
-def _tree_has_workflows(repo: str, ref: str) -> bool:
-    """Whether the commit `ref` holds a file under `.github/workflows/`.
+# Where CI services keep their configuration, in lower case: a directory ends
+# in "/", and any other entry is a file at the repository root. A service not
+# listed is still seen when it has reported on the head or a branch tip.
+CI_CONFIG_PATHS = (
+    ".github/workflows/", ".circleci/", ".buildkite/", ".semaphore/", ".teamcity/",
+    ".woodpecker/", ".gitea/workflows/", ".forgejo/workflows/",
+    "jenkinsfile", ".travis.yml", ".gitlab-ci.yml", ".drone.yml", ".cirrus.yml",
+    ".cirrus.star", ".woodpecker.yml", ".woodpecker.yaml", "appveyor.yml",
+    ".appveyor.yml", "azure-pipelines.yml", "azure-pipelines.yaml",
+    "bitbucket-pipelines.yml", "buildspec.yml", "buildspec.yaml",
+    "cloudbuild.yml", "cloudbuild.yaml", "codemagic.yaml", "wercker.yml",
+)
+
+
+def _is_ci_config(path: str) -> bool:
+    """Whether a tree path is one of CI_CONFIG_PATHS."""
+    low = path.lower()
+    return any(low.startswith(p) if p.endswith("/") else low == p for p in CI_CONFIG_PATHS)
+
+
+def _tree_has_ci_config(repo: str, ref: str) -> bool:
+    """Whether the commit `ref` holds a CI configuration file.
 
     Reads the git tree, since a missing directory and a refused read are both
     errors on the contents endpoint. An unreadable or cut tree raises.
@@ -1293,7 +1313,7 @@ def _tree_has_workflows(repo: str, ref: str) -> bool:
         raise ValueError(f"no complete tree for {ref}")
     if not all(isinstance(e, dict) for e in tree):
         raise ValueError(f"malformed tree for {ref}")
-    return any(str(e.get("path", "")).startswith(".github/workflows/") for e in tree)
+    return any(_is_ci_config(str(e.get("path", ""))) for e in tree)
 
 
 # Apps whose empty check suite says nothing about CI: each opens one on every
@@ -1328,33 +1348,33 @@ def _repo_has_no_ci(repo: str, sha: str, base_ref: Optional[str] = None) -> bool
     opens an empty check suite on every push, so an empty suite from
     NON_CI_APPS is skipped. A registered workflow can also exist only on an
     unrelated branch, so the head, the base and the default branch (where
-    `pull_request_target` workflows are read) are searched for workflow files.
+    `pull_request_target` workflows are read) are searched for CI files.
     A `dynamic/` workflow has no file, so it counts, except Copilot's agent.
 
     An outside CI service that has not started leaves no trace on the head, so
-    the tips of the base and default branches must show none either: no other
-    suite and no commit status. A payload holds only counts for the head, so
+    the tips of the base and default branches are read too: none of the three
+    commits may carry another suite or any commit status. A payload holds only counts for the head, so
     there only zero workflows and zero suites pass.
     """
     try:
         workflows = _listed(json.loads(fetch(
             ["gh", "api", f"repos/{repo}/actions/workflows?per_page=100"])), "workflows")
-        if workflows is None or not _commit_shows_no_ci(repo, sha):
+        if workflows is None:
             return False
         if _FETCHER is not None:
-            return not workflows
+            return not workflows and _commit_shows_no_ci(repo, sha)
         paths = [str(w.get("path", "")) for w in workflows]
         if not base_ref or any(
                 not p.startswith((".github/workflows/", "dynamic/copilot-swe-agent/"))
                 for p in paths):
             return False
-        tips = (urllib.parse.quote(base_ref, safe=""), "HEAD")
-        return (not any(_tree_has_workflows(repo, ref) for ref in (sha, *tips))
+        refs = (sha, urllib.parse.quote(base_ref, safe=""), "HEAD")
+        return (not any(_tree_has_ci_config(repo, ref) for ref in refs)
                 and all(_commit_shows_no_ci(repo, ref)
                         and _listed(json.loads(fetch(
                             ["gh", "api", f"repos/{repo}/commits/{ref}/status"])),
                             "statuses") == []
-                        for ref in tips))
+                        for ref in refs))
     except (RuntimeError, ValueError):
         return False
 

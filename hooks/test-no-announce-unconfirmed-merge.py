@@ -107,6 +107,8 @@ CASES = [
      "as soon as you've confirmed passes"),
     ([TOOL, reply("I will merge as soon as you are back and CI says ok.")], True,
      "CI saying ok is not his word"),
+    ([TOOL, reply("This merges once you run the script.")], False,
+     "a merge the user starts is not an announcement"),
     ([TOOL, reply("This merges when you run the script.")], False,
      "how a script works is not an announcement"),
     ([TOOL, reply("The merge queue merges PRs once CI passes in this repo.")], False,

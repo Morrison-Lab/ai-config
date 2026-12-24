@@ -57,8 +57,9 @@ ANNOUNCE_RX = re.compile(
     r"\bmerges?\b[^.!?\n]{0,10}?\b(as soon as|once|when|after|on green|automatically|shortly)\b"
     r"|\bmerges? (automatically|on green)\b"
     # "this" and "the queue" also describe how a repo works, so the timing word
-    # must come right after the verb (ai-config#4586)
-    r"|\b(this|queue) merges (as soon as|once)\b"
+    # must come right after the verb, and "once you run it" is the user's own
+    # act (ai-config#4586)
+    r"|\b(this|queue) merges (as soon as|once)\b(?! (?:you|ezra)\b)"
     r"|\bwill (begin|start) merging\b"
     # passive or modal future
     r"|\bwill (be |auto-?|then )?merged?\b"

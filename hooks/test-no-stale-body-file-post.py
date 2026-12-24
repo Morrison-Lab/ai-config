@@ -100,6 +100,16 @@ def main():
         write(f"w{n}.md", "the new text")
         check(f"{tool} landed, post passes", run(command, s), False)
         check(f"{tool} landed, its repeat is denied", run(command, s), True)
+    # A filesystem that rounds times down can date a finished write before its call.
+    path = write("rounded.md", "text from before")
+    run(path, s, tool="Write")
+    write("rounded.md", "the new text of the post")
+    os.utime(path, (1_000_000_000, 1_000_000_000))
+    check("a finished write with a rounded-down time passes",
+          run(f"git commit -F {path}", s), False)
+    run(os.path.join(TMP, "made.md"), s, tool="Write")
+    path = write("made.md", "a new file")
+    check("a file the write created passes", run(f"git commit -F {path}", s), False)
     path = write("override.md", "kept on purpose")
     run(path, s, tool="Write")
     check("the write override passes",

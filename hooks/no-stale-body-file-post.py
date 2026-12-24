@@ -9,9 +9,11 @@ it posted what the file held before. It happened twice in one session on 2026-12
 
 Two signals deny. The first (ai-config#7099) also covers a file that was never posted:
 a PreToolUse hook runs even for a Write the tool then refuses (measured 2026-12-24),
-so on Write, Edit and MultiEdit this hook records when the call was sent, and a post
-from that file is denied while the file's modification time is older. That Write was
-refused, or its result has not come back. `ALLOW_POST_BEFORE_WRITE=1` overrides.
+so on Write, Edit and MultiEdit this hook records the file's stamp (inode, size,
+modification time) from before the call, and a post from that file is denied while the
+stamp is unchanged. That Write was refused, or its result has not come back.
+The stamp is compared with itself, never with a clock, since a filesystem that rounds
+modification times would make a finished write look older than its own call. `ALLOW_POST_BEFORE_WRITE=1` overrides.
 
 The second denies a Bash call that posts from a body file when that file, read now,
 holds exactly the text that the last post from the same path in this session sent.
@@ -38,7 +40,6 @@ import os
 import re
 import sys
 import tempfile
-import time
 
 _LIB = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "scripts", "lib")
 sys.path.insert(0, _LIB)
@@ -166,15 +167,25 @@ def _resolve(path, cwd):
 
 
 def _sent_path(session, full):
-    """Where the time of the last Write or Edit sent to a file is kept, one file each,
+    """Where a file's stamp from before its last Write or Edit is kept, one file each,
     so parallel writes don't overwrite one another's record."""
     key = hashlib.sha256(f"{session}\n{os.path.realpath(full)}".encode()).hexdigest()[:32]
     return os.path.join(tempfile.gettempdir(), f".claude-body-write-{key}")
 
 
+def _stamp(full):
+    """What changes when a file is written; empty when there is no file."""
+    try:
+        st = os.stat(full)
+    except FileNotFoundError:
+        return ""
+    return f"{st.st_ino} {st.st_size} {st.st_mtime_ns}"
+
+
 def record_write(session, path, cwd):
-    with open(_sent_path(session, _resolve(path, cwd)), "w", encoding="utf-8") as fh:
-        fh.write(str(time.time_ns()))
+    full = _resolve(path, cwd)
+    with open(_sent_path(session, full), "w", encoding="utf-8") as fh:
+        fh.write(_stamp(full))
 
 
 def unwritten(session, paths, cwd):
@@ -183,11 +194,11 @@ def unwritten(session, paths, cwd):
         full = _resolve(path, cwd)
         try:
             with open(_sent_path(session, full), encoding="utf-8") as fh:
-                sent = int(fh.read())
-            if os.stat(full).st_mtime_ns < sent:
-                return path
-        except (FileNotFoundError, ValueError):
-            continue  # no write recorded, or no file to post
+                before = fh.read()
+        except FileNotFoundError:
+            continue  # no write recorded
+        if before and _stamp(full) == before:
+            return path
     return None
 
 

@@ -123,7 +123,10 @@ Fill in `<N>`, `<headRefName>`, `<isDraft>`, `<owner>`, `<repo>` for each PR (re
 >    that same review collapses its `Pull request overview` and `File summaries` prose too, so a collapsed region no longer implies "not overview prose".
 >    A region-wide match has one measured false positive: ai-config#1036 review `4837539268`, whose collapsed `Show a summary per file` table reads "Detects suppressed Copilot findings." while the body carries no suppression block (137 Copilot review bodies enumerated 2026-09-04, and the set is in [`fully-clean.cases.md`](../../shared/workflow/fully-clean.cases.md)).
 >    Keep it as a fallback behind the heading anchor on the cost asymmetry --- a false zero merges over real findings, a false positive costs one re-read --- and treat a hit only the fallback finds as probably spurious, with a collapsed per-file summary table as the shape to expect when you re-read that region.
->    Apply all three to **every** Copilot review at the head, which is why the block above loops rather than reducing the id list with `| last`.
+>    Copilot reviews a PR once, so compare each review's `commit_id` with the PR's head.
+>    A clean review of an older commit is not a verdict at the head.
+>    Findings on an older commit stay open until a maintainer's `Copilot findings answered on <sha>:` comment, naming that review's commit, answers them ([`ardi`'s step 2](../ardi/SKILL.md) gives its form).
+>    Apply all three to **every** Copilot review on the PR, which is why the block above loops rather than reducing the id list with `| last`.
 >    Copilot posts more than one review per head, and each carries its own suppression block --- three at head `6f10014` on ai-config#3084 (`5098574802`, `5098854246`, `5098881593`), each with a `### Suppressed comments (1)` block of its own (measured 2026-09-03), so reducing to one of them scans only that review's block and silently drops the other two's findings --- and reports `clean` outright whenever the review the reduction keeps is the finding-free one.
 >    No per-author grouping rescues that reduction here, because every Copilot review shares one login.
 >    A stub-like non-answer ("ineligible", "reached their quota limit") is not a verdict either.
@@ -145,8 +148,8 @@ Fill in `<N>`, `<headRefName>`, `<isDraft>`, `<owner>`, `<repo>` for each PR (re
 >    Filter on `.user.type == "User"`, not on a login list -- a bot's REST user object carries `type: "Bot"`, so the type field needs no bot-login blocklist (measured 2026-08-15).
 >    Judge each matched review by **substance, not state**: 106 of 106 formal reviews across 60 merged PRs on this repo are `COMMENTED`, zero `APPROVED` (measured 2026-07-30 on #668).
 >    Fetch each matched review's body and inline comments.
->    An affirmative zero-findings read across every matched review means a genuine external verdict at the head.
->    Findings in any of them mean `N open`.
+>    An affirmative zero-findings read across every matched review, with at least one of them at the head, means a genuine external verdict at the head.
+>    Unanswered findings in any of them mean `N open`.
 > 3. **CI state** -- `gh pr checks <N>` (`PR_CHECKS`); report `🟢 All Green` or `❌ Failing (<check-name>)` or `⏳ Pending (<check-name>)`.
 > 4. **Reviewers Requested & Author Awareness** -- check `.author.login`, `.reviewRequests`, and human review status.
 >    - If human review has requested changes, report `❌ Changes requested by <login>`.

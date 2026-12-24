@@ -443,7 +443,7 @@ def main():
     # required trailing extension also needs, so an unbounded run of
     # `[\w.-]` with no extension after it made the engine try every
     # split point -- quadratic, and reachable from ordinary input, since
-    # `_covers()` runs this over a failed patch script's whole text and patch
+    # `scan()` runs this over a failed patch script's whole text and patch
     # text routinely carries one long unbroken token. At 30k characters the
     # hook took 23.8s against its own registered 10s timeout, so the harness
     # killed it and the guard went silent on the large scripts it exists for.

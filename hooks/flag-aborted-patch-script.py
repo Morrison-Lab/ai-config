@@ -108,7 +108,7 @@ non-announcing script that merely mentions an unrelated path counts it.
 Both err toward clearing, which for a warn-only guard is the cheaper
 direction than warning forever.
 
-Fires once per (transcript, traceback position), so re-committing after
+Fires once per (transcript, set of traceback positions), so re-committing after
 reading the warning is silent.
 """
 import hashlib
@@ -316,7 +316,7 @@ def _text(block):
 # try every split point before failing -- quadratic, measured 0.087s /
 # 0.396s / 1.471s at 2k / 4k / 8k characters.
 #
-# That is reachable from ordinary input, not a crafted one: `_covers()`
+# That is reachable from ordinary input, not a crafted one: `scan()`
 # runs this over a failed patch script's whole text, and patch text
 # routinely carries one long unbroken token (a slug, a hash, a minified
 # or base64 blob). At 30k characters the hook took 23.8s against its own
@@ -345,7 +345,7 @@ PATH_COMPONENT_MAX = 64
 PATH_DEPTH_MAX = 10
 
 # Bounding the pattern makes the scan linear; it does not bound the work
-# absolutely, and the constant is large. `_covers()` runs this over a
+# absolutely, and the constant is large. `scan()` runs this over a
 # failed patch script's WHOLE text, so a chain of near-cap components
 # still cost 8.2s at 90k characters -- linear, and still enough to blow
 # the 10s the hook registers in hooks.json, which is the same silent
@@ -446,8 +446,8 @@ def _writing_paths(command):
     return out
 
 
-def _covers(later, failed):
-    """True when `later` names every path-shaped token `failed` did.
+def _covers(got, want):
+    """True when a later write's paths `got` hold every path `want` of a failed one.
 
     The clearing rule used to accept ANY later clean write, on the reasoning
     that the transcript does not record which edits were intended. It does,
@@ -457,14 +457,12 @@ def _covers(later, failed):
     the first with a narrow `sed -i`, and that single-file fix clears the
     warning for the two files nobody touched.
 
-    Falls back to clearing when the failed command named no paths at all:
-    there is then nothing to compare, and staying pending forever is the
-    worse error.
+    An empty `want` is always covered, so a failed command that named no paths
+    is cleared: there is then nothing to compare, and staying pending forever is
+    the worse error. The caller parses each command once, however many failures
+    are pending.
     """
-    want = _paths(failed)
-    if not want:
-        return True
-    return want <= _writing_paths(later)
+    return want <= got
 
 
 def _failed(block, out):
@@ -487,7 +485,7 @@ def _command(block):
 
 
 def scan(path):
-    """Return [(traceback_cmd, traceback_index)], one per unresolved partial patch.
+    """Return [(traceback_cmd, traceback_index, paths)], one per unresolved partial patch.
 
     Walks the transcript once, holding each traceback whose own command wrote
     files, and dropping each when a later writing command that names all of its
@@ -560,9 +558,11 @@ def scan(path):
                         # each partial patch it covers as re-applied. Weak by
                         # design -- see the module docstring's M4. One that
                         # raised takes the place of what it covers.
-                        pending = [p for p in pending if not _covers(cmd, p[0])]
+                        if pending:
+                            got = _writing_paths(cmd)
+                            pending = [p for p in pending if not _covers(got, p[2])]
                         if raised:
-                            pending.append((cmd, i))
+                            pending.append((cmd, i, _paths(cmd)))
 
     # Whatever is still pending at end-of-transcript belongs to the commit
     # now being attempted, which has not been recorded yet.
@@ -607,7 +607,7 @@ def main() -> int:
     if not pending:
         return 0
 
-    at = ",".join(str(i) for _, i in pending)
+    at = ",".join(str(i) for _, i, _ in pending)
     key = hashlib.sha256(f"{path}:{at}".encode()).hexdigest()[:16]
     sentinel = os.path.join(tempfile.gettempdir(),
                             f".claude-aborted-patch-{key}")
@@ -619,7 +619,10 @@ def main() -> int:
     except Exception:
         pass
 
-    snippets = "\n".join(f"    {cmd.strip().splitlines()[0][:120]}" for cmd, _ in pending)
+    # Two heredoc scripts share a first line, so the files tell them apart.
+    snippets = "\n".join(dict.fromkeys(
+        f"    {cmd.strip().splitlines()[0][:120]}" + (f"  ({', '.join(sorted(paths)[:5])})" if paths else "")
+        for cmd, _, paths in pending))
     print(json.dumps({
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",

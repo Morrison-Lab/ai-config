@@ -27,6 +27,10 @@ Use two checkouts: an up-to-date ai-config checkout, which supplies the scripts,
 
 A cloud session changes the environment it runs in with `update_environment`, which takes the whole script (100 lines, 200 bytes a line at most) and raises the approval prompt itself. Start from `get_environment`’s live script, which can lag `references/cloud-setup/cloud-setup.sh`, and run each added line first. The steps and the 2026-12-17 TinyTeX case are in [`cloud-session-toolchain-recipes`](../../memories/cloud-session-toolchain-recipes.md#requesting-an-edit-to-the-cloud-setup-script) ([ai-config#6867](https://github.com/Morrison-Lab/ai-config/issues/6867)). If the service rejects the call, put the change in a PR to the reference script and say what remains blocked.
 
+## Visibility and access
+
+Changing a repository’s visibility, its collaborators or its deploy keys needs the user’s own words naming the change. `hooks/no-unasked-repo-admin-change.py` denies those commands unless they start with `ALLOW_REPO_ADMIN_CHANGE=1`; quote the user’s words in the reply when you use it ([`irreversible`](../../shared/workflow/irreversible.md)).
+
 ## Checks before calling it done
 
 - `python3 scripts/wire-repo-config.py --check <repo-dir>` exits 0.

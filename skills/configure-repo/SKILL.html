@@ -354,6 +354,7 @@ cookieconsent.run({
   <li><a href="#when-this-fires" id="toc-when-this-fires" class="nav-link" data-scroll-target="#when-this-fires">When this fires</a></li>
   <li><a href="#procedure" id="toc-procedure" class="nav-link" data-scroll-target="#procedure">Procedure</a></li>
   <li><a href="#changing-the-cloud-environments-setup-script" id="toc-changing-the-cloud-environments-setup-script" class="nav-link" data-scroll-target="#changing-the-cloud-environments-setup-script">Changing the cloud environment’s setup script</a></li>
+  <li><a href="#visibility-and-access" id="toc-visibility-and-access" class="nav-link" data-scroll-target="#visibility-and-access">Visibility and access</a></li>
   <li><a href="#checks-before-calling-it-done" id="toc-checks-before-calling-it-done" class="nav-link" data-scroll-target="#checks-before-calling-it-done">Checks before calling it done</a></li>
   <li><a href="#a-repository-split-out-of-another-one" id="toc-a-repository-split-out-of-another-one" class="nav-link" data-scroll-target="#a-repository-split-out-of-another-one">A repository split out of another one</a></li>
   </ul></li>
@@ -396,6 +397,10 @@ cookieconsent.run({
 <section id="changing-the-cloud-environments-setup-script" class="level2">
 <h2 class="anchored" data-anchor-id="changing-the-cloud-environments-setup-script">Changing the cloud environment’s setup script</h2>
 <p>A cloud session changes the environment it runs in with <code>update_environment</code>, which takes the whole script (100 lines, 200 bytes a line at most) and raises the approval prompt itself. Start from <code>get_environment</code>’s live script, which can lag <code>references/cloud-setup/cloud-setup.sh</code>, and run each added line first. The steps and the 2026-12-17 TinyTeX case are in <a href="../../memories/cloud-session-toolchain-recipes.md#requesting-an-edit-to-the-cloud-setup-script"><code>cloud-session-toolchain-recipes</code></a> (<a href="https://github.com/Morrison-Lab/ai-config/issues/6867">ai-config#6867</a>). If the service rejects the call, put the change in a PR to the reference script and say what remains blocked.</p>
+</section>
+<section id="visibility-and-access" class="level2">
+<h2 class="anchored" data-anchor-id="visibility-and-access">Visibility and access</h2>
+<p>Changing a repository’s visibility, its collaborators or its deploy keys needs the user’s own words naming the change. <code>hooks/no-unasked-repo-admin-change.py</code> denies those commands unless they start with <code>ALLOW_REPO_ADMIN_CHANGE=1</code>; quote the user’s words in the reply when you use it (<a href="../../shared/workflow/irreversible.md"><code>irreversible</code></a>).</p>
 </section>
 <section id="checks-before-calling-it-done" class="level2">
 <h2 class="anchored" data-anchor-id="checks-before-calling-it-done">Checks before calling it done</h2>

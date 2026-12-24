@@ -101,13 +101,21 @@ positionally and the constants through the mapping function's `...`:
 # Preferred --- hr/power match schoenfeld_events()'s leading parameters
 # positionally; the constant fractions ride along via map2's `...`
 purrr::map2_dbl(
-  df$hr, df$power, schoenfeld_events,
-  p1 = frac_op, p2 = frac_nonop
+  df$hr,
+  df$power,
+  schoenfeld_events,
+  p1 = frac_op,
+  p2 = frac_nonop
 )
 
 # Avoid --- a lambda that only fixes constant arguments
 purrr::map2_dbl(df$hr, df$power, function(h, p) {
-  schoenfeld_events(hr = h, power = p, p1 = frac_op, p2 = frac_nonop)
+  schoenfeld_events(
+    hr = h,
+    power = p,
+    p1 = frac_op,
+    p2 = frac_nonop
+  )
 })
 ```
 

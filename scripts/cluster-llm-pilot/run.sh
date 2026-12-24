@@ -27,11 +27,14 @@ case $fstype in
 esac
 
 # Read here because the head node runs queue commands only.
-record_quota() {
-  echo "home quota ($1):"
-  quota -s 2>&1 || echo "quota command failed"
+# Looked up now, before HOME moves to scratch. Some execute nodes lack quota,
+# so fall back to df on the home filesystem.
+cluster_home=$(getent passwd "$(id -un)" | cut -d: -f6) || cluster_home=
+record_home() {
+  echo "home usage ($1):"
+  quota -s 2>&1 || df -h "$cluster_home" 2>&1 || echo "home usage unavailable"
 }
-record_quota before >> node_info.txt
+record_home before >> node_info.txt
 
 work=$scratch/work
 server=
@@ -40,9 +43,9 @@ cleanup() {
     kill "$server" 2>/dev/null || true
     wait "$server" 2>/dev/null || true
   fi
-  # A leftover file must not cost the quota record; HTCondor removes scratch anyway.
+  # A leftover file must not cost the home record; HTCondor removes scratch anyway.
   rm -rf "$work" || echo "cleanup of $work failed" >&2
-  record_quota after >> "$scratch/node_info.txt"
+  record_home after >> "$scratch/node_info.txt"
 }
 trap cleanup EXIT
 mkdir -p "$work/home" "$work/tmp" "$work/cache"

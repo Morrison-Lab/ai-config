@@ -1356,3 +1356,9 @@ On a diff that changes a notes page or a file it includes, list the page's secti
 Flag a long page with none or only one, and a long stretch before the first ([`grouping-levels`](../../shared/writing/grouping-levels.md#check-the-headings-of-every-page-you-change), Ezra, 2026-12-23).
 gha's `check-heading-siblings` counts headings and words, so whether each heading names what its section holds is yours to judge.
 Do not flag a short redirect stub.
+
+## Formula lost in a rewording
+
+On a diff that rewords prose, a code comment, a caption or a plot label, list each formula on the removed lines, whether in math delimiters or in plain text such as `H(t) = -log(S(t))`.
+Flag one that is neither on the added lines nor at a place the new text links to, unless the pull request says why it went ([`informal-definitions`](../../shared/writing/informal-definitions.md#rewording-a-passage-keeps-its-formulas), Ezra, 2026-12-24).
+A formula rewritten with macros or in new notation is not lost.

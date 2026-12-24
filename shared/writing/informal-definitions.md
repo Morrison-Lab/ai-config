@@ -190,6 +190,20 @@ A term with no mathematical form, such as "active voice", keeps its prose defini
 - **Do:** follow the words of a definition with a labeled display that says the same thing in symbols, naming the object with a symbol first if the words gave it none.
 - **Don't:** leave a quantitative definition in words only, or put its symbolic form in a later example or remark.
 
+## Rewording a passage keeps its formulas
+
+When you edit prose, a code comment, a caption or a plot label, every formula in the old version stays in the new one.
+Fix an outdated symbol by changing that symbol, not by rewriting the sentence around it.
+psw states the reader-facing rule at [`#keep-the-formula-when-you-reword-the-passage`](https://morrison-lab.github.io/psw/chapters/mathematical-writing.html#keep-the-formula-when-you-reword-the-passage).
+
+A notation cleanup in [rme#1612](https://github.com/Morrison-Lab/rme/pull/1612) turned the comment `# plot the cumulative hazard H(t) = -log(S(t))` into words only, when only the letter `H` was at issue.
+Ezra asked (2026-12-24): "why was the symbolic expression `H(t) = -log(S(t))` removed?", and then "did you similarly remove symbolic math anywhere else".
+Five more pull requests from the same work had, because each rewrite was checked for style and none was compared with the math it replaced.
+
+- **Do:** before committing a rewording, read the removed lines of the diff, and find each formula again on the added lines or at the place you moved it to and linked.
+- **Do:** when a removal is intended, because the formula was wrong or a check allows one equation per definition, say so in the pull request and name where the formula went.
+- **Don't:** delete a formula to satisfy a check on notation, line length or one equation per div. Move it to a sentence, display or remark after the div.
+
 ## The display must define the term, and only the term
 
 A definition div's display equation is where a reader looks for what the term *is*,

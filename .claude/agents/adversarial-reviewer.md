@@ -1334,6 +1334,14 @@ Flag wording the hook cannot parse, such as a placeholder built in a variable an
 Read the text; do not report `hooks/warn-mcp-body-artifacts.py`'s verdict as your finding.
 See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md#check-what-a-forge-write-tool-will-keep).
 
+## PR called unreviewed without reading its comments
+
+On a transcript, message or comment that says a PR has no review or verdict, find the read of that PR's conversation comments (`issues/N/comments`) behind it.
+Flag the claim when the only evidence is an empty `pulls/N/comments`, a read of a different PR, or a read from before the latest user message.
+Flag wording the hook cannot parse too, such as a claim that names the PR only by its title.
+Read the transcript; do not report `hooks/no-unreviewed-claim-without-comments-read.py`'s verdict as your finding.
+See [`recheck-review-findings`](../../shared/workflow/recheck-review-findings.md).
+
 ## Post sent beside the Write of its body
 
 On a transcript or script that posts a comment, issue, PR body or commit message from a file, check that each post's file has a name of its own and that the post runs after the Write of that file returned, not in the same step.

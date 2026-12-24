@@ -2325,6 +2325,18 @@
         ]
       },
       {
+        "matcher": "mcp__hearthbot__.*|mcp__github__add_issue_comment|mcp__github__update_issue_comment|mcp__github__add_reply_to_pull_request_comment|mcp__github__add_comment_to_pending_review|mcp__github__pull_request_review_write|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unreviewed-claim-without-comments-read.py",
+            "timeout": 10,
+            "script": "no-unreviewed-claim-without-comments-read.py",
+            "why": "ai-config#1958: PRs were reported as never reviewed when the verdict sat in the conversation comments. Denies a reply or GitHub comment saying PR N has no review unless a call since the last user message read its conversation comments. Fails open on an unreadable transcript."
+          }
+        ]
+      },
+      {
         "matcher": "mcp__github__add_issue_comment|mcp__github__update_issue_comment|mcp__github__add_reply_to_pull_request_comment|mcp__github__add_comment_to_pending_review|mcp__github__pull_request_review_write|Bash",
         "hooks": [
           {

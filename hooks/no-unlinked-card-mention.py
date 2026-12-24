@@ -17,13 +17,13 @@ What counts:
     and neither does "that needs a card": an article between the two words
     starts a new phrase.
   - A link to the card is the two-part message form,
-    `(#cmsg_<thread>/cmsg_<card>)`, or a URL with `thread=cmsg_...`.
-    A bare `(#cmsg_<thread>)` opens the thread, not the card, so it does not
-    count.
+    `(#cmsg_<thread>/cmsg_<card>)`, or a URL that names both the thread
+    and the card. A link that names only the thread, in either form, opens
+    the thread and not the card, so it does not count.
   - The unit is one paragraph or one list item, as in
     no-unlinked-thread-pointer.py.
   - Other cards (a flash card, a credit card, a draft card's kin) pass through
-    NOT_DECISION.
+    NOT_DECISION, unless the phrase itself says "decision" or "approval".
   - Fenced code and inline code spans are removed first.
 
 Reprinting satisfies the rule with no post at all: withdraw the old card with
@@ -43,12 +43,13 @@ CARD = re.compile(
     r"\b(?:(?:my|the|this|that|its|their|your|each|either|both|one|two|three)"
     r"(?: (?!(?:an?|the|no|any|every|each|this|that) )[\w#'-]+){0,3}? cards?|(?:an? )?(?:decision|approval|multiple-choice)"
     r" card)\b(?!-)", re.I)
+DECISION = {"decision", "approval"}
 NOT_DECISION = {"flash", "index", "credit", "debit", "gift", "report", "score",
                 "business", "id", "graphics", "video", "sim", "sd", "memory",
                 "network", "post", "library", "status", "draft", "review",
                 "settings", "helpline", "info", "summary", "value", "bootstrap",
                 "bslib", "quarto", "playing"}
-CARD_LINK = re.compile(r"\(#cmsg_\w+/cmsg_\w+\)|[?&]thread=cmsg_\w+")
+CARD_LINK = re.compile(r"\(#cmsg_\w+/cmsg_\w+\)|[?&]thread=cmsg_\w+[^\s)]*\bcmsg_\w+")
 UNIT_BREAK = re.compile(r"\n[ \t]*\n|\n(?=(?:[-*+]|\d+[.)])[ \t])")
 
 # The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
@@ -78,7 +79,7 @@ def unlinked_card(text: str):
             continue
         for m in CARD.finditer(unit):
             words = {w.lower() for w in m.group(0).split()}
-            if not NOT_DECISION & words:
+            if DECISION & words or not NOT_DECISION & words:
                 return m.group(0)
     return None
 

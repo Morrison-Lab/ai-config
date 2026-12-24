@@ -10,6 +10,7 @@ Run: python3 hooks/test-no-unfetched-pr-state-claim.py hooks/no-unfetched-pr-sta
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -222,6 +223,15 @@ CASES = [
     ([USER] + GHAPI, READY, False, "an unfiltered gh api pulls/52 reports mergeable_state"),
     ([USER] + GHVIEW_MERGE, READY, False, "gh pr view --json mergeable passes"),
     ([USER] + CHECKER, READY, False, "check-pr-fully-clean.py 52 passes"),
+    *(([USER, call("b1", command=f"python3 scripts/check-pr-fully-clean.py {args} -R Morrison-Lab/mcsg"),
+        result("b1")], READY, blocks, f"checker with `{args}`") for args, blocks in (
+        ("--waive-check-run 45678 --waiver-words 'waive validate' 52", False),
+        ("--waive-check-run=45678 --waiver-words=\"waive 9; it is flaky\" 52", True),
+        ("52 --waive-check-run 45678 --waiver-words 'waive validate'", False),
+        ("--quorum 2 52", False),
+        ("--waive-reviewer copilot --waiver-words 'waive copilot on 52' 9", True),
+        ("--waiver-words 'waive 52; it is flaky' 9", True),
+        ("--waive-check-run 52 9", True))),
     ([USER] + GET53, READY, True, "a mergeability read of #53 does not cover #52"),
     ([USER], "#52 is ready for your review.", True, "ready for your review blocks"),
     ([USER], "mcsg#52 looks mergeable.", True, "'looks mergeable' blocks"),
@@ -428,6 +438,17 @@ def main():
     out = run({"transcript_path": gone, "tool_name": "mcp__hearthbot__post_message",
                "tool_input": {"text": LDS3251}}).stdout
     check('"deny"' in out, "not a project thread: missing transcript still refuses a ready claim")
+
+    # The hook skips the values of the checker's options, so its list must match them.
+    with open(os.path.join(os.path.dirname(os.path.realpath(HOOK)), os.pardir, "scripts",
+                           "check-pr-fully-clean.py"), encoding="utf-8") as f:
+        options = re.findall(r'add_argument\(([^)]*)', f.read())
+    takes_value = {name for o in options if "store_true" not in o
+                   for name in re.findall(r'"--([\w-]+)"', o)} - {"repo"}
+    with open(HOOK, encoding="utf-8") as f:
+        listed = f.read().split("SCRIPT_VALUE_OPT_RX = re.compile(")[1].split('""')[0]
+    listed = set(re.findall(r"[a-z]+(?:-[a-z]+)*", listed.replace("(?:", " ").replace("\\s--", " ")))
+    check(takes_value and takes_value <= listed, f"every value option is skipped: {takes_value - listed}")
 
     bad = subprocess.run([sys.executable, HOOK], input="not json",
                          capture_output=True, text=True)

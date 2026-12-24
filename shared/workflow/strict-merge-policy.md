@@ -75,6 +75,26 @@ The agent writes a card's text, so the hook counts a tap only when all of these 
 A waiver in another session's note, or a tap relayed from another thread, does not count.
 The merge still needs the full head sha pinned, and a PR comment recording the waiver and why the check could not pass.
 
+When the user waives one reviewer or one failed check rather than the whole check, record exactly that (Ezra, 2026-12-23, [ai-config#5046](https://github.com/Morrison-Lab/ai-config/issues/5046)):
+
+```bash
+python3 scripts/check-pr-fully-clean.py N -R owner/repo \
+  --waive-check-run ID --waiver-words "the user's own words, naming the check"
+```
+
+`--waive-reviewer NAME` does the same for a bot reviewer.
+The checker prints `CLEAN EXCEPT WAIVED` for that head and exits 3 only when everything else is clean.
+A new push or a re-run needs the user's waiver again.
+
+The merge hook reads only the two forms listed here, and words such as "merge it without Copilot" are neither.
+So ask once, in a form that serves both: run the checker first, and when one item is all that is left, post the tapped card with that item in its question, as in "Waive the check for owner/repo#1, where only Copilot's review is missing?"
+Then pass the question and the tapped option as `--waiver-words`.
+
+- **Do:** merge on a waiver of one item only after `CLEAN EXCEPT WAIVED`, and paste that line in the PR comment.
+- **Don't:** treat a waiver of one item as covering another failure.
+
+When to ask for a waiver at all:
+
 - **Do:** ask for a waiver only when no fix can make the check pass, such as a repository with no workflows and no review bot.
 - **Don't:** ask for one when the checker or its input can be fixed.
 

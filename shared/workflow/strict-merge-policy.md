@@ -77,6 +77,8 @@ The merge still needs the full head sha pinned, and a PR comment recording the w
 
 - **Do:** ask for a waiver only when no fix can make the check pass, such as a repository with no workflows and no review bot.
 - **Don't:** ask for one when the checker or its input can be fixed.
+- **Do:** read a waiver of a review check as covering a run that cannot finish (a hang, a rate limit, a quota failure), unless the user says otherwise.
+- **Don't:** use it to merge past a review that completed and asked for changes: answer or fix each finding, and stop and report one that stays open (coordinator, 2026-12-24, on ai-config#7188).
 
 ## Infrastructure PRs standing `mwc` grant
 

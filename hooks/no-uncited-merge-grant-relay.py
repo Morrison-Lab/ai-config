@@ -9,18 +9,22 @@ has to travel with the claim, copied by the server through the tool's
 attachment list, so whoever merges reads the user's own words.
 
 DENIES a message to another session (message_thread, message_coordinator,
-start_thread) when both hold:
-  - a sentence claims a merge grant, in one of two forms: the user ("Ezra",
-    "the user") with a granting verb ("said", "approved", "gave", ...) and a
-    merge word after it ("merge", "merging", "mwc", "mwr"), or "you may|can
-    merge" and "you are cleared|authorized|free to merge";
-  - no list in the call holds a message id ("cmsg_...").
-A question, a sentence with a negation, quoted or code text, and git's own
-uses of the word ("merge main", "merge conflict", "merge queue") are no claim.
+start_thread) when no list in the call holds a message id ("cmsg_...") and a
+sentence has one of these exact forms, where USER is "Ezra" or "the user" and
+PR is "it", "them", "both", "the PR", "lds#12", a link or the sentence end:
+  - USER said, typed, wrote, gave or granted ... mwc or mwr;
+  - USER approved, authorized, okayed or cleared the merge, or merging;
+  - USER said to, told you to, or cleared you to merge PR, or USER said "merge PR";
+  - "You may|can merge PR" or "You are cleared|authorized|free to merge PR",
+    at the start of a sentence.
+A question passes, and so does a sentence with a negation or a condition
+("only after", "once", "if"). Quoted text counts only when it opens with a
+grant word (Ezra said "mwc").
 
-Only those forms are matched; other wordings are left to the reviewer
-(.claude/agents/adversarial-reviewer.md). The hook cannot read the attached
-message, so an attachment that grants nothing passes here and is the
+Every other wording is left to the reviewer
+(.claude/agents/adversarial-reviewer.md): "merge" is also a git and an editing
+word, and wider patterns denied ordinary messages. The hook cannot read the
+attached message, so an attachment that grants nothing passes here and is the
 receiver's to refuse. It does not ask for PR numbers either: a typed `mwc` is
 session-wide and names none. Fails open on input it cannot parse.
 """
@@ -31,21 +35,22 @@ import sys
 
 RELAY_TOOLS = re.compile(r"^mcp__hearthbot__(?:message_thread|message_coordinator|start_thread)$")
 MESSAGE_ID = re.compile(r"^cmsg_\w+$")
-MERGE_WORD = (
-    r"\b(?:mwcs?\b|mwrs?\b|merg(?:e|es|ing)\b"
-    r"(?!\s+(?:`?(?:origin/)?main\b|conflicts?\b|queue\b|gate\b|hook\b|guard\b|checker\b|order\b"
-    r"|commits?\b|base\b|check\b|block\b|policy\b|rules?\b)))"
-)
-VERB = (
-    r"\b(?:said|says|typed|wrote|gave|gives|granted|grants|approved|approves|authorized|authorizes"
-    r"|okayed|ok'?d|cleared|confirmed|told|wants)\b"
+USER = r"\b(?:ezra|the\s+user)\s+(?:has\s+|just\s+|already\s+)*"
+MWC = r"\b(?:mwcs?|mwrs?)\b(?!\s+(?:skill|hook|guard|gate|rule|grant\s+hook)\b)"
+PR = (
+    r"merge(?:\s*(?:[.,;!)]|$)"
+    r"|\s+(?:it|them|both|all|this|that)(?:\s+(?:all|now))?\s*(?:[.,;!)]|$)"
+    r"|\s+(?:(?:the|this|that|these|both|all)\s+)?(?:PRs?\b|[\w./-]*#\d|https?://))"
 )
 CLAIM = re.compile(
-    r"\b(?:ezra|the\s+user)\b[^\n]{0,60}?" + VERB + r"[^\n]{0,80}?" + MERGE_WORD
-    + r"|\byou\s+(?:may|can)\s+(?:now\s+)?" + MERGE_WORD
-    + r"|\byou(?:\s+are|'re)\s+(?:now\s+)?(?:cleared|authorized|free|allowed)\s+to\s+" + MERGE_WORD,
+    USER + r"(?:said|says|typed|wrote|gave|granted)\b[^\n]{0,30}?" + MWC
+    + "|" + USER + r"(?:approved|authorized|okayed|ok'd|cleared)\s+(?:the\s+merge|merging)\b"
+    r"(?!\s+(?:order|conflict|queue|commit|of\s+`?(?:origin/)?main)\b)"
+    + "|" + USER + r"(?:(?:said|says)(?:\s+to|:)?|(?:told|cleared|authorized)\s+(?:you|me|us)\s+to)\s+" + PR
+    + r"|^\W*you\s+(?:(?:may|can)|are\s+(?:cleared|authorized|free|allowed)\s+to)\s+(?:now\s+)?" + PR,
     re.I)
-NEGATED = re.compile(r"\b(?:no|not|never|nothing|without|cannot)\b|n't\b", re.I)
+EXEMPT = re.compile(
+    r"\b(?:no|not|never|nothing|without|cannot|if|unless|until|once|when|after|before)\b|n't\b", re.I)
 CODE = re.compile(r"```.*?```|`[^`\n]*`|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d", re.S)
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
 REASON_FILE = os.path.join(
@@ -53,16 +58,15 @@ REASON_FILE = os.path.join(
 
 
 def keep_grant_words(match):
-    """Quoted text becomes a placeholder, except a quoted grant word: Ezra said "mwc"."""
+    """Quoted text becomes a placeholder unless it opens with a grant word: Ezra said "mwc"."""
     inner = match.group(0).strip("`\"\u201c\u201d").strip()
-    word = re.match(r"(?:mwcs?|mwrs?|merge)\b", inner, re.I)
-    return word.group(0) if word and "\n" not in inner else "quoted"
+    return inner if re.match(r"(?:mwcs?|mwrs?|merge)\b", inner, re.I) else "quoted"
 
 
 def claimed_grant(text):
     """The first sentence of *text* that claims a merge grant, or None."""
     for sentence in SENTENCE_END.split(CODE.sub(keep_grant_words, text)):
-        if sentence.rstrip().endswith("?") or NEGATED.search(sentence):
+        if sentence.rstrip().endswith("?") or EXEMPT.search(sentence):
             continue
         if CLAIM.search(sentence):
             return sentence.strip()

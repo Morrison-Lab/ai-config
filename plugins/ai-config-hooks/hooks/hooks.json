@@ -2283,14 +2283,14 @@
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-mwc-ask-for-infra-pr.py'",
             "timeout": 10,
             "script": "no-mwc-ask-for-infra-pr.py",
-            "why": "ai-config#5097. Ezra, 2026-11-07, about lds#2009 (workflow-only): \"it's infra and shouldn't need my word. why didn't you realize that\" Blocks (deny) a user-visible reply tool call whose text mentions mwc and names a PR that is provably infrastructure (any PR in gha, macros or ai-config, or a Morrison-Lab PR whose changed paths all match no-unauthorized-merge.py INFRA_PATH_PATTERNS), unless the text says it merges under the infra grant. ai-config#6054 (Ezra, 2026-11-21: \"infra has permanent mwc in all repos\"): it also reads decision cards and coordinator relays, treats a merge question on a card or a merge ask in a message (\"want me to merge\", \"needs your go-ahead to merge\") as an ask, and denies one that calls its PRs infrastructure (\"caller PRs\", \"workflow PR\", \"infra PR\") without a lookup. Fails open on any parse or lookup trouble."
+            "why": "ai-config#5097, #6054. Ezra, 2026-11-07: \"it's infra and shouldn't need my word. why didn't you realize that\", and 2026-11-21: \"infra has permanent mwc in all repos\". Denies a reply, decision card or coordinator relay that asks for a merge word on a PR that is provably infrastructure, unless it says the PR merges under the infra grant. Fails open on any parse or lookup trouble."
           },
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-uncited-merge-grant-relay.py'",
             "timeout": 10,
             "script": "no-uncited-merge-grant-relay.py",
-            "why": "ai-config#5208. Coordinator, 2026-11-09: it told the runner that an Ezra message naming no PRs (an instruction to fix the safety check) counted as an mwc, and the runner could not see the message to know better. Denies a message to another session (message_thread, message_coordinator, start_thread) that says the user granted a merge, or that the receiver may merge, when no list in the call holds a message id, so the server copies the user's own words beside every relayed grant. A question, a negated sentence and git's own uses of the word (merge main, merge conflict) pass. Fails open on input it cannot parse."
+            "why": "ai-config#5208. A coordinator relayed a general instruction from Ezra as an mwc (2026-11-09). Denies a message to another session that says, in a few exact forms, that the user granted a merge, when it attaches none of the user's messages by id."
           },
           {
             "type": "command",

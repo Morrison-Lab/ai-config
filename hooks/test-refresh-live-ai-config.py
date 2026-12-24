@@ -98,6 +98,11 @@ class LiveCopy(unittest.TestCase):
         self.assertEqual(self.refresh("--now").stdout.strip(), second)
         self.assertEqual((self.live / "current").resolve().name, second)
 
+    def test_refresh_works_where_git_refuses_implicit_bare_repositories(self):
+        write(self.base / "gitconfig", "[safe]\n\tbareRepository = explicit\n")
+        done = self.refresh(GIT_CONFIG_GLOBAL=str(self.base / "gitconfig"))
+        self.assertEqual(done.stdout.strip(), self.first, done.stderr)
+
     def test_old_snapshots_are_pruned(self):
         self.refresh()
         for n in range(4):
@@ -112,6 +117,9 @@ class LiveCopy(unittest.TestCase):
         self.refresh()
         self.assertNotEqual(self.refresh("--now", AI_CONFIG_LIVE_URL=str(self.base / "none")).returncode, 0)
         self.assertEqual(self.held(), self.first)
+        self.assertIn("CalledProcessError", (self.live / "last-error").read_text(encoding="utf-8"))
+        self.refresh("--now")
+        self.assertFalse((self.live / "last-error").exists())
         write(self.origin / "hooks" / "hooks.json", "{not json")
         self.commit("broken")
         self.assertNotEqual(self.refresh("--now").returncode, 0)

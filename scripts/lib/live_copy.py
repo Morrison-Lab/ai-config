@@ -14,6 +14,7 @@ when cloud threads stopped starting (ai-config#6720).
     current             a link to the newest snapshot, swapped in one step
     state.json          {"sha": ..., "checked_at": <epoch seconds>}
     tried               touched before each read of origin, so a failing one waits too
+    last-error          why the last read failed; absent when it worked
 
 `refresh()` updates it. `newer_than(root)` names the snapshot that should stand
 in for the plugin copy at ROOT, and `rerun_from_newer()` lets a script hand its
@@ -152,12 +153,13 @@ def _fetch(url: str, sha: str) -> Path:
     repo = base / "repo.git"
     if not (repo / "HEAD").is_file():
         _git("init", "--quiet", "--bare", str(repo))
-    _git("-C", str(repo), "fetch", "--quiet", "--depth=1", "--no-tags", url, sha,
+    # `safe.bareRepository=explicit` refuses a bare repository named with `-C`.
+    _git("--git-dir", str(repo), "fetch", "--quiet", "--depth=1", "--no-tags", url, sha,
          timeout=120)
     target.parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="new-", dir=base))
     try:
-        _git("-C", str(repo), "archive", f"--output={work / 'tree.tar'}", sha)
+        _git("--git-dir", str(repo), "archive", f"--output={work / 'tree.tar'}", sha)
         with tarfile.open(work / "tree.tar") as tar:
             tar.extractall(work / "tree", filter="data")
         # A tree without a readable hook list is not a usable plugin copy.
@@ -241,8 +243,20 @@ def refresh(max_age: float = MAX_AGE) -> str | None:
         _point_current_at(target)
         _write_state(sha, checked_at)
         _prune(sha)
+        (base / "last-error").unlink(missing_ok=True)
     return sha
 
 
+def _record(error: Exception) -> None:
+    """Keep the reason: the hook runs this detached, so its stderr goes nowhere."""
+    detail = getattr(error, "stderr", None) or ""
+    (live_dir() / "last-error").write_text(
+        f"{type(error).__name__}: {error}\n{detail}", encoding="utf-8")
+
+
 if __name__ == "__main__":
-    print(refresh(max_age=0 if "--now" in sys.argv[1:] else MAX_AGE))
+    try:
+        print(refresh(max_age=0 if "--now" in sys.argv[1:] else MAX_AGE))
+    except Exception as exc:
+        _record(exc)
+        raise

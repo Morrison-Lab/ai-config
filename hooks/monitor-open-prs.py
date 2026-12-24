@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Continuously poll the open GitHub PRs and GitLab merge requests in the user's scope."""
 import functools
+import glob
 import json
 import os
 import re
@@ -65,6 +66,22 @@ def write_state(value):
     with open(temporary, "w", encoding="utf-8") as stream:
         json.dump(value, stream, sort_keys=True)
     os.replace(temporary, STATE_PATH)
+
+
+def sweep_orphans():
+    """Delete the temporary state files that a killed monitor left behind.
+
+    Covers the per-PR pollers of no-unmonitored-pr.py too, which write to the
+    same directory. A write takes far less than one poll, so a file older than
+    that has no writer (ai-config#2106).
+    """
+    oldest = time.time() - POLL_SECONDS
+    for path in glob.glob(os.path.join(glob.escape(os.path.dirname(STATE_PATH)), "*.json.*.tmp")):
+        try:
+            if os.path.getmtime(path) < oldest:
+                os.unlink(path)
+        except OSError:
+            pass  # already gone, or held open; the next poll tries again
 
 
 def _alive_windows(pid):
@@ -392,6 +409,7 @@ def poll_once(state):
 def monitor():
     while True:
         poll_once(read_state())
+        sweep_orphans()
         time.sleep(POLL_SECONDS)
 
 

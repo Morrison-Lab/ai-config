@@ -6760,7 +6760,31 @@ def main() -> int:
     check("a GraphQL 403 names build-pr-payload.py and --from-json as the remedy",
           "build-pr-payload.py" in graphql_message and "--from-json" in graphql_message)
 
-    # The two substring checks above establish only that the message was
+    # Any other refused read (a 403 on check runs) reaches no verdict either,
+    # so the script exits 2 and says so (ai-config#6810).
+    def run_main_when(failure):
+        buf = io.StringIO()
+        with patch.object(checker, "main", side_effect=failure):
+            with contextlib.redirect_stderr(buf):
+                return exit_code_of(checker.run_main), buf.getvalue()
+
+    def refused_check_runs():
+        with patch.object(checker, "subprocess") as refused:
+            refused.run.return_value = types.SimpleNamespace(
+                returncode=1, stdout="",
+                stderr="gh: Resource not accessible by integration (HTTP 403)",
+            )
+            checker.run_cmd(["gh", "api", "repos/o/r/commits/abc/check-runs"])
+
+    refused_code, refused_message = run_main_when(refused_check_runs)
+    check("a 403 on a REST read exits 2, not 1 ('not clean')", refused_code == 2)
+    check("a 403 on a REST read is reported as not verifiable, with the reason",
+          "Not verifiable" in refused_message and "HTTP 403" in refused_message)
+    defect = KeyError("a bug in the script")
+    check("a defect in the script itself still propagates with its traceback",
+          run_main_when(defect)[0] is defect)
+
+    # The two GraphQL substring checks above establish only that the message was
     # reached and carries the strings. They cannot see a rename of the sibling
     # script, of `--from-json`, or of the builder's positional order, each of
     # which would leave the printed recipe pointing at nothing while the suite

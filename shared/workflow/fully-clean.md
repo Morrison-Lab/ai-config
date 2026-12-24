@@ -270,6 +270,7 @@ exit 1 would be indistinguishable from a finding about the PR.
 That covers a missing or wrong-typed top-level key, a `pr` missing
 `headRefOid`, malformed JSON, and --- while `--from-json` is active --- any
 other exception, since none of them can be a statement about the PR.
+A live read that GitHub refuses, such as a 403 on check runs, exits 2 as well and says `Not verifiable` (ai-config#6810).
 
 Note what the rationale is *not*: an absent `check_runs` read as `[]` does not
 score clean.

@@ -105,6 +105,8 @@ CASES = [
      "the moment Ezra approves passes"),
     ([TOOL, reply("I'll merge as soon as you've confirmed.")], False,
      "as soon as you've confirmed passes"),
+    ([TOOL, reply("I'll merge as soon as you and Ezra say the word.")], False,
+     "two people whose word it waits on pass"),
     ([TOOL, reply("I will merge as soon as you are back and CI says ok.")], True,
      "CI saying ok is not his word"),
     ([TOOL, reply("This merges once you run the script.")], False,

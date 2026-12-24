@@ -79,8 +79,9 @@ CONDITIONAL_RX = re.compile(
     r"[^.!?\n]{0,30}?\b(say|says|said|confirm|confirms|approve|approves|tell|tells"
     r"|give|gives|grant|grants|ask|asks|authori[sz]e|okay|ok)\b"
     # these openers count only when his words are the condition itself, so the
-    # subject follows at once and no comma or semicolon comes between
-    r"|\b(as soon as|the moment|the second) " + USER_SUBJECT + r"\b(?:(?!\band\b)[^.!?\n;,]){0,20}?"
+    # subject follows at once and no comma, semicolon or second subject comes
+    # between. Other wordings are blocked: rewording costs less than a miss
+    r"|\b(as soon as|the moment|the second) " + USER_SUBJECT + r"\b(?:(?!\band (?!(?:you|ezra)\b))[^.!?\n;,]){0,20}?"
     r"\b(say|says|said|confirm(?:s|ed)?|approved?|approves|tell|tells|give|gives|okay|ok)\b"
     r"|\bexplicit(ly)? (merge|go|word|approval|permission|grant)"
     r"|\b" + USER_SUBJECT + r"\b[^.!?\n]{0,10}?\bwill (merge|do the merge)"

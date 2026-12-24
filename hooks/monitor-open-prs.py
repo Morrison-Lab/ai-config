@@ -412,18 +412,17 @@ def resolve_interpreter():
 
 def ensure():
     if alive(read_state().get("pid")):
-        return True
+        return
     try:
         interpreter = resolve_interpreter()
         process = subprocess.Popen([interpreter, os.path.realpath(__file__), "--monitor"],
                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                    stderr=subprocess.DEVNULL, start_new_session=True, **NO_WINDOW)
-    except OSError:
-        return False
+    except OSError as error:
+        sys.exit(f"FATAL: cannot start the monitor process: {error}")
     state = read_state()
     state.update({"kind": "all_open_prs", "pid": process.pid, "started_at": time.time()})
     write_state(state)
-    return True
 
 
 if __name__ == "__main__":

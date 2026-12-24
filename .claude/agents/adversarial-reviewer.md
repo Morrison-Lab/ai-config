@@ -1341,6 +1341,8 @@ Flag any hyperlink inside such a title ([`hyperlink-liberally`](../../shared/wri
 gha's `check-heading-titles` reads only the source, so a link that a filter adds is yours to catch.
 Do not ask for a missing link on a word of a title: the link belongs in the body.
 
+On a diff that edits a shared rule, skill, hook or script, run `python3 scripts/check-personal-identifiers.py` and flag any machine name (`cf463-NN`), home path or maintainer account the diff adds, which belongs in per-user configuration (ai-config#5187).
+
 ## Page without section headings
 
 On a diff that changes a notes page or a file it includes, list the page's section headings as rendered, includes expanded.

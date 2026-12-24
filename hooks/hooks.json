@@ -735,6 +735,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-push-with-personal-identifiers.py",
+            "timeout": 70,
+            "script": "no-push-with-personal-identifiers.py",
+            "why": "ai-config#5187. DENIES a git push when scripts/check-personal-identifiers.py exits 1 with a finding, the check CI runs. Clear with ALLOW_PERSONAL_IDENTIFIERS=1 on that push. Fails open otherwise."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" warn-override-reversal.py",
             "timeout": 10,
             "script": "warn-override-reversal.py",

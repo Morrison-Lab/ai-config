@@ -58,6 +58,10 @@ class Selector:
                 module = path.rsplit("/", 2)[-2] if name == "__init__.py" and "/" in path else name[:-3]
                 self.by_token.setdefault(module, set()).add(path)
                 self.by_module.setdefault(module, set()).add(path)
+            elif name.endswith(".py"):
+                # A hyphenated script is never imported, but a test can name it
+                # without the suffix and build the path (ai-config#6413).
+                self.by_token.setdefault(name[:-3], set()).add(path)
         self._text: Dict[str, str] = {}
         self._imports: Dict[str, Set[str]] = {}
         self.unparsed: Set[str] = set()

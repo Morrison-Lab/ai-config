@@ -42,11 +42,16 @@ Which gates apply to which files is derived, not recalled (#3120). Each
 `with: paths-ignore`), so --changed intersects that scope with
 `git diff --name-only <base>...HEAD` and reports every gate as SELECTED or
 SKIPPED with the reason. The `validate` job declares no path filter in
-validate.yml, so its steps are repo-wide and always selected -- which is what
-CI does too. A gate is never dropped silently: a run that selected two gates
-and a run that selected five print different plans. Under --changed,
+validate.yml, so its checks are repo-wide and always selected. A gate is never
+dropped silently: a run that selected two gates and a run that selected five
+print different plans.
+
+Test suites are the exception. Under --changed, a step that only runs
+`python3 scripts/test_<name>.py` is skipped when that test neither names nor
+loads a changed file (scripts/lib/changed_selection.py, #6413), and
 scripts/test_hooks.py runs only the hook suites the change can affect, read
-from RLV_CHANGED_FILES (scripts/lib/changed_selection.py, #5087).
+from RLV_CHANGED_FILES (#5087). A test that lists a directory always runs,
+since what it reads cannot be told from its text. CI still runs every suite.
 
 Steps whose name matches --skip (default: the dependency install, which needs
 the network and is already satisfied locally) are skipped and counted.
@@ -102,6 +107,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from changed_selection import Selector  # noqa: E402
 from findbash import probe_bash  # noqa: E402
 from git_config_env import add_git_config, disable_signing  # noqa: E402
 
@@ -115,6 +121,9 @@ DEFAULT_SKIP = r"^Install dependencies$"
 # 500 s in a 4-CPU cloud container; run first, it used up a time-limited run
 # before the cheap scripts/test_*.py steps got to report anything.
 SLOW_COMMAND = re.compile(r"scripts/test_hooks\.py\b")
+# A step that runs one test suite and nothing else.
+TEST_COMMAND = re.compile(r"python3 (scripts/test_\w+\.py)")
+LISTS_A_DIRECTORY = re.compile(r"glob\(|iterdir\(|os\.walk\(|os\.listdir\(|ls-files")
 # Non-greedy to the closing `}}`, so a body carrying its own `}` (a fromJSON
 # literal) still matches; `[^}]*` would silently pass such a step as runnable.
 GITHUB_EXPRESSION = re.compile(r"\$\{\{.*?\}\}")
@@ -293,6 +302,17 @@ def matches_scope(path: str, globs: List[str], paths_ignore: List[str]) -> bool:
         if "/" not in pattern and fnmatch.fnmatch(path.rsplit("/", 1)[-1], pattern):
             return True
     return False
+
+
+def unaffected_test(step: "Step", root: Path, selector: Selector, changed: List[str]) -> bool:
+    """Whether `step` only runs a test suite that no changed file can affect."""
+    match = TEST_COMMAND.fullmatch(step.command.strip())
+    if not match or SLOW_COMMAND.search(step.command):
+        return False
+    suite = root / match.group(1)
+    if not suite.is_file() or LISTS_A_DIRECTORY.search(suite.read_text(encoding="utf-8")):
+        return False
+    return not selector.needed([match.group(1)], changed)
 
 
 def changed_files(root: Path, base: str) -> Optional[List[str]]:
@@ -709,6 +729,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.changed and changed is not None and not changed:
         print(f"info: no files changed against {args.base}; every gate is selected", file=sys.stderr)
         changed = None
+    selector = Selector(root) if changed else None
 
     plan = []
     for s in steps:
@@ -728,6 +749,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             if s.globs and not any(matches_scope(f, s.globs, s.paths_ignore) for f in changed):
                 skipped = True
                 reason = "no scoped files changed"
+            elif selector and unaffected_test(s, root, selector, changed):
+                skipped = True
+                reason = "names and loads no changed file"
 
         if not skipped and s.requires:
             if args.list:

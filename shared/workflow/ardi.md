@@ -438,7 +438,7 @@ Round 6's brief was the only one that named the remit above, and it returned 0 f
 **Pause point: after committing, before `git push`.**
 
 Run `python3 scripts/run-local-validation.py --changed` to execute the local checks derived from CI.
-Under `--changed`, `scripts/test_hooks.py` runs only the hook suites the change can affect.
+Under `--changed`, only the test suites the change can affect run, those of the hooks included.
 A plain run, like CI, runs all of them.
 Run `python3 scripts/run-local-validation.py --changed --list` to see them without execution.
 The plain run (`--base origin/main`) took over 10 minutes (measured 2026-11-18 in a cloud container), so start it as a background job, not under a foreground timeout shorter than the run.

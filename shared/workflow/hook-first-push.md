@@ -44,8 +44,8 @@ Four more misses sent [#5615](https://github.com/Morrison-Lab/ai-config/pull/561
 
 When you change what an existing hook or checker accepts, other tests may still use the old input:
 
-- **Do:** list every test that names it (`grep -rl '<name>' scripts hooks --include='test*'`) and run each one before pushing.
-- **Don't:** run only the hook's own test file.
+- **Do:** run `python3 scripts/run-local-validation.py --changed`, which picks every test that names or loads a changed file (ai-config#6413).
+- **Don't:** run only the hook's own test file, or skip the test suites.
   [#7267](https://github.com/Morrison-Lab/ai-config/pull/7267) went red that way, on an example in `scripts/test_tool_names.py` that the hook no longer accepted (2026-12-24).
 
 Changing an existing hook's event or matcher in `hooks/hooks.json` needs the same two follow-ups as a new hook.

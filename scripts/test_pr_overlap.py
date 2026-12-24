@@ -41,16 +41,8 @@ def check(name, condition):
         failures += 1
 
 
-def pr_node(
-    number, paths, draft=False, title=None, total=None, cursor=None,
-    change_type="MODIFIED", has_next=None,
-):
-    """Build a PR node matching the GraphQL payload shape.
-
-    `cursor` sets `hasNextPage` so the pagination branch can be reached;
-    `has_next` overrides it independently, so a payload that promises
-    another page while returning no cursor can be built too.
-    """
+def pr_node(number, paths, draft=False, title=None):
+    """Build a PR node in the REST shape; `_files` stands in for its file list."""
     return {
         "draft": draft,
         "html_url": f"https://example.invalid/{number}",
@@ -59,43 +51,6 @@ def pr_node(
         "_files": [{"filename": p} for p in paths],
         "number": number,
         "title": title or f"PR {number}",
-        "files": {
-            "totalCount": len(paths) if total is None else total,
-            "pageInfo": {
-                "hasNextPage": (
-                    cursor is not None if has_next is None else has_next
-                ),
-                "endCursor": cursor,
-            },
-            "nodes": [{"path": p, "changeType": change_type} for p in paths],
-        },
-    }
-
-
-def files_page(paths, cursor=None, change_type="MODIFIED"):
-    """Build the FILES_QUERY response shape for one page of files.
-
-    Every field this injects must actually be SELECTED by FILES_QUERY. A
-    fixture is not evidence about the system it imitates: an earlier
-    revision injected `changeType` while the query requested `path` alone,
-    so the page-two rename test passed against a field the real API never
-    returned and the fix it certified was dead code. The assertions just
-    below pin the fixture to the query so that cannot recur silently.
-    """
-    return {
-        "repository": {
-            "pullRequest": {
-                "files": {
-                    "pageInfo": {
-                        "hasNextPage": cursor is not None,
-                        "endCursor": cursor,
-                    },
-                    "nodes": [
-                        {"path": p, "changeType": change_type} for p in paths
-                    ],
-                }
-            }
-        }
     }
 
 
@@ -112,10 +67,10 @@ def fake_fetch(nodes, total=None):
 
 def run_main(argv, fetch=None):
     """Run main() with stdout captured, returning (exit_code, output)."""
-    original, original_fsf = pr_overlap.fetch_rest, pr_overlap.file_set_for_rest
+    original, original_fsf = pr_overlap.fetch, pr_overlap.file_set_for
     if fetch is not None:
-        pr_overlap.fetch_rest = fetch
-        pr_overlap.file_set_for_rest = lambda o, n, pr: pr_overlap.paths_from_files(
+        pr_overlap.fetch = fetch
+        pr_overlap.file_set_for = lambda o, n, pr: pr_overlap.paths_from_files(
             pr["number"], pr["_files"])
     buffer = io.StringIO()
     try:
@@ -125,47 +80,10 @@ def run_main(argv, fetch=None):
             except SystemExit as exc:
                 code = exc.code
     finally:
-        pr_overlap.fetch_rest = original
-        pr_overlap.file_set_for_rest = original_fsf
+        pr_overlap.fetch = original
+        pr_overlap.file_set_for = original_fsf
     return code, buffer.getvalue()
 
-
-# --- 0. The fixtures must not claim fields the real queries never select --
-# `shared/workflow/fixtures-are-not-evidence.md`: a fixture lives in the
-# repo, is named after real output, and vouches for a shape it may not have.
-# The concrete incident: `files_page()` injected `changeType` while
-# FILES_QUERY selected `path` alone, so the page-two rename test asserted
-# behaviour the real API could never produce, and the fix it certified never
-# executed. These checks run FIRST, because every fetch-side test below is
-# only as good as the fixtures' fidelity to the queries.
-check(
-    "QUERY selects changeType, which the rename fold depends on",
-    "changeType" in pr_overlap.QUERY,
-)
-check(
-    "FILES_QUERY selects changeType too, so a rename on page two is seen",
-    "changeType" in pr_overlap.FILES_QUERY,
-)
-check(
-    "every field files_page() injects is selected by FILES_QUERY",
-    all(
-        field in pr_overlap.FILES_QUERY
-        for field in files_page(["x"])["repository"]["pullRequest"]["files"][
-            "nodes"
-        ][0]
-    ),
-)
-check(
-    "every file field pr_node() injects is selected by QUERY",
-    all(
-        field in pr_overlap.QUERY
-        for field in pr_node(1, ["x"])["files"]["nodes"][0]
-    ),
-)
-check(
-    "both queries page their file connections",
-    "hasNextPage" in pr_overlap.QUERY and "hasNextPage" in pr_overlap.FILES_QUERY,
-)
 
 # --- 1. A duplicate is not a collision -----------------------------------
 # The issue this script closes turned on the distinction: four altdoc PRs
@@ -545,96 +463,6 @@ check(
     not in short_out,
 )
 
-# A payload promising another page while returning no cursor must raise
-# rather than silently dropping every remaining file.
-try:
-    pr_overlap.remaining_files("o", "r", 1, None, 100)
-    no_cursor = False
-except pr_overlap.SweepError:
-    no_cursor = True
-check("remaining_files raises when handed no cursor", no_cursor)
-
-# --- 14. The fetch layer: pagination is actually followed ----------------
-# Nothing exercised the pagination branch before, so a bug there would have
-# silently truncated every large PR's file set.
-_real_graphql = pr_overlap.gh_graphql
-try:
-    pr_overlap.gh_graphql = lambda q, f, c: files_page(["page2.md"])
-    paged = pr_overlap.file_set_for(
-        "o", "r", pr_node(1, ["page1.md"], total=2, cursor="CUR"), 1
-    )
-finally:
-    pr_overlap.gh_graphql = _real_graphql
-check(
-    "a second page of files is fetched and folded into the set",
-    paged == {"page1.md", "page2.md"},
-)
-
-_real_graphql = pr_overlap.gh_graphql
-try:
-    # A cursor that never clears must trip the runaway guard rather than
-    # looping forever.
-    pr_overlap.gh_graphql = lambda q, f, c: files_page(["x.md"], cursor="SAME")
-    pr_overlap.remaining_files("o", "r", 1, "CUR", 1)
-    runaway = False
-except pr_overlap.SweepError:
-    runaway = True
-finally:
-    pr_overlap.gh_graphql = _real_graphql
-check("non-terminating file pagination trips the runaway guard", runaway)
-
-# --- 15. A rename's pre-rename path is folded in -------------------------
-# GraphQL's PullRequestChangedFile has no previousFilename field: a rename's
-# `path` is the NEW path only. So a PR renaming foo.yml -> bar.yml and a PR
-# still editing foo.yml would derive disjoint sets, be reported mergeable in
-# any order, and produce a rename/modify conflict at merge time.
-_real_prev = pr_overlap.previous_filenames
-try:
-    pr_overlap.previous_filenames = lambda o, n, num: ["old.yml"]
-    renamed = pr_overlap.file_set_for(
-        "o", "r", pr_node(1, ["new.yml"], change_type="RENAMED"), 100
-    )
-    unrenamed = pr_overlap.file_set_for(
-        "o", "r", pr_node(2, ["plain.yml"], change_type="MODIFIED"), 100
-    )
-finally:
-    pr_overlap.previous_filenames = _real_prev
-check(
-    "a renamed file contributes BOTH its new and its pre-rename path",
-    renamed == {"new.yml", "old.yml"},
-)
-
-# A rename sitting on page TWO must trigger the REST lookup exactly as one
-# on page one does. Returning only paths from the pagination loop would drop
-# that signal and silently reinstate the blind spot for large PRs.
-_real_prev = pr_overlap.previous_filenames
-_real_graphql = pr_overlap.gh_graphql
-try:
-    pr_overlap.previous_filenames = lambda o, n, num: ["old.yml"]
-    pr_overlap.gh_graphql = lambda q, f, c: files_page(
-        ["new.yml"], change_type="RENAMED"
-    )
-    page2_rename = pr_overlap.file_set_for(
-        "o", "r",
-        pr_node(1, ["plain.md"], total=2, cursor="CUR", change_type="MODIFIED"),
-        1,
-    )
-finally:
-    pr_overlap.previous_filenames = _real_prev
-    pr_overlap.gh_graphql = _real_graphql
-check(
-    "a rename discovered on page two still folds in its pre-rename path",
-    page2_rename == {"plain.md", "new.yml", "old.yml"},
-)
-check(
-    "a PR with no rename pays no REST lookup and keeps its paths",
-    unrenamed == {"plain.yml"},
-)
-check(
-    "the rename makes the otherwise-invisible collision visible",
-    pr_overlap.classify_pair(renamed, {"old.yml"}) == "overlap",
-)
-
 # --- 16. gh failure paths --------------------------------------------------
 # Each must raise rather than return something an empty file set could be
 # built from.
@@ -652,11 +480,11 @@ def with_proc(proc_or_exc):
     return _run
 
 
-def graphql_raises(proc_or_exc):
+def rest_raises(proc_or_exc):
     real = pr_overlap.subprocess.run
     try:
         pr_overlap.subprocess.run = with_proc(proc_or_exc)
-        pr_overlap.gh_graphql("q", [], "o/r")
+        pr_overlap.gh_rest("repos/o/r/pulls", "o/r")
         return None
     except pr_overlap.SweepError:
         return "SweepError"
@@ -668,39 +496,22 @@ def graphql_raises(proc_or_exc):
 
 check(
     "a non-zero gh exit raises rather than returning empty",
-    graphql_raises(FakeProc(code=1, err="boom")) == "SweepError",
+    rest_raises(FakeProc(code=1, err="boom")) == "SweepError",
 )
 check(
     "unparseable JSON raises",
-    graphql_raises(FakeProc(out="not json")) == "SweepError",
+    rest_raises(FakeProc(out="not json")) == "SweepError",
 )
 check(
-    "a GraphQL errors array raises",
-    graphql_raises(FakeProc(out='{"errors":[{"message":"nope"}]}'))
-    == "SweepError",
-)
-check(
-    "an empty data object raises",
-    graphql_raises(FakeProc(out='{"data":null}')) == "SweepError",
+    "a page that is not a list raises",
+    rest_raises(FakeProc(out='[{"message":"nope"}]')) == "SweepError",
 )
 # A MISSING gh must exit 2, not 1. Exit 1 is this script's "collision found"
 # verdict, so an environment with no gh would report a finding it never
 # made -- and a remote/web session has no gh on PATH at all.
 check(
     "a missing gh binary exits with the usage status, not the finding status",
-    graphql_raises(FileNotFoundError(2, "No such file or directory", "gh"))
-    == pr_overlap.USAGE_EXIT,
-)
-
-# --- 17. Remaining usage validation --------------------------------------
-check(
-    "--files-per-page below 1 is rejected",
-    usage_exit(["-R", "o/r", "--files-per-page", "0"]) == pr_overlap.USAGE_EXIT,
-)
-check(
-    "--files-per-page above the GraphQL cap is rejected rather than erroring "
-    "at the API",
-    usage_exit(["-R", "o/r", "--files-per-page", "500"])
+    rest_raises(FileNotFoundError(2, "No such file or directory", "gh"))
     == pr_overlap.USAGE_EXIT,
 )
 
@@ -742,77 +553,6 @@ check(
     "does not exercise `gh`" in control_banner,
 )
 
-# --- 20. Pagination that re-serves a page must not read as complete ------
-# A connection whose endCursor does not advance re-serves the same nodes.
-# Counting raw nodes rather than distinct PR numbers let the total climb
-# past totalCount, so a sweep that saw 2 distinct PRs of 9 set `ok` and
-# exited 0 -- a false clean manufactured by the pagination itself, while
-# the headline visibly said 2 of 9.
-class StuckConnection:
-    """A pullRequests connection that keeps returning the same page."""
-
-    def __init__(self, nodes, total):
-        self.nodes, self.total, self.calls = nodes, total, 0
-
-    def __call__(self, query, fields, context):
-        self.calls += 1
-        return {
-            "repository": {
-                "pullRequests": {
-                    "totalCount": self.total,
-                    "pageInfo": {"hasNextPage": True, "endCursor": "STUCK"},
-                    "nodes": self.nodes,
-                }
-            }
-        }
-
-
-stuck = StuckConnection([pr_node(1, ["a.md"]), pr_node(2, ["b.md"])], total=9)
-_real_graphql = pr_overlap.gh_graphql
-try:
-    pr_overlap.gh_graphql = stuck
-    try:
-        pr_overlap.fetch("o/r", 100, 100)
-        stuck_raised = False
-    except pr_overlap.SweepError:
-        stuck_raised = True
-finally:
-    pr_overlap.gh_graphql = _real_graphql
-check(
-    "a connection re-serving one page trips the runaway guard rather than "
-    "inflating the count",
-    stuck_raised,
-)
-check(
-    "it stopped at the page cap rather than looping forever",
-    stuck.calls == pr_overlap.MAX_PR_PAGES,
-)
-
-# --- 21. A malformed PR node is incompleteness, not something to skip ----
-# GraphQL returns a null entry for a node it cannot serve. Skipping it would
-# shrink the population silently, which is the whole failure this script
-# exists to prevent.
-for label, bad in (("a null node", None), ("a node with no number", {"title": "x"})):
-    _real_graphql = pr_overlap.gh_graphql
-    try:
-        pr_overlap.gh_graphql = lambda q, f, c, _b=bad: {
-            "repository": {
-                "pullRequests": {
-                    "totalCount": 2,
-                    "pageInfo": {"hasNextPage": False, "endCursor": None},
-                    "nodes": [pr_node(1, ["a.md"]), _b],
-                }
-            }
-        }
-        try:
-            pr_overlap.fetch("o/r", 100, 100)
-            raised = False
-        except pr_overlap.SweepError:
-            raised = True
-    finally:
-        pr_overlap.gh_graphql = _real_graphql
-    check(f"{label} is reported as incompleteness rather than skipped", raised)
-
 # --- 22. gh returning undecodable output is not a clean result -----------
 # subprocess reports a pipe-decode failure by leaving stdout None with
 # returncode 0, so a return-code test alone passes and the caller receives
@@ -841,8 +581,9 @@ def with_rest(replies, call):
     def _run(args, **kwargs):
         endpoint = args[2]
         calls.append(endpoint)
-        if "search/" not in endpoint and not {"--paginate", "--slurp"} <= set(args):
-            return FakeProc(code=1, err="REST list without --paginate --slurp")
+        needed = {"--paginate"} if "search/" in endpoint else {"--paginate", "--slurp"}
+        if not needed <= set(args):
+            return FakeProc(code=1, err=f"REST list without {needed}")
         for fragment, reply in replies.items():
             if fragment in endpoint:
                 return reply if isinstance(reply, FakeProc) else FakeProc(
@@ -860,43 +601,57 @@ def with_rest(replies, call):
         pr_overlap.subprocess.run = _real
 
 
-def listing(*numbers, counted=None):
+def listing(*numbers, counted=None, indexed=None):
     return {
         "/pulls?": [[{"number": n} for n in numbers]],
-        "search/": len(numbers) if counted is None else counted,
+        "search/": [False, len(numbers) if counted is None else counted, *(
+            numbers if indexed is None else indexed)],
     }
 
 
-def fetch_rest(replies, limit=100):
-    return with_rest(replies, lambda: pr_overlap.fetch_rest("o/r", limit))
+def fetch_with(replies, limit=100):
+    return with_rest(replies, lambda: pr_overlap.fetch("o/r", limit))
 
 
 calls.clear()
-fetch_rest(listing(1))
+fetch_with(listing(1))
 check("the count precedes the listing", "search/" in calls[0] and "/pulls?" in calls[1])
-two_pages = {"/pulls?": [[{"number": 7}], [{"number": 3}]], "search/": 2}
+two_pages = {"/pulls?": [[{"number": 7}], [{"number": 3}]],
+             "search/": FakeProc(out="[false,2,7]\n[false,2,3]\n")}
 check(
     "REST pages are flattened and ordered by PR number",
-    [n["number"] for n in fetch_rest(two_pages)[2]["nodes"]] == [3, 7],
+    [n["number"] for n in fetch_with(two_pages)[2]["nodes"]] == [3, 7],
 )
-limited = fetch_rest(listing(7, 3, 5), limit=1)[2]
+limited = fetch_with(listing(7, 3, 5), limit=1)[2]
 check(
     "a limit keeps the OLDEST PR while the total still counts all",
     [n["number"] for n in limited["nodes"]] == [3] and limited["totalCount"] == 3,
 )
 for label, replies in (
     ("a PR missing from the listing (search counts more)", listing(1, counted=2)),
-    ("an unreadable page", {"/pulls?": FakeProc(code=1, err="HTTP 502"), "search/": 1}),
-    ("a PR with no number", {"/pulls?": [[{"title": "x"}]], "search/": 1}),
+    ("an unreadable page", {"/pulls?": FakeProc(code=1, err="HTTP 502"), "search/": [False, 1, 1]}),
+    ("a PR with no number", {"/pulls?": [[{"title": "x"}]], "search/": [False, 1, 1]}),
+    ("a failing search", {"/pulls?": [[{"number": 1}]], "search/": FakeProc(code=1)}),
+    ("an unreadable search", {"/pulls?": [[{"number": 1}]], "search/": FakeProc(out="{}")}),
+    ("an empty search reply", {"/pulls?": [[{"number": 1}]], "search/": FakeProc()}),
+    ("a timed-out search", {"/pulls?": [[{"number": 1}]], "search/": [True, 1, 1]}),
+    # Index lag hides a new PR while a close skips another, so the counts
+    # balance and only the numbers show the gap (#5805).
+    ("a skipped PR behind a balanced count", listing(1, 3, counted=2, indexed=(1, 2))),
 ):
     check(
         f"{label} fails loud instead of shrinking the set",
-        isinstance(fetch_rest(replies), pr_overlap.SweepError),
+        isinstance(fetch_with(replies), pr_overlap.SweepError),
     )
+lagged = fetch_with(listing(1, 2, counted=1, indexed=(1,)))
+check(
+    "a new PR the index has not caught up with is not a false alarm",
+    not isinstance(lagged, pr_overlap.SweepError) and lagged[2]["totalCount"] == 2,
+)
 renames = {"/files?": [[{"filename": "n.yml", "previous_filename": "o.yml"}]]}
 check(
     "REST files fold a rename's old path in alongside the new one",
-    with_rest(renames, lambda: pr_overlap.file_set_for_rest("o", "r", {"number": 7}))
+    with_rest(renames, lambda: pr_overlap.file_set_for("o", "r", {"number": 7}))
     == {"n.yml", "o.yml"},
 )
 

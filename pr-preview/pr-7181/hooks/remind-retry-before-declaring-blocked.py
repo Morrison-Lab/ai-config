@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""UserPromptSubmit reminder: report a classifier denial to the user and ask (ai-config#4960).
+"""UserPromptSubmit reminder: retry a classifier denial once, then hand the user the decision.
+
+The rule is Ezra's, settled on ai-config#3008 (2026-12-23): retry the identical
+call once, never reworded or rerouted, then stop. It replaces the earlier
+"report to the user and ask" wording of ai-config#4960.
 
 ai-config#2994, measured 2026-09-02 (PT): an
 `ALLOW_UNREVIEWED_PUSH=1 git push` and the attempt to grant it a permission
@@ -304,8 +308,8 @@ def records(path):
     which is why this is a guard rather than a bug report.
 
     Counting one would be worse than merely wrong. A single denial would read
-    as two, so the reminder would say "you have already re-run it" when
-    nothing was re-run, withhold the one instruction #2994 asked for, and
+    as two, so the reminder would say "you have already used the one retry"
+    when nothing was re-run, withhold the one instruction #2994 asked for, and
     tell the session to report a count that is double the truth -- inside a
     message whose closing line is "report what was measured".
 

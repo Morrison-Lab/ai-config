@@ -29,8 +29,12 @@ esac
 # Read here because the head node runs queue commands only.
 record_quota() {
   echo "home quota ($1):"
-  quota -s 2>&1 || echo "quota command failed"
-}
+  # The time limits keep a stale home mount from hanging the job.
+  timeout 60 quota -s || echo "quota command failed"
+  # A node may have no quota command, and df of the home shows its size limit too.
+  # HOME points at scratch by the second call, so look the real home up.
+  timeout 60 df -P "$(getent passwd "$(id -un)" | cut -d: -f6)" || echo "df of the home failed"
+} 2>&1
 record_quota before >> node_info.txt
 
 work=$scratch/work

@@ -470,9 +470,9 @@ try:
         use("t3", "git push origin alpha"), denial("t3")])
     # The harness replays a record into the same file sometimes: same uuid,
     # same parentUuid, hundreds of lines apart (measured in 4 of 1191 real
-    # transcripts). Counting the replay would say "you have already re-run
-    # it" when nothing was re-run, withhold the retry advice, and double the
-    # reported count.
+    # transcripts). Counting the replay would say "you have already used the
+    # one retry" when nothing was re-run, withhold the retry advice, and
+    # double the reported count.
     replayed = [use("t1"), denial("t1")]
     replayed = replayed + [txt("... work in between ..."), replayed[1]]
     replayed_t = write_transcript(replayed)
@@ -570,6 +570,12 @@ try:
     content += [
         ("retry the identical call once" in out_one,
          "one denial: advises a single retry"),
+        ("never reworded or rerouted" in out_one,
+         "one denial: the retry is the identical call, not a rephrasing"),
+        ("after its second denial, stop" in out_one,
+         "one denial: says to stop after the second denial"),
+        ("that retry is spent" not in out_one,
+         "one denial: does not claim the retry is already used"),
         ("denied once so far" in out_one,
          "one denial: supplies the measured wording"),
         (PUSH in out_one, "one denial: names the denied command"),

@@ -8,7 +8,7 @@ exposes what it holds at once.
 
 DENIES these `gh` commands, directly, under a wrapper such as `xargs`, inside
 `sh -c`, or inside a backtick or `$(...)` substitution:
-- `gh repo delete`, `gh repo archive`, `gh repo edit --visibility ...`,
+- `gh repo delete`, `archive` or `unarchive`, `gh repo edit --visibility ...`,
   `gh repo deploy-key add` or `delete`, `gh issue delete`;
 - `gh api` with DELETE on `repos/O/R`; with PATCH on it and a `private`,
   `visibility` or `archived` field; a POST to its `transfer`; and any write
@@ -21,8 +21,9 @@ ALLOWS reads, `--help`, and a `gh` command that starts with
 user asked for in their own words, which the reply must quote.
 
 NOT COVERED, by choice: merges, force pushes and branch deletions, which have
-their own guards; `curl`; GraphQL; a body passed with `--input`; an endpoint built
-in an earlier command; a command run by `find -exec`, by process substitution, or
+their own guards; `gh repo rename`, which GitHub redirects; `curl`; GraphQL; a body
+passed with `--input`; an endpoint built in an earlier command or fed to `xargs` on
+its input; a command run by `find -exec`, by process substitution, or
 from a heredoc; the other shell spellings listed in ai-config#7037, such as an
 unquoted `$(...)` inside the `gh` command's own arguments; and settings that leave access alone, such as secrets,
 rulesets and releases. It does not test whether the turn read untrusted text,
@@ -55,16 +56,19 @@ WRITES = {"POST", "PUT", "PATCH", "DELETE"}
 SUBCOMMANDS = {
     ("repo", "delete"): "deletes a repository",
     ("repo", "archive"): "archives a repository",
+    ("repo", "unarchive"): "takes a repository out of its archive",
     ("issue", "delete"): "deletes an issue, which GitHub cannot restore",
 }
 # `repos/O/R`, then the rest. A leading variable, or the `{}` of `xargs -I {}`,
 # may also hold both halves (`repos/$REPO/keys`), so such a path is read both ways.
-REPO_ENDPOINTS = (re.compile(r"\Arepos/[^/]+/(?P<name>[^/]+)(?:/(?P<rest>.+))?\Z"),
-                  re.compile(r"\Arepos/(?P<name>\$[^/]+|\{\})(?:/(?P<rest>.+))?\Z"))
+REPO_ENDPOINTS = (re.compile(r"\Arepos/(?P<owner>[^/]+)/(?P<name>[^/]+)(?:/(?P<rest>.+))?\Z"),
+                  re.compile(r"\Arepos/(?P<owner>)(?P<name>\$[^/]+|\{\})(?:/(?P<rest>.+))?\Z"))
 # What `DELETE repos/$REPO/X` can name other than a repository called X.
 SINGLE_SUBPATHS = {"automated-security-fixes", "interaction-limits", "pages",
                    "private-vulnerability-reporting", "subscription",
                    "vulnerability-alerts"}
+API_HOST = re.compile(
+    r"\Ahttps?://(?:api\.github\.com(?::\d+)?|[^/]+/api/v3)(?=/)", re.I)
 ACCESS_PATHS = {"collaborators", "invitations", "keys"}
 ORG_ACCESS = re.compile(
     r"\Aorgs/[^/]+/(?:memberships|members|invitations|outside_collaborators|teams)(?:/|\Z)")
@@ -98,22 +102,24 @@ def _api_change(args):
     method = (method or ("POST" if fields else "GET")).upper()
     if not endpoint or method not in WRITES:
         return None
-    path = re.sub(r"\Ahttps://api\.github\.com", "", endpoint)
-    path = path.split("?", 1)[0].strip("/")
+    path = API_HOST.sub("", endpoint).split("?", 1)[0]
+    path = re.sub(r"/+", "/", path).strip("/")
+    path = re.sub(r"\Arepositories/", "repos/by-id/", path)
     if ORG_ACCESS.match(path):
         return "changes who has access to an organization"
     for pattern in REPO_ENDPOINTS:
         found = pattern.match(path)
-        what = found and _repo_change(method, found["name"], found["rest"], fields)
+        what = found and _repo_change(method, fields, **found.groupdict())
         if what:
             return what
     return None
 
 
-def _repo_change(method, name, rest, fields):
+def _repo_change(method, fields, owner, name, rest):
     """What METHOD on a repository's REST path changes, or None."""
     if rest is None:
-        if method == "DELETE" and name not in SINGLE_SUBPATHS:
+        both_halves = owner.startswith("$") or owner == "{}"
+        if method == "DELETE" and not (both_halves and name in SINGLE_SUBPATHS):
             return "deletes a repository"
         if method == "PATCH" and any(SETTING.match(f) for f in fields):
             return "changes a repository's visibility or archives it"
@@ -125,17 +131,26 @@ def _repo_change(method, name, rest, fields):
     return None
 
 
-def _without_repo_flag(args):
-    """ARGS without `-R o/r`, which gh accepts between a group and its verb."""
-    kept, skip = [], False
+def _command_first(args):
+    """ARGS with the subcommand's words first, then every other word in order.
+
+    gh accepts options before and between those words, and there an option it
+    does not know takes the next word unless it holds `=` or is a cluster.
+    """
+    path, rest, takes_next = [], [], False
     for arg in args:
-        if skip:
-            skip = False
-        elif arg in ("-R", "--repo"):
-            skip = True
-        elif not arg.startswith(("-R", "--repo=")):
-            kept.append(arg)
-    return kept
+        if takes_next:
+            rest.append(arg)
+            takes_next = False
+        elif arg.startswith("-"):
+            rest.append(arg)
+            takes_next = ("=" not in arg and arg not in ("-h", "--help")
+                          and (arg.startswith("--") or len(arg) == 2))
+        elif not path or path in (["repo"], ["issue"], ["repo", "deploy-key"]):
+            path.append(arg)
+        else:
+            rest.append(arg)
+    return path + rest
 
 
 def _asks_for_help(args):
@@ -171,7 +186,7 @@ def _change(argv):
     words = _program(argv, "gh")
     if not words:
         return None
-    args = _without_repo_flag(words[1:])
+    args = _command_first(words[1:])
     if args[:1] == ["api"]:
         return _api_change(args[1:])
     if _asks_for_help(args):

@@ -176,8 +176,9 @@ This section is the exception that the other "required for merging" statements i
   An earlier not-clean cross-model verdict on this PR is waivable only when the unavailability is newer than that finding and the finding has been addressed, rebutted, or deferred per [`fully-clean`](fully-clean.md).
 - **Tell the checker.**
   When the reviewer that produced no verdict is the repo's own OpenCode Code Review check, pass `--reviewer-out-of-quota opencode` to `check-pr-fully-clean.py`.
-  It then counts that check's failure as a NOTE, but only when the job failed at "Fail the check unless the review completed" alone, or at the `require-review` gate whose review job failed that way ([ai-config#6976](https://github.com/Morrison-Lab/ai-config/issues/6976)).
-  A completed review, clean or not, never fails that step, so a NOT_CLEAN verdict is never waived this way.
+  It then counts that check's failure as a NOTE, but only when the review never finished ([ai-config#6976](https://github.com/Morrison-Lab/ai-config/issues/6976)).
+  That means the job failed at "Fail the check unless the review completed" alone with an error annotation saying the run did not finish, or a runner shutdown cut it off, or it is the `require-review` gate of such a job.
+  A finished review never counts, not even one that gha refused at that same step, so a NOT_CLEAN verdict is never waived this way.
   The same flag also demands a clean adversarial self-review of the head.
   The merge hook refuses the failing check all the same until the user waives OpenCode,
   in a form that [`strict-merge-policy`](strict-merge-policy.md#the-users-waiver-of-a-lost-opencode-run) lists ([ai-config#7186](https://github.com/Morrison-Lab/ai-config/issues/7186)).

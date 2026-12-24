@@ -2079,7 +2079,8 @@ def evaluate(cmd, pr_data, override=False, mwr=False):
             )
             if is_superseded_cancelled:
                 continue
-            if check.get("detailsUrl") and check["detailsUrl"] in (pr_data.get("opencodeWaived") or ()):
+            if (is_review_check(check.get("name"))
+                    and check.get("detailsUrl") in (pr_data.get("opencodeWaived") or ())):
                 continue
             failures.append(name)
         elif status in PENDING_CI_STATUSES or st in PENDING_STATUS_STATES:

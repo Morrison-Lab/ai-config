@@ -57,7 +57,7 @@ from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
-from opencode_lost import UNFINISHED  # noqa: E402
+from opencode_lost import LOST_STEP, UNFINISHED  # noqa: E402
 import preview_deploy  # noqa: E402
 
 USER_AGENT = "ai-config-build-pr-payload"
@@ -246,6 +246,9 @@ def fetch_failed_jobs(
     step failing from a real failure (ai-config#6414). Only each step's name
     and conclusion are kept. A job that cannot be read is reported on stderr
     and skipped, which leaves the checker blocking on that run.
+
+    A job that failed at `LOST_STEP` also carries its annotations' messages,
+    which say whether an OpenCode review finished (ai-config#7186).
     """
     out: Dict[str, Dict[str, Any]] = {}
     for c in check_runs_raw:
@@ -263,6 +266,14 @@ def fetch_failed_jobs(
                 for s in raw.get("steps") or []
             ]
         }
+        if {"name": LOST_STEP, "conclusion": "failure"} in out[m.group(1)]["steps"]:
+            try:
+                notes = rest_get(f"/repos/{owner_repo}/check-runs/{m.group(1)}/annotations", token)
+            except PayloadBuildError as exc:
+                print(f"warning: could not read the annotations of job {m.group(1)} ({exc})",
+                      file=sys.stderr)
+                continue
+            out[m.group(1)]["annotations"] = [{"message": n.get("message") or ""} for n in notes]
     return out
 
 

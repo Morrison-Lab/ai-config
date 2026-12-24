@@ -789,7 +789,10 @@ def test_lost_opencode_gate_is_recognised_through_the_payload():
              "html_url": "https://github.com/o/r/actions/runs/6/job/73"}
     lost = "Fail the check unless the review completed"
 
-    def verdict(review_step, listing_fails=False):
+    finished = "OpenCode review failed: the review states no verdict."
+    unfinished = "OpenCode review failed: the CLI exited 124 without completing the review."
+
+    def verdict(review_step, listing_fails=False, said=unfinished):
         asked = []
 
         def rest(path, token, envelope=None):
@@ -800,6 +803,10 @@ def test_lost_opencode_gate_is_recognised_through_the_payload():
                 return [{"id": 71, "name": "review / review", "conclusion": "failure"},
                         {"id": 72, "name": "review / require-review", "conclusion": "failure"},
                         {"id": 74, "name": "review / notify", "conclusion": "success"}]
+            if "/annotations" in path:
+                if said is None:
+                    raise build_pr_payload.PayloadBuildError("HTTP 502")
+                return [{"message": said}]
             step = review_step if path.endswith("/71") else "Assert OpenCode review succeeded"
             return {"steps": [{"name": step, "conclusion": "failure"}]}
 
@@ -816,6 +823,8 @@ def test_lost_opencode_gate_is_recognised_through_the_payload():
 
     excused, asked = verdict(lost)
     check("the gate job of a lost review is excused", excused is True)
+    check("the gate job of a refused finished review still blocks", verdict(lost, said=finished)[0] is False)
+    check("a lost review whose annotations cannot be read still blocks", verdict(lost, said=None)[0] is False)
     check("only the gate's run is listed",
           [a for a in asked if a.endswith("filter=latest")]
           == ["/repos/o/r/actions/runs/5/jobs?filter=latest"])

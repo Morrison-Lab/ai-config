@@ -5,10 +5,12 @@ and `hooks/enforce-mwc-review-gate.py` (Ezra's own OpenCode waiver), so the two
 cannot disagree about which failures a waiver may cover (ai-config#6976, #7186).
 
 A lost review is a run that did not finish: a timeout, a rate limit, or a runner
-that was shut down. gha's `opencode-code-review.yml` posts the review in its
-`Classify and report OpenCode review result` step, so a completed review, clean
-or not, always has that step passing and `Fail the check unless the review
-completed` not failing. Such a run is never lost.
+that was shut down. A review that ran to the end is never lost, even when gha
+refused it (no verdict, wrong commit) and failed the job at the same step a
+timeout does. gha writes the reason in an error annotation on the job, so a job
+that failed at `Fail the check unless the review completed` counts only when
+that annotation is one of the headlines for an unfinished run
+(`UNFINISHED_HEADLINE`, from gha's `classify-opencode-run.sh`).
 
 Everything this module cannot read counts as not lost, so the check keeps blocking.
 """
@@ -23,6 +25,16 @@ CLASSIFY_STEP = "Classify and report OpenCode review result"
 # Conclusions a run that never finished can carry. `action_required` and
 # `startup_failure` are left out: neither is a review that started.
 UNFINISHED = ("failure", "cancelled", "timed_out")
+
+HEADLINE_START = "OpenCode review failed:"
+UNFINISHED_HEADLINE = re.compile(
+    re.escape(HEADLINE_START)
+    + r" (?:the run stopped before the CLI finished"
+    r"|the agent exited successfully but produced no review"
+    r"|the CLI exited \d+ without completing the review)\.")
+
+# The file names of the callers of gha's OpenCode review: every other repository's, and gha's own.
+WORKFLOW_FILES = ("opencode-code-review.yml", "opencode-review.yml")
 
 JOB_URL_RE = re.compile(r"/actions/runs/(\d+)/job/(\d+)(?!\d)")
 
@@ -44,13 +56,24 @@ def _failed(steps):
     return [name for name, conclusion in steps if conclusion == "failure"]
 
 
-def _review_job_lost(conclusion, steps):
-    """True when a `review` job ended without producing a review."""
+def _said_unfinished(job_id, get):
+    """True when the job's annotations say the run did not finish, and nothing else."""
+    notes = get(f"check-runs/{job_id}/annotations?per_page=100")
+    if not isinstance(notes, list) or not all(isinstance(n, dict) for n in notes):
+        return False
+    messages = [str(n.get("message") or "").strip() for n in notes]
+    headlines = [m for m in messages if m.startswith(HEADLINE_START)]
+    return bool(headlines) and all(map(UNFINISHED_HEADLINE.fullmatch, headlines))
+
+
+def _review_job_lost(job_id, conclusion, get):
+    """True when a `review` job ended without finishing a review."""
+    steps = _steps(get(f"actions/jobs/{job_id}"))
     if steps is None or conclusion not in UNFINISHED:
         return False
     failed = _failed(steps)
     if failed == [LOST_STEP]:
-        return True
+        return _said_unfinished(job_id, get)
     if failed:
         return False
     # A runner shut down mid-run leaves no failed step (measured on
@@ -80,11 +103,11 @@ def check_lost(name, conclusion, url, get):
     run_id, job_id = match.groups()
     run = get(f"actions/runs/{run_id}")
     path = run.get("path") if isinstance(run, dict) else None
-    if not isinstance(path, str) or "opencode" not in path.split("@")[0].rsplit("/", 1)[-1].lower():
+    if not isinstance(path, str) or path.split("@")[0].rsplit("/", 1)[-1] not in WORKFLOW_FILES:
         return False
-    steps = _steps(get(f"actions/jobs/{job_id}"))
     if job_name == "review":
-        return _review_job_lost(conclusion, steps)
+        return _review_job_lost(job_id, conclusion, get)
+    steps = _steps(get(f"actions/jobs/{job_id}"))
     if steps is None:
         return False
     failed = _failed(steps)
@@ -100,5 +123,5 @@ def check_lost(name, conclusion, url, get):
               and j.get("conclusion") not in ("success", "skipped", "neutral")]
     return bool(others) and all(
         called_job(j.get("name")) == "review"
-        and _review_job_lost(j.get("conclusion"), _steps(get(f"actions/jobs/{j.get('id')}")))
+        and _review_job_lost(j.get("id"), j.get("conclusion"), get)
         for j in others)

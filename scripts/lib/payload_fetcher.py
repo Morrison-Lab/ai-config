@@ -51,6 +51,10 @@ PR_FILES_PATH = re.compile(r"^repos/[^/]+/[^/]+/pulls/\d+/files(?:\?.*)?$")
 # (ai-config#6414), with the job id captured.
 ACTIONS_JOB_PATH = re.compile(r"^repos/[^/]+/[^/]+/actions/jobs/(\d+)(?:\?.*)?$")
 
+# The annotations of one check run, whose id is also its job's id, read to
+# tell an OpenCode review that never finished (ai-config#7186).
+ANNOTATIONS_PATH = re.compile(r"^repos/[^/]+/[^/]+/check-runs/(\d+)/annotations(?:\?.*)?$")
+
 # The job listing of one workflow run, read to tell a lost OpenCode review
 # from a real failure (ai-config#6976), with the run id captured.
 RUN_JOBS_PATH = re.compile(r"^repos/[^/]+/[^/]+/actions/runs/(\d+)/jobs(?:\?.*)?$")
@@ -229,6 +233,15 @@ class PayloadFetcher:
             if not isinstance(job, dict):
                 return json.dumps({"_not_in_payload": True})
             return json.dumps(job)
+
+        notes_match = ANNOTATIONS_PATH.match(path)
+        if notes_match:
+            # Optional, like the steps beside it: absent or malformed means
+            # "not known", and the checker keeps blocking on the failed run.
+            jobs = self.payload.get("check_run_jobs")
+            job = jobs.get(notes_match.group(1)) if isinstance(jobs, dict) else None
+            notes = job.get("annotations") if isinstance(job, dict) else None
+            return json.dumps(notes if isinstance(notes, list) else {"_not_in_payload": True})
 
         run_jobs_match = RUN_JOBS_PATH.match(path)
         if run_jobs_match:

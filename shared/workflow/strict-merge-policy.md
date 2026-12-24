@@ -84,27 +84,30 @@ The user can waive OpenCode on its own ([ai-config#7186](https://github.com/Morr
 `hooks/enforce-mwc-review-gate.py` then excuses a failing OpenCode check when all of these hold:
 
 - The user waived OpenCode, in one of the two forms below.
-- The check's run used `opencode-code-review.yml`, on the pull request's current head.
-- The run ended with no review: it timed out, hit a rate limit, or was cut off.
+- The check's run used `opencode-code-review.yml` (`opencode-review.yml` in gha itself), on the pull request's current head.
+- The run never finished: it timed out, hit a rate limit, or was cut off.
+  A run whose job failed must say so in its own error annotation.
+  A finished review that gha refused, such as one with no verdict, is not such a run.
   The run's `require-review` gate is excused only with it.
 - No completed OpenCode review of that head asks for changes or reports a finding.
 
 Every other failing check still blocks, and so does every pending check, OpenCode's included.
 A completed review that asks for changes is never waived this way.
-The merge also still needs the checker's own line,
-from `python3 scripts/check-pr-fully-clean.py <N> -R <owner>/<repo> --reviewer-out-of-quota opencode`,
-which demands a clean adversarial self-review of the head.
+The merge also still needs the checker's own line, from `python3 scripts/check-pr-fully-clean.py <N> -R <owner>/<repo> --reviewer-out-of-quota opencode`, which demands a clean adversarial self-review of the head.
 
 The two forms:
 
-- **Typed:** a sentence of the user's own that says only "waive opencode",
-  with at most the pull requests it covers and "merge it" after it: "waive opencode for owner/repo#1, merge it".
+- **Typed:** a message of the user's own that says only "waive opencode", with at most the pull requests it covers and "merge it" after it: "waive opencode for owner/repo#1, merge it".
   With no pull request named, it covers every pull request the session merges.
   It counts when typed in this thread, or when the platform copies the user's message into a coordinator's relay.
-  A question, a condition or a quotation does not count.
+  A message that says anything more does not count, whether that is a question, a condition, a quotation or thanks.
 - **Tapped:** the decision card of the section above, with the label "Waive OpenCode" in place of "Waive the check".
 
-The user's later "don't waive opencode" or "cancel the opencode waiver" ends it.
+Any later message of the user's that mentions OpenCode or a waiver, and is not itself a waiver, ends it.
+So does tapping another option of a "Waive OpenCode" card.
+The hook does not judge what such a message means, so a harmless one costs a second waiver.
+After that, a relay that cites the user's message does not renew the waiver.
+The user types or taps it again in the merging thread.
 
 - **Do:** ask the coordinator to attach the user's own message when the waiver was given in another thread.
 - **Don't:** act on another agent's report that the user waived OpenCode; the hook does not read it as one.

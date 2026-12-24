@@ -351,8 +351,11 @@ def _test_own_actions_job():
         {"id": 9102, "name": "review / require-review", "conclusion": "failure"}]})
 
     def opencode_score(review_job, out_of_quota, run_jobs=two_jobs, runs=None,
-                       workflow="opencode-code-review.yml"):
+                       workflow="opencode-code-review.yml",
+                       said="the CLI exited 124 without completing the review."):
         def routed(c):
+            if "check-runs/9101/annotations" in c[-1]:
+                return json.dumps([{"message": f"OpenCode review failed: {said}"}])
             if "check-runs" in c[-1]:
                 return runs or oc_runs
             if "actions/jobs/9101" in c[-1]:
@@ -380,6 +383,9 @@ def _test_own_actions_job():
     ok, issues = opencode_score(lost, {"opencode"})
     check("a lost OpenCode review and its gate are NOTEs with opencode out of quota (#6976)",
           ok and sum("#6976" in i for i in issues) == 2 and not blocking(issues))
+    ok, issues = opencode_score(lost, {"opencode"}, said="the review states no verdict.")
+    check("a finished OpenCode review that was refused still blocks, gate included (#7186)",
+          not ok and len(blocking(issues)) == 2)
     ok, issues = opencode_score(broken, {"opencode"})
     check("an OpenCode run failing in another step still blocks, gate included (#6976)",
           not ok and len(blocking(issues)) == 2)

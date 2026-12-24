@@ -33,8 +33,17 @@ NEVER_RAN = steps(("Set up job", "success"), (RUN_STEP, "skipped"))
 GATE = steps((GATE_STEP, "failure"))
 
 
+def notes(*messages):
+    return [{"annotation_level": "failure", "message": m} for m in messages]
+
+
+CLI_EXITED = "OpenCode review failed: the CLI exited 124 without completing the review."
+REFUSED = "OpenCode review failed: the review states no verdict."
+UNFINISHED = notes(CLI_EXITED, "Process completed with exit code 1.")
+
+
 def lost(name="review / review", conclusion="failure", review=TIMED_OUT, path=OPENCODE,
-         review_conclusion="failure", extra=(), gate=GATE, total=None, url=URL):
+         review_conclusion="failure", extra=(), gate=GATE, total=None, url=URL, said=UNFINISHED):
     job = "72" if name.endswith("require-review") else "71"
     jobs = [{"id": 71, "name": "review / review", "conclusion": review_conclusion},
             {"id": 72, "name": "review / require-review", "conclusion": "failure"},
@@ -44,6 +53,9 @@ def lost(name="review / review", conclusion="failure", review=TIMED_OUT, path=OP
         "actions/jobs/71": review,
         "actions/jobs/72": gate,
         "actions/jobs/73": INSTALL,
+        "actions/jobs/75": TIMED_OUT,
+        "check-runs/71/annotations?per_page=100": said,
+        "check-runs/75/annotations?per_page=100": UNFINISHED,
         "actions/runs/5/jobs?filter=latest&per_page=100":
             {"jobs": jobs, "total_count": len(jobs) if total is None else total},
     }
@@ -55,6 +67,18 @@ def main():
     check("an upper-case conclusion reads the same", lost(conclusion="FAILURE"))
     check("a review cut off by a runner shutdown is lost", lost(review=CUT_OFF))
     check("a review cancelled before any step is lost", lost(conclusion="cancelled", review=steps()))
+    for headline in ("the run stopped before the CLI finished.",
+                     "the agent exited successfully but produced no review.",
+                     "the CLI exited 1 without completing the review."):
+        check(f"a run that ended with {headline!r} is lost",
+              lost(said=notes(f"OpenCode review failed: {headline}")))
+    check("a finished review that gha refused is not lost", not lost(said=notes(REFUSED)))
+    check("a refusal beside an unfinished headline is not lost",
+          not lost(said=notes(CLI_EXITED, REFUSED)))
+    check("a headline with more after it is not lost", not lost(said=notes(CLI_EXITED + " But no.")))
+    check("a run that gives no reason is not lost",
+          not lost(said=notes("Process completed with exit code 1.")))
+    check("a run whose annotations cannot be read is not lost", not lost(said=None))
     check("a completed review is not lost", not lost(review=REVIEWED))
     check("a completed review whose job was then cancelled is not lost",
           not lost(conclusion="cancelled", review=REVIEWED))
@@ -67,6 +91,9 @@ def main():
     check("another job of the OpenCode workflow is not lost", not lost(name="review / notify"))
     check("another reviewer's workflow is not lost",
           not lost(path=".github/workflows/gemini-code-review.yml"))
+    check("a run of gha's own caller is lost", lost(path=".github/workflows/opencode-review.yml"))
+    check("another workflow with opencode in its name is not lost",
+          not lost(path=".github/workflows/opencode-security-review.yml"))
     check("a directory named opencode does not make the workflow OpenCode's",
           not lost(path="opencode/workflows/validate.yml"))
     check("an unreadable run is not lost", not lost(path=None))
@@ -84,6 +111,9 @@ def main():
           not lost(name=gate, review_conclusion=None))
     check("the gate beside another failed job is not lost", not lost(
         name=gate, extra=[{"id": 73, "name": "review / notify", "conclusion": "failure"}]))
+    check("the gate of a refused review is not lost", not lost(name=gate, said=notes(REFUSED)))
+    check("the gate beside another job that failed at a step of the same name is not lost", not lost(
+        name=gate, extra=[{"id": 75, "name": "review / notify", "conclusion": "failure"}]))
     check("the gate of a partly listed run is not lost", not lost(name=gate, total=150))
 
     print(f"{len(FAILURES)} failure(s)")

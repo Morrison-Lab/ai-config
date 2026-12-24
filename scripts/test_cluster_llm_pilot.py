@@ -157,9 +157,12 @@ class RunScriptTest(unittest.TestCase):
 
     def test_triage_starts_the_server_and_writes_results(self):
         # The server stub stays up until cleanup kills it.
+        # The readiness check waits for the server's arguments, so cleanup cannot kill it before they are logged.
         stubs = {
-            "apptainer": 'case "$*" in "run --nv"*) exec sleep 30 ;; *) echo apptainer ;; esac',
-            "curl": self.CURL,
+            "apptainer": 'echo "$*" >> apptainer_args.txt; '
+            'case "$*" in "run "*--nv*) exec sleep 30 ;; *) echo apptainer ;; esac',
+            "curl": 'case "$*" in */props) for _ in $(seq 100); '
+            'do grep -q -e --nv apptainer_args.txt && break; /bin/sleep 0.1; done ;; esac; ' + self.CURL,
             "python3": '[ "$1" = triage.py ] && echo "$LLAMA_API_KEY" > "$4" || echo python',
         }
         result = self.run_script(mode="triage", stubs=stubs)
@@ -169,6 +172,11 @@ class RunScriptTest(unittest.TestCase):
         self.assertIn("home quota (after)", result.outputs["node_info.txt"])
         key = result.outputs["results.json"].strip()
         self.assertIn(f"Authorization: Bearer {key}", result.outputs["curl_config.txt"])
+        # Options after the image would go to the server instead of apptainer.
+        runs = [a for a in result.outputs["apptainer_args.txt"].splitlines() if a.startswith("run ")]
+        self.assertEqual(len(runs), 2)
+        for args in runs:
+            self.assertIn(" --cwd /app ", args.partition("/llama.sif")[0])
 
     def test_failure_leaves_an_error_marker_and_the_quota(self):
         cases = {

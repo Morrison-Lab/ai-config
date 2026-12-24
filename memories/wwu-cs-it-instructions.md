@@ -40,6 +40,14 @@ Ezra, 2026-12-22 06:19 UTC: "make sure not to fill my cluster home dir".
   So the 150 GiB is a limit on this home, and `df` on `cf463-02` reports this home's own limit and use.
 - **Don't:** download weights or container images with the default cache paths, which are in the home.
 
+Apptainer (1.5.3) starts a Docker image in the job's own directory, not in the image's `WORKDIR`.
+The server in llama.cpp's `server-cuda` image (build `b13681`) finds its own libraries through its current directory,
+so it must start in `/app`.
+Triage job 31889 (2026-12-24) started it elsewhere and stopped with `libllama-server-impl.so: cannot open shared object file`.
+
+- **Do:** pass `--cwd` with the image's `WORKDIR`, such as `apptainer run --cwd /app`, when the program needs it.
+- **Don't:** read a missing library inside the container as a GPU driver problem before checking the working directory.
+
 ## Ezra's head-node rule
 
 Ezra, 2026-12-04: "make sure we never compute on the head nodes;

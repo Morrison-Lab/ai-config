@@ -29,7 +29,8 @@ def check(name, cond):
 
 FILES = {
     "hooks/guard.py": "import helper, pkg\nCONFIG = 'rules.json'\nSIBLING = 'sibling.py'\n",
-    "hooks/test-guard.py": "# runs hooks/guard.py and reads notes.txt.\n# reads .guardrc\n",
+    "hooks/test-guard.py": "# runs hooks/guard.py and reads notes.txt.\n# reads .guardrc\nNAMES = ['by-stem']\n",
+    "hooks/by-stem.py": "\n",
     "hooks/sibling.py": "FAR = 'hooks/far.py'  # a sibling loaded by path, as _sibling() does\n",
     "hooks/far.py": "\n",
     "hooks/notes.txt": "\n",
@@ -83,6 +84,7 @@ def test_selector():
         check("an imported package's __init__.py selects it", sel.needed(seeds, ["hooks/pkg/__init__.py"]))
         check("a data file the subject names selects it", sel.needed(seeds, ["hooks/rules.json"]))
         check("a name ending a sentence still matches", sel.needed(seeds, ["hooks/notes.txt"]))
+        check("a hyphenated script named without its suffix matches", sel.needed(seeds, ["hooks/by-stem.py"]))
         check("a dotfile name matches", sel.needed(seeds, ["hooks/.guardrc"]))
         check("siblings loaded by path are followed like imports", sel.needed(seeds, ["hooks/far.py"]))
         check("a deleted path selects every suite", sel.needed(seeds, ["hooks/gone.py"]))
@@ -133,6 +135,11 @@ def test_selector():
 def test_live_tree():
     """A hook two path-loads away from a suite's subject still selects it."""
     sel = Selector(HERE.parent)
+    # The two misses that reached CI (ai-config#6410, #7267).
+    check("live: the gate script selects a test that loads it",
+          sel.needed(["scripts/test_payload_fetcher.py"], ["scripts/check-pr-fully-clean.py"]))
+    check("live: a hook selects a shared test that names it without .py",
+          sel.needed(["scripts/test_tool_names.py"], ["hooks/require-guide-rules.py"]))
     seeds = ["hooks/test-flag-blocker-without-retry.py", "hooks/flag-blocker-without-retry.py"]
     used = seeds + ["hooks/no-unfiled-finding.py", "hooks/no-fable-subagent.py"]
     check("live: every path these checks use exists", set(used) <= set(sel.files))

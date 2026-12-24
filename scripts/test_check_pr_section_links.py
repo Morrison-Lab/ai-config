@@ -378,6 +378,27 @@ class FetchPr(unittest.TestCase):
         _, gaps, _, _, _ = sl.check_pr("Org/notes", "12", fetch=self.fetch)
         self.assertEqual(gaps, [])
 
+    def test_renamed_repo_links_its_new_pages_path(self):
+        # A session scoped to the old name reaches the repo under it, but the
+        # previews live under the new name, which the PR's base reports (ai-config#7217).
+        real = self.fetch
+
+        def renamed(path: str) -> bytes:
+            out = real(path)
+            if path == "repos/Org/notes/pulls/12":
+                data = json.loads(out)
+                data["base"] = {"repo": {"full_name": "Org/newnotes"}}
+                return json.dumps(data).encode()
+            return out
+
+        _, _, _, site, _ = sl.check_pr("Org/notes", "12", fetch=renamed)
+        self.assertEqual(site, "https://org.github.io/newnotes/")
+
+    def test_canonical_repo_falls_back_to_the_name_given(self):
+        self.assertEqual(sl.canonical_repo({}, "Org/notes"), "Org/notes")
+        self.assertEqual(sl.canonical_repo({"base": {"repo": {}}}, "Org/notes"), "Org/notes")
+        self.assertEqual(sl.canonical_repo({"base": None}, "Org/notes"), "Org/notes")
+
     def test_pr_opened_before_the_rule_is_reported_not_blocked(self):
         self.created_at = "2026-12-01T12:00:00Z"
         _, gaps, _, _, exempt = sl.check_pr("Org/notes", "12", fetch=self.fetch)

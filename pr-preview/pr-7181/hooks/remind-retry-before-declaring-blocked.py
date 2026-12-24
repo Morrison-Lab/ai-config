@@ -41,8 +41,8 @@ refreshing the classifier's per-conversation state.
 #2994 does not record whether its successful attempt followed a restart, so
 the two readings are unsettled. The reminder this hook prints is right under
 either: reporting "denied N times so far" instead of "cannot" is accurate
-whichever mechanism holds, and the decision to retry belongs to the user, per
-Ezra's rule not to push past classifier denials (ai-config#4960). Any claim
+whichever mechanism holds, and the retry budget is Ezra's rule on
+ai-config#3008: one identical retry, then the decision belongs to the user. Any claim
 stronger than that would be asserting the thing the incident is about.
 
 WHY THIS INJECTS RATHER THAN BLOCKS
@@ -467,11 +467,11 @@ def message(label, stretch, total, shapes=1):
         # Ezra settled this on ai-config#3008 (2026-12-23): one identical
         # retry, then stop and hand the user the decision.
         act = (
-            "You have already re-run it. The rule (ai-config#3008, "
-            "Ezra, 2026-12-23): retry the identical call once, never "
-            "reworded or rerouted; after its second denial, stop and hand "
-            "the user the decision (push manually, restart the session, add "
-            "a permission rule).\n"
+            "You have already used the one retry. The rule (ai-config#3008, "
+            "Ezra, 2026-12-23) was to retry the identical call once, never "
+            "reworded or rerouted; that retry is spent, so stop and hand "
+            "the user the decision (push manually, restart the session, "
+            "add a permission rule).\n"
         )
     warn = ""
     if shapes > 1:

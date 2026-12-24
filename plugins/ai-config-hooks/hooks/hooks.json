@@ -2694,6 +2694,13 @@
             "timeout": 10,
             "script": "no-unlinked-style-guide-citation.py",
             "why": "ai-config#6579. Ezra, 2026-12-09 (cai): 'when you refer to the lab style guide in review comments, always hyperlink to the specific location in the style guide.' Denies a review, review comment, reply or issue comment (gh api to pulls/<n>/reviews, pulls/<n>/comments, pulls/comments/<id>, issues/<n>/comments, issues/comments/<id>, through -f/-F body fields, -F body=@file or --input review JSON; gh pr comment|review and gh issue comment; the GitHub MCP comment and review tools) whose body names a lab style guide (psc, psw, vds, the lab manual, the lab style) with no deep link (<site>/<page>.html#<id>, or a blob link pinned to #L lines), or links a guide page or source file with no anchor. Each review comment is judged on its own; code spans, fences and repository references such as psc#119 pass. A deny, not a reminder, because the failing shape is lexical (ai-config#4741). ALLOW_UNLINKED_STYLE_CITATION=1 overrides. Fails open on parse trouble or an unreadable body."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-untracked-deferral.py'",
+            "timeout": 10,
+            "script": "no-untracked-deferral.py",
+            "why": "ai-config#6966: an agent answered an optional review suggestion (mcs#447) with 'skipping it', linked only the blocking issue, and filed nothing until Ezra asked 'did you file it?'. Denies a forge comment about a review that puts a finding off in a block that does not name the issue tracking it. ALLOW_UNTRACKED_DEFERRAL='<reason>' overrides. Fails open on parse trouble or an unreadable body."
           }
         ]
       }

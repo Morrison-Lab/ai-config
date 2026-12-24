@@ -354,6 +354,9 @@ Tell the user what you did and give a **clickable URL** to the PR/MR (and to the
   "Informational" / "Not a blocker" / "Nit" / "optional" / "consider" still require A, R, or D — never K.
 - **Rebuttals must be falsifiable** — point to specific code, behavior, or documentation.
 - **Deferrals must be tracked.** A defer without a filed issue is just ignoring with extra words.
+  An optional or nit finding you decline for scope needs its own issue too, filed before the reply and linked in it as filed.
+  A link to the issue that blocks the change does not track the finding ([ai-config#6966](https://github.com/Morrison-Lab/ai-config/issues/6966)).
+  `hooks/no-untracked-deferral.py` denies a comment that defers a finding with no such link.
 - **Push before you post.** The reviewer should be able to verify Addressed fixes are on the branch.
 - **A `suggestion` block is a hint, not gospel.** Before committing a reviewer's suggested fix, verify it actually works and handles the *general* case — not just the flagged spot. A confident suggestion can overcorrect (e.g. a regex tweak that fixes one form but breaks all the others). If the correct fix differs, apply that and note the divergence in your reply, so the reviewer sees why.
 

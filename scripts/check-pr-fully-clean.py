@@ -640,9 +640,15 @@ _RELAY_HEAD_FIRST_RE = re.compile(
     r"by[ \t]+\*\*([A-Za-z0-9][\w.:/-]*)\*\*([^\n]*)",
     re.IGNORECASE,
 )
-# What may follow the bold name for the relay to count as one provider's: nothing,
-# or a line whose only mention of a model is "its default model".
-_RELAY_DEFAULT_MODEL_RE = re.compile(r"\bits default model\b", re.IGNORECASE)
+# The exact text that may follow the bold name for the relay to count as one
+# provider's: nothing, "its default model", or the line data571#24 used. A
+# looser test let a line that named another model share the identity.
+_RELAY_NO_MODEL_RE = re.compile(
+    r"(?:, its default model| \(its default model\)"
+    r"| \(Antigravity CLI, `agy -p`, its default model\), run on the diff"
+    r" `origin/main\.\.\.pull/\d+/head`\. Quoted verbatim below)?[.:]?\s*",
+    re.IGNORECASE,
+)
 # The model names a relay's first line gives after "model" or "models".
 _RELAY_MODELS_CLAUSE_RE = re.compile(r"(?<![-\w])models?\b(.*)", re.IGNORECASE)
 _RELAY_MODEL_NAME_RE = re.compile(r"`([A-Za-z0-9][\w.:/-]*)`")
@@ -685,9 +691,7 @@ def _relayed_reviewer_identity(body: str) -> Optional[str]:
         return RELAY_IDENTITY_PREFIX + m.group(1).lower()
     m = _RELAY_HEAD_FIRST_RE.match(body)
     if m:
-        rest, defaults = _RELAY_DEFAULT_MODEL_RE.subn("", m.group(2))
-        plain = defaults or not rest.strip(" \t\r.:")
-        if plain and "model" not in rest.lower():
+        if _RELAY_NO_MODEL_RE.fullmatch(m.group(2)):
             return RELAY_IDENTITY_PREFIX + RELAY_PROVIDER + m.group(1).lower()
         return _unidentified_relay(body)
     # A relay announced in another shape (ai-config#6281) is still scanned,
@@ -3211,28 +3215,52 @@ _EMPTY_BLOCKING_SECTION = re.compile(
 )
 
 
-def _blocking_heading_resolves_empty(scan: str, match: re.Match) -> bool:
-    """True for a heading that is exactly "Blocking findings" (or "issues"),
-    over a section that says only that there are none (ai-config#7192).
+# A heading that names blocking findings, "No blocking" and "Non-blocking" aside.
+_BLOCKING_HEADING_LINE = re.compile(
+    r"^[ \t]*#{1,6}(?![^\n]*\b(?:no|non)[- ]blocking)[^\n]*\bblocking\b",
+    re.IGNORECASE | re.MULTILINE,
+)
 
-    Anything else in the section, or on the heading line, keeps blocking.
-    """
-    line_start = scan.rfind("\n", 0, match.start()) + 1
-    section = _EMPTY_BLOCKING_SECTION.match(scan, line_start)
+
+def _is_empty_blocking_section(text: str, line_start: int) -> bool:
+    """True when the heading at ``line_start`` is exactly "Blocking findings"
+    (or "issues") and its section says only that there are none."""
+    section = _EMPTY_BLOCKING_SECTION.match(text, line_start)
     if section is None:
         return False
     following = section.group(3)
     return following is None or len(following) <= len(section.group(1))
 
 
+def _blocking_heading_resolves_empty(
+    scan: str, match: re.Match, body: str
+) -> bool:
+    """True for a "Blocking findings" heading over an empty section
+    (ai-config#7192). Anything else in the section, or on the heading line,
+    keeps blocking.
+
+    ``scan`` has quotes, code spans and fences blanked, so a finding written in
+    one of them would be invisible there. Every "blocking" heading in the
+    original ``body`` must therefore be empty too.
+    """
+    line_start = scan.rfind("\n", 0, match.start()) + 1
+    headings = list(_BLOCKING_HEADING_LINE.finditer(body))
+    return (
+        _is_empty_blocking_section(scan, line_start)
+        and bool(headings)
+        and all(_is_empty_blocking_section(body, h.start()) for h in headings)
+    )
+
+
 def _is_resolved_blocking_mention(
-    scan: str, match: re.Match, cited: Optional[bytearray] = None
+    scan: str, match: re.Match, cited: Optional[bytearray] = None,
+    body: str = "",
 ) -> bool:
     """True for a past blocking state explicitly resolved in the same sentence,
     or a "Blocking findings" heading whose section says there are none."""
     if match.group(0).lower() != "blocking":
         return False
-    if _blocking_heading_resolves_empty(scan, match):
+    if _blocking_heading_resolves_empty(scan, match, body):
         return True
     prefix = scan[max(0, match.start() - 40):match.start()]
     if _PAST_STATE_RE.search(prefix) is None:
@@ -4615,7 +4643,7 @@ def classify_verdict(body: str, state: str = "", author: str = "") -> str:
                 if not _is_negated_resolution(scan, match):
                     continue
             if pat == _BARE_REJECTION:
-                if _is_resolved_blocking_mention(scan, match, cited):
+                if _is_resolved_blocking_mention(scan, match, cited, body):
                     continue
                 if _is_exempt_findings_heading(scan, match.start(), match.end()):
                     continue
@@ -4970,7 +4998,7 @@ def _unresolved_finding_pattern(body: str) -> Optional[str]:
                 if not _is_negated_resolution(scan_body, match):
                     continue
             if pat == _BARE_REJECTION:
-                if _is_resolved_blocking_mention(scan_body, match, cited):
+                if _is_resolved_blocking_mention(scan_body, match, cited, body):
                     continue
                 if _is_exempt_findings_heading(scan_body, match.start(), match.end()):
                     continue

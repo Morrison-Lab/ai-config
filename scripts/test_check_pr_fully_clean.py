@@ -5465,6 +5465,36 @@ def main() -> int:
                 "24", relay_head, TEST_REPO)
         check(f"{label} (ai-config#7178)", relay_ok == expect_ok)
 
+    def agy_line(minute, sha, after_name, verdict):
+        return {
+            "createdAt": f"2026-11-19T05:{minute}:00Z",
+            "author": {"login": "d-morrison"}, "authorAssociation": "MEMBER",
+            "body": (f"Cross-model review of head {sha} by **agy**{after_name}"
+                     f"\n\n> Verdict: {verdict}{relay_footer}"),
+        }
+    old_sha, plain = "d1d96131e66da5e1be205a63354a6620f2dee212", ", its default model"
+    for before, after, expect_ok in (
+        ("", "", True),
+        (plain, "", True),
+        (" (its default model)", plain + ".", True),
+        (" (gemini-3-pro, not its default model)", plain, False),
+        (" (gemini-3-pro instead of its default model)", plain, False),
+        (" (gemini-3-pro, not its default model)",
+         " (claude-x, not its default model)", False),
+        (" (its default model, gemini-3-pro)",
+         " (its default model, claude-x)", False),
+        (" and **kimi**, each on its default model", plain, False),
+        (" (gemini-3-pro)", "", False),
+    ):
+        rounds = [agy_line("00", old_sha, before, "not clean"),
+                  agy_line("01", relay_head, after, "clean"), relay_bot]
+        with patch.object(checker, "run_cmd", return_value=json.dumps(
+                {"comments": rounds, "reviews": []})):
+            relay_ok, _ = checker.check_review_comments(
+                "24", relay_head, TEST_REPO)
+        check(f"agy{before!r} then agy{after!r}: superseded is {expect_ok} "
+              "(ai-config#7178)", relay_ok == expect_ok)
+
     # --- ai-config#6281 (ai-config#6271, 2026-12-01): OpenCode Go relays
     # printed `VERDICT: NOT_CLEAN` as one word, and one relay covered two
     # models under a plural header. Neither was scanned, so the PR read as
@@ -10652,6 +10682,29 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         ("a Blocking findings section with a paragraph after None",
          "### Blocking findings\n\nNone.\n\nThe parser drops the last row.",
          "not-clean"),
+        ("a Blocking findings section with a fenced finding after None",
+         "### Blocking findings\n\nNone.\n\n```\nThe parser drops the last "
+         "row.\n```", "not-clean"),
+        ("a Blocking findings section with a quoted finding after None",
+         "### Blocking findings\n\nNone.\n\n\"The parser drops the last "
+         "row.\"", "not-clean"),
+        ("a Blocking findings section with a quoted finding beside None",
+         "### Blocking findings\n\nNone. \u201cThe parser drops the last "
+         "row.\u201d", "not-clean"),
+        ("a Blocking findings section with a code span after None",
+         "### Blocking findings\n\nNone.\n\n`parse()` `last row`",
+         "not-clean"),
+        ("an empty Blocking section before a Non-blocking heading",
+         "### Blocking findings\n\nNone.\n\n### Non-blocking findings\n\n"
+         "None.", "clean"),
+        ("a code span before the words of a second Blocking heading",
+         "### Blocking findings\n\nNone.\n\n### `parse()` Blocking issues\n\n"
+         "None.", "not-clean"),
+        ("a code span on the Blocking heading",
+         "### Blocking findings `x`\n\nNone.", "not-clean"),
+        ("an empty Blocking section beside one with a fenced finding",
+         "### Blocking findings\n\nNone.\n\n### Blocking issues\n\nNone.\n\n"
+         "```\nThe parser drops the last row.\n```", "not-clean"),
         ("other words on the Blocking heading",
          "### Blocking findings remain\n\nNone fixed.", "not-clean"),
     ):

@@ -57,6 +57,8 @@ Every display in a definition div puts the defined symbol on its left, never a b
 
 An opening motivating problem: check that the page opens, before its first section heading, with a real problem from the field posed as an exercise and solution, and add one when it is missing ([`lecture-conventions`](../../shared/writing/lecture-conventions.md), “Open each chapter or topic page with a motivating problem”).
 
+Remarks: move a claim that a remark argues for into a result div with a proof ([`quarto-remarks-vs-callouts`](../../shared/writing/quarto-remarks-vs-callouts.md#a-claim-argued-in-a-remark-is-a-result)).
+
 Math: [`use-math-macros`](../../skills/use-math-macros/SKILL.llms.md). Look each operator up in the `macros` repository’s `macros.qmd` before writing LaTeX. Add a missing macro there instead of writing `\operatorname`. Also psw’s `chapters/notation/` pages.
 
 Figures and data: [`visuals-everywhere`](../../shared/writing/visuals-everywhere.md), [`quarto-figure-captions`](../../shared/writing/quarto-figure-captions.md), [`quarto-visible-chunk-results`](../../shared/writing/quarto-visible-chunk-results.md). Code produces every output the page shows; never type output. Read each `no-figure` comment on the page: a reason that points at a figure elsewhere is not one, so draw the example’s own case. Pair a level-set plot (a fitted plane’s level line, a decision boundary) with a 3D view that shows the plane at that level slicing the surface ([`graph-and-equation-defaults`](../../shared/writing/graph-and-equation-defaults.md)).

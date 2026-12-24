@@ -5,7 +5,9 @@
 #
 # The built-in token sees public repositories only. The optional secret RULESET_AUDIT_TOKEN
 # (an organization owner's fine-grained token for all repositories, Metadata: read) adds
-# the private ones. With it set, the run fails if any private repository is out of its sight.
+# the private ones. GitHub does not tell that token how many there are, so the run fails when
+# it examines fewer than a set number. The report shows how many it examined: 55 on 2026-12-23,
+# by hand. Lower the number if many are deleted, archived or made public.
 # This log is public, so never pass --show-private here.
 name: Organization rulesets
 
@@ -42,7 +44,7 @@ jobs:
           set -euo pipefail
           args=()
           if [ -n "$AUDIT_TOKEN" ]; then
-            args=(--require-private)
+            args=(--min-private 50)
           else
             echo "Public repositories only: this run has no RULESET_AUDIT_TOKEN." | tee -a "$GITHUB_STEP_SUMMARY"
           fi

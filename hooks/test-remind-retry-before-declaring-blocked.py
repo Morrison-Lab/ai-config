@@ -570,10 +570,10 @@ try:
         ("denied once so far" in out_one,
          "one denial: supplies the measured wording"),
         (PUSH in out_one, "one denial: names the denied command"),
-        # #2994's success came after three denials, so a second-denial
-        # message whose only imperative was "hand the user the decision"
-        # would stop the session short of the thing that worked -- the
-        # incident, reproduced by following the hook.
+        # ai-config#3008 makes "hand the user the decision" the rule at the
+        # second denial. The measured count is still reported, so the user
+        # sees how many denials there were when choosing, including the
+        # three after which #2994's command succeeded.
         ("denied 2 times so far" in out_two,
          "two denials: reports the count, not 'cannot'"),
         # Oldest first. The original command is the one the evidence is

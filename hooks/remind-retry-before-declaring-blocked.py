@@ -145,13 +145,14 @@ about an outage. Widening to it is a separate change with its own evidence.
 
 WHAT THE SECOND DENIAL CHANGES, AND WHAT IT DOES NOT
 -----------------------------------------------------
-Since ai-config#4960 the reminder recommends no re-run at any denial: the
-first denial says to stop and ask. Past the first denial of the stretch, it
-also warns against rephrasing.
+Since ai-config#3008 (Ezra, 2026-12-23) the reminder allows one identical
+retry: the first denial says to retry the same call once, and the second
+denial says to stop and hand the user the decision. Past the first denial of
+the stretch, it also warns against rephrasing.
 
 #2994's success arrived after three denials, on either reading of how many
-were the command itself. The second-denial branch puts that measurement and
-Pattern 43 to the user and lets them choose.
+were the command itself. That measurement and Pattern 43 are background for
+the user's decision, not a license to retry past the second denial.
 
 What it does warn off is variation, which is Pattern 43's actual mechanism:
 "each denied variant makes the classifier more suspicious", its three denials
@@ -466,7 +467,7 @@ def message(label, stretch, total, shapes=1):
         # Ezra settled this on ai-config#3008 (2026-12-23): one identical
         # retry, then stop and hand the user the decision.
         act = (
-            "You have already re-run it once. The rule (ai-config#3008, "
+            "You have already re-run it. The rule (ai-config#3008, "
             "Ezra, 2026-12-23): retry the identical call once, never "
             "reworded or rerouted; after its second denial, stop and hand "
             "the user the decision (push manually, restart the session, add "

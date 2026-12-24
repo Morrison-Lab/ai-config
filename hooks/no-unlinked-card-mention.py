@@ -49,7 +49,7 @@ NOT_DECISION = {"flash", "index", "credit", "debit", "gift", "report", "score",
                 "network", "post", "library", "status", "draft", "review",
                 "settings", "helpline", "info", "summary", "value", "bootstrap",
                 "bslib", "quarto", "playing"}
-CARD_LINK = re.compile(r"\(#cmsg_\w+/cmsg_\w+\)|[?&]thread=cmsg_\w+[^\s)]*\bcmsg_\w+")
+CARD_LINK = re.compile(r"\(#cmsg_\w+/cmsg_\w+\)|https?://[^\s)]*\bcmsg_\w+[^\s)]*\bcmsg_\w+")
 UNIT_BREAK = re.compile(r"\n[ \t]*\n|\n(?=(?:[-*+]|\d+[.)])[ \t])")
 
 # The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).

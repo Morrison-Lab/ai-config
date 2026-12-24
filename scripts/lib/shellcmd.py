@@ -1092,9 +1092,10 @@ def shell_c_expansions(command, max_depth=3):
     the set does not know, such as `flock /tmp/x bash -c` or
     `git bisect run sh -c`. `bash -s` reads its script from stdin, which is not
     in the argv at all; `stdin_shell_scripts` below covers that one.
-    Each of these is a HOLE rather than a design boundary, and they are named here because the previous version of this section listed
-    only the first group and so read as exhaustive (ai-config#1973 review,
-    round 2 finding 9).
+    Each of these is a HOLE rather than a design boundary, and they are named
+    here because the previous version of this section listed only the first
+    group and so read as exhaustive (ai-config#1973 review, round 2
+    finding 9).
 
     So does a `-c` nested more than `max_depth` levels deep. Measured at the
     default of 3: one, two and three levels of `bash -c` reach the push, four
@@ -1242,13 +1243,40 @@ def _heredocs_by_line(command):
         yield command[line_start:line_end], bodies
 
 
+_ECHO_FLAG = re.compile(r"-[neE]+")
+_PRINTF_CONVERSION = re.compile(r"%[^A-Za-z%]*[A-Za-z]")
+
+
 def _printed_text(argv):
     """What `echo` or `printf` in ARGV writes, roughly; `None` for others."""
     argv = without_redirections(argv)
     index = command_program(argv)
-    if index >= len(argv) or os.path.basename(argv[index]) not in ("echo", "printf"):
+    if index >= len(argv):
         return None
-    return " ".join(argv[index + 1:]).replace("\\n", "\n")
+    program, words = os.path.basename(argv[index]), argv[index + 1:]
+    if program == "echo":
+        while words and _ECHO_FLAG.fullmatch(words[0]):
+            words = words[1:]
+        text = " ".join(words)
+    elif program == "printf":
+        text = _printf_text(words[1:] if words[:1] == ["--"] else words)
+    else:
+        return None
+    return text.replace("\\n", "\n")
+
+
+def _printf_text(words):
+    """WORDS as `printf` writes them: the format, reused until they run out."""
+    if not words:
+        return ""
+    form, args = words[0], words[1:]
+    if not args or not _PRINTF_CONVERSION.search(form):
+        return form
+    text = ""
+    while args:
+        text += _PRINTF_CONVERSION.sub(
+            lambda _: args.pop(0) if args else "", form)
+    return text
 
 
 def stdin_shell_scripts(command):

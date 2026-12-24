@@ -212,10 +212,10 @@ RX_DECLARE_MERGE_READY = re.compile(
 # RX_DECLARE_MERGE_READY has no PR/git anchoring of its own, so a plain
 # data-frame merge ("the covariates are good to merge with the outcome
 # table") shares its vocabulary without naming a PR at all -- a real risk
-# in a statistics repo. Require a nearby `#N` reference or a PR/branch
+# in a statistics repo. Require a nearby `#N` or `!N` reference or a PR/branch
 # token before treating a match as a merge-readiness claim.
 RX_PR_ANCHOR = re.compile(
-    r"#\d{1,6}\b|\bpull requests?\b|\bPRs?\b|\bbranch(es)?\b",
+    r"#\d{1,6}\b|(?<!!)!\d{1,6}\b|\b(?:pull|merge) requests?\b|\bPRs?\b|\bbranch(es)?\b",
     re.I,
 )
 _ANCHOR_WINDOW = 80
@@ -271,6 +271,8 @@ def _is_review_verdict(text, hit):
 # half only --- same demotion as in RX_COMPLETE's docstring.
 RX_PARTIAL = re.compile(
     r"gh\s+pr\s+checks|"
+    # GitLab's short surfaces: one pipeline's jobs, never the review half.
+    r"\bglab\s+(?:ci|pipe|pipeline)\s+(?:status|view|list|get)\b|"
     r"\bstatusCheckRollup\b|"
     r"commits/[0-9a-f]{7,40}/check-runs|"
     r"\bget_check_runs\b",
@@ -282,7 +284,7 @@ RX_PARTIAL = re.compile(
 # `check-mr-fully-clean.py` is the GitLab counterpart, run for an MR where
 # `check-pr-fully-clean.py` is run for a PR (ai-config#4161).
 RX_COMPLETE = re.compile(
-    r"(?<!test_)\bcheck-(?:pr|mr)-fully-clean\.py",
+    r"\bcheck-(?:pr|mr)-fully-clean\.py",
     re.I,
 )
 
@@ -307,29 +309,48 @@ RX_PUSH = re.compile(r"git\s+push|create_or_update_file|push_files", re.I)
 # and nothing after an `&&` is. It also cannot see `-R owner/repo 3760`, where
 # the PR trails the flag -- that returns nothing, and returning nothing means
 # falling back to the pre-#3485 behaviour rather than asserting a mismatch.
-# The lookbehind and the trailing lookahead are `RX_COMPLETE`'s own, so a
-# `test_check-pr-fully-clean.py` invocation and a path digit are both excluded
-# here exactly as they are there.
+# The leading `\b` is what excludes a `test_check-pr-fully-clean.py` run, here
+# as in `RX_COMPLETE`: `_` is a word character, so no boundary follows `test_`
+# (ai-config#4184). The trailing lookahead excludes a path digit.
 RX_COMPLETE_ARG = re.compile(
-    r"(?<!test_)\bcheck-(?:pr|mr)-fully-clean\.py[\s\"']+#?(\d{1,6})(?![\w./-])",
+    r"\bcheck-(pr|mr)-fully-clean\.py[\s\"']+[#!]?(\d{1,6})(?![\w./-])",
     re.I,
 )
 
 
-def _complete_refs(blob):
-    """The PR numbers a `check-pr-fully-clean.py` invocation names.
+def _mr_refs(number):
+    """Both spellings of a GitLab MR: `!N`, and the `#N` some messages use."""
+    return {"!" + number, "#" + number}
 
-    Returns a set of `#N` strings so it compares directly against the
-    `#N` references `_claim_window_refs` pulls out of the message, and an
-    empty set when no positional argument is recoverable.
+
+def _complete_refs(blob):
+    """The PR or MR numbers a fully-clean checker invocation names.
+
+    Returns a set of `#N` strings (and `!N` for an MR) so it compares
+    directly against the references `_claim_window_refs` pulls out of the
+    message, and an empty set when no positional argument is recoverable.
     """
-    return {"#" + m.group(1) for m in RX_COMPLETE_ARG.finditer(blob)}
+    refs = set()
+    for m in RX_COMPLETE_ARG.finditer(blob):
+        is_mr = m.group(1).lower() == "mr"
+        refs |= _mr_refs(m.group(2)) if is_mr else {"#" + m.group(2)}
+    return refs
 
 
 # A PR reference in the claim itself, so the warning can name it instead of
 # saying "the PR" generically. First match wins; good enough for a hook that
 # fails open on anything it cannot parse.
-RX_PR_REF = re.compile(r"#\d{1,6}\b")
+# `!N` is a GitLab MR, also after its project, as in `group/project!110`
+# (ai-config#4180).
+RX_PR_REF = re.compile(r"#\d{1,6}\b|(?<!!)!\d{1,6}\b")
+
+# An issue a GitLab message names beside its MR ("!110 closes #12"). It is
+# skipped only when a `!N` is there too, since on GitHub `#N` may be the PR.
+RX_ISSUE_LEAD = re.compile(
+    r"\b(?:clos(?:e|es|ed|ing)|fix(?:es|ed|ing)?|resolv(?:e|es|ed|ing)|issue)"
+    r":?\s+$",
+    re.I,
+)
 
 # Regexes to recover PR references from partial readings and pushes (ai-config#3838).
 # Where a command or payload specifies a PR, associate the reading/push with that PR
@@ -342,6 +363,12 @@ RX_PARTIAL_MCP = re.compile(
     r"[\"'](?:pull_?[nN]umber|pr|pullRequestNumber)[\"']\s*[:=]\s*#?(\d{1,6})\b",
     re.I,
 )
+RX_PARTIAL_MR = re.compile(
+    r"\bglab\s+mr\s+\w+\s+!?(\d{1,6})(?![\w./-])|"
+    r"/merge_requests/(\d{1,6})\b|"
+    r"[\"']merge_request_iid[\"']\s*:\s*[\"']?(\d{1,6})\b",
+    re.I,
+)
 RX_PULL_URL = re.compile(r"/pull/(\d{1,6})\b", re.I)
 RX_GRAPHQL_PR = re.compile(r"pullRequest\s*\(\s*number\s*:\s*(\d{1,6})\b", re.I)
 
@@ -351,12 +378,21 @@ RX_PUSH_BRANCH = re.compile(
 )
 
 
+def _hash_refs(blob):
+    """The `#N` a command's text names.
+
+    A `!N` is left out: in a commit message or an awk script it is plain text,
+    and reading it as the subject would tie the command to another MR.
+    """
+    return {r for r in RX_PR_REF.findall(blob) if r.startswith("#")}
+
+
 def _partial_refs(blob):
     """The PR numbers a partial CI reading names.
 
     Returns a set of `#N` strings, or an empty set if unrecoverable.
     """
-    refs = set(RX_PR_REF.findall(blob))
+    refs = _hash_refs(blob)
     for m in RX_PARTIAL_GH_PR.finditer(blob):
         refs.add("#" + m.group(1))
     for m in RX_PARTIAL_MCP.finditer(blob):
@@ -365,15 +401,18 @@ def _partial_refs(blob):
         refs.add("#" + m.group(1))
     for m in RX_GRAPHQL_PR.finditer(blob):
         refs.add("#" + m.group(1))
+    for m in RX_PARTIAL_MR.finditer(blob):
+        refs |= _mr_refs(next(g for g in m.groups() if g))
     return refs
 
 
 def _push_refs(blob):
     """The PR numbers a push target branch or command names.
 
-    Returns a set of `#N` strings, or an empty set if unrecoverable.
+    Returns a set of `#N` strings, or an empty set if unrecoverable. A branch
+    number stays `#N`, since `issue-12` names an issue rather than MR `!12`.
     """
-    refs = set(RX_PR_REF.findall(blob))
+    refs = _hash_refs(blob)
     for m in RX_PUSH_BRANCH.finditer(blob):
         refs.add("#" + m.group(1))
     return refs
@@ -385,11 +424,16 @@ def _relevant_last_event(events, claim_pr_refs):
     An event with recoverable `refs` matches if `claim_pr_refs` is empty (un-scoped
     claim) or if `refs & claim_pr_refs`.
     An event with empty `refs` (unrecoverable subject) is an un-scoped event,
-    so it matches all claims as a safe fallback.
+    so it matches all claims as a safe fallback. So does an event that shares no
+    reference form with the claim: on GitLab `#N` is an issue, as in a push whose
+    commit message says "closes #12".
     """
     rel = -1
+    claim_forms = {r[0] for r in claim_pr_refs}
     for idx, refs in events:
         if not refs:
+            rel = max(rel, idx)
+        elif claim_forms and not claim_forms & {r[0] for r in refs}:
             rel = max(rel, idx)
         elif not claim_pr_refs:
             rel = max(rel, idx)
@@ -526,8 +570,17 @@ def already_fired(text):
 _LABEL_WINDOW = 120
 
 
+def _claim_ref_matches(text):
+    """Every `#N` and `!N` match, less an issue number named beside an MR."""
+    matches = list(RX_PR_REF.finditer(text))
+    if not any(m.group(0).startswith("!") for m in matches):
+        return matches
+    return [m for m in matches
+            if not RX_ISSUE_LEAD.search(text[max(0, m.start() - 20):m.start()])]
+
+
 def _claim_window_refs(text, hit):
-    """Every `#N` near the claim phrase, in reading order.
+    """Every `#N` or `!N` near the claim phrase, in reading order.
 
     ONE windowed source of truth for what the claim is about, from which
     the two consumers take what each needs. They want different things,
@@ -547,10 +600,10 @@ def _claim_window_refs(text, hit):
     disagree about which references are in play at all.
     """
     if hit is None:
-        return [m.group(0) for m in RX_PR_REF.finditer(text)]
+        return [m.group(0) for m in _claim_ref_matches(text)]
     pos = hit.start()
     end = hit.end()
-    return [m.group(0) for m in RX_PR_REF.finditer(text)
+    return [m.group(0) for m in _claim_ref_matches(text)
             if (m.end() <= pos and pos - m.end() <= _LABEL_WINDOW)
             or (m.start() >= end and m.start() - end <= _LABEL_WINDOW)]
 
@@ -566,15 +619,15 @@ def _pr_label(text, hit=None):
     (#3475 rounds 5 and 6).
     """
     generic = "the PR you named"
+    matches = _claim_ref_matches(text)
     if hit is None:
-        m = RX_PR_REF.search(text)
-        return m.group(0) if m else generic
+        return matches[0].group(0) if matches else generic
     pos = hit.start()
-    before = [m for m in RX_PR_REF.finditer(text)
+    before = [m for m in matches
               if m.end() <= pos and pos - m.end() <= _LABEL_WINDOW]
     if before:
         return before[-1].group(0)
-    after = RX_PR_REF.search(text, pos)
+    after = next((m for m in matches if m.start() >= pos), None)
     if after and after.start() - hit.end() <= _LABEL_WINDOW:
         return after.group(0)
     return generic
@@ -611,8 +664,21 @@ def _relevant_last_subagent(subagent_events, last_partial, claim_pr_refs):
     return relevant, timed
 
 
+def _instrument_command(refs):
+    """The command to run, by forge: `!N` is an MR, and `#N` may be either."""
+    mr = ("    python3 scripts/check-mr-fully-clean.py <MR> "
+          "-p <group/project>\n\n")
+    if refs and all(r.startswith("!") for r in refs):
+        return mr
+    return ("    python3 scripts/check-pr-fully-clean.py <PR> "
+            "-R <owner>/<repo>\n\n"
+            "or, for a GitLab MR:\n\n" + mr)
+
+
 def _format_coverage_warning(hit, read_prs, missing_prs):
-    read = ", ".join(sorted(read_prs))
+    # An MR read is recorded under both spellings; name it once.
+    read = ", ".join(sorted(
+        r for r in read_prs if "!" + r[1:] not in read_prs or r[0] == "!"))
     missing = ", ".join(sorted(missing_prs))
     return (
         "Your message makes a terminal merge-readiness claim -- "
@@ -628,8 +694,7 @@ def _format_coverage_warning(hit, read_prs, missing_prs):
         "failing on a verdict two days older than their own head.\n\n"
         "Score each PR the claim covers, and report each one from its "
         "own exit status:\n\n"
-        "    python3 scripts/check-pr-fully-clean.py <PR> -R "
-        "<owner>/<repo>\n\n"
+        f"{_instrument_command(missing_prs)}"
         "If you have not run it against a PR in this transcript, you "
         "have no evidence about that PR -- say so rather than "
         "extending a neighbour's reading to cover it."
@@ -720,12 +785,12 @@ def _format_warn_claim(hit, is_core, pr_label, last_subagent, subagent_on_topic,
 
     return (
         f"Your message makes a terminal merge-readiness claim about {pr_label} "
-        f"-- \"{hit.group(0).strip()}\" -- with no `check-pr-fully-clean.py` run "
+        f"-- \"{hit.group(0).strip()}\" -- with no fully-clean checker run "
         "in this transcript that postdates the most recent push or subagent "
         "report.\n\n"
         f"{source_note}\n\n"
         f"Before relaying this, run and read the instrument yourself:\n\n"
-        f"    python3 scripts/check-pr-fully-clean.py <PR> -R <owner>/<repo>\n\n"
+        f"{_instrument_command([pr_label])}"
         "reading its EXIT STATUS: 0 clean, 1 a verdict of not-clean (confirm "
         "the output has `  - ` finding bullets, since an unhandled exception "
         "also exits 1), anything else the check having failed to answer.\n\n"
@@ -813,8 +878,8 @@ def main() -> int:
             "reason": (
                 f"Your message declares a PR clean -- \"{hit.group(0).strip()}\" -- but the "
                 "supporting reading in this transcript is `gh pr checks`, "
-                "`statusCheckRollup`, paginated `commits/<sha>/check-runs`, or "
-                "MCP `get_check_runs` --- none of which is the complete instrument for a "
+                "`statusCheckRollup`, paginated `commits/<sha>/check-runs`, "
+                "MCP `get_check_runs`, or `glab ci status` --- none of which is the complete instrument for a "
                 "terminal clean claim.\n\n"
                 "Measured 2026-08-19 on ucdavis/bcs#651 at a5f4f3f2: `gh pr checks` printed "
                 "21 rows, all passing, while the commit endpoint returned 24 runs including "
@@ -827,18 +892,18 @@ def main() -> int:
                 "for missing automated review.\n\n"
                 f"Run an instrument that can authorize the claim about {label}, then "
                 "report from it:\n\n"
-                "    python3 scripts/check-pr-fully-clean.py <PR> -R <owner>/<repo>\n\n"
+                f"{_instrument_command(named_prs)}"
                 "reading its EXIT STATUS three ways -- 0 clean, 1 a verdict of not-clean "
                 "(confirm the output has `  - ` finding bullets, since an unhandled "
                 "exception also exits 1), anything else the check having failed to answer.\n\n"
-                "For the check-run half only, read the endpoint directly with --paginate "
+                "For the check-run half only on GitHub, read the endpoint directly with --paginate "
                 "(an unfinished or failing run on page 2 returns the same empty result as a "
                 "clean head):\n\n"
                 "    gh api \"repos/<owner>/<repo>/commits/<sha>/check-runs?per_page=100\" "
                 "--paginate --jq '.check_runs[]|select(.conclusion!=\"success\" and "
                 ".conclusion!=\"skipped\")|\"\\(.conclusion) \\(.name)\"'\n\n"
                 "That check-runs read does not authorize a terminal fully-clean claim; "
-                "only `check-pr-fully-clean.py` does. "
+                "only the checker does. "
                 "Note the repo may also use legacy commit statuses, which that endpoint does "
                 "not cover; add `commits/<sha>/status` where it does.\n\n"
                 "If you meant a progress report rather than a terminal claim, say the counts "

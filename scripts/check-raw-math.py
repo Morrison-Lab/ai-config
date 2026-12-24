@@ -20,6 +20,11 @@ checked out), as the write-time hook does. Failing that, it looks for
 exactly one `macros/macros.qmd` under the current directory; when it finds
 several, it stops and asks for `--macros`.
 
+Each raw Greek letter (`\\Sigma`, `\\delta`) gets one `advisory:` line per file.
+Those lines never change the exit status, because a passage that discusses the
+notation itself may write the letter. `\\pi` is not listed, since it is usually
+the constant.
+
 Exit status: 0 when nothing is found, 1 when raw notation is found, 2 on a
 usage or read error. The rule is in `skills/use-math-macros/SKILL.md`
 (ai-config#4221).
@@ -33,7 +38,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from raw_math import (  # noqa: E402
-    MATH_SUFFIXES, find_raw, is_library, is_markdown, load_rules,
+    MATH_SUFFIXES, find_greek, find_raw, is_library, is_markdown, load_rules,
     read_macros_library)
 
 SKIP_DIRS = {".git", "_site", "_freeze", ".quarto", "node_modules", "renv"}
@@ -114,6 +119,7 @@ def main(argv=None) -> int:
         return 2
 
     hits = 0
+    greek_uses = 0
     for f in files:
         if is_library(f):
             continue
@@ -125,7 +131,13 @@ def main(argv=None) -> int:
         for lineno, raw, macro in find_raw(text, rules, markdown=is_markdown(f)):
             print(f"{f}:{lineno}: {raw} -> use {macro}")
             hits += 1
-    print(f"check-raw-math: {len(files)} file(s) scanned, {hits} raw notation hit(s)"
+        for letter, where in find_greek(text, markdown=is_markdown(f)).items():
+            more = f" and {len(where) - 1} more use(s)" if len(where) > 1 else ""
+            print(f"{f}:{where[0]}: advisory: {letter}{more} -> use the macro that names "
+                  "the concept, unless this passage discusses the notation")
+            greek_uses += len(where)
+    print(f"check-raw-math: {len(files)} file(s) scanned, {hits} raw notation hit(s), "
+          f"{greek_uses} advisory Greek letter(s)"
           + (f" (rules extended from {macros})" if macros else ""))
     return 1 if hits else 0
 

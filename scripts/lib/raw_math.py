@@ -114,6 +114,11 @@ SYMBOL_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(_INTS + r"\s*_\s*\{\s*(?:" + _BS + r"geqslant|" + _BS + r"geq|"
                 + _BS + r"ge(?![A-Za-z])|>|\u2265)\s*[01]\s*\}"),
      r"\nonnegints or \posints (they print this)"),
+    # A blackboard-bold F is usually a finite field, never the F distribution
+    # that the library's \dF names (ai-config#4517).
+    (re.compile(_BBB + r"(?:\{\s*F\s*\}|F(?![A-Za-z]))"),
+     r"\ffield{q} for the finite field with q elements; for another concept, such as a "
+     r"filtration, a macro named for it (add one if none exists)"),
     # A font command used to spell a symbol. A blackboard-bold N, or a Z that
     # one of the two rules above reports, is left to that rule.
     (re.compile(_BS + r"(?:mathbb(?!\s*(?:\{\s*N\s*\}|N(?![A-Za-z])))|mathcal|mathscr|mathfrak)"
@@ -131,8 +136,15 @@ SYMBOL_RULES: list[tuple[re.Pattern[str], str]] = [
 # A single letter in bold or sans-serif, or inside \text, is usually a
 # matrix, a complexity class, or prose ("E-value"), so single-letter names
 # are matched only in the wrappers that spell an operator.
-_LETTER_WRAPPERS = r"(?:operatorname\*?|mathrm|mathbb)"
+_LETTER_WRAPPERS = r"(?:operatorname\*?|mathrm)"
 _NAME_WRAPPERS = r"(?:operatorname\*?|mathrm|mathit|text|textrm|textup)"
+
+# Greek-letter commands, for the lint's advisory lines (ai-config#4517). \pi
+# is left out, since it is usually the constant.
+_GREEK = re.compile(
+    _BS + r"(?:(?:var)?(?:epsilon|theta|kappa|rho|sigma|phi|Gamma|Delta|Theta|Lambda|Xi|"
+    r"Pi|Sigma|Upsilon|Phi|Psi|Omega)|varpi|alpha|beta|gamma|delta|zeta|eta|iota|"
+    r"lambda|mu|nu|xi|tau|upsilon|chi|psi|omega)(?![A-Za-z])")
 
 _DEFINITION = re.compile(
     r"\\(?:def|newcommand|renewcommand|providecommand|DeclareMathOperator)\*?(?![A-Za-z])")
@@ -334,7 +346,13 @@ def compile_rules(rules: dict[str, str]) -> re.Pattern[str]:
     parts = []
     if letters:
         parts.append(r"\\" + _LETTER_WRAPPERS + r"\s*\{\s*(" + letters + r")\s*\}")
-        parts.append(r"\\mathbb\s+(" + letters + r")\b")
+    # In \mathbb, only the built-in letters name an operator (E, P). A letter
+    # derived from the library (\operatorname{F}, the F distribution) means
+    # something else there: \mathbb{F} is a finite field.
+    bold = alt(n for n in rules if len(n) == 1 and n in BUILTIN_RULES)
+    if bold:
+        parts.append(r"\\mathbb\s*\{\s*(" + bold + r")\s*\}")
+        parts.append(r"\\mathbb\s+(" + bold + r")\b")
     if words:
         parts.append(r"\\" + _NAME_WRAPPERS + r"\s*\{\s*(" + words + r")\s*\}")
     # {\rm E}, \mathop{\rm Var}: the old font switch, any name.
@@ -505,6 +523,27 @@ def _mask_code(lines):
             yield _mask_spans(line)
 
 
+def _scannable_lines(text: str, markdown: bool) -> list[str]:
+    """The text's lines, with code (in Markdown) and macro definitions blanked."""
+    lines = text.splitlines()
+    if markdown:
+        lines = list(_mask_code(lines))
+    return _mask_definitions("\n".join(lines)).split("\n")
+
+
+def find_greek(text: str, markdown: bool = False) -> dict[str, list[int]]:
+    """Map each raw Greek-letter command to the line numbers that use it.
+
+    Advisory: a passage that discusses the notation may write the letter, and
+    this scan cannot tell one, so the caller must not fail on these.
+    """
+    found: dict[str, list[int]] = {}
+    for lineno, line in enumerate(_scannable_lines(text, markdown), 1):
+        for m in _GREEK.finditer(line):
+            found.setdefault(m.group(0), []).append(lineno)
+    return found
+
+
 def find_raw(text: str, rules: dict[str, str] | None = None, markdown: bool = False):
     """Yield (line_number, raw_text, suggested_macro) for each hit.
 
@@ -513,11 +552,7 @@ def find_raw(text: str, rules: dict[str, str] | None = None, markdown: bool = Fa
     """
     rules = rules or BUILTIN_RULES
     rx = compile_rules(rules)
-    lines = text.splitlines()
-    if markdown:
-        lines = list(_mask_code(lines))
-    lines = _mask_definitions("\n".join(lines)).split("\n")
-    for lineno, line in enumerate(lines, 1):
+    for lineno, line in enumerate(_scannable_lines(text, markdown), 1):
         named = []
         for m in rx.finditer(line):
             name = next(g for g in m.groups() if g)

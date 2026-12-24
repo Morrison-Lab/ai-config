@@ -427,6 +427,37 @@ hits = list(find_raw(big, markdown=True))
 check(len(hits) == 1 and time.monotonic() - t0 < 5,
       "a line with 40,000 unmatched backticks scans in under 5 s")
 
+# --- \\mathbb{F} is a finite field; Greek letters are advisory (ai-config#4517)
+with tempfile.TemporaryDirectory() as d:
+    lib = os.path.join(d, "macros.qmd")
+    with open(lib, "w", encoding="utf-8") as fh:
+        fh.write("\\def\\dF{\\operatorname{F}}\n")
+
+    def lint(body, name="a.qmd"):
+        page = os.path.join(d, name)
+        with open(page, "w", encoding="utf-8") as fh:
+            fh.write(body)
+        return subprocess.run([sys.executable, LINT, "--macros", lib, page],
+                              capture_output=True, text=True, encoding="utf-8")
+
+    for raw in ("$\\mathbb{F}_q$", "$\\mathbb F_q$", "$\\Bbb{F}_2$"):
+        r = lint(raw)
+        check(r.returncode == 1 and "\\ffield{q}" in r.stdout and "\\dF" not in r.stdout
+              and "1 raw notation hit" in r.stdout, f"{raw} names \\ffield, once")
+    r = lint("$\\operatorname{F}(2, 3)$")
+    check(r.returncode == 1 and "\\dF" in r.stdout, "\\operatorname{F} still names \\dF")
+    r = lint("$\\mathbb{E}[Y]$ and $\\mathbb P(A)$")
+    check("use \\Ep" in r.stdout and "use \\P (bare" in r.stdout, "\\mathbb{E} and \\mathbb P keep their macros")
+    r = lint("$\\Sigma + \\Sigma$\n\n$\\delta$\n")
+    check(r.returncode == 0 and "a.qmd:1: advisory: \\Sigma and 1 more use(s)" in r.stdout
+          and "a.qmd:3: advisory: \\delta ->" in r.stdout and "3 advisory" in r.stdout,
+          "raw Greek letters are listed and do not fail the lint")
+    r = lint("$\\pi$ `\\Sigma` $\\deltax$ $\\etal$\n\n\\newcommand{\\sdpar}{\\sigma}\n")
+    check(r.returncode == 0 and " 0 advisory" in r.stdout,
+          "\\pi, code spans, longer commands and macro definitions give no advisory")
+check("Sigma" not in hook("Write", {"file_path": "a.qmd", "content": "$\\Sigma$"}),
+      "the write-time hook stays silent on Greek letters")
+
 # --- every list of conditioning macros names the same set -------------------
 ROOT = os.path.dirname(HERE)
 COND_MACROS = ["\\condE", "\\condVar", "\\condCov", "\\condPr",

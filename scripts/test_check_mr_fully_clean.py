@@ -2,8 +2,11 @@
 """Focused tests for the GitLab fully-clean instrument."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import importlib.util
+import os
 import subprocess
 import sys
 import tempfile
@@ -232,6 +235,100 @@ class CheckMrFullyCleanTests(unittest.TestCase):
         })
         result = self.run_checker(value)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+
+    CI = {"GITLAB_CI": "true", "CI_PIPELINE_ID": "9", "CI_JOB_ID": "91"}
+    OWN_JOB = {"id": 91, "name": "review", "status": "running"}
+
+    def run_live(self, siblings, env=None, bridges=(), notes=None, own_status="running"):
+        """Run main() as a job of running pipeline 9, with GitLab stubbed."""
+        value = payload()
+        jobs = [{**self.OWN_JOB, "status": own_status}, *(siblings or [])]
+        requested = []
+
+        def glab(args):
+            path = args[0]
+            requested.append(path)
+            if "/pipelines?" in path:
+                return [{"id": 9, "sha": SHA, "status": "running"}]
+            if "/pipelines/9/jobs" in path:
+                if siblings is None:
+                    MODULE.die("glab api failed: 403")
+                return jobs
+            if "/pipelines/9/bridges" in path:
+                return list(bridges)
+            if "/notes" in path:
+                return value["notes"] if notes is None else notes
+            if "/discussions" in path:
+                return []
+            return value["mr"]
+
+        out = io.StringIO()
+        with patch.object(MODULE, "_run_glab", glab), \
+                patch.dict(os.environ, self.CI if env is None else env, clear=True), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = MODULE.main(["66", "--project", "2058", "--base-ancestor", "yes"])
+        return code, out.getvalue(), requested
+
+    def test_own_running_pipeline_passes_when_every_sibling_did(self):
+        code, out, _ = self.run_live([
+            {"id": 92, "name": "test", "status": "success"},
+            {"id": 93, "name": "lint", "status": "failed", "allow_failure": True},
+            {"id": 94, "name": "deploy", "status": "manual", "allow_failure": True},
+        ], bridges=[{"id": 95, "name": "child", "status": "success"}])
+        self.assertEqual(code, 0, out)
+
+    def test_own_pipeline_blocks_on_any_unfinished_or_failed_sibling(self):
+        for sibling in (
+            {"status": "failed", "allow_failure": False}, {"status": "failed"},
+            {"status": "running"}, {"status": "running", "allow_failure": True},
+            {"status": "created"}, {"status": "canceled", "allow_failure": True},
+            {"status": "manual", "allow_failure": False}, {},
+        ):
+            with self.subTest(sibling=sibling):
+                code, out, _ = self.run_live([{"id": 92, "name": "test", **sibling}])
+                self.assertEqual(code, 1, out)
+                self.assertIn("job test (92) is", out)
+
+    def test_own_pipeline_blocks_on_a_failed_child_pipeline(self):
+        code, out, _ = self.run_live([], bridges=[{"id": 95, "name": "child", "status": "failed"}])
+        self.assertEqual(code, 1, out)
+        self.assertIn("job child (95) is failed", out)
+
+    def test_own_pipeline_blocks_when_its_jobs_cannot_be_read(self):
+        code, out, _ = self.run_live(None)
+        self.assertEqual(code, 1, out)
+        self.assertIn("could not be read", out)
+
+    def test_own_pipeline_blocks_when_this_job_is_not_listed_as_running(self):
+        for kwargs in ({"env": {**self.CI, "CI_JOB_ID": "77"}}, {"own_status": "success"}):
+            with self.subTest(kwargs=kwargs):
+                code, out, _ = self.run_live([], **kwargs)
+                self.assertEqual(code, 1, out)
+                self.assertIn("do not include this one", out)
+
+    def test_running_pipeline_blocks_outside_that_pipeline(self):
+        for env in ({}, {**self.CI, "CI_PIPELINE_ID": "8"}, {**self.CI, "GITLAB_CI": ""}):
+            with self.subTest(env=env):
+                code, out, requested = self.run_live([], env=env)
+                self.assertEqual(code, 1, out)
+                self.assertIn("Pipeline 9 for HEAD 01234567 is running.", out)
+                self.assertFalse([p for p in requested if "/jobs" in p])
+
+    def test_reviewer_note_appears_only_inside_the_job_and_with_review_items(self):
+        code, out, _ = self.run_live([], notes=[])
+        self.assertEqual(code, 1, out)
+        self.assertIn("render a fresh verdict", out)
+        self.assertIn("quorum not met", out)
+        code, out, _ = self.run_live([], notes=[], env={})
+        self.assertNotIn("render a fresh verdict", out)
+        code, out, _ = self.run_live([{"id": 92, "name": "test", "status": "failed"}])
+        self.assertNotIn("render a fresh verdict", out)
+
+    def test_a_payload_cannot_carry_its_own_pipeline(self):
+        result = self.run_checker(payload(
+            pipelines=[{"id": 9, "sha": SHA, "status": "running"}],
+            own_pipeline={"pipeline_id": "9", "job_id": "91", "jobs": [self.OWN_JOB]}))
+        self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
 
     def test_mr_author_helper(self):
         self.assertEqual(MODULE._mr_author({"author": {"username": "demorrison"}}), "demorrison")

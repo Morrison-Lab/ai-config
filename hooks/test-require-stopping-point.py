@@ -206,6 +206,33 @@ if not reply_transcript(MISSING_DECL, narration_text=CLEAN_DECL):
 else:
     print("PASS: undelivered narration with stopping point does not save missing reply-tool declaration")
 
+# The transcript lags the final message (ai-config#2500)
+def lagging_transcript(entry, final):
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "t.jsonl")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"type": "assistant",
+                                "message": {"content": [entry]}}) + "\n")
+        return run_direct_payload(
+            {"transcript_path": path, "last_assistant_message": final})
+
+
+OLD_REPLY = {"type": "text", "text": MISSING_DECL}
+OLD_CLEAN = {"type": "text", "text": CLEAN_DECL}
+TOOL_CLEAN = {"type": "tool_use", "name": "mcp__chat__reply",
+              "input": {"text": CLEAN_DECL}}
+for entry, final, want, label in (
+    (OLD_REPLY, CLEAN_DECL, False, "final message beats a lagging transcript"),
+    (OLD_CLEAN, MISSING_DECL, True, "an earlier declaration does not count"),
+    (OLD_CLEAN, "  ", False, "a blank final message falls back"),
+    (TOOL_CLEAN, MISSING_DECL, False, "a reply-tool post beats narration"),
+):
+    if lagging_transcript(entry, final) != want:
+        print(f"FAIL: {label}")
+        failed += 1
+    else:
+        print(f"PASS: {label}")
+
 # Direct payload tests
 direct_cases = [
     ({"reply": CLEAN_DECL}, False, "direct reply field with clean stopping point passes"),

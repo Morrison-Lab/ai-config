@@ -1247,52 +1247,32 @@
         ]
       },
       {
-        "matcher": "Agent",
+        "matcher": "Agent|Task",
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-fable-subagent.py'",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" flag-dispatch-over-uncommitted.py'",
             "timeout": 10,
-            "script": "no-fable-subagent.py",
-            "why": "Denies an Agent launch that names Fable, or that omits `model` in a session whose own model is Fable (the inherit path is how the violation happens), unless FABLE_SUBAGENT_OK=1 records the user's explicit grant for that launch; warns on a Workflow launch in a Fable session, whose agent() calls it cannot inspect. User directive 2026-09-01, ai-config#2927: 8 of 10 launches in one session inherited Fable and the account hit its usage limit.",
-            "_note_blocks": [
-              "Emits `permissionDecision: deny` only for the two Fable cases above;",
-              "every other Agent launch is untouched, and an unreadable transcript",
-              "adds a note rather than a denial, so a missing file never stops work.",
-              "Never emits `allow`."
-            ]
+            "script": "flag-dispatch-over-uncommitted.py",
+            "why": "Warns when a write-capable Agent launch targets a worktree holding uncommitted work, since the agent cannot tell your changes from its own scratch edits and may discard them."
           }
         ]
       },
       {
-        "matcher": "Task",
+        "matcher": "Agent|Task|Workflow",
         "hooks": [
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-fable-subagent.py'",
             "timeout": 10,
             "script": "no-fable-subagent.py",
-            "why": "Denies an Agent launch that names Fable, or that omits `model` in a session whose own model is Fable (the inherit path is how the violation happens), unless FABLE_SUBAGENT_OK=1 records the user's explicit grant for that launch; warns on a Workflow launch in a Fable session, whose agent() calls it cannot inspect. User directive 2026-09-01, ai-config#2927: 8 of 10 launches in one session inherited Fable and the account hit its usage limit.",
+            "why": "Denies an Agent launch that names Fable, or that omits `model` in a session whose own model is Fable (the inherit path is how the violation happens), unless FABLE_SUBAGENT_OK=1 records the user's explicit grant for that launch; warns on a Workflow launch in a Fable session, whose agent() calls inherit the session model unless each sets `model`, and whose script it cannot inspect. User directive 2026-09-01, ai-config#2927: 8 of 10 launches in one session inherited Fable and the account hit its usage limit.",
             "_note_blocks": [
               "Emits `permissionDecision: deny` only for the two Fable cases above;",
               "every other Agent launch is untouched, and an unreadable transcript",
               "adds a note rather than a denial, so a missing file never stops work.",
-              "Never emits `allow`."
-            ]
-          }
-        ]
-      },
-      {
-        "matcher": "Workflow",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-fable-subagent.py'",
-            "timeout": 10,
-            "script": "no-fable-subagent.py",
-            "why": "Warns on a Workflow launch in a Fable session: its agent() calls inherit the session model unless each sets `model`, and the hook cannot inspect the script, so it names the risk and leaves the decision visible (ai-config#2927).",
-            "_note_warns_never_blocks": [
-              "On the Workflow matcher this script only ever adds context; the deny path is reachable from the Agent matcher alone."
+              "Never emits `allow`.",
+              "On a Workflow launch it only ever adds context."
             ]
           }
         ]
@@ -1350,7 +1330,7 @@
         ]
       },
       {
-        "matcher": "Agent",
+        "matcher": "Agent|Task|SendMessage",
         "hooks": [
           {
             "type": "command",
@@ -1358,30 +1338,14 @@
             "timeout": 10,
             "script": "remind-brief-premises.py",
             "why": "shared/workflow/challenge-the-assignment.md -- reminds when a brief asserts corpus state that nothing derived. Covers SendMessage as well as Agent/Task: a follow-up message to a running agent is where corrections and new premises land, so it is the higher-risk brief (ai-config#1795). Split from the Agent-matcher group so flag-unassigned-worktree.py, which is Agent-only by nature, is not widened with it. Injects rather than blocks."
-          }
-        ]
-      },
-      {
-        "matcher": "Task",
-        "hooks": [
+          },
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" remind-brief-premises.py'",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-stale-review-diff-base.py'",
             "timeout": 10,
-            "script": "remind-brief-premises.py",
-            "why": "shared/workflow/challenge-the-assignment.md -- reminds when a brief asserts corpus state that nothing derived. Covers SendMessage as well as Agent/Task: a follow-up message to a running agent is where corrections and new premises land, so it is the higher-risk brief (ai-config#1795). Split from the Agent-matcher group so flag-unassigned-worktree.py, which is Agent-only by nature, is not widened with it. Injects rather than blocks."
-          }
-        ]
-      },
-      {
-        "matcher": "SendMessage",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" remind-brief-premises.py'",
-            "timeout": 10,
-            "script": "remind-brief-premises.py",
-            "why": "shared/workflow/challenge-the-assignment.md -- reminds when a brief asserts corpus state that nothing derived. Covers SendMessage as well as Agent/Task: a follow-up message to a running agent is where corrections and new premises land, so it is the higher-risk brief (ai-config#1795). Split from the Agent-matcher group so flag-unassigned-worktree.py, which is Agent-only by nature, is not widened with it. Injects rather than blocks."
+            "script": "warn-stale-review-diff-base.py",
+            "why": "verify-comparisons 'A comparison's base is an artifact too' -- a bare local branch as a diff's base widens the range when it is behind, and narrows it when it is ahead of or diverged from its remote in commits the head branch also carries, so a review runs on already-merged work or silently skips part of the change; this names the base and the remote-tracking form.",
+            "_note_see_bash_entry": "Design notes live on this hook's Bash entry, per this file's precedent (require-agent-disclosure.py, warn-stale-issue-edit.py). Repeating them per matcher guarantees sibling divergence on the next correction."
           }
         ]
       },
@@ -1559,13 +1523,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-unauthorized-merge.py'",
-            "timeout": 20,
-            "script": "no-unauthorized-merge.py",
-            "why": "ai-config#5959: a Write, Edit or MultiEdit could create the typed-grant ledger that check_mwc_active() trusts beside an mwc marker, or the marker itself, where the Bash registration never looks; a forged user record in a session transcript would read as a typed grant. DENIES a file-tool write whose path is under ~/.claude/ai-config-state/, of a transcript (~/.claude/projects/**/*.jsonl or the session's transcript_path), and a write of an ai-sessions/<id>.mwc marker with no typed mwc on record."
-          },
-          {
-            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" require-wwu-it-instructions.py'",
             "timeout": 10,
             "script": "require-wwu-it-instructions.py",
@@ -1591,13 +1548,6 @@
             "timeout": 10,
             "script": "no-unexplained-analysis-choice.py",
             "why": "Ezra's rule (2026-11-03, ai-config#4905): every arbitrary analysis choice is explained in detail in the prose; agents ignore a warning, so the rule is a blocking mechanism. Measured on Morrison-Lab/lds fig-logistic-regression, where age was cut into three-year bins with no stated reason. BLOCKS when an edit to a .qmd or .Rmd page adds a binning call (cut(), breaks=, bins=, binwidth=) and adds no prose line holding a reason word. Recognizes binning only, to keep false positives low; `check-unexplained-choices: allow` on the line is the escape hatch. Lexical, so it asks for a reason's existence, not its quality. The gha companion is check-unexplained-choices."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-standing-rule-outside-ai-config.py'",
-            "timeout": 10,
-            "script": "no-standing-rule-outside-ai-config.py",
-            "why": "Ezra, 2026-12-04, 'the preview-link rule only went into lds's own instructions ... why?' and 'empty promise?': the PR-description preview-links rule reached only lds's CLAUDE.md (lds#3672), so mds#959 lacked the links; shared/workflow/global-by-default.md already said instructions are global and nothing enforced it. DENIES a Write, Edit or MultiEdit that adds Ezra-attributed rule text ('Ezra, YYYY-MM-DD', 'Ezra said', 'Ezra's rule') to CLAUDE.md, AGENTS.md, .github/copilot-instructions.md or .github/instructions/*.md of a repository other than ai-config, unless the added text mentions ai-config (the pointer to the global copy) or carries a `repo-only:` marker quoting Ezra scoping it to one repository. Fails open on any parse trouble."
           },
           {
             "type": "command",
@@ -1630,226 +1580,38 @@
         ]
       },
       {
-        "matcher": "mcp__memory__memory_write|mcp__memory__memory_str_replace|mcp__memory__memory_append",
+        "matcher": "Write|Edit|MultiEdit|mcp__memory__memory_write|mcp__memory__memory_str_replace|mcp__memory__memory_append",
         "hooks": [
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-standing-rule-outside-ai-config.py'",
             "timeout": 10,
             "script": "no-standing-rule-outside-ai-config.py",
-            "why": "Ezra, 2026-12-07, Machine Learning course project: \"why do you keep doing that?\" and \"stop making this mistake\", after the project chat saved two of his rules only to its memory index through the memory MCP tools, which the Write|Edit|MultiEdit registration of this hook never saw. DENIES a memory_write, memory_str_replace or memory_append that adds a line attributing a rule to Ezra or carrying a dated quotation unless the line names its home (ai-config#N, ai-config/<path>, ai-config <file>.md|.py|.csv, or a psw, psc or gha issue or PR) or carries a repo-only: or project-only: marker. memory_write is judged only on lines dated within two days, so old rules already in the file do not block it. Fails open on any parse trouble."
+            "why": "Ezra, 2026-12-04, 'the preview-link rule only went into lds's own instructions ... why?' and 'empty promise?': the PR-description preview-links rule reached only lds's CLAUDE.md (lds#3672), so mds#959 lacked the links; shared/workflow/global-by-default.md already said instructions are global and nothing enforced it. DENIES a Write, Edit or MultiEdit that adds Ezra-attributed rule text ('Ezra, YYYY-MM-DD', 'Ezra said', 'Ezra's rule') to CLAUDE.md, AGENTS.md, .github/copilot-instructions.md or .github/instructions/*.md of a repository other than ai-config, unless the added text mentions ai-config (the pointer to the global copy) or carries a `repo-only:` marker quoting Ezra scoping it to one repository. Also covers the memory MCP tools: Ezra, 2026-12-07, Machine Learning course project: \"why do you keep doing that?\" and \"stop making this mistake\", after the project chat saved two of his rules only to its memory index through those tools, which a Write|Edit|MultiEdit matcher never sees. DENIES a memory_write, memory_str_replace or memory_append that adds a line attributing a rule to Ezra or carrying a dated quotation unless the line names its home (ai-config#N, ai-config/<path>, ai-config <file>.md|.py|.csv, or a psw, psc or gha issue or PR) or carries a repo-only: or project-only: marker. memory_write is judged only on lines dated within two days, so old rules already in the file do not block it. Fails open on any parse trouble."
           }
         ]
       },
       {
-        "matcher": "Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-stale-issue-edit.py'",
-            "timeout": 10,
-            "script": "warn-stale-issue-edit.py",
-            "why": "skills/check-history/SKILL.md invokes its issue/PR checks at read time, and the omission is broken at the first Write/Edit, which leaves no artifact for review or tests to catch. Warns, never blocks.",
-            "_note_matcher_shape": [
-              "Three single-tool groups rather than one `Write|Edit|NotebookEdit`",
-              "matcher, chosen under a documented ambiguity rather than despite one.",
-              "",
-              "memories/claude-code-hooks.md records that a matcher containing",
-              "characters OUTSIDE [A-Za-z0-9_- ,|] is evaluated as a JavaScript regex.",
-              "`|` is inside that set, so that note does not say which path a plain",
-              "name or an alternation takes, and nothing here establishes it.",
-              "",
-              "Two readings fail differently, and the shape is safe under any:",
-              "  - If matchers are regexes, `Edit` is unanchored and also matches",
-              "    NotebookEdit, so a NotebookEdit call fires this hook TWICE -- two",
-              "    identical additionalContext injections. Benign: the hook only ever",
-              "    adds context, so a duplicate costs tokens and nothing else.",
-              "  - If matchers are exact strings, `Write|Edit|NotebookEdit` matches no",
-              "    tool at all and the hook is silently inert -- which is the exact",
-              "    failure ai-config#2390 exists to end.",
-              "",
-              "A third reading -- the harness splitting a delimited matcher into a",
-              "name list -- would make the alternation work too. Three groups is",
-              "correct under all three and merely redundant under one, while the",
-              "alternation is dead under one, so it trades a benign duplicate for",
-              "the failure being fixed.",
-              "",
-              "check-hook-catalog.py's registered() also merges these three groups into",
-              "the single string \"Write, Edit, NotebookEdit\", so the catalog check",
-              "cannot see a double binding; ai-config#2535 tracks resolving the",
-              "ambiguity empirically and teaching the checker about it.",
-              "",
-              "The hook re-checks tool_name against its own WRITE_TOOLS set on entry,",
-              "so the matcher is a prefilter rather than the only gate: the Cursor",
-              "names StrReplace/EditNotebook are handled there, not here."
-            ]
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" flag-unmeasured-timestamp.py'",
-            "timeout": 10,
-            "script": "flag-unmeasured-timestamp.py",
-            "why": "AGENTS.md 'Timestamp recaps in local time', session notebook / memory file edit surface (ai-config#2900, #2947). Warns when writing to session notebooks or memory files stating a Pacific clock time without a date reading in the turn."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" flag-unread-commit-citation.py'",
-            "timeout": 10,
-            "script": "flag-unread-commit-citation.py",
-            "why": "The Write half of the Bash entry above. ai-config#3471: warns when writing a commit SHA citation into a non-scratch prose file (.md/.markdown/.txt/.rst/.qmd/.rmd/.ipynb -- a case entry, a memory file) with no read of that commit in the transcript since the current turn began. Scoped to those extensions, not every tracked file, after adversarial review found a GitHub Actions SHA pin and a lockfile hash both false-positive under a broader scope."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-mutation-in-read-only-reviewer.py'",
-            "timeout": 10,
-            "script": "no-mutation-in-read-only-reviewer.py",
-            "why": "ai-config#3612: mechanically blocks file write tools (Write, Edit, NotebookEdit) in read-only personas such as adversarial-reviewer, Explore, and Plan.",
-            "_note_see_bash_entry": "Design notes live on this hook's Bash entry. Repeating them per matcher guarantees sibling divergence on the next correction."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-new-line-breaks-on-edit.py'",
-            "timeout": 10,
-            "script": "warn-new-line-breaks-on-edit.py",
-            "why": "The Write-time counterpart of warn-new-line-breaks-on-push.py above: warns before a Write composes Markdown lines that pack more than one sentence/clause, in a repo that vendors a local new-line-breaks checker. Shares the push hook's own target-repo-vendoring limitation -- a repo that only consumes Morrison-Lab/gha's reusable check-new-line-breaks workflow with no local checker copy gets no warning from either hook, which includes the repo whose incident motivated it (Morrison-Lab/qbt, 2026-09-14/15; ai-config#3747 tracks closing the gap)."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" flag-unsourced-term-attribution.py'",
-            "timeout": 10,
-            "script": "flag-unsourced-term-attribution.py",
-            "why": "A term and year pinned to a document (\"Autumn 2008\" beside a .pdf) is a claim that lives inside the document, and it is broken at composition time, so a rule cannot reach it. Measured on Morrison-Lab/mlg#20, where the year came from the files' mtimes and the PDF's own header said 2007. Warns, never blocks."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-raw-math-notation.py'",
-            "timeout": 10,
-            "script": "warn-raw-math-notation.py",
-            "why": "User directive 2026-10-02: any LaTeX math, in any repo or format, uses the shared semantic macros (d-morrison/macros) wherever a macro names the concept. Broken in a manuscript whose first equation spelled an expectation in raw LaTeX; the rule is broken at composition time inside a Write or Edit, which prose cannot reach. Warns, never blocks: a raw spelling can be deliberate. Patterns live in scripts/lib/raw_math.py, shared with the scripts/check-raw-math.py lint. Tracked as #4221."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-example-without-figure.py'",
-            "timeout": 10,
-            "script": "warn-example-without-figure.py",
-            "why": "ai-config#4851 follow-up. Ezra, 2026-10-23: nearly every #exm- div gets a figure, or a <!-- no-figure: reason --> comment. The strict rule sat in psw teaching.qmd, which agents do not load while drafting, and no notes repo called gha check-exm-figures, so agents wrote bare examples. WARNS, never blocks, when a Write or Edit of a .qmd under a notes repo (lds, mds, pds, sds, mcs, rme, cds, ids, win, cie) adds an #exm- div holding no image, fig- label, @fig- reference, _fig include or no-figure comment. See shared/writing/visuals-everywhere.md. Fails open on parse trouble."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-model-call-without-schema.py'",
-            "timeout": 10,
-            "script": "warn-model-call-without-schema.py",
-            "why": "Ezra, 2026-12-17: prefer structured data over unstructured wherever possible; when code reads a model's reply, ask the API or CLI for a schema-checked reply (response_format json_schema, Gemini responseSchema, Claude Code --json-schema, Codex --output-schema, forced tool use) instead of parsing free text. The miss is made at composition time inside a Write or Edit. WARNS, never blocks, when a code or workflow file gains a model API endpoint, SDK call or headless agent CLI call and neither the edit nor the file holds a schema marker or a structured-output: none: <reason> comment. See shared/workflow/structured-data-in-structured-formats.md. Fails open on parse trouble."
-          }
-        ]
-      },
-      {
-        "matcher": "Edit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-stale-issue-edit.py'",
-            "timeout": 10,
-            "script": "warn-stale-issue-edit.py",
-            "why": "skills/check-history/SKILL.md invokes its issue/PR checks at read time, and the omission is broken at the first Write/Edit, which leaves no artifact for review or tests to catch. Warns, never blocks."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" flag-unmeasured-timestamp.py'",
-            "timeout": 10,
-            "script": "flag-unmeasured-timestamp.py",
-            "why": "AGENTS.md 'Timestamp recaps in local time', session notebook / memory file edit surface (ai-config#2900, #2947). Warns when editing session notebooks or memory files stating a Pacific clock time without a date reading in the turn."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" flag-unread-commit-citation.py'",
-            "timeout": 10,
-            "script": "flag-unread-commit-citation.py",
-            "why": "The Edit half of the Bash entry above. ai-config#3471: warns when editing a commit SHA citation into a non-scratch prose file (.md/.markdown/.txt/.rst/.qmd/.rmd/.ipynb) with no read of that commit in the transcript since the current turn began."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-mutation-in-read-only-reviewer.py'",
-            "timeout": 10,
-            "script": "no-mutation-in-read-only-reviewer.py",
-            "why": "ai-config#3612: mechanically blocks file write tools (Write, Edit, NotebookEdit) in read-only personas such as adversarial-reviewer, Explore, and Plan.",
-            "_note_see_bash_entry": "Design notes live on this hook's Bash entry. Repeating them per matcher guarantees sibling divergence on the next correction."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-new-line-breaks-on-edit.py'",
-            "timeout": 10,
-            "script": "warn-new-line-breaks-on-edit.py",
-            "why": "The Edit half of the same entry: warns before an Edit's new_string composes Markdown lines that pack more than one sentence/clause, in a repo that vendors a local new-line-breaks checker."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" flag-unsourced-term-attribution.py'",
-            "timeout": 10,
-            "script": "flag-unsourced-term-attribution.py",
-            "why": "A term and year pinned to a document (\"Autumn 2008\" beside a .pdf) is a claim that lives inside the document, and it is broken at composition time, so a rule cannot reach it. Measured on Morrison-Lab/mlg#20, where the year came from the files' mtimes and the PDF's own header said 2007. Warns, never blocks."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-raw-math-notation.py'",
-            "timeout": 10,
-            "script": "warn-raw-math-notation.py",
-            "why": "User directive 2026-10-02: any LaTeX math, in any repo or format, uses the shared semantic macros (d-morrison/macros) wherever a macro names the concept. Broken in a manuscript whose first equation spelled an expectation in raw LaTeX; the rule is broken at composition time inside a Write or Edit, which prose cannot reach. Warns, never blocks: a raw spelling can be deliberate. Patterns live in scripts/lib/raw_math.py, shared with the scripts/check-raw-math.py lint. Tracked as #4221."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-example-without-figure.py'",
-            "timeout": 10,
-            "script": "warn-example-without-figure.py",
-            "why": "ai-config#4851 follow-up. Ezra, 2026-10-23: nearly every #exm- div gets a figure, or a <!-- no-figure: reason --> comment. The strict rule sat in psw teaching.qmd, which agents do not load while drafting, and no notes repo called gha check-exm-figures, so agents wrote bare examples. WARNS, never blocks, when a Write or Edit of a .qmd under a notes repo (lds, mds, pds, sds, mcs, rme, cds, ids, win, cie) adds an #exm- div holding no image, fig- label, @fig- reference, _fig include or no-figure comment. See shared/writing/visuals-everywhere.md. Fails open on parse trouble."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-model-call-without-schema.py'",
-            "timeout": 10,
-            "script": "warn-model-call-without-schema.py",
-            "why": "Ezra, 2026-12-17: prefer structured data over unstructured wherever possible; when code reads a model's reply, ask the API or CLI for a schema-checked reply (response_format json_schema, Gemini responseSchema, Claude Code --json-schema, Codex --output-schema, forced tool use) instead of parsing free text. The miss is made at composition time inside a Write or Edit. WARNS, never blocks, when a code or workflow file gains a model API endpoint, SDK call or headless agent CLI call and neither the edit nor the file holds a schema marker or a structured-output: none: <reason> comment. See shared/workflow/structured-data-in-structured-formats.md. Fails open on parse trouble."
-          }
-        ]
-      },
-      {
-        "matcher": "NotebookEdit",
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
         "hooks": [
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-unauthorized-merge.py'",
             "timeout": 20,
             "script": "no-unauthorized-merge.py",
-            "why": "ai-config#5959: NotebookEdit writes whatever notebook_path names, so it could write the typed-grant ledger, a session transcript or an mwc marker, as Write and Edit could. DENIES the same paths the Write|Edit|MultiEdit registration denies."
-          },
+            "why": "ai-config#5959: a Write, Edit, MultiEdit or NotebookEdit could create the typed-grant ledger that check_mwc_active() trusts beside an mwc marker, or the marker itself, where the Bash registration never looks; a forged user record in a session transcript would read as a typed grant. DENIES a file-tool write whose path is under ~/.claude/ai-config-state/, of a transcript (~/.claude/projects/**/*.jsonl or the session's transcript_path), and a write of an ai-sessions/<id>.mwc marker with no typed mwc on record."
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|NotebookEdit",
+        "hooks": [
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-stale-issue-edit.py'",
             "timeout": 10,
             "script": "warn-stale-issue-edit.py",
             "why": "skills/check-history/SKILL.md invokes its issue/PR checks at read time, and the omission is broken at the first Write/Edit, which leaves no artifact for review or tests to catch. Warns, never blocks."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" flag-unmeasured-timestamp.py'",
-            "timeout": 10,
-            "script": "flag-unmeasured-timestamp.py",
-            "why": "AGENTS.md 'Timestamp recaps in local time', session notebook / memory file edit surface (ai-config#2900, #2947). Warns when editing session notebooks or memory files stating a Pacific clock time without a date reading in the turn."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" flag-unread-commit-citation.py'",
-            "timeout": 10,
-            "script": "flag-unread-commit-citation.py",
-            "why": "The NotebookEdit half of the Bash entry above. ai-config#3471: warns when a notebook cell edit writes a commit SHA citation into a non-scratch prose file (.md/.markdown/.txt/.rst/.qmd/.rmd/.ipynb) with no read of that commit in the transcript since the current turn began."
-          },
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-mutation-in-read-only-reviewer.py'",
-            "timeout": 10,
-            "script": "no-mutation-in-read-only-reviewer.py",
-            "why": "ai-config#3612: mechanically blocks file write tools (Write, Edit, NotebookEdit) in read-only personas such as adversarial-reviewer, Explore, and Plan.",
-            "_note_see_bash_entry": "Design notes live on this hook's Bash entry. Repeating them per matcher guarantees sibling divergence on the next correction."
           },
           {
             "type": "command",
@@ -1864,6 +1626,54 @@
             "timeout": 10,
             "script": "warn-raw-math-notation.py",
             "why": "User directive 2026-10-02: any LaTeX math, in any repo or format, uses the shared semantic macros (d-morrison/macros) wherever a macro names the concept. Broken in a manuscript whose first equation spelled an expectation in raw LaTeX; the rule is broken at composition time inside a Write or Edit, which prose cannot reach. Warns, never blocks: a raw spelling can be deliberate. Patterns live in scripts/lib/raw_math.py, shared with the scripts/check-raw-math.py lint. Tracked as #4221."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" flag-unmeasured-timestamp.py'",
+            "timeout": 10,
+            "script": "flag-unmeasured-timestamp.py",
+            "why": "AGENTS.md 'Timestamp recaps in local time', session notebook / memory file edit surface (ai-config#2900, #2947). Warns when a Write, Edit or NotebookEdit to a session notebook or memory file states a Pacific clock time without a date reading in the turn."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" flag-unread-commit-citation.py'",
+            "timeout": 10,
+            "script": "flag-unread-commit-citation.py",
+            "why": "The file-tool half of the Bash entry above. ai-config#3471: warns when a Write, Edit or notebook cell edit puts a commit SHA citation into a non-scratch prose file (.md/.markdown/.txt/.rst/.qmd/.rmd/.ipynb -- a case entry, a memory file) with no read of that commit in the transcript since the current turn began. Scoped to those extensions, not every tracked file, after adversarial review found a GitHub Actions SHA pin and a lockfile hash both false-positive under a broader scope."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-mutation-in-read-only-reviewer.py'",
+            "timeout": 10,
+            "script": "no-mutation-in-read-only-reviewer.py",
+            "why": "ai-config#3612: mechanically blocks file write tools (Write, Edit, NotebookEdit) in read-only personas such as adversarial-reviewer, Explore, and Plan.",
+            "_note_see_bash_entry": "Design notes live on this hook's Bash entry. Repeating them per matcher guarantees sibling divergence on the next correction."
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-new-line-breaks-on-edit.py'",
+            "timeout": 10,
+            "script": "warn-new-line-breaks-on-edit.py",
+            "why": "The write-time counterpart of warn-new-line-breaks-on-push.py above: warns before a Write, or an Edit's new_string, composes Markdown lines that pack more than one sentence/clause, in a repo that vendors a local new-line-breaks checker. Shares the push hook's own target-repo-vendoring limitation -- a repo that only consumes Morrison-Lab/gha's reusable check-new-line-breaks workflow with no local checker copy gets no warning from either hook, which includes the repo whose incident motivated it (Morrison-Lab/qbt, 2026-09-14/15; ai-config#3747 tracks closing the gap)."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-example-without-figure.py'",
+            "timeout": 10,
+            "script": "warn-example-without-figure.py",
+            "why": "ai-config#4851 follow-up. Ezra, 2026-10-23: nearly every #exm- div gets a figure, or a <!-- no-figure: reason --> comment. The strict rule sat in psw teaching.qmd, which agents do not load while drafting, and no notes repo called gha check-exm-figures, so agents wrote bare examples. WARNS, never blocks, when a Write or Edit of a .qmd under a notes repo (lds, mds, pds, sds, mcs, rme, cds, ids, win, cie) adds an #exm- div holding no image, fig- label, @fig- reference, _fig include or no-figure comment. See shared/writing/visuals-everywhere.md. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-model-call-without-schema.py'",
+            "timeout": 10,
+            "script": "warn-model-call-without-schema.py",
+            "why": "Ezra, 2026-12-17: prefer structured data over unstructured wherever possible; when code reads a model's reply, ask the API or CLI for a schema-checked reply (response_format json_schema, Gemini responseSchema, Claude Code --json-schema, Codex --output-schema, forced tool use) instead of parsing free text. The miss is made at composition time inside a Write or Edit. WARNS, never blocks, when a code or workflow file gains a model API endpoint, SDK call or headless agent CLI call and neither the edit nor the file holds a schema marker or a structured-output: none: <reason> comment. See shared/workflow/structured-data-in-structured-formats.md. Fails open on parse trouble."
           }
         ]
       },
@@ -1923,45 +1733,6 @@
         ]
       },
       {
-        "matcher": "Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-stale-review-diff-base.py'",
-            "timeout": 10,
-            "script": "warn-stale-review-diff-base.py",
-            "why": "verify-comparisons 'A comparison's base is an artifact too' -- a bare local branch as a diff's base widens the range when it is behind, and narrows it when it is ahead of or diverged from its remote in commits the head branch also carries, so a review runs on already-merged work or silently skips part of the change; this names the base and the remote-tracking form.",
-            "_note_see_bash_entry": "Design notes live on this hook's Bash entry, per this file's precedent (require-agent-disclosure.py, warn-stale-issue-edit.py). Repeating them per matcher guarantees sibling divergence on the next correction."
-          }
-        ]
-      },
-      {
-        "matcher": "Task",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-stale-review-diff-base.py'",
-            "timeout": 10,
-            "script": "warn-stale-review-diff-base.py",
-            "why": "verify-comparisons 'A comparison's base is an artifact too' -- a bare local branch as a diff's base widens the range when it is behind, and narrows it when it is ahead of or diverged from its remote in commits the head branch also carries, so a review runs on already-merged work or silently skips part of the change; this names the base and the remote-tracking form.",
-            "_note_see_bash_entry": "Design notes live on this hook's Bash entry, per this file's precedent (require-agent-disclosure.py, warn-stale-issue-edit.py). Repeating them per matcher guarantees sibling divergence on the next correction."
-          }
-        ]
-      },
-      {
-        "matcher": "SendMessage",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" warn-stale-review-diff-base.py'",
-            "timeout": 10,
-            "script": "warn-stale-review-diff-base.py",
-            "why": "verify-comparisons 'A comparison's base is an artifact too' -- a bare local branch as a diff's base widens the range when it is behind, and narrows it when it is ahead of or diverged from its remote in commits the head branch also carries, so a review runs on already-merged work or silently skips part of the change; this names the base and the remote-tracking form.",
-            "_note_see_bash_entry": "Design notes live on this hook's Bash entry, per this file's precedent (require-agent-disclosure.py, warn-stale-issue-edit.py). Repeating them per matcher guarantees sibling divergence on the next correction."
-          }
-        ]
-      },
-      {
         "matcher": "Bash",
         "hooks": [
           {
@@ -1982,30 +1753,6 @@
             "timeout": 10,
             "script": "flag-aborted-patch-script.py",
             "why": "Warns before a commit when a file-writing script in the same window ended in a traceback: edits after the raise silently did not apply, and leave no trace for any later check to find."
-          }
-        ]
-      },
-      {
-        "matcher": "Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" flag-dispatch-over-uncommitted.py'",
-            "timeout": 10,
-            "script": "flag-dispatch-over-uncommitted.py",
-            "why": "Warns when a write-capable Agent launch targets a worktree holding uncommitted work, since the agent cannot tell your changes from its own scratch edits and may discard them."
-          }
-        ]
-      },
-      {
-        "matcher": "Task",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" flag-dispatch-over-uncommitted.py'",
-            "timeout": 10,
-            "script": "flag-dispatch-over-uncommitted.py",
-            "why": "Warns when a write-capable Agent launch targets a worktree holding uncommitted work, since the agent cannot tell your changes from its own scratch edits and may discard them."
           }
         ]
       },

@@ -752,9 +752,8 @@ _hj = json.load(open(os.path.join(os.path.dirname(os.path.realpath(__file__)),
 _matchers = [e.get("matcher", "") for e in _hj["hooks"].get("PreToolUse", [])
              if any("remind-brief-premises" in json.dumps(h)
                     for h in e.get("hooks", []))]
-# One group per matcher is this repo's convention (check-hook-catalog.py joins
-# them for README), so aggregate ACROSS groups rather than per group.
-reg_ok = set(_matchers) >= {"Agent", "Task", "SendMessage"}
+# A matcher may name several tools, so compare the names in every matcher.
+reg_ok = {t for m in _matchers for t in m.split("|")} >= {"Agent", "Task", "SendMessage"}
 wrong += not reg_ok
 print(f"  {'ok    ' if reg_ok else 'WRONG '} hooks.json matcher covers all of "
       f"BRIEF_TOOLS (got {_matchers})")

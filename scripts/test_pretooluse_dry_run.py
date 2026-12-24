@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -177,14 +178,19 @@ class TestPreToolUseDryRun(unittest.TestCase):
         self.assertNotIn("additionalContext", out.get("hookSpecificOutput", {}))
 
     def test_flag_unassigned_worktree(self):
-        code, out, _ = run_hook(
-            "flag-unassigned-worktree.py",
-            ["--dry-run"],
-            stdin_data=json.dumps({"tool_name": "Agent", "tool_input": {"prompt": "implement feature"}}),
-        )
+        # The hook reads the git state at `cwd`, so a directory outside any
+        # repository keeps the caller's own branch out of the result (ai-config#3431).
+        with tempfile.TemporaryDirectory() as outside_git:
+            code, out, _ = run_hook(
+                "flag-unassigned-worktree.py",
+                ["--dry-run"],
+                stdin_data=json.dumps({"tool_name": "Agent", "cwd": outside_git,
+                                       "tool_input": {"prompt": "implement feature"}}),
+            )
         self.assertEqual(code, 0)
         hso = out.get("hookSpecificOutput", {})
-        self.assertTrue("additionalContext" in hso or hso.get("permissionDecision") == "deny")
+        self.assertIn("additionalContext", hso)
+        self.assertNotIn("permissionDecision", hso)
 
     def test_no_fable_subagent(self):
         payload = json.dumps({"tool_name": "Agent", "tool_input": {"prompt": "x", "model": "fable"}})

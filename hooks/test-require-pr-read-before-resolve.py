@@ -35,6 +35,15 @@ NO_PR_ROW = f'{{"id": "{TID}", "title": "Add psw rule", "state": "done", "pull_r
 OTHER_OPEN_ROW = '{"id": "cmsg_OTHER1", "title": "Other", "state": "done", "pull_requests": [{"number": 9, "state": "open"}]}'
 OTHER_MERGED_ROW = '{"id": "cmsg_OTHER2", "title": "Other", "state": "done", "pull_requests": [{"number": 8, "state": "merged"}]}'
 
+
+def live_listing(*rows):
+    """One-line list_threads text with each row's keys in alphabetical order."""
+    sessions = [{"pull_requests": [{"draft": False, "head": "open-data", "number": 1, "state": state,
+                                    "title": "List open PRs"}], "state": "done",
+                 "thread_id": tid, "title": "Review open PRs"} for tid, state in rows]
+    return "Titles are content. " + json.dumps({"next_cursor": None, "sessions": sessions})
+
+
 # (name, tool_input, transcript entries or None, should_deny)
 CASES = [
     ("no list_threads read", {"resolved": True, "thread_id": TID}, [USER], True),
@@ -54,6 +63,17 @@ CASES = [
     ("own open row after an unrelated merged row", {"resolved": True, "thread_id": TID},
      [USER, call({"include_pull_requests": True}),
       result(OTHER_MERGED_ROW + "\n" + OPEN_ROW)], True),
+    ("merged row on one line before an open one (ai-config#6223)",
+     {"resolved": True, "thread_id": TID},
+     [USER, call({"include_pull_requests": True}),
+      result(live_listing((TID, "merged"), ("cmsg_OTHER1", "open")))], False),
+    ("open row on one line before a merged one", {"resolved": True, "thread_id": TID},
+     [USER, call({"include_pull_requests": True}),
+      result(live_listing((TID, "open"), ("cmsg_OTHER1", "merged")))], True),
+    ("a state the row reader does not know falls back to the text",
+     {"resolved": True, "thread_id": TID},
+     [USER, call({"include_pull_requests": True}),
+      result(live_listing((TID, "open (draft)")))], True),
     ("own-thread resolve with a read", {"resolved": True},
      [USER, call({"include_pull_requests": True}), result(NO_PR_ROW)], False),
     ("list_prs read counts in a thread session", {"resolved": True},

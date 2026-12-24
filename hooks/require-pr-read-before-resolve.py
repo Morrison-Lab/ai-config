@@ -42,6 +42,8 @@ _LIB = os.path.join(
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
+from thread_rows import thread_rows  # noqa: E402
+
 RESOLVE_TOOL = "set_thread_resolved"
 LIST_TOOL = re.compile(r"^mcp__hearthbot__list_threads$")
 # A project thread's list_threads has no include_pull_requests argument (only the
@@ -133,8 +135,27 @@ def list_reads_this_turn(path):
     return ran, texts
 
 
+def json_row_has_open_pr(row):
+    """True when a parsed row lists an open or draft PR.
+
+    A PR's title or branch may hold the word "open", so its `state` decides.
+    A row that lists its PRs in another shape is searched as text, title aside.
+    """
+    prs = row.get("pull_requests") or row.get("prs")
+    if isinstance(prs, list):
+        states = {str(pr.get("state") if isinstance(pr, dict) else None).lower() for pr in prs}
+        if states <= {"open", "draft", "merged", "closed"}:
+            return bool(states & {"open", "draft"})
+    return bool(OPEN_PR.search(json.dumps({k: v for k, v in row.items() if k != "title"})))
+
+
 def row_shows_open_pr(texts, thread_id):
     for text in texts:
+        rows = thread_rows(text, thread_id)
+        if rows:
+            if any(json_row_has_open_pr(row) for row in rows):
+                return True
+            continue
         for m in re.finditer(re.escape(thread_id), text):
             # The row runs from its id to the next other message id, so a
             # neighbouring row's PR marker cannot count against this one.

@@ -48,3 +48,14 @@ If you cannot point at the message where a decision was reversed, it was not rev
 It lapsed.
 
 [shared/workflow/incidents-dont-repeal-decisions.md](incidents-dont-repeal-decisions.md)
+
+## Never write the git identity at a shared scope
+
+Worktrees of one clone share its config, and every agent on a machine shares `~/.gitconfig`.
+One agent that runs `git config --global user.email ...` therefore changes the author of every other agent's next commit, with no error anywhere ([ai-config#3162](https://github.com/Morrison-Lab/ai-config/issues/3162)).
+`hooks/no-shared-git-identity-write.py` denies such a write.
+A test that needs an identity sets it on the throwaway repository it made, or in the environment of the one command.
+
+- **Do:** write `git -C "$tmp_repo" config user.email test@example.com`, or prefix the command with `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME`, and `GIT_COMMITTER_EMAIL`.
+- **Do:** say so in every brief whose agent will commit or run git tests.
+- **Don't:** run `git config --global` or `git config --system` on `user.*`, `author.*`, or `committer.*` to get past "Please tell me who you are".

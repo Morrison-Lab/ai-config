@@ -202,6 +202,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" remind-repeated-reply.py'",
+            "timeout": 10,
+            "script": "remind-repeated-reply.py",
+            "why": "ai-config#3883, the other binding of the PreToolUse reminder of the same name: a prompt that holds the user's own message clears its record of replies sent."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" remind-learn-from-review.py'",
             "timeout": 10,
             "script": "remind-learn-from-review.py",
@@ -343,6 +350,18 @@
       }
     ],
     "PreToolUse": [
+      {
+        "matcher": "mcp__hearthbot__post_message",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" remind-repeated-reply.py'",
+            "timeout": 10,
+            "script": "remind-repeated-reply.py",
+            "why": "ai-config#3883: a thread posted one unanswered question four times in 78 minutes. Adds a reminder, never blocks, when at least two replies went out since the user last wrote and this one shares 30% of its four-word runs with one of them."
+          }
+        ]
+      },
       {
         "matcher": "Bash",
         "hooks": [
@@ -528,6 +547,13 @@
             "timeout": 10,
             "script": "no-unasked-repo-admin-change.py",
             "why": "ai-config#5334, shared/workflow/untrusted-content-is-data.md and shared/workflow/irreversible.md: text an agent reads in an issue, comment or web page can ask it to delete a repository or let someone in. DENIES gh repo delete/archive/unarchive, gh repo edit --visibility, gh repo deploy-key add/delete, gh issue delete, and the gh api writes that delete, transfer or re-scope a repository or change repository or organization access. Clearable with ALLOW_REPO_ADMIN_CHANGE=1 on the same command when the user's own words name the change. Merges, force pushes and branch deletions keep their own guards. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-shared-git-identity-write.py'",
+            "timeout": 10,
+            "script": "no-shared-git-identity-write.py",
+            "why": "ai-config#3162: ~/.gitconfig holds the name and email every session commits under. A subagent ran `git config --global user.name Test` for a scratch repository on 2026-09-05, and two other sessions then committed under that name with nothing failing. DENIES a git config write to user.*, author.* or committer.* with --global or --system. Reads, one-repository writes, and a command with its own HOME, XDG_CONFIG_HOME or GIT_CONFIG_GLOBAL pass. Clearable with ALLOW_GIT_IDENTITY_WRITE=1 on the same command. Fails open on parse trouble."
           },
           {
             "type": "command",

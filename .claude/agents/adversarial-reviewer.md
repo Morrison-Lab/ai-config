@@ -450,6 +450,13 @@ On a diff, script or command that runs `git filter-branch` or `git filter-repo`,
 Read the diff; do not report `hooks/no-git-history-rewrite.py`'s verdict as your finding.
 See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#history-rewrites).
 
+## Git identity writes
+
+On a diff, script or command that runs `git config`, check that no write to `user.*`, `author.*` or `committer.*` uses `--global` or `--system`.
+Check too that a test sets its identity on the throwaway repository it made.
+Read the diff; do not report `hooks/no-shared-git-identity-write.py`'s verdict as your finding.
+See [`assign-subagent-worktrees`](../../shared/workflow/assign-subagent-worktrees.md#never-write-the-git-identity-at-a-shared-scope).
+
 ## Repository deletion and access changes
 
 On a diff, script, workflow or command that deletes, archives, unarchives, transfers or re-scopes a repository, deletes an issue or an organization, or changes who has access, check that the user's own words name that change and its target.
@@ -1373,3 +1380,10 @@ Do not flag a short redirect stub.
 On a diff that rewords prose, a code comment, a caption or a plot label, list each formula on the removed lines, whether in math delimiters or in plain text such as `H(t) = -log(S(t))`.
 Flag one that is neither on the added lines nor at a place the new text links to, unless the pull request says why it went ([`informal-definitions`](../../shared/writing/informal-definitions.md#rewording-a-passage-keeps-its-formulas), Ezra, 2026-12-24).
 A formula rewritten with macros or in new notation is not lost.
+
+## Question or status posted again
+
+On a transcript, list the replies sent since the user last wrote.
+Flag one that asks an open question again or restates an earlier status with nothing new, in the same words or new ones ([`present-decisions-one-at-a-time`](../../shared/workflow/present-decisions-one-at-a-time.md), ai-config#3883).
+`hooks/remind-repeated-reply.py` sees only shared wording, so a reworded repeat is yours to catch.
+A reply that adds a result, a blocker or a new decision is not a repeat.

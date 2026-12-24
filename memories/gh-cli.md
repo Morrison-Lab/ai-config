@@ -1006,10 +1006,10 @@ That is how this one survived a manual check: the verification ran through `--fr
 ## `gh pr update-branch` creates a merge commit and triggers CI
 
 When a PR is out of date with the base branch,
-`gh pr update-branch <PR>` is a convenient way to merge the base branch into the PR.
-It avoids manually checking it out and running git merge or rebase.
+`gh pr update-branch <PR>` merges the base branch into the PR on GitHub's side.
+Agents no longer use it: `hooks/no-routine-main-merge.py` refuses it, so merge the base in a local checkout when the PR needs it ([`sync-with-main`](../shared/workflow/sync-with-main.md)).
 
-However, note that this action creates a new merge commit on the PR branch.
+Either way, the update creates a new merge commit on the PR branch.
 This will trigger any CI pipelines or automated review workflows that run on push.
 You must wait for those new runs to pass before the PR is fully clean again.
 
@@ -1021,7 +1021,9 @@ You must wait for those new runs to pass before the PR is fully clean again.
 after the re-triggered runs described above, `python3 scripts/check-pr-fully-clean.py <N>` re-verified against the **new** head, and the merge went through.
 [`github.md`](github.md)'s "not up to date with the base branch" section carries the fuller treatment, including pinning any poller to the head SHA `update-branch` actually produced.
 
-- **Do:** on the "not up to date" refusal, run `gh pr update-branch <N>`, then re-verify fully-clean on the new head before merging.
+- **Do:** on the "not up to date" refusal, stop and report it, unless the PR also conflicts or fails the checker's base-drift check;
+  then merge the base in a local checkout and push, as [`clean-is-a-snapshot`](../shared/workflow/clean-is-a-snapshot.md)'s update bullet says, and re-verify fully-clean on the new head before merging.
+- **Don't:** run `gh pr update-branch`, which `hooks/no-routine-main-merge.py` has since refused in every case.
 - **Don't:** retry the merge unchanged, treat the old head's clean verdict as covering the new head, or read `MERGEABLE` as predicting the merge will be accepted.
 
 ## Strict branch protection makes a clean PR queue merge serially

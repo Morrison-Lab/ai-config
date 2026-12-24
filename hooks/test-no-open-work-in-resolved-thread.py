@@ -192,6 +192,8 @@ CASES = [
     ("quoted paren inside $() does not end it", bash('echo "$(echo ")" ; git push)"'),
      [WAKE, *resolve(True)], True),
     ("xargs -i git push denies", bash("echo o | xargs -i git push o {}"), [WAKE, *resolve(True)], True),
+    ("xargs -rI {} git push denies", bash("echo o | xargs -rI {} git push o {}"),
+     [WAKE, *resolve(True)], True),
     ("xargs --max-args 1 git push denies", bash("echo o | xargs --max-args 1 git push o"),
      [WAKE, *resolve(True)], True),
     ("xargs bash -lc git push denies", bash("xargs bash -lc 'git push o'"), [WAKE, *resolve(True)], True),

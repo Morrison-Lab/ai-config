@@ -70,6 +70,8 @@ SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
 XARGS_VALUE_OPTS = frozenset({"-I", "-n", "-L", "-P", "-d", "-E", "-s", "-a", "-J", "-R", "-S",
                               "--max-args", "--max-procs", "--max-chars", "--delimiter",
                               "--arg-file", "--process-slot-var"})
+# Options with no value in front of one that takes the next word (`-rI {}`, `-0n 1`).
+XARGS_VALUE_CLUSTER = re.compile(r"\A-[0oprtx]+[InLPdEsaJRS]\Z")
 # Same shape as shellcmd's DASH_C_FLAG: `-c`, `-lc`, `-ce`.
 SHELL_C_FLAG = re.compile(r"\A[-+][A-Za-z]*c[A-Za-z]*\Z")
 # Fallbacks for a command shlex cannot split (an unbalanced quote).
@@ -348,7 +350,8 @@ def _xargs_command(args):
     """The command `xargs <args>` runs: its options (`-n1`, `-I {}`) skipped."""
     i = 0
     while i < len(args) and args[i].startswith("-"):
-        i += 2 if args[i] in XARGS_VALUE_OPTS else 1
+        takes_next = args[i] in XARGS_VALUE_OPTS or XARGS_VALUE_CLUSTER.match(args[i])
+        i += 2 if takes_next else 1
     return args[i:]
 
 

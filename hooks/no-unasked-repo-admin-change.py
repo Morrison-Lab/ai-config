@@ -135,6 +135,18 @@ def _without_repo_flag(args):
     return kept
 
 
+def _asks_for_help(args):
+    """True when `gh ARGS` only prints help.
+
+    A `--help` right after another option may be that option's value
+    (`--description --help`), so it does not count. In `gh repo edit`, `-h` is
+    `--homepage`.
+    """
+    names = {"--help"} if args[:2] == ["repo", "edit"] else {"--help", "-h"}
+    return any(arg in names and not before.startswith("-")
+               for before, arg in zip([""] + args, args))
+
+
 def _change(argv):
     """What the simple command ARGV changes, or None."""
     if env_value(strip_env(argv)[0], OVERRIDE) == "1":
@@ -145,8 +157,8 @@ def _change(argv):
         under_xargs.append(_change(inner))
         return bool(under_xargs[-1])
 
-    # On no hit, go on: `_program` still finds `gh` after options such as `-rn 1`,
-    # whose value the xargs reader takes for the command.
+    # On no hit, go on: `_program` still finds `gh` after an xargs option that the
+    # xargs reader does not know.
     if _xargs_runs(argv, note):
         return under_xargs[-1]
     words = _program(argv, "gh")
@@ -155,7 +167,7 @@ def _change(argv):
     args = _without_repo_flag(words[1:])
     if args[:1] == ["api"]:
         return _api_change(args[1:])
-    if {"--help", "-h"}.intersection(args):
+    if _asks_for_help(args):
         return None
     if args[:2] == ["repo", "edit"]:
         if any(a.split("=", 1)[0] == "--visibility" for a in args):

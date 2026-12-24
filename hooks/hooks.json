@@ -2863,6 +2863,18 @@
         ]
       },
       {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-stale-body-file-post.py",
+            "timeout": 10,
+            "script": "no-stale-body-file-post.py",
+            "why": "ai-config#7208. A thread wrote a post's text to an existing scratch file and posted it in the same step; the Write was refused ('File has not been read yet') and the gh api -F body=@file call beside it posted the file's earlier text, twice on 2026-12-23 (an lds issue and an lds PR comment). DENIES a Bash call that posts from a body file (gh -F/--field body=@f, --body-file f, gh pr|issue|release -F f, gh api --input f, git commit -F|--file f) when the file holds exactly the text the last post from that path sent in this session. A deny, not a warning, because the fresh-file-name instruction in the CSCI 201 project's notes was read past (ai-config#4741). ALLOW_REPEAT_POST_BODY=1 overrides a deliberate repost; AI_CONFIG_NO_STALE_BODY_GUARD=1 disables. Fails open."
+          }
+        ]
+      },
+      {
         "matcher": "mcp__github__.*|Bash",
         "hooks": [
           {
@@ -2909,6 +2921,18 @@
             "timeout": 10,
             "script": "no-tight-github-polling.py",
             "why": "ai-config#6648: the PreToolUse registration logged a GitHub read before it ran, so a call that another hook then denied started the 120 s repeat cooldown, and the corrected retry was refused for a read that never reached GitHub. This registration writes the read log only after a call has run (a write or git push clears it); the PreToolUse one only checks it. Records only, never blocks. Fails open."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-stale-body-file-post.py",
+            "timeout": 10,
+            "script": "no-stale-body-file-post.py",
+            "why": "The PostToolUse half of the PreToolUse registration above (ai-config#7208): records each body file's hash after a post has run and did not fail, so a call another hook denied, or a post that failed, records nothing. Records only, never blocks. Fails open."
           }
         ]
       },

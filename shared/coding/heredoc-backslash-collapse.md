@@ -25,6 +25,9 @@ A heredoc stays fine for a short, plain-ASCII body with no backslashes and no ba
 
 - **Do:** use Write or Edit for any content carrying a backslash, a backtick, code, or more than a few lines, and hand the command a file path.
 - **Do:** give the scratch file a unique, task-specific name, so a denied or skipped write can never hand a later command a stale file.
+- **Do:** post from the file in the step after its Write returns, not in the same step.
+  A Write to an existing file that has not been read since the last compaction is refused ("File has not been read yet"), and a post sent beside it publishes the file's earlier text (ai-config#7208, twice on 2026-12-23).
+  `hooks/no-stale-body-file-post.py` denies a post whose body file holds exactly the text the last post from it sent.
 - **Don't:** embed a patch script, regex, commit message or PR body in a heredoc.
 - **Don't:** treat building backslashes with `chr(92)` or a placeholder token as the default route.
   That workaround is for the rare case where a heredoc is genuinely unavoidable.

@@ -432,6 +432,62 @@ CASES = [
         False,
         "the shape inside a code span",
     ),
+    (
+        [TOOL, say(
+            "Should I open one PR or two?"
+        )],
+        False,
+        "a question about how many PRs",
+    ),
+    (
+        [TOOL, say(
+            "Should I open it as a draft PR, or ready for review?"
+        )],
+        False,
+        "a question about draft state",
+    ),
+    (
+        [TOOL, say(
+            "Should I raise it to 30 seconds?"
+        )],
+        False,
+        "raise, meaning increase",
+    ),
+    (
+        [TOOL, say(
+            "If you want, I can open a pull request that fixes the issue."
+        )],
+        False,
+        "an offer of a PR that names an issue",
+    ),
+    (
+        [TOOL, say(
+            "If you want, I can raise the timeout to fix the bug."
+        )],
+        False,
+        "raise a timeout",
+    ),
+    (
+        [TOOL, say(
+            "I can open a draft PR for this follow-up."
+        )],
+        False,
+        "a PR for a follow-up",
+    ),
+    (
+        [TOOL, say(
+            "I can open a follow-up PR once this merges."
+        )],
+        False,
+        "a follow-up PR",
+    ),
+    (
+        [TOOL, say(
+            "I could raise an exception when the bug condition occurs."
+        )],
+        False,
+        "raise an exception",
+    ),
 ]
 
 

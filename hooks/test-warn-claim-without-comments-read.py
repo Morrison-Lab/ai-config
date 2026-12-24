@@ -270,6 +270,14 @@ for command, expected, label in [
      "the PR object alone does NOT discharge"),
     ("gh api -X POST repos/o/r/pulls/1544/reviews --input body.json", False,
      "posting a review does NOT discharge"),
+    ("gh api repos/o/r/pulls/1544/reviews -f event=APPROVE", False,
+     "approving with -f event does NOT discharge"),
+    ("gh api repos/o/r/pulls/1544/reviews --method POST", False,
+     "--method POST after the path does NOT discharge"),
+    ("gh api repos/o/r/pulls/1544/reviews/9 -X DELETE", False,
+     "deleting a review does NOT discharge"),
+    ("gh api repos/o/r/pulls/1544/reviews --method GET -f per_page=100", True,
+     "a named GET with a query field discharges"),
 ]:
     check(label, hook.command_reads_comments(command, "1544"), expected)
 check("prose quoting the qualifying view does not discharge",

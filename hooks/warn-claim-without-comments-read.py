@@ -415,6 +415,9 @@ RX_GLAB_ISSUE_VIEW = re.compile(
 # body-flag deny-list a few lines down only recognizes the `gh issue
 # comment`-shaped body flags reused from flag-uncited-rebuttal.py, not `gh
 # api`'s own `--input`/`--input -`. Caught in review.
+RX_API_GET = re.compile(r"(?:^|\s)(?:-X\s*|--method[=\s]\s*)GET\b", re.I)
+RX_API_WRITE = re.compile(
+    r"(?:^|\s)(?:-X|--method|-[fF]|--field|--raw-field|--input)")
 # `pulls/N/comments` (inline review comments) and `pulls/N/reviews` are the
 # other two places a PR's discussion lives; either counts for a PR.
 RX_GH_API_ISSUE_COMMENTS_GET = re.compile(
@@ -479,6 +482,10 @@ def command_reads_comments(command, number):
         if any(rx.search(rest) for rx in
                (RX_BODY_FILE, RX_F_BODY_FILE, RX_F_BODY_LITERAL, RX_BODY_LITERAL,
                 RX_B_BODY_LITERAL)):
+            continue
+        # `gh api` sends a POST once any field or input is given, unless GET
+        # is named; a review is posted with `-f event=APPROVE` and no body.
+        if not RX_API_GET.search(rest) and RX_API_WRITE.search(rest):
             continue
         return True
     return False

@@ -28,6 +28,12 @@ import tempfile
 
 # Offer-shaped, and specifically about filing/recording rather than about
 # doing implementation work (which IS the user's call to gate).
+# "an issue", "the tracking issue", "a separate follow-up"; not "a PR for this
+# issue" and not "a follow-up PR", which the user may want to decide.
+ISSUE = (r"(an?|the|that|this) "
+         r"((?!(?:pr|mr|pull|for|that|to|and|in|on|of|when|which)\b)[\w-]+ ){0,3}"
+         r"(issue|follow-?up)(?![\w-])(?! (?:pr|mr|pull|commit)\b)")
+
 PATTERNS = [
     r"want me to (file|open an issue|record|save|capture|note)",
     r"(should|shall) i (file|record|save|capture|memorize)",
@@ -41,15 +47,16 @@ PATTERNS = [
     # end there, so "file a ticket, but ... GitHub issues" and "file an
     # issue-tracking script" are not read as the filing idiom.
     r"i can (also )?file (an?|the) [^.!?,;\n]{0,60}?\b(issue|follow-?up|bug)(?![\w-])",
-    r"i (can|could) (also )?(file|open|raise) an? [^.!?,;\n]{0,60}?\b(issue|follow-?up|bug)(?![\w-])",
     # ai-config#4832: "If you want, I can open an issue there" and "Should I
-    # open it?" passed. "it" must end the clause, so "I can open it in a
-    # browser" does not match; an offer to open a PR is left to the user.
+    # open it?" passed. Nothing but a few adjectives may stand between the
+    # article and the noun, so "I can open a PR that fixes the issue" does not
+    # match, and "it" must end the question, so "Should I open it as a draft?"
+    # does not either.
+    r"\bi( can| could| will|'ll) (also )?(open|raise) " + ISSUE,
     r"\bif you('d)? (want|like)( it)?,? i( can| could| will|'ll) (also )?"
-    r"(file|open|raise|record) ((it|one)(?=\s*([.!?)\n]|$))"
-    r"|(an?|the) [^.!?,;\n]{0,60}?\b(issue|follow-?up|bug)(?![\w-]))",
-    r"\b(should|shall) i (open|raise) (it|one|(an?|the|that|this) "
-    r"([\w-]+ )?(issue|follow-?up))(?![\w-])[^.!?\n]{0,40}\?",
+    r"(file|open|raise|record) ((it|one)(?=\s*([.!?)\n]|$))|" + ISSUE + ")",
+    r"\b(should|shall) i (open|raise) ((it|one)( now| there| too)?(?=\?)|"
+    + ISSUE + r"[^.!?\n]{0,40}\?)",
     r"\b(file|filing|issue|memory|memories|record|recording)\b[^\n]{0,240}?"
     r"\b(say|tell me|let me know) (if|whether) you('d| would)? (want|like) "
     r"((it|one|them)(?=\s*([.!?)\n]|$))|me to (file|record|save|capture|note|open an issue))",

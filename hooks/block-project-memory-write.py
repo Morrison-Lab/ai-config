@@ -61,6 +61,10 @@ COPY_PROGRAMS = {"cp", "mv", "install", "rsync"}
 INTERPRETER = re.compile(
     r"(?:python[\d.]*|bash|sh|zsh|dash|node|deno|bun|Rscript|perl|ruby|julia)")
 SED_IN_PLACE = re.compile(r"-[A-Za-z]*i|--in-place")
+# `-t DIR`, `-tDIR` or `-rt DIR`: the destination comes first. rsync's `-t`
+# keeps modification times, so rsync is not read this way.
+TARGET_FLAG = re.compile(r"-[abdfilnprsuvxCDHLPRTZ]*t(.*)")
+DURATION = re.compile(r"\d[\d.]*[smhd]?")
 
 REASON = (
     "[hook: block-project-memory-write] `{path}` is in the project memory "
@@ -84,13 +88,14 @@ def is_store_word(word):
     return bool(STORE_WORD.fullmatch(word)) and not INDEX_FILE.search(word)
 
 
-def copy_destination(args):
+def copy_destination(program, args):
     """The store path a cp-like command writes to, or None."""
     words, target = [], None
     rest = iter(args)
     for arg in rest:
-        if arg in ("-t", "--target-directory"):
-            target = next(rest, "")
+        flag = TARGET_FLAG.fullmatch(arg) if program != "rsync" else None
+        if arg == "--target-directory" or flag:
+            target = flag and flag.group(1) or next(rest, "")
         elif arg.startswith("--target-directory="):
             target = arg.split("=", 1)[1]
         elif not arg.startswith("-"):
@@ -99,22 +104,40 @@ def copy_destination(args):
         if len(words) < 2:
             return None
         target = words.pop()
-    only_index = words and all(os.path.basename(w) == "MEMORY.md" for w in words)
+    # `cp MEMORY.md <store>/` writes the index; `<store>/notes.md` is a file.
+    only_index = (
+        words
+        and all(os.path.basename(w) == "MEMORY.md" for w in words)
+        and not os.path.splitext(target)[1]
+    )
     return target if is_store_word(target) and not only_index else None
 
 
-def argv_write_path(argv):
+def redirects_to(command, target):
+    """Whether an unquoted write redirect in COMMAND points at TARGET.
+
+    The split words do not say which were quoted, so `grep '>' <store>/a.md`
+    looks like a redirect in them.
+    """
+    return re.search(r">[|&]?\s*['\"]?" + re.escape(target), command)
+
+
+def argv_write_path(argv, command):
     """The store path one simple command writes to, or None."""
     for operator, target in zip(argv, argv[1:]):
-        if WRITE_REDIRECT.fullmatch(operator) and is_store_word(target):
+        if (WRITE_REDIRECT.fullmatch(operator) and is_store_word(target)
+                and redirects_to(command, target)):
             return target
     argv = without_redirections(argv)
     start = command_program(argv)
+    # `timeout 5 python3 x.py`: step over the wrapper's own duration.
+    while start < len(argv) and DURATION.fullmatch(argv[start]):
+        start += 1
     if start >= len(argv):
         return None
     program, args = os.path.basename(argv[start]), argv[start + 1:]
     if program in COPY_PROGRAMS:
-        return copy_destination(args)
+        return copy_destination(program, args)
     writes = (
         program == "tee"
         or INTERPRETER.fullmatch(program)
@@ -127,7 +150,7 @@ def bash_write_path(command):
     """The store path a Bash command writes to, or None."""
     if simple_commands is None or "/memory/team" not in command.lower():
         return None
-    paths = (argv_write_path(argv) for argv in simple_commands(command) or [])
+    paths = (argv_write_path(argv, command) for argv in simple_commands(command) or [])
     return next((path for path in paths if path), None)
 
 

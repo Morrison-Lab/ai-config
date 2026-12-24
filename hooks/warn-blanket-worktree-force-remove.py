@@ -78,7 +78,7 @@ _LOOP_KEYWORDS = {"for", "while", "until"}
 # Words that open a body and share a segment with its first command: in
 # `do while true; do ...` no operator separates the outer `do` from the inner
 # `while`, so the loop keyword sits at argv[1] (ai-config#3525).
-_BODY_OPENERS = {"do", "then", "else", "{", "!"}
+_BODY_OPENERS = {"do", "then", "else", "elif", "if", "{", "!", "time"}
 # Same literal set `scripts/lib/shellcmd.py`'s `_SHELL_OPS` uses -- an
 # operator token is one whose characters are ALL drawn from here (which
 # includes `;`, despite the name suggesting only parens/pipe/ampersand).

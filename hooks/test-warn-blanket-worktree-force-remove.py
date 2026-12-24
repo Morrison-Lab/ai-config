@@ -69,6 +69,10 @@ SHOULD_WARN = [
       'for p in "${DEAD[@]}"; do ' + GWR + ' --force "$p"; done'),
      "a SECOND loop reopens depth after the first one's `done` closed "
      "it -- the forced removal in the second loop must still be seen"),
+    ("W8",
+     ('for p in a b; do time while true; do break; done; '
+      + GWR + ' --force "$p"; done'),
+     "the same with `time` before the nested loop"),
     ("W7",
      ('for p in a b; do while true; do echo hi; break; done; '
       + GWR + ' --force "$p"; done'),
@@ -216,10 +220,10 @@ MUTATIONS = {
     "M1_forced_flag_detection": (
         "`-f`/`--force` on the worktree-remove argv must both count as "
         "forced -- dropping `--force` from the check misses every case "
-        "whose forced side spells it that way (W1, W3 to W7)",
+        "whose forced side spells it that way (W1, W3 to W8)",
         [('return "--force" in rest[1:] or "-f" in rest[1:]',
           'return "-f" in rest[1:]')],
-        {"W1", "W3", "W4", "W5", "W6", "W7"},
+        {"W1", "W3", "W4", "W5", "W6", "W7", "W8"},
     ),
     "M2_pipe_operator_detection": (
         "the segment scan must recognize a `||`-containing preceding op "
@@ -232,10 +236,10 @@ MUTATIONS = {
     ),
     "M3_loop_keyword_detection": (
         "a loop keyword opening a segment must be recognized -- an empty "
-        "loop-keyword set misses every loop-shape case (W3, W4, W6, W7)",
+        "loop-keyword set misses every loop-shape case (W3, W4, W6, W7, W8)",
         [('_LOOP_KEYWORDS = {"for", "while", "until"}',
           '_LOOP_KEYWORDS = set()')],
-        {"W3", "W4", "W6", "W7"},
+        {"W3", "W4", "W6", "W7", "W8"},
     ),
     "M4_worktree_remove_subcommand_match": (
         "only `git worktree remove` (not some other `git worktree` "
@@ -244,15 +248,15 @@ MUTATIONS = {
         "a worktree named `remove`",
         [("if subcommand != \"worktree\" or not rest or rest[0] != \"remove\":",
           "if subcommand != \"worktree\" or not rest or rest[0] != \"list\":")],
-        {"W1", "W2", "W3", "W4", "W5", "W6", "W7"},
+        {"W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8"},
     ),
     "M6_body_openers_are_peeled": (
         "a loop keyword behind `do` must still count as an opening -- "
         "without the peel the inner loop's `done` closes the outer loop "
-        "(W7)",
-        [('_BODY_OPENERS = {"do", "then", "else", "{", "!"}',
+        "(W7, W8)",
+        [('_BODY_OPENERS = {"do", "then", "else", "elif", "if", "{", "!", "time"}',
           '_BODY_OPENERS = set()')],
-        {"W7"},
+        {"W7", "W8"},
     ),
     "M5_bare_removal_required_on_pipe_left_side": (
         "the `||` shape requires the segment BEFORE the `||` to be an "

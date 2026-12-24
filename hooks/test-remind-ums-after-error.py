@@ -254,6 +254,19 @@ SILENT = [
      "a redirect into a quoted memory path clears it"),
     ([ADMIT, tool("Bash", {"command": "printf x | tee --append memories/t.md"})],
      "tee --append into a memory file clears it"),
+    ([ADMIT, tool("Bash", {"command": "sed -i 's/old|x/new/' memories/t.md"})],
+     "sed -i on a memory file clears it (ai-config#1974)"),
+    ([ADMIT, tool("Bash", {"command": "perl -0pi -e 's/a/b/' shared/workflow/a.md"})],
+     "perl -pi on a shared fragment clears it"),
+    ([ADMIT, tool("Bash", {"command":
+        "python3 - <<'PY'\np = 'memories/t.md'\ns = open(p).read()\nopen(p, 'w').write(s + 'x')\nPY"})],
+     "a Python heredoc writing a memory file through a variable clears it (ai-config#2103)"),
+    ([ADMIT, tool("Bash", {"command":
+        "python3 - <<'PY'\nwith open('memories/t.md', 'a') as fh:\n    fh.write('x')\nPY"})],
+     "a Python append to a memory file clears it"),
+    ([ADMIT, tool("Bash", {"command":
+        "python3 -c \"from pathlib import Path; Path('skills/a/SKILL.md').write_text('x')\""})],
+     "Path.write_text on a skill file clears it"),
     ([ADMIT, tool("mcp__github__create_or_update_file", {"path": "memories/tools.md"})],
      "a GitHub MCP file write to a memory path clears it"),
     ([ADMIT, tool("mcp__github__push_files", {"files": [{"path": "skills/ums/SKILL.md"}]})],
@@ -422,6 +435,17 @@ SILENT = [
 # states the UMS rule was enough, so the sessions most likely to be consulting
 # the rule were exactly the ones the hook stopped nagging.
 PATH_READS = [
+    ([ADMIT, tool("Bash", {"command": "sed -n 1,5p memories/t.md"})],
+     "sed without -i only reads (ai-config#1974)"),
+    ([ADMIT, tool("Bash", {"command": "sed -i 's/a/b/' README.md; cat memories/t.md"})],
+     "sed -i on another file beside a memory read does not clear it"),
+    ([ADMIT, tool("Bash", {"command": "sed -i 's#memories/a.md#b#' README.md"})],
+     "a memory path inside the sed expression does not clear it"),
+    ([ADMIT, tool("Bash", {"command": "perl -Mstrict -ne 'print' memories/t.md"})],
+     "a perl module flag holding an i only reads"),
+    ([ADMIT, tool("Bash", {"command":
+        "python3 - <<'PY'\ns = open('memories/t.md').read()\nopen('/tmp/out', 'w').write(s)\nPY"})],
+     "a script that reads a memory file and writes another does not clear it"),
     ([ADMIT, tool("Bash", {"command": "cat shared/workflow/run-ums-proactively.md"})],
      "reading the UMS rule fragment does not discharge"),
     ([ADMIT, tool("Bash", {"command": "ls skills/ums-notes/"})],

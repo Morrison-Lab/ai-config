@@ -121,7 +121,7 @@ Five commits pushed to a test repository by 2026-08-17, one reference each, gave
 | `refs` | stayed open |
 
 Whether a squash merge carries the branch's commit messages to the default branch is a repository setting.
-A PR description closes issues on merge whatever that setting is, so check both texts.
+A PR description closes issues on a merge into the default branch whatever that setting is, so check both texts.
 
 - **Do:** search the whole commit message for a keyword before a number.
 - **Don't:** rely on a quote marker, parentheses or surrounding prose to disarm one.

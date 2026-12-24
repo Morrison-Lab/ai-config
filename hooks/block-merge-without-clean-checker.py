@@ -196,6 +196,10 @@ def _raw_records(path):
 
 _records = getattr(_SIB_WMWFC, "records", None) or _raw_records
 try:
+    from live_copy import newer_than
+except Exception:  # no live copy: only this root's checker is trusted
+    newer_than = None
+try:
     from shellcmd import simple_commands, strip_env, shell_c_expansions
 except Exception as _exc:  # broken install: degrade, never block
     print(f"block-merge-without-clean-checker: cannot load "
@@ -782,13 +786,32 @@ def _root_is_checkout(real):
     return os.path.lexists(os.path.join(os.path.dirname(os.path.dirname(real)), ".git"))
 
 
+def _trusted_checkers():
+    """The checkers a MERGE-READY line may come from, as real paths.
+
+    This plugin root's own; the one in the copy the session loaded, when a
+    newer copy's gates run for it (block-merge-from-stale-plugin.py sets
+    AI_CONFIG_SESSION_ROOT); and the one in the live copy of `main`, when that
+    is newer than this root (ai-config#6401). None from a git checkout.
+    """
+    found = [_plugin_root_checker()]
+    loaded = os.environ.get("AI_CONFIG_SESSION_ROOT")
+    root = os.environ.get("CLAUDE_PLUGIN_ROOT")
+    live = newer_than(root) if newer_than and root else None
+    for other in (loaded, live):
+        if other:
+            found.append(os.path.realpath(os.path.join(other, "scripts", INSTRUMENT)))
+    return [c for c in found if c and os.path.isfile(c) and not _root_is_checkout(c)]
+
+
 def trusted_mwr_checker(cmd, cwd):
     """Whether Bash command `cmd`, run in `cwd`, is the checker run alone from
     the plugin root's own copy, on live state (round 5, finding 1).
 
     The command must match RX_INSTRUMENT_ALONE and pass no payload flag
     (MWR_PAYLOAD_FLAGS), and its script must resolve to
-    `$CLAUDE_PLUGIN_ROOT/scripts/check-pr-fully-clean.py`. The checker
+    `$CLAUDE_PLUGIN_ROOT/scripts/check-pr-fully-clean.py`, or to the same
+    script in the two other plugin copies `_trusted_checkers` names. The checker
     imports `scripts/lib/*.py` and loads `scripts/build-pr-payload.py` from
     its own directory, so hashing the checker file alone vouches for nothing
     a checkout holds: no checkout's copy is ever trusted, and a plugin root
@@ -803,15 +826,15 @@ def trusted_mwr_checker(cmd, cwd):
         match = RX_INSTRUMENT_ALONE.match(cmd or "")
         if not match or _payload_flag(cmd):
             return False
-        trusted = _plugin_root_checker()
-        if trusted is None or not os.path.isfile(trusted) or _root_is_checkout(trusted):
+        trusted = _trusted_checkers()
+        if not trusted:
             return False
         script = match.group("script")
         if not os.path.isabs(script):
             if not isinstance(cwd, str) or not os.path.isdir(cwd):
                 return False
             script = os.path.join(cwd, script)
-        return os.path.realpath(script) == trusted
+        return os.path.realpath(script) in trusted
     except Exception as exc:
         print(f"block-merge-without-clean-checker: checker trust check failed ({exc}); "
               "not credited", file=sys.stderr)

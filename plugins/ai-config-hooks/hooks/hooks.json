@@ -41,6 +41,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/refresh-live-ai-config.py\"'",
+            "timeout": 10,
+            "script": "refresh-live-ai-config.py",
+            "why": "ai-config#6401: a cloud thread loads the plugin once and lives for days, so on 2026-12-02 a stale checker kept failing a PR after its fix merged. In CLAUDE_CODE_REMOTE sessions, starts scripts/lib/live_copy.py in the background, which reads origin at most once in 5 minutes and keeps main in ~/.claude/ai-config-live/. check-pr-fully-clean.py and block-merge-from-stale-plugin.py use that copy when it is newer. Never writes under ~/.claude/plugins/ (#6720). Off with AI_CONFIG_NO_LIVE_COPY=1."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/sync-auto-mode-approvals.py\"'",
             "timeout": 10,
             "script": "sync-auto-mode-approvals.py",
@@ -82,6 +89,13 @@
             "timeout": 10,
             "script": "inject-local-time.sh",
             "why": "AGENTS.md 'Timestamp recaps in local time' -- supplies the real local time each turn, because a fabricated timestamp is indistinguishable from a remembered one."
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/refresh-live-ai-config.py\"'",
+            "timeout": 10,
+            "script": "refresh-live-ai-config.py",
+            "why": "ai-config#6401: as at SessionStart, so a merge reaches a long-lived thread within a turn or two."
           },
           {
             "type": "command",

@@ -16,7 +16,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HOOK = "hooks/refresh-live-ai-config.py"
+LAUNCHER = "hooks/_live.py"
 LIB = "scripts/lib/live_copy.py"
+CHECK = "scripts/lib/snapshot_check.py"
 # Prints which copy ran and its arguments, after offering the run to a newer copy.
 PROBE = ('import sys\nfrom pathlib import Path\n'
          'sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))\n'
@@ -40,14 +42,16 @@ def write(path, text):
 
 def fill(root, name):
     """A minimal ai-config tree whose probe script prints NAME."""
-    for relative in (HOOK, LIB):
+    for relative in (HOOK, LAUNCHER, LIB, CHECK):
         write(root / relative, (ROOT / relative).read_text(encoding="utf-8"))
     write(root / "hooks" / "hooks.json", "{}")
     write(root / ".claude-plugin" / "plugin.json", "{}")
     write(root / "scripts" / "probe.py", PROBE.replace("{name}", name))
 
 
-class LiveCopy(unittest.TestCase):
+class Fixture(unittest.TestCase):
+    """An origin, a loaded copy and a live copy; hooks/test-_live.py uses it too."""
+
     def setUp(self):
         self.base = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
@@ -84,6 +88,8 @@ class LiveCopy(unittest.TestCase):
     def held(self):
         return json.loads((self.live / "state.json").read_text(encoding="utf-8"))["sha"]
 
+
+class LiveCopy(Fixture):
     def hook(self, session="s1", **env):
         payload = {"session_id": session, "hook_event_name": "UserPromptSubmit"}
         done = self.python(self.loaded / HOOK, stdin=json.dumps(payload), **env)
@@ -125,6 +131,17 @@ class LiveCopy(unittest.TestCase):
         self.assertNotEqual(self.refresh("--now").returncode, 0)
         self.assertEqual(self.held(), self.first)
         self.assertFalse(list(self.live.glob("new-*")))
+
+    def test_an_unwritable_note_is_recorded_but_never_hides_the_refresh_error(self):
+        self.refresh()
+        write(self.live / "use", "a file where the notes directory goes")
+        error = self.live / "last-error"
+        self.assertNotEqual(self.refresh("--now", "--loaded", str(self.loaded)).returncode, 0)
+        self.assertIn("FileExistsError", error.read_text(encoding="utf-8"))
+        none = str(self.base / "none")
+        done = self.refresh("--now", "--loaded", str(self.loaded), AI_CONFIG_LIVE_URL=none)
+        self.assertIn("CalledProcessError", error.read_text(encoding="utf-8"))
+        self.assertIn("CalledProcessError", done.stderr)
 
     def test_a_script_reruns_from_the_newer_copy(self):
         self.refresh()
@@ -185,21 +202,42 @@ class LiveCopy(unittest.TestCase):
         time.sleep(1)
         self.assertFalse(self.live.exists())
 
-    def merge_with_live_gate(self, code):
-        """The merge gate's (output before, output after) `main` gains a gate running CODE."""
+    def test_a_commit_whose_hooks_cannot_load_is_not_used(self):
+        """A hook that swallows its import error would allow every call."""
+        hook = "try:\n    from shared import deny\nexcept Exception:\n    deny = None\n"
+        write(self.origin / "hooks" / "guard.py", hook)
+        write(self.origin / "hooks" / "hooks.json",
+              '{"hooks": {"PreToolUse": [{"hooks": [{"script": "guard.py"}]}]}}')
+        write(self.origin / "scripts" / "lib" / "shared.py", "def deny(): pass\n")
+        good = self.commit("a good library")
+        self.refresh()
+        self.assertEqual(self.held(), good)
+        for broken in ("def refuse(): pass\n", "raise ImportError('x')\n", "def (:\n"):
+            write(self.origin / "scripts" / "lib" / "shared.py", broken)
+            self.commit("a broken library")
+            done = self.refresh("--now")
+            self.assertIn("guard.py", done.stderr)
+            self.assertEqual(self.held(), good)
+
+    def merge_output(self, **env):
+        """What the merge gate says about a merge, or None."""
+        payload = json.dumps({"tool_name": "Bash",
+                              "tool_input": {"command": "gh pr merge 5 -R o/r"}})
+        done = self.python(ROOT / "hooks" / "block-merge-from-stale-plugin.py", stdin=payload,
+                           **{"AI_CONFIG_SELF_ROOT": str(self.loaded), **env})
+        return json.loads(done.stdout)["hookSpecificOutput"] if done.stdout else None
+
+    def merge_with_live_gate(self, code, **env):
+        """The merge gate's answer after `main` gains a gate running CODE."""
         write(self.origin / "hooks" / "gate.py", code)
         write(self.origin / "hooks" / "hooks.json", json.dumps({"hooks": {"PreToolUse": [
             {"matcher": "Bash", "hooks": [{
                 "type": "command", "script": "gate.py", "timeout": 10,
                 "command": 'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/gate.py"'}]}]}}))
         self.commit("a new gate")
-        payload = json.dumps({"tool_name": "Bash",
-                              "tool_input": {"command": "gh pr merge 5 -R o/r"}})
-        gate = ROOT / "hooks" / "block-merge-from-stale-plugin.py"
-        where = {"AI_CONFIG_SELF_ROOT": str(self.loaded)}
-        self.assertEqual(self.python(gate, stdin=payload, **where).stdout, "")
+        self.assertIsNone(self.merge_output(**env))
         self.refresh()
-        return json.loads(self.python(gate, stdin=payload, **where).stdout)["hookSpecificOutput"]
+        return self.merge_output(**env)
 
     def test_a_new_gate_on_main_denies_a_merge(self):
         out = self.merge_with_live_gate(
@@ -207,6 +245,13 @@ class LiveCopy(unittest.TestCase):
             '"permissionDecision":"deny","permissionDecisionReason":"new gate"}}))')
         self.assertEqual(out["permissionDecision"], "deny")
         self.assertIn("new gate", out["permissionDecisionReason"])
+
+    def test_a_launched_merge_gate_runs_only_the_gates_the_session_lacks(self):
+        out = self.merge_with_live_gate(
+            'print(\'{"decision": "block", "reason": "new gate"}\')', AI_CONFIG_SESSION_ROOT=str(self.loaded))
+        self.assertIn("new gate", out["permissionDecisionReason"])
+        shutil.copy(self.origin / "hooks" / "hooks.json", self.loaded / "hooks")
+        self.assertIsNone(self.merge_output(AI_CONFIG_SESSION_ROOT=str(self.loaded)))
 
     def test_a_crashing_gate_on_main_does_not_block_its_own_fix(self):
         out = self.merge_with_live_gate("raise SystemExit(1)")

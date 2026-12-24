@@ -13,8 +13,9 @@ WHAT USES THE COPY
 ------------------
 `scripts/check-pr-fully-clean.py` reruns itself from it, and
 `block-merge-from-stale-plugin.py` runs its merge gates, when the session's
-plugin copy is older. Every other hook still runs from the copy the session
-loaded, until a restart.
+plugin copy is older. `hooks/_live.py` runs every other Python hook from it.
+The list of hooks, with their matchers and timeouts, still comes from the copy
+the session loaded, until a restart.
 
 It tells the session once where the copy is, and never blocks.
 
@@ -31,15 +32,17 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(os.path.realpath(__file__)).parent.parent
-_LIB = ROOT / "scripts" / "lib"
+HERE = Path(os.path.realpath(__file__)).parent.parent
+# The copy the session loaded, also when hooks/_live.py runs a newer one of this file.
+ROOT = Path(os.environ.get("AI_CONFIG_SESSION_ROOT") or HERE)
+_LIB = HERE / "scripts" / "lib"
 if str(_LIB) not in sys.path:
     sys.path.insert(0, str(_LIB))
 
 
 def start_refresh() -> None:
     """Run the refresh detached; it exits at once when the copy is recent."""
-    subprocess.Popen([sys.executable, str(_LIB / "live_copy.py")],
+    subprocess.Popen([sys.executable, str(_LIB / "live_copy.py"), "--loaded", str(ROOT)],
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, start_new_session=True)
 
@@ -73,8 +76,8 @@ def main() -> int:
                     f"ai-config `main` is kept current at {live_copy.live_dir()}/current "
                     f"(now {snapshot.name[:12]}), newer than the plugin copy this session "
                     "loaded. Read rules and run ai-config scripts from there. The merge "
-                    "checker and the merge gates already use it; other hooks run from the "
-                    "loaded copy until a restart (ai-config#6401)."),
+                    "checker and the hooks already run from it; a hook added since this "
+                    "session began waits for a restart (ai-config#6401)."),
             }}))
     except Exception as exc:  # a refresh must never stop a prompt
         print(f"refresh-live-ai-config: {type(exc).__name__}: {exc}", file=sys.stderr)

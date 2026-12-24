@@ -13,6 +13,7 @@ when cloud threads stopped starting (ai-config#6720).
     snapshots/<sha>/    one read-only tree per commit; the newest KEEP stay
     current             a link to the newest snapshot, swapped in one step
     state.json          {"sha": ..., "checked_at": <epoch seconds>}
+    use/<copy>          which snapshot is newer than that loaded copy, for hooks/_live.py
     tried               touched before each read of origin, so a failing one waits too
     last-error          why the last read failed; absent when it worked
 
@@ -26,6 +27,8 @@ AI_CONFIG_LIVE_URL and AI_CONFIG_PLUGINS_DIR override the locations, for tests.
 """
 from __future__ import annotations
 
+import argparse
+import contextlib
 import filecmp
 import json
 import os
@@ -117,6 +120,28 @@ def newer_than(root: Path) -> Path | None:
     return None if _same(Path(root), snapshot) else snapshot
 
 
+def _note(root: Path) -> Path:
+    return live_dir() / "use" / str(Path(root).resolve()).replace(os.sep, "-")
+
+
+def note_newer(root: Path) -> None:
+    """Record for hooks/_live.py which snapshot is newer than the plugin copy at ROOT.
+
+    Comparing the copies takes about a tenth of a second, too long to repeat in
+    every hook, so the background refresh does it once.
+    """
+    note = _note(root)
+    snapshot = newer_than(root)
+    if snapshot is None:
+        note.unlink(missing_ok=True)
+        return
+    note.parent.mkdir(parents=True, exist_ok=True)
+    temporary = note.with_name(f"{note.name}.{os.getpid()}")
+    written = (Path(root) / ".claude-plugin").stat().st_mtime
+    temporary.write_text(json.dumps({"sha": snapshot.name, "written": written}), encoding="utf-8")
+    os.replace(temporary, note)
+
+
 def rerun_from_newer(script: str) -> None:
     """Replace this process with SCRIPT's copy in the newer snapshot, if there is one.
 
@@ -124,7 +149,11 @@ def rerun_from_newer(script: str) -> None:
     """
     path = Path(script).resolve()
     root = path.parent.parent
-    snapshot = None if os.environ.get(RERUN_GUARD) else newer_than(root)
+    try:
+        snapshot = None if os.environ.get(RERUN_GUARD) else newer_than(root)
+    except OSError as exc:  # not the script's own failure, so not its exit code
+        print(f"NOTE: live copy not read ({exc}); running the loaded {path.name}", file=sys.stderr)
+        return
     target = snapshot and snapshot / path.relative_to(root)
     if not target or not target.is_file():
         return
@@ -164,6 +193,11 @@ def _fetch(url: str, sha: str) -> Path:
             tar.extractall(work / "tree", filter="data")
         # A tree without a readable hook list is not a usable plugin copy.
         json.loads((work / "tree" / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+        checked = subprocess.run(
+            [sys.executable, str(Path(__file__).with_name("snapshot_check.py")),
+             str(work / "tree")], capture_output=True, text=True, timeout=60, cwd=work)
+        if checked.returncode != 0:
+            raise RuntimeError(f"{sha[:12]} not used: {checked.stdout}{checked.stderr}")
         os.replace(work / "tree", target)
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -250,13 +284,26 @@ def refresh(max_age: float = MAX_AGE) -> str | None:
 def _record(error: Exception) -> None:
     """Keep the reason: the hook runs this detached, so its stderr goes nowhere."""
     detail = getattr(error, "stderr", None) or ""
-    (live_dir() / "last-error").write_text(
-        f"{type(error).__name__}: {error}\n{detail}", encoding="utf-8")
+    with contextlib.suppress(OSError):  # an unwritable directory must not hide ERROR
+        (live_dir() / "last-error").write_text(
+            f"{type(error).__name__}: {error}\n{detail}", encoding="utf-8")
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Refresh the live copy of ai-config main.")
+    parser.add_argument("--now", action="store_true", help="read origin even if it was read recently")
+    parser.add_argument("--loaded", type=Path, help="the plugin copy to compare it with")
+    options = parser.parse_args()
+    failure = None
     try:
-        print(refresh(max_age=0 if "--now" in sys.argv[1:] else MAX_AGE))
+        print(refresh(max_age=0 if options.now else MAX_AGE))
     except Exception as exc:
-        _record(exc)
-        raise
+        failure = exc
+    try:  # compared even after a failed refresh, which keeps the old copy
+        if options.loaded:
+            note_newer(options.loaded)
+    except Exception as exc:
+        failure = failure or exc
+    if failure:
+        _record(failure)
+        raise failure

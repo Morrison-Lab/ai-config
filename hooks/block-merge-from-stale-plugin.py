@@ -34,6 +34,8 @@ installed_plugins.json. There the newer copy is the one
 there that denies, denies the merge. One that cannot run is reported and does
 not: it reached every cloud session within minutes of its merge, and refusing
 would block the merge that fixes it. The gates the session loaded still apply.
+`_live.py` already runs each hook on the session's own list from that copy, so
+only the gates that list lacks are run here.
 
 When the installed gates all pass, the merge proceeds, so a stale session is
 held to the current gates rather than locked out. A restart loads them
@@ -84,7 +86,7 @@ def plugins_dir() -> Path:
 
 
 def self_root() -> Path:
-    override = os.environ.get("AI_CONFIG_SELF_ROOT")
+    override = os.environ.get("AI_CONFIG_SELF_ROOT") or os.environ.get("AI_CONFIG_SESSION_ROOT")
     if override:
         return Path(override).resolve()
     return Path(os.path.realpath(__file__)).parent.parent
@@ -179,6 +181,12 @@ def is_merge(payload: dict) -> bool:
         return looks_like_merge(payload)
 
 
+def unlisted(live: Path, mine: Path, tool: str) -> set[str]:
+    """The live copy's gates for TOOL that the session's own hook list lacks."""
+    names = [{hook.get("script") for hook in matching_hooks(root, tool)} for root in (live, mine)]
+    return names[0] - names[1]
+
+
 def matching_hooks(root: Path, tool: str) -> list[dict]:
     """The installed snapshot's PreToolUse command hooks whose matcher matches *tool*."""
     spec = json.loads((root / "hooks" / "hooks.json").read_text(encoding="utf-8"))
@@ -206,9 +214,9 @@ def live_root(mine: Path) -> Path | None:
     return live.resolve() if live else None
 
 
-def run_installed(root: Path, tool: str, raw: str,
-                  deadline: float) -> tuple[list[str], list[str]]:
-    """(deny reasons, failures) from the installed snapshot's matching hooks.
+def run_installed(root: Path, tool: str, raw: str, deadline: float,
+                  only: set[str] | None = None) -> tuple[list[str], list[str]]:
+    """(deny reasons, failures) from the installed snapshot's matching hooks, or ONLY those named.
 
     AI_CONFIG_SESSION_ROOT names the copy the session loaded, so those gates
     credit a checker run from it as well as one from their own root.
@@ -218,6 +226,8 @@ def run_installed(root: Path, tool: str, raw: str,
                AI_CONFIG_SESSION_ROOT=str(self_root()))
     for hook in matching_hooks(root, tool):
         name = hook.get("script") or hook["command"]
+        if only is not None and name not in only:
+            continue
         left = deadline - time.monotonic()
         if left <= 0:
             failures.append(f"{name}: not reached, because earlier hooks "
@@ -288,6 +298,16 @@ def main() -> int:
     if not others:
         return 0
     tool = payload.get("tool_name") or payload.get("toolName") or ""
+    only = None
+    if live and os.environ.get("AI_CONFIG_SESSION_ROOT"):  # started by _live.py
+        try:
+            only = unlisted(live, mine, tool)
+        except (OSError, ValueError) as exc:
+            print(f"block-merge-from-stale-plugin: hook lists not compared ({exc})", file=sys.stderr)
+    if only is not None and not only:
+        others = [p for p in others if p != live]
+        if not others:
+            return 0
     names = ", ".join(p.name for p in others)
     head = (f"This session runs ai-config hooks from {mine.name}, but the "
             f"installed snapshot is {names} (ai-config#5603). Hooks load at "
@@ -297,7 +317,8 @@ def main() -> int:
     deadline = time.monotonic() + BUDGET
     for installed in others:
         try:
-            d, f = run_installed(installed, tool, raw, deadline)
+            d, f = run_installed(installed, tool, raw, deadline,
+                                 only if installed == live else None)
         except Exception as exc:  # unreadable hooks.json, missing directory
             d, f = [], [f"{installed.name}: could not be run ({exc})"]
         denies += d

@@ -37,10 +37,10 @@ CATALOG = {
                 "matcher": "Bash",
                 "hooks": [
                     {"type": "command",
-                     "command": 'python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/a.py"',
+                     "command": 'python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_live.py" a.py',
                      "timeout": 10, "script": "a.py"},
                     {"type": "command",
-                     "command": 'X=1 python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/b.py"'},
+                     "command": 'X=1 python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_live.py" b.py'},
                 ],
             }
         ],
@@ -66,7 +66,7 @@ check("every command points two levels up at the checkout's hooks/",
       and not any("${CLAUDE_PLUGIN_ROOT}/hooks/" in c for c in cmds))
 check("env-assignment form is preserved inside the quoted command",
       cmds[1] == "${CLAUDE_PLUGIN_ROOT}/run-hook.sh "
-                 "'X=1 python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/b.py\"'")
+                 "'X=1 python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" b.py'")
 check("the generated comment says it is generated",
       any("GENERATED" in line for line in out["_comment"]))
 
@@ -84,21 +84,23 @@ for bad in ('python3 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
             'python "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
             '/usr/bin/python3 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
             'py -3 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
-            'python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py" && '
+            'python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
+            'python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_live.py"',
+            'python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_live.py" x.py && '
             'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/y.py"',
             'sh "${CLAUDE_PLUGIN_ROOT}/hooks/x.sh" a\npython3 y.py',
-            'python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py" a\npython3 y.py',
+            'python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_live.py" x.py a\npython3 y.py',
             'sh "${CLAUDE_PLUGIN_ROOT}/hooks/x.sh" && '
             'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/y.py"'):
     try:
         gen.rewrite_command(bad)
-        check(f"rejected without -X utf8: {bad}", False)
+        check(f"rejected form: {bad}", False)
     except ValueError as err:
-        check(f"rejected without -X utf8: {bad}", "utf8" in str(err))
+        check(f"rejected form: {bad}", "utf8" in str(err) and "_live.py" in str(err))
 
 check("environment settings before the flagged interpreter are accepted",
       gen.rewrite_command(
-          'X=1 python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"'))
+          'X=1 python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_live.py" x.py'))
 check("a shell hook with a .py argument needs no flag",
       gen.rewrite_command('sh "${CLAUDE_PLUGIN_ROOT}/hooks/x.sh" y.py'))
 

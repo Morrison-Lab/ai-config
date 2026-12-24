@@ -147,8 +147,8 @@ WHAT THE SECOND DENIAL CHANGES, AND WHAT IT DOES NOT
 -----------------------------------------------------
 Since ai-config#3008 (Ezra, 2026-12-23) the reminder allows one identical
 retry: the first denial says to retry the same call once, and the second
-denial says to stop and hand the user the decision. Past the first denial of
-the stretch, it also warns against rephrasing.
+denial says to stop and hand the user the decision. Separately, whenever more
+than one distinct command is standing denied, it warns against rephrasing.
 
 #2994's success arrived after three denials, on either reading of how many
 were the command itself. That measurement and Pattern 43 are background for

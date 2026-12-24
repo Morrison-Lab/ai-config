@@ -642,7 +642,7 @@ cookieconsent.run({
 <li>Apply ARD to each finding (this skill: steps 1–2)</li>
 <li>Commit + push fixes (this skill: step 3)</li>
 <li>Post the ARD summary and per-thread replies (this skill: steps 4–4b)</li>
-<li>Re-request review (<code>ardi</code> step 6) — <strong>even if this round was Rebut/Defer only</strong>, so the reviewer re-evaluates.</li>
+<li>Re-request review (<code>ardi</code> step 6) — <strong>even if this round was Rebut/Defer only</strong>, so the reviewer re-evaluates. Copilot is the exception: it reviews a PR once, so answer its findings with the comment <code>ardi</code> step 2 describes.</li>
 </ol>
 <p>The loop continues until the PR/MR is <strong>fully clean</strong> — zero findings, all CI workflows green, and every inline review thread resolved (the only open conversation being the final all-clear exchange — the reviewer’s all-clear and your reply to it). A rebuttal counts only once it convinces the reviewer; on an impasse, escalate to a human reviewer (<code>the repository owner</code>; see step 4b for how).</p>
 </section>

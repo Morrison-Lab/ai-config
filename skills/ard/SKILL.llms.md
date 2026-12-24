@@ -247,7 +247,7 @@ Inside the `ardi` loop (also reachable as `iterate`):
 2.  Apply ARD to each finding (this skill: steps 1–2)
 3.  Commit + push fixes (this skill: step 3)
 4.  Post the ARD summary and per-thread replies (this skill: steps 4–4b)
-5.  Re-request review (`ardi` step 6) — **even if this round was Rebut/Defer only**, so the reviewer re-evaluates.
+5.  Re-request review (`ardi` step 6) — **even if this round was Rebut/Defer only**, so the reviewer re-evaluates. Copilot is the exception: it reviews a PR once, so answer its findings with the comment `ardi` step 2 describes.
 
 The loop continues until the PR/MR is **fully clean** — zero findings, all CI workflows green, and every inline review thread resolved (the only open conversation being the final all-clear exchange — the reviewer’s all-clear and your reply to it). A rebuttal counts only once it convinces the reviewer; on an impasse, escalate to a human reviewer (`the repository owner`; see step 4b for how).
 

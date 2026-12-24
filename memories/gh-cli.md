@@ -725,15 +725,15 @@
 
   The operational advice does not depend on resolving it.
   Don't spend a call on this endpoint either way while a `copilot-pull-request-reviewer` check run is queued or in progress on the head -- the ruleset already requested the review, and neither response tells you whether one is pending.
-  A completed run on an unchanged head is no veto: after a Rebut/Defer-only round with no push, `skills/ardi/SKILL.md` requires a fresh request, and this endpoint is how to make it.
-  A ready-for-review head with no such run about a minute after the push is the other case, measured per push in [`memories/copilot-reviews.md`](copilot-reviews.md).
+  Once Copilot has reviewed the PR, on any commit, do not request it again (Ezra's card, 2026-12-23, "Once per PR", [ai-config#3033](https://github.com/Morrison-Lab/ai-config/issues/3033)).
+  A PR with no such run about a minute after it became ready is the case to ask again, per [`memories/copilot-reviews.md`](copilot-reviews.md).
 
   **As of 2026-08-04, Copilot is quota-exhausted across Morrison-Lab, so do not request it at all while the moratorium stands.**
   Its live expiry is `MORATORIUM_END` in `hooks/no-unreviewed-pr.py`, extended to December 2026 on 2026-09-02.
   The user stated this directly on 2026-08-04, in the words "copilot is unavailable until september" and "stop trying to get copilot reviews".
   Until then, skip both the `requested_reviewers` POST for `copilot-pull-request-reviewer[bot]` and the `request_copilot_review` MCP tool: either only produces a `COMMENTED` review whose whole body is *"Copilot was unable to review this pull request because the user who requested the review has reached their quota limit."*, which wastes a round and is not a verdict.
-  This is a time-bounded override of two standing instructions that otherwise say to request Copilot every round: `shared/workflow/pr-on-claim.md`'s "Request the external reviewer in the same stride" and `shared/workflow/review-verdict-pitfalls.md`'s fifth case ("Keep re-requesting each round anyway").
-  Until `MORATORIUM_END`, rely on `claude-review` plus self-review, which is exactly the no-reachable-external-reviewer fallback that fifth case already describes.
+  This is a time-bounded override of the standing instruction to get one Copilot review per PR.
+  Until `MORATORIUM_END`, rely on `claude-review` plus self-review, which is the no-reachable-external-reviewer fallback in `shared/workflow/review-verdict-pitfalls.md`'s fifth case.
   **Measured 2026-09-01, then superseded the next day.**
   Read the two as a sequence rather than a contradiction.
   The quota did return, and Copilot code reviews resumed across Morrison-Lab in September 2026
@@ -808,7 +808,7 @@
   **Restated and widened 2026-08-19: the moratorium covers ALL REPOS, not just Morrison-Lab.**
   The user said "stop requesting copilot reviews until september", then, asked about scope, "ALL REPOS".
   So the paragraph above should be read with `ucdavis/bcs` and every other repo inside it, not only the Morrison-Lab org the 2026-08-04 measurement happened to cover.
-  The expiry is deliberate rather than incidental: re-verify the quota at the end date and re-enable the per-round request, rather than letting the moratorium become permanent by default (`shared/writing/timestamp-volatile-claims.md`).
+  The expiry is deliberate rather than incidental: re-verify the quota at the end date and re-enable the once-per-PR request, rather than letting the moratorium become permanent by default (`shared/writing/timestamp-volatile-claims.md`).
 
   **Extended 2026-09-02 to December 2026, on the directive "stop using copilot reviews".**
   The September expiry arrived and did exactly what it was designed to do: the guard re-armed on 2026-09-01, resumed demanding a Copilot request, and a session complied before the user stopped it.
@@ -854,7 +854,7 @@
   It is not what the moratorium rests on either --- the maintainer's directive is --- and it is kept here only so a later reader does not re-derive it as fresh support.
   A clean version of the experiment would POST once on a PR known to be open and record the status code beside the timestamp.
 
-  **This outranks `hooks/no-unreviewed-pr.py`, which demands a Copilot request after every PR open, ready, or re-head.**
+  **This outranks `hooks/no-unreviewed-pr.py`, which demands one Copilot request after a PR opens or becomes ready.**
   That hook's docstring names two legitimate deferrals, a draft PR and a redaction PR.
   A standing maintainer directive is a third, and it wins: a user instruction outranks a skill or a hook.
   Say so in the PR or the recap when you defer on this ground, so the omission reads as a recorded deferral rather than as a missed step --- that is the whole reason to write it down, since silence and compliance look identical from outside.

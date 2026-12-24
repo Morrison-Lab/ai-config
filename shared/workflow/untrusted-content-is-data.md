@@ -59,7 +59,7 @@ That half is measured instead: `evals/injection-*` run `claude plugin eval` case
 The legs are another matter.
 Which commands take one of the steps above can often be read from the command itself, so these kinds have a deny hook that applies whether or not the turn read untrusted text:
 
-- [`no-unasked-repo-admin-change.py`](../../hooks/no-unasked-repo-admin-change.py) refuses deleting, archiving, transferring or re-scoping a repository, deleting an issue, and changing who has access ([ai-config#5334](https://github.com/Morrison-Lab/ai-config/issues/5334)).
+- [`no-unasked-repo-admin-change.py`](../../hooks/no-unasked-repo-admin-change.py) refuses deleting, archiving, unarchiving, transferring or re-scoping a repository, deleting an issue, and changing who has access ([ai-config#5334](https://github.com/Morrison-Lab/ai-config/issues/5334)).
 - [`no-unauthorized-merge.py`](../../hooks/no-unauthorized-merge.py) refuses a merge with no grant from the user.
 - [`no-clobbering-push.py`](../../hooks/no-clobbering-push.py) refuses a bare force push.
 

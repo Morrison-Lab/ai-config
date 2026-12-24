@@ -25,8 +25,8 @@ their own guards; `gh repo rename`, which GitHub redirects; `curl`; GraphQL; a b
 passed with `--input`; an endpoint built in an earlier command or fed to `xargs` on
 its input; a command run by `find -exec`, by process substitution, or
 from a heredoc; the other shell spellings listed in ai-config#7037, such as an
-unquoted `$(...)` inside the `gh` command's own arguments; and settings that leave access alone, such as secrets,
-rulesets and releases. It does not test whether the turn read untrusted text,
+unquoted `$(...)` inside the `gh` command's own arguments; and settings that
+leave access alone, such as secrets, rulesets and releases. It does not test whether the turn read untrusted text,
 since the user's own words are needed either way. Fails open on input it
 cannot parse.
 """
@@ -93,10 +93,15 @@ def _reason(what):
     return text.replace("{what}", what).replace("{override}", OVERRIDE)
 
 
+def _help_is_on(value):
+    """False when VALUE, from `--help=VALUE`, turns help off; "" is a bare flag."""
+    return (value or "true").lower() not in ("false", "f", "0")
+
+
 def _api_change(args):
     """What `gh api ARGS` changes, or None."""
     helps = [value for name, value in _gh_api_options(args) if name in ("-h", "--help")]
-    if helps and not any(helps):  # `--help=false` runs the request
+    if helps and _help_is_on(helps[-1]):
         return None
     endpoint, method, fields = _gh_api_endpoint(args)
     method = (method or ("POST" if fields else "GET")).upper()
@@ -135,7 +140,9 @@ def _command_first(args):
     """ARGS with the subcommand's words first, then every other word in order.
 
     gh accepts options before and between those words, and there an option it
-    does not know takes the next word unless it holds `=` or is a cluster.
+    does not know takes the next word unless it holds `=` or is a cluster. gh has
+    no global option without a value besides help: `gh --debug api user` and
+    `gh -- api user` both stop at "unknown command" (gh 2.89.0).
     """
     path, rest, takes_next = [], [], False
     for arg in args:
@@ -158,15 +165,21 @@ def _asks_for_help(args):
 
     A `--help` right after another option may be that option's value
     (`--description --help`), so it counts only after an option known to take no
-    further word. `--help=false` turns help off. In `gh repo edit`, `-h` is
-    `--homepage`.
+    further word. The last one wins, and `--help=false` turns help off. In
+    `gh repo edit`, `-h` is `--homepage`.
     """
-    if any(arg.startswith("--help=") for arg in args):
-        return False
     names = {"--help"} if args[:2] == ["repo", "edit"] else {"--help", "-h"}
-    return any(arg in names and (not before.startswith("-") or "=" in before
-                                 or before in BOOLEAN_OPTS)
-               for before, arg in zip([""] + args, args))
+    asked = False
+    for before, arg in zip([""] + args, args):
+        name, _, value = arg.partition("=")
+        if name not in names:
+            continue
+        if not _help_is_on(value):
+            asked = False
+        elif (not before.startswith("-") or "=" in before
+              or before in BOOLEAN_OPTS | names):
+            asked = True
+    return asked
 
 
 def _change(argv):

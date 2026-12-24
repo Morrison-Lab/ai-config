@@ -66,7 +66,8 @@ Runs on two events, because a project thread posts its reply through a tool
 call before the turn ends (ai-config#4830):
 
   PreToolUse on a hearthbot reply tool -- denies the call, so the claim never
-      reaches the user.
+      reaches the user. The two relays and `send_message` get only the
+      merge-readiness check.
   Stop -- blocks the final message in a session that replies in plain text.
       It yields when a reply tool call since the last user turn went through,
       since the PreToolUse run already judged that text.
@@ -120,10 +121,12 @@ REPLY_TOOL_RX = re.compile(
 )
 MAX_FIRES_PER_TURN = 2
 # The merge-readiness check also runs on the relays that carry a thread's
-# "ready" to the coordinator (ai-config#6157); the other checks do not.
+# "ready" to the coordinator (ai-config#6157), and on `send_message`, by which a
+# Remote Control session on the user's device reports (ai-config#6130); the
+# other checks do not.
 READY_TOOL_RX = re.compile(
-    r"^mcp__hearthbot__(reply|post_message|update_message|edit_message"
-    r"|message_coordinator|message_thread)$"
+    r"^mcp__(?:hearthbot__(?:reply|post_message|update_message|edit_message"
+    r"|message_coordinator|message_thread)|claude[-_]code[-_]remote__send_message)$", re.I
 )
 # A result showing the PR cannot merge cleanly (ai-config#6157), or the
 # checker's line for a user comment no agent reply has answered: a PR the user
@@ -173,7 +176,7 @@ MERGE_READY_RX = re.compile(
     re.I,
 )
 READY_CONTEXT_RX = re.compile(
-    r"\b(is|are|now|looks?|reads?)( now)? (ready|mergeable|merge-?ready)\b"
+    r"\b(is|are|now|looks?|reads?)( now)? ((all )?(green|clean),? and )?(ready|mergeable|merge-?ready)\b"
     r"|\bready for (" + _WHO + r" )?review\b",
     re.I,
 )
@@ -463,12 +466,21 @@ def _negated(prose, start):
     return bool(NEGATED_BEFORE_RX.search(prose[max(0, start - 30):start]))
 
 
-def find_merge_claim(prose, merge):
-    """(kind, phrase, missing_refs) for a merge-readiness claim with no mergeability read."""
+# "Tell me when PR #5 is green and mergeable" asks an agent to look; it claims nothing.
+ASKS_ABOUT_RX = re.compile(r"\b(?:when|whether|if|once|until)\b[^,;:.!?\n]*\Z", re.I)
+
+
+def find_merge_claim(prose, merge, relay=False):
+    """(kind, phrase, missing_refs) for a merge-readiness claim with no mergeability read.
+
+    In a relay, which briefs another agent, a condition or a question is not a claim.
+    """
     hits = [(m, True) for m in MERGE_READY_RX.finditer(prose)]
     hits += [(m, False) for m in READY_CONTEXT_RX.finditer(prose)]
     for m, merge_word in sorted(hits, key=lambda h: h[0].start()):
         if _negated(prose, m.start()):
+            continue
+        if relay and ASKS_ABOUT_RX.search(prose[max(0, m.start() - 200):m.start()]):
             continue
         if is_review_verdict(prose, m.start(), m.end()):
             continue
@@ -608,12 +620,12 @@ def main() -> int:
         if tool_name is None or not READY_TOOL_RX.match(str(tool_name)):
             return 0
         inp = payload.get("tool_input")
-        text = inp.get("text") if isinstance(inp, dict) else None
+        text = (inp.get("text") or inp.get("message")) if isinstance(inp, dict) else None
         if not isinstance(text, str) or not text.strip():
             return 0
         prose = QUOTED_RX.sub(" ", strip_code(text))
         relay_only = not REPLY_TOOL_RX.match(str(tool_name))
-        hit = (find_merge_claim(prose, set()) if relay_only
+        hit = (find_merge_claim(prose, set(), relay=True) if relay_only
                else find_claim(prose, set(), False, False, set()))
         if hit and missing_transcript_context is not None:
             print(missing_transcript_context(
@@ -628,7 +640,7 @@ def main() -> int:
             return 0
         relay_only = not REPLY_TOOL_RX.match(str(tool_name))
         inp = payload.get("tool_input")
-        text = inp.get("text") if isinstance(inp, dict) else None
+        text = (inp.get("text") or inp.get("message")) if isinstance(inp, dict) else None
         if not isinstance(text, str) or not text.strip():
             return 0
         prs, pr_list, work, merge, _, turn = turn_reads(path)
@@ -642,7 +654,7 @@ def main() -> int:
 
     prose = QUOTED_RX.sub(" ", strip_code(text))
     if relay_only:
-        hit = find_merge_claim(prose, merge)
+        hit = find_merge_claim(prose, merge, relay=True)
     else:
         hit = find_claim(prose, prs, pr_list, work, merge)
     if not hit:

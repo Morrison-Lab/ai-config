@@ -235,6 +235,8 @@ CASES = [
     ([USER] + GET53, READY, True, "a mergeability read of #53 does not cover #52"),
     ([USER], "#52 is ready for your review.", True, "ready for your review blocks"),
     ([USER], "mcsg#52 looks mergeable.", True, "'looks mergeable' blocks"),
+    ([USER], "mcsg#52 is green and mergeable.", True, "'green and mergeable' blocks (ai-config#6130)"),
+    ([USER] + GHAPI, "mcsg#52 is green and mergeable.", False, "'green and mergeable' passes after a read"),
     ([USER] + LISTPRS, "PR mcsg#52 is ready to merge (unverified).", False,
      "a claim marked unverified passes after a state read"),
     ([USER], "The spec is ready.", False, "'ready' with no PR reference passes"),
@@ -413,6 +415,19 @@ def main():
             out = run({"transcript_path": path, "tool_name": tool,
                        "tool_input": {"text": LDS3251}}, d).stdout
             check('"deny"' in out and "ai-config#6157" in out, f"{tool} ready claim is refused")
+        # ai-config#6130: a Remote Control session reports through send_message, whose field is `message`.
+        MLG437 = "[mlg#437](https://github.com/Morrison-Lab/mlg/pull/437) is green and mergeable, waiting on your review."
+        for tool in ("mcp__claude-code-remote__send_message", "mcp__Claude_Code_Remote__send_message"):
+            out = run({"transcript_path": path, "tool_name": tool, "tool_input": {"message": MLG437}}, d).stdout
+            check('"deny"' in out, f"{tool} ready claim is refused")
+        for ask in ("Tell me when PR #5 is green and mergeable.", "Check whether PR #5 is ready."):
+            for tool in ("mcp__claude-code-remote__send_message", "mcp__hearthbot__message_thread"):
+                out = run({"transcript_path": path, "tool_name": tool,
+                           "tool_input": {"message": ask, "text": ask}}, d).stdout
+                check(not out.strip(), f"{tool}: {ask} asks and does not claim")
+        out = run({"transcript_path": path, "tool_name": "mcp__claude-code-remote__send_message",
+                   "tool_input": {"message": "The tests pass."}}, d).stdout
+        check(not out.strip(), "send_message with no ready claim passes")
         out = run({"transcript_path": path, "tool_name": "mcp__hearthbot__message_coordinator",
                    "tool_input": {"text": "#52 hasn't been merged yet."}}, d).stdout
         check(not out.strip(), "a relay gets only the merge-readiness check")

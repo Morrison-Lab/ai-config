@@ -1335,6 +1335,13 @@
           },
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-unfetched-pr-state-claim.py'",
+            "timeout": 10,
+            "script": "no-unfetched-pr-state-claim.py",
+            "why": "ai-config#6130: the hearthbot entry's merge-readiness check, for a Remote Control session's send_message."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-blocked-host-without-access-request.py'",
             "timeout": 10,
             "script": "no-blocked-host-without-access-request.py",

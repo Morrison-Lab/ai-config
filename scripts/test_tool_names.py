@@ -252,7 +252,7 @@ READERS = [
     ("remind-mergeability-on-status", lambda m, p: m.scan(p), "pull_request_read", dict(PULL, method="get"), "ok", []),
     ("remind-ums-after-error", lambda m, p: names_of(m.records(p)), "push_files", {}, "ok", []),
     ("require-guide-rules", lambda m, p: m.chapters_read(p, ["psc"]), "get_file_contents",
-     {"path": "Morrison-Lab/psc/chapters/coding-style.qmd"}, "ok", []),
+     {"path": "Morrison-Lab/psc/chapters/coding-style/_naming.qmd"}, "ok", []),
     ("require-psw-rules", lambda m, p: m.chapters_read(p), "get_file_contents",
      {"path": "Morrison-Lab/psw/chapters/summary.qmd"}, "ok", []),
     ("warn-agent-spawn-without-backlog-check", lambda m, p: m.has_query(p), "search_issues", {}, "ok", []),

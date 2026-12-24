@@ -193,6 +193,8 @@ class Allows(unittest.TestCase):
             "gh api orgs/o/repos -f name=x -F private=true",
             "gh api -X PUT repos/o/r/pulls/5/merge -f merge_method=squash",
             "gh api -X DELETE repos/o/r/git/refs/heads/b",
+            # REST cannot delete an issue, only parts of one such as its lock.
+            "gh api -X DELETE repos/o/r/issues/5/lock",
             "gh api -X DELETE repos/o/r/issues/comments/5",
             "gh api -X DELETE repos/$REPO/issues/comments/5",
             "gh api -X DELETE repos/$REPO/pages",

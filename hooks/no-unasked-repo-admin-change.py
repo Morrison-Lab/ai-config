@@ -16,6 +16,10 @@ DENIES these `gh` commands, directly, under a wrapper such as `xargs`, inside
   organization's `memberships`, `members`, `invitations`,
   `outside_collaborators` or `teams`.
 
+GitHub's REST API has no route that deletes an issue: DELETE exists only on
+parts of one, such as its lock (docs.github.com/en/rest/issues/issues, read
+2026-12-24). So `gh issue delete` has no `gh api` REST twin to refuse here.
+
 ALLOWS reads, `--help`, and a `gh` command that starts with
 `ALLOW_REPO_ADMIN_CHANGE=1`, for a change the user asked for in their own words,
 which the reply must quote. It goes at the start of the command that runs `gh`,

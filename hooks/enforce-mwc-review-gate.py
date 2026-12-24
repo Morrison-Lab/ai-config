@@ -69,13 +69,11 @@ A merge the MERGE-READY line credits takes the strict MCP route
 (`mwr_credit_route_denial`, round 13) whatever other grant covers it, as an
 mwr-only merge does (`mwr_route_denial`, round 12).
 
-The user's own OpenCode waiver ("waive opencode", typed, or a "Waive OpenCode"
-card tapped; `opencode_waived` in `block-merge-without-clean-checker.py`)
-excuses failing OpenCode review checks whose run produced no review: a
-timeout, a rate limit, a runner shut down (`opencode_excused`, ai-config#7186).
-Out of its scope, so still denied: a completed OpenCode review of this head
-that is not clean, a pending OpenCode check, any other check, and every other
-gate here. A run or a review that cannot be read is not excused.
+The user's own OpenCode waiver (`opencode_waived` in
+`block-merge-without-clean-checker.py`) excuses failing OpenCode checks whose run
+produced no review (`opencode_excused`, ai-config#7186). A completed review of
+this head that is not clean, a pending check, any other check and every other
+gate here still deny, and so does a run or review that cannot be read.
 
 `git merge origin/main` is deliberately NOT gated: it merges main *into*
 the branch (the corpus-mandated sync direction) and cannot merge into main.
@@ -1667,9 +1665,8 @@ def is_review_check(name):
 def opencode_refusal_stands(body, repo, head_oid, get):
     """True when *body* reports an OpenCode review of this head that gha refused.
 
-    gha posts the same kind of comment for a run that never finished, and only
-    `UNFINISHED_HEADLINE` tells the two apart. The comment's last "View run"
-    link says which head it read; when that cannot be read, it counts.
+    `UNFINISHED_HEADLINE` tells a run that never finished apart. The last "View
+    run" link says which head it read, and an unreadable one counts.
     """
     from opencode_lost import UNFINISHED_HEADLINE
 
@@ -1717,10 +1714,9 @@ def opencode_review_stands(pr_data, repo, head_oid, get):
 def opencode_excused(payload, pr_data, cwd):
     """The `detailsUrl`s of failing checks the user's OpenCode waiver covers.
 
-    Empty unless the user waived OpenCode for this PR (`opencode_waived`), no
-    OpenCode review of the head asks for changes, and the check's own run, on
-    this repo and head, was lost (`scripts/lib/opencode_lost.py`). Fails
-    closed: any error excuses nothing.
+    Empty unless the user waived OpenCode for this PR, no OpenCode review of the
+    head asks for changes, and the check's own run, on this repo and head, was
+    lost. Fails closed: any error excuses nothing.
     """
     try:
         failing = [c for c in pr_data.get("statusCheckRollup") or []

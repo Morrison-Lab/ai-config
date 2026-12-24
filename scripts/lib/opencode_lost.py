@@ -4,12 +4,10 @@ Shared by `scripts/check-pr-fully-clean.py` (`--reviewer-out-of-quota opencode`)
 and `hooks/enforce-mwc-review-gate.py` (Ezra's own OpenCode waiver), so the two
 cannot disagree about which failures a waiver may cover (ai-config#6976, #7186).
 
-A lost review is a run that did not finish: a timeout, a rate limit, or a runner
-that was shut down. A review that ran to the end is never lost, even when gha
-refused it (no verdict, wrong commit) and failed the job at the same step a
-timeout does. gha writes the reason in an error annotation on the job, so a job
-that failed at `Fail the check unless the review completed` counts only when
-that annotation is one of the headlines for an unfinished run
+A lost review is a run that did not finish. One that ran to the end is never
+lost, even when gha refused it (no verdict, wrong commit) and failed the job at
+the same step a timeout does. gha writes the reason in an error annotation, so
+that step counts only beside a headline for an unfinished run
 (`UNFINISHED_HEADLINE`, from gha's `classify-opencode-run.sh`).
 
 Everything this module cannot read counts as not lost, so the check keeps blocking.

@@ -15,8 +15,8 @@ URL = "https://github.com/o/r/actions/runs/5/job/"
 OPENCODE = ".github/workflows/opencode-code-review.yml"
 
 
-def check(desc, cond):
-    print(("PASS" if cond else "FAIL"), desc)
+def check(desc, cond, detail=""):
+    print("PASS" if cond else "FAIL", desc, "" if cond else detail)
     if not cond:
         FAILURES.append(desc)
 
@@ -37,8 +37,9 @@ def notes(*messages):
     return [{"annotation_level": "failure", "message": m} for m in messages]
 
 
-CLI_EXITED = "OpenCode review failed: the CLI exited 124 without completing the review."
-REFUSED = "OpenCode review failed: the review states no verdict."
+FAILED = "OpenCode review failed:"
+CLI_EXITED = f"{FAILED} the CLI exited 124 without completing the review."
+REFUSED = f"{FAILED} the review states no verdict."
 UNFINISHED = notes(CLI_EXITED, "Process completed with exit code 1.")
 
 
@@ -62,60 +63,63 @@ def lost(name="review / review", conclusion="failure", review=TIMED_OUT, path=OP
     return check_lost(name, conclusion, url + job, answers.get)
 
 
+def failed_job(job_id):
+    return {"id": job_id, "name": "review / notify", "conclusion": "failure"}
+
+
+GATE_NAME = "review / require-review"
+WORKFLOWS = ".github/workflows/"
+
+LOST = (
+    ("a timed-out review", {}),
+    ("an upper-case conclusion", {"conclusion": "FAILURE"}),
+    ("a review cut off by a runner shutdown", {"review": CUT_OFF}),
+    ("a review cancelled before any step", {"conclusion": "cancelled", "review": steps()}),
+    ("a run that stopped early", {"said": notes(f"{FAILED} the run stopped before the CLI finished.")}),
+    ("a run with no review text",
+     {"said": notes(f"{FAILED} the agent exited successfully but produced no review.")}),
+    ("a run of gha's own caller", {"path": WORKFLOWS + "opencode-review.yml"}),
+    ("the gate of a lost review", {"name": GATE_NAME}),
+    ("the gate of a cancelled review",
+     {"name": GATE_NAME, "review_conclusion": "cancelled", "review": steps()}),
+)
+NOT_LOST = (
+    ("a finished review that gha refused", {"said": notes(REFUSED)}),
+    ("a refusal beside an unfinished headline", {"said": notes(CLI_EXITED, REFUSED)}),
+    ("a headline with more after it", {"said": notes(CLI_EXITED + " But no.")}),
+    ("a run that gives no reason", {"said": notes("Process completed with exit code 1.")}),
+    ("a run whose annotations cannot be read", {"said": None}),
+    ("a completed review", {"review": REVIEWED}),
+    ("a completed review whose job was then cancelled", {"conclusion": "cancelled", "review": REVIEWED}),
+    ("a review that failed at another step", {"review": INSTALL}),
+    ("a job that never reached the review", {"review": NEVER_RAN}),
+    ("a failed job with no steps", {"review": steps()}),
+    ("an unreadable job", {"review": None}),
+    ("a passing check", {"conclusion": "success"}),
+    ("a check needing action", {"conclusion": "action_required"}),
+    ("another job of the OpenCode workflow", {"name": "review / notify"}),
+    ("another reviewer's workflow", {"path": WORKFLOWS + "gemini-code-review.yml"}),
+    ("another workflow with opencode in its name", {"path": WORKFLOWS + "opencode-security-review.yml"}),
+    ("a workflow in a directory named opencode", {"path": "opencode/workflows/validate.yml"}),
+    ("an unreadable run", {"path": None}),
+    ("a check that is not an Actions job", {"url": "https://ci.example/"}),
+    ("the gate of a completed review", {"name": GATE_NAME, "review": REVIEWED}),
+    ("the gate of a refused review", {"name": GATE_NAME, "said": notes(REFUSED)}),
+    ("the gate that failed at another step", {"name": GATE_NAME, "gate": INSTALL}),
+    ("the gate beside no failed review", {"name": GATE_NAME, "review_conclusion": "success"}),
+    ("the gate beside an unfinished review", {"name": GATE_NAME, "review_conclusion": None}),
+    ("the gate beside another failed job", {"name": GATE_NAME, "extra": [failed_job(73)]}),
+    ("the gate beside another job that failed at a step of the same name",
+     {"name": GATE_NAME, "extra": [failed_job(75)]}),
+    ("the gate of a partly listed run", {"name": GATE_NAME, "total": 150}),
+)
+
+
 def main():
-    check("a timed-out review is lost", lost())
-    check("an upper-case conclusion reads the same", lost(conclusion="FAILURE"))
-    check("a review cut off by a runner shutdown is lost", lost(review=CUT_OFF))
-    check("a review cancelled before any step is lost", lost(conclusion="cancelled", review=steps()))
-    for headline in ("the run stopped before the CLI finished.",
-                     "the agent exited successfully but produced no review.",
-                     "the CLI exited 1 without completing the review."):
-        check(f"a run that ended with {headline!r} is lost",
-              lost(said=notes(f"OpenCode review failed: {headline}")))
-    check("a finished review that gha refused is not lost", not lost(said=notes(REFUSED)))
-    check("a refusal beside an unfinished headline is not lost",
-          not lost(said=notes(CLI_EXITED, REFUSED)))
-    check("a headline with more after it is not lost", not lost(said=notes(CLI_EXITED + " But no.")))
-    check("a run that gives no reason is not lost",
-          not lost(said=notes("Process completed with exit code 1.")))
-    check("a run whose annotations cannot be read is not lost", not lost(said=None))
-    check("a completed review is not lost", not lost(review=REVIEWED))
-    check("a completed review whose job was then cancelled is not lost",
-          not lost(conclusion="cancelled", review=REVIEWED))
-    check("a review that failed at another step is not lost", not lost(review=INSTALL))
-    check("a job that never reached the review is not lost", not lost(review=NEVER_RAN))
-    check("a failed job with no steps is not lost", not lost(review=steps()))
-    check("an unreadable job is not lost", not lost(review=None))
-    check("a passing check is not lost", not lost(conclusion="success"))
-    check("a check needing action is not lost", not lost(conclusion="action_required"))
-    check("another job of the OpenCode workflow is not lost", not lost(name="review / notify"))
-    check("another reviewer's workflow is not lost",
-          not lost(path=".github/workflows/gemini-code-review.yml"))
-    check("a run of gha's own caller is lost", lost(path=".github/workflows/opencode-review.yml"))
-    check("another workflow with opencode in its name is not lost",
-          not lost(path=".github/workflows/opencode-security-review.yml"))
-    check("a directory named opencode does not make the workflow OpenCode's",
-          not lost(path="opencode/workflows/validate.yml"))
-    check("an unreadable run is not lost", not lost(path=None))
-    check("a check that is not an Actions job is not lost", not lost(url="https://ci.example/"))
-
-    gate = "review / require-review"
-    check("the gate of a lost review is lost", lost(name=gate))
-    check("the gate of a cancelled review is lost",
-          lost(name=gate, review_conclusion="cancelled", review=steps()))
-    check("the gate of a completed review is not lost", not lost(name=gate, review=REVIEWED))
-    check("the gate that failed at another step is not lost", not lost(name=gate, gate=INSTALL))
-    check("the gate beside no failed review is not lost",
-          not lost(name=gate, review_conclusion="success"))
-    check("the gate beside an unfinished review is not lost",
-          not lost(name=gate, review_conclusion=None))
-    check("the gate beside another failed job is not lost", not lost(
-        name=gate, extra=[{"id": 73, "name": "review / notify", "conclusion": "failure"}]))
-    check("the gate of a refused review is not lost", not lost(name=gate, said=notes(REFUSED)))
-    check("the gate beside another job that failed at a step of the same name is not lost", not lost(
-        name=gate, extra=[{"id": 75, "name": "review / notify", "conclusion": "failure"}]))
-    check("the gate of a partly listed run is not lost", not lost(name=gate, total=150))
-
+    for desc, case in LOST:
+        check(f"{desc} is lost", lost(**case))
+    for desc, case in NOT_LOST:
+        check(f"{desc} is not lost", not lost(**case))
     print(f"{len(FAILURES)} failure(s)")
     sys.exit(1 if FAILURES else 0)
 

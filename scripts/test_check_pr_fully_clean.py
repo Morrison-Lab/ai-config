@@ -351,7 +351,6 @@ def _test_own_actions_job():
         {"id": 9102, "name": "review / require-review", "conclusion": "failure"}]})
 
     def opencode_score(review_job, out_of_quota, run_jobs=two_jobs, runs=None,
-                       workflow="opencode-code-review.yml",
                        said="the CLI exited 124 without completing the review."):
         def routed(c):
             if "check-runs/9101/annotations" in c[-1]:
@@ -367,7 +366,7 @@ def _test_own_actions_job():
             if "actions/runs/777/jobs" in c[-1]:
                 return run_jobs
             if c[-1].endswith("actions/runs/777"):
-                return json.dumps({"path": f".github/workflows/{workflow}"})
+                return json.dumps({"path": ".github/workflows/opencode-code-review.yml"})
             return "{}"
         reset()
         with patch.dict(os.environ, _actions_env(), clear=True), \
@@ -410,16 +409,6 @@ def _test_own_actions_job():
     ok, issues = opencode_score(lost, {"opencode"}, runs=renamed)
     check("a non-OpenCode check reusing the lost-review step name still blocks (#6976)",
           not ok and len(blocking(issues)) == 1)
-    ok, issues = opencode_score(lost, {"opencode"}, workflow="gemini-code-review.yml")
-    check("another reviewer's lost review still blocks (#7186)",
-          not ok and len(blocking(issues)) == 2)
-    cut_off = {"steps": [
-        {"name": "Run OpenCode review", "conclusion": "success"},
-        {"name": "Classify and report OpenCode review result", "conclusion": "skipped"},
-        {"name": "Fail the check unless the review completed", "conclusion": "skipped"}]}
-    ok, issues = opencode_score(cut_off, {"opencode"})
-    check("a run cut off by a runner shutdown is lost, though no step failed (#7186)",
-          ok and not blocking(issues))
 
     ok, issues, calls, on_head = score(_actions_env())
     check("outside GitHub Actions the in-progress review job still blocks",

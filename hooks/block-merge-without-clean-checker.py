@@ -1381,13 +1381,12 @@ def _envelope_words(envelope, kind):
 def _own_words(rec):
     """([(source, text)], tap wake) of the user's in *rec*, narrower than `_typed_text`.
 
-    `_sender` decides what the record may do. `direct` is typed in this session
-    or this thread, `relay` is a coordinator relay's `<cited author="user">`,
-    and `unsure` may end a waiver but not give one. The record counts as an
-    envelope only when it opens with one, after nothing but the harness's own
-    parts, and only its first envelope can waive. Pastes and fenced blocks
-    become a marker, so no waiver matches a message that holds one. The tap
-    wake is (envelope, whether it can waive), with "" for none.
+    `direct` is typed in this session or thread, `relay` is a coordinator
+    relay's `<cited author="user">`, and `unsure` may end a waiver but not give
+    one. Only an envelope that opens the record, after nothing but the harness's
+    own parts, can waive. Pastes and fenced blocks become a marker, so no waiver
+    matches a message that holds one. The tap wake is (envelope, whether it can
+    waive), with "" for none.
     """
     sender, text = _sender(rec), _record_text(rec)
     if (sender is None or RX_AGENT_REPORT.match(text)
@@ -1441,27 +1440,16 @@ def _ref_names(ref, repo, num):
 def opencode_waived(path, repo, num):
     """True when the user's own latest words or tap waive lost OpenCode runs on this PR.
 
-    `enforce-mwc-review-gate.py` asks this and then excuses only the OpenCode
-    checks that `scripts/lib/opencode_lost.py` finds lost. It supplies no
-    checker evidence here: the merge still needs a FULLY CLEAN line, which
-    `--reviewer-out-of-quota opencode` prints only over a clean adversarial
-    self-review of the head.
+    `enforce-mwc-review-gate.py` asks this, then excuses only the OpenCode checks
+    that `scripts/lib/opencode_lost.py` finds lost. It supplies no checker
+    evidence here: the merge still needs a FULLY CLEAN line.
 
-    Two forms count, read in transcript order, the latest one governing:
-
-    * Typed: a message that is "waive opencode" and nothing else, with at
-      most a "for <PRs>" and a ", merge it". Named PRs bind it to those PRs;
-      with none it covers the session, as "merge it anyway" does. The sources
-      are `_own_words`.
-    * Tapped: a card under every condition of `tapped_waivers`, whose option
-      is "Waive OpenCode" and whose consequence is "I merge <refs>".
-
-    Any other later message of the user's that mentions OpenCode or a waiver
-    ends the waiver for every PR, and so does tapping another option of a
-    "Waive OpenCode" card. The hook does not judge what such a message means:
-    a harmless one costs a second waiver and never opens the gate. After that,
-    a relay citing the user does not renew the waiver, since it can cite the
-    old message again; the user's own message or tap in this session does.
+    The forms that count are in `shared/workflow/strict-merge-policy.md`, "The
+    user's waiver of a lost OpenCode run". They are read in transcript order,
+    the latest governing. Any other later mention of OpenCode or a waiver ends
+    the waiver for every PR, whatever it means: a harmless one costs a second
+    waiver and never opens the gate. A relay cannot renew it after that, since
+    it can cite the old message again.
     """
     if card_answer is None or push_delete_approval is None:
         return False

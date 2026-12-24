@@ -100,4 +100,4 @@ class Launcher(shared.Fixture):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    unittest.main(argv=sys.argv[:1])  # scripts/test_hooks.py passes the hook's path

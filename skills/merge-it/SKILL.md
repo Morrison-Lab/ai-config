@@ -163,13 +163,10 @@ A reviewer that ran and returned not-clean is not unavailable.
   the GitLab path is instrumented by `check-mr-fully-clean.py`,
   The manual step pins the head, the base name and the base tip, so the merge is tied to the tip the checker's base-drift check read;
   that drift check, not a zero `behind_by`, decides whether the branch needs the base.
-  Update the branch, pinned to the recorded head, only on a conflict, a base-drift failure from the checker, or a base that requires an up-to-date branch (`mergeable_state` `behind`).
-  Locally: `gh api -X PUT "repos/<owner>/<repo>/pulls/<N>/update-branch" -f expected_head_sha="<pinned-sha>"`.
-  Remotely: `update_pull_request_branch` with `expectedHeadSha`.
-  A `422` whose message names an expected-head mismatch is the another-writer signal only when the live `headRefOid` has actually changed from `<pinned-sha>` --- re-read it and compare before settling ownership, since a correctly-lengthed but wrong-content SHA (guessed or padded from an abbreviation instead of read in full) produces the byte-identical message with no other writer involved.
-  Match on the substring `expected head sha`, since the live text carries a curly apostrophe and a trailing period that this ASCII rendering cannot show.
-  Any other `422` is a failed update to stop on.
-  Then wait until `headRefOid` changes (the update answers `202 Accepted` before the merge lands), with a deadline of a few minutes, treating expiry as a failed update to stop on and report,
+  Update the branch only on a conflict or a base-drift failure from the checker.
+  On a base that requires an up-to-date branch (`mergeable_state` `behind`), stop and report it, since the merge hook has no case for that.
+  Make the update by hand, `git merge origin/<base>` in a checkout that holds the recorded head, then a push, as the update bullet of [`clean-is-a-snapshot`](../../shared/workflow/clean-is-a-snapshot.md) says, since a hook refuses GitHub's `update-branch` call.
+  Then wait until `headRefOid` is the SHA you pushed,
   record that SHA,
   rerun the base-currency check on it,
   and then rerun the whole clean gate pinned to it.

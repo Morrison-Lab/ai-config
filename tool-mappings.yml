@@ -121,7 +121,7 @@ operations:
     cli: gh pr ready "<N>"
     github_mcp: mcp__github__update_pull_request (draft=false)
   - id: UPDATE_PR_BRANCH
-    description: Merge the base branch into a pull request's head branch, pinned to the head that was checked.
+    description: Merge the base branch into a pull request's head branch, pinned to the head that was checked. `hooks/no-routine-main-merge.py` refuses this call, so merge the base in a local checkout and push instead (see [`sync-with-main`](shared/workflow/sync-with-main.md)).
     cli: gh api -X PUT "repos/<owner>/<repo>/pulls/<N>/update-branch" -f expected_head_sha="<sha>"
     github_mcp: mcp__github__update_pull_request_branch (expectedHeadSha="<sha>")
   - id: REOPEN_PR

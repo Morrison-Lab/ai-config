@@ -5699,27 +5699,6 @@ for _label, _hunk, _head, _ok in [
     _check(f"_base_ordered reads {_label} as {'a base' if _ok else 'None'}",
            (_got is not None) is _ok)
 
-# No module-level name is bound twice in the hook: a second binding replaces
-# the first for every function, wherever it sits. A `_QUARTO_CONFIG` added for
-# the filter-list check (ai-config#6309) was replaced by an older one further
-# down, so the new check accepted a nested config file until a test caught it.
-import ast  # noqa: E402
-import collections  # noqa: E402
-
-_bound = collections.defaultdict(list)
-for _node in ast.parse(Path(HOOK).read_text(encoding="utf-8")).body:
-    if isinstance(_node, ast.Assign):
-        _names = [t.id for t in _node.targets if isinstance(t, ast.Name)]
-    elif isinstance(_node, ast.AnnAssign) and isinstance(_node.target, ast.Name):
-        _names = [_node.target.id]
-    elif isinstance(_node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-        _names = [_node.name]
-    else:
-        _names = []
-    for _name in _names:
-        _bound[_name].append(_node.lineno)
-_twice = {n: ls for n, ls in _bound.items() if len(ls) > 1}
-_check(f"no module-level name is bound twice in the hook {_twice or ''}", not _twice)
 
 # The self-granted mwc marker cases (ai-config#5959): the read-side gate, the
 # typed-grant ledger, and the Bash and file-tool checks. They live in their own

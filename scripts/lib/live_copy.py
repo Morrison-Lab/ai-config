@@ -294,11 +294,16 @@ if __name__ == "__main__":
     parser.add_argument("--now", action="store_true", help="read origin even if it was read recently")
     parser.add_argument("--loaded", type=Path, help="the plugin copy to compare it with")
     options = parser.parse_args()
+    failure = None
     try:
         print(refresh(max_age=0 if options.now else MAX_AGE))
     except Exception as exc:
-        _record(exc)
-        raise
-    finally:
+        failure = exc
+    try:  # compared even after a failed refresh, which keeps the old copy
         if options.loaded:
             note_newer(options.loaded)
+    except Exception as exc:
+        failure = failure or exc
+    if failure:
+        _record(failure)
+        raise failure

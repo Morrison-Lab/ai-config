@@ -128,6 +128,17 @@ class LiveCopy(unittest.TestCase):
         self.assertEqual(self.held(), self.first)
         self.assertFalse(list(self.live.glob("new-*")))
 
+    def test_an_unwritable_note_is_recorded_but_never_hides_the_refresh_error(self):
+        self.refresh()
+        write(self.live / "use", "a file where the notes directory goes")
+        error = self.live / "last-error"
+        self.assertNotEqual(self.refresh("--now", "--loaded", str(self.loaded)).returncode, 0)
+        self.assertIn("FileExistsError", error.read_text(encoding="utf-8"))
+        none = str(self.base / "none")
+        done = self.refresh("--now", "--loaded", str(self.loaded), AI_CONFIG_LIVE_URL=none)
+        self.assertIn("CalledProcessError", error.read_text(encoding="utf-8"))
+        self.assertIn("CalledProcessError", done.stderr)
+
     def test_a_script_reruns_from_the_newer_copy(self):
         self.refresh()
         done = self.python(self.loaded / "scripts" / "probe.py", "a b", "--flag")

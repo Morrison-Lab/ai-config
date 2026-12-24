@@ -97,6 +97,11 @@ grep -nE '^\\def\\def[A-Z]' <macros-dir>/macros.qmd
 
 The library’s own canonical definitions spell the operator out rather than restating an alias, so prefer that form: `\deriv{\lambda}\llik(\lambda)` for a score, `\dderiv` for a Hessian. An alias-only definition is a deviation from house style, not a shorthand for it. Verify the result by reading the **rendered** page, per [`fact-check-prose`](../../shared/writing/fact-check-prose.md)’s “A definition can resolve, render, and still say nothing” — source cannot show this, and neither can a check that the crossref resolves.
 
+Change the notation and keep the math. A code comment, caption or plot label whose letter is out of date gets the new letter, and the rest of its formula stays, per [`informal-definitions`](../../shared/writing/informal-definitions.md#rewording-a-passage-keeps-its-formulas). Before committing, find each formula on the removed lines again on the added lines.
+
+- **Do:** turn `# plot Λ(t) = -log(S(t))` into `# plot H(t) = -log(S(t))`.
+- **Don’t:** turn it into `# plot the cumulative hazard`.
+
 ### 5. Fix the vignette spellcheck leak
 
 Custom macro command-names (`paren`, `Ep`, `expit`, `Prf`, `cb`, …) **leak into `spelling::spell_check_package()` for `.qmd` files under `vignettes/`** — the spelling LaTeX filter strips common commands like `\text`/`\frac` but not custom macros. Add every custom macro name used, plus genuine terms (`expit`, `exchangeability`), to `inst/WORDLIST`:

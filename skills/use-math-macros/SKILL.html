@@ -534,6 +534,11 @@ window.Quarto = {
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co"># whether the library already defines this concept canonically</span></span>
 <span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="fu">grep</span> <span class="at">-nE</span> <span class="st">'^\\def\\def[A-Z]'</span> <span class="op">&lt;</span>macros-dir<span class="op">&gt;</span>/macros.qmd</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The library’s own canonical definitions spell the operator out rather than restating an alias, so prefer that form: <code>\deriv{\lambda}\llik(\lambda)</code> for a score, <code>\dderiv</code> for a Hessian. An alias-only definition is a deviation from house style, not a shorthand for it. Verify the result by reading the <strong>rendered</strong> page, per <a href="../../shared/writing/fact-check-prose.md"><code>fact-check-prose</code></a>’s “A definition can resolve, render, and still say nothing” — source cannot show this, and neither can a check that the crossref resolves.</p>
+<p>Change the notation and keep the math. A code comment, caption or plot label whose letter is out of date gets the new letter, and the rest of its formula stays, per <a href="../../shared/writing/informal-definitions.md#rewording-a-passage-keeps-its-formulas"><code>informal-definitions</code></a>. Before committing, find each formula on the removed lines again on the added lines.</p>
+<ul>
+<li><strong>Do:</strong> turn <code># plot Λ(t) = -log(S(t))</code> into <code># plot H(t) = -log(S(t))</code>.</li>
+<li><strong>Don’t:</strong> turn it into <code># plot the cumulative hazard</code>.</li>
+</ul>
 </section>
 <section id="fix-the-vignette-spellcheck-leak" class="level3">
 <h3 class="anchored" data-anchor-id="fix-the-vignette-spellcheck-leak">5. Fix the vignette spellcheck leak</h3>

@@ -10,6 +10,7 @@ Use this route first to check rendered HTML, anchors, links and MathJax source, 
 ## How
 
 - **Contents API (MCP):** `mcp__github__get_file_contents` with `ref: refs/heads/gh-pages` and `path: pr-preview/pr-<N>/<page>.html` (main site: `<page>.html` at the branch root).
+- **Contents API (`gh`):** `gh api "repos/<owner>/<repo>/contents/pr-preview/pr-<N>/<page>.html?ref=gh-pages" -H "Accept: application/vnd.github.raw"`.
 - **Git:** `git fetch --depth 1 origin gh-pages`, then `git show FETCH_HEAD:pr-preview/pr-<N>/<page>.html`.
 - **Which build is deployed:** read the branch's commit log (`list_commits` with `sha: gh-pages`), because a preview comment can be older than the build.
 - **Large pages:** grep the saved file for a string unique to your change;
@@ -25,6 +26,10 @@ Use this route first to check rendered HTML, anchors, links and MathJax source, 
 
 ## Limits
 
+- A preview URL can return 404 for a while after its build finishes, because the Pages CDN lags the branch
+  (seen on [lds#3662](https://github.com/Morrison-Lab/lds/pull/3662), 2026-12-03, [ai-config#6462](https://github.com/Morrison-Lab/ai-config/issues/6462)).
+  Read the page from the branch before you report a preview as missing.
+  A 404 from the branch too means the preview is not there.
 - A publish run that is still `in_progress` serves the old build, so check the run before concluding a fix failed.
 - The branch holds bytes, not a drawn page.
   Check visual layout in a browser only when nothing else can, per [`browser-last-resort`](browser-last-resort.md).

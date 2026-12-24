@@ -307,7 +307,7 @@ psw states the rule for readers and writers, with a worked example of a split:
 ([psw#695](https://github.com/Morrison-Lab/psw/issues/695)).
 This section is the review-side restatement of it.
 
-Length alone is a weak signal.
+The length of a title or a table of contents is a weak signal.
 A long title naming one concept ("Maximum Likelihood Inference") is fine,
 and near-synonyms joined by "and" ("Exploratory and Descriptive Methods")
 call for a shorter title, not a split.
@@ -325,6 +325,11 @@ Three signals are reliable instead:
 - **A table of contents with many top-level sections that do not build on
   each other** --- each section stands alone; none of the later ones
   depends on an earlier one.
+
+A page that is too long to load well is a separate reason, and enough by itself, even when the page holds one topic.
+psw says to split a page that takes 5 seconds or more to finish rendering its math, or whose scroll bar shrinks to its smallest length:
+[Split a page before it grows too long](https://morrison-lab.github.io/psw/chapters/teaching.html#split-a-page-before-it-grows-too-long).
+gha's [`check-page-length`](https://morrison-lab.github.io/gha/reference/check-page-length.html) estimates both from the source.
 
 Splitting a page adds a navbar entry, so re-apply the navigation test above
 after a split: group the new pages into topical dropdowns where that fits
@@ -350,6 +355,7 @@ split page needs updating, not just the navbar entry.
 - **Don't:** split a page merely because its title or table of contents is
   long --- check for independence, vagueness, or non-building sections
   first.
+- **Do:** split a page over psw's rendering limits along the headings that already divide it, without looking for one of the three signals.
 - **Do:** on a site with the moved-anchor redirect, keep every id's name,
   check that no id is lost or duplicated, and open old links on the preview.
 - **Don't:** rename a page's `#id` anchors during a split, or move them on a

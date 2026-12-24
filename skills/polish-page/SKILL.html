@@ -487,11 +487,12 @@ cookieconsent.run({
 <p>Run at least the ones that match the edit, per each check’s <code>README</code> or <code>action.yml</code>:</p>
 <ul>
 <li>prose: <code>check-new-line-breaks</code>, <code>check-heading-titles</code>, <code>check-heading-siblings</code>, <code>check-avoided-words</code>, <code>check-hybrid-sentences</code>, <code>check-self-reference</code>, <code>check-term-links</code>, <code>check-definite-antecedents</code>;</li>
-<li>structure: <code>check-one-div-per-subfile</code>, <code>check-div-ids</code>, <code>check-exercise-before-result</code>, <code>check-multipart-exercises</code>, <code>check-solution-citations</code>;</li>
+<li>structure: <code>check-page-length</code>, <code>check-one-div-per-subfile</code>, <code>check-div-ids</code>, <code>check-exercise-before-result</code>, <code>check-multipart-exercises</code>, <code>check-solution-citations</code>;</li>
 <li>math and figures: <code>check-macro-expansions</code>, <code>check-literal-math-letters</code>, <code>check-equation-renders</code>, <code>check-self-contained-captions</code>, <code>check-figure-placement</code>;</li>
 <li>text hygiene: <code>check-non-standard-chars</code>, <code>check-typos</code>, <code>check-links</code>.</li>
 </ul>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="va">NLB_GLOBS</span><span class="op">=</span><span class="st">'*.qmd'</span> <span class="va">NLB_BASE_REF</span><span class="op">=</span>origin/main <span class="ex">python3</span> <span class="op">&lt;</span>gha-checkout<span class="op">&gt;</span>/check-new-line-breaks/check-new-line-breaks.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>If <code>check-page-length</code> flags the page, split it along its existing headings, even when it holds one topic (<a href="../../shared/writing/grouping-levels.md#page-scope"><code>grouping-levels</code></a>).</p>
 <p>Then render the page to every format the site builds, and read the rendered output against the prose. A renamed heading changes its anchor: grep the repository for the old <code>#slug</code> before pushing. Checks are diff-scoped. Do not sweep other pages (AGENTS.md, “No sweeps for new rules by default”).</p>
 </section>
 <section id="ship" class="level3">

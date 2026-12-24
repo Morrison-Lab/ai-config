@@ -30,7 +30,9 @@ A read-shaped call naming the chapter under a `psc` or `pdv` directory,
 name `vds` counts too, since older clones keep that directory name): a Read, a WebFetch,
 a GitHub file-contents call, or a Bash command using a read command (cat,
 head, sed, grep, curl and the like). An Edit, a Write, or a Bash `ls` that
-merely names the path does not count. The deny reason lists the paths and
+merely names the path does not count. psc's chapter `.qmd` files are only lists
+of `include` lines, so a read of one does not count either (ai-config#6825):
+read the rendered page, or a subfile under `chapters/<chapter>/`. The deny reason lists the paths and
 URLs, so the next call can read them and retry.
 
 Exempt: files under `memories/`, `shared/` and `outtakes/`, which hold no
@@ -65,6 +67,8 @@ except ImportError as _exc:  # broken install: a subagent's own reads are missed
 GUIDES = {
     "psc": {
         "title": "Principles of Scientific Computing",
+        # The chapter .qmd files hold only include lines (ai-config#6825).
+        "stubs": True,
         "chapters": {
             "coding-style.qmd": "chapters/coding-style.qmd",
             "coding-practices.qmd": "chapters/coding-practices.qmd",
@@ -160,7 +164,8 @@ def chapters_read(transcript_path, guides, own=False):
                 continue
             for name in GUIDES[guide]["chapters"]:
                 stem = name[:-4]
-                if re.search(r"(?<![\w-])" + re.escape(stem) + r"(?:\.qmd|\.html)?(?![\w-])", text):
+                end = r"(?:\.html)?(?![\w.-])" if GUIDES[guide].get("stubs") else r"(?:\.qmd|\.html)?(?![\w-])"
+                if re.search(r"(?<![\w-])" + re.escape(stem) + end, text):
                     seen.add((guide, name))
     return seen
 
@@ -190,6 +195,15 @@ def gated(payload):
     return (path, needs) if needs else None
 
 
+def source_line(guide, page):
+    """Where to read a missing chapter; `page` is its path with no extension."""
+    url = f"https://morrison-lab.github.io/{guide}/{page}.html"
+    if GUIDES[guide].get("stubs"):
+        return (f"- {url}, or the files under {guide}/{page}/ that cover this edit "
+                f"({guide}/{page}.qmd holds only include lines, so it does not count)")
+    return f"- {guide}/{page}.qmd ({url})"
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -211,10 +225,7 @@ def main() -> int:
     except Exception:
         return 0
     kinds = " and ".join(k for g, k in needs if any(m[0] == g for m in missing))
-    sources = "\n".join(
-        f"- {g}/{GUIDES[g]['chapters'][n]} "
-        f"(https://morrison-lab.github.io/{g}/{GUIDES[g]['chapters'][n][:-4]}.html)"
-        for g, n in missing)
+    sources = "\n".join(source_line(g, GUIDES[g]["chapters"][n][:-4]) for g, n in missing)
     reason = reason_template().format(
         kind=kinds, page=os.path.basename(page),
         missing=", ".join(f"{g}/{n}" for g, n in missing), sources=sources)

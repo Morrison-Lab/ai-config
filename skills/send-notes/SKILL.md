@@ -48,6 +48,7 @@ Morrison-Lab maintains focused notes repositories, each with a standardized 3-le
 Three of these repos are **guides**, whose rules every repo follows, not only places to send content:
 `psw` for prose, `psc` for code, and `pdv` for figures.
 `hooks/require-psw-rules.py` and `hooks/require-guide-rules.py` deny an edit of that kind until the session has read the guide's core pages.
+For `psc`, read the rendered page or the subfiles that cover the edit: its chapter `.qmd` files hold only include lines and do not count.
 The rest hold course content.
 
 *(Note: `cai` / `config-ai` routes AI configuration and agent policies to `ai-config`.)*

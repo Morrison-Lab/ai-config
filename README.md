@@ -374,6 +374,11 @@ Below that line the ratchet is inactive and reports so;
 A dangling **anchored** import (one written on its own line) does exit non-zero, being a defect rather than a size finding.
 An unresolved **inline** `@token` is reported but does *not* fail, since most are prose (`@claude` mentions, email addresses) rather than mistyped imports --- so don't rely on this command to gate those.
 
+A claude.ai project thread applies a separate limit to the instruction files of every attached repo together, and cuts them short past it.
+A 12-repo thread hit it on 2026-12-23, when `gha`'s `CLAUDE.md` alone was 508,679 bytes.
+With that file cut to 34 KB, a thread with 13 repos loaded all 309,110 characters of them whole on 2026-12-24 (Claude Code 2.1.358), this repo's 97,144 included.
+So the 100,000-byte gate here and `gha`'s own 40,000-character gate ([gha#2830](https://github.com/Morrison-Lab/gha/pull/2830)) hold both files near sizes known to load (ai-config#7212).
+
 For a repo that vendors ai-config as a `.ai-config` submodule, `--compare` answers what a pin bump would cost.
 The import list is fixed; what changes is what those files weigh:
 

@@ -27,7 +27,8 @@ import re
 import subprocess
 import sys
 
-PUSH = re.compile(r"(?:^|[;&|(\s])git\s+(?:-C\s+(\S+)\s+)?push\b")
+# A cheap prefilter only; push_dirs() decides from the parsed argv.
+PUSH = re.compile(r"\bgit\b.*\bpush\b", re.S)
 SCRIPT = os.path.join("scripts", "check-personal-identifiers.py")
 HERE = os.path.dirname(os.path.realpath(__file__))
 
@@ -37,9 +38,10 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 # and the hook allows.
 try:
     sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
-    from shellcmd import (simple_commands_with_scope, walk_dirs, env_value)
+    from shellcmd import (simple_commands_with_scope, walk_dirs, env_value,
+                          GIT_VALUE_OPTS)
 except Exception:
-    simple_commands_with_scope = walk_dirs = env_value = None
+    simple_commands_with_scope = walk_dirs = env_value = GIT_VALUE_OPTS = None
 
 
 def push_dirs(command, cwd):
@@ -56,12 +58,17 @@ def push_dirs(command, cwd):
         return None
     dirs = []
     for _, env, rest, cur in walk_dirs(argvs, cwd):
-        args = rest[1:]
-        here = cur
-        if rest[:1] == ["git"] and args[:1] == ["-C"] and len(args) >= 2:
-            here = os.path.join(cur, args[1]) if cur else None
-            args = args[2:]
-        if rest[:1] == ["git"] and args[:1] == ["push"]:
+        if rest[:1] != ["git"]:
+            continue
+        # git's global options come before the subcommand; each `-C <dir>`
+        # moves the repository, cumulatively, and `-c`, `--git-dir` and the
+        # like take a value (shellcmd.GIT_VALUE_OPTS).
+        here, i = cur, 1
+        while i < len(rest) and rest[i].startswith("-"):
+            if rest[i] == "-C" and i + 1 < len(rest):
+                here = os.path.join(here, rest[i + 1]) if here else None
+            i += 2 if rest[i] in GIT_VALUE_OPTS else 1
+        if rest[i:i + 1] == ["push"]:
             if env_value(env, "ALLOW_PERSONAL_IDENTIFIERS") != "1" and here:
                 dirs.append(here)
     return dirs

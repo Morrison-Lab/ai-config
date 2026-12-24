@@ -19,6 +19,9 @@ DENIES these `gh` commands, directly, under a wrapper such as `xargs`, inside
 GitHub's REST API has no route that deletes an issue: DELETE exists only on
 parts of one, such as its lock (docs.github.com/en/rest/issues/issues, read
 2026-12-24). So `gh issue delete` has no `gh api` REST twin to refuse here.
+GitHub matches the fixed words of a REST path by case: `gh api Repos/O/R` and
+`gh api repos/O/R/Labels` both answer 404 where the lowercase paths answer 200
+(run 2026-12-24). So a mixed-case path changes nothing and is not refused.
 
 ALLOWS reads, `--help`, and a `gh` command that starts with
 `ALLOW_REPO_ADMIN_CHANGE=1`, for a change the user asked for in their own words,

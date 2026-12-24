@@ -196,6 +196,9 @@ class Allows(unittest.TestCase):
             # REST cannot delete an issue, only parts of one such as its lock.
             "gh api -X DELETE repos/o/r/issues/5/lock",
             "gh api -X DELETE repos/o/r/issues/comments/5",
+            # GitHub answers 404 to a mixed-case path, so these change nothing.
+            "gh api -X DELETE Repos/o/r",
+            "gh api -X PUT repos/o/r/Collaborators/u",
             "gh api -X DELETE repos/$REPO/issues/comments/5",
             "gh api -X DELETE repos/$REPO/pages",
             "gh api -X POST repos/$REPO/issues -f title=x",

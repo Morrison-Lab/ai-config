@@ -22,8 +22,9 @@ is a reference such as "lds#12", a pull request link, or "it", "them",
     "merge", with or without PR;
   - "You may|can merge", or "You are cleared|authorized|free|allowed to merge",
     with or without PR, at the start of a sentence.
-The patterns below also allow small optional words that the list leaves out,
-such as "just", "now", "an", and "me" or "us" for "you".
+The list is a summary, and the patterns below are the definition: they also
+match variants of these words, such as "says", "mwcs", "these PRs", and "me" or
+"us" for "you", and small optional words, such as "just", "now" and "an".
 A question passes, and so does a sentence with a negation or a condition
 ("only after", "once", "if", "whether"). Quoted text is dropped
 unless it opens with a grant word (Ezra said "mwc"), and then it reads as if

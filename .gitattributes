@@ -2,3 +2,6 @@
 *.sh text eol=lf
 # Written by scripts/gen-hooks-plugin.py, so the pull-request size check skips it.
 plugins/ai-config-hooks/hooks/hooks.json linguist-generated
+# Copied from gha by scripts/sync-nlb-checker.py, so the size check skips them too.
+scripts/vendor/gha-check-new-line-breaks.py linguist-generated
+scripts/check-common/*.py linguist-generated

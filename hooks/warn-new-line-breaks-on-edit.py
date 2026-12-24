@@ -27,20 +27,11 @@ own `CHECKER_CANDIDATES`) via the hyphenated-sibling import pattern used
 elsewhere in this directory, so the two hooks can never disagree about
 which checker script governs a given repo.
 
-That also means this hook inherits the push-time hook's own limitation: it
-only fires when the TARGET repo vendors a local copy of the checker
-(`scripts/vendor/gha-check-new-line-breaks.py` or
-`scripts/check-new-line-breaks.py`). A repo that consumes
-`Morrison-Lab/gha`'s `check-new-line-breaks` reusable workflow directly
-(`uses: Morrison-Lab/gha/.github/workflows/check-new-line-breaks.yml@v3`,
-which is what `Morrison-Lab/qbt` calls, from a job named `check`, with no
-`scripts/` directory at all) without vendoring a local copy of the script
-gets NO local warning from either hook -- the incident above happened in
-exactly such a repo, so this new hook would not have caught it either.
-Extending checker resolution to fall back to this repo's own bundled vendor
-copy for a repo with none of its own is tracked as ai-config#3747 rather
-than folded in here, to keep this hook's own behavior identical to its
-push-time sibling's and equally easy to reason about.
+When the target repo has no copy, this hook alone falls back to the copy
+bundled here, if a workflow there runs gha's check (`_ci_runs_checker`,
+ai-config#3747). The incident above happened in such a repo. The push hook
+needs no fallback: `no-push-with-failing-notes-checks.py` already runs CI's own
+version of the check on a push from such a repo.
 
 ## Why this warns rather than blocks
 
@@ -57,7 +48,8 @@ one keystroke from being fixed -- so nothing here should stop the edit.
   M2  the target directory is inside a git repository
   M3  the repository vendors the new-line-breaks checker script
       (`scripts/vendor/gha-check-new-line-breaks.py` or
-      `scripts/check-new-line-breaks.py`)
+      `scripts/check-new-line-breaks.py`), or one of its workflows runs
+      gha's check, and then the copy bundled here is used
   M4  the file as the edit would leave it (the `Write`'s full `content`,
       or the target file with the `Edit`'s `new_string` spliced in over
       its `old_string`, at every occurrence when `replace_all` is set)
@@ -305,6 +297,42 @@ def format_warning(
     return note, summary
 
 
+BUNDLED_CHECKER = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
+    "scripts", "vendor", "gha-check-new-line-breaks.py")
+
+# A workflow line that runs gha's check by itself: its reusable workflow, its
+# action, or lds's `run-check.sh` form.
+CI_DIRECT = re.compile(
+    r"^(?:[ \t]*(?:-[ \t]*)?uses:[ \t]*['\"]?Morrison-Lab/gha/(?:\.github/workflows/)?"
+    r"|[^#\n]*\brun-check\.sh[ \t]+)check-new-line-breaks\b", re.I | re.M)
+# One of the gha suites that run it, unless the caller turns it off.
+CI_SUITE = re.compile(
+    r"^[ \t]*uses:[ \t]*['\"]?Morrison-Lab/gha/\.github/workflows/check-"
+    r"(?:quarto-website|quarto-book|quarto-manuscript|r-package|python-package"
+    r"|repo-hygiene)\.yml\b", re.I | re.M)
+CI_SUITE_OFF = re.compile(
+    r"^[ \t]*check-new-line-breaks:[ \t]*['\"]?false\b", re.I | re.M)
+
+
+def _ci_runs_checker(git_root: str) -> bool:
+    """True when a workflow of the repository runs gha's line-break check."""
+    folder = os.path.join(git_root, ".github", "workflows")
+    try:
+        names = [n for n in os.listdir(folder) if n.endswith((".yml", ".yaml"))]
+    except OSError:
+        return False
+    for name in names:
+        try:
+            with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as handle:
+                text = handle.read()
+        except OSError:
+            continue
+        if CI_DIRECT.search(text) or (CI_SUITE.search(text) and not CI_SUITE_OFF.search(text)):
+            return True
+    return False
+
+
 def evaluate(tool_name: str, tool_input: dict) -> tuple[str, str] | None:
     if _git_root is None or _find_checker is None:
         return None
@@ -322,6 +350,8 @@ def evaluate(tool_name: str, tool_input: dict) -> tuple[str, str] | None:
     if not git_root:
         return None
     checker_path = _find_checker(git_root)
+    if not checker_path and _ci_runs_checker(git_root):
+        checker_path = BUNDLED_CHECKER
     if not checker_path:
         return None
     checker = _load_checker(checker_path)

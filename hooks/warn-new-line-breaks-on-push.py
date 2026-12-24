@@ -79,8 +79,9 @@ CHECKER_CANDIDATES = (
     os.path.join("scripts", "check-new-line-breaks.py"),
 )
 
+# `NLB_FAIL=false` below makes newer copies print `::warning`.
 ERROR_LINE = re.compile(
-    r"^::error file=(?P<path>[^,]+),line=(?P<line>\d+)::(?P<msg>[^:]+):\s*(?P<preview>.*)$"
+    r"^::(?:error|warning) file=(?P<path>[^,]+),line=(?P<line>\d+)::(?P<msg>[^:]+):\s*(?P<preview>.*)$"
 )
 
 

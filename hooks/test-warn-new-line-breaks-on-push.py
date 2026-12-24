@@ -49,6 +49,10 @@ def make_repo(with_checker=True, with_sembr=True) -> str:
         os.makedirs(os.path.join(d, "scripts", "vendor"), exist_ok=True)
         if os.path.isfile(REAL_CHECKER):
             shutil.copy(REAL_CHECKER, os.path.join(d, "scripts", "vendor", "gha-check-new-line-breaks.py"))
+        # The checker imports its helpers from `../check-common`.
+        shutil.copytree(os.path.join(ROOT, "scripts", "check-common"),
+                        os.path.join(d, "scripts", "check-common"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
         if with_sembr and os.path.isfile(REAL_SEMBR):
             shutil.copy(REAL_SEMBR, os.path.join(d, "scripts", "semantic-line-breaks.py"))
 
@@ -221,7 +225,7 @@ MUTATIONS = {
     ),
     "M3_error_line_parse": (
         "error line parser must match checker error format",
-        [(r'r"^::error file=(?P<path>[^,]+),line=(?P<line>\d+)::(?P<msg>[^:]+):\s*(?P<preview>.*)$"',
+        [(r'r"^::(?:error|warning) file=(?P<path>[^,]+),line=(?P<line>\d+)::(?P<msg>[^:]+):\s*(?P<preview>.*)$"',
           r'r"^UNMATCHABLE_ERROR_PATTERN$"')],
         {"W1", "W2", "W3", "W4", "W5"},
     ),

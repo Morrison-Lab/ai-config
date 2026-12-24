@@ -641,6 +641,34 @@ expect(
     f"loaded {checker.__file__}",
 )
 
+# ai-config#5492: a helper the checker imports is pinned like the checker.
+expect(
+    "the pin records every helper the checker imports",
+    set(nlb_gate.read_vendor_common()) == set(nlb_gate.COMMON_FILES),
+)
+with tempfile.TemporaryDirectory() as helper_dir:
+    saved_common = nlb_gate.COMMON_DIR
+    nlb_gate.COMMON_DIR = Path(helper_dir)
+    (Path(helper_dir) / "diffscope.py").write_text("edited\n", encoding="utf-8")
+    try:
+        nlb_gate.assert_pin_matches_ci()
+        helper_error = ""
+    except nlb_gate.NLBPinError as exc:
+        helper_error = str(exc)
+    finally:
+        nlb_gate.COMMON_DIR = saved_common
+expect("an edited helper raises NLBPinError", "diffscope.py" in helper_error, helper_error)
+
+# The copy from before 2026-12-24 split this line, and gha's checker did not.
+expect(
+    "a page locator does not end a sentence",
+    checker.classify_line("Cite it, see p. 331 of the book.") is None,
+)
+expect(
+    "a semicolon inside math is masked where the gate ignores it",
+    nlb_gate._mask_non_prose("a $x;y$ b; c", checker) == "a       b; c",
+)
+
 # A pin mismatch is a loud error, not a silent import of the wrong script.
 with tempfile.TemporaryDirectory() as pin_dir:
     yml = Path(pin_dir) / "validate.yml"

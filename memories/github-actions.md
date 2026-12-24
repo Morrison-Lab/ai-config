@@ -976,25 +976,21 @@ It posts a `/review` comment instead.
 [`agent-review-requests.md`](agent-review-requests.md) carries the measurement
 and the mechanism.
 
-## `check-new-line-breaks` has no local teeth in a repo that only consumes the reusable workflow
+## `check-new-line-breaks` in a repo that only calls the reusable workflow
 
-A repo can enforce semantic line breaks in CI while having **no local copy** of the checker script at all --- the called workflow brings its own copy of `Morrison-Lab/gha` at run time, and nothing requires the consumer to vendor one.
-`Morrison-Lab/qbt` is exactly this shape (verified 2026-09-17 against its default branch): `.github/workflows/check-new-line-breaks.yml:17` calls the REUSABLE WORKFLOW, `uses: Morrison-Lab/gha/.github/workflows/check-new-line-breaks.yml@v2`, from a job named `check`, and the repo has no `scripts/` directory at all.
-Note the `uses:` form, since this file treats the distinction as load-bearing elsewhere: a reusable workflow is `<owner>/<repo>/.github/workflows/<file>.yml@<ref>`, while `Morrison-Lab/gha/check-new-line-breaks@vN` would be the composite ACTION.
-The two are also distinguishable from the emitted check name alone --- `check / check-new-line-breaks` is the `<caller job> / <inner job>` form a reusable workflow produces, where a composite-action step inside job `check` publishes `check` by itself.
+A repo can enforce semantic line breaks in CI with no copy of the checker script:
+the called workflow brings its own copy of `Morrison-Lab/gha` at run time.
+`Morrison-Lab/qbt` is one (verified 2026-09-17).
+Two hooks cover such a repo:
 
-`ai-config`'s own local tooling for this rule --- both `hooks/warn-new-line-breaks-on-push.py` (warns before `git push`) and its composition-time sibling `hooks/warn-new-line-breaks-on-edit.py` (warns before a `Write`/`Edit` lands the violating line) --- resolves the checker by looking for that same local vendor copy inside the TARGET repo.
-Neither fires in a repo like `qbt`, so a session working there gets zero local warning at any point: not while composing the prose, not before pushing it.
-The only signal is the CI run itself, which is exactly what happened: a PR against `.github/rulesets/README.md` caught 6 added lines packing more than one sentence, and the very commit written to fix that failure introduced fresh violations of the same rule while narrating the fix (measured 2026-09-14/15, `Morrison-Lab/qbt` PR `ci: serialize gh-pages writes by adopting gha's two-tier preview split`).
+- `hooks/warn-new-line-breaks-on-edit.py` warns while a Markdown line is written, with the copy of the checker bundled here ([ai-config#3747](https://github.com/Morrison-Lab/ai-config/issues/3747)).
+- `hooks/no-push-with-failing-notes-checks.py` denies a push that fails the check, with the version and settings the repo's CI uses.
 
-- **Do:** before composing prose in a repo you have not checked, grep its `scripts/` for a vendored NLB checker (or run `gh api repos/<owner>/<repo>/contents/scripts/vendor` / just look).
-  If there is none and the repo's workflows reference `Morrison-Lab/gha`'s `check-new-line-breaks` (in either the reusable-workflow or the composite-action form), assume no local hook will catch a violation and read each added line for "does this pack more than one sentence" before it leaves your hands.
-- **Do:** when no vendored copy exists, fetch the pinned script directly and run it locally (same remedy the file-split section above already gives) rather than relying on either `ai-config` hook to fire.
-- **Don't:** assume `ai-config`'s push-time or edit-time NLB hooks protect every repo that enforces the rule in CI --- they protect only repos that vendor the checker script locally, which is a strict subset.
-- **Don't:** read a composition-time or push-time silence from those hooks as "this repo does not enforce semantic line breaks" --- silence there is also the signature of a repo that enforces the rule purely through the reusable workflow, with no local copy to check against.
+The first reads Markdown only, while a caller can add globs such as `*.qmd`.
+The bundled copy is as old as the pin in `.github/workflows/validate.yml`, so it can flag a line that a newer checker passes.
 
-Extending the hooks' checker resolution to fall back to `ai-config`'s own bundled `scripts/vendor/gha-check-new-line-breaks.py` for a target repo with no vendored copy of its own would close this gap for every `gha` consumer at once;
-tracked as [ai-config#3747](https://github.com/Morrison-Lab/ai-config/issues/3747) rather than folded into either hook, to keep each hook's behavior identical to its sibling's.
+- **Do:** bump that pin and run `python3 scripts/sync-nlb-checker.py` when the bundled copy flags a line that CI passes.
+- **Don't:** read silence from the edit hook as proof that a `.qmd` file passes.
 
 ## `concurrency:` accepts a `queue` key that actionlint (as of v1.7.12) does not know
 

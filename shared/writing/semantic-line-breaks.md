@@ -651,8 +651,8 @@ The script now parses its command line before anything is fetched,
 so `--help` and `-h` print the module docstring and exit 0 without touching the network or the working tree,
 and an unknown argument exits 2 rather than being ignored.
 The no-argument invocation is still the sync.
-- **Do:** bump the `uses:` SHA in `.github/workflows/validate.yml` first, run the script with no arguments, then commit the workflow, the vendored script, and the `.pin` together.
-  `scripts/lib/nlb_gate.py`'s `assert_pin_matches_ci` refuses to load if the three disagree.
+- **Do:** bump the `uses:` SHA in `.github/workflows/validate.yml` first, run the script with no arguments, then commit the workflow, the vendored script, its helpers in `scripts/check-common/`, and the `.pin` together.
+  `scripts/lib/nlb_gate.py`'s `assert_pin_matches_ci` refuses to load if they disagree.
 - **Do:** run the script with `--help` to read its usage;
   it now prints the docstring and exits without fetching or writing.
 - **Don't:** run the script with no arguments before bumping the `uses:` SHA,

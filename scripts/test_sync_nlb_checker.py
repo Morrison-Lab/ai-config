@@ -92,6 +92,20 @@ def check(label, ok):
 with stubs(run=gh_missing, urlopen=https_ok):
     check("missing gh falls through to HTTPS", subject._fetch(SHA) == BODY)
 
+# ai-config#5492: the checker imports helpers, so any path of gha can be fetched.
+asked = []
+
+
+def https_record(url):
+    asked.append(url)
+    return _Response(BODY)
+
+
+with stubs(run=gh_missing, urlopen=https_record):
+    subject._fetch(SHA, "check-common/diffscope.py")
+check("a helper is fetched from its own path at the same SHA",
+      asked == [f"https://raw.githubusercontent.com/Morrison-Lab/gha/{SHA}/check-common/diffscope.py"])
+
 # gh present and working: HTTPS is never consulted.
 with stubs(run=gh_ok, urlopen=https_down):
     check("a working gh short-circuits HTTPS", subject._fetch(SHA) == BODY)

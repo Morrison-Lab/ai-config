@@ -955,6 +955,13 @@ Run the merges yourself;
 do not report the output of `scripts/pr-overlap.py` or `hooks/no-merge-list-without-conflict-check.py` as your finding, since the script compares file sets and the hook only checks that some comparison ran.
 See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-config#6330](https://github.com/Morrison-Lab/ai-config/issues/6330)).
 
+## Stacked PRs opened ready
+
+On a transcript or a set of PRs from one session, list each open PR whose base is another open PR's branch.
+Report one that is not a draft, unless its author, and no person, merges the whole stack.
+Read the base and draft state from the PR itself, since `hooks/warn-ready-stacked-pr.py` only sees the call that opens a PR, and not a base in a variable or a file, or a base changed later.
+See [`surface-merge-order`](../../shared/workflow/surface-merge-order.md) ([ai-config#7111](https://github.com/Morrison-Lab/ai-config/issues/7111)).
+
 ## Unrequested sweeps
 
 On a transcript or a set of PRs from one session, check that each PR answers something the user asked for in their own words.

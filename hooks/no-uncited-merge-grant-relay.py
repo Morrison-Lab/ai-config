@@ -18,13 +18,14 @@ PR is a reference such as "lds#12", a pull request link, or "it", "them",
     clause or followed by "for", "on" or "all";
   - USER approved, authorized, okayed or cleared the merge, the merge of PR,
     or merging PR;
-  - USER said to, told you to, or cleared you to merge, or merge PR, and
+  - USER said to, or told, cleared or authorized you (me, us) to merge, or merge PR, and
     USER said "merge PR";
   - "You may|can merge", or "You are cleared|authorized|free|allowed to merge",
     with or without PR, at the start of a sentence.
 A question passes, and so does a sentence with a negation or a condition
-("only after", "once", "if", "whether"). Quoted text counts only when it opens with a
-grant word (Ezra said "mwc").
+("only after", "once", "if", "whether"). Quoted text is dropped
+unless it opens with a grant word (Ezra said "mwc"), and then it reads as if
+it had no quotes.
 
 Every other wording is left to the reviewer
 (.claude/agents/adversarial-reviewer.md): "merge" is also a git and an editing
@@ -42,7 +43,7 @@ RELAY_TOOLS = re.compile(r"^mcp__hearthbot__(?:message_thread|message_coordinato
 MESSAGE_ID = re.compile(r"^cmsg_\w+$")
 USER = r"\b(?:ezra|the\s+user)\s+(?:has\s+|just\s+|already\s+)*"
 # A comma may open a list of verbs, so it ends the clause only before "so".
-END = r"(?:\s+now)?\s*(?:[.;!)]|,\s+so\b|$)"
+END = r"(?:\s+now)?\s*(?:\.(?!\w)|[;!)]|,\s+so\b|$)"
 # A pull request named by number or link, or a bare word for one that ends its clause.
 PR = (
     r"(?:(?:the\s+|both\s+)?(?:PR\s+)?(?:[\w./-]*#\d+|https?://\S+/pull/\d+)(?![\w'])"
@@ -68,14 +69,9 @@ REASON_FILE = os.path.join(
 
 
 def keep_grant_words(match):
-    """A quote that opens with a grant word (Ezra said "mwc") stays, as its own clause; others go.
-
-    A lone `merge` ends no clause: it is usually the git word (you can `merge` main).
-    """
+    """A quote that opens with a grant word (Ezra said "mwc") keeps its words; others go."""
     inner = match.group(0).strip("`\"\u201c\u201d").strip()
-    if inner.lower() == "merge":
-        return inner
-    return inner + "." if re.match(r"(?:mwcs?|mwrs?|merge)\b", inner, re.I) else "quoted"
+    return inner if re.match(r"(?:mwcs?|mwrs?|merge)\b", inner, re.I) else "quoted"
 
 
 def claimed_grant(text):

@@ -152,6 +152,20 @@ BASH_CASES = [
     ("another program after a wrapper is not gh", "time echo " + API47, CLEAN47, False),
     ("env with an assignment still counts", "env A=1 " + API47, CLEAN47, True),
     ("a query string on the path still counts", API47 + "?x=1", CLEAN47, True),
+    ("a pin to another head is allowed", API47 + " -f expected_head_sha=" + "1" * 40, CLEAN47, False),
+    ("a pin to the clean head is denied",
+     API47 + " -f expected_head_sha=98ed862a" + "0" * 32, CLEAN47, True),
+    ("a pin beside --input does not count",
+     API47 + " --input body.json -f expected_head_sha=" + "1" * 40, CLEAN47, True),
+    ("an attached second pin voids the first",
+     API47 + " -f expected_head_sha=" + "1" * 40 + " -Fexpected_head_sha=" + "2" * 40, CLEAN47, True),
+    ("a pin given to an output filter does not count",
+     API47 + " -q expected_head_sha=" + "1" * 40, CLEAN47, True),
+    ("a short pin does not count", API47 + " -f expected_head_sha=1111111", CLEAN47, True),
+    ("a pin in a comment does not count", API47 + " # expected_head_sha=" + "1" * 40, CLEAN47, True),
+    ("a pin on another update does not count",
+     "gh api -X PUT repos/Morrison-Lab/ids/pulls/48/update-branch -f expected_head_sha="
+     + "1" * 40 + "; " + API47, CLEAN47, True),
     ("a heredoc body is not denied",
      "cat > notes.md <<'EOF'\n" + API47 + "\nEOF", CLEAN47, False),
 ]
@@ -168,6 +182,14 @@ CHECKER_WORDING = [
 ]
 
 
+# (name, the MCP call's expectedHeadSha, want deny) against CLEAN47 (ai-config#5095).
+PIN_CASES = [
+    ("MCP pin to another head is allowed", "1" * 40, False),
+    ("MCP pin to the clean head is denied", "98ED862A" + "0" * 32, True),
+    ("MCP short pin does not count", "1111111", True),
+]
+
+
 def scratch_repo(origin):
     """A temporary git repository whose origin remote is *origin*."""
     path = tempfile.mkdtemp()
@@ -176,9 +198,11 @@ def scratch_repo(origin):
     return path
 
 
-def run(tool, owner, repo, num, path, command=None, cwd=None):
+def run(tool, owner, repo, num, path, command=None, cwd=None, pin=None):
     tool_input = ({"command": command} if command is not None
                   else {"owner": owner, "repo": repo, "pullNumber": num})
+    if pin is not None:
+        tool_input["expectedHeadSha"] = pin
     payload = {"tool_name": tool, "tool_input": tool_input, "transcript_path": path,
                "cwd": cwd}
     r = subprocess.run([sys.executable, HOOK], input=json.dumps(payload),
@@ -218,6 +242,13 @@ def main() -> int:
             bad += not got
             print(("ok   " if got else "FAIL ") + "a cloud proxy origin resolves to its repo")
         os.unlink(f.name)
+    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", encoding="utf-8") as f:
+        f.write(CLEAN47)
+        f.flush()
+        for name, pin, want in PIN_CASES:
+            ok = run(TOOL, "Morrison-Lab", "ids", 47, f.name, pin=pin) == want
+            bad += not ok
+            print(("ok   " if ok else "FAIL ") + name)
     with open(CHECKER, encoding="utf-8") as f:
         checker = f.read()
     for phrase in CHECKER_WORDING:

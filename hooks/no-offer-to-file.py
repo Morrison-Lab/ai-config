@@ -54,6 +54,8 @@ PATTERNS = [
     # does not either.
     # "I'll open an issue now" is a plan, not an offer, so "will" counts only
     # after "if you want".
+    # The first pattern takes only "a" or "an": "I can open the tracking issue"
+    # usually means viewing one that already exists.
     r"\bi (can|could) (also )?(file|open|raise) (?=an? )" + ISSUE,
     r"\bif you('d)? (want|like)( it)?,? i( can| could| will|'ll) (also )?"
     r"(file|open|raise|record) ((it|one)(?=\s*([.!?)\n]|$))|" + ISSUE + ")",

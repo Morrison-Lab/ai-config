@@ -476,6 +476,13 @@ CASES = [
     ),
     (
         [TOOL, say(
+            "I can open the tracking issue, but its comments do not load."
+        )],
+        False,
+        "opening an existing issue to read it",
+    ),
+    (
+        [TOOL, say(
             "I can open a follow-up PR once this merges."
         )],
         False,

@@ -20,7 +20,7 @@ A visual follows these figure rules:
 - figures that show estimates carry confidence intervals (error bars or ribbons);
 - axis ticks are in the variable's original measurement scale and print plain numbers, not scientific notation ([details](axis-tick-labels.md));
 - an axis is extended to show important reference values when they matter, such as the null value 1 for a ratio;
-- the value axis includes zero whenever readers judge size from a bar's length or from the distance between marks, as for counts, rates and proportions ([details](#axis-at-zero-in-every-format));
+- every axis that shows a ratio variable includes zero, whatever the mark ([details](#axis-at-zero-in-every-format));
 - every figure has alt text ([`alt-text`](../../skills/alt-text/SKILL.md)) and a numbered caption;
 - the code chunk comments what it does and why;
 - colors are colorblind-safe.
@@ -66,10 +66,14 @@ The human-facing version is in the psw chapter [Slides, posters, and figures](ht
 The figure rules apply to every figure in every output format: a Quarto chunk, a matplotlib or plotly figure saved for a `.pptx` or Word file, a native PowerPoint chart, a Shiny app.
 A rule written while drafting notes still binds a slide built from a Python script (ai-config#5614: a slide session read this page as covering Quarto and R chunks only).
 
-Zero matters whenever a reader judges size from a bar's length or from the distance between marks.
-That covers counts, rates and proportions.
+Every axis that shows a ratio variable includes zero, horizontal and vertical alike, whatever the mark: bars, lines, dots and scatter plots (Ezra, 2026-12-18: "include 0 for all ratio variables").
+A ratio variable has a true zero, meaning none of the quantity: miles per gallon, horsepower, counts, lengths, prices, rates and proportions.
+A temperature in Celsius, a calendar year and an index have no true zero, so their axes need not include it.
+A logarithmic axis cannot show zero, so the rule does not reach one.
 A bar chart's value axis always starts at zero, because the bar's length is the value it shows.
-A dot or line plot of a rate or proportion that readers compare across groups also starts at zero, unless the quantity has no meaningful zero (a temperature in Celsius, a calendar year, an index).
+Plotting libraries fit the axis to the data by default, so a scatter or line plot needs the limit written out:
+`expand_limits(x = 0, y = 0)` in ggplot2, `ax.set_xlim(left=0)` and `ax.set_ylim(bottom=0)` in matplotlib, `rangemode="tozero"` on a plotly axis.
+Name only the axes that show ratio variables.
 To show a small difference clearly, plot the difference itself, or use dots with intervals, rather than cutting the axis.
 
 A distortion you notice gets fixed, never captioned.
@@ -77,11 +81,13 @@ A speaker note or caption warning that the axis does not start at zero leaves th
 
 `hooks/no-truncated-bar-axis.py` denies the decidable case: a bar chart (matplotlib, seaborn, pandas, ggplot2, base R, plotly, altair, python-pptx) whose value axis gets a literal lower limit above zero.
 A comment `axis-zero: allow <reason>` exempts the rare bar chart of a quantity with no meaningful zero.
-The dot and line cases stay prose, because whether zero matters there depends on what the quantity means, which no pattern in the code can decide.
+The other marks stay prose, because whether a variable has a true zero depends on what it measures, which no pattern in the code can decide.
 The reviewer's checklist item is in [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#figures-with-a-cut-value-axis).
 
 - **Do:** start the value axis at zero, and if the difference then looks small, show the difference directly.
+- **Do:** add `expand_limits(x = 0, y = 0)` to a scatter plot of miles per gallon against horsepower.
 - **Don't:** keep a cut axis and add a caution in a caption or speaker note.
+- **Don't:** leave a scatter plot's axes at the library's default range because the rule sounds like one for bar charts.
 
 ## Try hard to add figures
 

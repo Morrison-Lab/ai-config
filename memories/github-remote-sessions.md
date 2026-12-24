@@ -501,9 +501,9 @@ What is measured is that both chains were refused and every constituent command 
 Issuing one operation per call is worth doing on that evidence, and it also makes each result attributable.
 
 **This is not a licence to re-run a refused command until it passes.**
-The distinction is whether the second attempt changes the *shape* of the request or merely repeats it hoping the classifier lands differently.
-One unbundled retry of an action you can state plainly is defensible, since it asks a different question --- whether the bundling was the objection --- rather than the same one twice.
-A third rephrasing is bypassing the intent.
+The budget is the rule Ezra settled on [#3008](https://github.com/Morrison-Lab/ai-config/issues/3008): one identical retry, never reworded or rerouted, then stop.
+Splitting a bundled chain into single-purpose calls is a different move, since it removes the shape the classifier may have objected to rather than repeating the refused call.
+Rephrasing the single-purpose form further is bypassing the intent.
 When the single-purpose form is still refused, that is the answer: [`mistake-patterns`](mistake-patterns.md)'s Pattern 43 governs from there --- retry the identical call once, then stop after its second denial and hand the user the decision, which may be a Bash permission rule.
 Its Don't half also rules out routing the refused action through a peer session, a separately-billed CLI, or the MCP write tools, each of which launders the user's decision rather than satisfying it.
 

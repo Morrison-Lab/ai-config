@@ -450,6 +450,8 @@ sdir = tempfile.mkdtemp()
 try:
     one = write_transcript([use("t1"), denial("t1")])
     two = write_transcript([use("t1"), denial("t1"), use("t2"), denial("t2")])
+    three = write_transcript([use("t1"), denial("t1"), use("t2"), denial("t2"),
+                              use("t3"), denial("t3")])
     # Two commands denied in the SAME turn, neither retried. The oldest is
     # reported first, and the newer one must still surface on a later prompt
     # rather than being lost behind the older one's sentinel.
@@ -549,6 +551,7 @@ try:
     try:
         out_one = invoke(one, sdir)
         out_two = invoke(two, sdir)
+        out_three = invoke(three, sdir)
         out_both = [invoke(both, sdir), invoke(both, sdir)]
         out_reset = invoke(reset, sdir)
         out_noreset = [(invoke(t, sdir), d) for t, d in noreset]
@@ -560,7 +563,7 @@ try:
         out_no_uuid = invoke(no_uuid, sdir)
         out_discharged = invoke(discharged, sdir)
     finally:
-        for p in (one, two, both, reset, failed_run, variants, interleaved,
+        for p in (one, two, three, both, reset, failed_run, variants, interleaved,
                   multiline, replayed_t, no_uuid, discharged,
                   *[t for t, _ in noreset]):
             os.unlink(p)
@@ -626,6 +629,16 @@ try:
          "two denials: states the one-retry rule"),
         ("stop and hand the user the decision" in out_two,
          "two denials: hands the decision to the user"),
+        # Past the second denial the message must say the retry is spent and
+        # must not claim a re-run count.
+        ("denied 3 times so far" in out_three,
+         "three denials: reports the count"),
+        ("that retry is spent" in out_three,
+         "three denials: says the one retry is already used"),
+        ("stop and hand the user the decision" in out_three,
+         "three denials: still hands the decision to the user"),
+        ("re-run it once" not in out_three,
+         "three denials: does not claim a re-run count"),
     ]
     content += [("denied 2 times so far" in out, desc)
                 for out, desc in out_noreset]

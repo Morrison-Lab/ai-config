@@ -14,6 +14,14 @@ the working tree, and takes about a second. CI reads the pushed commit, so an
 identifier committed and then removed only from the working tree is not seen
 here; the hook catches the common miss, a push made without running the script.
 
+Push spellings covered: `git push` as a simple command stage, after any git
+global options (`-C <dir>`, accumulated, quoted or relative; `-c k=v`;
+`--no-pager`), inside `cd <dir> && ...` and subshell scopes, and any number of
+pushes in one command. Out of scope, and so allowed: a push built by shell
+expansion or `eval`, through an alias, wrapper script or `xargs`, or made by a
+tool other than the git CLI. That family is open-ended (ai-config#7188 review
+rounds), so CI's `validate` remains the backstop.
+
 Escape hatch: prefix the command with `ALLOW_PERSONAL_IDENTIFIERS=1` for a value
 that must stay in a shared file (then update the baseline and say why in the PR).
 

@@ -155,6 +155,42 @@ try:
         finally:
             other.kill()
             other.wait()
+
+        # ai-config#2035: the poller writes error_streak, so the injector can
+        # report an error that keeps repeating. Each step is one poll: an
+        # error text, or the PR data. The list ends the loop by merging.
+        url4 = "https://github.com/o/r/pull/4"
+        p4 = subject.monitor_path(url4)
+        steps = [(None, "gh down"), (None, "gh down"), (None, "gh down"),
+                 (None, "timed out"), ({"state": "OPEN"}, None),
+                 (None, "gh down"), ({"state": "MERGED"}, None)]
+        seen = []
+        orig_view, orig_sleep = subject.gh_pr_view, subject.time.sleep
+        try:
+            subject.gh_pr_view = lambda *_a, **_k: steps.pop(0)
+            subject.time.sleep = lambda _s: seen.append(subject.read_state(p4)[0])
+            subject.poll(url4, p4)
+        finally:
+            subject.gh_pr_view, subject.time.sleep = orig_view, orig_sleep
+        seen.append(subject.read_state(p4)[0])
+        assert [(s.get("error"), s["error_streak"]) for s in seen] == [
+            ("gh down", 1), ("gh down", 2), ("gh down", 3), ("timed out", 1),
+            (None, 0), ("gh down", 1), (None, 0)], seen
+
+        # An install with no scripts/lib still loads, and keeps errors uncounted.
+        import shutil as _shutil
+        lone = os.path.join(d, "hooks", "no-unmonitored-pr.py")
+        os.makedirs(os.path.dirname(lone))
+        _shutil.copy(sys.argv[1], lone)
+        code = ("import importlib.util, sys\n"
+                "spec = importlib.util.spec_from_file_location('m', sys.argv[1])\n"
+                "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
+                "state = {'error': 'old', 'error_streak': 4}\n"
+                "m.record_poll_error(state, 'new'); print(m.gh_pr_view, state)\n"
+                "m.record_poll_error(state, None); print(state)\n")
+        broken = _sp.run([sys.executable, "-c", code, lone], cwd=d,
+                         capture_output=True, text=True, timeout=30)
+        assert broken.stdout.splitlines() == ["None {'error': 'new'}", "{}"], broken
 finally:
     # Restored here, not after the `with`, so a failed assertion cannot leave
     # STATE_DIR pointing at the deleted temporary directory.

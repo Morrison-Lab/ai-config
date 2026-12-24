@@ -97,7 +97,8 @@ When you configure a repository, always give it a branch ruleset, and follow the
 - [`scripts/check-org-rulesets.py`](../../scripts/check-org-rulesets.py) finds a repository that got past the hook, such as one made on the GitHub website.
   It runs daily in [`org-rulesets.yml`](../../.github/workflows/org-rulesets.yml) and fails unless active rulesets block both deletion and force-pushes on every default branch.
   It reads rulesets only, so a repository on classic branch protection is reported too.
-  It covers private repositories only when the `RULESET_AUDIT_TOKEN` secret is set.
+  It covers private repositories only when the `RULESET_AUDIT_TOKEN` secret is set, and only the ones that token can see.
+  It fails when that leaves fewer than the workflow's `--min-private`, but it cannot tell when just a few are missing.
 
 - **Do:** create a repository and apply its ruleset in one command, `gh repo create Morrison-Lab/<name> ... && examples/branch-rulesets/apply-all.sh --apply <name>`, from a host with repo admin, then confirm `gh api repos/Morrison-Lab/<name>/rules/branches/main` is not `[]`.
   For another owner, add `--org <owner>` to `apply-all.sh`, which otherwise looks in Morrison-Lab.

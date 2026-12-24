@@ -196,6 +196,12 @@ def head_alias_case(path, bare):
     return "git push origin @"
 
 
+def head_alias_source_case(path, bare):
+    """`@:main` from `main` pushes the checked-out branch."""
+    _remote_advances(path, bare, keep_object=True)
+    return "git push origin @:main"
+
+
 def head_case_variant_case(path, bare):
     """`head` may name another checkout's branch, so no reading is given."""
     _remote_advances(path, bare, keep_object=True)
@@ -1300,6 +1306,7 @@ SHOULD_DENY = [
 
 SHOULD_WARN = [
     ("W4178", head_alias_case, "`@` is git's alias for HEAD"),
+    ("W4178b", head_alias_source_case, "`@` as the source is the current branch"),
     ("W1", diverged_known_case,
      "remote tip not an ancestor of HEAD, its object present locally"),
     ("W2", diverged_unknown_case,
@@ -1487,6 +1494,7 @@ LABEL_EXPECT = {
            ["your local HEAD", "HEAD..origin/"]),
     "W2": (["your local HEAD", "git log --oneline HEAD..origin/"],
            ["your local `", "git checkout "]),
+    "W4178b": (["git log --oneline HEAD..origin/main"], ["you are not on the branch"]),
     "W7": (["git log --oneline main..origin/main"],
            ["git checkout ", "you are not on the branch being pushed"]),
     # The commit SUBJECT is the directory-sensitive half here: `add shared.txt`

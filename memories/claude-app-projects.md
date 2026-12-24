@@ -32,7 +32,7 @@ A job-type allowlist limits job types, not code.
 A render executes the document's own R code with Terminal's full access, so the user must review the code at the pinned commit before approving.
 That SHA pins only the repository: R packages, input data, `.Rprofile`, and `renv` fetches sit outside it.
 It also does not pin the clone's own git config, hooks and filter drivers, which can run code during a checkout,
-so the worker checks out from a clean clone that it controls, outside any path the session can write.
+so the worker should check out from a clean clone that it controls, outside any path the session can write.
 Moving the pin to a new commit needs a fresh review of the code at that commit.
 The worker's code, its configuration, and the pinned SHA must live where the Claude app cannot write, or the session could change what runs.
 The worker is also not a data-egress control.

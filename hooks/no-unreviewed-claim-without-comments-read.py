@@ -30,8 +30,11 @@ try:
     sys.path.insert(0, os.path.join(
         os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
     from claim_text import CONDITIONAL, SENTENCE, own_words
+    from sibling import load_sibling
     from tool_names import standard_lines
     from transcript_meta import is_skill_load_meta
+    bash_bodies = load_sibling(
+        __file__, "no-unlinked-style-guide-citation.py", required=True).bash_bodies
 except Exception:  # broken install; main() fails open
     own_words = None
 
@@ -40,7 +43,6 @@ REPLY = re.compile(
     r"|github__(?:add_issue_comment|update_issue_comment"
     r"|add_reply_to_pull_request_comment|add_comment_to_pending_review"
     r"|pull_request_review_write))$")
-GH_COMMENT = re.compile(r"\bgh\s+(?:pr|issue)\s+comment\b")
 
 PR_REF = re.compile(r"(?:#|/pull/)(\d+)\b")
 # "no review findings" or "no review threads" is a claim about something else.
@@ -63,7 +65,10 @@ COMMENTS_READ = re.compile(
     r"|\"method\": \"get_comments\"", re.S)
 LITERAL_READ = re.compile(r"\bissues/(\d+)/comments\b")
 # `gh api .../issues/N/comments -F body=@f` posts a comment; it reads nothing.
-COMMENT_WRITE = re.compile(r"\bbody=|--input\b")
+# curl posts with -d or --data, and either tool with an explicit POST.
+COMMENT_WRITE = re.compile(
+    r"\bbody=|--input\b|(?:^|\s)(?:-d|--data(?:-\w+)?|--json)[\s=][^|;&]*\bbody\W*:"
+    r"|(?:-X|--method)[ =]?POST\b")
 
 REASON = (
     "[hook: no-unreviewed-claim-without-comments-read] This message says "
@@ -77,7 +82,8 @@ REASON = (
 
 
 def claimed_unreviewed(text):
-    """The first sentence saying a PR has no review, and its PR numbers."""
+    """The first sentence saying a PR has no review, and every PR so claimed."""
+    first, found = None, set()
     for sentence in SENTENCE.findall(QUOTED.sub(" ", own_words(text))):
         claim = NO_REVIEW.search(sentence)
         if not claim or CONDITIONAL.search(sentence.strip()):
@@ -85,8 +91,9 @@ def claimed_unreviewed(text):
         # The subject comes first: "#5 has no review and closes #3" is about #5.
         prs = PR_REF.findall(sentence[:claim.start()]) or PR_REF.findall(sentence)
         if prs:
-            return sentence.strip(), sorted(set(prs), key=int)
-    return None, []
+            first = first or sentence.strip()
+            found.update(prs)
+    return first, sorted(found, key=int)
 
 
 def _content(entry):
@@ -144,8 +151,10 @@ def message_text(payload):
         return ""
     if REPLY.search(name):
         return str(tool_input.get("text") or tool_input.get("body") or "")
-    command = str(tool_input.get("command") or "")
-    return command if name == "Bash" and GH_COMMENT.search(command) else ""
+    if name != "Bash":
+        return ""
+    return "\n\n".join(bash_bodies(str(tool_input.get("command") or ""),
+                                   str(payload.get("cwd") or os.getcwd())))
 
 
 def main() -> int:

@@ -30,6 +30,9 @@ esac
 record_quota() {
   echo "home quota ($1):"
   quota -s 2>&1 || echo "quota command failed"
+  # A node may have no quota command, so record the home volume's usage too.
+  # HOME points at scratch by the second call, so look the real home up.
+  df -P "$(getent passwd "$(id -un)" | cut -d: -f6)" 2>&1 || echo "df of the home failed"
 }
 record_quota before >> node_info.txt
 

@@ -212,6 +212,17 @@ class RunScriptTest(unittest.TestCase):
                 for when in ("before", "after"):
                     self.assertIn(f"home quota ({when})", result.outputs["node_info.txt"])
 
+    def test_home_usage_is_recorded_without_a_quota_command(self):
+        stubs = {
+            "quota": "exit 127",
+            "getent": "echo user:x:1:1:name:/real/home:/bin/bash",
+            "df": 'case "$*" in "-P /real/home") echo home-usage ;; *) printf "Type\\n/dev/x ext4\\n" ;; esac',
+        }
+        result = self.run_script(stubs=stubs)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        # Once before and once after, both times for the real home.
+        self.assertEqual(result.outputs["node_info.txt"].count("home-usage"), 2)
+
     def test_network_scratch_is_refused(self):
         for fstype in ("nfs4", "lustre", "gpfs", "cifs", "ceph"):
             with self.subTest(fstype=fstype):

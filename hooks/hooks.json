@@ -1918,6 +1918,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unlinked-card-mention.py",
+            "timeout": 10,
+            "script": "no-unlinked-card-mention.py",
+            "why": "Ezra, 2026-12-24: 'always reprint cards or link to them', after a reply said 'Tap my card in this thread' about a card posted a day earlier. no-unlinked-thread-pointer.py exempts 'in this thread', so the phrase went out. DENIES a user-visible reply tool call (reply, post_message, update_message, edit_message) that names a decision card ('my card', 'the open card', 'both cards', 'a decision card') in a paragraph or list item with no link to a card, `(#cmsg_<thread>/cmsg_<card>)` in the app or a URL with `thread=cmsg_...` outside it. Flash, credit, draft and other cards are exempt. Fenced and inline code are ignored. ALLOW_UNLINKED_CARD=1 overrides. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-view-ask-without-link.py",
             "timeout": 10,
             "script": "no-view-ask-without-link.py",

@@ -875,9 +875,11 @@ Report each one that the same message does not hyperlink.
 That includes a bare `#123` or `repo#123`, a PR named by its title alone, "the thread above", and an item named only in a table cell or a fenced line.
 Ezra, 2026-12-02: hyperlink every item he must act on, since one he has to find himself is an ask he cannot act on in one click.
 Read the message yourself;
-do not report the output of `hooks/no-bare-repo-ref.py`, `hooks/warn-bare-forge-reference.py`, `hooks/no-unlinked-thread-pointer.py`, `hooks/no-unlinked-session-mention.py` or `hooks/no-view-ask-without-link.py` as your finding.
+do not report the output of `hooks/no-bare-repo-ref.py`, `hooks/warn-bare-forge-reference.py`, `hooks/no-unlinked-thread-pointer.py`, `hooks/no-unlinked-session-mention.py`, `hooks/no-unlinked-card-mention.py` or `hooks/no-view-ask-without-link.py` as your finding.
+A decision card needs a link that opens the card itself, `(#cmsg_<thread>/cmsg_<card>)`, or a reprint of the card (Ezra, 2026-12-24: "always reprint cards or link to them").
+Report an open question he is asked to answer that is described without the word "card" and has neither, since `hooks/no-unlinked-card-mention.py` matches only that word.
 `hooks/no-view-ask-without-link.py` matches an ask-to-view phrase beside an artifact noun, so an ask worded another way ("it's yours to inspect", "here is the result") with a deliverable that has no link passes it: report those.
-Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR", "the card above") passes all four, and `warn-bare-forge-reference.py` only warns.
+Those hooks match a number, a `repo#N` token, or a thread or session mention, so an item named by its title or a description ("the macros PR") passes all of them, and `warn-bare-forge-reference.py` only warns.
 See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md) ([ai-config#6331](https://github.com/Morrison-Lab/ai-config/issues/6331)).
 
 ## CI job or check named without a link

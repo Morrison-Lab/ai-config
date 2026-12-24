@@ -22,6 +22,17 @@ The verdict arrives only via a subagent hand-back message after the turn ends.
 The reviewer reports; the author disposes.
 A reviewer that can edit turns a finding into a silent fix, which loses the finding and the disposition together.
 
+**The full findings must outlive the reviewer.**
+A subagent's report comes back as the call's own result, so prefer one.
+A review sent to a separate remote session leaves its findings in that session unless it posts them.
+One such review ended "7 blocking, NOT CLEAN" with no way to post, the pull request stayed green, and two of its findings were never recovered ([#3451](https://github.com/Morrison-Lab/ai-config/issues/3451)).
+
+- **Do:** when a separate session is the only route, make posting every finding, or writing them to a file you can read, the last step of its brief.
+- **Do:** check first that the session has a tool that can post.
+  A `create_trigger` warning that the session stores no connectors means it has none.
+- **Do:** treat a verdict whose findings you cannot read as not clean, and dispatch a fresh review.
+- **Don't:** archive a review session before its findings are somewhere else.
+
 **Freshly dispatched, not resumed --- and this applies per round, not just to the first one.**
 "Its own context window" above rules out reviewing in the author's own turn.
 It does not by itself rule out a second failure with the same shape: resuming the *same* reviewer session across rounds (`SendMessage` back to an existing subagent) instead of dispatching a new one each time.

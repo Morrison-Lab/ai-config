@@ -54,6 +54,13 @@ Classify what it returns:
 | tip is an ancestor of the pushed ref | fast-forward; safe |
 | tip is **not** an ancestor of the pushed ref | somebody else is driving this branch |
 
+Read the author of each commit about to be pushed as well.
+Another agent on the same machine may have changed the shared git identity since your last push ([ai-config#3162](https://github.com/Morrison-Lab/ai-config/issues/3162)):
+
+```bash
+git log --format='%h %an <%ae>' origin/<default-branch>..HEAD
+```
+
 **The local side of that comparison is the ref you are *pushing*, which is `HEAD` only when the refspec says so.**
 `git push origin feature-x` run while `main` is checked out pushes local `feature-x`, so comparing against `HEAD` compares against the wrong branch.
 It fails in the dangerous direction: a remote commit that happens to be an ancestor of `main` reads as a fast-forward while local `feature-x` genuinely diverges, so the check goes quiet in exactly the case it exists for.

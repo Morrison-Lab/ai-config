@@ -569,6 +569,17 @@ def scan(path):
     return pending
 
 
+def _label(cmd, paths):
+    """The command's first line and its files, since two heredoc scripts share a first line.
+
+    A whole string literal is a file name; `p.open` and `os.path.join` are only
+    shaped like one, so they are listed when nothing is quoted.
+    """
+    quoted = [p for p in paths if f'"{p}"' in cmd or f"'{p}'" in cmd]
+    names = ", ".join(sorted(quoted or paths)[:5])
+    return f"    {cmd.strip().splitlines()[0][:120]}" + (f"  ({names})" if names else "")
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -619,10 +630,7 @@ def main() -> int:
     except Exception:
         pass
 
-    # Two heredoc scripts share a first line, so the files tell them apart.
-    snippets = "\n".join(dict.fromkeys(
-        f"    {cmd.strip().splitlines()[0][:120]}" + (f"  ({', '.join(sorted(paths)[:5])})" if paths else "")
-        for cmd, _, paths in pending))
+    snippets = "\n".join(dict.fromkeys(_label(cmd, paths) for cmd, _, paths in pending))
     print(json.dumps({
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",

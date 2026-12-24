@@ -19,6 +19,7 @@ for the other two. R5-D1 pins that it no longer does.
 Run: python3 hooks/test-flag-aborted-patch-script.py \
          hooks/flag-aborted-patch-script.py
 """
+import importlib.util
 import json
 import os
 import subprocess
@@ -408,6 +409,18 @@ def main():
     else:
         print(f"FAIL: second traceback suppressed (first={a}, second={b})")
         failures += 1
+
+    # The listing names the files, not code tokens shaped like paths.
+    spec = importlib.util.spec_from_file_location("_fap_label", HOOK)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    busy = ("python3 - <<'PY'\nimport os, pathlib, re\np = pathlib.Path(\"zz/notes.md\")\n"
+            "fh = p.open()\nfh.write(re.sub('a', 'b', os.path.join('x', 'y')))\nPY")
+    label = module._label(busy, module._paths(busy))
+    if label == "    python3 - <<'PY'  (zz/notes.md)":
+        print("PASS: an aborted heredoc is listed with its files"); passes += 1
+    else:
+        print(f"FAIL: listing was {label!r}"); failures += 1
 
     # Only fires on the Bash tool. Without this case, deleting the
     # tool_name gate is an undetectable mutation: every other case passes

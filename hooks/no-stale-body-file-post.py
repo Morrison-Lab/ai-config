@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse and PostToolUse (Bash): deny a post whose body file still holds the last post's text.
+"""PreToolUse (Bash): deny a post whose body file still holds the last post's text.
 
 ai-config#7208: an agent wrote a post's text to a scratch file and posted it in the
 same step. The file already existed and had not been read since the last context
@@ -13,9 +13,11 @@ A refused Write leaves the old text in place, so the repeat is the signal; a fil
 rewritten with new text passes. The body flags read are `gh` `-F`/`--field` with
 `body=@<file>`, `--body-file <file>`, `-F <file>` on `gh pr|issue|release` create and
 edit, `gh api --input <file>`, and `git commit -F|--file <file>`.
-PostToolUse records each body file's hash after the call has run, so a call that
-another hook denied, which never ran, records nothing (as ai-config#6648 does for
-no-tight-github-polling).
+The hook records each body file's hash when it lets a post through. It has no
+PostToolUse half, because hooks.json is at its entry budget (360,
+scripts/check-hook-budget.py), so a post that then failed, or that another hook
+denied, is recorded too: its retry with the same unchanged file is denied, and
+takes the override.
 
 A deny, not a warning (#4741): the writer instruction (a fresh file name per post,
 and the post in the step after the Write) was already recorded in the CSCI 201
@@ -136,25 +138,6 @@ def _digest(path):
         return None
 
 
-FAILURE = re.compile(r"HTTP [45]\d\d|^(?:error|fatal|gh: )", re.I | re.M)
-
-
-def failed(resp):
-    """Whether a Bash tool response shows the post did not go out.
-
-    A post that failed (an HTTP error, a refused commit) records nothing, so a
-    retry of the same text is not denied. The response carries no exit status in
-    every client version, so this reads the fields that are there."""
-    if not isinstance(resp, dict):
-        return False
-    if resp.get("interrupted") is True:
-        return True
-    for key in ("exit_code", "exitCode", "returnCode"):
-        if isinstance(resp.get(key), int) and resp[key] != 0:
-            return True
-    return bool(FAILURE.search(str(resp.get("stderr") or "")))
-
-
 def _log_path(session):
     key = hashlib.sha256(session.encode()).hexdigest()[:16]
     return os.path.join(tempfile.gettempdir(), f".claude-post-bodies-{key}.json")
@@ -211,11 +194,9 @@ def main() -> int:
         override, paths = posts(command)
         if not paths:
             return 0
-        if payload.get("hook_event_name") == "PostToolUse":
-            if not failed(payload.get("tool_response")):
-                record(session, paths, cwd)
-            return 0
         hit = None if override else stale(session, paths, cwd)
+        if not hit:
+            record(session, paths, cwd)
     except Exception as exc:  # fail open, but say so
         print(f"{NAME}: {type(exc).__name__}: {exc}; not gating", file=sys.stderr)
         return 0
@@ -229,7 +210,8 @@ def main() -> int:
         "post's body a new file name, and post it in the step after the Write succeeds. "
         "The file is read before this command runs, so a command that rewrites it and posts "
         "it in the same step is denied too: write it in one step and post in the next. If "
-        f"reposting the same text is intended, prefix `{OVERRIDE}` and say why. See "
+        "the earlier post failed and this is its retry, or reposting the same text is "
+        f"intended, prefix `{OVERRIDE}` and say why. See "
         "shared/coding/heredoc-backslash-collapse.md.")
     out = {"hookEventName": "PreToolUse", "permissionDecision": "deny",
            "permissionDecisionReason": reason}

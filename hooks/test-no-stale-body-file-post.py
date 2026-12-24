@@ -16,11 +16,9 @@ TMP = tempfile.mkdtemp(prefix="test-no-stale-body-file-post-")
 FAILS = []
 
 
-def run(event, command, session, cwd=TMP, env=None, response=None):
-    payload = {"hook_event_name": event, "tool_name": "Bash", "session_id": session,
+def run(command, session, cwd=TMP, env=None):
+    payload = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": session,
                "cwd": cwd, "tool_input": {"command": command}}
-    if response is not None:
-        payload["tool_response"] = response
     proc = subprocess.run([sys.executable, HOOK], input=json.dumps(payload), text=True,
                           capture_output=True, env={**os.environ, **(env or {})},
                           check=False)
@@ -44,26 +42,22 @@ def check(label, got, want):
         FAILS.append(f"{label}: denied={got}, want {want}")
 
 
-def posted(command, session):
-    """A post that ran: PreToolUse passes, then PostToolUse records it."""
-    denied = run("PreToolUse", command, session)
-    run("PostToolUse", command, session)
-    return denied
-
-
 def main():
     s = str(uuid.uuid4())
     write("a.md", "first post")
     cmd = "gh api repos/o/r/issues/1/comments -F body=@a.md --jq .html_url"
-    check("first post passes", posted(cmd, s), False)
+    check("first post passes", run(cmd, s), False)
     # The Write of a new text was refused, so a.md still holds the first post.
-    check("same text again is denied", run("PreToolUse", cmd, s), True)
-    check("override passes", run("PreToolUse", "ALLOW_REPEAT_POST_BODY=1 " + cmd, s), False)
+    check("same text again is denied", run(cmd, s), True)
+    check("override passes", run("ALLOW_REPEAT_POST_BODY=1 " + cmd, s), False)
     write("a.md", "second post")
-    check("rewritten file passes", run("PreToolUse", cmd, s), False)
-    check("another session is not affected", run("PreToolUse", cmd, str(uuid.uuid4())), False)
+    check("rewritten file passes", run(cmd, s), False)
+    check("its repeat is denied", run(cmd, s), True)
+    check("another session is not affected", run(cmd, str(uuid.uuid4())), False)
+    check("a relative path from another cwd is another file",
+          run(cmd, s, cwd=tempfile.mkdtemp(prefix="other-")), False)
 
-    # Each flag form is read, and only after a post from it ran.
+    # Each flag form is read.
     forms = {
         "b.md": "gh api -X PATCH repos/o/r/pulls/2 -F body=@{p}",
         "c.md": "gh api repos/o/r/issues/3/comments --field body=@{p}",
@@ -72,42 +66,25 @@ def main():
         "f.json": "gh api repos/o/r/pulls/4/reviews --input {p}",
         "g.txt": "git -C /tmp/x commit -q -F {p}",
         "h.txt": "git commit --file={p}",
+        "i.md": "cd /tmp && gh api repos/o/r/issues/7/comments -Fbody=@{p}",
     }
     for name, template in forms.items():
         write(name, f"text of {name}")
         command = template.format(p=os.path.join(TMP, name))
-        check(f"{name} first", posted(command, s), False)
-        check(f"{name} repeat", run("PreToolUse", command, s), True)
-
-    # A denied call never ran, so it records nothing.
-    s2 = str(uuid.uuid4())
-    write("i.md", "text i")
-    cmd_i = "gh api repos/o/r/issues/5/comments -F body=@i.md"
-    run("PreToolUse", cmd_i, s2)
-    check("no record without PostToolUse", run("PreToolUse", cmd_i, s2), False)
-
-    # A post that failed records nothing, so its retry passes.
-    for resp in ({"stdout": "", "stderr": "gh: Not Found (HTTP 404)"},
-                 {"stdout": "", "stderr": "", "interrupted": True},
-                 {"stdout": "", "stderr": "", "exit_code": 1}):
-        s3 = str(uuid.uuid4())
-        run("PostToolUse", cmd_i, s3, response=resp)
-        check(f"retry after failure {resp}", run("PreToolUse", cmd_i, s3), False)
-    s4 = str(uuid.uuid4())
-    run("PostToolUse", cmd_i, s4, response={"stdout": "https://x", "stderr": ""})
-    check("repeat after a successful post", run("PreToolUse", cmd_i, s4), True)
+        check(f"{name} first", run(command, s), False)
+        check(f"{name} repeat", run(command, s), True)
 
     # Not body files: `-f` sends literal text, stdin, a missing file, other programs.
     for command in ["gh api repos/o/r/issues/6/comments -f body=@a.md",
                     "gh api repos/o/r/issues/6/comments -F body=@-",
                     "gh api repos/o/r/issues/6/comments -F body=@missing.md",
                     "cat a.md",
-                    "gh api -X PATCH repos/o/r/pulls/2 -F base=main"]:
-        posted(command, s)
-        check(f"passes: {command}", run("PreToolUse", command, s), False)
+                    "gh api -X PATCH repos/o/r/pulls/2 -F base=main",
+                    "git commit -m 'a message'"]:
+        run(command, s)
+        check(f"passes: {command}", run(command, s), False)
 
-    check("disabled", run("PreToolUse", cmd.replace("a.md", "b.md"), s,
-                          env={"AI_CONFIG_NO_STALE_BODY_GUARD": "1"}), False)
+    check("disabled", run(cmd, s, env={"AI_CONFIG_NO_STALE_BODY_GUARD": "1"}), False)
     if FAILS:
         print("\n".join(FAILS))
         return 1

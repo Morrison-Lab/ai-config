@@ -60,8 +60,9 @@ or before its first section.
 Read the outline even after that check is live:
 it cannot judge whether each heading fits the content under it.
 
-- **Do:** give a new or changed page at least two sections,
-  each named for what it holds.
+- **Do:** give a page of more than a few hundred words at least two sections,
+  each named for what it holds, with the first one early.
+  A short redirect stub needs none.
 - **Do:** put a section's old id on the heading that replaces it.
   In `revealjs` output, an empty `[]{#old-id}` span just before a heading makes a blank slide
   (seen on [lads#31](https://github.com/Morrison-Lab/lads/pull/31)).

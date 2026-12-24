@@ -51,6 +51,7 @@ import threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import hook_test_times  # noqa: E402
 from git_config_env import disable_signing  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -358,13 +359,16 @@ def run_suites(timeout=None, changed=None, part=None):
     if changed is not None:
         runnable = select_for_change(runnable, changed)
         _SELECTED = len(runnable)
-    # Largest test file first: size is a rough stand-in for run time, so the
-    # longest suites start early and spread evenly over the shares.
-    runnable.sort(key=lambda pair: (-os.path.getsize(pair[0]), pair[0]))
+    # Longest first by recorded time, so no long suite is left to run alone at
+    # the end; the larger file first among suites with no record.
+    took = hook_test_times.load()
+    by_name = {os.path.basename(test): (test, subject) for test, subject in runnable}
+    order = sorted(by_name, key=lambda name: (-took.get(name, 0), -os.path.getsize(by_name[name][0]), name))
     if part is not None:
-        runnable = runnable[part[0] - 1::part[1]]
-        _SELECTED = len(runnable)
-        print(f"SHARE {part[0]} of {part[1]}: {len(runnable)} of {len(tests)} hook suites", flush=True)
+        order = hook_test_times.deal(order, part[1], took)[part[0] - 1]
+        _SELECTED = len(order)
+        print(f"SHARE {part[0]} of {part[1]}: {len(order)} of {len(tests)} hook suites", flush=True)
+    runnable = [by_name[name] for name in order]
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         futures = [pool.submit(run_one_suite, t, subj, timeout) for t, subj in runnable]
         failures += sum(f.result() for f in futures)

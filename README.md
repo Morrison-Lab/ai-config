@@ -1067,6 +1067,9 @@ Each suite has a 900-second deadline
 (override with `HOOK_TEST_SUITE_TIMEOUT`);
 a hung suite reports FAIL rather than stalling the sweep.
 The runner gates `validate` and pre-commit.
+CI deals the suites into three shares by the times in `scripts/hook-test-seconds.json`;
+when the shares drift apart, rewrite that file from one run's job logs with `scripts/record-hook-test-times.py`
+([#7285](https://github.com/Morrison-Lab/ai-config/issues/7285)).
 Every hook ships a test since
 [#1080](https://github.com/Morrison-Lab/ai-config/issues/1080) closed;
 the `KNOWN_UNTESTED` allowlist stays, empty, so a new hook without a test

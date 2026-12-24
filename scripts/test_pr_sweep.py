@@ -516,5 +516,18 @@ check("behind base with an unrelated failing check is not stale-blocked",
       not pr_sweep.stale_review_blocked(make_pr(
           merge_state="BEHIND", checks=[check_run("lint", "FAILURE")])))
 
+# ai-config#3667: with no `gh` on PATH, say so instead of a traceback.
+real_which = pr_sweep.shutil.which
+pr_sweep.shutil.which = lambda name: None
+try:
+    pr_sweep.fetch("o/r", 5)
+    message = "no exit"
+except SystemExit as exc:
+    message = str(exc)
+finally:
+    pr_sweep.shutil.which = real_which
+check("a missing gh exits with a message that names it",
+      "`gh` is not installed" in message and "not an empty sweep" in message)
+
 print(f"\n{passes} passed, {failures} failed")
 sys.exit(0 if failures == 0 else 1)

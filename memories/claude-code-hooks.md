@@ -443,50 +443,22 @@ Every warn-only hook's contract is to degrade silently on malformed input, never
   (or `if not isinstance(inp, dict): return 0`).
 - **Don't:** write `inp = payload.get("tool_input") or {}` assuming `or {}` protects against non-dict values.
 
-## Complete hook lifecycle catalog (27 events)
+## Hook events: read the live list
 
-Measured 2026-08 against Claude Code v2.1 CLI runtime (v2.1.236).
-Harness behavior and event definitions evolve across releases;
-re-verify against current runtime behavior rather than treating this snapshot as permanent.
+The events, and what each one's `matcher` filters, change between releases,
+so this file keeps no copy.
+Read the event table and the matcher table in
+[Claude Code's hooks reference](https://code.claude.com/docs/en/hooks)
+before calling an event name real or made up.
+A copy kept here listed 27 events and went stale:
+a review then called `PreModelSwitch` and `PostModelSwitch` invented,
+though they are real
+([ai-config#3246](https://github.com/Morrison-Lab/ai-config/issues/3246)).
 
-The v2.1 hook schema supports 27 distinct lifecycle events:
-- **Tool lifecycle:**
-  `PreToolUse` (match query: `tool_name`),
-  `PostToolUse` (`tool_name`),
-  `PostToolUseFailure` (`tool_name`).
-  A `PostToolUse` stdin payload carries `tool_name`, `tool_input` (a Bash call's `command`) and `tool_response` (a Bash call's `stdout` and `stderr`);
-  it adds context with `{"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": ...}}`.
-  `hooks/warn-untracked-in-behind-checkout.py` is the repo's first reader of `tool_response` (ai-config#4360);
-  per Claude Code's hooks documentation, not yet confirmed against a live transcript here, so treat a silent hook as a prompt to print the raw payload.
-- **Prompt & turn lifecycle:**
-  `UserPromptSubmit`,
-  `Stop`,
-  `StopFailure` (`error`).
-- **Session & environment:**
-  `SessionStart` (match query: `source`),
-  `SessionEnd` (`reason`),
-  `Setup` (`trigger`),
-  `ConfigChange` (`source`),
-  `InstructionsLoaded` (`load_reason`),
-  `CwdChanged`,
-  `FileChanged` (`basename(file_path)`),
-  `WorktreeCreate`,
-  `WorktreeRemove`.
-- **Subagents & tasks:**
-  `SubagentStart` (`agent_type`),
-  `SubagentStop` (`agent_type`),
-  `TeammateIdle`,
-  `TaskCreated`,
-  `TaskCompleted`.
-- **Compaction:**
-  `PreCompact` (`trigger`),
-  `PostCompact` (`trigger`).
-- **Permissions & MCP:**
-  `PermissionRequest` (`tool_name`),
-  `PermissionDenied` (`tool_name`),
-  `Elicitation` (`mcp_server_name`),
-  `ElicitationResult` (`mcp_server_name`),
-  `Notification` (`notification_type`).
+A `PostToolUse` stdin payload carries `tool_name`, `tool_input` (a Bash call's `command`) and `tool_response` (a Bash call's `stdout` and `stderr`);
+it adds context with `{"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": ...}}`.
+`hooks/warn-untracked-in-behind-checkout.py` is the repo's first reader of `tool_response` (ai-config#4360);
+per Claude Code's hooks documentation, not yet confirmed against a live transcript here, so treat a silent hook as a prompt to print the raw payload.
 
 ## Advanced hook capabilities in the native schema
 

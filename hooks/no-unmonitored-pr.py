@@ -37,16 +37,30 @@ WAKE_REASON = (
 POLL_SECONDS = 120
 STATE_DIR = os.path.join(tempfile.gettempdir(), "claude-pr-monitors")
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(
+    os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+
 try:
-    _LIB = os.path.join(os.path.dirname(os.path.dirname(
-        os.path.realpath(__file__))), "scripts", "lib")
-    if _LIB not in sys.path:
-        sys.path.insert(0, _LIB)
     from pr_view import gh_pr_view
 except Exception as _exc:  # broken install: no PR can be read
     print(f"no-unmonitored-pr: cannot load scripts/lib/pr_view.py ({_exc}); "
           "no PR state will be read", file=sys.stderr)
     gh_pr_view = None
+
+try:
+    from poll_errors import record_poll_error
+except Exception as _exc:  # broken install: errors are kept, not counted
+    print(f"no-unmonitored-pr: cannot load scripts/lib/poll_errors.py ({_exc}); "
+          "repeated errors will not be counted", file=sys.stderr)
+
+    def record_poll_error(state, message):
+        """Keep the error, with no count left from an earlier poller."""
+        state.pop("error_streak", None)
+        state.pop("error", None)
+        if message is not None:
+            state["error"] = message
 
 
 
@@ -396,12 +410,13 @@ def poll(url, path):
             data, error = gh_pr_view(POLL_FIELDS, target=url, timeout=30, run=_run)
         if isinstance(data, dict):
             state["data"] = data
-            state.pop("error", None)
+            record_poll_error(state, None)
             consecutive_errors = 0
         else:
             consecutive_errors += 1
             state.pop("data", None)
-            state["error"] = str(error or "gh pr view answered something other than an object")
+            record_poll_error(
+                state, str(error or "gh pr view answered something other than an object"))
         write_json(path, state)
         if state.get("data", {}).get("state") in {"MERGED", "CLOSED"}:
             return

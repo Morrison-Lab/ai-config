@@ -93,7 +93,8 @@ stops an ordinary mistake and leaves the rest to the daily run named below.
   mutation read from a file, standard input, a heredoc or a variable, or by
   the `@claude` agent is not seen. The daily
   `.github/workflows/org-rulesets.yml` run is the backstop for those, but it
-  sees private repositories only once the `RULESET_AUDIT_TOKEN` secret is set.
+  sees private repositories only once the `RULESET_AUDIT_TOKEN` secret is set,
+  and then only the ones that token can see.
 * A create inside a quoted `"$(...)"` or backticks, or behind a wrapper that
   takes its own arguments (`timeout 60 gh ...`), is not seen. An applier there is
   not seen either, so its create is denied: run the applier directly.

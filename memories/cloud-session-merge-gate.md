@@ -403,3 +403,17 @@ After that, `rerun-failed-jobs` (twice) and `rerun` on the run each returned HTT
 - **Do:** read the `post-review` log for the classifier's verdict, and read the run's `run_attempt` after a 5xx rerun call.
   When the rerun endpoints keep failing, push the next commit or post an `@claude review` comment that also says why the checks are red.
 - **Don't:** treat the red review gates as a finding on the diff before reading that log.
+
+## Two review-gate stalls seen on 2026-12-23 (ai-config thread run)
+
+A merge was blocked twice by a review check that was not a finding on the diff.
+
+- A cancelled `review / preempt-previous` run blocks the merge hook ([ai-config#7129](https://github.com/Morrison-Lab/ai-config/issues/7129)).
+  `gh api -X POST repos/<owner>/<repo>/actions/runs/<id>/rerun` on that run cleared it.
+  A `review / post-review` check can then stay queued for about two minutes after both reviews post, so score again after waiting.
+- The OpenCode review job can hang until cancelled: it tried `opencode/big-pickle`, then `opencode-go/beam-contributor` twice with no output for 300 s each ([ai-config#7173](https://github.com/Morrison-Lab/ai-config/issues/7173)).
+  Allow one `rerun-failed-jobs`, comment once on the PR that the failure is the tracked hang, and keep the Claude review as the evidence;
+  a second hang means the next sync or `/review` comment, not more reruns.
+
+- **Do:** rerun a cancelled gate check, read the annotation, and name the tracking issue in one PR comment.
+- **Don't:** read a cancelled or hung review check as a finding on the diff, or rerun it more than once.

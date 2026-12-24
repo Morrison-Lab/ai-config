@@ -51,6 +51,10 @@ PR_FILES_PATH = re.compile(r"^repos/[^/]+/[^/]+/pulls/\d+/files(?:\?.*)?$")
 # (ai-config#6414), with the job id captured.
 ACTIONS_JOB_PATH = re.compile(r"^repos/[^/]+/[^/]+/actions/jobs/(\d+)(?:\?.*)?$")
 
+# The job listing of one workflow run, read to tell a lost OpenCode review
+# from a real failure (ai-config#6976), with the run id captured.
+RUN_JOBS_PATH = re.compile(r"^repos/[^/]+/[^/]+/actions/runs/(\d+)/jobs(?:\?.*)?$")
+
 # The combined commit status, which check runs do not include (ai-config#3106).
 COMMIT_STATUS_PATH = re.compile(r"^repos/[^/]+/[^/]+/commits/[^/]+/status(?:\?|$)")
 
@@ -225,6 +229,16 @@ class PayloadFetcher:
             if not isinstance(job, dict):
                 return json.dumps({"_not_in_payload": True})
             return json.dumps(job)
+
+        run_jobs_match = RUN_JOBS_PATH.match(path)
+        if run_jobs_match:
+            # Optional, like `check_run_jobs`: absent or malformed means "not
+            # known", and the checker keeps blocking on the failed gate job.
+            listings = self.payload.get("run_jobs")
+            listed = listings.get(run_jobs_match.group(1)) if isinstance(listings, dict) else None
+            if not isinstance(listed, list):
+                return json.dumps({"_not_in_payload": True})
+            return json.dumps({"total_count": len(listed), "jobs": listed})
 
         if "/actions/workflows" in path or "/check-suites" in path:
             # Optional (ai-config#5065): only read when the head has no check

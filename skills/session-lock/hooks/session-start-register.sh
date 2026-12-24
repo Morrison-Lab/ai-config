@@ -38,7 +38,7 @@ read_json_field() { # field-name
     # Single-quote the program so the shell never expands anything inside the
     # Python body, and pass the field name as a positional arg — code and data
     # stay fully separate (no $-interpolation into the source, now or later).
-    printf '%s' "$payload" | python3 -c '
+    printf '%s' "$payload" | python3 -X utf8 -c '
 import json,sys
 try: print(json.load(sys.stdin).get(sys.argv[1],""))
 except Exception: pass

@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.sh text eol=lf
+# Written by scripts/gen-hooks-plugin.py, so the pull-request size check skips it.
+plugins/ai-config-hooks/hooks/hooks.json linguist-generated

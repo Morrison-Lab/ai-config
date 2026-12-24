@@ -116,6 +116,11 @@ Fill in `<N>`, `<headRefName>`, `<isDraft>`, `<owner>`, `<repo>` for each PR (re
 >    else
 >      echo "no Copilot review exists on this PR"
 >    fi
+>    # Maintainer replies that close Copilot findings.
+>    gh api "repos/<owner>/<repo>/issues/<N>/comments" --paginate \
+>      | jq -s '.[][] | select(.author_association | IN("OWNER", "MEMBER"))
+>                | select(.body | test("^(Copilot findings answered on|Suppressed findings:)"))
+>                | {created_at, body}'
 >    ```
 >    Clean requires **three** things: an affirmative zero-new-findings overview (e.g. "generated no new comments" -- never a literally empty body), zero matched inline comments, **and no suppression block in the body**.
 >    Match on the block's heading --- a `<summary>` element, or an ATX heading inside a collapsed `<details>` region --- case-insensitively on `suppressed`, not on either exact phrase, not on `<summary>` alone, and not anywhere in the body.
@@ -125,9 +130,11 @@ Fill in `<N>`, `<headRefName>`, `<isDraft>`, `<owner>`, `<repo>` for each PR (re
 >    Keep it as a fallback behind the heading anchor on the cost asymmetry --- a false zero merges over real findings, a false positive costs one re-read --- and treat a hit only the fallback finds as probably spurious, with a collapsed per-file summary table as the shape to expect when you re-read that region.
 >    Copilot reviews a PR once, so compare each review's `commit_id` with the PR's head.
 >    A clean review of an older commit is not a verdict at the head.
->    Findings on an older commit stay open until a maintainer's `Copilot findings answered on <sha>:` comment, naming that review's commit, answers them ([`ardi`'s step 2](../ardi/SKILL.md) gives its form).
+>    Findings on an older commit are answered when the last command prints a later comment that opens `Copilot findings answered on <sha>:`, names that review's commit and lists an answer for each finding.
+>    A suppression block also needs a later comment that opens `Suppressed findings:`.
+>    Findings on the head stay open whatever the comments say.
 >    Apply all three to **every** Copilot review on the PR, which is why the block above loops rather than reducing the id list with `| last`.
->    Copilot posts more than one review per head, and each carries its own suppression block --- three at head `6f10014` on ai-config#3084 (`5098574802`, `5098854246`, `5098881593`), each with a `### Suppressed comments (1)` block of its own (measured 2026-09-03), so reducing to one of them scans only that review's block and silently drops the other two's findings --- and reports `clean` outright whenever the review the reduction keeps is the finding-free one.
+>    Older PRs hold more than one Copilot review per head, and each carries its own suppression block --- three at head `6f10014` on ai-config#3084 (`5098574802`, `5098854246`, `5098881593`), each with a `### Suppressed comments (1)` block of its own (measured 2026-09-03), so reducing to one of them scans only that review's block and silently drops the other two's findings --- and reports `clean` outright whenever the review the reduction keeps is the finding-free one.
 >    No per-author grouping rescues that reduction here, because every Copilot review shares one login.
 >    A stub-like non-answer ("ineligible", "reached their quota limit") is not a verdict either.
 >    **A human's formal review at the current head counts as an external verdict too** -- check for one whenever the Copilot half found no clean verdict, before settling on `no verdict at head`:
@@ -148,8 +155,8 @@ Fill in `<N>`, `<headRefName>`, `<isDraft>`, `<owner>`, `<repo>` for each PR (re
 >    Filter on `.user.type == "User"`, not on a login list -- a bot's REST user object carries `type: "Bot"`, so the type field needs no bot-login blocklist (measured 2026-08-15).
 >    Judge each matched review by **substance, not state**: 106 of 106 formal reviews across 60 merged PRs on this repo are `COMMENTED`, zero `APPROVED` (measured 2026-07-30 on #668).
 >    Fetch each matched review's body and inline comments.
->    An affirmative zero-findings read across every matched review, with at least one of them at the head, means a genuine external verdict at the head.
->    Unanswered findings in any of them mean `N open`.
+>    An affirmative zero-findings read across every matched human review means a genuine external verdict at the head.
+>    Findings in any of them, or unanswered Copilot findings, mean `N open`.
 > 3. **CI state** -- `gh pr checks <N>` (`PR_CHECKS`); report `🟢 All Green` or `❌ Failing (<check-name>)` or `⏳ Pending (<check-name>)`.
 > 4. **Reviewers Requested & Author Awareness** -- check `.author.login`, `.reviewRequests`, and human review status.
 >    - If human review has requested changes, report `❌ Changes requested by <login>`.

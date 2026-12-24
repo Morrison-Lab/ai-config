@@ -163,7 +163,8 @@ A reviewer that ran and returned not-clean is not unavailable.
   the GitLab path is instrumented by `check-mr-fully-clean.py`,
   The manual step pins the head, the base name and the base tip, so the merge is tied to the tip the checker's base-drift check read;
   that drift check, not a zero `behind_by`, decides whether the branch needs the base.
-  Update the branch only on a conflict, a base-drift failure from the checker, or a base that requires an up-to-date branch (`mergeable_state` `behind`).
+  Update the branch only on a conflict or a base-drift failure from the checker.
+  On a base that requires an up-to-date branch (`mergeable_state` `behind`), stop and report it, since the merge hook has no case for that.
   Do it by hand, `git merge origin/<base>` in a checkout that holds the recorded head, then a push, as the update bullet of [`clean-is-a-snapshot`](../../shared/workflow/clean-is-a-snapshot.md) says, since a hook refuses GitHub's `update-branch` call.
   Then wait until `headRefOid` is the SHA you pushed,
   record that SHA,

@@ -9,8 +9,9 @@ what it should refuse, and no linter says so for a constant (ai-config#6309).
 A second binding that reads the first, such as `NAMES = sorted(NAMES)`, is
 deliberate and passes. So does a binding inside `try`, `if` or `with`, which is
 how a fallback is written. Test files are not checked, and
-neither is a name that an import binds. To fix a finding, rename
-one of the two. Exit 0 clean, 1 on a finding, 2 when there is nothing to check.
+neither is `_`, nor a name bound by an import, a `for`, a `with ... as` or a
+walrus. An `@overload` set or a `del` before the second binding is still
+reported. To fix a finding, rename one of the two. Exit 0 clean, 1 on a finding, 2 when there is nothing to check.
 """
 import ast
 import sys
@@ -43,7 +44,7 @@ def duplicates(source):
     first, found = {}, []
     for node in ast.parse(source).body:
         for name in bound_names(node):
-            if name in first and not reads(node, name):
+            if name != "_" and name in first and not reads(node, name):
                 found.append((name, first[name], node.lineno))
             first[name] = node.lineno
     return found

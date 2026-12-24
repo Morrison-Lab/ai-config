@@ -343,7 +343,9 @@ It may be required-check staleness (a status check keyed to an older base SHA) r
 [`gh-cli.md`](gh-cli.md)'s "Strict branch protection makes a clean PR queue merge serially" section, measured the same day in this same repo, is a plausible but unconfirmed explanation: under `required_status_checks.strict: true`, only whichever PR is next in the merge queue --- freshly updated against the current base --- merges immediately, while every other PR reads `BEHIND` again before its own turn even at a comparably small remove.
 That would fit #2480 succeeding (next in queue, just updated) against #2470 refusing (not yet updated) without needing a second mechanism, but this session did not verify the actual update order or confirm strict mode was the active setting, so it stays a candidate explanation rather than an established one.
 
-- **Do:** when `gh pr merge` refuses with "not up to date with the base branch," update the branch via the `update-branch` REST endpoint and get one fresh clean review before retrying, per `gh-cli.md`'s serial-queue section.
+- **Do:** when `gh pr merge` refuses with "not up to date with the base branch," stop and report it, unless the PR also conflicts or fails the checker's base-drift check;
+  then merge the base in a local checkout and push, as [`clean-is-a-snapshot`](../shared/workflow/clean-is-a-snapshot.md)'s update bullet says, and get one fresh clean review before retrying.
+  `hooks/no-routine-main-merge.py` has since refused every `update-branch` call.
 - **Don't:** assume every PR behind `main` by any amount will hit this refusal --- it did not reproduce on a comparably stale PR the same day.
 - **Don't:** assume the queue-ordering explanation above is confirmed --- it fits the observation but was not independently verified.
 

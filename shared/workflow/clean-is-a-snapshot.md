@@ -58,11 +58,13 @@ The GitLab form below keeps its `--is-ancestor` currency check.
 On a base whose protection or ruleset requires an up-to-date branch, GitHub reports every drifting PR `behind` and will not merge it, so the rule gives no relief there:
 read the ruleset's `strict_required_status_checks_policy` rather than assuming either way.
 
-Update the branch only when one of those fails for a reason an update fixes: a real conflict, the checker's base-drift failure (the base gained a workflow gate the head never ran, or the comparison hit the 300-file cap), or a base whose protection requires an up-to-date branch (`mergeable_state` `behind`).
+Update the branch only when one of those fails for a reason an update fixes: a real conflict, or the checker's base-drift failure (the base gained a workflow gate the head never ran, or the comparison hit the 300-file cap).
+On a base whose protection requires an up-to-date branch (`mergeable_state` `behind`), stop and report it instead.
 The residual risk is accepted rather than closed: a gate the base gained through a script or a reusable workflow is invisible to the path diff, and the post-merge CI run on the base is what catches it, under the red-main rule ([`red-main`](red-main.md)).
 `hooks/no-update-branch-on-clean-pr.py` is the instrument:
 it denies the update, by the MCP `update_pull_request_branch` call, `gh api .../update-branch` or `gh pr update-branch`, on a PR the transcript shows as fully clean,
 until the checker reports that the branch needs the base (base drift, a conflict, or a required up-to-date branch).
+`hooks/no-routine-main-merge.py` refuses those three calls in every case, so the update itself is always a local merge.
 A `gh api` path built from shell variables and a `git merge` then `git push` name no PR it can match, so this prose carries those.
 
 - **Do:** merge a PR that is behind only by content, on its current head, once the three conditions hold.
@@ -133,20 +135,20 @@ Merge synchronously, right after the check, with the merge command pinned.
   Measured 2026-09-02 (Pacific) on [#2989](https://github.com/Morrison-Lab/ai-config/pull/2989): `behind_by` was 0 and `base_commit.sha` and `merge_base_commit.sha` were both the base tip, the same answer the `git merge-base` form gives.
   Where no raw API call is available either, as in an MCP-only session whose tools expose neither endpoint, the gate cannot run, so do not merge from that session until [#2982](https://github.com/Morrison-Lab/ai-config/issues/2982) supplies the tool.
   That is the fail-closed direction, per [`fail-fast`](../principles/fail-fast.md).
-- **Do:** when the merge is direct and an update is needed under the content-only rule above (a conflict, a base-drift failure, or a required up-to-date branch), update the branch by hand (`git merge origin/<base>` in a checkout that holds the recorded head, then a push), then rerun the whole clean gate on the new head, review included, before merging.
+- **Do:** when the merge is direct and an update is needed under the content-only rule above (a conflict or a base-drift failure), update the branch by hand (`git merge origin/<base>` in a checkout that holds the recorded head, then a push), then rerun the whole clean gate on the new head, review included, before merging.
   The update is a new head, so a clean verdict on the old one no longer counts, per [`sync-with-main`](sync-with-main.md).
   Don't use GitHub's `update-branch` call or the MCP `update_pull_request_branch` tool: `hooks/no-routine-main-merge.py` refuses both, since neither can say why the branch needs the base ([#6181](https://github.com/Morrison-Lab/ai-config/issues/6181)).
   The hook lets a local merge through on a conflict or a base-drift failure.
   It has no case for a base that only requires an up-to-date branch, so stop there and report it.
   Fetch the PR's head first and check that it is still the recorded one, so the base is never merged under someone else's push ([`claim-pr`](claim-pr.md)).
-  A call that takes an expected head, such as the merge itself, answers a wrong pin and a moved head with the same message.
-  Measured 2026-09-20 on [Lacaedemon/sparta#1615](https://github.com/Lacaedemon/sparta/pull/1615): a 40-character SHA constructed by padding the 8-character abbreviation that `check-pr-fully-clean.py` had printed (`d4691095`) returned the identical `422`, with no other writer involved --- the padded string was never a real commit on the PR.
+  A call that takes an expected head may answer a wrong pin and a moved head with the same message.
+  Measured 2026-09-20 on [Lacaedemon/sparta#1615](https://github.com/Lacaedemon/sparta/pull/1615): a 40-character SHA constructed by padding the 8-character abbreviation that `check-pr-fully-clean.py` had printed (`d4691095`) returned the same `422` from `update-branch` as a moved head does, with no other writer involved --- the padded string was never a real commit on the PR.
   - **Do:** re-read the live `headRefOid` and compare it to the SHA you pinned before concluding a writer moved the head.
   - **Do:** read the full SHA from the API or `git rev-parse` at the point of use.
-  - **Don't:** read the `422` message alone as proof of a concurrent writer.
+  - **Don't:** read such a message alone as proof of a concurrent writer.
   - **Don't:** construct or pad a full SHA from an abbreviation printed by a script or a checker.
-  Then poll `headRefOid` until it changes, with a deadline (five minutes is generous for a merge commit GitHub has accepted), and treat expiry as a failed update to stop on and report, since a `202` can be returned without a new head ever appearing.
-  Once it changes, record that SHA, rerun the base-currency check on it, and only then rerun the gate, pinned to that SHA.
+  Then poll `headRefOid` until it is the SHA you pushed, with a deadline of a few minutes, and treat expiry as a failed update to stop on and report.
+  Then record that SHA, rerun the base-currency check on it, and only then rerun the gate, pinned to that SHA.
   The gate itself takes minutes, so the base can advance again while it runs, and so can the head: a concurrent push that already contains the current base passes a currency-only recheck while the gate's verdict belongs to the earlier SHA ([`github`](../../memories/github.md) records that unpinned-head race).
   So immediately before the merge command, check that the live `headRefOid` still equals the pinned SHA, that `baseRefName` is still the branch the gate ran against (a retarget to another branch at the same commit would otherwise pass a tip comparison), and that the live base tip still equals `<pinned-tip>`.
   Repeat the gate when any of them moved, and update again only when the rerun checker or GitHub's mergeable state calls for it.
@@ -159,11 +161,10 @@ Merge synchronously, right after the check, with the merge command pinned.
   It merges but does not tidy: `--delete-branch` has no REST counterpart here, and `DELETE /git/refs/heads/<branch>` is refused by the agent proxy itself, so the remote branch outlives the merge and only the local one can be cleaned up.
   The pre-merge read still runs first, because it is what says which ref moved.
   The pin closes only the head side: no merge API pins the base, so the base can still advance between that read and the merge, and a direct merge on a base without an up-to-date-branch requirement keeps that window open.
-  **Sync with `git` rather than `update-branch` where the review gate excludes bot senders**, since the update makes the new head *bot-authored* and the gate then skips the very verdict this rule goes on to require.
+  **A `git` push also keeps the review running where the review gate excludes bot senders**, since `update-branch` makes the new head *bot-authored* and the gate then skips the very verdict this rule goes on to require.
   `Morrison-Lab/gha`'s `claude-code-review.yml` gates on `github.event.sender.type != 'Bot'`, so a head produced by the API call reports every review job `skipped` while CI stays green --- a state that reads like a review not yet started rather than one that will never run.
   Rebasing onto the base and force-pushing (with `--force-with-lease --force-if-includes`) reaches the same base currency and triggers the review normally, because a `git` push carries a User identity where a REST write does not ([`github-remote-sessions`](../../memories/github-remote-sessions.md)).
   Confirm the rebase preserved the change rather than assuming it: compare the tree hashes when the base did not move, and the diff against the base when it did.
-  The `expected_head_sha` machinery above still applies to the API route, which stays correct wherever the gate admits bot senders.
 - **Do:** measure the base's merge interval against one gate cycle before starting a third sync, rather than chasing.
   `git log origin/<default-branch> --first-parent -8 --format='%ct'` gives the interval and the review run's own timestamps give the cycle;
   when the interval is the shorter of the two, serial syncing cannot converge ([`batch-merge-and-resolve`](batch-merge-and-resolve.md)), and each attempt spends a paid review round.

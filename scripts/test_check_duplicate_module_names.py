@@ -39,6 +39,9 @@ class Duplicates(unittest.TestCase):
     def test_a_bare_annotation_and_a_local_name_pass(self):
         self.assertEqual(MODULE.duplicates("A: int\nA = 1\ndef f():\n    A = 2\n    return A\n"), [])
 
+    def test_a_throwaway_name_passes(self):
+        self.assertEqual(MODULE.duplicates("_, A = f()\n_, B = g()\n"), [])
+
     def test_the_repository_is_clean(self):
         paths = list(MODULE.files(MODULE.ROOT))
         self.assertGreater(len(paths), 100)

@@ -180,8 +180,9 @@ without asking confirmation before every merge.
   GitHub reports the PR mergeable,
   and the latest review names that head
   ([#5675](https://github.com/Morrison-Lab/ai-config/issues/5675)).
-  On a direct merge a conflict, a base-drift failure, or a base that
-  requires an up-to-date branch means an update by hand
+  On a direct merge, stop and report a base that requires an up-to-date
+  branch, since the merge hook has no case for it.
+  A conflict or a base-drift failure means an update by hand
   (`git merge origin/<base>` in a checkout that holds the recorded head, then a push,
   since a hook refuses GitHub's `update-branch` call; the update bullet of
   `clean-is-a-snapshot` has the cases),

@@ -20,6 +20,7 @@ Each point below is a pointer to the lab rule that carries the detail; read the 
 
 - **Re-running only the failed jobs cannot recover a failed `post-review`.** `post-review` downloads `claude-review-payload-<run>-<attempt>`, and a failed-jobs re-run bumps the attempt without re-running `claude-review`, so the artifact is missing. Re-run all jobs instead, or let the next push start a fresh review. See [`claude-review-dispatch`](../../memories/claude-review-dispatch.md).
 - **Link checks fetch live URLs.** A link to another lab site fails until that site’s PR merges and its Pages deploy finishes. Say so once on the PR, name the blocking PR, and re-run the check after the deploy. To confirm a deploy, read the other repo’s `gh-pages` branch rather than fetching `*.github.io`, which some sandboxes block.
+- **A preview that returns 404 can already be deployed.** The Pages CDN lags the `gh-pages` branch, so read the page from the branch before you wait or report it missing. See [`read-published-html-from-gh-pages`](../../shared/workflow/read-published-html-from-gh-pages.md).
 - **Batch fixes into one push.** See [`efficient-pr-babysitting`](../../shared/workflow/efficient-pr-babysitting.md).
 - **A review that cannot run is not a verdict.** A malformed token secret or a usage limit is a repository or account problem: say so once on the PR, and don’t treat the PR as reviewed.
 

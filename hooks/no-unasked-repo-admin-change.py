@@ -6,7 +6,8 @@ a repository or let someone in (ai-config#5334). Deleting one cannot be
 undone (ai-config#5326), and making one public or adding a collaborator
 exposes what it holds at once.
 
-DENIES these `gh` commands, directly, under a wrapper, or inside `sh -c`:
+DENIES these `gh` commands, directly, under a wrapper such as `xargs`, inside
+`sh -c`, or inside a backtick or `$(...)` substitution:
 - `gh repo delete`, `gh repo archive`, `gh repo edit --visibility ...`,
   `gh repo deploy-key add` or `delete`, `gh issue delete`;
 - `gh api` with DELETE on `repos/O/R`; with PATCH on it and a `private`,
@@ -38,8 +39,9 @@ try:
                         "scripts", "lib")
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
-    from pr_create import _gh_api_endpoint, _gh_api_options, _program
-    from shellcmd import env_value, shell_c_expansions, simple_commands, strip_env
+    from pr_create import (_command_lines, _gh_api_endpoint, _gh_api_options,
+                           _program, _xargs_runs)
+    from shellcmd import env_value, simple_commands, strip_env
     from tool_names import is_shell_tool, shell_command
 except Exception as _exc:  # broken install: say so, then allow
     print(f"no-unasked-repo-admin-change: cannot load scripts/lib ({_exc}); "
@@ -133,8 +135,13 @@ def _without_repo_flag(args):
 
 def _change(argv):
     """What the simple command ARGV changes, or None."""
+    if env_value(strip_env(argv)[0], OVERRIDE) == "1":
+        return None
+    under_xargs = []
+    if _xargs_runs(argv, lambda inner: under_xargs.append(_change(inner))) is not None:
+        return next(filter(None, under_xargs), None)
     words = _program(argv, "gh")
-    if not words or env_value(strip_env(argv)[0], OVERRIDE) == "1":
+    if not words:
         return None
     args = _without_repo_flag(words[1:])
     if args[:1] == ["api"]:
@@ -152,7 +159,7 @@ def _change(argv):
 
 def _hit(command):
     """What the first refused command in COMMAND changes, or None."""
-    for line in shell_c_expansions(command):
+    for line in _command_lines(command):
         for argv in simple_commands(line) or []:
             what = _change(argv)
             if what:

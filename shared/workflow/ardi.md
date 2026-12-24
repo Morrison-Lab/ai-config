@@ -292,7 +292,7 @@ RECOMMENDATION or question whose proposed action is ordinary ARDI work.**
 See [`ardi.cases.md`](ardi.cases.md), "A merge gate is not a work gate".
 
 **Self-review against the project's own stated conventions before every
-push, not just the first --- and don't just re-read the criteria, actually
+push that starts a review, not just the first --- and don't just re-read the criteria, actually
 run the applicable review skills against your own diff and iterate on
 what they find, the same ARD cycle you'd run against an external
 reviewer's findings.** Don't treat the review bot as the mechanism that
@@ -450,7 +450,7 @@ The plain run (`--base origin/main`) took over 10 minutes (measured 2026-11-18 i
   A second such literal, added in a later fix round, was caught only because the validation run was repeated.
 - **Don't:** treat the hook's own suite passing as the validation run.
 
-- [ ] **A separate `adversarial-reviewer` subagent reviewed this diff and returned a clean verdict** --- dispatched in the foreground against `git diff origin/<default-branch>...HEAD`, briefed with the standards rather than with your rationale for the change, with every finding Addressed, Rebutted, or Deferred to a tracked issue, and re-dispatched after the last commit so its `Reviewed-Commit:` fingerprint names the commits the push would ship ([`adversarial-self-review`](adversarial-self-review.md)).
+- [ ] **When this push starts a review, a separate `adversarial-reviewer` subagent reviewed this diff and returned a clean verdict** --- dispatched in the foreground against `git diff origin/<default-branch>...HEAD`, briefed with the standards rather than with your rationale for the change, with every finding Addressed, Rebutted, or Deferred to a tracked issue, and re-dispatched after the last commit so its `Reviewed-Commit:` fingerprint names the commits the push would ship ([`adversarial-self-review`](adversarial-self-review.md)).
   An inline pass under a reviewer framing does not satisfy this, and reads identically in the output --- the test is whether an `Agent` call was made.
 - [ ] **The whole test suite ran**, not the files you predicted the change
       touches, and the tests/failed/**skipped** triple was read --- a

@@ -233,7 +233,8 @@ wait until `headRefOid` differs from `$PINNED`, with a deadline of a few minutes
 and then start again from the top of step 2: re-record `$PINNED` and `$BASE`, re-classify the bump, and rerun the CI and conflict checks against the new pin (review stays skipped on bot PRs).
 The first different SHA is not necessarily the update's result, since Dependabot or another writer can replace the head in the same window, so re-classification is what keeps the merge pinned to a head this skill has actually judged.
 The rebase rewrites the head onto the base branch and also clears a conflict.
-On any other bot's PR, merge the base into a local checkout and push it, as [`sync-with-main`](../../shared/workflow/sync-with-main.md) says.
+On any other bot's PR, merge the base into a local checkout and push it, in the cases [`sync-with-main`](../../shared/workflow/sync-with-main.md) allows.
+A PR that is only `behind`, with no conflict and no drift, is in none of them, so stop and report it.
 Don't use GitHub's `update-branch` call: `hooks/no-routine-main-merge.py` refuses it, since it cannot say why the branch needs the base ([#6181](https://github.com/Morrison-Lab/ai-config/issues/6181)), and a pushed merge stops Dependabot from maintaining its own branch.
 With the pin current and the checks green, merge directly.
 Dependabot deletes its own branch on merge.

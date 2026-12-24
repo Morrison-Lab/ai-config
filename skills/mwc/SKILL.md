@@ -181,18 +181,10 @@ without asking confirmation before every merge.
   and the latest review names that head
   ([#5675](https://github.com/Morrison-Lab/ai-config/issues/5675)).
   On a direct merge a conflict, a base-drift failure, or a base that
-  requires an up-to-date branch means an update pinned to the
-  recorded head (`PUT .../pulls/<N>/update-branch` with
-  `expected_head_sha`, or the MCP tool's `expectedHeadSha`; a `422`
-  whose message names an expected-head mismatch (match on the substring `expected head sha`, since the live text carries a curly apostrophe and a trailing period that this ASCII rendering cannot show)
-  means another writer moved the head only if the live `headRefOid` no longer
-  equals the SHA you pinned --- re-read it and compare before settling
-  ownership, since a correctly-lengthed but wrong-content SHA (most often one
-  guessed or padded from an abbreviation instead of read in full) produces
-  the byte-identical message with no other writer involved,
-  and any other `422` is a failed update to stop on),
-  a wait of a few minutes at most until `headRefOid` changes (the update is
-  asynchronous; expiry is a failed update to stop on and report),
+  requires an up-to-date branch means an update by hand
+  (`git merge origin/<base>` in a checkout that holds the recorded head, then a push,
+  since a hook refuses GitHub's `update-branch` call; the update bullet of
+  `clean-is-a-snapshot` has the cases),
   recording that SHA,
   a currency check on it,
   a full re-run of the gate pinned to it,

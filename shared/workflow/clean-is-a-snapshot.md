@@ -133,18 +133,13 @@ Merge synchronously, right after the check, with the merge command pinned.
   Measured 2026-09-02 (Pacific) on [#2989](https://github.com/Morrison-Lab/ai-config/pull/2989): `behind_by` was 0 and `base_commit.sha` and `merge_base_commit.sha` were both the base tip, the same answer the `git merge-base` form gives.
   Where no raw API call is available either, as in an MCP-only session whose tools expose neither endpoint, the gate cannot run, so do not merge from that session until [#2982](https://github.com/Morrison-Lab/ai-config/issues/2982) supplies the tool.
   That is the fail-closed direction, per [`fail-fast`](../principles/fail-fast.md).
-- **Do:** when the merge is direct and an update is needed under the content-only rule above (a conflict, a base-drift failure, or a required up-to-date branch), update the branch pinned to the recorded head (the `expected_head_sha` update call, or `update_pull_request_branch` with `expectedHeadSha` remotely), then rerun the whole clean gate on the new head, review included, before merging.
+- **Do:** when the merge is direct and an update is needed under the content-only rule above (a conflict, a base-drift failure, or a required up-to-date branch), update the branch by hand (`git merge origin/<base>` in a checkout that holds the recorded head, then a push), then rerun the whole clean gate on the new head, review included, before merging.
   The update is a new head, so a clean verdict on the old one no longer counts, per [`sync-with-main`](sync-with-main.md).
-  The update is asynchronous: the REST endpoint answers `202 Accepted` while the merge is still in progress, and the MCP tool reports that answer as success, so a gate rerun started at once can read the old head.
-  Pin the update itself to the head that failed the currency check.
-  Locally that is `gh api -X PUT "repos/<owner>/<repo>/pulls/<N>/update-branch" -f expected_head_sha="<pinned-sha>"`, since the `gh pr update-branch` wrapper has no flag for it in `gh` 2.98.0.
-  Remotely it is `expectedHeadSha` on the MCP `update_pull_request_branch` tool.
-  A `422` whose message names an expected-head mismatch does not by itself discriminate a moved head from a wrong pin: a correctly-lengthed but wrong-content SHA --- most often one guessed or padded from an abbreviation instead of read in full --- produces the byte-identical message with no other writer involved.
-  Match on the substring `expected head sha`, since the live text carries a curly apostrophe and a trailing period that this ASCII rendering cannot show.
-  So re-read `headRefOid` and compare it to the SHA you sent before routing to the ownership rule (settle who owns the branch per [`claim-pr`](claim-pr.md)) instead of merging the base into someone else's push: only a head that has actually changed is the another-writer signal, and treating the message alone as that signal sends a self-inflicted bad pin into a concurrent-writer investigation instead of the one-command fix (re-read the real SHA and retry).
-  The endpoint uses `422` for other validation failures too, so any other message is a failed update: stop and read it rather than treating it as a moved head.
-  Measured 2026-09-02 (Pacific) on [#2989](https://github.com/Morrison-Lab/ai-config/pull/2989): a deliberately wrong `expected_head_sha` returned `422` with a message reading "expected head sha didn't match current head ref."
-  (curly apostrophe in the live text) and changed nothing.
+  Don't use GitHub's `update-branch` call or the MCP `update_pull_request_branch` tool: `hooks/no-routine-main-merge.py` refuses both, since neither can say why the branch needs the base ([#6181](https://github.com/Morrison-Lab/ai-config/issues/6181)).
+  The hook lets a local merge through on a conflict or a base-drift failure.
+  It has no case for a base that only requires an up-to-date branch, so stop there and report it.
+  Fetch the PR's head first and check that it is still the recorded one, so the base is never merged under someone else's push ([`claim-pr`](claim-pr.md)).
+  A call that takes an expected head, such as the merge itself, answers a wrong pin and a moved head with the same message.
   Measured 2026-09-20 on [Lacaedemon/sparta#1615](https://github.com/Lacaedemon/sparta/pull/1615): a 40-character SHA constructed by padding the 8-character abbreviation that `check-pr-fully-clean.py` had printed (`d4691095`) returned the identical `422`, with no other writer involved --- the padded string was never a real commit on the PR.
   - **Do:** re-read the live `headRefOid` and compare it to the SHA you pinned before concluding a writer moved the head.
   - **Do:** read the full SHA from the API or `git rev-parse` at the point of use.

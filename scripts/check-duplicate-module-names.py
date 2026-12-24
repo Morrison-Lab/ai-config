@@ -8,7 +8,8 @@ what it should refuse, and no linter says so for a constant (ai-config#6309).
 
 A second binding that reads the first, such as `NAMES = sorted(NAMES)`, is
 deliberate and passes. So does a binding inside `try`, `if` or `with`, which is
-how a fallback is written. Test files are not checked. To fix a finding, rename
+how a fallback is written. Test files are not checked, and
+neither is a name that an import binds. To fix a finding, rename
 one of the two. Exit 0 clean, 1 on a finding, 2 when there is nothing to check.
 """
 import ast
@@ -21,7 +22,8 @@ ROOT = Path(__file__).resolve().parent.parent
 def bound_names(node):
     """The names one top-level statement binds."""
     if isinstance(node, ast.Assign):
-        return [t.id for t in node.targets if isinstance(t, ast.Name)]
+        return [n.id for t in node.targets for n in ast.walk(t)
+                if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
     if isinstance(node, ast.AnnAssign) and node.value and isinstance(node.target, ast.Name):
         return [node.target.id]
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -30,8 +32,10 @@ def bound_names(node):
 
 
 def reads(node, name):
-    return any(isinstance(n, ast.Name) and n.id == name and isinstance(n.ctx, ast.Load)
-               for n in ast.walk(node))
+    """True when an assignment's value uses `name`. A function that calls itself reads nothing."""
+    value = getattr(node, "value", None)
+    return value is not None and any(
+        isinstance(n, ast.Name) and n.id == name and isinstance(n.ctx, ast.Load) for n in ast.walk(value))
 
 
 def duplicates(source):

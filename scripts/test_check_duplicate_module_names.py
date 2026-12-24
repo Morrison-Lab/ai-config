@@ -26,6 +26,12 @@ class Duplicates(unittest.TestCase):
     def test_a_binding_that_reads_the_first_passes(self):
         self.assertEqual(MODULE.duplicates("A = [2, 1]\nA = sorted(A)\n"), [])
 
+    def test_a_name_rebound_in_a_tuple(self):
+        self.assertEqual(MODULE.duplicates("A = 1\nA, B = 2, 3\n"), [("A", 1, 2)])
+
+    def test_a_recursive_function_bound_twice(self):
+        self.assertEqual(MODULE.duplicates("def f():\n    f()\ndef f():\n    f()\n"), [("f", 1, 3)])
+
     def test_a_fallback_passes(self):
         source = "try:\n    from x import f\nexcept ImportError:\n    def f():\n        pass\nA = f\n"
         self.assertEqual(MODULE.duplicates(source), [])

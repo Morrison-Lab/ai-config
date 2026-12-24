@@ -49,6 +49,8 @@ CASES = [
     ("review card", POST, "The review card is posted.", None),
     ("cards in general", POST, "Decision cards move while people tap.", None),
     ("a card someone could post", POST, "I can post the ask that needs a card.", None),
+    # "a/an ... card" passes on purpose: it usually names no particular card.
+    ("a card, no kind named", POST, "Answer an open card before Friday.", None),
     ("flash cards", POST, "The flash cards are in the notes.", None),
     ("credit card", POST, "Do not send your credit card.", None),
     ("graphics card", POST, "The graphics card is busy.", None),

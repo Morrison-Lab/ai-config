@@ -15,7 +15,9 @@ What counts:
     "both cards", with at most three words between) or by its kind
     ("decision card", singular). "Decision cards" in general names no card,
     and neither does "that needs a card": an article between the two words
-    starts a new phrase.
+    starts a new phrase. For the same reason "a card" and "an open card" pass
+    on purpose: they usually speak of cards in general, so only "a decision
+    card" and the other kinds count after "a" or "an".
   - A link to the card is the two-part message form,
     `(#cmsg_<thread>/cmsg_<card>)`, or a URL that names both the thread
     and the card. A link that names only the thread, in either form, opens

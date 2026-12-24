@@ -923,6 +923,43 @@ for command, want in (
           [script for script, _shell in shellcmd.stdin_shell_scripts(command)],
           want)
 
+# ---------------------- payload_dir, git_target, commands_with_dir (#2026)
+
+for payload, want in (
+    ({"cwd": "/p", "tool_input": {"Cwd": "/i"}}, "/i"),
+    ({"cwd": "/p", "tool_input": {}}, "/p"),
+    ({"cwd": "/p", "tool_input": "not a dict"}, "/p"),
+    ({"cwd": "relative"}, os.getcwd()),
+    ({}, os.getcwd()),
+):
+    check(f"payload_dir({payload})", shellcmd.payload_dir(payload), want)
+
+for argv, cur, want in (
+    (["git", "commit", "-m", "x"], "/a", (["git", "commit", "-m", "x"], "/a")),
+    (["git", "-C", "b", "commit"], "/a", (["git", "commit"], "/a/b")),
+    (["git", "-C", "b", "-C", "c", "commit"], "/a",
+     (["git", "commit"], "/a/b/c")),
+    (["git", "-C", "/b", "commit"], None, (["git", "commit"], "/b")),
+    (["git", "-C", "b", "commit"], None, (["git", "commit"], None)),
+    (["git", "-C", "$d", "commit"], "/a", (["git", "commit"], None)),
+    (["git", "-c", "k=v", "commit"], "/a", (["git", "commit"], "/a")),
+    (["git", "--git-dir=/b/.git", "commit"], "/a", (["git", "commit"], None)),
+    (["git", "--work-tree", "/b", "commit"], "/a", (["git", "commit"], None)),
+    (["git"], "/a", (["git"], "/a")),
+):
+    check(f"git_target({argv}, {cur})", shellcmd.git_target(argv, cur), want)
+
+for command, want in (
+    ("cd b && ls", ["/a", "/a/b"]),
+    ("(cd b); ls", ["/a", "/a"]),
+    ('cd "$d"; ls', ["/a", None]),
+    ("cd b | cat; ls", ["/a", None, None]),
+):
+    check(f"commands_with_dir({command!r})",
+          [d for _argv, d in shellcmd.commands_with_dir(command, "/a")], want)
+check("commands_with_dir: an unparseable command is None",
+      shellcmd.commands_with_dir("echo 'open", "/a"), None)
+
 if failures:
     print("FAILED:")
     for line in failures:

@@ -812,6 +812,54 @@ def walk_dirs(cmds, start, ignore_cd=False, skip=None, move=move_dir):
             dirs[scope] = move(rest, cur)
 
 
+def payload_dir(payload):
+    """The directory a tool call's command starts in: `tool_input.Cwd`, then
+    the payload's `cwd`, then this process's own directory, which can be a
+    different repository from the one the command runs in (ai-config#2026)."""
+    inp = payload.get("tool_input")
+    inp = inp if isinstance(inp, dict) else {}
+    return next((c for c in (inp.get("Cwd"), payload.get("cwd"))
+                 if isinstance(c, str) and os.path.isabs(c)), os.getcwd())
+
+
+def git_target(rest, cur):
+    """`(rest, dir)`: `rest` without git's global options, and the directory
+    they make git act in.
+
+    `rest` is an argv whose first token is `git`, and `cur` is where the shell
+    stands (None when unknown). `dir` is None when the repository cannot be
+    named from the text: an unknown `cur`, a `-C` holding an unexpanded
+    variable, or a `--git-dir`/`--work-tree` redirect. A caller that reports
+    what a repository holds should then stay silent rather than read another
+    one (ai-config#2026).
+    """
+    i = 1
+    while i < len(rest) and rest[i].startswith("-"):
+        opt = rest[i]
+        if opt.split("=")[0] in ("--git-dir", "--work-tree"):
+            cur = None
+        elif opt == "-C" and i + 1 < len(rest):
+            cur = move_dir(["cd", "--", rest[i + 1]], cur)
+        i += 2 if opt in GIT_VALUE_OPTS else 1
+    return ["git", *rest[i:]], cur
+
+
+def commands_with_dir(command, start):
+    """`[(argv, dir)]` for each simple command in `command`, or None when it
+    does not parse.
+
+    `dir` is where the shell stands when that command runs, and None when the
+    text does not say (`cd "$d"`, `cd -`). A `cd` in a forked pipeline stage
+    or a background job makes the later directories unknown too.
+    """
+    cmds = simple_commands_with_scope(command)
+    if cmds is None:
+        return None
+    move = (lambda _rest, _cur: None) if unreachable_cd(command) else move_dir
+    return [(argv, cur) for argv, _env, _rest, cur
+            in walk_dirs(cmds, start, move=move)]
+
+
 # A SHELL specifically, which is a narrower question than "an interpreter".
 # Only a shell's `-c` takes a nested COMMAND LINE. `python -c` takes Python
 # SOURCE, where `git push` is a syntax error rather than a push, so re-testing

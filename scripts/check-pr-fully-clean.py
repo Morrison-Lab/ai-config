@@ -73,6 +73,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import bisect
 import shlex
 import subprocess
@@ -342,6 +343,10 @@ def resolve_repo(explicit: str = "") -> str:
 # script runs where the CLI does not exist (ai-config#2441). None means "use
 # run_cmd", i.e. the unchanged local behaviour.
 _FETCHER = None
+
+# True when main() built that payload itself in a cloud container that has `gh`,
+# which still answers REST reads there even though GraphQL is refused.
+_AUTO_PAYLOAD = False
 
 
 def fetch(cmd):
@@ -1268,25 +1273,125 @@ def _opencode_review_lost(cr: dict, repo: str) -> bool:
                for j in reviews)
 
 
-def _repo_has_no_ci(repo: str, sha: str) -> bool:
-    """True only when the repo has no workflows AND the head has no check suites.
+def _listed(data: object, key: str) -> Optional[list]:
+    """The complete list under `key` in one API reply, or None if not whole."""
+    total = data.get("total_count") if isinstance(data, dict) else None
+    if not isinstance(total, int) or isinstance(total, bool):
+        return None
+    rows = data.get(key)
+    if total == 0 and not rows:
+        return []
+    if not isinstance(rows, list) or len(rows) != total:
+        return None  # a count alone, or a list cut at one page
+    return rows if all(isinstance(r, dict) for r in rows) else None
+
+
+# Where CI services keep their configuration, in lower case: a directory ends
+# in "/", and any other entry is a file at the repository root. A service not
+# listed is still seen when it has reported on the head or a branch tip.
+CI_CONFIG_PATHS = (
+    ".github/workflows/", ".circleci/", ".buildkite/", ".semaphore/", ".teamcity/",
+    ".woodpecker/", ".gitea/workflows/", ".forgejo/workflows/",
+    "jenkinsfile", ".travis.yml", ".gitlab-ci.yml", ".drone.yml", ".cirrus.yml",
+    ".cirrus.star", ".woodpecker.yml", ".woodpecker.yaml", "appveyor.yml",
+    ".appveyor.yml", "azure-pipelines.yml", "azure-pipelines.yaml",
+    "bitbucket-pipelines.yml", "buildspec.yml", "buildspec.yaml",
+    "cloudbuild.yml", "cloudbuild.yaml", "codemagic.yaml", "wercker.yml",
+)
+
+
+def _fetch_ci(cmd: List[str]):
+    """Read one REST reply for `_repo_has_no_ci`: live in a cloud run that has `gh`."""
+    return json.loads(run_cmd(cmd) if _AUTO_PAYLOAD else fetch(cmd))
+
+
+def _is_ci_config(path: str) -> bool:
+    """Whether a tree path is one of CI_CONFIG_PATHS."""
+    low = path.lower()
+    return any(low.startswith(p) if p.endswith("/") else low == p for p in CI_CONFIG_PATHS)
+
+
+def _tree_has_ci_config(repo: str, ref: str) -> bool:
+    """Whether the commit `ref` holds a CI configuration file.
+
+    Reads the git tree, since a missing directory and a refused read are both
+    errors on the contents endpoint. An unreadable or cut tree raises.
+    """
+    data = _fetch_ci(["gh", "api", f"repos/{repo}/git/trees/{ref}?recursive=1"])
+    tree = data.get("tree") if isinstance(data, dict) else None
+    if not isinstance(tree, list) or data.get("truncated") is not False:
+        raise ValueError(f"no complete tree for {ref}")
+    if not all(isinstance(e, dict) and isinstance(e.get("path"), str) for e in tree):
+        raise ValueError(f"malformed tree for {ref}")
+    return any(_is_ci_config(e["path"]) for e in tree)
+
+
+# Apps whose empty check suite says nothing about CI: each opens one on every
+# push, whether or not it ever reports a run (ai-config#5892). Any other app's
+# empty suite may be a CI service that has not started.
+NON_CI_APPS = {"claude", "cursor", "codecov"}
+
+
+def _commit_shows_no_ci(repo: str, ref: str) -> bool:
+    """Whether every check suite on `ref` is an empty one from NON_CI_APPS."""
+    suites = _listed(_fetch_ci(
+        ["gh", "api", f"repos/{repo}/commits/{ref}/check-suites?per_page=100"]),
+        "check_suites")
+    if suites is None:
+        return False
+    for suite in suites:
+        app = suite.get("app")
+        slug = app.get("slug") if isinstance(app, dict) else None
+        if str(slug) not in NON_CI_APPS or suite.get("latest_check_runs_count") != 0:
+            return False
+    return True
+
+
+def _repo_has_no_ci(repo: str, sha: str, base_ref: Optional[str] = None) -> bool:
+    """True only when the repo shows no sign of CI for this PR.
 
     A repo with workflows but no runs is a stalled or missing CI, a real
     problem, so any read that fails or is absent from the payload answers
     False and the caller keeps failing (ai-config#5065).
+
+    Two things that look like CI are not (ai-config#5892). An installed app
+    opens an empty check suite on every push, so an empty suite from
+    NON_CI_APPS is skipped. A registered workflow can also exist only on an
+    unrelated branch, so the head, the base and the default branch (where
+    `pull_request_target` workflows are read) are searched for CI files.
+    A `dynamic/` workflow has no file, so it counts, except Copilot's agent.
+
+    An outside CI service that has not started leaves no trace on the head, so
+    the tips of the base and default branches are read too: none of the three
+    commits may carry another suite or any commit status. A `--from-json`
+    payload holds only counts and statuses for the head, so there only zero
+    workflows, zero suites and an empty status list pass. A cloud run builds
+    its own payload: with `gh` it reads all of this live, and without `gh` the
+    payload rule applies.
     """
     try:
-        wf = json.loads(fetch(["gh", "api", f"repos/{repo}/actions/workflows?per_page=1"]))
-        cs = json.loads(fetch(["gh", "api", f"repos/{repo}/commits/{sha}/check-suites?per_page=1"]))
+        workflows = _listed(_fetch_ci(
+            ["gh", "api", f"repos/{repo}/actions/workflows?per_page=100"]), "workflows")
+        if workflows is None:
+            return False
+        if _FETCHER is not None and not _AUTO_PAYLOAD:
+            return (not workflows and _commit_shows_no_ci(repo, sha)
+                    and _fetch_ci(["gh", "api", f"repos/{repo}/commits/{sha}/status"])
+                    .get("statuses") == [])
+        paths = [str(w.get("path", "")) for w in workflows]
+        if not base_ref or any(
+                not p.startswith((".github/workflows/", "dynamic/copilot-swe-agent/"))
+                for p in paths):
+            return False
+        refs = (sha, urllib.parse.quote(base_ref, safe=""), "HEAD")
+        return (not any(_tree_has_ci_config(repo, ref) for ref in refs)
+                and all(_commit_shows_no_ci(repo, ref)
+                        and _listed(_fetch_ci(
+                            ["gh", "api", f"repos/{repo}/commits/{ref}/status"]),
+                            "statuses") == []
+                        for ref in refs))
     except (RuntimeError, ValueError):
         return False
-    counts = []
-    for data in (wf, cs):
-        total = data.get("total_count") if isinstance(data, dict) else None
-        if not isinstance(total, int) or isinstance(total, bool):
-            return False
-        counts.append(total)
-    return counts == [0, 0]
 
 
 def _commit_status_issues(repo: str, sha: str) -> List[str]:
@@ -1348,11 +1453,12 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
                 "counted as completed (ai-config#5637)")
             cr["status"] = "completed"
     if not check_runs:
-        if _repo_has_no_ci(repo, sha):
+        if _repo_has_no_ci(repo, sha, getattr(pr, "base_ref", None)):
             blocked = any(not i.startswith("NOTE:") for i in issues)
             return not blocked, issues + [
-                "NOTE: repo has no CI workflows and no check suites on this "
-                "head; check-run gate not applicable (ai-config#5065)"
+                "NOTE: repo has no CI workflows for this PR and no CI check "
+                "suite on this head; check-run gate not applicable "
+                "(ai-config#5065, #5892)"
             ]
         issues.append(f"No check runs found for SHA {sha[:8]}")
         return False, issues
@@ -6895,7 +7001,7 @@ def _waiver_problems(pr, words: str) -> List[str]:
 
 
 def main():
-    global _FETCHER
+    global _FETCHER, _AUTO_PAYLOAD
     args = parse_args()
     _WAIVED_REVIEWERS.update(n.strip().lower() for n in getattr(args, "waive_reviewer", None) or [] if n.strip())
     _WAIVED_RUNS.update(getattr(args, "waive_check_run", None) or [])
@@ -6915,6 +7021,7 @@ def main():
             and os.environ.get("CLAUDE_CODE_REMOTE") == "true"
             and (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN"))):
         args.from_json = _auto_build_payload(args.repo, args.pr_number)
+        _AUTO_PAYLOAD = shutil.which("gh") is not None
 
     # Installed before resolve_repo, because repo resolution is itself one of
     # the `gh` reads the payload replaces.

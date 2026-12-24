@@ -133,17 +133,21 @@ Once the run completes, evaluate it in **one** filter that names every outcome:
 ``` bash
 gh pr view <N> --repo <owner>/<repo> --json comments \
   | jq -r --arg bot "$BOT" --arg before "$BEFORE" '
-    [.comments[] | select(.author.login == $bot)] | last
-    | if   . == null      then "BROKEN: no comment from \($bot) at all"
-      elif .id == $before then "BROKEN: newest comment unchanged; this run posted nothing"
-      elif (.body | test("(?i)###\\s*verdict")) then "WORKING: new verdict \(.id)"
-      else "INCONCLUSIVE: new comment \(.id), no verdict heading"
+    [.comments[] | select(.author.login == $bot)] as $all
+    | ($all | map(.id) | index($before)) as $at
+    | $all[(if $at == null then 0 else $at + 1 end):] as $new
+    | [$new[] | select(.body | test("(?i)###\\s*verdict"))] as $verdicts
+    | if   $all == [] then "BROKEN: no comment from \($bot) at all"
+      elif $before != "none" and $at == null then "INCONCLUSIVE: comment \($before) is gone; dispatch again"
+      elif $new == [] then "BROKEN: newest comment unchanged; this run posted nothing"
+      elif $verdicts != [] then "WORKING: new verdict \($verdicts[-1].id)"
+      else "INCONCLUSIVE: new comment \($new[-1].id), no verdict heading"
       end'
 ```
 
 **Use one filter, never a `BEFORE` capture compared against a differently-shaped read.** That two-command form is the trap, and it is subtle enough to have shipped here once already. `.id // "none"` yields `none` on an empty result, while `"\(.id) \(.createdAt)"` on the same empty result yields the string `null null`. Those two differ, so a PR with **no** prior review reports the token **working** whatever the run did – a false pass in the one step that exists to prevent false passes. Measured on this repo, against a PR with no reviews: `none` versus `null null`.
 
-Note what the `.body` test buys as well. Without it the check accepts any new comment, including a cost tally or a quota-exhausted notice, neither of which is a review.
+Note what the `.body` test buys as well. Without it the check accepts any new comment, including a cost tally or a quota-exhausted notice, neither of which is a review. The test reads every comment posted since `BEFORE`, not only the newest, because the cost tally is posted after the review: a filter that read the newest one alone reported a working token as inconclusive ([ai-config#4255](https://github.com/Morrison-Lab/ai-config/issues/4255)).
 
 Take the run’s length from its own `createdAt` and `updatedAt` once it has completed, never from a `status` field read mid-flight. `status` lags, so a finished job can still read `in_progress`, and inferring elapsed time from that measures the API’s freshness rather than the job’s runtime.
 

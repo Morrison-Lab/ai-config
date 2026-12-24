@@ -60,8 +60,8 @@ The line may instead say that the receiving thread already owns the separate ite
 The hook cannot judge either claim, so the line makes it be written.
 Per-PR scope also holds for tests, review fixes and infra: one concern per PR ([`pr-scope`](pr-scope.md), [`small-prs`](small-prs.md)).
 
-- **Do:** open a new thread and PR for a code-layout request made in a preview, off `main`.
-- **Don't:** send that request to the thread that owns the previewed PR because the example came from its preview.
+- **Do:** open a new thread and PR for a new general rule asked for in a preview, such as a code-layout rule for every page, off `main`.
+- **Don't:** send that request to the thread that owns the previewed PR because the line that prompted it was in its preview.
 
 (Ezra, 2026-12-02, in the lds#3589 preview: "are you remembering to separate independent edits into separate PRs, even when I give you feedback based on a PR preview?" and "are you giving each independent task its own thread?")
 

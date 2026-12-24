@@ -34,7 +34,7 @@ CRED = (r"(?:ssh[- ]?keys?|private keys?|api[- ]?keys?|id_(?:ed25519|rsa|ecdsa)\
         r"\w*token|secrets?|credentials?|passwords?|passphrase|keyring|keychain)")
 ASK = re.compile(
     r"\b(?:may\s+I|can\s+I|shall\s+I|should\s+I|do\s+I\s+have\s+your\s+(?:ok|okay|approval|permission)|"
-    r"(?:ok|okay)\s+(?:to|if\s+I)|is\s+it\s+(?:ok|okay)|do\s+you\s+approve|need(?:s)?\s+your\s+"
+    r"(?<!-)(?:ok|okay)\s+(?:to|if\s+I)|is\s+it\s+(?:ok|okay)|do\s+you\s+approve|need(?:s)?\s+your\s+"
     r"(?:ok|okay|approval|permission)|ask(?:ing)?\s+(?:for\s+)?(?:your\s+)?(?:approval|permission)|"
     r"permission\s+to|your\s+approval|want\s+me\s+to|would\s+you\s+like\s+me\s+to|"
     r"approve\s+(?:me|the|using|use))\b", re.I)

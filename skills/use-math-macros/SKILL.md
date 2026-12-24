@@ -168,6 +168,13 @@ Verify the result by reading the **rendered** page, per
 can resolve, render, and still say nothing" --- source cannot show this, and
 neither can a check that the crossref resolves.
 
+Change the notation and keep the math.
+A code comment, caption or plot label whose letter is out of date gets the new letter, and the rest of its formula stays, per [`informal-definitions`](../../shared/writing/informal-definitions.md#rewording-a-passage-keeps-its-formulas).
+Before committing, find each formula on the removed lines again on the added lines.
+
+- **Do:** turn `# plot Λ(t) = -log(S(t))` into `# plot H(t) = -log(S(t))`.
+- **Don't:** turn it into `# plot the cumulative hazard`.
+
 ### 5. Fix the vignette spellcheck leak
 
 Custom macro command-names (`paren`, `Ep`, `expit`, `Prf`, `cb`, …) **leak into

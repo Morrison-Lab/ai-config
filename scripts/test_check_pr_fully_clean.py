@@ -336,7 +336,8 @@ def _test_own_actions_job():
         {"id": 40, "name": "lint", "status": "completed", "conclusion": "success"},
         {"id": 41, "name": "validate (macos)", "status": "completed", "conclusion": "failure"},
         {"id": 42, "name": "build", "status": "completed", "conclusion": "failure"},
-        {"id": 43, "name": "build", "status": "completed", "conclusion": "failure"}]})
+        {"id": 43, "name": "build", "status": "completed", "conclusion": "failure"},
+        {"id": 44, "name": "validate", "status": "completed", "conclusion": "failure"}]})
 
     def waived_main(*argv, failing=(41,), comments=()):
         runs = json.loads(waived_runs)
@@ -397,6 +398,15 @@ def _test_own_actions_job():
     code, text = waived_main("--waive-check-run", "42", "--waiver-words",
                              "waive preview-build-docs", failing=(42,))
     check("a name inside a longer one is not named (#5566)", code == 1)
+    code, text = waived_main("--waive-check-run", "41", "--waive-check-run", "44",
+                             *words, failing=(41, 44))
+    check("naming one check does not name another inside it (#5566)",
+          code == 1 and "does not name the check run 'validate' (44)" in text
+          and "'validate (macos)'" in text)
+    code, text = waived_main("--waive-check-run", "41", "--waive-check-run", "44",
+                             "--waiver-words", "waive validate and validate (macos)",
+                             failing=(41, 44))
+    check("naming both checks waives both (#5566)", code == checker.WAIVED_EXIT)
     code, text = waived_main("--waive-check-run", "42", "--waive-check-run", "43",
                              "--waiver-words", "waive build", failing=(42, 43))
     check("a name two failed runs share does not say which is waived (#5566)",
@@ -454,6 +464,20 @@ def _test_own_actions_job():
                              failing=(), comments=(marked_no, claude_yes))
     check("a person's objection stands under a reviewer's marker too (#5046)",
           marker != "octo" and code == 1 and "WAIVED by the user" not in text)
+
+    relay_no = bot_comment(
+        "Cross-model review by OpenCode, model `kimi-k3`\n\n### Verdict\n\n"
+        "**Needs more work.**\n\n_Posted by Claude Code (AI agent) --- not written by a human._",
+        "d-morrison", "2026-12-01T00:00:00Z")
+    relay = checker._reviewer_identity(relay_no["body"], "d-morrison")
+    for role, expected in (("OWNER", checker.WAIVED_EXIT), ("NONE", 1)):
+        code, text = waived_main("--waive-reviewer", relay, "--waiver-words", f"waive {relay}",
+                                 failing=(), comments=(dict(relay_no, authorAssociation=role),
+                                                       claude_yes))
+        check(f"a relayed review posted with role {role} exits {expected} (#5046)",
+              checker._is_relay_identity(relay) and code == expected)
+    check("a model's name is not named by a longer version of it (#5046)",
+          not checker._names(f"waive {relay}.1", relay) and checker._names(f"waive {relay}.", relay))
 
     # OpenCode review lost to an outage (ai-config#6976): run 777 holds the
     # review job 9101 and the require-review gate 9102.

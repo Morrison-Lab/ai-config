@@ -6102,6 +6102,7 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
 
     # Collect automated review reports only (filtering out human/author disposition comments)
     all_items = []
+    relayed: List[tuple] = []
     relay_rebuttals: List[Tuple[str, str, str]] = []
     tie_released: Set[str] = set()
     superseded_replies = _superseded_agent_replies(comments, sha)
@@ -6158,6 +6159,7 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
             # the relayed reviewer's identity, clean or not, so its later
             # clean supersedes its earlier not-clean. Never quorum-eligible.
             all_items.append(("comment", c["createdAt"], body, "", "COMMENT", author_login, False))
+            relayed.append(all_items[-1])
         elif is_bot_author:
             all_items.append(("comment", c["createdAt"], body, "", "COMMENT", author_login, True))
         elif (
@@ -6236,12 +6238,12 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
             all_items.append(("review", submitted_at, body, commit_oid, state, author_login))
 
     # A reviewer the user waived by name neither blocks nor counts. Only items
-    # from a bot account or in the relayed-review form leave. A person's
-    # objection stands, also when its text carries a reviewer's marker.
+    # from a bot account, or relayed by the repository's own members, leave. A
+    # person's objection stands, also when its text carries a reviewer's marker.
     for name in sorted(_WAIVED_REVIEWERS):
         waived = [it for it in all_items
                   if _reviewer_identity(it[2], it[5]).lower() == name
-                  and (_is_bot_author(it[5]) or _is_relay_identity(_reviewer_identity(it[2], it[5])))]
+                  and (_is_bot_author(it[5]) or it in relayed)]
         if waived:
             _WAIVED.append(f"reviewer {name} ({len(waived)} item(s))")
             all_items = [it for it in all_items if it not in waived]
@@ -6757,9 +6759,15 @@ def _auto_build_payload(repo: str, pr_number: str) -> str:
     return path
 
 
-def _names(words: str, name: str) -> bool:
-    """Whether WORDS hold NAME whole: `build` is not in `preview-build-docs`."""
-    return re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", words) is not None
+def _names(words: str, name: str, known: Iterable[str] = ()) -> bool:
+    """Whether WORDS hold NAME whole: `build` is not in `preview-build-docs`.
+
+    A longer KNOWN name is read first, so `validate (macos)` does not also name
+    `validate`.
+    """
+    for longer in sorted((k for k in known if name in k and k != name), key=len, reverse=True):
+        words = words.replace(longer, "\n")
+    return re.search(rf"(?<![\w/-]){re.escape(name)}(?![\w/-]|\.\w)", words) is not None
 
 
 def _waiver_problems(pr, words: str) -> List[str]:
@@ -6784,9 +6792,11 @@ def _waiver_problems(pr, words: str) -> List[str]:
                             f"on HEAD {pr.head_sha[:8]}")
             continue
         run_name = entry[len("check run '"):entry.rindex("' (")].lower()
-        failed = [r for r in pr.get_check_runs() if r.name.lower() == run_name
+        runs = pr.get_check_runs()
+        failed = [r for r in runs if r.name.lower() == run_name
                   and (r.conclusion or "success") not in ("success", "neutral", "skipped")]
-        if not (_names(said, str(run_id)) or len(failed) == 1 and _names(said, run_name)):
+        if not (_names(said, str(run_id)) or len(failed) == 1
+                and _names(said, run_name, {r.name.lower() for r in runs})):
             shared = f"; {len(failed)} failed runs share it, so give the id" * (len(failed) > 1)
             problems.append(f"--waiver-words does not name the check run '{run_name}' "
                             f"({run_id}){shared}")

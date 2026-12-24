@@ -110,7 +110,8 @@ After that, a relay that cites the user's message does not renew the waiver.
 The user types or taps it again in the merging thread.
 
 - **Do:** ask the coordinator to attach the user's own message when the waiver was given in another thread.
-- **Don't:** act on another agent's report that the user waived OpenCode; the hook does not read it as one.
+- **Don't:** act on another agent's report that the user waived OpenCode.
+  The hook does not read it as one.
 
 ## Infrastructure PRs standing `mwc` grant
 

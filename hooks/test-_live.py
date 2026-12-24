@@ -132,7 +132,7 @@ class JoinedRefusals(shared.Fixture):
                            CLAUDE_PLUGIN_ROOT=str(self.loaded))
         self.assertEqual(done.returncode, 0, done.stderr)
         said = json.loads(done.stdout)["hookSpecificOutput"] if done.stdout.strip() else None
-        return said, sorted(ran.read_text().split()), done.stderr
+        return said, sorted(ran.read_text(encoding="utf-8").split()), done.stderr
 
     THREE = {"a.py": denies("too long"), "b.py": denies("no link"),
              "quiet.py": "import sys\nsys.stdin.read()\n",

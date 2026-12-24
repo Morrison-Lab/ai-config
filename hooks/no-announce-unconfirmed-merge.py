@@ -56,6 +56,11 @@ ANNOUNCE_RX = re.compile(
     r"|\b(it|they|each|every|all|both|threads?|prs?|pr \S+|#\d+)\b[^.!?\n]{0,40}?"
     r"\bmerges?\b[^.!?\n]{0,10}?\b(as soon as|once|when|after|on green|automatically|shortly)\b"
     r"|\bmerges? (automatically|on green)\b"
+    # "this" and "the queue" also describe how a repo works, so the timing word
+    # must come right after the verb, and "once you run it" is the user's own
+    # act (ai-config#4586)
+    r"|\b(this|queue) merges (as soon as|once)\b(?! (?:you|ezra)\b)"
+    r"|\bwill (begin|start) merging\b"
     # passive or modal future
     r"|\bwill (be |auto-?|then )?merged?\b"
     r"|\b(is|are|am|i'm|we're) (going|set|about) to (be )?merged?\b"
@@ -73,6 +78,11 @@ CONDITIONAL_RX = re.compile(
     r"\b(only|unless|until|if|after|once|when)\b[^.!?\n]{0,25}?\b" + USER_SUBJECT + r"\b"
     r"[^.!?\n]{0,30}?\b(say|says|said|confirm|confirms|approve|approves|tell|tells"
     r"|give|gives|grant|grants|ask|asks|authori[sz]e|okay|ok)\b"
+    # these openers count only when his words are the condition itself, so the
+    # subject follows at once and no comma, semicolon or second subject comes
+    # between. Other wordings are blocked: rewording costs less than a miss
+    r"|\b(as soon as|the moment|the second) " + USER_SUBJECT + r"\b(?:(?!\band (?!(?:you|ezra)\b))[^.!?\n;,]){0,20}?"
+    r"\b(say|says|said|confirm(?:s|ed)?|approved?|approves|tell|tells|give|gives|okay|ok)\b"
     r"|\bexplicit(ly)? (merge|go|word|approval|permission|grant)"
     r"|\b" + USER_SUBJECT + r"\b[^.!?\n]{0,10}?\bwill (merge|do the merge)"
     # first-person refusal or deferral: the stance the block asks for

@@ -110,29 +110,6 @@ FINDING_EXIT = 1
 # Maximum shared paths to print per colliding pair before eliding the rest.
 MAX_SHARED_SHOWN = 4
 
-# Only backs the ignored --files-per-page; removed in the follow-up to #5768.
-FILES_PAGE = 100
-
-# GraphQL connection cap on `first:`. Requesting more is rejected outright,
-# so both the PR set and each file set are paged in chunks of at most this.
-MAX_PAGE_SIZE = 100
-
-# Unused since the REST port; removed in the follow-up to #5768.
-# Runaway guard on the per-PR file pagination loop. A constant rather than a
-# literal because it bounds what `--files-per-page` can reach: at a page
-# size of 1 this caps a derivable PR at MAX_FILE_PAGES + 1 files (the extra
-# one comes from the first page, which arrives with the PR itself), and a
-# configurable flag silently bounded by a buried literal is the shape
-# `shared/coding/configurable-parameters.md` rules out.
-MAX_FILE_PAGES = 100
-
-# Unused since the REST port; removed in the follow-up to #5768.
-# Runaway guard on the open-PR pagination loop. Terminating otherwise relies
-# entirely on the API eventually reporting `hasNextPage: false`, and a sweep
-# that never returns is worse than one that fails, since a hung check gets
-# killed by whatever is calling it and reports nothing at all.
-MAX_PR_PAGES = 100
-
 # The REST files endpoint stops at this many files per PR without saying so,
 # so a PR at the cap is underivable rather than examined (#5768).
 REST_FILES_CAP = 3000
@@ -148,42 +125,6 @@ BOUNDARY_NOTE = (
     "      PRs' file sets never overlap. A zero above is not a merge-order "
     "all-clear."
 )
-
-# Unused since the REST port; removed in the follow-up to #5768.
-QUERY = """
-query($owner:String!, $name:String!, $first:Int!, $files:Int!, $after:String) {
-  repository(owner:$owner, name:$name) {
-    pullRequests(states:OPEN, first:$first, after:$after, orderBy:{field:CREATED_AT, direction:ASC}) {
-      totalCount
-      pageInfo { hasNextPage endCursor }
-      nodes {
-        number title url isDraft createdAt
-        author { login }
-        files(first:$files) {
-          totalCount
-          pageInfo { hasNextPage endCursor }
-          nodes { path changeType }
-        }
-      }
-    }
-  }
-}
-"""
-
-# Unused since the REST port; removed in the follow-up to #5768.
-FILES_QUERY = """
-query($owner:String!, $name:String!, $number:Int!, $files:Int!, $after:String!) {
-  repository(owner:$owner, name:$name) {
-    pullRequest(number:$number) {
-      files(first:$files, after:$after) {
-        pageInfo { hasNextPage endCursor }
-        nodes { path changeType }
-      }
-    }
-  }
-}
-"""
-
 
 class SweepError(Exception):
     """A repo could not be examined. Never silently downgraded to a clean result."""
@@ -406,24 +347,6 @@ def run_gh(args, context):
     return proc.stdout
 
 
-# Unused since the REST port; removed in the follow-up to #5768.
-def gh_graphql(query, fields, context):
-    """Run one GraphQL query, raising rather than returning an empty result."""
-    stdout = run_gh(
-        ["gh", "api", "graphql"] + fields + ["-f", f"query={query}"], context
-    )
-    try:
-        payload = json.loads(stdout)
-    except json.JSONDecodeError as exc:
-        raise SweepError(f"gh returned unparseable JSON for {context}: {exc}")
-    if payload.get("errors"):
-        raise SweepError(f"GraphQL errors for {context}: {payload['errors']}")
-    data = payload.get("data")
-    if not data:
-        raise SweepError(f"GraphQL returned no data for {context}")
-    return data
-
-
 def gh_rest(endpoint, context):
     """GET a REST list across every page (GraphQL is refused here, #5768).
     `--slurp` keeps the pages parseable; an unreadable page makes gh exit
@@ -445,195 +368,6 @@ def split_repo(repo):
     return repo.split("/", 1)
 
 
-# Unused since the REST port; removed in the follow-up to #5768.
-def previous_filenames(owner, name, number):
-    """Pre-rename paths for a PR that renames files.
-
-    GraphQL's `PullRequestChangedFile` has no `previousFilename` field --
-    only `path`, which for a rename is the NEW path. So a PR renaming
-    `foo.yml` to `bar.yml` and a PR modifying `foo.yml` would derive
-    disjoint sets and be reported mergeable in any order, while the merge
-    produces a rename/modify conflict. `batch-merge-and-resolve.md` already
-    identifies deleted and renamed paths as what breaks a sibling branch.
-
-    REST does carry `previous_filename`, so the old path is folded in
-    alongside the new one. Called only for PRs whose GraphQL payload
-    reported a RENAMED file, so the extra request is rare.
-    """
-    stdout = run_gh(
-        [
-            "gh", "api", f"repos/{owner}/{name}/pulls/{number}/files",
-            "--paginate", "--jq", ".[].previous_filename // empty",
-        ],
-        f"{owner}/{name}#{number} renames",
-    )
-    return [line.strip() for line in stdout.splitlines() if line.strip()]
-
-
-# Unused since the REST port; removed in the follow-up to #5768.
-def remaining_files(owner, name, number, cursor, page):
-    """Page through a PR's remaining files.
-
-    Truncating instead would let a shared file sit unfetched on page two and
-    report the pair clean, so the pages are followed to the end.
-
-    A caller reaching this with no cursor is a defect rather than a PR with
-    no further pages: `file_set_for` only calls it when `hasNextPage` was
-    true, so a null `endCursor` there means the payload promised a page it
-    cannot name. Returning `[]` would silently drop every remaining file.
-    """
-    if not cursor:
-        raise SweepError(
-            f"#{number}: more file pages were reported but no cursor was "
-            "returned, so the remaining files cannot be fetched"
-        )
-    paths, seen_pages, saw_rename = [], 0, False
-    while cursor:
-        seen_pages += 1
-        if seen_pages > MAX_FILE_PAGES:
-            raise SweepError(
-                f"#{number}: file pagination did not terminate after "
-                f"{MAX_FILE_PAGES} pages of {page}"
-            )
-        data = gh_graphql(
-            FILES_QUERY,
-            [
-                "-f", f"owner={owner}", "-f", f"name={name}",
-                "-F", f"number={number}", "-F", f"files={page}",
-                "-f", f"after={cursor}",
-            ],
-            f"{owner}/{name}#{number} files",
-        )
-        pull = ((data.get("repository") or {}).get("pullRequest") or {})
-        files = pull.get("files") or {}
-        nodes = files.get("nodes") or []
-        paths.extend(n["path"] for n in nodes if n.get("path"))
-        # A rename on page two counts exactly as one on page one. Returning
-        # only paths here would drop that signal, so a PR whose rename fell
-        # past the first page would skip the REST lookup below and lose its
-        # pre-rename path -- reinstating the very blind spot the lookup
-        # exists to close, for large PRs only.
-        saw_rename = saw_rename or any(
-            n.get("changeType") == "RENAMED" for n in nodes
-        )
-        info = files.get("pageInfo") or {}
-        cursor = info.get("endCursor") if info.get("hasNextPage") else None
-    return paths, saw_rename
-
-
-# Unused since the REST port; removed in the follow-up to #5768.
-def file_set_for(owner, name, pr, page):
-    """Complete set of paths a PR changes, including pre-rename paths.
-
-    Raises rather than returning a partial set: a file set that is
-    incomplete for an unreported reason produces a clean-looking pair.
-
-    The completeness test compares the derived count against the API's own
-    `totalCount`, rather than merely checking the set is non-empty. A
-    short-but-non-empty set is the dangerous case and the likelier one -- it
-    reads as a real file set, so nothing about the resulting "no collision"
-    invites suspicion.
-    """
-    files = pr.get("files") or {}
-    nodes = files.get("nodes") or []
-    paths = [n["path"] for n in nodes if n.get("path")]
-    saw_rename = any(n.get("changeType") == "RENAMED" for n in nodes)
-    info = files.get("pageInfo") or {}
-    if info.get("hasNextPage"):
-        rest, rest_rename = remaining_files(
-            owner, name, pr["number"], info.get("endCursor"), page
-        )
-        paths.extend(rest)
-        saw_rename = saw_rename or rest_rename
-
-    # Completeness is checked BEFORE the rename paths are folded in. A
-    # pre-rename path is an addition the API never counted in `totalCount`,
-    # so comparing after the fold could let a short set pass by making up
-    # the shortfall with rename aliases.
-    total = files.get("totalCount")
-    if total is not None and len(set(paths)) < total:
-        raise SweepError(
-            f"#{pr['number']}: reported {total} changed file(s) but only "
-            f"{len(set(paths))} could be derived, so its file set is "
-            "incomplete and any 'no collision' over it would be unfounded"
-        )
-
-    # A rename's GraphQL `path` is the NEW path only, so the pre-rename path
-    # has to come from REST or the collision against a PR still editing the
-    # old path is invisible. Only PRs that actually rename something pay the
-    # extra request.
-    if saw_rename:
-        paths.extend(previous_filenames(owner, name, pr["number"]))
-
-    return set(paths)
-
-
-# Unused since the REST port; removed in the follow-up to #5768.
-def fetch(repo, limit, page):
-    """Fetch open PRs for one repo, paginating the PR connection itself.
-
-    The GraphQL `pullRequests` connection caps `first:` at 100, so a repo
-    with more open PRs than that cannot be swept in one request. Paginating
-    here rather than raising `--limit` is the fix: telling a caller to raise
-    a limit past the cap is advice that cannot be followed, and this whole
-    script exists to derive a complete set rather than a prefix of one.
-    """
-    owner, name = split_repo(repo)
-    # Keyed by PR number rather than accumulated as a list. Counting raw
-    # nodes lets a connection that re-serves a page inflate the count past
-    # `totalCount`, so the completeness invariant below would report a
-    # sweep that saw 100 distinct PRs out of 250 as complete -- a false
-    # clean produced by the pagination itself.
-    by_number, cursor, total, seen_pages = {}, None, 0, 0
-    while len(by_number) < limit:
-        seen_pages += 1
-        if seen_pages > MAX_PR_PAGES:
-            raise SweepError(
-                f"{repo}: PR pagination did not terminate after "
-                f"{MAX_PR_PAGES} pages ({len(by_number)} distinct PRs seen)"
-            )
-        want = min(MAX_PAGE_SIZE, limit - len(by_number))
-        # `-f` for owner and name, not `-F`: `-F` applies magic type
-        # conversion, so a repo named `owner/2024` becomes the integer 2024
-        # and the String! variable is rejected. `first` and `files` do want
-        # the integer conversion.
-        fields = [
-            "-f", f"owner={owner}", "-f", f"name={name}",
-            "-F", f"first={want}", "-F", f"files={page}",
-        ]
-        if cursor:
-            fields += ["-f", f"after={cursor}"]
-        data = gh_graphql(QUERY, fields, repo)
-        repository = data.get("repository")
-        if repository is None:
-            raise SweepError(f"no such repository: {repo}")
-        connection = repository["pullRequests"]
-        total = connection.get("totalCount", 0)
-        for node in connection.get("nodes") or []:
-            # GraphQL returns a null entry for a node it cannot serve. A
-            # skipped one would silently shrink the population, so the
-            # incompleteness is raised rather than absorbed.
-            if not isinstance(node, dict) or node.get("number") is None:
-                raise SweepError(
-                    f"{repo}: the API returned a PR node with no number, so "
-                    "the open-PR set is incomplete"
-                )
-            by_number.setdefault(node["number"], node)
-        info = connection.get("pageInfo") or {}
-        if not info.get("hasNextPage"):
-            break
-        cursor = info.get("endCursor")
-        if not cursor:
-            raise SweepError(
-                f"{repo}: more PR pages were reported but no cursor was "
-                "returned, so the open-PR set cannot be completed"
-            )
-    return owner, name, {
-        "totalCount": total,
-        "nodes": [by_number[n] for n in sorted(by_number)],
-    }
-
-
 def paths_from_files(number, files):
     """Paths in a REST file list, plus each rename's old path."""
     if len(files) >= REST_FILES_CAP:
@@ -651,7 +385,7 @@ def paths_from_files(number, files):
     return paths
 
 
-def file_set_for_rest(owner, name, pr):
+def file_set_for(owner, name, pr):
     """Complete set of paths a PR changes."""
     number = pr["number"]
     return paths_from_files(
@@ -663,23 +397,40 @@ def file_set_for_rest(owner, name, pr):
     )
 
 
-def fetch_rest(repo, limit):
+def search_open_prs(repo):
+    """Open PR numbers in the search index, and the index's own total."""
+    context = f"{repo} open-PR search"
+    stdout = run_gh(
+        [
+            "gh", "api", f"search/issues?q=repo:{repo}+is:pr+is:open&per_page=100",
+            "--paginate",
+            "--jq", "[.incomplete_results, .total_count, .items[].number]",
+        ],
+        context,
+    )
+    try:
+        pages = [json.loads(line) for line in stdout.splitlines() if line.strip()]
+        numbers = {number for page in pages for number in page[2:]}
+        total = max(page[1] for page in pages)
+    except (ValueError, TypeError, LookupError) as exc:
+        raise SweepError(f"gh returned an unreadable {context}: {exc}")
+    if any(page[0] for page in pages):
+        raise SweepError(f"GitHub timed out on the {context}, so it is partial; re-run")
+    return numbers, total
+
+
+def fetch(repo, limit):
     """Fetch every open PR for one repo, oldest first, keeping `limit`.
 
     REST pages by offset, so a PR closing mid-listing shifts later ones up
-    and one is never read. The search total is taken BEFORE the listing so
-    fetched < counted catches a single such close. It can be defeated when
-    index lag lowers the count while a close skips a PR; an identity check
-    is tracked in #5805. A PR opened meanwhile lands last (direction=asc).
+    and one is never read. The search index is read BEFORE the listing, and
+    every PR it names must be in the listing. Its total is compared too,
+    since search returns at most 1000 items but counts them all. A PR closed
+    between the two reads is a false alarm, which a re-run clears. A PR
+    opened meanwhile lands last (direction=asc).
     """
     owner, name = split_repo(repo)
-    counted = run_gh(
-        [
-            "gh", "api", f"search/issues?q=repo:{repo}+is:pr+is:open&per_page=1",
-            "--jq", ".total_count",
-        ],
-        f"{repo} open-PR count",
-    ).strip()
+    indexed, counted = search_open_prs(repo)
     by_number = {}
     for pr in gh_rest(
         f"repos/{owner}/{name}/pulls?state=open&sort=created&direction=asc&per_page=100",
@@ -688,7 +439,14 @@ def fetch_rest(repo, limit):
         if not isinstance(pr, dict) or pr.get("number") is None:
             raise SweepError(f"{repo}: a listed PR has no number; set incomplete")
         by_number.setdefault(pr["number"], pr)
-    if not counted.isdigit() or len(by_number) < int(counted):
+    missing = sorted(indexed - set(by_number))
+    if missing:
+        raise SweepError(
+            f"{repo}: the search index lists open PRs the listing lacks "
+            f"({', '.join(f'#{n}' for n in missing)}); one may have been "
+            "missed, re-run"
+        )
+    if len(by_number) < counted:
         raise SweepError(
             f"{repo}: fetched {len(by_number)} open PRs but the search index "
             f"counts {counted}; a PR may have been missed, re-run"
@@ -699,10 +457,9 @@ def fetch_rest(repo, limit):
     }
 
 
-# `page` is unused since the REST port; removed in the follow-up to #5768.
-def sweep(repo, limit, page, include_drafts):
+def sweep(repo, limit, include_drafts):
     """Derive one repo's open-PR set and compare every pair of file sets."""
-    owner, name, connection = fetch_rest(repo, limit)
+    owner, name, connection = fetch(repo, limit)
     nodes = connection.get("nodes") or []
     total = connection.get("totalCount", len(nodes))
 
@@ -720,7 +477,7 @@ def sweep(repo, limit, page, include_drafts):
             "author": (pr.get("user") or {}).get("login"),
         }
         try:
-            file_sets[number] = file_set_for_rest(owner, name, pr)
+            file_sets[number] = file_set_for(owner, name, pr)
         except SweepError as exc:
             underivable.append({"number": number, "error": str(exc)})
 
@@ -918,14 +675,6 @@ def main(argv=None):
         ),
     )
     parser.add_argument(
-        "--files-per-page", type=int, default=FILES_PAGE,
-        help=(
-            "Ignored since the REST port (#5768); removed in a follow-up. "
-            f"The live limit is the {REST_FILES_CAP}-file REST cap: a PR "
-            "at it is reported as underivable rather than truncated."
-        ),
-    )
-    parser.add_argument(
         "--exclude-drafts", action="store_true",
         help=(
             "Skip draft PRs. Included by default, unlike pr-sweep.py: a "
@@ -951,12 +700,6 @@ def main(argv=None):
         split_repo(repo)
     if args.limit < 1:
         die(f"pr-overlap: --limit must be at least 1, got {args.limit}")
-    if args.files_per_page < 1 or args.files_per_page > MAX_PAGE_SIZE:
-        die(
-            f"pr-overlap: --files-per-page must be 1..{MAX_PAGE_SIZE}, got "
-            f"{args.files_per_page}"
-        )
-
     # The control runs before any repo is touched, so a broken detector is
     # caught before its output has been read as a result.
     control_ok, control_lines = run_negative_control()
@@ -975,8 +718,7 @@ def main(argv=None):
     for repo in args.repo:
         try:
             results.append(
-                sweep(repo, args.limit, args.files_per_page,
-                      not args.exclude_drafts)
+                sweep(repo, args.limit, not args.exclude_drafts)
             )
         except SweepError as exc:
             # Bounded, reported degradation at the per-repo boundary: one

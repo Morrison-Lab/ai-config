@@ -4,8 +4,9 @@
 ai-config#5187: on 2026-11-09 an agent pushed a shared rule that named lab
 machines, `scripts/check-personal-identifiers.py` failed `validate` in CI, and
 the agent had not run it first. This hook runs the same script, in the
-repository the push runs in, before the push, and denies the push when it exits
-1 (a count above its baseline, or a baseline gone stale).
+repository each `git push` in the command runs in, before the push, and denies
+the push when it exits 1 and prints a finding (`::error`): a count above its
+baseline, or a baseline gone stale.
 
 Only a repository that carries `scripts/check-personal-identifiers.py` is
 checked, so a push from any other repository passes untouched. The script reads
@@ -16,8 +17,9 @@ here; the hook catches the common miss, a push made without running the script.
 Escape hatch: prefix the command with `ALLOW_PERSONAL_IDENTIFIERS=1` for a value
 that must stay in a shared file (then update the baseline and say why in the PR).
 
-Fails open on any parse trouble, a missing script, a timeout, and any exit
-status other than 1: a guard that blocks on its own failure gets disabled.
+Fails open on any parse trouble, a missing script, a timeout, a crash (exit 1
+with no `::error` finding), and any other exit status: a guard that blocks on
+its own failure gets disabled.
 """
 import json
 import os
@@ -29,58 +31,46 @@ PUSH = re.compile(r"(?:^|[;&|(\s])git\s+(?:-C\s+(\S+)\s+)?push\b")
 SCRIPT = os.path.join("scripts", "check-personal-identifiers.py")
 HERE = os.path.dirname(os.path.realpath(__file__))
 
-# Shell parsing and the `cd <repo> && git push` directory are shared with the
-# sibling push guard rather than copied (ai-config#5101). A broken install fails
-# OPEN: push_stage() then returns None and the hook allows.
+# Shell parsing and the directory each stage runs in (`cd <repo> && git push`,
+# subshell scopes) come from the shared walker rather than a copy
+# (ai-config#5101). A broken install fails OPEN: push_dirs() then returns None
+# and the hook allows.
 try:
     sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
-    from shellcmd import simple_commands_with_scope, strip_env, env_value
-    import importlib.util
-    _spec = importlib.util.spec_from_file_location(
-        "no_oversized_pr_push", os.path.join(HERE, "no-oversized-pr-push.py"))
-    _sib = importlib.util.module_from_spec(_spec)
-    _spec.loader.exec_module(_sib)
-    push_dir = _sib.push_dir
+    from shellcmd import (simple_commands_with_scope, walk_dirs, env_value)
 except Exception:
-    simple_commands_with_scope = strip_env = env_value = push_dir = None
+    simple_commands_with_scope = walk_dirs = env_value = None
 
 
-def push_stage(command):
-    """`(is_push, allowed)` for the first real `git push` stage, or None.
+def push_dirs(command, cwd):
+    """The directory of every real `git push` stage not carrying the override.
 
-    A stage is one simple command, so `echo "git push"` is no push and an
-    override prefix counts only on the stage it prefixes. None means the
-    command could not be parsed; the caller then allows the push.
+    A stage is one simple command, so `echo "git push"` is no push, and an
+    override prefix clears only the stage it prefixes. None means the command
+    could not be parsed; the caller then allows the push.
     """
     if simple_commands_with_scope is None:
         return None
     argvs = simple_commands_with_scope(command)
     if argvs is None:
         return None
-    for _, argv in argvs:
-        env, rest = strip_env(argv)
+    dirs = []
+    for _, env, rest, cur in walk_dirs(argvs, cwd):
         args = rest[1:]
-        if rest[:1] == ["git"] and args[:1] == ["-C"]:
+        here = cur
+        if rest[:1] == ["git"] and args[:1] == ["-C"] and len(args) >= 2:
+            here = os.path.join(cur, args[1]) if cur else None
             args = args[2:]
         if rest[:1] == ["git"] and args[:1] == ["push"]:
-            return True, env_value(env, "ALLOW_PERSONAL_IDENTIFIERS") == "1"
-    return False, False
+            if env_value(env, "ALLOW_PERSONAL_IDENTIFIERS") != "1" and here:
+                dirs.append(here)
+    return dirs
 
 
-def decide(command, cwd):
-    """Return the denial reason, or None to allow."""
-    m = PUSH.search(command)
-    if not m:
-        return None
-    stage = push_stage(command)
-    if stage is None or not stage[0] or stage[1]:
-        return None  # unparseable, no real push, or overridden: fail open
-    where = ((push_dir(command, cwd) if push_dir else None)
-             or (os.path.join(cwd, m.group(1)) if m.group(1) else cwd))
-    if not where or not os.path.isdir(where):
-        return None
+def findings(where):
+    """The script's finding text for repository `where`, or None."""
     script = os.path.join(where, SCRIPT)
-    if not os.path.isfile(script):
+    if not os.path.isdir(where) or not os.path.isfile(script):
         return None
     p = subprocess.run([sys.executable, script], capture_output=True, text=True,
                        timeout=60)
@@ -88,7 +78,23 @@ def decide(command, cwd):
     # 1 but prints a traceback, which must not block a push.
     if p.returncode != 1 or "::error" not in p.stdout:
         return None
-    detail = "\n".join(ln for ln in p.stdout.splitlines() if ln.strip())[-1500:]
+    return "\n".join(ln for ln in p.stdout.splitlines() if ln.strip())[-1500:]
+
+
+def decide(command, cwd):
+    """Return the denial reason, or None to allow."""
+    if not PUSH.search(command):
+        return None
+    dirs = push_dirs(command, cwd)
+    if not dirs:
+        return None  # unparseable, no real push, or overridden: fail open
+    detail = None
+    for where in dict.fromkeys(dirs):
+        detail = findings(where)
+        if detail:
+            break
+    if not detail:
+        return None
     return (
         "scripts/check-personal-identifiers.py fails on this tree, and CI's "
         "`validate` job runs the same check on the pushed commit, so this push "

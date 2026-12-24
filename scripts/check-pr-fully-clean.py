@@ -6795,7 +6795,7 @@ def check_out_of_quota_self_review(pr) -> Tuple[Optional[str], List[str]]:
         f"adversarial self-review of HEAD {head} must be posted on the PR by a "
         f"maintainer, and {problem}. Post the adversarial-reviewer subagent's "
         f"report with a title such as `## Adversarial review at {head[:8]}`, "
-        "Summary, Findings and Verdict headings, a clean verdict, a "
+        f"Summary and Findings headings, the line `{CLEAN_VERDICT_LINE}`, a "
         f"`Reviewed-Commit: {head}` line with the full SHA, and the agent "
         "disclosure footer (ai-config#5959)"]
 
@@ -6807,6 +6807,10 @@ def check_out_of_quota_self_review(pr) -> Tuple[Optional[str], List[str]]:
 # `is FULLY CLEAN ... [stale-base rule]` (ai-config#5959).
 PAYLOAD_PASS_NOTE = "(scored from a --from-json payload; not merge evidence)"
 
+
+# The clean verdict line of the adversarial-reviewer template. A bare "clean"
+# under a Verdict heading reads as no verdict (ai-config#6878).
+CLEAN_VERDICT_LINE = "### Verdict: Ready for merge"
 
 # Who may post the self-review an out-of-quota waiver needs: the repository's
 # own people, never a drive-by commenter or a bot (ai-config#5959).
@@ -6838,9 +6842,11 @@ def _self_review_problem(body: str, login: str, head: str) -> Optional[str]:
     commits = [s.lower() for s in _REVIEWED_COMMIT_SHA_RE.findall(body)]
     if not commits or any(s != head for s in commits):
         return f"its Reviewed-Commit line is not the full head SHA {head}"
-    if classify_verdict(body, "", login) != "clean":
-        return "its verdict is not clean"
-    return None
+    verdict = classify_verdict(body, "", login)
+    if not verdict:
+        return ("no verdict could be read in it; state a clean one as the line "
+                f"`{CLEAN_VERDICT_LINE}` (ai-config#6878)")
+    return None if verdict == "clean" else "its verdict is not clean"
 
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:

@@ -12980,6 +12980,13 @@ def _test_out_of_quota_needs_self_review():
     code, _, text = run([bot_clean, self_review(verdict="Ready for merge")], quota)
     check("#5959: the persona's `Verdict: Ready for merge` counts as clean",
           code == 0 and confirm in text)
+    bare = dict(self_review(), body=self_review()["body"].replace(
+        "### Verdict: Clean", "### Verdict\n\nclean"))
+    code, _, text = run([bot_clean, bare], quota)
+    check("#6878: a bare `clean` under the heading is refused by naming the line to write",
+          bare["body"] != self_review()["body"] and code == 1
+          and "no verdict could be read in it" in text
+          and "verdict is not clean" not in text)
     named = dict(self_review(), body=self_review()["body"].replace(
         "No defects.", "Copilot is out of quota. No defects."))
     code, _, text = run([bot_clean, named], quota)

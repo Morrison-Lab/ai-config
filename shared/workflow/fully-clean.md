@@ -67,7 +67,7 @@ and requiring consensus clean verdicts at the current HEAD.
   the quota-blocked reviewer's stale not-clean verdict then stops vetoing and a NOTE names the substitute,
   but its not-clean verdict on the live head itself still vetoes.
   Such a run also needs a clean adversarial self-review of the exact head posted on the PR by a maintainer (Ezra, 2026-12-16, ai-config#5959).
-  Post the adversarial-reviewer subagent's report under a title that opens with `Adversarial review`, such as `## Adversarial review at <sha8>`, with Summary, Findings and Verdict headings, a clean verdict, `Reviewed-Commit: <full 40-hex head sha>` and the agent disclosure footer.
+  Post the adversarial-reviewer subagent's report under a title that opens with `Adversarial review`, such as `## Adversarial review at <sha8>`, with Summary and Findings headings, the line `### Verdict: Ready for merge` (a bare `clean` under the heading reads as no verdict, [ai-config#6878](https://github.com/Morrison-Lab/ai-config/issues/6878)), `Reviewed-Commit: <full 40-hex head sha>` and the agent disclosure footer.
   The latest adversarial self-review of the head decides, and any later review of the head titled Claude, Self-, Independent or Adversarial review that is not clean cancels the waiver.
   Without a clean one the checker reports NOT fully clean.
   The merge hook credits a Bash run's FULLY CLEAN line only beside the checker's `out-of-quota waiver` confirmation line;

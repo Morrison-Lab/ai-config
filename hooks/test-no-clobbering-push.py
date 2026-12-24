@@ -660,6 +660,18 @@ def stdin_override_case(path, bare):
     return "ALLOW_FORCE_PUSH=1 bash <<A\ngit push --force origin HEAD\nA"
 
 
+def stdin_export_case(path, bare):
+    """An earlier `export` reaches the script, as it does a `-c` operand."""
+    return ("export ALLOW_FORCE_PUSH=1; bash <<A\n"
+            "git push --force origin HEAD\nA")
+
+
+def stdin_export_elsewhere_case(path, bare):
+    """An `export` in a subshell does not reach a shell outside it."""
+    return ("( export ALLOW_FORCE_PUSH=1 ); bash <<A\n"
+            "git push --force origin HEAD\nA")
+
+
 def heredoc_as_script_data_case(path, bare):
     """`bash script.sh` runs the file, so its stdin is only data."""
     return "bash s.sh <<EOF\ngit push --force origin HEAD\nEOF"
@@ -1266,6 +1278,8 @@ SHOULD_DENY = [
      "a force push in a heredoc piped to a shell"),
     ("D1890c", echo_piped_to_shell_case,
      "a force push that `echo` pipes to a shell"),
+    ("D1890e", stdin_export_elsewhere_case,
+     "an `export` in a subshell does not reach a shell outside it"),
     ("D1890d", stdin_override_on_a_sibling_case,
      "an override on one shell does not authorize another's script"),
     ("D1973f", bare_override_mid_command_case,
@@ -1347,6 +1361,8 @@ SHOULD_STAY_SILENT = [
      "an `export` in an earlier simple command carries onto the wrapper"),
     ("S1890a", stdin_override_case,
      "an override heading the shell reaches the script it reads"),
+    ("S1890c", stdin_export_case,
+     "an earlier `export` reaches the script a shell reads"),
     ("S1890b", heredoc_as_script_data_case,
      "a heredoc given to `bash script.sh` is data, not a script"),
     ("S1", leased_fast_forward_case,
@@ -1707,7 +1723,7 @@ MUTATIONS = {
         "a sibling subshell's",
         [("    return any(scope[:len(done)] == done for done in exported)",
           "    return bool(exported)")],
-        {"D1973i"},
+        {"D1973i", "D1890e"},
     ),
     # `_env_split_string`'s wrapper window is NOT declared here, and cannot
     # be: `verdict` puts the real `scripts/lib` on PYTHONPATH so a one-file
@@ -1772,7 +1788,7 @@ MUTATIONS = {
          "D1973a", "D1973b", "D1973c", "D1973d", "D1973e", "D1973f",
          "D1973g", "D1973h", "D1973i", "D1973j", "D1973k", "D1973l",
          "D1973m", "D1973n", "D1973o", "D1973p", "D1973q",
-         "D1890a", "D1890b", "D1890c", "D1890d"},
+         "D1890a", "D1890b", "D1890c", "D1890d", "D1890e"},
     ),
     "force_ignores_lease": (
         "the refusal does NOT consult the lease -- `--force` disables it",
@@ -1839,13 +1855,14 @@ MUTATIONS = {
         "a script fed to a shell on stdin is scanned for a refusal",
         [("            from_stdin = _stdin_pieces(command)",
           "            from_stdin = {}")],
-        {"D1890a", "D1890b", "D1890c", "D1890d"},
+        {"D1890a", "D1890b", "D1890c", "D1890d", "D1890e"},
     ),
     "stdin_override_is_carried": (
         "an override heading the shell reaches its stdin script",
-        [("carried.get(outer, False) or _heads_with_override(shell)",
+        [("carried.get(outer, False) or (\n"
+          "                bool(readings) and all(readings))",
           "carried.get(outer, False)")],
-        {"S1890a"},
+        {"S1890a", "S1890c"},
     ),
     "override": (
         "a real `ALLOW_FORCE_PUSH=1` assignment clears the refusal",
@@ -2120,10 +2137,10 @@ MUTATIONS = {
         # two-sided pin rather than one case asserting silence. S39 is the
         # same pin around a case statement: its `cd` is in the OUTER subshell,
         # so a leak past the closing parenthesis reaches the push after it.
-        # D1973i rides on this clause: an `export` is scoped to its subshell
+        # D1973i and D1890e ride on this clause: an `export` is scoped to its subshell
         # by the same parentheses tracking, so losing the scope lets it reach
         # a push outside the subshell.
-        {"S21", "S22", "S39", "D1973i"},
+        {"S21", "S22", "S39", "D1973i", "D1890e"},
     ),
     "subshells_have_identities": (
         "a subshell is identified, not merely counted, so a `cd` in one does "

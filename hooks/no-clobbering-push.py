@@ -1314,9 +1314,26 @@ def _override_by_piece(command, _depth=0):
     out = {}
     if nested_shell_commands is None or _depth >= _OVERRIDE_PIECE_DEPTH:
         return out
-    scoped = _simple_commands(command)
-    if scoped is None:
-        return out
+    for raw, reaches in _commands_with_override(command):
+        # The pieces come from the UNSTRIPPED argv, because
+        # `nested_shell_commands` resolves the program through
+        # `command_program`, whose bounded look-ahead handles a wrapper with
+        # its own arguments -- `timeout 5 bash -c ...` -- that the wrapper
+        # skip in `_heads_with_override` cannot. Walking the stripped argv
+        # instead made this map disagree with `shell_c_expansions`' own walk,
+        # and a piece the map never saw defaulted to no override:
+        # deny-preserving, but it meant a verdict reached by accident rather
+        # than by the prefix rule, and the clause pinning that rule stopped
+        # discriminating.
+        for piece in nested_shell_commands(raw):
+            out[piece] = out.get(piece, True) and reaches
+            for sub, sub_reaches in _override_by_piece(piece, _depth + 1).items():
+                out[sub] = out.get(sub, True) and (reaches or sub_reaches)
+    return out
+
+
+def _commands_with_override(command):
+    """`(argv, whether the override reaches it)` per simple command, in order."""
     exported = []
     # The compound-statement REGION, counted for the same reason `evaluate`
     # counts it: an `export` inside an `if`/`while`/`for`/`case` body may never
@@ -1324,25 +1341,13 @@ def _override_by_piece(command, _depth=0):
     # which holds only while the export is the body's FIRST command -- one
     # `echo` in front detaches it (ai-config#3645 self-review, finding 1).
     region = 0
-    for scope, raw, sep, after in scoped:
+    for scope, raw, sep, after in _simple_commands(command) or []:
         # `env VAR=1 bash -c "<push>"` really does set the variable for the
         # inner `git`, and was refused with no way to comply (round 4 finding
         # 8). `_heads_with_override` skips a leading wrapper run so the
         # assignment behind it still reads as a prefix.
         reaches = _heads_with_override(raw) or _scope_exported(scope, exported)
-        # The pieces come from the UNSTRIPPED argv, because
-        # `nested_shell_commands` resolves the program through
-        # `command_program`, whose bounded look-ahead handles a wrapper with
-        # its own arguments -- `timeout 5 bash -c ...` -- that the wrapper
-        # skip above cannot. Walking the stripped argv instead made this map
-        # disagree with `shell_c_expansions`' own walk, and a piece the map
-        # never saw defaulted to no override: deny-preserving, but it meant a
-        # verdict reached by accident rather than by the prefix rule, and the
-        # clause pinning that rule stopped discriminating.
-        for piece in nested_shell_commands(raw):
-            out[piece] = out.get(piece, True) and reaches
-            for sub, sub_reaches in _override_by_piece(piece, _depth + 1).items():
-                out[sub] = out.get(sub, True) and (reaches or sub_reaches)
+        yield raw, reaches
         lead, _o, _r = _lead_prefix(raw)
         head = raw[lead:]
         if head and head[0] in BLOCK_OPEN:
@@ -1350,7 +1355,6 @@ def _override_by_piece(command, _depth=0):
         elif head and head[0] in BLOCK_CLOSE:
             region = max(region - 1, 0)
         _record_export(exported, scope, raw, sep, after, region)
-    return out
 
 
 # Matches `shell_c_expansions`' own `max_depth`, since the two walks have to
@@ -1518,9 +1522,9 @@ def _stdin_pieces(command, _depth=0):
     whether the override reaches it.
 
     The stdin counterpart of `_override_by_piece`, with the same rule for a
-    repeated piece. An override heading the shell reaches the script; an
-    earlier `export` is not followed here, and one written inside the script
-    always works.
+    repeated piece. An override heading the shell reaches the script, and so
+    does an earlier `export`. A shell spelled the same way twice takes the AND
+    of the two, since the script does not say which one read it.
     """
     out = {}
     if _depth >= _OVERRIDE_PIECE_DEPTH:
@@ -1530,8 +1534,11 @@ def _stdin_pieces(command, _depth=0):
     # reads `<<` without knowing it is quoted.
     carried = _override_by_piece(command)
     for outer in shell_c_expansions(command):
+        commands = list(_commands_with_override(outer))
         for script, shell in stdin_shell_scripts(outer):
-            reaches = carried.get(outer, False) or _heads_with_override(shell)
+            readings = [reached for argv, reached in commands if argv == shell]
+            reaches = carried.get(outer, False) or (
+                bool(readings) and all(readings))
             nested = {script: False, **_override_by_piece(script),
                       **_stdin_pieces(script, _depth + 1)}
             for piece, inner in nested.items():

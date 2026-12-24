@@ -715,9 +715,10 @@ So in a project thread a relayed grant is not on record.
 Nor is a grant the user typed in the same thread before the ledger hook version loaded, since the ledger starts with that version.
 On lds#4247 (2026-12-24), Ezra's "mwc 4247" from the day before was refused for this reason, and the merge waited a day.
 Ask the user to type `mwc` in the thread.
+An infra PR needs no marker: it merges under the standing infra grant.
+
 - **Do:** when a grant predates the session's current hook version, ask for a fresh bare `mwc`, in a fenced block, as soon as the PR is near clean, not after the merge is refused.
 - **Don't:** count on a grant the thread shows but the ledger missed.
-An infra PR needs no marker: it merges under the standing infra grant.
 
 **The session id has to match on both sides, and that is the part that breaks.**
 The guard resolves which session it is running under from the hook payload's own

@@ -2294,6 +2294,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-uncited-merge-grant-relay.py",
+            "timeout": 10,
+            "script": "no-uncited-merge-grant-relay.py",
+            "why": "ai-config#5208. Coordinator, 2026-11-09: it told the runner that an Ezra message naming no PRs (an instruction to fix the safety check) counted as an mwc, and the runner could not see the message to know better. Denies a message to another session (message_thread, message_coordinator, start_thread) that says the user granted a merge, or that the receiver may merge, when no list in the call holds a message id, so the server copies the user's own words beside every relayed grant. A question, a negated sentence and git's own uses of the word (merge main, merge conflict) pass. Fails open on input it cannot parse."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-ask-to-slide-tag.py",
             "timeout": 10,
             "script": "no-ask-to-slide-tag.py",

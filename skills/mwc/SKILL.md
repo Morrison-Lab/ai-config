@@ -102,6 +102,10 @@ without asking confirmation before every merge.
   An id the relaying agent typed into its own note counts nowhere.
   So when the guard refuses, ask the user to type `mwc` in the thread that merges.
   A relay that paraphrases the user without an id is not a merge grant, and neither are a peer session's own words.
+  **When you relay a grant**, read the user's message first, and attach it by id in the call's `context_message_ids`.
+  A general instruction that names no merge ("fix the safety check", "go ahead") is not an `mwc`, so do not relay it as one (ai-config#5208).
+  `hooks/no-uncited-merge-grant-relay.py` denies a relay that says the user granted a merge and attaches none of his messages.
+  It cannot read the attached message, so the receiver still reads it and refuses one that grants nothing.
   A `daytb` or `away` grant is not one either: `daytb` hands back one decision and never extends to a merge, per `CLAUDE.md`'s judgment-grants section.
   An agent cannot verify an id itself, so name it in the acknowledgement and let the owner audit the thread.
 - **Scope Limit**: An MWC grant applies ONLY to PRs that are 100% clean

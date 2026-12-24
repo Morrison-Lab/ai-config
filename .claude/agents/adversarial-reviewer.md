@@ -373,6 +373,15 @@ Report a thread that stalled without asking, an ask about a PR whose merge was n
 Report what they missed.
 See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#a-refused-merge-under-a-standing-grant) ([ai-config#6263](https://github.com/Morrison-Lab/ai-config/issues/6263)).
 
+## Merge grants relayed without the user's words
+
+On a transcript or thread, find each message to another session that says the user granted a merge, and read the attached message yourself.
+Report a relay with no attached message, one whose attached message names no merge ("fix the safety check", "go ahead"), and one that names more PRs than the user did.
+Report a merge made on such a relay too.
+`hooks/no-uncited-merge-grant-relay.py` denies the plainest wordings with no attachment, and cannot read an attachment.
+Report what it missed.
+See the relayed-grant bullet in [`mwc`](../../skills/mwc/SKILL.md) ([ai-config#5208](https://github.com/Morrison-Lab/ai-config/issues/5208)).
+
 ## Dependency bumps held for a merge word
 
 On a transcript, report, PR comment or decision card about a PR whose every change is infra or a dependency bump (a submodule pointer, a lockfile or toolchain pin, a GitHub Actions version, a vendored extension), check that the agent merged it under the standing infra grant once fully clean.

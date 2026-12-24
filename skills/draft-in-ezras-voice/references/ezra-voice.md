@@ -36,6 +36,10 @@ Keep it free of FERPA data and of agent-written text.
   Ezra, 2026-11-24: "always use ezra.morrison@wwu.edu".
 - **Don't:** use `morri313@wwu.edu` (his account login) or `demorrison@ucdavis.edu`, even when a source draft or his account profile shows one of them.
 - Take his office, phone and other WWU details from his faculty page, https://cs.wwu.edu/morri313, read live.
+- **Do:** write that page's full address as the letterhead's web line, and link both that line and the email
+  (his submitted letter has it, confirmed 2026-12-01, [ai-config#6313](https://github.com/Morrison-Lab/ai-config/issues/6313)).
+- **Don't:** shorten the web line to the department site, `cs.wwu.edu`.
+- **Do:** when Ezra hands back a version he sent, use it as the base for every later version.
 
 ## Canvas announcements to students
 

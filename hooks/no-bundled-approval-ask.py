@@ -72,7 +72,7 @@ def flatten(tool_input):
 
 
 def strip_quotes(text):
-    return re.sub(r"```.*?```|^>.*$", "", text, flags=re.S | re.M)
+    return re.sub(r"```.*?```|^>[^\n]*", "", text, flags=re.S | re.M)
 
 
 def check_message(text):

@@ -36,7 +36,7 @@ TOOL = re.compile(
     r"|issue_write)$")
 
 QUOTED = re.compile(
-    r"```.*?```|`[^`\n]*`|^[ \t]*>.*$|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d", re.S | re.M)
+    r"```.*?```|`[^`\n]*`|^[ \t]*>[^\n]*|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d", re.S | re.M)
 
 _OPEN = (
     r"(?:is|are|was|were|has been|have been|remains?)\s+(?:still\s+|yet\s+)?"

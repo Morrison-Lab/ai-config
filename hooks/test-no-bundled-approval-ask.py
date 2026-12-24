@@ -15,6 +15,10 @@ DEC = "mcp__hearthbot__request_decision"
 RC = "mcp__hearthbot__start_remote_control"
 
 CASES = [
+    ("two asks after a quoted line", POST,
+     {"text": "> earlier note\n\nShall I rebase the branch? Can I also delete the old branch?"}, True),
+    ("two asks only inside a quoted line", POST,
+     {"text": "> Shall I rebase the branch? Can I also delete the old branch?\n\nBoth are done."}, False),
     ("runners plus ssh key", POST,
      {"text": "May I add two more CI runners? Also, may I use the ssh key ~/.ssh/id_ed25519_condor to submit jobs?"}, True),
     ("two plain asks", POST,

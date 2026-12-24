@@ -35,6 +35,8 @@ CASES = [
     ("quoted", POST, "text", 'The hook denies text like "this failure is pre-existing".', False),
     ("code span", BODY, "body", "Matches `pre-existing` failures in replies.", False),
     ("blockquote", POST, "text", "> lint fails on main too\nThat was the old note.", False),
+    ("text after a blockquote is still read", POST, "text",
+     "> earlier note\nThe validate check also fails on main.", True),
     ("fix in another paragraph does not count", POST, "text",
      "The lint failure is pre-existing.\n\nUnrelated: #5 merged.", True),
     ("issue body", "mcp__github__issue_write", "body", "The lint check fails; it is pre-existing.", True),

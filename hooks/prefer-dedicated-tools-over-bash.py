@@ -352,8 +352,8 @@ def main() -> int:
         f"[hook: prefer-dedicated-tools-over-bash] `{what}` is file work that {TOOLS[kind]} "
         "does without an approval prompt (Ezra, 2026-11-21: \"can you use tools instead of "
         "bash\"; ai-config#6065). Use the tool. Keep Bash for what no tool does: git, "
-        f"checks, renders, running scripts. Only if the tool cannot do this, start the command "
-        f"itself with `{OVERRIDE}=1 ` and say why."
+        f"checks, renders, running scripts. Only if this session has no such tool, or the tool "
+        f"cannot do this, start the command itself with `{OVERRIDE}=1 ` and say why."
     )
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",

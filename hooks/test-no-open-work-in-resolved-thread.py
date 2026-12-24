@@ -164,6 +164,8 @@ CASES = [
     ("curl POST with a repo variable denies",
      bash("curl -X POST https://api.github.com/repos/$REPO/pulls -d @b.json"),
      [WAKE, *resolve(True)], True),
+    ("a method in a short cluster denies", bash("gh api -iXPOST repos/o/r/pulls"), [WAKE, *resolve(True)], True),
+    ("-X=GET with fields is a read", bash("gh api -X=GET repos/o/r/pulls -f state=open"), [WAKE, *resolve(True)], False),
     ("attached -f field value denies", bash("gh api repos/o/r/pulls -ftitle=x -fhead=b"),
      [WAKE, *resolve(True)], True),
     ("backticked push in a single-quoted commit message is not a push",

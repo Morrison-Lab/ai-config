@@ -315,13 +315,14 @@ with tempfile.TemporaryDirectory() as root:
     # (a) by GitHub's answer: a conflict local git cannot see (ai-config#6463).
     # A plain merge and one whose named fix is not on main both pass on it.
     for label, state, kw, want in [
-            ("conflict", {"mergeable": False}, {}, "allow"),
+            ("conflict", {"mergeable": False, "mergeable_state": "dirty"}, {}, "allow"),
             ("mergeable", {"mergeable": True}, {}, "deny"),
+            ("not mergeable, no conflict", {"mergeable": False, "mergeable_state": "blocked"}, {}, "deny"),
             ("still computing", {"mergeable": None}, {}, "deny"),
             ("unreadable", None, {}, "deny"),
-            ("stacked PR", {"mergeable": False}, {"base": "release/x"}, "deny"),
-            ("closed PR", {"mergeable": False}, {"open_pr": False}, "deny"),
-            ("PR head is another commit", {"mergeable": False}, {"sha": "0" * 40}, "deny")]:
+            ("stacked PR", {"mergeable": False, "mergeable_state": "dirty"}, {"base": "release/x"}, "deny"),
+            ("closed PR", {"mergeable": False, "mergeable_state": "dirty"}, {"open_pr": False}, "deny"),
+            ("PR head is another commit", {"mergeable": False, "mergeable_state": "dirty"}, {"sha": "0" * 40}, "deny")]:
         serve(events=["pull_request"], **kw)
         write(os.path.join(fake, "pr.json"), json.dumps(state))
         for command in (M[1:], "MERGE_MAIN_FOR='#99'" + M):
@@ -329,7 +330,7 @@ with tempfile.TemporaryDirectory() as root:
     # GitHub's first answer is often null; the next read holds the result.
     serve(events=["pull_request"])
     write(os.path.join(fake, "pr.json"), json.dumps({"mergeable": None}))
-    write(os.path.join(fake, "pr.json.next"), json.dumps({"mergeable": False}))
+    write(os.path.join(fake, "pr.json.next"), json.dumps({"mergeable": False, "mergeable_state": "dirty"}))
     check("GitHub says conflict on the second read", run(M[1:], repo, env_extra=gh_env), "allow")
     os.remove(os.path.join(fake, "pr.json"))
     # A head with no pull_request run is by design when every workflow filters.

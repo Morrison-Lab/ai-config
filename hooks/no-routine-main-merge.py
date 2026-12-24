@@ -41,6 +41,7 @@ SHELL_TOOLS = {"Bash", "bash", "run_command", "execute_command", "terminal", "sh
 REASON_VAR = "MERGE_MAIN_FOR"
 NO_PR_CI_MIN_MINUTES = 20
 MERGEABLE_REREAD_S = 2  # GitHub computes `mergeable` when it is first read
+GH_TIMEOUT_S = 5  # five reads and the wait fit the 30 s limit in hooks.json
 MAIN_NAMES = {"main", "master"}
 PR_TOKEN = re.compile(r"(?:[\w.-]+/[\w.-]+)?#?(\d{1,7})")
 SHA_TOKEN = re.compile(r"[0-9a-fA-F]{7,40}")
@@ -251,7 +252,7 @@ def gh_json(*args):
     """Parsed JSON of `gh api args`, or None on any failure (fail closed)."""
     try:
         p = subprocess.run(["gh", "api", *args], capture_output=True, text=True,
-                           timeout=30, encoding="utf-8")
+                           timeout=GH_TIMEOUT_S, encoding="utf-8")
         return json.loads(p.stdout) if p.returncode == 0 else None
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
@@ -345,7 +346,8 @@ def github_reports_conflict(cwd):
     both sides, where one pin descends from the other, and a branch with two
     merge bases (ai-config#6463). The first read of `mergeable` is often null and
     starts the computation, so a null is read once more. A second null or an
-    unreadable answer leaves the merge denied."""
+    unreadable answer leaves the merge denied, and so does a state other than
+    `dirty`, GitHub's name for a merge that conflicts."""
     slug, head = github_repo(cwd), git_out(cwd, "rev-parse", "HEAD")
     if not (slug and head):
         return False
@@ -358,7 +360,8 @@ def github_reports_conflict(cwd):
         if isinstance(full, dict) and full.get("mergeable") is None:
             time.sleep(MERGEABLE_REREAD_S)
             full = gh_json(path)
-        if isinstance(full, dict) and full.get("mergeable") is False:
+        if (isinstance(full, dict) and full.get("mergeable") is False
+                and full.get("mergeable_state") == "dirty"):
             return True
     return False
 

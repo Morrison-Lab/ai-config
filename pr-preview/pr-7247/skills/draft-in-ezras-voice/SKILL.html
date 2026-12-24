@@ -382,7 +382,12 @@ cookieconsent.run({
 <h2 class="anchored" data-anchor-id="procedure">Procedure</h2>
 <ol type="1">
 <li>Read <a href="references/ezra-voice.md">references/ezra-voice.md</a> before drafting.</li>
-<li>Draft with its traits, and apply <a href="../../skills/use-preferred-style/SKILL.html">use-preferred-style</a> underneath (plain words, active voice, few dependent clauses).</li>
+<li>Draft with its traits, and apply <a href="../../skills/use-preferred-style/SKILL.html">use-preferred-style</a> underneath (plain words, active voice, few dependent clauses). Run it on every letter or other prose drafted for him, and again after each edit he asks for (Ezra, 2026-12-01, <a href="https://github.com/Morrison-Lab/ai-config/issues/6314">ai-config#6314</a>).
+<ul>
+<li><strong>Do:</strong> after a cut, merge a paragraph left with one sentence into its neighbor.</li>
+<li><strong>Do:</strong> keep “I am writing to recommend …” as a recommendation letter’s opening. It is not filler there.</li>
+<li><strong>Don’t:</strong> count a <a href="../../skills/find-ai-tells/SKILL.html">find-ai-tells</a> pass as the style pass.</li>
+</ul></li>
 <li>Show the draft as a draft. Never send it for him without his go-ahead. A class announcement waits for his review and approval of its exact text (Ezra, 2026-10-27, <a href="https://github.com/Morrison-Lab/ai-config/issues/4780">ai-config#4780</a>). <code>hooks/no-unapproved-announcement.py</code> refuses the post until his latest message approves it, and <a href="../../.claude/agents/adversarial-reviewer.md#announcements-need-approval"><code>adversarial-reviewer</code></a> looks for one posted without it.
 <ul>
 <li><strong>Do:</strong> show the exact text in chat, wait for “post the announcement”, then post that text unchanged.</li>

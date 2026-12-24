@@ -32,6 +32,11 @@ Run these in order. Stop at the first one that fires and ask the user (see
 
 ### 0. A separate subagent reviewed this diff and cleared it
 
+This step is required when the push starts an automated review.
+For any other push, such as one to a branch with no pull request yet, skip this step here and push early and often.
+Run it later, before opening a ready pull request or marking a draft ready.
+See [when the review has to come before the push](../../shared/workflow/adversarial-self-review.md#when-the-review-has-to-come-before-the-push).
+
 Before pushing, dispatch the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md) subagent against `git diff origin/<default-branch>...HEAD` and wait for its verdict.
 Dispatch it in the **foreground** --- a background dispatch returns an agent id rather than a report, and you are waiting on the answer anyway.
 Brief it with the base ref, the paths, and the standards that apply.
@@ -249,8 +254,8 @@ backoff (2s, 4s, 8s, 16s). Do **not** retry — and do **not** force-push — if
 fails because the remote rejected a non-fast-forward (that's check #2 surfacing
 late: fetch, reconcile, re-run the checks).
 
-After a successful push, if the branch has no PR yet, open one (ready for
-review, not a draft).
+After a successful push, if the branch has no PR yet, run step 0 on
+this head if it was skipped, then open one (ready for review, not a draft).
 Immediately maintain an active monitoring loop or scheduled wake mechanism.
 Actively query current-head CI/pipeline status (`gh pr checks` / `glab ci list` or `glab mr view`) and review verdicts (`gh pr view` / `glab mr view`) until that round reaches a terminal state, re-arming the poll while work remains.
 

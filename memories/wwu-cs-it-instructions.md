@@ -65,9 +65,14 @@ queue commands, common shell built-ins, viewing and editing files, light git, `s
     No GPU job has been submitted to `csci-head` yet, so whether it accepts Ezra's is untested (checked 2026-12-23).
   - **Don't:** reuse port 922, which fails there with "No route to host", or the short name `csci-head`, which `cf463-02` does not resolve.
 - Plain `condor_status` does not show GPUs.
-  List them with `condor_status -constraint 'TotalGPUs > 0' -af:h Machine State TotalGPUs GPUs GPUs_DeviceName GPUs_GlobalMemoryMb`, where `GPUs` counts the free ones on an unclaimed slot.
+  List them with `condor_status -constraint 'TotalGPUs > 0' -af:h Machine State Offline TotalGPUs GPUs GPUs_DeviceName GPUs_GlobalMemoryMb`, where `GPUs` counts the unclaimed ones on a slot.
   Over ssh, put double quotes around the whole remote command, or the remote shell reads `> 0` as a redirect and writes a file named `0`.
-  On 2026-12-23 the `csci-head` pool had 3 H100 (81 GB) and 27 RTX 2080 Ti (11 GB) GPUs free, and the `csci-lab-head` pool had desktop cards up to the 24 GB RTX 4090.
+- A powered-off machine is still listed as `Unclaimed`, with `Offline` set to `true`, or is listed only by `condor_status -absent`.
+  - **Do:** count a GPU as available only when its machine is listed and `Offline` is not `true`.
+  - **Don't:** read `State = Unclaimed` as powered on.
+  - On 2026-12-24 every GPU slot listed in the `csci-head` pool was offline and the H100 machine (`g-3-0`, 3 H100 of 81 GB) was absent, last heard from 2026-12-22.
+    The `csci-lab-head` pool had desktop cards powered on, up to the 24 GB RTX 4090.
+  - Whether HTCondor powers a machine back on for a matching job is untested (checked 2026-12-24).
 - `quota` is not installed on `cf463-02` (checked 2026-12-23).
 - The lab research folder is `/cluster/research-groups/morrison` (5 TB), mounted on `cse-head` and `csci-head` but not on `csci-lab-head` (checked 2026-12-16).
   On a head, use it only for viewing and moving files.

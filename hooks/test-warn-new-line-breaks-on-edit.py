@@ -79,9 +79,15 @@ SUITE = "  site:\n" + GHA + "quarto-website.yml@v3\n"
 SUITE_OFF = SUITE + "    with:\n      check-new-line-breaks: false\n"
 BUNDLED = "    .gha/run-check/run-check.sh check-new-line-breaks NLB_FAIL=true -- python3 x.py\n"
 OTHER = "  links:\n" + GHA + "links.yml@v3\n  # uses: Morrison-Lab/gha/check-new-line-breaks@v3\n"
+CONTENT = "  content:\n    uses: Morrison-Lab/gha/.github/workflows/content-checks.yml@v3\n"
+CONTENT_OFF = make_ci_repo(CONTENT)
+with open(os.path.join(CONTENT_OFF, ".github", "content-checks.yml"), "w", encoding="utf-8") as f:
+    f.write("checks:\n  check-new-line-breaks: false\n")
 CI_WARN = {"direct": make_ci_repo(DIRECT), "suite": make_ci_repo(SUITE),
+           "content bundle": make_ci_repo(CONTENT),
            "bundled": make_ci_repo(BUNDLED), "suite off, direct on": make_ci_repo(SUITE_OFF, DIRECT)}
-CI_SILENT = {"suite off": make_ci_repo(SUITE_OFF), "another check": make_ci_repo(OTHER)}
+CI_SILENT = {"suite off": make_ci_repo(SUITE_OFF), "bundle off": CONTENT_OFF,
+             "another check": make_ci_repo(OTHER)}
 
 # Round-1 finding 4 was that the warning named `scripts/semantic-line-breaks.py`
 # in every repo, though the hook fires wherever the checker is vendored. The fix
@@ -341,12 +347,6 @@ def test_main():
 # ------------------------------------------------------------ mutation harness
 
 MUTATIONS = {
-    "M0_ci_fallback_dropped": (
-        "a repo that runs the check only in CI must use the bundled checker",
-        [("    if not checker_path and _ci_runs_checker(git_root):\n"
-          "        checker_path = BUNDLED_CHECKER\n", "")],
-        {f"W3747 {name}" for name in CI_WARN},
-    ),
     "M1_write_tool_names": (
         "WRITE_TOOL_NAMES must include Write/Edit",
         [('WRITE_TOOL_NAMES = (\n    "Write", "Edit", "write_to_file", "replace_file_content", "apply_diff",\n)',

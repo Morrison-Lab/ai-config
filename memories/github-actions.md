@@ -981,16 +981,15 @@ and the mechanism.
 A repo can enforce semantic line breaks in CI with no copy of the checker script:
 the called workflow brings its own copy of `Morrison-Lab/gha` at run time.
 `Morrison-Lab/qbt` is one (verified 2026-09-17).
-Two hooks cover such a repo:
+`hooks/warn-new-line-breaks-on-edit.py` and `hooks/warn-new-line-breaks-on-push.py` warn there with the copy of the checker bundled here ([ai-config#3747](https://github.com/Morrison-Lab/ai-config/issues/3747)).
+They look for gha's workflow or action, a gha suite, `content-checks.yml`, or a `run-check.sh` line.
+Where a repo calls the reusable workflow itself, `hooks/no-push-with-failing-notes-checks.py` also denies a push that fails the check, with the version and settings the repo's CI uses.
 
-- `hooks/warn-new-line-breaks-on-edit.py` warns while a Markdown line is written, with the copy of the checker bundled here ([ai-config#3747](https://github.com/Morrison-Lab/ai-config/issues/3747)).
-- `hooks/no-push-with-failing-notes-checks.py` denies a push that fails the check, with the version and settings the repo's CI uses.
-
-The first reads Markdown only, while a caller can add globs such as `*.qmd`.
+The two warnings read Markdown only, while a caller can add globs such as `*.qmd`.
 The bundled copy is as old as the pin in `.github/workflows/validate.yml`, so it can flag a line that a newer checker passes.
 
 - **Do:** bump that pin and run `python3 scripts/sync-nlb-checker.py` when the bundled copy flags a line that CI passes.
-- **Don't:** read silence from the edit hook as proof that a `.qmd` file passes.
+- **Don't:** read silence from the two hooks as proof that a `.qmd` file passes.
 
 ## `concurrency:` accepts a `queue` key that actionlint (as of v1.7.12) does not know
 

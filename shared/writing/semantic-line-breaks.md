@@ -602,7 +602,7 @@ follower either way, because it requires two lowercase letters before the
 
 Verified 2026-10-08 by running `split_sentences` from
 `scripts/vendor/gha-check-new-line-breaks.py`, vendored at
-`Morrison-Lab/gha@5e3525b3` (the SHA in that file's `.pin`):
+`Morrison-Lab/gha@5e3525b3` (the pinned version that day):
 `He said "wait... " And left`, `Quote [...] Everything else`,
 `wait... "and" then`, and an ordinary `one. Two` each split into two segments,
 while `wait... continues` and `wait... and then` stayed one

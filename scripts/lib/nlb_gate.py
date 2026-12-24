@@ -379,7 +379,9 @@ def load_nlb_checker(
 def _mask_non_prose(text: str, checker: ModuleType) -> str:
     """Blank out markup the gate's `strip_inline_markup` removes, keeping offsets.
 
-    The same steps in the same order, through the checker's own helpers.
+    The same steps in the same order, through the checker's own helpers. The
+    gate deletes each piece where this leaves spaces, so a `$` touching a tag
+    or comment can pair differently; `emit_gate_clean` then raises.
     """
 
     def blank(piece: str) -> str:

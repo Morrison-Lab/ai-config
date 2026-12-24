@@ -8,7 +8,7 @@ verdict" was two hours stale. On ucdavis/bcs#728 `pulls/728/comments` returned
 and the reviewer posts its verdict as a conversation comment. On 2026-09-17
 five PRs were called unreviewed when two carried a not-clean verdict.
 
-Denies when a sentence names a PR (`#N` or a pull URL) and says it has no
+Denies when a sentence names a PR (`#N`, `PR N` or a pull URL) and says it has no
 review or verdict, AND no tool call since the last user message read PR N's
 conversation comments (`issues/N/comments`, `gh pr view N --json comments`,
 the GitHub MCP `get_comments`, or `check-pr-fully-clean.py N`). One read lets
@@ -44,7 +44,7 @@ REPLY = re.compile(
     r"|add_reply_to_pull_request_comment|add_comment_to_pending_review"
     r"|pull_request_review_write))$")
 
-PR_REF = re.compile(r"(?:#|/pull/)(\d+)\b")
+PR_REF = re.compile(r"(?:#|/pull/|\bPR\s+)(\d+)\b")
 # "no review findings" or "no review threads" is a claim about something else.
 _REVIEW = (r"(?:\w+\s+){0,2}(?:reviews?|verdicts?)\b"
            r"(?!\s+(?:comments?|findings?|threads?|requests?|items?|issues?)\b)")
@@ -65,9 +65,10 @@ COMMENTS_READ = re.compile(
     r"|\"method\": \"get_comments\"", re.S)
 LITERAL_READ = re.compile(r"\bissues/(\d+)/comments\b")
 # `gh api .../issues/N/comments -F body=@f` posts a comment; it reads nothing.
-# curl posts with -d or --data, and either tool with an explicit POST.
+# curl posts with -d or --data, and either tool with an explicit POST. curl's
+# --json is left out: `gh pr view --json comments --jq '{body: .body}'` reads.
 COMMENT_WRITE = re.compile(
-    r"\bbody=|--input\b|(?:^|\s)(?:-d|--data(?:-\w+)?|--json)[\s=][^|;&]*\bbody\W*:"
+    r"\bbody=|--input\b|(?:^|\s)(?:-d|--data(?:-\w+)?)[\s=][^|;&]*\bbody\W*:"
     r"|(?:-X|--method)[ =]?POST\b")
 
 REASON = (

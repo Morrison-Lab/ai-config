@@ -86,6 +86,8 @@ for bad in ('python3 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
             'py -3 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
             'python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py" && '
             'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/y.py"',
+            'sh "${CLAUDE_PLUGIN_ROOT}/hooks/x.sh" a\npython3 y.py',
+            'python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py" a\npython3 y.py',
             'sh "${CLAUDE_PLUGIN_ROOT}/hooks/x.sh" && '
             'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/y.py"'):
     try:
@@ -117,6 +119,9 @@ def commands(node):
 # The generator reads hooks/hooks.json alone, so the other manifests are held
 # to the flag here.
 RX_FLAGGED = re.compile(r"(?:\w+=\S+ )*" + re.escape(gen.UTF8_FLAG))
+check("the manifest pattern accepts environment settings, not a missing flag",
+      RX_FLAGGED.match('X=1 python3 -X utf8 "x.py"')
+      and not RX_FLAGGED.match('X=1 python3 "x.py"'))
 for manifest in ("plugins/ai-config/codex-hooks.json",
                  "plugins/ai-config/hooks.json", ".cursor/hooks.json"):
     found = [c for c in commands(json.loads(

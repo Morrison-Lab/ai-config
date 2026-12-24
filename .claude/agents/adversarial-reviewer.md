@@ -1334,6 +1334,13 @@ Flag wording the hook cannot parse, such as a placeholder built in a variable an
 Read the text; do not report `hooks/warn-mcp-body-artifacts.py`'s verdict as your finding.
 See [`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md#check-what-a-forge-write-tool-will-keep).
 
+## Post sent beside the Write of its body
+
+On a transcript or script that posts a comment, issue, PR body or commit message from a file, check that each post's file has a name of its own and that the post runs after the Write of that file returned, not in the same step.
+Flag a reused body file name, and a posted text that repeats an earlier post where new text was meant, which a refused Write produces (ai-config#7208).
+Read the posts; do not report `hooks/no-stale-body-file-post.py`'s verdict as your finding.
+See [`heredoc-backslash-collapse`](../../shared/coding/heredoc-backslash-collapse.md).
+
 ## Link in a div title
 
 On a diff that edits a notes page, or a filter or extension that adds links, look at the rendered titles of the definitions, results, examples, exercises, proofs, solutions, remarks and callouts it touches.

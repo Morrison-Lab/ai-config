@@ -7,7 +7,54 @@ permissions:
   issues: read
 
 jobs:
+  # The required check. It runs no tests itself: it passes only when both jobs
+  # below succeeded. `if: always()` is load-bearing, because GitHub counts a
+  # required check that was SKIPPED as passing, and a job whose `needs` failed
+  # is skipped by default (ai-config#6551).
   validate:
+    needs: [validate-steps, hook-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every validation job to have succeeded
+        run: |
+          echo "validate-steps: ${{ needs.validate-steps.result }}, hook-tests: ${{ needs.hook-tests.result }}"
+          [ "${{ needs.validate-steps.result }}" = success ] && [ "${{ needs.hook-tests.result }}" = success ]
+
+  # The hook suites took 673 s of an 876 s job on 2026-12-24, all of it CPU
+  # time on four cores, so they are split over three runners (ai-config#6551).
+  hook-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/3", "2/3", "3/3"]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install pyyaml==6.0.2 pytest==8.3.5 markdown-it-py==3.0.0
+      - name: Choose this runner's share of the suites
+        # A step of its own, so that run-local-validation.py, which cannot
+        # resolve the expression, leaves only this step out and runs every suite.
+        run: echo "HOOK_TEST_SHARD=${{ matrix.shard }}" >> "$GITHUB_ENV"
+      - name: Run enforcement-hook tests
+        # Measured 2026-10-26: this serial step took ~21 of the job's 24
+        # minutes, so each push cancelled its predecessor and the cancelled
+        # run blocked check-pr-fully-clean.py. test_hooks.py now runs suites
+        # in parallel (HOOK_TEST_JOBS); the timeout makes a real hang fail fast.
+        timeout-minutes: 30
+        # The hooks/ guards enforce corpus rules but their test-<name>.py files
+        # ran nowhere until now (ai-config#1065). This runner pairs each test
+        # with its subject AND flags any hook missing a test (ai-config#1080),
+        # so a tested guard cannot regress and an untested one cannot hide.
+        run: python3 scripts/test_hooks.py
+
+  validate-steps:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -534,17 +581,6 @@ jobs:
         # Spawns a real bash, deliberately: the tool's whole value is that it
         # applies exactly ONE shell layer, and only a real run can show that.
         run: python3 scripts/test_compare_shell_forms.py
-      - name: Run enforcement-hook tests
-        # Measured 2026-10-26: this serial step took ~21 of the job's 24
-        # minutes, so each push cancelled its predecessor and the cancelled
-        # run blocked check-pr-fully-clean.py. test_hooks.py now runs suites
-        # in parallel (HOOK_TEST_JOBS); the timeout makes a real hang fail fast.
-        timeout-minutes: 30
-        # The hooks/ guards enforce corpus rules but their test-<name>.py files
-        # ran nowhere until now (ai-config#1065). This runner pairs each test
-        # with its subject AND flags any hook missing a test (ai-config#1080),
-        # so a tested guard cannot regress and an untested one cannot hide.
-        run: python3 scripts/test_hooks.py
       - name: Run PreToolUse dry-run tests
         # Tests --dry-run and simulation mode support across PreToolUse hooks offline (ai-config#2557).
         run: python3 scripts/test_pretooluse_dry_run.py

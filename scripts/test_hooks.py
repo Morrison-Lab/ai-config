@@ -42,6 +42,7 @@ import glob
 import importlib.util
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -207,6 +208,17 @@ def jobs():
     return max(1, min(4, os.cpu_count() or 1))
 
 
+def shard():
+    """(index, count) from HOOK_TEST_SHARD, such as "2/3", or None for every suite."""
+    raw = os.environ.get("HOOK_TEST_SHARD")
+    if not raw:
+        return None
+    match = re.fullmatch(r"([1-9][0-9]*)/([1-9][0-9]*)", raw)
+    if not match or int(match[1]) > int(match[2]):
+        raise SystemExit(f"FATAL: HOOK_TEST_SHARD={raw!r} must be K/N with 1 <= K <= N")
+    return int(match[1]), int(match[2])
+
+
 def run_one_suite(test_path, subject, timeout):
     """Run one suite against its subject. Returns 0 on pass, 1 on fail."""
     rel_test = os.path.relpath(test_path, ROOT)
@@ -310,10 +322,11 @@ def _run_in_env(test_path, subject, timeout, rel_test, env):
     return 1
 
 
-def run_suites(timeout=None, changed=None):
+def run_suites(timeout=None, changed=None, part=None):
     """Run each hooks/test-*.py against its subject. Returns (failure count, suite count).
 
     With `changed` (a list of paths), only the suites it can affect run.
+    With `part`, a (K, N) pair, only the Kth of N shares of the suites runs.
     """
     global _SELECTED
     _SELECTED = None
@@ -345,13 +358,20 @@ def run_suites(timeout=None, changed=None):
     if changed is not None:
         runnable = select_for_change(runnable, changed)
         _SELECTED = len(runnable)
+    # Largest test file first: size is a rough stand-in for run time, so the
+    # longest suites start early and spread evenly over the shares.
+    runnable.sort(key=lambda pair: (-os.path.getsize(pair[0]), pair[0]))
+    if part is not None:
+        runnable = runnable[part[0] - 1::part[1]]
+        _SELECTED = len(runnable)
+        print(f"SHARE {part[0]} of {part[1]}: {len(runnable)} of {len(tests)} hook suites", flush=True)
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         futures = [pool.submit(run_one_suite, t, subj, timeout) for t, subj in runnable]
         failures += sum(f.result() for f in futures)
     return failures, len(tests)
 
 
-_SELECTED = None  # suites select_for_change kept; None when every suite ran
+_SELECTED = None  # suites kept by `changed` or `part`; None when every suite ran
 
 
 def select_for_change(runnable, changed):
@@ -464,7 +484,7 @@ def main() -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
     before = checkout_state(ROOT)
-    suite_failures, n_suites = run_suites(changed=changed_from_env())
+    suite_failures, n_suites = run_suites(changed=changed_from_env(), part=shard())
     if n_suites == 0:
         print("no hooks/test-*.py found -- nothing to run")
         return 1

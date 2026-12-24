@@ -482,10 +482,13 @@ def main():
     # each so one scheduling hiccup cannot decide it. CPU time, not wall time,
     # since the other suites run beside this one (ratio 3.24 on a busy Windows
     # runner for the same linear scan, ai-config#5704):
-    #   - linear below the cap: doubling the input from half the cap to the
-    #     cap should about double the time (quadratic would be about 4x);
-    #   - capped above it: doubling again, to twice the cap, should leave
-    #     the time about flat (an uncapped linear scan would double it).
+    #   - linear below the cap: going from an eighth of the cap to the cap
+    #     should take about 8x the time (quadratic would take about 64x);
+    #   - capped above it: eight times the cap should leave the time about
+    #     flat, where an uncapped linear scan would take about 8x.
+    # Steps of 8x, since 2x left too little room for a busy runner: on CI a
+    # linear, capped scan measured 3.40 against a limit of 3 for the first
+    # property, and 1.63 against 1.5 for the second.
     def _best_of_three(payload):
         best = None
         for _ in range(3):
@@ -498,16 +501,16 @@ def main():
     def _near_chain(chars):
         return _near * (chars // _hook.PATH_COMPONENT_MAX)
 
-    _t_half = _best_of_three(_near_chain(_hook.SCAN_MAX_CHARS // 2))
+    _t_eighth = _best_of_three(_near_chain(_hook.SCAN_MAX_CHARS // 8))
     _t_cap = _best_of_three(_near_chain(_hook.SCAN_MAX_CHARS))
-    _t_over = _best_of_three(_near_chain(2 * _hook.SCAN_MAX_CHARS))
+    _t_over = _best_of_three(_near_chain(8 * _hook.SCAN_MAX_CHARS))
     for _ratio, _limit, _what in (
-            (_t_cap / _t_half, 3.0,
+            (_t_cap / _t_eighth, 24.0,
              "PATHISH stays linear up to SCAN_MAX_CHARS on a near-cap chain"),
-            (_t_over / _t_cap, 1.5,
+            (_t_over / _t_cap, 4.0,
              "PATHISH stops scanning at SCAN_MAX_CHARS on an over-cap chain")):
-        _label = (f"{_what} (time ratio {_ratio:.2f}; half-cap {_t_half:.2f}s, "
-                  f"cap {_t_cap:.2f}s, twice-cap {_t_over:.2f}s)")
+        _label = (f"{_what} (time ratio {_ratio:.2f}; cap/8 {_t_eighth:.2f}s, "
+                  f"cap {_t_cap:.2f}s, 8x cap {_t_over:.2f}s)")
         if _ratio < _limit:
             print(f"PASS: {_label}")
             passes += 1

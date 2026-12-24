@@ -487,14 +487,15 @@ def _command(block):
 
 
 def scan(path):
-    """Return (traceback_cmd, traceback_index) for an unresolved partial patch.
+    """Return [(traceback_cmd, traceback_index)], one per unresolved partial patch.
 
-    Walks the transcript once, tracking the most recent traceback whose own
-    command wrote files, and clearing it when a later writing command runs
-    clean. Returns (None, -1) when nothing is outstanding at the commit.
+    Walks the transcript once, holding each traceback whose own command wrote
+    files, and dropping each when a later writing command that names all of its
+    files runs clean. Two unrelated scripts that raised are held apart, so
+    repairing one does not hide the other (ai-config#3353). A script that
+    raises again replaces its earlier entry.
     """
-    pending_cmd = None
-    pending_at = -1
+    pending = []
     commit_pending_id = None
     # Map a tool_use id to its command, so a tool_result can be attributed.
     cmd_by_id = {}
@@ -551,22 +552,21 @@ def scan(path):
                         commit_pending_id = None
                         if not _failed(block, out):
                             # A commit that landed closes the window.
-                            pending_cmd, pending_at = None, -1
+                            pending = []
                         continue
-                    if TRACEBACK in out and writes(cmd):
-                        pending_cmd, pending_at = cmd, i
-                    elif (pending_cmd is not None
-                          and TRACEBACK not in out
-                          and writes(cmd)
-                          and _covers(cmd, pending_cmd)):
-                        # A later writing command completed cleanly: treat the
-                        # partial patch as re-applied. Weak by design -- see
-                        # the module docstring's M4.
-                        pending_cmd, pending_at = None, -1
+                    raised = TRACEBACK in out
+                    if (raised or pending) and writes(cmd):
+                        # A later writing command that completed cleanly: treat
+                        # each partial patch it covers as re-applied. Weak by
+                        # design -- see the module docstring's M4. One that
+                        # raised takes the place of what it covers.
+                        pending = [p for p in pending if not _covers(cmd, p[0])]
+                        if raised:
+                            pending.append((cmd, i))
 
     # Whatever is still pending at end-of-transcript belongs to the commit
     # now being attempted, which has not been recorded yet.
-    return pending_cmd, pending_at
+    return pending
 
 
 def main() -> int:
@@ -601,32 +601,33 @@ def main() -> int:
         return 0
 
     try:
-        tb_cmd, tb_at = scan(path)
+        pending = scan(path)
     except Exception:
         return 0
-    if tb_cmd is None:
+    if not pending:
         return 0
 
-    key = hashlib.sha256(f"{path}:{tb_at}".encode()).hexdigest()[:16]
+    at = ",".join(str(i) for _, i in pending)
+    key = hashlib.sha256(f"{path}:{at}".encode()).hexdigest()[:16]
     sentinel = os.path.join(tempfile.gettempdir(),
                             f".claude-aborted-patch-{key}")
     if os.path.exists(sentinel):
         return 0
     try:
         with open(sentinel, "w", encoding="utf-8") as fh:
-            fh.write(str(tb_at))
+            fh.write(at)
     except Exception:
         pass
 
-    snippet = tb_cmd.strip().splitlines()[0][:120]
+    snippets = "\n".join(f"    {cmd.strip().splitlines()[0][:120]}" for cmd, _ in pending)
     print(json.dumps({
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "additionalContext": (
                 "[flag-aborted-patch-script] A file-writing command in this "
                 "commit's window ended in a Python traceback, and no later "
-                "writing command has run clean since:\n\n"
-                f"    {snippet}\n\n"
+                "writing command has re-applied it since:\n\n"
+                f"{snippets}\n\n"
                 "A traceback means the script STOPPED, not merely that it "
                 "failed: every edit after the raise silently did not happen, "
                 "and leaves no trace -- no error, no empty diff, no failing "
@@ -639,7 +640,7 @@ def main() -> int:
                 "you just repaired.\n"
                 "Disregard this if the traceback was from a script that "
                 "changed nothing, or if every edit was re-applied since. "
-                "This fires once per traceback per session."
+                "This fires once per set of tracebacks per session."
             ),
         }
     }))

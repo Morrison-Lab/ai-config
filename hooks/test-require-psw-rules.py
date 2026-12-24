@@ -47,6 +47,12 @@ def check(label, cond):
 check("deny with no reads", run(edit(PAGE, transcript([])))["hookSpecificOutput"]["permissionDecision"] == "deny")
 partial = run(edit(PAGE, transcript(ALL[:2])))
 check("deny names the missing chapter", "relative-pronouns" in partial["hookSpecificOutput"]["permissionDecisionReason"])
+check("deny links the page that holds an included chapter (ai-config#6285)",
+      "psw/chapters/grammar.html#relative-pronouns" in partial["hookSpecificOutput"]["permissionDecisionReason"]
+      and "chapters/grammar/relative-pronouns.html" not in partial["hookSpecificOutput"]["permissionDecisionReason"])
+linked = [("WebFetch", {"url": "https://morrison-lab.github.io/psw/chapters/%s" % n}) for n in (
+    "defining-terms.html", "conciseness.html", "grammar.html#relative-pronouns", "summary.html")]
+check("reading the pages the deny links discharges", run(edit(PAGE, transcript(linked))) is None)
 no_summary = run(edit(PAGE, transcript(ALL[:3])))
 check("deny names summary when only the three chapters were read",
       no_summary is not None and "summary" in no_summary["hookSpecificOutput"]["permissionDecisionReason"])

@@ -67,6 +67,7 @@ MLR_RX = re.compile(r"Morrison-Lab/mlr\b|\"repo\"\s*:\s*\"mlr\"|/mlr\b|\bmlr/boo
 
 # A line quoting the rule is not a claim that a book is unavailable.
 QUOTED_RX = re.compile(r"`[^`]*`")
+SPOKEN_RX = re.compile(r'"([^"\n]*)"|\u201c([^\u201d\n]*)\u201d')
 
 REPLY_TOOL_RX = re.compile(r"(^|__)(reply|post_message|update_message)$", re.I)
 
@@ -138,10 +139,21 @@ BOOK_NAMED = (
 ASK_RX = re.compile(rf"\bwhere\b[^.\n?]*{BOOK_NAMED}[^.\n?]*\?", re.I)
 
 
+def _drop_quoted_claim(match):
+    """Nothing for a double-quoted span that holds a whole claim, else the span.
+
+    A quoted claim is someone's words, such as this hook's own message
+    (ai-config#4978). A quoted title must stay: `I could not reach "Pattern
+    Recognition"` is a claim.
+    """
+    said = match.group(1) or match.group(2) or ""
+    return "" if SENTENCE_RX.search(said) or ASK_RX.search(said) else match.group(0)
+
+
 def find_claim(text):
     """The first sentence saying a book is unreachable or asking where it is,
-    ignoring `quoted` spans."""
-    plain = QUOTED_RX.sub("", text)
+    ignoring `quoted` spans and double-quoted claims."""
+    plain = SPOKEN_RX.sub(_drop_quoted_claim, QUOTED_RX.sub("", text))
     for rx in (SENTENCE_RX, ASK_RX):
         m = rx.search(plain)
         if m:

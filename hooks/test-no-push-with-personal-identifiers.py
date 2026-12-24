@@ -48,6 +48,7 @@ def main():
     clean = make_repo("Nothing personal.\n")
     stale = make_repo("Nothing personal.\n", baseline='{"shared/rule.md": 1}')
     noscript = make_repo(f"Run on {NAME}.\n", with_script=False)
+    broken = make_repo(f"Run on {NAME}.\n", baseline="not json")
     cases = [
         ("dirty tree, plain push is denied", run("git push", dirty), True),
         ("dirty tree, push -u origin is denied", run("git push -u origin x", dirty), True),
@@ -65,6 +66,8 @@ def main():
         ("not a push passes", run("git status", dirty), False),
         ("repo without the script passes", run("git push", noscript), False),
         ("missing directory passes", run("git push", "/nonexistent-dir"), False),
+        ("script crash (exit 1, no finding) fails open", run("git push", broken), False),
+        ("unparseable command fails open", run('git push "unclosed', dirty), False),
         ("bad JSON fails open", run("", dirty, raw="not json"), False),
         ("other tool fails open", run("", dirty, raw=json.dumps(
             {"tool_name": "Edit", "tool_input": {"command": "git push"}, "cwd": dirty})), False),
@@ -72,7 +75,7 @@ def main():
     bad = [name for name, got, want in cases if got != want]
     for name, got, want in cases:
         print(("ok   " if got == want else "FAIL ") + name)
-    for d in (dirty, clean, stale, noscript):
+    for d in (dirty, clean, stale, noscript, broken):
         shutil.rmtree(d, ignore_errors=True)
     print(f"{len(cases) - len(bad)}/{len(cases)} passed")
     return 1 if bad else 0

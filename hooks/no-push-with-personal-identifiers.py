@@ -26,13 +26,12 @@ import subprocess
 import sys
 
 PUSH = re.compile(r"(?:^|[;&|(\s])git\s+(?:-C\s+(\S+)\s+)?push\b")
-ALLOW = re.compile(r"(?:^|[;&|\s])ALLOW_PERSONAL_IDENTIFIERS=1\b")
 SCRIPT = os.path.join("scripts", "check-personal-identifiers.py")
 HERE = os.path.dirname(os.path.realpath(__file__))
 
 # Shell parsing and the `cd <repo> && git push` directory are shared with the
 # sibling push guard rather than copied (ai-config#5101). A broken install fails
-# OPEN to the raw-text reading below.
+# OPEN: push_stage() then returns None and the hook allows.
 try:
     sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
     from shellcmd import simple_commands_with_scope, strip_env, env_value
@@ -51,7 +50,7 @@ def push_stage(command):
 
     A stage is one simple command, so `echo "git push"` is no push and an
     override prefix counts only on the stage it prefixes. None means the
-    command could not be parsed; the caller then reads the raw text.
+    command could not be parsed; the caller then allows the push.
     """
     if simple_commands_with_scope is None:
         return None
@@ -74,11 +73,8 @@ def decide(command, cwd):
     if not m:
         return None
     stage = push_stage(command)
-    if stage is not None:
-        if not stage[0] or stage[1]:
-            return None
-    elif ALLOW.search(command):
-        return None
+    if stage is None or not stage[0] or stage[1]:
+        return None  # unparseable, no real push, or overridden: fail open
     where = ((push_dir(command, cwd) if push_dir else None)
              or (os.path.join(cwd, m.group(1)) if m.group(1) else cwd))
     if not where or not os.path.isdir(where):
@@ -88,7 +84,9 @@ def decide(command, cwd):
         return None
     p = subprocess.run([sys.executable, script], capture_output=True, text=True,
                        timeout=60)
-    if p.returncode != 1:
+    # The script prints `::error file=...` for each finding; a crash also exits
+    # 1 but prints a traceback, which must not block a push.
+    if p.returncode != 1 or "::error" not in p.stdout:
         return None
     detail = "\n".join(ln for ln in p.stdout.splitlines() if ln.strip())[-1500:]
     return (

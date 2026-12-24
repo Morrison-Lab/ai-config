@@ -21,14 +21,14 @@ ALLOWS reads, `--help`, and a `gh` command that starts with
 user asked for in their own words, which the reply must quote.
 
 NOT COVERED, by choice: merges, force pushes and branch deletions, which have
-their own guards; `gh repo rename`, which GitHub redirects; `curl`; GraphQL; a body
-passed with `--input`; an endpoint built in an earlier command or fed to `xargs` on
-its input; a command run by `find -exec`, by process substitution, or
-from a heredoc; the other shell spellings listed in ai-config#7037, such as an
-unquoted `$(...)` inside the `gh` command's own arguments; and settings that
-leave access alone, such as secrets, rulesets and releases. It does not test whether the turn read untrusted text,
-since the user's own words are needed either way. Fails open on input it
-cannot parse.
+their own guards; `gh repo rename`, which GitHub redirects; `curl`; GraphQL; a
+body passed with `--input`; an endpoint built in an earlier command or fed to
+`xargs` on its input; a command run by `find -exec`, by process substitution,
+or from a heredoc; the other shell spellings listed in ai-config#7037, such as
+an unquoted `$(...)` inside the `gh` command's own arguments; and settings that
+leave access alone, such as secrets, rulesets and releases. It does not test
+whether the turn read untrusted text, since the user's own words are needed
+either way. Fails open on input it cannot parse.
 """
 from __future__ import annotations
 

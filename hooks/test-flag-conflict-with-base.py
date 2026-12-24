@@ -316,6 +316,18 @@ def test_push_remote():
     return wrong
 
 
+def test_merge_tree_status():
+    """Only an exit of 1 is a conflict; any other failure could not ask (ai-config#4192)."""
+    module = _load_hook_module()
+    wrong = 0
+    for status, want in ((0, []), (1, ["(path not reported by git merge-tree)"]), (128, None), (129, None)):
+        module._git = lambda *a, status=status, **k: (status, "")
+        got = module.conflicting_paths(".", "origin/main")
+        wrong += got != want
+        print(f"  {'ok   ' if got == want else 'WRONG'} merge-tree exit {status} -> {got}")
+    return wrong
+
+
 def test_main():
     wrong = 0
     print("should WARN:")
@@ -473,7 +485,7 @@ def test_mutations():
 
 if __name__ == "__main__":
     w0 = test_push_remote()
-    w1 = test_main()
+    w1 = test_merge_tree_status() + test_main()
     w2 = test_mutations()
     for d in TEMP_DIRS:
         shutil.rmtree(d, ignore_errors=True)

@@ -7,7 +7,8 @@ Read that fragment first: it says who performs a self-review and how to brief th
 
 ## The mechanism
 
-[`hooks/no-push-without-self-review.py`](../../hooks/no-push-without-self-review.py) gates the pre-push case on Claude Code, per [`algorithmatize-checks`](algorithmatize-checks.md).
+[`hooks/no-push-without-self-review.py`](../../hooks/no-push-without-self-review.py) reads the verdict.
+It gated every push on Claude Code until [#4177](https://github.com/Morrison-Lab/ai-config/issues/4177) unregistered it on 2026-10-01, and it now serves as the parser that other scripts import, so what follows describes how it reads a verdict rather than a gate that runs.
 It answers three questions rather than one, because provenance alone is not enough.
 
 *Who said it*: a verdict is admitted from the `tool_result` of an `Agent` call whose `subagent_type` is the reviewer, and only when that result is not an error.

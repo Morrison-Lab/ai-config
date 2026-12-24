@@ -86,7 +86,65 @@ REGISTRATION_FILES = (
 # workflow's default `exempt-label`.
 MECHANICAL = re.compile(r"mechanical,\s*content-identical", re.IGNORECASE)
 EXEMPT_LABEL = "size-exempt"
+# The shell's own `cd` is tracked with the in-repo tested parser, so
+# `cd <repo> && git push` is measured in <repo> and not in the session's
+# directory (ai-config#5101). A broken install fails OPEN to the old reading:
+# the session directory is used, as before.
+try:
+    _LIB = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
+        "scripts", "lib")
+    if _LIB not in sys.path:
+        sys.path.insert(0, _LIB)
+    from shellcmd import (native_path, resolve_cd_target, simple_commands_with_scope,
+                          strip_env)
+except Exception as _exc:  # broken install; fail open and say so
+    print(f"no-oversized-pr-push: cannot load scripts/lib/shellcmd.py "
+          f"({_exc}); not tracking `cd`", file=sys.stderr)
+    native_path = resolve_cd_target = simple_commands_with_scope = strip_env = None
+
 PUSH = re.compile(r"(?:^|[;&|(\s])git\s+(?:-C\s+(\S+)\s+)?push\b")
+CD_WORD = re.compile(r"(?:^|[;&|(\s])(?:cd|pushd)\s")
+
+
+def _scope_dir(dirs, scope, cur_dir):
+    """The directory subshell `scope` stands in (it inherits its parent's)."""
+    if scope not in dirs:
+        dirs[scope] = (cur_dir if len(scope) == 1
+                       else _scope_dir(dirs, scope[:-1], cur_dir))
+    return dirs[scope]
+
+
+def push_dir(command, cwd):
+    """The directory the first `git push` in `command` runs in, or None.
+
+    `None` means this scan cannot say (no `cd`, an unparseable command, a
+    target it cannot resolve), and the caller keeps its old reading.
+    """
+    if simple_commands_with_scope is None or not CD_WORD.search(command):
+        return None
+    argvs = simple_commands_with_scope(command)
+    if argvs is None:
+        return None
+    dirs = {}
+    for scope, argv in argvs:
+        here = _scope_dir(dirs, scope, cwd)
+        _, rest = strip_env(argv)
+        if not rest:
+            continue
+        if rest[0] in ("cd", "pushd", "popd"):
+            target = resolve_cd_target(rest, here)
+            if target and native_path is not None:
+                target = native_path(target)
+            dirs[scope] = target
+        elif rest[0] == "git" and here:
+            args = rest[1:]
+            if len(args) >= 2 and args[0] == "-C":
+                here = os.path.join(here, args[1])
+                args = args[2:]
+            if args and args[0] == "push":
+                return here
+    return None
 ALLOW = re.compile(r"(?:^|[;&|\s])ALLOW_LARGE_PR=1\b")
 
 
@@ -488,7 +546,7 @@ def decide(command, cwd):
     m = PUSH.search(command)
     if not m or ALLOW.search(command):
         return None
-    where = m.group(1) or cwd
+    where = push_dir(command, cwd) or m.group(1) or cwd
     if not where or not os.path.isdir(where):
         return None
     base = default_base(where)

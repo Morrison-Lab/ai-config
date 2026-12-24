@@ -39,6 +39,11 @@ BLOCKQUOTE_RX = re.compile(r"^\s*>")
 # A quotation inside a line is someone else's words; replace it with one word
 # so the sentence around it still reads as one sentence.
 QUOTED_RX = re.compile(r'"[^"\n]*"|\u201c[^\u201d\n]*\u201d')
+# The checker protects "Vol. 2" but not the plurals, so "Vols. I and II" read as
+# two sentences (ai-config#6474). A number or roman numeral must
+# follow, and a lone "I" counts only in a list or range, since it is also a word.
+PLURAL_ABBREV_RX = re.compile(
+    r"\b(Vols|Figs|Eqs|Refs|Secs|Chs|Nos)\.(?=\s+(?:\d|(?!I\b)[IVX]+\b|I(?:,|-|\s+(?:and|or|to)\b)))")
 MESSAGE = os.path.join(HERE, "messages", "no-packed-sentences-in-chat.md")
 FALLBACK = (
     "[hook: no-packed-sentences-in-chat] Line {line} holds {count} sentences: "
@@ -64,6 +69,7 @@ def packed_lines(text, checker=None):
             continue
         content = chk.strip_inline_markup(chk.line_content(line))
         content = QUOTED_RX.sub("Q", content)
+        content = PLURAL_ABBREV_RX.sub(r"\1", content)
         count = len(chk.split_sentences(content))
         if count > 1:
             out.append((n, count, line.strip()))

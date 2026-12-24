@@ -4,6 +4,10 @@ The checks to run before pushing to `ai-config`: the three fast checks and the f
 
 At minimum for `ai-config`: `python3 scripts/validate-skills.py`, `python3 scripts/check-links.py`, `python3 scripts/check-ascii-punctuation.py`.
 Run the full test suite (`python3 scripts/test_*.py`) when touching shared tools or scripts.
+When the change touches `memories/`, also run `python3 scripts/check-memory-file-size.py --strict` (the form CI runs) and `python3 scripts/check-memory-index.py`.
+CI runs the size check on a PR's merge ref, so two branches that each pass can still merge into a file over the 1250-line cap;
+merge a fresh `origin/main` into your branch first, then run it, since it measures the working tree ([#3385](https://github.com/Morrison-Lab/ai-config/issues/3385) records the missing pre-push entry).
+The index check fails a memory file that `memories/MEMORY.md` does not list, and no CI step runs it, so a skipped local run goes unnoticed.
 
 These lines moved verbatim from the "Verify changes before pushing" bullet of `AGENTS.md`'s "Ship work through a verified push and a PR" section ([ai-config#5310](https://github.com/Morrison-Lab/ai-config/issues/5310)), which keeps the rule and the data-file line and points here for the checks.
 

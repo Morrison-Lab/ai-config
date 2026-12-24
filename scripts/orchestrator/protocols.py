@@ -4,7 +4,7 @@ Encodes the Morrison-Lab / ai-config cross-agent universal contract (AGENTS.md)
 so all orchestrator subagents adhere to repository standards:
 - Issue-first & PR-on-claim (open draft PR on claim with empty commit)
 - Worktree isolation (never touch main checkout)
-- Commit message formatting (type(scope): message closes #N)
+- Commit message formatting (type(scope): message refs #N; closing keywords go in the PR body)
 - Check remote before pushing with lease & if-includes
 - Adversarial self-review with cross-model independence
 - Quality gates verification before un-drafting PR

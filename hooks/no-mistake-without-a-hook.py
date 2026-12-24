@@ -84,6 +84,14 @@ except ImportError as _exc:
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/sibling.py "
           f"({_exc}); running without its sibling hooks", file=sys.stderr)
     load_sibling = None
+# An admission quoted back in double or curly quotes was already read where it
+# was made, so a reply reporting the mechanism does not owe a second one (ai-config#3287).
+try:
+    from quoted_words import QUOTED_RX
+except ImportError as _exc:
+    print(f"no-mistake-without-a-hook: cannot load scripts/lib/quoted_words.py "
+          f"({_exc}); a quoted admission will read as a new one", file=sys.stderr)
+    QUOTED_RX = re.compile(r"(?!)")
 
 
 def _sibling(name):
@@ -178,7 +186,7 @@ def scan(path):
                 raw_content = m.get("content")
                 if isinstance(raw_content, str) and raw_content.strip():
                     prose = visible_prose(raw_content)
-                    hit = ADMISSION.search(prose) if ADMISSION is not None else None
+                    hit = ADMISSION.search(QUOTED_RX.sub(" ", prose)) if ADMISSION is not None else None
                     hit = hit or REDUNDANT_PROSE.search(prose)
                     if hit:
                         admit_txt, admit_at = hit.group(0), i
@@ -195,11 +203,12 @@ def scan(path):
                         if HOOK_WORK.search(blob):
                             done_at = i
                         # A project thread's reply is a tool input, not a
-                        # text block (remind-ums-after-error.py, 2026-11-12).
+                        # text block (remind-ums-after-error.py, 2026-11-12):
+                        # a post_message call is read here through _reply_text.
                         said = _reply_text(b.get("name"), b.get("input"))
                         if said.strip():
                             prose = visible_prose(said)
-                            hit = ADMISSION.search(prose) if ADMISSION is not None else None
+                            hit = ADMISSION.search(QUOTED_RX.sub(" ", prose)) if ADMISSION is not None else None
                             hit = hit or REDUNDANT_PROSE.search(prose)
                             if hit:
                                 admit_txt, admit_at = hit.group(0), i
@@ -210,7 +219,7 @@ def scan(path):
                         if not txt.strip():
                             continue
                         prose = visible_prose(txt)
-                        hit = ADMISSION.search(prose) if ADMISSION is not None else None
+                        hit = ADMISSION.search(QUOTED_RX.sub(" ", prose)) if ADMISSION is not None else None
                         hit = hit or REDUNDANT_PROSE.search(prose)
                         if hit:
                             admit_txt, admit_at = hit.group(0), i
@@ -218,7 +227,7 @@ def scan(path):
                             done_at = i
             elif isinstance(blocks, str) and role == "assistant" and blocks.strip():
                 prose = visible_prose(blocks)
-                hit = ADMISSION.search(prose) if ADMISSION is not None else None
+                hit = ADMISSION.search(QUOTED_RX.sub(" ", prose)) if ADMISSION is not None else None
                 hit = hit or REDUNDANT_PROSE.search(prose)
                 if hit:
                     admit_txt, admit_at = hit.group(0), i

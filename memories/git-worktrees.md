@@ -503,7 +503,7 @@ So read the reconciliation below as explaining how *often* the mistake recurs,
 never as the mechanism that causes it.
 
 Which behaviour you get is genuinely unsettled, and
-[`claude-code.md`](claude-code.md)'s "Bash tool cwd persists across calls"
+[`claude-code-bash-tool.md`](claude-code-bash-tool.md)'s "Bash tool cwd persists across calls"
 section disagrees with what this session measured.
 That section says a **main** session's cwd persists, citing the Bash tool's own
 description, and that only an Agent/subagent thread resets it.

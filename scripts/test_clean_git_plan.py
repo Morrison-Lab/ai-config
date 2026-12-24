@@ -57,7 +57,9 @@ with tempfile.TemporaryDirectory() as root:
     git(repo, "worktree", "add", "-q", os.path.join(root, "wt-gone"), "-b", "gone")
     shutil.rmtree(os.path.join(root, "wt-gone"))
     git(repo, "worktree", "add", "-q", os.path.join(root, "wt-broken"), "-b", "broken")
-    with open(os.path.join(root, "wt-broken", ".git"), "w", encoding="utf-8") as fh:
+    # "r+", since Git hides this file on Windows, which then refuses "w".
+    with open(os.path.join(root, "wt-broken", ".git"), "r+", encoding="utf-8") as fh:
+        fh.truncate()
         fh.write("gitdir: /nonexistent\n")  # git status now fails there
     prs = [pr(1, "open-head", "OPEN"), pr(2, "child", "OPEN", base="stack-base"),
            pr(3, "landed", "MERGED", merged="2026-06-01T00:00:00Z"),

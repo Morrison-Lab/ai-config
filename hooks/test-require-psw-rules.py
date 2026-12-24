@@ -39,14 +39,37 @@ PAGE = "/repo/lds/chapters/_subfiles/x/_a.qmd"
 fails = []
 
 
+def subagent(reads, sidechain=True):
+    """A parent transcript with no reads, and the reads in its subagent `a1`'s own file."""
+    root = tempfile.mkdtemp()
+    parent = os.path.join(root, "s1.jsonl")
+    open(parent, "w", encoding="utf-8").close()
+    os.makedirs(os.path.join(root, "s1", "subagents"))
+    with open(os.path.join(root, "s1", "subagents", "agent-a1.jsonl"), "w", encoding="utf-8") as fh:
+        for name, inp in reads:
+            fh.write(json.dumps({"isSidechain": sidechain, "agentId": "a1", "message": {"content": [
+                {"type": "tool_use", "name": name, "input": inp}]}}) + "\n")
+    return parent
+
+
 def check(label, cond):
     if not cond:
         fails.append(label)
 
 
 check("deny with no reads", run(edit(PAGE, transcript([])))["hookSpecificOutput"]["permissionDecision"] == "deny")
+check("a subagent's own reads count for it (ai-config#5850)",
+      run({**edit(PAGE, subagent(ALL)), "agent_id": "a1"}) is None)
+check("another agent's reads do not", run({**edit(PAGE, subagent(ALL)), "agent_id": "a2"}) is not None)
+check("a subagent's reads do not count for the main session", run(edit(PAGE, subagent(ALL))) is not None)
 partial = run(edit(PAGE, transcript(ALL[:2])))
 check("deny names the missing chapter", "relative-pronouns" in partial["hookSpecificOutput"]["permissionDecisionReason"])
+check("deny links the page that holds an included chapter (ai-config#6285)",
+      "psw/chapters/grammar.html#relative-pronouns" in partial["hookSpecificOutput"]["permissionDecisionReason"]
+      and "chapters/grammar/relative-pronouns.html" not in partial["hookSpecificOutput"]["permissionDecisionReason"])
+linked = [("WebFetch", {"url": "https://morrison-lab.github.io/psw/chapters/%s" % n}) for n in (
+    "defining-terms.html", "conciseness.html", "grammar.html#relative-pronouns", "summary.html")]
+check("reading the pages the deny links discharges", run(edit(PAGE, transcript(linked))) is None)
 no_summary = run(edit(PAGE, transcript(ALL[:3])))
 check("deny names summary when only the three chapters were read",
       no_summary is not None and "summary" in no_summary["hookSpecificOutput"]["permissionDecisionReason"])

@@ -66,6 +66,11 @@ A clean-but-unmerged MR is **not** a stopping point. Merging is human-gated
 going to the next issue instead of pausing to wait for a human to merge first.
 Stacking is what lets the loop keep moving without merges. See
 [`stack-dont-pause`](../../shared/workflow/stack-dont-pause.md).
+A PR still in CI is not a stopping point either.
+ARDI's wait for CI is where the loop moves on:
+once the PR is pushed and its check-in is armed, start the next issue,
+and return to the PR's ARDI when that check-in or a PR event wakes you
+([`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#a-waiting-thread-takes-the-next-issue)).
 
 After ARDI completes clean on the current MR/PR:
 

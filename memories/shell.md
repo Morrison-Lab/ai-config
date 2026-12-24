@@ -333,7 +333,7 @@ Measured 2026-09-10 on Git Bash 2.37.2.windows.2: `cat <(cat f)`, `wc -l <(print
 Write the content to a real file and pass the path.
 
 [`zsh.md`](zsh.md) records a different failure of the same construct, under zsh on Linux, with an explicit non-reproduction on macOS;
-[`claude-code.md`](claude-code.md) points at that entry rather than adding a third measurement.
+[`claude-code-bash-tool.md`](claude-code-bash-tool.md) points at that entry rather than adding a third measurement.
 Two unrelated platform failures of one construct is the argument for suspecting it early rather than diagnosing it again.
 
 - **Do:** write the content to a file when the consumer is a native Windows binary (`git`, and anything else not built against msys).
@@ -594,6 +594,23 @@ On [ai-config#5974](https://github.com/Morrison-Lab/ai-config/pull/5974) a foreg
 
 - **Do:** start it with the Bash tool's `run_in_background`, wait for its exit notice, and read the table.
 - **Don't:** wrap it in a foreground `timeout` and then report "no failure before the timeout" as a local pass.
+
+## A new `validate.yml` step avoids expressions the local run cannot resolve
+
+`run-local-validation.py` treats a `run:` step that still holds a `${{ github.* }}` expression as not runnable, and `scripts/test_run_local_validation.py` plus the dogfood test over `validate.yml` fail when a real step lands in that state (2026-12-22, a step added for [ai-config#7103](https://github.com/Morrison-Lab/ai-config/pull/7103)'s check).
+`${{ secrets.GITHUB_TOKEN }}` and `${{ github.token }}` can be supplied locally.
+`${{ github.event.* }}` cannot, except the two forms the script substitutes itself: the `github.base_ref || github.event.repository.default_branch` base-branch expression and `github.event.pull_request.base.sha`, both read as `--base` (ai-config#4015, ai-config#5656).
+
+- **Do:** pass the value a new step needs through a plain script argument or a flag with a local default, and run `python3 scripts/run-local-validation.py --list` to see the step's status before pushing.
+- **Don't:** write `${{ github.event.* }}` into a new step's `run:` body when the script can read the value another way.
+
+## A hook test that adds a check updates its printed total and guards the hook's crash
+
+2026-12-23, ai-config#7123: OpenCode flagged two non-blocking findings in a new check inside `hooks/test-flag-unassigned-worktree.py`, and the scorer counts a review with a non-empty `findings` list as not clean, so both needed a fix and a new CI cycle.
+The check bumped `wrong` but not the hand-written `total`, and it parsed the hook's stdout with a bare `json.loads`, so a crashing hook raised a traceback instead of one counted failure.
+
+- **Do:** raise the `total` formula in the same edit that adds a check, and wrap a direct `subprocess.run` parse in `try/except (ValueError, KeyError)` that falls back to text naming the exit code and stderr.
+- **Don't:** leave the pass count to be noticed by a reviewer, or let a hook crash surface as a traceback.
 
 ## A hook that judges shell loops keeps state per loop, not per command
 

@@ -103,14 +103,13 @@ remind-learn-from-review.py 3
 remind-mergeability-on-status.py 1
 remind-plain-english-merge-word.py 1
 remind-record-standing-guidance.py 2
-remind-retry-before-declaring-blocked.py 1
 remind-start-or-file-on-question.py 2
 remind-treat-wording-as-draft.py 1
 remind-ums-after-error.py 4
 remind-ums-on-scrutiny.py 3
 require-agent-disclosure.py 2
 require-gh-repo-flag.py 1
-require-ruleset-on-repo-create.py 2
+require-ruleset-on-repo-create.py 1
 require-ums-before-resolve.py 1
 require-wwu-it-instructions.py 2
 warn-bare-forge-reference.py 1

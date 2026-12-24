@@ -662,8 +662,20 @@ def fetch_pr(repo: str, pr_number: str, workdir: Path, fetch: Fetch = gh_api) ->
             raise SectionLinksError(f"{path} has no patch and is not in the head tarball")
         count = len(text_lines((root / path).read_text(encoding="utf-8", errors="replace")))
         changed[path] = set(range(1, count + 1))
-    return PrState(pr.get("body") or "", head, changed, root, site_url(repo), added,
+    return PrState(pr.get("body") or "", head, changed, root, site_url(canonical_repo(pr, repo)), added,
                    pr.get("created_at") or "")
+
+
+def canonical_repo(pr: dict, repo: str) -> str:
+    """The repository's current name, from the PR's base, else `repo` as given.
+
+    A session scoped to a renamed repository's old name still reaches it under
+    that name, since GitHub follows the rename, but Pages serves the site and
+    its previews under the new one (acc, formerly ccds; ai-config#7217).
+    """
+    base = pr.get("base") if isinstance(pr, dict) else None
+    name = (base or {}).get("repo", {}).get("full_name") if isinstance(base, dict) else None
+    return name if isinstance(name, str) and "/" in name else repo
 
 
 def _symlink_stays_inside(name: str, target: str) -> bool:

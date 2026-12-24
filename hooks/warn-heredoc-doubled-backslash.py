@@ -72,12 +72,12 @@ try:
         "scripts", "lib")
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
-    from shellcmd import RX_HEREDOC_OPEN
+    from shellcmd import RX_HEREDOC_OPEN, heredoc_delimiter
 except Exception as _exc:  # broken install; fail open and say so
     print(f"warn-heredoc-doubled-backslash: cannot load "
           f"scripts/lib/shellcmd.py ({_exc}); not evaluating",
           file=sys.stderr)
-    RX_HEREDOC_OPEN = None
+    RX_HEREDOC_OPEN = heredoc_delimiter = None
 
 _DOUBLED_BACKSLASH = re.compile(r"\\\\")
 
@@ -94,7 +94,8 @@ def _heredoc_bodies(command):
     body's closer searched from where the previous body ended.
 
     THE CLOSER REQUIRES THE DELIMITER TO BE THE WHOLE LINE, modulo leading/
-    trailing horizontal whitespace: `[ \t]*<delim>[ \t]*` followed by a
+    trailing horizontal whitespace: `[ \t]*<delim>[ \t\r]*` (the CR closes a
+    heredoc written with CRLF line endings, ai-config#5371) followed by a
     lookahead on `\n` or end of string, rather than a bare `\b` word
     boundary -- `EOF # comment` is not mistaken for the terminator, since
     anything other than trailing whitespace before the newline fails the
@@ -140,14 +141,14 @@ def _heredoc_bodies(command):
         delims = []
         first_opener_start = m.start()
         while m is not None and m.start() < line_end:
-            delims.append(m.group(3))
+            delims.append(heredoc_delimiter(m))
             m = RX_HEREDOC_OPEN.search(command, m.end())
         opener_line = command[
             command.rfind("\n", 0, first_opener_start) + 1:line_end]
         pos = line_end + 1
         for delim in delims:
             term = re.compile(
-                r"^[ \t]*" + re.escape(delim) + r"[ \t]*(?=\n|\Z)", re.M)
+                r"^[ \t]*" + re.escape(delim) + r"[ \t\r]*(?=\n|\Z)", re.M)
             hit = term.search(command, pos)
             if hit is None:
                 # Unterminated heredoc runs to the end of the input, as the

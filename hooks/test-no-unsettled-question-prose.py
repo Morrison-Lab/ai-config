@@ -33,6 +33,8 @@ CASES = [
     ("code span", POST, "text", "It matches `Whether the test is unclear` shapes.", False),
     ("blockquote", COMMENT, "body", "> Whether the earlier findings are still open is not settled by this review.\n"
      "That sentence is the defect.", False),
+    ("text after a blockquote is still read", COMMENT, "body",
+     "> earlier note\nWhether the earlier findings are still open is not settled by this review.", True),
     ("issue body", "mcp__github__issue_write", "body", "Whether the job runs is not known.", True),
     ("unrelated tool", "mcp__github__get_file_contents", "path", "Whether it is unclear", False),
 ]

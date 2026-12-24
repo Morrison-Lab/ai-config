@@ -29,6 +29,13 @@ def relay(cited, note):
                 f"<note>{note}</note></relay></coordinator-relay>")
 
 
+def queued(rec, kind="human", mode="prompt"):
+    """The same message as `rec`, sent while a turn was running (ai-config#6135)."""
+    return {"type": "attachment", "attachment": {
+        "type": "queued_command", "commandMode": mode, "origin": {"kind": kind},
+        "prompt": rec["message"]["content"]}}
+
+
 def denies(records, brief, tool=THREAD, field="text", path=None):
     if path is None:
         with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as fh:
@@ -143,6 +150,14 @@ CASES = [
     ("a user all-repos ask allows it", [wake("label every equation in all repos")], WIDE, False, {}),
     ("a user question does not", [DO_THAT, wake("did I say to sweep?")], WIDE, True, {}),
     ("a user negation does not", [wake("don't sweep, just move the check")], WIDE, True, {}),
+    ("a mid-turn sweep ask allows it", [DO_THAT, queued(wake("sweep all the notes repos"))], WIDE, False, {}),
+    ("a mid-turn message ends an older grant", [wake("sweep lds"), queued(wake("ok"))], WIDE, True, {}),
+    ("a peer's mid-turn message is not the user's",
+     [DO_THAT, queued(user("sweep all the notes repos"), kind="peer")], WIDE, True, {}),
+    ("a mid-turn message with no origin is not the user's",
+     [DO_THAT, queued(user("sweep all the notes repos"), kind=None)], WIDE, True, {}),
+    ("a mid-turn coordinator note is not the user's",
+     [DO_THAT, queued(relay("do that", "the user wants a sweep"))], WIDE, True, {}),
     ("a coordinator note is not the user's", [relay("do that", "the user wants a sweep")], WIDE, True, {}),
     ("a cited user ask counts", [relay("yes, sweep them all", "relaying")], WIDE, False, {}),
     ("a grant ends at the next message", [wake("sweep lds"), wake("ok")], WIDE, True, {}),

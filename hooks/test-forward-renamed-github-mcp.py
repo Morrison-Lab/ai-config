@@ -51,13 +51,18 @@ def pre(tool, **extra):
     return dict({"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": {}}, **extra)
 
 
-# Stand-in hooks. Each run appends its name and the payload it got to LOG.
-RECORD = '''import json, os, sys
+# Stand-in hooks. Each run writes its name and the payload it got to a file of
+# its own under `log`: they run at the same time, and on Windows two processes
+# appending to one file can overwrite each other (ai-config#5704). The rename
+# keeps a half-written record out of sight.
+RECORD = '''import json, os, sys, time
 p = json.load(sys.stdin)
-with open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "log.jsonl"), "a", encoding="utf-8") as fh:
+record = os.path.join(os.path.dirname(os.path.realpath(__file__)), "log", f"{time.time_ns()}-{os.getpid()}")
+with open(record + ".part", "w", encoding="utf-8") as fh:
     t = p.get("transcript_path")
     p["ran_in"], p["ran_root"] = os.getcwd(), os.environ.get("CLAUDE_PLUGIN_ROOT")
-    fh.write(json.dumps([os.path.basename(__file__), p, open(t, encoding="utf-8").read() if t else None]) + "\\n")
+    fh.write(json.dumps([os.path.basename(__file__), p, open(t, encoding="utf-8").read() if t else None]))
+os.replace(record + ".part", record + ".json")
 '''
 
 
@@ -95,10 +100,12 @@ GROUPS = [
 
 def fixture(folder):
     root = Path(folder)
-    (root / "hooks").mkdir()
+    (root / "hooks" / "log").mkdir(parents=True)
     (root / "scripts" / "lib").mkdir(parents=True)
     shutil.copy(HOOK, root / "hooks" / HOOK.name)
-    shutil.copy(ROOT / "scripts" / "lib" / "hook_matcher.py", root / "scripts" / "lib")
+    shutil.copy(ROOT / "hooks" / "_live.py", root / "hooks")
+    for name in ("hook_matcher.py", "tool_names.py"):
+        shutil.copy(ROOT / "scripts" / "lib" / name, root / "scripts" / "lib")
     for name, body in STANDINS.items():
         (root / "hooks" / name).write_text(body, encoding="utf-8")
     events = {}
@@ -111,13 +118,14 @@ def fixture(folder):
 
 with tempfile.TemporaryDirectory() as tmp:
     hook = fixture(tmp)
-    log = hook.parent / "log.jsonl"
+    log = hook.parent / "log"
 
     def calls():
-        lines = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
-        if log.exists():
-            log.unlink()
-        return [json.loads(ln) for ln in lines]
+        records = []
+        for path in sorted(log.glob("*.json")):
+            records.append(json.loads(path.read_text(encoding="utf-8")))
+            path.unlink()
+        return records
 
     _, out, _ = run(hook, pre("mcp__github-local__other_tool"))
     ran = calls()
@@ -290,9 +298,14 @@ with tempfile.TemporaryDirectory() as tmp:
     check("an unreadable hooks.json denies", decision(out) == "deny", out)
     _, out, _ = run(hook, pre("mcp__github__other_tool"))
     check("the standard name never depends on it", out == {}, out)
-    (hook.parent.parent / "scripts" / "lib" / "hook_matcher.py").unlink()
-    _, out, _ = run(hook, pre("mcp__github-local__other_tool"))
-    check("a missing library denies", decision(out) == "deny", out)
+    lib = hook.parent.parent / "scripts" / "lib"
+    for name in ("hook_matcher.py", "tool_names.py"):
+        lib.joinpath(name).rename(lib / "away")
+        _, out, _ = run(hook, pre("mcp__github-local__other_tool"))
+        check(f"a missing {name} denies", decision(out) == "deny" and name[:-3] in json.dumps(out), out)
+        _, out, _ = run(hook, pre("mcp__github__other_tool"))
+        check(f"a missing {name} leaves the standard name alone", out == {}, out)
+        (lib / "away").rename(lib / name)
 
 # The real catalog.
 spec = importlib.util.spec_from_file_location("forwarder", HOOK)
@@ -357,11 +370,11 @@ bound = 0
 for event, groups in catalog["hooks"].items():
     for group in groups:
         matcher = group.get("matcher") or ""
-        if mod.STANDARD not in matcher:
+        if "mcp__github__" not in matcher:
             continue
         for entry in group["hooks"]:
             bound += 1
-            plain = f'python3 "${{CLAUDE_PLUGIN_ROOT}}/hooks/{entry["script"]}"'
+            plain = f'python3 -X utf8 "${{CLAUDE_PLUGIN_ROOT}}/hooks/_live.py" {entry["script"]}'
             check(f"{entry['script']} is a command the forwarder reproduces",
                   entry["command"] == plain and "if" not in entry, entry["command"])
             check(f"{entry['script']} is on an event the forwarder is bound to",

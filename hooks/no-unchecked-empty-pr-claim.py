@@ -90,6 +90,11 @@ _AGENT_NOTICE_LIB = os.path.join(
 if _AGENT_NOTICE_LIB not in sys.path:
     sys.path.insert(0, _AGENT_NOTICE_LIB)
 from agent_notice import stop_notice  # noqa: E402 -- reaches the agent (ai-config#4796)
+try:
+    from tool_names import standard_lines  # ai-config#7004
+except ImportError as _exc:  # broken install: miss a renamed server's calls only
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+    standard_lines = iter
 
 # How far a PR number may sit from the phrase for the phrase to be a claim
 # about that PR.
@@ -385,7 +390,7 @@ def scan(path: str):
     if not path or not os.path.isfile(path):
         return calls, text
     with open(path, encoding="utf-8", errors="replace") as handle:
-        for line in handle:
+        for line in standard_lines(handle):
             line = line.strip()
             if not line:
                 continue

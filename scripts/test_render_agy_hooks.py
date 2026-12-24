@@ -31,7 +31,7 @@ class TestRender(unittest.TestCase):
         manifest = json.loads(CHECKER.CANONICAL_MANIFEST.read_text(encoding="utf-8"))
         rendered = agy_hooks.render_manifest(manifest, windows=False)
         for _, command in agy_hooks.iter_commands(rendered):
-            self.assertTrue(command.startswith("python3 ~/.gemini/"))
+            self.assertTrue(command.startswith("python3 -X utf8 ~/.gemini/"))
 
     def test_windows_render_carries_no_quotes(self):
         manifest = json.loads(CHECKER.CANONICAL_MANIFEST.read_text(encoding="utf-8"))
@@ -43,7 +43,7 @@ class TestRender(unittest.TestCase):
         )
         for _, command in agy_hooks.iter_commands(rendered):
             self.assertEqual(agy_hooks.windows_problems(command), [])
-            self.assertTrue(command.startswith(PYTHON_EXE + " C:/Users/u/.gemini/"))
+            self.assertTrue(command.startswith(PYTHON_EXE + " -X utf8 C:/Users/u/.gemini/"))
             self.assertNotIn("\\\"", command)
             self.assertNotIn("\\\"", json.dumps(command))
 

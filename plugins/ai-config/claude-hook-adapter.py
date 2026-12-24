@@ -11,6 +11,12 @@ import contextlib
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
+try:
+    import fcntl
+except ImportError:  # Windows, where msvcrt locks a file instead
+    fcntl = None
+    import msvcrt
+
 def _int_env(name, default):
     """Read an integer config value from the environment, falling back to
     `default` (with a stderr diagnostic) on a missing or malformed value ---
@@ -398,6 +404,32 @@ def _get_pending_warnings_file(session_id: str | None) -> Path:
     clean_sid = re.sub(r"[^A-Za-z0-9._-]", "_", str(session_id or "global"))[:64]
     return _get_pending_warnings_dir() / f"warnings-{clean_sid}.json"
 
+# How long a caller waits for the lock on Windows, whose lock call does not block.
+WINDOWS_LOCK_TIMEOUT_S = 10.0
+
+def _lock_fd(fd: int):
+    """Take the exclusive lock on an open file, waiting for another holder."""
+    if fcntl:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        return
+    # Windows has no fcntl; without this branch two hooks there wrote the
+    # pending warnings at once (ai-config#5704).
+    deadline = time.monotonic() + WINDOWS_LOCK_TIMEOUT_S
+    while True:
+        try:
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            return
+        except OSError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.01)
+
+def _unlock_fd(fd: int):
+    if fcntl:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        return
+    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+
 @contextlib.contextmanager
 def _advisory_warnings_lock(warn_file: Path):
     """Exclusive flock context manager protecting both record and drain operations."""
@@ -407,18 +439,16 @@ def _advisory_warnings_lock(warn_file: Path):
         try:
             lock_fd = os.open(str(lock_file), os.O_CREAT | os.O_RDWR, 0o600)
             try:
-                import fcntl
-                fcntl.flock(lock_fd, fcntl.LOCK_EX)
-            except Exception:
-                pass
+                _lock_fd(lock_fd)
+            except Exception as exc:
+                print(f"claude-hook-adapter: pending warnings are not locked: {exc}", file=sys.stderr)
         except Exception:
             lock_fd = None
         yield
     finally:
         if lock_fd is not None:
             try:
-                import fcntl
-                fcntl.flock(lock_fd, fcntl.LOCK_UN)
+                _unlock_fd(lock_fd)
             except Exception:
                 pass
             try:

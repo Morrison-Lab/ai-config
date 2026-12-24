@@ -24,7 +24,7 @@ Split out of [`tools.md`](tools.md) on 2026-09-01 when that file crossed the 125
   Recorded here only for the sweep, since this file is where the linter's rule numbers are indexed: `grep -rn --include='*.md' '^#[0-9]' .` finds every instance.
   **Third occurrence, 2026-09-17:** `memories/hooks.md:365` opened a line with `#3744 carries the two-tree measurement...`.
   The fix prefixed "Issue ", which is the reword remedy above rather than a third one.
-  The same idiom already sits at `memories/claude-code.md:1041` ("Issue #3230's done-when...").
+  The same idiom already sits at `memories/claude-code-bash-tool.md` ("Issue #3230's done-when...").
   Checked whether any local hook catches this before CI, rather than assuming a gap.
   `hooks/warn-new-line-breaks-on-push.py` is the only `PreToolUse` guard on this class of prose defect, and it runs the semantic-line-breaks (clause-density) checker, not markdownlint, so neither it nor any other hook reads column 1.
   A line-initial `#NNNN` therefore reaches CI's `lint-markdown` job before anything local reports it.

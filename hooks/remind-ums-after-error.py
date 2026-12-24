@@ -46,8 +46,9 @@ that flag exits before the sentinel, so it does not use up the one block.
 
 A thread often runs the pass, then reports the mistake: UMS work earlier in the
 same turn discharges an admission that names a file the turn wrote (a keyword
-does not: "I have not run UMS yet" has one). Shell redirects, `tee` and GitHub
-MCP writes into a UMS path count; `sed -i`, `cp` and `mv` do not.
+does not: "I have not run UMS yet" has one). Shell redirects, `tee`, in-place
+`sed` and `perl` edits, a Python script that writes a UMS path it spells out,
+and GitHub MCP writes into a UMS path count; `cp` and `mv` do not.
 
 It stays silent when the pass already happened: a memory/skills/shared write, a
 UMS-mentioning subagent dispatch, or a `ums` invocation recorded LATER in the
@@ -83,10 +84,13 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
-    from tool_names import reply_text
-except Exception:  # broken install: read assistant text blocks only
+    from tool_names import reply_text, standard_lines
+except Exception as _exc:  # broken install: read text blocks only, miss a renamed server's calls
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+
     def reply_text(name, inp):  # noqa: D103
         return ""
+    standard_lines = iter
 try:
     from agent_notice import stop_notice
 except Exception:
@@ -371,10 +375,39 @@ _QUOTED_ARG = re.compile(
     r"((?<![-=<>])>>?\s*|\btee\s+(?:(?:-a|--append)\s+)?)?(\"[^\"]*\"|'[^']*')")
 
 
+# `sed -i` or `perl -pi` with an unquoted UMS path in the same simple command.
+INPLACE_UMS_EDIT = re.compile(
+    r"\b(?:sed|perl)\s(?:[^;|&\n]*\s)?(?:-[0Eelnprsuwz]*i\S*|--in-place\S*)\s[^;|&\n]*"
+    r"(?:memories?/|MEMORY\.md|CLAUDE\.md|skills/|shared/)")
+# In a Python script: a UMS path as a string, and the variable assigned to it.
+_PY_UMS_PATH = (r"(?:Path\(\s*)?[\"'][^\"'\n]*(?:memories?/|MEMORY\.md|CLAUDE\.md|skills/|shared/)"
+                r"[^\"'\n]*[\"']\s*\)?")
+PY_UMS_VARIABLE = re.compile(r"\b(\w+)\s*=\s*" + _PY_UMS_PATH)
+
+
+def _python_writes_ums_path(command):
+    """True when a Python script writes a memory, skill or shared path it spells out.
+
+    The path must be the one written, directly or through one variable, so a
+    script that reads a memory file and writes another file does not count.
+    """
+    if not re.search(r"\bpython[\d.]*\b", command):
+        return False
+    targets = [_PY_UMS_PATH, *(rf"\b{name}\b" for name in PY_UMS_VARIABLE.findall(command))]
+    target = "(?:" + "|".join(targets) + ")"
+    mode = r"(?:mode\s*=\s*)?[\"'](?:[wax]|r\+)"
+    return bool(re.search(
+        rf"\bopen\(\s*{target}\s*,\s*{mode}|{target}\s*\.(?:write_text\(|open\(\s*{mode})",
+        command))
+
+
 def shell_writes_ums_path(command):
-    """True when `command` redirects or tees into a memory, skill or shared path."""
+    """True when `command` writes a memory, skill or shared path."""
     bare = _QUOTED_ARG.sub(lambda m: m.group(0) if m.group(1) else " ", command)
-    return bool(SHELL_UMS_WRITE.search(bare))
+    return bool(SHELL_UMS_WRITE.search(bare) or INPLACE_UMS_EDIT.search(bare)
+                or _python_writes_ums_path(command))
+
+
 # A memory, skill or shared path named in a shell command, so its file name
 # can be matched against the reply that reports the pass.
 SHELL_UMS_TARGET = re.compile(r"[\w./~-]*(?:memories?/|skills/|shared/)[\w./-]+")
@@ -388,7 +421,7 @@ GITHUB_FILE_WRITES = ("mcp__github__create_or_update_file", "mcp__github__push_f
 
 def records(path):
     with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
+        for line in standard_lines(fh):
             try:
                 yield json.loads(line)
             except Exception:

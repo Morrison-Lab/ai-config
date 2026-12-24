@@ -220,7 +220,7 @@ check(
 )
 check(
     "result-gated scripts are skipped on Cursor",
-    {"no-push-without-self-review.py", "no-unreviewed-pr.py", "no-unmonitored-pr.py"}
+    {"no-unreviewed-pr.py", "no-unmonitored-pr.py"}
     <= mod.SKIP_WITHOUT_TOOL_RESULT,
 )
 check(

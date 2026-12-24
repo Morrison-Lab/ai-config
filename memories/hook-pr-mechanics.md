@@ -205,3 +205,16 @@ Measured 2026-12-03 on ai-config#6456.
   A cloud container has no agy.
   Word the post as what ran, not "waived".
   For example: "no non-Claude review ran; the PR comment lists what I tried".
+- A new warn-only hook needs a one-line `Why not deny: <reason with an issue or PR URL>` in its docstring, because [`scripts/check-hook-deny-default.py`](https://github.com/Morrison-Lab/ai-config/blob/main/scripts/check-hook-deny-default.py) anchors on the line and a wrapped line fails.
+  It finds its own path with `os.path.realpath(__file__)`, never `abspath`, for `scripts/check-hook-file-resolution.py`.
+  A README catalog matcher cell takes `a\|b`, not a parenthesised group, and `python3 scripts/gen-hooks-plugin.py` regenerates the plugin copy.
+  A new hook also needs a writer-layer `.md` edit and a reviewer-layer `.claude/agents/*.md` edit.
+- A warning annotation on `review / review` that begins "OpenCode attempt 1/3 reached a usage limit" appears on most runs.
+  It is benign when the retry's review is clean.
+  Disposition it in the `Annotation dispositions for head <sha7>:` comment.
+- A PR that edits a `shared/workflow/` rule needs a `skills/*/SKILL.md` edit or the body line `skill-impact: none - <reason>`, or `new-line-breaks` fails.
+  The same job fails an em dash on an added line.
+  Check with `python3 scripts/check-ascii-punctuation.py --diff --base origin/main`.
+- After a squash-merge, run `git fetch origin main` alone, then `git checkout -q -B <work branch> origin/main`, before opening the next PR on the same branch.
+- Pushing a second commit while a review runs turns `require-review` red on the first commit.
+  See [`efficient-pr-babysitting.md`](https://github.com/Morrison-Lab/ai-config/blob/main/shared/workflow/efficient-pr-babysitting.md) ("push racing push").

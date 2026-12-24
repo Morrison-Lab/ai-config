@@ -107,6 +107,25 @@ The squash message did.
 - **Don't:** treat a following dash, or a later `Refs #N`, as protection
   --- the keyword-plus-number substring is enough.
 
+## Position and quoting do not shield a keyword
+
+The scan of commit messages on the default branch reads the body as well as the subject.
+Five commits pushed to a test repository by 2026-08-17, one reference each, gave this ([#1558](https://github.com/Morrison-Lab/ai-config/issues/1558)):
+
+| Where the reference sat | Issue |
+| --- | --- |
+| closing keyword alone on a body line | closed |
+| closing keyword in the middle of a sentence | closed |
+| closing keyword inside parentheses | closed |
+| closing keyword behind a `>` quote marker | closed |
+| `refs` | stayed open |
+
+Whether a squash merge carries the branch's commit messages to the default branch is a repository setting.
+A PR description closes issues on a merge into the default branch whatever that setting is, so check both texts.
+
+- **Do:** search the whole commit message for a keyword before a number.
+- **Don't:** rely on a quote marker, parentheses or surrounding prose to disarm one.
+
 ## A PR number in a commit subject closes that PR
 
 The scan treats `fix #N` as a closing keyword whether `#N` is an issue or a pull request.

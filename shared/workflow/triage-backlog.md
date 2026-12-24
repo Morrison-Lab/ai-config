@@ -48,6 +48,7 @@ The option has no default, because the number is the maintainer's to choose.
 A run over the ceiling still exits 0, so the report never stops the labelling.
 The count is the number of open issues the run read, before it closed any.
 The run stops when the repository has `--limit` open issues (1000 by default) or more, so the count is never a truncated one.
+ai-config's workflow and the [`triage`](../../skills/triage/SKILL.md) skill pass `--limit 10000`, because its backlog passed 1000 in November 2026 and the default stopped the weekly run from 2026-11-23 on ([#7026](https://github.com/Morrison-Lab/ai-config/issues/7026)).
 
 In ai-config, `.github/workflows/triage-backlog.yml` runs this mode every Monday at 07:00 UTC, and on a manual dispatch.
 It calls the shared workflow [`triage-backlog.yml`](https://github.com/Morrison-Lab/gha/blob/v3/.github/workflows/triage-backlog.yml) in `Morrison-Lab/gha` ([gha#1900](https://github.com/Morrison-Lab/gha/issues/1900)), which runs gha's copy of the script.

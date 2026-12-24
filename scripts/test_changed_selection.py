@@ -44,7 +44,7 @@ FILES = {
     "hooks/stale.py": "\n",
     "hooks/broken.py": "def (\n",
     "hooks/uses_broken.py": "import broken\n",
-    "hooks/nul.py": "x = 1\0\n",
+    "hooks/nul-byte.py": "x = 1\0\n",
     "hooks/run.sh": "cat shellcfg.txt\n",
     "hooks/shellcfg.txt": "\n",
     "scripts/lib/shared.py": "\n",
@@ -100,7 +100,7 @@ def test_selector():
             check("a suite reaching an unparsable file always runs, and says so",
                   sel.needed(["hooks/broken.py"], ["hooks/unrelated.py"]) and "hooks/broken.py" in err.getvalue())
             check("so does a suite importing one", sel.needed(["hooks/uses_broken.py"], ["hooks/unrelated.py"]))
-            check("a file with a NUL byte counts as unparsable", sel.needed(["hooks/nul.py"], ["hooks/unrelated.py"]))
+            check("a file with a NUL byte counts as unparsable", sel.needed(["hooks/nul-byte.py"], ["hooks/unrelated.py"]))
         check("a shell seed's mentions are read", sel.needed(["hooks/run.sh"], ["hooks/shellcfg.txt"])
               and not sel.needed(["hooks/run.sh"], ["hooks/unrelated.py"]))
         check("scripts/lib without its slash selects every suite", sel.needed(seeds, ["scripts/lib"]))

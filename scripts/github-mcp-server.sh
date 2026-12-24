@@ -53,7 +53,9 @@ pinned_sha256() {
 
 sha256_of() {
   if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$1" | cut -d' ' -f1
+    # From stdin: given a name with a backslash in it, as a Windows path has,
+    # sha256sum starts its line with one, and no checksum then matches.
+    sha256sum <"$1" | cut -d' ' -f1
   else
     shasum -a 256 "$1" | cut -d' ' -f1
   fi

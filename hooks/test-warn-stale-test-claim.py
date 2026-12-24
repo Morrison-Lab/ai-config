@@ -59,6 +59,19 @@ CASES = [
     # went unmatched while "probe cases pass" matched.
     ([edit(), PROBE, say("All 25 probe cases passed.")], True,
      "the identical incident claim in past tense ('passed') still warns"),
+    # Projects threads reply through post_message, not a text block (#5075).
+    ([edit(), {"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "mcp__hearthbot__post_message",
+         "input": {"text": "The suite passed."}}]}}], True,
+     "a post_message test claim after an edit warns"),
+    ([edit(), {"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "Bash",
+         "input": {"text": "The suite passed."}}]}}], False,
+     "a non-reply tool's input text is not read as a claim"),
+    ([edit(), {"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "mcp__hearthbot__post_message",
+         "input": "not a dict"}]}}, say("The suite passed.")], True,
+     "a reply tool with a non-dict input does not abort the scan"),
     ([edit(), say("The suite passed.")], True,
      "'the suite passed' (past tense) still warns"),
     ([edit(), say("The probe cases passed.")], True,

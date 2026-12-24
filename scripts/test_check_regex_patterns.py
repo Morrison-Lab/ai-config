@@ -9,14 +9,17 @@ Verifies that:
   5. Dynamic probe execution detects exponential backtracking timeouts on crafted payloads.
   6. Safe, disjoint, and bounded regex patterns pass cleanly with zero findings.
   7. AST regex extraction correctly extracts calls (`re.compile`, `re.search`, `re.sub`, etc.) and flags.
-  8. CLI arguments (`--json`, `--timeout`, `--no-dynamic`, `--strict`) behave as expected.
+  8. CLI arguments (`--json`, `--timeout`, `--no-dynamic`) behave as expected.
   9. Success output encodes on a cp1252 stdout stream (ai-config#2038).
  10. `regex-safe:` markers silence a pattern only with a measured reason, and the
      repo's own baseline is zero (ai-config#3989).
+ 11. A scan with no flags fails on any finding (ai-config#7042).
 """
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -375,6 +378,30 @@ def test_synthetic_files() -> None:
 
 
 test_synthetic_files()
+
+
+def test_default_scan_fails_on_a_finding() -> None:
+    # ai-config#7042: with no flags, findings were listed, then "OK" and exit 0.
+    out, err = io.StringIO(), io.StringIO()
+    original_root = mod.ROOT
+    with tempfile.TemporaryDirectory() as td:
+        hooks = Path(td) / "hooks"
+        hooks.mkdir()
+        (hooks / "bad.py").write_text('import re\nRX = re.compile(r"(a+)+")\n', encoding="utf-8")
+        mod.ROOT = Path(td)
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                rc = mod.main(["--no-dynamic"])
+        finally:
+            mod.ROOT = original_root
+    check(
+        "default scan with a finding exits 1 and prints no OK line",
+        rc == 1 and "FAILED: Found" in err.getvalue() and "OK:" not in out.getvalue(),
+        f"rc={rc} out={out.getvalue()!r} err={err.getvalue()!r}",
+    )
+
+
+test_default_scan_fails_on_a_finding()
 
 
 # --- 5. Missing / invalid paths exit with usage code 2 ---

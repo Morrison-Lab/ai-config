@@ -178,16 +178,21 @@ def test_hunkless_pr_diff_change_voids(repo):
     assert not carries and "diff against the base changed" in reasons[0]
 
 
+def make_executable(path, name):
+    """Stage `name` as executable, on disk too, so a later checkout is clean."""
+    (path / name).chmod(0o755)
+    # Windows has no executable bit for `git add` to read.
+    g(path, "add", "--chmod=+x", name)
+
+
 def test_mode_only_pr_diff_change_voids(repo):
     """main makes the PR's mode change too, so the diff shrinks with no text hunk."""
     path, _ = repo
-    (path / "b.txt").chmod(0o755)
-    g(path, "add", "b.txt")
+    make_executable(path, "b.txt")
     g(path, "commit", "-q", "-m", "pr makes b executable")
     approved = g(path, "rev-parse", "HEAD")
     g(path, "checkout", "-q", "main")
-    (path / "b.txt").chmod(0o755)
-    g(path, "add", "b.txt")
+    make_executable(path, "b.txt")
     g(path, "commit", "-q", "-m", "main makes b executable")
     g(path, "checkout", "-q", "pr")
     merge_main(path)

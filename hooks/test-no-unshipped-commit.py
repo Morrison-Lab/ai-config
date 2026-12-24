@@ -123,7 +123,7 @@ QUOTED_EXAMPLE = """cat > /tmp/iss.md <<'EOF'
 Its prescribed opening move:
 
 ```bash
-git commit --allow-empty -m "start: <issue title> (closes #<N>)"
+git commit --allow-empty -m "start: <issue title> (refs #<N>)"
 ```
 EOF
 gh issue create --repo o/r --title x --body-file /tmp/iss.md"""

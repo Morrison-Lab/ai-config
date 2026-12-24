@@ -85,7 +85,9 @@ Tracked as [ai-config#2981](https://github.com/Morrison-Lab/ai-config/issues/298
   with your harness's file-writing tool (Claude Code's `Write`, or its
   equivalent elsewhere), then post it with `--body-file` (or
   `-F body=@file`), rather than composing it inside a Bash heredoc.
-- **Do:** reserve `ALLOW_UNREVIEWED_PUSH=1` for the one command that is an
+- **Do:** where an older install still registers the guard
+  ([#4177](https://github.com/Morrison-Lab/ai-config/issues/4177) unregistered it on 2026-10-01),
+  reserve `ALLOW_UNREVIEWED_PUSH=1` for the one command that is an
   actual `git push`, and state why in the same turn.
 - **Don't:** read the guard's block on a body-writing command as a real
   self-review gap --- it is the sibling-import fallback reading quoted text.

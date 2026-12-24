@@ -71,6 +71,22 @@ So it is a writer and reviewer instruction.
 - **Do:** link every hyperlinkable phrase, picking an external reference or a new notes page when no notes repo covers it.
 - **Don't:** leave a phrase without a link because the lab's notes have nowhere to send it.
 
+## No links in div titles
+
+Do not put a hyperlink in the title of a div: a definition, result, example, exercise, proof, remark, solution, or callout
+(Ezra, 2026-12-23: "let's stop hyperlinking in div titles").
+This is the one exception to linking every hyperlinkable phrase.
+Leave the title's words plain, and link them where the body uses them.
+psw states the reader-facing rule at [`#no-links-in-div-titles`](https://morrison-lab.github.io/psw/chapters/paper-organization.html#no-links-in-div-titles).
+
+The links Ezra saw were on ifp's Anonymous Functions page, where the [racket-doc-links](https://github.com/Morrison-Lab/racket-doc-links) extension linked the code in "Definition 1 (`lambda`)" when the page rendered.
+[racket-doc-links#9](https://github.com/Morrison-Lab/racket-doc-links/pull/9) stops that.
+gha's `check-heading-titles` flags a link written by hand ([gha#2781](https://github.com/Morrison-Lab/gha/pull/2781)), but it reads the source, so it cannot see a link that a filter adds.
+
+- **Do:** title a definition `` #### `lambda` ``, and link `lambda` in its body.
+- **Do:** when you write or review a filter that turns text into links, make it leave div titles alone, and look at a rendered title to confirm it.
+- **Don't:** link a title's word to satisfy the rule that every phrase gets a link.
+
 ## A request to link one thing is a request to sweep the page
 
 When someone asks for one missing link on a page, the missing link is a sample of a gap, not the whole gap.

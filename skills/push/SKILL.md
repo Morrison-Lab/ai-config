@@ -32,6 +32,11 @@ Run these in order. Stop at the first one that fires and ask the user (see
 
 ### 0. A separate subagent reviewed this diff and cleared it
 
+This step is required when the push starts an automated review.
+For any other push, such as one to a branch with no pull request yet, skip this step here and push early and often.
+Run it later, before opening a ready pull request or marking a draft ready.
+See [when the review has to come before the push](../../shared/workflow/adversarial-self-review.md#when-the-review-has-to-come-before-the-push).
+
 Before pushing, dispatch the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md) subagent against `git diff origin/<default-branch>...HEAD` and wait for its verdict.
 Dispatch it in the **foreground** --- a background dispatch returns an agent id rather than a report, and you are waiting on the answer anyway.
 Brief it with the base ref, the paths, and the standards that apply.
@@ -39,10 +44,7 @@ Never brief it with your rationale for the change, per [`adversarial-self-review
 
 Address, rebut, or defer every finding it returns, then re-dispatch it, so the clean verdict describes the tree you are about to push rather than an earlier one.
 
-`hooks/no-push-without-self-review.py` gates this on Claude Code.
-Morrison-Lab/ai-config's Cursor adapter skips that script
-until [#2241](https://github.com/Morrison-Lab/ai-config/issues/2241)
-([`memories/cursor.md`](../../memories/cursor.md)).
+No hook enforces this step: `hooks/no-push-without-self-review.py` gated it until [#4177](https://github.com/Morrison-Lab/ai-config/issues/4177) unregistered it on 2026-10-01, and its `parse_report()` still reads a verdict.
 On Cursor Cloud, when `Task` lists `adversarial-reviewer`,
 call `parse_report()` from the worktree's
 [`hooks/no-push-without-self-review.py`](../../hooks/no-push-without-self-review.py)
@@ -62,51 +64,20 @@ If there is no fingerprint
 (including a stale-registered persona),
 obtain a CLI review, write that reviewer's report to a file
 under `/tmp`, and call `parse_report()` on that file.
-On Claude Code the guard admits a verdict from that subagent's own call result, or from a Bash call matching its external-reviewer pattern, which today recognizes `agy --print` and no other delegation CLI.
-Either way it admits the verdict only when it is a verdict *line* rather than a sentence quoting one, and only when the report names the commit it read (`Reviewed-Commit: <sha>`, after the verdict) and that commit is what the push would actually ship --- refspec resolved, so `push origin some-other-branch` is not covered by a verdict for `HEAD`.
-So an inline pass under a reviewer framing, a verdict quoted out of a file, the guard's own denial message, and a verdict for an earlier commit all fail to satisfy it.
+Count a verdict only when it is a verdict *line* rather than a sentence quoting one, and only when the report names the commit it read (`Reviewed-Commit: <sha>`, after the verdict) and that commit is what the push would actually ship --- `push origin some-other-branch` is not covered by a verdict for `HEAD`.
+So an inline pass under a reviewer framing, a verdict quoted out of a file, and a verdict for an earlier commit do not count.
 Review after committing, therefore, not before.
 
-Override by prefixing the push itself with `ALLOW_UNREVIEWED_PUSH=1` when no verdict can exist for the guard to check --- and say in your reply that you used it and why:
+When no verdict can exist, push anyway and say in your reply which case applies:
 
 - the initial empty PR branch under [`pr-on-claim`](../../shared/workflow/pr-on-claim.md), which carries nothing to review;
-- a review delivered by a CLI the guard does NOT recognize, whose verdict never becomes an `Agent` call's result
-  (an `agy --print` review is not this case: the guard admits it directly, so overriding for one is both unnecessary and a worse record than the real thing);
-- a session where the reviewer agent is unregistered ([ai-config#1921](https://github.com/Morrison-Lab/ai-config/issues/1921)) or registered from a stale definition, which is the case on any rollout of a change to the persona itself;
 - an emergency.
 
-On a session whose pushes go through Morrison-Lab/ai-config's
-Cursor adapter, default: do not prefix.
-The prefix is inert for the adapter
-until [#2241](https://github.com/Morrison-Lab/ai-config/issues/2241)
-makes the adapter run that guard
-(the skip and the `parse_report` gate are earlier in this step).
-If a native `PreToolUse` deny from
-`no-push-without-self-review` is observed on the push,
-prefix for that native guard.
-The empty [`pr-on-claim`](../../shared/workflow/pr-on-claim.md)
-`--allow-empty` branch
-has no report to parse: do not invent one,
-do not refuse that push for lack of a verdict,
-and say in the reply that the carve-out was used.
-The carve-out is `git rev-list --count origin/<default-branch>..HEAD`
-equal to 1 and `git diff --quiet HEAD^ HEAD` exit 0
-in the checkout whose push follows.
-Exit 1 means a diff; exit 128 means the command failed.
-Both conditions passing is the `--allow-empty` pr-on-claim commit.
-`git diff origin/<default-branch>...HEAD` empty is tree equality,
-not "this branch carries nothing".
-A net-zero tree of other commits is not the carve-out.
-After [#2241](https://github.com/Morrison-Lab/ai-config/issues/2241)
-makes the adapter run that guard,
-the prefix is the documented escape
-when the guard cannot see a verdict.
-The adapter skip makes the prefix inert for the adapter only.
-Do not pair the project adapter with native Claude hooks
-(desktop Cursor with third-party Claude hooks plus this project adapter;
-see [`memories/cursor.md`](../../memories/cursor.md)).
+The empty branch is one where `git rev-list --count origin/<default-branch>..HEAD` is 1 and `git diff --quiet HEAD^ HEAD` exits 0.
+Exit 1 means a diff, and exit 128 means the command failed.
+An empty `git diff origin/<default-branch>...HEAD` does not show it, since several commits can cancel out to the same tree.
 
-The prefix has to be on the pushing command, not merely somewhere on the line: an override the guard accepted from anywhere was how a commit message quoting this very paragraph disarmed it.
+`ALLOW_UNREVIEWED_PUSH=1` was that hook's override, so the prefix does nothing now.
 
 **Then run the CI validators locally, and read the denominator line.**
 
@@ -137,6 +108,7 @@ It does not yet tell a slice from a full run (ai-config#5428).
 Any non-zero row is a red CI job waiting to happen: fix it before pushing,
 per [`fully-clean`](../../shared/workflow/fully-clean.md).
 (ai-config#1940, #1262.)
+`hooks/no-push-with-personal-identifiers.py` runs `scripts/check-personal-identifiers.py` on the push itself and denies it while a shared file names a lab machine, home path or maintainer account (ai-config#5187).
 
 - **Do:** read the run's closing summary count, and account for every failed step by name before pushing (each step's rc is in the run's table).
 - **Don't:** grep the output for one marker such as `FAIL:` and treat its absence as a pass.
@@ -275,7 +247,7 @@ Once every check passes, push with the standard upstream + retry backoff:
 git push -u origin HEAD   # PUSH
 ```
 
-`HEAD` rather than `"$BRANCH"`, deliberately: a shell variable reaches the pre-push guard unexpanded, so it cannot resolve which commits the push would ship and refuses.
+`HEAD` rather than `"$BRANCH"`, deliberately: a hook sees a shell variable unexpanded, so only `HEAD` tells it which commits the push would ship.
 `-u origin HEAD` sets the upstream to the current branch just the same.
 
 If the push fails on a **network** error, retry up to 4 times with exponential
@@ -283,8 +255,8 @@ backoff (2s, 4s, 8s, 16s). Do **not** retry — and do **not** force-push — if
 fails because the remote rejected a non-fast-forward (that's check #2 surfacing
 late: fetch, reconcile, re-run the checks).
 
-After a successful push, if the branch has no PR yet, open one (ready for
-review, not a draft).
+After a successful push, if the branch has no PR yet, run step 0 on
+this head if it was skipped, then open one (ready for review, not a draft).
 Immediately maintain an active monitoring loop or scheduled wake mechanism.
 Actively query current-head CI/pipeline status (`gh pr checks` / `glab ci list` or `glab mr view`) and review verdicts (`gh pr view` / `glab mr view`) until that round reaches a terminal state, re-arming the poll while work remains.
 
@@ -303,12 +275,6 @@ Actively query current-head CI/pipeline status (`gh pr checks` / `glab ci list` 
 
 ## Proactive hook compliance
 
-- **`no-push-without-self-review.py`**: Blocks `git push` unless a clean verdict for the exact commit
-  being pushed (`Reviewed-Commit: <HEAD_SHA>`) came from an adversarial self-review subagent, or from
-  a review by a CLI the guard recognizes, which today means `agy --print` and no other.
-  Pushes to `Morrison-Lab/mln`, `mlg` and `mlr` are exempt (listed in the hook's exempt-repository constant).
-  Dispatch the reviewer in the foreground and resolve all findings before pushing.
-  Use `ALLOW_UNREVIEWED_PUSH=1` only for the empty `pr-on-claim` commit or documented exceptions.
 - **`no-clobbering-push.py`**: Denies bare `git push -f`/`--force` and warns if remote tip has diverged.
   Always run `git ls-remote --heads origin <branch>` immediately before pushing,
   and use `--force-with-lease --force-if-includes`.

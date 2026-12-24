@@ -59,7 +59,10 @@ For every staged entry, check:
   ago may have been fixed, superseded, or contradicted since — re-check
   before promoting, don't just trust the timestamp.
 - **Redundancy** — does an existing `CLAUDE.md`/`memories/*.md` entry
-  already say this? Grep the likely destination file first. If it's a
+  already say this?
+  Run the corpus-wide search in [`ums`](../ums/SKILL.md) step 3,
+  since a `shared/` fragment or a skill may own it as easily as the destination file.
+  If it's a
   near-duplicate, either skip it or fold in anything the existing entry
   lacks rather than adding a second copy.
 - **Evidence** — is there a concrete example backing the claim (a command,

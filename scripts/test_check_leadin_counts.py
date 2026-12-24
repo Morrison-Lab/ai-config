@@ -246,15 +246,16 @@ def main():
     check("scan reports the population it examined", examined == 2)
     check("scan skips a non-markdown file", len(found) == 1)
 
-    check("main exits 1 on a mismatch", leadin.main([str(bad)]) == 1)
     check("main exits 0 when every count matches", leadin.main([str(good)]) == 0)
 
     # The step is a hard gate, so a mismatch annotates at error level: a
-    # ::warning renders as non-blocking while the job goes red.
+    # ::warning renders as non-blocking while the job goes red. Output is
+    # captured, or the runner annotates every green run with it (ai-config#5415).
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        leadin.main([str(bad)])
+        rc = leadin.main([str(bad)])
     printed = buffer.getvalue()
+    check("main exits 1 on a mismatch", rc == 1)
     check("a mismatch annotates at error level", "::error file=" in printed)
     check("a mismatch does not annotate at warning level",
           "::warning" not in printed)
@@ -263,11 +264,14 @@ def main():
     # from one that passed, so an empty population is exit 2.
     real_tracked = leadin.tracked_files
     leadin.tracked_files = lambda: []
+    buffer = io.StringIO()
     try:
-        rc = leadin.main([])
+        with contextlib.redirect_stderr(buffer):
+            rc = leadin.main([])
     finally:
         leadin.tracked_files = real_tracked
     check("examining zero files exits 2, not 0", rc == 2)
+    check("examining zero files annotates at error level", buffer.getvalue().startswith("::error::"))
 
     print(f"\n{passes} passed, {failures} failed")
     return 1 if failures else 0

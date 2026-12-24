@@ -4,7 +4,10 @@ pairs. Apply it when the grouping is only needed for one operation.
 
 ```r
 # Preferred — grouping is scoped to this summarise(), no ungroup() needed
-df |> summarise(mean_x = mean(x), .by = group_col)
+df |> summarise(
+  mean_x = mean(x),
+  .by = group_col
+)
 
 # Avoid — group_by() persists and must be manually ungroup()'d
 df |> group_by(group_col) |> summarise(mean_x = mean(x)) |> ungroup()

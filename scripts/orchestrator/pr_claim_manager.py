@@ -2,7 +2,7 @@
 
 Implements the repository standard pr-on-claim workflow:
 1. Branch from main with dedicated naming (feat/issue-<N> or fix/issue-<N>).
-2. Create empty commit: "start: <title> (closes #<N>)".
+2. Create empty commit: "start: <title> (refs #<N>)".
 3. Push branch to origin.
 4. Open draft PR on GitHub linking the issue.
 5. Post claim comment on the issue.
@@ -112,7 +112,7 @@ class PRClaimManager:
             )
 
             # 3. Create empty commit inside worktree
-            commit_msg = f"start: {issue_title} (closes #{issue_number})"
+            commit_msg = f"start: {issue_title} (refs #{issue_number})"
             self._run_cmd(["git", "commit", "--allow-empty", "-m", commit_msg], cwd=wt_path)
 
             # 4. Push branch to origin

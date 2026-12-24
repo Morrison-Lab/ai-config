@@ -22,6 +22,9 @@ The AdamW, Adam and He et al. statements in lds#599 to #602 were first written f
 - **Do:** tell it to save downloads outside any git repo (such as `~/Downloads/<topic>/`) and to commit and push nothing.
 - **Do:** ask for verbatim quotes with section and page, so the thread does the fact-check.
 - **Do:** send follow-up briefs through `start_rc_session` again (it returns `running` and delivers them), and `stop_rc_session` when done.
+- **Do:** treat `stop_rc_session` as not atomic: it ends the consent, and a command already running (an upload to Canvas, say) is not cancelled ([#5080](https://github.com/Morrison-Lab/ai-config/issues/5080)).
+  Before stopping a rushed run, tell it not to upload, and afterwards read the target (a Canvas file's `updated_at`) to learn what the run did.
+- **Don't:** assume a stop that was issued in the same minute as a student-facing upload prevented it.
 - **Don't:** put paper text in any repo (copyright);
   a one-sentence quote in a PR is fine.
 - The Linux machine did not appear in `list_devices` on 2026-10-12;

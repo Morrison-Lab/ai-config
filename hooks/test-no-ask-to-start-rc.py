@@ -16,6 +16,8 @@ COMMENT = "mcp__github__add_issue_comment"
 
 # (name, tool, field, text, should_deny)
 CASES = [
+    ("ask after a quoted line", POST, "text", "> earlier note\n\nPlease start Remote Control on cf463-02.", True),
+    ("ask only inside a quoted line", POST, "text", "> Please start Remote Control on cf463-02.\n\nThat is done.", False),
     ("please start RC", POST, "text", "Please start Remote Control on cf463-02 so I can run the dry run.", True),
     ("can you run claude remote-control", POST, "text", "Can you run `claude remote-control` in ~/Documents/claude-fetch?", True),
     ("you need to launch RC", POST, "text", "You'll need to launch RC on the XPS before I can continue.", True),
@@ -49,6 +51,12 @@ CASES = [
     ("question about past ask", POST, "text", "Why did I ask you to start Remote Control?", False),
     ("nested card field", "mcp__hearthbot__post_widget", "body", {"a": ["Please start Remote Control"]}, True),
     ("unrelated stop then ask", POST, "text", "Stop what you're doing and please start Remote Control.", True),
+    ("messages that ask you to", "mcp__github__create_pull_request", "body", "The hook blocks messages that ask you to start Remote Control.", False),
+    ("posts which ask you to", POST, "text", "It denies posts which ask you to run Remote Control.", False),
+    ("a bare ask you to", POST, "text", "I ask you to start Remote Control.", True),
+    ("messages that, then a real ask", POST, "text", "After messages that fail, please start Remote Control.", True),
+    ("messages that please", POST, "text", "I sent messages that please start Remote Control.", True),
+    ("a described ask, then a real one", POST, "text", "It blocks messages that ask you to start Remote Control. Please start Remote Control.", True),
     ("bullet describing the hook", "mcp__github__create_pull_request", "body", "- Start Remote Control sessions via start_remote_control instead of asking.", False),
     ("run remote control tests", "mcp__github__create_pull_request", "body", "Run remote control tests: all pass.", False),
     ("enable support", "mcp__github__create_pull_request", "body", "Enable remote control support in the config schema.", False),

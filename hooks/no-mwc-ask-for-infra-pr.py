@@ -18,24 +18,60 @@ whose changed paths all match no-unauthorized-merge.py's INFRA_PATH_PATTERNS
 (the single source of truth for "infra path"). A message that says the PR merges
 under the infra grant is allowed. Fails open on any parse or lookup trouble.
 
-The fixed-form card asking to merge a PR whose merge the auto-mode classifier
-refused in this session, with no release since, is allowed (ai-config#6263;
-block-redo-denied-write-via-other-tool.py's `card_ref` gives the form: "Can I
-merge PR?", "Merge it" with "I merge PR", and a declining option, where PR is
-the pull URL or owner/repo#N). A standing grant does not clear a classifier denial, and that hook
-refuses the retry until the user taps the card or names the PR, so this card is
-the only way forward. Any other card or message is judged as usual. The check
-is that hook's `is_denied_merge_card`, so both hooks agree on what is live.
+After the auto-mode classifier refuses a merge, one ask about that PR passes, as a
+card or a message to the user, whatever its wording (`refused_merge_ask`, ai-config#7077). A
+standing grant does not clear a classifier denial, so asking is the only way
+forward, and four earlier fixes that each passed one card wording let the
+deadlock come back (ai-config#6263, #6760, #6950, #6960). The ask must name
+that one PR alone: a second PR, a group of PRs, an `mwc`, or a request that the
+coordinator merge it, is judged as usual. The
+refusal is known in one of two ways:
 
-In a claude.ai project thread, which keeps no transcript on disk, when
-`transcript_path` names no file with a turn in it (transcript_meta.transcript_readable;
-elsewhere a missing transcript is still judged strictly), no denial can be seen, so the fixed-form card passes with
-a notice instead (ai-config#6760, #6755), and a refusal of any other ask spells
-out that card (ai-config#6770, #6950, #6960).
+  * a readable transcript shows it, with no release since
+    (block-redo-denied-write-via-other-tool.py's `live_merge_denials`);
+  * in a claude.ai project thread, which keeps no transcript on disk
+    (transcript_meta.transcript_readable; elsewhere a missing transcript is
+    still judged strictly), the ask itself says that auto mode refused the merge.
+    It then passes with a notice, since the hook cannot check the statement.
+
+The fixed-form card ("Can I merge PR?", "Merge it" with "I merge PR", and a
+declining option; that hook's `card_ref`) also passes in both, without the
+statement (ai-config#6263, #6760, #6755). It is the one card whose tap releases
+the retry guard where a transcript is readable. None of this lets a merge run.
+
+Three things that are not asks pass, each decided by a fact or a fixed form
+rather than by more wording patterns:
+
+- A reference GitHub says is already merged, or is an issue rather than a pull
+  request, since neither can wait on a merge word (ai-config#6110, #6134). The
+  read happens only for a reference about to be denied, and a read that fails
+  or runs out of time leaves the denial standing. A text that still asks once
+  each sentence that only reports a finished merge (`MERGE_REPORT`) is taken
+  out, or a merge card, must also name an open PR the ask can be about. Without one, the ask is
+  about a PR it does not name ("the fix for ai-config#6063 needs your mwc").
+- `mwc` inside a URL, a file name or a hook name (ai-config#5595, #5777, #6574).
+- The "Waive the check" card of strict-merge-policy.md, recognized by
+  block-merge-without-clean-checker.py's own matcher (ai-config#7033). Its
+  question must ask to waive and say nothing of merging, no part may say `mwc`,
+  and only the sentence that asks to waive may call the PR infrastructure. Any
+  PR it names beyond the waived ones is judged as usual.
+
+LIMIT: a sentence that calls its PRs infrastructure and asks to merge is denied
+without a lookup, even when each PR it names is merged, because the ask can be
+about the PRs it does not name ("gha#1 is merged; the other caller PRs need
+your word to merge"). A report of a finished merge in a sentence that neither
+`MERGE_REPORT` nor `GRANT_STATED` matches can be denied too, and the refusal
+names a form that passes. The other way round, an ask that leans on a report
+line without its own merge wording ("gha#1 merged on your mwc.", then "Same for
+the next one?") passes, and an unnamed infra PR passes when the
+same text names an open PR to ask about ("lds#7 and the fix for ai-config#6063
+need your mwc"): the ask is then taken to be about the open one.
 """
+import functools
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 
@@ -44,6 +80,14 @@ REPLY_TOOL = re.compile(
     r"request_decision|message_coordinator)$")
 CARD_TOOL = re.compile(r"request_decision$")
 MWC = re.compile(r"\bmwc\b", re.I)
+# One word of a message, split at the punctuation that surrounds a name or a link.
+TOKEN = re.compile(r"[^\s()<>\[\]{}`'\",;|=\u2013\u2014\u2018\u2019\u201c\u201d]+")
+# A word that is a name holding "mwc", not the grant: a URL, a file name, the
+# skill's own directory, or a hook name with "mwc" between hyphens.
+NAME_WITH_MWC = re.compile(
+    r"https?://\S*|[\w./-]*\.(?:py|md|qmd|sh|json|ya?ml|csv|txt)(?:[:#][\w-]*)?"
+    r"|(?:[\w.-]*/)*skills/mwc/?|(?=\S*\w-mwc-\w)[\w./-]+",
+    re.I)
 GRANT_STATED = re.compile(
     r"infra(?:structure)?[- ](?:pr )?grant|standing (?:infra|mwc|merge)|\bno mwc\b|"
     r"without (?:an? )?(?:fresh )?mwc|merg(?:e|es|ed|ing) under",
@@ -75,11 +119,88 @@ MERGE_ASK = re.compile(
     r"|\bmerg\w*[^.?!\n]{0,40}\b(?:needs?|awaits?|awaiting|waits?\s+(?:on|for))\s+(?:your|you|ezra|the\s+user)\b"
     r"|\b(?:needs?|awaits?|awaiting|waits?\s+(?:on|for))\s+(?:your|you|ezra|the\s+user)\b[^.?!\n]{0,40}\bmerg",
     re.I)
+# A conditional offer is an ask too: 'If you say "merge", I'll merge the four
+# ready ones' (2026-12-21, over dependency bumps).
+MERGE_OFFER = re.compile(
+    r"\b(?:if|once|when)\s+you\s+(?:say|reply)\s+[\"'`*\u201c]*merge\b"
+    r"|\b(?:say|reply)\s+[\"'`*\u201c]*merge[\"'`*\u201d]*\s+and\s+I\b"
+    r"|\b(?:say|give(?:\s+me)?)\s+the\s+word\b[^.?!\n]{0,40}\bmerg",
+    re.I)
+# An offer whose object points back to something named earlier in the message.
+BACK_REF = re.compile(
+    r"\bmerge\s+(?:them|these|those|all|both)\b|\bmerge\s+the\s+(?:\w+\s+){0,3}ones\b", re.I)
 # Words that call the PRs infrastructure, so no lookup is needed to know.
 INFRA_WORD = re.compile(
     r"\binfra(?:structure)?\b|\b(?:caller|workflow|ci|tooling|hook|config(?:uration)?)\s+(?:pr|prs|pull\s+requests?)\b"
     r"|\.github/",
     re.I)
+BUMP_WORD = re.compile(
+    r"\bdependabot\b|\b(?:dependency|submodule|lockfile|actions?)(?:[- ](?:version|pointer|pin))?"
+    r"[- ](?:bumps?|updates?)\b",
+    re.I)
+# A bump that edits a manifest can add a dependency, so it is not on the infra list.
+MANIFEST = re.compile(r"\bpackage\.json\b|\bDESCRIPTION\b|\brequirements\.txt\b|\bpyproject\.toml\b")
+
+
+def names_infra(part, context, text):
+    """True when `part` calls a PR infrastructure.
+
+    `context` is what the offer can refer to; `text` is the whole message.
+    A bump word alone settles it only when the context names no PR: a content PR
+    can carry a bump, so a named PR is judged by its changed paths instead.
+    """
+    if INFRA_WORD.search(part):
+        return True
+    return bool(BUMP_WORD.search(part) and not MANIFEST.search(text) and not refs(context))
+
+
+# "Auto mode refused my merge", "my merge was blocked by the classifier" (ai-config#7077).
+_REFUSER = r"\b(?:auto[- ]mode|classifier)\b"
+_REFUSED = r"\b(?:refused|denied|blocked|rejected|declined|stopped)\b"
+MERGE_REFUSED = re.compile(
+    rf"{_REFUSER}[^.?!\n]{{0,40}}{_REFUSED}|{_REFUSED}\s+by\s+(?:the\s+)?{_REFUSER}", re.I)
+NOT_ASSERTED = re.compile(
+    r"\b(?:if|unless|whether|in\s+case|not|never|no|nothing|might|may|could|would)\b|n't\b", re.I)
+# "No checks fail, but auto mode refused": the negation belongs to the first part.
+CONTRAST = re.compile(r";|\bbut\b", re.I)
+# An ask that reaches past one PR, in a sentence that speaks of merging.
+PLURAL_PRS = re.compile(r"\b(?:PRs|pull\s+requests)\b", re.I)
+MERGE_GROUP = re.compile(
+    r"\bmerg(?:e|ing)\s+(?:(?:the|and|of)\s+)?"
+    r"(?:all|every\w*|any\w*|each|both|others?|rest|remaining|them|(?:these|those)(?!\s+changes?\b))\b"
+    r"|\b(?:and|or|plus|with|then)\s+(?:all\s+)?(?:the\s+)?(?:all|every\w*|any\w*|others?|rest|remaining)\b", re.I)
+# A whole sentence that only widens the ask before it: "And the rest?", "Then all others."
+MORE_OF_THEM = re.compile(
+    r"\s*(?:(?:and|or|also|plus)\s+)?(?:then\s+)?(?:for\s+)?(?:all\s+)?(?:the\s+)?(?:rest|others?|remaining)"
+    r"(?:\s+(?:ones?|PRs?|pull\s+requests?))?(?:\s+(?:too|as\s+well))?\s*[.?!]*\s*", re.I)
+MERGING = re.compile(r"\bmerging\b", re.I)
+# One whole sentence that reports finished merges and nothing more: "gha#1 is
+# merged as 7cca351, so it no longer needs you." or "gha#1 and gha#2 merged under
+# the standing mwc." It is matched end to end on purpose. A looser pattern has to
+# guess whether the words around it are an ask, and each guess left a way past.
+_NAMED = (r"(?:\[[\w./-]*#\d+\]\(https?://[^\s()]+\)|https?://github\.com/[\w.-]+/[\w.-]+/pull/\d+"
+          r"|[\w./-]+#\d+)")
+MERGE_REPORT = re.compile(
+    rf"\s*(?:[-*]\s+)?{_NAMED}(?:(?:,\s*and|,|\s+and)\s+{_NAMED})*"
+    r"\s+(?:(?:is|are|was|were|has|have)\s+)?(?:already\s+)?merged"
+    r"(?:\s+as\s+`?[0-9a-f]{7,40}`?)?"
+    r"(?:,?\s+(?:under|on|with)\s+(?:(?:the|your|his|ezra['\u2019]s)\s+)?(?:(?:standing|infra)\s+)*`?mwc`?(?:\s+grant)?"
+    r"|,?\s+so\s+(?:it\s+no\s+longer|they\s+no\s+longer|nothing)\s+needs?\s+(?:you|your\s+(?:`?mwc`?|word)))?"
+    r"[.!]?\s*", re.I)
+# A hyphenated name holding "merge" ("merge-ask hook", "no-merge-gate"), not a
+# merge request (ai-config#7079). Blanked to same-length filler so positions hold.
+# A token with a merge verb in it ("auto-merge it", "re-merge", "x-merge-and-delete
+# it") is an ask, so it stays visible wherever the verb sits in the token.
+MERGE_NAME = re.compile(r"(?<![\w-])(?=[\w-]*merg)\w+(?:-\w+)+", re.I)
+MERGE_VERB_FORM = re.compile(r"(?:^|-)(?:auto|re)-merg|(?:^|-)merg\w*-(?:and|then|it|them)\b", re.I)
+
+
+def blank_merge_names(text):
+    """*text* with each hyphenated merge name blanked, and each merge-verb token kept."""
+    return MERGE_NAME.sub(
+        lambda m: m.group() if MERGE_VERB_FORM.search(m.group()) else "x" * len(m.group()), text)
+
+WAIVES = re.compile(r"\bwaiv(?:e|er|ing)\b", re.I)
 NOT_A_REPO = frozenset({"pr", "prs", "main", "master", "the", "it", "this", "that", "all", "and"})
 
 REASON = (
@@ -91,7 +212,7 @@ REASON = (
     "the fully-clean checker exits 0, in a project thread too: a project may have no runner "
     "thread, and Ezra's rule is that the thread that finishes an infra PR merges it "
     "(2026-11-20: \"always handle infra PRs yourself\"; ai-config#6231). Say it merges under "
-    "the infra grant, and drop it from the mwc list. ai-config#5097, #5111."
+    "the infra grant, and drop it from the mwc list. Already merged? Write \"<repo>#<N> merged under the infra grant.\" ai-config#5097, #5111."
 )
 
 
@@ -130,44 +251,107 @@ def load_merge_hook():
 _REDO_HOOK = None
 
 
-def is_denied_merge_card(card, path):
-    """True when *card* is the fixed-form ask about a refused merge (ai-config#6263)."""
+def load_redo_hook():
+    """Import the classifier-denial guard once; None when it cannot load."""
     global _REDO_HOOK
-    if not path or load_sibling is None:
-        return False
-    if _REDO_HOOK is None:
+    if _REDO_HOOK is None and load_sibling is not None:
         _REDO_HOOK = load_sibling(__file__, "block-redo-denied-write-via-other-tool.py",
                                   "_sib_redo")
-    return bool(_REDO_HOOK and _REDO_HOOK.is_denied_merge_card(card, path))
+    return _REDO_HOOK
+
+
+def is_denied_merge_card(card, path):
+    """True when *card* is the fixed-form ask about a refused merge (ai-config#6263)."""
+    redo = load_redo_hook() if path else None
+    return bool(redo and redo.is_denied_merge_card(card, path))
 
 
 def blind_fixed_card(card, path):
-    """True, after printing a notice, when *card* is the fixed-form merge card and no
-    transcript is readable, so the classifier denial that licenses it cannot be seen.
+    """True when *card* is the fixed-form merge card and no transcript is readable,
+    so the classifier denial that licenses it cannot be seen (ai-config#6760)."""
+    if not transcript_is_blind(path):
+        return False
+    redo = load_redo_hook()
+    return bool(redo and redo.card_ref(card))
 
-    A claude.ai project thread keeps no transcript on disk; there the release
-    above can never fire, and an infra merge the classifier refused could be
-    neither retried nor asked about (ai-config#6760, #6755). Only the fixed
-    form passes: any other card or message is judged as usual.
-    """
-    global _REDO_HOOK
-    if load_sibling is None:
-        return False
-    try:
-        from transcript_meta import missing_transcript_context, transcript_readable
-    except Exception:
-        return False
-    if transcript_readable(path):
-        return False
-    if _REDO_HOOK is None:
-        _REDO_HOOK = load_sibling(__file__, "block-redo-denied-write-via-other-tool.py",
-                                  "_sib_redo")
-    if not (_REDO_HOOK and _REDO_HOOK.card_ref(card)):
-        return False
+
+def notify(text):
+    """Let the call through with *text* shown to the agent."""
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse", "additionalContext": text}}))
+
+
+def blind_notice(path):
+    """Print the notice for an ask that passes although its refusal cannot be seen."""
+    from transcript_meta import missing_transcript_context
     print(missing_transcript_context(
         "no-mwc-ask-for-infra-pr", "the auto-mode classifier refused this merge",
-        "post this card only for an infra merge the classifier refused; otherwise merge it "
+        "ask only about an infra merge the classifier refused; otherwise merge it "
         "yourself under the infra grant once the fully-clean checker exits 0.", path))
+
+
+def asked_refs(sentences):
+    """{(owner, repo, number)} of the PRs these sentences ask to merge."""
+    asked = set()
+    for sentence in sentences:
+        found = refs(sentence)
+        if not (MERGE_ASK.search(sentence) or MERGING.search(sentence)):
+            spans = [line.span(1) for line in MERGE_LINE.finditer(sentence)]
+            found = [f for f in found if any(a <= f[0] < b for a, b in spans)]
+        asked.update(ref for _, ref in found)
+    return asked
+
+
+def says_merge_refused(sentences, ref):
+    """True when a sentence asserts that auto mode refused to merge *ref*.
+
+    A sentence that names other PRs and not *ref* is about another merge.
+    """
+    for sentence in sentences:
+        m = MERGE_REFUSED.search(sentence)
+        if not m or not MERGE_WORD.search(sentence):
+            continue
+        if NOT_ASSERTED.search(CONTRAST.split(sentence[:m.end()])[-1]):
+            continue
+        named = {r for _, r in refs(sentence)}
+        if not named or ref in named:
+            return True
+    return False
+
+
+def refused_merge_ask(tool_input, is_card, path):
+    """True when this is an ask that names exactly one PR, whose merge auto mode refused.
+
+    Prints the notice that goes with the pass. See the module docstring.
+    """
+    text = user_text(tool_input)
+    extra = "\n".join(str(tool_input.get(k) or "") for k in ("context", "see_more", "reason"))
+    ask, rest = SENTENCE_SPLIT.split(text), SENTENCE_SPLIT.split(extra)
+    everything = ask + rest
+    if says_mwc(text) or says_mwc(extra):
+        return False
+    if any(MERGE_WORD.search(s) and (PLURAL_PRS.search(s) or MERGE_GROUP.search(s))
+           or MORE_OF_THEM.fullmatch(s) for s in everything):
+        return False
+    # Every PR the ask names counts, whatever the words around it ("Also macros#99.").
+    # A card has room for background in its context; a message can leave it out.
+    asked = asked_refs(rest) | {ref for _, ref in refs(text)}
+    if len(asked) != 1:
+        return False
+    owner, repo, number = ref = asked.pop()
+    if transcript_is_blind(path):
+        if not says_merge_refused(everything, ref):
+            return False
+        blind_notice(path)
+        return True
+    redo = load_redo_hook()
+    if redo is None:
+        return False
+    live = redo.live_merge_denials(path)
+    if (f"{owner}/{repo}", number) not in live and (None, number) not in live:
+        return False
+    if is_card:
+        notify(TAP_NOTE)
     return True
 
 
@@ -262,6 +446,86 @@ def classify(owner, repo, number, deadline):
     return None
 
 
+def says_mwc(text):
+    """True when *text* uses `mwc` as a word, not inside a URL, file or hook name."""
+    return any(MWC.search(token) and not NAME_WITH_MWC.fullmatch(token.strip(".:!?*_"))
+               for token in TOKEN.findall(text))
+
+
+_STATE = {}
+
+
+def merge_state(owner, repo, number, deadline):
+    """"settled" for a merged PR or an issue, "open" for any other PR, None when unknown.
+
+    The issues endpoint answers for both, in one read: an issue has no
+    `pull_request` field, and a merged PR has a `merged_at` in it. Any doubt
+    (no `gh`, a failed read, no time left) is None, which keeps the denial.
+    """
+    key = (owner, repo, number)
+    if key not in _STATE:
+        _STATE[key] = _read_state(owner, repo, number, deadline)
+    return _STATE[key]
+
+
+def _read_state(owner, repo, number, deadline):
+    remaining = deadline - time.monotonic()
+    if os.environ.get("NO_MWC_INFRA_HOOK_DISABLE_FETCH") or remaining < 0.5:
+        return None
+    try:
+        done = subprocess.run(["gh", "api", f"repos/{owner}/{repo}/issues/{number}"],
+                              capture_output=True, text=True, timeout=remaining,
+                              stdin=subprocess.DEVNULL)
+        data = json.loads(done.stdout) if done.returncode == 0 else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    if not isinstance(data, dict) or data.get("number") != number:
+        return None
+    if "pull_request" not in data:
+        return "settled"
+    pull = data["pull_request"]
+    if not isinstance(pull, dict):
+        return None
+    return "settled" if pull.get("merged_at") else "open"
+
+
+@functools.lru_cache(maxsize=4)
+def split_text(text):
+    """(whether *text* asks anything beyond its merge reports, every reference in it)."""
+    sentences = SENTENCE_SPLIT.split(text)
+    rest = "\n".join(s for s in sentences if not MERGE_REPORT.fullmatch(s))
+    asks = bool(says_mwc(rest) or MERGE_LINE.search(rest) or MERGE_ASK.search(rest)
+                or MERGE_OFFER.search(rest))
+    return asks, tuple(dict.fromkeys(key for s in sentences for _, key in refs(s)))
+
+
+def needs_no_word(key, text, is_card, deadline):
+    """True when reference *key* is settled and *text* asks nothing about it.
+
+    Either the text names an open PR the ask can be about, or, in a message,
+    nothing that reads as an ask is left once each `MERGE_REPORT` is taken out.
+    Otherwise the ask is about a PR the text does not name ("the fix for
+    ai-config#6063 needs your mwc"), and the denial stands.
+    """
+    if merge_state(*key, deadline) != "settled":
+        return False
+    asks, named = split_text(text)
+    if not is_card and not asks:
+        return True
+    return any(merge_state(*k, deadline) == "open" for k in named)
+
+
+def waiver_card_refs(card):
+    """The (owner/repo, number) pairs a "Waive the check" card names, else an empty set."""
+    if load_sibling is None:
+        return set()
+    question = str(card.get("question") or "") if isinstance(card, dict) else ""
+    if not WAIVES.search(question) or MERGE_WORD.search(question) or says_mwc(user_text(card)):
+        return set()
+    checker = load_sibling(__file__, "block-merge-without-clean-checker.py", "_sib_checker")
+    return checker.waiver_card_refs(card) if checker else set()
+
+
 def user_text(tool_input):
     """The user-visible text of a message, or of a decision card's question and options."""
     if not isinstance(tool_input, dict):
@@ -273,12 +537,16 @@ def user_text(tool_input):
     return "\n".join(p for p in parts if isinstance(p, str))
 
 
-def first_infra_ref(found, deadline):
+def first_infra_ref(found, text, deadline):
     """(ref, why) for the first provably infra PR among `found`, else None."""
-    for checked, (_, (owner, repo, number)) in enumerate(found, 1):
-        if checked > MAX_REFS:
-            continue
+    checked = 0
+    for _, (owner, repo, number) in found:
+        if checked >= MAX_REFS:
+            break
         why = classify(owner, repo, number, deadline)
+        if why and needs_no_word((owner, repo, number), text, True, deadline):
+            continue  # not counted, so settled references cannot use up the cap
+        checked += 1
         if why:
             return f"{repo}#{number}", why
     return None
@@ -288,11 +556,18 @@ _TRANSCRIPT = ""
 _TEXT = ""
 
 BLIND_NOTE = (
-    " If the auto-mode classifier refused this merge, retrying and asking in other words both "
-    "stay refused; the route is a decision card in exactly this form, where PR is the pull URL: "
+    " If the auto-mode classifier refused this merge, do not retry it: ask. This session keeps "
+    "no transcript to show the refusal, so say it in the ask. A message to the user, or a card with this in "
+    "its context, passes here when it says \"Auto mode refused my merge of PR.\" and asks about "
+    "that one PR and names no other, where PR is the pull URL. A card in exactly this form passes too: "
     "question \"Can I merge PR?\", option \"Merge it\" with the consequence \"I merge PR\", and "
-    "option \"Not now\" with the consequence \"It stays open\". This session keeps no transcript "
-    "to show the refusal, so that card passes here. ai-config#6770."
+    "option \"Not now\" with the consequence \"It stays open\". ai-config#6770, #7077."
+)
+TAP_NOTE = (
+    "[hook: no-mwc-ask-for-infra-pr] This card passes because the classifier refused this merge, "
+    "but the retry guard reads a tap only on the fixed card (question \"Can I merge PR?\", "
+    "\"Merge it\" with \"I merge PR\"). After a tap on any other card, the retry still needs a "
+    "typed line that names the PR. ai-config#6263, #7077."
 )
 
 
@@ -307,11 +582,11 @@ def transcript_is_blind(path):
 
 def deny(reason):
     if _TRANSCRIPT:
-        is_denied_merge_card(None, _TRANSCRIPT)  # loads the sibling
-        if _REDO_HOOK is not None:
+        redo = load_redo_hook()
+        if redo is not None:
             # While a merge denial is live, point at the fixed card rather than
             # "merge it yourself", which the retry guard refuses (ai-config#6263).
-            reason += _REDO_HOOK.denied_merge_note(_TRANSCRIPT, _TEXT)
+            reason += redo.denied_merge_note(_TRANSCRIPT, _TEXT)
     if transcript_is_blind(_TRANSCRIPT):
         reason += BLIND_NOTE
     print(json.dumps({"hookSpecificOutput": {
@@ -330,42 +605,74 @@ def main() -> int:
             return 0
         tool_input = payload.get("tool_input")
         text = user_text(tool_input)
+        if text:
+            text = blank_merge_names(text)
         is_card = bool(CARD_TOOL.search(payload["tool_name"]))
         if not text:
             return 0
         path = str(payload.get("transcript_path") or "")
         global _TRANSCRIPT, _TEXT
         _TRANSCRIPT, _TEXT = path, text
-        # The fixed-form card about a PR whose merge the classifier refused is the
-        # ask the classifier-denial guard requires (ai-config#6263).
+        # An ask about a PR whose merge the classifier refused is the only way
+        # forward (ai-config#6263, #7077).
         if is_card and is_denied_merge_card(tool_input, path):
             return 0
         if is_card and blind_fixed_card(tool_input, path):
+            blind_notice(path)
+            return 0
+        # The coordinator cannot answer for the user, so handing it the merge is no ask.
+        to_user = not payload["tool_name"].endswith("message_coordinator")
+        if to_user and refused_merge_ask(tool_input, is_card, path):
             return 0
 
         if is_card and MERGE_WORD.search(text):
             # A merge question on a card is the ask; judge the whole card.
-            found = refs(text)
-            if INFRA_WORD.search(text) and not GRANT_STATED.search(text):
+            waived = waiver_card_refs(tool_input)
+            # Only the PRs the card would waive are exempt; any other it names is judged.
+            found = [f for f in refs(text)
+                     if (f"{f[1][0]}/{f[1][1]}", f[1][2]) not in waived]
+            judged = "\n".join(s for s in SENTENCE_SPLIT.split(text)
+                               if not (waived and WAIVES.search(s)))
+            if names_infra(judged, text, text) and not GRANT_STATED.search(judged):
                 deny(REASON.format(ref="these PRs", why="the card calls them infrastructure"))
                 return 0
-            why_ref = first_infra_ref(found, time.monotonic() + TOTAL_BUDGET_S)
+            why_ref = first_infra_ref(found, text, time.monotonic() + TOTAL_BUDGET_S)
             if why_ref:
                 deny(REASON.format(ref=why_ref[0], why=why_ref[1]))
             return 0
-        for sentence in SENTENCE_SPLIT.split(text):
-            if MERGE_ASK.search(sentence) and INFRA_WORD.search(sentence) and not GRANT_STATED.search(sentence):
+        sentences = SENTENCE_SPLIT.split(text)
+        # A grant report ("merged under the infra grant") says nothing about an offer.
+        before = []  # the sentences an offer can point back to
+        for sentence in sentences:
+            if GRANT_STATED.search(sentence):
+                continue
+            earlier = "\n".join(before)
+            before.append(sentence)
+            context = "\n".join(before)
+            offer = MERGE_OFFER.search(sentence)
+            if not (offer or MERGE_ASK.search(sentence)):
+                continue
+            # An offer that only points back takes its subject from the message.
+            back = offer and BACK_REF.search(sentence) and not refs(sentence)
+            named = refs(earlier) if back else []
+            if names_infra(sentence, context, text) or (
+                    back and not named and names_infra(earlier, context, text)):
                 deny(REASON.format(ref="the PRs it names", why="the message calls them infrastructure"))
                 return 0
-        if not (MWC.search(text) or MERGE_LINE.search(text) or MERGE_ASK.search(text)):
+            hit = first_infra_ref(named, text, time.monotonic() + TOTAL_BUDGET_S) if named else None
+            if hit:
+                deny(REASON.format(ref=hit[0], why=hit[1]))
+                return 0
+        said_mwc = says_mwc(text)
+        if not (said_mwc or MERGE_LINE.search(text) or MERGE_ASK.search(text)
+                or MERGE_OFFER.search(text)):
             return 0
         deadline = time.monotonic() + TOTAL_BUDGET_S
         checked = 0
         # A grant statement exempts only the PR reference nearest to it.
-        said_mwc = bool(MWC.search(text))
         for sentence in SENTENCE_SPLIT.split(text):
             found = refs(sentence)
-            if not said_mwc and MERGE_ASK.search(sentence):
+            if not said_mwc and (MERGE_ASK.search(sentence) or MERGE_OFFER.search(sentence)):
                 pass  # every PR a merge ask names is asked about
             elif not said_mwc:
                 # Only the PRs a merge line names are asked about.
@@ -375,10 +682,12 @@ def main() -> int:
             for position, (owner, repo, number) in found:
                 if position in exempt:
                     continue
-                checked += 1
-                if checked > MAX_REFS:
+                if checked >= MAX_REFS:
                     return 0
                 why = classify(owner, repo, number, deadline)
+                if why and needs_no_word((owner, repo, number), text, False, deadline):
+                    continue  # not counted, so settled references cannot use up the cap
+                checked += 1
                 if why:
                     deny(REASON.format(ref=f"{repo}#{number}", why=why))
                     return 0

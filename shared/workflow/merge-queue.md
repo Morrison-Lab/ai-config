@@ -14,7 +14,7 @@ When N independent PRs are simultaneously approved and ready to merge:
 
 1. PR 1 merges into `main`.
 2. The base branch advances, immediately flipping the remaining N - 1 PRs to `mergeStateStatus: BEHIND`.
-3. Each of the N - 1 PRs must sync with `main` (via `gh pr update-branch` or merge/rebase).
+3. Each of the N - 1 PRs must sync with `main` (by a merge or a rebase).
 4. Updating each branch creates a new commit, triggering full CI test suites and automated AI review workflows (such as `claude-code-review`).
 5. PR 2 finishes re-testing and merges into `main`.
 6. The base advances again, invalidating PRs 3 through N and requiring N - 2 more re-syncs and review rounds.

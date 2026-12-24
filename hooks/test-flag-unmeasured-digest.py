@@ -256,6 +256,15 @@ CASES = [
                "message": {"content": [{"type": "tool_result", "content": "(truncated)"}]}}],
      mcp("mcp__github__add_issue_comment", body_with(REAL_MD5)), False,
      "a value present only in toolUseResult.stdout still discharges"),
+    # A SHA that starts a line of output was preceded by the letter n once the
+    # transcript was scanned as JSON-escaped text (ai-config#5081).
+    ([PROMPT, tool_result("rc=0\n" + REAL_HEAD + "\n")],
+     mcp("mcp__github__add_issue_comment", body_with(REAL_HEAD)), False,
+     "a full sha1 that starts a line of a tool result still discharges"),
+    ([PROMPT, {"type": "user", "toolUseResult": {"stdout": "rc=0\n" + REAL_HEAD + "\n"},
+               "message": {"content": [{"type": "tool_result", "content": "(truncated)"}]}}],
+     mcp("mcp__github__add_issue_comment", body_with(REAL_HEAD)), False,
+     "a full sha1 that starts a line of toolUseResult.stdout still discharges"),
 
     # --- the three bounds, each pinned by a case only it decides ------------
     ([PROMPT],

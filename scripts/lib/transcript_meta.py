@@ -195,6 +195,53 @@ def strip_injected_text(text: str) -> str:
         text = stripped
 
 
+_RX_REMINDER = re.compile(r"<system-reminder\b[^>]*>.*?</system-reminder>", re.S | re.I)
+_RX_AGENT_MESSAGE = re.compile(r"<(?:agent|cross-session)-message\b", re.I)
+
+
+def is_reminder_only(entry: dict) -> bool:
+    """True when a user record holds system reminders and nothing else.
+
+    A reminder lands inside a turn and never starts one. One that wraps another
+    agent's message is that message, so it is not counted here.
+    """
+    msg = entry.get("message") if isinstance(entry, dict) else None
+    content = msg.get("content") if isinstance(msg, dict) else (entry or {}).get("content")
+    if isinstance(content, str):
+        texts = [content]
+    elif isinstance(content, list) and content and all(
+            isinstance(b, dict) and b.get("type") == "text" for b in content):
+        texts = [b.get("text") or "" for b in content]
+    else:
+        return False
+    text = "\n".join(texts)
+    return bool(_RX_REMINDER.search(text)) and not _RX_AGENT_MESSAGE.search(text) \
+        and not _RX_REMINDER.sub("", text).strip()
+
+
+def opens_stop_turn(entry: dict) -> bool:
+    """True when `entry` starts a new stretch of agent work, whoever sent it.
+
+    Wider than `is_real_user_turn`: a project wake, a background task's notice
+    and another agent's message each start one, since the agent runs again and
+    stops again. A Stop hook that reads "this turn's" replies needs this one.
+    It counts the same records as `turn_id.extract_turn_id`, which keys the
+    once-per-turn block: a hook that looked back past a record that function
+    counts would block the same old reply again at every wake (ai-config#5421).
+    Known limit: a notice recorded in the middle of a turn also counts.
+    """
+    if not isinstance(entry, dict) or (entry.get("type") or entry.get("role")) != "user":
+        return False
+    if (entry.get("isSidechain") or is_skill_load_meta(entry) or is_harness_meta(entry)
+            or is_reminder_only(entry)):
+        return False
+    msg = entry.get("message")
+    content = msg.get("content") if isinstance(msg, dict) else entry.get("content")
+    if isinstance(content, list):
+        return not any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content)
+    return isinstance(content, str)
+
+
 def is_real_user_turn(entry: dict) -> bool:
     """True when `entry` is a turn the person typed, which opens a new turn.
 

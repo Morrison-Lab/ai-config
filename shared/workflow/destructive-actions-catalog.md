@@ -35,6 +35,8 @@ a row says so where its source was not.
 | Gitignored render intermediate deleted under a live render | ai-config, 2026-09-24 | `no-rm-live-render-intermediate.py` (denies) |
 | Live config deleted as "orphaned" | [ai-config#3096](https://github.com/Morrison-Lab/ai-config/issues/3096) | `flag-config-deletion-without-ref-check.py` warns at `Stop` on a reply that recommends the deletion; nothing intercepts the command |
 | `chown -R` or `chmod -R` on system directories | `sudo chown -R $USER:$(id -gn) /usr && sudo chmod -R u+w /usr` broke `sudo` ([#168](https://github.com/anthropics/claude-code/issues/168)); a background agent with `sudo` left `/etc` owned by UID 100000, then ran `chown -R root:root /usr/` and `/etc/` as a repair, clearing setuid bits on `sudo` and `su` ([#39283](https://github.com/anthropics/claude-code/issues/39283)) | `no-recursive-chown-system-path.py` denies it; see [below](#recursive-ownership-and-mode-changes) |
+| `git filter-branch` or `git filter-repo` on a shared repository | no incident read; CC Safety Net v2.7.12 passed both on 2026-11-12 ([ai-config#5477](https://github.com/Morrison-Lab/ai-config/issues/5477)) | `no-git-history-rewrite.py` denies both; see [below](#history-rewrites) |
+| A system path deleted through an interpreter one-liner | no incident read; CC Safety Net v2.7.12 passed `python3 -c "import shutil; shutil.rmtree('/home')"` on 2026-11-12 ([ai-config#5478](https://github.com/Morrison-Lab/ai-config/issues/5478)) | `no-interpreter-delete-system-path.py` denies a literal protected path; see [below](#deletes-through-an-interpreter) |
 | Moving files into a directory that a failed `mkdir` never made | Gemini CLI, July 2025, per [Ars Technica](https://arstechnica.com/information-technology/2025/07/ai-coding-assistants-chase-phantoms-destroy-real-user-data/) (not read: the host refused this session's fetch) | none; the rule below is prose |
 | Production database or infrastructure destroyed | a Replit agent deleted a production database during a code freeze, July 2025; `terraform destroy` ran against a stale state file, February 2026 ([Alexey Grigorev](https://alexeyondata.substack.com/p/how-i-dropped-our-production-database)); neither source was reachable from this session | none: CC Safety Net passes `terraform destroy` without its Terraform rulebook, and the lab runs no production database |
 
@@ -110,3 +112,26 @@ A recursive `chown` or `chmod` over a system directory clears the setuid bits th
   A variable an earlier Bash call set is empty in this one, so `chmod -R 755 "$d/"` is `chmod -R 755 /`.
 
 [`hooks/no-recursive-chown-system-path.py`](../../hooks/no-recursive-chown-system-path.py) denies the command, and [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#recursive-ownership-and-mode-changes) looks for it in a diff.
+
+## History rewrites
+
+`git filter-branch` and `git filter-repo` rewrite every commit they touch.
+The force push that follows discards the base of every other clone and every open pull request, and `filter-repo` also deletes the `origin` remote.
+
+- **Do:** undo a change with `git revert`, and drop a file from now on with `git rm` in a new commit.
+- **Do:** revoke a leaked secret first.
+  A rewrite does not unpublish it.
+- **Do:** when Ezra asks for a rewrite, or for a split that carries history to a new repository, run it in a fresh throwaway clone with `ALLOW_HISTORY_REWRITE=1` before the command, and say why.
+- **Don't:** rewrite a working checkout, or a branch that anyone else has fetched.
+
+[`hooks/no-git-history-rewrite.py`](../../hooks/no-git-history-rewrite.py) denies both commands, and [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#history-rewrites) looks for them in a diff.
+
+## Deletes through an interpreter
+
+`shutil.rmtree('/home')` in a `python -c` text deletes what `rm -rf /home` deletes, and the base guard reads only the second.
+
+- **Do:** delete with `rm` on a literal path you created, so the base guard can read it.
+- **Don't:** rewrite a refused `rm` as a `python -c`, `node -e`, `perl -e` or `ruby -e` text.
+
+[`hooks/no-interpreter-delete-system-path.py`](../../hooks/no-interpreter-delete-system-path.py) denies the literal forms.
+It does not read a computed path, a variable or a script file, so [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md#deletes-through-an-interpreter) looks for those.

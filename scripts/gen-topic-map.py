@@ -36,10 +36,27 @@ def frontmatter(text: str) -> tuple[dict[str, str], str]:
     if not m:
         return {}, text
     fields: dict[str, str] = {}
+    key = None
     for line in m.group(1).splitlines():
+        if not line.strip():
+            continue  # a blank line inside a block scalar keeps the key open
+        if line.startswith((" ", "\t", "-")) and key is not None:
+            # A block scalar's continuation or a list item belongs to the open key.
+            part = line.strip().lstrip("- ").strip()
+            fields[key] = f"{fields[key]}, {part}" if fields[key] and line.lstrip().startswith("-") \
+                else f"{fields[key]} {part}".strip()
+            continue
         k, sep, v = line.partition(":")
-        if sep and not line.startswith((" ", "-")):
-            fields[k.strip()] = v.strip().strip("\"'")
+        if not sep:
+            key = None
+            continue
+        key = k.strip()
+        v = v.strip()
+        if v in (">", "|", ">-", "|-", ">+", "|+"):
+            v = ""
+        elif len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+            v = v[1:-1]
+        fields[key] = v
     return fields, text[m.end():]
 
 
@@ -54,7 +71,12 @@ def first_paragraph(body: str) -> str:
 
 def clip(s: str, n: int = 160) -> str:
     s = s.replace("|", "\\|").replace(chr(0x2014), " --- ").replace(chr(0x2192), "->")
-    return s if len(s) <= n else s[: n - 3].rstrip() + "..."
+    if len(s) <= n:
+        return s
+    s = s[: n - 3].rstrip()
+    if s.count("`") % 2:
+        s = s[: s.rindex("`")].rstrip()  # drop the code span the cut opened
+    return s + "..."
 
 
 def submodule_paths(root: Path) -> list[str]:
@@ -65,14 +87,19 @@ def submodule_paths(root: Path) -> list[str]:
     return re.findall(r"^\s*path\s*=\s*(\S+)", gm.read_text(encoding="utf-8"), re.M)
 
 
+def by_parts(path: Path) -> tuple[str, ...]:
+    """Sort key: Path itself ignores case on Windows, so the map would differ there."""
+    return path.parts
+
+
 def rows(root: Path) -> list[tuple[str, str, str, str]]:
     out = []
     subs = submodule_paths(root)
-    for p in sorted((root / "skills").glob("*/SKILL.md")):
+    for p in sorted((root / "skills").glob("*/SKILL.md"), key=by_parts):
         fm, body = frontmatter(p.read_text(encoding="utf-8"))
         desc = fm.get("description") or first_paragraph(body)
         out.append(("skill", p.parent.name, desc, fm.get("keywords", "")))
-    for p in sorted((root / "shared").rglob("*.md")):
+    for p in sorted((root / "shared").rglob("*.md"), key=by_parts):
         rel = p.relative_to(root / "shared")
         in_submodule = any(("shared/" + rel.as_posix()).startswith(s + "/") for s in subs)
         if COMPANION.search(p.name) or in_submodule:
@@ -83,6 +110,7 @@ def rows(root: Path) -> list[tuple[str, str, str, str]]:
 
 
 def render(root: Path) -> str:
+    all_rows = rows(root)
     lines = [
         "# Topic map",
         "",
@@ -96,7 +124,7 @@ def render(root: Path) -> str:
     for kind, title, path in (("skill", "Skills", "skills/{}/SKILL.md"),
                               ("shared", "Shared fragments", "shared/{}")):
         lines += [f"## {title}", "", "| File | Covers | Keywords |", "| --- | --- | --- |"]
-        for k, name, desc, kw in rows(root):
+        for k, name, desc, kw in all_rows:
             if k == kind:
                 lines.append(f"| `{path.format(name)}` | {clip(desc)} | {clip(kw)} |")
         lines.append("")
@@ -112,11 +140,12 @@ def main(argv: list[str] | None = None) -> int:
     target = args.root / OUT
     if args.check:
         if not target.is_file() or target.read_text(encoding="utf-8") != text:
-            print(f"{OUT} is stale; run python3 scripts/gen-topic-map.py", file=sys.stderr)
+            print(f"{OUT.as_posix()} is stale; run python3 scripts/gen-topic-map.py", file=sys.stderr)
             return 1
         return 0
-    target.write_text(text, encoding="utf-8")
-    print(f"wrote {OUT}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8", newline="\n")
+    print(f"wrote {OUT.as_posix()}")
     return 0
 
 

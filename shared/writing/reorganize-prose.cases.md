@@ -82,3 +82,25 @@ The reviewer tripped the mirror image on its first pass, anchoring `^\./` agains
 `grep -rn .` output, which carries no `./` prefix.
 A filter whose scope is not checked against the thing it filters fails silently
 in both directions.)
+
+## A split strands positional references in the moved text
+
+(`Morrison-Lab/ai-config#1413`, merged 2026-08-13 as `65d8886d`: a cap-forced
+split moved case records out of two fragments ---
+`shared/workflow/ardi.md` 98,655 to 92,734 bytes, and
+`shared/principles/fail-fast.md` 94,469 to 91,244 --- into their `.cases.md`
+companions.
+Review found one stranded positional reference, `the checks below` in
+`ardi.cases.md`, whose Do/Don't list had stayed in `ardi.md`.
+Deriving the class found two more in `fail-fast.cases.md`, both missed by the
+reviewer's enumeration: `the rate-limit truncation above` and
+`in both forms above`.
+All three carried `above` or `below`, so
+[`forward-references.md`](forward-references.md)'s general directional
+pattern would have flagged every one of them as a candidate --- the sweep was
+complete and was simply never run, which is the argument for attaching it to
+the failing check rather than restating it.
+Fixed in `fd5cd1a5` by naming each subject.
+The two fragments sat at 92,734 and 91,244 bytes on `main` as of 2026-08-13,
+against the 100,000-byte cap, so the same split recurs within days at the
+growth rate that produced this one.)

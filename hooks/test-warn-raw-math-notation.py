@@ -11,7 +11,13 @@ import subprocess
 import sys
 import tempfile
 
+# Case labels hold math symbols, which a Windows console page lacks.
+sys.stdout.reconfigure(encoding="utf-8")
+
 HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
+from shell_fixtures import allow_read, deny_read, ignores_permissions  # noqa: E402
+
 HOOK = os.path.join(HERE, "warn-raw-math-notation.py")
 LINT = os.path.join(os.path.dirname(HERE), "scripts", "check-raw-math.py")
 
@@ -199,13 +205,13 @@ with tempfile.TemporaryDirectory() as d:
                        capture_output=True, text=True)
     check(r.returncode == 1 and "dangling" not in r.stderr,
           "lint skips a dangling symlink")
-    if os.geteuid() != 0:  # root can list any directory
+    if not ignores_permissions():  # root can list any directory
         locked = os.path.join(d, "locked")
         os.makedirs(locked)
-        os.chmod(locked, 0)
+        deny_read(locked)
         r = subprocess.run([sys.executable, LINT, "--macros", macros, d],
                            capture_output=True, text=True)
-        os.chmod(locked, 0o700)
+        allow_read(locked)
         check(r.returncode == 2, "lint exits 2 on an unlistable directory")
     r = subprocess.run([sys.executable, LINT, os.path.join(d, "missing.qmd")],
                        capture_output=True, text=True)
@@ -277,15 +283,15 @@ with tempfile.TemporaryDirectory() as d:
     check(p.returncode == 0 and "\\Ep" in p.stdout and "Traceback" not in p.stderr,
           "an undecodable library fails open to the built-in rules")
 
-    if os.geteuid() != 0:  # root can read any file
+    if not ignores_permissions():  # root can read any file
         locked = make_repo(os.path.join(d, "locked"))
         lib = os.path.join(locked, "latex-macros", "macros.qmd")
-        os.chmod(lib, 0)
+        deny_read(lib)
         p = subprocess.run([sys.executable, HOOK], input=json.dumps(
             {"tool_name": "Write", "tool_input": {
                 "file_path": os.path.join(locked, "a.qmd"), "content": ESE_RAW}}),
             capture_output=True, text=True)
-        os.chmod(lib, 0o600)
+        allow_read(lib)
         check(p.returncode == 0 and "\\Ep" in p.stdout and "\\ESEt" not in p.stdout
               and "Traceback" not in p.stderr,
               "an unreadable library fails open to the built-in rules")
@@ -322,17 +328,19 @@ with tempfile.TemporaryDirectory() as d:
     check("\\ESEt" in out, "a symlinked directory is resolved before the walk up")
 
     # A deleted working directory fails open instead of crashing.
-    gone = os.path.join(d, "gone")
-    os.makedirs(gone)
-    script = ("import os, subprocess, sys; os.chdir(sys.argv[1]); os.rmdir(sys.argv[1]); "
-              "p = subprocess.run([sys.executable, sys.argv[2]], input=sys.argv[3], "
-              "capture_output=True, text=True); "
-              "print(p.returncode, 'Traceback' in p.stderr, '\\\\Ep' in p.stdout)")
-    p = subprocess.run([sys.executable, "-c", script, gone, HOOK, json.dumps(
-        {"tool_name": "Write", "tool_input": {"file_path": "a.qmd", "content": ESE_RAW}})],
-        capture_output=True, text=True)
-    check(p.stdout.split() == ["0", "False", "True"],
-          "a deleted working directory fails open to the built-in rules")
+    # Windows refuses to delete a directory a process is in, so this cannot arise there.
+    if os.name != "nt":
+        gone = os.path.join(d, "gone")
+        os.makedirs(gone)
+        script = ("import os, subprocess, sys; os.chdir(sys.argv[1]); os.rmdir(sys.argv[1]); "
+                  "p = subprocess.run([sys.executable, sys.argv[2]], input=sys.argv[3], "
+                  "capture_output=True, text=True); "
+                  "print(p.returncode, 'Traceback' in p.stderr, '\\\\Ep' in p.stdout)")
+        p = subprocess.run([sys.executable, "-c", script, gone, HOOK, json.dumps(
+            {"tool_name": "Write", "tool_input": {"file_path": "a.qmd", "content": ESE_RAW}})],
+            capture_output=True, text=True)
+        check(p.stdout.split() == ["0", "False", "True"],
+              "a deleted working directory fails open to the built-in rules")
 
     # A worktree leaves the submodule uninitialised: read it from the clone.
     lib_src = os.path.join(d, "macros-src")

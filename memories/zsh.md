@@ -267,3 +267,14 @@ The skip is scoped to one simple command rather than to the command list.
 `&&` preserves the failed glob's status, so a third draft's "discarded whenever anything follows it" was false.
 And an exit-code pairing offered as proof that stdout cannot discriminate was itself platform-bound: a reviewer installed zsh 5.9 on Ubuntu and measured 2 where BSD `ls` gives 1, so the argument was rebuilt on the empty-stdout tell, which holds under either `ls`.
 Each draft fixed one false claim by asserting another, which is why every option is now measured against zsh's own default as a baseline and every row is a command the reader can re-run.)
+
+## An unbraced `$var:` is a history modifier, so a refspec comes out mangled
+
+zsh applies history-style modifiers (`:r`, `:h`, `:t`, `:e`, ...) to an **unbraced** parameter expansion, so `"$b:refs/..."` is read as `${b:r}efs/...` (`:r` strips the extension).
+Bash prints the same text literally.
+Measured 2026-09-03 on macOS zsh through the Claude Code Bash tool, on `ucdavis/bcs` (ai-config#3159): `git fetch -q origin "refs/heads/$b913:refs/remotes/origin/$b913"` failed with `couldn't find remote ref refs/heads/claude/...efs/remotes/origin/...`, a path that never existed.
+That reads like the branch name was wrong, and it cost two retries before the stray `efs/` gave it away.
+This session had no zsh, so the mechanism is the issue's measurement and not a re-run here.
+
+- **Do:** brace every parameter expansion that a colon follows, refspecs above all: `"refs/heads/${b913}:refs/remotes/origin/${b913}"`.
+- **Don't:** write `$var:refs/...` in a command that may run under zsh, or trust a `merge-tree` result that follows a failed fetch in the same call, since the ref may exist from an earlier fetch and the check cannot fail.

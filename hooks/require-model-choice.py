@@ -39,7 +39,11 @@ a message, so the choice only exists at launch. A reminder would be read past
          choice). Reasons are remembered in a small JSON file
          (`AI_CONFIG_MODEL_FIT_HISTORY`, else
          `~/.cache/ai-config/model-fit-reasons.json`); an identical retry of
-         the same launch is allowed;
+         the same launch is allowed. The PostToolUse registration writes that
+         file, once a launch has run. PreToolUse only reads it: a launch that
+         another hook or the user then denied never happened, so its corrected
+         retry keeps its reasons (ai-config#6905). Gap: two launches sent
+          side by side are both judged before either is written;
       6. when the pick is Fable, the Fable field records the user's yes.
   - `__create_session` -> the same checks, except that `model` may be absent
     (the tool may not expose it); the Model-fit line then records the choice.
@@ -280,7 +284,7 @@ def reason_problems(fields, history, launch_id):
 
 
 def check_launch(inp, text, need_model, record):
-    """The problems with a thread or session start; records its reasons when it passes."""
+    """The problems with a thread or session start; `record` saves the reasons of a clean one."""
     model = inp.get("model")
     has_model = isinstance(model, str) and bool(model.strip())
     fields = parse_model_fit(text)
@@ -308,7 +312,7 @@ def check_launch(inp, text, need_model, record):
     return problems
 
 
-def decide(payload, record=True):
+def decide(payload, record=False):
     tool = payload.get("tool_name") or ""
     inp = payload.get("tool_input")
     if not isinstance(inp, dict):
@@ -356,7 +360,11 @@ def main():
     payload, dry = _payload()
     if not payload:
         return 0
-    reason = decide(payload, record=not dry)
+    if payload.get("hook_event_name") == "PostToolUse":
+        # The launch ran, so its reasons are now used. Nothing to say either way.
+        decide(payload, record=not dry)
+        return 0
+    reason = decide(payload)
     out = {"hookSpecificOutput": {"hookEventName": "PreToolUse"}}
     if reason:
         out["hookSpecificOutput"]["permissionDecision"] = "deny"

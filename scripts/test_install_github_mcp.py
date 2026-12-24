@@ -21,6 +21,10 @@ import tempfile
 HERE = os.path.dirname(os.path.realpath(__file__))
 INSTALLER = os.path.join(HERE, "install-github-mcp.sh")
 
+sys.path.insert(0, os.path.join(HERE, "lib"))
+from findbash import isolated_bash  # noqa: E402
+from shell_fixtures import sh_path, system_env  # noqa: E402
+
 FAKE_CLAUDE = """#!{python}
 import json, os, sys
 path = os.path.join(os.environ["CLAUDE_CONFIG_DIR"], ".claude.json")
@@ -89,16 +93,20 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         bindir = os.path.join(tmp, "bin")
         os.makedirs(bindir)
-        write_exe(os.path.join(bindir, "claude"), FAKE_CLAUDE.format(python=sys.executable))
+        write_exe(os.path.join(bindir, "claude"), FAKE_CLAUDE.format(python=sh_path(sys.executable)))
         write_exe(os.path.join(bindir, "github-mcp-server"), "#!/bin/sh\nexit 0\n")
         old = {"command": "/old/github-mcp-server.sh"}
         case_no = [0]
+        bash, system_dirs = isolated_bash()
+        if os.name == "nt":
+            # The installer calls python3, which Git for Windows does not ship.
+            system_dirs.append(os.path.dirname(sys.executable))
 
         def run(old_entry, path=None, old_wrapper=None, **knobs):
             case_no[0] += 1
             root = os.path.join(tmp, f"case{case_no[0]}")
             config = os.path.join(root, "config")
-            data_home = os.path.join(root, "data")
+            data_home = sh_path(os.path.join(root, "data"))
             os.makedirs(config)
             if old_wrapper is not None:
                 os.makedirs(os.path.join(data_home, "ai-config"))
@@ -107,11 +115,12 @@ def main():
                 with open(os.path.join(config, ".claude.json"), "w", encoding="utf-8") as fh:
                     json.dump({"mcpServers": {"github": old_entry}}, fh)
             log = os.path.join(root, "claude.log")
-            env = {"HOME": os.path.join(root, "home"), "PATH": f"{path or bindir}:/usr/bin:/bin",
+            env = {**system_env(), "HOME": os.path.join(root, "home"),
+                   "PATH": os.pathsep.join([path or bindir, *system_dirs]),
                    "CLAUDE_CONFIG_DIR": config, "XDG_DATA_HOME": data_home,
                    "FAKE_LOG": log}
             env.update({k: "1" for k in knobs})
-            r = subprocess.run(["bash", INSTALLER], env=env, capture_output=True,
+            r = subprocess.run([bash, INSTALLER], env=env, capture_output=True,
                                text=True, timeout=60, check=False)
             try:
                 with open(os.path.join(config, ".claude.json"), encoding="utf-8") as fh:
@@ -119,7 +128,7 @@ def main():
             except FileNotFoundError:
                 servers = {}
             calls = open(log, encoding="utf-8").read() if os.path.exists(log) else ""
-            wrapper = os.path.join(data_home, "ai-config", "github-mcp-server.sh")
+            wrapper = f"{data_home}/ai-config/github-mcp-server.sh"
             return r, servers.get("github"), calls, wrapper
 
         # 1. A first install copies the wrapper and registers it.
@@ -171,7 +180,7 @@ def main():
         # registration untouched, and calls claude for nothing.
         nofetch = os.path.join(tmp, "nofetch")
         os.makedirs(nofetch)
-        write_exe(os.path.join(nofetch, "claude"), FAKE_CLAUDE.format(python=sys.executable))
+        write_exe(os.path.join(nofetch, "claude"), FAKE_CLAUDE.format(python=sh_path(sys.executable)))
         write_exe(os.path.join(nofetch, "curl"), "#!/bin/sh\nexit 22\n")
         r, entry, calls, wrapper = run(old, path=nofetch, old_wrapper="#!/bin/sh\necho old\n")
         check("fetch fail exit", r.returncode != 0, r.stdout)

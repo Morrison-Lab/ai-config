@@ -117,6 +117,12 @@ except Exception as _exc:  # broken install: degrade silently, never block
           file=sys.stderr)
     simple_commands = git_subcommand = strip_env = shell_c_expansions = None
 
+try:
+    from tool_names import standard_lines  # ai-config#7004
+except ImportError as _exc:  # broken install: miss a renamed server's calls only
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+    standard_lines = iter
+
 SHELL_TOOLS = frozenset({
     "Bash", "bash", "PowerShell", "run_command", "execute_command",
     "terminal", "shell",
@@ -143,7 +149,8 @@ GH_VALUE_FLAGS = frozenset({"-R", "--repo", "-t", "--subject", "-b", "--body",
                             "-A", "--author-email"})
 # Options of scripts/check-pr-fully-clean.py that take a separate value, from
 # its parse_args() (a test derives this set from the script and compares).
-INSTRUMENT_VALUE_FLAGS = frozenset({"--quorum", "--from-json", "-R", "--repo", "--annotations-read", "--annotations-base", "--reviewer-out-of-quota"})
+INSTRUMENT_VALUE_FLAGS = frozenset({"--quorum", "--from-json", "-R", "--repo", "--annotations-read", "--annotations-base", "--reviewer-out-of-quota",
+                                   "--waive-reviewer", "--waive-check-run", "--waiver-words"})
 RX_PR_NUM = re.compile(r"^\d+$")
 RX_PR_URL = re.compile(r"/pull/(\d+)(?:[/?#].*)?$")
 # Only a line ending in the "[stale-base rule]" marker counts: a checker older
@@ -375,7 +382,7 @@ def records(path):
     resolved = _resolve_transcript_path(path)
     raw_recs = []
     with open(resolved, encoding="utf-8", errors="ignore") as fh:
-        for line_no, line in enumerate(fh):
+        for line_no, line in enumerate(standard_lines(fh)):
             try:
                 rec = json.loads(line)
             except Exception:

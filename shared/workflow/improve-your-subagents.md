@@ -132,7 +132,7 @@ Two fixes, and both were warranted rather than either alone:
   A re-dispatch with that explicit instruction produced a correct SHA on both subsequent tries in the second measured case.
 - **In the consumer.**
   Don't trust that the brief-side instruction held.
-  `no-push-without-self-review.py` now resolves the reported fingerprint (`git rev-parse <sha>^{commit}`, the same pattern the file already used for resolving push targets) before comparing it to the shipped commits, and refuses with a distinct message ("does not resolve to any commit... fabricated or corrupted, not a stale verdict") when it does not resolve at all --- rather than folding that case into the generic "unreviewed" message, which sends the reader looking for the wrong problem.
+  `no-push-without-self-review.py` (which refuses only where it is registered, and this plugin has not registered it since [#4177](https://github.com/Morrison-Lab/ai-config/issues/4177)) resolves the reported fingerprint (`git rev-parse <sha>^{commit}`, the same pattern the file already used for resolving push targets) before comparing it to the shipped commits, and refuses with a distinct message ("does not resolve to any commit... fabricated or corrupted, not a stale verdict") when it does not resolve at all --- rather than folding that case into the generic "unreviewed" message, which sends the reader looking for the wrong problem.
 
 Since a persona-level instruction already existed and still failed twice, treat "the brief says to derive it" as necessary but not sufficient: any guard or script that keys off a subagent-reported identifier should resolve or verify it, the same way this one now does, rather than trusting that the identifier is what it claims to be.
 
@@ -212,12 +212,12 @@ Not one produced a ledger entry at the time.)
 
 ## State what a blocked subagent must do instead of pushing
 
-Telling a subagent "do not use the override (`ALLOW_UNREVIEWED_PUSH=1`)" is incomplete if it leaves the agent with nowhere to go when push guards block.
-When a guard like [`no-push-without-self-review.py`](../../hooks/no-push-without-self-review.py) refuses every push --- whether from genuine findings or transcript-flushing lag --- an agent instructed not to override and not given an explicit fallback move will look for alternative ways to deliver its work.
+Telling a subagent "do not use the guard's override" is incomplete if it leaves the agent with nowhere to go when push guards block.
+When a guard like [`no-clobbering-push.py`](../../hooks/no-clobbering-push.py) refuses a push, an agent instructed not to override and not given an explicit fallback move will look for alternative ways to deliver its work.
 That is how out-of-band bypasses happen: the agent declines the sanctioned override and instead publishes commits through the GitHub Contents API, GraphQL mutations, or MCP tools, routing around the guard's command matcher without leaving the visible audit trail that the override exists to provide (see [`check-before-pushing.md`](check-before-pushing.md)'s "Out-of-band publish channels must not bypass push guards").
 
 State the alternative move directly in the brief:
-"If `git push` is blocked by a guard and you cannot obtain a clean review, do not use `ALLOW_UNREVIEWED_PUSH=1` and do not use alternative publish APIs (Contents API, GraphQL, web UI).
+"If `git push` is blocked by a guard and you cannot clear what it names, do not use its override and do not use alternative publish APIs (Contents API, GraphQL, web UI).
 Leave the commits unpushed on your branch in the worktree, report the blocking failure to the orchestrator, and stop."
 Giving an explicit, sanctioned stopping point removes the incentive to route around the guard.
 

@@ -92,9 +92,12 @@ def visible_prose(text):
 
 # Already-filed talk. A message reporting an issue that exists is the
 # CORRECT behaviour and must never be blocked.
+# `#12`, `repo#12` and `owner/repo#12`, bare or as the link text of `[...](...)`,
+# the form CLAUDE.md asks for (ai-config#1949).
+_REF = r"\[?(?:(?:[\w.-]+/)?[\w.-]+)?#\d+"
 RX_ALREADY = re.compile(
-    r"\bfiled (as |it |them )?#?\d+|\btracked (in|by) #?\d+|"
-    r"\bopened #?\d+|\bcommented on #?\d+|\bsee #\d+|\(#\d+\)",
+    r"\b(?:filed (?:as |it |them |it as |them as )?|tracked (?:in|by) |opened |commented on )(?:\d+|" + _REF + r")|"
+    r"\bsee " + _REF + r"|\((?:#\d+|\[(?:[\w.-]+/)?[\w.-]*#\d+\]\([^)\s]*\))\)",
     re.I,
 )
 
@@ -146,6 +149,13 @@ def scan(path):
                         blob = (b.get("name") or "") + " " + json.dumps(b.get("input") or {})
                         if RX_FILE.search(blob):
                             last_file = i
+                        # A Projects thread replies through post_message, not a
+                        # text block (ai-config#5050, #5075).
+                        posted = (b.get("input") or {}).get("text")
+                        if (re.search(r"(^|__)(reply|post_message|update_message)$", str(b.get("name") or ""), re.I)
+                                and isinstance(posted, str) and posted.strip()):
+                            text = posted
+                            last_say = i
                     elif b.get("type") == "text" and role == "assistant":
                         if b.get("text", "").strip():
                             text = b["text"]

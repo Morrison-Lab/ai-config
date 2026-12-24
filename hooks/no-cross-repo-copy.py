@@ -51,7 +51,8 @@ EXEMPT_PATH = re.compile(  # shared/vendored/: where consumer repos of gha's syn
     re.I,
 )
 ALLOW_SH = re.compile(r"#\s*decompose:\s*allow\s+\S", re.I)
-REMOTE = re.compile(r"^[^/]*:")
+# On Windows `C:/x` is a drive, not a host named C.
+REMOTE = re.compile((r"^(?![A-Za-z]:[\\/])" if os.name == "nt" else "^") + r"[^/]*:")
 COPIERS = {  # program: (short options taking a value, long options taking a value)
     "cp": ("tS", {"--target-directory", "--suffix"}),
     "install": ("mogSt", {"--mode", "--owner", "--group", "--suffix", "--target-directory", "--strip-program"}),

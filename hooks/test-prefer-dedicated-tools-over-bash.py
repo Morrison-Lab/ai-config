@@ -139,11 +139,19 @@ def main():
         ok = rc == 0 and not denied and advised == want
         fails += 0 if ok else 1
         print(f"  {'ok' if ok else 'FAIL':<6} cloud {'advise' if advised else 'pass':<6} {command!r}")
+    # A session can lack the Grep tool, so the denial names the way out (ai-config#6501).
+    p = subprocess.run([sys.executable, HOOK], capture_output=True, text=True,
+                       input=json.dumps({"tool_name": "Bash",
+                                         "tool_input": {"command": "grep -rn 'foo' hooks/"}}),
+                       env={**os.environ, "CLAUDE_CODE_REMOTE": ""})
+    ok = "if this session has no such tool" in p.stdout and "ALLOW_BASH_OVER_TOOL=1" in p.stdout
+    fails += 0 if ok else 1
+    print(f"  {'ok' if ok else 'FAIL':<6} the denial covers a session without the tool")
     p = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, text=True)
     ok = p.returncode == 0 and not p.stdout
     fails += 0 if ok else 1
     print(f"  {'ok' if ok else 'FAIL':<6} fails open on garbage stdin")
-    total = len(CASES) + len(CLOUD_CASES) + 1
+    total = len(CASES) + len(CLOUD_CASES) + 2
     print(f"\n{total - fails}/{total} correct")
     return 1 if fails else 0
 

@@ -24,6 +24,10 @@ Four more misses sent [#5615](https://github.com/Morrison-Lab/ai-config/pull/561
 - **Do:** count the diff before pushing (`git diff --shortstat origin/main`), and keep the hook, its test, its README row and its rule section within 40 files and 1200 lines.
   Split first when over, since `hooks/no-oversized-pr-push.py` refuses the push.
 - **Don't:** push a new hook, test, README row and rule section together without counting them.
+- **Do:** run `python3 scripts/check-personal-identifiers.py` before pushing an edit to a shared rule, skill, hook or script, and move any machine name, home path or account into per-user configuration (`hooks/no-push-with-personal-identifiers.py` denies the push otherwise, ai-config#5187).
+- **Don't:** report a head as final while `validate` is red on it.
+- **Do:** edit one `skills/*/SKILL.md` in the same PR as a new hook or shared rule, or put `skill-impact: none - <reason>` in the PR body, because gha's `new-line-breaks` job fails a rule change with neither.
+- **Do:** pass `encoding="utf-8"` to every text-mode `open()` in a hook test (`scripts/check-text-encoding.py`), and join a relative `git -C <path>` onto the session cwd in a hook that reads it.
 - **Do:** add the `README.md` hook-catalog row in the same commit as the hook (`check-hook-catalog.py`).
 - **Don't:** leave the row for the review round.
 - **Do:** give every algorithmic check both a writer rule and a reviewer instruction, then commit and run `python3 scripts/check-check-has-instructions.py`.
@@ -44,16 +48,41 @@ Changing an existing hook's event or matcher in `hooks/hooks.json` needs the sam
 - **Do:** after any edit to `hooks/hooks.json`, run `python3 scripts/gen-hooks-plugin.py`, update the hook's `README.md` catalog row, and then run `python3 scripts/check-hook-catalog.py`.
 - **Don't:** treat a matcher change as a one-line edit to `hooks/hooks.json`.
 
+On Windows, Python reads a piped standard input in the system's ANSI code page, not UTF-8.
+A right double curly quote in a prompt then stops the hook's JSON parse, and the hook fails open ([#5468](https://github.com/Morrison-Lab/ai-config/issues/5468)).
+
+- **Do:** register every Python hook as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_live.py" <name>.py`.
+  `scripts/gen-hooks-plugin.py` stops on a Python command in any other form, and so does `validate`.
+  `hooks/_live.py` runs the hook from a newer copy of `main` when a long-lived cloud session has one ([#6401](https://github.com/Morrison-Lab/ai-config/issues/6401)).
+- **Don't:** register a bare `python3` command, or fix the encoding inside one hook, which leaves the rest broken.
+
+A session is shown one refusal per call, so a post with three problems used to be sent four times.
+When a hook refuses a project post (`mcp__hearthbot__...`), `hooks/_live.py` runs the other hooks on that tool and adds their refusals to its text ([#6839](https://github.com/Morrison-Lab/ai-config/issues/6839)).
+
+- **Do:** report every finding of one check in a single `permissionDecisionReason`, and let the launcher add the other checks.
+- **Don't:** merge several post checks into one hook so that they report together.
+
 A GitHub MCP server can be registered under a name other than `github`, and its tools then have other names (`mcp__github-local__merge_pull_request`).
 `hooks/forward-renamed-github-mcp.py` runs the hooks bound to `mcp__github__...` for those tools ([#6986](https://github.com/Morrison-Lab/ai-config/issues/6986)).
 
-- **Do:** bind a hook on GitHub MCP tools to the standard `mcp__github__...` names, on `PreToolUse` or `PostToolUse`, with the plain `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/<name>.py"` command, which is the only form the forwarder reproduces.
+- **Do:** bind a hook on GitHub MCP tools to the standard `mcp__github__...` names, on `PreToolUse` or `PostToolUse`, with the plain `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_live.py" <name>.py` command, which is the only form the forwarder reproduces.
 - **Don't:** add a second server name to a matcher or a script, which covers one computer and misses the next.
+
+The forwarder does not run for a hook on another tool or event, such as `Bash` or `Stop`, so that hook's transcript still has the other names ([#7004](https://github.com/Morrison-Lab/ai-config/issues/7004)).
+
+- **Do:** read the transcript through `standard_lines` in `scripts/lib/tool_names.py` (`for line in standard_lines(fh):`) in any hook that looks there for a GitHub MCP call, and add the hook to `READERS` in `scripts/test_tool_names.py`.
+- **Do:** when a hook gains an import from `scripts/lib`, keep what it did before when that one file is missing, and say on stderr that the file is missing, as the hooks in `READERS` do.
+- **Don't:** compare a name from a raw transcript line with `mcp__github__...`.
+  `scripts/test_tool_names.py` fails on a hook that writes such a name in a string and reads a transcript with no `standard_lines` call, unless `EXEMPT` there gives the reason.
+  It does not see a name put together from parts, or a second, raw read beside a standardized one.
 
 A cloud session refuses every tool call when its hook list is over the host's unpublished cap, and one copy of ai-config's hooks is known to load while two are not ([#6752](https://github.com/Morrison-Lab/ai-config/issues/6752)).
 `scripts/check-hook-budget.py` fails `validate` when `hooks/hooks.json` outgrows its budget, and the reviewer checks for the same growth ([`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md)).
 
-- **Do:** make room for a new hook by merging it into an existing matcher group or retiring a superseded hook, and run `python3 scripts/check-hook-budget.py` before pushing.
+- **Do:** bind a hook that covers several named tools with one `|` matcher (`"Write|Edit|NotebookEdit"`), which is one entry.
+- **Don't:** repeat the same entry under `Write`, `Edit` and `NotebookEdit`, which is three.
+  The check fails that too ([#7232](https://github.com/Morrison-Lab/ai-config/issues/7232)).
+- **Do:** make room for a new hook by retiring a superseded one or shortening `why` texts, and run `python3 scripts/check-hook-budget.py` before pushing.
 - **Don't:** raise `MAX_ENTRIES` or `MAX_BYTES` without evidence that the larger list loads in a cloud session resumed after a worker restart.
 
 - **Do:** split a shell command into stages with `shlex` (`punctuation_chars=";&|\n"`), as [`least-flexible-tool`](../coding/least-flexible-tool.md) says, and test a quoted operator, a trailing operator and an unbalanced quote.

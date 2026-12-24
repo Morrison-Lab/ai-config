@@ -7,13 +7,12 @@ polls every open GitHub PR in the user's scope --- opened by them,
 assigned to them, or opened by the `github-actions` app --- and every
 GitLab merge request they authored.
 
-A monitor that tracks a consecutive-error streak (today only
-`monitor-open-prs.py` writes `error_streak`) is surfaced too once its last
-N polls all errored with the same text: a watcher answering "no" forever
-in the same words must stay distinguishable from a watcher finding
-nothing.  A state file with no `error_streak` (the per-PR watchers, a
-pre-fix daemon) surfaces only on change --- ai-config#2035 tracks
-extending the streak to the per-PR watchers.
+Both writers count consecutive polls that failed with the same error text
+in `error_streak`, and a monitor is surfaced too once its last N polls all
+did: a watcher answering "no" forever in the same words must stay
+distinguishable from a watcher finding nothing.  A state file with no
+`error_streak` (a poller started before the streak existed) surfaces only
+on change.
 
 "Change" is a change in the data or in the error text.  `monitor-open-prs.py`
 polls several sources and keeps the ones that answered beside the error

@@ -84,7 +84,7 @@ When a finding names a *class* rather than an occurrence --- a convention, a ban
 ```bash
 for b in <branch-A> <branch-B>; do
   printf '%s: ' "$b"
-  git diff "origin/main...$b" | grep -c '<fragment>'
+  git diff "origin/main...$b" | grep -cF -- '<fragment>'
 done
 ```
 
@@ -190,7 +190,7 @@ author's working memory rather than the change.
 Pipe the diff itself, so the search space is the whole PR diff:
 
 ```bash
-git diff origin/main...HEAD | grep -n "<figure-or-phrase>"
+git diff origin/main...HEAD | grep -nF -- "<figure-or-phrase>"
 ```
 
 Run that after committing, not before.

@@ -14,6 +14,12 @@ def prompt(text="go"):
     return {"type": "user", "message": {"content": [{"type": "text", "text": text}]}}
 
 
+def continuation(text="Check the PR again."):
+    """A scheduled check-in: a meta record that opens a real turn."""
+    return {"type": "user", "isMeta": True, "promptSource": "sdk",
+            "message": {"content": [{"type": "text", "text": text}]}}
+
+
 def call(name, **inputs):
     return {"type": "assistant", "message": {"content": [
         {"type": "tool_use", "name": name, "input": inputs}]}}
@@ -61,6 +67,8 @@ def check(label, records, blocks, active=False):
     print(f"PASS: {label}")
 
 
+check("a push before a scheduled check-in is the earlier turn's (ai-config#6041)",
+      [prompt(), PUSH, result(), continuation(), GIT_LOG], False)
 check("git push with no body edit blocks", [prompt(), PUSH, result()], True)
 check("git -C push with no body edit blocks", [prompt(), PUSH_C, result()], True)
 check("MCP push_files with no body edit blocks", [prompt(), MCP_PUSH, result()], True)
@@ -84,3 +92,14 @@ check("echo git push is not a push", [prompt(), ECHO_PUSH], False)
 check("a chained push then body edit is fine", [prompt(), CHAINED], False)
 check("a chained body edit then push blocks", [prompt(), CHAINED_REVERSED], True)
 print("all passed")
+
+
+def test_wakes_after_a_block():
+    """Each later wake is its own turn, so an old one never blocks again (ai-config#5421)."""
+    peer = {"type": "user", "origin": {"kind": "peer"}, "message": {"content": "<agent-message>done</agent-message>"}}
+    note = {"type": "user", "message": {"content": "<task-notification>x</task-notification>"}}
+    for wake in (peer, note, {"type": "user", "message": {"content": '<wake reason="external-event">x</wake>'}}):
+        check("a push before a wake is the earlier turn's", [prompt(), PUSH, result(), wake, GIT_LOG], False)
+
+
+test_wakes_after_a_block()

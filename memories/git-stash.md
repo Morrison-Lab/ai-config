@@ -33,6 +33,8 @@ that collides announces itself and stays recoverable for its owner.
 A foreign stash that applies **cleanly** is consumed and dropped, which is the
 silent version of the same event.
 
+`hooks/no-bare-stash-pop.py` denies a `git stash` that would save nothing, since a comparison built on one runs the committed code twice and reports no difference (ai-config#936).
+
 - **Do:** answer a baseline question with a detached worktree
   (`git worktree add --detach /tmp/wt <ref>`) or `git show <ref>:<path>`,
   which touch neither the working tree nor the stash stack.

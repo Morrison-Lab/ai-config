@@ -16,6 +16,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from shell_fixtures import write_fake_exe  # noqa: E402
+
 SCRIPT = Path(__file__).resolve().parent / "update-plugin-pins.py"
 
 FAKE_CLAUDE = """#!/usr/bin/env python3
@@ -46,9 +49,7 @@ class UpdatePluginPins(unittest.TestCase):
         self.plugins.mkdir()
         self.proj = self.tmp / "proj"
         self.proj.mkdir()
-        fake = self.tmp / "claude"
-        fake.write_text(FAKE_CLAUDE, encoding="utf-8")
-        fake.chmod(0o755)
+        fake = write_fake_exe(self.tmp, "claude", FAKE_CLAUDE)
         self.log = self.tmp / "log.jsonl"
         entries = [
             {"scope": "user", "gitCommitSha": "a" * 40},
@@ -60,7 +61,7 @@ class UpdatePluginPins(unittest.TestCase):
             json.dumps({"version": 2, "plugins": {"ai-config@Morrison-Lab": entries}}),
             encoding="utf-8")
         self.env = {**os.environ, "AI_CONFIG_PLUGINS_DIR": str(self.plugins),
-                    "CLAUDE_BIN": str(fake), "FAKE_LOG": str(self.log),
+                    "CLAUDE_BIN": fake, "FAKE_LOG": str(self.log),
                     "HOME": str(self.tmp)}
 
     def run_script(self, *argv, **extra):

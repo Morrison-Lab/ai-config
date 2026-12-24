@@ -417,9 +417,17 @@ def main():
             failures += 1
             print(f"FAIL fail-open {name}: code={code} out={out!r} err={err!r}")
     # One unparseable-by-recursion record is skipped, reported once, and the rest of
-    # the scan still finds the failure.
-    code, out, err = run(created(7) + "[" * 100000 + "\n" + wake("tests", "failure", 7))
-    if code != 0 or "#7" not in out or "skipped 1 unreadable record" not in err:
+    # the scan still finds the failure. A Python whose parser reaches the end of the
+    # brackets raises a plain JSON error instead, which is skipped with no report.
+    deep = "[" * 100000
+    try:
+        json.loads(deep)
+    except json.JSONDecodeError:
+        note = ""
+    except RecursionError:
+        note = "skipped 1 unreadable record"
+    code, out, err = run(created(7) + deep + "\n" + wake("tests", "failure", 7))
+    if code != 0 or "#7" not in out or note not in err:
         failures += 1
         print(f"FAIL per-record fail-open: code={code} out={out!r} err={err!r}")
     # decoded() is not quadratic: it stops after MAX_BRACE_TRIES braces that do not parse.

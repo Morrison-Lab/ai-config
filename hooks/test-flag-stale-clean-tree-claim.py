@@ -40,6 +40,27 @@ def say_ag(text):
 
 CASES = [
     # True positives
+    # Projects threads reply through post_message, not a text block (#5075).
+    (
+        [
+            bash_tool("git checkout -q origin/main -- website/"),
+            {"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "name": "mcp__hearthbot__post_message",
+                 "input": {"text": "Audit complete.\n\n**Stopping Point**: Clean stopping point"}}]}},
+        ],
+        True,
+        "a post_message clean-stopping-point claim after a path write warns",
+    ),
+    (
+        [
+            bash_tool("git checkout -q origin/main -- website/"),
+            {"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "name": "Bash",
+                 "input": {"text": "Audit complete.\n\n**Stopping Point**: Clean stopping point"}}]}},
+        ],
+        False,
+        "a non-reply tool's input text is not read as a clean claim",
+    ),
     (
         [
             bash_tool("git checkout -q origin/main -- website/"),

@@ -54,6 +54,8 @@ SHELLCMD_LIB = os.path.join(os.path.dirname(os.path.dirname(
     os.path.realpath(__file__))), "scripts", "lib")
 HOOK_ENV = dict(os.environ, PYTHONPATH=os.pathsep.join(
     p for p in (SHELLCMD_LIB, os.environ.get("PYTHONPATH")) if p))
+sys.path.insert(0, SHELLCMD_LIB)
+from shell_fixtures import sh_path  # noqa: E402
 
 HOOK = os.path.realpath(sys.argv[1])
 
@@ -317,7 +319,7 @@ def build_and_verdict(hook_path, builder, command, subdir):
                                ("{dirty}", explicit_path_repo)):
         if key in command:
             others[key] = _repo(other_builder)
-            command = command.replace(key, others[key])
+            command = command.replace(key, sh_path(others[key]))
     try:
         return verdict(hook_path, repo, command, subdir)
     finally:

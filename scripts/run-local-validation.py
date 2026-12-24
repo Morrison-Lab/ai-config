@@ -22,8 +22,11 @@ What it runs, in order:
      the diff-scoped new-line-breaks check, whose script is vendored here. A
      `uses:` job with no vendored equivalent (lint-markdown and lint-qmd
      today) is listed as NOT RUN, and so is a `run:` step that reads a
-     `${{ github.* }}` expression, so the denominator shows what CI checks
-     that this run did not.
+     `${{ github.* }}` expression with no local value, so the denominator
+     shows what CI checks that this run did not. Every sibling job's own
+     `run:` steps are derived too, named `<job>: <step>`, with the pull
+     request's base replaced by --base (ai-config#5656). A step that reads the PR description gets the caller's
+     PR_BODY instead, or an empty one when that is unset.
   3. Every OTHER workflow FILE beside the one being derived (not a job
      inside it, which item 2 covers), listed as NOT RUN with its `on:`
      triggers (#1881). validate.yml is a plausible-looking complete list,
@@ -123,6 +126,13 @@ GITHUB_EXPRESSION = re.compile(r"\$\{\{.*?\}\}")
 _BASE_REF_EXPRESSION = re.compile(
     r"\$\{\{\s*github\.base_ref\s*\|\|\s*github\.event\.repository\.default_branch\s*\}\}"
 )
+
+# ai-config#5656: the base of a step gated to pull_request events is --base here.
+_PR_BASE = re.compile(r"\$\{\{\s*github\.event\.pull_request\.base\.sha\s*\}\}")
+# The PR description and the token that re-reads it have no local value. The
+# steps read these two variables as optional, so they are dropped from the
+# step's `env:` and the caller's own environment shows through.
+_PR_BODY_ENV = {"PR_BODY", "PR_BODY_TOKEN"}
 
 # Local equivalents for jobs that only `uses:` a reusable workflow or a
 # composite action. Keyed by a substring of the `uses:` reference; the value
@@ -335,60 +345,71 @@ def _uses_of(job: Dict[str, Any]) -> str:
     return ""
 
 
+def _run_step_of(s: Dict[str, Any], job_name: str, base: str) -> Step:
+    """One `run:` step of a job, not runnable when an expression stays unresolved."""
+    env = {k: str(v) for k, v in (s.get("env") or {}).items() if k not in _PR_BODY_ENV}
+    local_base_ref = base.split("/", 1)[-1] if "/" in base else base
+
+    def localize(text: str) -> str:
+        return _PR_BASE.sub(lambda _: base, _BASE_REF_EXPRESSION.sub(local_base_ref, text))
+
+    command = localize(str(s["run"]).rstrip("\n"))
+    env = {k: localize(v) for k, v in env.items()}
+    step = Step(
+        name=str(s.get("name") or s["run"].strip().splitlines()[0]),
+        command=command,
+        env=env,
+        cwd=s.get("working-directory"),
+        source=job_name,
+        globs=["*"],
+        paths_ignore=[],
+    )
+    expression = GITHUB_EXPRESSION.search(step.command) or next(
+        (m for m in (GITHUB_EXPRESSION.search(v) for v in env.values()) if m), None
+    )
+    if expression:
+        # Name the expression that matched: `${{ secrets.GITHUB_TOKEN }}` is
+        # something a user can supply locally, `${{ github.event.* }}` is not,
+        # and a note that said `github.*` for both misdescribed the first.
+        step.runnable = False
+        step.note = f"reads `{expression.group(0)}`, which only a runner supplies"
+    return step
+
+
+def _action_step(job: Dict[str, Any], name: str, uses: str, base: str) -> Step:
+    """A sibling job's action, as its local equivalent when one is known."""
+    equivalent = next((fn(job, base) for key, fn in LOCAL_EQUIVALENTS.items() if key in uses), None)
+    globs, paths_ignore = job_scope(job)
+    if equivalent is None:
+        return Step(name=name, command="", source=name, runnable=False,
+                    note=f"no local equivalent for {uses}",
+                    globs=globs, paths_ignore=paths_ignore)
+    return Step(name=name, command=equivalent["command"], env=equivalent.get("env", {}), source=name,
+                requires=equivalent.get("requires"), install_hint=equivalent.get("install_hint"),
+                partial=equivalent.get("partial"),
+                globs=globs, paths_ignore=paths_ignore)
+
+
 def derive_steps(workflow: Dict[str, Any], job_name: str, base: str) -> List[Step]:
     """Derive the ordered step list from a parsed workflow document."""
     jobs = workflow.get("jobs") or {}
     if job_name not in jobs:
         raise KeyError(f"job {job_name!r} not found; jobs are: {', '.join(jobs) or '(none)'}")
     steps: List[Step] = []
-    for s in jobs[job_name].get("steps", []) or []:
-        run = s.get("run")
-        if run is None:
-            continue
-        env = {k: str(v) for k, v in (s.get("env") or {}).items()}
-        local_base_ref = base.split("/", 1)[-1] if "/" in base else base
-        command = _BASE_REF_EXPRESSION.sub(local_base_ref, str(run).rstrip("\n"))
-        env = {k: _BASE_REF_EXPRESSION.sub(local_base_ref, v) for k, v in env.items()}
-        step = Step(
-            name=str(s.get("name") or run.strip().splitlines()[0]),
-            command=command,
-            env=env,
-            cwd=s.get("working-directory"),
-            source=job_name,
-            globs=["*"],
-            paths_ignore=[],
-        )
-        expression = GITHUB_EXPRESSION.search(step.command) or next(
-            (m for m in (GITHUB_EXPRESSION.search(v) for v in env.values()) if m), None
-        )
-        if expression:
-            # Name the expression that matched: `${{ secrets.GITHUB_TOKEN }}` is
-            # something a user can supply locally, `${{ github.event.* }}` is not,
-            # and a note that said `github.*` for both misdescribed the first.
-            step.runnable = False
-            step.note = f"reads `{expression.group(0)}`, which only a runner supplies"
-        steps.append(step)
+    steps += [_run_step_of(s, job_name, base)
+              for s in jobs[job_name].get("steps", []) or [] if s.get("run") is not None]
     for name, job in jobs.items():
         if name == job_name:
             continue
         uses = _uses_of(job)
-        if not uses:
-            continue
-        equivalent = None
-        for key, fn in LOCAL_EQUIVALENTS.items():
-            if key in uses:
-                equivalent = fn(job, base)
-                break
-        globs, paths_ignore = job_scope(job)
-        if equivalent is None:
-            steps.append(Step(name=name, command="", source=name, runnable=False,
-                              note=f"no local equivalent for {uses}",
-                              globs=globs, paths_ignore=paths_ignore))
-        else:
-            steps.append(Step(name=name, command=equivalent["command"], env=equivalent.get("env", {}), source=name,
-                              requires=equivalent.get("requires"), install_hint=equivalent.get("install_hint"),
-                              partial=equivalent.get("partial"),
-                              globs=globs, paths_ignore=paths_ignore))
+        if uses:
+            steps.append(_action_step(job, name, uses, base))
+        # The job's own `run:` steps, with or without an action (ai-config#5656).
+        for s in job.get("steps", []) or []:
+            if s.get("run") is not None:
+                step = _run_step_of(s, name, base)
+                step.name = f"{name}: {step.name}"
+                steps.append(step)
     return steps
 
 

@@ -2,7 +2,7 @@
 
 Personal launchers for the UCD PHS HPC cluster (`ClusterName = shiva`),
 tracked so they survive the machine.
-`memories/tools.md` documents how to *use* them; this directory is the source
+`memories/personal-machines.md` documents how to *use* them; this directory is the source
 of truth for what they *are*.
 
 ## Contents

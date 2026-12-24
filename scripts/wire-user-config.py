@@ -573,7 +573,7 @@ def stale_instruction(entry: object, agents: str) -> bool:
     An entry whose file is gone cannot be attributed, so it is kept: it may be
     the user's own entry for a project that is moved or unmounted.
     """
-    if not isinstance(entry, str) or entry == agents or not entry.endswith("/AGENTS.md"):
+    if not isinstance(entry, str) or entry == agents or Path(entry).name != "AGENTS.md":
         return False
     candidate = Path(entry)
     return candidate.is_absolute() and is_ai_config(candidate.parent)

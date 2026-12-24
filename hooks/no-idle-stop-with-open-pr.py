@@ -70,6 +70,12 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 try:
+    from tool_names import standard_lines  # ai-config#7004
+except ImportError as _exc:  # broken install: miss a renamed server's calls only
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+    standard_lines = iter
+
+try:
     from agent_notice import stop_notice
     from pr_create import pushes
 except Exception:
@@ -109,8 +115,8 @@ def fire_time(inp, ts):
     at = str(inp.get("at") or "")
     m = re.match(r"^(.*?)\[([^\]]+)\]$", at)
     if m:
-        from zoneinfo import ZoneInfo
-        return datetime.datetime.fromisoformat(m.group(1)).replace(tzinfo=ZoneInfo(m.group(2)))
+        from zones import zone_or_latest
+        return datetime.datetime.fromisoformat(m.group(1)).replace(tzinfo=zone_or_latest(m.group(2)))
     return parse_ts(at) if at else None
 
 
@@ -127,7 +133,7 @@ def is_prompt(entry):
 def scan(path):
     """Owned PRs, per-PR FINAL state, and whether a wake or card covers this turn."""
     entries = []
-    for line in open(path, encoding="utf-8"):
+    for line in standard_lines(open(path, encoding="utf-8")):
         try:
             entries.append(json.loads(line))
         except ValueError:

@@ -485,8 +485,8 @@ cheaper than the measurement version because no command has to be run:
 Set out that way, the counterexamples are immediate, and both were confirmed
 2026-09-15 against `hooks/flag-reset-hard-uncommitted-work.py` on the
 [ai-config#1973](https://github.com/Morrison-Lab/ai-config/issues/1973)
-branch, whose `_moves_directory` decides the premise by scanning for
-`cd`, `pushd`, and `popd`:
+branch, whose `_moves_directory` (since renamed `_may_change_repository`)
+decided the premise by scanning for `cd`, `pushd`, and `popd`:
 
 ```
 sh -c "GIT_DIR=<repoB>/.git GIT_WORK_TREE=<repoB> git reset --hard"

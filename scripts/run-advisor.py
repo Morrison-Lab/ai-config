@@ -3,10 +3,15 @@
 
 For `opencode`: one streamed chat completion with no `tools` key, so the
 advisor can only answer, via curl (the cloud proxy refuses urllib and injects
-the key), effort as `reasoning_effort` (honoured by the endpoint? unmeasured).
+the key), effort as `reasoning_effort`. Measured 2026-12-22, two calls per
+setting: `glm-5.3` and `kimi-k3` reason less at `low`; `glm-5.3` rejects an
+unknown level, `kimi-k3` silently accepts one. Other models are unmeasured
+(ai-config#884).
 For `agy`: `agy --mode plan --print=...` (memories/antigravity.md). The seat
 check runs before the call and, for `opencode`, on the model the reply names;
-`agy --print` names none, so that seat is reported unverified.
+`agy --print` names none, so that seat is reported unverified. The briefing is
+one argument there, and Linux caps one argument at 131072 bytes, so a longer
+briefing fails to launch; use `opencode` for it.
 
 Answer on stdout, seat label on stderr. Exit 2: refused seat or bad argument;
 exit 1: engine failure. `--dry-run` calls nothing. See ai-config#884.

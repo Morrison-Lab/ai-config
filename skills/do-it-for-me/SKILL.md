@@ -40,6 +40,7 @@ It does not lift the prohibited-action rules.
    run it on his computer instead, by starting Remote Control yourself with a brief that names the exact call, its target and the read-back to report
    ([`lab-operating-rules`](../../shared/workflow/lab-operating-rules.md#remote-control);
    Ezra, 2026-12-17: "do it for me, using local if needed").
+   If the session could start on a cluster head (login) node, the brief also says to submit the work to the queue there and run nothing else on the node.
    Hand him settings steps only after every computer was tried or he declined the approval card.
 2. **Run it as one command, exactly as before.**
    A classifier denial is a sample, not a wall.

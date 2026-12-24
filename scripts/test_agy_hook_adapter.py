@@ -19,6 +19,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch, MagicMock, mock_open
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
+from findbash import native_bash  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADAPTER_SCRIPT = os.path.join(ROOT, "plugins", "ai-config", "claude-hook-adapter.py")
 PLUGIN_HOOKS_JSON = os.path.join(ROOT, "plugins", "ai-config", "hooks.json")
@@ -2262,16 +2265,23 @@ class TestAgyHookAdapter(unittest.TestCase):
             os.symlink(os.path.join(repo_dir, "skills"),
                        os.path.join(link_parent, "skills"))
             via_symlink = os.path.join(link_parent, "skills", "plug", "..", "..")
+            if os.name == "nt":
+                # Windows drops `..` from a path before it follows a link, so
+                # no spelling there tells realpath from abspath. A link to the
+                # repository itself still checks that branch 4 follows one.
+                via_symlink = os.path.join(link_parent, "repo")
+                os.symlink(repo_dir, via_symlink)
             # Negative control: the probe must reach hooks.json through the
             # filesystem, and must NOT reach it once collapsed lexically --
             # otherwise the case passes under either spelling and tests nothing.
             self.assertTrue(
                 os.path.isfile(os.path.join(via_symlink, "hooks", "hooks.json")),
                 "the probe must reach hooks.json through the filesystem")
-            self.assertFalse(
-                os.path.isfile(os.path.join(os.path.abspath(via_symlink),
-                                            "hooks", "hooks.json")),
-                "the probe must NOT reach hooks.json once collapsed lexically")
+            if os.name != "nt":
+                self.assertFalse(
+                    os.path.isfile(os.path.join(os.path.abspath(via_symlink),
+                                                "hooks", "hooks.json")),
+                    "the probe must NOT reach hooks.json once collapsed lexically")
             with patch.dict(os.environ, {"AI_CONFIG_ROOT": via_symlink}):
                 returned = self.adapter.find_repo_root("/nonexistent/path/adapter.py")
             self.assertTrue(
@@ -2466,10 +2476,11 @@ class TestAgyHookAdapter(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             config_dir = os.path.join(tmpdir, "config")
             os.makedirs(config_dir, exist_ok=True)
-            env = dict(os.environ, GEMINI_HOME=tmpdir, GEMINI_CONFIG_HOME=config_dir, HOME=tmpdir)
+            env = dict(os.environ, GEMINI_HOME=tmpdir, GEMINI_CONFIG_HOME=config_dir,
+                       HOME=tmpdir, USERPROFILE=tmpdir)
 
             # 1. Fresh bootstrap execution
-            proc = subprocess.run(["bash", bootstrap_script], env=env, capture_output=True, text=True, check=False)
+            proc = subprocess.run([native_bash(), Path(bootstrap_script).as_posix()], env=env, capture_output=True, text=True, check=False)
             self.assertEqual(proc.returncode, 0, f"bootstrap.sh failed: {proc.stderr}\nOutput: {proc.stdout}")
 
             staging_dir = os.path.join(config_dir, "plugins", "ai-config")
@@ -2496,20 +2507,21 @@ class TestAgyHookAdapter(unittest.TestCase):
             with open(plugins_json_path, "r", encoding="utf-8") as f:
                 plugins_data = json.load(f)
             registered_paths = [e.get("path") for e in plugins_data.get("entries", [])]
-            self.assertIn(staging_dir, registered_paths)
+            self.assertIn(Path(staging_dir).as_posix(), registered_paths)
 
             # 2. Test migration from old checkout path
+            old_path = Path(ROOT, "plugins", "ai-config").as_posix()
             with open(plugins_json_path, "w", encoding="utf-8") as f:
-                json.dump({"entries": [{"path": os.path.join(ROOT, "plugins", "ai-config")}]}, f)
+                json.dump({"entries": [{"path": old_path}]}, f)
 
-            proc_migrate = subprocess.run(["bash", bootstrap_script], env=env, capture_output=True, text=True, check=False)
+            proc_migrate = subprocess.run([native_bash(), Path(bootstrap_script).as_posix()], env=env, capture_output=True, text=True, check=False)
             self.assertEqual(proc_migrate.returncode, 0, f"bootstrap.sh migration failed: {proc_migrate.stderr}")
 
             with open(plugins_json_path, "r", encoding="utf-8") as f:
                 migrated_data = json.load(f)
             migrated_paths = [e.get("path") for e in migrated_data.get("entries", [])]
-            self.assertIn(staging_dir, migrated_paths)
-            self.assertNotIn(os.path.join(ROOT, "plugins", "ai-config"), migrated_paths)
+            self.assertIn(Path(staging_dir).as_posix(), migrated_paths)
+            self.assertNotIn(old_path, migrated_paths)
 
     def test_windows_sh_hook_resolution_wraps_in_git_bash(self):
         adapter = load_adapter()

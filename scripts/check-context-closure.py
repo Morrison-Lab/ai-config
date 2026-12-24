@@ -162,7 +162,8 @@ CLI_CHARS_PER_TOKEN_LEGACY = 4
 # margin is for the repo `CLAUDE.md` the CLI loads alongside the user-wide
 # one, measured on each repo's `main` on 2026-09-28: mln 18,242 chars;
 # sparta 30,367 (CLAUDE.md plus the one memory file its imports reach);
-# gha 331,426, over every limit on its own, so no margin here can cover it.
+# gha 331,426, over every limit on its own, so no margin here could cover it
+# (its CLAUDE.md is 33,660 since 2026-12-24, gha#1861).
 # 20,000 covers mln-sized repos under the floor, and leaves sparta-sized
 # ones under the 150,000 a 1M-context model gets.
 DEFAULT_TOTAL_CHAR_LIMIT = CLI_TOTAL_FLOOR_CHARS

@@ -36,6 +36,9 @@ import tempfile
 import time
 import uuid
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import sh_path  # noqa: E402
+
 HOOK = os.path.realpath(sys.argv[1])
 _TMPDIRS = []
 _COUNTER = [0]
@@ -455,7 +458,7 @@ def _new_worktree(repo, branch):
     _TMPDIRS.append(parent)
     path = os.path.join(parent, "wt")
     _run(repo, "worktree", "add", "-q", "-b", branch, path)
-    return path
+    return sh_path(path)
 
 
 def _drifted_main_checkout(hook_path):
@@ -713,7 +716,11 @@ MUTATIONS = {
         "the selection is keyed by worktree, not by the repository's shared "
         "git directory",
         [('    out = _git(cwd, ["rev-parse", "--show-toplevel"])',
-          '    out = _git(cwd, ["rev-parse", "--git-common-dir"])')],
+          # Absolute, as --show-toplevel is: the bare form answers `.git` in
+          # the main checkout and a symlink-resolved path in a worktree, so
+          # under macOS's /var -> /private/var the two keys differed anyway.
+          '    out = _git(cwd, ["rev-parse", "--path-format=absolute", '
+          '"--git-common-dir"])')],
         {"S18"},
     ),
 }

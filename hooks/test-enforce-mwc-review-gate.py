@@ -3,7 +3,7 @@
 
 Verifies that enforce-mwc-review-gate.py correctly enforces review gating
 under both Claude Code (Bash & MCP payloads) and Antigravity (run_command payloads),
-emits the dual-compatible output shape (decision + hookSpecificOutput),
+emits the output shape each harness reads (hookSpecificOutput, or decision),
 and handles GitLab merges, GraphQL mutations, chained merges, and auto-merge tools.
 """
 from __future__ import annotations
@@ -17,6 +17,9 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import write_fake_exe  # noqa: E402
 
 HOOK = (
     sys.argv[1]
@@ -56,9 +59,7 @@ elif "/pulls/" in path and "--jq" in args:
 else:
     sys.exit(1)
 '''
-with open(os.path.join(_INFRA_GH_DIR.name, "gh"), "w", encoding="utf-8") as _fh:
-    _fh.write(_INFRA_GH)
-os.chmod(os.path.join(_INFRA_GH_DIR.name, "gh"), 0o755)
+write_fake_exe(_INFRA_GH_DIR.name, "gh", _INFRA_GH)
 
 
 def infra_gh(files):
@@ -83,13 +84,26 @@ def check(desc: str, condition: bool, detail: str = ""):
 
 
 def run_main(payload_dict_or_str: dict | str, argv: list[str] | None = None) -> dict:
+    """What `main()` prints, as a `decision` and `reason` pair for either harness.
+
+    Claude Code drops an output whose top-level `decision` is `deny`, so its
+    output may hold `hookSpecificOutput` and nothing else (ai-config#4863).
+    """
     inp = payload_dict_or_str if isinstance(payload_dict_or_str, str) else json.dumps(payload_dict_or_str)
     args = argv or ["enforce-mwc-review-gate.py"]
     captured = io.StringIO()
     with patch("sys.stdin", io.StringIO(inp)), patch("sys.argv", args), patch("sys.stdout", captured):
         gate.main()
-    val = captured.getvalue().strip()
-    return json.loads(val) if val else {}
+    out = json.loads(captured.getvalue())
+    if "decision" in out:
+        if "toolCall" not in inp or "hookSpecificOutput" in out:
+            failures.append(f"wrong output shape for the harness: {out}")
+        return out
+    if set(out) != {"hookSpecificOutput"}:
+        failures.append(f"wrong output shape for Claude Code: {out}")
+    specific = out["hookSpecificOutput"]
+    return {**out, "decision": specific.get("permissionDecision", "allow"),
+            "reason": specific.get("permissionDecisionReason", "")}
 
 
 def clean_pr_state():
@@ -148,8 +162,6 @@ def not_clean_pr_state():
 MWR_REPO = "Morrison-Lab/psw"
 # The plugin root the clean-checker hook trusts for an mwr merge (round 4,
 # finding 2): a fixture checkout whose checker blob is origin/main's.
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
-                                "scripts", "lib"))
 from mwr_checker_fixture import trusted_checker_root  # noqa: E402
 
 _MWR_ROOT_DIR = tempfile.TemporaryDirectory()
@@ -949,9 +961,17 @@ def main():
         os.unlink(p)
 
     # 7. Unparseable stdin fails closed
-    out = run_main("not-json{{{")
-    check("Unparseable stdin denies fail-closed", out.get("decision") == "deny" and
-          out.get("hookSpecificOutput", {}).get("permissionDecision") == "deny")
+    # Exit 2 blocks Claude Code; the `decision` on stdout blocks Antigravity.
+    captured, code = io.StringIO(), None
+    with patch("sys.stdin", io.StringIO("not-json{{{")), \
+            patch("sys.argv", ["enforce-mwc-review-gate.py"]), \
+            patch("sys.stdout", captured), patch("sys.stderr", io.StringIO()):
+        try:
+            gate.main()
+        except SystemExit as stop:
+            code = stop.code
+    check("Unparseable stdin denies fail-closed", code == 2 and
+          json.loads(captured.getvalue()).get("decision") == "deny")
 
     # 8. Dry-run arguments
     out = run_main("", argv=["enforce-mwc-review-gate.py", "--dry-run", "git status"])

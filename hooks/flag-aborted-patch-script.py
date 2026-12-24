@@ -108,7 +108,7 @@ non-announcing script that merely mentions an unrelated path counts it.
 Both err toward clearing, which for a warn-only guard is the cheaper
 direction than warning forever.
 
-Fires once per (transcript, traceback position), so re-committing after
+Fires once per (transcript, set of traceback positions), so re-committing after
 reading the warning is silent.
 """
 import hashlib
@@ -316,7 +316,7 @@ def _text(block):
 # try every split point before failing -- quadratic, measured 0.087s /
 # 0.396s / 1.471s at 2k / 4k / 8k characters.
 #
-# That is reachable from ordinary input, not a crafted one: `_covers()`
+# That is reachable from ordinary input, not a crafted one: `scan()`
 # runs this over a failed patch script's whole text, and patch text
 # routinely carries one long unbroken token (a slug, a hash, a minified
 # or base64 blob). At 30k characters the hook took 23.8s against its own
@@ -345,7 +345,7 @@ PATH_COMPONENT_MAX = 64
 PATH_DEPTH_MAX = 10
 
 # Bounding the pattern makes the scan linear; it does not bound the work
-# absolutely, and the constant is large. `_covers()` runs this over a
+# absolutely, and the constant is large. `scan()` runs this over a
 # failed patch script's WHOLE text, so a chain of near-cap components
 # still cost 8.2s at 90k characters -- linear, and still enough to blow
 # the 10s the hook registers in hooks.json, which is the same silent
@@ -446,8 +446,8 @@ def _writing_paths(command):
     return out
 
 
-def _covers(later, failed):
-    """True when `later` names every path-shaped token `failed` did.
+def _covers(got, want):
+    """True when a later write's paths `got` hold every path `want` of a failed one.
 
     The clearing rule used to accept ANY later clean write, on the reasoning
     that the transcript does not record which edits were intended. It does,
@@ -457,14 +457,12 @@ def _covers(later, failed):
     the first with a narrow `sed -i`, and that single-file fix clears the
     warning for the two files nobody touched.
 
-    Falls back to clearing when the failed command named no paths at all:
-    there is then nothing to compare, and staying pending forever is the
-    worse error.
+    An empty `want` is always covered, so a failed command that named no paths
+    is cleared: there is then nothing to compare, and staying pending forever is
+    the worse error. The caller parses each command once, however many failures
+    are pending.
     """
-    want = _paths(failed)
-    if not want:
-        return True
-    return want <= _writing_paths(later)
+    return want <= got
 
 
 def _failed(block, out):
@@ -487,14 +485,15 @@ def _command(block):
 
 
 def scan(path):
-    """Return (traceback_cmd, traceback_index) for an unresolved partial patch.
+    """Return [(traceback_cmd, traceback_index, paths)], one per unresolved partial patch.
 
-    Walks the transcript once, tracking the most recent traceback whose own
-    command wrote files, and clearing it when a later writing command runs
-    clean. Returns (None, -1) when nothing is outstanding at the commit.
+    Walks the transcript once, holding each traceback whose own command wrote
+    files, and dropping each when a later writing command that names all of its
+    files runs clean. Two unrelated scripts that raised are held apart, so
+    repairing one does not hide the other (ai-config#3353). A script that
+    raises again replaces its earlier entry.
     """
-    pending_cmd = None
-    pending_at = -1
+    pending = []
     commit_pending_id = None
     # Map a tool_use id to its command, so a tool_result can be attributed.
     cmd_by_id = {}
@@ -551,22 +550,34 @@ def scan(path):
                         commit_pending_id = None
                         if not _failed(block, out):
                             # A commit that landed closes the window.
-                            pending_cmd, pending_at = None, -1
+                            pending = []
                         continue
-                    if TRACEBACK in out and writes(cmd):
-                        pending_cmd, pending_at = cmd, i
-                    elif (pending_cmd is not None
-                          and TRACEBACK not in out
-                          and writes(cmd)
-                          and _covers(cmd, pending_cmd)):
-                        # A later writing command completed cleanly: treat the
-                        # partial patch as re-applied. Weak by design -- see
-                        # the module docstring's M4.
-                        pending_cmd, pending_at = None, -1
+                    raised = TRACEBACK in out
+                    if (raised or pending) and writes(cmd):
+                        # A later writing command that completed cleanly: treat
+                        # each partial patch it covers as re-applied. Weak by
+                        # design -- see the module docstring's M4. One that
+                        # raised takes the place of what it covers.
+                        if pending:
+                            got = _writing_paths(cmd)
+                            pending = [p for p in pending if not _covers(got, p[2])]
+                        if raised:
+                            pending.append((cmd, i, _paths(cmd)))
 
     # Whatever is still pending at end-of-transcript belongs to the commit
     # now being attempted, which has not been recorded yet.
-    return pending_cmd, pending_at
+    return pending
+
+
+def _label(cmd, paths):
+    """The command's first line and its files, since two heredoc scripts share a first line.
+
+    A whole string literal is a file name; `p.open` and `os.path.join` are only
+    shaped like one, so they are listed when nothing is quoted.
+    """
+    quoted = [p for p in paths if f'"{p}"' in cmd or f"'{p}'" in cmd]
+    names = ", ".join(sorted(quoted or paths)[:5])
+    return f"    {cmd.strip().splitlines()[0][:120]}" + (f"  ({names})" if names else "")
 
 
 def main() -> int:
@@ -601,32 +612,33 @@ def main() -> int:
         return 0
 
     try:
-        tb_cmd, tb_at = scan(path)
+        pending = scan(path)
     except Exception:
         return 0
-    if tb_cmd is None:
+    if not pending:
         return 0
 
-    key = hashlib.sha256(f"{path}:{tb_at}".encode()).hexdigest()[:16]
+    at = ",".join(str(i) for _, i, _ in pending)
+    key = hashlib.sha256(f"{path}:{at}".encode()).hexdigest()[:16]
     sentinel = os.path.join(tempfile.gettempdir(),
                             f".claude-aborted-patch-{key}")
     if os.path.exists(sentinel):
         return 0
     try:
         with open(sentinel, "w", encoding="utf-8") as fh:
-            fh.write(str(tb_at))
+            fh.write(at)
     except Exception:
         pass
 
-    snippet = tb_cmd.strip().splitlines()[0][:120]
+    snippets = "\n".join(dict.fromkeys(_label(cmd, paths) for cmd, _, paths in pending))
     print(json.dumps({
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "additionalContext": (
                 "[flag-aborted-patch-script] A file-writing command in this "
                 "commit's window ended in a Python traceback, and no later "
-                "writing command has run clean since:\n\n"
-                f"    {snippet}\n\n"
+                "writing command has re-applied it since:\n\n"
+                f"{snippets}\n\n"
                 "A traceback means the script STOPPED, not merely that it "
                 "failed: every edit after the raise silently did not happen, "
                 "and leaves no trace -- no error, no empty diff, no failing "
@@ -639,7 +651,7 @@ def main() -> int:
                 "you just repaired.\n"
                 "Disregard this if the traceback was from a script that "
                 "changed nothing, or if every edit was re-applied since. "
-                "This fires once per traceback per session."
+                "This fires once per set of tracebacks per session."
             ),
         }
     }))

@@ -36,10 +36,6 @@ KNOWN = [
     ("Node.js 20 deprecation", r"^\.github:\d+: Node\.js 20 is deprecated\. "),
     # gha check-markdown splice check (memories/gha-reusable-workflows.md).
     ("list-item splice skip", r"Skipping list-item merge splice check"),
-    # Negative controls in check-leadin-counts.py and check-reviewer-placeholders.py.
-    ("examined-0 negative control", r"examined 0 files -- the (check|gate) did not run"),
-    # NEGATIVE_CONTROL fixture in scripts/test_check_leadin_counts.py.
-    ("bad.md:5 lead-in fixture", r"(^|/)bad\.md:5: lead-in says"),
 ]
 
 

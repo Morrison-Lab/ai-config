@@ -265,6 +265,36 @@ def fetch_failed_jobs(
     return out
 
 
+def fetch_gate_run_jobs(
+    owner_repo: str, check_runs_raw: List[Dict[str, Any]], token: str
+) -> Dict[str, List[Dict[str, Any]]]:
+    """List the jobs of each run whose `require-review` gate failed; map run id -> jobs.
+
+    The checker reads this list to tell an OpenCode review that was never
+    produced from a real failure (ai-config#6976). Without it a cloud session,
+    whose checker reads a payload, always blocked on the gate job. Only each
+    job's id, name and conclusion are kept. A run that cannot be listed is
+    reported on stderr and skipped, which leaves the checker blocking on it.
+    """
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    for c in check_runs_raw:
+        m = _RUN_ID_RE.search(str(c.get("html_url") or ""))
+        gate = str(c.get("name") or "").split(" / ")[-1] == "require-review"
+        if c.get("conclusion") != "failure" or not gate or not m or m.group(1) in out:
+            continue
+        try:
+            jobs = rest_get(
+                f"/repos/{owner_repo}/actions/runs/{m.group(1)}/jobs?filter=latest", token, "jobs")
+        except PayloadBuildError as exc:
+            print(f"warning: could not list the jobs of run {m.group(1)} ({exc})", file=sys.stderr)
+            continue
+        out[m.group(1)] = [
+            {"id": j.get("id"), "name": j.get("name") or "", "conclusion": j.get("conclusion")}
+            for j in jobs
+        ]
+    return out
+
+
 def build_payload(
     owner_repo: str,
     pr_raw: Dict[str, Any],
@@ -548,6 +578,16 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str) -> Dict[str, Any]
     check_runs_raw = rest_get(
         f"{base}/commits/{pr_raw['head']['sha']}/check-runs", token, envelope="check_runs"
     )
+    try:
+        statuses = [
+            {"context": s.get("context"), "state": s.get("state"),
+             "target_url": s.get("target_url")}
+            for s in rest_get(f"{base}/commits/{pr_raw['head']['sha']}/status",
+                              token, envelope="statuses")
+        ]
+    except Exception as exc:  # noqa: BLE001
+        # Recorded, so the checker refuses the payload (ai-config#3106).
+        statuses = {"error": f"fetch failed: {exc}"}
     run_ids = run_ids_from_check_runs(check_runs_raw)
     run_ids += [r for r in run_ids_from_opencode_comments(comments_raw) if r not in run_ids]
     actions_runs = fetch_actions_runs(owner_repo, run_ids, token)
@@ -573,6 +613,10 @@ def fetch_payload(owner_repo: str, pr_number: int, token: str) -> Dict[str, Any]
         review_comments_raw,
         fetch_failed_jobs(owner_repo, check_runs_raw, token),
     )
+    payload["commit_statuses"] = statuses
+    run_jobs = fetch_gate_run_jobs(owner_repo, check_runs_raw, token)
+    if run_jobs:
+        payload["run_jobs"] = run_jobs
     # Only needed when the head has no check runs (ai-config#5065); a failed
     # read leaves the key out, and the checker then keeps failing on no runs.
     if not check_runs_raw:

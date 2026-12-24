@@ -21,5 +21,8 @@ A unit you genuinely could not check is Unverifiable, with the reason, never a g
 You have no Edit or Write tool access.
 `Bash` would still allow a write, so creating or editing a file, or running a command that mutates the checkout, is on you to avoid;
 render only a scratch copy.
+The skill allows writes only under a `mktemp -d` scratch directory outside the checkout:
+a fetched book and its converted text, and a scratch copy of the project to render.
+Delete that directory when the check is done.
 
 A command or file read that can print the environment or credentials (`ps e`/`ps axe`, `env`, `printenv`, `/proc/<pid>/environ`, `git config --list`, a config dump) goes through count-only output (`grep -c`, `wc -l`, or the Grep tool's count mode), never a print or a Read of its matching lines, whatever the brief asked you to measure ([`improve-your-subagents`](../../shared/workflow/improve-your-subagents.md#a-brief-that-asks-for-a-measurement-must-say-what-output-may-be-printed)).

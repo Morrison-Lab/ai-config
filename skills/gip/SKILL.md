@@ -108,6 +108,12 @@ and commits never collide on one checkout. (This is the subagent form of the
 same isolation [`session-lock`](../session-lock/SKILL.md) sets up for
 independent top-level sessions.)
 
+**The worktree it creates is always in the session's own repository.**
+For an issue in a different clone, leave `isolation` off and create the worktree
+in that clone, as the next paragraph does;
+`hooks/flag-unassigned-worktree.py` warns when the two are mixed
+([ai-config#1594](https://github.com/Morrison-Lab/ai-config/issues/1594)).
+
 **That parameter errors when the session's own cwd is not inside a git
 repository** -- `Cannot create agent worktree: not in a git repository and no
 WorktreeCreate hooks are configured` -- which is the normal layout in a harness
@@ -166,7 +172,7 @@ and the default branch for each issue:
 >    so this worktree's work is visible to the other parallel workers and no one double-grabs the issue (see [`pr-on-claim`](../../shared/workflow/pr-on-claim.md)).
 >    Give the branch a diff with an empty commit, push,
 >    and open a **draft** PR into `<default-branch>` referencing `Closes #<N>`:
->    `git commit --allow-empty -m "start: <title> (closes #<N>)"`,
+>    `git commit --allow-empty -m "start: <title> (refs #<N>)"`,
 >    then `git push -u origin HEAD` (retry with backoff on a network error),
 >    then `gh pr create --draft …` (or `mcp__github__create_pull_request` with `draft: true`).
 >    If drafting the PR body in a temporary file, use a unique per-agent path (e.g. `pr-<N>.md` or `mktemp`) per [`use-subagents`](../../shared/workflow/use-subagents.md), never a shared static path like `pr.md`.

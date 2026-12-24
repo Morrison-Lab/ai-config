@@ -61,7 +61,7 @@ def stop_hooks(repo):
     names = set()
     for group in data.get("hooks", {}).get("Stop", []):
         for entry in group.get("hooks", []):
-            m = re.search(r"hooks/([\w.-]+\.py)", entry.get("command", ""))
+            m = re.fullmatch(r"([\w.-]+\.py)", entry.get("script", ""))
             if m:
                 names.add(m.group(1))
     return sorted(names)

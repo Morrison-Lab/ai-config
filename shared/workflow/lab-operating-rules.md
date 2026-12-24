@@ -74,6 +74,8 @@ The rest are prose because no condition in the transcript can decide them.
 - Routine pushed scripts (Canvas upload and replace, CI_RUNNER and variable scripts) are allow-listed in the user-level settings on the Mac and cf463-02, so the classifier does not demand typed phrases.
   Merge commands are never allow-listed.
   Ezra, 2026-10-25: "stop making me give so many manual orders".
+- When a Remote Control step writes to an outside system or a secret store and is not allow-listed, ask Ezra once, in the thread that starts the session, for a message that names the action.
+  A choice relayed from another thread did not satisfy the session's classifier, and his own message naming the action did (2026-11-11, [ai-config#5434](https://github.com/Morrison-Lab/ai-config/issues/5434)).
 
 ## Built output
 
@@ -144,6 +146,13 @@ The rest are prose because no condition in the transcript can decide them.
 - Check where a started session runs before you trust it: the status wake names its `environment_id`, and `list_devices` maps that to a computer.
   If it is not the computer the brief named, stop it before it changes anything and take the device-thread route above.
   Put a guard in the brief too: have it run `uname -a` and `hostname` first, and stop and report if it is on the wrong computer.
+- Say in every brief that could start on a cluster head (login) node what to do there: submit the work to the queue, or, if it has to be interactive, get a session on a compute node, and run nothing else on the node itself
+  (Ezra, 2026-12-23: "don't compute on cluster login nodes", "or better, submit jobs to the queue").
+  Any `/home/` folder counts, since `csci-lab-head` shares its paths with the cf463 desktops, and so does a start with no folder.
+  If the session lands on a head and the work belongs on another computer, stop it and start it there.
+  Enforced by `hooks/flag-rc-device-mismatch.py`.
+  - **Do:** "If this computer is a head node, put the steps in a script and `condor_submit` it."
+  - **Don't:** "Clone the repo and run the checks", with nothing about a head node.
 - Update the ai-config plugin on Ezra's computers yourself;
   never hand him the command (Ezra, 2026-12-08: "always do that instead of asking me to", [ai-config#6565](https://github.com/Morrison-Lab/ai-config/issues/6565)).
   After an ai-config change merges that a session on his computers needs, list his devices live (`list_devices`) and start Remote Control on each one you may start it on (the computers the standing permission above names, and any other computer whose folder he has already approved).

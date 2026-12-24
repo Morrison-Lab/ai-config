@@ -12,6 +12,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts" / "lib"))
+from shell_fixtures import sh_path  # noqa: E402
+
 _spec = importlib.util.spec_from_file_location(
     "guard", pathlib.Path(__file__).with_name("require-agent-disclosure.py"))
 guard = importlib.util.module_from_spec(_spec)
@@ -716,29 +719,29 @@ def _run():
 
         for label, command, expect in [
             ("a body-file carrying the marker passes silently",
-             "gh issue comment 12 --body-file " + str(with_marker), None),
+             "gh issue comment 12 --body-file " + sh_path(with_marker), None),
             ("a body-file without the marker is reported MISSING",
-             "gh issue comment 12 --body-file " + str(without),
+             "gh issue comment 12 --body-file " + sh_path(without),
              "no agent-disclosure marker"),
             ("the --body-file=<path> form is read too",
-             "gh issue comment 12 --body-file=" + str(without),
+             "gh issue comment 12 --body-file=" + sh_path(without),
              "no agent-disclosure marker"),
             ("gh api -F body=@<path> is read too",
-             "gh api repos/o/r/issues/1/comments -F body=@" + str(without),
+             "gh api repos/o/r/issues/1/comments -F body=@" + sh_path(without),
              "no agent-disclosure marker"),
             ("a quoted path containing spaces is read, not truncated",
-             'gh issue comment 12 --body-file "' + str(spaced) + '"',
+             'gh issue comment 12 --body-file "' + sh_path(spaced) + '"',
              "no agent-disclosure marker"),
             ("a robot-emoji body-file gets the emoji advice, not MISSING",
-             "gh issue comment 12 --body-file " + str(emoji_body),
+             "gh issue comment 12 --body-file " + sh_path(emoji_body),
              "robot emoji"),
             ("a body-file path that does not exist stays unreadable",
-             "gh issue comment 12 --body-file " + str(tmpdir / "absent.md"),
+             "gh issue comment 12 --body-file " + sh_path(tmpdir / "absent.md"),
              "cannot read"),
             ("a body-file path built from a variable stays unreadable",
              'gh issue comment 12 --body-file "$BODY_PATH"', "cannot read"),
             ("a directory is not a body, so it stays unreadable",
-             "gh issue comment 12 --body-file " + str(tmpdir), "cannot read"),
+             "gh issue comment 12 --body-file " + sh_path(tmpdir), "cannot read"),
         ]:
             reason = guard.verdict(command)
             if expect is None:

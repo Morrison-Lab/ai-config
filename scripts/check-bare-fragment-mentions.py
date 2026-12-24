@@ -498,7 +498,7 @@ def collect(
             text, md, common_phrases, scripts
         )
         considered += file_considered
-        rel = str(md.relative_to(root)) if md.is_relative_to(root) else str(md)
+        rel = (md.relative_to(root) if md.is_relative_to(root) else md).as_posix()
         for record in file_findings:
             findings.append({"path": rel, **record})
         for record in file_exempt:

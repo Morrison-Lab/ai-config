@@ -9,7 +9,10 @@ continuations, and harness/hook feedback.
 """
 from __future__ import annotations
 
+import json
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
@@ -18,9 +21,12 @@ from transcript_meta import (  # noqa: E402
     is_hook_feedback,
     is_hook_feedback_text,
     is_real_user_turn,
+    opens_stop_turn,
     is_skill_load_meta,
     strip_injected_text,
 )
+
+from turn_id import extract_turn_id  # noqa: E402
 
 passed = 0
 failed = 0
@@ -241,6 +247,41 @@ def _user(content, **extra):
 def _text(t):
     return [{"type": "text", "text": t}]
 
+
+
+
+def _turn_id(entries):
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "t.jsonl")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(json.dumps(e) for e in entries))
+        return extract_turn_id({"transcript_path": path})
+
+
+for _name, _entry, _want in (
+        ("typed text", _user("fix it"), True),
+        ("a project wake", _user("<wake>x</wake>"), True),
+        ("a task notice", _user(_text("<task-notification>x</task-notification>")), True),
+        ("another agent's message", _user("done", origin={"kind": "peer"}), True),
+        ("a system reminder alone", _user("<system-reminder>x</system-reminder>"), False),
+        ("a system reminder block alone", _user(_text("<system-reminder>x</system-reminder>")), False),
+        ("a reminder that wraps another agent's message",
+         _user("<system-reminder>\nAnother Claude session sent a message:\n<agent-message>x</agent-message>"
+               "\n</system-reminder>"), True),
+        ("typed text between two reminders",
+         _user("<system-reminder>a</system-reminder>\nfix it\n<system-reminder>b</system-reminder>"), True),
+        ("two reminders", _user("<system-reminder>a</system-reminder>\n<system-reminder>b</system-reminder>"), False),
+        ("a reminder and typed text", _user("<system-reminder>x</system-reminder>\nfix it"), True),
+        ("an image alone", _user([{"type": "image"}]), True),
+        ("a scheduled check-in", _user("tick", isMeta=True, promptSource="sdk"), True),
+        ("hook feedback", _user("Stop hook feedback: x", isMeta=True), False),
+        ("a skill body", _user("body", isMeta=True, sourceToolUseID="t"), False),
+        ("a tool result", _user([{"type": "tool_result", "tool_use_id": "t"}]), False),
+        ("a sidechain record", _user("go", isSidechain=True), False),
+        ("an assistant record", {"type": "assistant", "message": {"content": "x"}}, False)):
+    check(f"opens_stop_turn: {_name} -> {_want}", opens_stop_turn(_entry) is _want)
+    # The once-per-turn guard must see a new turn exactly where the hooks do (ai-config#5421).
+    check(f"extract_turn_id agrees: {_name}", (_turn_id([_user("go"), _entry]) != _turn_id([_user("go")])) is _want)
 
 check("is_real_user_turn: plain string prompt", is_real_user_turn(_user("fix it")))
 check("is_real_user_turn: text block prompt", is_real_user_turn(_user(_text("fix it"))))

@@ -60,17 +60,20 @@ The line may instead say that the receiving thread already owns the separate ite
 The hook cannot judge either claim, so the line makes it be written.
 Per-PR scope also holds for tests, review fixes and infra: one concern per PR ([`pr-scope`](pr-scope.md), [`small-prs`](small-prs.md)).
 
-- **Do:** open a new thread and PR for "put multi-argument calls one per line", off `main`.
-- **Don't:** send that request to the thread that owns the previewed PR because the example came from its preview.
+- **Do:** open a new thread and PR for a new general rule asked for in a preview, such as a code-layout rule for every page, off `main`.
+- **Don't:** send that request to the thread that owns the previewed PR because the line that prompted it was in its preview.
 
 (Ezra, 2026-12-02, in the lds#3589 preview: "are you remembering to separate independent edits into separate PRs, even when I give you feedback based on a PR preview?" and "are you giving each independent task its own thread?")
 
-## One argument per line in multi-argument calls
+## One argument per line in calls with two or more named arguments
 
-Put each argument of a call with two or more arguments on its own line, in R chunks and everywhere else, including calls inside `summarise()` and `mutate()` (Ezra, 2026-12-02, "swc", on a `dplyr::summarize(n = dplyr::n(), mean = mean(balance), var = var(balance))` line in the [lds#3589](https://github.com/Morrison-Lab/lds/pull/3589) preview).
-psc's [function calls](https://github.com/Morrison-Lab/psc/blob/main/chapters/coding-practices/function-calls.qmd) section says the same, but its argument-naming examples show single-line calls, so the two chapters disagree.
-[psc#197](https://github.com/Morrison-Lab/psc/issues/197) tracks reconciling them and adding a linter.
-Until then no check enforces the rule, and reviewers flag it.
+When a call has two or more **named** arguments, put every argument on its own line, in R chunks and everywhere else, including calls inside `summarise()` and `mutate()`, with one exception.
+A call with fewer than two named arguments, such as `mean(x, na.rm = TRUE)` or `head(data, 1)`, may stay on one line.
+The exception: when an argument is a multi-line `{` block, or a function or formula with such a block as its body, that argument and the one before it may share a line, as `expr` and `error` do in `tryCatch(expr = f(), error = function(e) {`.
+Ezra raised the layout on 2026-12-02 ("swc", on a `dplyr::summarize(n = dplyr::n(), mean = mean(balance), var = var(balance))` line in the [lds#3589](https://github.com/Morrison-Lab/lds/pull/3589) preview), and set the two-named-arguments threshold on 2026-12-23, choosing it on a decision card for [psc#197](https://github.com/Morrison-Lab/psc/issues/197).
+[psc#227](https://github.com/Morrison-Lab/psc/pull/227) (merged 2026-12-23) states the same rule and exception in psc and adds `lms::one_argument_per_line_linter()`, off by default.
+Until a repository runs that linter, reviewers flag the miss.
 
-- **Do:** write each `name = value` argument on its own line.
-- **Don't:** pack several arguments onto one line because each is short.
+- **Do:** count the named arguments, and at two or more give every argument, named or not, its own line, apart from the block exception above.
+- **Don't:** pack such a call's arguments onto one line because each is short.
+- **Don't:** split a call that has one named argument on this rule's account.

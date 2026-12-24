@@ -163,13 +163,10 @@ A reviewer that ran and returned not-clean is not unavailable.
   the GitLab path is instrumented by `check-mr-fully-clean.py`,
   The manual step pins the head, the base name and the base tip, so the merge is tied to the tip the checker's base-drift check read;
   that drift check, not a zero `behind_by`, decides whether the branch needs the base.
-  Update the branch, pinned to the recorded head, only on a conflict, a base-drift failure from the checker, or a base that requires an up-to-date branch (`mergeable_state` `behind`).
-  Locally: `gh api -X PUT "repos/<owner>/<repo>/pulls/<N>/update-branch" -f expected_head_sha="<pinned-sha>"`.
-  Remotely: `update_pull_request_branch` with `expectedHeadSha`.
-  A `422` whose message names an expected-head mismatch is the another-writer signal only when the live `headRefOid` has actually changed from `<pinned-sha>` --- re-read it and compare before settling ownership, since a correctly-lengthed but wrong-content SHA (guessed or padded from an abbreviation instead of read in full) produces the byte-identical message with no other writer involved.
-  Match on the substring `expected head sha`, since the live text carries a curly apostrophe and a trailing period that this ASCII rendering cannot show.
-  Any other `422` is a failed update to stop on.
-  Then wait until `headRefOid` changes (the update answers `202 Accepted` before the merge lands), with a deadline of a few minutes, treating expiry as a failed update to stop on and report,
+  Update the branch only on a conflict or a base-drift failure from the checker.
+  On a base that requires an up-to-date branch (`mergeable_state` `behind`), stop and report it, since the merge hook has no case for that.
+  Make the update by hand, `git merge origin/<base>` in a checkout that holds the recorded head, then a push, as the update bullet of [`clean-is-a-snapshot`](../../shared/workflow/clean-is-a-snapshot.md) says, since a hook refuses GitHub's `update-branch` call.
+  Then wait until `headRefOid` is the SHA you pushed,
   record that SHA,
   rerun the base-currency check on it,
   and then rerun the whole clean gate pinned to it.
@@ -194,6 +191,16 @@ A reviewer that ran and returned not-clean is not unavailable.
   (and/or a merge-of-main commit) — it gives `main` one clean commit. Use a
   plain merge commit only if the user asks or the repo clearly prefers it; don't
   stop to ask for a method on a routine feature PR.
+- **Exception: a PR with open dependents gets a merge commit, not a squash.**
+  Squash gives the base PR's commits a new SHA, while each stacked branch still carries the originals,
+  so every dependent then conflicts on each co-touched file and costs a deconflict, a CI run and a review round
+  (measured 2026-08-22 in a throwaway repo:
+  squash conflicted and a merge commit synced clean; [ai-config#1950](https://github.com/Morrison-Lab/ai-config/issues/1950)).
+  Before choosing the method, list the dependents:
+  `gh pr list -R "<owner>/<repo>" --state open --base "<head branch name of the PR, headRefName>"`.
+  Leave the head branch undeleted in that case, since each dependent targets it.
+  When that returns anything, merge with `--merge` (`merge_method=merge`), and say in the report which PRs it spared.
+  `cascade` step 3 only remediates the squash case, so this check removes the cost that step cleans up.
 - Give the squash an accurate **commit title and body** when the PR body has
   gone stale across the review loop — pass `commit_title` / `commit_message`
   rather than letting GitHub paste the outdated description. Keep `Closes #N` in
@@ -220,9 +227,9 @@ A reviewer that ran and returned not-clean is not unavailable.
   merge authorization does **not** cover it (see `preferences.md`).
 
 ```bash
-# MERGE_PR — remote/web (GitHub MCP):
+# MERGE_PR: remote/web (GitHub MCP); use merge_method=merge, not squash, when the PR has open dependents:
 #   mcp__github__merge_pull_request  merge_method=squash  expectedHeadSha=<pinned-sha>  commit_title=…  commit_message=…
-# local (the pin is the headRefOid recorded before the readiness check):
+# local (the pin is the headRefOid recorded before the readiness check; --merge, not --squash, with open dependents):
 gh pr merge "<N>" -R "<owner>/<repo>" --squash --match-head-commit "<pinned-sha>" --subject "<title>" --body "<accurate summary; Closes #N>"
 ```
 
@@ -268,6 +275,9 @@ so run it in this order instead of rediscovering it:
 4. Post the fixed decision card as the turn's last call, in the exact form
    `ask-for-manual-approval` gives, naming the PR by its full pull URL.
    Never send the card in parallel with the message or before it.
+   If a hook still refuses the card, say in its context "Auto mode refused my merge of PR.",
+   which `hooks/no-mwc-ask-for-infra-pr.py` accepts on any card or message to the user about that one PR
+   ([ai-config#7077](https://github.com/Morrison-Lab/ai-config/issues/7077)).
 5. On the user's tap, or a typed line naming the PR, retry the identical call once,
    naming the repository.
 

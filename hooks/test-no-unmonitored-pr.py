@@ -95,6 +95,16 @@ try:
              "input": {"body": "Refs https://github.com/o/r/pull/8"}},
             {"type": "tool_result", "tool_use_id": "m1", "content": "https://github.com/o/r/pull/9"},
         ])
+        create = {"type": "tool_use", "id": "d1", "name": "Bash", "input": {"command": "gh pr create"}}
+        # ai-config#4913: a denied call opened nothing; one that failed after printing the URL did.
+        denied = transcript([create, {"type": "tool_result", "tool_use_id": "d1", "is_error": True,
+                                      "content": "PreToolUse:Bash hook error: denied"}])
+        late = transcript([create, {"type": "tool_result", "tool_use_id": "d1", "is_error": True,
+                                    "content": "https://github.com/o/r/pull/9 then exit 1"}])
+        assert not subject.pending(denied)
+        assert subject.pending(late)
+        os.unlink(denied)
+        os.unlink(late)
         try:
             assert subject.extract_pr_urls(edited) == [], subject.extract_pr_urls(edited)
             assert not subject.pending(edited)
@@ -155,6 +165,42 @@ try:
         finally:
             other.kill()
             other.wait()
+
+        # ai-config#2035: the poller writes error_streak, so the injector can
+        # report an error that keeps repeating. Each step is one poll: an
+        # error text, or the PR data. The list ends the loop by merging.
+        url4 = "https://github.com/o/r/pull/4"
+        p4 = subject.monitor_path(url4)
+        steps = [(None, "gh down"), (None, "gh down"), (None, "gh down"),
+                 (None, "timed out"), ({"state": "OPEN"}, None),
+                 (None, "gh down"), ({"state": "MERGED"}, None)]
+        seen = []
+        orig_view, orig_sleep = subject.gh_pr_view, subject.time.sleep
+        try:
+            subject.gh_pr_view = lambda *_a, **_k: steps.pop(0)
+            subject.time.sleep = lambda _s: seen.append(subject.read_state(p4)[0])
+            subject.poll(url4, p4)
+        finally:
+            subject.gh_pr_view, subject.time.sleep = orig_view, orig_sleep
+        seen.append(subject.read_state(p4)[0])
+        assert [(s.get("error"), s["error_streak"]) for s in seen] == [
+            ("gh down", 1), ("gh down", 2), ("gh down", 3), ("timed out", 1),
+            (None, 0), ("gh down", 1), (None, 0)], seen
+
+        # An install with no scripts/lib still loads, and keeps errors uncounted.
+        import shutil as _shutil
+        lone = os.path.join(d, "hooks", "no-unmonitored-pr.py")
+        os.makedirs(os.path.dirname(lone))
+        _shutil.copy(sys.argv[1], lone)
+        code = ("import importlib.util, sys\n"
+                "spec = importlib.util.spec_from_file_location('m', sys.argv[1])\n"
+                "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
+                "state = {'error': 'old', 'error_streak': 4}\n"
+                "m.record_poll_error(state, 'new'); print(m.gh_pr_view, state)\n"
+                "m.record_poll_error(state, None); print(state)\n")
+        broken = _sp.run([sys.executable, "-c", code, lone], cwd=d,
+                         capture_output=True, text=True, timeout=30)
+        assert broken.stdout.splitlines() == ["None {'error': 'new'}", "{}"], broken
 finally:
     # Restored here, not after the `with`, so a failed assertion cannot leave
     # STATE_DIR pointing at the deleted temporary directory.
@@ -201,6 +247,14 @@ def run_main(reply, stop_hook_active=False, started=True):
 # transcript() wraps each block in an assistant record
 # ({"type": "assistant", "message": {"content": [block]}}), the shape last_reply reads.
 assert subject.last_reply(transcript([{"type": "text", "text": "a"}, {"type": "text", "text": "b"}])) == "b"
+# A Projects thread replies through post_message, not a text block (ai-config#5075).
+posted = transcript([{"type": "tool_use", "name": "mcp__hearthbot__post_message",
+                      "input": {"text": "Waiting on CI for the PR."}}])
+assert subject.last_reply(posted) == "Waiting on CI for the PR."
+assert subject.WAITING.search(subject.last_reply(posted))
+# A work tool call is not a reply, so its input is never read as one.
+assert subject.last_reply(transcript([{"type": "tool_use", "name": "Bash",
+                                       "input": {"text": "waiting on CI"}}])) == ""
 waiting = "CI checks are still running; I'll merge once the review is clean."
 for phrase in ("Waiting on CI for the new head.",
                "The checks are still running.",

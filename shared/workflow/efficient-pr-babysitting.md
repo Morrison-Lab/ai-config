@@ -75,7 +75,7 @@ That silence is not evidence that Copilot found nothing.
 On 2026-09-01 and 2026-09-02 (Pacific) it posted a formal review whose body opens `### 🟢 Approval recommended`, in two forms.
 On [#2983](https://github.com/Morrison-Lab/ai-config/pull/2983), a first review, the body reported `Comments generated: 0`.
 On [#2976](https://github.com/Morrison-Lab/ai-config/pull/2976), a re-requested review after four rounds with findings, it reported `Comments generated: 0 new` and carried no `Suppressed comments` section.
-`0 new` alone does not settle a round, since a re-review body can restate an earlier finding under `Suppressed comments` (see the re-request entry in [`copilot-reviews`](../../memories/copilot-reviews.md)), so read the body for that section before treating the approval as clean.
+`0 new` alone does not settle a round, since a re-review body can restate an earlier finding under `Suppressed comments` (see [`copilot-reviews`](../../memories/copilot-reviews.md)), so read the body for that section before treating the approval as clean.
 Two PRs are a sample, so expect either shape until more is measured.
 A green Copilot check is therefore not a verdict.
 Read `get_reviews`, treat an empty result as "no verdict posted" (not as a finding of nothing), and treat the approval body as the clean verdict.
@@ -180,3 +180,17 @@ On [ai-config#3154](https://github.com/Morrison-Lab/ai-config/pull/3154) it rais
 
 - **Do:** before the first push, sweep each touched hunk for the corpus's mechanical rules, not only the added lines.
 - **Don't:** take a green added-line gate as covering the lines a hunk reviewer will read.
+
+## A second push while a review is running turns `require-review` red on the first commit
+
+Call this case push racing push.
+The review workflow cancels an in-flight review when a newer commit arrives, so the superseded commit's `require-review` has no verdict and concludes failure.
+Nothing is wrong with that commit, and the red check stays in the PR's history ([ai-config#1991](https://github.com/Morrison-Lab/ai-config/issues/1991), seen on [ai-config#1911](https://github.com/Morrison-Lab/ai-config/pull/1911)).
+Compare the failing check's `head_sha` with the PR's current head before investigating: a mismatch means the run was superseded, not rejected.
+
+Two waits look alike and differ in kind.
+A bounded wait holds a batched fix behind a review that is running now and ends in minutes.
+An unbounded hold waits for a future round to come back clean before pushing anything, and that condition recedes with every fix.
+
+- **Do:** when a review is `in_progress` on the head, batch the next fixes and push once it returns.
+- **Don't:** hold finished work for a round that has not started, or push a second commit minutes after the first.

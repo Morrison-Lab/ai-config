@@ -259,15 +259,13 @@ Enumerating Copilot review bodies from the `reviews` endpoint on 2026-09-04 --- 
 Region-scoping is therefore the weaker anchor on measurement, not only in principle.
 The superseded claim that no body in the measured set turns it into a false positive was an artifact of deriving that set from a repo-wide prose grep, which enumerates the PRs this corpus happens to mention rather than the population of Copilot review bodies.
 
-[ai-config#3170](https://github.com/Morrison-Lab/ai-config/issues/3170) asks `scripts/check-pr-fully-clean.py` to implement this check, quoting [`fully-clean.md`](fully-clean.md)'s pre-change wording,
-so its Ask prescribes matching strictly inside `<summary>` --- the form measured to return zero against `5098574802`.
-The correction has to reach the issue as well as this file.
-Whoever implements #3170 opens the issue and reads its Ask, not `fully-clean.cases.md`, and the issue carried no comment recording the counter-example when this was written (2026-09-04, 00:50 PDT).
+`scripts/check-pr-fully-clean.py` implements the heading anchor in `scripts/lib/copilot_suppressed.py`
+([ai-config#3170](https://github.com/Morrison-Lab/ai-config/issues/3170)).
+That issue's Ask names the `<summary>`-only match, which returns zero against `5098574802`.
+The counter-example is recorded [on the issue](https://github.com/Morrison-Lab/ai-config/issues/3170#issuecomment-7977191896).
 
-- **Do:** implement the heading anchor above when closing that issue.
-- **Do:** post the counter-example on that issue --- review `5098574802`'s `### Suppressed comments (1)` nested under `<summary>Review details</summary>`, measured 2026-09-03 --- and link the comment from here, so the two records point at each other.
-- **Don't:** build the `<summary>`-only matcher its Ask names.
-- **Don't:** read this in-repo note as having corrected the Ask --- it does not sit on the surface the implementer reads.
+- **Do:** keep the heading anchor when editing that library.
+- **Don't:** narrow it to the `<summary>`-only matcher the Ask names.
 
 ## A review comment's header SHA can be stale
 

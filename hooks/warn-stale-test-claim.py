@@ -362,6 +362,13 @@ def _extract(m):
                 continue
             if b.get("type") == "tool_use":
                 tool_calls.append((b.get("name") or "", b.get("input") or {}))
+                # A Projects thread replies through post_message, not a text
+                # block (ai-config#5050, #5075).
+                inp = b.get("input")
+                posted = inp.get("text") if isinstance(inp, dict) else None
+                if (re.search(r"(^|__)(reply|post_message|update_message)$", str(b.get("name") or ""), re.I)
+                        and isinstance(posted, str) and posted.strip()):
+                    text_blocks.append(posted)
             elif b.get("type") == "text" and is_assistant:
                 text_blocks.append(b.get("text") or "")
     elif isinstance(blocks, str) and is_assistant:

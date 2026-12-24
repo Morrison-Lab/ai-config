@@ -60,7 +60,6 @@ ENV_PREFIX = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(\S+)\s+")
 # scripts fail closed or loop until they see one, so running them on
 # Cursor is a lockout rather than a no-op.
 SKIP_WITHOUT_TOOL_RESULT = frozenset({
-    "no-push-without-self-review.py",
     "no-unreviewed-pr.py",
     "no-unmonitored-pr.py",
 })
@@ -481,7 +480,7 @@ def run_script(
 ) -> tuple[int, str, str]:
     path = hooks_dir() / script
     if script.endswith(".py"):
-        argv = [sys.executable, str(path)]
+        argv = [sys.executable, "-X", "utf8", str(path)]
     else:
         argv = ["sh", str(path)]
     # Missing paths must fail closed. Claude `python3 missing.py` exits 2;

@@ -67,7 +67,12 @@ The same silent misalignment reaches you through any downstream join/index patte
 Fix: `na.action = stats::na.exclude`, which pads `fitted()`/`residuals()` back out to the full row count with `NA` at the dropped positions, preserving alignment.
 
 ```r
-fit <- stats::glm(f, data = data, family = binomial(), na.action = stats::na.exclude)
+fit <- stats::glm(
+  f,
+  data = data,
+  family = binomial(),
+  na.action = stats::na.exclude
+)
 data <- dplyr::mutate(data, p = stats::fitted(fit))   # aligned; dropped rows are NA
 ```
 

@@ -15,6 +15,10 @@ DEC = "mcp__hearthbot__request_decision"
 RC = "mcp__hearthbot__start_remote_control"
 
 CASES = [
+    ("two asks after a quoted line", POST,
+     {"text": "> earlier note\n\nShall I rebase the branch? Can I also delete the old branch?"}, True),
+    ("two asks only inside a quoted line", POST,
+     {"text": "> Shall I rebase the branch? Can I also delete the old branch?\n\nBoth are done."}, False),
     ("runners plus ssh key", POST,
      {"text": "May I add two more CI runners? Also, may I use the ssh key ~/.ssh/id_ed25519_condor to submit jobs?"}, True),
     ("two plain asks", POST,
@@ -44,6 +48,14 @@ CASES = [
      {"text": "Should I use the api key to deploy, or would you like me to wait?"}, True),
     ("status report", POST, {"text": "I added the runners and submitted the jobs. All green."}, False),
     ("mwc ask", POST, {"text": "Type `mwc` and I merge all three."}, False),
+    ("rc brief with a --yes flag (ai-config#5434)", RC,
+     {"message_id": "m", "instructions": "Run gh repo archive o/r --yes, then report the exact output of both."}, False),
+    ("rc brief pre-approved for both", RC,
+     {"message_id": "m", "instructions": "Ezra pre-approved both: add the runners and use the condor ssh key."}, True),
+    ("rc brief with yes in backticks", RC,
+     {"message_id": "m", "instructions": "Ezra answered `yes` to both: add the runners, use the ssh key."}, True),
+    ("rc brief citing yes beside a --yes flag", RC,
+     {"message_id": "m", "instructions": "Ezra said yes to both. Run gh repo archive o/r --yes."}, True),
     ("rc brief without yes", RC, {"message_id": "m", "instructions": "Run the tests on cf463-02 and report."}, False),
     ("rc brief exempt wording", RC,
      {"message_id": "m", "instructions": "Ezra said yes, which covers only the first: add the runners. Separately, use the condor ssh key as already allow-listed."}, False),

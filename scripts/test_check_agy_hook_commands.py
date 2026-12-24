@@ -135,16 +135,22 @@ class TestWindowsStaleAndMetacharacters(unittest.TestCase):
         # something else can still carry it, and --installed reads that one.
         findings = agy_hooks.windows_problems(
             "C:/Program Files/Python/python.exe C:/x.py")
-        self.assertTrue(any("canonical two tokens" in f for f in findings))
+        self.assertTrue(any("more tokens than" in f for f in findings))
 
     def test_a_space_in_the_script_path_is_reported(self):
         findings = agy_hooks.windows_problems(
             "C:/Python313/python.exe C:/Users/x/my hooks/h.py")
-        self.assertTrue(any("canonical two tokens" in f for f in findings))
+        self.assertTrue(any("more tokens than" in f for f in findings))
 
     def test_the_canonical_two_token_shape_passes(self):
         self.assertEqual(
             agy_hooks.windows_problems("C:/Python313/python.exe C:/x.py"), [])
+
+    def test_the_utf8_flag_is_not_a_space_in_a_path(self):
+        self.assertEqual(
+            agy_hooks.windows_problems("C:/Python313/python.exe -X utf8 C:/x.py"), [])
+        self.assertTrue(
+            agy_hooks.windows_problems("C:/Python313/python.exe -X utf8 C:/a b/x.py"))
 
     def test_a_bare_program_name_is_left_to_path_resolution(self):
         findings = agy_hooks.windows_problems("py C:/Users/x/.gemini/hooks/x.py")
@@ -198,6 +204,18 @@ class TestMissingInstalledManifest(unittest.TestCase):
         self.assertIn("FAIL", sink.getvalue())
         self.assertIn("is missing although", sink.getvalue())
         self.assertNotIn("SKIP", sink.getvalue())
+
+    def test_a_staged_copy_without_the_utf8_flag_is_reported(self):
+        """A copy staged before the flag existed must not report OK (#7200)."""
+        for windows in (True, False):
+            for command, expected in (
+                ("python.exe C:/p/hooks/x.py", 2),
+                ("python.exe -X utf8 C:/p/hooks/x.py", 0),
+            ):
+                findings = CHECKER.check_manifest(
+                    manifest_with(command), canonical=False, windows=windows)
+                flagged = [f for f in findings if "without `-X utf8`" in f]
+                self.assertEqual(len(flagged), expected, (windows, command))
 
     def test_a_missing_canonical_manifest_fails(self):
         """It is checked into the repo, so absence means nothing was examined."""

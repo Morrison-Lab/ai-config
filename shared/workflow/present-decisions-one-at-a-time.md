@@ -19,6 +19,15 @@ Mechanics:
 - Fold each answer into the framing of the next question, and silently drop any queued question the answer mooted.
 - Keep working on whatever the pending decision doesn't block while waiting.
 
+A question holds only the item it is about.
+Unrelated work continues while it waits.
+A pause is written down with its scope: name exactly which repository, issue or PR is held, and why (Ezra, 2026-11-09, on a cluster-migration pause that waited on one question about another repository: "why did this stop us from migrating lds and mlg?";
+[ai-config#5179](https://github.com/Morrison-Lab/ai-config/issues/5179)).
+No hook decides this, because whether a held item is related to the question is a judgment about the work, not about the text of a post.
+
+- **Do:** write "holding only `<repo>#<N>` until you answer; continuing `<other work>`".
+- **Don't:** write "paused until you answer" with no scope, or let a thread idle on unrelated items.
+
 This changes how decisions are *posed*, not whether to ask at all: `research-before-asking` still gates each question, and an `away` grant still means don't block on questions --- resolve them by judgment, or skip-and-note, per that skill's scope.
 And it yields to an explicit request for the full backlog --- `prompt-me-all` / "ask me everything at once" is the user opting into a batch view.
 

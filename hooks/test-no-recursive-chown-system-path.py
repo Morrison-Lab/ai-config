@@ -72,6 +72,14 @@ class Denies(unittest.TestCase):
         self.assert_denied("chown -R me ../..", cwd=REPO)
         self.assert_denied("cd / && chmod -R 755 usr")
 
+    def test_a_native_windows_home_and_cwd(self):
+        # The harness names both natively; Git Bash writes /c/Users/me.
+        env = {"HOME": "C:\\Users\\me"}
+        for cmd in ("chmod -R u+w .", "chmod -R u+w ~", "chmod -R u+w /c/Users/me",
+                    "chmod -R u+w ..", "cd .. && chmod -R u+w ."):
+            self.assert_denied(cmd, cwd="C:\\Users\\me", env=env)
+        self.assertIsNone(run("chmod -R u+w build", cwd="C:\\Users\\me\\repo", env=env))
+
     def test_flag_spellings(self):
         self.assert_denied("chmod --recursive 755 /etc")
         self.assert_denied("chown -hR me /etc")
@@ -947,7 +955,7 @@ class Allows(unittest.TestCase):
     def test_one_long_command_across_many_ways_is_read_once(self):
         guards = "".join(f"if {c}; then cd {c}; fi; " for c in "abcd")
         command = guards + "chmod -R u+w ./x " + "y " * (guard.MAX_WORK // 2)
-        self.assertLess(self.count_calls("_why", command), guard.MAX_WORK)
+        self.assertLess(self.count_calls("protected_path_reason", command), guard.MAX_WORK)
 
     def test_deep_subshells_chain_at_most_max_scope_maps(self):
         real, widest = guard.ChainMap, [0]

@@ -101,6 +101,65 @@ check("a URL port is not a path-line citation", kinds(d) == [])
 d = run("Connect to example.com:443 or host.local:8080 directly.\n")
 check("a bare host:port is not a path-line citation", kinds(d) == [])
 
+# The possessive form carries no verb of quotation (ai-config#1196).
+d = run("See `hooks/guard.py`'s \"refuses every pull while blocking\" line.\n")
+check("possessive misquote is reported", kinds(d) == ["quote-in-file"])
+d = run("See [`guard.py`](hooks/guard.py)'s \"refuses every pull while blocking\".\n")
+check("linked possessive misquote resolves through the link",
+      kinds(d) == ["quote-in-file"])
+d = run("See `hooks/guard.py`'s \"refuses every push while blocking\" line.\n")
+check("possessive quote that is present is not reported", kinds(d) == [])
+d = run("See `hooks/guard.py`'s \"Refuses every push while blocking\" line.\n")
+check("possessive quote differing only in case is not reported", kinds(d) == [])
+d = run("`hooks/guard.py`'s docstring says \"refuses every pull while blocking\".\n")
+check("possessive plus verb reports once", kinds(d) == ["quote-in-file"])
+d = run("`hooks/guard.py`'s output is \"refuses every pull while blocking\".\n")
+check("a quote not adjacent to the possessive is left alone", kinds(d) == [])
+d = run("See `hooks/guard.py`'s \"refuses every pull\nwhile blocking\" line.\n")
+check("a possessive quote that wraps is still checked", kinds(d) == ["quote-in-file"])
+d = run("See `hooks/guard.py`'s\n> \"refuses every pull while blocking\" line.\n")
+check("a quote on the line after the possessive is checked",
+      kinds(d) == ["quote-in-file"])
+d = run("See `hooks/guard.py`'s own *\"refuses every pull while blocking\"*.\n")
+check("'own' and emphasis do not hide a possessive misquote",
+      kinds(d) == ["quote-in-file"])
+FORMATTED = {"fmt.md": "> The guard's **output** is `final` \u2014 see\n"
+                       "> [the list](x.md) of rules.\n"}
+d = run("`fmt.md`'s \u201cguard\u2019s output is final --- see the list,\u201d\n", FORMATTED)
+check("markup, curly quotes, em-dash and end punctuation are ignored", kinds(d) == [])
+d = run("`fmt.md`'s \"The guard's output ... list of rules.\"\n", FORMATTED)
+check("an elided quote whose pieces are in order is not reported", kinds(d) == [])
+d = run("`fmt.md`'s \"list of rules ... The guard's output\"\n", FORMATTED)
+check("an elided quote with pieces out of order is reported",
+      kinds(d) == ["quote-in-file"])
+d = run("pre\x0cpost\n\nSee `hooks/guard.py`'s\n\"refuses every pull while blocking\".\n")
+check("a form feed does not shift the wrapped line", kinds(d) == ["quote-in-file"])
+d = run("`fmt.md`'s \"guard\u2019s output is\" and `hooks/guard.py` says "
+        "\"guard\u2019s output is\".\n", FORMATTED)
+check("a possessive match does not excuse the same words said of another file",
+      kinds(d) == ["quote-in-file"])
+d = run("`hooks/guard.py`'s \"refuses every pull while\n```\"blocking\"\nx\n```\n")
+check("a fence opener is not joined to the line above", kinds(d) == [])
+d = run("`hooks/guard.py`'s ***\"refuses every pull while blocking\"***.\n")
+check("bold italic does not hide a possessive misquote", kinds(d) == ["quote-in-file"])
+d = run("See `ff.md:3` here.\n", {"ff.md": "one\x0cstill one\ntwo\n"})
+check("a form feed does not count as a line of the cited file",
+      kinds(d) == ["path-line"])
+d = run("`hooks/guard.py`'s \"short one\" is fine.\n")
+check("a possessive quote under the length floor is skipped", kinds(d) == [])
+SUB = {"README.md": "Root text is here only.\n"}
+(sub_text) = "Nested text is here only."
+d = run("[`README.md`](hooks/README.md)'s \"Nested text is here only\".\n",
+        {**SUB, "hooks/README.md": sub_text})
+check("the linked file wins over a root file of the same name", kinds(d) == [])
+d = run("[`guard.py`](https://example.com/o/guard.py)'s \"text from another repository\".\n")
+check("a quote of a file linked by URL is left alone", kinds(d) == [])
+d = run("`../outside.py`'s \"text from outside the repository\".\n")
+check("a possessive outside the repository is left alone", kinds(d) == [])
+d = run(f"[`guard.py`]({'x' * 300}.py)'s \"refuses every push while blocking\".\n")
+check("an over-long link does not crash", d["rc"] == 0 and kinds(d) == [])
+
+
 # The default (non-JSON) output: one ::warning:: per finding, then a summary.
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)

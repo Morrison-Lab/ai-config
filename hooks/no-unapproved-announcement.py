@@ -48,7 +48,7 @@ CODE_WRITE = re.compile(r"\b(post|put|edit|update|PUT|POST)\(|create_discussion_
 SELF = (os.path.basename(__file__), "test-no-unapproved-announcement.py")  # this hook and its tests
 COPY = ((r"^def is_announcement_write\(", r"^def main\("),  # lines every version of the hook, or of its tests, has
         (r"^SUBJECT\b[^=\n]*= sys\.argv\[1\]", r"^def run\(tool, inp"))
-HEREDOC = re.compile(r"(<<-?\s*(['\"]?)(\w+)\2[^\n]*)\n.*?\n[ \t]*\3[ \t]*(?=\n|$)", re.S)  # its body is text
+HEREDOC = re.compile(r"(<<-?\s*(['\"]?)(\w+)\2(\r*)(?!\r)[^\n]*)\n.*?\n[ \t]*\3\4[ \t]*(?=\n|$)", re.S)  # its body is text
 PY_OPT = re.compile(r"-[bBdEhiIOPqsSuvVx]*([cm])(.*)$")  # python's flags, then -c or -m and any attached value
 UV_VALUE = ("--with", "--python", "-p", "--from", "--env-file", "--config")  # uv or deno options that take a value
 

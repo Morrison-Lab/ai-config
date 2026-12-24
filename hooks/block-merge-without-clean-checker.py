@@ -196,6 +196,10 @@ def _raw_records(path):
 
 _records = getattr(_SIB_WMWFC, "records", None) or _raw_records
 try:
+    from live_copy import newer_than
+except Exception:  # no live copy: only this root's checker is trusted
+    newer_than = None
+try:
     from shellcmd import simple_commands, strip_env, shell_c_expansions
 except Exception as _exc:  # broken install: degrade, never block
     print(f"block-merge-without-clean-checker: cannot load "
@@ -221,7 +225,7 @@ INSTRUMENT = "check-pr-fully-clean.py"
 # allowed, since only the run's last line is credited (round 5, finding 2).
 # The FULLY CLEAN line uses the wider allowlist RX_FULLY_CLEAN_CMD below.
 RX_INSTRUMENT_ALONE = re.compile(
-    r"\A[ \t]*(?:(?:python3?|py)[ \t]+)?(?P<script>(?:[\w./-]*/)?check-pr-fully-clean\.py)"
+    r"\A[ \t]*(?:(?:python3?|py)[ \t]+)?(?P<script>(?:[A-Za-z]:)?(?:[\w./-]*/)?check-pr-fully-clean\.py)"
     r"(?P<args>(?:[ \t]+[\w./:=,@+-][\w./#:=,@+-]*)*)(?:[ \t]+2>&1)?[ \t]*\n?\Z")
 # The Bash commands whose output can supply the FULLY CLEAN line
 # (ai-config#5959). A printer denylist cannot be completed (brace expansion,
@@ -753,6 +757,15 @@ def _plugin_root_checker():
     return os.path.realpath(os.path.join(root, "scripts", INSTRUMENT))
 
 
+def _checker_to_type():
+    """The plugin root's checker as a shell command can name it.
+
+    Unquoted, a backslash of a native Windows path is an escape to the shell.
+    """
+    checker = _plugin_root_checker() or f"$CLAUDE_PLUGIN_ROOT/scripts/{INSTRUMENT}"
+    return checker.replace(os.sep, "/")
+
+
 def _payload_flag(cmd):
     """Whether `cmd` passes the checker a flag that makes it score a payload."""
     for token in cmd.split():
@@ -773,13 +786,32 @@ def _root_is_checkout(real):
     return os.path.lexists(os.path.join(os.path.dirname(os.path.dirname(real)), ".git"))
 
 
+def _trusted_checkers():
+    """The checkers a MERGE-READY line may come from, as real paths.
+
+    This plugin root's own; the one in the copy the session loaded, when a
+    newer copy's gates run for it (block-merge-from-stale-plugin.py sets
+    AI_CONFIG_SESSION_ROOT); and the one in the live copy of `main`, when that
+    is newer than this root (ai-config#6401). None from a git checkout.
+    """
+    found = [_plugin_root_checker()]
+    loaded = os.environ.get("AI_CONFIG_SESSION_ROOT")
+    root = os.environ.get("CLAUDE_PLUGIN_ROOT")
+    live = newer_than(root) if newer_than and root else None
+    for other in (loaded, live):
+        if other:
+            found.append(os.path.realpath(os.path.join(other, "scripts", INSTRUMENT)))
+    return [c for c in found if c and os.path.isfile(c) and not _root_is_checkout(c)]
+
+
 def trusted_mwr_checker(cmd, cwd):
     """Whether Bash command `cmd`, run in `cwd`, is the checker run alone from
     the plugin root's own copy, on live state (round 5, finding 1).
 
     The command must match RX_INSTRUMENT_ALONE and pass no payload flag
     (MWR_PAYLOAD_FLAGS), and its script must resolve to
-    `$CLAUDE_PLUGIN_ROOT/scripts/check-pr-fully-clean.py`. The checker
+    `$CLAUDE_PLUGIN_ROOT/scripts/check-pr-fully-clean.py`, or to the same
+    script in the two other plugin copies `_trusted_checkers` names. The checker
     imports `scripts/lib/*.py` and loads `scripts/build-pr-payload.py` from
     its own directory, so hashing the checker file alone vouches for nothing
     a checkout holds: no checkout's copy is ever trusted, and a plugin root
@@ -794,15 +826,15 @@ def trusted_mwr_checker(cmd, cwd):
         match = RX_INSTRUMENT_ALONE.match(cmd or "")
         if not match or _payload_flag(cmd):
             return False
-        trusted = _plugin_root_checker()
-        if trusted is None or not os.path.isfile(trusted) or _root_is_checkout(trusted):
+        trusted = _trusted_checkers()
+        if not trusted:
             return False
         script = match.group("script")
         if not os.path.isabs(script):
             if not isinstance(cwd, str) or not os.path.isdir(cwd):
                 return False
             script = os.path.join(cwd, script)
-        return os.path.realpath(script) == trusted
+        return os.path.realpath(script) in trusted
     except Exception as exc:
         print(f"block-merge-without-clean-checker: checker trust check failed ({exc}); "
               "not credited", file=sys.stderr)
@@ -1157,6 +1189,41 @@ def _declines(option):
                 and not RX_PROCEEDS.search(consequence))
 
 
+def _waived_by_option(opts, idx):
+    """{(repo, number)} that tapping option *idx* of *opts* waives, by shape alone.
+
+    `tapped_waivers` lists the conditions on the options.
+    """
+    if not isinstance(opts, list) or not all(isinstance(o, dict) for o in opts):
+        return set()
+    if not RX_WAIVE_LABEL.match(str(opts[idx].get("label") or "").strip()):
+        return set()
+    if not any(_declines(o) for i, o in enumerate(opts) if i != idx):
+        return set()
+    named = str(opts[idx].get("consequence") or "")
+    if not RX_WAIVE_CONSEQUENCE.match(named):
+        return set()
+    return {((m.group(1) or m.group(3)).lower(), int(m.group(2) or m.group(4)))
+            for m in RX_CARD_PR.finditer(named)}
+
+
+def waiver_card_refs(card):
+    """{(repo, number)} a decision card asks to waive the checker for.
+
+    Empty unless one option is the waiver and every other option declines.
+    no-mwc-ask-for-infra-pr.py lets exactly this card through (ai-config#7033),
+    so the card this hook requires is one an agent can post.
+    """
+    opts = card.get("options") if isinstance(card, dict) else None
+    if not isinstance(opts, list):
+        return set()
+    for idx in range(len(opts)):
+        waived = _waived_by_option(opts, idx)
+        if waived and all(_declines(o) for i, o in enumerate(opts) if i != idx):
+            return waived
+    return set()
+
+
 def tapped_waivers(path):
     """{(repo, number)} the user waived the checker for by tapping a card.
 
@@ -1198,22 +1265,9 @@ def tapped_waivers(path):
             opts = card.get("options") if isinstance(card, dict) else None
             if not isinstance(opts, list) or idx is None or idx >= len(opts):
                 continue
-            if not all(isinstance(o, dict) for o in opts):
+            if not isinstance(opts[idx], dict) or str(opts[idx].get("label") or "").strip() != option:
                 continue
-            chosen = opts[idx]
-            if str(chosen.get("label") or "").strip() != option:
-                continue
-            if not RX_WAIVE_LABEL.match(option):
-                continue
-            others = [o for i, o in enumerate(opts) if i != idx]
-            if not any(_declines(o) for o in others):
-                continue
-            named = str(chosen.get("consequence") or "")
-            if not RX_WAIVE_CONSEQUENCE.match(named):
-                continue
-            for m in RX_CARD_PR.finditer(named):
-                waived.add(((m.group(1) or m.group(3)).lower(),
-                            int(m.group(2) or m.group(4))))
+            waived |= _waived_by_option(opts, idx)
     return waived
 
 
@@ -1680,7 +1734,7 @@ def main() -> int:
                 "line does not count. The merge needs the "
                 f"`{repo}#{num} is MERGE-READY under mwr (review not evaluated) "
                 f"on HEAD {sha}! [stale-base rule]` line, as the last line of a run of "
-                f"`python3 {_plugin_root_checker() or '$CLAUDE_PLUGIN_ROOT/scripts/' + INSTRUMENT} "
+                f"`python3 {_checker_to_type()} "
                 f"{num} -R {repo} --mwr`, alone in its command, and the live re-checks. "
                 "If the PR needs the FULLY CLEAN path, ask the user to type `mwc`; "
                 "do not create an mwc grant yourself.",
@@ -1695,7 +1749,7 @@ def main() -> int:
                 f"`{repo}#{num} is MERGE-READY under mwr (review not evaluated) "
                 f"on HEAD {sha}! [stale-base rule]` line (the full head sha) serves instead, "
                 "as the last line of a run of the plugin root's own copy, "
-                f"`python3 {_plugin_root_checker() or '$CLAUDE_PLUGIN_ROOT/scripts/' + INSTRUMENT} "
+                f"`python3 {_checker_to_type()} "
                 f"{num} -R {repo} --mwr`, alone in its command; a checkout's "
                 "copy is never credited.",
                 num, repo)))

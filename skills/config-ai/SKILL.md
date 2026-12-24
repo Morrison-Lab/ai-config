@@ -139,10 +139,11 @@ than scaffolding cold:
   [`use-plugins`](../../shared/workflow/use-plugins.md).
 - Skill / subagent → `skill-builder` step 0 / `agent-builder` step 0 (search
   `skills/`, scan every branch and worktree, check open PRs).
-- Memory → grep `memories/*.md` and `CLAUDE.md` for the same fact before
-  adding a new bullet.
-- Shared fragment → grep `shared/**/*.md` for the same content before writing
-  a new file.
+- Memory or shared fragment → run the corpus-wide search in
+  [`ums`](../ums/SKILL.md) step 3 for the same fact before adding a bullet or a
+  file.
+  The destination decides where an entry lands, not what already exists, so do
+  not search only the directory you picked.
 - `gha` capability → `ls` the repo root for an existing composite that's
   adjacent, and check `examples/` for a stub that already covers it.
 - Bot workflow → read the existing `claude.yml` / `claude-code-review.yml`

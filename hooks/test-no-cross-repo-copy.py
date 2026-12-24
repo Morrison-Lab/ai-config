@@ -9,6 +9,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import sh_path  # noqa: E402
+
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "no-cross-repo-copy.py")
 WORKFLOW = "".join(f"      - name: step {i}\n        run: echo running step number {i}\n" for i in range(12))
@@ -88,28 +91,29 @@ def main():
             (write(os.path.join(lds, "x", "publish.yml"), WORKFLOW), False, "a copy within one repository"),
             ({"tool_name": "Edit", "tool_input": {"file_path": dst}}, False, "Edit is not judged"),
         ]
-        src = os.path.join(lds, ".github", "workflows", "publish.yml")
-        wf = os.path.join(mcsg, ".github", "workflows")
+        src = sh_path(os.path.join(lds, ".github", "workflows", "publish.yml"))
+        wf = sh_path(os.path.join(mcsg, ".github", "workflows"))
+        dst, lds_sh, mcsg_sh = sh_path(dst), sh_path(lds), sh_path(mcsg)
         os.makedirs(wf, exist_ok=True)
         cases += [(bash(cmd, cwd), block, label) for cmd, cwd, block, label in [
             (f"cp {src} {dst}", tmp, True, "cp of a sibling repo's file to a new path"),
             (f"cp {src} {wf}/", tmp, True, "cp into a directory"),
-            (f"cd {lds} && cp .github/workflows/publish.yml ../mcsg/x.yml", tmp, True, "cp after a cd"),
-            (f"(cd {mcsg}) && cp .github/workflows/publish.yml {wf}/", lds, True,
+            (f"cd {lds_sh} && cp .github/workflows/publish.yml ../mcsg/x.yml", tmp, True, "cp after a cd"),
+            (f"(cd {mcsg_sh}) && cp .github/workflows/publish.yml {wf}/", lds, True,
              "a subshell's cd does not move the caller"),
             (f"install -m 644 {src} {dst}", tmp, True, "install with a mode value"),
             (f"cp -t {wf} {src}", tmp, True, "cp -t target directory"),
             (f"rsync -av -e ssh {src} {dst}", tmp, True, "rsync with an option value"),
             (f"bash -c 'cp {src} {dst}'", tmp, True, "a cp inside bash -c"),
-            (f"cd {lds} && bash -c 'cp .github/workflows/publish.yml ../mcsg/x.yml'", tmp, False,
+            (f"cd {lds_sh} && bash -c 'cp .github/workflows/publish.yml ../mcsg/x.yml'", tmp, False,
              "a relative path inside bash -c is not judged (documented)"),
             (f"sudo cp {src} {dst}", tmp, True, "a cp behind sudo"),
             (f"cp {src} {dst}  # decompose: allow port to mcsg", tmp, False, "the shell-comment marker passes"),
             (f"cp {src} '{wf}/# decompose: allow x'", tmp, True, "the marker inside a quoted operand"),
             (f"rsync -av {src} me@host:/srv/publish.yml", tmp, False, "a remote destination"),
-            (f"cp {src} {os.path.join(mcsg, 'old', 'publish.yml')}", tmp, False, "cp over an existing file"),
-            (f"cp {src} {os.path.join(lds, 'x.yml')}", tmp, False, "cp within one repository"),
-            (f"cp {os.path.join(mcsg, 'README')} {os.path.join(lds, 'R2')}", tmp, False, "a short file"),
+            (f"cp {src} {mcsg_sh}/old/publish.yml", tmp, False, "cp over an existing file"),
+            (f"cp {src} {lds_sh}/x.yml", tmp, False, "cp within one repository"),
+            (f"cp {mcsg_sh}/README {lds_sh}/R2", tmp, False, "a short file"),
             (f"cp {src} $DEST/publish.yml", tmp, False, "a destination behind a variable"),
             (f"install -d {src} {wf}/z", tmp, False, "install -d makes directories"),
             ("cp .github/workflows/publish.yml x.yml", None, False, "a relative path with no cwd"),

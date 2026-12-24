@@ -211,10 +211,11 @@ def granted(transcript_path, user_bodies, typed):
             if not isinstance(rec, dict) or rec.get("isSidechain"):
                 continue
             card_answer.track_cards(rec, cards_pending, cards)
-            if rec.get("type") != "user" or rec.get("isMeta") or rec.get("isCompactSummary"):
+            queued = card_answer.queued_human_prompt(rec)  # sent while a turn was running
+            if (rec.get("type") != "user" and not queued) or rec.get("isMeta") or rec.get("isCompactSummary"):
                 continue
             msg = rec.get("message")
-            text = prompt_text(msg.get("content") if isinstance(msg, dict) else None)
+            text = queued or prompt_text(msg.get("content") if isinstance(msg, dict) else None)
             if not text:
                 continue
             taps = card_answer.answers_in_record(rec, cards)

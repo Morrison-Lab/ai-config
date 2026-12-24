@@ -166,7 +166,7 @@ UNREAD_BODY = re.compile(r"\$\(|`|\$\{?[A-Za-z_]")
 # CAT_PLACEHOLDER in the token; CAT_HEREDOC reads the text from the raw command.
 CAT_PLACEHOLDER = re.compile(r"\"?\$\(\s*cat\s*\)\"?")
 CAT_HEREDOC = re.compile(
-    r"\$\(\s*cat\s+<<-?\s*(['\"]?)(\w+)\1[^\n]*\n(.*?)\n[ \t]*\2[ \t]*$",
+    r"\$\(\s*cat\s+<<-?\s*(['\"]?)(\w+)\1(\r*)(?!\r)[^\n]*\n(?P<text>.*?)\n[ \t]*\2\3[ \t]*$",
     re.S | re.M)
 # The override counts only as a leading `export` of the whole command, or in
 # the env-prefix of the matched `gh ... comment` itself (checked per match).
@@ -573,8 +573,8 @@ def bash_targets(command, cwd):
 def cat_heredocs(command):
     """The text of each `$(cat <<TAG ... TAG` in the raw command, in order."""
     # `<<-` strips leading tabs before the text is posted.
-    return [re.sub(r"(?m)^\t+", "", m.group(3)) if "<<-" in m.group(0)
-            else m.group(3) for m in CAT_HEREDOC.finditer(command)]
+    return [re.sub(r"(?m)^\t+", "", m["text"]) if "<<-" in m.group(0)
+            else m["text"] for m in CAT_HEREDOC.finditer(command)]
 
 
 def mcp_targets(ti):

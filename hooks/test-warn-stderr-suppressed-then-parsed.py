@@ -102,6 +102,13 @@ check("stdout closed after file target is ignored", fires("cmd 2>/dev/null > out
 check("stdout duplicated to stderr before file target fires", fires("cmd 2>/dev/null 1>&2 > out.json"), True)
 check("stderr to file with stdout to stderr is ignored", fires("cmd 2>err.log > out.json 1>&2"), False)
 
+# ai-config#5371: with CRLF line endings bash closes the heredoc at `A` plus the CR, so
+# the command after it runs and is read; the body stays masked.
+CRLF_AFTER = "cat <<'A'\r\nx\r\nA\r\ncmd 2>/dev/null | jq ."
+check("a command after a CRLF heredoc fires", fires(CRLF_AFTER), True)
+check("a CRLF heredoc body is still masked",
+      fires("cat <<'A'\r\ncmd 2>/dev/null | jq .\r\nA\r\necho done"), False)
+
 def run_hook(command, tool_name="Bash"):
     payload = json.dumps({
         "tool_name": tool_name,

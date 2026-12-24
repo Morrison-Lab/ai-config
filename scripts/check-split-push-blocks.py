@@ -5,10 +5,10 @@
 `git push` inside one fenced block, and the fix is to split the block in two.
 Splitting has a cost the split itself does not pay. A variable the first block
 set is gone by the second, always. The working directory is the unsettled half:
-`memories/preferences.md` and `memories/claude-code.md` both state that Bash's
-cwd PERSISTS across calls, and `memories/git-worktrees.md` records a main
-session that reset it after every call, naming `claude-code.md` as the account
-its measurement contradicts. A recipe cannot assume either.
+`memories/preferences.md` and `memories/claude-code-bash-tool.md` both state
+that Bash's cwd PERSISTS across calls, and `memories/git-worktrees.md` records a
+main session that reset it after every call, naming `claude-code-bash-tool.md`
+as the account its measurement contradicts. A recipe cannot assume either.
 
 `git -C <path>` is right under both, which is why `memories/preferences.md`
 recommends it over `cd` even while asserting persistence: there, a stray `cd`

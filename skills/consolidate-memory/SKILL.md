@@ -169,8 +169,10 @@ gh pr create --fill   # CREATE_PR
   consolidate-memory removes the redundant entry outright (memories aren't
   invoked).
 - **`memorize` / `record-learnings`** — they *write* memory entries; this *merges*
-  the redundant ones they accumulate. Step 3's "check existing notes" in those
-  skills prevents most duplicates; this is the cleanup when one slips through.
+  the redundant ones they accumulate.
+  The search for an existing entry that each of those skills makes before writing
+  prevents most duplicates;
+  this is the cleanup when one slips through.
 - **`link-skills`** — the skills-corpus analogue: for adjacent-but-distinct
   *skills* that should cross-reference each other but not merge. For memory
   cross-links, add the `[[link]]` manually (as step 2 describes) — `link-skills`

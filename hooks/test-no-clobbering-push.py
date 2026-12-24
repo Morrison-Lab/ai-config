@@ -26,6 +26,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import sh_path  # noqa: E402
+
 HOOK = os.path.realpath(sys.argv[1])
 _TMPDIRS = []
 
@@ -127,7 +130,7 @@ def _second_worktree(path, branch, start="HEAD", leaf="wt"):
     _TMPDIRS.append(holder)
     target = os.path.join(holder, leaf)
     _run(path, "worktree", "add", "-q", "-b", branch, target, start)
-    return target
+    return sh_path(target)
 
 
 def _diverged_peer_worktree(path, branch, leaf="wt", target=None):
@@ -152,7 +155,7 @@ def _diverged_peer_worktree(path, branch, leaf="wt", target=None):
     else:
         os.makedirs(os.path.dirname(target), exist_ok=True)
         _run(path, "worktree", "add", "-q", "-b", branch, target, "HEAD~1")
-        wt = target
+        wt = sh_path(target)
     _commit(wt, "peer.txt", "peer\n")
     _run(wt, "push", "-q", "origin", branch)
     _run(path, "push", "-q", "-f", "origin", f"main:{branch}")
@@ -606,7 +609,72 @@ def repo_option_case(path, bare):
     _remote_advances(path, bare, keep_object=False)
     _local_advances(path)
     _named_remote(path, bare, "upstream")
-    return "git push --repo upstream HEAD"
+    _run(path, "remote", "remove", "origin")
+    return "git push --repo upstream"
+
+
+def positional_beats_repo_option_case(path, bare):
+    """ai-config#3291: git ignores `--repo` when a positional remote is given.
+
+    `nowhere` is no remote at all, so reading it yields nothing to report.
+    """
+    _remote_advances(path, bare, keep_object=False)
+    _local_advances(path)
+    return "git push --repo=nowhere origin main"
+
+
+def redirected_push_case(path, bare):
+    """ai-config#1915: a redirection's words are not refspecs."""
+    _remote_advances(path, bare, keep_object=False)
+    _local_advances(path)
+    return "git push origin main > push.log 2>&1"
+
+
+def heredoc_into_shell_case(path, bare):
+    """ai-config#1890: the heredoc body is the script `bash` runs."""
+    _local_advances(path)
+    return "bash <<'EOF'\ngit push --force origin HEAD\nEOF"
+
+
+def heredoc_piped_to_shell_case(path, bare):
+    """ai-config#1890: the shell reads the heredoc through `cat`."""
+    _local_advances(path)
+    return "cat <<EOF | sh\ngit push --force origin HEAD\nEOF"
+
+
+def echo_piped_to_shell_case(path, bare):
+    """ai-config#1890: the shell runs what `echo` prints."""
+    _local_advances(path)
+    return "echo 'git push --force origin HEAD' | sh"
+
+
+def stdin_override_on_a_sibling_case(path, bare):
+    """An override heading one shell does not reach the next one's script."""
+    _local_advances(path)
+    return ("ALLOW_FORCE_PUSH=1 bash <<A\ntrue\nA\n"
+            "bash <<B\ngit push --force origin HEAD\nB")
+
+
+def stdin_override_case(path, bare):
+    """An override heading the shell reaches the script it reads."""
+    return "ALLOW_FORCE_PUSH=1 bash <<A\ngit push --force origin HEAD\nA"
+
+
+def stdin_export_case(path, bare):
+    """An earlier `export` reaches the script, as it does a `-c` operand."""
+    return ("export ALLOW_FORCE_PUSH=1; bash <<A\n"
+            "git push --force origin HEAD\nA")
+
+
+def stdin_export_elsewhere_case(path, bare):
+    """An `export` in a subshell does not reach a shell outside it."""
+    return ("( export ALLOW_FORCE_PUSH=1 ); bash <<A\n"
+            "git push --force origin HEAD\nA")
+
+
+def heredoc_as_script_data_case(path, bare):
+    """`bash script.sh` runs the file, so its stdin is only data."""
+    return "bash s.sh <<EOF\ngit push --force origin HEAD\nEOF"
 
 
 def named_branch_case(path, bare):
@@ -929,7 +997,7 @@ def alternative_cd_case(path, bare):
     what preceded it FAILED.
     """
     wt = _diverged_peer_worktree(path, "peer-alt")
-    return f"cd {path} || cd {wt}; git push origin HEAD:peer-alt"
+    return f"cd {sh_path(path)} || cd {wt}; git push origin HEAD:peer-alt"
 
 
 def branch_body_cd_case(path, bare):
@@ -1148,7 +1216,7 @@ def git_global_option_case(path, bare):
     """`git -C <dir> push` is still a push; the global option must be skipped
     before `push` is looked for."""
     _local_advances(path)
-    return f"git -C {path} push --force origin HEAD"
+    return f"git -C {sh_path(path)} push --force origin HEAD"
 
 
 # ---------------------------------------------------------------- cases
@@ -1204,6 +1272,16 @@ SHOULD_DENY = [
      "an `unset` retires the override for an unwrapped push too"),
     ("D1973q", override_does_not_reach_a_sibling_wrapper_case,
      "a prefix override authorizes only its own wrapper, not a sibling one"),
+    ("D1890a", heredoc_into_shell_case,
+     "a force push in a heredoc that a shell reads as its script"),
+    ("D1890b", heredoc_piped_to_shell_case,
+     "a force push in a heredoc piped to a shell"),
+    ("D1890c", echo_piped_to_shell_case,
+     "a force push that `echo` pipes to a shell"),
+    ("D1890e", stdin_export_elsewhere_case,
+     "an `export` in a subshell does not reach a shell outside it"),
+    ("D1890d", stdin_override_on_a_sibling_case,
+     "an override on one shell does not authorize another's script"),
     ("D1973f", bare_override_mid_command_case,
      "a bare override token away from the argv head does not clear a refusal"),
 ]
@@ -1217,6 +1295,10 @@ SHOULD_WARN = [
      "a leased force-push over a diverged remote still gets the reading"),
     ("W4", repo_option_case,
      "`--repo upstream` names the remote, not a value to skip"),
+    ("W3291", positional_beats_repo_option_case,
+     "a positional remote beats `--repo`, as in git"),
+    ("W1915", redirected_push_case,
+     "a redirected push is still aimed at its own branch"),
     ("W5", value_cluster_remote_case,
      "`-uo ci.skip upstream` -- `o` eats `ci.skip`, so `upstream` is the remote"),
     ("W7", explicit_current_branch_case,
@@ -1277,6 +1359,12 @@ SHOULD_STAY_SILENT = [
      "an `export` really does reach a later wrapper, unlike a prefix"),
     ("S1973f", exported_override_case,
      "an `export` in an earlier simple command carries onto the wrapper"),
+    ("S1890a", stdin_override_case,
+     "an override heading the shell reaches the script it reads"),
+    ("S1890c", stdin_export_case,
+     "an earlier `export` reaches the script a shell reads"),
+    ("S1890b", heredoc_as_script_data_case,
+     "a heredoc given to `bash script.sh` is data, not a script"),
     ("S1", leased_fast_forward_case,
      "`--force-with-lease --force-if-includes` is the remedy, never refused"),
     ("S2", override_case, "`ALLOW_FORCE_PUSH=1` clears the refusal"),
@@ -1457,7 +1545,7 @@ def _reconcile_runs(context, want_dir):
             argv = shlex.split(line, comments=True)
         except ValueError:
             return False
-        if len(argv) < 3 or argv[2] != want_dir:
+        if len(argv) < 3 or os.path.realpath(argv[2]) != os.path.realpath(want_dir):
             return False
     return True
 
@@ -1602,7 +1690,7 @@ MUTATIONS = {
         "not every piece in the compound command",
         [("                           assume_override=overrides.get(piece, False))",
           "                           assume_override=any(overrides.values()))")],
-        {"D1973q"},
+        {"D1973q", "D1890d"},
     ),
     "override_must_head_a_simple_command": (
         "the override counts as an assignment at an argv head, not as a mention",
@@ -1635,7 +1723,7 @@ MUTATIONS = {
         "a sibling subshell's",
         [("    return any(scope[:len(done)] == done for done in exported)",
           "    return bool(exported)")],
-        {"D1973i"},
+        {"D1973i", "D1890e"},
     ),
     # `_env_split_string`'s wrapper window is NOT declared here, and cannot
     # be: `verdict` puts the real `scripts/lib` on PYTHONPATH so a one-file
@@ -1678,10 +1766,10 @@ MUTATIONS = {
     ),
     "override_prefix_skips_wrappers": (
         "a transparent wrapper before the assignment leaves it a prefix",
-        [("        while argv and os.path.basename(argv[0]) in "
-          "COMMAND_WRAPPERS:\n            argv = argv[1:]\n"
-          "        reaches = _prefix_override(argv)",
-          "        reaches = _prefix_override(argv)")],
+        [("    while argv and os.path.basename(argv[0]) in "
+          "COMMAND_WRAPPERS:\n        argv = argv[1:]\n"
+          "    return _prefix_override(argv)",
+          "    return _prefix_override(argv)")],
         {"S1973g"},
     ),
     "exported_override_reaches_a_bare_push": (
@@ -1699,7 +1787,8 @@ MUTATIONS = {
         {"D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9",
          "D1973a", "D1973b", "D1973c", "D1973d", "D1973e", "D1973f",
          "D1973g", "D1973h", "D1973i", "D1973j", "D1973k", "D1973l",
-         "D1973m", "D1973n", "D1973o", "D1973p", "D1973q"},
+         "D1973m", "D1973n", "D1973o", "D1973p", "D1973q",
+         "D1890a", "D1890b", "D1890c", "D1890d", "D1890e"},
     ),
     "force_ignores_lease": (
         "the refusal does NOT consult the lease -- `--force` disables it",
@@ -1743,6 +1832,37 @@ MUTATIONS = {
           "                    repo_opt = value",
           "                pass")],
         {"W4"},
+    ),
+    "positional_remote_wins": (
+        "a positional remote is read before `--repo`",
+        [("    if positionals:\n"
+          "        remote, specs = positionals[0], positionals[1:]\n"
+          "    else:\n"
+          "        remote, specs = repo_opt, []",
+          "    if repo_opt:\n"
+          "        remote, specs = repo_opt, positionals\n"
+          "    else:\n"
+          "        remote, specs = (positionals or [None])[0], positionals[1:]")],
+        {"W3291"},
+    ),
+    "redirections_are_not_arguments": (
+        "a redirection's words are dropped before the push is parsed",
+        [("    return without_redirections(argv[i + 1:]), override",
+          "    return argv[i + 1:], override")],
+        {"W1915"},
+    ),
+    "stdin_scripts_are_read": (
+        "a script fed to a shell on stdin is scanned for a refusal",
+        [("            from_stdin = _stdin_pieces(command)",
+          "            from_stdin = {}")],
+        {"D1890a", "D1890b", "D1890c", "D1890d", "D1890e"},
+    ),
+    "stdin_override_is_carried": (
+        "an override heading the shell reaches its stdin script",
+        [("carried.get(outer, False) or (\n"
+          "                bool(readings) and all(readings))",
+          "carried.get(outer, False)")],
+        {"S1890a", "S1890c"},
     ),
     "override": (
         "a real `ALLOW_FORCE_PUSH=1` assignment clears the refusal",
@@ -2017,10 +2137,10 @@ MUTATIONS = {
         # two-sided pin rather than one case asserting silence. S39 is the
         # same pin around a case statement: its `cd` is in the OUTER subshell,
         # so a leak past the closing parenthesis reaches the push after it.
-        # D1973i rides on this clause: an `export` is scoped to its subshell
+        # D1973i and D1890e ride on this clause: an `export` is scoped to its subshell
         # by the same parentheses tracking, so losing the scope lets it reach
         # a push outside the subshell.
-        {"S21", "S22", "S39", "D1973i"},
+        {"S21", "S22", "S39", "D1973i", "D1890e"},
     ),
     "subshells_have_identities": (
         "a subshell is identified, not merely counted, so a `cd` in one does "

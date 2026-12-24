@@ -1,5 +1,5 @@
 kind,source,branch,baseline,fetch,note
-github,terrylica/cc-skills,main,0c6988dd9fd5ae60143ee700f5e0e4b4ef1ff6d4,api,"CREDITS.md: skill and manifest CI validation, link linter (MIT)"
+github,terrylica/cc-skills,main,52188ff9d7a3f985a0303e78b0df242882bd27c5,api,"CREDITS.md: skill and manifest CI validation, link linter (MIT)"
 github,jeremylongshore/claude-code-plugins-plus-skills,main,820dfc85762b0890e957952e56a6610399ed4e20,api,"CREDITS.md: skill schema validation, link linter (MIT)"
 github,daymade/claude-code-skills,main,2393e2e5a82e441c578928bfb10fd9b37b553d18,api,"CREDITS.md: pre-commit security gates (MIT)"
 github,justcarlson/dotfiles-claude,master,781bd8bedffe9bb7aeb76f07f1cd2edc27649df5,api,"CREDITS.md: heal-skill idea (no license, ideas only)"

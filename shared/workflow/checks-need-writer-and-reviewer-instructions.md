@@ -63,6 +63,36 @@ So the same PR put that rule in the always-on header too, with a line saying the
 - **Don't:** copy the rule into a second file when the first one was already in front of you.
   Fix why it was read past instead.
 
+## When the check is wrong
+
+Ezra, 2026-12-22: "when a merge hook blocks incorrectly, the agent should fix the hook or at least file an issue".
+This holds for every hook and check, and merge hooks matter most, because a wrong block there stops finished work.
+
+First decide whether the block is wrong.
+Read the rule the check enforces, not only its message, and name the sentence of the rule that allows what you did.
+When no sentence does, the block is right, and the section above applies.
+A block that is only inconvenient is a right block, and so is one from the harness's own permission check (auto mode), which no edit here can change.
+
+When the block is wrong, do one of these in the same turn:
+
+1. **Fix the hook**, when it is in a repository you can open a PR in and the fix is small.
+   Prefer a fact the hook can look up, or one fixed form, over another wording pattern ([`avoid-rabbit-holes`](avoid-rabbit-holes.md)).
+   Add tests in both directions: the call it wrongly blocked now passes, and each real miss near it is still blocked.
+   Check that the new passing case fails on the old hook.
+2. **File an issue** otherwise, or comment on the open one for that hook, with the exact text or command it blocked and the rule that allows it.
+   Search by the hook's name first.
+
+Rewording the call until it passes, or noting the workaround in memory, is allowed only beside one of those two.
+Neither one lets you do the blocked thing by another route: until the fix merges, the block stands, and the user decides anything that cannot wait.
+
+The case behind this rule is `hooks/no-mwc-ask-for-infra-pr.py`, which took reports of finished merges for requests to merge.
+Between 2026-11-12 and 2026-12-22 agents reworded their posts to get past it, and it kept blocking the next agent ([ai-config#6110](https://github.com/Morrison-Lab/ai-config/issues/6110)).
+The fix was one lookup: a pull request GitHub says is merged cannot be waiting for a merge word.
+
+- **Do:** when a hook blocks something its own rule allows, open a PR that fixes the hook with tests in both directions, or file or comment on an issue that quotes the blocked call.
+- **Don't:** reword, retry or save a workaround note and leave the hook as it was.
+- **Don't:** loosen the hook until your call passes without testing that the misses it exists for are still blocked.
+
 ## Existing checks
 
 A check that lacks a writer or reviewer layer gets one issue naming the check and the missing layer, labeled `ai-authored` with its model and priority labels.

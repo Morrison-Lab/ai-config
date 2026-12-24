@@ -34,7 +34,7 @@ class TestAICLIHelper(unittest.TestCase):
     @patch("lib.ai_cli.is_executable_file", return_value=True)
     def test_find_executable_env_override(self, mock_is_exec):
         path = ai_cli.find_executable("customtool", use_cache=False)
-        self.assertEqual(path, "/custom/bin/mytool")
+        self.assertEqual(path, str(Path("/custom/bin/mytool").resolve()))
         self.assertTrue(ai_cli.is_tool_available("customtool", use_cache=False))
 
     @patch("shutil.which")
@@ -48,13 +48,13 @@ class TestAICLIHelper(unittest.TestCase):
     @patch("lib.ai_cli.is_executable_file")
     def test_find_executable_fallback_dirs(self, mock_is_exec, mock_which):
         def fake_is_exec(p):
-            return str(p).endswith(".local/bin/myfallbacktool")
+            return Path(p).as_posix().endswith(".local/bin/myfallbacktool")
 
         mock_is_exec.side_effect = fake_is_exec
 
         path = ai_cli.find_executable("myfallbacktool", fallback_to_dirs=True, use_cache=False)
         self.assertIsNotNone(path)
-        self.assertTrue(path.endswith(".local/bin/myfallbacktool"))
+        self.assertTrue(Path(path).as_posix().endswith(".local/bin/myfallbacktool"))
 
     @patch("shutil.which", return_value=None)
     @patch("lib.ai_cli.is_executable_file", return_value=False)

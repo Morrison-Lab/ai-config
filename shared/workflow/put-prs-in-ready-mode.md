@@ -6,6 +6,7 @@ A draft PR suppresses reviewer attention, notifications, and forge review automa
 Leaving a completed PR in draft leaves it invisible to reviewers who filter for ready work,
 delays feedback, and wastes the delivery effort.
 Convert it to ready mode explicitly using `gh pr ready <pr-number>` or forge UI.
+Ready for review means its head already has a clean [adversarial self-review](adversarial-self-review.md#when-the-review-has-to-come-before-the-push), wherever a skill says to mark a PR ready.
 
 ## Exceptions
 

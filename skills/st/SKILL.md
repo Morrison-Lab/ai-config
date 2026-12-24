@@ -146,7 +146,7 @@ git checkout -b <type>/<slug> origin/main   # CREATE_BRANCH — fix/ feat/ docs/
   branch a diff to open against, kept as a draft so the review bot doesn't run
   on an empty diff (see [`pr-on-claim`](../../shared/workflow/pr-on-claim.md)):
   ```bash
-  git commit --allow-empty -m "start: <title> (closes #<N>)"   # COMMIT
+  git commit --allow-empty -m "start: <title> (refs #<N>)"   # COMMIT
   ```
 
   Push as a separate Bash call, per [`check-before-pushing`](../../shared/workflow/check-before-pushing.md)'s "Keep the commit in its own Bash call":
@@ -165,7 +165,7 @@ git checkout -b <type>/<slug> origin/main   # CREATE_BRANCH — fix/ feat/ docs/
 - Implement (code, tests, docs), researching existing libraries/functions before
   hand-rolling custom code, run the repo's standard checks, and push the
   implementation onto the PR, committing with a message referencing the issue
-  (`fix: … (closes #N)`).
+  (`fix: … (refs #N)`).
 - **Mark the PR ready for review** (`gh pr ready <N>` — `MARK_PR_READY`) and
   request `the repository owner` as reviewer (`request-pr-review`).
 - **ARDI** the PR to a clean verdict (`ardi`). Don't merge unless asked.

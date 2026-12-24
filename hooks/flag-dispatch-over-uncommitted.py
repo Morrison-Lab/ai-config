@@ -61,7 +61,8 @@ import sys
 # regex-safe: worst case 100k-char prompt of path segments 0.004s vs hook timeout 10s (ai-config#3989)
 RX_ABS_PATH = re.compile(
     r"((?:/(?:[\w.@+-]+/)+[\w.@+-]*"
-    r"|[A-Za-z]:[/\\](?:[\w.@+-]+[/\\])*[\w.@+-]*))"
+    # `~` too: a Windows short name (`C:\Users\RUNNER~1`) carries one.
+    r"|[A-Za-z]:[/\\](?:[\w.@+~-]+[/\\])*[\w.@+~-]*))"
 )
 
 # Phrases by which a brief declares the agent must not write AT ALL. Matched

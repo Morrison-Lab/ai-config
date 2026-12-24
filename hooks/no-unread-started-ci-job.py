@@ -13,7 +13,7 @@ wake for.
 
 WHAT IT CHECKS
 --------------
-In the current turn (the records after the last real user prompt), if the
+In the current turn (the records after the last one that opens a turn, a wake included), if the
 last call that STARTED a job (`actions_run_trigger`, `gh run rerun`,
 `gh workflow run`) has no later call that READS a run (`actions_get`,
 `actions_list`, `get_job_logs`, `get_check_run`, `pull_request_read`,
@@ -36,6 +36,7 @@ _LIB = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "scripts"
 if os.path.isdir(_LIB):
     sys.path.insert(0, os.path.realpath(_LIB))
 from agent_notice import stop_notice  # noqa: E402
+from transcript_meta import opens_stop_turn  # noqa: E402
 
 START_TOOLS = ("actions_run_trigger",)
 READ_TOOLS = ("actions_get", "actions_list", "get_job_logs", "get_check_run")
@@ -50,15 +51,6 @@ def blocks(record):
     if isinstance(content, list):
         return [b for b in content if isinstance(b, dict)]
     return []
-
-
-def is_real_prompt(record):
-    if record.get("type") != "user" or record.get("isMeta"):
-        return False
-    content = (record.get("message") or {}).get("content")
-    if isinstance(content, str):
-        return bool(content.strip())
-    return any(b.get("type") == "text" for b in blocks(record))
 
 
 def classify(block):
@@ -82,7 +74,7 @@ def unread_start(path):
                 record = json.loads(line)
             except ValueError:
                 continue
-            if is_real_prompt(record):
+            if opens_stop_turn(record):
                 events = []
                 continue
             for block in blocks(record):

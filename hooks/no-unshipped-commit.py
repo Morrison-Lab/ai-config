@@ -871,11 +871,11 @@ def unpushed_commits_against_remotes(cwd, branch):
 
 PUSH_REMEDY = ("Push the branch, open or verify its PR, then report status. "
                "The standing rule is executable work, not a handoff item.")
-# The push guard refuses every push while the latest self-review is blocking,
-# so once a later commit has moved past the commit that review read, the next
+# The rule is not to push while the latest self-review is blocking (no hook
+# has refused it since #4177 unregistered the push guard on 2026-10-01), so once a later commit has moved past the commit that review read, the next
 # step the session can take is a fresh review, not the push (ai-config#3270).
-REVIEW_REMEDY = ("The latest adversarial self-review is blocking, so a push "
-                 "will be refused until a fresh review comes back clean: "
+REVIEW_REMEDY = ("The latest adversarial self-review is blocking, so do "
+                 "not push until a fresh review comes back clean: "
                  "address or rebut its findings, commit any fix, re-dispatch "
                  "the reviewer, then push and open or verify the PR.")
 
@@ -1461,10 +1461,10 @@ def _has_moved_past(cwd, branch, reviewed, tip):
 def is_push_held_by_blocking_review(path, cwd=None, branch=None):
     """True if the latest self-review is blocking and no fix has moved past it.
 
-    `no-push-without-self-review.py` refuses every push, on any branch, while
-    the latest verdict is `needs_work`, so demanding a push then leaves no way
+    The rule is not to push, on any branch, while the latest verdict is
+    `needs_work`, so demanding a push then leaves no way
     to end the turn while the fix round runs, typically in a subagent
-    (ai-config#3270). Every checkout is held, as the guard holds every push,
+    (ai-config#3270). Every checkout is held, as the rule covers every push,
     with one exception: a branch whose tip has moved past a reviewed commit,
     by a commit on top or by an amend or rebase, carries a fix the review has
     not seen. decide() then asks for a fresh review (REVIEW_REMEDY), which is

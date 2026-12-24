@@ -465,6 +465,7 @@ def run_hook_command(
             shell=True,
             input=json.dumps(payload),
             text=True,
+            encoding="utf-8",
             capture_output=True,
             env=env,
             cwd=str(cwd),

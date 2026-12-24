@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""UserPromptSubmit reminder: report a classifier denial to the user and ask (ai-config#4960).
+"""UserPromptSubmit reminder: retry a classifier denial once, then hand the user the decision.
+
+The rule is Ezra's, settled on ai-config#3008 (2026-12-23): retry the identical
+call once, never reworded or rerouted, then stop. It replaces the earlier
+"report to the user and ask" wording of ai-config#4960.
 
 ai-config#2994, measured 2026-09-02 (PT): an
 `ALLOW_UNREVIEWED_PUSH=1 git push` and the attempt to grant it a permission
@@ -41,8 +45,8 @@ refreshing the classifier's per-conversation state.
 #2994 does not record whether its successful attempt followed a restart, so
 the two readings are unsettled. The reminder this hook prints is right under
 either: reporting "denied N times so far" instead of "cannot" is accurate
-whichever mechanism holds, and the decision to retry belongs to the user, per
-Ezra's rule not to push past classifier denials (ai-config#4960). Any claim
+whichever mechanism holds, and the retry budget is Ezra's rule on
+ai-config#3008: one identical retry, then the decision belongs to the user. Any claim
 stronger than that would be asserting the thing the incident is about.
 
 WHY THIS INJECTS RATHER THAN BLOCKS
@@ -145,13 +149,14 @@ about an outage. Widening to it is a separate change with its own evidence.
 
 WHAT THE SECOND DENIAL CHANGES, AND WHAT IT DOES NOT
 -----------------------------------------------------
-Since ai-config#4960 the reminder recommends no re-run at any denial: the
-first denial says to stop and ask. Past the first denial of the stretch, it
-also warns against rephrasing.
+Since ai-config#3008 (Ezra, 2026-12-23) the reminder allows one identical
+retry: the first denial says to retry the same call once, and the second
+denial says to stop and hand the user the decision. Separately, whenever more
+than one distinct command is standing denied, it warns against rephrasing.
 
 #2994's success arrived after three denials, on either reading of how many
-were the command itself. The second-denial branch puts that measurement and
-Pattern 43 to the user and lets them choose.
+were the command itself. That measurement and Pattern 43 are background for
+the user's decision, not a license to retry past the second denial.
 
 What it does warn off is variation, which is Pattern 43's actual mechanism:
 "each denied variant makes the classifier more suspicious", its three denials
@@ -169,13 +174,11 @@ relented is not one to warn about. The number still cannot tell three
 phrasings of one goal from three unrelated commands, so the text says "if they
 are rephrasings of one goal" rather than asserting it.
 
-On the second denial itself the hook states the tension and stops. Pattern
-43's Do bullet says to stop probing after the second denial of the same goal
-and hand the user the decision; #2994 measured a success after three denials.
-Both are in this corpus, neither has been retired, and a guard is the wrong
-place to settle it -- so the message puts both to the user, which is what
-Pattern 43's Do bullet asks for anyway. Reconciling the two texts is tracked
-as ai-config#3008.
+On the second denial itself the hook states the rule Ezra settled on
+ai-config#3008 (2026-12-23): retry the identical call once, never reworded or
+rerouted, and after its second denial stop and hand the user the decision.
+#2994's success after more denials is background for that decision, not a
+license to keep retrying.
 
 TWO LIMITATIONS, STATED RATHER THAN HIDDEN
 ------------------------------------------
@@ -220,6 +223,48 @@ CLASSIFIER_KIND = "automode-blocked"
 BASH_TOOLS = (
     "Bash", "bash", "run_command", "execute_command", "terminal", "shell",
 )
+
+# The reminder text lives in hooks/messages/ (shared/coding/prose-in-files.md).
+MESSAGE_FILE = os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "messages",
+    "remind-retry-before-declaring-blocked.md")
+# One short text per section, so an unreadable message file still gives advice
+# that matches the stretch: the first denial says retry once, a later one says
+# the retry is spent and the decision is the user's (ai-config#3008).
+FALLBACKS = {
+    "first": ("Retry the identical call once, never reworded or rerouted; "
+              "after its second denial, stop and hand the user the decision "
+              "(ai-config#3008)."),
+    "spent": ("That retry is spent: stop and hand the user the decision, and "
+              "do not reword or reroute the call (ai-config#3008)."),
+    "variants": ("{shapes} distinct commands are standing denied: stop "
+                 "generating new shapes and hand the user the decision."),
+    "tail": "Report the {session} denial count to the user.",
+}
+SECTION_MARK = "<!-- section: "
+
+
+def prose_sections():
+    """Name -> text for each `<!-- section: name -->` block of MESSAGE_FILE.
+
+    Paragraphs (blank-line separated) keep their own line; lines inside one
+    are joined by single spaces. An unreadable file gives {}, so every lookup
+    falls back to FALLBACKS instead of failing the reminder.
+    """
+    try:
+        with open(MESSAGE_FILE, encoding="utf-8") as fh:
+            raw = fh.read()
+    except (OSError, ValueError) as exc:  # ValueError: a bad UTF-8 byte
+        print(f"remind-retry-before-declaring-blocked: cannot read "
+              f"{MESSAGE_FILE} ({exc}); using the short message",
+              file=sys.stderr)
+        return {}
+    out = {}
+    for chunk in raw.split(SECTION_MARK)[1:]:
+        name, _, body = chunk.partition(" -->")
+        paragraphs = [" ".join(p.split()) for p in body.split("\n\n")]
+        out[name.strip()] = "\n".join(p for p in paragraphs if p)
+    return out
 
 
 def identity(name, inp):
@@ -305,8 +350,8 @@ def records(path):
     which is why this is a guard rather than a bug report.
 
     Counting one would be worse than merely wrong. A single denial would read
-    as two, so the reminder would say "you have already re-run it" when
-    nothing was re-run, withhold the one instruction #2994 asked for, and
+    as two, so the reminder would say "you have already used the one retry"
+    when nothing was re-run, withhold the one instruction #2994 asked for, and
     tell the session to report a count that is double the truth -- inside a
     message whose closing line is "report what was measured".
 
@@ -456,53 +501,18 @@ def message(label, stretch, total, shapes=1):
         ", and no later call re-attempted it.\n"
         "  denied:\n" + shown + "\n"
     )
-    if stretch == 1:
-        act = (
-            "A denial is a decision to report, not a wall to push past. "
-            "Ezra's standing rule is not to push past auto-mode classifier "
-            "denials: stop, tell the user what was denied, and ask. "
-            "ai-config#2994 measured a byte-identical command succeeding "
-            "after three denials; that is background for the user's "
-            "decision, not an instruction to retry.\n"
-        )
-    else:
-        # Deliberately NOT a verdict either way. The corpus is in genuine
-        # tension here: Pattern 43's Do bullet says stop probing after the
-        # second denial of the same goal and hand the user the decision,
-        # while #2994 measured the same command succeeding after three
-        # denials. This hook is not the place to settle that, so it states
-        # both and gives the decision to the person the Do bullet names.
-        act = (
-            "You have already re-run it, and the corpus pulls both ways from "
-            "here. mistake-patterns Pattern 43 says to stop probing after "
-            "the classifier's second denial of the same goal and hand the "
-            "user the decision (push manually, restart the session, add a "
-            "permission rule); #2994 measured a byte-identical command "
-            "succeeding after three denials. Put both to the user and let "
-            "them choose, rather than settling it by declaring the path "
-            "closed.\n"
-        )
+    # Ezra settled the rule on ai-config#3008 (2026-12-23): one identical
+    # retry, then stop and hand the user the decision.
+    sections = prose_sections()
+    key = "first" if stretch == 1 else "spent"
+    act = sections.get(key, FALLBACKS[key]) + "\n"
     warn = ""
     if shapes > 1:
-        warn = (
-            f"{shapes} distinct commands are standing denied by the "
-            "classifier, none of them re-attempted since its last denial. "
-            "If they are rephrasings of one goal, stop generating "
-            "new shapes: Pattern 43 records each denied variant making the "
-            "classifier more suspicious, until it denied even the sanctioned "
-            "paths. An identical re-run is not a new variant; a reworded one "
-            "is.\n"
-        )
-    return (
-        head + act + warn +
-        "Either way, report what was measured, not a prediction: "
-        f"\"denied {session} so far\", never \"cannot\" or \"is not "
-        "self-serviceable\". Concluding the path is closed also destroys the "
-        "only evidence that would refute it.\n"
-        "If the denial was already handled -- you retried under a different "
-        "shape the classifier accepts, or you moved on to other work as the "
-        "denial message itself suggests -- disregard this and carry on."
-    )
+        warn = sections.get("variants", FALLBACKS["variants"]).replace(
+            "{shapes}", str(shapes)) + "\n"
+    tail = sections.get("tail", FALLBACKS["tail"]).replace(
+        "{session}", session)
+    return head + act + warn + tail
 
 
 def main() -> int:

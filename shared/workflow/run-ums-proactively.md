@@ -369,9 +369,12 @@ Run the pass, then write the line in the past tense.
 
 **Persist the lesson on every "ums", correction and self-correction.**
 Every time Ezra says "ums", every time he corrects you in any way, and every time you correct yourself, persist the lesson in the same turn in BOTH the project memory store AND ai-config and/or the relevant project repo, and name what you recorded in your reply (Ezra, 2026-11-09, [ai-config#5162](https://github.com/Morrison-Lab/ai-config/issues/5162)).
+Say in that same reply that UMS ran, and link each thing it recorded: the memory update, and the ai-config issue or PR.
+A pass that ran but is not named reads as a pass that did not run (Ezra, 2026-11-09, [ai-config#5180](https://github.com/Morrison-Lab/ai-config/issues/5180): "I did run it in the same turn" / "why didn't you say so?").
 Memory alone is not enough, because a later session in another project cannot read it.
 `hooks/remind-ums-on-trigger-events.py` reminds on the word "ums" and on a coordinator note;
 a correction has no wording a hook can match, so this rule carries that half.
 
 - **Do:** write the rule where the next session will load it, then say where.
 - **Don't:** treat a self-correction as too small to record.
+- **Don't:** run the pass and leave it out of the reply.

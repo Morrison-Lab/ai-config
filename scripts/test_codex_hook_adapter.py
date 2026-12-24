@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -92,7 +93,8 @@ prompt = run("UserPromptSubmit", {
 assert isinstance(prompt, dict)
 assert "hookSpecificOutput" in prompt
 prompt_context = prompt["hookSpecificOutput"].get("additionalContext", "")
-assert "Current time -- local:" in prompt_context
+# A machine that can read no Pacific time gets the hook's UTC line instead.
+assert re.search(r"Current time -- (local|UTC): ", prompt_context), prompt_context
 assert "invalid JSON" not in prompt_context
 
 plain_prompt = mod.run_entry({"command": "printf 'plain-text context'", "timeout": 1},

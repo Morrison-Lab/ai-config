@@ -74,6 +74,7 @@ def check_manifest(
             problems = agy_hooks.windows_problems(command)
         else:
             problems = agy_hooks.command_problems(command)
+        problems += agy_hooks.utf8_problems(command)
         if check_program and not problems and not agy_hooks.program_resolves(command):
             program = agy_hooks.program_token(command)
             problems.append(

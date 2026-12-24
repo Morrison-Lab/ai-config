@@ -624,5 +624,75 @@ class TestConsumerLeftovers(unittest.TestCase):
         self.assertIn("by hand", res["details"])
 
 
+class TestLinkedHooksRef(unittest.TestCase):
+    """Test the report of which ref a symlinked `~/.claude/hooks` runs."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        root = Path(self._tmp.name)
+        self.home = root / "home"
+        self.home.mkdir()
+        self.origin = root / "origin"
+        self.checkout = root / "checkout"
+        self.git(root, "init", "-q", "-b", "main", str(self.origin))
+        (self.origin / "hooks").mkdir()
+        (self.origin / "hooks" / "h.py").write_text("x = 1\n", encoding="utf-8")
+        self.commit(self.origin, "first")
+        self.git(root, "clone", "-q", "--branch", "main", str(self.origin), str(self.checkout))
+        env = patch.dict(os.environ, {"CLAUDE_HOME": str(self.home)})
+        env.start()
+        self.addCleanup(env.stop)
+
+    @staticmethod
+    def git(cwd, *args):
+        import subprocess
+        subprocess.run(
+            ["git", "-C", str(cwd), "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+            check=True, capture_output=True, text=True,
+        )
+
+    def commit(self, repo, message):
+        self.git(repo, "add", "-A")
+        self.git(repo, "commit", "-q", "--allow-empty", "-m", message)
+
+    def link(self):
+        (self.home / "hooks").symlink_to(self.checkout / "hooks")
+
+    def test_no_link_is_ok(self):
+        res = doctor.check_linked_hooks_ref()
+        self.assertTrue(res["ok"])
+        self.assertIn("not a symlink", res["details"])
+
+    def test_level_on_main_is_ok(self):
+        self.link()
+        res = doctor.check_linked_hooks_ref()
+        self.assertTrue(res["ok"], res["details"])
+        self.assertEqual(res["behind"], 0)
+
+    def test_behind_origin_warns(self):
+        self.link()
+        self.commit(self.origin, "second")
+        self.git(self.checkout, "fetch", "-q", "origin")
+        res = doctor.check_linked_hooks_ref()
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["status"], "WARN")
+        self.assertEqual(res["behind"], 1)
+
+    def test_other_branch_warns_even_when_level(self):
+        self.link()
+        self.git(self.checkout, "checkout", "-q", "-b", "ums/some-fix")
+        res = doctor.check_linked_hooks_ref()
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["branch"], "ums/some-fix")
+        self.assertIn("ums/some-fix", res["details"])
+
+    def test_dangling_link_warns(self):
+        (self.home / "hooks").symlink_to(self.home / "gone" / "hooks")
+        res = doctor.check_linked_hooks_ref()
+        self.assertFalse(res["ok"])
+        self.assertIn("not a directory", res["details"])
+
+
 if __name__ == "__main__":
     unittest.main()

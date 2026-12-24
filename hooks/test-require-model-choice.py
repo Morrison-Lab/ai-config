@@ -15,7 +15,7 @@ fails = 0
 case_no = 0
 
 
-def verdict(tool, inp, history=None, default=None):
+def verdict(tool, inp, history=None, default=None, event="PreToolUse"):
     """The hook's decision, with a fresh reason history unless one is named."""
     global case_no
     case_no += 1
@@ -24,11 +24,17 @@ def verdict(tool, inp, history=None, default=None):
     env.pop("AI_CONFIG_DEFAULT_THREAD_MODEL", None)
     if default:
         env["AI_CONFIG_DEFAULT_THREAD_MODEL"] = default
-    r = subprocess.run([sys.executable, HOOK], input=json.dumps({"tool_name": tool, "tool_input": inp}),
+    r = subprocess.run([sys.executable, HOOK], input=json.dumps(
+        {"hook_event_name": event, "tool_name": tool, "tool_input": inp}),
                        capture_output=True, encoding="utf-8", env=env)
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout) if r.stdout.strip() else {}
     return (out.get("hookSpecificOutput") or {}).get("permissionDecision")
+
+
+def ran(tool, inp, history):
+    """The PostToolUse call that follows a launch that went through."""
+    return verdict(tool, inp, history=history, event="PostToolUse")
 
 
 def check(name, got, want):
@@ -147,7 +153,11 @@ check("and kept beside the new one", os.path.exists(bad_hist + ".corrupt"), True
 
 # A copied reason is refused on a second, different launch; an identical retry is not.
 shared = os.path.join(TMP, "shared.json")
-check("first launch records its reasons", verdict(ST, {"prompt": GOOD_SONNET, "model": "sonnet"}, history=shared), None)
+check("first launch is silent", verdict(ST, {"prompt": GOOD_SONNET, "model": "sonnet"}, history=shared), None)
+check("another hook denied it, so the corrected launch keeps its reasons (ai-config#6905)",
+      verdict(ST, {"prompt": GOOD_SONNET.replace("do x", "do x, fixed"), "model": "sonnet"}, history=shared), None)
+check("a PostToolUse call prints no decision",
+      ran(ST, {"prompt": GOOD_SONNET, "model": "sonnet"}, shared), None)
 check("identical retry of the same launch silent",
       verdict(ST, {"prompt": GOOD_SONNET, "model": "sonnet"}, history=shared), None)
 check("another launch copying the reason denied",
@@ -157,14 +167,14 @@ check("copy that differs only in case and punctuation denied",
           "one-file typo fix in the syllabus page", "One-file typo fix, in the syllabus page."),
           "model": "sonnet"}, history=shared), "deny")
 fable_hist = os.path.join(TMP, "fable.json")
-verdict(ST, {"prompt": GOOD_SONNET, "model": "sonnet"}, history=fable_hist)
+ran(ST, {"prompt": GOOD_SONNET, "model": "sonnet"}, fable_hist)
 check("a Fable reason copied from an earlier launch denied",
       verdict(ST, {"prompt": GOOD_OPUS.split("; Fable:")[0]
                    + "; Fable: not the best fit because nothing here needs long careful reading",
                    "model": "claude-opus-5-5"}, history=fable_hist), "deny")
 denied_hist = os.path.join(TMP, "denied.json")
-verdict(ST, {"prompt": GOOD_SONNET}, history=denied_hist)
-check("a denied launch records nothing",
+ran(ST, {"prompt": GOOD_SONNET}, denied_hist)
+check("a launch with a problem records nothing",
       verdict(ST, {"prompt": GOOD_SONNET.replace("do x", "do v"), "model": "sonnet"}, history=denied_hist), None)
 
 check("create_session without model or line denied",

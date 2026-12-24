@@ -227,8 +227,9 @@ def case_unknown_count_on_default():
                 "committer t <t@example.invalid> 0 +0000\n\nbroken\n")
         broken = subprocess.run(
             ["git", "-C", work, "hash-object", "-t", "commit", "-w", "--stdin"],
-            input=body, check=True, capture_output=True, text=True, env=ENV,
-        ).stdout.strip()
+            # Bytes: text mode writes CRLF on Windows, which git refuses here.
+            input=body.encode(), check=True, capture_output=True, env=ENV,
+        ).stdout.decode().strip()
         git(work, "update-ref", "refs/remotes/origin/main", broken)
         if subprocess.run(["git", "-C", work, "rev-list", "--count",
                            "HEAD..refs/remotes/origin/main"],

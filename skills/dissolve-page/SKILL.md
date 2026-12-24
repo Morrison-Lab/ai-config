@@ -82,6 +82,8 @@ never ask ([`start-or-file`](../../shared/workflow/start-or-file.md)).
   Moving the section, or moving it back, is then one line, so the move is easy to reverse.
   A nested include inside the section subfile resolves from the main document's directory, so its paths need no change.
 - Keep a heading's explicit id when its section moves (`# The anatomy of a learning system {#sec-anatomy}`).
+- List the section headings of every page that gave or received content.
+  A moved unit often arrives without the heading it sat under ([`grouping-levels`](../../shared/writing/grouping-levels.md#check-the-headings-of-every-page-you-change)).
 - Add the ids this PR moves to the redirect script's map and its hidden `<span id>` list.
   Retarget the links that name those ids (`<page>.qmd#fig-x` to `<new-page>.qmd#fig-x`), which are few because the ids are new to the map.
   Links to ids that earlier splits already moved off the page keep working through the redirect and wait for step 5.

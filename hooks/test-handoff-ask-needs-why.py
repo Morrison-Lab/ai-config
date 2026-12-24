@@ -257,9 +257,37 @@ CLAIM_CASES = [
      {"thread_id": "cmsg_x", "text": "You cannot push from that container."}, True),
 ]
 
+# ai-config#6904: the person asked for a menu, so picking from it is their step.
+MENU_ASK = ("suggest up to three things you could start for me next. Favor work you can take all "
+            "the way to a pull request I can merge.")
+MENU = ("You asked: \"suggest up to three things\"\n\n1. Fix the export bug, ending in a pull request you can merge.\n"
+        "2. Draft the methods section, which waits on your pick of a journal.\n"
+        "3. Tidy the figures.\n\nTo start any of them, reply with their numbers. "
+        "This is waiting on your pick, and you'll need to merge the pull request.")
+
 # Claims that the user's input is needed (ai-config#6075), with and without
 # an adversarial check this turn.
 INPUT_CASES = [
+    ("menu the person asked for", POST, {"text": MENU}, [typed(MENU_ASK)], False),
+    ("menu asked for in a wake", POST, {"text": MENU},
+     [wake("mention", f'<message trigger="true" from="human" trust="principal">{MENU_ASK}</message>')], False),
+    ("card quoting a request for options", DECIDE, {**CARD, "reason": 'You asked: "what are my OPTIONS"'},
+     [typed("So, what are my\noptions here?")], False),
+    ("card with no quote", DECIDE, CARD, [typed("What are my options here?")], True),
+    ("quote the person never said", DECIDE, {**CARD, "reason": 'You asked: "give me three options"'},
+     [typed("Fix the bug.")], True),
+    ("quote that asks for no choices", DECIDE, {**CARD, "reason": 'You asked: "fix the parser bug"'},
+     [typed("Please fix the parser bug.")], True),
+    ("menu with no quote", POST, {"text": MENU.split("\n\n", 1)[1]}, [typed(MENU_ASK)], True),
+    ("the same menu, unasked", POST, {"text": MENU}, None, True),
+    ("asked for a menu in an earlier turn", POST, {"text": MENU}, [typed(MENU_ASK), USER], True),
+    ("asked for a menu, reply is one hand-off", POST, {"text": "Please press merge on #12."},
+     [typed(MENU_ASK)], True),
+    ("suggest, said by the assistant in a wake", POST, {"text": MENU},
+     [wake("mention", '<message trigger="false" from="assistant" trust="relay">I suggest up to three things</message>\n'
+           '      <message trigger="true" from="human" trust="principal">next</message>')], True),
+    ("menu with an unchecked cannot-do claim", POST, {"text": MENU + "\nI can't push the branch."},
+     [typed(MENU_ASK)], True),
     ("waiting on your approval, no check", POST, {"text": "This is waiting on your approval."}, None, True),
     ("waiting on your approval, checked", POST, {"text": "This is waiting on your approval."},
      check_entries(), False),
@@ -601,13 +629,47 @@ def main() -> int:
                 failures += 1
                 print(f"FAIL {name}: blocked={got}, want {want}")
 
+    for name, first, want in (("stop, menu asked for", typed(MENU_ASK), False),
+                              ("stop, menu not asked for", USER, True)):
+        path = transcript([first])
+        try:
+            out = run({"hook_event_name": "Stop", "session_id": "test-handoff-" + uuid.uuid4().hex,
+                       "transcript_path": path, "last_assistant_message": MENU})
+        finally:
+            os.unlink(path)
+        got = bool(out.strip()) and json.loads(out).get("decision") == "block"
+        if got != want:
+            failures += 1
+            print(f"FAIL {name}: blocked={got}, want {want}")
+
+    # The refusal names the quote form only where a quote would lift it.
+    for name, text, want in (("hint on an unquoted menu", MENU.split("\n\n", 1)[1], True),
+                             ("no hint on a cannot-do claim", "I can't push the branch.\n- a\n- b", False),
+                             ("no hint on a stop with a cannot-do claim", None, False),
+                             ("hint on a card that says cannot", CARD, True)):
+        path = transcript([typed(MENU_ASK)])
+        call = {"tool_name": POST, "tool_input": {"text": text}}
+        if text is None:
+            call = {"hook_event_name": "Stop", "session_id": "test-hint-" + uuid.uuid4().hex,
+                    "last_assistant_message": "I can't push the branch.\n- a\n- b"}
+        elif text is CARD:
+            question = "I can't push the branch. Which option do you want?"
+            call = {"tool_name": DECIDE, "tool_input": {**CARD, "question": question}}
+        try:
+            out = run({**call, "transcript_path": path})
+        finally:
+            os.unlink(path)
+        if not out.strip() or ("You asked:" in out) != want:
+            failures += 1
+            print(f"FAIL {name}: {out[-200:]!r}")
+
     if denied(run({"tool_name": POST, "tool_input": "not a dict"})) or run({"garbage": True}).strip():
         failures += 1
         print("FAIL malformed payload did not fail open")
 
     failures += blind_cases()
 
-    total = len(CASES) + len(CLAIM_CASES) + len(INPUT_CASES) + 8 + 10
+    total = len(CASES) + len(CLAIM_CASES) + len(INPUT_CASES) + 8 + 10 + 2 + 4
     print(f"{total - failures}/{total} passed")
     return 1 if failures else 0
 

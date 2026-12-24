@@ -19,6 +19,7 @@ Ask the agent directly (`SendMessage` to its id, or the equivalent for a peer se
 
 **"Stay inside the worktree it was given" holds only while the agent works in the session's own repo.**
 `isolation: "worktree"` places that worktree in the **session's primary repository**, never in a repository the brief happens to name --- so a dispatch into a different clone hands the agent a worktree of the wrong repo, and the instruction above is unfollowable as written.
+`hooks/flag-unassigned-worktree.py` also warns when `isolation: "worktree"` is set and the prompt names an absolute path in another repository (ai-config#1594).
 Name the target clone by path instead, and tell the agent to create its own worktree there off `origin/<default-branch>` --- resolved from that repo, never hard-coded, per `memories/subagent-worktrees.md`'s measured `fatal: invalid reference: origin/main` failure on a repo whose default is named otherwise.
 Measured 2026-08-07.
 [`memories/git-worktrees.md`](../../memories/git-worktrees.md) carries the evidence.

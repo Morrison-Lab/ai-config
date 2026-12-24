@@ -16,6 +16,16 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GEMINI_DIR="${GEMINI_HOME:-$HOME/.gemini}"
 GEMINI_CONFIG_DIR="${GEMINI_CONFIG_HOME:-$GEMINI_DIR/config}"
 
+# On Windows these paths go into JSON that a native program reads, which knows
+# neither Git Bash's /c/Users/me nor an unescaped backslash. cygpath -m writes
+# C:/Users/me, good for both. And `ln -s` in Git Bash copies unless told to link.
+if command -v cygpath >/dev/null 2>&1; then
+  SCRIPT_DIR="$(cygpath -m "$SCRIPT_DIR")"
+  GEMINI_DIR="$(cygpath -m "$GEMINI_DIR")"
+  GEMINI_CONFIG_DIR="$(cygpath -m "$GEMINI_CONFIG_DIR")"
+  export MSYS="${MSYS:+$MSYS }winsymlinks:native"
+fi
+
 # Note: scripts/lib/link-one.sh (the symlink helper) is not sourced here.
 # Nothing below uses it -- each dotfiles/*/install.sh that needs it sources
 # its own copy with its own LINK_ONE_FIX_HINT, since a collision at

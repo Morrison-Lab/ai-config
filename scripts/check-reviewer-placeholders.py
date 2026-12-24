@@ -113,7 +113,7 @@ def main():
     # indistinguishable from a detector that never ran.
     print(f"Examined {examined} tracked file(s) for person-shaped values.")
     if not findings:
-        print("✓ no hardcoded person-name in a value position.")
+        print("ok: no hardcoded person-name in a value position.")
         return 0
     for rel, line_no, what, text in findings:
         print(f"::error file={rel},line={line_no}::"

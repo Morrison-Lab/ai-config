@@ -6,6 +6,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from shell_fixtures import sh_path  # noqa: E402
+
 HOOK = sys.argv[1]
 FAILS = []
 
@@ -88,7 +91,7 @@ with tempfile.TemporaryDirectory() as root:
             ("git checkout feature", sub, "deny"),
             ("git -C .. checkout feature", sub, "deny"),
             ("cd ../main && git checkout feature", wt, "deny"),
-            (f"git -C {main} switch feature", wt, "deny"),
+            (f"git -C {sh_path(main)} switch feature", wt, "deny"),
             ("sh -c 'git checkout feature'", main, "deny"),
             ("git checkout -- a.txt", main, "allow"),
             ("git checkout a.txt", main, "allow"),

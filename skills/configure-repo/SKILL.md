@@ -65,7 +65,9 @@ Every other step reads, edits and commits in the target's checkout.
    If the repository commits files that a script writes from a data file,
    also add a gha `check-generated-files` caller that reruns the script,
    so CI fails when a written copy is stale
-   ([one home per fact](../../shared/workflow/structured-data-in-structured-formats.md#one-home-per-fact-and-generate-every-other-copy)).
+   ([one home per fact](../../shared/workflow/structured-data-in-structured-formats.md#one-home-per-fact-and-generate-every-other-copy)),
+   and the matching local
+   [pre-commit hook](../../shared/workflow/generated-artifact-precommit-hook.md).
 4. **Set the branch ruleset** from the template's example
    ([repo-templates](../../shared/workflow/repo-templates.md#set-a-branch-ruleset-that-follows-the-templates-example)):
    `examples/branch-rulesets/apply-all.sh <name>` for a dry run, then `--apply <name>`.
@@ -108,19 +110,27 @@ Start from `get_environment`'s live script, which can lag `references/cloud-setu
 The steps and the 2026-12-17 TinyTeX case are in [`cloud-session-toolchain-recipes`](../../memories/cloud-session-toolchain-recipes.md#requesting-an-edit-to-the-cloud-setup-script) ([ai-config#6867](https://github.com/Morrison-Lab/ai-config/issues/6867)).
 If the service rejects the call, put the change in a PR to the reference script and say what remains blocked.
 
+## Visibility and access
+
+Changing a repository's visibility, its collaborators or its deploy keys needs the user's own words naming the change.
+`hooks/no-unasked-repo-admin-change.py` denies those commands unless they start with `ALLOW_REPO_ADMIN_CHANGE=1`;
+quote the user's words in the reply when you use it ([`irreversible`](../../shared/workflow/irreversible.md)).
+
 ## Checks before calling it done
 
 - `python3 scripts/wire-repo-config.py --check <repo-dir>` exits 0.
 - Every baseline workflow exists, or the PR body says why it was left out.
 - The repository's own instructions name its build and test commands.
 - A notes site's sidebar and navbar group its pages into modules that list the same pages in the same order.
-- `gh api repos/<owner>/<name>/rulesets` is not `[]`, and a site has a `github-pages` deployment.
+- `gh api repos/<owner>/<name>/rules/branches/main` is not `[]`, and a site has a `github-pages` deployment.
 
 ## A repository split out of another one
 
 When the new repository takes pages from an existing one with their history
 (`git filter-repo --paths-from-file`, then a merge with `--allow-unrelated-histories`):
 
+- Run the filter in a fresh throwaway clone of the source, as `ALLOW_HISTORY_REWRITE=1 git filter-repo ...`,
+  since `hooks/no-git-history-rewrite.py` denies it otherwise ([`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#history-rewrites)).
 - Push that history merge straight to the new repository's `main`, with the owner's go, before opening the setup PR.
   Left inside the PR, gha's `check-merge-drops` re-reads every old merge and fails with no pragma to allow it,
   and every diff-scoped check treats the whole imported history as new (fp#2 and dsc#2, 2026-12-08).

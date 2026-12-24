@@ -51,6 +51,13 @@ PR_FILES_PATH = re.compile(r"^repos/[^/]+/[^/]+/pulls/\d+/files(?:\?.*)?$")
 # (ai-config#6414), with the job id captured.
 ACTIONS_JOB_PATH = re.compile(r"^repos/[^/]+/[^/]+/actions/jobs/(\d+)(?:\?.*)?$")
 
+# The job listing of one workflow run, read to tell a lost OpenCode review
+# from a real failure (ai-config#6976), with the run id captured.
+RUN_JOBS_PATH = re.compile(r"^repos/[^/]+/[^/]+/actions/runs/(\d+)/jobs(?:\?.*)?$")
+
+# The combined commit status, which check runs do not include (ai-config#3106).
+COMMIT_STATUS_PATH = re.compile(r"^repos/[^/]+/[^/]+/commits/[^/]+/status(?:\?|$)")
+
 
 class PayloadError(Exception):
     """A payload was absent, malformed, or missing a key the script needs.
@@ -126,8 +133,8 @@ class PayloadFetcher:
 
         raise PayloadError(
             f"no payload mapping for command: {' '.join(cmd)}.\n"
-            "This fetcher covers `gh pr view`, `gh repo view`, and the four "
-            "`gh api` reads (`/check-runs`, `/actions/runs/`, `/compare/`, and "
+            "This fetcher covers `gh pr view`, `gh repo view`, and the five "
+            "`gh api` reads (`/check-runs`, `/status`, `/actions/runs/`, `/compare/`, and "
             "`graphql`). "
             "A new call site needs a new payload key."
         )
@@ -223,6 +230,16 @@ class PayloadFetcher:
                 return json.dumps({"_not_in_payload": True})
             return json.dumps(job)
 
+        run_jobs_match = RUN_JOBS_PATH.match(path)
+        if run_jobs_match:
+            # Optional, like `check_run_jobs`: absent or malformed means "not
+            # known", and the checker keeps blocking on the failed gate job.
+            listings = self.payload.get("run_jobs")
+            listed = listings.get(run_jobs_match.group(1)) if isinstance(listings, dict) else None
+            if not isinstance(listed, list):
+                return json.dumps({"_not_in_payload": True})
+            return json.dumps({"total_count": len(listed), "jobs": listed})
+
         if "/actions/workflows" in path or "/check-suites" in path:
             # Optional (ai-config#5065): only read when the head has no check
             # runs, to tell a repo with no CI from a stalled CI. Absent or
@@ -232,6 +249,24 @@ class PayloadFetcher:
             if not isinstance(surface, dict) or not isinstance(surface.get(key), int):
                 return json.dumps({"_not_in_payload": True})
             return json.dumps({"total_count": surface[key]})
+
+        if COMMIT_STATUS_PATH.match(path):
+            # Absent in a hand-written payload means "not known", which the
+            # checker reports as a NOTE; build-pr-payload.py always records
+            # the read or its failure (ai-config#3106).
+            statuses = self.payload.get("commit_statuses")
+            if statuses is None:
+                return json.dumps({"_not_in_payload": True})
+            if isinstance(statuses, dict) and "error" in statuses:
+                raise PayloadError(
+                    "payload 'commit_statuses' records a failed read: "
+                    f"{statuses['error']}. Rebuild the payload."
+                )
+            if not isinstance(statuses, list) or not all(
+                    isinstance(row, dict) for row in statuses):
+                raise PayloadError(
+                    "payload 'commit_statuses' must be a list of objects.")
+            return json.dumps({"statuses": statuses})
 
         if "/check-runs" in path:
             runs = _require(self.payload, "check_runs", "check-run status")

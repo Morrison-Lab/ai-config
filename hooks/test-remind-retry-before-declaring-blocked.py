@@ -450,6 +450,8 @@ sdir = tempfile.mkdtemp()
 try:
     one = write_transcript([use("t1"), denial("t1")])
     two = write_transcript([use("t1"), denial("t1"), use("t2"), denial("t2")])
+    three = write_transcript([use("t1"), denial("t1"), use("t2"), denial("t2"),
+                              use("t3"), denial("t3")])
     # Two commands denied in the SAME turn, neither retried. The oldest is
     # reported first, and the newer one must still surface on a later prompt
     # rather than being lost behind the older one's sentinel.
@@ -468,9 +470,9 @@ try:
         use("t3", "git push origin alpha"), denial("t3")])
     # The harness replays a record into the same file sometimes: same uuid,
     # same parentUuid, hundreds of lines apart (measured in 4 of 1191 real
-    # transcripts). Counting the replay would say "you have already re-run
-    # it" when nothing was re-run, withhold the retry advice, and double the
-    # reported count.
+    # transcripts). Counting the replay would say "you have already used the
+    # one retry" when nothing was re-run, withhold the retry advice, and
+    # double the reported count.
     replayed = [use("t1"), denial("t1")]
     replayed = replayed + [txt("... work in between ..."), replayed[1]]
     replayed_t = write_transcript(replayed)
@@ -549,6 +551,7 @@ try:
     try:
         out_one = invoke(one, sdir)
         out_two = invoke(two, sdir)
+        out_three = invoke(three, sdir)
         out_both = [invoke(both, sdir), invoke(both, sdir)]
         out_reset = invoke(reset, sdir)
         out_noreset = [(invoke(t, sdir), d) for t, d in noreset]
@@ -560,20 +563,26 @@ try:
         out_no_uuid = invoke(no_uuid, sdir)
         out_discharged = invoke(discharged, sdir)
     finally:
-        for p in (one, two, both, reset, failed_run, variants, interleaved,
+        for p in (one, two, three, both, reset, failed_run, variants, interleaved,
                   multiline, replayed_t, no_uuid, discharged,
                   *[t for t, _ in noreset]):
             os.unlink(p)
     content += [
-        ("tell the user what was denied, and ask" in out_one,
+        ("retry the identical call once" in out_one,
          "one denial: advises a single retry"),
+        ("never reworded or rerouted" in out_one,
+         "one denial: the retry is the identical call, not a rephrasing"),
+        ("after its second denial, stop" in out_one,
+         "one denial: says to stop after the second denial"),
+        ("that retry is spent" not in out_one,
+         "one denial: does not claim the retry is already used"),
         ("denied once so far" in out_one,
          "one denial: supplies the measured wording"),
         (PUSH in out_one, "one denial: names the denied command"),
-        # #2994's success came after three denials, so a second-denial
-        # message whose only imperative was "hand the user the decision"
-        # would stop the session short of the thing that worked -- the
-        # incident, reproduced by following the hook.
+        # ai-config#3008 makes "hand the user the decision" the rule at the
+        # second denial. The measured count is still reported, so the user
+        # sees how many denials there were when choosing, including the
+        # three after which #2994's command succeeded.
         ("denied 2 times so far" in out_two,
          "two denials: reports the count, not 'cannot'"),
         # Oldest first. The original command is the one the evidence is
@@ -593,12 +602,12 @@ try:
          "the session total is reported alongside it"),
         ("denied 2 times so far" in out_reset,
          "the wording to report quotes the total, not the stretch"),
-        ("tell the user what was denied, and ask" in out_reset,
+        ("retry the identical call once" in out_reset,
          "an allowed run restores the retry advice"),
         ("denied a tool call once in a row" in out_failed,
          "a run the classifier allowed resets it even if it failed"),
         ("git push origin alpha" in out_interleaved.split("denied:")[1]
-         .split("A denial is a decision to report")[0],
+         .split("The rule (ai-config#3008")[0],
          "interleaved denials: ordered by each command's FIRST denial"),
         ("gh secret delete TOKEN -R Morrison-Lab/qmt 2>&1\n"
          in out_multiline,
@@ -607,7 +616,7 @@ try:
          "and is not collapsed into a different shell command"),
         ("denied a tool call once in this session" in out_replayed,
          "a replayed record is not a second denial"),
-        ("tell the user what was denied, and ask" in out_replayed,
+        ("retry the identical call once" in out_replayed,
          "so the retry advice is not withheld by a replay"),
         ("denied a tool call once in this session" in out_no_uuid,
          "a record with no uuid is still counted"),
@@ -621,20 +630,27 @@ try:
          "and hedges, because it cannot tell variants from unrelated work"),
         ("stop generating new shapes" not in out_one,
          "a single denied command gets no variation warning"),
-        # Pattern 43's Do bullet and #2994's measurement pull opposite ways
-        # here. A guard is the wrong place to settle that, so the message
-        # states both and hands the decision over -- which is what the Do
-        # bullet asks for.
-        ("Pattern 43 says to stop probing" in out_two,
-         "two denials: states Pattern 43's rule"),
-        ("succeeding after three denials" in out_two,
-         "two denials: states #2994's measurement beside it"),
-        ("let them choose" in out_two,
+        # ai-config#3008: one identical retry, then stop and ask.
+        ("retry the identical call once" in out_two,
+         "two denials: states the one-retry rule"),
+        ("that retry is spent" in out_two,
+         "two denials: says the one retry is already used"),
+        ("stop and hand the user the decision" in out_two,
          "two denials: hands the decision to the user"),
+        # Past the second denial the message must say the retry is spent and
+        # must not claim a re-run count.
+        ("denied 3 times so far" in out_three,
+         "three denials: reports the count"),
+        ("that retry is spent" in out_three,
+         "three denials: says the one retry is already used"),
+        ("stop and hand the user the decision" in out_three,
+         "three denials: still hands the decision to the user"),
+        ("re-run it once" not in out_three,
+         "three denials: does not claim a re-run count"),
     ]
     content += [("denied 2 times so far" in out, desc)
                 for out, desc in out_noreset]
-    content += [("Pattern 43 says to stop probing" in out,
+    content += [("stop and hand the user the decision" in out,
                  desc.replace("does not reset the stretch",
                               "leaves the stretch at 2")
                      .replace("still does not reset it",
@@ -642,6 +658,54 @@ try:
                 for out, desc in out_noreset]
 finally:
     shutil.rmtree(sdir, ignore_errors=True)
+
+
+def run_without_message_file(recs, raw_bytes=None):
+    """Run a copy of the hook whose messages/ file is missing or corrupt.
+
+    The hook finds its message file next to its own real path, so a copy in a
+    scratch directory with no messages/ directory (or one holding `raw_bytes`)
+    exercises the fallback texts.
+    """
+    global HOOK
+    scratch = tempfile.mkdtemp()
+    real_hook = HOOK
+    try:
+        copy = os.path.join(scratch, os.path.basename(real_hook))
+        shutil.copy(real_hook, copy)
+        if raw_bytes is not None:
+            os.mkdir(os.path.join(scratch, "messages"))
+            with open(os.path.join(
+                    scratch, "messages",
+                    "remind-retry-before-declaring-blocked.md"), "wb") as fh:
+                fh.write(raw_bytes)
+        HOOK = copy
+        tpath = write_transcript(recs)
+        sentinel = tempfile.mkdtemp()
+        try:
+            return invoke(tpath, sentinel)
+        finally:
+            os.unlink(tpath)
+            shutil.rmtree(sentinel, ignore_errors=True)
+    finally:
+        HOOK = real_hook
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+FIRST_DENIAL = [use("t1"), denial("t1")]
+SECOND_DENIAL = [use("t1"), denial("t1"), use("t2"), denial("t2")]
+for label, raw in (("missing message file", None),
+                   ("corrupt message file (invalid UTF-8)", b"\xff\xfe\x00")):
+    out_first = run_without_message_file(FIRST_DENIAL, raw)
+    out_spent = run_without_message_file(SECOND_DENIAL, raw)
+    content += [
+        ("retry the identical call once" in out_first.lower(),
+         f"{label}: the first denial still advises one identical retry"),
+        ("stop and hand the user the decision" in out_spent,
+         f"{label}: the second denial still says stop and hand over"),
+        ("retry the identical call once" not in out_spent.lower(),
+         f"{label}: the second denial does not advise another retry"),
+    ]
 
 for ok, desc in content:
     wrong += not ok

@@ -8,7 +8,8 @@ import tempfile
 
 SUBJECT = sys.argv[1]
 HOME = tempfile.mkdtemp()
-ENV = dict(os.environ, HOME=HOME)
+# expanduser reads USERPROFILE on Windows, where Git Bash sets HOME to match it.
+ENV = dict(os.environ, HOME=HOME, USERPROFILE=HOME)
 
 
 def run(tool, inp, cwd=HOME):

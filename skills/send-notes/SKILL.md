@@ -92,7 +92,7 @@ Follow the shared Morrison-Lab writing and technical standards:
 - **LaTeX Math Macros**: When writing mathematical notation, use the shared semantic macros from `Morrison-Lab/macros` (e.g. `\E`, `\Prob`, `\Var`, `\Cov`, `\indic`, `\R`, etc., per `use-math-macros`).
 - **Callout Enclosures**: Use GitHub or Quarto callouts (`> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, theorem/lemma environments) where appropriate.
 - **Tone & Style**: Clear, pedagogical, direct, concise, avoiding passive voice and avoiding AI prose tells (per `find-ai-tells` and `psw`).
-- **Links**: Link every hyperlinkable phrase.
+- **Links**: Link every hyperlinkable phrase, except in the title of a div, whose words you link in the body instead ([`hyperlink-liberally`](../../shared/writing/hyperlink-liberally.md#no-links-in-div-titles)).
   A topic that no notes repo covers gets an external reference such as Wikipedia, or a new notes page or repository;
   never leave it without a link ([`hyperlink-liberally`](../../shared/writing/hyperlink-liberally.md#a-topic-no-notes-repo-covers-still-gets-a-link)).
 - **Figures**: Add a figure to any passage you touch that a figure would make clearer.
@@ -100,6 +100,8 @@ Follow the shared Morrison-Lab writing and technical standards:
 - **Misnomers**: Explain a misnomer in or right after its definition ([`informal-definitions`](../../shared/writing/informal-definitions.md#a-misnomer-is-explained-where-it-is-defined)).
 - **Credit on the page**: When the content adapts an outside source, credit it on the page itself (a Source callout or "Source:" line), not only in the PR description or commit message.
   Before pushing, check by hand that the page names every source the PR names ([`visible-attributions`](../../shared/writing/visible-attributions.md#a-source-the-pr-names-is-a-source-the-page-credits)).
+  Logan Sizemore's own materials need only that credit, without a search for a grant
+  ([`visible-attributions`](../../shared/writing/visible-attributions.md#logan-sizemores-materials-may-be-used-freely-with-attribution)).
   The proposed gha check `check-source-credits` ([gha#2361](https://github.com/Morrison-Lab/gha/pull/2361)) would automate this check.
 - **Unstated patterns**: If the target page shows a pattern no style guide states, ask Ezra whether to codify it and do not copy it meanwhile ([`ask-to-codify-patterns`](../../shared/workflow/ask-to-codify-patterns.md)).
 - **Narrative around the insertion**: Read the target page's paragraph before and after the new content, and make the text on both sides lead into and follow from it.

@@ -3,10 +3,13 @@ import os
 import shutil
 import stat
 import subprocess
+import sys
 
 import pytest
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(_HERE), "lib"))
+from findbash import isolated_bash  # noqa: E402
 
 
 def _setup_post_env(tmp_path, out_text, pr_state="OPEN", head_sha="a" * 40):
@@ -34,7 +37,9 @@ exit 1
     )
     gh_stub.chmod(gh_stub.stat().st_mode | stat.S_IEXEC)
     env = os.environ.copy()
-    env["PATH"] = f"{bin_dir}:{env.get('PATH', '')}"
+    # A stub starts through its #! line, which only a shell reads on Windows;
+    # post.sh is that shell, so a plain script is enough here.
+    env["PATH"] = os.pathsep.join([str(bin_dir), env.get("PATH", ""), *isolated_bash()[1]])
     return env
 
 
@@ -50,7 +55,7 @@ def test_post_rejects_early_verdict_followed_by_cli_error_dump(tmp_path):
     )
     env = _setup_post_env(tmp_path, out_text)
     res = subprocess.run(
-        ["bash", str(tmp_path / "post.sh"), "o/r", "7"],
+        [isolated_bash()[0], (tmp_path / "post.sh").as_posix(), "o/r", "7"],
         capture_output=True,
         text=True,
         env=env,
@@ -80,7 +85,7 @@ def test_post_rejects_broadened_error_patterns_even_with_closing_verdict(tmp_pat
     )
     env = _setup_post_env(tmp_path, out_text)
     res = subprocess.run(
-        ["bash", str(tmp_path / "post.sh"), "o/r", "7"],
+        [isolated_bash()[0], (tmp_path / "post.sh").as_posix(), "o/r", "7"],
         capture_output=True,
         text=True,
         env=env,
@@ -108,7 +113,7 @@ def test_post_accepts_repeated_findings_when_closed_by_second_verdict(tmp_path):
     )
     env = _setup_post_env(tmp_path, out_text)
     res = subprocess.run(
-        ["bash", str(tmp_path / "post.sh"), "o/r", "7"],
+        [isolated_bash()[0], (tmp_path / "post.sh").as_posix(), "o/r", "7"],
         capture_output=True,
         text=True,
         env=env,
@@ -134,7 +139,7 @@ def test_post_allows_finding_quoting_error_keywords(tmp_path):
     )
     env = _setup_post_env(tmp_path, out_text)
     res = subprocess.run(
-        ["bash", str(tmp_path / "post.sh"), "o/r", "7"],
+        [isolated_bash()[0], (tmp_path / "post.sh").as_posix(), "o/r", "7"],
         capture_output=True,
         text=True,
         env=env,

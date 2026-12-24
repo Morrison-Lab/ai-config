@@ -81,6 +81,19 @@ Tracked as ai-config#1571.)
   If one is in flight, the retry cancels it.
 - **Don't:** read a green, nothing-pending PR as reviewed on such a repo --- that is also what an invisible cancelled gate looks like.
 
+**One session owns each PR's review dispatch.**
+When you delegate work that opens a PR, the brief says who dispatches its review, and by default that is whoever opens it.
+The run listing below is not atomic, so two sessions can both find it empty.
+The single owner is what closes that gap.
+Before dispatching for a PR, list the runs for its branch at its current head, and wait rather than dispatch if one is not `completed`.
+Match on the branch and head SHA, because a dispatched run's title is the workflow's name, not the PR's.
+An empty list is not proof that nothing is running: a dispatch without `--ref` and a `/review` comment run are recorded on `main`.
+[`ardi`](../../skills/ardi/SKILL.md)'s cancelled-review step says how to attribute those.
+A run whose review jobs were all skipped, such as after a bot push, reviews nothing, so check its jobs once it finishes.
+
+- **Do:** run `gh api "repos/<owner>/<repo>/actions/workflows/<file>/runs?branch=<PR-branch>&head_sha=<PR-head>" --jq '.workflow_runs[] | select(.status != "completed") | .id'` first.
+- **Don't:** dispatch because a delegated agent's PR shows no review check yet --- the agent may have dispatched seconds earlier, and your run cancels it (ai-config#1331).
+
 **A cancelled run is invisible to a session READING the PR and loud to one
 SUBSCRIBED to it, and the second is the dangerous direction.**
 
@@ -279,7 +292,7 @@ RECOMMENDATION or question whose proposed action is ordinary ARDI work.**
 See [`ardi.cases.md`](ardi.cases.md), "A merge gate is not a work gate".
 
 **Self-review against the project's own stated conventions before every
-push, not just the first --- and don't just re-read the criteria, actually
+push that starts a review, not just the first --- and don't just re-read the criteria, actually
 run the applicable review skills against your own diff and iterate on
 what they find, the same ARD cycle you'd run against an external
 reviewer's findings.** Don't treat the review bot as the mechanism that
@@ -325,7 +338,8 @@ ending "shall we accept the current state?".
 
 - **The local checks.**
   The self-apply-your-conventions rule directly above already requires running
-  the project's own review skills against your own diff before every push.
+  the project's own review skills against your own diff before every push that
+  starts a review.
   The increment at round three is to name the one check that would have caught
   *this* round's findings, and to run it from then on.
 - **The approach.**
@@ -340,7 +354,7 @@ ending "shall we accept the current state?".
   rather than for another fix.
 - **The independence of the reviewer.**
   The pre-push checklist below already requires an `adversarial-reviewer`
-  subagent pass on every push, and that pass is same-family by construction.
+  subagent pass on every push that starts a review, and that pass is same-family by construction.
   The increment at round three is a *cross-family* round on top of it, never in
   place of it.
   A forge round is metered and slower than a local one --- the three rounds on
@@ -401,7 +415,7 @@ Three rounds of unrelated classes point at the approach instead.
   a comparable count next round is the more likely reading while style, trimming, and caveat findings remain in scope.
 - **Don't:** read the cross-family round as where local review begins;
   [`adversarial-self-review`](adversarial-self-review.md) requires a local pass
-  on every push, from the first.
+  on every push that starts a review, from the first.
 - **Don't:** report having considered the process when nothing about the next
   round changed;
   the round count is a prompt to change something, not a step to record.
@@ -436,7 +450,7 @@ The plain run (`--base origin/main`) took over 10 minutes (measured 2026-11-18 i
   A second such literal, added in a later fix round, was caught only because the validation run was repeated.
 - **Don't:** treat the hook's own suite passing as the validation run.
 
-- [ ] **A separate `adversarial-reviewer` subagent reviewed this diff and returned a clean verdict** --- dispatched in the foreground against `git diff origin/<default-branch>...HEAD`, briefed with the standards rather than with your rationale for the change, with every finding Addressed, Rebutted, or Deferred to a tracked issue, and re-dispatched after the last commit so its `Reviewed-Commit:` fingerprint names the commits the push would ship ([`adversarial-self-review`](adversarial-self-review.md)).
+- [ ] **When this push starts a review, a separate `adversarial-reviewer` subagent reviewed this diff and returned a clean verdict** --- dispatched in the foreground against `git diff origin/<default-branch>...HEAD`, briefed with the standards rather than with your rationale for the change, with every finding Addressed, Rebutted, or Deferred to a tracked issue, and re-dispatched after the last commit so its `Reviewed-Commit:` fingerprint names the commits the push would ship ([`adversarial-self-review`](adversarial-self-review.md)).
   An inline pass under a reviewer framing does not satisfy this, and reads identically in the output --- the test is whether an `Agent` call was made.
 - [ ] **The whole test suite ran**, not the files you predicted the change
       touches, and the tests/failed/**skipped** triple was read --- a

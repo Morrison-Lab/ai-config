@@ -3,6 +3,8 @@
 Split out of [`adversarial-self-review.md`](adversarial-self-review.md) (ai-config#6821).
 That file says every self-review goes to a separate, adversarial reviewer.
 This one holds what makes a reviewer separate, and what to do when the harness cannot dispatch one or the push guard cannot see its verdict.
+[#4177](https://github.com/Morrison-Lab/ai-config/issues/4177) unregistered that guard (`hooks/no-push-without-self-review.py`) on 2026-10-01, so no push is denied for a missing verdict now.
+The denial messages and the `ALLOW_UNREVIEWED_PUSH=1` remedy below describe the hook as it ran until then, and apply again only where it is registered.
 
 **Its own context window.**
 The near-miss is the pass performed in the same turn under a reviewer framing --- "now let me look at this adversarially" --- and it reads as compliance, because the prose that comes out is adversarial in tone and nothing in the output distinguishes it from a dispatched review.
@@ -147,10 +149,9 @@ On Cursor Cloud, when the session's `Task` tool lists
 (measured 2026-08-25 PDT on a Grok conductor).
 If `Task` is absent or does not list that persona,
 that is the CLI-fallback case above.
-Morrison-Lab/ai-config's Cursor adapter skips
-`no-push-without-self-review.py` until
-[#2241](https://github.com/Morrison-Lab/ai-config/issues/2241),
-so `ALLOW_UNREVIEWED_PUSH=1` is inert for the adapter
+Morrison-Lab/ai-config's Cursor adapter does not run
+`no-push-without-self-review.py`,
+so `ALLOW_UNREVIEWED_PUSH=1` does nothing for the adapter
 under any reviewer
 (see [`memories/cursor.md`](../../memories/cursor.md)).
 Call `parse_report()` from the worktree's `hooks/no-push-without-self-review.py`
@@ -187,6 +188,6 @@ or produced a report whose fingerprint cannot be recovered
 obtain a CLI review,
 write that reviewer's report to a file under `/tmp`,
 and call `parse_report()` on that file.
-If Claude Code's native guard is also running, the prefix
-is that guard's escape even when the adapter skip makes
-it inert for the adapter.
+Where an older install still registers the native guard,
+the prefix is that guard's escape,
+though it does nothing for the adapter.

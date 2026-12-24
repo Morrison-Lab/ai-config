@@ -58,7 +58,7 @@ A review whose verdict reads clean can still fail `require-clean-verdict` as `un
 - Recurring kimi-k3 false positives on pds and sds PRs are rebutted in a PR comment, not prompted away: the `pds/_subfiles/...` include "mismatch" (pds is a symlink to the repo root), a "graded-answer leak" (those repos have no graded items), and inline `{r}` calls.
   Its real nits were worth fixing: softened overclaims, values computed in the visible chunk rather than a hidden one, and `which.min` ties.
 - Every head change, even a main merge, needs a fresh cross-harness review of the shipping head.
-  Batch nit fixes into one push, then bring the branch level with main last (`update_pull_request_branch` pinned with `expectedHeadSha`).
+  Batch nit fixes into one push, then bring the branch level with main last, only when it needs main and by a local merge ([`sync-with-main`](../shared/workflow/sync-with-main.md)).
   Check `git rev-list --count origin/<branch>..origin/main` after fetching the branch ref, since a stale local ref gives a false "behind".
 - After a merge, the auto-mode classifier ("Merge Without Review") refused even read-only curl polls of main's check runs on macros.
   Use MCP tools or ask the coordinator instead of retrying.
@@ -92,3 +92,7 @@ A review whose verdict reads clean can still fail `require-clean-verdict` as `un
   Put the comment above the key.
 - A PR preview comment lands about two minutes before GitHub Pages serves the new page (2026-11-23).
   Before checking a preview, confirm the page's `last-modified` header is newer than the push, or wait for the page to return 200.
+- A self-hosted runner applies its `.env` variables to the job's `Runner.Worker` process, not to `Runner.Listener` (cf463-02, 2026-11-06, ai-config#5041).
+  After a restart, the listener's `/proc/<pid>/environ` lacks a correctly applied setting such as `WAIT_MAX_WORKERS=3`, so checking it reports a false "not applied".
+  **Do:** verify a `.env` change in a live worker's environ (`pgrep -f <runner dir>/bin/Runner.Worker`) or in a job log.
+  **Don't:** read the listener's environ to decide whether a restart took the setting.

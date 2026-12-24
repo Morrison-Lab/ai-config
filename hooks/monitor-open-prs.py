@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Continuously poll the open GitHub PRs and GitLab merge requests in the user's scope."""
 import functools
+import glob
 import json
 import os
 import re
@@ -9,6 +10,13 @@ import subprocess
 import sys
 import tempfile
 import time
+
+_LIB = os.path.join(os.path.dirname(os.path.dirname(
+    os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+
+from poll_errors import record_poll_error  # noqa: E402
 
 POLL_SECONDS = 120
 # How much of a CLI's own output an error entry keeps. The entry reaches the
@@ -58,6 +66,22 @@ def write_state(value):
     with open(temporary, "w", encoding="utf-8") as stream:
         json.dump(value, stream, sort_keys=True)
     os.replace(temporary, STATE_PATH)
+
+
+def sweep_orphans():
+    """Delete the temporary state files that a killed monitor left behind.
+
+    Covers the per-PR pollers of no-unmonitored-pr.py too, which write to the
+    same directory. A write takes far less than one poll, so a file older than
+    that has no writer (ai-config#2106).
+    """
+    oldest = time.time() - POLL_SECONDS
+    for path in glob.glob(os.path.join(glob.escape(os.path.dirname(STATE_PATH)), "*.json.*.tmp")):
+        try:
+            if os.path.getmtime(path) < oldest:
+                os.unlink(path)
+        except OSError:
+            pass  # already gone, or held open; the next poll tries again
 
 
 def _alive_windows(pid):
@@ -377,19 +401,7 @@ def poll_once(state):
                     functools.partial(host_merge_requests, host))
 
     state["data"] = data
-    if not errors:
-        state.pop("error", None)
-        state["error_streak"] = 0
-    else:
-        message = json.dumps(errors, sort_keys=True)
-        # The streak counts consecutive polls of the SAME error text, so a
-        # text change starts a fresh streak and earns its own persistent
-        # report downstream; state still holds the previous poll's error here.
-        if "error" in state and state["error"] == message:
-            state["error_streak"] = int(state.get("error_streak") or 0) + 1
-        else:
-            state["error_streak"] = 1
-        state["error"] = message
+    record_poll_error(state, json.dumps(errors, sort_keys=True) if errors else None)
     write_state(state)
     return state
 
@@ -397,6 +409,7 @@ def poll_once(state):
 def monitor():
     while True:
         poll_once(read_state())
+        sweep_orphans()
         time.sleep(POLL_SECONDS)
 
 
@@ -417,18 +430,17 @@ def resolve_interpreter():
 
 def ensure():
     if alive(read_state().get("pid")):
-        return True
+        return
     try:
         interpreter = resolve_interpreter()
         process = subprocess.Popen([interpreter, os.path.realpath(__file__), "--monitor"],
                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                    stderr=subprocess.DEVNULL, start_new_session=True, **NO_WINDOW)
-    except OSError:
-        return False
+    except OSError as error:
+        sys.exit(f"FATAL: cannot start the monitor process: {error}")
     state = read_state()
     state.update({"kind": "all_open_prs", "pid": process.pid, "started_at": time.time()})
     write_state(state)
-    return True
 
 
 if __name__ == "__main__":

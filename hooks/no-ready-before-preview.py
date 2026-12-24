@@ -66,6 +66,12 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 try:
+    from tool_names import standard_lines  # ai-config#7004
+except ImportError as _exc:  # broken install: miss a renamed server's calls only
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
+    standard_lines = iter
+
+try:
     from transcript_meta import is_real_user_turn as _is_user_turn
     from sibling import load_sibling
 
@@ -175,7 +181,7 @@ def turn_state(path):
     turn = 0
     try:
         with open(path, encoding="utf-8", errors="ignore") as fh:
-            for idx, line in enumerate(fh):
+            for idx, line in enumerate(standard_lines(fh)):
                 try:
                     m = json.loads(line)
                 except Exception:

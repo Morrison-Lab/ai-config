@@ -46,7 +46,7 @@ ai-config#2969 (ai-config#694 pattern) to keep both files well under the
   (`ucdavis/rampp#111`, 2026-07-24/25: three refusals across two heads while
   `claude-review` reviewed both normally, and Copilot itself had worked on
   the same PR two days earlier.)
-- **Copilot's per-push review is not guaranteed, and a missing one is
+- **A Copilot run follows a request, not a push, and a missing one is
   silent.**
   Measured on [Morrison-Lab/ai-config#2913](https://github.com/Morrison-Lab/ai-config/pull/2913)
   on 2026-09-01 PT (2026-09-02 on the UTC clock used below).
@@ -71,26 +71,20 @@ ai-config#2969 (ai-config#694 pattern) to keep both files well under the
   One minute is therefore the heuristic rather than a guarantee: an absent
   run after that is grounds to re-issue, and a duplicate request when
   creation was merely delayed is the accepted side of the trade.
-  - **Do:** after every push to a PR that is ready for review (a draft's
-    pushes defer review, per `hooks/no-unreviewed-pr.py`), confirm a
-    `copilot-pull-request-reviewer` check run exists on the new head
-    within about a minute.
-    While one is queued or in progress, `pr-on-claim.md`'s rule against
-    re-posting on an auto-requesting repo holds.
-    Call `request_copilot_review` when none has appeared, and after a
-    Rebut/Defer-only round with no push (`skills/ardi/SKILL.md`): the
-    completed run on the unchanged head is no veto.
-    **That instruction is suspended while the Copilot moratorium stands**, which is the live state whenever `MORATORIUM_END` in [`hooks/no-unreviewed-pr.py`](../hooks/no-unreviewed-pr.py) is still in the future.
-    Every bullet in this file about *requesting* a review is suspended with it;
-    the bullets about *reading* one that already exists are not, since an older review's findings still bind.
-    On the two heads above that waited, a run followed the request within
-    seconds, an observed sequence rather than a proven cause.
-  - **Don't:** arm a check-in that waits on a round that never started.
-  - **Don't:** read a real, successful past request on this same PR as still
-    covering the current head --- the obligation is per-HEAD, not per-PR, so
-    it re-arms on every push regardless of how many earlier heads were
-    already reviewed.
-    See [`mistake-patterns.md`](mistake-patterns.md) Pattern 51.
+  These timings now matter only for the one request each PR gets.
+- **Request Copilot once per PR, when the PR is ready for review.**
+  Later pushes rely on the Claude and OpenCode reviews (Ezra's card, 2026-12-23, "Once per PR", [ai-config#3033](https://github.com/Morrison-Lab/ai-config/issues/3033)).
+  Copilot draws on one monthly credit pool shared by every PR:
+  on 2026-09-02 its usage page showed 15,426 of 20,000 credits used with 29 days left,
+  after one PR had asked for a review on each of 41 pushes.
+  - **Do:** request it once, right after `gh pr create` for a ready PR or `gh pr ready` for a draft.
+    Check that a `copilot-pull-request-reviewer` run appears within about a minute, and ask again only if none does.
+  - **Do:** answer every finding it posted, whichever commit it read, in one PR comment.
+    Its first line is exactly `Copilot findings answered on <sha>:`, naming the commit Copilot reviewed.
+    A list item for each finding follows, and the agent footer ends it.
+    `check-pr-fully-clean.py` and `enforce-mwc-review-gate.py` stop counting its verdict on an older commit once that comment exists and another reviewer posts a clean verdict on the live head.
+  - **Don't:** request it again after a push, or after a round that pushed nothing.
+  - **Don't:** arm a check-in that waits for a second Copilot round.
 - **A Copilot review reporting `Comments generated: 0 new` can still carry
   findings.**
   They sit under `Suppressed comments` in the `COMMENTED` review body that
@@ -103,8 +97,8 @@ ai-config#2969 (ai-config#694 pattern) to keep both files well under the
     Page through every review page first, as `skills/ardi/SKILL.md`'s
     `--paginate` query does.
     Then filter the complete list to every entry whose `user.login` is
-    `copilot-pull-request-reviewer[bot]` and whose `commit_id` is the
-    current head, and work each unhandled one in submission order.
+    `copilot-pull-request-reviewer[bot]`, whatever its `commit_id`,
+    and work each unhandled one in submission order.
     Later human reviews can push that entry off the last page without the
     head moving, and the newest entry alone can be a human review or a
     stale round.
@@ -186,6 +180,7 @@ ai-config#2969 (ai-config#694 pattern) to keep both files well under the
   4. Guarding against short commit abbreviations (`len(oid) >= 7`) before matching head OIDs.
   5. Normalizing bot logins across GitHub surfaces (`copilot-pull-request-reviewer[bot]` on REST reviews, `copilot-pull-request-reviewer` on GraphQL, and `Copilot` on REST inline comments) rather than comparing raw strings.
   - **Do:** ensure bot review gates require a later clean review from the same bot or formal dismissal before clearing standing negative reviews across pushes.
+    Copilot is the exception, since it reviews a PR once: its older verdict clears on the answer comment plus another reviewer's clean verdict on the live head.
   - **Don't:** drop standing bot findings simply because a new commit moved `HEAD`.
 - **Copilot review logins vary across GitHub surfaces: REST reviews, GraphQL reviews, and inline comments use different login strings.**
   Copilot reports different user and author logins across GitHub endpoints:
@@ -214,7 +209,7 @@ ai-config#2969 (ai-config#694 pattern) to keep both files well under the
   - **Do:** when Copilot changes its overview format, run the checker over the real bodies on the PR it blocked, and add a carve-out for the new field spellings.
   - **Don't:** loosen the old template to accept a missing field.
     Add the new shape beside it.
-  A `Lite` review carrying the identical `Findings: None` still blocks: `Needs a closer look` at Lite effort is Copilot declining to do a Balanced pass on a diff it judged too large, and it still needs a Balanced re-request before it says anything about the diff's actual content.
+  A `Lite` review carrying the identical `Findings: None` still blocks: `Needs a closer look` at Lite effort is Copilot declining to do a Balanced pass on a diff it judged too large, so it says nothing about the diff's actual content.
   A live re-check on the same merged PR after the fix landed: with an EARLIER `Needs a closer look` review (2026-09-25T09:44:20Z, same PR) that DOES carry a genuine `Previously missed (1)` item, `check-pr-fully-clean.py` correctly reports THAT round as the latest not-clean Copilot verdict, and the later empty-Balanced round at 10:42:37Z is silently skipped rather than reported at all --- confirming the carve-out discriminates a real finding from an empty flag-for-review even between two rounds of the same reviewer on the same PR.
   Applies to EVERY agent's merge gate, not just `check-pr-fully-clean.py` (AGENTS.md's "Generalize instructions to every AI agent by default").
   Antigravity's own, independent Copilot classifier in `plugins/ai-config/enforce-mwc-review-gate.py` (`latest_bot_review_states()`, consumed by its `deny()` path) never calls `check-pr-fully-clean.py`, so it needed its own carve-out rather than inheriting one.
@@ -251,7 +246,7 @@ ai-config#2969 (ai-config#694 pattern) to keep both files well under the
      An unavailable notice must never clear a formal `CHANGES_REQUESTED` state and must fail closed on missing/empty timestamps.
      Crucially, when duplicating logic between `scripts/check-pr-fully-clean.py` and `plugins/ai-config/enforce-mwc-review-gate.py`, replicate the exact `REVIEW_BODY_MARKERS` tuple and pin parity with an automated test suite (`UnavailableNoticeParityTests`) so that self-reviews quoting outage notices are never misclassified as outage notices.
   Tested in `scripts/test_enforce_mwc_review_gate.py` and `scripts/test_check_pr_fully_clean.py` against the real, verbatim body of [Lacaedemon/sparta#1638](https://github.com/Lacaedemon/sparta/pull/1638)'s [review 5316721676](https://github.com/Lacaedemon/sparta/pull/1638#pullrequestreview-5316721676) (and the same body under CRLF), which the template must always match, alongside every adversarial probe that defeated an earlier design, a harmless trailing "Resolved since last review" block that the template still refuses, and -- separately from that trailing-content case -- `Previously missed`/`Open (N)` stated INSIDE the one permitted prose paragraph, with and without `<strong>` markup.
-  - **Do:** read an empty `Needs a closer look` review at Balanced effort (no Open/Previously-missed anywhere in the body, Findings: None) as no verdict, and keep waiting on or re-requesting review rather than treating it as a blocker to ARD.
+  - **Do:** read an empty `Needs a closer look` review at Balanced effort (no Open/Previously-missed anywhere in the body, Findings: None) as no verdict, and rely on the other reviewers rather than treating it as a blocker to ARD.
   - **Do:** clear standing bot not-clean state when an empty Balanced review evaluates the current HEAD commit with no live inline comments on that head, so an addressed prior round does not deadlock merge ([ai-config#4318](https://github.com/Morrison-Lab/ai-config/issues/4318)).
   - **Do:** recognize reviewer unavailable/quota-exhausted notices to clear standing not-clean state when no live inline comments remain on HEAD, preventing permanent deadlock when bots run out of quota ([ai-config#4329](https://github.com/Morrison-Lab/ai-config/issues/4329), [PR #4331](https://github.com/Morrison-Lab/ai-config/pull/4331)).
   - **Do:** pin reviewer-outage notice logic in `enforce-mwc-review-gate.py` against `check-pr-fully-clean.py` via dedicated parity tests (`UnavailableNoticeParityTests`) to prevent guard drift ([ai-config#4329](https://github.com/Morrison-Lab/ai-config/issues/4329), [PR #4331](https://github.com/Morrison-Lab/ai-config/pull/4331)).

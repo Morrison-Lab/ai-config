@@ -626,9 +626,14 @@ Worked-example case records for the rules below live in
    Write a rebuttal for every open finding in the record, since the checker cannot tell whether one is missing.
 
    Relay one model per comment, with the first line `Cross-model review by <provider>, model <model>, of head <sha>`, the model id in backticks.
+   For a reviewer that reports no model, such as agy, the first line `Cross-model review of head <sha> by **agy**` works too ([ai-config#7178](https://github.com/Morrison-Lab/ai-config/issues/7178)).
+   Put nothing before `Cross-model`, and nothing after the name except, exactly, `, its default model`.
+   A line that also names a model or a second reviewer gets an identity of its own.
+   Such a relay's later clean replaces that reviewer's earlier not-clean, and never breaks another model's tie.
+   Quote the reviewer's own verdict on a line of its own, `> Verdict: clean` or `> Verdict: not clean`.
    The checker also reads a cross-model relay that covers several models ("Cross-model reviews by ..., from models `a` and `b`") or names none, and it fails closed on one ([ai-config#6281](https://github.com/Morrison-Lab/ai-config/issues/6281)).
    Several models share one identity, so no single model's later clean, rebuttal record or tie-break releases it.
-   A relay naming no model has an identity of its own, so no later relay supersedes it.
+   Any other relay naming no model has an identity of its own, so no later relay supersedes it.
    A verdict written as one word, `Verdict: NOT_CLEAN` or `NOT-CLEAN` alone on its line, reads as not clean.
    A mention of an earlier round's `NOT_CLEAN` elsewhere in a review does not.
 
@@ -742,6 +747,14 @@ An agent-posted clean review of the head counts as that login's latest verdict, 
 - has an own-review title: Claude, Self, Independent or Adversarial review ("### Claude review (opus subagent) at 788fbd6a");
 - carries a `Reviewed-Commit:` line naming the head;
 - names no other reviewer anywhere.
+
+**A clean comment that names the current head clears the same login's earlier comment verdicts.**
+The comment must read as a clean verdict and name the head in its opening line (`Independent review of head <sha>`, or a review or read title with `, head <sha>` in it) or in the `commit_sha` of its `review-data` payload ([ai-config#4869](https://github.com/Morrison-Lab/ai-config/pull/4869)).
+It needs no report headings.
+It does not clear a formal `CHANGES_REQUESTED` review.
+This applies to any commenter whose comment speaks for their own login, not only an owner or member, as the structured-report rule does.
+Such a clean never counts toward quorum, and a clean that names an older head is not admitted.
+The opening line `Independent review of head <sha>` and the payload also keep the comment out of the unanswered-maintainer-feedback check.
 
 - **Do:** after answering a review, let the next bot review of the new head clear the reply.
   Post nothing else, and edit nothing.

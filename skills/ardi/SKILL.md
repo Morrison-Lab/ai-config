@@ -14,7 +14,8 @@ allowed-tools:
 
 Drive one PR/MR to a clean review verdict by looping: read every review → ARD every
 finding from every reviewer → push → post summary → re-request review from those
-reviewers → repeat until every reviewer's latest verdict is clean.
+reviewers (never from Copilot, which reviews a PR once) → repeat until every
+reviewer's latest verdict is clean.
 A later all-clear from one reviewer does not clear another reviewer's standing
 not-clean, even with `mwc` active (ai-config#2274).
 
@@ -92,11 +93,14 @@ sits unread.
      governs the resulting absence exactly as it governs a quota-skipped
      `@claude` round.
 
-     Otherwise request it
+     Otherwise request it once per PR, when the PR is ready for review,
+     and not again after a push or a round
+     (Ezra's card, 2026-12-23, "Once per PR", see
+     [`copilot-reviews.md`](../../memories/copilot-reviews.md))
      (`REQUEST_COPILOT_REVIEW` -- abstract operation token; resolve to your
-     model's tool via [`tool-mappings.md`](../../tool-mappings.md)) and check
-     whether it posted a verdict *at the current head*. Finding a review
-     object at the right `commit_id` only proves Copilot *looked* -- it says
+     model's tool via [`tool-mappings.md`](../../tool-mappings.md)), and read
+     that review whichever commit it covers.
+     Finding a review object only proves Copilot *looked* -- it says
      nothing about whether that review is clean. Fetch the matched review's
      own overview **and** its inline comments (same two-call shape as the
      review-link case above; the reviews list itself is `READ_PR_REVIEWS`)
@@ -107,20 +111,19 @@ sits unread.
      supports both:
      ```bash
      set -o pipefail
-     head="$(gh pr view "<N>" --json headRefOid -q .headRefOid)"
      review_ids="$(gh api "repos/<owner>/<repo>/pulls/<N>/reviews" --paginate \
-       | jq -r -s --arg head "$head" \
-       '[.[][] | select(.user.login=="copilot-pull-request-reviewer[bot]" and .commit_id==$head)] | .[].id')"
+       | jq -r -s \
+       '[.[][] | select(.user.login=="copilot-pull-request-reviewer[bot]")] | .[].id')"
      if [ -n "$review_ids" ]; then
        comments="$(gh api "repos/<owner>/<repo>/pulls/<N>/comments" --paginate | jq -s '[.[][]]')"
        for rid in $review_ids; do
-         gh api "repos/<owner>/<repo>/pulls/<N>/reviews/$rid" --jq '{state, body}'
+         gh api "repos/<owner>/<repo>/pulls/<N>/reviews/$rid" --jq '{state, commit_id, body}'
          jq --arg rid "$rid" \
            '.[] | select(.pull_request_review_id == ($rid | tonumber)) | {line: (.line // .original_line), body}' \
            <<<"$comments"
        done
      else
-       echo "no fresh review yet -- wait or re-request"
+       echo "no Copilot review yet -- request it if this PR never had one"
      fi
      ```
      A genuine clean Copilot overview is **not** an empty string -- it reads something like "Copilot reviewed N files and generated no new comments."
@@ -137,16 +140,30 @@ sits unread.
      Enumerating Copilot review bodies from the `reviews` endpoint on 2026-09-04 --- 137 bodies across 39 PRs, from ai-config PRs 1000 through 1100 and 3060 through 3130 plus ai-config#660, ai-config#2913 and ai-config#2976 --- that is the region-wide form's only false positive and its only disagreement with the heading anchor.
      Keep it as a fallback anyway, on the cost asymmetry rather than on a clean record: a false zero merges over real findings while a false positive costs one re-read.
      So read a hit only the fallback finds as probably spurious, and re-read the region before treating it as a finding.
-     Apply all three to **every** Copilot review at the head, which is why the block above loops rather than reducing the id list with `| last`.
+     Apply all three to **every** Copilot review on the PR, which is why the block above loops rather than reducing the id list with `| last`.
      No per-author grouping rescues that reduction here, because every Copilot review shares one login.
 
      The stakes are why this matters: from round 3 of ai-config#1029 onward *every* substantive finding arrived suppressed, under a "generated no new comments" overview with zero inline comments -- including CRLF silently disabling a failure path repo-wide.
      So a suppressed finding is not a lower-value one, on the evidence available here --- which is a run of valuable suppressed findings, not a measured correlation.
      GitHub's own docs do not document suppression at all, so expect the label to keep moving and key on the stable token within that scope.
-     And dispositioning a finding-bearing review's comments yourself does **not** make that same review the all-clear -- the fully-clean bar needs a *later* review, at the still-current head, that doesn't re-raise them.
-     So the all-clear is either (a) a review with a zero-new-findings overview, zero inline comments, and no suppressed- findings block, or (b) a later review at the same head as a finding-bearing one, confirming nothing remains -- never the finding-bearing review itself, however thoroughly you addressed its findings.
-     A review object existing at the current `commit_id` with unresolved findings inside it is not clean, it's just current.
-     A stub-like non-answer ("ineligible", "reached their quota limit") is also not a verdict -- treat it the same as a skipped/stub `@claude` run (see the "Do the review yourself" fallback in `CLAUDE.md`) and retry later or fall back accordingly.
+     `scripts/check-pr-fully-clean.py` blocks on such a block until a later agent comment under a maintainer login answers it, so post one that opens with `Suppressed findings:` and says what you did with each (ai-config#3170).
+     Copilot will not read your fixes, so a finding-bearing review is closed by another reviewer and by your written answer.
+     The all-clear is either:
+     (a) a review with a zero-new-findings overview, zero inline comments, and no suppressed-findings block, or
+     (b) a later clean verdict from another reviewer on the live head, plus the answer comment below.
+     When the review held a suppressed block, (b) also needs the `Suppressed findings:` reply.
+     Push the fixes first, then post the answer as a PR comment in exactly this form, naming the commit Copilot reviewed:
+     ```markdown
+     Copilot findings answered on <sha of the commit Copilot reviewed>:
+
+     - <finding>: <fixed in which commit, or why it does not apply>
+
+     _Posted by Claude Code (AI agent) --- not written by a human._
+     ```
+     The merge checker and the merge hook both read that comment, and hold the PR until it exists.
+     A finding on the live head still blocks, whatever the comment says.
+     When every finding was a rebuttal, so no fix moves the head, write the reason into the code or text that Copilot misread, and push that.
+     A stub-like non-answer ("ineligible", "reached their quota limit") is also not a verdict -- treat it the same as a skipped/stub `@claude` run (see the "Do the review yourself" fallback in `CLAUDE.md`) and fall back accordingly.
    - **GitLab:** poll the MR notes (`sort=desc`) for a review note that
      references your latest short SHA before proceeding; if none has appeared,
      wait and retry rather than reading a stale verdict.
@@ -243,7 +260,11 @@ How depends on the repo's review trigger first, and on whether this round pushed
    - **Marking a draft ready seconds after its final push is another cancel-in-progress race** --- the ready-event and synchronize runs fire a second apart and the cancellation can land on the newer (current-head) run; see [`pr-on-claim`](../../shared/workflow/pr-on-claim.md) for the diagnosis and the `gh run rerun` remedy.
    - **A review ends up canceled with no comment:** first check whether a **newer run for this same PR** is already in flight.
      Under `concurrency: cancel-in-progress` a fresh dispatch is what cancelled the old run, so a retry cancels the new one --- possibly a review a human just asked for, since `claude-bot.yml`'s `review-workflow-file` re-dispatches this very workflow into the same per-PR group.
-     Attribute each in-flight run to a PR from its own `gather-context` log, since `gh run list`'s branch column reads `main` for all of them, and **wait** rather than retry if one is running.
+     A run dispatched with `--ref` or triggered by `pull_request` carries the PR branch;
+     one dispatched without `--ref`, or a `/review` comment run, reads `main`.
+     Attribute a `main` dispatch to a PR from its `gather-context` log.
+     A `/review` comment run only dispatches, and its `dispatch-on-comment` log names the PR.
+     **Wait** rather than retry if one is running.
      Only when nothing is running, trigger one cleanly via `gh workflow run claude-review.yml --ref <PR-branch> -f pr_number=<N>` (input is `pr_number`) and don't push/comment again until it posts.
      Pass `--ref` rather than omitting it: without it the dispatch runs against the default branch, so the run's check runs attach to `main`'s tip instead of the PR's head commit, leaving the PR's own review check stale and making a check-runs query at that head useless as the in-flight pre-check above.
      See [`review-run-failures`](../../shared/workflow/review-run-failures.md)'s "A `cancelled` review is the one case where retrying is the cause rather than the remedy", and its follow-on on why the cheap PR-side pre-check needs that ref.
@@ -489,3 +510,6 @@ guidance given along the way -- is complete as of the verdict.
 Always provide a clickable link to the MR/PR in the final message.
 
 Report the final verdict and round count. Don't merge unless asked.
+
+Waiting for the merge is not a reason to stop.
+In the same turn, take the next unowned backlog issue, as [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#a-waiting-thread-takes-the-next-issue) sets out.

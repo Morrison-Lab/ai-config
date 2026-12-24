@@ -7,7 +7,7 @@ Both version numbers move on VS Code's monthly train, so re-measure rather than 
 
 Companion of the [`register-oaicopilot-models`](../skills/register-oaicopilot-models/SKILL.md) skill, which handles the [machine-dependent alternative route](#which-route-applies-is-a-property-of-the-machine-not-a-preference) to this one.
 Companion also of [`vscode-settings-sync.md`](vscode-settings-sync.md): `settings.json` travels through Settings Sync while the secret does not, so a second machine can silently revert the config documented here.
-Not a companion of [`tools.md`](tools.md)'s "Personal machine setup" section, despite the name: that section documents the shiva login node, a different machine entirely.
+Not a companion of [`personal-machines.md`](personal-machines.md)'s "Personal machine setup" section, despite the name: that section documents the shiva login node, a different machine entirely.
 
 ## `code --list-extensions` cannot see a built-in extension, so an absent name is not an absent extension
 

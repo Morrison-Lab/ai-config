@@ -30,17 +30,15 @@ NOT COVERED. A `FULLY CLEAN` line here is not the whole of that fragment's
 "Findings hide on several surfaces" check, and the difference is mechanical
 rather than a matter of thoroughness. Both halves of the mechanism say so.
 scripts/lib/payload_fetcher.py, which governs the `--from-json` path, maps
-`gh pr view`, `gh repo view`, and four `gh api` reads (`/check-runs`,
+`gh pr view`, `gh repo view`, and five `gh api` reads (`/check-runs`, `/status`,
 `/actions/runs/`, `/compare/`, and `graphql`); the default path's own call sites are
 `gh pr view --json`, `gh api graphql` for review threads, the `/check-runs`
-read in scripts/lib/pull_request.py, `gh repo view` for repo resolution, and the
-three `/actions/runs/` reads below (the third is the own-job lookup). No `<summary>`-scoped match on `suppressed`
-exists in this file either, so a Copilot finding inside a collapsed `<details>`
-block is invisible too (ai-config#3170): it creates no inline comment and
-states no verdict, so no count performed here can see it. The one exception is a Copilot review
-carrying its own heading verdict (ai-config#3066): `copilot_verdict` matches
-`Suppressed comments` anywhere in that body, so a collapsed block there
-reads as not-clean; every other path is still blind to it.
+read in scripts/lib/pull_request.py, the commit `/status` read,
+`gh repo view` for repo resolution, and the
+three `/actions/runs/` reads below (the third is the own-job lookup).
+A Copilot finding inside a collapsed `<details>` block creates no inline comment
+and states no verdict, so `check_copilot_suppressed` looks for the block's label
+and blocks until an agent reply answers it (ai-config#3170).
 Measured on ai-config#3167, where this
 script printed FULLY CLEAN twice over a standing finding -- an inline comment
 at head 16544c50, and a suppressed "previously missed" item at head 7e1294b0.
@@ -49,7 +47,7 @@ Both are pre-squash heads, reachable from no branch: fetch them from
 A caller reporting a PR ready runs the fragment's three queries alongside
 this script --- `pulls/<N>/comments`, `pulls/<N>/reviews` and
 `issues/<N>/comments` --- unfiltered by head SHA and printing each body. Two
-of them cover the blind spots named above; the third is there because a
+of them print what those findings say; the third is there because a
 verdict-bearing review body can land as an issue comment rather than as a
 review, which this script's own scan reads but a caller checking only the
 `pulls` endpoints would miss.
@@ -75,6 +73,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import bisect
 import shlex
 import subprocess
@@ -117,7 +116,9 @@ from fences import (  # noqa: E402
     strip_code_spans,
 )
 from payload_fetcher import PayloadError, PayloadFetcher  # noqa: E402
-from maintainer_feedback import unread_maintainer_feedback  # noqa: E402
+from copilot_suppressed import suppressed_block_labels  # noqa: E402
+from maintainer_feedback import (  # noqa: E402
+    AGENT_REPLY_RE, maintainer_logins, unread_maintainer_feedback)
 from pull_request import extract_request_names  # noqa: E402
 import section_links  # noqa: E402
 import preview_deploy  # noqa: E402
@@ -342,6 +343,10 @@ def resolve_repo(explicit: str = "") -> str:
 # script runs where the CLI does not exist (ai-config#2441). None means "use
 # run_cmd", i.e. the unchanged local behaviour.
 _FETCHER = None
+
+# True when main() built that payload itself in a cloud container that has `gh`,
+# which still answers REST reads there even though GraphQL is refused.
+_AUTO_PAYLOAD = False
 
 
 def fetch(cmd):
@@ -627,6 +632,23 @@ _RELAY_ANNOUNCE_RE = re.compile(
     r"(?:re-?)?reviews?\s+by\b[^\n]*",
     re.IGNORECASE,
 )
+# The head-first form, naming the reviewer in bold: "Cross-model review of head
+# d1d9613... by **agy** (...)" (ai-config#7178, Morrison-Lab/data571#24).
+_RELAY_HEAD_FIRST_RE = re.compile(
+    r"\A\s*((?:[A-Za-z]+[ \t]+){0,3}?)cross-model[ \t]+(?:re-?)?review,?[ \t]+"
+    r"of[ \t]+head[ \t]+`?[0-9a-f]{7,40}`?,?[ \t]+"
+    r"by[ \t]+\*\*([A-Za-z0-9][\w.:/-]*)\*\*([^\n]*)",
+    re.IGNORECASE,
+)
+# The exact text that may follow the bold name for the relay to count as one
+# provider's: nothing, "its default model", or the line data571#24 used. A
+# looser test let a line that named another model share the identity.
+_RELAY_NO_MODEL_RE = re.compile(
+    r"(?:, its default model| \(its default model\)"
+    r"| \(Antigravity CLI, `agy -p`, its default model\), run on the diff"
+    r" `origin/main\.\.\.pull/\d+/head`\. Quoted verbatim below)?[.:]?\s*",
+    re.IGNORECASE,
+)
 # The model names a relay's first line gives after "model" or "models".
 _RELAY_MODELS_CLAUSE_RE = re.compile(r"(?<![-\w])models?\b(.*)", re.IGNORECASE)
 _RELAY_MODEL_NAME_RE = re.compile(r"`([A-Za-z0-9][\w.:/-]*)`")
@@ -634,12 +656,22 @@ RELAY_IDENTITY_PREFIX = "relay:"
 # The identity of a relay whose first line names no model: made unique per
 # body, so no other relay's verdict supersedes it, and never a tie-breaker.
 RELAY_UNIDENTIFIED = "unidentified-"
+# The key of a relay that names its reviewer but no model ("provider=agy").
+# "=" cannot occur in a model name, so it never equals a model's key. Its model
+# is unknown, so it is never a tie-breaker either.
+RELAY_PROVIDER = "provider="
 # The relayed reviewer's own verdict line, quoted on a line of its own:
 # "> **CLEAN**" or "> **Verdict: CLEAN**". Nothing else may share the line.
 _RELAY_CLEAN_LINE_RE = re.compile(
     r"^>[ \t]*\**[ \t]*(?:Verdict[ \t]*:[ \t]*)?\**[ \t]*CLEAN[ \t]*\**[ \t]*\.?[ \t]*$",
     re.IGNORECASE | re.MULTILINE,
 )
+
+
+def _unidentified_relay(body: str) -> str:
+    """The identity unique to a relay whose model cannot be read."""
+    digest = hashlib.sha1(body.encode("utf-8")).hexdigest()[:12]
+    return RELAY_IDENTITY_PREFIX + RELAY_UNIDENTIFIED + digest
 
 
 def _relayed_reviewer_identity(body: str) -> Optional[str]:
@@ -657,6 +689,15 @@ def _relayed_reviewer_identity(body: str) -> Optional[str]:
     m = _RELAY_HEADER_RE.match(body)
     if m:
         return RELAY_IDENTITY_PREFIX + m.group(1).lower()
+    m = _RELAY_HEAD_FIRST_RE.match(body)
+    if m:
+        before, provider, after = m.groups()
+        # data571#24's relay opened "Third and last"; other words may name a
+        # second reviewer.
+        if (before.strip().lower() in ("", "third and last")
+                and _RELAY_NO_MODEL_RE.fullmatch(after)):
+            return RELAY_IDENTITY_PREFIX + RELAY_PROVIDER + provider.lower()
+        return _unidentified_relay(body)
     # A relay announced in another shape (ai-config#6281) is still scanned,
     # failing closed: several models relayed together share one identity
     # ("relay:a+b"), so only a later relay of the same set supersedes it and
@@ -671,8 +712,7 @@ def _relayed_reviewer_identity(body: str) -> Optional[str]:
         clause.group(1) if clause else "")})
     if names:
         return RELAY_IDENTITY_PREFIX + "+".join(names)
-    digest = hashlib.sha1(body.encode("utf-8")).hexdigest()[:12]
-    return RELAY_IDENTITY_PREFIX + RELAY_UNIDENTIFIED + digest
+    return _unidentified_relay(body)
 
 
 def _is_relay_identity(identity: str) -> bool:
@@ -1087,6 +1127,17 @@ _ANNOTATIONS_READ: set = set()
 # --reviewer-out-of-quota (ai-config#5064).
 _OUT_OF_QUOTA: set = set()
 
+# What the user waived by name: reviewers from --waive-reviewer, check-run ids
+# from --waive-check-run, and what each one was applied to (ai-config#5046,
+# #5566; Ezra's card, 2026-12-23).
+_WAIVED_REVIEWERS: set = set()
+_WAIVED_RUNS: set = set()
+_WAIVED: List[str] = []
+# Every reviewer with a verdict on the PR, lower case, so words naming one do
+# not also name another whose name is part of it.
+_REVIEWERS_SEEN: set = set()
+WAIVED_EXIT = 3
+
 # The base commit (a sha, or `auto` for the base branch's tip) whose
 # annotations set aside identical ones on the head, from --annotations-base
 # (ai-config#6972). None compares nothing.
@@ -1257,25 +1308,161 @@ def _opencode_review_lost(cr: dict, repo: str) -> bool:
                for j in reviews)
 
 
-def _repo_has_no_ci(repo: str, sha: str) -> bool:
-    """True only when the repo has no workflows AND the head has no check suites.
+def _listed(data: object, key: str) -> Optional[list]:
+    """The complete list under `key` in one API reply, or None if not whole."""
+    total = data.get("total_count") if isinstance(data, dict) else None
+    if not isinstance(total, int) or isinstance(total, bool):
+        return None
+    rows = data.get(key)
+    if total == 0 and not rows:
+        return []
+    if not isinstance(rows, list) or len(rows) != total:
+        return None  # a count alone, or a list cut at one page
+    return rows if all(isinstance(r, dict) for r in rows) else None
+
+
+# Where CI services keep their configuration, in lower case: a directory ends
+# in "/", and any other entry is a file at the repository root. A service not
+# listed is still seen when it has reported on the head or a branch tip.
+CI_CONFIG_PATHS = (
+    ".github/workflows/", ".circleci/", ".buildkite/", ".semaphore/", ".teamcity/",
+    ".woodpecker/", ".gitea/workflows/", ".forgejo/workflows/",
+    "jenkinsfile", ".travis.yml", ".gitlab-ci.yml", ".drone.yml", ".cirrus.yml",
+    ".cirrus.star", ".woodpecker.yml", ".woodpecker.yaml", "appveyor.yml",
+    ".appveyor.yml", "azure-pipelines.yml", "azure-pipelines.yaml",
+    "bitbucket-pipelines.yml", "buildspec.yml", "buildspec.yaml",
+    "cloudbuild.yml", "cloudbuild.yaml", "codemagic.yaml", "wercker.yml",
+)
+
+
+def _fetch_ci(cmd: List[str]):
+    """Read one REST reply for `_repo_has_no_ci`: live in a cloud run that has `gh`."""
+    return json.loads(run_cmd(cmd) if _AUTO_PAYLOAD else fetch(cmd))
+
+
+def _is_ci_config(path: str) -> bool:
+    """Whether a tree path is one of CI_CONFIG_PATHS."""
+    low = path.lower()
+    return any(low.startswith(p) if p.endswith("/") else low == p for p in CI_CONFIG_PATHS)
+
+
+def _tree_has_ci_config(repo: str, ref: str) -> bool:
+    """Whether the commit `ref` holds a CI configuration file.
+
+    Reads the git tree, since a missing directory and a refused read are both
+    errors on the contents endpoint. An unreadable or cut tree raises.
+    """
+    data = _fetch_ci(["gh", "api", f"repos/{repo}/git/trees/{ref}?recursive=1"])
+    tree = data.get("tree") if isinstance(data, dict) else None
+    if not isinstance(tree, list) or data.get("truncated") is not False:
+        raise ValueError(f"no complete tree for {ref}")
+    if not all(isinstance(e, dict) and isinstance(e.get("path"), str) for e in tree):
+        raise ValueError(f"malformed tree for {ref}")
+    return any(_is_ci_config(e["path"]) for e in tree)
+
+
+# Apps whose empty check suite says nothing about CI: each opens one on every
+# push, whether or not it ever reports a run (ai-config#5892). Any other app's
+# empty suite may be a CI service that has not started.
+NON_CI_APPS = {"claude", "cursor", "codecov"}
+
+
+def _commit_shows_no_ci(repo: str, ref: str) -> bool:
+    """Whether every check suite on `ref` is an empty one from NON_CI_APPS."""
+    suites = _listed(_fetch_ci(
+        ["gh", "api", f"repos/{repo}/commits/{ref}/check-suites?per_page=100"]),
+        "check_suites")
+    if suites is None:
+        return False
+    for suite in suites:
+        app = suite.get("app")
+        slug = app.get("slug") if isinstance(app, dict) else None
+        if str(slug) not in NON_CI_APPS or suite.get("latest_check_runs_count") != 0:
+            return False
+    return True
+
+
+def _repo_has_no_ci(repo: str, sha: str, base_ref: Optional[str] = None) -> bool:
+    """True only when the repo shows no sign of CI for this PR.
 
     A repo with workflows but no runs is a stalled or missing CI, a real
     problem, so any read that fails or is absent from the payload answers
     False and the caller keeps failing (ai-config#5065).
+
+    Two things that look like CI are not (ai-config#5892). An installed app
+    opens an empty check suite on every push, so an empty suite from
+    NON_CI_APPS is skipped. A registered workflow can also exist only on an
+    unrelated branch, so the head, the base and the default branch (where
+    `pull_request_target` workflows are read) are searched for CI files.
+    A `dynamic/` workflow has no file, so it counts, except Copilot's agent.
+
+    An outside CI service that has not started leaves no trace on the head, so
+    the tips of the base and default branches are read too: none of the three
+    commits may carry another suite or any commit status. A `--from-json`
+    payload holds only counts and statuses for the head, so there only zero
+    workflows, zero suites and an empty status list pass. A cloud run builds
+    its own payload: with `gh` it reads all of this live, and without `gh` the
+    payload rule applies.
     """
     try:
-        wf = json.loads(fetch(["gh", "api", f"repos/{repo}/actions/workflows?per_page=1"]))
-        cs = json.loads(fetch(["gh", "api", f"repos/{repo}/commits/{sha}/check-suites?per_page=1"]))
+        workflows = _listed(_fetch_ci(
+            ["gh", "api", f"repos/{repo}/actions/workflows?per_page=100"]), "workflows")
+        if workflows is None:
+            return False
+        if _FETCHER is not None and not _AUTO_PAYLOAD:
+            return (not workflows and _commit_shows_no_ci(repo, sha)
+                    and _fetch_ci(["gh", "api", f"repos/{repo}/commits/{sha}/status"])
+                    .get("statuses") == [])
+        paths = [str(w.get("path", "")) for w in workflows]
+        if not base_ref or any(
+                not p.startswith((".github/workflows/", "dynamic/copilot-swe-agent/"))
+                for p in paths):
+            return False
+        refs = (sha, urllib.parse.quote(base_ref, safe=""), "HEAD")
+        return (not any(_tree_has_ci_config(repo, ref) for ref in refs)
+                and all(_commit_shows_no_ci(repo, ref)
+                        and _listed(_fetch_ci(
+                            ["gh", "api", f"repos/{repo}/commits/{ref}/status"]),
+                            "statuses") == []
+                        for ref in refs))
     except (RuntimeError, ValueError):
         return False
-    counts = []
-    for data in (wf, cs):
-        total = data.get("total_count") if isinstance(data, dict) else None
-        if not isinstance(total, int) or isinstance(total, bool):
-            return False
-        counts.append(total)
-    return counts == [0, 0]
+
+
+def _commit_status_issues(repo: str, sha: str) -> List[str]:
+    """Name each legacy commit status on the head that is not `success`.
+
+    Some apps (`jules/review`) report through the commit status API, which the
+    check-runs endpoint does not list, so an all-green check-run list can sit
+    beside a pending or failed status (ai-config#3106). The combined endpoint
+    holds only the latest status per context. A read that fails is an issue,
+    since an unread signal set is not a clean one.
+    """
+    statuses: list = []
+    page = 1
+    while _FETCHER is None or page == 1:  # a payload holds every status at once
+        try:
+            data = json.loads(fetch(
+                ["gh", "api",
+                 f"repos/{repo}/commits/{sha}/status?per_page=100&page={page}"]))
+        except (RuntimeError, ValueError) as exc:
+            return [f"Could not read the commit statuses for {sha[:8]}: {exc}"]
+        if isinstance(data, dict) and data.get("_not_in_payload"):
+            return ["NOTE: commit statuses not checked: the payload carries no "
+                    "'commit_statuses' (ai-config#3106)"]
+        rows = data.get("statuses") if isinstance(data, dict) else None
+        if not isinstance(rows, list):
+            return [f"Commit status response for {sha[:8]} holds no status list"]
+        statuses.extend(rows)
+        if len(rows) < 100:
+            break
+        page += 1
+    return [
+        f"Commit status '{row.get('context')}' is '{row.get('state')}'"
+        + (f" ({row['target_url']})" if row.get("target_url") else "")
+        + " (ai-config#3106)"
+        for row in statuses if row.get("state") != "success"
+    ]
 
 
 def check_ci_runs(pr) -> Tuple[bool, List[str]]:
@@ -1285,7 +1472,7 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
                    "completed_at": cr.completed_at, "id": cr.id,
                    "annotations_count": cr.annotations_count} for cr in pr.get_check_runs()]
 
-    issues = []
+    issues = _commit_status_issues(repo, sha)
     # GitHub sometimes leaves a finished check run's `status` at `in_progress`
     # for tens of minutes while `conclusion` and `completed_at` are set
     # (ai-config#5637). Treat it as completed, once, here, so the supersede
@@ -1301,10 +1488,12 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
                 "counted as completed (ai-config#5637)")
             cr["status"] = "completed"
     if not check_runs:
-        if _repo_has_no_ci(repo, sha):
-            return True, [
-                "NOTE: repo has no CI workflows and no check suites on this "
-                "head; check-run gate not applicable (ai-config#5065)"
+        if _repo_has_no_ci(repo, sha, getattr(pr, "base_ref", None)):
+            blocked = any(not i.startswith("NOTE:") for i in issues)
+            return not blocked, issues + [
+                "NOTE: repo has no CI workflows for this PR and no CI check "
+                "suite on this head; check-run gate not applicable "
+                "(ai-config#5065, #5892)"
             ]
         issues.append(f"No check runs found for SHA {sha[:8]}")
         return False, issues
@@ -1420,6 +1609,9 @@ def check_ci_runs(pr) -> Tuple[bool, List[str]]:
             # review was preempted by a newer one. A `failure` is never
             # excused this way.
             if conclusion == "cancelled" and key and successes.get(key):
+                continue
+            if cr.get("id") in _WAIVED_RUNS:
+                _WAIVED.append(f"check run '{name}' ({cr['id']}, {conclusion})")
                 continue
             # Copilot's reviewer fails inside its own agent step when its
             # quota or service is out (ai-config#6414). With the reviewer
@@ -1579,6 +1771,71 @@ def workflow_edit_adds_no_check(entry: dict) -> bool:
     return not any(WORKFLOW_GATE_LINE.match(line) for line in patch.splitlines())
 
 
+# Triggers that start no run for a pull request. `workflow_call` is left out:
+# another workflow can call the new one on a pull request.
+NON_PR_TRIGGERS = {"schedule", "workflow_dispatch"}
+
+
+def pr_file_entries(pr) -> List[List[str]]:
+    """Each file the PR changes, as [path] or, for a rename, [new, old].
+
+    Raises RuntimeError or PayloadError when the list cannot be read.
+    """
+    raw = fetch(["gh", "api", f"repos/{pr.repo}/pulls/{pr.pr_num}/files",
+                 "--paginate", "--jq",
+                 '.[] | [.filename, (.previous_filename // empty)] | join("\\t")'])
+    return [[n.strip() for n in line.split("\t") if n.strip()]
+            for line in str(raw or "").splitlines() if line.strip()]
+
+
+def added_file_text(entry: dict) -> Optional[str]:
+    """The whole text of a file the diff adds, or None if the patch lacks any of it."""
+    head, _, body = (entry.get("patch") or "").partition("\n")
+    size = re.match(r"@@ -0,0 \+1(?:,(\d+))? @@", head)
+    lines = [line for line in body.splitlines() if not line.startswith("\\")]
+    if (entry.get("status") != "added" or not size or len(lines) != int(size[1] or 1)
+            or not all(line.startswith("+") for line in lines)):
+        return None
+    return "\n".join(line[1:] for line in lines)
+
+
+def new_workflow_skips(entry: dict, pr_paths: Optional[Set[str]]) -> bool:
+    """True for a new top-level workflow that could not have run on this PR.
+
+    Every trigger must be one that starts no run for a pull request, or a
+    `pull_request` whose `paths` are plain file names the PR does not change.
+    Anything else, a pattern or an unreadable file included, is False
+    (ai-config#7049).
+    """
+    name = entry.get("filename") or ""
+    text = added_file_text(entry)
+    if text is None or "/" in name[len(WORKFLOW_DIR):] or not name.endswith((".yml", ".yaml")):
+        return False
+    try:
+        import yaml
+        doc = yaml.safe_load(text)
+    except Exception:  # noqa: BLE001 -- no parser, or no parse: the caller blocks
+        return False
+    # YAML 1.1 reads a bare `on` key as the boolean True.
+    triggers = (doc.get(True) or doc.get("on")) if isinstance(doc, dict) else None
+    if isinstance(triggers, str):
+        triggers = [triggers]
+    if isinstance(triggers, list):
+        triggers = {str(t): None for t in triggers}
+    if not isinstance(triggers, dict) or not triggers:
+        return False
+    for trigger, options in triggers.items():
+        if trigger in NON_PR_TRIGGERS:
+            continue
+        paths = options.get("paths") if isinstance(options, dict) else None
+        if (trigger != "pull_request" or pr_paths is None
+                or not isinstance(paths, list) or not paths
+                or not all(isinstance(p, str) and re.fullmatch(r"[\w./-]+", p) for p in paths)
+                or pr_paths & set(paths)):
+            return False
+    return True
+
+
 def check_base_drift(pr) -> Tuple[bool, List[str]]:
     """Refuse a head the base branch has added a CI gate behind.
 
@@ -1595,7 +1852,8 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
     An edit to an existing top-level workflow that changes no trigger, filter,
     condition or job is also a NOTE: it adds no check the head never ran, and
     blocking on it reset every PR on a repository whose workflows change
-    faster than one CI run (ai-config#4911).
+    faster than one CI run (ai-config#4911). So is a new workflow that could
+    not have run on this PR (`new_workflow_skips`, ai-config#7049).
     """
     if pr.state and pr.state != "OPEN":
         return True, []
@@ -1628,6 +1886,18 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
     gates = sorted({(f.get("filename") or "") for f in entries
                     if (f.get("filename") or "").startswith(WORKFLOW_DIR)
                     and not workflow_edit_adds_no_check(f)})
+    skipped = []
+    if any(f.get("status") == "added" and f.get("filename") in gates for f in entries):
+        try:
+            changed = pr_file_entries(pr)
+        except (RuntimeError, PayloadError):
+            changed = []
+        pr_paths = {n for names in changed for n in names}
+        if not changed or len(changed) >= PR_FILES_CAP:
+            pr_paths = None
+        skipped = sorted({f["filename"] for f in entries
+                          if f.get("filename") in gates and new_workflow_skips(f, pr_paths)})
+        gates = [g for g in gates if g not in skipped]
     if not gates:
         if len(files) >= COMPARE_FILE_CAP:
             return False, [
@@ -1635,6 +1905,10 @@ def check_base_drift(pr) -> Tuple[bool, List[str]]:
                 f"and the comparison lists {len(files)} files, the endpoint's "
                 f"cap, so a {WORKFLOW_DIR} change cannot be ruled out. Merge "
                 f"{base} into the branch and let CI re-run (ai-config#2982)"]
+        if skipped:
+            return True, [f"NOTE: head is {behind} commit(s) behind {base}; the new "
+                          f"workflow(s) {', '.join(skipped)} could not have run on this "
+                          "PR (ai-config#7049)"]
         return True, [f"NOTE: head is {behind} commit(s) behind {base}; none "
                       f"of them changed {WORKFLOW_DIR} (ai-config#2982)"]
     shown = ", ".join(gates[:5]) + (" ..." if len(gates) > 5 else "")
@@ -1806,6 +2080,58 @@ def check_maintainer_feedback(pr) -> Tuple[bool, List[str]]:
         print(f"✓ No maintainer feedback is unanswered by an agent reply{inline_note}.")
         return True, []
     return False, [f"Maintainer feedback no agent reply has answered: {item}" for item in unread]
+
+
+# The comment opening that answers Copilot's suppressed findings (ai-config#3170).
+SUPPRESSED_ANSWER_RE = re.compile(
+    r"Suppressed findings:[ \t]*\S", re.IGNORECASE)
+
+
+def check_copilot_suppressed(pr) -> Tuple[bool, List[str]]:
+    """Fail when a Copilot review holds a collapsed block of suppressed
+    findings that no later agent reply answers (ai-config#3170).
+
+    Such a finding makes no inline comment and states no verdict, so no other
+    check here sees it. A review that also reads as not clean is checked too,
+    since a later clean verdict clears that verdict and not the finding. The
+    answer is an agent reply from a maintainer login that opens with
+    `Suppressed findings:`, posted after the review. One exact form, so a
+    comment that mentions the block, quotes the form, or puts the line under
+    a heading, as a review does, does not answer it."""
+    data = getattr(pr, "_data", {}) or {}
+    comments, reviews = data.get("comments") or [], data.get("reviews") or []
+    maintainers = maintainer_logins()
+
+    def login(item) -> str:
+        return (item.get("author") or {}).get("login") or ""
+
+    answered = max(
+        (item.get("createdAt") or item.get("submittedAt") or ""
+         for item in [*comments, *reviews]
+         if login(item).lower() in maintainers
+         and AGENT_REPLY_RE.search(item.get("body") or "")
+         and SUPPRESSED_ANSWER_RE.match(item.get("body") or "")),
+        default="")
+
+    issues: List[str] = []
+    for review in reviews:
+        body, author = review.get("body") or "", login(review)
+        if _reviewer_identity(body, author) != "Copilot":
+            continue
+        labels = suppressed_block_labels(
+            *strip_cited_finding_vocab_with_mask(body), match_is_cited)
+        when = review.get("submittedAt") or ""
+        if not labels or (answered and answered > when):
+            continue
+        issues.append(
+            f"Copilot review at {when} has a collapsed findings block "
+            f"({'; '.join(labels)}) that no agent reply has answered: read it in the "
+            "review body, fix or rebut each finding, and post a PR comment "
+            "that opens with `Suppressed findings:` and says what you did with "
+            "each (ai-config#3170)")
+    if not issues:
+        print("✓ No collapsed Copilot findings block is unanswered.")
+    return not issues, issues
 
 
 def check_section_links(pr) -> Tuple[bool, List[str]]:
@@ -2882,12 +3208,66 @@ def _is_negated_resolution(scan: str, match: re.Match) -> bool:
     return _has_resolution_suffix(scan, match)
 
 
-def _is_resolved_blocking_mention(
-    scan: str, match: re.Match, cited: Optional[bytearray] = None
+# A whole "Blocking findings" section that says there are none and holds
+# nothing else, up to the next heading of its own level or higher.
+_EMPTY_BLOCKING_SECTION = re.compile(
+    r"^ {0,3}(#{1,6})[ \t]+blocking[ \t]+(findings|issues)[ \t\r]*\n(?:[ \t\r]*\n)*"
+    r" {0,3}(?:none|no blocking \2)\.?[ \t\r]*(?:\n|\Z)(?:[ \t\r]*\n)*"
+    r"(?:\[FINDINGS_COUNT: 0\][ \t\r]*(?:\n|\Z)(?:[ \t\r]*\n)*)?"
+    r"(?:[ \t\r]*\Z|(?= {0,3}(#{1,6})[ \t]))",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+# A heading that names blocking findings, "No blocking" and "Non-blocking" aside.
+_BLOCKING_HEADING_LINE = re.compile(
+    r"^[ \t]*#{1,6}(?![^\n]*\b(?:no|non)[- ]blocking)[^\n]*\bblocking\b",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _is_empty_blocking_section(text: str, line_start: int) -> bool:
+    """True when the heading at ``line_start`` is exactly "Blocking findings"
+    (or "issues") and its section says only that there are none."""
+    section = _EMPTY_BLOCKING_SECTION.match(text, line_start)
+    if section is None:
+        return False
+    following = section.group(3)
+    return following is None or len(following) <= len(section.group(1))
+
+
+def _blocking_heading_resolves_empty(
+    scan: str, match: re.Match, body: str
 ) -> bool:
-    """True for a past blocking state explicitly resolved in the same sentence."""
+    """True for a "Blocking findings" heading over an empty section
+    (ai-config#7192). Anything else in the section, or on the heading line,
+    keeps blocking.
+
+    ``scan`` has quotes, code spans and fences blanked, so a finding written in
+    one of them would be invisible there. Every "blocking" heading in the
+    original ``body`` must therefore be empty too.
+    """
+    line_start = scan.rfind("\n", 0, match.start()) + 1
+    # A lone carriage return ends a line in Markdown but not for "^" here.
+    body = re.sub(r"\r\n?", "\n", body)
+    headings = list(_BLOCKING_HEADING_LINE.finditer(body))
+    return (
+        _is_empty_blocking_section(scan, line_start)
+        and bool(headings)
+        and all(_is_empty_blocking_section(body, h.start()) for h in headings)
+    )
+
+
+def _is_resolved_blocking_mention(
+    scan: str, match: re.Match, cited: Optional[bytearray] = None,
+    body: str = "",
+) -> bool:
+    """True for a past blocking state explicitly resolved in the same sentence,
+    or a "Blocking findings" heading whose section says there are none."""
     if match.group(0).lower() != "blocking":
         return False
+    if _blocking_heading_resolves_empty(scan, match, body):
+        return True
     prefix = scan[max(0, match.start() - 40):match.start()]
     if _PAST_STATE_RE.search(prefix) is None:
         return False
@@ -3299,9 +3679,18 @@ _SAFE_NEGATION = (
 # A `0` that is part of a larger token is not a count of zero: one joined to
 # a hyphen or dash ("0-day", or U+2010 to U+2015), a decimal ("0.5s"), or a
 # ratio ("0/5"). A bare "0 tests cover X" has no contrast word (#5389).
+# "No new tests cover the error branch" is itself a finding, so "no new" is
+# not an all-clear before a word for a test (ai-config#2418), nor when the
+# noun is followed by a verb for missing documentation ("No new comments
+# explain the retry"). Any other "no new ..." reads as an all-clear, as it did
+# before #2418.
+_TEST_NOUN = r"(?:tests?|test\s*cases?|assertions?|fixtures?|coverage)\b"
+_MISSING_DOC_VERB = r"(?:explain|document|describe|mention|cover)s?\b"
 _RISKY_NEGATION = (
     r"(?:nothing\b|0\b(?![.,]\d|/|[-\u2010-\u2015])"
-    r"|no\s+(?:\w+\s+){0,3}(?:findings|issues|bugs|violations|blockers)|no\s+new\b)"
+    r"|no\s+(?:\w+\s+){0,3}(?:findings|issues|bugs|violations|blockers)"
+    r"|no\s+new\b(?!\s+(?:\w+\s+)?" + _TEST_NOUN + r"(?!\s+failures?\b))"
+    r"(?!\s+(?:\w+\s+){1,2}" + _MISSING_DOC_VERB + r"))"
     + _CONTRAST_GUARD
 )
 NOT_CLEAN_NEGATION_SUFFIX = re.compile(
@@ -4260,7 +4649,7 @@ def classify_verdict(body: str, state: str = "", author: str = "") -> str:
                 if not _is_negated_resolution(scan, match):
                     continue
             if pat == _BARE_REJECTION:
-                if _is_resolved_blocking_mention(scan, match, cited):
+                if _is_resolved_blocking_mention(scan, match, cited, body):
                     continue
                 if _is_exempt_findings_heading(scan, match.start(), match.end()):
                     continue
@@ -4372,7 +4761,34 @@ _FINDINGS_TRAILER_SUFFIX = re.compile(
 )
 
 
-def _findings_section_resolves_empty(scan_body: str, match_end: int) -> bool:
+# Where a section ends: the next `#` heading. A section opened by a bold line
+# (`**Nits**`) also ends at the next bold line that stands alone, except a
+# label for one part of a finding (`**Location:**`). An item under any other
+# bold sub-heading of such a section is not seen. Lines that only give
+# the review's outcome or commit are dropped from the end of a section, where
+# no finding can follow them. A label line with any other text on it stays,
+# since that text may be the finding.
+_BARE_OUTCOME = r"(?:ready\s+(?:for|to)\s+merge|clean|approved|lgtm)"
+_BARE_ALL_CLEAR = re.compile(
+    r"(?i)[*_]*(?:none|0|n/a|no\s+(?:new\s+)?(?:issues|findings)(?:\s+found)?)[.*_]*")
+_REVIEW_LABEL_LINE = re.compile(
+    r"(?im)^[ \t]*(?:"
+    r"\*\*(?:Overall[ \t]+)?Verdict\b[ \t:*]*(?:" + _BARE_OUTCOME + r")?"
+    r"|\*\*Reviewed[ \t]+commit\b[ \t:*`]*(?:[0-9a-f]{7,40})?"
+    r"|\*\*Stopping[ \t]+Point\b[ \t:*]*(?:clean[ \t]+stopping[ \t]+point(?:[ \t]+reached)?)?"
+    r"|[-*][ \t]+[*_]{0,2}" + _BARE_OUTCOME +
+    r")[ \t.*_`]*\r?$"
+)
+_SECTION_END = re.compile(r"(?m)^#{1,6}\s")
+_FINDING_PART_LABEL = r"(?:location|files?|lines?|severity|problem|impact|(?:suggested\s+)?fix)"
+_BOLD_SECTION_END = re.compile(
+    r"(?im)^(?:#{1,6}\s|[ \t]*\*\*(?!" + _FINDING_PART_LABEL
+    + r"[ \t]*:?\*\*)[^*\n]+\*\*:?[ \t]*\r?$)")
+
+
+def _findings_section_resolves_empty(
+    scan_body: str, match_end: int, cited: bytearray, bold_heading: bool = False
+) -> bool:
     """True when the findings section (on the lines after the heading containing *match_end*) opens with a
     whole-line no-findings statement and carries no finding-shaped content
     after it.
@@ -4409,7 +4825,7 @@ def _findings_section_resolves_empty(scan_body: str, match_end: int) -> bool:
     """
     heading_line_end = scan_body.find("\n", match_end)
     if heading_line_end == -1:
-        return False
+        heading_line_end = len(scan_body)
     # Any trailing text on the heading line is CONTENT -- the section's
     # first line, tested like any other (#2499 option (a), adopted on the
     # sixth #2488 review round). Five rounds of classifying trailers as
@@ -4425,10 +4841,36 @@ def _findings_section_resolves_empty(scan_body: str, match_end: int) -> bool:
     content = trailing.lstrip(":(-\u2013\u2014 \t").strip()
     if content:
         lead = [content]
+    if heading_line_end == len(scan_body) and not _BARE_ALL_CLEAR.fullmatch(content):
+        # Nothing follows the heading, so the text on it is all there is.
+        return False
     section_start = heading_line_end + 1
-    next_heading = re.search(r"(?m)^#{1,6}\s", scan_body[section_start:])
-    section = scan_body[section_start:section_start + next_heading.start()] \
-        if next_heading else scan_body[section_start:]
+    section = scan_body[section_start:]
+    if not bold_heading:
+        next_heading = _SECTION_END.search(section)
+    else:
+        # The section's own first line may be bold (`**None.**`), so a bold
+        # line ends the section only after that line.
+        opening = re.match(r"\s*[^\n]*\n?", section)
+        next_heading = _BOLD_SECTION_END.search(section, opening.end() if opening else 0)
+    if next_heading:
+        section = section[:next_heading.start()]
+    # A code span or quote is blanked in the scan text, so "- Clean `x leaks`"
+    # looks like a bare label. *cited* marks such text, and a line holding any
+    # stays, except a reviewed-commit line, whose hash is usually a code span.
+    kept = section.splitlines(keepends=True)
+    end = section_start + len(section)
+    while kept:
+        line = kept[-1].rstrip("\r\n")
+        start = end - len(kept[-1])
+        if line.strip() not in ("", "---") and not (
+                _REVIEW_LABEL_LINE.match(line)
+                and (1 not in cited[start:end]
+                     or line.lstrip().lower().startswith("**reviewed"))):
+            break
+        kept.pop()
+        end = start
+    section = "".join(kept)
     lines = lead + [ln for ln in section.splitlines() if ln.strip()]
     if not lines:
         return False
@@ -4444,6 +4886,45 @@ def _findings_section_resolves_empty(scan_body: str, match_end: int) -> bool:
     if not _FINDINGS_TRAILER_SUFFIX.search(probe):
         return False
     return not _SECTION_FINDING_ITEM.search("\n".join(lines[1:]))
+
+
+# Text a review workflow adds around the reviewer's words, or that states the
+# outcome without a reason for it. Only the fixed part is matched, so a reason
+# on the same line stays. A stopping-point note runs to the end of its
+# paragraph, since it may be hard-wrapped.
+_REVIEW_FRAME = re.compile(
+    r"(?im)^.*\[View\s+run\]\(.*$"
+    r"|^[_* \t]*(?:posted|generated)\s+by\b.*$"
+    r"|\bstopping\s+point\b.*(?:\n[ \t]*[^\s].*)*"
+    r"|^[>#*_ \t-]*(?:overall\s+)?verdict\b"
+    r"|\bready\s+(?:for|to)\s+merge\b|\b(?:not[_ -])?clean\b"
+    r"|\bapproved?\b|\blgtm\b"
+    r"|\b(?:reviewed\s+)?(?:commit|head)\b(?:\s+sha\b)?[\s:*_`-]{0,8}[0-9a-f]{7,40}\b"
+)
+_REVIEW_CONTENT_HEADING = re.compile(r"(?im)^[ \t]*#{1,6}\s+(?:\S+\s+)?(?:Summary|Findings?)\b")
+_HARNESS_RUN_LINK = re.compile(r"(?i)\[View\s+run\]\(")
+_STUB_REVIEW_WORDS = 6
+
+
+def _is_bare_verdict_stub(body: str) -> bool:
+    """True when a review states an outcome and nothing it rests on.
+
+    A harness that posts only the reviewer's last message can drop the review
+    and keep "### Verdict / Ready for merge" (ai-config#3495). The harness
+    links its run, so a short comment with no "View run" link is a person's
+    or an agent's own statement and is left alone. A stub also has no
+    `review-data` payload and no Summary or Findings heading, and fewer than
+    `_STUB_REVIEW_WORDS` words are left once the frame text is set aside. A
+    real review that short ("The fix is correct.") is not counted either, so
+    another review is asked for.
+    """
+    if not _HARNESS_RUN_LINK.search(body) or extract_structured_review(body):
+        return False
+    shown = _blank_html_comments(body)
+    if _REVIEW_CONTENT_HEADING.search(shown):
+        return False
+    left = _REVIEW_FRAME.sub(" ", shown)
+    return len(re.findall(r"[^\W\d_]{2,}", left)) < _STUB_REVIEW_WORDS
 
 
 def _unresolved_finding_pattern(body: str) -> Optional[str]:
@@ -4523,7 +5004,7 @@ def _unresolved_finding_pattern(body: str) -> Optional[str]:
                 if not _is_negated_resolution(scan_body, match):
                     continue
             if pat == _BARE_REJECTION:
-                if _is_resolved_blocking_mention(scan_body, match, cited):
+                if _is_resolved_blocking_mention(scan_body, match, cited, body):
                     continue
                 if _is_exempt_findings_heading(scan_body, match.start(), match.end()):
                     continue
@@ -4537,7 +5018,7 @@ def _unresolved_finding_pattern(body: str) -> Optional[str]:
                 # over the rest of the section.
                 if _is_exempt_findings_heading(scan_body, match.start(), match.end()):
                     continue
-                if _findings_section_resolves_empty(scan_body, match.end()):
+                if _findings_section_resolves_empty(scan_body, match.end(), cited):
                     continue
             elif pat in FINDING_HEADING_PATTERNS:
                 if _is_exempt_findings_heading(scan_body, match.start(), match.end()):
@@ -4548,7 +5029,13 @@ def _unresolved_finding_pattern(body: str) -> Optional[str]:
                 if pat == r"\bNeeds\s+(?:(?!no\b|nothing\b|none\b)\w+\s+){0,3}work\b":
                     if NOT_CLEAN_NEGATION_SUFFIX.search(suffix):
                         continue
-                elif FINDING_HEADING_NEGATION_SUFFIX.search(suffix):
+                elif (FINDING_HEADING_NEGATION_SUFFIX.search(suffix)
+                      and _findings_section_resolves_empty(
+                          scan_body, match.end(), cited,
+                          bold_heading="*" in match.group(0))):
+                    # Both must hold: the suffix alone read "No new issues."
+                    # as clearing a section that then lists one
+                    # (ai-config#2417).
                     continue
             return pat
     return None
@@ -4674,6 +5161,54 @@ def _names_head(oid: str, body: str, head_oid: str) -> bool:
     return head_oid[:7].lower() in (body or "").lower()
 
 
+# The author's answer to Copilot's one review of a PR (ai-config#3033): a
+# comment whose first line is exactly "Copilot findings answered on <sha>:",
+# naming the commit Copilot read, with at least one list item saying what was
+# done and the agent footer at the end. scripts/check-pr-fully-clean.py and
+# hooks/enforce-mwc-review-gate.py each hold this code; a test keeps them equal.
+COPILOT_ANSWER_RE = re.compile(
+    r"\ACopilot findings answered on ([0-9a-f]{7,40}):[ \t]*\r?\n", re.IGNORECASE)
+# A line of only dashes, asterisks and blanks is a separator, not an item.
+COPILOT_ANSWER_ITEM_RE = re.compile(r"^[ \t]*[-*][ \t].*[^-*\s]", re.MULTILINE)
+COPILOT_ANSWER_FOOTER_RE = re.compile(
+    r"^_Posted by Claude Code \(AI agent\) --- not written by a human\._\s*"
+    r"(?:---\s*_Generated by \[Claude Code\]\(https://claude\.ai/code\)_\s*)?\Z",
+    re.MULTILINE,
+)
+
+
+def copilot_answer_sha(body):
+    """The commit an answer to Copilot's review names, or "" for any other text."""
+    m = COPILOT_ANSWER_RE.match(body or "")
+    footer = COPILOT_ANSWER_FOOTER_RE.search(body or "")
+    if not m or not footer:
+        return ""
+    if not COPILOT_ANSWER_ITEM_RE.search(body[m.end():footer.start()]):
+        return ""
+    return m.group(1).lower()
+
+
+def copilot_answered(answers, review_oid, review_when):
+    """True when a maintainer-account comment in *answers* names the commit
+    Copilot reviewed and is newer than that review.
+
+    *answers* holds (created_at, association, body). An unknown review commit
+    or date is never answered, so the release fails closed.
+    """
+    if len(review_oid or "") < 7 or not review_when:
+        return False
+    for when, association, body in answers or []:
+        sha = copilot_answer_sha(body)
+        if (
+            sha
+            and (association or "").upper() in ("OWNER", "MEMBER")
+            and (when or "") > review_when
+            and review_oid.lower().startswith(sha)
+        ):
+            return True
+    return False
+
+
 # A rebuttal record for one relayed reviewer's findings (ai-config#6046):
 # an agent-disclosed comment whose first line is exactly
 # "Rebuttals for model `<model>` on head <sha>:", with the disclosure footer
@@ -4730,6 +5265,7 @@ def check_latest_verdict(
     review_comments: Optional[List[Dict[str, Any]]] = None,
     out_of_quota: Optional[Iterable[str]] = None,
     relay_rebuttals: Optional[List[Tuple[str, str, str]]] = None,
+    copilot_answers: Optional[List[Tuple[str, str, str]]] = None,
     tie_released: Optional[Set[str]] = None,
 ) -> Tuple[bool, List[str]]:
     """Fail when any reviewer's latest verdict-bearing statement is not clean.
@@ -4759,6 +5295,12 @@ def check_latest_verdict(
     ([ai-config#5064](https://github.com/Morrison-Lab/ai-config/issues/5064)).
     The veto stays when that reviewer's not-clean verdict is on the live head
     itself, or when no substitute verdict on the live head exists.
+
+    Copilot reviews a PR once (Ezra's card, 2026-12-23, "Once per PR";
+    ai-config#3033), so nobody refreshes its verdict after a push. Its stale
+    not-clean verdict is released on the same terms with no flag, and its
+    unresolved threads and suppressed findings still block on their own,
+    and the author must have answered the rest (`copilot_answers`).
 
     A second free model breaks a tie (Ezra's card, 2026-11-20, "Second free
     model breaks ties"; ai-config#6046). A relayed reviewer's not-clean
@@ -4806,6 +5348,8 @@ def check_latest_verdict(
     # (commit oid, body) of each reviewer's latest verdict item, so the
     # out-of-quota substitution can tell a stale verdict from one on the head.
     per_reviewer_src: Dict[str, Tuple[str, str]] = {}
+    # (commit oid, date, body) of every Copilot not-clean since its last clean.
+    copilot_standing: List[Tuple[str, str, str]] = []
     # Latest "I could not review this" notice per reviewer identity (#3587).
     unavailable_since: Dict[str, str] = {}
     # Latest activity per author, for the expired-ledger test (#2482):
@@ -4868,6 +5412,10 @@ def check_latest_verdict(
             n_with_verdict += 1
             latest_verdict, latest_when = "not-clean", when
             latest_identity, latest_author = identity, author
+            if identity == "Copilot":
+                if per_reviewer.get(identity, ("",))[0] != "not-clean":
+                    copilot_standing.clear()
+                copilot_standing.append((_oid, when, body))
             per_reviewer[identity] = ("not-clean", when, author)
             per_reviewer_src[identity] = (_oid, body)
         elif verdict == "unreadable":
@@ -4950,14 +5498,21 @@ def check_latest_verdict(
     quota_notes: List[str] = []
 
     def _quota_released(identity: str, author: str) -> bool:
-        """True when *identity* is out of quota and a substitute covers the head."""
-        if not quota_names or not (
-            identity.lower() in quota_names or str(author).lower() in quota_names
-        ):
+        """True when nobody will refresh *identity*'s stale verdict and a
+        substitute covers the head. Either it is out of quota, or it is
+        Copilot and the author answered all its reviews (`copilot_answered`)."""
+        flagged = identity.lower() in quota_names or str(author).lower() in quota_names
+        if not flagged and identity != "Copilot":
             return False
         v_oid, v_body = per_reviewer_src.get(identity, ("", ""))
         if _names_head(v_oid, v_body, head_oid):
             return False  # a real finding on the shipping code, not a stale one
+        if not flagged and not all(
+            copilot_answered(copilot_answers, c_oid, c_when)
+            and not _names_head(c_oid, c_body, head_oid)
+            for c_oid, c_when, c_body in copilot_standing
+        ):
+            return False
         for other, (o_verdict, o_when, _o_author) in sorted(per_reviewer.items()):
             o_oid, o_body = per_reviewer_src.get(other, ("", ""))
             if (
@@ -4966,12 +5521,16 @@ def check_latest_verdict(
                 and other.lower() not in quota_names
                 and _names_head(o_oid, o_body, head_oid)
             ):
+                why, ref = (
+                    ("is marked out of quota", "ai-config#5064") if flagged
+                    else ("reviews a PR once", "ai-config#3033")
+                )
                 note = (
-                    f"NOTE: {identity} is marked out of quota; its stale "
+                    f"NOTE: {identity} {why}; its stale "
                     f"NOT-clean verdict ({per_reviewer[identity][1]}) no longer "
                     f"vetoes because {other} posted a clean verdict on live head "
                     f"{head_oid[:8]} ({o_when}) -- substitute reviewer "
-                    "(ai-config#5064)"
+                    f"({ref})"
                 )
                 if note not in quota_notes:
                     quota_notes.append(note)
@@ -5002,7 +5561,8 @@ def check_latest_verdict(
                 # relay key ("a+b"), and never a relay naming no model
                 # (ai-config#6281).
                 and not set(_relay_model_key(other).split("+")) & set(model.split("+"))
-                and not _relay_model_key(other).startswith(RELAY_UNIDENTIFIED)
+                and not _relay_model_key(other).startswith(
+                    (RELAY_UNIDENTIFIED, RELAY_PROVIDER))
                 and o_verdict == "clean"
                 and o_when > rebutted[0]
                 and _names_head(o_oid, o_body, head_oid)
@@ -5813,7 +6373,9 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
 
     # Collect automated review reports only (filtering out human/author disposition comments)
     all_items = []
+    relayed: List[tuple] = []
     relay_rebuttals: List[Tuple[str, str, str]] = []
+    copilot_answers: List[Tuple[str, str, str]] = []
     tie_released: Set[str] = set()
     superseded_replies = _superseded_agent_replies(comments, sha)
     for idx, c in enumerate(comments):
@@ -5828,6 +6390,14 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
         record = relay_rebuttal_record(body)
         if record and (c.get("authorAssociation") or "").upper() in ("OWNER", "MEMBER"):
             relay_rebuttals.append((c.get("createdAt") or "", record[0], record[1]))
+            continue
+
+        # The answer to Copilot's one review is no verdict (ai-config#3033).
+        # Only the maintainer's account posts one.
+        if copilot_answer_sha(body) and (
+            c.get("authorAssociation") or "").upper() in ("OWNER", "MEMBER"):
+            copilot_answers.append(
+                (c.get("createdAt") or "", c.get("authorAssociation") or "", body))
             continue
 
         # A workflow status notice is not a review, whoever posted it.
@@ -5869,6 +6439,7 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
             # the relayed reviewer's identity, clean or not, so its later
             # clean supersedes its earlier not-clean. Never quorum-eligible.
             all_items.append(("comment", c["createdAt"], body, "", "COMMENT", author_login, False))
+            relayed.append(all_items[-1])
         elif is_bot_author:
             all_items.append(("comment", c["createdAt"], body, "", "COMMENT", author_login, True))
         elif (
@@ -5946,6 +6517,18 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
         if is_bot_author or state in ("CHANGES_REQUESTED", "REJECTED"):
             all_items.append(("review", submitted_at, body, commit_oid, state, author_login))
 
+    # A reviewer the user waived by name neither blocks nor counts. Only items
+    # from a bot account, or relayed by the repository's own members, leave. A
+    # person's objection stands, also when its text carries a reviewer's marker.
+    _REVIEWERS_SEEN.update(_reviewer_identity(it[2], it[5]).lower() for it in all_items)
+    for name in sorted(_WAIVED_REVIEWERS):
+        waived = [it for it in all_items
+                  if _reviewer_identity(it[2], it[5]).lower() == name
+                  and (_is_bot_author(it[5]) or it in relayed)]
+        if waived:
+            _WAIVED.append(f"reviewer {name} ({len(waived)} item(s))")
+            all_items = [it for it in all_items if it not in waived]
+
     if not all_items:
         # Say WHY there is no review when the reason is knowable, because the
         # two cases look identical and need opposite responses. On a ready PR
@@ -5986,6 +6569,7 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
         review_comments=_lazy_rcs,
         out_of_quota=_OUT_OF_QUOTA,
         relay_rebuttals=relay_rebuttals,
+        copilot_answers=copilot_answers,
         tie_released=tie_released,
     )
     issues.extend(verdict_issues)
@@ -6092,6 +6676,7 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
     if not has_findings and not any(i for i in issues if not i.startswith("NOTE: ")):
         unique_authors = set()
         logins_with_markers = set()
+        stubs = []
         for item in matching_items:
             # Quorum eligibility is carried from ADMISSION time (item[6]):
             # a non-bot item admitted for supersession only (#2402) must
@@ -6104,6 +6689,9 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
             if len(item) > 5 and classify_verdict(item[2], item[4], item[5]) == "clean":
                 login = item[5]
                 identity = _reviewer_identity(item[2], login)
+                if item[4] != "APPROVED" and _is_bare_verdict_stub(item[2]):
+                    stubs.append(identity)
+                    continue
                 unique_authors.add(identity)
                 if identity != login and identity != "unknown":
                     logins_with_markers.add(login)
@@ -6112,6 +6700,12 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
                 unique_authors.remove(login)
 
         if len(unique_authors) < quorum:
+            for identity in stubs:
+                issues.append(
+                    f"The clean verdict from {identity} for SHA {sha[:8]} states no "
+                    "summary, findings or review-data payload, so it is not "
+                    "counted as a review. Re-run the review or post a "
+                    "self-review with its reasoning (ai-config#3495).")
             if len(unique_authors) == 0 and quorum > 0:
                 issues.append(f"No valid clean review found for HEAD SHA {sha[:8]}.")
             elif quorum > 0:
@@ -6306,6 +6900,28 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
              "CI (ai-config#6976).",
     )
     parser.add_argument(
+        "--waive-reviewer", action="append", default=[], metavar="NAME",
+        help="Repeatable. A bot or relayed reviewer (as `per-reviewer:` names "
+             "it) that the user waived by name for this PR. Its verdicts neither "
+             "block nor count toward the quorum. Needs --waiver-words.",
+    )
+    parser.add_argument(
+        "--waive-check-run", action="append", default=[], type=int, metavar="ID",
+        help="Repeatable. One failed check run, by id, that the user waived by "
+             "name for this PR. A re-run has a new id. Needs --waiver-words. A "
+             "check the ruleset requires stays blocked, since GitHub refuses "
+             "that merge itself.",
+    )
+    parser.add_argument(
+        "--waiver-words", default="", metavar="TEXT",
+        help="The user's own words, or the tapped option and its card's question, "
+             "naming every reviewer and check waived. Whole names are matched, "
+             "but not meaning: pass words that waive, never ones that refuse. "
+             "A pass under a waiver "
+             f"prints CLEAN EXCEPT WAIVED and exits {WAIVED_EXIT}, never FULLY "
+             "CLEAN (ai-config#5046, #5566).",
+    )
+    parser.add_argument(
         "--mwr", action="store_true",
         help="Skip the review-verdict axis and keep every other gate, for a "
              "merge under a typed mwr or mwrs grant (ai-config#3946; the "
@@ -6346,20 +6962,15 @@ def check_mwr_ci_edits(pr) -> List[str]:
 
     Fails closed: a file list that cannot be read, or that reaches the
     endpoint's cap, blocks too. A rename counts on both its old and new path.
-    Each line is one file entry, with a rename's old path after a tab, so the
-    cap is counted in entries, as the endpoint counts it.
+    The cap is counted in entries, as the endpoint counts it.
     """
-    cmd = ["gh", "api", f"repos/{pr.repo}/pulls/{pr.pr_num}/files",
-           "--paginate", "--jq",
-           '.[] | [.filename, (.previous_filename // empty)] | join("\\t")']
     try:
-        raw = fetch(cmd)
+        entries = pr_file_entries(pr)
     except (RuntimeError, PayloadError) as exc:
         return [f"mwr could not read the PR's changed files ({exc}), so it cannot "
                 f"rule out a change to the CI under {MWR_CI_DIR}; merge it under "
                 "mwc instead (ai-config#3946)"]
-    entries = [line for line in str(raw or "").splitlines() if line.strip()]
-    names = [n.strip() for line in entries for n in line.split("\t") if n.strip()]
+    names = [n for entry in entries for n in entry]
     if not names:
         return [f"mwr read no changed files for this PR, so it cannot rule out a "
                 f"change to the CI under {MWR_CI_DIR}; merge it under mwc instead "
@@ -6430,9 +7041,63 @@ def _auto_build_payload(repo: str, pr_number: str) -> str:
     return path
 
 
+def _names(words: str, name: str, known: Iterable[str] = ()) -> bool:
+    """Whether WORDS hold NAME whole: `build` is not in `preview-build-docs`.
+
+    A longer KNOWN name is read first, so `validate (macos)` does not also name
+    `validate`.
+    """
+    for longer in sorted((k for k in known if name in k and k != name), key=len, reverse=True):
+        words = words.replace(longer, "\n")
+    return re.search(rf"(?<![\w/-]){re.escape(name)}(?![\w/-]|\.\w)", words) is not None
+
+
+def _waiver_problems(pr, words: str) -> List[str]:
+    """Why a waiver on the command line cannot be used, as blocking items.
+
+    A waiver that matched nothing is a typo or belongs to an earlier head, and
+    one the user's words do not name was not given.
+    """
+    problems = []
+    applied = " ".join(_WAIVED)
+    said = " ".join(words.lower().split())
+    runs = pr.get_check_runs()
+    known = _REVIEWERS_SEEN | {r.name.lower() for r in runs}
+    for name in sorted(_WAIVED_REVIEWERS):
+        if f"reviewer {name} (" not in applied:
+            problems.append(f"--waive-reviewer {name}: no verdict from a bot or relayed "
+                            "reviewer of that name on this PR")
+        if not _names(said, name, known):
+            problems.append(f"--waiver-words does not name the reviewer {name}")
+    for run_id in sorted(_WAIVED_RUNS):
+        entry = next((w for w in _WAIVED if f"({run_id}, " in w), None)
+        if entry is None:
+            problems.append(f"--waive-check-run {run_id}: no failed check run with that id "
+                            f"on HEAD {pr.head_sha[:8]}")
+            continue
+        run_name = entry[len("check run '"):entry.rindex("' (")].lower()
+        if run_name in _WAIVED_REVIEWERS:
+            problems.append(f"'{run_name}' is both a waived reviewer and a waived check run, "
+                            "and one name in the words cannot cover two items: waive only one")
+            continue
+        failed = [r for r in runs if r.name.lower() == run_name
+                  and (r.conclusion or "success") not in ("success", "neutral", "skipped")]
+        if not (_names(said, str(run_id)) or len(failed) == 1
+                and _names(said, run_name, known)):
+            shared = f"; {len(failed)} failed runs share it, so give the id" * (len(failed) > 1)
+            problems.append(f"--waiver-words does not name the check run '{run_name}' "
+                            f"({run_id}){shared}")
+    return problems
+
+
 def main():
-    global _FETCHER
+    global _FETCHER, _AUTO_PAYLOAD
     args = parse_args()
+    _WAIVED_REVIEWERS.update(n.strip().lower() for n in getattr(args, "waive_reviewer", None) or [] if n.strip())
+    _WAIVED_RUNS.update(getattr(args, "waive_check_run", None) or [])
+    waiving = bool(_WAIVED_REVIEWERS or _WAIVED_RUNS)
+    if waiving and args.mwr:
+        die("--mwr and a waiver cannot be combined: --mwr already skips the review verdict")
     # A payload the caller supplied (not the cloud auto-build below) is never
     # merge evidence (ai-config#5959), so its pass line must not match the
     # FULLY CLEAN pattern on any channel, a relayed one included.
@@ -6446,6 +7111,7 @@ def main():
             and os.environ.get("CLAUDE_CODE_REMOTE") == "true"
             and (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN"))):
         args.from_json = _auto_build_payload(args.repo, args.pr_number)
+        _AUTO_PAYLOAD = shutil.which("gh") is not None
 
     # Installed before resolve_repo, because repo resolution is itself one of
     # the `gh` reads the payload replaces.
@@ -6484,6 +7150,7 @@ def main():
     ci_ok, ci_issues = check_ci_runs(pr)
     threads_ok, thread_issues = check_review_threads(pr)
     feedback_ok, feedback_issues = check_maintainer_feedback(pr)
+    _, suppressed_issues = check_copilot_suppressed(pr)
     # Under an `mwr` grant (ai-config#3946: "Skip review, keep green CI",
     # Ezra 2026-11-19) a merge needs no clean review verdict and no quorum.
     # A formal CHANGES_REQUESTED or REJECTED still blocks: it is somebody's
@@ -6523,7 +7190,7 @@ def main():
     # Kept under --mwr too: merge order is not a review verdict.
     _, blocker_issues = check_merge_blockers(pr)
 
-    all_issues = (ci_issues + thread_issues + feedback_issues + review_issues
+    all_issues = (ci_issues + thread_issues + feedback_issues + suppressed_issues + review_issues
                   + mwr_issues + drift_issues + required_issues + section_issues
                   + preview_issues + blocker_issues)
 
@@ -6549,6 +7216,10 @@ def main():
             "human's change request and another reviewer's verdict are not "
             "covered by this and still stand (ai-config#4521)")
 
+    if waiving:
+        all_issues += _waiver_problems(pr, args.waiver_words)
+        all_issues += [f"NOTE: WAIVED by the user: {item}" for item in _WAIVED]
+
     # NOTE-prefixed issues are informational (unreadable-format warnings) and
     # do not block -- only real findings or missing reviews cause a failure.
     notes = [i for i in all_issues if i.startswith("NOTE: ")]
@@ -6570,7 +7241,8 @@ def main():
         # Still exit 1: the head has not run the new gate.
         if all(i in drift_issues for i in blocking):
             base = pr.base_ref or "the base branch"
-            print(f"\n\u23f8\ufe0f {repo}#{pr_num} is CLEAN EXCEPT BASE DRIFT on HEAD {sha[:8]}: "
+            waived_too = f" and what the user waived ({'; '.join(_WAIVED)})" if _WAIVED else ""
+            print(f"\n\u23f8\ufe0f {repo}#{pr_num} is CLEAN EXCEPT BASE DRIFT{waived_too} on HEAD {sha[:8]}: "
                   f"merge {base} into it only when it is next to merge (ai-config#6028)")
         sys.exit(1)
 
@@ -6580,6 +7252,14 @@ def main():
         print(f"\n\u2705 {repo}#{pr_num} is MERGE-READY under mwr (review not evaluated) "
               f"on HEAD {sha}! [stale-base rule]")
         sys.exit(0)
+    if waiving:
+        # Worded and exited apart from a pass: no gate that reads the FULLY
+        # CLEAN line or exit 0 may take a waived head for a clean one.
+        unproved = f" {PAYLOAD_PASS_NOTE}" if caller_payload else ""
+        print(f"\n\u26a0\ufe0f {repo}#{pr_num} is CLEAN EXCEPT WAIVED{unproved} on HEAD {sha}: "
+              f"{'; '.join(_WAIVED)}. The merge still needs the user's waiver of the "
+              "check (shared/workflow/strict-merge-policy.md)")
+        sys.exit(WAIVED_EXIT)
     if waiver_line:
         # Directly before the FULLY CLEAN line, where the merge hook reads it.
         print(f"\n{waiver_line}")
@@ -6599,6 +7279,10 @@ def main():
 
 
 if __name__ == "__main__":
+    # A session's plugin copy can predate a fix to this script, and then keeps
+    # failing a PR the fix clears (ai-config#6401).
+    from live_copy import rerun_from_newer  # noqa: E402
+    rerun_from_newer(__file__)
     # Unusable --from-json data must exit USAGE_EXIT, never 1. Exit 1 is this
     # script's "NOT fully clean" verdict, so a payload problem surfacing as 1
     # is indistinguishable from a finding about the PR -- the same conflation

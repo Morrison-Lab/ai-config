@@ -80,7 +80,7 @@ least `id` and `owned_by`).
 
 A sanitized reference schema (endpoint templated as `<workspace-url>`, no secrets) lives alongside this skill in [`models-template.jsonc`](models-template.jsonc), one representative entry per model family.
 Use it as the per-family schema to copy from in Step 2, and to seed `oaicopilot.models` on a fresh machine (swap in your workspace URL).
-For Databricks entries, its operational limits follow WAI's [`tbl-databricks-oaicopilot-defaults`](https://github.com/Morrison-Lab/wai/blob/main/chapters/ai-tools/byok-vscode-databricks.qmd#tbl-databricks-oaicopilot-defaults), verified against Databricks' pay-per-token limits on 2026-08-26.
+For Databricks entries, its operational limits follow WAI's [`tbl-databricks-oaicopilot-defaults`](https://github.com/Morrison-Lab/wai/blob/main/chapters/ai-tools/agent-customization/byok-vscode-databricks.qmd#tbl-databricks-oaicopilot-defaults), verified against Databricks' pay-per-token limits on 2026-08-26.
 These values are deliberately smaller than some models' provider maximum context windows.
 Check the current Databricks [`supported-models` catalog](https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models) separately for model-specific API requirements;
 on 2026-08-26 it required the Responses API for GPT-5.5 and GPT-5.3 Codex.

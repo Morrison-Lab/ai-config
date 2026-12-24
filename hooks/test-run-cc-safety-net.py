@@ -24,6 +24,9 @@ import time
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "lib"))
+from shell_fixtures import system_env, write_fake_exe  # noqa: E402
+
 HOOK = Path(sys.argv[1] if len(sys.argv) > 1
             else Path(__file__).with_name("run-cc-safety-net.py")).resolve()
 REAL_PIN = HOOK.with_name("cc-safety-net.pin.json")
@@ -127,7 +130,9 @@ class Sandbox:
         for name in tool_names:
             found = shutil.which(name)
             if found:
-                (self.bin / name).symlink_to(found)
+                # Windows finds a program by its extension, and `python3` there
+                # needs the DLLs beside it, so a link to it would not start.
+                (self.bin / (name + Path(found).suffix * (os.name == "nt"))).symlink_to(found)
         self.tgz = self.root / "fake.tgz"
         build_tgz(self.tgz)
         self.log = self.root / "npm.log"
@@ -135,14 +140,18 @@ class Sandbox:
         self.write_pin(integrity(self.tgz))
 
     def add_fake_npm(self):
-        npm = self.bin / "npm"
-        npm.write_text(FAKE_NPM, encoding="utf-8")
-        npm.chmod(0o755)
+        write_fake_exe(self.bin, "npm", FAKE_NPM)
 
     def write_pin(self, value):
         pin = {"package": "fake", "version": "1.0.0", "integrity": value}
         (self.hook.parent / "cc-safety-net.pin.json").write_text(
             json.dumps(pin), encoding="utf-8")
+
+    def environ(self):
+        """The hook's whole environment: nothing on PATH but the fake tools."""
+        return {**system_env(), "PATH": str(self.bin), "HOME": str(self.root),
+                "FAKE_NPM_LOG": str(self.log), "FAKE_TGZ": str(self.tgz),
+                "AI_CONFIG_CC_SAFETY_NET_CACHE": str(self.cache)}
 
     def run(self, command="echo ok", session="s1", cwd=None, **env):
         payload = {"session_id": session, "hook_event_name": "PreToolUse",
@@ -150,9 +159,7 @@ class Sandbox:
                    "cwd": str(self.root) if cwd is None else cwd}
         if session is None:
             del payload["session_id"]
-        environ = {"PATH": str(self.bin), "HOME": str(self.root),
-                   "FAKE_NPM_LOG": str(self.log), "FAKE_TGZ": str(self.tgz),
-                   "AI_CONFIG_CC_SAFETY_NET_CACHE": str(self.cache), **env}
+        environ = {**self.environ(), **env}
         return subprocess.run([sys.executable, str(self.hook)],
                               input=json.dumps(payload), capture_output=True,
                               text=True, env=environ, timeout=120)
@@ -313,9 +320,7 @@ class FailsOpenVisibly(unittest.TestCase):
         proc = subprocess.run(
             [sys.executable, str(self.box.hook)], input="not json",
             capture_output=True, text=True, timeout=120,
-            env={"PATH": str(self.box.bin), "HOME": str(self.box.root),
-                 "FAKE_NPM_LOG": str(self.box.log), "FAKE_TGZ": str(self.box.tgz),
-                 "AI_CONFIG_CC_SAFETY_NET_CACHE": str(self.box.cache)})
+            env=self.box.environ())
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(len(self.box.npm_calls()), 1)
 
@@ -434,12 +439,9 @@ class TypedApprovalLiftsOnePushDelete(unittest.TestCase):
                    "tool_name": "Bash", "tool_input": {"command": command},
                    "cwd": cwd or str(self.box.root),
                    "transcript_path": str(transcript)}
-        environ = {"PATH": str(self.box.bin), "HOME": str(self.box.root),
-                   "FAKE_NPM_LOG": str(self.box.log), "FAKE_TGZ": str(self.box.tgz),
-                   "AI_CONFIG_CC_SAFETY_NET_CACHE": str(self.box.cache)}
         return subprocess.run([sys.executable, str(self.box.hook)],
                               input=json.dumps(payload), capture_output=True,
-                              text=True, env=environ, timeout=120)
+                              text=True, env=self.box.environ(), timeout=120)
 
     def user(self, text, seconds_ago=60, **extra):
         return {"type": "user", "timestamp": iso(seconds_ago),

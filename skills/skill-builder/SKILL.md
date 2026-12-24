@@ -38,10 +38,19 @@ Rule out extending an existing skill *before* scaffolding anything:
 1. **Search the whole corpus, not only `skills/`**, for something that already
    owns (or is adjacent to) this concern:
    ```bash
-   cd "${CLAUDE_PLUGIN_ROOT:-$(git -C ~/.claude/skills/skill-builder rev-parse --show-toplevel 2>/dev/null || pwd)}"   # the ai-config repo
-   ls skills/ scripts/ hooks/
-   grep -ril "<keywords>" skills/ scripts/ hooks/ shared/ memories/ CLAUDE.md
+   (
+     repo="${CLAUDE_PLUGIN_ROOT:-$(git -C ~/.claude/skills/skill-builder rev-parse --show-toplevel 2>/dev/null || git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+     test -f "$repo/CLAUDE.md" && test -d "$repo/shared" || { echo "not an ai-config checkout: $repo" >&2; exit 1; }
+     cd "$repo" && ls skills/ scripts/ hooks/ && grep -rilIF -- "<keywords>" skills/ scripts/ hooks/ shared/ memories/ CLAUDE.md AGENTS.md .claude/agents/
+   )
    ```
+   The guard fails closed, because the `|| pwd` fallback would otherwise grep an
+   unrelated directory and return zero hits that read as "no owner exists".
+   `-I` keeps `.pyc` caches out of the hits, and the subshell keeps the `cd` and
+   `exit` out of your shell.
+   `AGENTS.md` and `.claude/agents/` own rules too, so they are on the path list.
+   `-F` reads `<keywords>` as one literal string, so run the search once per keyword.
+   [`ums`](../ums/SKILL.md) step 3 carries the same recipe.
    If a skill already covers it, **extend that skill** (a new alias, a new
    section, an extra trigger phrase) rather than adding a near-duplicate.
    If a **script or hook** already performs it, the skill you were about to
@@ -69,6 +78,9 @@ Rule out extending an existing skill *before* scaffolding anything:
 
    - **Do:** search `scripts/` and `hooks/` alongside `skills/` before
      concluding that a capability does not already exist.
+   - **Do:** read the rows of [`docs/topic-map.md`](../../docs/topic-map.md),
+     which summarizes every skill and shared fragment, when the search finds
+     nothing.
    - **Do:** name the paths the search covered when stating the
      extend-or-create decision.
    - **Don't:** read a clean grep over `skills/*/SKILL.md` as evidence that

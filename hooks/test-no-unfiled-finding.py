@@ -43,6 +43,16 @@ CASES = [
      "declarative 'worth its own issue' with no filing blocks"),
     ([say("That regex gap needs a tracking issue.")], True,
      "'needs a tracking issue' blocks"),
+    # Projects threads reply through post_message, not a text block (#5075).
+    ([{"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "mcp__hearthbot__post_message",
+         "input": {"text": "That regex gap needs a tracking issue."}}]}}], True,
+     "a post_message reply that defers a finding blocks"),
+    # A work tool's input text is not a reply, so it never counts as saying it.
+    ([{"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "Bash",
+         "input": {"text": "That regex gap needs a tracking issue."}}]}}], False,
+     "a non-reply tool's input text is not read as a reply"),
     ([say("This should be filed separately.")], True,
      "'should be filed' blocks"),
     ([say("Worth tracking separately from the current work.")], True,
@@ -59,6 +69,20 @@ CASES = [
     # Already-filed reporting is the CORRECT behaviour and must pass.
     ([say("Filed as #1043 -- worth its own issue, now tracked.")], False,
      "citing a filed issue number does not block"),
+    ([say("Filed as [ai-config#1948](https://github.com/Morrison-Lab/ai-config/issues/1948), worth its own issue.")],
+     False, "a linked repo#N citation does not block (ai-config#1949)"),
+    ([say("Worth an issue: filed as [#1948](https://github.com/o/r/issues/1948).")], False,
+     "a linked #N citation does not block"),
+    ([say("Worth an issue; tracked in Morrison-Lab/ai-config#1948.")], False,
+     "an owner/repo#N citation does not block"),
+    ([say("Worth an issue ([#1948](https://github.com/o/r/issues/1948)).")], False,
+     "a linked number alone in parentheses does not block"),
+    ([say("Worth filing an issue (#1 priority).")], True,
+     "a parenthesis that says more than the number still blocks"),
+    ([say("Worth filing an issue (ai-config#1948 covers only the other half).")], True,
+     "a parenthesis that opens with an issue but says more still blocks"),
+    ([say("Worth its own issue, unlike ai-config#1948.")], True,
+     "a mention that files nothing still blocks"),
     ([say("Worth an issue; tracked in #897 already.")], False,
      "citing an existing tracking issue does not block"),
 

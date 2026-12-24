@@ -101,11 +101,10 @@ The distinction is whether the obligation's satisfaction is *observable outside 
 - **Don't:** read "this guard has no discharge" as an unfinished design;
   for an obligation with no artifact outside the transcript, it is the design.
 
-(ai-config#3039 proposes such a guard, on ruleset and branch-protection writes.
-Read as of 2026-09-03, its filed body carries a discharge this section would reject: the guard fires only when the transcript contains no default-branch job-name derivation, given as `gh run list ... --branch <default>` followed by `actions/runs/<id>/jobs`, "or an equivalent".
+(ai-config#3039 proposed such a guard, on ruleset and branch-protection writes.
+Read as of 2026-09-03, its filed body carried a discharge this section would reject: the guard would fire only when the transcript contains no default-branch job-name derivation, given as `gh run list ... --branch <default>` followed by `actions/runs/<id>/jobs`, "or an equivalent".
 Both halves are strings a session can type, and neither names a workflow definition or the branch a run's job names came from, so the pair is the third candidate above wearing two commands.
-The issue is open and no hook file exists on `main`, so this section is the argument that its discharge should be dropped rather than a description of a shipped file;
-a comment recording that argument was posted on the issue on 2026-09-03.)
+The hook has since shipped as [`hooks/no-underived-required-check.py`](../../hooks/no-underived-required-check.py) with no discharge at all, and its docstring's "Why it has no discharge condition" section gives these reasons.)
 
 **A third component neither matcher covers: the WINDOW the scan runs over, and
 where its lower bound sits.**

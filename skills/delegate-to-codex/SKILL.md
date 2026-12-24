@@ -192,6 +192,14 @@ Then poll for `$WORK/DONE` in a **background Bash task** (so the wait itself
 doesn't hit the foreground timeout), reading `$WORK/status.log` for per-item
 exit code / byte count / `RATELIMIT` flags.
 
+### 3a. Send the fix for a Codex mistake back to Codex, with its own UMS pass
+
+Inferred from Ezra's `agy` directive (2026-09-02, [ai-config#3073](https://github.com/Morrison-Lab/ai-config/issues/3073)).
+His wording named `agy` only.
+When a checker, gate, test or reviewer finds a defect in Codex output, re-dispatch the fix to Codex, name the owning memory file in the brief, and ask for the fix and a dated entry (pattern to adopt, anti-pattern to stop) together.
+Confirm the entry landed with `git diff -- <memory file>` before committing.
+The full rule is in [`delegate-to-agy`](../delegate-to-agy/SKILL.md) step 4a.
+
 ### 4. Detect exhaustion and fall back to Claude
 
 Treat an item as codex-failed when its `status.log` line shows a non-zero `rc`,

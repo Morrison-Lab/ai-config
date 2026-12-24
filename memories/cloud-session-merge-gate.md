@@ -255,6 +255,23 @@ Learned on [ai-config#6373](https://github.com/Morrison-Lab/ai-config/pull/6373)
   It delivers them to the running session.
   `send_message` to that session's id is refused, because a Remote Control session takes only its owner's messages.
 
+## When the CI OpenCode review hangs, or repeats a false finding
+
+Learned on [ai-config#7010](https://github.com/Morrison-Lab/ai-config/pull/7010) (2026-12-22).
+
+- **Do:** when the free model hangs, set `opencode-fallback-model` in the repository's caller of gha's `opencode-code-review.yml`.
+  GitHub runs a pull request's own copy of the workflow, so the blocked pull request can carry the change and test it on itself.
+  In [run 51144876543](https://github.com/Morrison-Lab/ai-config/actions/runs/51144876543), the retry on `opencode-go/beam-contributor` gave a full review after `opencode/big-pickle` hung.
+- **Don't:** re-run the hung review on the same model for hours, or ask for a waiver of the check, before you set a second model.
+- **Do:** when the review job still says `in_progress` after about 10 minutes, read its steps with `gh api repos/<owner>/<repo>/actions/runs/<run id>/jobs`.
+  If the last step has completed, the runner died and no review will come: cancel the run, then re-run the failed jobs once.
+  On [ai-config#7064](https://github.com/Morrison-Lab/ai-config/pull/7064) (2026-12-22) the runner got a shutdown signal after 2 minutes, but the job stayed `in_progress` for the full 30-minute limit.
+  The re-run posted a review in 6 minutes.
+- **Don't:** wait out the 30-minute limit before you look at the steps.
+- **Do:** answer a false OpenCode finding in the diff, with a code comment or a test, and push.
+- **Don't:** post a rebuttal comment and re-run.
+  The review does not read the pull request's comments, and the re-run on that pull request repeated the rebutted finding.
+
 ## Wording the annotation disposition comment
 
 Learned on [ai-config#6103](https://github.com/Morrison-Lab/ai-config/pull/6103) (2026-11-24).
@@ -274,8 +291,6 @@ Learned on [ai-config#6442](https://github.com/Morrison-Lab/ai-config/pull/6442)
 
 - `check-pr-fully-clean.py --annotations-read` takes one comma-separated list (`id1,id2`).
   A space-separated list failed with "unrecognized arguments".
-- A passing `validate` job carried three failure-level annotations (`bad.md`, "examined 0 files -- the check did not run", "examined 0 files -- the gate did not run").
-  They are the checkers' own negative-control fixtures, so the dispositions comment calls them false positives.
 - The checker credits only a comment that begins `Annotation dispositions for head <sha7>:`.
   A comment that opened with other words, and listed the same items, was not credited.
 - Two probes of the wrong Ollama route did not show that Ollama Cloud was unreachable.
@@ -388,3 +403,17 @@ After that, `rerun-failed-jobs` (twice) and `rerun` on the run each returned HTT
 - **Do:** read the `post-review` log for the classifier's verdict, and read the run's `run_attempt` after a 5xx rerun call.
   When the rerun endpoints keep failing, push the next commit or post an `@claude review` comment that also says why the checks are red.
 - **Don't:** treat the red review gates as a finding on the diff before reading that log.
+
+## Two review-gate stalls seen on 2026-12-23 (ai-config thread run)
+
+A merge was blocked twice by a review check that was not a finding on the diff.
+
+- A cancelled `review / preempt-previous` run blocks the merge hook ([ai-config#7129](https://github.com/Morrison-Lab/ai-config/issues/7129)).
+  `gh api -X POST repos/<owner>/<repo>/actions/runs/<id>/rerun` on that run cleared it.
+  A `review / post-review` check can then stay queued for about two minutes after both reviews post, so score again after waiting.
+- The OpenCode review job can hang until cancelled: it tried `opencode/big-pickle`, then `opencode-go/beam-contributor` twice with no output for 300 s each ([ai-config#7173](https://github.com/Morrison-Lab/ai-config/issues/7173)).
+  Allow one `rerun-failed-jobs`, comment once on the PR that the failure is the tracked hang, and keep the Claude review as the evidence;
+  a second hang means the next sync or `/review` comment, not more reruns.
+
+- **Do:** rerun a cancelled gate check, read the annotation, and name the tracking issue in one PR comment.
+- **Don't:** read a cancelled or hung review check as a finding on the diff, or rerun it more than once.

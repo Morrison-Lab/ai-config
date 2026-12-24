@@ -53,7 +53,7 @@ is the precedent, held for the maintainer.
 2026-09-03 `jules/review` was outside the repository's required set: with
 that status red and every check run green, `GET /pulls/3154` reported
 `mergeable_state: unstable` rather than `blocked`, the discriminator the bcs
-`test-coverage` bullet in [`github-actions.md`](github-actions.md) records.
+`test-coverage` bullet in [`r-package-ci.md`](r-package-ci.md) records.
 Re-read the required set on a live PR;
 the set changes without a commit.
 The #3154 merge went over the red status under the standing grant;

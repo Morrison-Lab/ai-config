@@ -54,11 +54,15 @@ ASKS = [
     re.compile(r"\b(?:waiting|awaiting)\s+(?:for\s+)?(?:you|ezra)\s+to\s+merge\b", re.I),
     # The line he types is a merge ask under another name, and so is the line
     # itself printed for him to paste (ai-config#6017). It needs a word that asks
-    # for the line, since "I merged it on your merge line" is a report. A plain
+    # for the line, since "I merged it on your merge line" is a report. "Send" and
+    # the like count only as a command (after "please" or opening a sentence), since
+    # "thanks for taking the time to send your merge line" is a report too. A plain
     # "typed line" may approve something else, so it must name the runner thread.
     re.compile(
-        r"\b(?:needs?|awaiting|waiting\s+(?:for|on)|(?:next|left)\s+is)\s+(?:your|ezra's)\s+"
-        r"(?:(?:typed\s+)?merge\s+line|typed\s+line\s+in\s+the\s+runner\s+thread)\b", re.I),
+        r"(?:\b(?:needs?|awaiting|waiting\s+(?:for|on)|(?:next|left)\s+is)"
+        r"|(?:^[ \t*-]*|[.!?:]\s+|\bplease\s+)(?:send|type|paste|post))\s+(?:your|ezra's)\s+"
+        r"(?:(?:typed\s+)?merge\s+line|typed\s+line\s+in\s+the\s+runner\s+thread)\b",
+        re.I | re.M),
     re.compile(r"^[ \t]*`?mwc[ \t]+[\w./-]+[ \t#]+\d+(?:[ \t]+[0-9a-f]{7,40})?`?[ \t]*$", re.I | re.M),
 ]
 

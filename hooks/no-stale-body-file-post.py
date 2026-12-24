@@ -181,6 +181,24 @@ def record(session, paths, cwd):
     os.replace(tmp, target)
 
 
+# The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
+REASON_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "messages",
+                           "no-stale-body-file-post.md")
+REASON_FALLBACK = (f"[hook: {NAME}] Denied: `{{path}}` holds the last post's text. Write the "
+                   "body to a new file, or prefix `{override}` (ai-config#7208).")
+
+
+def deny_text():
+    """The deny text, read from REASON_FILE; REASON_FALLBACK if it cannot be read."""
+    try:
+        with open(REASON_FILE, encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError as exc:
+        print(f"{NAME}: cannot read {REASON_FILE} ({exc}); using the short message",
+              file=sys.stderr)
+        return REASON_FALLBACK
+
+
 def main() -> int:
     if simple_commands is None or os.environ.get("AI_CONFIG_NO_STALE_BODY_GUARD") == "1":
         return 0
@@ -202,17 +220,7 @@ def main() -> int:
         return 0
     if not hit:
         return 0
-    reason = (
-        f"[hook: {NAME}] Denied: `{hit}` holds exactly the text that the last post from it "
-        "sent in this session, so this call would post that text again. A Write that was "
-        "refused (\"File has not been read yet\") leaves the old text in place, and a post sent "
-        "beside it publishes the old text (ai-config#7208, twice on 2026-12-23). Give each "
-        "post's body a new file name, and post it in the step after the Write succeeds. "
-        "The file is read before this command runs, so a command that rewrites it and posts "
-        "it in the same step is denied too: write it in one step and post in the next. If "
-        "the earlier post failed and this is its retry, or reposting the same text is "
-        f"intended, prefix `{OVERRIDE}` and say why. See "
-        "shared/coding/heredoc-backslash-collapse.md.")
+    reason = deny_text().replace("{path}", hit).replace("{override}", OVERRIDE)
     out = {"hookEventName": "PreToolUse", "permissionDecision": "deny",
            "permissionDecisionReason": reason}
     print(json.dumps({"hookSpecificOutput": out}))

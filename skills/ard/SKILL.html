@@ -620,7 +620,7 @@ cookieconsent.run({
 <li><strong>Resolve threads once settled</strong> (Addressed-and-pushed / Deferred-with-issue / Acknowledged), but never resolve a thread you haven’t replied to or whose fix isn’t pushed — and leave a human reviewer’s thread open if they may want to respond.</li>
 <li><strong>Severity never exempts.</strong> “Informational” / “Not a blocker” / “Nit” / “optional” / “consider” still require A, R, or D — never K.</li>
 <li><strong>Rebuttals must be falsifiable</strong> — point to specific code, behavior, or documentation.</li>
-<li><strong>Deferrals must be tracked.</strong> A defer without a filed issue is just ignoring with extra words.</li>
+<li><strong>Deferrals must be tracked.</strong> A defer without a filed issue is just ignoring with extra words. An optional or nit finding you decline for scope needs its own issue too, filed before the reply and linked in it as filed. A link to the issue that blocks the change does not track the finding (<a href="https://github.com/Morrison-Lab/ai-config/issues/6966">ai-config#6966</a>). <code>hooks/no-untracked-deferral.py</code> denies a comment that defers a finding with no such link.</li>
 <li><strong>Push before you post.</strong> The reviewer should be able to verify Addressed fixes are on the branch.</li>
 <li><strong>A <code>suggestion</code> block is a hint, not gospel.</strong> Before committing a reviewer’s suggested fix, verify it actually works and handles the <em>general</em> case — not just the flagged spot. A confident suggestion can overcorrect (e.g.&nbsp;a regex tweak that fixes one form but breaks all the others). If the correct fix differs, apply that and note the divergence in your reply, so the reviewer sees why.</li>
 </ul>

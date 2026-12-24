@@ -28,6 +28,14 @@ gh api repos/<owner>/<repo>/issues/<N>/comments --paginate \
 
 `memories/gh-cli.md` carries the full statement, including the placeholder-wording trap when polling a run still in flight.
 
+**The same read comes before saying a PR has no review.**
+The reviewer posts its verdict as a conversation comment (`issues/N/comments`).
+The `pulls/N/comments` endpoint holds only inline comments, so 0 there says nothing about whether a review ran ([ai-config#1958](https://github.com/Morrison-Lab/ai-config/issues/1958)).
+[`no-unreviewed-claim-without-comments-read.py`](../../hooks/no-unreviewed-claim-without-comments-read.py) denies the claim when the PR's comments were not read since the last user message, and the [`adversarial-reviewer`](../../.claude/agents/adversarial-reviewer.md) checklist covers wordings it misses.
+
+- **Do:** read `issues/N/comments` for that PR in the same turn, then write "#N has no review".
+- **Don't:** call a PR unreviewed from an earlier read, from a read of another PR, or from an empty `pulls/N/comments`.
+
 **Also check formal GitHub reviews, not just issue-style comments --- a review's findings can sit where a comments-only scan never looks, whoever posted it and whatever state it carries.**
 A review submitted via GitHub's review UI (as opposed to a plain PR comment) shows up in `gh pr view N --json reviews`, and its top-level `body` is frequently **empty** --- the actual finding lives entirely in a per-line inline comment, which only appears via `gh api repos/<owner>/<repo>/pulls/N/comments` (a different endpoint from issue comments).
 The mirror case is a finding in the top-level `body` itself, plainly or inside a collapsed `<details>` suppression block: neither shape produces a comment object, so `pulls/N/comments` and a thread query both return nothing over it.

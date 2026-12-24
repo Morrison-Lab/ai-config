@@ -61,6 +61,7 @@ COMMENTS_READ = re.compile(
     r"\bissues/[^/\s]+/comments\b|\bcheck-pr-fully-clean\.py\b"
     r"|\bgh\s+pr\s+view\b.*(?:--comments\b|--json[ =]\S*comments)"
     r"|\"method\": \"get_comments\"", re.S)
+LITERAL_READ = re.compile(r"\bissues/(\d+)/comments\b")
 # `gh api .../issues/N/comments -F body=@f` posts a comment; it reads nothing.
 COMMENT_WRITE = re.compile(r"\bbody=|--input\b")
 
@@ -126,6 +127,16 @@ def comment_reads(path):
     return reads
 
 
+def reads_pr(call, number):
+    """Whether this call read PR `number`'s comments, not only another PR's."""
+    if number in LITERAL_READ.findall(call):
+        return True
+    # What is left names its PR away from the path: a loop variable, a script
+    # argument, or an MCP field.
+    rest = LITERAL_READ.sub(" ", call)
+    return bool(COMMENTS_READ.search(rest) and re.search(rf"\b{number}\b", rest))
+
+
 def message_text(payload):
     name = str(payload.get("tool_name") or "")
     tool_input = payload.get("tool_input")
@@ -148,7 +159,7 @@ def main() -> int:
         reads = comment_reads(payload["transcript_path"])
     except Exception:
         return 0
-    unread = [n for n in prs if not any(re.search(rf"\b{n}\b", call) for call in reads)]
+    unread = [n for n in prs if not any(reads_pr(call, n) for call in reads)]
     if unread:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",

@@ -69,6 +69,8 @@ CASES = [
     ([user(), bash("gh api repos/o/r/issues/709/comments -F body=@f")], POST, CLAIM, True,
      "posting a comment is not reading"),
     ([user(), bash("gh api repos/o/r/issues/7090/comments")], POST, CLAIM, True, "another PR was read"),
+    ([user(), bash("gh api repos/o/r/issues/7090/comments; gh api repos/o/r/pulls/709")], POST, CLAIM, True,
+     "another PR was read in a call that also names this one"),
     ([user(), READ], POST, "#709 and #710 have never been reviewed.", True, "one of two PRs was read"),
     ([user(), READ], POST, "#709 has no review, and it closes #3.", False, "an issue after the claim needs no read"),
     ([READ, user()], POST, CLAIM, True, "a read before the last user message is stale"),

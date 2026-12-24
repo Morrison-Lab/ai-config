@@ -35,7 +35,9 @@ Ezra, 2026-12-22 06:19 UTC: "make sure not to fill my cluster home dir".
 
 - **Do:** set `HOME`, `TMPDIR`, `XDG_CACHE_HOME`, `HF_HOME`, `APPTAINER_CACHEDIR` and `APPTAINER_TMPDIR` to the execute node's scratch directory, name `transfer_output_files` explicitly so weights are never copied back, and have the job record `quota -s` and `df -P` of the real home before and after.
   A `csci-lab` desktop had no `quota` command (job 31882, 2026-12-24), so there `df` is the only record.
-- **Don't:** download weights or container images with the default cache paths, which are in the 5 GB home.
+  On 2026-12-24 `df` on `cf463-02` showed this home as its own 150 GiB mount with 34 GiB free.
+  Another user's home showed the whole file system, so `df` there reports this home's own limit and use.
+- **Don't:** download weights or container images with the default cache paths, which are in the home.
 
 ## Ezra's head-node rule
 

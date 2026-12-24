@@ -215,13 +215,26 @@ class RunScriptTest(unittest.TestCase):
     def test_home_usage_is_recorded_without_a_quota_command(self):
         stubs = {
             "quota": "exit 127",
-            "getent": "echo user:x:1:1:name:/real/home:/bin/bash",
+            "id": "echo me",
+            "timeout": 'shift; exec "$@"',
+            "getent": '[ "$*" = "passwd me" ] && echo me:x:1:1:name:/real/home:/bin/bash',
             "df": 'case "$*" in "-P /real/home") echo home-usage ;; *) printf "Type\\n/dev/x ext4\\n" ;; esac',
         }
         result = self.run_script(stubs=stubs)
         self.assertEqual(result.returncode, 0, result.stderr)
         # Once before and once after, both times for the real home.
         self.assertEqual(result.outputs["node_info.txt"].count("home-usage"), 2)
+
+    def test_failed_home_lookup_is_recorded_and_does_not_stop_the_job(self):
+        stubs = {
+            "timeout": 'shift; exec "$@"',
+            "getent": "echo lookup-error >&2; exit 2",
+            "df": 'case "$*" in "-P ") exit 1 ;; *) printf "Type\\n/dev/x ext4\\n" ;; esac',
+        }
+        result = self.run_script(stubs=stubs)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for message in ("lookup-error", "df of the home failed"):
+            self.assertEqual(result.outputs["node_info.txt"].count(message), 2)
 
     def test_network_scratch_is_refused(self):
         for fstype in ("nfs4", "lustre", "gpfs", "cifs", "ceph"):

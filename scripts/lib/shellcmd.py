@@ -1091,10 +1091,11 @@ def shell_c_expansions(command, max_depth=3):
     `sudo -u me -H -E -i -n bash -c "<push>"` measured silent -- and a wrapper
     the set does not know, such as `flock /tmp/x bash -c` or
     `git bisect run sh -c`. `bash -s` reads its script from stdin, which is not
-    in the argv at all. Each of these is a HOLE rather than a design boundary,
-    and they are named here because the previous version of this section listed
-    only the first group and so read as exhaustive (ai-config#1973 review,
-    round 2 finding 9).
+    in the argv at all; `stdin_shell_scripts` below covers that one.
+    Each of these is a HOLE rather than a design boundary, and they are named
+    here because the previous version of this section listed only the first
+    group and so read as exhaustive (ai-config#1973 review, round 2
+    finding 9).
 
     So does a `-c` nested more than `max_depth` levels deep. Measured at the
     default of 3: one, two and three levels of `bash -c` reach the push, four
@@ -1138,6 +1139,190 @@ def shell_c_expansions(command, max_depth=3):
                 seen.add(nested)
                 found.append(nested)
                 frontier.append((nested, depth + 1))
+    return found
+
+
+# A redirection operator as `shell_tokens` leaves it: `>`, `>>`, `>&`, `&>`,
+# `>|`, `<`, `<<<`. A process substitution (`<(`) is not one.
+_REDIRECTION = re.compile(r"\A(?=.*[<>])[<>&|]+\Z")
+
+
+def without_redirections(argv):
+    """ARGV without its redirections: operator, target and descriptor number.
+
+    `git push origin main > log 2>&1` tokenizes with `>`, `log`, `2`, `>&` and
+    `1` as words of the push, and none of them is an argument git receives.
+
+    A bare `<<` has no target left to drop, because `_heredoc_free` blanked the
+    delimiter word along with the body. Quoting is gone by now, so a quoted
+    `">"` argument is read as an operator, and in `push origin 2 > log` the
+    `2` is read as a descriptor.
+    """
+    out, i = [], 0
+    while i < len(argv):
+        following = argv[i + 1] if i + 1 < len(argv) else ""
+        if argv[i].isdigit() and _REDIRECTION.match(following):
+            i += 1
+        elif argv[i] == "<<":
+            i += 1
+        elif _REDIRECTION.match(argv[i]):
+            i += 2
+        else:
+            out.append(argv[i])
+            i += 1
+    return out
+
+
+# Shell options whose value is the next word, so it is not a script operand.
+_SHELL_VALUE_OPTS = {"-o", "+o", "-O", "+O", "--rcfile", "--init-file"}
+_STDIN_OPERANDS = {"-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"}
+_DASH_S_FLAG = re.compile(r"\A-[A-Za-z]*s[A-Za-z]*\Z")
+
+
+def _runs_stdin_as_script(argv):
+    """True when ARGV is a shell that reads its commands from stdin.
+
+    `bash`, `bash -s`, `bash -x` and `bash /dev/stdin` do. `bash script.sh`
+    and `bash -c "..."` run something else and leave stdin as data.
+    """
+    argv = without_redirections(argv)
+    index = command_program(argv)
+    if index >= len(argv) or not SHELL_PROGRAM.match(argv[index]):
+        return False
+    rest = argv[index + 1:]
+    while rest and rest[0][:1] in "-+" and rest[0] not in _STDIN_OPERANDS:
+        if DASH_C_FLAG.match(rest[0]):
+            return False
+        if _DASH_S_FLAG.match(rest[0]):
+            return True
+        rest = rest[2 if rest[0] in _SHELL_VALUE_OPTS else 1:]
+    return not rest or rest[0] in _STDIN_OPERANDS
+
+
+def _pipelines(command):
+    """The pipelines of COMMAND, each a list of argv; `[]` on a parse error."""
+    pipelines, stages, cur = [], [], []
+    for tok in shell_tokens(command) or []:
+        if not is_operator_token(tok):
+            cur.append(tok)
+            continue
+        if cur:
+            stages.append(cur)
+            cur = []
+        # A newline after `|` arrives as `|;` and continues the pipeline.
+        if tok.rstrip(";") not in ("|", "|&") and stages:
+            pipelines.append(stages)
+            stages = []
+    if cur:
+        stages.append(cur)
+    if stages:
+        pipelines.append(stages)
+    return pipelines
+
+
+def _heredocs_by_line(command):
+    """`(opening line, [body, ...])` for each line that opens a heredoc."""
+    pos = 0
+    while True:
+        opener = RX_HEREDOC_OPEN.search(command, pos)
+        if opener is None:
+            return
+        line_start = max(command.rfind("\n", 0, opener.start()) + 1, pos)
+        line_end = command.find("\n", opener.end())
+        if line_end == -1:
+            return
+        openers = []
+        while opener is not None and opener.start() < line_end:
+            openers.append(opener)
+            opener = RX_HEREDOC_OPEN.search(command, opener.end())
+        pos, bodies = line_end + 1, []
+        for opener in openers:
+            end = heredoc_terminator(opener).search(command, pos)
+            bodies.append(command[pos:end.start() if end else len(command)])
+            pos = min(end.end() + 1, len(command)) if end else len(command)
+        yield command[line_start:line_end], bodies
+
+
+_ECHO_FLAG = re.compile(r"-[neE]+")
+_PRINTF_CONVERSION = re.compile(r"%[^A-Za-z%]*[A-Za-z]")
+
+
+def _printed_text(argv):
+    """What `echo` or `printf` in ARGV writes, roughly; `None` for others."""
+    argv = without_redirections(argv)
+    index = command_program(argv)
+    if index >= len(argv):
+        return None
+    program, words = os.path.basename(argv[index]), argv[index + 1:]
+    if program == "echo":
+        while words and _ECHO_FLAG.fullmatch(words[0]):
+            words = words[1:]
+        text = " ".join(words)
+    elif program == "printf":
+        text = _printf_text(words[1:] if words[:1] == ["--"] else words)
+    else:
+        return None
+    return text.replace("\\n", "\n")
+
+
+def _printf_text(words):
+    """WORDS as `printf` writes them: the format, reused until they run out."""
+    if not words:
+        return ""
+    form, args = words[0], words[1:]
+    if not args or not _PRINTF_CONVERSION.search(form):
+        return form
+    text = ""
+    while args:
+        text += _PRINTF_CONVERSION.sub(
+            lambda _: args.pop(0) if args else "", form)
+    return text
+
+
+def stdin_shell_scripts(command):
+    """`(script, shell argv)` for each script COMMAND feeds a shell on stdin.
+
+    `shell_c_expansions` reads a shell's `-c` operand. The same command also
+    runs from a heredoc (`bash <<EOF`), a here-string (`bash <<< "..."`), and
+    a pipe from a heredoc, a here-string, `echo` or `printf`, which
+    `shell_tokens` blanks or leaves as one word (ai-config#1890).
+
+    Text that reaches no shell in its own pipeline is data and is not
+    returned, so `cat <<EOF` and `gh issue create --body-file - <<EOF` yield
+    nothing. As with `shell_c_expansions`, analyse each script separately and
+    draw only conclusions the text alone decides.
+
+    Not seen, and accepted as such: a script written to a file first
+    (`cat > f <<EOF` then `bash f`), `source /dev/stdin`, `ssh host bash`, a
+    group (`{ echo ...; } | sh`), a process substitution, and a heredoc whose
+    command starts on an earlier line. The guards built on this stop
+    accidents, not evasion.
+    """
+    found = []
+
+    def shell_in(stages):
+        return next((argv for argv in stages if _runs_stdin_as_script(argv)),
+                    None)
+
+    for line, bodies in _heredocs_by_line(command):
+        remaining = iter(bodies)
+        for stages in _pipelines(line):
+            shell = shell_in(stages)
+            for word in (word for argv in stages for word in argv):
+                body = next(remaining, None) if word == "<<" else None
+                if shell and body is not None:
+                    found.append((body, shell))
+
+    for stages in _pipelines(command):
+        shell = shell_in(stages)
+        if shell is None:
+            continue
+        for index, argv in enumerate(stages):
+            found += [(argv[at + 1], shell) for at, word in enumerate(argv[:-1])
+                      if word == "<<<"]
+            printed = _printed_text(argv)
+            if printed and index < stages.index(shell):
+                found.append((printed, shell))
     return found
 
 

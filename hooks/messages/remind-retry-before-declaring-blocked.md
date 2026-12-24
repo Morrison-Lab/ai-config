@@ -25,6 +25,6 @@ Either way, report what was measured, not a prediction:
 Concluding the path is closed also destroys the only evidence that would refute it.
 
 If the denial was already handled --
-you retried under a different shape the classifier accepts,
+you retried the identical call once and it went through,
 or you moved on to other work as the denial message itself suggests --
 disregard this and carry on.

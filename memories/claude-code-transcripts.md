@@ -130,8 +130,7 @@ An inline `VAR=1 command` form of that override was denied outright by a separat
 [`mistake-patterns`](mistake-patterns.md) Pattern 43 already covers what this classifier does under repeated denials --- it reads each new phrasing of the same goal as more suspicious, and can end up denying even a legitimately-shaped review dispatch --- so the budget is the one identical retry that [#3008](https://github.com/Morrison-Lab/ai-config/issues/3008) allows, never a reworded or rerouted call.
 If the second denial of the same call follows, stop per Pattern 43 and hand the decision to the user rather than trying further phrasings.
 (The one occasion measured here passed `env VAR=1 command` after its inline form was denied.
-That alternate form used up the single retry.
-It is history, not an allowance to reword.)
+That was a reworded call, not an identical retry, so it sits outside the one-retry budget and is history, not an allowance to reword.)
 Nothing in a single trial of each form settles why the second one passed, and no claim about that cause is made here beyond the bare fact that it did.
 
 - **Do:** run the reader's own parser against the transcript, and read the record it holds, before accepting or overriding a flagged verdict --- confirm it discusses the diff actually being pushed.

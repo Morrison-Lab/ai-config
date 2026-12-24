@@ -66,7 +66,8 @@ Runs on two events, because a project thread posts its reply through a tool
 call before the turn ends (ai-config#4830):
 
   PreToolUse on a hearthbot reply tool -- denies the call, so the claim never
-      reaches the user.
+      reaches the user. The two relays and `send_message` get only the
+      merge-readiness check.
   Stop -- blocks the final message in a session that replies in plain text.
       It yields when a reply tool call since the last user turn went through,
       since the PreToolUse run already judged that text.
@@ -120,10 +121,12 @@ REPLY_TOOL_RX = re.compile(
 )
 MAX_FIRES_PER_TURN = 2
 # The merge-readiness check also runs on the relays that carry a thread's
-# "ready" to the coordinator (ai-config#6157); the other checks do not.
+# "ready" to the coordinator (ai-config#6157), and on `send_message`, by which a
+# Remote Control session on the user's device reports (ai-config#6130); the
+# other checks do not.
 READY_TOOL_RX = re.compile(
-    r"^mcp__hearthbot__(reply|post_message|update_message|edit_message"
-    r"|message_coordinator|message_thread)$"
+    r"^mcp__(?:hearthbot__(?:reply|post_message|update_message|edit_message"
+    r"|message_coordinator|message_thread)|claude[-_]code[-_]remote__send_message)$", re.I
 )
 # A result showing the PR cannot merge cleanly (ai-config#6157), or the
 # checker's line for a user comment no agent reply has answered: a PR the user
@@ -173,7 +176,7 @@ MERGE_READY_RX = re.compile(
     re.I,
 )
 READY_CONTEXT_RX = re.compile(
-    r"\b(is|are|now|looks?|reads?)( now)? (ready|mergeable|merge-?ready)\b"
+    r"\b(is|are|now|looks?|reads?)( now)? ((all )?(green|clean),? and )?(ready|mergeable|merge-?ready)\b"
     r"|\bready for (" + _WHO + r" )?review\b",
     re.I,
 )
@@ -268,6 +271,15 @@ API_ONE_RX = re.compile(
     r"repos/[\w.-]+/([\w.-]+)/pulls/(\d+)(?![\w/])|/merge_requests/(\d+)(?![\w/])"
 )
 SCRIPT_RX = re.compile(r"\b(?:check-pr-fully-clean|build-pr-payload)\.py\b([^|;&\n]*)")
+# The checker's options that take a value, with that value: a waived run id or a
+# number in the waiver words is not the PR number (ai-config#5566). The closing
+# quote is optional because SCRIPT_RX stops at a `;` inside quoted words. The
+# test compares the list with check-pr-fully-clean.py's own options.
+SCRIPT_VALUE_OPT_RX = re.compile(
+    r"\s--(?:waive-check-run|waive-reviewer|waiver-words|quorum|from-json"
+    r"|annotations-read|annotations-base|reviewer-out-of-quota)"
+    r"""(?:=|\s+)(?:"[^"]*"?|'[^']*'?|\S+)"""
+)
 REPO_FLAG_RX = re.compile(r"(?:-R|--repo)[ =]['\"]?[\w.-]+/([\w.-]+)")
 PR_LIST_CMD_RX = re.compile(
     r"\bgh pr (list|status)\b|\bglab mr list\b|\bgh search prs\b"
@@ -344,7 +356,8 @@ def classify_call(block):
             if not JQ_FLAG_RX.search(cmd) or MERGEABLE_FIELD_RX.search(cmd):
                 merge.add(ref)
         for s in SCRIPT_RX.finditer(cmd):
-            n = re.search(r"\s#?(\d+)\b", REPO_FLAG_RX.sub(" ", s.group(1)))
+            args = SCRIPT_VALUE_OPT_RX.sub(" ", s.group(1))
+            n = re.search(r"\s#?(\d+)\b", REPO_FLAG_RX.sub(" ", args))
             if n:
                 ref = (own_repo(s.group(1)), n.group(1))
                 prs.add(ref)
@@ -453,12 +466,25 @@ def _negated(prose, start):
     return bool(NEGATED_BEFORE_RX.search(prose[max(0, start - 30):start]))
 
 
-def find_merge_claim(prose, merge):
-    """(kind, phrase, missing_refs) for a merge-readiness claim with no mergeability read."""
+# "Tell me when PR #5 is green and mergeable" asks an agent to look; it claims nothing.
+# One exact form: the condition word, the PR right after it, then the claim's words.
+# Anything between them ("until CI finished and PR #5 is ready") may be a claim.
+ASKS_ABOUT_RX = re.compile(
+    r"\b(?:when|whether|if|once|until) (?:the )?(?:(?:PR|pull request) )?"
+    r"(?:\[[^\]\n]*\]\([^)\s]*\)|https://\S+|[\w./-]*#\d+|it|this|that|they)(?: (?:is|are))?\s*\Z", re.I)
+
+
+def find_merge_claim(prose, merge, relay=False):
+    """(kind, phrase, missing_refs) for a merge-readiness claim with no mergeability read.
+
+    In a relay, which briefs another agent, "when PR #5 is mergeable" is not a claim.
+    """
     hits = [(m, True) for m in MERGE_READY_RX.finditer(prose)]
     hits += [(m, False) for m in READY_CONTEXT_RX.finditer(prose)]
     for m, merge_word in sorted(hits, key=lambda h: h[0].start()):
         if _negated(prose, m.start()):
+            continue
+        if relay and ASKS_ABOUT_RX.search(prose[max(0, m.start() - 300):m.start()]):
             continue
         if is_review_verdict(prose, m.start(), m.end()):
             continue
@@ -598,12 +624,12 @@ def main() -> int:
         if tool_name is None or not READY_TOOL_RX.match(str(tool_name)):
             return 0
         inp = payload.get("tool_input")
-        text = inp.get("text") if isinstance(inp, dict) else None
+        text = (inp.get("text") or inp.get("message")) if isinstance(inp, dict) else None
         if not isinstance(text, str) or not text.strip():
             return 0
         prose = QUOTED_RX.sub(" ", strip_code(text))
         relay_only = not REPLY_TOOL_RX.match(str(tool_name))
-        hit = (find_merge_claim(prose, set()) if relay_only
+        hit = (find_merge_claim(prose, set(), relay=True) if relay_only
                else find_claim(prose, set(), False, False, set()))
         if hit and missing_transcript_context is not None:
             print(missing_transcript_context(
@@ -618,7 +644,7 @@ def main() -> int:
             return 0
         relay_only = not REPLY_TOOL_RX.match(str(tool_name))
         inp = payload.get("tool_input")
-        text = inp.get("text") if isinstance(inp, dict) else None
+        text = (inp.get("text") or inp.get("message")) if isinstance(inp, dict) else None
         if not isinstance(text, str) or not text.strip():
             return 0
         prs, pr_list, work, merge, _, turn = turn_reads(path)
@@ -632,7 +658,7 @@ def main() -> int:
 
     prose = QUOTED_RX.sub(" ", strip_code(text))
     if relay_only:
-        hit = find_merge_claim(prose, merge)
+        hit = find_merge_claim(prose, merge, relay=True)
     else:
         hit = find_claim(prose, prs, pr_list, work, merge)
     if not hit:

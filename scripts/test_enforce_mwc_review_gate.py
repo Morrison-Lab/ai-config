@@ -10,6 +10,7 @@ demo-diff bot comment that the old gate mistook for the review.
 """
 import collections
 import importlib.util
+import inspect
 import io
 import json
 import os
@@ -234,6 +235,75 @@ class TestEvaluate(unittest.TestCase):
         self.assertEqual(decision["decision"], "deny")
         self.assertIn("not clean", decision["reason"])
         self.assertIn("copilot-pull-request-reviewer", decision["reason"])
+
+    def test_copilot_older_findings_need_an_answer(self):
+        """Copilot reviews a PR once, so its older NOT_CLEAN clears on the author's answer (ai-config#3033)."""
+        old = "1111111aaaa"
+
+        def decide(answer=None, commit=old, state="COMMENTED", assoc="MEMBER",
+                   when="2026-11-07T06:00:00Z", clean=True):
+            comments = [CLEAN_VERDICT] if clean else []
+            if answer is not None:
+                comments.append(dict(comment(answer, "d-morrison", when), authorAssociation=assoc))
+            return gate.evaluate(MERGE_CMD, pr(
+                reviews=[review("copilot-pull-request-reviewer", state,
+                                body="### Changes recommended\n\nUnresolved bug.",
+                                commit=commit, submittedAt="2026-11-07T05:00:00Z")],
+                comments=comments))["decision"]
+
+        footer = "\n\n_Posted by Claude Code (AI agent) --- not written by a human._"
+        good = "Copilot findings answered on 1111111:\n\n- Bug: fixed." + footer
+        self.assertEqual(decide(good), "allow")
+        self.assertEqual(decide(), "deny")
+        self.assertEqual(decide(good.replace("1111111", "2222222")), "deny")
+        self.assertEqual(decide(good.replace("- Bug", "Bug")), "deny")
+        self.assertEqual(decide(good, when="2026-11-07T05:00:00Z"), "deny")
+        self.assertEqual(decide(good, assoc="CONTRIBUTOR"), "deny")
+        self.assertEqual(decide(good, clean=False), "deny")
+        self.assertEqual(decide(good, commit=None), "deny")
+        self.assertEqual(decide(good, state="CHANGES_REQUESTED"), "deny")
+        on_head = good.replace("1111111", HEAD)
+        self.assertEqual(decide(on_head, commit=HEAD), "deny")
+
+    def test_copilot_release_needs_every_answer_and_a_clean_on_the_head(self):
+        """The release copies the checker's conditions (ai-config#3033)."""
+        def copilot(commit, hour, state="COMMENTED", body="### Changes recommended\n\nBug."):
+            return review("copilot-pull-request-reviewer", state, body=body, commit=commit,
+                          submittedAt=f"2026-11-07T0{hour}:00:00Z")
+
+        def answer(sha):
+            return dict(comment(
+                f"Copilot findings answered on {sha}:\n\n- Bug: fixed.\n\n"
+                "_Posted by Claude Code (AI agent) --- not written by a human._",
+                "d-morrison", "2026-11-07T08:00:00Z"), authorAssociation="MEMBER")
+
+        def decide(reviews, comments):
+            return gate.evaluate(MERGE_CMD, pr(reviews=reviews, comments=comments))["decision"]
+
+        first, second = copilot("1111111aaaa", 4), copilot("2222222bbbb", 5)
+        both = [answer("1111111"), answer("2222222")]
+        self.assertEqual(decide([first, second], [CLEAN_VERDICT] + both), "allow")
+        self.assertEqual(decide([first, second], [CLEAN_VERDICT] + both[1:]), "deny")
+        self.assertEqual(decide([first, second], [CLEAN_VERDICT] + both[:1]), "deny")
+
+        for state in ("DISMISSED", "APPROVED"):
+            between = copilot("3333333cccc", 4, state=state, body="")
+            older = copilot("1111111aaaa", 3)
+            self.assertEqual(
+                decide([older, between, second], [CLEAN_VERDICT] + both[1:]), "deny")
+
+        formal = copilot("1111111aaaa", 4, state="CHANGES_REQUESTED")
+        self.assertEqual(decide([formal, second], [CLEAN_VERDICT] + both), "deny")
+        stale_body = copilot("1111111aaaa", 4, body=(
+            f"### Changes recommended\n\nBug.\n\nReviewed commit: {HEAD}"))
+        self.assertEqual(decide([stale_body], [CLEAN_VERDICT] + both), "deny")
+
+        no_commit = comment("### Verdict\n**Ready for merge**")
+        self.assertEqual(decide([first], [CLEAN_VERDICT] + both), "allow")
+        self.assertEqual(decide([first], [no_commit] + both), "deny")
+        for commit in ("1111111aaaa", HEAD):
+            approved = review("other-human", "APPROVED", commit=commit)
+            self.assertEqual(decide([first, approved], both), "deny")
 
     def test_copilot_approval_recommended_allows(self):
         """A Copilot review recommending approval allows when consensus clean exists."""
@@ -2415,6 +2485,11 @@ def gh_result(rc=0, stdout="", stderr=""):
     return MagicMock(returncode=rc, stdout=stdout, stderr=stderr)
 
 
+def run_origin(workflow, event="pull_request"):
+    """The `gh` result for one Actions run's workflow file and event."""
+    return gh_result(stdout=f".github/workflows/{workflow}.yml\t{event}\n")
+
+
 class TestMain(unittest.TestCase):
     def run_main(self, payload, view=None, comments=None, side_effect=None):
         """Run main() with `gh` mocked: first call is `gh pr view`, second is
@@ -2861,7 +2936,8 @@ class TestMain(unittest.TestCase):
             side_effect=[gh_result(stdout=json.dumps(view_payload)),
                          gh_result(stdout=json.dumps(state["comments"])),
                          gh_result(stdout=json.dumps([])),
-                         gh_result(stdout=json.dumps(rest_check_runs))],
+                         gh_result(stdout=json.dumps(rest_check_runs)),
+                         run_origin("claude-review"), run_origin("claude-review")],
         )
         self.assertEqual(decision["decision"], "allow")
 
@@ -2891,6 +2967,75 @@ class TestMain(unittest.TestCase):
         decision = gate.evaluate(MERGE_CMD, state)
         self.assertEqual(decision["decision"], "deny")
         self.assertIn("build", decision["reason"])
+
+    def rest_cancelled_after_success(self, *run_lookups, rollup=None):
+        """Decide a merge whose REST rows show run 1 succeeding, then run 2 cancelled."""
+        state = pr(comments=[CLEAN_VERDICT], checks=[])
+        if rollup:
+            state["statusCheckRollup"] = rollup
+        view_payload = {k: state[k] for k in
+                        ("url", "author", "reviews", "statusCheckRollup",
+                         "headRefOid", "reviewRequests") if k in state}
+        rows = [
+            {"name": "validate", "status": "completed", "conclusion": conclusion,
+             "completed_at": f"2026-12-22T08:0{run}:00Z",
+             "details_url": f"https://github.com/o/r/actions/runs/{run}/job/1"}
+            for run, conclusion in ((1, "success"), (2, "cancelled"))
+        ]
+        return self.run_main(
+            self.payload(MERGE_CMD),
+            side_effect=[gh_result(stdout=json.dumps(view_payload)),
+                         gh_result(stdout=json.dumps(state["comments"])),
+                         gh_result(stdout=json.dumps([])),
+                         gh_result(stdout=json.dumps(rows)), *run_lookups],
+        )[0]
+
+    def test_rest_cancelled_run_beside_success_of_its_workflow_allows(self):
+        """The cancelled run came last, and both runs are of one workflow (ai-config#7129)."""
+        self.assertEqual(
+            self.rest_cancelled_after_success(run_origin("validate"), run_origin("validate"))["decision"],
+            "allow")
+
+    def test_rest_cancelled_pr_run_beside_dispatched_success_allows(self):
+        """A dispatched run and a pull_request run both evaluate the PR."""
+        self.assertEqual(
+            self.rest_cancelled_after_success(
+                run_origin("validate"), run_origin("validate", "workflow_dispatch"))["decision"],
+            "allow")
+
+    def test_rest_cancelled_run_beside_other_success_denies(self):
+        """Another workflow, a push run, or a run that cannot be read excuses nothing."""
+        failed = gh_result(rc=1, stderr="HTTP 403")
+        lookups = {
+            "another workflow": (run_origin("lint"), run_origin("validate")),
+            "push success": (run_origin("validate"), run_origin("validate", "push")),
+            "cancelled run unreadable": (failed,),
+            "success unreadable": (run_origin("validate"), failed),
+            "lookup timed out": (gate.subprocess.TimeoutExpired("gh", 2),),
+        }
+        for label, results in lookups.items():
+            with self.subTest(label):
+                self.assertEqual(self.rest_cancelled_after_success(*results)["decision"], "deny")
+
+    def test_cancelled_run_beside_same_named_workflow_denies(self):
+        """The rollup shows a display name, which another workflow file may share."""
+        rollup = [{"name": "validate", "workflowName": "CI", "status": "COMPLETED",
+                   "conclusion": "SUCCESS", "completedAt": "2026-12-22T08:01:00Z",
+                   "detailsUrl": "https://github.com/o/r/actions/runs/1/job/1"}]
+        self.assertEqual(
+            self.rest_cancelled_after_success(
+                run_origin("lint"), run_origin("validate"), rollup=rollup)["decision"],
+            "deny")
+
+    def test_run_lookups_are_bounded(self):
+        rollup = [{"name": "validate", "conclusion": conclusion,
+                   "detailsUrl": f"https://github.com/o/r/actions/runs/{run}/job/1"}
+                  for run, conclusion in enumerate(["CANCELLED"] + ["SUCCESS"] * 40)]
+        answers = [run_origin("validate")] + [run_origin("lint")] * 40
+        with patch.object(gate.subprocess, "run", side_effect=answers) as lookup:
+            gate.mark_cancelled_after_pass(rollup, "o/r", None)
+        self.assertEqual(lookup.call_count, gate.MAX_RUN_LOOKUPS)
+        self.assertFalse(rollup[0]["sameJobPassed"])
 
     def test_check_runs_from_rest_unresolved_cancelled_run_denies(self):
         state = pr(comments=[CLEAN_VERDICT], checks=[])
@@ -3728,6 +3873,15 @@ class UnavailableNoticeParityTests(unittest.TestCase):
                     gate.is_reviewer_unavailable_notice(body),
                     self.checker.is_reviewer_unavailable_notice(body),
                 )
+
+    def test_copilot_answer_code_matches(self):
+        """The two copies of the answer form must not drift (ai-config#3033)."""
+        for name in ("COPILOT_ANSWER_RE", "COPILOT_ANSWER_ITEM_RE", "COPILOT_ANSWER_FOOTER_RE"):
+            mine, theirs = getattr(gate, name), getattr(self.checker, name)
+            self.assertEqual((mine.pattern, mine.flags), (theirs.pattern, theirs.flags))
+        for name in ("copilot_answer_sha", "copilot_answered"):
+            self.assertEqual(inspect.getsource(getattr(gate, name)),
+                             inspect.getsource(getattr(self.checker, name)))
 
     def test_review_body_markers_match(self):
         self.assertEqual(gate.REVIEW_BODY_MARKERS, self.checker.REVIEW_BODY_MARKERS)

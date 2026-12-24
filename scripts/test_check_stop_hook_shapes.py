@@ -49,7 +49,7 @@ def repo_with(hook_source, baseline=""):
     root = Path(tempfile.mkdtemp())
     (root / "hooks").mkdir()
     (root / "hooks" / "h.py").write_text(hook_source, encoding="utf-8")
-    cfg = {"hooks": {"Stop": [{"hooks": [{"command": "python3 hooks/h.py"}]}]}}
+    cfg = {"hooks": {"Stop": [{"hooks": [{"script": "h.py"}]}]}}
     (root / "hooks" / "hooks.json").write_text(json.dumps(cfg), encoding="utf-8")
     pairs = {tuple(line.split()) for line in baseline.splitlines() if line.strip()}
     return cshs.evaluate(root, pairs)

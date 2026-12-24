@@ -12,7 +12,7 @@ time, so this hook fires at the end of the turn that pushed.
 
 WHAT IT CHECKS
 --------------
-In the current turn (the records after the last real user prompt), if the
+In the current turn (the records after the last one that opens a turn, a wake included), if the
 last PUSH (`git push`, or the MCP `push_files`, `create_or_update_file` and
 `delete_file` tools) has no later PR-body WRITE (`update_pull_request` with a
 title or body, `create_pull_request`, `gh pr edit` with `--title`, `--body`
@@ -35,6 +35,7 @@ _LIB = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "scripts"
 if os.path.isdir(_LIB):
     sys.path.insert(0, os.path.realpath(_LIB))
 from agent_notice import stop_notice  # noqa: E402
+from transcript_meta import opens_stop_turn  # noqa: E402
 from shellcmd import git_subcommand, simple_commands, strip_env  # noqa: E402
 
 PUSH_TOOLS = ("push_files", "create_or_update_file", "delete_file")
@@ -47,15 +48,6 @@ def blocks(record):
     if isinstance(content, list):
         return [b for b in content if isinstance(b, dict)]
     return []
-
-
-def is_real_prompt(record):
-    if record.get("type") != "user" or record.get("isMeta"):
-        return False
-    content = (record.get("message") or {}).get("content")
-    if isinstance(content, str):
-        return bool(content.strip())
-    return any(b.get("type") == "text" for b in blocks(record))
 
 
 def is_patch_on_pull(args):
@@ -117,7 +109,7 @@ def unrefreshed_push(path):
                 record = json.loads(line)
             except ValueError:
                 continue
-            if is_real_prompt(record):
+            if opens_stop_turn(record):
                 events = []
                 continue
             for block in blocks(record):

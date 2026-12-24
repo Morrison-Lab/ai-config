@@ -102,6 +102,10 @@ without asking confirmation before every merge.
   An id the relaying agent typed into its own note counts nowhere.
   So when the guard refuses, ask the user to type `mwc` in the thread that merges.
   A relay that paraphrases the user without an id is not a merge grant, and neither are a peer session's own words.
+  **When you relay a grant**, read the user's message first, and attach it by id in the call's `context_message_ids`.
+  A general instruction that names no merge ("fix the safety check", "go ahead") is not an `mwc`, so do not relay it as one (ai-config#5208).
+  `hooks/no-uncited-merge-grant-relay.py` denies the plainest wordings of such a relay when it attaches none of his messages.
+  It cannot read the attached message, so the receiver still reads it and refuses one that grants nothing.
   A `daytb` or `away` grant is not one either: `daytb` hands back one decision and never extends to a merge, per `CLAUDE.md`'s judgment-grants section.
   An agent cannot verify an id itself, so name it in the acknowledgement and let the owner audit the thread.
 - **Scope Limit**: An MWC grant applies ONLY to PRs that are 100% clean
@@ -176,20 +180,13 @@ without asking confirmation before every merge.
   GitHub reports the PR mergeable,
   and the latest review names that head
   ([#5675](https://github.com/Morrison-Lab/ai-config/issues/5675)).
-  On a direct merge a conflict, a base-drift failure, or a base that
-  requires an up-to-date branch means an update pinned to the
-  recorded head (`PUT .../pulls/<N>/update-branch` with
-  `expected_head_sha`, or the MCP tool's `expectedHeadSha`; a `422`
-  whose message names an expected-head mismatch (match on the substring `expected head sha`, since the live text carries a curly apostrophe and a trailing period that this ASCII rendering cannot show)
-  means another writer moved the head only if the live `headRefOid` no longer
-  equals the SHA you pinned --- re-read it and compare before settling
-  ownership, since a correctly-lengthed but wrong-content SHA (most often one
-  guessed or padded from an abbreviation instead of read in full) produces
-  the byte-identical message with no other writer involved,
-  and any other `422` is a failed update to stop on),
-  a wait of a few minutes at most until `headRefOid` changes (the update is
-  asynchronous; expiry is a failed update to stop on and report),
-  recording that SHA,
+  On a direct merge, stop and report a base that requires an up-to-date
+  branch, since the merge hook has no case for it.
+  A conflict or a base-drift failure means an update by hand
+  (`git merge origin/<base>` in a checkout that holds the recorded head, then a push,
+  since a hook refuses GitHub's `update-branch` call; the update bullet of
+  `clean-is-a-snapshot` has the cases),
+  recording the SHA you pushed,
   a currency check on it,
   a full re-run of the gate pinned to it,
   then a check immediately before the merge command that the live head
@@ -918,7 +915,7 @@ All three can refuse the same command, in whatever order the harness happens to 
    No environment variable, no `/mwc` grant, and no in-conversation user instruction clears it, because it is a harness permission-mode decision about the session rather than a question of who authorized what.
    [`remind-retry-before-declaring-blocked.py`](../../hooks/remind-retry-before-declaring-blocked.py) covers what a classifier denial does and does not license (an identical retry is still worth one try;
    varying the command or switching to a different tool for the same goal is the move Pattern 43 in `memories/mistake-patterns.md` warns feeds the classifier's own suspicion);
-   past a second denial of the same goal, hand the decision to the user rather than continuing to probe.
+   after the second denial of the same call, stop and hand the decision to the user rather than continuing to probe (one identical retry, per [#3008](https://github.com/Morrison-Lab/ai-config/issues/3008)).
 
 Refusals from these three arrive one at a time, and each looks like "the merge guard" to a reader who is going by symptom (a blocked merge) rather than by the message text.
 Reading which one actually spoke, and applying that mechanism's own remedy, is the fix --- not re-issuing the last thing that worked for a different refusal.

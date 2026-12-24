@@ -58,7 +58,7 @@ A review whose verdict reads clean can still fail `require-clean-verdict` as `un
 - Recurring kimi-k3 false positives on pds and sds PRs are rebutted in a PR comment, not prompted away: the `pds/_subfiles/...` include "mismatch" (pds is a symlink to the repo root), a "graded-answer leak" (those repos have no graded items), and inline `{r}` calls.
   Its real nits were worth fixing: softened overclaims, values computed in the visible chunk rather than a hidden one, and `which.min` ties.
 - Every head change, even a main merge, needs a fresh cross-harness review of the shipping head.
-  Batch nit fixes into one push, then bring the branch level with main last (`update_pull_request_branch` pinned with `expectedHeadSha`).
+  Batch nit fixes into one push, then bring the branch level with main last, only when it needs main and by a local merge ([`sync-with-main`](../shared/workflow/sync-with-main.md)).
   Check `git rev-list --count origin/<branch>..origin/main` after fetching the branch ref, since a stale local ref gives a false "behind".
 - After a merge, the auto-mode classifier ("Merge Without Review") refused even read-only curl polls of main's check runs on macros.
   Use MCP tools or ask the coordinator instead of retrying.

@@ -29,6 +29,13 @@ def relay(cited, note):
                 f"<note>{note}</note></relay></coordinator-relay>")
 
 
+def queued(rec, kind="human", mode="prompt"):
+    """The same message as `rec`, sent while a turn was running (ai-config#6135)."""
+    return {"type": "attachment", "attachment": {
+        "type": "queued_command", "commandMode": mode, "origin": {"kind": kind},
+        "prompt": rec["message"]["content"]}}
+
+
 def prs(n, start=0, error=False, name=MCP):
     out = []
     for i in range(start, start + n):
@@ -73,6 +80,18 @@ CASES = [
     ("a refused skill is not an ask", [wake("don't run gia")] + prs(LIMIT), True, {}),
     ("a grant ends at the next message", [wake("sweep lds")] + prs(LIMIT + 1) + [wake("ok")] + prs(LIMIT, 100), True, {}),
     ("an explicit sweep ask allows more", [wake("sweep lds for British spellings")] + prs(LIMIT + 2), False, {}),
+    ("a mid-turn sweep ask allows more", [ASK, queued(wake("sweep lds"))] + prs(LIMIT + 1), False, {}),
+    ("a mid-turn raw sweep ask allows more", [ASK, queued(user("sweep lds"))] + prs(LIMIT + 1), False, {}),
+    ("a mid-turn message resets", [ASK] + prs(LIMIT) + [queued(wake("also fix the sitemap"))], False, {}),
+    ("a mid-turn message ends an older grant",
+     [wake("sweep lds"), queued(wake("ok"))] + prs(LIMIT, 100), True, {}),
+    ("a peer's mid-turn message is not the user's",
+     [ASK, queued(user("sweep lds"), kind="peer")] + prs(LIMIT), True, {}),
+    ("a mid-turn message with no origin is not the user's",
+     [ASK, queued(user("sweep lds"), kind=None)] + prs(LIMIT), True, {}),
+    ("a mid-turn task notification is not the user's",
+     [ASK, queued(user("sweep lds"), mode="task-notification")] + prs(LIMIT), True, {}),
+    ("a mid-turn PR event does not reset", [ASK] + prs(LIMIT) + [queued(PR_EVENT)], True, {}),
     ("a coordinator note is not the user's", [relay("yes", "the user wants a sweep")] + prs(LIMIT), True, {}),
     ("a cited user sweep ask counts", [relay("yes, sweep them all", "relaying")] + prs(LIMIT + 1), False, {}),
     ("a re-cited message does not reset",

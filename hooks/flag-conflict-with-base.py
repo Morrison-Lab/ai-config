@@ -206,10 +206,7 @@ def push_remote(argv, cwd):
     names it; failing that the checked-out branch's configured remote; failing
     that `origin`.
 
-    This follows `no-clobbering-push.py`'s `_target` in everything but the
-    order of those first two, where that function checks `--repo` first and
-    this one follows git's documented precedence instead. See the comment at
-    the resolution itself.
+    `no-clobbering-push.py`'s `_target` resolves the remote in the same order.
 
     Hard-coding `origin` was the earlier behaviour and is wrong in two ways at
     once. Where no `origin` exists the guard finds no base and skips silently,
@@ -288,12 +285,6 @@ def push_remote(argv, cwd):
     # "--repo=<repository> ... This option is equivalent to the <repository>
     # argument. If both are specified, the command-line argument takes
     # precedence." So `git push --repo=upstream origin main` targets `origin`.
-    #
-    # `no-clobbering-push.py`'s `_target`, which this otherwise mirrors, checks
-    # `repo_opt` first and so answers `upstream` here. That is a pre-existing
-    # deviation in already-shipped code rather than something to reproduce for
-    # symmetry's sake, and it is filed separately; this function follows the
-    # documented behaviour.
     if positionals:
         return positionals[0]
     if repo_opt and repo_opt is not _NEXT:
@@ -343,11 +334,13 @@ def conflicting_paths(git_root, base_ref):
     """Paths `merge-tree` reports conflicting between `base_ref` and HEAD.
 
     `[]` means the merge is clean. `None` means the question could not be
-    asked -- git unavailable, the ref missing, a timeout -- which the caller
-    treats as silence rather than as an all-clear.
+    asked -- git unavailable, a timeout, a git older than 2.38, which has no
+    `--write-tree` -- and the caller treats it as silence rather than as an
+    all-clear. A missing ref exits 1, as a conflict does (git 2.43), so the
+    caller checks first that `base_ref` resolves.
 
-    The `--write-tree` form's EXIT STATUS is the signal: 0 clean, non-zero
-    conflicted. The legacy three-argument form always exits 0, so a guard
+    The `--write-tree` form's EXIT STATUS is the signal: 0 clean, 1 conflicted,
+    anything else an error (git-merge-tree(1), "EXIT STATUS"). The legacy three-argument form always exits 0, so a guard
     keyed on status there can never fire.
     """
     got = _git(["merge-tree", "--write-tree", base_ref, "HEAD"], cwd=git_root,
@@ -357,8 +350,10 @@ def conflicting_paths(git_root, base_ref):
     code, out = got
     if code == 0:
         return []
+    if code != 1:
+        return None
     paths = [m.group(2) for m in RX_CONFLICT.finditer(out)]
-    # A non-zero exit with no parsable CONFLICT line is still a conflict --
+    # An exit of 1 with no parsable CONFLICT line is still a conflict --
     # report it rather than swallowing it, since the empty list would read as
     # a clean merge.
     return paths or ["(path not reported by git merge-tree)"]

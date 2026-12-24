@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import sys
+import time
 
 spec = importlib.util.spec_from_file_location("subject", sys.argv[1])
 subject = importlib.util.module_from_spec(spec)
@@ -624,6 +625,18 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
+# ai-config#2036: a daemon that cannot be spawned ends the controller with the
+# cause on stderr, which ensure-open-pr-monitor.py reports.
+with tempfile.TemporaryDirectory() as empty_dir:
+    with patch.object(subject, "STATE_PATH", os.path.join(empty_dir, "s.json")), \
+            patch.object(subject.subprocess, "Popen", side_effect=OSError("no memory")):
+        try:
+            subject.ensure()
+        except SystemExit as stopped:
+            assert "no memory" in str(stopped), stopped
+        else:
+            raise AssertionError("ensure() hid a failed spawn")
+
 with tempfile.TemporaryDirectory() as pydir:
     py_exe = Path(pydir) / "python.exe"
     pyw_exe = Path(pydir) / "pythonw.exe"
@@ -635,6 +648,31 @@ with tempfile.TemporaryDirectory() as pydir:
     with patch.object(subject, "IS_WINDOWS", False), patch.object(sys, "executable", str(py_exe)):
         resolved = subject.resolve_interpreter()
         assert resolved == str(py_exe), f"expected {py_exe}, got {resolved}"
+
+# Each poll deletes the temporary state files a killed monitor left behind,
+# and no other file (ai-config#2106).
+with tempfile.TemporaryDirectory() as d:
+    old = time.time() - subject.POLL_SECONDS - 60
+    ages = {
+        "all-open-prs.json.11.tmp": old,
+        "0123456789abcdef.json.12.tmp": old,
+        "all-open-prs.json.13.tmp": time.time(),
+        "all-open-prs.json": old,
+        "0123456789abcdef.json": old,
+        "notes.tmp": old,
+    }
+    for name, mtime in ages.items():
+        Path(d, name).touch()
+        os.utime(Path(d, name), (mtime, mtime))
+    with patch.object(subject, "STATE_PATH", os.path.join(d, "all-open-prs.json")), \
+         patch.object(subject, "poll_once"), \
+         patch.object(subject.time, "sleep", side_effect=InterruptedError):
+        try:
+            subject.monitor()
+        except InterruptedError:
+            pass
+    left = sorted(os.listdir(d))
+    assert left == sorted(list(ages)[2:]), left
 
 # Every child process must be started without a console window. The daemon
 # runs under pythonw, so on Windows a console program it launches gets a NEW
@@ -667,4 +705,5 @@ assert not _bare, f"subprocess calls without NO_WINDOW at lines {_bare}"
 print("PASS: GitHub and GitLab CLIs are resolved or refused at startup; "
       "the GitHub search covers the opened, assigned, and workflow-bot arms; "
       "failures accumulate an error streak that success resets; "
+      "a poll deletes orphaned temporary state files; "
       "every child process starts without a console window")

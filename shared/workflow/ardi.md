@@ -292,7 +292,7 @@ RECOMMENDATION or question whose proposed action is ordinary ARDI work.**
 See [`ardi.cases.md`](ardi.cases.md), "A merge gate is not a work gate".
 
 **Self-review against the project's own stated conventions before every
-push, not just the first --- and don't just re-read the criteria, actually
+push that starts a review, not just the first --- and don't just re-read the criteria, actually
 run the applicable review skills against your own diff and iterate on
 what they find, the same ARD cycle you'd run against an external
 reviewer's findings.** Don't treat the review bot as the mechanism that
@@ -338,7 +338,8 @@ ending "shall we accept the current state?".
 
 - **The local checks.**
   The self-apply-your-conventions rule directly above already requires running
-  the project's own review skills against your own diff before every push.
+  the project's own review skills against your own diff before every push that
+  starts a review.
   The increment at round three is to name the one check that would have caught
   *this* round's findings, and to run it from then on.
 - **The approach.**
@@ -353,7 +354,7 @@ ending "shall we accept the current state?".
   rather than for another fix.
 - **The independence of the reviewer.**
   The pre-push checklist below already requires an `adversarial-reviewer`
-  subagent pass on every push, and that pass is same-family by construction.
+  subagent pass on every push that starts a review, and that pass is same-family by construction.
   The increment at round three is a *cross-family* round on top of it, never in
   place of it.
   A forge round is metered and slower than a local one --- the three rounds on
@@ -414,7 +415,7 @@ Three rounds of unrelated classes point at the approach instead.
   a comparable count next round is the more likely reading while style, trimming, and caveat findings remain in scope.
 - **Don't:** read the cross-family round as where local review begins;
   [`adversarial-self-review`](adversarial-self-review.md) requires a local pass
-  on every push, from the first.
+  on every push that starts a review, from the first.
 - **Don't:** report having considered the process when nothing about the next
   round changed;
   the round count is a prompt to change something, not a step to record.
@@ -449,7 +450,7 @@ The plain run (`--base origin/main`) took over 10 minutes (measured 2026-11-18 i
   A second such literal, added in a later fix round, was caught only because the validation run was repeated.
 - **Don't:** treat the hook's own suite passing as the validation run.
 
-- [ ] **A separate `adversarial-reviewer` subagent reviewed this diff and returned a clean verdict** --- dispatched in the foreground against `git diff origin/<default-branch>...HEAD`, briefed with the standards rather than with your rationale for the change, with every finding Addressed, Rebutted, or Deferred to a tracked issue, and re-dispatched after the last commit so its `Reviewed-Commit:` fingerprint names the commits the push would ship ([`adversarial-self-review`](adversarial-self-review.md)).
+- [ ] **When this push starts a review, a separate `adversarial-reviewer` subagent reviewed this diff and returned a clean verdict** --- dispatched in the foreground against `git diff origin/<default-branch>...HEAD`, briefed with the standards rather than with your rationale for the change, with every finding Addressed, Rebutted, or Deferred to a tracked issue, and re-dispatched after the last commit so its `Reviewed-Commit:` fingerprint names the commits the push would ship ([`adversarial-self-review`](adversarial-self-review.md)).
   An inline pass under a reviewer framing does not satisfy this, and reads identically in the output --- the test is whether an `Agent` call was made.
 - [ ] **The whole test suite ran**, not the files you predicted the change
       touches, and the tests/failed/**skipped** triple was read --- a

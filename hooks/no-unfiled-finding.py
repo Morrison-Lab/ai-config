@@ -92,9 +92,12 @@ def visible_prose(text):
 
 # Already-filed talk. A message reporting an issue that exists is the
 # CORRECT behaviour and must never be blocked.
+# `#12`, `repo#12` and `owner/repo#12`, bare or as the link text of `[...](...)`,
+# the form CLAUDE.md asks for (ai-config#1949).
+_REF = r"\[?(?:(?:[\w.-]+/)?[\w.-]+)?#\d+"
 RX_ALREADY = re.compile(
-    r"\bfiled (as |it |them )?#?\d+|\btracked (in|by) #?\d+|"
-    r"\bopened #?\d+|\bcommented on #?\d+|\bsee #\d+|\(#\d+\)",
+    r"\b(?:filed (?:as |it |them |it as |them as )?|tracked (?:in|by) |opened |commented on )(?:\d+|" + _REF + r")|"
+    r"\bsee " + _REF + r"|\((?:#\d+|\[(?:[\w.-]+/)?[\w.-]*#\d+\]\([^)\s]*\))\)",
     re.I,
 )
 

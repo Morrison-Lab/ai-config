@@ -110,7 +110,8 @@ def scan(transcript_path, user_bodies, typed):
                             and is_pr_create(b.get("name") or "", b.get("input")):
                         pending.append(b.get("id"))
                 continue
-            if rec.get("type") != "user":
+            queued = card_answer.queued_human_prompt(rec)  # sent while a turn was running
+            if rec.get("type") != "user" and not queued:
                 continue
             if isinstance(content, list):
                 for b in content:
@@ -121,7 +122,7 @@ def scan(transcript_path, user_bodies, typed):
                             count += 1
             if rec.get("isMeta") or rec.get("isSidechain") or rec.get("isCompactSummary"):
                 continue
-            text = prompt_text(content)
+            text = queued or prompt_text(content)
             if not text:
                 continue
             relayed = "<coordinator-relay" in text  # a relay may cite an old message again

@@ -51,14 +51,21 @@ Changing an existing hook's event or matcher in `hooks/hooks.json` needs the sam
 On Windows, Python reads a piped standard input in the system's ANSI code page, not UTF-8.
 A right double curly quote in a prompt then stops the hook's JSON parse, and the hook fails open ([#5468](https://github.com/Morrison-Lab/ai-config/issues/5468)).
 
-- **Do:** register every Python hook as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/<name>.py"`.
-  `scripts/gen-hooks-plugin.py` stops on a Python command without the flag, and so does `validate`.
+- **Do:** register every Python hook as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_live.py" <name>.py`.
+  `scripts/gen-hooks-plugin.py` stops on a Python command in any other form, and so does `validate`.
+  `hooks/_live.py` runs the hook from a newer copy of `main` when a long-lived cloud session has one ([#6401](https://github.com/Morrison-Lab/ai-config/issues/6401)).
 - **Don't:** register a bare `python3` command, or fix the encoding inside one hook, which leaves the rest broken.
+
+A session is shown one refusal per call, so a post with three problems used to be sent four times.
+When a hook refuses a project post (`mcp__hearthbot__...`), `hooks/_live.py` runs the other hooks on that tool and adds their refusals to its text ([#6839](https://github.com/Morrison-Lab/ai-config/issues/6839)).
+
+- **Do:** report every finding of one check in a single `permissionDecisionReason`, and let the launcher add the other checks.
+- **Don't:** merge several post checks into one hook so that they report together.
 
 A GitHub MCP server can be registered under a name other than `github`, and its tools then have other names (`mcp__github-local__merge_pull_request`).
 `hooks/forward-renamed-github-mcp.py` runs the hooks bound to `mcp__github__...` for those tools ([#6986](https://github.com/Morrison-Lab/ai-config/issues/6986)).
 
-- **Do:** bind a hook on GitHub MCP tools to the standard `mcp__github__...` names, on `PreToolUse` or `PostToolUse`, with the plain `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/<name>.py"` command, which is the only form the forwarder reproduces.
+- **Do:** bind a hook on GitHub MCP tools to the standard `mcp__github__...` names, on `PreToolUse` or `PostToolUse`, with the plain `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_live.py" <name>.py` command, which is the only form the forwarder reproduces.
 - **Don't:** add a second server name to a matcher or a script, which covers one computer and misses the next.
 
 The forwarder does not run for a hook on another tool or event, such as `Bash` or `Stop`, so that hook's transcript still has the other names ([#7004](https://github.com/Morrison-Lab/ai-config/issues/7004)).

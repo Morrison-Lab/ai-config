@@ -373,6 +373,15 @@ Report a thread that stalled without asking, an ask about a PR whose merge was n
 Report what they missed.
 See [`ask-for-manual-approval`](../../shared/workflow/ask-for-manual-approval.md#a-refused-merge-under-a-standing-grant) ([ai-config#6263](https://github.com/Morrison-Lab/ai-config/issues/6263)).
 
+## Merge grants relayed without the user's words
+
+On a transcript or thread, find each message to another session that says the user granted a merge, and read the attached message yourself.
+Report a relay with no attached message, one whose attached message names no merge ("fix the safety check", "go ahead"), and one that names more PRs than the user did.
+Report a merge made on such a relay too.
+`hooks/no-uncited-merge-grant-relay.py` denies the plainest wordings with no attachment, and cannot read an attachment.
+Report what it missed.
+See the relayed-grant bullet in [`mwc`](../../skills/mwc/SKILL.md) ([ai-config#5208](https://github.com/Morrison-Lab/ai-config/issues/5208)).
+
 ## Dependency bumps held for a merge word
 
 On a transcript, report, PR comment or decision card about a PR whose every change is infra or a dependency bump (a submodule pointer, a lockfile or toolchain pin, a GitHub Actions version, a vendored extension), check that the agent merged it under the standing infra grant once fully clean.
@@ -440,6 +449,13 @@ See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-ca
 On a diff, script or command that runs `git filter-branch` or `git filter-repo`, check that it runs in a throwaway clone and that a person asked for the rewrite.
 Read the diff; do not report `hooks/no-git-history-rewrite.py`'s verdict as your finding.
 See [`destructive-actions-catalog`](../../shared/workflow/destructive-actions-catalog.md#history-rewrites).
+
+## Repository deletion and access changes
+
+On a diff, script, workflow or command that deletes, archives, unarchives, transfers or re-scopes a repository, deletes an issue or an organization, or changes who has access, check that the user's own words name that change and its target.
+Look for the routes the hook does not read: `curl`, a GraphQL mutation, a body passed with `--input`, an endpoint built from a variable set elsewhere, a command run by `find -exec`, by process substitution, or from a heredoc, and an unquoted `$(...)` inside the `gh` arguments.
+Read the diff; do not report `hooks/no-unasked-repo-admin-change.py`'s verdict as your finding.
+See [`irreversible`](../../shared/workflow/irreversible.md).
 
 ## Deletes through an interpreter
 
@@ -1326,3 +1342,10 @@ gha's `check-heading-titles` reads only the source, so a link that a filter adds
 Do not ask for a missing link on a word of a title: the link belongs in the body.
 
 On a diff that edits a shared rule, skill, hook or script, run `python3 scripts/check-personal-identifiers.py` and flag any machine name (`cf463-NN`), home path or maintainer account the diff adds, which belongs in per-user configuration (ai-config#5187).
+
+## Page without section headings
+
+On a diff that changes a notes page or a file it includes, list the page's section headings as rendered, includes expanded.
+Flag a long page with none or only one, and a long stretch before the first ([`grouping-levels`](../../shared/writing/grouping-levels.md#check-the-headings-of-every-page-you-change), Ezra, 2026-12-23).
+gha's `check-heading-siblings` counts headings and words, so whether each heading names what its section holds is yours to judge.
+Do not flag a short redirect stub.

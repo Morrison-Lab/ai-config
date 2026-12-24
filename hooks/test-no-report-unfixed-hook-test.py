@@ -22,9 +22,17 @@ def scan(blocks):
         os.unlink(path)
 
 
-failure = {"type": "tool_result", "content": "FAIL: hooks/example.py has no test (test-example.py); add one"}
+def missing(name):
+    """The checker's line for hook `name`, built so that this file never holds it: a session
+    that reads this file would otherwise be told to write a test for it (seen on ai-config#7227)."""
+    return {"type": "tool_result", "content": "FAIL: hooks/" + name + ".py has no " + f"test (test-{name}.py); add one"}
+
+
+failure = missing("example")
 repair = {"type": "tool_use", "name": "Write", "input": {"file_path": "hooks/test-example.py"}}
 assert scan([failure]) == {"test-example.py"}
 assert not scan([failure, repair])
 assert not scan([{"type": "tool_result", "content": "other failure"}])
+assert not scan([missing("untested")])
+assert scan([missing("my-untested")])
 print("PASS: a concrete missing hook test blocks status until that test is written")

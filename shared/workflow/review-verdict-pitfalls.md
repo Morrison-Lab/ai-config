@@ -278,7 +278,8 @@ Three consequences for driving a PR to fully clean:
   Don't stall a PR waiting for a reviewer that is refusing --- but don't quietly downgrade to self-review either while another external reviewer is answering normally.
 - **Reviewers fail independently.**
   One can be quota-dead while another reviews the same head normally, so check each one rather than generalizing from the first refusal.
-- **Keep re-requesting each round anyway.** A quota resets on its own schedule, so a reviewer that refused a few pushes ago can come back mid-session --- which is exactly what criterion 2's "re-check availability right before declaring clean" is for.
+- **Keep re-requesting each round anyway, except Copilot, which reviews a PR once** (Ezra's card, 2026-12-23, "Once per PR", [ai-config#3033](https://github.com/Morrison-Lab/ai-config/issues/3033)).
+  A quota resets on its own schedule, so a reviewer that refused a few pushes ago can come back mid-session --- which is exactly what criterion 2's "re-check availability right before declaring clean" is for.
   Say so explicitly when reporting a PR ready: name which reviewer's verdict the clean call rests on, and which one never weighed in at this head.
 
 The mechanics of detecting a refusal (it arrives as a posted review, not an API error, so the request call's success proves nothing) are in [`memories/copilot-reviews.md`](../../memories/copilot-reviews.md).

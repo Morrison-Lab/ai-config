@@ -330,6 +330,173 @@ def _test_own_actions_job():
     check("a Copilot job with no step list still blocks (#6414)",
           not ok and len(blocking(issues)) == 1)
 
+    # The user's waiver of one failed check run or one reviewer, by name
+    # (ai-config#5046, #5566).
+    waived_runs = json.dumps({"check_runs": [
+        {"id": 40, "name": "lint", "status": "completed", "conclusion": "success"},
+        {"id": 41, "name": "validate (macos)", "status": "completed", "conclusion": "failure"},
+        {"id": 42, "name": "build", "status": "completed", "conclusion": "failure"},
+        {"id": 43, "name": "build", "status": "completed", "conclusion": "failure"},
+        {"id": 44, "name": "validate", "status": "completed", "conclusion": "failure"},
+        {"id": 45, "name": "relay:kimi-k3", "status": "completed", "conclusion": "failure"}]})
+
+    def waived_main(*argv, failing=(41,), comments=()):
+        runs = json.loads(waived_runs)
+        runs["check_runs"] = [r for r in runs["check_runs"] if r["id"] in (40, *failing)]
+        reset()
+        for held in (checker._WAIVED_REVIEWERS, checker._WAIVED_RUNS, checker._WAIVED,
+                     checker._REVIEWERS_SEEN):
+            held.clear()
+        pr = PullRequest.__new__(PullRequest)
+        pr.pr_num, pr.repo = "5", TEST_REPO
+        pr._fetcher = lambda c: checker.run_cmd(c)
+        pr._data = {"headRefOid": "a" * 40, "headRefName": "b", "state": "OPEN",
+                    "reviewDecision": "", "comments": list(comments), "reviews": []}
+        pr._check_runs = None
+        out = io.StringIO()
+        quiet = {name: (True, []) for name in (
+            "check_review_threads", "check_maintainer_feedback", "check_copilot_suppressed",
+            "check_base_drift", "check_required_checks", "check_section_links",
+            "check_preview_deployed", "check_merge_blockers")}
+        with contextlib.ExitStack() as stack:
+            for name, value in quiet.items():
+                stack.enter_context(patch.object(checker, name, return_value=value))
+            stack.enter_context(patch.object(
+                checker, "check_review_comments",
+                *([original_check_review_comments] if comments else []),
+                **({} if comments else {"return_value": (True, [])})))
+            stack.enter_context(patch.object(checker, "check_ci_runs", original_check_ci_runs))
+            stack.enter_context(patch.object(checker, "_commit_status_issues", return_value=[]))
+            stack.enter_context(patch.dict(os.environ, _actions_env(CLAUDE_CODE_REMOTE=""), clear=True))
+            stack.enter_context(patch.object(checker, "get_pr_info", return_value=pr))
+            stack.enter_context(patch.object(checker, "resolve_repo", return_value=TEST_REPO))
+            stack.enter_context(patch.object(checker, "_commit_activity", return_value=None))
+            stack.enter_context(patch.object(
+                checker, "run_cmd",
+                side_effect=lambda c: json.dumps(runs) if "check-runs" in c[-1] else "{}"))
+            stack.enter_context(patch.object(sys, "argv", ["checker", "5", "-R", TEST_REPO, *argv]))
+            stack.enter_context(contextlib.redirect_stdout(out))
+            try:
+                checker.main()
+                code = 0
+            except SystemExit as exc:
+                code = exc.code
+        for held in (checker._WAIVED_REVIEWERS, checker._WAIVED_RUNS, checker._WAIVED):
+            held.clear()
+        reset()
+        return code, out.getvalue()
+
+    words = ("--waiver-words", "waive validate (macos) on PR 5")
+    code, text = waived_main("--waive-check-run", "41", *words)
+    check("a waived check run passes with its own exit code and line (#5566)",
+          code == checker.WAIVED_EXIT and f"CLEAN EXCEPT WAIVED on HEAD {'a' * 40}" in text
+          and "validate (macos)" in text and "FULLY CLEAN" not in text)
+    code, text = waived_main("--waive-check-run", "41", *words, failing=(41, 42))
+    check("a waiver covers the named run and no other (#5566)",
+          code == 1 and "'build'" in text and "EXCEPT WAIVED" not in text)
+    code, text = waived_main("--waive-check-run", "41", "--waiver-words", "go ahead")
+    check("words that do not name the run waive nothing (#5566)",
+          code == 1 and "does not name the check run" in text)
+    code, text = waived_main("--waive-check-run", "42", "--waiver-words",
+                             "waive preview-build-docs", failing=(42,))
+    check("a name inside a longer one is not named (#5566)", code == 1)
+    code, text = waived_main("--waive-check-run", "41", "--waive-check-run", "44",
+                             *words, failing=(41, 44))
+    check("naming one check does not name another inside it (#5566)",
+          code == 1 and "does not name the check run 'validate' (44)" in text
+          and "'validate (macos)'" in text)
+    code, text = waived_main("--waive-check-run", "41", "--waive-check-run", "44",
+                             "--waiver-words", "waive validate and validate (macos)",
+                             failing=(41, 44))
+    check("naming both checks waives both (#5566)", code == checker.WAIVED_EXIT)
+    code, text = waived_main("--waive-check-run", "42", "--waive-check-run", "43",
+                             "--waiver-words", "waive build", failing=(42, 43))
+    check("a name two failed runs share does not say which is waived (#5566)",
+          code == 1 and "2 failed runs share it" in text)
+    code, text = waived_main("--waive-check-run", "42", "--waive-check-run", "43",
+                             "--waiver-words", "waive builds 42 and 43", failing=(42, 43))
+    check("ids tell two runs of one name apart (#5566)", code == checker.WAIVED_EXIT)
+    code, text = waived_main("--waive-check-run", "99", "--waiver-words", "waive 99", failing=())
+    check("a waiver for a run not on this head blocks (#5566)",
+          code == 1 and "no failed check run with that id" in text)
+    code, text = waived_main("--waive-check-run", "41", "--mwr", *words)
+    check("a waiver cannot be combined with --mwr", code == checker.USAGE_EXIT)
+
+    def bot_comment(body, login, when):
+        return {"body": body, "author": {"login": login}, "createdAt": when,
+                "authorAssociation": "NONE"}
+
+    copilot_no = bot_comment("### Verdict\n\n**Needs more work.**",
+                             "copilot-pull-request-reviewer[bot]", "2026-12-01T00:00:00Z")
+    claude_yes = bot_comment(
+        "**Claude finished review**\n\n### Findings\nNone.\n\n### Verdict\n\n"
+        f"**Ready for merge**\n\nReviewed commit: {'a' * 40}", "github-actions[bot]",
+        "2026-12-02T00:00:00Z")
+    name = checker._reviewer_identity(copilot_no["body"], copilot_no["author"]["login"])
+    both = (copilot_no, claude_yes)
+    code, text = waived_main(failing=(), comments=both)
+    check("a standing not-clean reviewer blocks without a waiver (#5046)",
+          code == 1 and name in text)
+    code, text = waived_main("--waive-reviewer", name, "--waiver-words", "go ahead",
+                             failing=(), comments=both)
+    check("words that do not name the reviewer waive nothing (#5046)",
+          code == 1 and "does not name the reviewer" in text)
+    say = ("--waiver-words", f"merge PR 5 without {name}")
+    code, text = waived_main("--waive-reviewer", name, *say, failing=(), comments=both)
+    check("a waived reviewer no longer blocks (#5046)",
+          code == checker.WAIVED_EXIT and f"reviewer {name.lower()}" in text)
+    code, text = waived_main("--waive-reviewer", name, *say, failing=(), comments=(copilot_no,))
+    check("a waived reviewer leaves the quorum to the others (#5046)",
+          code == 1 and "No automated review" in text)
+    code, text = waived_main("--waive-reviewer", "nobody", "--waiver-words", "waive nobody",
+                             failing=(), comments=(claude_yes,))
+    check("a waiver for an unknown reviewer blocks (#5046)",
+          code == 1 and "no verdict from a bot or relayed reviewer" in text)
+    human_no = dict(bot_comment("### Verdict\n\n**Needs more work.**", "octo", "2026-12-01T00:00:00Z"),
+                    authorAssociation="MEMBER")
+    code, text = waived_main("--waive-reviewer", "octo", "--waiver-words", "waive octo",
+                             failing=(), comments=(human_no, claude_yes))
+    check("a person's objection cannot be waived as a reviewer (#5046)",
+          code == 1 and "from octo" in text and "WAIVED by the user" not in text)
+
+    marked_no = dict(bot_comment("Verdict: Block. This deletes user data.", "octo",
+                                 "2026-12-01T00:00:00Z"), authorAssociation="MEMBER")
+    marker = checker._reviewer_identity(marked_no["body"], "octo")
+    code, text = waived_main("--waive-reviewer", marker, "--waiver-words", f"waive {marker}",
+                             failing=(), comments=(marked_no, claude_yes))
+    check("a person's objection stands under a reviewer's marker too (#5046)",
+          marker != "octo" and code == 1 and "WAIVED by the user" not in text)
+
+    relay_no = bot_comment(
+        "Cross-model review by OpenCode, model `kimi-k3`\n\n### Verdict\n\n"
+        "**Needs more work.**\n\n_Posted by Claude Code (AI agent) --- not written by a human._",
+        "d-morrison", "2026-12-01T00:00:00Z")
+    relay = checker._reviewer_identity(relay_no["body"], "d-morrison")
+    for role, expected in (("OWNER", checker.WAIVED_EXIT), ("NONE", 1)):
+        code, text = waived_main("--waive-reviewer", relay, "--waiver-words", f"waive {relay}",
+                                 failing=(), comments=(dict(relay_no, authorAssociation=role),
+                                                       claude_yes))
+        check(f"a relayed review posted with role {role} exits {expected} (#5046)",
+              checker._is_relay_identity(relay) and code == expected)
+    longer = relay_no["body"].replace("`kimi-k3`", "`kimi-k3:480b`")
+    code, text = waived_main(
+        "--waive-reviewer", relay, "--waive-reviewer", f"{relay}:480b",
+        "--waiver-words", f"waive {relay}:480b", failing=(),
+        comments=(dict(relay_no, authorAssociation="OWNER"),
+                  dict(relay_no, authorAssociation="OWNER", body=longer), claude_yes))
+    check("naming one reviewer does not name another inside it (#5046)",
+          code == 1 and f"does not name the reviewer {relay}\n" in text + "\n"
+          and f"does not name the reviewer {relay}:480b" not in text)
+    for flags in (("--waive-check-run", "45"), ()):
+        code, text = waived_main(
+            "--waive-reviewer", relay, *flags, "--waiver-words", f"waive {relay}",
+            failing=(45,), comments=(dict(relay_no, authorAssociation="OWNER"), claude_yes))
+        check(f"one name never waives a reviewer and a check that share it, flags {flags} (#5046)",
+              relay == "relay:kimi-k3" and code == 1
+              and ("is both a waived reviewer" in text) == bool(flags))
+    check("a model's name is not named by a longer version of it (#5046)",
+          not checker._names(f"waive {relay}.1", relay) and checker._names(f"waive {relay}.", relay))
+
     # OpenCode review lost to an outage (ai-config#6976): run 777 holds the
     # review job 9101 and the require-review gate 9102.
     oc_url = "https://github.com/Morrison-Lab/x/actions/runs/777"
@@ -1251,9 +1418,55 @@ def main() -> int:
     qs_ok, _qs = checker.check_latest_verdict(
         [stale_copilot, sub_stale], head_oid=HEAD, out_of_quota=["copilot"])
     check("check_latest_verdict: a substitute clean on an older head does not count (#5064)", not qs_ok)
-    qd_ok, _qd = checker.check_latest_verdict([stale_copilot, sub_clean], head_oid=HEAD)
+    stale_other = ("review", "2026-11-07T05:00:00Z",
+                   "### Verdict\n\n**Needs more work**", "1111111aaaa", "", "other-reviewer")
+    qd_ok, _qd = checker.check_latest_verdict([stale_other, sub_clean], head_oid=HEAD)
+    qo_ok, _qo = checker.check_latest_verdict(
+        [stale_other, sub_clean], head_oid=HEAD, out_of_quota=["other-reviewer"])
     check("check_latest_verdict: without the out-of-quota flag the stale veto stands (#5064)",
-          not qd_ok)
+          not qd_ok and qo_ok)
+
+    # ai-config#3033: Copilot reviews a PR once, so its stale not-clean needs
+    # no flag to be replaced, on the same terms as an out-of-quota reviewer.
+    def copilot_answer(sha="1111111", item="- Bug: fixed in abcdef1", when="2026-11-07T06:00:00Z",
+                       who="MEMBER", tail=""):
+        return (when, who, f"Copilot findings answered on {sha}:\n\n{item}\n\n"
+                "_Posted by Claude Code (AI agent) --- not written by a human._\n" + tail)
+
+    c_answer = [copilot_answer()]
+    c1_ok, c1_issues = checker.check_latest_verdict(
+        [stale_copilot, sub_clean], head_oid=HEAD, copilot_answers=c_answer)
+    check("check_latest_verdict: Copilot's stale not-clean is replaced with no flag (#3033)",
+          c1_ok and any("reviews a PR once" in i and "#3033" in i for i in c1_issues))
+    for label, c_items in (
+            ("on the live head", [head_copilot, sub_clean]),
+            ("with no substitute", [stale_copilot]),
+            ("with a substitute on an older head", [stale_copilot, sub_stale])):
+        c_ok, _c = checker.check_latest_verdict(
+            c_items, head_oid=HEAD, copilot_answers=c_answer)
+        check(f"check_latest_verdict: Copilot's not-clean {label} still vetoes (#3033)", not c_ok)
+    no_oid = stale_copilot[:3] + ("",) + stale_copilot[4:]
+    for label, review, answers in (
+            ("with no answer", stale_copilot, []),
+            ("answered before the review", stale_copilot, [copilot_answer(when="2026-11-07T04:00:00Z")]),
+            ("answered in the same second", stale_copilot, [copilot_answer(when="2026-11-07T05:00:00Z")]),
+            ("answered for another commit", stale_copilot, [copilot_answer(sha="2222222")]),
+            ("answered by an outsider", stale_copilot, [copilot_answer(who="CONTRIBUTOR")]),
+            ("answered with no list item", stale_copilot, [copilot_answer(item="All fixed.")]),
+            ("answered with only a - - - separator", stale_copilot, [copilot_answer(item="All fixed.\n\n- - -")]),
+            ("answered with only a * * * separator", stale_copilot, [copilot_answer(item="All fixed.\n\n* * *")]),
+            ("answered with text after the footer", stale_copilot, [copilot_answer(tail="- more")]),
+            ("on an unknown commit", no_oid, c_answer)):
+        c_ok, _c = checker.check_latest_verdict(
+            [review, sub_clean], head_oid=HEAD, copilot_answers=answers)
+        check(f"check_latest_verdict: Copilot's stale not-clean {label} still vetoes (#3033)", not c_ok)
+    earlier = ("review", "2026-11-07T03:00:00Z", stale_copilot[2], "2222222bbbb") + stale_copilot[4:]
+    for label, answers, want in (
+            ("one of two unanswered vetoes", c_answer, False),
+            ("both answered are released", c_answer + [copilot_answer(sha="2222222")], True)):
+        c_ok, _c = checker.check_latest_verdict(
+            [earlier, stale_copilot, sub_clean], head_oid=HEAD, copilot_answers=answers)
+        check(f"check_latest_verdict: Copilot not-cleans, {label} (#3033)", c_ok is want)
 
     # ai-config#5065: a repo with no CI workflows and no check suites has no
     # check runs to find; a repo WITH workflows but no runs is a stalled CI.
@@ -1262,6 +1475,7 @@ def main() -> int:
     class _NoRunsPR:
         repo = "Morrison-Lab/stats-allowlist"
         head_sha = "ebbb8d39" + "0" * 32
+        base_ref = "main"
 
         def get_check_runs(self):
             return []
@@ -1274,6 +1488,10 @@ def main() -> int:
         }
 
         def _fake_fetch(cmd):
+            if "/git/trees/" in cmd[-1]:
+                return _json.dumps({"tree": [], "truncated": False})
+            if cmd[-1].endswith("/status"):
+                return _json.dumps({"total_count": 0, "statuses": []})
             for key, value in replies.items():
                 if key in cmd[-1]:
                     if value is None:
@@ -1296,6 +1514,129 @@ def main() -> int:
     check("check_ci_runs: no workflows but a check suite on the head still fails (#5065)", not ns_ok)
     ne_ok, _ne = _no_ci_score(None, 0)
     check("check_ci_runs: an unreadable workflow count keeps failing (#5065)", not ne_ok)
+
+    # ai-config#5892: an app's empty suite, or a workflow on another branch, is not CI.
+    def _suite(slug="claude", runs=0):
+        return {"app": {"slug": slug}, "latest_check_runs_count": runs}
+
+    def _wf(path=".github/workflows/lint.yaml"):
+        return {"path": path, "state": "active"}
+
+    def _tree(*paths, truncated=False):
+        return {"tree": [{"path": p} for p in paths], "truncated": truncated}
+
+    _plain = _tree("README.md", "docs/.github/workflows/x.yml")
+    _with_wf = _tree("README.md", ".github/workflows/lint.yaml")
+
+    def _surface(workflows=(), suites=(), head=_plain, base=_plain, default=_plain,
+                 base_ref="rel/1", total=None, tip_suites=(), base_suites=(),
+                 head_statuses=(), statuses=(), tip_statuses=(), status_reply=None,
+                 broken="", payload=False, auto=False):
+        class _PR(_NoRunsPR):
+            pass
+        _PR.base_ref = base_ref
+
+        def _reply(cmd):
+            url = cmd[-1]
+            if broken and url.endswith(broken):
+                raise RuntimeError("HTTP 502")
+            if "/status?" in url:
+                return _json.dumps({"statuses": []})
+            if "/actions/workflows" in url:
+                return _json.dumps({"total_count": len(workflows) if total is None else total,
+                                    "workflows": list(workflows)})
+            if "/check-suites" in url:
+                rows = suites if _NoRunsPR.head_sha in url else (
+                    tip_suites if "/HEAD/" in url else base_suites)
+                return _json.dumps({"total_count": len(rows), "check_suites": list(rows)})
+            if url.endswith("/status"):
+                if status_reply is not None:
+                    return _json.dumps(status_reply)
+                rows = {"HEAD": tip_statuses, "rel%2F1": statuses,
+                        _NoRunsPR.head_sha: head_statuses}[url.split("/")[-2]]
+                return _json.dumps({"total_count": len(rows), "statuses": list(rows)})
+            tree = {f"/git/trees/{_NoRunsPR.head_sha}?": head, "/git/trees/rel%2F1?": base,
+                    "/git/trees/HEAD?": default}
+            got = next(v for k, v in tree.items() if k in url)
+            if got is None:
+                raise RuntimeError("HTTP 502")
+            return _json.dumps(got)
+
+        def _counts_only(cmd):  # what a cloud run's own payload holds
+            url = cmd[-1]
+            if "/status" in url:
+                return _json.dumps({"statuses": []})
+            key = "workflows" if "/actions/workflows" in url else "check_suites"
+            return _json.dumps({"total_count": len(locals_[key])})
+
+        locals_ = {"workflows": workflows, "check_suites": suites}
+        with patch.object(checker, "fetch", side_effect=_counts_only if auto else _reply), \
+                patch.object(checker, "run_cmd", side_effect=_reply), \
+                patch.object(checker, "_AUTO_PAYLOAD", auto), \
+                patch.object(checker, "_FETCHER", object() if payload or auto else None):
+            return original_check_ci_runs(_PR())[0]
+
+    _copilot = _wf("dynamic/copilot-swe-agent/copilot")
+    _green = [{"context": "jenkins", "state": "success"}]
+    _head = _NoRunsPR.head_sha
+    for label, want, kw in (
+        ("empty app suites", True, {"suites": [_suite(), _suite("cursor")]}),
+        ("a suite with a run", False, {"suites": [_suite(), _suite("codecov", 1)]}),
+        ("a suite with no run count", False, {"suites": [{"app": {"slug": "codecov"}}]}),
+        ("an empty GitHub Actions suite", False, {"suites": [_suite("github-actions")]}),
+        ("a suite with no app", False, {"suites": [{"latest_check_runs_count": 0}]}),
+        ("an outside CI service's empty suite", False, {"suites": [_suite("circleci-checks")]}),
+        ("an unregistered workflow on the head", False, {"suites": [_suite()], "head": _with_wf}),
+        ("an unregistered workflow and no suite", False, {"head": _with_wf}),
+        ("no workflow, suite or status anywhere", True, {}),
+        ("a suite whose app name is a list", False, {"suites": [_suite(["x"])]}),
+        ("a CI suite on the default branch", False,
+         {"suites": [_suite()], "tip_suites": [_suite("circleci-checks", 1)]}),
+        ("a CI suite on the base branch", False, {"base_suites": [_suite("circleci-checks", 1)]}),
+        ("a commit status on the base branch", False, {"suites": [_suite()], "statuses": _green}),
+        ("a commit status on the default branch", False, {"tip_statuses": _green}),
+        ("a passing commit status on the head", False, {"head_statuses": _green}),
+        ("a status list cut at one page", False,
+         {"status_reply": {"total_count": 41, "statuses": _green * 30}}),
+        ("a zero count beside a listed status", False,
+         {"status_reply": {"total_count": 0, "statuses": _green}}),
+        ("a tree entry with no path", False, {"head": {"tree": [{}], "truncated": False}}),
+        ("a suite whose app has no slug", False,
+         {"suites": [{"app": {}, "latest_check_runs_count": 0}]}),
+        ("a suite row that is not an object", False, {"suites": ["x"]}),
+        ("a CircleCI config on the head", False, {"head": _tree(".circleci/config.yml")}),
+        ("a Jenkinsfile on the base", False, {"base": _tree("Jenkinsfile")}),
+        ("a Travis config on the default branch", False, {"default": _tree(".travis.yml")}),
+        ("a Jenkinsfile kept as documentation", True, {"head": _tree("docs/Jenkinsfile")}),
+        *((f"an unreadable {url}", False, {"broken": url}) for url in (
+            "/actions/workflows?per_page=100",
+            *(f"/{ref}{tail}" for ref in (_head, "rel%2F1", "HEAD")
+              for tail in ("/check-suites?per_page=100", "/status", "?recursive=1")))),
+        ("a payload with no workflows", True, {"payload": True}),
+        ("a payload with a passing commit status", False,
+         {"payload": True, "head_statuses": _green}),
+        ("a payload with no status list", False,
+         {"payload": True, "status_reply": {"_not_in_payload": True}}),
+        ("a cloud run's payload and an empty app suite", True,
+         {"auto": True, "suites": [_suite()], "workflows": [_wf()]}),
+        ("a cloud run's payload and a workflow file", False, {"auto": True, "head": _with_wf}),
+        ("a cloud run's payload and a CI suite on the default branch", False,
+         {"auto": True, "tip_suites": [_suite("circleci-checks", 1)]}),
+        ("a payload with a workflow", False, {"payload": True, "workflows": [_wf()]}),
+        ("a workflow on the default branch", False, {"workflows": [_wf()], "default": _with_wf}),
+        ("a malformed tree", False,
+         {"workflows": [_wf()], "head": {"tree": ["x"], "truncated": False}}),
+        ("workflows on another branch only", True, {"workflows": [_wf(), _copilot]}),
+        ("a workflow on the head", False, {"workflows": [_wf()], "head": _with_wf}),
+        ("a workflow on the base", False, {"workflows": [_wf()], "base": _with_wf}),
+        ("a code scanning workflow", False,
+         {"workflows": [_wf("dynamic/github-code-scanning/codeql")]}),
+        ("a workflow list cut short", False, {"workflows": [_wf()], "total": 101}),
+        ("a cut tree", False, {"workflows": [_wf()], "head": _tree("README.md", truncated=True)}),
+        ("an unreadable base tree", False, {"workflows": [_wf()], "base": None}),
+        ("no known base branch", False, {"workflows": [_wf()], "base_ref": None}),
+    ):
+        check(f"check_ci_runs: no runs with {label} -> {want} (#5892)", _surface(**kw) is want)
 
     # ai-config#3106: a legacy commit status is not a check run.
     def _status_issues(reply):
@@ -5071,6 +5412,100 @@ def main() -> int:
                 "2115", relay_head, TEST_REPO)
             check(label, relay_ok == expect_ok and
                   (relay_issues == [] or not expect_ok))
+    # --- ai-config#7178 (Morrison-Lab/data571#24, 2026-12-23): agy relays
+    # that name the head first and the reviewer in bold. ---------------------
+    def agy(minute, first_line, verdict):
+        return {
+            "createdAt": f"2026-11-19T05:{minute}:00Z",
+            "author": {"login": "d-morrison"}, "authorAssociation": "MEMBER",
+            "body": (first_line + " (Antigravity CLI, `agy -p`, its default "
+                     "model), run on the diff `origin/main...pull/24/head`. "
+                     "Quoted verbatim below.\n\n> Read the diff.\n>\n> "
+                     "Verdict: " + verdict + relay_footer),
+        }
+    agy_old = agy("00", "Cross-model review of head d1d96131e66da5e1be205a63354"
+                  "a6620f2dee212 by **agy**", "not clean")
+    agy_new = agy("01", f"Third and last cross-model review, of head {relay_head}"
+                  ", by **agy**", "clean")
+    for label, rounds, expect_ok in (
+        ("agy's later clean relay supersedes its not-clean one",
+         [agy_old, agy_new, relay_bot], True),
+        ("agy's not-clean relay alone blocks", [agy_old, relay_bot], False),
+        ("agy's not-clean relay blocks after its clean one",
+         [dict(agy_old, createdAt="2026-11-19T05:02:00Z"), agy_new, relay_bot],
+         False),
+        ("another reviewer's clean relay does not supersede agy's",
+         [agy_old, dict(agy_new, body=agy_new["body"].replace(
+             "**agy**", "**codex**")), relay_bot], False),
+        ("a clean relay naming a model does not supersede one naming none",
+         [agy_old, dict(agy_new, body=agy_new["body"].replace(
+             "**agy**", "**agy**, model `kimi-k3`")), relay_bot], False),
+        ("a clean relay naming no model and no default does not supersede",
+         [agy_old, dict(agy_new, body=agy_new["body"].replace(
+             "its default model", "gemini-3-pro")), relay_bot], False),
+        ("two unbackticked models under one reviewer stay separate",
+         [dict(agy_old, body=agy_old["body"].replace(
+             "its default model", "model gemini-3-pro")),
+          dict(agy_new, body=agy_new["body"].replace(
+              "its default model", "model claude-x")), relay_bot], False),
+        ("one of two named models does not supersede both",
+         [dict(agy_old, body=agy_old["body"].replace(
+             "its default model", "model `a1` and model `b1`")),
+          dict(agy_new, body=agy_new["body"].replace(
+              "its default model", "model `a1`")), relay_bot], False),
+        ("a clean relay with no disclosure footer does not supersede",
+         [agy_old, dict(agy_new, body=agy_new["body"].replace(
+             relay_footer, "")), relay_bot], False),
+        ("a clean relay alone is not a review for the quorum",
+         [agy_new], False),
+    ):
+        with patch.object(checker, "run_cmd", return_value=json.dumps(
+                {"comments": rounds, "reviews": []})):
+            relay_ok, _ = checker.check_review_comments(
+                "24", relay_head, TEST_REPO)
+        check(f"{label} (ai-config#7178)", relay_ok == expect_ok)
+
+    def agy_line(minute, sha, after_name, verdict, opening=""):
+        return {
+            "createdAt": f"2026-11-19T05:{minute}:00Z",
+            "author": {"login": "d-morrison"}, "authorAssociation": "MEMBER",
+            "body": (f"{opening}Cross-model review of head {sha} by **agy**{after_name}"
+                     f"\n\n> Verdict: {verdict}{relay_footer}"),
+        }
+    old_sha, plain = "d1d96131e66da5e1be205a63354a6620f2dee212", ", its default model"
+    for before, after, expect_ok in (
+        ("", "", True),
+        (plain, "", True),
+        (" (its default model)", plain + ".", True),
+        (" (gemini-3-pro, not its default model)", plain, False),
+        (" (gemini-3-pro instead of its default model)", plain, False),
+        (" (gemini-3-pro, not its default model)",
+         " (claude-x, not its default model)", False),
+        (" (its default model, gemini-3-pro)",
+         " (its default model, claude-x)", False),
+        (" and **kimi**, each on its default model", plain, False),
+        (" (gemini-3-pro)", "", False),
+    ):
+        rounds = [agy_line("00", old_sha, before, "not clean"),
+                  agy_line("01", relay_head, after, "clean"), relay_bot]
+        with patch.object(checker, "run_cmd", return_value=json.dumps(
+                {"comments": rounds, "reviews": []})):
+            relay_ok, _ = checker.check_review_comments(
+                "24", relay_head, TEST_REPO)
+        check(f"agy{before!r} then agy{after!r}: superseded is {expect_ok} "
+              "(ai-config#7178)", relay_ok == expect_ok)
+
+    for opening, expect_ok in (("Third and last ", True),
+                               ("Gemini ", False), ("Opus and Codex ", False)):
+        rounds = [agy_line("00", old_sha, "", "not clean", opening),
+                  agy_line("01", relay_head, "", "clean"), relay_bot]
+        with patch.object(checker, "run_cmd", return_value=json.dumps(
+                {"comments": rounds, "reviews": []})):
+            relay_ok, _ = checker.check_review_comments(
+                "24", relay_head, TEST_REPO)
+        check(f"a not-clean opening {opening!r} then agy's clean: superseded "
+              f"is {expect_ok} (ai-config#7178)", relay_ok == expect_ok)
+
     # --- ai-config#6281 (ai-config#6271, 2026-12-01): OpenCode Go relays
     # printed `VERDICT: NOT_CLEAN` as one word, and one relay covered two
     # models under a plural header. Neither was scanned, so the PR read as
@@ -5185,6 +5620,14 @@ def main() -> int:
          [relay_notclean, tie_rebuttal, tie_other_free, relay_bot], False),
         ("a CLEAN naming an older head does not break the tie",
          [relay_notclean, tie_rebuttal, tie_other_stale, relay_bot], False),
+        ("a later CLEAN from a reviewer naming no model does not break the "
+         "tie (ai-config#7178)",
+         [relay_notclean, tie_rebuttal, agy_new, relay_bot], False),
+        ("a later CLEAN naming the same model under a reviewer does not break "
+         "the tie (ai-config#7178)",
+         [relay_notclean, tie_rebuttal, dict(agy_new, body=agy_new[
+             "body"].replace("**agy**", "**agy**, model `kimi-k3`")),
+          relay_bot], False),
         ("a rebuttal naming an older head does not count",
          [relay_notclean, tie_rebuttal_stale, tie_other, relay_bot], False),
         ("a rebuttal for another model does not count",
@@ -10210,6 +10653,86 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         ) is None,
     )
 
+    # The six snippets of ai-config#7192, each in a review that ends clean,
+    # and the near misses that must keep blocking.
+    tail = "\n\n[FINDINGS_COUNT: 0]\n\n### Verdict: Ready for merge\n"
+    head = "| # | Part | Status |\n|---|---|---|\n"
+    for name, text, want in (
+        ("'block' as a noun in a quoted comment",
+         "```gd\n## Alternate rank, a friendly block's flank file\n```", "clean"),
+        ("'block' as a noun in a heading",
+         "## Alternate rank, a friendly block's flank file\n\nMatches.", "clean"),
+        ("a FIXED '3a blocking' row", head + "| 1 | 3a blocking | FIXED |", "clean"),
+        ("a FIXED '3b blocking' row", head + "| 2 | 3b blocking | FIXED |", "clean"),
+        ("a NOT A DEFECT '3a blocking' row",
+         head + "| 3 | 3a blocking | NOT A DEFECT |", "clean"),
+        ("an empty Blocking findings section",
+         "### Blocking findings\n\nNo blocking findings.", "clean"),
+        ("a Blocking findings section with an item",
+         "### Blocking findings\n\n1. The parser drops the last row.", "not-clean"),
+        ("a Blocking findings section that says none, then lists one",
+         "### Blocking findings\n\nNo blocking findings.\n\n"
+         "1. **Blocking**: the parser drops the last row.", "not-clean"),
+        ("a Blocking findings section that says none, however one",
+         "### Blocking findings\n\nNone, however the parser drops a row.",
+         "not-clean"),
+        ("an empty Blocking issues section saying None",
+         "### Blocking issues\n\nNone.", "clean"),
+        ("a Blocking findings section with a finding after None on its line",
+         "### Blocking findings\n\nNone. The parser drops the last row.",
+         "not-clean"),
+        ("a Blocking findings section whose earlier ones are unfixed",
+         "### Blocking findings\n\nNo blocking findings from round 1 were fixed.",
+         "not-clean"),
+        ("a Blocking findings section with a table after None",
+         "### Blocking findings\n\nNone.\n\n| # | Finding |\n|---|---|\n"
+         "| 1 | drops a row |", "not-clean"),
+        ("a Blocking findings section with a deeper heading after None",
+         "### Blocking findings\n\nNone.\n\n#### Parser drops the last row",
+         "not-clean"),
+        ("a Blocking findings section with a paragraph after None",
+         "### Blocking findings\n\nNone.\n\nThe parser drops the last row.",
+         "not-clean"),
+        ("a Blocking findings section with a fenced finding after None",
+         "### Blocking findings\n\nNone.\n\n```\nThe parser drops the last "
+         "row.\n```", "not-clean"),
+        ("a Blocking findings section with a quoted finding after None",
+         "### Blocking findings\n\nNone.\n\n\"The parser drops the last "
+         "row.\"", "not-clean"),
+        ("a Blocking findings section with a quoted finding beside None",
+         "### Blocking findings\n\nNone. \u201cThe parser drops the last "
+         "row.\u201d", "not-clean"),
+        ("a Blocking findings section with a code span after None",
+         "### Blocking findings\n\nNone.\n\n`parse()` `last row`",
+         "not-clean"),
+        ("an empty Blocking section before a Non-blocking heading",
+         "### Blocking findings\n\nNone.\n\n### Non-blocking findings\n\n"
+         "None.", "clean"),
+        ("a code span before the words of a second Blocking heading",
+         "### Blocking findings\n\nNone.\n\n### `parse()` Blocking issues\n\n"
+         "None.", "not-clean"),
+        ("an empty Blocking findings section with CRLF line ends",
+         "### Blocking findings\r\n\r\nNone.\r\n\r\n### Summary\r\n", "clean"),
+        ("a Blocking findings section with CRLF line ends and a finding",
+         "### Blocking findings\r\n\r\nNone.\r\n\r\nThe parser drops a row.\r\n",
+         "not-clean"),
+        ("a second Blocking heading after a lone carriage return",
+         "### Blocking findings\n\nNone.\n\n### Summary\n\n\r"
+         "### Blocking issues\n\n```\nx drops a row\n```\n", "not-clean"),
+        ("a code span on the Blocking heading",
+         "### Blocking findings `x`\n\nNone.", "not-clean"),
+        ("an empty Blocking section beside one with a fenced finding",
+         "### Blocking findings\n\nNone.\n\n### Blocking issues\n\nNone.\n\n"
+         "```\nThe parser drops the last row.\n```", "not-clean"),
+        ("other words on the Blocking heading",
+         "### Blocking findings remain\n\nNone fixed.", "not-clean"),
+    ):
+        body = text + tail
+        check(f"classify_verdict: {name} is {want} (ai-config#7192)",
+              checker.classify_verdict(body) == want)
+        check(f"_unresolved_finding_pattern: {name} is {want} (ai-config#7192)",
+              (checker._unresolved_finding_pattern(body) is None) == (want == "clean"))
+
     # [ai-config#3899](https://github.com/Morrison-Lab/ai-config/issues/3899) review finding, twelfth round: COPILOT_COMMENT_COUNT's
     # `(\d+)` was unbounded, and `int()` on a run past a few thousand
     # digits raises ValueError uncaught -- pre-existing on main, crashing
@@ -11786,7 +12309,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     # its own REST payload; anywhere else main() leaves `gh` in charge.
     from types import SimpleNamespace as NS
 
-    def drive_main(env, from_json=""):
+    def drive_main(env, from_json="", gh="/usr/bin/gh"):
         built = []
 
         def fake_build(repo, num):
@@ -11795,6 +12318,8 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
 
         args = NS(from_json=from_json, pr_number="7", repo="o/r", quorum=1)
         with patch.dict(os.environ, env, clear=True), \
+                patch.object(checker, "_AUTO_PAYLOAD", False), \
+                patch.object(checker.shutil, "which", return_value=gh), \
                 patch.object(checker, "parse_args", return_value=args), \
                 patch.object(checker, "_auto_build_payload", fake_build), \
                 patch.object(checker.PayloadFetcher, "from_file",
@@ -11802,14 +12327,17 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
                 patch.object(checker, "resolve_repo", side_effect=SystemExit(7)):
             try:
                 checker.main()
-            except SystemExit as exc:
-                return built, exc.code
-        return built, None
+            except SystemExit:
+                pass
+            return built, checker._AUTO_PAYLOAD
 
     remote = {"CLAUDE_CODE_REMOTE": "true", "GITHUB_TOKEN": "t"}
-    built, _ = drive_main(remote)
+    built, auto = drive_main(remote)
     check("main: a cloud container with a token and -R builds the REST payload",
-          built == [("o/r", "7")])
+          built == [("o/r", "7")] and auto is True)
+    built, auto = drive_main(remote, gh=None)
+    check("main: a cloud container without `gh` keeps the CI signs its payload holds",
+          built == [("o/r", "7")] and auto is False)
     built, _ = drive_main({"CLAUDE_CODE_REMOTE": "true", "GH_TOKEN": "t"})
     check("main: GH_TOKEN alone is enough to build the REST payload",
           built == [("o/r", "7")])
@@ -11817,8 +12345,8 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     check("main: no token means no auto-built payload", built == [])
     built, _ = drive_main({"GITHUB_TOKEN": "t"})
     check("main: outside a cloud container no payload is auto-built", built == [])
-    built, _ = drive_main(remote, from_json="given.json")
-    check("main: an explicit --from-json is never replaced", built == [])
+    built, auto = drive_main(remote, from_json="given.json")
+    check("main: an explicit --from-json is never replaced", built == [] and auto is False)
 
     with patch.dict(os.environ, remote, clear=True):
         try:

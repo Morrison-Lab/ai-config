@@ -23,8 +23,9 @@ WHY BEST-EFFORT
 The hook sees only the transcript. When nothing in it says X is resolved (a
 thread resolved by the person, or in an earlier session), it allows: it cannot
 tell from the message alone. The row format of `list_threads` is not a contract
-this repo owns, so the resolved marker is matched loosely within the row's
-window and an unmatched format allows. The hourly backlog routine closes the
+this repo owns: a JSON row is read by its own `resolved` and `state` fields, and
+in any other format the resolved marker is matched loosely within the row's
+window, so an unmatched format allows. The hourly backlog routine closes the
 remaining gap by listing resolved threads that still have an open PR and
 reopening them (shared/workflow/keep-agent-on-backlog.md).
 
@@ -44,6 +45,8 @@ _LIB = os.path.join(
 )
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
+
+from thread_rows import thread_rows  # noqa: E402
 
 MESSAGE_TOOL = "message_thread"
 RESOLVE_TOOL = "set_thread_resolved"
@@ -87,7 +90,13 @@ def _result_text(block):
 
 
 def row_state(text, thread_id):
-    """True if X's row is marked resolved, False if found unmarked, None if absent."""
+    """True if X's row is marked resolved, False if found unmarked, None if absent.
+
+    A JSON row is read by its own fields. The text window is for any other format.
+    """
+    rows = thread_rows(text, thread_id)
+    if rows:
+        return any(r.get("resolved") is True or str(r.get("state")).lower() == "resolved" for r in rows)
     found = None
     for m in re.finditer(re.escape(thread_id), text):
         end = min(len(text), m.start() + ROW_WINDOW)

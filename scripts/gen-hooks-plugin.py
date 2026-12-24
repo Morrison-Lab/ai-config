@@ -33,9 +33,10 @@ CHECKOUT_HOOKS = "${CLAUDE_PLUGIN_ROOT}/../../hooks/"
 RUNNER = "${CLAUDE_PLUGIN_ROOT}/run-hook.sh"
 UTF8_FLAG = "python3 -X utf8 "
 # The one accepted form of a Python hook command: environment settings, the
-# flagged interpreter, one quoted script, then plain arguments.
+# flagged interpreter, the launcher, the hook's file name, then plain arguments.
 RX_PYTHON_HOOK = re.compile(
-    r'(?:\w+=\S+ )*' + re.escape(UTF8_FLAG) + r'"[^"]+\.py"(?: [^;&|\r\n]*)?')
+    r'(?:\w+=\S+ )*' + re.escape(UTF8_FLAG + '"' + PLUGIN_HOOKS) +
+    r'_live\.py" [\w.-]+\.py(?: [^;&|\r\n]*)?')
 # A shell hook may take a `.py` argument; it needs no flag of its own.
 RX_SHELL_HOOK = re.compile(r'(?:ba)?sh "[^"]+\.sh"(?: [^;&|$`\r\n]*)?')
 
@@ -58,8 +59,10 @@ def rewrite_command(command: str) -> str:
                                  or RX_SHELL_HOOK.fullmatch(command)):
         # Without it, Windows Python decodes the UTF-8 payload as cp1252, the
         # hook's JSON parse raises, and the hook fails open (ai-config#5468).
-        raise ValueError(
-            f'Python hook command is not `{UTF8_FLAG}"<script>.py"`: {command}')
+        # Without the launcher, a cloud thread keeps running the hook it
+        # started with for days after a fix (ai-config#6401).
+        raise ValueError(f'Python hook command is not '
+                         f'`{UTF8_FLAG}"{PLUGIN_HOOKS}_live.py" <script>.py`: {command}')
     return f"{RUNNER} '{command.replace(PLUGIN_HOOKS, CHECKOUT_HOOKS)}'"
 
 

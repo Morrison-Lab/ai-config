@@ -207,7 +207,7 @@ This route leaves the file exactly where the registration says it is, and the in
 
 On Windows, bare `python3` on `PATH` commonly resolves to the Microsoft Store App Execution Alias, a stub that forwards to a real interpreter.
 That stub runs it inside a packaged-app filesystem view with no access to `%APPDATA%\Claude` --- exactly where the plugin, and therefore every hook file, lives.
-Every Python hook is registered as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/<name>.py"`, so every one of them dies the same way, each denial naming a different hook and never the interpreter:
+Every Python hook is registered as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/_live.py" <name>.py`, so every one of them dies the same way, each denial naming a different hook and never the interpreter:
 
 ```
 PreToolUse:Bash hook error: [python3 "...\hooks\flag-unmeasured-timestamp.py"]:

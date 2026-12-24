@@ -19,6 +19,7 @@ for the other two. R5-D1 pins that it no longer does.
 Run: python3 hooks/test-flag-aborted-patch-script.py \
          hooks/flag-aborted-patch-script.py
 """
+import importlib.util
 import json
 import os
 import subprocess
@@ -195,6 +196,20 @@ CASES = [
       use("sed -i 's/old/new/' memories/gh-cli.md", "t2"),
       result("", "t2")], True,
      "a narrow single-file fix does NOT clear a multi-file aborted patch"),
+    # ai-config#3353: two unrelated scripts raised, and only the second is repaired.
+    ([use(PATCH_CMD, "t1"), result(TB, "t1"),
+      use(PATCH_CMD.replace("a.md", "b.md"), "t2"), result(TB, "t2"),
+      use("sed -i 's/x/y/' b.md", "t3"), result("", "t3")], True,
+     "repairing the second of two aborted patches leaves the first pending"),
+    ([use(PATCH_CMD, "t1"), result(TB, "t1"),
+      use(PATCH_CMD.replace("a.md", "b.md"), "t2"), result(TB, "t2"),
+      use("sed -i 's/x/y/' b.md", "t3"), result("", "t3"),
+      use("sed -i 's/x/y/' a.md", "t4"), result("", "t4")], False,
+     "repairing both aborted patches clears both"),
+    ([use(PATCH_CMD, "t1"), result(TB, "t1"),
+      use(PATCH_CMD, "t2"), result(TB, "t2"),
+      use(PATCH_CMD, "t3"), result("ok\n", "t3")], False,
+     "a script that raised twice and then ran clean is cleared"),
     ([use(THREE_FILE_PATCH, "t1"), result(TB, "t1"),
       use(THREE_FILE_PATCH, "t2"), result("ok\n", "t2")], False,
      "re-running the same multi-file script DOES clear it"),
@@ -395,6 +410,18 @@ def main():
         print(f"FAIL: second traceback suppressed (first={a}, second={b})")
         failures += 1
 
+    # The listing names the files, not code tokens shaped like paths.
+    spec = importlib.util.spec_from_file_location("_fap_label", HOOK)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    busy = ("python3 - <<'PY'\nimport os, pathlib, re\np = pathlib.Path(\"zz/notes.md\")\n"
+            "fh = p.open()\nfh.write(re.sub('a', 'b', os.path.join('x', 'y')))\nPY")
+    label = module._label(busy, module._paths(busy))
+    if label == "    python3 - <<'PY'  (zz/notes.md)":
+        print("PASS: an aborted heredoc is listed with its files"); passes += 1
+    else:
+        print(f"FAIL: listing was {label!r}"); failures += 1
+
     # Only fires on the Bash tool. Without this case, deleting the
     # tool_name gate is an undetectable mutation: every other case passes
     # tool_name="Bash", so nothing exercises the non-Bash branch.
@@ -429,7 +456,7 @@ def main():
     # required trailing extension also needs, so an unbounded run of
     # `[\w.-]` with no extension after it made the engine try every
     # split point -- quadratic, and reachable from ordinary input, since
-    # `_covers()` runs this over a failed patch script's whole text and patch
+    # `scan()` runs this over a failed patch script's whole text and patch
     # text routinely carries one long unbroken token. At 30k characters the
     # hook took 23.8s against its own registered 10s timeout, so the harness
     # killed it and the guard went silent on the large scripts it exists for.
@@ -482,10 +509,13 @@ def main():
     # each so one scheduling hiccup cannot decide it. CPU time, not wall time,
     # since the other suites run beside this one (ratio 3.24 on a busy Windows
     # runner for the same linear scan, ai-config#5704):
-    #   - linear below the cap: doubling the input from half the cap to the
-    #     cap should about double the time (quadratic would be about 4x);
-    #   - capped above it: doubling again, to twice the cap, should leave
-    #     the time about flat (an uncapped linear scan would double it).
+    #   - linear below the cap: going from an eighth of the cap to the cap
+    #     should take about 8x the time (quadratic would take about 64x);
+    #   - capped above it: eight times the cap should leave the time about
+    #     flat, where an uncapped linear scan would take about 8x.
+    # Steps of 8x, since 2x left too little room for a busy runner: on CI a
+    # linear, capped scan measured 3.40 against a limit of 3 for the first
+    # property, and 1.63 against 1.5 for the second.
     def _best_of_three(payload):
         best = None
         for _ in range(3):
@@ -498,16 +528,16 @@ def main():
     def _near_chain(chars):
         return _near * (chars // _hook.PATH_COMPONENT_MAX)
 
-    _t_half = _best_of_three(_near_chain(_hook.SCAN_MAX_CHARS // 2))
+    _t_eighth = _best_of_three(_near_chain(_hook.SCAN_MAX_CHARS // 8))
     _t_cap = _best_of_three(_near_chain(_hook.SCAN_MAX_CHARS))
-    _t_over = _best_of_three(_near_chain(2 * _hook.SCAN_MAX_CHARS))
+    _t_over = _best_of_three(_near_chain(8 * _hook.SCAN_MAX_CHARS))
     for _ratio, _limit, _what in (
-            (_t_cap / _t_half, 3.0,
+            (_t_cap / _t_eighth, 24.0,
              "PATHISH stays linear up to SCAN_MAX_CHARS on a near-cap chain"),
-            (_t_over / _t_cap, 1.5,
+            (_t_over / _t_cap, 4.0,
              "PATHISH stops scanning at SCAN_MAX_CHARS on an over-cap chain")):
-        _label = (f"{_what} (time ratio {_ratio:.2f}; half-cap {_t_half:.2f}s, "
-                  f"cap {_t_cap:.2f}s, twice-cap {_t_over:.2f}s)")
+        _label = (f"{_what} (time ratio {_ratio:.2f}; cap/8 {_t_eighth:.2f}s, "
+                  f"cap {_t_cap:.2f}s, 8x cap {_t_over:.2f}s)")
         if _ratio < _limit:
             print(f"PASS: {_label}")
             passes += 1

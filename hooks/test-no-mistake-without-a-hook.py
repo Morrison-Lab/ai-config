@@ -144,6 +144,11 @@ CASES = [
     # blockquotes before matching.
     ([say("The regex matches `i was wrong` in prose.")], False,
      "an inline-code mention does not remind"),
+    ([say("I was wrong about that."), WROTE_HOOK,
+      say('The guard for "I was wrong about that" is merged.')], False,
+     "quoting the admission back does not owe a second mechanism (ai-config#3287)"),
+    ([say("I was wrong about that."), UNRELATED, say('I said "I was wrong about that".')], True,
+     "quoting an admission does not discharge it"),
     ([say("> I was wrong about that.\n\nThat is the quoted shape.")], False,
      "a blockquote does not remind"),
 

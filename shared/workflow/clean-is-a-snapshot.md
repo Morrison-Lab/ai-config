@@ -58,8 +58,8 @@ The GitLab form below keeps its `--is-ancestor` currency check.
 On a base whose protection or ruleset requires an up-to-date branch, GitHub reports every drifting PR `behind` and will not merge it, so the rule gives no relief there:
 read the ruleset's `strict_required_status_checks_policy` rather than assuming either way.
 
-Update the branch only when one of those fails for a reason an update fixes: a real conflict, or the checker's base-drift failure (the base gained a workflow gate the head never ran, or the comparison hit the 300-file cap).
-On a base whose protection requires an up-to-date branch (`mergeable_state` `behind`), stop and report it instead.
+Update the branch only when one of those fails for a reason an update fixes: a real conflict, or the checker's base-drift failure (the base gained a workflow gate the head never ran).
+On a base whose protection requires an up-to-date branch (`mergeable_state` `behind`), or when the checker's comparison hit the 300-file cap with no workflow change, stop and report it instead.
 The residual risk is accepted rather than closed: a gate the base gained through a script or a reusable workflow is invisible to the path diff, and the post-merge CI run on the base is what catches it, under the red-main rule ([`red-main`](red-main.md)).
 `hooks/no-update-branch-on-clean-pr.py` is the instrument:
 it denies the update, by the MCP `update_pull_request_branch` call, `gh api .../update-branch` or `gh pr update-branch`, on a PR the transcript shows as fully clean,

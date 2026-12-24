@@ -97,7 +97,7 @@ def visible_prose(text):
 _REF = r"\[?(?:(?:[\w.-]+/)?[\w.-]+)?#\d+"
 RX_ALREADY = re.compile(
     r"\b(?:filed (?:as |it |them |it as |them as )?|tracked (?:in|by) |opened |commented on )(?:\d+|" + _REF + r")|"
-    r"\bsee " + _REF + r"|\(" + _REF,
+    r"\bsee " + _REF + r"|\((?:#\d+|\[(?:[\w.-]+/)?[\w.-]*#\d+\]\([^)\s]*\))\)",
     re.I,
 )
 

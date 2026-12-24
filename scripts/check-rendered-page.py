@@ -249,10 +249,11 @@ def _is_dash_aside(para, match):
     """True for "run it. - like most tools, it works": the paragraph's only marker, after a
     sentence end, before a lowercase word (ai-config#3401). A broken list has a second
     marker, a colon before it, or an item that starts with a capital."""
+    first = RX_MARKER.search(para)
     return (match.group(2) is not None
             and match.string[match.start() - 1] in ".!?"
             and match.group(2)[1:].lstrip()[:1].islower()
-            and len(RX_MARKER.findall(para)) == 1)
+            and not RX_MARKER.search(para, first.end()))
 
 
 def _list_failed(s):

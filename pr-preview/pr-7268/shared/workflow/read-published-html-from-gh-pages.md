@@ -29,7 +29,7 @@ Use this route first to check rendered HTML, anchors, links and MathJax source, 
 - A preview URL can return 404 for a while after its build finishes, because the Pages CDN lags the branch
   (seen on [lds#3662](https://github.com/Morrison-Lab/lds/pull/3662), 2026-12-03, [ai-config#6462](https://github.com/Morrison-Lab/ai-config/issues/6462)).
   Read the page from the branch before you report a preview as missing.
-  A 404 from the branch too means the preview is not there.
+  A 404 from the branch too, at the path that repository's workflow sets, means the preview is not there.
 - A publish run that is still `in_progress` serves the old build, so check the run before concluding a fix failed.
 - The branch holds bytes, not a drawn page.
   Check visual layout in a browser only when nothing else can, per [`browser-last-resort`](browser-last-resort.md).

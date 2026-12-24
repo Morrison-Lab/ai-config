@@ -108,7 +108,7 @@ Fill in `<N>`, `<headRefName>`, `<isDraft>`, `<owner>`, `<repo>` for each PR (re
 >    if [ -n "$review_ids" ]; then
 >      comments="$(gh api "repos/<owner>/<repo>/pulls/<N>/comments" --paginate | jq -s '[.[][]]')"
 >      for rid in $review_ids; do
->        gh api "repos/<owner>/<repo>/pulls/<N>/reviews/$rid" --jq '{state, commit_id, body}'
+>        gh api "repos/<owner>/<repo>/pulls/<N>/reviews/$rid" --jq '{state, commit_id, submitted_at, body}'
 >        jq --arg rid "$rid" \
 >          '.[] | select(.pull_request_review_id == ($rid | tonumber)) | {line: (.line // .original_line), body}' \
 >          <<<"$comments"
@@ -130,8 +130,8 @@ Fill in `<N>`, `<headRefName>`, `<isDraft>`, `<owner>`, `<repo>` for each PR (re
 >    Keep it as a fallback behind the heading anchor on the cost asymmetry --- a false zero merges over real findings, a false positive costs one re-read --- and treat a hit only the fallback finds as probably spurious, with a collapsed per-file summary table as the shape to expect when you re-read that region.
 >    Copilot reviews a PR once, so compare each review's `commit_id` with the PR's head.
 >    A clean review of an older commit is not a verdict at the head.
->    Findings on an older commit are answered when the last command prints a later comment that opens `Copilot findings answered on <sha>:`, names that review's commit and lists an answer for each finding.
->    A suppression block also needs a later comment that opens `Suppressed findings:`.
+>    Findings on an older commit are answered when the last command prints a comment, later than that review, that opens `Copilot findings answered on <sha>:`, names that review's commit and lists an answer for each finding.
+>    A suppression block also needs a comment, later than its review, that opens `Suppressed findings:`.
 >    Findings on the head stay open whatever the comments say.
 >    Apply all three to **every** Copilot review on the PR, which is why the block above loops rather than reducing the id list with `| last`.
 >    Older PRs hold more than one Copilot review per head, and each carries its own suppression block --- three at head `6f10014` on ai-config#3084 (`5098574802`, `5098854246`, `5098881593`), each with a `### Suppressed comments (1)` block of its own (measured 2026-09-03), so reducing to one of them scans only that review's block and silently drops the other two's findings --- and reports `clean` outright whenever the review the reduction keeps is the finding-free one.

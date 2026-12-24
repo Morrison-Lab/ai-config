@@ -4,8 +4,10 @@
 Reads the `Morrison-Lab/gha/check-new-line-breaks@<sha>` pin out of
 `.github/workflows/validate.yml`, fetches that script, and writes
 `scripts/vendor/gha-check-new-line-breaks.py` plus the sibling `.pin`.
+The checker imports gha's `check-common` helpers from `../check-common`, so
+the ones it needs are written to `scripts/check-common/` (ai-config#5492).
 
-Run this after bumping the action pin. Do not hand-edit the vendored copy.
+Run this after bumping the action pin. Do not hand-edit the vendored copies.
 """
 from __future__ import annotations
 
@@ -25,12 +27,13 @@ spec.loader.exec_module(nlb_gate)
 
 RAW_URL = (
     "https://raw.githubusercontent.com/Morrison-Lab/gha/"
-    "{sha}/check-new-line-breaks/check-new-line-breaks.py"
+    "{sha}/{path}"
 )
+CHECKER_PATH = "check-new-line-breaks/check-new-line-breaks.py"
 
 
-def _fetch(sha: str) -> bytes:
-    """Return the checker bytes at `sha`, preferring `gh api` then raw HTTPS.
+def _fetch(sha: str, path: str = CHECKER_PATH) -> bytes:
+    """Return the bytes of gha's `path` at `sha`, preferring `gh api` then raw HTTPS.
 
     A missing `gh` binary is one more way the first route can fail, not a
     reason to stop: `subprocess.run` raises `FileNotFoundError` (an
@@ -44,8 +47,7 @@ def _fetch(sha: str) -> bytes:
             [
                 "gh",
                 "api",
-                f"repos/Morrison-Lab/gha/contents/check-new-line-breaks/"
-                f"check-new-line-breaks.py?ref={sha}",
+                f"repos/Morrison-Lab/gha/contents/{path}?ref={sha}",
                 "-H",
                 "Accept: application/vnd.github.raw",
             ],
@@ -57,13 +59,13 @@ def _fetch(sha: str) -> bytes:
         if proc.returncode == 0 and proc.stdout:
             return proc.stdout
         gh_err = proc.stderr.decode("utf-8", errors="replace").strip() or str(proc.returncode)
-    url = RAW_URL.format(sha=sha)
+    url = RAW_URL.format(sha=sha, path=path)
     try:
         with urllib.request.urlopen(url) as resp:
             return resp.read()
     except OSError as exc:
         raise SystemExit(
-            f"failed to fetch NLB checker at {sha}: gh: {gh_err}; HTTPS: {exc}"
+            f"failed to fetch {path} at {sha}: gh: {gh_err}; HTTPS: {exc}"
         ) from exc
 
 
@@ -94,12 +96,22 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(
             f"fetched bytes for {sha} do not look like check-new-line-breaks.py"
         )
+    # Fetch every file before writing one, so a failed fetch leaves a whole set.
+    common = {name: _fetch(sha, f"check-common/{name}") for name in nlb_gate.COMMON_FILES}
     nlb_gate.VENDOR_PY.parent.mkdir(parents=True, exist_ok=True)
     nlb_gate.VENDOR_PY.write_bytes(body)
-    nlb_gate.write_vendor_pin(sha, nlb_gate.file_sha256(nlb_gate.VENDOR_PY))
+    nlb_gate.COMMON_DIR.mkdir(parents=True, exist_ok=True)
+    for name, data in common.items():
+        (nlb_gate.COMMON_DIR / name).write_bytes(data)
+    nlb_gate.write_vendor_pin(
+        sha,
+        nlb_gate.file_sha256(nlb_gate.VENDOR_PY),
+        common={name: nlb_gate.file_sha256(nlb_gate.COMMON_DIR / name) for name in common},
+    )
     # Drop a cached import so a same-process caller sees the new file.
     nlb_gate._CHECKER = None
-    print(f"wrote {nlb_gate.VENDOR_PY.relative_to(nlb_gate.REPO_ROOT)} at {sha}")
+    print(f"wrote {nlb_gate.VENDOR_PY.relative_to(nlb_gate.REPO_ROOT)} "
+          f"and {len(common)} helper(s) at {sha}")
     return 0
 
 

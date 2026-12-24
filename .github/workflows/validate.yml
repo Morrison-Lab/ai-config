@@ -1016,7 +1016,7 @@ jobs:
           # the gate vacuous without turning anything red.
           fetch-depth: 0
       - name: Check new markdown lines for missing semantic breaks
-        uses: Morrison-Lab/gha/check-new-line-breaks@5e3525b38287aee0d397ffcde642caa7871ea56a # v2, gha#884
+        uses: Morrison-Lab/gha/check-new-line-breaks@f7de7d78ed6d4e2a53bb45ed66d32a052fd54eca # v3 on 2026-12-24
         with:
           # This value is a git pathspec, not a shell glob: `*.md` already
           # matches at any depth (CLAUDE.md and shared/**/foo.md alike), while

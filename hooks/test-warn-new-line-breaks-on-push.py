@@ -49,6 +49,10 @@ def make_repo(with_checker=True, with_sembr=True) -> str:
         os.makedirs(os.path.join(d, "scripts", "vendor"), exist_ok=True)
         if os.path.isfile(REAL_CHECKER):
             shutil.copy(REAL_CHECKER, os.path.join(d, "scripts", "vendor", "gha-check-new-line-breaks.py"))
+        # The checker imports its helpers from `../check-common`.
+        shutil.copytree(os.path.join(ROOT, "scripts", "check-common"),
+                        os.path.join(d, "scripts", "check-common"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
         if with_sembr and os.path.isfile(REAL_SEMBR):
             shutil.copy(REAL_SEMBR, os.path.join(d, "scripts", "semantic-line-breaks.py"))
 
@@ -89,6 +93,19 @@ _git(REPO_NO_CHECKER, "add", "-A")
 _git(REPO_NO_CHECKER, "commit", "-qm", "Add bad markdown without checker")
 
 
+REPO_CI = make_repo(with_checker=False, with_sembr=False)
+os.makedirs(os.path.join(REPO_CI, ".github", "workflows"))
+with open(os.path.join(REPO_CI, ".github", "workflows", "check.yml"), "w", encoding="utf-8") as f:
+    f.write("jobs:\n  check:\n    uses: Morrison-Lab/gha/.github/workflows/check-new-line-breaks.yml@v3\n")
+_git(REPO_CI, "add", "-A")
+_git(REPO_CI, "commit", "-qm", "Add workflow")
+_git(REPO_CI, "checkout", "-q", "-b", "feat/ci")
+with open(os.path.join(REPO_CI, "bad.md"), "w", encoding="utf-8") as f:
+    f.write("# Bad doc\n\nFirst sentence. Second sentence on the same line.\n")
+_git(REPO_CI, "add", "-A")
+_git(REPO_CI, "commit", "-qm", "Add bad markdown")
+
+
 def run_hook(command, cwd=REPO_WITH_VIOLATION, hook_path=HOOK, extra_env=None):
     payload = {"tool_name": "Bash", "tool_input": {"command": command}}
     env = {**os.environ, **(extra_env or {})}
@@ -126,6 +143,8 @@ SHOULD_WARN = [
      "env wrapped git push warns"),
     ("W5", f"git -C {REPO_WITHOUT_SEMBR} push origin feat/no-sembr", REPO_WITHOUT_SEMBR,
      "push in repo without sembr reformatter warns with manual advice"),
+    ("W3747", "git push origin feat/ci", REPO_CI,
+     "a repo that runs the check only in CI warns"),
 ]
 
 SHOULD_STAY_SILENT = [
@@ -162,7 +181,7 @@ def test_main():
         if is_ok and out:
             hso = out.get("hookSpecificOutput", {})
             ctx = hso.get("additionalContext", "")
-            if case_id == "W5":
+            if case_id in {"W5", "W3747"}:
                 if "semantic-line-breaks.py" in ctx or "break long lines" not in ctx:
                     is_ok = False
             else:
@@ -213,17 +232,22 @@ MUTATIONS = {
           'CHECKER_CANDIDATES = ()')],
         {"W1", "W2", "W3", "W4", "W5"},
     ),
+    "M3747_ci_fallback": (
+        "a repo that runs the check only in CI must use the bundled checker",
+        [("    return BUNDLED_CHECKER if _ci_runs_checker(git_root) else None\n", "    return None\n")],
+        {"W3747"},
+    ),
     "M2_base_ref_gate": (
         "resolving base ref is required for diff-scoped check",
         [('        base_ref = _resolve_base_ref(git_root)\n        if not base_ref:\n            continue',
           '        base_ref = None\n        if not base_ref:\n            continue')],
-        {"W1", "W2", "W3", "W4", "W5"},
+        {"W1", "W2", "W3", "W4", "W5", "W3747"},
     ),
     "M3_error_line_parse": (
         "error line parser must match checker error format",
-        [(r'r"^::error file=(?P<path>[^,]+),line=(?P<line>\d+)::(?P<msg>[^:]+):\s*(?P<preview>.*)$"',
+        [(r'r"^::(?:error|warning) file=(?P<path>[^,]+),line=(?P<line>\d+)::(?P<msg>[^:]+):\s*(?P<preview>.*)$"',
           r'r"^UNMATCHABLE_ERROR_PATTERN$"')],
-        {"W1", "W2", "W3", "W4", "W5"},
+        {"W1", "W2", "W3", "W4", "W5", "W3747"},
     ),
 }
 

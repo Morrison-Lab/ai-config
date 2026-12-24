@@ -27,6 +27,12 @@ Recorded-safe patterns:
   pattern's text. `--no-markers` ignores markers and reports every finding (the
   negative control).
 
+  A file copied byte for byte from another repository cannot take a marker.
+  `VENDORED_SAFE` records its patterns instead, by file and by the SHA-256 of
+  the pattern's text, with a reason holding the same three tokens. A new copy
+  with a changed pattern is reported again, and a record that matches no
+  finding is an `unused_marker` finding, as a marker is.
+
 Exits 1 on any finding, 2 when no scan path exists, and 0 otherwise.
 
 Usage:
@@ -40,6 +46,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import json
 import os
 import re
@@ -70,6 +77,18 @@ _TIME = r"\d+(?:\.\d+)?\s*(?:ms|s)\b"
 RE_WORST_CASE = re.compile(r"worst[ -]case", re.IGNORECASE)
 RE_TIMEOUT = re.compile(rf"timeout\s+(?:none\b|{_TIME})", re.IGNORECASE)
 RE_TIME = re.compile(_TIME)
+
+
+# Patterns in vendored files, which must stay identical to their source and so
+# cannot carry a marker: file -> SHA-256 of the pattern's text -> reason.
+VENDORED_SAFE: dict[str, dict[str, str]] = {
+    "scripts/check-common/diffscope.py": {
+        # _LINK_RE: each repeated alternative starts on a character the others exclude.
+        "eb9b443ff5582a7e8cac7beb971208f87924169ce034710df16ae445f36466c0": (
+            "worst case 20k-char line of repeated `[a](` 0.003s, timeout none (CI script)"
+        ),
+    },
+}
 
 
 @dataclass
@@ -660,6 +679,15 @@ def is_valid_reason(reason: str) -> bool:
     return bool(RE_TIME.search(RE_TIMEOUT.sub("", reason)))
 
 
+def vendored_reasons(file_path: Path) -> dict[str, str]:
+    """The `VENDORED_SAFE` records for this file, by pattern digest."""
+    try:
+        rel = file_path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return {}
+    return VENDORED_SAFE.get(rel, {})
+
+
 # --- File and Directory Scanning ---
 
 
@@ -680,8 +708,9 @@ def scan_file(
     reports: list[RegexReport] = []
     markers = collect_safe_markers(content) if use_markers else {}
     lines = content.splitlines()
+    vendored = vendored_reasons(file_path) if use_markers else {}
 
-    for line_number, reason in sorted(markers.items()):
+    for line_number, reason in [*sorted(markers.items()), *((0, r) for r in vendored.values())]:
         if not is_valid_reason(reason):
             reports.append(
                 RegexReport(
@@ -706,6 +735,7 @@ def scan_file(
             )
 
     used_markers: set[int] = set()
+    used_digests: set[str] = set()
     for inst in instances:
         findings = check_static_ast(inst.pattern_str, inst.flags)
         if enable_dynamic:
@@ -721,6 +751,11 @@ def scan_file(
             used_markers.update(applicable)
             continue
 
+        digest = hashlib.sha256(inst.pattern_str.encode("utf-8")).hexdigest()
+        if findings and is_valid_reason(vendored.get(digest, "")):
+            used_digests.add(digest)
+            continue
+
         if findings:
             reports.append(
                 RegexReport(
@@ -734,26 +769,28 @@ def scan_file(
                 )
             )
 
-    for line_number, reason in sorted(markers.items()):
-        if is_valid_reason(reason) and line_number not in used_markers:
-            reports.append(
-                RegexReport(
-                    file_path=str(file_path),
-                    line_number=line_number,
-                    col_offset=0,
-                    pattern_str="",
-                    flags=0,
-                    source_call="marker",
-                    findings=[
-                        Finding(
-                            kind="unused_marker",
-                            message=f"`{SAFE_MARKER}` marker silences no finding",
-                            severity="vulnerability",
-                            details="No flagged pattern is reported on this line or directly below its comment block; remove the marker.",
-                        )
-                    ],
-                )
+    # A vendored record has no line of its own, so it is reported at line 0.
+    unused = [n for n, r in sorted(markers.items()) if is_valid_reason(r) and n not in used_markers]
+    unused += [0 for d, r in vendored.items() if is_valid_reason(r) and d not in used_digests]
+    for line_number in unused:
+        reports.append(
+            RegexReport(
+                file_path=str(file_path),
+                line_number=line_number,
+                col_offset=0,
+                pattern_str="",
+                flags=0,
+                source_call="marker",
+                findings=[
+                    Finding(
+                        kind="unused_marker",
+                        message=f"`{SAFE_MARKER}` marker silences no finding",
+                        severity="vulnerability",
+                        details="No flagged pattern matches it; remove the marker, or its `VENDORED_SAFE` record.",
+                    )
+                ],
             )
+        )
 
     return reports
 

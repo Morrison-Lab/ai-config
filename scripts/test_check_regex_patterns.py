@@ -18,6 +18,7 @@ Verifies that:
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -596,6 +597,45 @@ def test_safe_markers() -> None:
 
 
 test_safe_markers()
+
+
+# --- 7b. Records for vendored files, which cannot carry a marker (ai-config#5492) ---
+
+def test_vendored_records() -> None:
+    subject = mod
+    bad = "(a+)+"
+    digest = hashlib.sha256(bad.encode("utf-8")).hexdigest()
+    reason = "worst case 10k-char line 0.01s, timeout none"
+    saved = subject.ROOT, subject.VENDORED_SAFE
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        target = root / "copied.py"
+        subject.ROOT = root
+
+        def kinds(pattern: str, records: dict, **kwargs) -> set[str]:
+            target.write_text(f"import re\nRX = re.compile(r\"{pattern}\")\n", encoding="utf-8")
+            subject.VENDORED_SAFE = records
+            reports = subject.scan_file(target, enable_dynamic=False, **kwargs)
+            return {f.kind for r in reports for f in r.findings}
+
+        try:
+            mine = {"copied.py": {digest: reason}}
+            check("a vendored record silences its exact pattern", kinds(bad, mine) == set())
+            check("without a record the pattern is reported", "nested_quantifier" in kinds(bad, {}))
+            check("a record for another file silences nothing",
+                  "nested_quantifier" in kinds(bad, {"other.py": {digest: reason}}))
+            check("a changed pattern is reported, and its old record as unused",
+                  {"nested_quantifier", "unused_marker"} <= kinds("(b+)+", mine))
+            check("a record with no measurement is an error and silences nothing",
+                  {"nested_quantifier", "marker_without_measurement"}
+                  <= kinds(bad, {"copied.py": {digest: "looks fine"}}))
+            check("--no-markers ignores vendored records",
+                  "nested_quantifier" in kinds(bad, mine, use_markers=False))
+        finally:
+            subject.ROOT, subject.VENDORED_SAFE = saved
+
+
+test_vendored_records()
 
 
 # --- 8. The repo's own baseline is zero (ai-config#3989) ---

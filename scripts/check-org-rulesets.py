@@ -14,55 +14,41 @@ repository protected only that way is reported and needs a ruleset. Who may
 bypass a ruleset is not read either.
 
 The token decides what is examined: one that cannot see private repositories
-leaves them out, and the count in the report shows it.
+leaves them out, and the count in the report shows it. GitHub lists the
+repository list and the branch rules under "Metadata: read":
+https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens
+The organization's own record, which has the public repository count, needs no
+permission: https://docs.github.com/en/rest/orgs/orgs#get-an-organization
+GitHub left the private count out of it for an owner's fine-grained token with
+only "Metadata: read" (seen 2026-12-23), so the script cannot tell when a few
+private repositories are missing. `--min-private` catches a token that sees
+none of them, or far fewer than it should.
 
 Names of private repositories are withheld unless `--show-private` is given,
 because the scheduled run's log is public. GitHub's own error text is withheld
-too, since it can name a repository. Never pass that flag in a workflow.
+too, since it can name a repository; only its HTTP status is shown. Never pass
+that flag in a workflow.
 
 Exit status:
   0: every repository examined is protected.
   1: at least one is not.
   2: no verdict, because
-     - a read failed or came back short;
-     - a ruleset's branch pattern uses syntax GitHub does not support; or
-     - `--require-private` was given and the token misses private repositories
-       or does not belong to an organization owner. GitHub tells only an owner
-       how many private repositories exist.
+     - a read failed or came back short; or
+     - there are fewer private repositories to examine than `--min-private`.
 
 Requires `gh`, signed in.
 """
 
 import argparse
-import fnmatch
 import json
+import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import quote
 
-# GitHub refuses a query that could reach 500,000 nodes, hence the page sizes.
-# A list cut short by one can only fail a repository, never pass it.
-QUERY = """
-query($org: String!, $endCursor: String) {
-  organization(login: $org) {
-    repositories(first: 100, after: $endCursor) {
-      totalCount
-      pageInfo { hasNextPage endCursor }
-      nodes {
-        name isPrivate isArchived isFork isEmpty
-        defaultBranchRef { name }
-        rulesets(first: 40, includeParents: true) {
-          nodes {
-            target enforcement
-            conditions { refName { include exclude } }
-            rules(first: 100) { nodes { type } }
-          }
-        }
-      }
-    }
-  }
-}
-"""
-REQUIRED_RULES = {"DELETION", "NON_FAST_FORWARD"}
+REQUIRED_RULES = {"deletion", "non_fast_forward"}
+N_WORKERS = 8
 # The workflow's run summary shows this as Markdown, which drops a bare <name>.
 FIX = (
     "\nFix: "
@@ -87,8 +73,12 @@ class AuditError(Exception):
         self.detail = detail
 
 
-def gh_json(args):
-    """Runs `gh api` with `args` and returns its parsed output."""
+def gh_json(what, *args):
+    """Runs `gh api` with `args` and returns its parsed output.
+
+    `what` says what is read. It reaches a public log, so it must not name a
+    repository.
+    """
     command = ["gh", "api", *args]
     try:
         result = subprocess.run(
@@ -97,144 +87,140 @@ def gh_json(args):
     except OSError as exc:
         raise AuditError(f"cannot run gh: {exc}") from exc
     if result.returncode != 0:
-        message = f"gh api failed with exit status {result.returncode}"
-        raise AuditError(message, detail=result.stderr)
+        http = re.search(r"\(HTTP \d{3}\)", result.stderr)
+        status = http[0] if http else f"(gh exit status {result.returncode})"
+        raise AuditError(f"cannot read {what} {status}", detail=result.stderr)
     try:
         return json.loads(result.stdout)
     except json.JSONDecodeError as exc:
-        raise AuditError(f"gh api printed no JSON: {exc}") from exc
+        raise AuditError(f"gh api printed no JSON for {what}: {exc}") from exc
 
 
-def read(record, *path):
-    """Returns the value at `path` in GitHub's answer.
+def read_list(api, what, endpoint):
+    """Returns every item of a list that GitHub serves in pages.
 
     Raises:
-      AuditError: a field on the path is missing or null.
+      AuditError: the answer is not a list of pages, or has none. GitHub serves
+        an empty list as one empty page.
     """
-    for field in path:
-        try:
-            record = record[field]
-        except (KeyError, TypeError) as exc:
-            raise AuditError(f"GitHub's answer has no `{field}`") from exc
-        if record is None:
-            raise AuditError(f"GitHub's answer has a null `{field}`")
-    return record
+    pages = api(what, "--paginate", "--slurp", f"{endpoint}?per_page=100")
+    is_paged = isinstance(pages, list) and all(
+        isinstance(page, list) for page in pages
+    )
+    if not (is_paged and pages):
+        raise AuditError(f"GitHub's answer for {what} is not a list")
+    return [item for page in pages for item in page]
+
+
+def read(record, field):
+    """Returns the value of `field` in GitHub's answer.
+
+    Raises:
+      AuditError: the field is missing or null.
+    """
+    try:
+        value = record[field]
+    except (KeyError, TypeError) as exc:
+        raise AuditError(f"GitHub's answer has no `{field}`") from exc
+    if value is None:
+        raise AuditError(f"GitHub's answer has a null `{field}`")
+    return value
 
 
 def fetch_repos(org, api):
     """Returns every repository the token can see.
 
     Raises:
-      AuditError: the response is malformed, empty or shorter than its own
-        count, any of which would otherwise read as "nothing unprotected".
+      AuditError: there are none, which would otherwise read as "nothing
+        unprotected"; or one is listed twice, as can happen when the list
+        changes between pages, and could hide a missing one from the count.
     """
-    fields = ["-f", f"query={QUERY}", "-f", f"org={org}"]
-    pages = api(["graphql", "--paginate", "--slurp", *fields])
-    found = [read(page, "data", "organization", "repositories") for page in pages]
-    repos = [node for page in found for node in read(page, "nodes")]
+    repos = read_list(api, "the repository list", f"orgs/{org}/repos")
     if not repos:
         raise AuditError("no repositories are visible")
-    n_read = len(repos)
-    total = read(found[0], "totalCount")
-    if n_read != total:
-        raise AuditError(f"read {n_read} of {total} repositories")
+    if len({read(repo, "name") for repo in repos}) != len(repos):
+        raise AuditError("the repository list names one twice")
     return repos
 
 
-def matches_ref(pattern, ref):
-    """Says whether a ruleset pattern matches a ref, as GitHub reads it.
-
-    GitHub uses Ruby's `File.fnmatch` with `FNM_PATHNAME`: `*` stops at a
-    slash, `**/` stands for any number of directories, including none, and a
-    final `**` is a plain `*`. A set such as `[0-9]` works, but GitHub does
-    not support `[^0-9]` or a backslash:
-    https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository
+def check_public_count(org, repos, api):
+    """Checks the list against the organization's own public count.
 
     Raises:
-      AuditError: the pattern uses syntax that GitHub does not support.
+      AuditError: the two differ.
     """
-    if "[^" in pattern or "\\" in pattern:
-        raise AuditError("a branch pattern uses syntax GitHub does not support")
-    return matches_parts(pattern.split("/"), ref.split("/"))
-
-
-def matches_parts(globs, parts):
-    """Says whether the segments of a pattern match the segments of a ref."""
-    if not globs:
-        return not parts
-    glob, *later_globs = globs
-    if glob == "**" and later_globs:
-        n_skips = range(len(parts) + 1)
-        return any(matches_parts(later_globs, parts[n:]) for n in n_skips)
-    if not parts or not fnmatch.fnmatchcase(parts[0], glob):
-        return False
-    return matches_parts(later_globs, parts[1:])
-
-
-def matches_branch(patterns, branch):
-    """Says whether any ruleset ref pattern names the default branch."""
-    ref = f"refs/heads/{branch}"
-    return any(
-        pattern in ("~ALL", "~DEFAULT_BRANCH") or matches_ref(pattern, ref)
-        for pattern in patterns
-    )
-
-
-def rules_on_default_branch(repo):
-    """Returns the types of the rules in force on the default branch."""
-    # An empty repository has no default branch yet; `main` is what it gets.
-    is_empty = read(repo, "isEmpty")
-    branch = "main" if is_empty else read(repo, "defaultBranchRef", "name")
-    rules_in_force = set()
-    for ruleset in read(repo, "rulesets", "nodes"):
-        is_active = read(ruleset, "enforcement") == "ACTIVE"
-        if read(ruleset, "target") != "BRANCH" or not is_active:
-            continue
-        ref_name = read(ruleset, "conditions", "refName")
-        is_included = matches_branch(read(ref_name, "include"), branch)
-        is_excluded = matches_branch(read(ref_name, "exclude"), branch)
-        if is_included and not is_excluded:
-            rules = read(ruleset, "rules", "nodes")
-            rules_in_force.update(read(rule, "type") for rule in rules)
-    return rules_in_force
-
-
-def is_protected(repo):
-    """Says whether active rulesets protect the default branch.
-
-    Raises:
-      AuditError: the default branch or a ruleset is unreadable, which is
-        neither protected nor unprotected.
-    """
-    try:
-        rules_in_force = rules_on_default_branch(repo)
-    except AuditError as exc:
-        name = repo.get("name")
-        raise AuditError(str(exc), detail=f"Repository: {name}") from exc
-    return REQUIRED_RULES <= rules_in_force
-
-
-def check_private_coverage(org, repos, api):
-    """Raises AuditError unless the token sees every private repository."""
-    n_seen = sum(read(repo, "isPrivate") for repo in repos)
-    n_private = read(api([f"orgs/{org}"]), "total_private_repos")
-    if n_seen != n_private:
+    organization = api("the organization", f"orgs/{org}")
+    n_expected = read(organization, "public_repos")
+    n_private = sum(read(repo, "private") for repo in repos)
+    n_public = len(repos) - n_private
+    if n_public != n_expected:
         raise AuditError(
-            f"this token sees {n_seen} of {n_private} private repositories"
+            f"this token sees {n_public} public repositories, "
+            f"but GitHub counts {n_expected}"
         )
 
 
-def build_report(org, repos, show_private):
-    """Returns the exit status and the text to print."""
-    in_scope = [
+def select_in_scope(repos):
+    """Returns the repositories that are neither archived nor forks."""
+    return [
         repo
         for repo in repos
-        if not (read(repo, "isArchived") or read(repo, "isFork"))
+        if not (read(repo, "archived") or read(repo, "fork"))
     ]
-    missing = [repo for repo in in_scope if not is_protected(repo)]
+
+
+def check_private_count(in_scope, min_private):
+    """Checks that enough private repositories are there to examine.
+
+    Raises:
+      AuditError: there are fewer than `min_private`.
+    """
+    n_private = sum(read(repo, "private") for repo in in_scope)
+    if n_private < min_private:
+        raise AuditError(
+            f"this token gives {n_private} private repositories to examine, "
+            f"fewer than --min-private {min_private}"
+        )
+
+
+def rules_on_default_branch(org, repo, api):
+    """Returns the types of the rules in force on the default branch.
+
+    GitHub's answer covers active rulesets only, including the organization's.
+    """
+    name = read(repo, "name")
+    default_branch = read(repo, "default_branch")
+    branch = quote(default_branch, safe="")
+    endpoint = f"repos/{org}/{name}/rules/branches/{branch}"
+    rules = read_list(api, "a default branch's rules", endpoint)
+    return {read(rule, "type") for rule in rules}
+
+
+def is_protected(org, repo, api):
+    """Says whether active rulesets protect the default branch.
+
+    Raises:
+      AuditError: the branch's rules are unreadable, which is neither
+        protected nor unprotected.
+    """
+    try:
+        rules_in_force = rules_on_default_branch(org, repo, api)
+    except AuditError as exc:
+        detail = f"Repository: {repo.get('name')}\n{exc.detail}"
+        raise AuditError(str(exc), detail=detail) from exc
+    return REQUIRED_RULES <= rules_in_force
+
+
+def build_report(org, in_scope, api, show_private):
+    """Returns the exit status and the text to print."""
+    with ThreadPoolExecutor(N_WORKERS) as pool:
+        results = pool.map(lambda repo: is_protected(org, repo, api), in_scope)
+        missing = [
+            repo for repo, passes in zip(in_scope, results) if not passes
+        ]
     n_scope = len(in_scope)
     n_missing = len(missing)
-    n_private = sum(read(repo, "isPrivate") for repo in in_scope)
+    n_private = sum(read(repo, "private") for repo in in_scope)
     lines = [
         f"Examined {n_scope} repositories "
         f"({n_scope - n_private} public, {n_private} private); "
@@ -245,7 +231,7 @@ def build_report(org, repos, show_private):
     shown = [
         read(repo, "name")
         for repo in missing
-        if show_private or not read(repo, "isPrivate")
+        if show_private or not read(repo, "private")
     ]
     lines += [f"- {name}" for name in sorted(shown)]
     n_withheld = n_missing - len(shown)
@@ -263,9 +249,11 @@ def parse_args(argv):
     parser = argparse.ArgumentParser(description="Check branch rulesets.")
     parser.add_argument("--org", default="Morrison-Lab")
     parser.add_argument(
-        "--require-private",
-        action="store_true",
-        help="fail unless every private repository is visible",
+        "--min-private",
+        type=int,
+        default=0,
+        metavar="N",
+        help="fail with fewer than N private repositories to examine",
     )
     parser.add_argument(
         "--show-private",
@@ -280,9 +268,10 @@ def main(argv=None, api=gh_json):
     args = parse_args(argv)
     try:
         repos = fetch_repos(args.org, api)
-        if args.require_private:
-            check_private_coverage(args.org, repos, api)
-        status, text = build_report(args.org, repos, args.show_private)
+        check_public_count(args.org, repos, api)
+        in_scope = select_in_scope(repos)
+        check_private_count(in_scope, args.min_private)
+        status, text = build_report(args.org, in_scope, api, args.show_private)
     except AuditError as exc:
         print(f"check-org-rulesets: no verdict: {exc}", file=sys.stderr)
         if exc.detail and args.show_private:

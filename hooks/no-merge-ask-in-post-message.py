@@ -53,8 +53,11 @@ ASKS = [
         r"(?:merge|approval|ok|okay|go-ahead)\b", re.I),
     re.compile(r"\b(?:waiting|awaiting)\s+(?:for\s+)?(?:you|ezra)\s+to\s+merge\b", re.I),
     # The line he types is a merge ask under another name, and so is the line
-    # itself printed for him to paste (ai-config#6017).
-    re.compile(r"\b(?:your|ezra's)\s+(?:typed\s+)?merge\s+line\b", re.I),
+    # itself printed for him to paste (ai-config#6017). It needs a word that asks
+    # for the line, since "I merged it on your merge line" is a report.
+    re.compile(
+        r"\b(?:needs?|awaiting|waiting\s+(?:for|on)|send|type|paste|(?:next|left)\s+is)\s+"
+        r"(?:your|ezra's)\s+(?:typed\s+)?merge\s+line\b", re.I),
     # A plain "typed line" may approve something else, so it must name the runner thread.
     re.compile(r"\b(?:your|ezra's)\s+typed\s+line\s+in\s+the\s+runner\s+thread\b", re.I),
     re.compile(r"^[ \t]*`?mwc[ \t]+[\w./-]+[ \t#]+\d+(?:[ \t]+[0-9a-f]{7,40})?`?[ \t]*$", re.I | re.M),

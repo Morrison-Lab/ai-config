@@ -19,10 +19,10 @@ PR is a reference such as "lds#12", a pull request link, or "it", "them",
     or merging PR;
   - USER said to, told you to, or cleared you to merge, or merge PR, and
     USER said "merge PR";
-  - "You may|can merge PR" or "You are cleared|authorized|free to merge PR",
-    at the start of a sentence.
+  - "You may|can merge", or "You are cleared|authorized|free|allowed to merge",
+    with or without PR, at the start of a sentence.
 A question passes, and so does a sentence with a negation or a condition
-("only after", "once", "if"). Quoted text counts only when it opens with a
+("only after", "once", "if", "whether"). Quoted text counts only when it opens with a
 grant word (Ezra said "mwc").
 
 Every other wording is left to the reviewer
@@ -40,25 +40,27 @@ import sys
 RELAY_TOOLS = re.compile(r"^mcp__hearthbot__(?:message_thread|message_coordinator|start_thread)$")
 MESSAGE_ID = re.compile(r"^cmsg_\w+$")
 USER = r"\b(?:ezra|the\s+user)\s+(?:has\s+|just\s+|already\s+)*"
-END = r"(?:\s+now)?\s*(?:[.,;!)]|$)"
+END = r"(?:\s+now)?\s*(?:[.,;:!()]|$)"
+# After a bare "merge" or "mwc" a comma may open a list, so it ends the clause only before "so".
+BARE_END = r"(?:\s+now)?\s*(?:[.;:!()]|,\s+so\b|$)"
 # A pull request named by number or link, or a bare word for one that ends its clause.
 PR = (
     r"(?:(?:the\s+|both\s+)?(?:[\w./-]*#\d+|https?://\S+/pull/\d+)(?![\w'])"
     r"|(?:it|them(?:\s+all)?|both|(?:the|this|that|these|both|all)\s+PRs?)" + END + ")"
 )
-MWC = r"(?:an?\s+|the\s+|his\s+)?(?:mwc|mwr)s?(?:\s+(?:for|on|all)\b|" + END + ")"
+MWC = r"(?:an?\s+|the\s+|his\s+)?(?:mwc|mwr)s?(?:\s+(?:for|on|all)\b|" + BARE_END + ")"
 CLAIM = re.compile(
     USER + r"(?:said|says|typed|wrote|gave|granted)(?:\s+(?:you|me|us))?:?\s+" + MWC
     + "|" + USER + r"(?:approved|authorized|okayed|cleared)\s+"
-    r"(?:the\s+merge(?:" + END + r"|\s+of\s+" + PR + r")|merging\s+" + PR + ")"
+    r"(?:the\s+merge(?:" + BARE_END + r"|\s+of\s+" + PR + r")|merging\s+" + PR + ")"
     + "|" + USER + r"(?:(?:said|says)(?:\s+to|:)?|(?:told|cleared|authorized)\s+(?:you|me|us)\s+to)\s+"
-    r"merge(?:" + END + r"|\s+" + PR + ")"
+    r"merge(?:" + BARE_END + r"|\s+" + PR + ")"
     + r"|^\W*you\s+(?:(?:may|can)|are\s+(?:cleared|authorized|free|allowed)\s+to)\s+(?:now\s+)?"
-    r"merge(?:" + END + r"|\s+" + PR + ")",
+    r"merge(?:" + BARE_END + r"|\s+" + PR + ")",
     re.I)
 EXEMPT = re.compile(
-    r"\b(?:no|not|never|nothing|without|cannot|if|unless|until|once|when|after|before)\b|n't\b", re.I)
-LINK = re.compile(r"\[[^\]\n]*\]\((https?://[^)\s]+)\)")
+    r"\b(?:no|not|never|nothing|without|cannot|if|unless|until|once|when|whether|after|before)\b|n't\b", re.I)
+LINK = re.compile(r"\[[^\[\]\n]*\]\((https?://[^()\s]+)\)")
 CODE = re.compile(r"```.*?```|`[^`\n]*`|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d", re.S)
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
 REASON_FILE = os.path.join(
@@ -66,15 +68,20 @@ REASON_FILE = os.path.join(
 
 
 def keep_grant_words(match):
-    """A quote that opens with a grant word (Ezra said "mwc") stays, as its own clause; others go."""
+    """A quote that opens with a grant word (Ezra said "mwc") stays, as its own clause; others go.
+
+    A lone `merge` ends no clause: it is usually the git word (you can `merge` main).
+    """
     inner = match.group(0).strip("`\"\u201c\u201d").strip()
+    if inner.lower() == "merge":
+        return inner
     return inner + "." if re.match(r"(?:mwcs?|mwrs?|merge)\b", inner, re.I) else "quoted"
 
 
 def claimed_grant(text):
     """The first sentence of *text* that claims a merge grant, or None."""
     for sentence in SENTENCE_END.split(CODE.sub(keep_grant_words, LINK.sub(r"\1", text).replace("**", ""))):
-        if sentence.rstrip().endswith("?") or EXEMPT.search(sentence):
+        if sentence.rstrip(" )*_").endswith("?") or EXEMPT.search(sentence):
             continue
         if CLAIM.search(sentence):
             return sentence.strip()

@@ -328,8 +328,10 @@ Detail: [`pr-scope`](shared/workflow/pr-scope.md) and [`memories/reviewing-prs.m
 
 Have your work reviewed independently before it ships or reaches a person, and keep every PR you drive watched until it ends ([#2889](https://github.com/Morrison-Lab/ai-config/issues/2889)).
 
-- **Every self-review is an adversarial review by a separate subagent:** never push code blind, and never review your own diff in the context that wrote it.
-  Dispatch the review with an adversarial brief to a separate reviewer, address, rebut, or defer every finding, and push only on a `clean` verdict for HEAD ([`adversarial-self-review`](shared/workflow/adversarial-self-review.md)).
+- **Every self-review is an adversarial review by a separate subagent:** never review your own diff in the context that wrote it.
+  Dispatch the review with an adversarial brief to a separate reviewer, and address, rebut, or defer every finding.
+  Get a `clean` verdict for HEAD before any push or PR action that starts an automated review, and before opening a PR that is not a draft or marking one ready.
+  A push that starts no review goes early and often, without waiting for one ([`adversarial-self-review`](shared/workflow/adversarial-self-review.md#when-the-review-has-to-come-before-the-push)).
 - **Get a clean automated review before asking a person to review:** never ask a person to review any work product, on any forge, or report it as awaiting human review, until its automated review is clean or deadlocked.
   Trigger the automated reviews yourself after the round's last push, and iterate (`ardi`) until clean ([`automated-review-before-human`](shared/workflow/automated-review-before-human.md)).
 - **Put PRs in ready mode when they are ready for review**, except an empty PR opened on claim, until its implementation lands and checks pass, and a draft-gated dependent PR, until its prerequisites merge.

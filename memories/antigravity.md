@@ -219,7 +219,7 @@ The [`google-antigravity/antigravity-sdk-python`](https://github.com/google-anti
 
 - In Antigravity / Gemini CLI, `invoke_subagent` dispatches subagents asynchronously in the background, returning `{conversationId, ...}` immediately.
 - The subagent's completed report arrives as an incoming reactive message from the subagent's conversation ID, rather than as the synchronous tool step result of `invoke_subagent`.
-- So wait for that message, with its verified clean review report and fingerprint, before running `git push`.
+- So wait for that message, with its verified clean review report and fingerprint, before running a `git push` that starts a review.
 - No hook refuses an unreviewed push now, and the push needs no prefix:
   [#4177](https://github.com/Morrison-Lab/ai-config/issues/4177) unregistered `hooks/no-push-without-self-review.py` on 2026-10-01.
 - The rest of this list, up to the `gh pr create` item, applies only where an older install still registers that guard.

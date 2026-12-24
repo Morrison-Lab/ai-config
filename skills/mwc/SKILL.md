@@ -918,7 +918,7 @@ All three can refuse the same command, in whatever order the harness happens to 
    No environment variable, no `/mwc` grant, and no in-conversation user instruction clears it, because it is a harness permission-mode decision about the session rather than a question of who authorized what.
    [`remind-retry-before-declaring-blocked.py`](../../hooks/remind-retry-before-declaring-blocked.py) covers what a classifier denial does and does not license (an identical retry is still worth one try;
    varying the command or switching to a different tool for the same goal is the move Pattern 43 in `memories/mistake-patterns.md` warns feeds the classifier's own suspicion);
-   past a second denial of the same goal, hand the decision to the user rather than continuing to probe.
+   after the second denial of the same call, stop and hand the decision to the user rather than continuing to probe (one identical retry, per [#3008](https://github.com/Morrison-Lab/ai-config/issues/3008)).
 
 Refusals from these three arrive one at a time, and each looks like "the merge guard" to a reader who is going by symptom (a blocked merge) rather than by the message text.
 Reading which one actually spoke, and applying that mechanism's own remedy, is the fix --- not re-issuing the last thing that worked for a different refusal.

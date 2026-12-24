@@ -300,7 +300,7 @@ What does not: the Mistake, Canonical Rule, Fix, or Do/Don't lines, which are wh
   The denials landed while composing the commit that became `ef2e64e0` on [#3480](https://github.com/Morrison-Lab/ai-config/pull/3480), whose history shows the outcome as two commits where one was intended.
   `git commit --amend -F <file>` was denied three times in a row.
   A plain `git commit -F <file>`, run immediately afterwards with the same message file and the same staged tree, succeeded on the first attempt, with no settings change and no restart in between.
-  The canonical Do says to stop after the classifier's second denial of the same goal and hand the user the decision, and the goal here never changed: get one fix round recorded in git history under a corrected message.
+  The canonical Do at the time said to stop after the classifier's second denial of the same goal and hand the user the decision (since settled on [#3008](https://github.com/Morrison-Lab/ai-config/issues/3008) as one identical retry, then stop), and the goal here never changed: get one fix round recorded in git history under a corrected message.
   Continuing past the second denial was contrary to that rule, and the first draft of this record argued it was not --- on the ground that dropping `--amend` changed the *action* rather than rephrasing the request.
   Adversarial review rejected that, correctly: the canonical rule is written in terms of the goal, so redefining it as the command shape is a rationalization, and it leaned on an outcome ("the second commit was the better artifact anyway") that nobody could know before trying.
   What survives is the observation and not the licence.

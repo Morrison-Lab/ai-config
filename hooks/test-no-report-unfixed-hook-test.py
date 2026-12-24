@@ -27,4 +27,6 @@ repair = {"type": "tool_use", "name": "Write", "input": {"file_path": "hooks/tes
 assert scan([failure]) == {"test-example.py"}
 assert not scan([failure, repair])
 assert not scan([{"type": "tool_result", "content": "other failure"}])
+assert not scan([{"type": "tool_result", "content": "FAIL: hooks/untested.py has no test (test-untested.py); add one"}])
+assert scan([{"type": "tool_result", "content": "FAIL: hooks/my-untested.py has no test (test-my-untested.py); add"}])
 print("PASS: a concrete missing hook test blocks status until that test is written")

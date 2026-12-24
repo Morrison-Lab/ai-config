@@ -86,8 +86,12 @@ class CheckResult(list):
         self.exempted = list(exempted)
 
 
+BOLD_TAGS = ("strong", "b")
+
+
 class _ParaText(str):
     exempt: bool = False
+    bold_start: bool = False    # its first word is inside <strong> or <b>
 
 
 class _Visible(HTMLParser):
@@ -108,6 +112,8 @@ class _Visible(HTMLParser):
         self.paragraphs = []
         self._para = None       # buffer while inside a <p>
         self._para_exempt = False
+        self._para_bold = None  # None until the paragraph's first word
+        self.bold_depth = 0
         self._pending_exempt = False
         self.demo_depth = 0
         self.demo_stack = []
@@ -116,6 +122,7 @@ class _Visible(HTMLParser):
         if self._para is not None:
             p = _ParaText("".join(self._para))
             p.exempt = self._para_exempt
+            p.bold_start = bool(self._para_bold)
             self.paragraphs.append(p)
             self._para = None
             self._para_exempt = False
@@ -136,6 +143,7 @@ class _Visible(HTMLParser):
         raw_tokens = set(cls.split())
         skip = tag in SKIP_TAGS or bool(SKIP_CLASS & raw_tokens)
         self.stack.append(skip)
+        self.bold_depth += tag in BOLD_TAGS
         if skip:
             self.depth += 1
 
@@ -150,6 +158,8 @@ class _Visible(HTMLParser):
                 if self._para is not None:
                     self._flush_para()
                 self._para = []
+                self._para_bold = None
+                self.bold_depth = 0     # an unclosed <strong> ends with its paragraph
                 self._para_exempt = self._pending_exempt or (self.demo_depth > 0)
                 self._pending_exempt = False
             elif tag not in CONTAINER_TAGS:
@@ -162,6 +172,8 @@ class _Visible(HTMLParser):
         if self.demo_stack:
             if self.demo_stack.pop():
                 self.demo_depth = max(0, self.demo_depth - 1)
+        if tag in BOLD_TAGS:
+            self.bold_depth = max(0, self.bold_depth - 1)
         if self.per_paragraph and tag == "p":
             self._flush_para()
 
@@ -171,6 +183,8 @@ class _Visible(HTMLParser):
         self.out.append(data)
         if self._para is not None:
             self._para.append(data)
+            if self._para_bold is None and data.strip():
+                self._para_bold = self.bold_depth > 0
         elif data.strip() and self._pending_exempt:
             self._pending_exempt = False
 
@@ -228,6 +242,18 @@ def _visible_text(s):
 RX_LIST_IN_P = re.compile(
     r'<p>\s*((?:[-*+]|\d+\.)[ \t]+\S[^<]{0,90})'
     r'|(?<=[.:!?])\s+([-*+][ \t]+\S[^<]{0,90})')
+RX_MARKER = re.compile(r"(?:^|\s)[-*+][ \t]+\S")
+
+
+def _is_dash_aside(para, match):
+    """True for "run it. - like most tools, it works": the paragraph's only marker, after a
+    sentence end, before a lowercase word (ai-config#3401). A broken list has a second
+    marker, a colon before it, or an item that starts with a capital."""
+    first = RX_MARKER.search(para)
+    return (match.group(2) is not None
+            and match.string[match.start() - 1] in ".!?"
+            and match.group(2)[1:].lstrip()[:1].islower()
+            and not RX_MARKER.search(para, first.end()))
 
 
 def _list_failed(s):
@@ -245,13 +271,17 @@ def _list_failed(s):
     the paragraph or an enclosing div, or an HTML comment matching
     `RX_DEMO_COMMENT`) are exempted and tracked on the returned result's
     `.exempted` attribute rather than reported as defects.
+
+    A paragraph that opens in bold (`**1. Benchmark first:**`) is a label, not
+    a list item, since a list marker comes before any bold (ai-config#4509).
     """
     out = []
     exempted = []
     for para in _paragraphs(s):
         matches = [
-            html.unescape(a or b).strip()[:90]
-            for a, b in RX_LIST_IN_P.findall("<p>" + para + "</p>")
+            html.unescape(m.group(1) or m.group(2)).strip()[:90]
+            for m in RX_LIST_IN_P.finditer(para if para.bold_start else "<p>" + para + "</p>")
+            if not _is_dash_aside(para, m)
         ]
         if getattr(para, "exempt", False):
             exempted.extend(matches)

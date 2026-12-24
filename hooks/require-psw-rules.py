@@ -76,6 +76,8 @@ REQUIRED = {
 EXERCISE_REQUIRED = {
     "teaching.qmd": "chapters/teaching.qmd",
 }
+# psw includes this chapter in a parent page, so it has no page of its own (ai-config#6285).
+PUBLISHED = {"relative-pronouns.qmd": "chapters/grammar.html#relative-pronouns"}
 EDIT_TOOLS = {"Write", "Edit", "MultiEdit"}
 READ_TOOLS = {"Read", "WebFetch", "mcp__github__get_file_contents"}
 READ_CMD_RE = re.compile(
@@ -176,7 +178,7 @@ def main() -> int:
     except Exception:
         return 0
     sources = "\n".join(
-        f"- psw/{required[n]} (https://morrison-lab.github.io/psw/{required[n][:-4]}.html)"
+        f"- psw/{required[n]} (https://morrison-lab.github.io/psw/{PUBLISHED.get(n, required[n][:-4] + '.html')})"
         for n in missing)
     reason = REASON.format(
         page=os.path.basename(page), missing=", ".join(missing), sources=sources)

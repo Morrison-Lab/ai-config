@@ -16,7 +16,8 @@ every string in the tool input, nested cards and option lists included. The deni
 `start_remote_control`, which the agent calls itself on cf463-02 and the XPS.
 
 It is not an ask when the words are quoted (double quotes, a fenced block, a
-blockquote line), when a negation such as "never" or "no need" comes before the
+blockquote line), when "messages that" (or posts, replies, comments, cards) comes
+right before "ask you to", when a negation such as "never" or "no need" comes before the
 ask in its sentence, or when "yourself" follows it. A paraphrase it does not
 recognise gets through; this is a wording check. Fails open on parse trouble.
 """
@@ -78,6 +79,8 @@ NEGATION = re.compile(
     r"\b(?:never|won't|will not|don't|do not|doesn't|not (?:ask|need)|no need|without asking|"
     r"without you|instead of asking|rather than asking|stop asking|why did I|did I|do I)\b", re.I)
 CLAUSE_BREAK = re.compile(r"[;:,\u2014]|\s-+\s")
+# "messages that ask you to start RC" describes such messages, as a PR about this hook does (ai-config#4838).
+DESCRIBED = re.compile(r"\b(?:messages|posts|replies|comments|cards) (?:that|which) \Z", re.I)
 YOURSELF = re.compile(r"^[^.!?\n]{0,25}\byourself\b", re.I)
 
 # The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
@@ -105,6 +108,8 @@ def asked(text: str, forge: bool = False) -> bool:
         for pattern in ASKS:
             for match in pattern.finditer(sentence):
                 if NEGATION.search(CLAUSE_BREAK.split(sentence[:match.start()])[-1] + match.group(0)[:14]):
+                    continue
+                if DESCRIBED.search(sentence[:match.start()]) and match.group(0).lower().startswith("ask"):
                     continue
                 if YOURSELF.search(sentence[match.end():]):
                     continue

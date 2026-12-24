@@ -25,6 +25,8 @@ def checkout(name, **remotes):
 HOME = checkout("home", origin="http://proxy@127.0.0.1:4/git/Other-Org/csci201")
 OTHER = checkout("other", origin="git@github.com:Other-Org/mlg.git")
 LAB = checkout("lab", origin="git@github.com:Morrison-Lab/mlg.git")
+NESTED = checkout("nested", origin="https://gitlab.com/g/s/mlg.git")
+GITGROUP = checkout("gitgroup", origin="https://gitlab.com/git/s/mlg.git")
 FORK = checkout("fork", origin="https://github.com/me/x", upstream="https://github.com/Other-Org/csci201")
 
 
@@ -51,7 +53,41 @@ PROJECT_BRIEF = ("<session-context>\nProject: P\nRepositories configured for thi
                  "- https://github.com/Other-Org/mlg\n- https://github.com/other-org/csci201\n\nMore text</session-context>")
 RELAY_BRIEF = ('<coordinator-relay><relay from="coordinator" session="s"><cited author="user">epi205</cited>'
                "<note>Open the PR in Other-Org/epi204.</note></relay></coordinator-relay>")
+H_OTHER, PATHS = transcript("fix h/other"), transcript("fix ~/Documents/GitHub/other and ../third")
+URLS = transcript("see https://github.com/x/other/pull/3 and https://y.github.io/site/a.html")
+SUBGROUP = transcript("fix s/deep.")
+IN_NESTED, IN_GITGROUP = transcript("go", cwd=NESTED), transcript("go", cwd=GITGROUP)
 CASES = [
+    # ai-config#5820: repos compare by their full path, and an owner the user wrote must match.
+    ("another group's same-named subgroup is not home", "Bash",
+     "glab api -X POST projects/h%2Fs%2Fmlg/merge_requests", IN_NESTED, "deny", NESTED),
+    ("glab -R another group's same-named subgroup is not home", "Bash", "glab mr create -R h/s/mlg", IN_NESTED, "deny", NESTED),
+    ("the nested home passes by its full path", "Bash", "glab mr create -R g/s/mlg", IN_NESTED, "pass", NESTED),
+    ("the nested home passes through the API", "Bash",
+     "glab api -X POST projects/g%2Fs%2Fmlg/merge_requests", IN_NESTED, "pass", NESTED),
+    ("the nested home passes by URL", "Bash", "glab mr create -R https://gitlab.com/g/s/mlg", IN_NESTED, "pass", NESTED),
+    ("the nested home passes with a bare public host", "Bash", "glab mr create -R gitlab.com/g/s/mlg", IN_NESTED, "pass", NESTED),
+    ("placeholders fill the nested home", "Bash", "glab api -X POST projects/:fullpath/merge_requests", IN_NESTED, "pass", NESTED),
+    ("a real group named git is kept", "Bash", "glab mr create -R s/mlg", IN_GITGROUP, "deny", GITGROUP),
+    ("gh's HOST/OWNER/REPO names home", "Bash", "gh pr create -R ghe.example.com/Other-Org/csci201", GO, "pass"),
+    ("an owner the user wrote must match", "Bash", "gh api -X POST repos/x/other/pulls", H_OTHER, "deny"),
+    ("the wrong owner is denied through gh pr create", "Bash", "gh pr create -R x/other", H_OTHER, "deny"),
+    ("the wrong owner is denied through MCP", MCP, "x/other", H_OTHER, "deny"),
+    ("the wrong owner is denied through glab", "Bash", "glab mr create -R x/other", H_OTHER, "deny"),
+    ("the owner the user wrote passes", MCP, "h/other", H_OTHER, "pass"),
+    ("a file path writes no owner", MCP, "x/other", PATHS, "pass"),
+    ("a relative path writes no owner", MCP, "x/third", PATHS, "pass"),
+    ("a path from $HOME writes no owner", MCP, "x/other", transcript("fix $HOME/src/other"), "pass"),
+    ("a path through a GitHub folder writes no owner", MCP, "x/other", transcript("fix Documents/GitHub/other"), "pass"),
+    ("a Pages repo is named by its full name", MCP, "y/y.github.io", transcript("fix y/y.github.io"), "pass"),
+    ("a .github repo is named", MCP, "y/.github", transcript("fix the profile in y/.github."), "pass"),
+    ("another owner's .github repo is not", MCP, "z/.github", transcript("fix the profile in y/.github."), "deny"),
+    ("a URL names its own repo", MCP, "x/other", URLS, "pass"),
+    ("a URL does not name another owner's repo", MCP, "z/other", URLS, "deny"),
+    ("a Pages URL names its owner's repo", MCP, "y/site", URLS, "pass"),
+    ("a Pages URL does not name another owner's repo", MCP, "z/site", URLS, "deny"),
+    ("the last group is enough for a nested repo", "Bash", "glab mr create -R g/s/deep", SUBGROUP, "pass"),
+    ("a different last group is not", "Bash", "glab mr create -R g/t/deep", SUBGROUP, "deny"),
     ("repo#N names the repo", MCP, "mlg", NAMED, "pass"),
     ("an unnamed repo is denied", MCP, "epi204", NAMED, "deny"),
     ("config is not ai-config", MCP, "config", transcript("fix ai-config"), "deny"),
@@ -283,10 +319,12 @@ for name, tool, inp, tpath, want, *cwd in CASES + [("the hook-environment grant"
         else {})
     got = verdict(tool, inp, tpath, *cwd)
     failures += got != want
+    if failures and os.environ.get("NURP_MUTANT"):
+        sys.exit(1)  # one failing case is enough to catch a mutation
     print(("PASS: " if got == want else f"FAIL (got {got}, want {want}): ") + name)
 
 MUTATIONS = [  # each must fail this suite; skipped inside a mutant run
-    ("named() matches anything", "    return any(rx.search(t) for t in texts)", "    return True"),
+    ("named() matches anything", "    *owner, repo = key.split(\"/\")\n", "    return True\n"),
     ("isMeta records count", "rec.get(\"isMeta\") or rec.get(\"isSidechain\")", "rec.get(\"isSidechain\")"),
     ("keywords not stripped", "    while argv and argv[0] in SHELL_KEYWORDS:", "    while False:"),
     ("upstream not preferred", "(\"upstream\", \"github\", \"origin\")", "(\"origin\", \"upstream\", \"github\")"),
@@ -302,8 +340,19 @@ MUTATIONS = [  # each must fail this suite; skipped inside a mutant run
     ("placeholder resolution dropped", "    if not any(x in fills for x in elems):", "    if True:"),
     ("URL normalisation dropped", "urlsplit(endpoint).path if url else", "endpoint if url else"),
     ("unreadable graphql body ignored", "* unreadable_body(bodies)", "* False"),
-    ("hook-environment repo variable ignored", "key = _key(repo or os.environ.get(var)) if (repo or os.environ.get(var)) else gh_target(cur)",
-     "key = _key(repo) if repo else gh_target(cur)"),
+    ("hook-environment repo variable ignored", "    repo = repo or os.environ.get(var)\n    key =", "    key ="),
+    ("only the last two groups compared", "*parts[:-1], re.sub", "*parts[-2:-1], re.sub"),
+    ("a group named git dropped", ' and LOOPBACK.match(url.group(1).rsplit("@", 1)[-1])', ""),
+    ("the proxy prefix kept", "if proxied or bare_host", "if bare_host"),
+    ("a bare public host kept", "parts[0] in PUBLIC_HOSTS or ", ""),
+    ("gh's host kept", " or (host_first and len(parts) == 3)", ""),
+    ("the written owner ignored", "n = 0 if is_file or segs[i - 1:i] == [\"github\"] else min(i, len(owner))", "n = 0"),
+    ("a file path read as an owner", "n = 0 if is_file or", "n = 0 if"),
+    ("a GitHub folder read as an owner", ' or segs[i - 1:i] == ["github"]', ""),
+    ("a $HOME path read as an owner", 'before.endswith("$") or ', ""),
+    ("a leading dot stripped", 'x.rstrip(".").lower()', 'x.strip(".").lower()'),
+    ("a URL read as a file path", ' and before != "//"', ""),
+    ("a Pages host is not an owner", '.removesuffix(".github.io")', ""),
     ("glab reads GH_REPO", "var = REPO_ENV[prog[0]]", 'var = "GH_REPO"'),
     ("elsewhere note dropped", "if not repo and elsewhere:", "if False:"),
     ("-R not a repo flag", '"-R": "repo"', '"-R": ""'),

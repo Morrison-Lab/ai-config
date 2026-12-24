@@ -3,7 +3,8 @@
 
 - Denies the MCP create_pull_request tools, `gh pr create|new` and `glab mr create|new` when the target
   (`-R`/`--repo`, a `GH_REPO`/`GITLAB_REPO` prefix or environment value, else gh's pick in the command's
-  directory) is neither home (gh's pick in the first transcript `cwd`) nor named: a whole word in a
+  directory) is neither home (gh's pick in the first transcript `cwd`) nor named: a whole word, after the
+  right owner if the user wrote one (ai-config#5820; repos compare by their full path), in a
   message the user wrote (`no-unrequested-sweep-pr.py`'s helpers; reminders and pastes dropped,
   slash-command args and queued messages kept). Override: `ALLOW_UNNAMED_REPO_PR=1` in the hook's
   own environment only. Fails open with a note: unreadable transcript, no user message, unresolved target.
@@ -17,7 +18,8 @@
 - Any GitHub repo owned by Morrison-Lab passes unnamed (Ezra, 2026-11-20 09:16 PST: "i shouldn't need to approve
   opening PRs"; ai-config#6072). Every lab repo is in reach (project instructions, 2026-10-16), and merging stays
   gated by the merge hooks. A glab target is not exempt: a GitLab group of that name is not the lab.
-- Known limits: a repo named only as precedent passes; new-branch pushes are not guarded (a push opens
+- Known limits: a slash list (`epi204/epi205`) reads as owner and repo, so its later names count for nothing;
+  a repo named only as precedent passes; new-branch pushes are not guarded (a push opens
   no PR); `git push` and the MCP branch-write tools are ai-config#5784 part B.
 """
 import functools
@@ -37,17 +39,31 @@ import card_answer  # noqa: E402
 
 MCP_CREATE = ("mcp__github__create_pull_request", "mcp__github__create_pull_request_with_copilot")
 LOOKS_LIKE_CREATE = re.compile(r"\b(?:gh\s+pr|glab\s+mr)\s+(?:create|new)\b")
+PATH_TOKEN = re.compile(r"[\w.-]+(?:/[\w.-]+)*")
 PASTED = re.compile(r"<(system-reminder|pasted_content)\b[^>]*>.*?(?:</\1>|\Z)", re.S)
 REPO_ENV = {"gh": "GH_REPO", "glab": "GITLAB_REPO"}
 GH_REMOTE_ORDER = ("upstream", "github", "origin")
+PUBLIC_HOSTS = ("github.com", "gitlab.com")
+LOOPBACK = re.compile(r"\A(?:127[.]0[.]0[.]1|localhost)(?::\d+)?\Z")
 LAB_OWNERS = ("morrison-lab",)  # GitHub owners whose repos need no naming (ai-config#6072)
 
 
-def _key(path):
-    """`owner/repo`, lowercased, from a repo path or URL; None with fewer than two parts."""
-    m = re.match(r"\A[\w.+-]+://[^/]*/(.*)\Z", path or "") or re.match(r"\A[^/@\s]+@[^:/\s]+:(.*)\Z", path or "")
-    parts = [p for p in (m.group(1) if m else path or "").split("/") if p]
-    return f"{parts[-2]}/{re.sub(r'[.]git$', '', parts[-1])}".lower() if len(parts) > 1 else None
+def _key(path, host_first=False):
+    """The full `owner/repo` or `group/subgroup/repo`, lowercased, from a repo path or URL.
+
+    None with fewer than two parts. Only a prefix in a known form is dropped: a URL's host, the `git/` a cloud
+    session's loopback proxy adds, a public host written without a scheme, and, with `host_first`, the host in
+    gh's HOST/OWNER/REPO. Any other leading part is a GitLab group, so it stays (ai-config#5820).
+    """
+    path = path or ""
+    url = re.match(r"\A[\w.+-]+://([^/]*)/(.*)\Z", path)
+    scp = re.match(r"\A[^/@\s]+@[^:/\s]+:(.*)\Z", path)
+    parts = [p.lower() for p in (url.group(2) if url else scp.group(1) if scp else path).split("/") if p]
+    if len(parts) > 2:
+        proxied = url and parts[0] == "git" and LOOPBACK.match(url.group(1).rsplit("@", 1)[-1])
+        bare_host = not url and not scp and (parts[0] in PUBLIC_HOSTS or (host_first and len(parts) == 3))
+        parts = parts[1:] if proxied or bare_host else parts
+    return "/".join([*parts[:-1], re.sub(r"[.]git$", "", parts[-1])]) if len(parts) > 1 else None
 
 
 def gh_target(directory):
@@ -105,7 +121,7 @@ def _program(argv):
 #   -f/--raw-field. Boolean: -i/--include, --paginate, --silent, -h/--help. api.go's `Placeholders` list starts
 #   with the compound tokens `:group/:namespace/:repo` and `:namespace/:repo`, each ONE url-escaped segment.
 #   Global -R/--repo falls back to GITLAB_REPO: internal/cmdutils/repo_override.go `ApplyRepoOverride`, applied
-#   by `AddGlobalRepoOverride`. The hook keys a repo by its last two path segments, as `_key` does everywhere.
+#   by `AddGlobalRepoOverride`. The hook keys a repo by its full path, as `_key` does everywhere.
 # A flag in neither table is unknown: the tokenizer stops its cluster there and every positional is tested.
 API_VALUE_FLAGS = {"-X": "method", "--method": "method", "-f": "body", "-F": "body", "--field": "body",
                    "--raw-field": "body", "--input": "body", "--form": "body", "-R": "repo", "--repo": "repo",
@@ -257,7 +273,8 @@ def api_creation(prog, cur, lead, elsewhere):
     repo = flag_repo or env_value(lead, var)
     if not repo and elsewhere:
         return [(None, f"{label} ({var} set elsewhere in the line)")]
-    key = _key(repo or os.environ.get(var)) if (repo or os.environ.get(var)) else gh_target(cur)
+    repo = repo or os.environ.get(var)
+    key = _key(repo, prog[0] == "gh") if repo else gh_target(cur)
     if not key:
         return [(None, label)]
     values = (*key.rsplit("/", 1), key)  # namespace, project, full path
@@ -286,7 +303,7 @@ def creations(command, start):
                 found.append((None, f"`{prog[0]} {prog[1]} create` ({var} set elsewhere in the line)"))
                 continue
             repo = repo or os.environ.get(var)
-            found.append((_key(repo) if repo else gh_target(cur), f"`{prog[0]} {prog[1]} create`"))
+            found.append((_key(repo, prog[0] == "gh") if repo else gh_target(cur), f"`{prog[0]} {prog[1]} create`"))
     return found
 
 
@@ -345,8 +362,25 @@ def brief_scope(first_prompt):
 
 
 def named(key, texts):
-    rx = re.compile(r"(?<![\w.-])" + re.escape(key.split("/")[-1]) + r"(?:\.git)?(?![\w-])(?!\.\w)", re.I)
-    return any(rx.search(t) for t in texts)
+    """True when a text names the repo `key`: its name alone, or after the owner or groups the text wrote.
+
+    `h/other` does not name `x/other` (ai-config#5820). A file path writes no owner, so there the name is enough:
+    one that starts with `/`, `~/` or `$`, or that puts the repo in a `GitHub` folder. An `<owner>.github.io` host
+    counts as its owner.
+    """
+    *owner, repo = key.split("/")
+    for text in texts:
+        for m in PATH_TOKEN.finditer(text):
+            before = text[max(0, m.start() - 2):m.start()]
+            is_file = before.endswith("$") or (before.endswith("/") and before != "//")
+            segs = [x.rstrip(".").lower().removesuffix(".git") for x in m.group().split("/")]
+            segs = [x for x in segs if x]
+            for i, seg in enumerate(segs):
+                n = 0 if is_file or segs[i - 1:i] == ["github"] else min(i, len(owner))
+                wrote = [x.removesuffix(".github.io") for x in segs[i - n:i]]
+                if seg == repo and wrote == owner[len(owner) - n:]:
+                    return True
+    return False
 
 
 def lab_repo(key, label):

@@ -668,7 +668,7 @@ with tempfile.TemporaryDirectory(prefix="hook-runner-") as tmp:
     check("the shares cover every suite, and no suite twice",
           set().union(*ran) == {f"s{n}" for n in range(7)} and sum(map(len, ran)) == 7, repr(ran))
     check("each share says what it covers", "SHARE 2 of 3: 2 of 7 hook suites" in shares[1], shares[1])
-    check("the largest test file starts first",
+    check("the largest test file starts first among suites with no recorded time",
           re.findall(r"RUN: .*test-(s\d)\.py", whole)[:1] == ["s6"], whole)
 
 live = yaml.safe_load((Path(th.ROOT) / ".github/workflows/validate.yml").read_text(encoding="utf-8"))["jobs"]

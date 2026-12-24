@@ -48,6 +48,15 @@ Triage job 31889 (2026-12-24) started it elsewhere and stopped with `libllama-se
 - **Do:** pass `--cwd` with the image's `WORKDIR`, such as `apptainer run --cwd /app`, when the program needs it.
 - **Don't:** read a missing library inside the container as a GPU driver problem before checking the working directory.
 
+With `--cwd /app`, triage job 31893 (2026-12-24) finished on a `csci-lab` desktop with an RTX 2000 Ada (16 GB) and driver 550.163.01 (CUDA 12.4), so the image works with that driver.
+Setup (downloading the model and building the container) took 1036 s, and labelling 60 issues took 23 s.
+The issues were the 20 newest ai-config issues with each of the labels P1, P2 and P3, with each body cut to 1500 characters.
+Qwen3-8B (Q4_K_M), with the prompt in [`triage.py`](../scripts/cluster-llm-pilot/triage.py), matched the existing label on 24 of the 60 issues, against 20 for always answering one label.
+Qwen3-8B answered P1 for 50 of the 60 and never answered P3.
+
+- **Do:** put many items in one job, since setup took 97% of that job's 1067 s.
+- **Don't:** use Qwen3-8B with that `triage.py` prompt to set priorities.
+
 ## Ezra's head-node rule
 
 Ezra, 2026-12-04: "make sure we never compute on the head nodes;

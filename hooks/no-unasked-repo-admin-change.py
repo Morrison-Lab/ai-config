@@ -14,14 +14,15 @@ DENIES these `gh` commands, directly, under a wrapper such as `xargs`, inside
   `visibility` or `archived` field; a POST to its `transfer`; and any write
   under its `collaborators`, `invitations` or `keys`, or under an
   organization's `memberships`, `members`, `invitations`,
-  `outside_collaborators`, `teams`, `organization-roles` or
-  `security-managers`, or under the older `teams/ID`; and DELETE on `orgs/O`,
-  which deletes its repositories too.
+  `outside_collaborators`, `teams`, `organization-roles`, `security-managers`
+  or `personal-access-token-requests`, or under the older `teams/ID`;
+- `gh api` with DELETE on `orgs/O`, which deletes its repositories too, and
+  with PATCH on it and a `default_repository_permission` field.
 
-These are the access routes that accept a write in GitHub's published list
-(github.com/github/rest-api-description, version 1.1.4, read 2026-12-24).
-`repos/O/R/teams` is not one: it accepts only GET, and a team's access to a
-repository is written at `orgs/O/teams/T/repos/O/R` or `teams/ID/repos/O/R`.
+`repos/O/R/teams` accepts only GET in GitHub's published route list
+(github.com/github/rest-api-description, version 1.1.4, read 2026-12-24). A
+team's access to a repository is written at `orgs/O/teams/T/repos/O/R` or
+`teams/ID/repos/O/R`, which are refused.
 
 GitHub's REST API has no route that deletes an issue: DELETE exists only on
 parts of one, such as its lock (docs.github.com/en/rest/issues/issues, read
@@ -43,12 +44,12 @@ their own guards; `gh repo rename`, which GitHub redirects; `curl`; GraphQL; a
 body passed with `--input`; an endpoint built in an earlier command or fed to
 `xargs` on its input; a command run by `find -exec`, by process substitution,
 or from a heredoc; the other shell spellings listed in ai-config#7037, such as
-an unquoted `$(...)` inside the `gh` command's own arguments; the signed-in
-account's own keys and invitations (`user/...`); Copilot spaces; and settings
-that leave access alone, such as secrets, branch protection, rulesets and
-releases. It does not test
-whether the turn read untrusted text, since the user's own words are needed
-either way. Fails open on input it cannot parse.
+an unquoted `$(...)` inside the `gh` command's own arguments; every write under
+`user/`; and every other REST write, which includes some that affect access,
+such as Dependabot's and Actions' access to repositories, organization blocks,
+Copilot spaces, branch protection and rulesets. It does not test whether the
+turn read untrusted text, since the user's own words are needed either way.
+Fails open on input it cannot parse.
 """
 from __future__ import annotations
 
@@ -92,7 +93,7 @@ API_HOST = re.compile(
 ACCESS_PATHS = {"collaborators", "invitations", "keys"}
 ORG_ACCESS = re.compile(
     r"\A(?:teams/|orgs/[^/]+/(?:memberships|members|invitations|outside_collaborators"
-    r"|teams|organization-roles|security-managers)(?:/|\Z))")
+    r"|teams|organization-roles|security-managers|personal-access-token-requests)(?:/|\Z))")
 ORG = re.compile(r"\Aorgs/[^/]+\Z")
 # Options with no value, so a `--help` after one is a request for help.
 BOOLEAN_OPTS = {"-y", "--yes", "--confirm", "-w", "--allow-write"}
@@ -134,8 +135,11 @@ def _api_change(args):
     path = re.sub(r"\Arepositories/", "repos/by-id/", path)
     if ORG_ACCESS.match(path):
         return "changes who has access to an organization"
-    if method == "DELETE" and ORG.match(path):
-        return "deletes an organization and its repositories"
+    if ORG.match(path):
+        if method == "DELETE":
+            return "deletes an organization and its repositories"
+        if any(f.startswith("default_repository_permission=") for f in fields):
+            return "changes who has access to an organization"
     for pattern in REPO_ENDPOINTS:
         found = pattern.match(path)
         what = found and _repo_change(method, fields, **found.groupdict())

@@ -69,12 +69,11 @@ queue commands, common shell built-ins, viewing and editing files, light git, `s
   Over ssh, put double quotes around the whole remote command, or the remote shell reads `> 0` as a redirect and writes a file named `0`.
   A machine that HTCondor put to sleep can stay listed as `Unclaimed` with `Offline` true, and its GPUs are not ready ([ai-config#7237](https://github.com/Morrison-Lab/ai-config/issues/7237)).
   - **Do:** count a slot's GPUs as ready only when `Offline` is `undefined`, and look for a missing machine with `condor_status -absent`, which may not list it either.
-  - **Don't:** read `Unclaimed` alone as free, as the 2026-12-23 count here did without checking `Offline`.
+  - **Don't:** read `Unclaimed` alone as free, as a 2026-12-23 count once recorded here did without checking `Offline`.
 
   On 2026-12-24 at 07:46 PST the `csci-head` pool listed 9 GPU slots holding 15 RTX 2080 Ti (11 GB), all offline.
   Its other GPU machines, `g-1-0`, `g-2-0` and `g-3-0` (3 H100, 81 GB), were absent.
-  Offline machines there may wake for jobs: `g-1-1` and `g-1-2`, offline at that check, had job-created GPU slots last heard from between 2026-12-23 15:42 and 2026-12-24 00:57 PST.
-  Whether `g-3-0` wakes is untested.
+  Whether an offline or absent machine wakes for a matching job is untested.
   At 07:44 PST that day the `csci-lab-head` pool had 24 RTX 4090 (24 GB) unclaimed and not offline.
 - `quota` is not installed on `cf463-02` (checked 2026-12-23).
 - The lab research folder is `/cluster/research-groups/morrison` (5 TB), mounted on `cse-head` and `csci-head` but not on `csci-lab-head` (checked 2026-12-16).

@@ -62,6 +62,16 @@ It applies equally to the CSCI 481 assessments in `Morrison-Lab/dlg`, which copy
    It scores each part, re-runs any computation it relies on, and classifies every discrepancy and confusion as exactly one of: **STUDENT_ERROR** (the wording was clear), **AMBIGUOUS_WORDING**, **MISSING_INFORMATION**, **SOLUTION_ERROR**, **ACCEPTABLE_ALTERNATIVE**.
    Each non-student item carries a concrete suggested rewording or key fix.
    It also flags guessable questions, over-hinted ones, heavy arithmetic, time fit, and duplicated or mislabeled key text.
+
+   The grader tests the key itself as well, because a key can score full marks and still explain its numbers wrongly
+   (two `dlg` homework keys did, [dlg#48](https://github.com/Morrison-Lab/dlg/pull/48) and [dlg#50](https://github.com/Morrison-Lab/dlg/pull/50)):
+   - **Do:** list each sentence in the key that gives a cause or a comparison ("underfits because ...", "X does as well as Y"), and test each one by running a variant or redoing the algebra.
+     A sentence the test does not bear out is a **SOLUTION_ERROR**.
+   - **Do:** run each comparison between runs over at least three seeds, and report the range.
+   - **Do:** view every page of the key's PDF, where it has one.
+     A long code block in a solution box does not break across pages, so its end can be cut with no warning.
+   - **Don't:** take matching numbers as evidence that the explanation beside them is true.
+   - **Don't:** accept "does as well" on the strength of one seed.
 6. **Verify each finding before acting.**
    A grader can report an artifact of the test itself.
    Check the real student render against anything about formatting, and re-derive anything called a key error.
@@ -89,5 +99,6 @@ Never use Fable (see [`no-fable-subagents`](../../shared/workflow/no-fable-subag
 
 - **Don't** include solutions, student records, `Student_Work` folders or a course instructor's final exam anywhere in a student's context or in a report.
 - **Don't** put reports or keys in a student-facing repository: reports quote answers, so `mlg` reports stay in `mlg` (never `lds`) and `dlg` reports stay in `dlg` (never `dds`).
+- **Don't** trust a full score as proof that the key is right: the score covers its answers, not its explanations (step 5).
 - **Don't** trust a full score as proof of clarity: a lucky guess or a recited answer also scores full marks, so read the grader's guessable-question list.
 - **Don't** post-process the student render beyond deleting its leading block of raw TeX macro definitions.

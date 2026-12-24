@@ -126,6 +126,22 @@ def record_prompt(rec):
     return _prompt(msg.get("content"))
 
 
+def queued_human_prompt(rec):
+    """The text of a message the user sent while a turn was running, or "" for any other record.
+
+    Such a message is an `attachment` record of type `queued_command` with origin `human`, not
+    a user record, so a reader that keeps only user records never sees it (ai-config#6135).
+    Unlike record_prompt, a missing origin yields "", since the text can grant a permission.
+    """
+    att = rec.get("attachment")
+    if rec.get("type") != "attachment" or not isinstance(att, dict) or att.get("isMeta"):
+        return ""
+    origin = att.get("origin")
+    if not isinstance(origin, dict) or origin.get("kind") != "human":
+        return ""
+    return record_prompt(rec)
+
+
 def answers_in_record(rec, cards):
     """Card-answer texts in one transcript record; `cards` maps a card's message_id to its input."""
     out = []

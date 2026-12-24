@@ -69,6 +69,14 @@ CASES = [
     # Already-filed reporting is the CORRECT behaviour and must pass.
     ([say("Filed as #1043 -- worth its own issue, now tracked.")], False,
      "citing a filed issue number does not block"),
+    ([say("Filed as [ai-config#1948](https://github.com/Morrison-Lab/ai-config/issues/1948), worth its own issue.")],
+     False, "a linked repo#N citation does not block (ai-config#1949)"),
+    ([say("Worth an issue: filed as [#1948](https://github.com/o/r/issues/1948).")], False,
+     "a linked #N citation does not block"),
+    ([say("Worth an issue; tracked in Morrison-Lab/ai-config#1948.")], False,
+     "an owner/repo#N citation does not block"),
+    ([say("Worth its own issue, unlike ai-config#1948.")], True,
+     "a mention that files nothing still blocks"),
     ([say("Worth an issue; tracked in #897 already.")], False,
      "citing an existing tracking issue does not block"),
 

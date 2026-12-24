@@ -1324,3 +1324,10 @@ On a diff that edits a notes page, or a filter or extension that adds links, loo
 Flag any hyperlink inside such a title ([`hyperlink-liberally`](../../shared/writing/hyperlink-liberally.md#no-links-in-div-titles), Ezra, 2026-12-23).
 gha's `check-heading-titles` reads only the source, so a link that a filter adds is yours to catch.
 Do not ask for a missing link on a word of a title: the link belongs in the body.
+
+## Page without section headings
+
+On a diff that changes a notes page or a file it includes, list the page's section headings as rendered, includes expanded.
+Flag a long page with none or only one, and a long stretch before the first ([`grouping-levels`](../../shared/writing/grouping-levels.md#check-the-headings-of-every-page-you-change), Ezra, 2026-12-23).
+gha's `check-heading-siblings` counts headings and words, so whether each heading names what its section holds is yours to judge.
+Do not flag a short redirect stub.

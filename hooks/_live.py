@@ -15,8 +15,8 @@ dropped and the loaded one runs on the same input. A hook that catches its own
 import error and allows the call looks like success from here, so
 `scripts/lib/snapshot_check.py` refuses a commit whose hooks cannot load before
 any session uses it. A logic error on `main` is caught by neither. A hook that
-`main` no longer has also runs from here, and so do the ones in LOADED_ONLY. AI_CONFIG_SESSION_ROOT tells the hook which copy the
-session loaded.
+`main` no longer has also runs from here, and so do the ones in LOADED_ONLY.
+AI_CONFIG_SESSION_ROOT tells the hook which copy the session loaded.
 
 About 120 hooks start on each Bash call, so this file imports only what every
 run needs and reads the note itself instead of importing live_copy.
@@ -83,6 +83,10 @@ def main():
     loaded = os.path.join(HERE, name)
     newer = None if name in LOADED_ONLY else newer_hook(name)
     if newer is None:
+        if not os.path.isfile(loaded):
+            # As Python does for a missing script: 2, so that a guard does not allow.
+            print(f"_live: no hook at {loaded}", file=sys.stderr)
+            sys.exit(2)
         run(loaded)
         return
     import io

@@ -264,6 +264,12 @@ class LiveCopy(unittest.TestCase):
                            CLAUDE_PLUGIN_ROOT=str(self.loaded))
         self.assertIn(self.held()[:12], done.stdout, done.stderr)
 
+    def test_a_missing_hook_blocks_as_a_direct_start_does(self):
+        self.guards()
+        done = self.python(self.loaded / LAUNCHER, "nope.py", stdin="{}")
+        self.assertEqual(done.returncode, 2, done.stderr)
+        self.assertIn("no hook at", done.stderr)
+
     def merge_output(self, **env):
         """What the merge gate says about a merge, or None."""
         payload = json.dumps({"tool_name": "Bash",

@@ -58,6 +58,7 @@ GH_API_LONG_VALUE = frozenset({
     "--method", "--raw-field", "--field", "--input", "--header", "--jq",
     "--template", "--hostname", "--cache", "--preview",
 })
+# `-p` is `--preview`, which takes a value; `--paginate` has no short form (gh 2.89).
 GH_API_SHORT_VALUE = "XfFHpqt"
 # repos/<owner>/<repo>/pulls, or repos/$REPO/pulls with one variable for both.
 REPO_PART = r"(?:(?P<owner>[^/?\s$]+)/(?P<repo>[^/?\s]+)|\$\{?\w+\}?|[^/?\s]+/[^/?\s]+)"

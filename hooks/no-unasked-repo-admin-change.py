@@ -68,6 +68,8 @@ SINGLE_SUBPATHS = {"automated-security-fixes", "interaction-limits", "pages",
 ACCESS_PATHS = {"collaborators", "invitations", "keys"}
 ORG_ACCESS = re.compile(
     r"\Aorgs/[^/]+/(?:memberships|members|invitations|outside_collaborators|teams)(?:/|\Z)")
+# Options with no value, so a `--help` after one is a request for help.
+BOOLEAN_OPTS = {"-y", "--yes", "--confirm", "-w", "--allow-write"}
 SETTING = re.compile(r"\A(?:private|visibility|archived)=")
 # The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
 MESSAGE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
@@ -89,7 +91,8 @@ def _reason(what):
 
 def _api_change(args):
     """What `gh api ARGS` changes, or None."""
-    if any(name in ("-h", "--help") for name, _ in _gh_api_options(args)):
+    helps = [value for name, value in _gh_api_options(args) if name in ("-h", "--help")]
+    if helps and not any(helps):  # `--help=false` runs the request
         return None
     endpoint, method, fields = _gh_api_endpoint(args)
     method = (method or ("POST" if fields else "GET")).upper()
@@ -139,11 +142,15 @@ def _asks_for_help(args):
     """True when `gh ARGS` only prints help.
 
     A `--help` right after another option may be that option's value
-    (`--description --help`), so it does not count. In `gh repo edit`, `-h` is
+    (`--description --help`), so it counts only after an option known to take no
+    further word. `--help=false` turns help off. In `gh repo edit`, `-h` is
     `--homepage`.
     """
+    if any(arg.startswith("--help=") for arg in args):
+        return False
     names = {"--help"} if args[:2] == ["repo", "edit"] else {"--help", "-h"}
-    return any(arg in names and not before.startswith("-")
+    return any(arg in names and (not before.startswith("-") or "=" in before
+                                 or before in BOOLEAN_OPTS)
                for before, arg in zip([""] + args, args))
 
 

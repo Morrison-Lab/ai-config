@@ -115,6 +115,12 @@ The rest are prose because no condition in the transcript can decide them.
   Ezra, 2026-10-29: "you can run remote control yourself", "you should have known that".
   Call `start_remote_control`; ask only for a prompt the box itself raises or for cf463-02 sudo.
   Enforced by `hooks/no-ask-to-start-rc.py` on hearthbot replies, thread messages and forge comments.
+- Give a running Remote Control session new work by calling `start_remote_control` again with the full brief in `instructions`.
+  It reports the same running session and delivers the brief, while `send_message` to that session is refused.
+  Never ask Ezra to type or relay text to the session (ai-config#6864).
+  Enforced by `hooks/no-manual-step-ask.py`.
+  - **Do:** call `start_remote_control` again, then say what you asked the session to do.
+  - **Don't:** "Please paste this into the Remote Control session."
 - A failed start ("device did not pick up") is retried once before anything is reported.
 - Never say something could not be opened from the cloud: open it from one of Ezra's computers instead (Ezra, 2026-12-04: "never say you can't open something from the cloud;
   always use one of my computers instead").

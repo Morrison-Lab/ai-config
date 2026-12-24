@@ -45,9 +45,27 @@ CHECKER_MR = {"type": "assistant", "message": {"content": [
     {"type": "tool_use", "input": {
         "command": "python3 scripts/check-mr-fully-clean.py 651 "
                    "-p health-analytics-core/abridge --quorum 1"}}]}}
-# Pins the outcome (a test file is not the checker), not which regex part
-# produces it: `\b` already fails after `test_`, so the `(?<!test_)`
-# lookbehind is redundant (tracked in ai-config#4184).
+GLAB_CI = {"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "input": {"command": "glab ci status --branch x"}}]}}
+GLAB_MR_110 = {"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "input": {
+        "command": "glab mr view 110 && glab ci view"}}]}}
+PUSH_CLOSES_12 = {"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "input": {
+        "command": "git commit -m 'closes #12' && git push"}}]}}
+CHECKER_MR_110 = {"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "input": {
+        "command": "python3 scripts/check-mr-fully-clean.py 110 -p g/p"}}]}}
+PUSH_ISSUE_BRANCH_12 = {"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "input": {
+        "command": "git push origin issue-12"}}]}}
+PUSH_FOLLOWS_109 = {"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "input": {
+        "command": "git commit -m 'Follow-up to !109' && git push"}}]}}
+CHECKS_AWK = {"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "input": {
+        "command": "gh pr checks | awk !1"}}]}}
+# A test file is not the checker: `\b` fails after `test_`.
 TEST_FILE_MR = {"type": "assistant", "message": {"content": [
     {"type": "tool_use", "input": {
         "command": "python3 scripts/test_check-mr-fully-clean.py"}}]}}
@@ -278,6 +296,38 @@ CASES = [
      "an MR, so a clean claim resting on it is covered"),
     ([PARTIAL, TEST_FILE_MR, say("#651 is fully clean.")], "block",
      "running the MR checker's TEST file is not running the MR checker"),
+    ([CHECKER_MR, say("!651 is fully clean.")], "allow",
+     "ai-config#4180: an MR read covers the same MR written `!N`"),
+    ([CHECKER_MR, say("!651 (closes #12) is fully clean.")], "allow",
+     "an issue named beside the MR needs no read of its own"),
+    ([CHECKER_MR, say("!110 is fully clean.")], "warn",
+     "an MR read does not cover another MR"),
+    ([CHECKER, say("!651 is fully clean.")], "warn",
+     "a PR read does not cover the MR of the same number"),
+    ([CHECKER_MR, say("!651 and #12 are fully clean.")], "warn",
+     "a `#N` with no issue word may be a PR, so it still needs a read"),
+    ([GLAB_CI, CHECKER_MR, say("!651 is fully clean.")], "allow",
+     "the control for the next case: no push after the MR read"),
+    ([GLAB_CI, CHECKER_MR, PUSH_CLOSES_12, say("!651 is fully clean.")], "block",
+     "a push naming only an issue still outdates the MR read"),
+    ([GLAB_CI, say("!110 is fully clean.")], "block",
+     "glab ci status is a short surface"),
+    ([GLAB_MR_110, say("!110 is fully clean.")], "block",
+     "a partial MR read is matched to its MR"),
+    ([GLAB_MR_110, say("!7 is fully clean.")], "allow",
+     "a partial read of another MR does not block"),
+    ([GLAB_CI, CHECKER_MR_110, say("!110 is fully clean.")], "allow",
+     "the control for the next case: no push after the MR read"),
+    ([CHECKER_MR_110, PUSH_ISSUE_BRANCH_12, GLAB_CI, say("!110 is fully clean.")], "block",
+     "a push to issue-12 is not read as MR !12"),
+    ([GLAB_CI, CHECKER_MR_110, PUSH_FOLLOWS_109, say("!110 is fully clean.")], "block",
+     "an MR named in a commit message does not scope the push"),
+    ([CHECKER_100, PUSH, CHECKS_AWK, say("#100 is fully clean.")], "block",
+     "a bare !1 in a command does not tie a GitHub read to MR !1"),
+    ([GLAB_MR_110, say("group/project!110 is fully clean.")], "block",
+     "an MR named with its project"),
+    ([GLAB_MR_110, say("group/project!110 is good to merge.")], "warn",
+     "a bare !N anchors a merge-ready claim"),
     ([PARTIAL, ENDPOINT, say("#655 is fully clean and ready to merge.")], "block",
      "paginated check-runs is check-half only, not a fully-clean read"),
     ([PARTIAL, MCP_ENDPOINT, say("#651 is fully clean.")], "block",

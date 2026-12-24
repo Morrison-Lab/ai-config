@@ -2673,7 +2673,7 @@ def main() -> int:
             "commit it read: a later push needs no new request.\n\n"
             "    gh pr view \"<N>\" --json reviews \\\n"
             "      --jq '[.reviews[] "
-            "| select((.author.login // \"\") | startswith(\"copilot\")) "
+            "| select((.author.login // \"\") | ascii_downcase | startswith(\"copilot\")) "
             "| {sha: .commit.oid[0:8], at: .submittedAt}]'\n\n"
             "Three legitimate reasons to defer, and none is silence:\n\n"
             "  * The PR is CLOSED without merging, or already MERGED. Nothing "

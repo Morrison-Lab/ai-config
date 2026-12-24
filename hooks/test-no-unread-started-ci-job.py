@@ -13,6 +13,12 @@ def prompt(text="go"):
     return {"type": "user", "message": {"content": [{"type": "text", "text": text}]}}
 
 
+def continuation(text="Check the PR again."):
+    """A scheduled check-in: a meta record that opens a real turn."""
+    return {"type": "user", "isMeta": True, "promptSource": "sdk",
+            "message": {"content": [{"type": "text", "text": text}]}}
+
+
 def call(name, **inputs):
     return {"type": "assistant", "message": {"content": [
         {"type": "tool_use", "name": name, "input": inputs}]}}
@@ -50,6 +56,8 @@ def check(label, records, blocks, active=False):
 
 check("rerun with no read blocks", [prompt(), RERUN, result()], True)
 check("gh run rerun with no read blocks", [prompt(), BASH_RERUN, result()], True)
+check("a job started before a scheduled check-in is the earlier turn's (ai-config#6041)",
+      [prompt(), RERUN, result(), continuation(), call("Bash", command="ls")], False)
 check("scheduling a wake is not a read", [prompt(), RERUN, result(), WAKE, result()], True)
 check("read after the rerun is fine", [prompt(), RERUN, result(), READ, result()], False)
 check("gh run watch after the rerun is fine", [prompt(), BASH_RERUN, BASH_READ], False)
@@ -63,3 +71,14 @@ check("a read before the rerun does not count", [prompt(), READ, RERUN, result()
 check("a rerun in an earlier turn is not this turn's", [prompt(), RERUN, result(), prompt("next")], False)
 check("no job started is silent", [prompt(), READ], False)
 check("stop_hook_active never blocks again", [prompt(), RERUN, result()], False, active=True)
+
+
+def test_wakes_after_a_block():
+    """Each later wake is its own turn, so an old one never blocks again (ai-config#5421)."""
+    peer = {"type": "user", "origin": {"kind": "peer"}, "message": {"content": "<agent-message>done</agent-message>"}}
+    note = {"type": "user", "message": {"content": "<task-notification>x</task-notification>"}}
+    for wake in (peer, note, {"type": "user", "message": {"content": '<wake reason="external-event">x</wake>'}}):
+        check("a job started before a wake is the earlier turn's", [prompt(), RERUN, result(), wake, call("Bash", command="ls")], False)
+
+
+test_wakes_after_a_block()

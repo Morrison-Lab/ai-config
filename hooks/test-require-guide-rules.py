@@ -17,6 +17,19 @@ PDV = [("Read", {"file_path": "/home/u/pdv/chapters/colors.qmd"}),
 fails = []
 
 
+def subagent(reads, sidechain=True):
+    """A parent transcript with no reads, and the reads in its subagent `a1`'s own file."""
+    root = tempfile.mkdtemp()
+    parent = os.path.join(root, "s1.jsonl")
+    open(parent, "w", encoding="utf-8").close()
+    os.makedirs(os.path.join(root, "s1", "subagents"))
+    with open(os.path.join(root, "s1", "subagents", "agent-a1.jsonl"), "w", encoding="utf-8") as fh:
+        for name, inp in reads:
+            fh.write(json.dumps({"isSidechain": sidechain, "agentId": "a1", "message": {"content": [
+                {"type": "tool_use", "name": name, "input": inp}]}}) + "\n")
+    return parent
+
+
 def run(payload, raw=None):
     proc = subprocess.run(
         [sys.executable, HOOK], input=raw if raw is not None else json.dumps(payload),
@@ -54,6 +67,10 @@ OJS_FIG = "::: {#fig-a}\n```{ojs}\nPlot.plot({})\n```\n:::\n"
 
 # psc
 check("R file denied with no reads", "psc/" in reason(run(edit("/repo/R/f.R", []))))
+own = {**edit("/repo/R/f.R", []), "transcript_path": subagent(PSC)}
+check("a subagent's own reads count for it (ai-config#6352)", run({**own, "agent_id": "a1"}) is None)
+check("another agent's reads do not", run({**own, "agent_id": "a2"}) is not None)
+check("a subagent's reads do not count for the main session", run(own) is not None)
 check("py file denied", run(edit("/repo/tools/a.py", [])) is not None)
 check("jl file denied", run(edit("/repo/src/a.jl", [])) is not None)
 check("R file allowed after psc reads", run(edit("/repo/R/f.R", PSC)) is None)

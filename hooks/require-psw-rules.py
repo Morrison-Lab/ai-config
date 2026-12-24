@@ -66,6 +66,13 @@ try:
 except ImportError as _exc:  # broken install: miss a renamed server's calls only
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
     standard_lines = iter
+try:
+    from subagent_transcript import own_subagent_transcript
+except ImportError as _exc:  # broken install: a subagent's own reads are missed
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/subagent_transcript.py ({_exc})", file=sys.stderr)
+
+    def own_subagent_transcript(transcript_path, agent_id):  # noqa: D103
+        return ""
 
 REQUIRED = {
     "defining-terms.qmd": "chapters/defining-terms.qmd",
@@ -99,14 +106,15 @@ REASON = (
 )
 
 
-def tool_uses(transcript_path):
+def tool_uses(transcript_path, own=False):
+    """The tool calls in a transcript. A subagent's `own` file marks every record as a sidechain."""
     with open(transcript_path, encoding="utf-8", errors="ignore") as fh:
         for line in standard_lines(fh):
             try:
                 rec = json.loads(line)
             except Exception:
                 continue
-            if not isinstance(rec, dict) or rec.get("isSidechain"):
+            if not isinstance(rec, dict) or (rec.get("isSidechain") and not own):
                 continue
             msg = rec.get("message") if isinstance(rec.get("message"), dict) else rec
             blocks = msg.get("content")
@@ -117,9 +125,9 @@ def tool_uses(transcript_path):
                     yield block
 
 
-def chapters_read(transcript_path):
+def chapters_read(transcript_path, own=False):
     seen = set()
-    for block in tool_uses(transcript_path):
+    for block in tool_uses(transcript_path, own):
         inp = block.get("input") if isinstance(block.get("input"), dict) else {}
         tool = block.get("name") or ""
         text = " ".join(
@@ -172,7 +180,11 @@ def main() -> int:
         transcript = payload.get("transcript_path")
         if not isinstance(transcript, str) or not os.path.isfile(transcript):
             return 0
-        missing = [n for n in required if n not in chapters_read(transcript)]
+        read = chapters_read(transcript)
+        mine = own_subagent_transcript(transcript, payload.get("agent_id"))
+        if mine:  # inside a subagent, its own reads count too (ai-config#5850)
+            read |= chapters_read(mine, own=True)
+        missing = [n for n in required if n not in read]
         if not missing:
             return 0
     except Exception:

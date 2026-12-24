@@ -206,10 +206,7 @@ def push_remote(argv, cwd):
     names it; failing that the checked-out branch's configured remote; failing
     that `origin`.
 
-    This follows `no-clobbering-push.py`'s `_target` in everything but the
-    order of those first two, where that function checks `--repo` first and
-    this one follows git's documented precedence instead. See the comment at
-    the resolution itself.
+    `no-clobbering-push.py`'s `_target` resolves the remote in the same order.
 
     Hard-coding `origin` was the earlier behaviour and is wrong in two ways at
     once. Where no `origin` exists the guard finds no base and skips silently,
@@ -288,12 +285,6 @@ def push_remote(argv, cwd):
     # "--repo=<repository> ... This option is equivalent to the <repository>
     # argument. If both are specified, the command-line argument takes
     # precedence." So `git push --repo=upstream origin main` targets `origin`.
-    #
-    # `no-clobbering-push.py`'s `_target`, which this otherwise mirrors, checks
-    # `repo_opt` first and so answers `upstream` here. That is a pre-existing
-    # deviation in already-shipped code rather than something to reproduce for
-    # symmetry's sake, and it is filed separately; this function follows the
-    # documented behaviour.
     if positionals:
         return positionals[0]
     if repo_opt and repo_opt is not _NEXT:

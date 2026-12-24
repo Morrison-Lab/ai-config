@@ -91,6 +91,12 @@ except Exception:  # pragma: no cover - library missing in an odd install
         return json.dumps({"decision": "block", "reason": message, "systemMessage": message})
 
 try:
+    from transcript_meta import opens_stop_turn
+except Exception:  # pragma: no cover
+    def opens_stop_turn(entry):  # noqa: D103
+        return entry.get("type") == "user" and not entry.get("isMeta")
+
+try:
     from fences import strip_code
 except Exception:  # pragma: no cover
     _FENCE_RE = re.compile(r"```.*?```|~~~.*?~~~", re.S)
@@ -364,22 +370,6 @@ def _blocks(m):
     return msg.get("content") or m.get("content") or []
 
 
-def _is_user_turn(m):
-    """True for a line a person wrote: not a tool result, a meta line or a reminder."""
-    if not (m.get("type") == "user" or m.get("role") == "user") or m.get("isMeta"):
-        return False
-    blocks = _blocks(m)
-    if isinstance(blocks, str):
-        texts = [blocks]
-    else:
-        if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in blocks):
-            return False
-        if not isinstance(blocks, list):
-            return False
-        texts = [b.get("text") for b in blocks if isinstance(b, dict) and b.get("type") == "text"]
-    return any(isinstance(t, str) and t.strip() and not t.lstrip().startswith("<") for t in texts)
-
-
 def turn_outputs(path):
     """Every user-visible output of the current turn at `path`, in order.
 
@@ -407,7 +397,7 @@ def turn_outputs(path):
                     if isinstance(txt, str) and txt.strip():
                         outs.append(txt)
                     continue
-                if _is_user_turn(m):
+                if opens_stop_turn(m):
                     outs = []
                     continue
                 if not (m.get("type") == "assistant" or m.get("role") == "assistant"):

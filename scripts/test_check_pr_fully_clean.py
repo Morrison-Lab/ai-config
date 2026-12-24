@@ -5440,6 +5440,19 @@ def main() -> int:
         ("a clean relay naming a model does not supersede one naming none",
          [agy_old, dict(agy_new, body=agy_new["body"].replace(
              "**agy**", "**agy**, model `kimi-k3`")), relay_bot], False),
+        ("a clean relay naming no model and no default does not supersede",
+         [agy_old, dict(agy_new, body=agy_new["body"].replace(
+             "its default model", "gemini-3-pro")), relay_bot], False),
+        ("two unbackticked models under one reviewer stay separate",
+         [dict(agy_old, body=agy_old["body"].replace(
+             "its default model", "model gemini-3-pro")),
+          dict(agy_new, body=agy_new["body"].replace(
+              "its default model", "model claude-x")), relay_bot], False),
+        ("one of two named models does not supersede both",
+         [dict(agy_old, body=agy_old["body"].replace(
+             "its default model", "model `a1` and model `b1`")),
+          dict(agy_new, body=agy_new["body"].replace(
+              "its default model", "model `a1`")), relay_bot], False),
         ("a clean relay with no disclosure footer does not supersede",
          [agy_old, dict(agy_new, body=agy_new["body"].replace(
              relay_footer, "")), relay_bot], False),
@@ -5566,6 +5579,14 @@ def main() -> int:
          [relay_notclean, tie_rebuttal, tie_other_free, relay_bot], False),
         ("a CLEAN naming an older head does not break the tie",
          [relay_notclean, tie_rebuttal, tie_other_stale, relay_bot], False),
+        ("a later CLEAN from a reviewer naming no model does not break the "
+         "tie (ai-config#7178)",
+         [relay_notclean, tie_rebuttal, agy_new, relay_bot], False),
+        ("a later CLEAN naming the same model under a reviewer does not break "
+         "the tie (ai-config#7178)",
+         [relay_notclean, tie_rebuttal, dict(agy_new, body=agy_new[
+             "body"].replace("**agy**", "**agy**, model `kimi-k3`")),
+          relay_bot], False),
         ("a rebuttal naming an older head does not count",
          [relay_notclean, tie_rebuttal_stale, tie_other, relay_bot], False),
         ("a rebuttal for another model does not count",
@@ -10613,6 +10634,23 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
          "1. **Blocking**: the parser drops the last row.", "not-clean"),
         ("a Blocking findings section that says none, however one",
          "### Blocking findings\n\nNone, however the parser drops a row.",
+         "not-clean"),
+        ("an empty Blocking issues section saying None",
+         "### Blocking issues\n\nNone.", "clean"),
+        ("a Blocking findings section with a finding after None on its line",
+         "### Blocking findings\n\nNone. The parser drops the last row.",
+         "not-clean"),
+        ("a Blocking findings section whose earlier ones are unfixed",
+         "### Blocking findings\n\nNo blocking findings from round 1 were fixed.",
+         "not-clean"),
+        ("a Blocking findings section with a table after None",
+         "### Blocking findings\n\nNone.\n\n| # | Finding |\n|---|---|\n"
+         "| 1 | drops a row |", "not-clean"),
+        ("a Blocking findings section with a deeper heading after None",
+         "### Blocking findings\n\nNone.\n\n#### Parser drops the last row",
+         "not-clean"),
+        ("a Blocking findings section with a paragraph after None",
+         "### Blocking findings\n\nNone.\n\nThe parser drops the last row.",
          "not-clean"),
         ("other words on the Blocking heading",
          "### Blocking findings remain\n\nNone fixed.", "not-clean"),

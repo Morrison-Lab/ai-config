@@ -640,8 +640,9 @@ _RELAY_HEAD_FIRST_RE = re.compile(
     r"by[ \t]+\*\*([A-Za-z0-9][\w.:/-]*)\*\*([^\n]*)",
     re.IGNORECASE,
 )
-_RELAY_NAMED_MODEL_RE = re.compile(
-    r"\bmodel\s+`([A-Za-z0-9][\w.:/-]*)`", re.IGNORECASE)
+# What may follow the bold name for the relay to count as one provider's: nothing,
+# or a line whose only mention of a model is "its default model".
+_RELAY_DEFAULT_MODEL_RE = re.compile(r"\bits default model\b", re.IGNORECASE)
 # The model names a relay's first line gives after "model" or "models".
 _RELAY_MODELS_CLAUSE_RE = re.compile(r"(?<![-\w])models?\b(.*)", re.IGNORECASE)
 _RELAY_MODEL_NAME_RE = re.compile(r"`([A-Za-z0-9][\w.:/-]*)`")
@@ -649,12 +650,22 @@ RELAY_IDENTITY_PREFIX = "relay:"
 # The identity of a relay whose first line names no model: made unique per
 # body, so no other relay's verdict supersedes it, and never a tie-breaker.
 RELAY_UNIDENTIFIED = "unidentified-"
+# The key of a relay that names its reviewer but no model ("provider=agy").
+# "=" cannot occur in a model name, so it never equals a model's key. Its model
+# is unknown, so it is never a tie-breaker either.
+RELAY_PROVIDER = "provider="
 # The relayed reviewer's own verdict line, quoted on a line of its own:
 # "> **CLEAN**" or "> **Verdict: CLEAN**". Nothing else may share the line.
 _RELAY_CLEAN_LINE_RE = re.compile(
     r"^>[ \t]*\**[ \t]*(?:Verdict[ \t]*:[ \t]*)?\**[ \t]*CLEAN[ \t]*\**[ \t]*\.?[ \t]*$",
     re.IGNORECASE | re.MULTILINE,
 )
+
+
+def _unidentified_relay(body: str) -> str:
+    """The identity unique to a relay whose model cannot be read."""
+    digest = hashlib.sha1(body.encode("utf-8")).hexdigest()[:12]
+    return RELAY_IDENTITY_PREFIX + RELAY_UNIDENTIFIED + digest
 
 
 def _relayed_reviewer_identity(body: str) -> Optional[str]:
@@ -674,11 +685,11 @@ def _relayed_reviewer_identity(body: str) -> Optional[str]:
         return RELAY_IDENTITY_PREFIX + m.group(1).lower()
     m = _RELAY_HEAD_FIRST_RE.match(body)
     if m:
-        # A model named after the reviewer is part of the identity, so one
-        # model's CLEAN never releases another's NOT CLEAN.
-        model = _RELAY_NAMED_MODEL_RE.search(m.group(2))
-        name = m.group(1) + (f"/{model.group(1)}" if model else "")
-        return RELAY_IDENTITY_PREFIX + name.lower()
+        rest, defaults = _RELAY_DEFAULT_MODEL_RE.subn("", m.group(2))
+        plain = defaults or not rest.strip(" \t\r.:")
+        if plain and "model" not in rest.lower():
+            return RELAY_IDENTITY_PREFIX + RELAY_PROVIDER + m.group(1).lower()
+        return _unidentified_relay(body)
     # A relay announced in another shape (ai-config#6281) is still scanned,
     # failing closed: several models relayed together share one identity
     # ("relay:a+b"), so only a later relay of the same set supersedes it and
@@ -693,8 +704,7 @@ def _relayed_reviewer_identity(body: str) -> Optional[str]:
         clause.group(1) if clause else "")})
     if names:
         return RELAY_IDENTITY_PREFIX + "+".join(names)
-    digest = hashlib.sha1(body.encode("utf-8")).hexdigest()[:12]
-    return RELAY_IDENTITY_PREFIX + RELAY_UNIDENTIFIED + digest
+    return _unidentified_relay(body)
 
 
 def _is_relay_identity(identity: str) -> bool:
@@ -3190,24 +3200,29 @@ def _is_negated_resolution(scan: str, match: re.Match) -> bool:
     return _has_resolution_suffix(scan, match)
 
 
-_BLOCKING_HEADING = re.compile(
-    r"(?im)^ {0,3}#{1,6}[ \t]+blocking[ \t]+(?:findings|issues)[ \t]*$")
+# A whole "Blocking findings" section that says there are none and holds
+# nothing else, up to the next heading of its own level or higher.
+_EMPTY_BLOCKING_SECTION = re.compile(
+    r"^ {0,3}(#{1,6})[ \t]+blocking[ \t]+(findings|issues)[ \t]*\n(?:[ \t]*\n)*"
+    r" {0,3}(?:none|no blocking \2)\.?[ \t]*(?:\n|\Z)(?:[ \t]*\n)*"
+    r"(?:\[FINDINGS_COUNT: 0\][ \t]*(?:\n|\Z)(?:[ \t]*\n)*)?"
+    r"(?:[ \t]*\Z|(?= {0,3}(#{1,6})[ \t]))",
+    re.IGNORECASE | re.MULTILINE,
+)
 
 
-def _blocking_heading_resolves_empty(
-    scan: str, match: re.Match, cited: Optional[bytearray] = None
-) -> bool:
+def _blocking_heading_resolves_empty(scan: str, match: re.Match) -> bool:
     """True for a heading that is exactly "Blocking findings" (or "issues"),
-    over a section that says there are none and lists no item (ai-config#7192).
+    over a section that says only that there are none (ai-config#7192).
 
-    Any other wording on the heading line keeps blocking.
+    Anything else in the section, or on the heading line, keeps blocking.
     """
-    heading = _BLOCKING_HEADING.match(scan, scan.rfind("\n", 0, match.start()) + 1)
-    if heading is None:
+    line_start = scan.rfind("\n", 0, match.start()) + 1
+    section = _EMPTY_BLOCKING_SECTION.match(scan, line_start)
+    if section is None:
         return False
-    if cited is None:
-        cited = bytearray(len(scan))
-    return _findings_section_resolves_empty(scan, heading.end(), cited)
+    following = section.group(3)
+    return following is None or len(following) <= len(section.group(1))
 
 
 def _is_resolved_blocking_mention(
@@ -3217,7 +3232,7 @@ def _is_resolved_blocking_mention(
     or a "Blocking findings" heading whose section says there are none."""
     if match.group(0).lower() != "blocking":
         return False
-    if _blocking_heading_resolves_empty(scan, match, cited):
+    if _blocking_heading_resolves_empty(scan, match):
         return True
     prefix = scan[max(0, match.start() - 40):match.start()]
     if _PAST_STATE_RE.search(prefix) is None:
@@ -5512,7 +5527,8 @@ def check_latest_verdict(
                 # relay key ("a+b"), and never a relay naming no model
                 # (ai-config#6281).
                 and not set(_relay_model_key(other).split("+")) & set(model.split("+"))
-                and not _relay_model_key(other).startswith(RELAY_UNIDENTIFIED)
+                and not _relay_model_key(other).startswith(
+                    (RELAY_UNIDENTIFIED, RELAY_PROVIDER))
                 and o_verdict == "clean"
                 and o_when > rebutted[0]
                 and _names_head(o_oid, o_body, head_oid)

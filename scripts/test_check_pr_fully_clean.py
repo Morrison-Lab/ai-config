@@ -1531,7 +1531,7 @@ def main() -> int:
     def _surface(workflows=(), suites=(), head=_plain, base=_plain, default=_plain,
                  base_ref="rel/1", total=None, tip_suites=(), base_suites=(),
                  head_statuses=(), statuses=(), tip_statuses=(), status_reply=None,
-                 broken="", payload=False):
+                 broken="", payload=False, auto=False):
         class _PR(_NoRunsPR):
             pass
         _PR.base_ref = base_ref
@@ -1562,8 +1562,18 @@ def main() -> int:
                 raise RuntimeError("HTTP 502")
             return _json.dumps(got)
 
-        with patch.object(checker, "fetch", side_effect=_reply), \
-                patch.object(checker, "_FETCHER", object() if payload else None):
+        def _counts_only(cmd):  # what a cloud run's own payload holds
+            url = cmd[-1]
+            if "/status" in url:
+                return _json.dumps({"statuses": []})
+            key = "workflows" if "/actions/workflows" in url else "check_suites"
+            return _json.dumps({"total_count": len(locals_[key])})
+
+        locals_ = {"workflows": workflows, "check_suites": suites}
+        with patch.object(checker, "fetch", side_effect=_counts_only if auto else _reply), \
+                patch.object(checker, "run_cmd", side_effect=_reply), \
+                patch.object(checker, "_AUTO_PAYLOAD", auto), \
+                patch.object(checker, "_FETCHER", object() if payload or auto else None):
             return original_check_ci_runs(_PR())[0]
 
     _copilot = _wf("dynamic/copilot-swe-agent/copilot")
@@ -1603,6 +1613,13 @@ def main() -> int:
             *(f"/{ref}{tail}" for ref in (_head, "rel%2F1", "HEAD")
               for tail in ("/check-suites?per_page=100", "/status", "?recursive=1")))),
         ("a payload with no workflows", True, {"payload": True}),
+        ("a payload with a passing commit status", False,
+         {"payload": True, "head_statuses": _green}),
+        ("a cloud run's payload and an empty app suite", True,
+         {"auto": True, "suites": [_suite()], "workflows": [_wf()]}),
+        ("a cloud run's payload and a workflow file", False, {"auto": True, "head": _with_wf}),
+        ("a cloud run's payload and a CI suite on the default branch", False,
+         {"auto": True, "tip_suites": [_suite("circleci-checks", 1)]}),
         ("a payload with a workflow", False, {"payload": True, "workflows": [_wf()]}),
         ("a workflow on the default branch", False, {"workflows": [_wf()], "default": _with_wf}),
         ("a malformed tree", False,
@@ -12108,7 +12125,7 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     # its own REST payload; anywhere else main() leaves `gh` in charge.
     from types import SimpleNamespace as NS
 
-    def drive_main(env, from_json=""):
+    def drive_main(env, from_json="", gh="/usr/bin/gh"):
         built = []
 
         def fake_build(repo, num):
@@ -12117,6 +12134,8 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
 
         args = NS(from_json=from_json, pr_number="7", repo="o/r", quorum=1)
         with patch.dict(os.environ, env, clear=True), \
+                patch.object(checker, "_AUTO_PAYLOAD", False), \
+                patch.object(checker.shutil, "which", return_value=gh), \
                 patch.object(checker, "parse_args", return_value=args), \
                 patch.object(checker, "_auto_build_payload", fake_build), \
                 patch.object(checker.PayloadFetcher, "from_file",
@@ -12124,14 +12143,17 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
                 patch.object(checker, "resolve_repo", side_effect=SystemExit(7)):
             try:
                 checker.main()
-            except SystemExit as exc:
-                return built, exc.code
-        return built, None
+            except SystemExit:
+                pass
+            return built, checker._AUTO_PAYLOAD
 
     remote = {"CLAUDE_CODE_REMOTE": "true", "GITHUB_TOKEN": "t"}
-    built, _ = drive_main(remote)
+    built, auto = drive_main(remote)
     check("main: a cloud container with a token and -R builds the REST payload",
-          built == [("o/r", "7")])
+          built == [("o/r", "7")] and auto is True)
+    built, auto = drive_main(remote, gh=None)
+    check("main: a cloud container without `gh` keeps the CI signs its payload holds",
+          built == [("o/r", "7")] and auto is False)
     built, _ = drive_main({"CLAUDE_CODE_REMOTE": "true", "GH_TOKEN": "t"})
     check("main: GH_TOKEN alone is enough to build the REST payload",
           built == [("o/r", "7")])
@@ -12139,8 +12161,8 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
     check("main: no token means no auto-built payload", built == [])
     built, _ = drive_main({"GITHUB_TOKEN": "t"})
     check("main: outside a cloud container no payload is auto-built", built == [])
-    built, _ = drive_main(remote, from_json="given.json")
-    check("main: an explicit --from-json is never replaced", built == [])
+    built, auto = drive_main(remote, from_json="given.json")
+    check("main: an explicit --from-json is never replaced", built == [] and auto is False)
 
     with patch.dict(os.environ, remote, clear=True):
         try:

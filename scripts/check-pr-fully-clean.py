@@ -73,6 +73,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import bisect
 import shlex
 import subprocess
@@ -342,6 +343,10 @@ def resolve_repo(explicit: str = "") -> str:
 # script runs where the CLI does not exist (ai-config#2441). None means "use
 # run_cmd", i.e. the unchanged local behaviour.
 _FETCHER = None
+
+# True when main() built that payload itself in a cloud container that has `gh`,
+# which still answers REST reads there even though GraphQL is refused.
+_AUTO_PAYLOAD = False
 
 
 def fetch(cmd):
@@ -1295,6 +1300,11 @@ CI_CONFIG_PATHS = (
 )
 
 
+def _fetch_ci(cmd: List[str]):
+    """Read one REST reply for `_repo_has_no_ci`: live unless a caller gave the payload."""
+    return json.loads(run_cmd(cmd) if _AUTO_PAYLOAD else fetch(cmd))
+
+
 def _is_ci_config(path: str) -> bool:
     """Whether a tree path is one of CI_CONFIG_PATHS."""
     low = path.lower()
@@ -1307,7 +1317,7 @@ def _tree_has_ci_config(repo: str, ref: str) -> bool:
     Reads the git tree, since a missing directory and a refused read are both
     errors on the contents endpoint. An unreadable or cut tree raises.
     """
-    data = json.loads(fetch(["gh", "api", f"repos/{repo}/git/trees/{ref}?recursive=1"]))
+    data = _fetch_ci(["gh", "api", f"repos/{repo}/git/trees/{ref}?recursive=1"])
     tree = data.get("tree") if isinstance(data, dict) else None
     if not isinstance(tree, list) or data.get("truncated") is not False:
         raise ValueError(f"no complete tree for {ref}")
@@ -1324,8 +1334,8 @@ NON_CI_APPS = {"claude", "cursor", "codecov"}
 
 def _commit_shows_no_ci(repo: str, ref: str) -> bool:
     """Whether every check suite on `ref` is an empty one from NON_CI_APPS."""
-    suites = _listed(json.loads(fetch(
-        ["gh", "api", f"repos/{repo}/commits/{ref}/check-suites?per_page=100"])),
+    suites = _listed(_fetch_ci(
+        ["gh", "api", f"repos/{repo}/commits/{ref}/check-suites?per_page=100"]),
         "check_suites")
     if suites is None:
         return False
@@ -1353,16 +1363,20 @@ def _repo_has_no_ci(repo: str, sha: str, base_ref: Optional[str] = None) -> bool
 
     An outside CI service that has not started leaves no trace on the head, so
     the tips of the base and default branches are read too: none of the three
-    commits may carry another suite or any commit status. A payload holds only counts for the head, so
-    there only zero workflows and zero suites pass.
+    commits may carry another suite or any commit status. A `--from-json`
+    payload holds only counts and statuses for the head, so there only zero
+    workflows, zero suites and no listed status pass. A cloud run, which builds
+    its own payload, reads all of this live.
     """
     try:
-        workflows = _listed(json.loads(fetch(
-            ["gh", "api", f"repos/{repo}/actions/workflows?per_page=100"])), "workflows")
+        workflows = _listed(_fetch_ci(
+            ["gh", "api", f"repos/{repo}/actions/workflows?per_page=100"]), "workflows")
         if workflows is None:
             return False
-        if _FETCHER is not None:
-            return not workflows and _commit_shows_no_ci(repo, sha)
+        if _FETCHER is not None and not _AUTO_PAYLOAD:
+            return (not workflows and _commit_shows_no_ci(repo, sha)
+                    and not _fetch_ci(["gh", "api", f"repos/{repo}/commits/{sha}/status"])
+                    .get("statuses"))
         paths = [str(w.get("path", "")) for w in workflows]
         if not base_ref or any(
                 not p.startswith((".github/workflows/", "dynamic/copilot-swe-agent/"))
@@ -1371,8 +1385,8 @@ def _repo_has_no_ci(repo: str, sha: str, base_ref: Optional[str] = None) -> bool
         refs = (sha, urllib.parse.quote(base_ref, safe=""), "HEAD")
         return (not any(_tree_has_ci_config(repo, ref) for ref in refs)
                 and all(_commit_shows_no_ci(repo, ref)
-                        and _listed(json.loads(fetch(
-                            ["gh", "api", f"repos/{repo}/commits/{ref}/status"])),
+                        and _listed(_fetch_ci(
+                            ["gh", "api", f"repos/{repo}/commits/{ref}/status"]),
                             "statuses") == []
                         for ref in refs))
     except (RuntimeError, ValueError):
@@ -6986,7 +7000,7 @@ def _waiver_problems(pr, words: str) -> List[str]:
 
 
 def main():
-    global _FETCHER
+    global _FETCHER, _AUTO_PAYLOAD
     args = parse_args()
     _WAIVED_REVIEWERS.update(n.strip().lower() for n in getattr(args, "waive_reviewer", None) or [] if n.strip())
     _WAIVED_RUNS.update(getattr(args, "waive_check_run", None) or [])
@@ -7006,6 +7020,7 @@ def main():
             and os.environ.get("CLAUDE_CODE_REMOTE") == "true"
             and (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN"))):
         args.from_json = _auto_build_payload(args.repo, args.pr_number)
+        _AUTO_PAYLOAD = shutil.which("gh") is not None
 
     # Installed before resolve_repo, because repo resolution is itself one of
     # the `gh` reads the payload replaces.

@@ -19,6 +19,7 @@ pointed two levels up, at the checkout's own `hooks/`.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -87,7 +88,11 @@ def render(manifest: dict) -> str:
 
 
 def main(argv: list[str]) -> int:
-    check = "--check" in argv
+    parser = argparse.ArgumentParser(
+        description="Generate the hooks manifest of the ai-config-hooks plugin.")
+    parser.add_argument("--check", action="store_true",
+                        help="exit 1 if the generated file is out of date; write nothing")
+    check = parser.parse_args(argv).check
     expected = render(generate(json.loads(SOURCE.read_text(encoding="utf-8"))))
     rel = TARGET.relative_to(ROOT)
     if check:

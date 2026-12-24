@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -349,6 +350,13 @@ def fetch(repo, limit):
     if "/" not in repo:
         raise SystemExit(f"pr-sweep: --repo needs owner/name, got {repo!r}")
     owner, name = repo.split("/", 1)
+    if shutil.which("gh") is None:
+        raise SystemExit(
+            "pr-sweep: `gh` is not installed or not on PATH, so no pull request "
+            "was examined. This is not an empty sweep. Install the GitHub CLI, or "
+            "list the open pull requests with the GitHub MCP tool named in "
+            "tool-mappings.md."
+        )
     proc = subprocess.run(
         [
             "gh", "api", "graphql",

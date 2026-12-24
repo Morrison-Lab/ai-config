@@ -925,11 +925,16 @@ with tempfile.TemporaryDirectory() as live_raw:
         live_env,
     )
     check("live catalog denies gh pr merge", live_deny.get("permission") == "deny")
+    # A throwaway repository: the hooks read the checkout the call names, so with
+    # this one an oversized branch was refused its push (ai-config#5366).
+    push_repo = live_stash / "push-repo"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(push_repo)], check=True)
     live_push = run_adapter(
         "preToolUse",
         {
             "tool_name": "Shell",
             "tool_input": {"command": "git push origin HEAD"},
+            "cwd": str(push_repo),
             "tool_use_id": "live-push-1",
             "conversation_id": "live-c",
             "generation_id": "live-g-push",

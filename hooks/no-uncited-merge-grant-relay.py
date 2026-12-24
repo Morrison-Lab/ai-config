@@ -10,19 +10,20 @@ attachment list, so whoever merges reads the user's own words.
 
 DENIES a message to another session (message_thread, message_coordinator,
 start_thread) when no list in the call holds a message id ("cmsg_...") and a
-sentence has one of these exact forms, where USER is "Ezra" or "the user"
-(with an optional "has", "just" or "already") and
-PR is a reference such as "lds#12", a pull request link, or "it", "them",
+sentence has one of these forms, where USER is "Ezra" or "the user" and PR
+is a reference such as "lds#12", a pull request link, or "it", "them",
 "both" or "the PR" at the end of its clause (a comma ends one only before
 "so", since it may open a list of verbs):
-  - USER said (or says), typed, wrote, gave or granted (an) mwc or mwr, ending
-    the clause or followed by a colon, "for", "on" or "all";
+  - USER said, typed, wrote, gave or granted mwc or mwr, ending the clause or
+    followed by a colon, "for", "on" or "all";
   - USER approved, authorized, okayed or cleared the merge, the merge of PR,
     or merging PR;
-  - USER said to, or told, cleared or authorized you (me, us) to merge, or merge PR, and
-    USER said "merge PR";
+  - USER said to, or told, cleared or authorized you to merge, or USER said
+    "merge", with or without PR;
   - "You may|can merge", or "You are cleared|authorized|free|allowed to merge",
     with or without PR, at the start of a sentence.
+The patterns below also allow small optional words that the list leaves out,
+such as "just", "now", "an", and "me" or "us" for "you".
 A question passes, and so does a sentence with a negation or a condition
 ("only after", "once", "if", "whether"). Quoted text is dropped
 unless it opens with a grant word (Ezra said "mwc"), and then it reads as if

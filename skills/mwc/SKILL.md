@@ -186,7 +186,7 @@ without asking confirmation before every merge.
   (`git merge origin/<base>` in a checkout that holds the recorded head, then a push,
   since a hook refuses GitHub's `update-branch` call; the update bullet of
   `clean-is-a-snapshot` has the cases),
-  recording that SHA,
+  recording the SHA you pushed,
   a currency check on it,
   a full re-run of the gate pinned to it,
   then a check immediately before the merge command that the live head

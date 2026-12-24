@@ -1006,10 +1006,10 @@ That is how this one survived a manual check: the verification ran through `--fr
 ## `gh pr update-branch` creates a merge commit and triggers CI
 
 When a PR is out of date with the base branch,
-`gh pr update-branch <PR>` is a convenient way to merge the base branch into the PR.
-It avoids manually checking it out and running git merge or rebase.
+`gh pr update-branch <PR>` merges the base branch into the PR on GitHub's side.
+Agents no longer use it: `hooks/no-routine-main-merge.py` refuses it, so merge the base in a local checkout when the PR needs it ([`sync-with-main`](../shared/workflow/sync-with-main.md)).
 
-However, note that this action creates a new merge commit on the PR branch.
+Either way, the update creates a new merge commit on the PR branch.
 This will trigger any CI pipelines or automated review workflows that run on push.
 You must wait for those new runs to pass before the PR is fully clean again.
 

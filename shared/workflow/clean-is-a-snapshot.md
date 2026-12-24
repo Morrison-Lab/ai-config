@@ -138,8 +138,8 @@ Merge synchronously, right after the check, with the merge command pinned.
 - **Do:** when the merge is direct and an update is needed under the content-only rule above (a conflict or a base-drift failure), update the branch by hand (`git merge origin/<base>` in a checkout that holds the recorded head, then a push), then rerun the whole clean gate on the new head, review included, before merging.
   The update is a new head, so a clean verdict on the old one no longer counts, per [`sync-with-main`](sync-with-main.md).
   Don't use GitHub's `update-branch` call or the MCP `update_pull_request_branch` tool: `hooks/no-routine-main-merge.py` refuses both, since neither can say why the branch needs the base ([#6181](https://github.com/Morrison-Lab/ai-config/issues/6181)).
-  The hook lets a local merge through on a conflict or a base-drift failure.
-  It has no case for a base that only requires an up-to-date branch, so stop there and report it.
+  The hook lets a local merge through on a conflict, or when main changed a workflow file since the merge base.
+  It has no case for a base that only requires an up-to-date branch, nor for a comparison that hit the 300-file cap with no workflow change, so stop there and report it.
   Fetch the PR's head first and check that it is still the recorded one, so the base is never merged under someone else's push ([`claim-pr`](claim-pr.md)).
   A call that takes an expected head may answer a wrong pin and a moved head with the same message.
   Measured 2026-09-20 on [Lacaedemon/sparta#1615](https://github.com/Lacaedemon/sparta/pull/1615): a 40-character SHA constructed by padding the 8-character abbreviation that `check-pr-fully-clean.py` had printed (`d4691095`) returned the same `422` from `update-branch` as a moved head does, with no other writer involved --- the padded string was never a real commit on the PR.

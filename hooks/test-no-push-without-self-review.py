@@ -4425,6 +4425,13 @@ def alias_cases() -> tuple[int, int]:
             ("an alias in an unreadable config is refused",
              f"git -C {REPO}/no-such-dir-4436 p origin feature", [], True,
              "alias"),
+            ("an alias whose value does not parse is refused",
+             f"git -C {REPO} -c \"alias.p=push 'unterminated\" p origin main",
+             reviewed(), True, "alias"),
+            ("an alias chain past the depth limit is refused",
+             f"git -C {REPO} "
+             + " ".join(f"-c alias.a{i}=a{i + 1}" for i in range(9))
+             + " -c alias.a9=push a0 origin main", reviewed(), True, "alias"),
             ("a builtin is not looked up and is not a push",
              f"git -C {REPO} status", [], False, None),
         ):

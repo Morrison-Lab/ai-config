@@ -99,5 +99,111 @@ class Launcher(shared.Fixture):
         self.assertIn("no hook at", done.stderr)
 
 
+def denies(reason, extra=""):
+    """A hook that refuses with REASON and appends its name to the `ran` file."""
+    return ("import json, os, sys\n"
+            "open(os.environ['RAN'], 'a').write(os.path.basename(__file__) + '\\n')\n" + extra
+            + "print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PreToolUse',"
+            f" 'permissionDecision': 'deny', 'permissionDecisionReason': {reason!r}}}}}))\n")
+
+
+class JoinedRefusals(shared.Fixture):
+    """One refused project post names what every hook refuses (ai-config#6839)."""
+
+    def bind(self, hooks, matcher="mcp__hearthbot__.*"):
+        """Register HOOKS, a dict from script name to code, in the loaded copy."""
+        for name, code in hooks.items():
+            write(self.loaded / "hooks" / name, code)
+        for name in ("join_refusals.py", "hook_matcher.py"):
+            source = Path(__file__).resolve().parents[1] / "scripts" / "lib" / name
+            write(self.loaded / "scripts" / "lib" / name, source.read_text(encoding="utf-8"))
+        write(self.loaded / "hooks" / "hooks.json", json.dumps({"hooks": {"PreToolUse": [
+            {"matcher": matcher, "hooks": [{"script": name} for name in hooks]},
+            {"matcher": "Bash", "hooks": [{"script": "bash.py"}]}]}}))
+        write(self.loaded / "hooks" / "bash.py", denies("only on Bash"))
+
+    def refused(self, name, tool="mcp__hearthbot__post_message", event="PreToolUse"):
+        """What hook NAME prints, and which hooks ran, in order of their names."""
+        ran = self.base / "ran"
+        write(ran, "")
+        payload = json.dumps({"hook_event_name": event, "tool_name": tool,
+                              "tool_input": {"text": "caf\u00e9"}})
+        done = self.python(self.loaded / LAUNCHER, name, stdin=payload, RAN=str(ran),
+                           CLAUDE_PLUGIN_ROOT=str(self.loaded))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        said = json.loads(done.stdout)["hookSpecificOutput"] if done.stdout.strip() else None
+        return said, sorted(ran.read_text().split()), done.stderr
+
+    THREE = {"a.py": denies("too long"), "b.py": denies("no link"),
+             "quiet.py": "import sys\nsys.stdin.read()\n",
+             "c.py": "import sys\nprint('bad caf\u00e9', file=sys.stderr)\nsys.exit(2)\n"}
+
+    def test_each_refusal_names_what_the_others_refuse_once(self):
+        self.bind(self.THREE)
+        for name, first, other in (("a.py", "too long", "no link"), ("b.py", "no link", "too long")):
+            said, ran, _ = self.refused(name)
+            self.assertEqual(said["permissionDecision"], "deny")
+            reason = said["permissionDecisionReason"]
+            self.assertTrue(reason.startswith(first + "\n\nOther checks refuse"), reason)
+            for text in (first, other, "bad caf\u00e9"):
+                self.assertEqual(reason.count(text), 1, reason)
+            self.assertEqual(ran, ["a.py", "b.py"])
+
+    def test_the_newer_copy_joins_too(self):
+        self.bind(self.THREE)
+        write(self.origin / "hooks" / "a.py", denies("too long, says main"))
+        write(self.origin / "hooks" / "b.py", denies("no link, says main"))
+        self.commit("newer")
+        self.refresh("--loaded", str(self.loaded))
+        reason = self.refused("a.py")[0]["permissionDecisionReason"]
+        self.assertTrue(reason.startswith("too long, says main\n"), reason)
+        self.assertIn("no link, says main", reason)
+
+    def test_the_loaded_copy_that_replaces_a_broken_newer_one_joins_too(self):
+        self.bind(self.THREE)
+        write(self.origin / "hooks" / "a.py", "raise ValueError\n")
+        self.commit("broken")
+        self.refresh("--loaded", str(self.loaded))
+        reason = self.refused("a.py")[0]["permissionDecisionReason"]
+        self.assertTrue(reason.startswith("too long\n"), reason)
+        self.assertIn("no link", reason)
+
+    def test_a_lone_refusal_and_a_pass_are_unchanged(self):
+        self.bind({"a.py": denies("too long"), "quiet.py": self.THREE["quiet.py"]})
+        self.assertEqual(self.refused("a.py")[0]["permissionDecisionReason"], "too long")
+        self.assertEqual(self.refused("quiet.py")[:2], (None, []))
+
+    def test_other_tools_and_events_run_no_other_hook(self):
+        self.bind(self.THREE, matcher="")
+        for where in ({"tool": "Bash"}, {"event": "PostToolUse"}):
+            said, ran, _ = self.refused("a.py", **where)
+            self.assertEqual((said["permissionDecisionReason"], ran), ("too long", ["a.py"]))
+
+    def test_a_failing_or_slow_hook_is_left_out(self):
+        self.bind({"a.py": denies("too long"), "b.py": denies("no link"),
+                   "broken.py": "raise ValueError\n", "odd.py": "print('[1]')\n",
+                   "slow.py": denies("late", "import time\ntime.sleep(30)\n")})
+        started = time.time()
+        said, _, stderr = self.refused("a.py")
+        self.assertLess(time.time() - started, 9)
+        self.assertIn("no link", said["permissionDecisionReason"])
+        self.assertNotIn("late", said["permissionDecisionReason"])
+        self.assertIn("slow.py left out", stderr)
+
+    def test_a_refusal_that_took_long_itself_waits_for_no_other_hook(self):
+        self.bind({"a.py": denies("too long", "import time\ntime.sleep(5.2)\n"),
+                   "b.py": denies("no link")})
+        said, ran, stderr = self.refused("a.py")
+        self.assertEqual((said["permissionDecisionReason"], ran), ("too long", ["a.py"]))
+        self.assertIn("b.py left out", stderr)
+
+    def test_a_refusal_stands_when_the_others_cannot_be_listed(self):
+        self.bind(self.THREE)
+        write(self.loaded / "hooks" / "hooks.json", "{")
+        said, _, stderr = self.refused("a.py")
+        self.assertEqual(said["permissionDecisionReason"], "too long")
+        self.assertIn("other refusals not added", stderr)
+
+
 if __name__ == "__main__":
     unittest.main(argv=sys.argv[:1])  # scripts/test_hooks.py passes the hook's path

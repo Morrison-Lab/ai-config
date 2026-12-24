@@ -52,6 +52,12 @@ A right double curly quote in a prompt then stops the hook's JSON parse, and the
   `hooks/_live.py` runs the hook from a newer copy of `main` when a long-lived cloud session has one ([#6401](https://github.com/Morrison-Lab/ai-config/issues/6401)).
 - **Don't:** register a bare `python3` command, or fix the encoding inside one hook, which leaves the rest broken.
 
+A session is shown one refusal per call, so a post with three problems used to be sent four times.
+When a hook refuses a project post (`mcp__hearthbot__...`), `hooks/_live.py` runs the other hooks on that tool and adds their refusals to its text ([#6839](https://github.com/Morrison-Lab/ai-config/issues/6839)).
+
+- **Do:** report every finding of one check in a single `permissionDecisionReason`, and let the launcher add the other checks.
+- **Don't:** merge several post checks into one hook so that they report together.
+
 A GitHub MCP server can be registered under a name other than `github`, and its tools then have other names (`mcp__github-local__merge_pull_request`).
 `hooks/forward-renamed-github-mcp.py` runs the hooks bound to `mcp__github__...` for those tools ([#6986](https://github.com/Morrison-Lab/ai-config/issues/6986)).
 

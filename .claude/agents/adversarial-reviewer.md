@@ -243,6 +243,15 @@ without taking or starting the next unowned issue, or saying why none can be wor
 Also flag a coordinator that left a stopped thread with queued work unrestarted, unless an exception in [Owners stay active](../../shared/workflow/keep-agent-on-backlog.md#owners-stay-active) applies.
 See [`keep-agent-on-backlog`](../../shared/workflow/keep-agent-on-backlog.md#the-rule).
 
+## Deferred findings with no issue
+
+On a pull request, read each reply to a review finding, and list the ones that put the finding off in any wording, such as "optional, leaving as is" or "worth doing someday".
+Open the issue each one links, and flag a reply that links none, or whose issue does not describe the finding.
+An issue that only blocks the change is not a tracking issue.
+A reply that shows the finding is wrong defers nothing.
+Do not report the output of `hooks/no-untracked-deferral.py` as your finding: it knows a fixed list of wordings and cannot tell what the linked issue covers.
+See [`ard`](../../skills/ard/SKILL.md) ("Deferrals must be tracked", [ai-config#6966](https://github.com/Morrison-Lab/ai-config/issues/6966)).
+
 ## Filed issues with no priority
 
 When the change under review filed issues (its description or commits link them), read each one's labels.

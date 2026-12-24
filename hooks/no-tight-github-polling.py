@@ -18,6 +18,8 @@ same arguments, or the same `gh` read command. Check-run annotation reads (the
 annotations endpoint, `batch-read-annotations.py`, `summarize-pr-annotations.sh`)
 get `AI_CONFIG_GH_ANNOTATION_COOLDOWN` (1800 s), since a completed run's
 annotations never change; the runner saw them re-read several times per head.
+A batch read whose output says INCOMPLETE gets the 120 s cooldown instead, so it can
+run again once the unfinished runs are done (ai-config#6368).
 A variable the command sets in plain text (`S=abc`, or the words of a `for`)
 is replaced by its value first, one read per `for` word, so reads of different
 items through one variable name differ (ai-config#7279).
@@ -381,15 +383,20 @@ def repeat_violation(session, reads, now):
     return None
 
 
-def record(session, reads, wrote, now):
+def record(session, reads, wrote, now, incomplete=False):
     """Log the reads of a call that ran; a write clears the log first.
+
+    An INCOMPLETE annotation read is dated back, so that it blocks a repeat only
+    for the plain read cooldown (ai-config#6368).
 
     Called from PostToolUse, which fires only for a call that ran, so a call
     another hook denied never starts a cooldown (ai-config#6648)."""
     path, log = _load(session, now)
     if wrote:
         log = {}
-    log.update({key: now for key, _annotation in reads})
+    cooldown, ann_cooldown = _cooldowns()
+    early = max(0.0, ann_cooldown - cooldown) if incomplete else 0.0
+    log.update({key: now - early if annotation else now for key, annotation in reads})
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(log, fh)
@@ -441,7 +448,8 @@ def main() -> int:
         if payload.get("hook_event_name") == "PostToolUse":
             calls = _calls(payload)
             if calls:
-                record(*calls, time.time())
+                output = json.dumps(payload.get("tool_response"))
+                record(*calls, time.time(), incomplete="INCOMPLETE: run " in output)
             return 0
         floor = float(os.environ.get("AI_CONFIG_GH_POLL_FLOOR", "120"))
         command = (payload.get("tool_input") or {}).get("command")

@@ -5,9 +5,15 @@ calling the merge hook's own infra_grant_applies. These tests run the
 wrapper's embedded Python against a stub hook, so they pin what the wrapper
 adds around that call: changelog.d/ joins the hook's path list, every fetch
 budget is raised, and the hook's answer is passed through unchanged.
+
+The end-to-end cases run the whole wrapper with a stub `gh` that refuses
+GraphQL, as the cloud proxy does (ai-config#7257), and a stub `git` whose
+clone holds a stub hook and checker.
 """
 from __future__ import annotations
 
+import json
+import os
 import re
 import subprocess
 import sys
@@ -65,3 +71,103 @@ def test_changelog_fragments_count_as_infra_inside_the_hook(tmp_path):
 
 def test_only_fetch_budgets_are_raised(tmp_path):
     assert "budgets 60.0 60.0 4.0" in run(tmp_path, "a" * 40)
+
+
+HEAD = "a" * 40
+
+# Answers `gh api` from pull.json through the real jq filter each call passes,
+# logs every call, and refuses anything that is not REST.
+STUB_GH = '''#!/usr/bin/env python3
+import json, os, subprocess, sys
+args = sys.argv[1:]
+root = os.environ["STUB_ROOT"]
+with open(os.path.join(root, "calls"), "a", encoding="utf-8") as fh:
+    fh.write(" ".join(args) + "\\n")
+if args[0] != "api" or "graphql" in args:
+    sys.exit("HTTP 403: GraphQL is not available")
+path = next(a for a in args if a.startswith("repos/"))
+if path.endswith("/merge"):
+    data = {"merged": True, "sha": "c" * 40}
+elif path.endswith("/files"):
+    data = json.load(open(os.path.join(root, "files.json"), encoding="utf-8"))
+else:
+    reads = os.path.join(root, "reads")
+    n = os.path.getsize(reads) if os.path.exists(reads) else 0
+    open(reads, "a", encoding="utf-8").write("x")
+    pulls = json.load(open(os.path.join(root, "pulls.json"), encoding="utf-8"))
+    data = pulls[min(n, len(pulls) - 1)]
+sys.exit(subprocess.run(["jq", "-r", args[args.index("--jq") + 1]],
+                        input=json.dumps(data), text=True, encoding="utf-8").returncode)
+'''
+
+STUB_GIT = '''#!/usr/bin/env python3
+import os, sys
+dest = sys.argv[-1]
+os.makedirs(os.path.join(dest, "hooks"))
+os.makedirs(os.path.join(dest, "scripts"))
+with open(os.path.join(dest, "hooks", "no-unauthorized-merge.py"), "w", encoding="utf-8") as fh:
+    fh.write("STANDING_MERGE_GRANT_REPOS = frozenset({'morrison-lab/gha'})")
+with open(os.path.join(dest, "scripts", "check-pr-fully-clean.py"), "w", encoding="utf-8") as fh:
+    fh.write("raise SystemExit(int(__import__('os').environ['STUB_CHECKER_EXIT']))")
+'''
+
+
+def pull(**over):
+    data = {"state": "open", "draft": False, "head": {"sha": HEAD},
+            "base": {"ref": "main", "repo": {"default_branch": "main"}}}
+    return {**data, **over}
+
+
+def run_wrapper(tmp_path, *pulls, extra=(), checker_exit=0, files=("README.md",)):
+    """(exit code, stdout, stderr, logged gh calls) of the wrapper on gha#7."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name, body in (("gh", STUB_GH), ("git", STUB_GIT)):
+        (bin_dir / name).write_text(body, encoding="utf-8")
+        (bin_dir / name).chmod(0o755)
+    (tmp_path / "pulls.json").write_text(json.dumps(pulls or (pull(),)), encoding="utf-8")
+    (tmp_path / "files.json").write_text(
+        json.dumps([{"filename": f} for f in files]), encoding="utf-8")
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+           "STUB_ROOT": str(tmp_path), "STUB_CHECKER_EXIT": str(checker_exit)}
+    out = subprocess.run(["bash", str(WRAPPER), "gha", "7", *extra],
+                         capture_output=True, text=True, encoding="utf-8", env=env, check=False)
+    return out.returncode, out.stdout, out.stderr, (tmp_path / "calls").read_text(encoding="utf-8").splitlines()
+
+
+def merges(calls):
+    return [c for c in calls if "/merge" in c]
+
+
+def test_merges_by_rest_pinned_to_the_head(tmp_path):
+    code, out, err, calls = run_wrapper(tmp_path)
+    assert code == 0, err
+    assert len(merges(calls)) == 1
+    assert merges(calls)[0].startswith(
+        "api -X PUT repos/Morrison-Lab/gha/pulls/7/merge -f merge_method=merge "
+        f"-f sha={HEAD} --jq ")
+    assert "merged: true " + "c" * 40 in out
+    assert all(c.startswith("api ") for c in calls)
+
+
+def test_dry_run_merges_nothing(tmp_path):
+    code, out, _, calls = run_wrapper(tmp_path, extra=("--dry-run",))
+    assert code == 0 and "dry run" in out and not merges(calls)
+
+
+def test_refusals_merge_nothing(tmp_path):
+    cases = {
+        "closed": ([pull(state="closed")], {}, "not open"),
+        "draft": ([pull(draft=True)], {}, "is a draft"),
+        "stacked": ([pull(base={"ref": "x", "repo": {"default_branch": "main"}})], {},
+                    "not the default branch"),
+        "no default": ([pull(base={"ref": "main", "repo": {}})], {}, "cannot read default branch"),
+        "head moved": ([pull(), pull(head={"sha": "b" * 40})], {}, "head moved"),
+        "not clean": ([pull()], {"checker_exit": 1}, "exited 1"),
+        "canvas": ([pull()], {"files": ("canvas/x.md",)}, "Canvas"),
+    }
+    for name, (pulls, kwargs, message) in cases.items():
+        root = tmp_path / name.replace(" ", "-")
+        root.mkdir()
+        code, _, err, calls = run_wrapper(root, *pulls, **kwargs)
+        assert code == 2 and message in err and not merges(calls), (name, code, err)

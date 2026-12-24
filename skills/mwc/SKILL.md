@@ -636,6 +636,8 @@ A top-level `scripts/` is deliberately absent, because in a content repository i
 So are the other `tools/` files: figure, data and content generators, and build steps that shape the published site (the extension installer excepted, above).
 `scripts/merge-infra-pr` reads this same list from a fresh clone of ai-config's `main`, adding only `changelog.d/`.
 A change to the list therefore takes effect for the wrapper once it merges, not on its own PR.
+The wrapper calls GitHub only through REST, so it also runs in a cloud session, where GraphQL is refused
+([ai-config#7257](https://github.com/Morrison-Lab/ai-config/issues/7257)).
 
 The path list cannot see a hyperlink-only, id-only, reference-only or render-identical LaTeX PR, which counts as infrastructure under
 [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#infrastructure-prs-standing-mwc-grant) (Ezra, 2026-11-21, 2026-11-22 and 2026-12-08)

@@ -162,13 +162,16 @@ check("empty", hook.creates_pr(""), False)
 no_check = write_transcript(["git status", "git push"])
 with_list = write_transcript(["gh pr list --repo o/r", "git push"])
 with_view = write_transcript(["gh pr view 12 --json state"])
+with_mr_view = write_transcript(["glab mr view 12"])
+with_mr_list = write_transcript(["glab mr list"])
+read_then_list = write_transcript(["gh pr view 12", "gh pr list --state all"])
 with_search = write_transcript(["gh search prs --owner o 'em dash'"])
 with_mcp = write_transcript([None], "mcp__github__list_pull_requests")
 with_mcp_read = write_transcript([None], "mcp__github__pull_request_read")
 # Prose that merely QUOTES a discharging command must not discharge it: an
 # unanchored discharge silences the guard for the whole session (#1749).
 prose_list = write_transcript(["echo 'run gh pr list first'"])
-prose_commit = write_transcript(["git commit -m 'mention gh pr view here'"])
+prose_commit = write_transcript(["git commit -m 'mention gh pr list here'"])
 prose_heredoc = write_transcript(
     ["cat > /tmp/x.md <<'EOF'\ngh pr list --repo o/r\nEOF"])
 chained_real = write_transcript(["git fetch && gh pr list --state open"])
@@ -178,21 +181,28 @@ chained_real = write_transcript(["git fetch && gh pr list --state open"])
 # discharge silences the guard for the session (#1749, third round).
 paren_prose = write_transcript(
     ['git commit -m "fix: document (gh pr list) usage in the hook"'])
-brace_prose = write_transcript(['echo "note {gh pr view} usage"'])
+brace_prose = write_transcript(['echo "note {gh pr list} usage"'])
 unrelated_mcp = write_transcript([None], "mcp__github__get_me")
 
 check("no dupe check in transcript",
       hook.transcript_has_dupe_check(no_check), False)
 check("gh pr list discharges",
       hook.transcript_has_dupe_check(with_list), True)
-check("gh pr view discharges",
-      hook.transcript_has_dupe_check(with_view), True)
+# Reading one known PR cannot surface an unknown duplicate (ai-config#2001).
+check("gh pr view does not discharge",
+      hook.transcript_has_dupe_check(with_view), False)
 check("gh search prs discharges",
       hook.transcript_has_dupe_check(with_search), True)
 check("mcp list discharges",
       hook.transcript_has_dupe_check(with_mcp), True)
-check("mcp pull_request_read discharges",
-      hook.transcript_has_dupe_check(with_mcp_read), True)
+check("mcp pull_request_read does not discharge",
+      hook.transcript_has_dupe_check(with_mcp_read), False)
+check("a list after reads of one PR discharges",
+      hook.transcript_has_dupe_check(read_then_list), True)
+check("glab mr view does not discharge",
+      hook.transcript_has_dupe_check(with_mr_view), False)
+check("glab mr list discharges",
+      hook.transcript_has_dupe_check(with_mr_list), True)
 check("unrelated mcp tool does not discharge",
       hook.transcript_has_dupe_check(unrelated_mcp), False)
 check("prose quoting gh pr list does not discharge",

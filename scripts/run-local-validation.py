@@ -115,7 +115,7 @@ _REQUIRES_CACHE = {}
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_WORKFLOW = ROOT / ".github" / "workflows" / "validate.yml"
-DEFAULT_SKIP = r"^Install dependencies$"
+DEFAULT_SKIP = r"^(?:[\w-]+: )?Install dependencies$"
 # Steps whose command matches run after every other step (ai-config#5085).
 # scripts/test_hooks.py runs all ~176 hooks/test-*.py suites and took over
 # 500 s in a 4-CPU cloud container; run first, it used up a time-limited run

@@ -95,6 +95,27 @@ check("fetch keeps only the finished validate job", got == [{"job": 600.0, "step
 check("fetch asks for successful push runs on main before the cutoff",
       "branch=main&event=push&status=success&per_page=30&created=<=2026-10-15" in calls[0], calls[0])
 
+
+def split_api(path: str) -> dict:
+    """A run after ai-config#6551: `validate` waits for the jobs that do the work."""
+    if "/workflows/" in path:
+        return {"workflow_runs": [{"id": 1}]}
+    day = "2026-12-25T05:"
+    hook = {"name": "Run enforcement-hook tests", "started_at": day + "00:10Z"}
+    return {"jobs": [
+        {"name": "validate-steps", "started_at": day + "00:02Z", "completed_at": day + "03:00Z",
+         "steps": [{"name": "Lint", "started_at": day + "00:10Z", "completed_at": day + "00:20Z"}]},
+        {"name": "hook-tests (1/3)", "started_at": day + "00:00Z", "completed_at": day + "05:00Z",
+         "steps": [{**hook, "completed_at": day + "05:00Z"}]},
+        {"name": "hook-tests (2/3)", "started_at": day + "00:01Z", "completed_at": day + "02:00Z",
+         "steps": [{**hook, "completed_at": day + "02:00Z"}]},
+        {"name": "validate", "started_at": day + "05:05Z", "completed_at": day + "05:10Z", "steps": []}]}
+
+
+got = mod.fetch(1, api=split_api)
+check("a split run is timed from its first part to the end of validate, by its slowest share",
+      got == [{"job": 310.0, "steps": {"Lint": 10.0, "Run enforcement-hook tests": 290.0}}], str(got))
+
 calls.clear()
 code = mod.run([], api=fake_api, now=mod.datetime(2026, 11, 12, 6, 30, tzinfo=mod.timezone.utc))
 check("run() reports too few runs from the fixture", code == 4, str(code))

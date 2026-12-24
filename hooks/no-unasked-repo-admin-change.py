@@ -38,7 +38,7 @@ try:
                         "scripts", "lib")
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
-    from pr_create import _gh_api_endpoint, _program
+    from pr_create import _gh_api_endpoint, _gh_api_options, _program
     from shellcmd import env_value, shell_c_expansions, simple_commands, strip_env
     from tool_names import is_shell_tool, shell_command
 except Exception as _exc:  # broken install: say so, then allow
@@ -85,6 +85,8 @@ def _reason(what):
 
 def _api_change(args):
     """What `gh api ARGS` changes, or None."""
+    if any(name in ("-h", "--help") for name, _ in _gh_api_options(args)):
+        return None
     endpoint, method, fields = _gh_api_endpoint(args)
     method = (method or ("POST" if fields else "GET")).upper()
     if not endpoint or method not in WRITES:
@@ -135,10 +137,10 @@ def _change(argv):
     if not words or env_value(strip_env(argv)[0], OVERRIDE) == "1":
         return None
     args = _without_repo_flag(words[1:])
-    if {"--help", "-h"}.intersection(args):
-        return None
     if args[:1] == ["api"]:
         return _api_change(args[1:])
+    if {"--help", "-h"}.intersection(args):
+        return None
     if args[:2] == ["repo", "edit"]:
         if any(a.split("=", 1)[0] == "--visibility" for a in args):
             return "changes a repository's visibility"

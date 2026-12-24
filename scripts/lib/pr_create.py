@@ -199,8 +199,10 @@ def _gh_api_options(args):
                 value = next(words, "")
             yield name, value
         elif tok.startswith("-") and len(tok) > 1:
-            at = next((i for i, c in enumerate(tok) if c in GH_API_SHORT_VALUE), None)
+            letters = tok.partition("=")[0]  # `-i=false` sets a boolean
+            at = next((i for i, c in enumerate(letters) if c in GH_API_SHORT_VALUE), None)
             if at is None:
+                yield tok, ""
                 continue
             value = tok[at + 1:]
             if value.startswith("=") and len(value) > 1:

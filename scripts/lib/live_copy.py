@@ -28,6 +28,7 @@ AI_CONFIG_LIVE_URL and AI_CONFIG_PLUGINS_DIR override the locations, for tests.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import filecmp
 import json
 import os
@@ -283,8 +284,9 @@ def refresh(max_age: float = MAX_AGE) -> str | None:
 def _record(error: Exception) -> None:
     """Keep the reason: the hook runs this detached, so its stderr goes nowhere."""
     detail = getattr(error, "stderr", None) or ""
-    (live_dir() / "last-error").write_text(
-        f"{type(error).__name__}: {error}\n{detail}", encoding="utf-8")
+    with contextlib.suppress(OSError):  # an unwritable directory must not hide ERROR
+        (live_dir() / "last-error").write_text(
+            f"{type(error).__name__}: {error}\n{detail}", encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -2925,18 +2925,6 @@
         ]
       },
       {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-stale-body-file-post.py'",
-            "timeout": 10,
-            "script": "no-stale-body-file-post.py",
-            "why": "ai-config#7208: records body-file hashes after a post that ran and did not fail."
-          }
-        ]
-      },
-      {
         "matcher": "mcp__hearthbot__start_thread|mcp__claude-code-remote__create_session|mcp__Claude_Code_Remote__create_session",
         "hooks": [
           {

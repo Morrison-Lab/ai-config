@@ -467,20 +467,24 @@ def _negated(prose, start):
 
 
 # "Tell me when PR #5 is green and mergeable" asks an agent to look; it claims nothing.
-ASKS_ABOUT_RX = re.compile(r"\b(?:when|whether|if|once|until)\b[^,;:.!?\n]*\Z", re.I)
+# One exact form: the condition word, the PR right after it, then the claim's words.
+# Anything between them ("until CI finished and PR #5 is ready") may be a claim.
+ASKS_ABOUT_RX = re.compile(
+    r"\b(?:when|whether|if|once|until) (?:the )?(?:(?:PR|pull request) )?"
+    r"(?:\[[^\]\n]*\]\([^)\s]*\)|https://\S+|[\w./-]*#\d+|it|this|that|they)(?: (?:is|are))?\s*\Z", re.I)
 
 
 def find_merge_claim(prose, merge, relay=False):
     """(kind, phrase, missing_refs) for a merge-readiness claim with no mergeability read.
 
-    In a relay, which briefs another agent, a condition or a question is not a claim.
+    In a relay, which briefs another agent, "when PR #5 is mergeable" is not a claim.
     """
     hits = [(m, True) for m in MERGE_READY_RX.finditer(prose)]
     hits += [(m, False) for m in READY_CONTEXT_RX.finditer(prose)]
     for m, merge_word in sorted(hits, key=lambda h: h[0].start()):
         if _negated(prose, m.start()):
             continue
-        if relay and ASKS_ABOUT_RX.search(prose[max(0, m.start() - 200):m.start()]):
+        if relay and ASKS_ABOUT_RX.search(prose[max(0, m.start() - 300):m.start()]):
             continue
         if is_review_verdict(prose, m.start(), m.end()):
             continue

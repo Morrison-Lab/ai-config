@@ -420,7 +420,14 @@ def main():
         for tool in ("mcp__claude-code-remote__send_message", "mcp__Claude_Code_Remote__send_message"):
             out = run({"transcript_path": path, "tool_name": tool, "tool_input": {"message": MLG437}}, d).stdout
             check('"deny"' in out, f"{tool} ready claim is refused")
-        for ask in ("Tell me when PR #5 is green and mergeable.", "Check whether PR #5 is ready."):
+        LINK5 = "[x#5](https://github.com/Morrison-Lab/x/pull/5)"
+        for claim in ("Merge when you can \u2014 PR #5 is ready to merge.", "Merge when you can -- PR #5 is ready to merge.",
+                      "I waited until CI finished and PR #5 is green and mergeable."):
+            out = run({"transcript_path": path, "tool_name": "mcp__claude-code-remote__send_message",
+                       "tool_input": {"message": claim}}, d).stdout
+            check('"deny"' in out, f"a claim after a condition is refused: {ascii(claim)}")
+        for ask in ("Tell me when PR #5 is green and mergeable.", "Check whether PR #5 is ready.",
+                    f"Tell me when {LINK5} is green and mergeable.", f"Check whether {LINK5} is ready to merge."):
             for tool in ("mcp__claude-code-remote__send_message", "mcp__hearthbot__message_thread"):
                 out = run({"transcript_path": path, "tool_name": tool,
                            "tool_input": {"message": ask, "text": ask}}, d).stdout

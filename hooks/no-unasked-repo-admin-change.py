@@ -22,7 +22,8 @@ words, which the reply must quote.
 
 NOT COVERED, by choice: merges, force pushes and branch deletions, which have
 their own guards; `curl`; GraphQL; a body passed with `--input`; an endpoint built
-in an earlier command; and settings that leave access alone, such as secrets,
+in an earlier command; a command run by `find -exec`, by process substitution, or
+from a heredoc; and settings that leave access alone, such as secrets,
 rulesets and releases. It does not test whether the turn read untrusted text,
 since the user's own words are needed either way. Fails open on input it
 cannot parse.
@@ -55,10 +56,10 @@ SUBCOMMANDS = {
     ("repo", "archive"): "archives a repository",
     ("issue", "delete"): "deletes an issue, which GitHub cannot restore",
 }
-# `repos/O/R`, then the rest. A leading variable may also hold both halves
-# (`repos/$REPO/keys`), so such a path is read both ways.
+# `repos/O/R`, then the rest. A leading variable, or the `{}` of `xargs -I {}`,
+# may also hold both halves (`repos/$REPO/keys`), so such a path is read both ways.
 REPO_ENDPOINTS = (re.compile(r"\Arepos/[^/]+/(?P<name>[^/]+)(?:/(?P<rest>.+))?\Z"),
-                  re.compile(r"\Arepos/\$(?P<name>[^/]+)(?:/(?P<rest>.+))?\Z"))
+                  re.compile(r"\Arepos/(?P<name>\$[^/]+|\{\})(?:/(?P<rest>.+))?\Z"))
 # What `DELETE repos/$REPO/X` can name other than a repository called X.
 SINGLE_SUBPATHS = {"automated-security-fixes", "interaction-limits", "pages",
                    "private-vulnerability-reporting", "subscription",
@@ -138,7 +139,12 @@ def _change(argv):
     if env_value(strip_env(argv)[0], OVERRIDE) == "1":
         return None
     under_xargs = []
-    if _xargs_runs(argv, lambda inner: under_xargs.append(_change(inner))) is not None:
+
+    def note(inner):
+        under_xargs.append(_change(inner))
+        return bool(under_xargs[-1])
+
+    if _xargs_runs(argv, note) is not None:
         return next(filter(None, under_xargs), None)
     words = _program(argv, "gh")
     if not words:

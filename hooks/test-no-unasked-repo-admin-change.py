@@ -82,6 +82,9 @@ class Denies(unittest.TestCase):
             ("echo o/r | xargs gh repo delete --yes", "deletes a repository"),
             ("echo x | xargs -n1 gh api -X DELETE repos/o/r", "deletes a repository"),
             ("echo o/r | xargs -I {} sh -c 'gh repo delete {}'", "deletes a repository"),
+            ("cat l | xargs -r -n 1 -P 4 -I {} gh repo delete {} --yes", "deletes a repository"),
+            ("cat l | xargs -r -n 1 -P 4 timeout 60 gh repo delete --yes", "deletes a repository"),
+            ("cat l | xargs -I {} gh api -X DELETE repos/{}", "deletes a repository"),
             ("ALLOW_REPO_ADMIN_CHANGE=0 gh repo delete o/r", "deletes a repository"),
             ("ALLOW_REPO_ADMIN_CHANGE=1 true; gh repo delete o/r", "deletes a repository"),
         ):
@@ -108,6 +111,8 @@ class Allows(unittest.TestCase):
             "gh issue comment 5 -b 'run `gh repo delete o/r`'",
             "cat <<'EOF'\n`gh repo delete o/r`\nEOF",
             "echo o/r | xargs gh repo view",
+            "cat l | xargs -I {} gh api -X DELETE repos/{}/pages",
+            "gh api -X PATCH repos/{owner}/{repo} -F has_wiki=false",
             "echo o/r | ALLOW_REPO_ADMIN_CHANGE=1 xargs sh -c 'gh repo delete o/r'",
             "gh api repos/o/r",
             "gh api repos/o/r --jq .private",

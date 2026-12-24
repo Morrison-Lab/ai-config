@@ -2704,6 +2704,13 @@
         "hooks": [
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-misfired-bot-command.py'",
+            "timeout": 10,
+            "script": "no-misfired-bot-command.py",
+            "why": "ai-config#6438, ai-config#6421: an answer that ended with a /review line started no review (lds#3633), and a review that quoted a bot's name in a code span woke the bot, which pushed a competing fix (#6375). Denies a forge comment with /review on a line but not first, or with a review bot's at-mention that no line begins with. Fails open on parse trouble or an unreadable body."
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-unlinked-style-guide-citation.py'",
             "timeout": 10,
             "script": "no-unlinked-style-guide-citation.py",

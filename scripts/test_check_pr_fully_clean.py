@@ -337,7 +337,8 @@ def _test_own_actions_job():
         {"id": 41, "name": "validate (macos)", "status": "completed", "conclusion": "failure"},
         {"id": 42, "name": "build", "status": "completed", "conclusion": "failure"},
         {"id": 43, "name": "build", "status": "completed", "conclusion": "failure"},
-        {"id": 44, "name": "validate", "status": "completed", "conclusion": "failure"}]})
+        {"id": 44, "name": "validate", "status": "completed", "conclusion": "failure"},
+        {"id": 45, "name": "relay:kimi-k3", "status": "completed", "conclusion": "failure"}]})
 
     def waived_main(*argv, failing=(41,), comments=()):
         runs = json.loads(waived_runs)
@@ -486,6 +487,13 @@ def _test_own_actions_job():
     check("naming one reviewer does not name another inside it (#5046)",
           code == 1 and f"does not name the reviewer {relay}\n" in text + "\n"
           and f"does not name the reviewer {relay}:480b" not in text)
+    for flags in (("--waive-check-run", "45"), ()):
+        code, text = waived_main(
+            "--waive-reviewer", relay, *flags, "--waiver-words", f"waive {relay}",
+            failing=(45,), comments=(dict(relay_no, authorAssociation="OWNER"), claude_yes))
+        check(f"one name never waives a reviewer and a check that share it, flags {flags} (#5046)",
+              relay == "relay:kimi-k3" and code == 1
+              and ("is both a waived reviewer" in text) == bool(flags))
     check("a model's name is not named by a longer version of it (#5046)",
           not checker._names(f"waive {relay}.1", relay) and checker._names(f"waive {relay}.", relay))
 

@@ -6798,6 +6798,10 @@ def _waiver_problems(pr, words: str) -> List[str]:
                             f"on HEAD {pr.head_sha[:8]}")
             continue
         run_name = entry[len("check run '"):entry.rindex("' (")].lower()
+        if run_name in _WAIVED_REVIEWERS:
+            problems.append(f"'{run_name}' is both a waived reviewer and a waived check run, "
+                            "and one name in the words cannot cover two items: waive only one")
+            continue
         failed = [r for r in runs if r.name.lower() == run_name
                   and (r.conclusion or "success") not in ("success", "neutral", "skipped")]
         if not (_names(said, str(run_id)) or len(failed) == 1

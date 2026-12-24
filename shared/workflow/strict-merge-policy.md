@@ -92,6 +92,9 @@ Then pass the question and the tapped option as `--waiver-words`.
 
 - **Do:** merge on a waiver of one item only after `CLEAN EXCEPT WAIVED`, and paste that line in the PR comment.
 - **Don't:** treat a waiver of one item as covering another failure.
+
+When to ask for a waiver at all:
+
 - **Do:** ask for a waiver only when no fix can make the check pass, such as a repository with no workflows and no review bot.
 - **Don't:** ask for one when the checker or its input can be fixed.
 

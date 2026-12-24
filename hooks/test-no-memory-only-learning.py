@@ -23,6 +23,14 @@ def tool(name, **inp):
     return {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name, "input": inp}]}}
 
 
+def call(name, error, **inp):
+    """A tool call and its result, as two records."""
+    use = tool(name, **inp)
+    use["message"]["content"][0]["id"] = "t1"
+    return [use, {"type": "user", "message": {"content": [
+        {"type": "tool_result", "tool_use_id": "t1", "is_error": error, "content": "x"}]}}]
+
+
 def say(text):
     return {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}}
 
@@ -31,6 +39,10 @@ def say(text):
 CASES = [
     ([user("learn this"), tool("Write", file_path=MEM)], True, "memory only"),
     ([user("learn this"), tool("Edit", file_path="/x/memory/a.md")], True, "memory dir edit only"),
+    ([user("learn this"), *call("Write", True, file_path=MEM)], False, "the memory write failed (ai-config#5332)"),
+    ([user("learn this"), *call("Write", False, file_path=MEM)], True, "the memory write worked"),
+    ([user("learn this"), tool("Write", file_path=MEM), *call("Write", True, file_path=MEM)], True,
+     "one memory write failed, another did not"),
     ([user("learn this"), tool("Write", file_path=MEM), tool("Write", file_path="/r/ai-config/hooks/x.py")],
      False, "hook written too"),
     ([user("learn this"), tool("Write", file_path=MEM), tool("Write", file_path="/r/ai-config/shared/workflow/a.md")],

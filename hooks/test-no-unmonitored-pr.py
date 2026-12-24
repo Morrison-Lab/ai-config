@@ -95,6 +95,16 @@ try:
              "input": {"body": "Refs https://github.com/o/r/pull/8"}},
             {"type": "tool_result", "tool_use_id": "m1", "content": "https://github.com/o/r/pull/9"},
         ])
+        create = {"type": "tool_use", "id": "d1", "name": "Bash", "input": {"command": "gh pr create"}}
+        # ai-config#4913: a denied call opened nothing; one that failed after printing the URL did.
+        denied = transcript([create, {"type": "tool_result", "tool_use_id": "d1", "is_error": True,
+                                      "content": "PreToolUse:Bash hook error: denied"}])
+        late = transcript([create, {"type": "tool_result", "tool_use_id": "d1", "is_error": True,
+                                    "content": "https://github.com/o/r/pull/9 then exit 1"}])
+        assert not subject.pending(denied)
+        assert subject.pending(late)
+        os.unlink(denied)
+        os.unlink(late)
         try:
             assert subject.extract_pr_urls(edited) == [], subject.extract_pr_urls(edited)
             assert not subject.pending(edited)

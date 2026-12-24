@@ -422,6 +422,12 @@ CASES = [
 
     # Discussing the rule must not trip it -- this corpus quotes the trigger
     # phrases constantly, including in this very file.
+    ([say("It refuses a \u201cfrom now on, I\u2019ll check first\u201d message.")],
+     False, "a promise in curly quotes is quoted, not made (ai-config#6162)"),
+    ([say('It refuses a "from now on, I will check first" message.')],
+     False, "a promise in straight quotes is quoted, not made (ai-config#6162)"),
+    ([say('You said "stop guessing", so from now on I will check first. It is "done".')],
+     True, "a promise between two quotes is still made"),
     ([say("The guard fires on `going forward, I will` in prose.")],
      False, "an inline-code mention does not block"),
     ([say("> Going forward, I will do X.\n\nThat is the shape it catches.")],

@@ -112,6 +112,17 @@ def wrote_memory_store(name, inp, target):
     return bool(MEMORY_TOOLS.search(name) and MEMORY_FOLDER.search(str(inp.get("path") or "")))
 
 
+def failed_calls(records):
+    """Ids of the tool calls whose result is an error: such a memory write saved nothing (ai-config#5332)."""
+    failed = set()
+    for m in records:
+        blocks = (m.get("message") or {}).get("content") or m.get("content")
+        for b in blocks if isinstance(blocks, list) else []:
+            if isinstance(b, dict) and b.get("type") == "tool_result" and b.get("is_error"):
+                failed.add(b.get("tool_use_id"))
+    return failed
+
+
 def owed(path):
     """Return a key when the current turn wrote memory and reached no repo."""
     records = []
@@ -128,6 +139,7 @@ def owed(path):
         text = human_text(m)
         if text is not None and text.strip():
             turn_start = i
+    failed = failed_calls(records[turn_start + 1:])
     wrote_memory = reached_repo = False
     for m in records[turn_start + 1:]:
         if (m.get("type") or m.get("role")) != "assistant":
@@ -143,7 +155,7 @@ def owed(path):
                 inp = b.get("input") or {}
                 target = str(inp.get("file_path") or inp.get("path") or "")
                 if wrote_memory_store(name, inp, target):
-                    wrote_memory = True
+                    wrote_memory = wrote_memory or b.get("id") is None or b.get("id") not in failed
                 elif reached(name, inp, target):
                     reached_repo = True
             elif b.get("type") == "text":

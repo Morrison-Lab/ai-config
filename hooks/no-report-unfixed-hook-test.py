@@ -10,7 +10,9 @@ import os
 import re
 import sys
 
-MISSING = re.compile(r"FAIL:\s+hooks/[^\s]+\.py has no test \((test-[^)]+\.py)\)")
+# `untested.py` is the hook that scripts/test_test_hooks.py plants to check this very line, so every run of
+# that suite prints it, in CI too (ai-config#2988).
+MISSING = re.compile(r"FAIL:\s+hooks/(?!untested\.py)[^\s]+\.py has no test \((test-[^)]+\.py)\)")
 
 
 def scan(path):

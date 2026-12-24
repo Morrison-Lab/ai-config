@@ -343,11 +343,13 @@ def conflicting_paths(git_root, base_ref):
     """Paths `merge-tree` reports conflicting between `base_ref` and HEAD.
 
     `[]` means the merge is clean. `None` means the question could not be
-    asked -- git unavailable, the ref missing, a timeout -- which the caller
-    treats as silence rather than as an all-clear.
+    asked -- git unavailable, a timeout, a git older than 2.38, which has no
+    `--write-tree` -- and the caller treats it as silence rather than as an
+    all-clear. A missing ref exits 1, as a conflict does (git 2.43), so the
+    caller checks first that `base_ref` resolves.
 
-    The `--write-tree` form's EXIT STATUS is the signal: 0 clean, non-zero
-    conflicted. The legacy three-argument form always exits 0, so a guard
+    The `--write-tree` form's EXIT STATUS is the signal: 0 clean, 1 conflicted,
+    anything else an error (git-merge-tree(1), "EXIT STATUS"). The legacy three-argument form always exits 0, so a guard
     keyed on status there can never fire.
     """
     got = _git(["merge-tree", "--write-tree", base_ref, "HEAD"], cwd=git_root,
@@ -357,8 +359,10 @@ def conflicting_paths(git_root, base_ref):
     code, out = got
     if code == 0:
         return []
+    if code != 1:
+        return None
     paths = [m.group(2) for m in RX_CONFLICT.finditer(out)]
-    # A non-zero exit with no parsable CONFLICT line is still a conflict --
+    # An exit of 1 with no parsable CONFLICT line is still a conflict --
     # report it rather than swallowing it, since the empty list would read as
     # a clean merge.
     return paths or ["(path not reported by git merge-tree)"]

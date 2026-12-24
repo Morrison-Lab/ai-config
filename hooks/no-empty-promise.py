@@ -78,8 +78,9 @@ FALSE POSITIVES
 ---------------
 Discussing this rule quotes its own trigger phrases constantly, this docstring
 included. Matching runs over `visible_prose` from remind-ums-after-error.py,
-which drops fenced blocks, blockquotes, and inline code -- so write an example
-in backticks and it cannot fire. Capability statements ("I'll never be able to
+which drops fenced blocks, blockquotes, and inline code, and words in double or
+curly quotes are dropped too (ai-config#6162) -- so write an example in either
+and it cannot fire. Capability statements ("I'll never be able to
 know the exact time") are excluded explicitly rather than left to luck.
 
 Fails OPEN and fires at most once per promise per session: a guard that wedges
@@ -113,6 +114,12 @@ except ImportError as _exc:
     print(f"{os.path.basename(__file__)}: cannot load scripts/lib/sibling.py "
           f"({_exc}); running without its sibling hooks", file=sys.stderr)
     load_sibling = None
+try:
+    from quoted_words import QUOTED_RX
+except ImportError as _exc:
+    print(f"no-empty-promise: cannot load scripts/lib/quoted_words.py ({_exc}); "
+          "a quoted promise will read as one", file=sys.stderr)
+    QUOTED_RX = re.compile(r"(?!)")
 try:
     from transcript_meta import is_skill_load_meta
 except Exception as _exc:  # broken install: degrade, do not fail open silently
@@ -811,7 +818,7 @@ def scan(path):
         for raw in text_blocks:
             if not raw.strip():
                 continue
-            prose = visible_prose(raw)
+            prose = QUOTED_RX.sub(" ", visible_prose(raw))
             hit = RULE.search(prose)
             if hit:
                 rule_txt = hit.group(0).strip()

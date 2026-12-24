@@ -105,13 +105,26 @@ def records(path):
         return
 
 
+def failed_calls(path):
+    """Ids of calls that ended in an error and printed no PR URL: a denied call opened nothing (ai-config#4913)."""
+    failed = set()
+    for record in records(path):
+        content = (record.get("message") or {}).get("content") or record.get("content")
+        for block in content if isinstance(content, list) else []:
+            if (isinstance(block, dict) and block.get("type") == "tool_result" and block.get("is_error")
+                    and block.get("tool_use_id") and not PR_URL.search(json.dumps(block))):
+                failed.add(block["tool_use_id"])
+    return failed
+
+
 def pending(path):
     opened = armed = False
+    failed = failed_calls(path)
     for record in records(path):
         calls = []
         if record.get("type") == "assistant" or record.get("role") == "assistant":
             for block in (record.get("message") or {}).get("content") or record.get("content") or []:
-                if isinstance(block, dict) and block.get("type") == "tool_use":
+                if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("id") not in failed:
                     calls.append((block.get("name", ""), block.get("input") or {}))
         if record.get("type") in {"PLANNER_RESPONSE", "GENERIC"} or record.get("source") == "MODEL" or "tool_calls" in record:
             for block in (record.get("tool_calls") or []):

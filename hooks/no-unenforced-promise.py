@@ -63,6 +63,7 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 try:
+    from quoted_words import QUOTED_RX
     from sibling import load_sibling
 
     _offer = load_sibling(__file__, "no-offer-to-file.py", "no_offer_to_file", required=True)
@@ -142,8 +143,6 @@ STOPGAP_RX = re.compile(
     r"|goes in|exists)\b[^.!?\n]{0,40}?" + _MODAL,
     re.I,
 )
-# Quoted words are a report of someone's words, not this message's promise.
-QUOTED_RX = re.compile(r'"[^"\n]*"|\u201c[^\u201d\n]*\u201d|^[ \t]*>.*$', re.M)
 NAME_RX = re.compile(r"[\w./-]*?([\w-]+\.(?:py|sh|ya?ml|R))\b|\b([a-z]+(?:-[a-z0-9]+){1,})\b")
 
 

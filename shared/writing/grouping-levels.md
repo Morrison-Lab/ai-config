@@ -53,11 +53,11 @@ the moved units arrive without the heading they sat under.
 
 Before opening a pull request, list the headings of every page the diff changes,
 including pages it changes only through a file they include.
-As of 2026-12-23, no check flags a page with no headings.
-[gha#2819](https://github.com/Morrison-Lab/gha/pull/2819) adds one to `check-heading-siblings`,
-for a changed page that runs past 500 words with fewer than two sections,
-or before its first section.
-Read the outline even after that check is live:
+The `gha` check `check-heading-siblings` fails on a changed page
+that runs past 500 words with fewer than two sections,
+or before its first section
+([gha#2819](https://github.com/Morrison-Lab/gha/pull/2819), in `v3` since 2026-12-23).
+Read the outline even when that check passes:
 it cannot judge whether each heading fits the content under it.
 
 - **Do:** give a page of more than a few hundred words at least two sections,

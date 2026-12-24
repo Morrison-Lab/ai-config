@@ -50,6 +50,7 @@ On a restart where the head is unchanged, items 3 and 5 stand when their posts a
 6. Run the base-currency check from step 2 and record the base tip it prints, so the checker in item 7 reads the same tip;
    where neither a fetch nor the compare endpoint is available, do not merge.
 7. **Killer item:** run `check-pr-fully-clean.py <N> -R <owner>/<repo>` alone and unpiped, with any `--annotations-read` ids written out, and confirm the checker's last line reads `FULLY CLEAN on HEAD` followed by the first 8 characters of the SHA from item 1 (then `exit=0`, if you echo the status as step 1 shows).
+   Output that starts `Not verifiable` (exit 2) means a read of GitHub failed: fix the access and run it again, because it says nothing about the PR.
    Skipped, the merge gate refuses the merge;
    piped, the gate refuses it too ([psw#766](https://github.com/Morrison-Lab/psw/pull/766), 2026-12-03).
    The exception is the user's own waiver of this check, typed or tapped, in the forms [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#the-users-waiver-of-the-fully-clean-check) lists.

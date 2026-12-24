@@ -7284,11 +7284,8 @@ def main():
     sys.exit(0)
 
 
-if __name__ == "__main__":
-    # A session's plugin copy can predate a fix to this script, and then keeps
-    # failing a PR the fix clears (ai-config#6401).
-    from live_copy import rerun_from_newer  # noqa: E402
-    rerun_from_newer(__file__)
+def run_main() -> None:
+    """Run main(), turning a failure to reach a verdict into exit 2."""
     # Unusable --from-json data must exit USAGE_EXIT, never 1. Exit 1 is this
     # script's "NOT fully clean" verdict, so a payload problem surfacing as 1
     # is indistinguishable from a finding about the PR -- the same conflation
@@ -7308,8 +7305,26 @@ if __name__ == "__main__":
         die(f"--from-json payload is unusable: {exc}")
     except Exception as exc:  # noqa: BLE001 - see the comment above
         if _FETCHER is None:
-            raise
+            # A live read that failed (a 403 on check runs, say) reached no
+            # verdict either, so it exits 2 too (ai-config#6810). `run_cmd`
+            # raises RuntimeError for a failed read, so any other type is a
+            # defect in this script and keeps its traceback.
+            if type(exc) is not RuntimeError:
+                raise
+            die(
+                f"Not verifiable: a read of GitHub failed. {exc}\n"
+                "This is not a verdict about the PR. Fix the access named above, "
+                "or re-run if the failure was temporary."
+            )
         die(
             f"--from-json payload is unusable: {type(exc).__name__}: {exc}\n"
             "This is a defect in the payload's shape, not a verdict about the PR."
         )
+
+
+if __name__ == "__main__":
+    # A session's plugin copy can predate a fix to this script, and then keeps
+    # failing a PR the fix clears (ai-config#6401).
+    from live_copy import rerun_from_newer  # noqa: E402
+    rerun_from_newer(__file__)
+    run_main()

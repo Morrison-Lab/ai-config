@@ -1396,3 +1396,10 @@ On a transcript, list the replies sent since the user last wrote.
 Flag one that asks an open question again or restates an earlier status with nothing new, in the same words or new ones ([`present-decisions-one-at-a-time`](../../shared/workflow/present-decisions-one-at-a-time.md), ai-config#3883).
 `hooks/remind-repeated-reply.py` sees only shared wording, so a reworded repeat is yours to catch.
 A reply that adds a result, a blocker or a new decision is not a repeat.
+
+## Hat explained in an estimate's definition
+
+On a diff that adds or edits the definition of an estimator or an estimate, read its first sentence and the sentences after it, in the div and in a remark right after it.
+Flag a first sentence that does not name the estimand with a link to its definition, and a sentence that explains the hat over the symbol ([psw's rule](https://morrison-lab.github.io/psw/chapters/defining-terms.html#name-the-estimand-in-the-estimator), Morrison-Lab/psw#935, after Ezra's "over explaining?" on 2026-12-24).
+A page that introduces the hat convention, an exercise that asks what the hat means, and a note on a clash with another use of the mark may explain it.
+No pattern check can tell those from the redundant note, so this is yours to catch.

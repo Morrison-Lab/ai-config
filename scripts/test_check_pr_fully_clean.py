@@ -347,10 +347,11 @@ def _test_own_actions_job():
     gate = {"steps": [{"name": "Assert OpenCode review succeeded", "conclusion": "failure"}]}
 
     two_jobs = json.dumps({"jobs": [
-        {"id": 9101, "conclusion": "failure"},
-        {"id": 9102, "conclusion": "failure"}]})
+        {"id": 9101, "name": "review / review", "conclusion": "failure"},
+        {"id": 9102, "name": "review / require-review", "conclusion": "failure"}]})
 
-    def opencode_score(review_job, out_of_quota, run_jobs=two_jobs, runs=None):
+    def opencode_score(review_job, out_of_quota, run_jobs=two_jobs, runs=None,
+                       workflow="opencode-code-review.yml"):
         def routed(c):
             if "check-runs" in c[-1]:
                 return runs or oc_runs
@@ -362,6 +363,8 @@ def _test_own_actions_job():
                 return json.dumps(broken)
             if "actions/runs/777/jobs" in c[-1]:
                 return run_jobs
+            if c[-1].endswith("actions/runs/777"):
+                return json.dumps({"path": f".github/workflows/{workflow}"})
             return "{}"
         reset()
         with patch.dict(os.environ, _actions_env(), clear=True), \
@@ -388,9 +391,9 @@ def _test_own_actions_job():
           not ok and len(blocking(issues)) == 1
           and "require-review" in blocking(issues)[0])
     sibling = json.dumps({"jobs": [
-        {"id": 9101, "conclusion": "failure"},
-        {"id": 9102, "conclusion": "failure"},
-        {"id": 9103, "conclusion": "failure"}]})
+        {"id": 9101, "name": "review / review", "conclusion": "failure"},
+        {"id": 9102, "name": "review / require-review", "conclusion": "failure"},
+        {"id": 9103, "name": "review / review", "conclusion": "failure"}]})
     ok, issues = opencode_score(lost, {"opencode"}, run_jobs=sibling)
     check("the OpenCode gate still blocks beside an unrelated failed job (#6976)",
           not ok and len(blocking(issues)) == 1
@@ -401,6 +404,16 @@ def _test_own_actions_job():
     ok, issues = opencode_score(lost, {"opencode"}, runs=renamed)
     check("a non-OpenCode check reusing the lost-review step name still blocks (#6976)",
           not ok and len(blocking(issues)) == 1)
+    ok, issues = opencode_score(lost, {"opencode"}, workflow="gemini-code-review.yml")
+    check("another reviewer's lost review still blocks (#7186)",
+          not ok and len(blocking(issues)) == 2)
+    cut_off = {"steps": [
+        {"name": "Run OpenCode review", "conclusion": "success"},
+        {"name": "Classify and report OpenCode review result", "conclusion": "skipped"},
+        {"name": "Fail the check unless the review completed", "conclusion": "skipped"}]}
+    ok, issues = opencode_score(cut_off, {"opencode"})
+    check("a run cut off by a runner shutdown is lost, though no step failed (#7186)",
+          ok and not blocking(issues))
 
     ok, issues, calls, on_head = score(_actions_env())
     check("outside GitHub Actions the in-progress review job still blocks",

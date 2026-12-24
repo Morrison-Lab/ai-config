@@ -160,6 +160,11 @@ jobs:
         run: python3 scripts/test_check_mutation_anchors.py
       - name: Run check-pr-fully-clean tests
         run: python3 scripts/test_check_pr_fully_clean.py
+      - name: Run opencode_lost tests
+        run: python3 scripts/test_opencode_lost.py
+      - name: Run OpenCode waiver tests
+        # ai-config#7186: one rule in two merge hooks, so no single hook's suite holds it.
+        run: python3 scripts/test_opencode_waiver.py
       - name: Run check-validate-duration tests
         # ai-config#3384: the judge that flags a slower validate job on main.
         run: python3 scripts/test_check_validate_duration.py

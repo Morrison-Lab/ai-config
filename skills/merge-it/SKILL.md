@@ -122,6 +122,7 @@ On a restart where the head is unchanged, items 3 and 5 stand when their posts a
   On ai-config#6498 (2026-12-04) the PR note listed each route's result (five `command -v` exits of 1, the OpenCode `curl` at HTTP 429) without the word "waived", the hook let it post, and the merge then passed.
   Copilot out of quota after an earlier not-clean review shows in `check-pr-fully-clean.py` as "UNAVAILABLE rather than pending" and does not block it: answer its comments in the PR and move on.
   When the repo's own OpenCode Code Review check failed because it produced no review (a timeout or lost backend, the job failing at "Fail the check unless the review completed"), pass `--reviewer-out-of-quota opencode` under the waiver, and the checker counts that failure and its `require-review` gate as NOTEs ([ai-config#6976](https://github.com/Morrison-Lab/ai-config/issues/6976)).
+  The merge hook also needs Ezra's own "waive opencode", typed or tapped, as [`strict-merge-policy`](../../shared/workflow/strict-merge-policy.md#the-users-waiver-of-a-lost-opencode-run) describes ([ai-config#7186](https://github.com/Morrison-Lab/ai-config/issues/7186)).
 
 For a GitLab MR, use `python3 scripts/check-mr-fully-clean.py <iid>
 --project <id-or-path> --quorum <number-of-reachable-providers>` instead of

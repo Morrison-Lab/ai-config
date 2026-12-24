@@ -179,6 +179,8 @@ This section is the exception that the other "required for merging" statements i
   It then counts that check's failure as a NOTE, but only when the job failed at "Fail the check unless the review completed" alone, or at the `require-review` gate whose review job failed that way ([ai-config#6976](https://github.com/Morrison-Lab/ai-config/issues/6976)).
   A completed review, clean or not, never fails that step, so a NOT_CLEAN verdict is never waived this way.
   The same flag also demands a clean adversarial self-review of the head.
+  The merge hook refuses the failing check all the same until the user waives OpenCode,
+  in a form that [`strict-merge-policy`](strict-merge-policy.md#the-users-waiver-of-a-lost-opencode-run) lists ([ai-config#7186](https://github.com/Morrison-Lab/ai-config/issues/7186)).
 - **Everything else still stands.**
   [`fully-clean`](fully-clean.md) is unchanged: green CI on the exact head, a clean Claude review on that head (the external automated reviewer where a repo has one, plus the adversarial subagent), and no standing not-clean finding.
 - **Say so.**

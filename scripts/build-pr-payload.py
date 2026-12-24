@@ -57,6 +57,7 @@ from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from merge_blockers import MergeBlockersError, find_open_blockers  # noqa: E402
+from opencode_lost import UNFINISHED  # noqa: E402
 import preview_deploy  # noqa: E402
 
 USER_AGENT = "ai-config-build-pr-payload"
@@ -239,7 +240,7 @@ _JOB_ID_RE = re.compile(r"/actions/runs/\d+/job/(\d+)")
 def fetch_failed_jobs(
     owner_repo: str, check_runs_raw: List[Dict[str, Any]], token: str
 ) -> Dict[str, Dict[str, Any]]:
-    """GET the job of each failed check run; map job id -> {"steps": [...]}.
+    """GET the job of each failed, cancelled or timed-out check run; map job id -> {"steps": [...]}.
 
     The checker reads a failed Copilot reviewer run's steps to tell its agent
     step failing from a real failure (ai-config#6414). Only each step's name
@@ -249,7 +250,7 @@ def fetch_failed_jobs(
     out: Dict[str, Dict[str, Any]] = {}
     for c in check_runs_raw:
         m = _JOB_ID_RE.search(str(c.get("html_url") or ""))
-        if c.get("conclusion") != "failure" or not m or m.group(1) in out:
+        if c.get("conclusion") not in UNFINISHED or not m or m.group(1) in out:
             continue
         try:
             raw = rest_get(f"/repos/{owner_repo}/actions/jobs/{m.group(1)}", token)
@@ -268,7 +269,7 @@ def fetch_failed_jobs(
 def fetch_gate_run_jobs(
     owner_repo: str, check_runs_raw: List[Dict[str, Any]], token: str
 ) -> Dict[str, List[Dict[str, Any]]]:
-    """List the jobs of each run whose `require-review` gate failed; map run id -> jobs.
+    """List the jobs of each run whose `require-review` gate did not pass; map run id -> jobs.
 
     The checker reads this list to tell an OpenCode review that was never
     produced from a real failure (ai-config#6976). Without it a cloud session,
@@ -280,7 +281,7 @@ def fetch_gate_run_jobs(
     for c in check_runs_raw:
         m = _RUN_ID_RE.search(str(c.get("html_url") or ""))
         gate = str(c.get("name") or "").split(" / ")[-1] == "require-review"
-        if c.get("conclusion") != "failure" or not gate or not m or m.group(1) in out:
+        if c.get("conclusion") not in UNFINISHED or not gate or not m or m.group(1) in out:
             continue
         try:
             jobs = rest_get(

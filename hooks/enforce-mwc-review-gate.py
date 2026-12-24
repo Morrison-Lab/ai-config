@@ -69,6 +69,14 @@ A merge the MERGE-READY line credits takes the strict MCP route
 (`mwr_credit_route_denial`, round 13) whatever other grant covers it, as an
 mwr-only merge does (`mwr_route_denial`, round 12).
 
+The user's own OpenCode waiver ("waive opencode", typed, or a "Waive OpenCode"
+card tapped; `opencode_waived` in `block-merge-without-clean-checker.py`)
+excuses failing OpenCode review checks whose run produced no review: a
+timeout, a rate limit, a runner shut down (`opencode_excused`, ai-config#7186).
+Out of its scope, so still denied: a completed OpenCode review of this head
+that is not clean, a pending OpenCode check, any other check, and every other
+gate here. A run or a review that cannot be read is not excused.
+
 `git merge origin/main` is deliberately NOT gated: it merges main *into*
 the branch (the corpus-mandated sync direction) and cannot merge into main.
 """
@@ -1641,6 +1649,90 @@ def fully_clean_in_transcript(payload, pr_data):
         return False
 
 
+OPENCODE_WAIVER_HINT = (
+    " If the only red checks are OpenCode runs that never finished, the user's own "
+    "OpenCode waiver clears them; shared/workflow/strict-merge-policy.md has its forms."
+)
+OPENCODE_REVIEW_RE = re.compile(r"\A\s*## OpenCode review\b(?!\s+failed)", re.IGNORECASE)
+
+
+def is_review_check(name):
+    """True for the two job names an OpenCode review run fails under."""
+    return (name or "").split(" / ")[-1].strip() in ("review", "require-review")
+
+
+def opencode_review_stands(pr_data, head_oid):
+    """True when a completed OpenCode review of this head is not clean.
+
+    A waiver covers a run that failed to finish, not a review that asks for
+    changes. The latest review governs. One whose payload or commit cannot be
+    read is taken as a review of this head that is not clean.
+    """
+    latest = None
+    for comment in pr_data.get("comments") or []:
+        login = ((comment.get("author") or {}).get("login") or "").removesuffix("[bot]")
+        body = comment.get("body") or ""
+        if login != "github-actions" or not OPENCODE_REVIEW_RE.search(body):
+            continue
+        review, unreadable = read_payload_state(body)
+        sha = str((review or {}).get("commit_sha") or "").lower()
+        readable = not unreadable and re.fullmatch(r"[0-9a-f]{40}", sha)
+        if readable and sha != head_oid.lower():
+            continue
+        found = (comment.get("createdAt") or "", bool(readable) and payload_is_clean(review))
+        if latest is None or found[0] >= latest[0]:
+            latest = found
+    return latest is not None and not latest[1]
+
+
+def opencode_excused(payload, pr_data, cwd):
+    """The `detailsUrl`s of failing checks the user's OpenCode waiver covers.
+
+    Empty unless the user waived OpenCode for this PR (`opencode_waived`), no
+    OpenCode review of the head asks for changes, and the check's own run, on
+    this repo and head, was lost (`scripts/lib/opencode_lost.py`). Fails
+    closed: any error excuses nothing.
+    """
+    try:
+        failing = [c for c in pr_data.get("statusCheckRollup") or []
+                   if (c.get("conclusion") or "").upper() in BLOCKED_CI_CONCLUSIONS
+                   and is_review_check(c.get("name")) and c.get("detailsUrl")]
+        url_match = PR_URL_RE.search(pr_data.get("url") or "")
+        head_oid = (pr_data.get("headRefOid") or "").strip()
+        path = (payload or {}).get("transcript_path") or ""
+        if not (failing and url_match and head_oid and os.path.isfile(path)):
+            return frozenset()
+        repo, num = url_match.group(1), int(url_match.group(2))
+        # Loading the sibling also puts this repo's `scripts/lib` on `sys.path`.
+        if not _block_merge_sibling("_sib_block_merge_opencode").opencode_waived(path, repo, num):
+            return frozenset()
+        if opencode_review_stands(pr_data, head_oid):
+            return frozenset()
+        from opencode_lost import check_lost
+
+        read = {}
+
+        def get(api_path):
+            if api_path not in read:
+                result = run_gh(["api", f"repos/{repo}/{api_path}"], cwd)
+                read[api_path] = json.loads(result.stdout) if result.returncode == 0 else None
+            return read[api_path]
+
+        def covered(check):
+            url = check["detailsUrl"]
+            if not url.lower().startswith(f"https://github.com/{repo.lower()}/actions/runs/"):
+                return False
+            run = get(f"actions/runs/{extract_actions_run_id(check)}")
+            return (isinstance(run, dict) and run.get("head_sha") == head_oid
+                    and check_lost(check.get("name"), check.get("conclusion"), url, get))
+
+        return frozenset(c["detailsUrl"] for c in failing if covered(c))
+    except Exception as exc:
+        print(f"enforce-mwc-review-gate: cannot apply the OpenCode waiver ({exc}); "
+              "failing checks still block", file=sys.stderr)
+        return frozenset()
+
+
 def mwr_cleared(payload, pr_data):
     """True when the user's typed `mwr`/`mwrs` covers this PR and the
     transcript holds the checker's MERGE-READY line for its live head
@@ -1987,6 +2079,8 @@ def evaluate(cmd, pr_data, override=False, mwr=False):
             )
             if is_superseded_cancelled:
                 continue
+            if check.get("detailsUrl") and check["detailsUrl"] in (pr_data.get("opencodeWaived") or ()):
+                continue
             failures.append(name)
         elif status in PENDING_CI_STATUSES or st in PENDING_STATUS_STATES:
             pending.append(name)
@@ -1999,6 +2093,7 @@ def evaluate(cmd, pr_data, override=False, mwr=False):
             "Strict Merge Control Policy: Cannot merge with failing or "
             f"incomplete CI checks: {', '.join(failures)}. Never ignore red "
             "CI; wait for all checks to complete."
+            + (OPENCODE_WAIVER_HINT if any(is_review_check(f) for f in failures) else "")
         )
     pending = list(dict.fromkeys(pending))
     if pending and not override:
@@ -2646,6 +2741,8 @@ def decide(cmd, pr_data, override, payload, cwd=".", route=None):
     the merge must take the strict MCP route (`mwr_credit_route_denial`,
     round 13), whatever other grant covers it. `route` is `(mcp,
     tool_input)`; None is read as a shell route, so it fails closed."""
+    if isinstance(pr_data, dict):
+        pr_data = {**pr_data, "opencodeWaived": opencode_excused(payload, pr_data, cwd)}
     decision = evaluate(cmd, pr_data, override)
     # An auto-merge never runs under mwr, mwc active or not (round 3,
     # finding 8): it merges whatever the PR holds once checks pass.

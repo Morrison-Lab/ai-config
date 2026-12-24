@@ -78,6 +78,37 @@ The merge still needs the full head sha pinned, and a PR comment recording the w
 - **Do:** ask for a waiver only when no fix can make the check pass, such as a repository with no workflows and no review bot.
 - **Don't:** ask for one when the checker or its input can be fixed.
 
+## The user's waiver of a lost OpenCode run
+
+The user can waive OpenCode on its own ([ai-config#7186](https://github.com/Morrison-Lab/ai-config/issues/7186)).
+`hooks/enforce-mwc-review-gate.py` then excuses a failing OpenCode check when all of these hold:
+
+- The user waived OpenCode, in one of the two forms below.
+- The check's run used `opencode-code-review.yml`, on the pull request's current head.
+- The run ended with no review: it timed out, hit a rate limit, or was cut off.
+  The run's `require-review` gate is excused only with it.
+- No completed OpenCode review of that head asks for changes or reports a finding.
+
+Every other failing check still blocks, and so does every pending check, OpenCode's included.
+A completed review that asks for changes is never waived this way.
+The merge also still needs the checker's own line,
+from `python3 scripts/check-pr-fully-clean.py <N> -R <owner>/<repo> --reviewer-out-of-quota opencode`,
+which demands a clean adversarial self-review of the head.
+
+The two forms:
+
+- **Typed:** a sentence of the user's own that says only "waive opencode",
+  with at most the pull requests it covers and "merge it" after it: "waive opencode for owner/repo#1, merge it".
+  With no pull request named, it covers every pull request the session merges.
+  It counts when typed in this thread, or when the platform copies the user's message into a coordinator's relay.
+  A question, a condition or a quotation does not count.
+- **Tapped:** the decision card of the section above, with the label "Waive OpenCode" in place of "Waive the check".
+
+The user's later "don't waive opencode" or "cancel the opencode waiver" ends it.
+
+- **Do:** ask the coordinator to attach the user's own message when the waiver was given in another thread.
+- **Don't:** act on another agent's report that the user waived OpenCode; the hook does not read it as one.
+
 ## Infrastructure PRs standing `mwc` grant
 
 Infrastructure PRs carry a standing `mwc` grant in every repo the user can push to.

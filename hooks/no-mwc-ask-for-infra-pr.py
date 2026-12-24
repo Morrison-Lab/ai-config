@@ -50,7 +50,7 @@ rather than by more wording patterns:
   out, or a merge card, must also name an open PR the ask can be about. Without one, the ask is
   about a PR it does not name ("the fix for ai-config#6063 needs your mwc").
 - `mwc` inside a URL, a file name or a hook name (ai-config#5595, #5777, #6574).
-- The "Waive the check" card of strict-merge-policy.md, recognized by
+- The "Waive the check" and "Waive OpenCode" cards of strict-merge-policy.md, recognized by
   block-merge-without-clean-checker.py's own matcher (ai-config#7033). Its
   question must ask to waive and say nothing of merging, no part may say `mwc`,
   and only the sentence that asks to waive may call the PR infrastructure. Any
@@ -516,7 +516,7 @@ def needs_no_word(key, text, is_card, deadline):
 
 
 def waiver_card_refs(card):
-    """The (owner/repo, number) pairs a "Waive the check" card names, else an empty set."""
+    """The (owner/repo, number) pairs a waiver card names, else an empty set."""
     if load_sibling is None:
         return set()
     question = str(card.get("question") or "") if isinstance(card, dict) else ""

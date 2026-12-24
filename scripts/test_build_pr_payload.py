@@ -810,6 +810,7 @@ def test_lost_opencode_gate_is_recognised_through_the_payload():
         payload = build_pr_payload.build_payload(
             "o/r", PR_RAW, [], [], COMMITS_RAW, rows, None, None, None, jobs)
         payload["run_jobs"] = listed
+        payload["actions_runs"] = {"5": {"path": ".github/workflows/opencode-code-review.yml"}}
         with patch.object(checker, "fetch", PayloadFetcher(payload)):
             return checker._opencode_review_lost(gate, "o/r"), asked
 

@@ -73,6 +73,9 @@ pass the checker, and his tapped waiver on quarto.test.book#7 and
 test.quarto.website#3 was refused). The agent writes a card's text, so a tap
 is held to more than typed words are: `tapped_waivers` lists the conditions,
 and the waiver covers only the pull requests the card names.
+A card reading "Waive OpenCode" is no such waiver: `opencode_waived` reads it,
+and the typed "waive opencode", for `enforce-mwc-review-gate.py`, which then
+excuses OpenCode runs that never finished (ai-config#7186).
 The agent cannot supply it: the coordinator's `<note>`, a cited coordinator
 entry, system reminders, tool results and the assistant's prose never count,
 and a negated phrase does not. Condition 1 (PR, repo, 40-character sha pin)
@@ -1132,6 +1135,11 @@ def _typed_text(text):
 RX_WAIVE_LABEL = re.compile(
     r"\A\s*waive\s+the\s+check(?:\s*,\s*merge\s+(?:it|both|them|all))?[\s.]*\Z",
     re.IGNORECASE)
+# The same card for lost OpenCode runs alone (ai-config#7186). It never waives
+# the checker: `tapped_waivers` reads only RX_WAIVE_LABEL.
+RX_WAIVE_OPENCODE_LABEL = re.compile(
+    r"\A\s*waive\s+open\s?code(?:\s*,\s*merge\s+(?:it|both|them|all))?[\s.]*\Z",
+    re.IGNORECASE)
 # Another option must decline. Its label is one of a fixed few and nothing
 # else ("Hold it", "Hold", "Hold both", "No", "Not now"), and its consequence
 # names no way of going ahead, so "Skip the checker, land it now" and a
@@ -1166,14 +1174,15 @@ def _declines(option):
                 and not RX_PROCEEDS.search(consequence))
 
 
-def _waived_by_option(opts, idx):
+def _waived_by_option(opts, idx, label=RX_WAIVE_LABEL):
     """{(repo, number)} that tapping option *idx* of *opts* waives, by shape alone.
 
-    `tapped_waivers` lists the conditions on the options.
+    `tapped_waivers` lists the conditions on the options. *label* is the
+    waiver the tapped option must be.
     """
     if not isinstance(opts, list) or not all(isinstance(o, dict) for o in opts):
         return set()
-    if not RX_WAIVE_LABEL.match(str(opts[idx].get("label") or "").strip()):
+    if not label.match(str(opts[idx].get("label") or "").strip()):
         return set()
     if not any(_declines(o) for i, o in enumerate(opts) if i != idx):
         return set()
@@ -1185,7 +1194,8 @@ def _waived_by_option(opts, idx):
 
 
 def waiver_card_refs(card):
-    """{(repo, number)} a decision card asks to waive the checker for.
+    """{(repo, number)} a decision card asks to waive the checker, or lost
+    OpenCode runs, for.
 
     Empty unless one option is the waiver and every other option declines.
     no-mwc-ask-for-infra-pr.py lets exactly this card through (ai-config#7033),
@@ -1195,10 +1205,22 @@ def waiver_card_refs(card):
     if not isinstance(opts, list):
         return set()
     for idx in range(len(opts)):
-        waived = _waived_by_option(opts, idx)
+        waived = (_waived_by_option(opts, idx)
+                  or _waived_by_option(opts, idx, RX_WAIVE_OPENCODE_LABEL))
         if waived and all(_declines(o) for i, o in enumerate(opts) if i != idx):
             return waived
     return set()
+
+
+def _tapped_options(prompt, cards):
+    """Yield (options, index) for each verified tap in *prompt* on a card in *cards*."""
+    for option, _question, did, idx in card_answer.answers_in_prompt(prompt):
+        card = cards.get(did) if did else None
+        opts = card.get("options") if isinstance(card, dict) else None
+        if not isinstance(opts, list) or idx is None or idx >= len(opts):
+            continue
+        if isinstance(opts[idx], dict) and str(opts[idx].get("label") or "").strip() == option:
+            yield opts, idx
 
 
 def tapped_waivers(path):
@@ -1237,15 +1259,154 @@ def tapped_waivers(path):
             continue
         msg = rec.get("message") if isinstance(rec.get("message"), dict) else {}
         prompt = card_answer.prompt_text(msg.get("content"))
-        for option, _question, did, idx in card_answer.answers_in_prompt(prompt):
-            card = cards.get(did) if did else None
-            opts = card.get("options") if isinstance(card, dict) else None
-            if not isinstance(opts, list) or idx is None or idx >= len(opts):
-                continue
-            if not isinstance(opts[idx], dict) or str(opts[idx].get("label") or "").strip() != option:
-                continue
+        for opts, idx in _tapped_options(prompt, cards):
             waived |= _waived_by_option(opts, idx)
     return waived
+
+
+# --- the user's waiver of lost OpenCode runs (Ezra, 2026-12-24, ai-config#7186) ---
+_OC_REF = (r"(?:(?:https?://)?github\.com/[\w.-]+/[\w.-]+/pull/\d+"
+           r"|(?:[\w.-]+/)?[\w.-]*#\d+|(?:PR\s*)?\d+)")
+# The whole sentence is the waiver, so a condition ("... if it hangs again"),
+# a report ("he said to waive opencode") or a quotation is not one.
+RX_OC_WAIVER = re.compile(
+    r"\s*(?:(?:ok|okay|yes|yeah|please|just|and|then|also|so)[\s,]+)*waive\s+(?:the\s+)?"
+    r"open\s?code(?:'s)?(?:\s+(?:reviews?|checks?|runs?|gates?|failures?))?"
+    r"(?:\s+(?:for|on)\s+(?P<refs>" + _OC_REF
+    + r"(?:(?:\s*,\s*and\s+|\s*,\s*|\s+and\s+)" + _OC_REF + r")*))?"
+    r"(?:\s*,?\s*(?:and\s+|then\s+)?merge\s+(?:it|them|both|all))?[\s.!;]*",
+    re.IGNORECASE)
+RX_OC_REF = re.compile(
+    r"github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)|((?:[\w.-]+/)?[\w.-]*)#(\d+)|(\d+)",
+    re.IGNORECASE)
+RX_SENTENCE = re.compile(r"(?:[^.!?;\n]|[.!?;](?!\s|\Z)|\n(?!\s*\n))+[.!?;]*")
+RX_WAIVE_STEM = re.compile(r"waiv", re.IGNORECASE)
+RX_OPENCODE = re.compile(r"\bopen\s?code\b", re.IGNORECASE)
+RX_WITHDRAW = re.compile(
+    r"\b(?:un-?waiv\w*|revok\w*|cancel\w*|withdr[ae]w\w*|rescind\w*|undo|stop"
+    r"|never\s*mind|no\s+longer|no\s+more|reinstat\w*|requir\w*|needs?|wait)\b",
+    re.IGNORECASE)
+# On another line of the same unpunctuated sentence these change what the
+# waiver line means ("please do not" / "waive opencode").
+RX_UNSURE = re.compile(
+    r"\?|\b(?:if|unless|when|once|after|before|until|should|could|would|maybe"
+    r"|perhaps|whether|instead)\b", re.IGNORECASE)
+RX_NOT_TYPED = re.compile(
+    r"<pasted_content\b.*?</pasted_content[^>]*>|^\s*(```|~~~).*?(?:^\s*\1\s*$|\Z)",
+    re.IGNORECASE | re.DOTALL | re.MULTILINE)
+RX_ANY_TAG = re.compile(r"<[a-z][\w-]*[\s/>]", re.IGNORECASE)
+RX_ENVELOPE = re.compile(
+    r"<(wake|coordinator-relay)\b[^>]*>.*?</\1>", re.IGNORECASE | re.DOTALL)
+RX_FROM_USER = re.compile(
+    r"\A<message\b(?=[^>]*\strust=\"principal\")(?=[^>]*\sfrom=\"human\")"
+    r"|\A<cited\b[^>]*\sauthor=\"user\"", re.IGNORECASE)
+
+
+def _user_prompt(rec):
+    """The prompt text of a user turn in *rec*, or "" when it is not one."""
+    if isinstance(rec.get("attachment"), dict):
+        origin = rec["attachment"].get("origin")
+        human = isinstance(origin, dict) and origin.get("kind") == "human"
+        return card_answer.record_prompt(rec) if human else ""
+    role = rec.get("type") or (rec.get("message") or {}).get("role")
+    blocks = _blocks(rec)
+    if role not in ("user", "USER_INPUT") or any(b.get("type") == "tool_result" for b in blocks):
+        return ""
+    return "\n".join(str(b.get("text") or "") for b in blocks if b.get("type") == "text")
+
+
+def _own_words(prompt, meta):
+    """The texts in *prompt* that the user typed, narrower than `_typed_text`.
+
+    Text holding any tag counts only inside a wake or a coordinator relay, in
+    a `<message trust="principal" from="human">` or a `<cited author="user">`.
+    So does all of a *meta* record, since hook feedback is recorded that way
+    and can quote the agent. Pastes and fenced blocks never count.
+    """
+    if prompt.lstrip().startswith(("<task-notification", "This session is being continued")):
+        return []
+    text = _typed_text(prompt)
+    if meta or RX_ANY_TAG.search(RX_NOT_TYPED.sub(" ", text)):
+        found = [m.group(3) for env in RX_ENVELOPE.finditer(text)
+                 for m in RX_ELEMENT.finditer(env.group(0)) if RX_FROM_USER.match(m.group(1))]
+    else:
+        found = [text]
+    return [RX_NOT_TYPED.sub(" ", html.unescape(t)) for t in found]
+
+
+def _waiver_refs(sentence):
+    """The refs of a typed OpenCode waiver ([] for the whole session), or None."""
+    if sentence.rstrip().endswith("?"):
+        return None
+    lines = [ln for ln in sentence.splitlines() if ln.strip()]
+    whole = RX_OC_WAIVER.fullmatch(" ".join(lines))
+    hits = [whole] if whole else [m for m in map(RX_OC_WAIVER.fullmatch, lines) if m]
+    if not hits or (not whole and (RX_UNSURE.search(sentence) or RX_NEGATED.search(sentence))):
+        return None
+    refs = []
+    for hit in hits:
+        for m in RX_OC_REF.finditer(hit.group("refs") or ""):
+            refs.append(((m.group(1) or m.group(3) or "").lower(),
+                         int(m.group(2) or m.group(4) or m.group(5))))
+    return refs
+
+
+def _ref_names(ref, repo, num):
+    """True when *ref* is `repo`#`num`; a repo may be given by its short name or left out."""
+    name, number = ref
+    repo = repo.lower()
+    return number == num and name in ("", repo, repo.rsplit("/", 1)[-1])
+
+
+def opencode_waived(path, repo, num):
+    """True when the user's own latest words or tap waive lost OpenCode runs on this PR.
+
+    `enforce-mwc-review-gate.py` asks this and then excuses only the OpenCode
+    checks that `scripts/lib/opencode_lost.py` finds lost. It supplies no
+    checker evidence here: the merge still needs a FULLY CLEAN line, which
+    `--reviewer-out-of-quota opencode` prints only over a clean adversarial
+    self-review of the head.
+
+    Two forms count, read in transcript order, the latest one governing:
+
+    * Typed: a sentence that is "waive opencode" and nothing else, with at
+      most a "for <PRs>" and a ", merge it". Named PRs bind it to those PRs;
+      with none it covers the session, as "merge it anyway" does. The sources
+      are `_own_words`.
+    * Tapped: a card under every condition of `tapped_waivers`, whose option
+      is "Waive OpenCode" and whose consequence is "I merge <refs>".
+
+    A later sentence that negates or withdraws the waiver ends it for every
+    PR. A form not listed is refused, so an unusual wording costs a second
+    message and never opens the gate.
+    """
+    if card_answer is None:
+        return False
+    pending, cards, waived = {}, {}, False
+    key = (repo.lower(), num)
+    for rec in _records(path):
+        if rec.get("isSidechain") or rec.get("isCompactSummary"):
+            continue
+        card_answer.track_cards(rec, pending, cards)
+        prompt = _user_prompt(rec)
+        if any(key in _waived_by_option(opts, idx, RX_WAIVE_OPENCODE_LABEL)
+               for opts, idx in _tapped_options(prompt, cards)):
+            waived = True
+        for text in _own_words(prompt, rec.get("isMeta")):
+            for m in RX_SENTENCE.finditer(text):
+                refs = _waiver_refs(m.group(0))
+                if refs is not None:
+                    waived = waived or not refs or any(_ref_names(r, repo, num) for r in refs)
+                elif _withdraws(m.group(0)):
+                    waived = False
+    return waived
+
+
+def _withdraws(sentence):
+    """True when *sentence* negates or takes back an OpenCode waiver."""
+    if RX_WITHDRAW.search(sentence):
+        return bool(RX_WAIVE_STEM.search(sentence) or RX_OPENCODE.search(sentence))
+    return bool(RX_WAIVE_STEM.search(sentence) and RX_NEGATED.search(sentence))
 
 
 def typed_override(path):

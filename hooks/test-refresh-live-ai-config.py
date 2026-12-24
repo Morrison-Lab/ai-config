@@ -49,7 +49,9 @@ def fill(root, name):
     write(root / "scripts" / "probe.py", PROBE.replace("{name}", name))
 
 
-class LiveCopy(unittest.TestCase):
+class Fixture(unittest.TestCase):
+    """An origin, a loaded copy and a live copy; hooks/test-_live.py uses it too."""
+
     def setUp(self):
         self.base = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
@@ -86,6 +88,8 @@ class LiveCopy(unittest.TestCase):
     def held(self):
         return json.loads((self.live / "state.json").read_text(encoding="utf-8"))["sha"]
 
+
+class LiveCopy(Fixture):
     def hook(self, session="s1", **env):
         payload = {"session_id": session, "hook_event_name": "UserPromptSubmit"}
         done = self.python(self.loaded / HOOK, stdin=json.dumps(payload), **env)
@@ -198,47 +202,6 @@ class LiveCopy(unittest.TestCase):
         time.sleep(1)
         self.assertFalse(self.live.exists())
 
-    def launch(self, name="guard.py", **env):
-        """Run a hook as hooks.json does, in the loaded copy."""
-        where = {"CLAUDE_PLUGIN_ROOT": str(self.loaded), **env}
-        done = self.python(self.loaded / LAUNCHER, name, stdin="caf\u00e9", **where)
-        return done.stdout.strip(), done.returncode, done.stderr
-
-    GUARD = ("import os, sys\nfrom sibling import NAME\n"
-             "print(NAME, sys.stdin.read() == 'caf\\u00e9', os.path.basename(__file__), "
-             "os.path.basename(sys.argv[0]), os.environ['CLAUDE_PLUGIN_ROOT'] == "
-             "os.path.dirname(os.path.dirname(__file__)))\nsys.exit(2)\n")
-
-    def guards(self, newer=GUARD):
-        """A hook that differs only in its sibling module, or runs NEWER on main."""
-        for root, name, code in ((self.loaded, "loaded", self.GUARD), (self.origin, "main", newer)):
-            write(root / "hooks" / "guard.py", code)
-            write(root / "hooks" / "sibling.py", f"NAME = {name!r}\n")
-        self.commit("a guard")
-        self.refresh("--loaded", str(self.loaded))
-
-    def test_a_hook_runs_from_the_newer_copy_as_if_started_directly(self):
-        write(self.loaded / "hooks" / "guard.py", self.GUARD)
-        write(self.loaded / "hooks" / "sibling.py", "NAME = 'loaded'\n")
-        fine = "True guard.py guard.py True"
-        self.assertEqual(self.launch(), (f"loaded {fine}", 2, ""))
-        self.guards()
-        self.assertEqual(self.launch(), (f"main {fine}", 2, ""))
-        for env in ({"CLAUDE_CODE_REMOTE": ""}, {"AI_CONFIG_NO_LIVE_COPY": "1"}):
-            self.assertEqual(self.launch(**env), (f"loaded {fine}", 2, ""))
-        self.date(self.loaded, time.time())  # the platform synced a new copy
-        self.assertEqual(self.launch(), (f"loaded {fine}", 2, ""))
-
-    def test_a_broken_hook_on_main_falls_back_to_the_loaded_one(self):
-        for broken in ("import sys\nsys.stdin.read()\nraise ValueError('no')\n", "def (:\n",
-                       "print('{}')\nraise ValueError('after output')\n",
-                       "print('{}')\nraise SystemExit(1)\n", "import sys\nsys.exit('why')\n"):
-            self.guards(newer=broken)
-            self.refresh("--now", "--loaded", str(self.loaded))
-            output, code, said = self.launch()
-            self.assertEqual((output, code), ("loaded True guard.py guard.py True", 2))
-            self.assertIn("running the loaded copy", said)
-
     def test_a_commit_whose_hooks_cannot_load_is_not_used(self):
         """A hook that swallows its import error would allow every call."""
         hook = "try:\n    from shared import deny\nexcept Exception:\n    deny = None\n"
@@ -255,31 +218,6 @@ class LiveCopy(unittest.TestCase):
             done = self.refresh("--now")
             self.assertIn("guard.py", done.stderr)
             self.assertEqual(self.held(), good)
-
-    def test_an_invalid_byte_reaches_the_hook_as_on_a_direct_start(self):
-        self.guards(newer="import sys\nprint(ascii(sys.stdin.read()))\n")
-        done = subprocess.run(
-            [sys.executable, "-X", "utf8", str(self.loaded / LAUNCHER), "guard.py"],
-            input=b"\xff", capture_output=True, env=self.env, timeout=60)
-        self.assertEqual(done.stdout.strip(), rb"'\udcff'")
-
-    def test_a_hook_only_the_loaded_copy_has_still_runs(self):
-        self.guards()
-        write(self.loaded / "hooks" / "retired.py", "print('retired')")
-        self.assertEqual(self.launch("retired.py"), ("retired", 0, ""))
-
-    def test_the_refresh_hook_still_serves_the_loaded_copy_when_launched(self):
-        self.guards()
-        payload = json.dumps({"session_id": "s9", "hook_event_name": "UserPromptSubmit"})
-        done = self.python(self.loaded / LAUNCHER, "refresh-live-ai-config.py", stdin=payload,
-                           CLAUDE_PLUGIN_ROOT=str(self.loaded))
-        self.assertIn(self.held()[:12], done.stdout, done.stderr)
-
-    def test_a_missing_hook_blocks_as_a_direct_start_does(self):
-        self.guards()
-        done = self.python(self.loaded / LAUNCHER, "nope.py", stdin="{}")
-        self.assertEqual(done.returncode, 2, done.stderr)
-        self.assertIn("no hook at", done.stderr)
 
     def merge_output(self, **env):
         """What the merge gate says about a merge, or None."""

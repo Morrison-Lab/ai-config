@@ -343,7 +343,8 @@ def _test_own_actions_job():
         runs = json.loads(waived_runs)
         runs["check_runs"] = [r for r in runs["check_runs"] if r["id"] in (40, *failing)]
         reset()
-        for held in (checker._WAIVED_REVIEWERS, checker._WAIVED_RUNS, checker._WAIVED):
+        for held in (checker._WAIVED_REVIEWERS, checker._WAIVED_RUNS, checker._WAIVED,
+                     checker._REVIEWERS_SEEN):
             held.clear()
         pr = PullRequest.__new__(PullRequest)
         pr.pr_num, pr.repo = "5", TEST_REPO
@@ -476,6 +477,15 @@ def _test_own_actions_job():
                                                        claude_yes))
         check(f"a relayed review posted with role {role} exits {expected} (#5046)",
               checker._is_relay_identity(relay) and code == expected)
+    longer = relay_no["body"].replace("`kimi-k3`", "`kimi-k3:480b`")
+    code, text = waived_main(
+        "--waive-reviewer", relay, "--waive-reviewer", f"{relay}:480b",
+        "--waiver-words", f"waive {relay}:480b", failing=(),
+        comments=(dict(relay_no, authorAssociation="OWNER"),
+                  dict(relay_no, authorAssociation="OWNER", body=longer), claude_yes))
+    check("naming one reviewer does not name another inside it (#5046)",
+          code == 1 and f"does not name the reviewer {relay}\n" in text + "\n"
+          and f"does not name the reviewer {relay}:480b" not in text)
     check("a model's name is not named by a longer version of it (#5046)",
           not checker._names(f"waive {relay}.1", relay) and checker._names(f"waive {relay}.", relay))
 

@@ -1093,6 +1093,9 @@ _OUT_OF_QUOTA: set = set()
 _WAIVED_REVIEWERS: set = set()
 _WAIVED_RUNS: set = set()
 _WAIVED: List[str] = []
+# Every reviewer with a verdict on the PR, lower case, so words naming one do
+# not also name another whose name is part of it.
+_REVIEWERS_SEEN: set = set()
 WAIVED_EXIT = 3
 
 # The base commit (a sha, or `auto` for the base branch's tip) whose
@@ -6240,6 +6243,7 @@ def check_review_comments(pr, quorum: int = 1) -> Tuple[bool, List[str]]:
     # A reviewer the user waived by name neither blocks nor counts. Only items
     # from a bot account, or relayed by the repository's own members, leave. A
     # person's objection stands, also when its text carries a reviewer's marker.
+    _REVIEWERS_SEEN.update(_reviewer_identity(it[2], it[5]).lower() for it in all_items)
     for name in sorted(_WAIVED_REVIEWERS):
         waived = [it for it in all_items
                   if _reviewer_identity(it[2], it[5]).lower() == name
@@ -6779,11 +6783,13 @@ def _waiver_problems(pr, words: str) -> List[str]:
     problems = []
     applied = " ".join(_WAIVED)
     said = " ".join(words.lower().split())
+    runs = pr.get_check_runs()
+    known = _REVIEWERS_SEEN | {r.name.lower() for r in runs}
     for name in sorted(_WAIVED_REVIEWERS):
         if f"reviewer {name} (" not in applied:
             problems.append(f"--waive-reviewer {name}: no verdict from a bot or relayed "
                             "reviewer of that name on this PR")
-        if not _names(said, name):
+        if not _names(said, name, known):
             problems.append(f"--waiver-words does not name the reviewer {name}")
     for run_id in sorted(_WAIVED_RUNS):
         entry = next((w for w in _WAIVED if f"({run_id}, " in w), None)
@@ -6792,11 +6798,10 @@ def _waiver_problems(pr, words: str) -> List[str]:
                             f"on HEAD {pr.head_sha[:8]}")
             continue
         run_name = entry[len("check run '"):entry.rindex("' (")].lower()
-        runs = pr.get_check_runs()
         failed = [r for r in runs if r.name.lower() == run_name
                   and (r.conclusion or "success") not in ("success", "neutral", "skipped")]
         if not (_names(said, str(run_id)) or len(failed) == 1
-                and _names(said, run_name, {r.name.lower() for r in runs})):
+                and _names(said, run_name, known)):
             shared = f"; {len(failed)} failed runs share it, so give the id" * (len(failed) > 1)
             problems.append(f"--waiver-words does not name the check run '{run_name}' "
                             f"({run_id}){shared}")

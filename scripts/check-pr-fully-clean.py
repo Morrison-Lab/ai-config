@@ -632,6 +632,16 @@ _RELAY_ANNOUNCE_RE = re.compile(
     r"(?:re-?)?reviews?\s+by\b[^\n]*",
     re.IGNORECASE,
 )
+# The head-first form, naming the reviewer in bold: "Cross-model review of head
+# d1d9613... by **agy** (...)" (ai-config#7178, Morrison-Lab/data571#24).
+_RELAY_HEAD_FIRST_RE = re.compile(
+    r"\A\s*(?:[A-Za-z]+[ \t]+){0,3}?cross-model[ \t]+(?:re-?)?review,?[ \t]+"
+    r"of[ \t]+head[ \t]+`?[0-9a-f]{7,40}`?,?[ \t]+"
+    r"by[ \t]+\*\*([A-Za-z0-9][\w.:/-]*)\*\*([^\n]*)",
+    re.IGNORECASE,
+)
+_RELAY_NAMED_MODEL_RE = re.compile(
+    r"\bmodel\s+`([A-Za-z0-9][\w.:/-]*)`", re.IGNORECASE)
 # The model names a relay's first line gives after "model" or "models".
 _RELAY_MODELS_CLAUSE_RE = re.compile(r"(?<![-\w])models?\b(.*)", re.IGNORECASE)
 _RELAY_MODEL_NAME_RE = re.compile(r"`([A-Za-z0-9][\w.:/-]*)`")
@@ -662,6 +672,13 @@ def _relayed_reviewer_identity(body: str) -> Optional[str]:
     m = _RELAY_HEADER_RE.match(body)
     if m:
         return RELAY_IDENTITY_PREFIX + m.group(1).lower()
+    m = _RELAY_HEAD_FIRST_RE.match(body)
+    if m:
+        # A model named after the reviewer is part of the identity, so one
+        # model's CLEAN never releases another's NOT CLEAN.
+        model = _RELAY_NAMED_MODEL_RE.search(m.group(2))
+        name = m.group(1) + (f"/{model.group(1)}" if model else "")
+        return RELAY_IDENTITY_PREFIX + name.lower()
     # A relay announced in another shape (ai-config#6281) is still scanned,
     # failing closed: several models relayed together share one identity
     # ("relay:a+b"), so only a later relay of the same set supersedes it and
@@ -3173,12 +3190,35 @@ def _is_negated_resolution(scan: str, match: re.Match) -> bool:
     return _has_resolution_suffix(scan, match)
 
 
+_BLOCKING_HEADING = re.compile(
+    r"(?im)^ {0,3}#{1,6}[ \t]+blocking[ \t]+(?:findings|issues)[ \t]*$")
+
+
+def _blocking_heading_resolves_empty(
+    scan: str, match: re.Match, cited: Optional[bytearray] = None
+) -> bool:
+    """True for a heading that is exactly "Blocking findings" (or "issues"),
+    over a section that says there are none and lists no item (ai-config#7192).
+
+    Any other wording on the heading line keeps blocking.
+    """
+    heading = _BLOCKING_HEADING.match(scan, scan.rfind("\n", 0, match.start()) + 1)
+    if heading is None:
+        return False
+    if cited is None:
+        cited = bytearray(len(scan))
+    return _findings_section_resolves_empty(scan, heading.end(), cited)
+
+
 def _is_resolved_blocking_mention(
     scan: str, match: re.Match, cited: Optional[bytearray] = None
 ) -> bool:
-    """True for a past blocking state explicitly resolved in the same sentence."""
+    """True for a past blocking state explicitly resolved in the same sentence,
+    or a "Blocking findings" heading whose section says there are none."""
     if match.group(0).lower() != "blocking":
         return False
+    if _blocking_heading_resolves_empty(scan, match, cited):
+        return True
     prefix = scan[max(0, match.start() - 40):match.start()]
     if _PAST_STATE_RE.search(prefix) is None:
         return False

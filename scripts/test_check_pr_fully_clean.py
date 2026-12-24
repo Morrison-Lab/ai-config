@@ -5412,6 +5412,46 @@ def main() -> int:
                 "2115", relay_head, TEST_REPO)
             check(label, relay_ok == expect_ok and
                   (relay_issues == [] or not expect_ok))
+    # --- ai-config#7178 (Morrison-Lab/data571#24, 2026-12-23): agy relays
+    # that name the head first and the reviewer in bold. ---------------------
+    def agy(minute, first_line, verdict):
+        return {
+            "createdAt": f"2026-11-19T05:{minute}:00Z",
+            "author": {"login": "d-morrison"}, "authorAssociation": "MEMBER",
+            "body": (first_line + " (Antigravity CLI, `agy -p`, its default "
+                     "model), run on the diff `origin/main...pull/24/head`. "
+                     "Quoted verbatim below.\n\n> Read the diff.\n>\n> "
+                     "Verdict: " + verdict + relay_footer),
+        }
+    agy_old = agy("00", "Cross-model review of head d1d96131e66da5e1be205a63354"
+                  "a6620f2dee212 by **agy**", "not clean")
+    agy_new = agy("01", f"Third and last cross-model review, of head {relay_head}"
+                  ", by **agy**", "clean")
+    for label, rounds, expect_ok in (
+        ("agy's later clean relay supersedes its not-clean one",
+         [agy_old, agy_new, relay_bot], True),
+        ("agy's not-clean relay alone blocks", [agy_old, relay_bot], False),
+        ("agy's not-clean relay blocks after its clean one",
+         [dict(agy_old, createdAt="2026-11-19T05:02:00Z"), agy_new, relay_bot],
+         False),
+        ("another reviewer's clean relay does not supersede agy's",
+         [agy_old, dict(agy_new, body=agy_new["body"].replace(
+             "**agy**", "**codex**")), relay_bot], False),
+        ("a clean relay naming a model does not supersede one naming none",
+         [agy_old, dict(agy_new, body=agy_new["body"].replace(
+             "**agy**", "**agy**, model `kimi-k3`")), relay_bot], False),
+        ("a clean relay with no disclosure footer does not supersede",
+         [agy_old, dict(agy_new, body=agy_new["body"].replace(
+             relay_footer, "")), relay_bot], False),
+        ("a clean relay alone is not a review for the quorum",
+         [agy_new], False),
+    ):
+        with patch.object(checker, "run_cmd", return_value=json.dumps(
+                {"comments": rounds, "reviews": []})):
+            relay_ok, _ = checker.check_review_comments(
+                "24", relay_head, TEST_REPO)
+        check(f"{label} (ai-config#7178)", relay_ok == expect_ok)
+
     # --- ai-config#6281 (ai-config#6271, 2026-12-01): OpenCode Go relays
     # printed `VERDICT: NOT_CLEAN` as one word, and one relay covered two
     # models under a plural header. Neither was scanned, so the PR read as
@@ -10550,6 +10590,38 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
             + B + B + "**Nits**" + B + B + "\n"
         ) is None,
     )
+
+    # The six snippets of ai-config#7192, each in a review that ends clean,
+    # and the near misses that must keep blocking.
+    tail = "\n\n[FINDINGS_COUNT: 0]\n\n### Verdict: Ready for merge\n"
+    head = "| # | Part | Status |\n|---|---|---|\n"
+    for name, text, want in (
+        ("'block' as a noun in a quoted comment",
+         "```gd\n## Alternate rank, a friendly block's flank file\n```", "clean"),
+        ("'block' as a noun in a heading",
+         "## Alternate rank, a friendly block's flank file\n\nMatches.", "clean"),
+        ("a FIXED '3a blocking' row", head + "| 1 | 3a blocking | FIXED |", "clean"),
+        ("a FIXED '3b blocking' row", head + "| 2 | 3b blocking | FIXED |", "clean"),
+        ("a NOT A DEFECT '3a blocking' row",
+         head + "| 3 | 3a blocking | NOT A DEFECT |", "clean"),
+        ("an empty Blocking findings section",
+         "### Blocking findings\n\nNo blocking findings.", "clean"),
+        ("a Blocking findings section with an item",
+         "### Blocking findings\n\n1. The parser drops the last row.", "not-clean"),
+        ("a Blocking findings section that says none, then lists one",
+         "### Blocking findings\n\nNo blocking findings.\n\n"
+         "1. **Blocking**: the parser drops the last row.", "not-clean"),
+        ("a Blocking findings section that says none, however one",
+         "### Blocking findings\n\nNone, however the parser drops a row.",
+         "not-clean"),
+        ("other words on the Blocking heading",
+         "### Blocking findings remain\n\nNone fixed.", "not-clean"),
+    ):
+        body = text + tail
+        check(f"classify_verdict: {name} is {want} (ai-config#7192)",
+              checker.classify_verdict(body) == want)
+        check(f"_unresolved_finding_pattern: {name} is {want} (ai-config#7192)",
+              (checker._unresolved_finding_pattern(body) is None) == (want == "clean"))
 
     # [ai-config#3899](https://github.com/Morrison-Lab/ai-config/issues/3899) review finding, twelfth round: COPILOT_COMMENT_COUNT's
     # `(\d+)` was unbounded, and `int()` on a run past a few thousand

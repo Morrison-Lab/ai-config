@@ -1301,7 +1301,7 @@ CI_CONFIG_PATHS = (
 
 
 def _fetch_ci(cmd: List[str]):
-    """Read one REST reply for `_repo_has_no_ci`: live unless a caller gave the payload."""
+    """Read one REST reply for `_repo_has_no_ci`: live in a cloud run that has `gh`."""
     return json.loads(run_cmd(cmd) if _AUTO_PAYLOAD else fetch(cmd))
 
 
@@ -1365,8 +1365,9 @@ def _repo_has_no_ci(repo: str, sha: str, base_ref: Optional[str] = None) -> bool
     the tips of the base and default branches are read too: none of the three
     commits may carry another suite or any commit status. A `--from-json`
     payload holds only counts and statuses for the head, so there only zero
-    workflows, zero suites and no listed status pass. A cloud run, which builds
-    its own payload, reads all of this live.
+    workflows, zero suites and an empty status list pass. A cloud run builds
+    its own payload: with `gh` it reads all of this live, and without `gh` the
+    payload rule applies.
     """
     try:
         workflows = _listed(_fetch_ci(
@@ -1375,8 +1376,8 @@ def _repo_has_no_ci(repo: str, sha: str, base_ref: Optional[str] = None) -> bool
             return False
         if _FETCHER is not None and not _AUTO_PAYLOAD:
             return (not workflows and _commit_shows_no_ci(repo, sha)
-                    and not _fetch_ci(["gh", "api", f"repos/{repo}/commits/{sha}/status"])
-                    .get("statuses"))
+                    and _fetch_ci(["gh", "api", f"repos/{repo}/commits/{sha}/status"])
+                    .get("statuses") == [])
         paths = [str(w.get("path", "")) for w in workflows]
         if not base_ref or any(
                 not p.startswith((".github/workflows/", "dynamic/copilot-swe-agent/"))

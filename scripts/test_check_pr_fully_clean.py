@@ -1550,7 +1550,7 @@ def main() -> int:
                     tip_suites if "/HEAD/" in url else base_suites)
                 return _json.dumps({"total_count": len(rows), "check_suites": list(rows)})
             if url.endswith("/status"):
-                if status_reply:
+                if status_reply is not None:
                     return _json.dumps(status_reply)
                 rows = {"HEAD": tip_statuses, "rel%2F1": statuses,
                         _NoRunsPR.head_sha: head_statuses}[url.split("/")[-2]]
@@ -1615,6 +1615,8 @@ def main() -> int:
         ("a payload with no workflows", True, {"payload": True}),
         ("a payload with a passing commit status", False,
          {"payload": True, "head_statuses": _green}),
+        ("a payload with no status list", False,
+         {"payload": True, "status_reply": {"_not_in_payload": True}}),
         ("a cloud run's payload and an empty app suite", True,
          {"auto": True, "suites": [_suite()], "workflows": [_wf()]}),
         ("a cloud run's payload and a workflow file", False, {"auto": True, "head": _with_wf}),

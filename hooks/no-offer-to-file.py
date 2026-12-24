@@ -41,6 +41,15 @@ PATTERNS = [
     # end there, so "file a ticket, but ... GitHub issues" and "file an
     # issue-tracking script" are not read as the filing idiom.
     r"i can (also )?file (an?|the) [^.!?,;\n]{0,60}?\b(issue|follow-?up|bug)(?![\w-])",
+    r"i (can|could) (also )?(file|open|raise) an? [^.!?,;\n]{0,60}?\b(issue|follow-?up|bug)(?![\w-])",
+    # ai-config#4832: "If you want, I can open an issue there" and "Should I
+    # open it?" passed. "it" must end the clause, so "I can open it in a
+    # browser" does not match; an offer to open a PR is left to the user.
+    r"\bif you('d)? (want|like)( it)?,? i( can| could| will|'ll) (also )?"
+    r"(file|open|raise|record) ((it|one)(?=\s*([.!?)\n]|$))"
+    r"|(an?|the) [^.!?,;\n]{0,60}?\b(issue|follow-?up|bug)(?![\w-]))",
+    r"\b(should|shall) i (open|raise) (it|one|(an?|the|that|this) "
+    r"([\w-]+ )?(issue|follow-?up))(?![\w-])[^.!?\n]{0,40}\?",
     r"\b(file|filing|issue|memory|memories|record|recording)\b[^\n]{0,240}?"
     r"\b(say|tell me|let me know) (if|whether) you('d| would)? (want|like) "
     r"((it|one|them)(?=\s*([.!?)\n]|$))|me to (file|record|save|capture|note|open an issue))",
@@ -208,7 +217,8 @@ def main() -> int:
     if not text:
         return 0
 
-    prose = strip_code(text)
+    # A blockquote is somebody else's words, or an example of the shape.
+    prose = re.sub(r"^[ \t]*>.*$", "", strip_code(text), flags=re.M)
     hit = find_offer(prose)
     if not hit:
         return 0

@@ -355,6 +355,83 @@ CASES = [
      "Antigravity GENERIC tool result containing offer is not assistant prose"),
     ([TOOL, {"source": "MODEL", "type": "PLANNER_RESPONSE", "content": "Want me to file an issue for this?"}], True,
      "Antigravity PLANNER_RESPONSE containing offer blocks"),
+    (
+        [TOOL, say(
+            "That change edits an instruction file, so it would go in its own PR, separate from the sweep. Should I open it?"
+        )],
+        True,
+        "should I open it, after a described change (#4832)",
+    ),
+    (
+        [TOOL, say(
+            "If you want, I can open an issue there."
+        )],
+        True,
+        "if you want, I can open an issue (#4832)",
+    ),
+    (
+        [TOOL, say(
+            "The parser drops the last row. If you'd like, I'll file it."
+        )],
+        True,
+        "if you'd like, I'll file it",
+    ),
+    (
+        [TOOL, say(
+            "I could raise a follow-up issue for the second case."
+        )],
+        True,
+        "I could raise a follow-up issue",
+    ),
+    (
+        [TOOL, say(
+            "Shall I open the tracking issue now?"
+        )],
+        True,
+        "shall I open the tracking issue",
+    ),
+    (
+        [TOOL, say(
+            "I opened the issue at https://github.com/o/r/issues/1576."
+        )],
+        False,
+        "a report of an opened issue",
+    ),
+    (
+        [TOOL, say(
+            "Should I force-push, or should I delete the branch?"
+        )],
+        False,
+        "a question about a destructive step",
+    ),
+    (
+        [TOOL, say(
+            "If you want, I can open it in the preview pane."
+        )],
+        False,
+        "open it, meaning view it",
+    ),
+    (
+        [TOOL, say(
+            "Should I open the PR as a draft?"
+        )],
+        False,
+        "a question about a PR stays the user's",
+    ),
+    (
+        [TOOL, say(
+            "The rule names two shapes:\n\n> If you want, I can open an issue there.\n\nBoth are now matched."
+        )],
+        False,
+        "the shape inside a blockquote",
+    ),
+    (
+        [TOOL, say(
+            "The hook now matches `should I open it?` too."
+        )],
+        False,
+        "the shape inside a code span",
+    ),
 ]
 
 

@@ -10,7 +10,8 @@ import sys
 
 HOOK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     os.path.dirname(__file__), "block-project-memory-write.py")
-STORE = "/tmp/claude/memory/team/silo/"
+STORE_DIR = "/tmp/claude/memory/team/silo"
+STORE = STORE_DIR + "/"
 
 # (payload, should_block, label)
 CASES = [
@@ -23,7 +24,52 @@ CASES = [
     ({"tool_name": "Write", "tool_input": {"file_path": "/home/user/ai-config/memories/x.md"}}, False,
      "ai-config memories/ is allowed"),
     ({"tool_name": "Read", "tool_input": {"file_path": STORE + "feedback-x.md"}}, False, "reading is allowed"),
-    ({"tool_name": "Bash", "tool_input": {"command": "echo hi"}}, False, "a Bash call is out of scope"),
+    ({"tool_name": "Bash", "tool_input": {"command": "python3 -I split_index.py idx.txt " + STORE_DIR}}, True,
+     "bash: a script given the store directory (#5485)"),
+    ({"tool_name": "Bash", "tool_input": {"command": "echo x > " + STORE_DIR + "/a.md"}}, True,
+     "bash: a redirect into the store"),
+    ({"tool_name": "Bash", "tool_input": {"command": "echo x >> " + STORE_DIR + "/a.md"}}, True,
+     "bash: an append into the store"),
+    ({"tool_name": "Bash", "tool_input": {"command": "echo x | tee -a " + STORE_DIR + "/a.md"}}, True,
+     "bash: tee into the store"),
+    ({"tool_name": "Bash", "tool_input": {"command": "cp notes.md " + STORE_DIR + "/"}}, True,
+     "bash: cp into the store"),
+    ({"tool_name": "Bash", "tool_input": {"command": "cp -t " + STORE_DIR + " a.md b.md"}}, True,
+     "bash: cp -t into the store"),
+    ({"tool_name": "Bash", "tool_input": {"command": "cd /tmp && mv a.md " + STORE_DIR + "/a.md"}}, True,
+     "bash: mv into the store after cd"),
+    ({"tool_name": "Bash", "tool_input": {"command": "rsync -a notes/ " + STORE_DIR}}, True,
+     "bash: rsync into the store"),
+    ({"tool_name": "Bash", "tool_input": {"command": "sed -i s/a/b/ " + STORE_DIR + "/a.md"}}, True,
+     "bash: sed -i on a store file"),
+    ({"tool_name": "Bash", "tool_input": {"command": "if true; then FOO=1 python3 w.py " + STORE_DIR + "/a.md; fi"}}, True,
+     "bash: a script behind a keyword and an assignment"),
+    ({"tool_name": "Bash", "tool_input": {"command": "cat " + STORE_DIR + "/a.md"}}, False,
+     "bash: cat reads the store"),
+    ({"tool_name": "Bash", "tool_input": {"command": "ls " + STORE_DIR + " && grep -r x " + STORE_DIR + " | head"}}, False,
+     "bash: ls and grep read the store"),
+    ({"tool_name": "Bash", "tool_input": {"command": "cat " + STORE_DIR + "/a.md > /home/user/lds/notes.md"}}, False,
+     "bash: a redirect out of the store"),
+    ({"tool_name": "Bash", "tool_input": {"command": "cat " + STORE_DIR + "/a.md 2>/dev/null | python3 -I count.py"}}, False,
+     "bash: a script reading the store on stdin"),
+    ({"tool_name": "Bash", "tool_input": {"command": "mv " + STORE_DIR + "/a.md /home/user/lds/.claude/a.md"}}, False,
+     "bash: mv out of the store"),
+    ({"tool_name": "Bash", "tool_input": {"command": "rm " + STORE_DIR + "/a.md"}}, False,
+     "bash: rm in the store"),
+    ({"tool_name": "Bash", "tool_input": {"command": "cp /home/user/x/MEMORY.md " + STORE_DIR + "/"}}, False,
+     "bash: the index copied into the store"),
+    ({"tool_name": "Bash", "tool_input": {"command": "echo x > " + STORE_DIR + "/MEMORY.md"}}, False,
+     "bash: a redirect to the index"),
+    ({"tool_name": "Bash", "tool_input": {"command": "sed -n 1,5p " + STORE_DIR + "/a.md"}}, False,
+     "bash: sed without -i reads"),
+    ({"tool_name": "Bash", "tool_input": {"command": "git commit -m 'stop > " + STORE_DIR + "/a.md writes'"}}, False,
+     "bash: a store path quoted in a message"),
+    ({"tool_name": "Bash", "tool_input": {"command": "python3 x.py /home/user/memory/teams/a.md"}}, False,
+     "bash: another directory with a longer name"),
+    ({"tool_name": "Bash", "tool_input": {"command": "echo 'unclosed > " + STORE_DIR + "/a.md"}}, False,
+     "bash: an unparsable command fails open"),
+    ({"tool_name": "Bash", "tool_input": {"command": "echo hi"}}, False,
+     "bash: a Bash call that names no store path"),
 ]
 
 

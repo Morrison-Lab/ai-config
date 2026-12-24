@@ -386,10 +386,12 @@ CLAIM_CUE = re.compile(
 # transcript?
 # --------------------------------------------------------------------------
 
+# A pull request's conversation is its issue's comments, and `gh pr view` is
+# the usual way to read it, so both nouns count (ai-config#4182).
 RX_GH_ISSUE_VIEW = re.compile(
     r"(?:^|[;&|\n])\s*"
     r"(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*"
-    r"gh\s+issue\s+view\b",
+    r"gh\s+(?:issue|pr)\s+view\b",
     re.I | re.M,
 )
 # "show" is glab's documented alias for "view" (gitlab-org/cli), matching
@@ -413,10 +415,13 @@ RX_GLAB_ISSUE_VIEW = re.compile(
 # body-flag deny-list a few lines down only recognizes the `gh issue
 # comment`-shaped body flags reused from flag-uncited-rebuttal.py, not `gh
 # api`'s own `--input`/`--input -`. Caught in review.
+# `pulls/N/comments` (inline review comments) and `pulls/N/reviews` are the
+# other two places a PR's discussion lives; either counts for a PR.
 RX_GH_API_ISSUE_COMMENTS_GET = re.compile(
     r"(?:^|[;&|\n])\s*"
     r"(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*"
-    r"gh\s+api\s+(?:(?:--paginate|-X\s+GET)\s+)*\S*issues/(\d+)/comments\b",
+    r"gh\s+api\s+(?:(?:--paginate|-X\s+GET)\s+)*\S*"
+    r"(?:issues/(\d+)/comments|pulls/(\d+)/(?:comments|reviews))\b",
     re.I | re.M,
 )
 # `-c` is the documented short form of `--comments` on BOTH `gh issue view`
@@ -465,7 +470,7 @@ def command_reads_comments(command, number):
         if RX_COMMENTS_FLAG.search(rest):
             return True
     for m in RX_GH_API_ISSUE_COMMENTS_GET.finditer(text):
-        if m.group(1) != number:
+        if _first_group(m) != number:
             continue
         rest = _command_rest(text, m.end())
         # A body-write flag on this same URL shape means this occurrence is

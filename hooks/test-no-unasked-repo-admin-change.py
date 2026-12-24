@@ -196,12 +196,12 @@ class Allows(unittest.TestCase):
             "gh api repos/o/r/collaborators/u/permission",
             "gh api orgs/o/members",
             "gh api repos/o/r/keys",
-            # Read-only in GitHub's REST API; no write exists at this path.
-            "gh api repos/o/r/teams",
-            "gh api -X PUT repos/o/r/teams/t -f permission=push",
             "gh api teams/7/repos",
             "gh api orgs/o",
             "gh api -X PATCH orgs/o -f description=x",
+            # GitHub has no write at repos/O/R/teams, so neither is refused.
+            "gh api repos/o/r/teams",
+            "gh api -X PUT repos/o/r/teams/t -f permission=push",
             "gh api -X PATCH repos/o/r -F has_wiki=false",
             "gh api -X PATCH repos/o/r -f description='private=no'",
             "gh api user/repos -f name=x -F private=true",

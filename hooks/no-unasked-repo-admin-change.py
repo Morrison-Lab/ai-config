@@ -16,8 +16,8 @@ DENIES these `gh` commands, directly, under a wrapper such as `xargs`, inside
   organization's `memberships`, `members`, `invitations`,
   `outside_collaborators`, `teams`, `organization-roles`, `security-managers`
   or `personal-access-token-requests`, or under the older `teams/ID`;
-- `gh api` with DELETE on `orgs/O`, which deletes its repositories too, and
-  with PATCH on it and a `default_repository_permission` field.
+- `gh api` with DELETE on `orgs/O`, which deletes its repositories too, and any
+  other write to it with a `default_repository_permission` field.
 
 `repos/O/R/teams` accepts only GET in GitHub's published route list
 (github.com/github/rest-api-description, version 1.1.4, read 2026-12-24). A

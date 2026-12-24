@@ -373,7 +373,7 @@ for event, groups in catalog["hooks"].items():
             continue
         for entry in group["hooks"]:
             bound += 1
-            plain = f'python3 "${{CLAUDE_PLUGIN_ROOT}}/hooks/{entry["script"]}"'
+            plain = f'python3 -X utf8 "${{CLAUDE_PLUGIN_ROOT}}/hooks/{entry["script"]}"'
             check(f"{entry['script']} is a command the forwarder reproduces",
                   entry["command"] == plain and "if" not in entry, entry["command"])
             check(f"{entry['script']} is on an event the forwarder is bound to",

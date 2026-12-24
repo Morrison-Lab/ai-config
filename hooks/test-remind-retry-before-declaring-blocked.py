@@ -633,6 +633,8 @@ try:
         # ai-config#3008: one identical retry, then stop and ask.
         ("retry the identical call once" in out_two,
          "two denials: states the one-retry rule"),
+        ("that retry is spent" in out_two,
+         "two denials: says the one retry is already used"),
         ("stop and hand the user the decision" in out_two,
          "two denials: hands the decision to the user"),
         # Past the second denial the message must say the retry is spent and

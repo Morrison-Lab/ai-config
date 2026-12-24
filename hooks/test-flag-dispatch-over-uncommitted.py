@@ -22,6 +22,10 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))), "scripts", "lib"))
+from hook_matcher import matcher_matches  # noqa: E402
+
 HOOK = sys.argv[1]
 
 
@@ -123,11 +127,12 @@ def main():
     # The manifest must bind BOTH names, or the code accepting them is
     # unreachable for the one it is not registered under.
     man = json.load(open(os.path.join(os.path.dirname(HOOK), "hooks.json"), encoding="utf-8"))
-    bound = {e["matcher"] for group in man["hooks"].values() for e in group
+    bound = [e["matcher"] for e in man["hooks"]["PreToolUse"]
              for h in e["hooks"]
-             if h.get("script") == os.path.basename(HOOK)}
-    check("registered for both Agent and Task",
-          {"Agent", "Task"} <= bound, True)
+             if h.get("script") == os.path.basename(HOOK)]
+    for tool in ("Agent", "Task"):
+        check(f"registered for {tool}",
+              any(matcher_matches(tool, m, "PreToolUse") for m in bound), True)
 
     # A path in the prompt that is not a repo must not crash or warn.
     check("a non-repo path in the prompt does not warn",

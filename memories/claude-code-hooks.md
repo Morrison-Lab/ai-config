@@ -364,9 +364,14 @@ That is wasteful for a warn-only hook and is not benign for a blocking one.
 - **Don't:** expect a plain name to match a longer tool name --- it is compared by equality.
 - **Don't:** bind a comma-joined matcher such as `"Bash, Edit"` expecting it to be inert;
   on `PreToolUse` it fires on `Bash` and on `Edit` exactly like `"Bash|Edit"` does.
-- **Don't:** collapse a script's per-tool groups into one alternation on the strength of that being permitted.
-  One group per tool is this repo's convention, and `hooks/test-remind-brief-premises.py` asserts a per-tool matcher set,
-  `set(_matchers) >= {"Agent", "Task", "SendMessage"}`, which a single alternation group would fail.
+- **Do:** bind a script once with a joined matcher when every tool shares the same settings:
+  `"Agent|Task"` for plain names, `"mcp__github__.*|Bash"` when one part is a regex.
+  `scripts/check-hook-budget.py` caps the number of entries and the size of `hooks.json`,
+  and one group per tool, the earlier convention, filled it (ai-config#7232).
+- **Don't:** add a second group for the same script only to cover another tool.
+- **Don't:** forget that a regex matcher is unanchored:
+  `"mcp__github__.*|Bash"` also fires on `BashOutput`, so the script must check `tool_name` itself.
+- **Do:** test a binding with `matcher_matches` from `scripts/lib/hook_matcher.py`, not by comparing matcher strings.
 
 **Catalog validator:** `scripts/check-hook-catalog.py` parses compound matcher entries (e.g. `PreToolUse (Bash, mcp__github__.*)`) using `ROW` regex matcher class `[A-Za-z0-9_.*, -]`, plus a backslash-escaped pipe for an alternation cell, and aggregates multiple matcher groups for the same script and event.
 

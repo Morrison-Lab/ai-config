@@ -36,6 +36,7 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from findbash import native_bash  # noqa: E402
+from hook_matcher import matcher_matches  # noqa: E402
 from shell_fixtures import sh_path, write_fake_exe  # noqa: E402
 
 if len(sys.argv) < 2:
@@ -752,9 +753,9 @@ _hj = json.load(open(os.path.join(os.path.dirname(os.path.realpath(__file__)),
 _matchers = [e.get("matcher", "") for e in _hj["hooks"].get("PreToolUse", [])
              if any("remind-brief-premises" in json.dumps(h)
                     for h in e.get("hooks", []))]
-# One group per matcher is this repo's convention (check-hook-catalog.py joins
-# them for README), so aggregate ACROSS groups rather than per group.
-reg_ok = set(_matchers) >= {"Agent", "Task", "SendMessage"}
+# One joined matcher or one group per tool both count, so aggregate ACROSS groups.
+reg_ok = all(any(matcher_matches(tool, m, "PreToolUse") for m in _matchers)
+             for tool in ("Agent", "Task", "SendMessage"))
 wrong += not reg_ok
 print(f"  {'ok    ' if reg_ok else 'WRONG '} hooks.json matcher covers all of "
       f"BRIEF_TOOLS (got {_matchers})")

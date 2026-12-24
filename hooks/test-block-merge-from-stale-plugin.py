@@ -33,6 +33,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "lib"))
+from hook_matcher import matcher_matches  # noqa: E402
+
 HOOK = Path(sys.argv[1] if len(sys.argv) > 1 else
             os.path.join(os.path.dirname(__file__), "block-merge-from-stale-plugin.py"))
 
@@ -237,8 +240,10 @@ try:
     spec = json.loads((HOOK.parent / "hooks.json").read_text(encoding="utf-8"))
     groups = [g.get("matcher") for g in spec["hooks"]["PreToolUse"]
               if any(h.get("script") == HOOK.name for h in g.get("hooks", []))]
-    check("14 registered for Bash and mcp__github__.*",
-          "Bash" in groups and "mcp__github__.*" in groups, f"{groups}")
+    unbound = [tool for tool in ("Bash", "mcp__github__merge_pull_request")
+               if not any(matcher_matches(tool, m, "PreToolUse") for m in groups)]
+    check("14 fires on Bash and the GitHub MCP merge tool", not unbound,
+          f"unbound {unbound}; matchers {groups}")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

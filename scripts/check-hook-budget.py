@@ -20,8 +20,10 @@ near the size known to load:
 it fails above MAX_ENTRIES hook entries or MAX_BYTES bytes. Raise a budget only
 with evidence that a larger list loads in a cloud session after a worker
 restart, and record that evidence in memories/claude-app-projects.md.
-Shrinking the list (merging PreToolUse matchers into a dispatcher, moving the
-long `why` texts out of hooks.json) is the way to make room.
+Shrinking the list is the way to make room: bind a script once with a joined
+matcher (`mcp__github__.*|Bash`) instead of once per tool (ai-config#7232),
+move a long `why` text into the hook's docstring, or merge PreToolUse matchers
+into a dispatcher.
 
 Usage: check-hook-budget.py [PATH ...]   (default: hooks/hooks.json)
 Exit 0 within budget, 1 over budget, 2 unreadable or malformed input.

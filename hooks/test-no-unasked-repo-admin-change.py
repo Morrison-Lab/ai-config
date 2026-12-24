@@ -126,11 +126,13 @@ class Denies(unittest.TestCase):
             ("gh api --paginate -X DELETE repos/o/r", "deletes a repository"),
             ("ALLOW_REPO_ADMIN_CHANGE=0 gh repo delete o/r", "deletes a repository"),
             ("ALLOW_REPO_ADMIN_CHANGE=1 true; gh repo delete o/r", "deletes a repository"),
+            # By design: an override on the shell is not followed into its quotes.
+            ("ALLOW_REPO_ADMIN_CHANGE=1 bash -c 'gh repo delete o/r'", "deletes a repository"),
         ):
             with self.subTest(command=command):
                 reason = run(command)
                 self.assertIn(words, reason)
-                self.assertIn("ALLOW_REPO_ADMIN_CHANGE=1", reason)
+                self.assertIn("ALLOW_REPO_ADMIN_CHANGE=1` right before the `gh` itself", reason)
 
     def test_other_shell_tool_names(self):
         self.assertTrue(run("gh repo delete o/r", tool="run_command"))
@@ -198,6 +200,7 @@ class Allows(unittest.TestCase):
             "gh api repos/o/r/issues/5/assignees -f 'assignees[]=u'",
             "gh secret set X --org o --visibility all",
             "ALLOW_REPO_ADMIN_CHANGE=1 gh repo delete o/r --yes",
+            "bash -c 'ALLOW_REPO_ADMIN_CHANGE=1 gh repo delete o/r'",
             "ALLOW_REPO_ADMIN_CHANGE=1 gh api -X PUT repos/o/r/collaborators/u",
         ):
             with self.subTest(command=command):

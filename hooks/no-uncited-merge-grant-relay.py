@@ -10,12 +10,13 @@ attachment list, so whoever merges reads the user's own words.
 
 DENIES a message to another session (message_thread, message_coordinator,
 start_thread) when no list in the call holds a message id ("cmsg_...") and a
-sentence has one of these exact forms, where USER is "Ezra" or "the user" and
+sentence has one of these exact forms, where USER is "Ezra" or "the user"
+(with an optional "has", "just" or "already") and
 PR is a reference such as "lds#12", a pull request link, or "it", "them",
 "both" or "the PR" at the end of its clause (a comma ends one only before
 "so", since it may open a list of verbs):
-  - USER said, typed, wrote, gave or granted (an) mwc or mwr, ending the
-    clause or followed by "for", "on" or "all";
+  - USER said (or says), typed, wrote, gave or granted (an) mwc or mwr, ending
+    the clause or followed by a colon, "for", "on" or "all";
   - USER approved, authorized, okayed or cleared the merge, the merge of PR,
     or merging PR;
   - USER said to, or told, cleared or authorized you (me, us) to merge, or merge PR, and

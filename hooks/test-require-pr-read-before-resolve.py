@@ -32,6 +32,7 @@ OPEN_ROW = f'{{"id": "{TID}", "title": "Add psw rule", "state": "done", "pull_re
 MERGED_ROW = f'{{"id": "{TID}", "title": "Add psw rule", "state": "done", "pull_requests": [{{"number": 2623, "state": "merged"}}]}}'
 NO_PR_ROW = f'{{"id": "{TID}", "title": "Add psw rule", "state": "done", "pull_requests": []}}'
 
+NO_PR_OPEN_WORDING = f'{{"id": "{TID}", "state": "open", "branch": "open-data", "pull_requests": []}}'
 OTHER_OPEN_ROW = '{"id": "cmsg_OTHER1", "title": "Other", "state": "done", "pull_requests": [{"number": 9, "state": "open"}]}'
 OTHER_MERGED_ROW = '{"id": "cmsg_OTHER2", "title": "Other", "state": "done", "pull_requests": [{"number": 8, "state": "merged"}]}'
 
@@ -55,6 +56,8 @@ CASES = [
      [USER, call({"include_pull_requests": True}), result(OPEN_ROW)], True),
     ("row shows a merged PR", {"resolved": True, "thread_id": TID},
      [USER, call({"include_pull_requests": True}), result(MERGED_ROW)], False),
+    ("a row with no PRs whose own words say open", {"resolved": True, "thread_id": TID},
+     [USER, call({"include_pull_requests": True}), result(NO_PR_OPEN_WORDING)], False),
     ("row shows no PR", {"resolved": True, "thread_id": TID},
      [USER, call({"include_pull_requests": True}), result(NO_PR_ROW)], False),
     ("neighbour row with an open PR does not count", {"resolved": True, "thread_id": TID},

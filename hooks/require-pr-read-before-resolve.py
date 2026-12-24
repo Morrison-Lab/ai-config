@@ -141,7 +141,7 @@ def json_row_has_open_pr(row):
     A PR's title or branch may hold the word "open", so its `state` decides.
     A row that lists its PRs in another shape is searched as text, title aside.
     """
-    prs = row.get("pull_requests") or row.get("prs")
+    prs = row.get("pull_requests", row.get("prs"))
     if isinstance(prs, list):
         states = {str(pr.get("state") if isinstance(pr, dict) else None).lower() for pr in prs}
         if states <= {"open", "draft", "merged", "closed"}:

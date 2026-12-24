@@ -635,7 +635,7 @@ _RELAY_ANNOUNCE_RE = re.compile(
 # The head-first form, naming the reviewer in bold: "Cross-model review of head
 # d1d9613... by **agy** (...)" (ai-config#7178, Morrison-Lab/data571#24).
 _RELAY_HEAD_FIRST_RE = re.compile(
-    r"\A\s*(?:[A-Za-z]+[ \t]+){0,3}?cross-model[ \t]+(?:re-?)?review,?[ \t]+"
+    r"\A\s*((?:[A-Za-z]+[ \t]+){0,3}?)cross-model[ \t]+(?:re-?)?review,?[ \t]+"
     r"of[ \t]+head[ \t]+`?[0-9a-f]{7,40}`?,?[ \t]+"
     r"by[ \t]+\*\*([A-Za-z0-9][\w.:/-]*)\*\*([^\n]*)",
     re.IGNORECASE,
@@ -691,8 +691,12 @@ def _relayed_reviewer_identity(body: str) -> Optional[str]:
         return RELAY_IDENTITY_PREFIX + m.group(1).lower()
     m = _RELAY_HEAD_FIRST_RE.match(body)
     if m:
-        if _RELAY_NO_MODEL_RE.fullmatch(m.group(2)):
-            return RELAY_IDENTITY_PREFIX + RELAY_PROVIDER + m.group(1).lower()
+        before, provider, after = m.groups()
+        # data571#24's relay opened "Third and last"; other words may name a
+        # second reviewer.
+        if (before.strip().lower() in ("", "third and last")
+                and _RELAY_NO_MODEL_RE.fullmatch(after)):
+            return RELAY_IDENTITY_PREFIX + RELAY_PROVIDER + provider.lower()
         return _unidentified_relay(body)
     # A relay announced in another shape (ai-config#6281) is still scanned,
     # failing closed: several models relayed together share one identity
@@ -3244,6 +3248,8 @@ def _blocking_heading_resolves_empty(
     original ``body`` must therefore be empty too.
     """
     line_start = scan.rfind("\n", 0, match.start()) + 1
+    # A lone carriage return ends a line in Markdown but not for "^" here.
+    body = re.sub(r"\r\n?", "\n", body)
     headings = list(_BLOCKING_HEADING_LINE.finditer(body))
     return (
         _is_empty_blocking_section(scan, line_start)

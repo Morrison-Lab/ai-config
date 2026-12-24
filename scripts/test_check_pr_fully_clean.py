@@ -5465,11 +5465,11 @@ def main() -> int:
                 "24", relay_head, TEST_REPO)
         check(f"{label} (ai-config#7178)", relay_ok == expect_ok)
 
-    def agy_line(minute, sha, after_name, verdict):
+    def agy_line(minute, sha, after_name, verdict, opening=""):
         return {
             "createdAt": f"2026-11-19T05:{minute}:00Z",
             "author": {"login": "d-morrison"}, "authorAssociation": "MEMBER",
-            "body": (f"Cross-model review of head {sha} by **agy**{after_name}"
+            "body": (f"{opening}Cross-model review of head {sha} by **agy**{after_name}"
                      f"\n\n> Verdict: {verdict}{relay_footer}"),
         }
     old_sha, plain = "d1d96131e66da5e1be205a63354a6620f2dee212", ", its default model"
@@ -5494,6 +5494,17 @@ def main() -> int:
                 "24", relay_head, TEST_REPO)
         check(f"agy{before!r} then agy{after!r}: superseded is {expect_ok} "
               "(ai-config#7178)", relay_ok == expect_ok)
+
+    for opening, expect_ok in (("Third and last ", True),
+                               ("Gemini ", False), ("Opus and Codex ", False)):
+        rounds = [agy_line("00", old_sha, "", "not clean", opening),
+                  agy_line("01", relay_head, "", "clean"), relay_bot]
+        with patch.object(checker, "run_cmd", return_value=json.dumps(
+                {"comments": rounds, "reviews": []})):
+            relay_ok, _ = checker.check_review_comments(
+                "24", relay_head, TEST_REPO)
+        check(f"a not-clean opening {opening!r} then agy's clean: superseded "
+              f"is {expect_ok} (ai-config#7178)", relay_ok == expect_ok)
 
     # --- ai-config#6281 (ai-config#6271, 2026-12-01): OpenCode Go relays
     # printed `VERDICT: NOT_CLEAN` as one word, and one relay covered two
@@ -10705,6 +10716,9 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         ("a Blocking findings section with CRLF line ends and a finding",
          "### Blocking findings\r\n\r\nNone.\r\n\r\nThe parser drops a row.\r\n",
          "not-clean"),
+        ("a second Blocking heading after a lone carriage return",
+         "### Blocking findings\n\nNone.\n\n### Summary\n\n\r"
+         "### Blocking issues\n\n```\nx drops a row\n```\n", "not-clean"),
         ("a code span on the Blocking heading",
          "### Blocking findings `x`\n\nNone.", "not-clean"),
         ("an empty Blocking section beside one with a fenced finding",

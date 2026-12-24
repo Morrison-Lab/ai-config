@@ -202,7 +202,8 @@ Five more pull requests from the same work had, because each rewrite was checked
 
 - **Do:** before committing a rewording, read the removed lines of the diff, and find each formula again on the added lines or at the place you moved it to and linked.
 - **Do:** when a removal is intended, because the formula was wrong or a check allows one equation per definition, say so in the pull request and name where the formula went.
-- **Don't:** delete a formula to satisfy a check on notation, line length or one equation per div. Move it to a sentence, display or remark after the div.
+- **Don't:** delete a formula to satisfy a check on notation, line length or one equation per div.
+  Move it to a sentence, display or remark after the div.
 
 ## The display must define the term, and only the term
 

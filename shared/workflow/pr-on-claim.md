@@ -141,7 +141,11 @@ Third occurrence rather than a new lesson, so it meets [`deterministic-tools`](.
 
 See [`pr-on-claim.cases.md`](pr-on-claim.cases.md), "The blocking message prescribes a non-dischargeable shape".
 
-**That message's verification query counts reviews on the PR, not reviews of the current head.**
+**One Copilot review covers the PR** (Ezra's card, 2026-12-23, "Once per PR", [ai-config#3033](https://github.com/Morrison-Lab/ai-config/issues/3033)).
+Request it once, when the PR is ready, and do not repeat the request after a push.
+The rule in the next entry is for reviewers that must cover the live head, Claude and OpenCode.
+
+**A count of reviews on the PR is not a count of reviews of the current head.**
 
 `[.reviews[] | select((.author.login // "") | startswith("copilot"))] | length` returns every Copilot review the PR ever received, including one submitted against a diff that no longer exists.
 On [ai-config#3010](https://github.com/Morrison-Lab/ai-config/pull/3010) it returned 1 while the only review on record predated a force-push, so it read as satisfied over a diff nothing had reviewed --- the same head-scoping gap [`fully-clean`](fully-clean.md) closes by requiring `reviews[].commit.oid` in its payload.
@@ -172,8 +176,8 @@ See [`pr-on-claim.cases.md`](pr-on-claim.cases.md),
 - **Don't:** read an empty pending list as evidence the request was blocked, nor as evidence a review is on its way.
 - **Don't:** treat a negative ruleset result as establishing that the request failed --- ai-config returns exactly that while the request still reaches Copilot.
 - **Don't:** re-POST on a repo whose ruleset auto-requests while a `copilot-pull-request-reviewer` check run is queued or in progress on the head --- the retry changes nothing and the empty read repeats.
-  A completed run on an unchanged head is no veto: a Rebut/Defer-only round pushes nothing, and [`skills/ardi/SKILL.md`](../../skills/ardi/SKILL.md) requires a fresh request there.
-  A ready head with no such run about a minute after the push is the other case, measured per push in [`memories/copilot-reviews.md`](../../memories/copilot-reviews.md): there a run followed the request within seconds, an observed sequence rather than a proven cause, and a merely delayed run makes the request a duplicate that spends one call, the accepted risk.
+  A completed run on any commit means the PR has had its one Copilot review.
+  A ready PR that has never had such a run about a minute after its one request is the other case, measured in [`memories/copilot-reviews.md`](../../memories/copilot-reviews.md): there a run followed the request within seconds, an observed sequence rather than a proven cause, and a merely delayed run makes the request a duplicate that spends one call, the accepted risk.
 
 See [`pr-on-claim.cases.md`](pr-on-claim.cases.md),
 "Three surfaces fail to discriminate a vanished pending request".

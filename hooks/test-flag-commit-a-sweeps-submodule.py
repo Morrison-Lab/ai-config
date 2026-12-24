@@ -234,6 +234,17 @@ def fsmonitor_repo(path):
     _run(path, "config", "core.fsmonitor", f'sh -c "touch {marker}"')
 
 
+def git_runs_repo_programs():
+    """Whether `git status` runs a program that a repository's config names.
+
+    A Claude Code cloud container puts a wrapper ahead of git that runs reads
+    without the repository's hooks or programs (ai-config#7276). There, no
+    mutant can make git run one, so the cases that watch for it cannot flip."""
+    repo = _repo(fsmonitor_repo)
+    _run(repo, "status", "--porcelain")
+    return os.path.exists(_marker(repo))
+
+
 def filter_repo(path):
     """A stat-dirty file that .gitattributes routes to a clean filter named
     in the repository config: status would run that program."""
@@ -1281,10 +1292,23 @@ MUTATIONS = {
 # (S21) must still happen either way.
 MAY_FLIP = {"M_mode_160000": {"W38"}}
 
+# Clauses whose only visible effect is git running a repository's program.
+NEEDS_REPO_PROGRAMS = {
+    "M_optional_locks_off", "M_attr_source_empty", "M_fsmonitor_off"}
+untestable = set() if git_runs_repo_programs() else NEEDS_REPO_PROGRAMS
+if untestable and os.environ.get("GITHUB_ACTIONS"):
+    sys.exit("FATAL: git on this CI runner does not run a repository's "
+             "core.fsmonitor program, so "
+             f"{', '.join(sorted(untestable))} would go untested")
+
 print("\nmutation tests (revert one clause, see which cases flip):")
 mutation_wrong = 0
 with tempfile.TemporaryDirectory() as tmp:
     for clause, (statement, edits, expected_flips) in MUTATIONS.items():
+        if clause in untestable:
+            print(f"  skip  {clause:<30} {statement}\n"
+                  "         git here runs no repository programs")
+            continue
         texts = {"hook": SOURCE, LIB: LIB_SOURCE}
         files = {"hook": HOOK, LIB: LIB_FILE}
         for edit in edits:
@@ -1326,7 +1350,8 @@ with tempfile.TemporaryDirectory() as tmp:
         print(f"  {'ok  ' if ok else 'WRONG'} {clause:<30} {statement}\n"
               f"         {note}")
 
-print(f"\n{len(MUTATIONS) - mutation_wrong}/{len(MUTATIONS)} clauses behaved "
-      "as declared under reversion")
+tested = len(MUTATIONS) - len(untestable)
+print(f"\n{tested - mutation_wrong}/{tested} clauses behaved "
+      f"as declared under reversion ({len(untestable)} skipped)")
 shutil.rmtree(ELSEWHERE, ignore_errors=True)
 sys.exit(1 if (wrong or mutation_wrong) else 0)

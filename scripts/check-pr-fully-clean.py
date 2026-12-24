@@ -3207,10 +3207,10 @@ def _is_negated_resolution(scan: str, match: re.Match) -> bool:
 # A whole "Blocking findings" section that says there are none and holds
 # nothing else, up to the next heading of its own level or higher.
 _EMPTY_BLOCKING_SECTION = re.compile(
-    r"^ {0,3}(#{1,6})[ \t]+blocking[ \t]+(findings|issues)[ \t]*\n(?:[ \t]*\n)*"
-    r" {0,3}(?:none|no blocking \2)\.?[ \t]*(?:\n|\Z)(?:[ \t]*\n)*"
-    r"(?:\[FINDINGS_COUNT: 0\][ \t]*(?:\n|\Z)(?:[ \t]*\n)*)?"
-    r"(?:[ \t]*\Z|(?= {0,3}(#{1,6})[ \t]))",
+    r"^ {0,3}(#{1,6})[ \t]+blocking[ \t]+(findings|issues)[ \t\r]*\n(?:[ \t\r]*\n)*"
+    r" {0,3}(?:none|no blocking \2)\.?[ \t\r]*(?:\n|\Z)(?:[ \t\r]*\n)*"
+    r"(?:\[FINDINGS_COUNT: 0\][ \t\r]*(?:\n|\Z)(?:[ \t\r]*\n)*)?"
+    r"(?:[ \t\r]*\Z|(?= {0,3}(#{1,6})[ \t]))",
     re.IGNORECASE | re.MULTILINE,
 )
 

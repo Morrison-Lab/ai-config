@@ -627,7 +627,8 @@ Worked-example case records for the rules below live in
 
    Relay one model per comment, with the first line `Cross-model review by <provider>, model <model>, of head <sha>`, the model id in backticks.
    For a reviewer that reports no model, such as agy, the first line `Cross-model review of head <sha> by **agy**` works too ([ai-config#7178](https://github.com/Morrison-Lab/ai-config/issues/7178)).
-   Put nothing after the name, or exactly `, its default model`: any other wording gets an identity of its own.
+   Put nothing after the name, or exactly `, its default model`.
+   A line that names a model or a second reviewer gets an identity of its own.
    Such a relay's later clean replaces that reviewer's earlier not-clean, and never breaks another model's tie.
    Quote the reviewer's own verdict on a line of its own, `> Verdict: clean` or `> Verdict: not clean`.
    The checker also reads a cross-model relay that covers several models ("Cross-model reviews by ..., from models `a` and `b`") or names none, and it fails closed on one ([ai-config#6281](https://github.com/Morrison-Lab/ai-config/issues/6281)).

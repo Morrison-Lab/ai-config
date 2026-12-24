@@ -10700,6 +10700,11 @@ Reviewed-Commit: 3a7b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b
         ("a code span before the words of a second Blocking heading",
          "### Blocking findings\n\nNone.\n\n### `parse()` Blocking issues\n\n"
          "None.", "not-clean"),
+        ("an empty Blocking findings section with CRLF line ends",
+         "### Blocking findings\r\n\r\nNone.\r\n\r\n### Summary\r\n", "clean"),
+        ("a Blocking findings section with CRLF line ends and a finding",
+         "### Blocking findings\r\n\r\nNone.\r\n\r\nThe parser drops a row.\r\n",
+         "not-clean"),
         ("a code span on the Blocking heading",
          "### Blocking findings `x`\n\nNone.", "not-clean"),
         ("an empty Blocking section beside one with a fenced finding",

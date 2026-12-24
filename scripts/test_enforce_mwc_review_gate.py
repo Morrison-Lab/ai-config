@@ -2485,6 +2485,11 @@ def gh_result(rc=0, stdout="", stderr=""):
     return MagicMock(returncode=rc, stdout=stdout, stderr=stderr)
 
 
+def run_origin(workflow, event="pull_request"):
+    """The `gh` result for one Actions run's workflow file and event."""
+    return gh_result(stdout=f".github/workflows/{workflow}.yml\t{event}\n")
+
+
 class TestMain(unittest.TestCase):
     def run_main(self, payload, view=None, comments=None, side_effect=None):
         """Run main() with `gh` mocked: first call is `gh pr view`, second is
@@ -2931,7 +2936,8 @@ class TestMain(unittest.TestCase):
             side_effect=[gh_result(stdout=json.dumps(view_payload)),
                          gh_result(stdout=json.dumps(state["comments"])),
                          gh_result(stdout=json.dumps([])),
-                         gh_result(stdout=json.dumps(rest_check_runs))],
+                         gh_result(stdout=json.dumps(rest_check_runs)),
+                         run_origin("claude-review"), run_origin("claude-review")],
         )
         self.assertEqual(decision["decision"], "allow")
 
@@ -2961,6 +2967,75 @@ class TestMain(unittest.TestCase):
         decision = gate.evaluate(MERGE_CMD, state)
         self.assertEqual(decision["decision"], "deny")
         self.assertIn("build", decision["reason"])
+
+    def rest_cancelled_after_success(self, *run_lookups, rollup=None):
+        """Decide a merge whose REST rows show run 1 succeeding, then run 2 cancelled."""
+        state = pr(comments=[CLEAN_VERDICT], checks=[])
+        if rollup:
+            state["statusCheckRollup"] = rollup
+        view_payload = {k: state[k] for k in
+                        ("url", "author", "reviews", "statusCheckRollup",
+                         "headRefOid", "reviewRequests") if k in state}
+        rows = [
+            {"name": "validate", "status": "completed", "conclusion": conclusion,
+             "completed_at": f"2026-12-22T08:0{run}:00Z",
+             "details_url": f"https://github.com/o/r/actions/runs/{run}/job/1"}
+            for run, conclusion in ((1, "success"), (2, "cancelled"))
+        ]
+        return self.run_main(
+            self.payload(MERGE_CMD),
+            side_effect=[gh_result(stdout=json.dumps(view_payload)),
+                         gh_result(stdout=json.dumps(state["comments"])),
+                         gh_result(stdout=json.dumps([])),
+                         gh_result(stdout=json.dumps(rows)), *run_lookups],
+        )[0]
+
+    def test_rest_cancelled_run_beside_success_of_its_workflow_allows(self):
+        """The cancelled run came last, and both runs are of one workflow (ai-config#7129)."""
+        self.assertEqual(
+            self.rest_cancelled_after_success(run_origin("validate"), run_origin("validate"))["decision"],
+            "allow")
+
+    def test_rest_cancelled_pr_run_beside_dispatched_success_allows(self):
+        """A dispatched run and a pull_request run both evaluate the PR."""
+        self.assertEqual(
+            self.rest_cancelled_after_success(
+                run_origin("validate"), run_origin("validate", "workflow_dispatch"))["decision"],
+            "allow")
+
+    def test_rest_cancelled_run_beside_other_success_denies(self):
+        """Another workflow, a push run, or a run that cannot be read excuses nothing."""
+        failed = gh_result(rc=1, stderr="HTTP 403")
+        lookups = {
+            "another workflow": (run_origin("lint"), run_origin("validate")),
+            "push success": (run_origin("validate"), run_origin("validate", "push")),
+            "cancelled run unreadable": (failed,),
+            "success unreadable": (run_origin("validate"), failed),
+            "lookup timed out": (gate.subprocess.TimeoutExpired("gh", 2),),
+        }
+        for label, results in lookups.items():
+            with self.subTest(label):
+                self.assertEqual(self.rest_cancelled_after_success(*results)["decision"], "deny")
+
+    def test_cancelled_run_beside_same_named_workflow_denies(self):
+        """The rollup shows a display name, which another workflow file may share."""
+        rollup = [{"name": "validate", "workflowName": "CI", "status": "COMPLETED",
+                   "conclusion": "SUCCESS", "completedAt": "2026-12-22T08:01:00Z",
+                   "detailsUrl": "https://github.com/o/r/actions/runs/1/job/1"}]
+        self.assertEqual(
+            self.rest_cancelled_after_success(
+                run_origin("lint"), run_origin("validate"), rollup=rollup)["decision"],
+            "deny")
+
+    def test_run_lookups_are_bounded(self):
+        rollup = [{"name": "validate", "conclusion": conclusion,
+                   "detailsUrl": f"https://github.com/o/r/actions/runs/{run}/job/1"}
+                  for run, conclusion in enumerate(["CANCELLED"] + ["SUCCESS"] * 40)]
+        answers = [run_origin("validate")] + [run_origin("lint")] * 40
+        with patch.object(gate.subprocess, "run", side_effect=answers) as lookup:
+            gate.mark_cancelled_after_pass(rollup, "o/r", None)
+        self.assertEqual(lookup.call_count, gate.MAX_RUN_LOOKUPS)
+        self.assertFalse(rollup[0]["sameJobPassed"])
 
     def test_check_runs_from_rest_unresolved_cancelled_run_denies(self):
         state = pr(comments=[CLEAN_VERDICT], checks=[])

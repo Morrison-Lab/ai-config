@@ -1527,6 +1527,67 @@ def extract_actions_run_id(check):
     return None
 
 
+# Runs that evaluate a PR, which may stand in for each other. A `push` run tests
+# the branch alone, so it never excuses a PR run. Same grouping as `_event_group`
+# in scripts/check-pr-fully-clean.py.
+PR_COMPATIBLE_EVENTS = {"pull_request", "pull_request_target", "workflow_dispatch"}
+# One API call each. Together they must fit this hook's own time limit, since a
+# hook that times out blocks nothing.
+MAX_RUN_LOOKUPS = 6
+RUN_LOOKUP_SECONDS = 2
+
+
+def read_run_origin(repo, run_id, cwd):
+    """(workflow file, event group) of an Actions run, or None when it cannot be read."""
+    try:
+        result = run_gh(
+            ["api", f"repos/{repo}/actions/runs/{run_id}", "--jq", "[.path, .event] | @tsv"],
+            cwd, timeout=RUN_LOOKUP_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return None
+    path, _, event = result.stdout.strip().partition("\t")
+    if result.returncode != 0 or not path or not event:
+        return None
+    return path, "pr" if event in PR_COMPATIBLE_EVENTS else event
+
+
+def mark_cancelled_after_pass(rollup, repo, cwd):
+    """Set `sameJobPassed` on each cancelled run whose own job also passed on this head.
+
+    "Own job" is the same job name, workflow file and event group, read from the
+    runs themselves: a rollup's workflow name is only a display name, and may be
+    missing. The run id is no part of it, since a re-run keeps its run's id, so
+    two jobs of one run that share a name count as one, as in the checker.
+    `evaluate()` then excuses the cancelled run whichever ran last
+    (ai-config#7129). A run that cannot be read is never marked, which leaves
+    the later-success rule in force.
+    """
+    origins = {}
+
+    def origin(check):
+        """(workflow file, event group) of the check's run, or None when unknown."""
+        run_id = extract_actions_run_id(check)
+        if run_id is None:
+            return None
+        if run_id not in origins:
+            if len(origins) >= MAX_RUN_LOOKUPS:
+                return None
+            origins[run_id] = read_run_origin(repo, run_id, cwd)
+        return origins[run_id]
+
+    passes = {}
+    for check in rollup:
+        if check.get("conclusion") == "SUCCESS":
+            passes.setdefault(check.get("name"), []).append(check)
+    for check in rollup:
+        candidates = passes.get(check.get("name"), [])
+        if check.get("conclusion") != "CANCELLED" or not candidates:
+            continue
+        own = origin(check)
+        check["sameJobPassed"] = own is not None and any(origin(c) == own for c in candidates)
+
+
 # A maintainer's comment on a PR is feedback until a push answers it. Ezra,
 # 2026-10-17: sds#278 merged with two of his suggestions unread and pds#196
 # nearly did, because no gate re-listed comments right before the merge call.
@@ -2054,6 +2115,9 @@ def evaluate(cmd, pr_data, override=False, mwr=False):
     # entries carry only state (FAILURE/ERROR/PENDING/EXPECTED/SUCCESS).
     # Concurrency `cancel-in-progress` leaves a superseded run `cancelled` beside
     # a later success with the same job name and workflow on the same SHA (ai-config#1697, #3343, #3800).
+    # A cancelled job says nothing about the code, so an earlier success counts too
+    # once `mark_cancelled_after_pass` has read that both runs are of one workflow
+    # file and event group (ai-config#7129).
     latest_success = {}
     latest_success_run_id = {}
     for idx, check in enumerate(status_rollup):
@@ -2086,7 +2150,8 @@ def evaluate(cmd, pr_data, override=False, mwr=False):
         if conc in BLOCKED_CI_CONCLUSIONS:
             run_id = extract_actions_run_id(check)
             is_superseded_cancelled = conc == "CANCELLED" and (
-                latest_success.get(key, ("", -1)) > cand
+                bool(check.get("sameJobPassed"))
+                or latest_success.get(key, ("", -1)) > cand
                 or (run_id is not None and latest_success_run_id.get(key, -1) > run_id)
             )
             if is_superseded_cancelled:
@@ -2400,9 +2465,10 @@ def parse_gh_pr_merge(cmd):
         return False, ""
     return True, positionals[1] if len(positionals) > 1 else ""
 
-def run_gh(args, cwd):
+def run_gh(args, cwd, timeout=None):
     return subprocess.run(
-        ["gh"] + args, cwd=cwd, capture_output=True, text=True, encoding="utf-8"
+        ["gh"] + args, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
+        timeout=timeout,
     )
 
 
@@ -2703,6 +2769,7 @@ def fetch_pr_data(cmd, cwd, target_repo=None, target_number=None):
                 "startedAt": cr.get("started_at") or "",
                 "detailsUrl": details,
             })
+        mark_cancelled_after_pass(existing_rollup, url_match.group(1), cwd)
         pr_data["statusCheckRollup"] = existing_rollup
 
     # Resolution is reported only by GraphQL, so a failed fetch denies rather

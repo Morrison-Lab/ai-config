@@ -268,6 +268,15 @@ API_ONE_RX = re.compile(
     r"repos/[\w.-]+/([\w.-]+)/pulls/(\d+)(?![\w/])|/merge_requests/(\d+)(?![\w/])"
 )
 SCRIPT_RX = re.compile(r"\b(?:check-pr-fully-clean|build-pr-payload)\.py\b([^|;&\n]*)")
+# The checker's options that take a value, with that value: a waived run id or a
+# number in the waiver words is not the PR number (ai-config#5566). The closing
+# quote is optional because SCRIPT_RX stops at a `;` inside quoted words. The
+# test compares the list with check-pr-fully-clean.py's own options.
+SCRIPT_VALUE_OPT_RX = re.compile(
+    r"\s--(?:waive-check-run|waive-reviewer|waiver-words|quorum|from-json"
+    r"|annotations-read|annotations-base|reviewer-out-of-quota)"
+    r"""(?:=|\s+)(?:"[^"]*"?|'[^']*'?|\S+)"""
+)
 REPO_FLAG_RX = re.compile(r"(?:-R|--repo)[ =]['\"]?[\w.-]+/([\w.-]+)")
 PR_LIST_CMD_RX = re.compile(
     r"\bgh pr (list|status)\b|\bglab mr list\b|\bgh search prs\b"
@@ -344,7 +353,8 @@ def classify_call(block):
             if not JQ_FLAG_RX.search(cmd) or MERGEABLE_FIELD_RX.search(cmd):
                 merge.add(ref)
         for s in SCRIPT_RX.finditer(cmd):
-            n = re.search(r"\s#?(\d+)\b", REPO_FLAG_RX.sub(" ", s.group(1)))
+            args = SCRIPT_VALUE_OPT_RX.sub(" ", s.group(1))
+            n = re.search(r"\s#?(\d+)\b", REPO_FLAG_RX.sub(" ", args))
             if n:
                 ref = (own_repo(s.group(1)), n.group(1))
                 prs.add(ref)

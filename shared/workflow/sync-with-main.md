@@ -44,13 +44,13 @@ Merge stacked PRs with a merge commit.
 There is no bare override, so `MERGE_MAIN_FOR` cannot be left on: it passes only when it names a real fix.
 Fetch `main` in its own command first: the hook denies a `git pull` of `main`, and a merge of `main` after a fetch in the same command, since it could judge those only on a stale or missing local ref.
 Reviewers flag a routine main merge the hook did not see, per the [adversarial reviewer's section](../../.claude/agents/adversarial-reviewer.md#routine-merges-of-main-into-a-pr-branch).
-When one of the four cases holds, the merge needs no asking (Ezra, 2026-10-22: "yes, always").
+When one of the cases (a) to (e) holds, the merge needs no asking (Ezra, 2026-10-22: "yes, always").
 Say so after.
 
-- **Do:** merge `main` when the PR conflicts, when it needs a named fix, when the checker calls the head stale, or when its runs name a stacked base that merged and was deleted.
+- **Do:** merge `main` when the PR conflicts, when it needs a named fix, when the checker calls the head stale, when its runs name a stacked base that merged and was deleted, or when its CI never started.
 - **Don't:** merge `main` because it moved, to freshen a PR before review, or once per sweep.
 
-The rest of this page, which says to fetch and merge before every push, applies only when one of the four cases holds.
+The rest of this page, which says to fetch and merge before every push, applies only when one of the cases (a) to (e) holds.
 
 A PR that is already fully clean on its current head and waiting for a merge word costs the most when `main` is merged in without need.
 The merge moves the head and voids the Clean review and the checker pass (ids#47 lost its Clean verdict this way, 2026-11-07, [ai-config#5093](https://github.com/Morrison-Lab/ai-config/issues/5093)).

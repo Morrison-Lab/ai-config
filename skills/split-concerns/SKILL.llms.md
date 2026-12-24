@@ -43,6 +43,11 @@ Examples: - Refactor + substantive modification (behavior change, bug fix, featu
 
 When one large PR is already open and its concerns depend on each other, split it into a stack of narrower PRs rather than into independent ones ([ai-config#3598](https://github.com/Morrison-Lab/ai-config/issues/3598)). Each PR in the stack is small enough to review on its own, and earlier ones can merge while later ones are still in review.
 
+The steps below are only for the pieces that need another piece. Run the two tests in [`stack-prs`](../../skills/stack-prs/SKILL.llms.md) (dependency and overlap) on each piece first.
+
+- **Do:** base a piece on `main` when neither test passes for it, and open it as a PR of its own.
+- **Don’t:** stack a piece on another only because both came out of one PR. A split made for a size cap often adds separate files, and stacking those turns parallel PRs into a chain of rebuilds ([ai-config#5606](https://github.com/Morrison-Lab/ai-config/issues/5606)).
+
 1.  **Order the concerns** so that each one needs only the ones before it: refactors and renames first, then the substantive change, then docs that cover it ([refactor-before-modifying-substance](../../shared/principles/refactor-before-modifying-substance.md)). Keep each change’s tests in the same layer as the change, so every layer passes CI on its own.
 2.  **Build each layer from the original branch’s diff.** Start the first branch from the commit the original branch forked from, `git merge-base <base-branch> <original-branch>`, not from the base’s current tip, so that step 3’s comparison is not polluted by commits the base gained since. Start each later branch from the tip of the one before it. Bring in a layer’s whole files with `git checkout <original-branch> -- <paths>`, or with `git cherry-pick` when the original commits already follow the split. When two layers change the same file, take only this layer’s hunks with `git restore -p --source=<original-branch> -- <path>`.
 3.  **Prove nothing was lost or added:** `git diff <original-branch> <top-of-stack>` must be empty.

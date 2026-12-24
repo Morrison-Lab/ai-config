@@ -488,6 +488,34 @@ CASES = [
         False,
         "raise an exception",
     ),
+    (
+        [TOOL, say(
+            "I'll raise the issue with the registrar in my email."
+        )],
+        False,
+        "a statement about raising a matter",
+    ),
+    (
+        [TOOL, say(
+            "I'll open an issue for the flaky test now."
+        )],
+        False,
+        "a plan, not an offer",
+    ),
+    (
+        [TOOL, say(
+            "I'll open the issue page and check its labels."
+        )],
+        False,
+        "opening an issue's page",
+    ),
+    (
+        [TOOL, say(
+            "I could file an issue about the flaky test if you like."
+        )],
+        True,
+        "could file, asked back",
+    ),
 ]
 
 

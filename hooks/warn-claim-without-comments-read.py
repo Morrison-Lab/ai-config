@@ -485,7 +485,8 @@ def command_reads_comments(command, number):
             continue
         # `gh api` sends a POST once any field or input is given, unless GET
         # is named; a review is posted with `-f event=APPROVE` and no body.
-        if not RX_API_GET.search(rest) and RX_API_WRITE.search(rest):
+        if (not RX_API_GET.search(m.group(0) + rest)
+                and RX_API_WRITE.search(rest)):
             continue
         return True
     return False

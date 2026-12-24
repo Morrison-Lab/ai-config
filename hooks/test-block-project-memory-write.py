@@ -78,6 +78,8 @@ CASES = [
      "bash: a redirect to a quoted target"),
     ({"tool_name": "Bash", "tool_input": {"command": "cp MEMORY.md " + STORE_DIR + "/notes.md"}}, True,
      "bash: the index copied to another name"),
+    ({"tool_name": "Bash", "tool_input": {"command": "cp MEMORY.md " + STORE_DIR + "/me.github.io"}}, False,
+     "bash: the index copied into a directory with a dot in its name"),
     ({"tool_name": "Bash", "tool_input": {"command": "cp -rt " + STORE_DIR + " a"}}, True,
      "bash: cp -rt into the store"),
     ({"tool_name": "Bash", "tool_input": {"command": "cp -t" + STORE_DIR + " a"}}, True,

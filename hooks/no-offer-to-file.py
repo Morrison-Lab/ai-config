@@ -32,7 +32,7 @@ import tempfile
 # issue" and not "a follow-up PR", which the user may want to decide.
 ISSUE = (r"(an?|the|that|this) "
          r"((?!(?:pr|mr|pull|for|that|to|and|in|on|of|when|which)\b)[\w-]+ ){0,3}"
-         r"(issue|follow-?up)(?![\w-])(?! (?:pr|mr|pull|commit)\b)")
+         r"(issue|follow-?up)(?![\w-])(?! (?:pr|mr|pull|commit|page)\b)")
 
 PATTERNS = [
     r"want me to (file|open an issue|record|save|capture|note)",
@@ -52,7 +52,9 @@ PATTERNS = [
     # article and the noun, so "I can open a PR that fixes the issue" does not
     # match, and "it" must end the question, so "Should I open it as a draft?"
     # does not either.
-    r"\bi( can| could| will|'ll) (also )?(open|raise) " + ISSUE,
+    # "I'll open an issue now" is a plan, not an offer, so "will" counts only
+    # after "if you want".
+    r"\bi (can|could) (also )?(file|open|raise) (?=an? )" + ISSUE,
     r"\bif you('d)? (want|like)( it)?,? i( can| could| will|'ll) (also )?"
     r"(file|open|raise|record) ((it|one)(?=\s*([.!?)\n]|$))|" + ISSUE + ")",
     r"\b(should|shall) i (open|raise) ((it|one)( now| there| too)?(?=\?)|"

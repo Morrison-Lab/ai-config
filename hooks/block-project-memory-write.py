@@ -108,7 +108,7 @@ def copy_destination(program, args):
     only_index = (
         words
         and all(os.path.basename(w) == "MEMORY.md" for w in words)
-        and not os.path.splitext(target)[1]
+        and not re.search(r"\.(md|txt|json|ya?ml)$", target, re.I)
     )
     return target if is_store_word(target) and not only_index else None
 

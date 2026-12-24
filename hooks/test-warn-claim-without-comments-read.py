@@ -278,6 +278,8 @@ for command, expected, label in [
      "deleting a review does NOT discharge"),
     ("gh api repos/o/r/pulls/1544/reviews --method GET -f per_page=100", True,
      "a named GET with a query field discharges"),
+    ("gh api -X GET repos/o/r/issues/1544/comments -F per_page=100", True,
+     "a GET named before the path discharges"),
 ]:
     check(label, hook.command_reads_comments(command, "1544"), expected)
 check("prose quoting the qualifying view does not discharge",

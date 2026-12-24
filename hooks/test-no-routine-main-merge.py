@@ -240,10 +240,11 @@ with tempfile.TemporaryDirectory() as root:
     write_fake_exe(stub, "gh", "#!/usr/bin/env python3\n"
           "import os, sys\n"
           "a = ' '.join(sys.argv[1:])\n"
-          "n = 'pulls' if '/commits/' in a else 'runs'\n"
+          "n = 'pulls' if '/commits/' in a else 'pr' if '/pulls/' in a else 'runs'\n"
           "p = os.path.join(os.environ['FAKE_GH'], n + '.json')\n"
           "if not os.path.exists(p):\n    sys.exit(1)\n"
-          "print(open(p, encoding='utf-8').read())\n")
+          "print(open(p, encoding='utf-8').read())\n"
+          "if os.path.exists(p + '.next'):\n    os.replace(p + '.next', p)\n")
     fake = os.path.join(root, "fake")
     os.makedirs(fake)
     gh_env = {"PATH": stub + os.pathsep + os.environ["PATH"], "FAKE_GH": fake}
@@ -266,7 +267,7 @@ with tempfile.TemporaryDirectory() as root:
     old = stale_head(UNFILTERED)
 
     def serve(open_pr=True, sha=None, events=(), updated="2020-01-01T00:00:00Z", base="main"):
-        prs = [{"state": "open" if open_pr else "closed", "head": {"sha": sha or old},
+        prs = [{"number": 7, "state": "open" if open_pr else "closed", "head": {"sha": sha or old},
                 "base": {"ref": base}, "updated_at": updated}]
         pr_runs = sum(e == "pull_request" for e in events)
         for name, body in (("pulls", prs), ("runs", {"total_count": pr_runs})):
@@ -311,6 +312,27 @@ with tempfile.TemporaryDirectory() as root:
     git("config", "remote.origin.url", "http://127.0.0.1:1/git/o/r", cwd=repo)
     check("no-pr-ci: non-github remote", run(E, repo, env_extra=gh_env), "deny")
     git("config", "remote.origin.url", "https://github.com/o/r.git", cwd=repo)
+    # (a) by GitHub's answer: a conflict local git cannot see (ai-config#6463).
+    # A plain merge and one whose named fix is not on main both pass on it.
+    for label, state, kw, want in [
+            ("conflict", {"mergeable": False, "mergeable_state": "dirty"}, {}, "allow"),
+            ("mergeable", {"mergeable": True}, {}, "deny"),
+            ("not mergeable, no conflict", {"mergeable": False, "mergeable_state": "blocked"}, {}, "deny"),
+            ("still computing", {"mergeable": None}, {}, "deny"),
+            ("unreadable", None, {}, "deny"),
+            ("stacked PR", {"mergeable": False, "mergeable_state": "dirty"}, {"base": "release/x"}, "deny"),
+            ("closed PR", {"mergeable": False, "mergeable_state": "dirty"}, {"open_pr": False}, "deny"),
+            ("PR head is another commit", {"mergeable": False, "mergeable_state": "dirty"}, {"sha": "0" * 40}, "deny")]:
+        serve(events=["pull_request"], **kw)
+        write(os.path.join(fake, "pr.json"), json.dumps(state))
+        for command in (M[1:], "MERGE_MAIN_FOR='#99'" + M):
+            check(f"GitHub says {label}: {command}", run(command, repo, env_extra=gh_env), want)
+    # GitHub's first answer is often null; the next read holds the result.
+    serve(events=["pull_request"])
+    write(os.path.join(fake, "pr.json"), json.dumps({"mergeable": None}))
+    write(os.path.join(fake, "pr.json.next"), json.dumps({"mergeable": False, "mergeable_state": "dirty"}))
+    check("GitHub says conflict on the second read", run(M[1:], repo, env_extra=gh_env), "allow")
+    os.remove(os.path.join(fake, "pr.json"))
     # A head with no pull_request run is by design when every workflow filters.
     for label, wf, want in [
             ("list form", "on: [pull_request, push]\njobs: {}\n", "allow"),

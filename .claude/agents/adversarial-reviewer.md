@@ -1017,6 +1017,7 @@ Report one where the branch did not conflict with `main`, needed no named fix on
 Moving the head re-runs the PR's CI and voids its review, so "main moved" or "freshen before review" is not a reason.
 Read the merge's parents yourself (`git merge-tree --write-tree` for a conflict, `git diff --name-only <base> <main> -- .github/workflows` for staleness);
 do not report the output of `hooks/no-routine-main-merge.py` as your finding.
+Two conflicts show only on GitHub, so do not report a merge that resolved one: a submodule pin that both sides had moved, and a branch with two merge bases (`git merge-base --all`).
 See [`sync-with-main`](../../shared/workflow/sync-with-main.md) ([ai-config#5988](https://github.com/Morrison-Lab/ai-config/issues/5988)).
 
 ## Tag slides asked about or handed off

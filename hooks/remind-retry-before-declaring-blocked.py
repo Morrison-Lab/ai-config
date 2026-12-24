@@ -228,9 +228,19 @@ BASH_TOOLS = (
 MESSAGE_FILE = os.path.join(
     os.path.dirname(os.path.realpath(__file__)), "messages",
     "remind-retry-before-declaring-blocked.md")
-FALLBACK = ("Retry the identical call once, never reworded or rerouted; "
-            "after its second denial, stop and hand the user the decision "
-            "(ai-config#3008).")
+# One short text per section, so an unreadable message file still gives advice
+# that matches the stretch: the first denial says retry once, a later one says
+# the retry is spent and the decision is the user's (ai-config#3008).
+FALLBACKS = {
+    "first": ("Retry the identical call once, never reworded or rerouted; "
+              "after its second denial, stop and hand the user the decision "
+              "(ai-config#3008)."),
+    "spent": ("That retry is spent: stop and hand the user the decision, and "
+              "do not reword or reroute the call (ai-config#3008)."),
+    "variants": ("{shapes} distinct commands are standing denied: stop "
+                 "generating new shapes and hand the user the decision."),
+    "tail": "Report the {session} denial count to the user.",
+}
 SECTION_MARK = "<!-- section: "
 
 
@@ -239,12 +249,12 @@ def prose_sections():
 
     Paragraphs (blank-line separated) keep their own line; lines inside one
     are joined by single spaces. An unreadable file gives {}, so every lookup
-    falls back to FALLBACK instead of failing the reminder.
+    falls back to FALLBACKS instead of failing the reminder.
     """
     try:
         with open(MESSAGE_FILE, encoding="utf-8") as fh:
             raw = fh.read()
-    except OSError as exc:
+    except (OSError, ValueError) as exc:  # ValueError: a bad UTF-8 byte
         print(f"remind-retry-before-declaring-blocked: cannot read "
               f"{MESSAGE_FILE} ({exc}); using the short message",
               file=sys.stderr)
@@ -494,12 +504,14 @@ def message(label, stretch, total, shapes=1):
     # Ezra settled the rule on ai-config#3008 (2026-12-23): one identical
     # retry, then stop and hand the user the decision.
     sections = prose_sections()
-    act = sections.get("first" if stretch == 1 else "spent", FALLBACK) + "\n"
+    key = "first" if stretch == 1 else "spent"
+    act = sections.get(key, FALLBACKS[key]) + "\n"
     warn = ""
     if shapes > 1:
-        warn = sections.get("variants", FALLBACK).replace(
+        warn = sections.get("variants", FALLBACKS["variants"]).replace(
             "{shapes}", str(shapes)) + "\n"
-    tail = sections.get("tail", FALLBACK).replace("{session}", session)
+    tail = sections.get("tail", FALLBACKS["tail"]).replace(
+        "{session}", session)
     return head + act + warn + tail
 
 

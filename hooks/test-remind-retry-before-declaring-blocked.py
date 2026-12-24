@@ -659,6 +659,54 @@ try:
 finally:
     shutil.rmtree(sdir, ignore_errors=True)
 
+
+def run_without_message_file(recs, raw_bytes=None):
+    """Run a copy of the hook whose messages/ file is missing or corrupt.
+
+    The hook finds its message file next to its own real path, so a copy in a
+    scratch directory with no messages/ directory (or one holding `raw_bytes`)
+    exercises the fallback texts.
+    """
+    global HOOK
+    scratch = tempfile.mkdtemp()
+    real_hook = HOOK
+    try:
+        copy = os.path.join(scratch, os.path.basename(real_hook))
+        shutil.copy(real_hook, copy)
+        if raw_bytes is not None:
+            os.mkdir(os.path.join(scratch, "messages"))
+            with open(os.path.join(
+                    scratch, "messages",
+                    "remind-retry-before-declaring-blocked.md"), "wb") as fh:
+                fh.write(raw_bytes)
+        HOOK = copy
+        tpath = write_transcript(recs)
+        sentinel = tempfile.mkdtemp()
+        try:
+            return invoke(tpath, sentinel)
+        finally:
+            os.unlink(tpath)
+            shutil.rmtree(sentinel, ignore_errors=True)
+    finally:
+        HOOK = real_hook
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+FIRST_DENIAL = [use("t1"), denial("t1")]
+SECOND_DENIAL = [use("t1"), denial("t1"), use("t2"), denial("t2")]
+for label, raw in (("missing message file", None),
+                   ("corrupt message file (invalid UTF-8)", b"\xff\xfe\x00")):
+    out_first = run_without_message_file(FIRST_DENIAL, raw)
+    out_spent = run_without_message_file(SECOND_DENIAL, raw)
+    content += [
+        ("retry the identical call once" in out_first.lower(),
+         f"{label}: the first denial still advises one identical retry"),
+        ("stop and hand the user the decision" in out_spent,
+         f"{label}: the second denial still says stop and hand over"),
+        ("retry the identical call once" not in out_spent.lower(),
+         f"{label}: the second denial does not advise another retry"),
+    ]
+
 for ok, desc in content:
     wrong += not ok
     print(f"  {'ok' if ok else 'WRONG':<7} {desc}")

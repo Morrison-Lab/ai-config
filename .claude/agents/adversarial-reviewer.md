@@ -1185,6 +1185,15 @@ On a notes-repo diff that adds or edits a definition div, check where each brack
 Flag a citation placed right after the defined term, or anywhere mid-sentence, when the source supports the whole definition: it goes after the claim, at the end of the definition's sentence.
 See [`citations`](../../shared/writing/citations.md#put-a-citation-right-after-the-claim-it-supports) and psw's [Place a citation right after the claim it supports](https://morrison-lab.github.io/psw/chapters/citations-evidence.html#place-citation-after-claim) ([gha#2346](https://github.com/Morrison-Lab/gha/issues/2346)).
 
+## Claim argued in a remark
+
+On a notes-repo diff that adds or edits a `#rem-` or `.remark` div, read the remark for a claim about the math that it gives reasons for.
+Flag it: the claim belongs in a result div with a proof.
+A synonym, some history, a scope limit or a motivation is commentary, so do not flag it.
+For a claim that something has mean zero, also check that the statement and its proof name what the mean is conditioned on.
+gha's `check-results-in-remarks` flags only a remark that displays an equation, so read the prose yourself.
+See [`quarto-remarks-vs-callouts`](../../shared/writing/quarto-remarks-vs-callouts.md#a-claim-argued-in-a-remark-is-a-result) ([ai-config#6979](https://github.com/Morrison-Lab/ai-config/issues/6979)).
+
 ## Definition that says what the term does
 
 On a notes-repo diff that adds or edits a definition div for a noun, check that its defining sentence says what the term is ("A **function** ... is a subset of ..."), not what it does ("A function ... assigns to each ...").

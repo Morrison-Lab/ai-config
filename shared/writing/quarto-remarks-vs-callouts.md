@@ -44,6 +44,19 @@ no theorem-type div goes inside it
 A claim that needs a proof is a result div, not a remark;
 a concrete instance is an example div.
 
+## A claim argued in a remark is a result
+
+Read each remark you write for a claim it argues for.
+The tell is a statement about the math followed by its reasons ("because", "so", "since", "to see why"), even with no displayed equation and no word such as "theorem".
+Such a claim goes in a result div (`#thm-`, `#lem-`, `#cor-` or `#prp-`) with a proof, and the remark keeps only the commentary.
+Motivation ("this matters because ...") is not a claim about the math, so it stays in the remark.
+
+When the claim says that something has mean zero, name what the mean is conditioned on, in the statement and in the proof.
+"The error has mean zero given the inputs" and "the error has mean zero" are different claims, and only the first makes the function the conditional mean.
+
+gha's `check-results-in-remarks` ([gha#1571](https://github.com/Morrison-Lab/gha/issues/1571)) sees a claim only when the remark displays an equation, so a claim made in prose rests on this rule and on the reviewer.
+(Ezra, 2026-12-21, on a pds remark that argued in prose that requiring mean zero does not change which distributions the data can have: "should the remark be a result?")
+
 ## Source credits: a bare citation goes in the div, prose goes in a remark
 
 A credit that is only a citation goes inside the definition or result div.
@@ -75,6 +88,8 @@ James et al. write the quantity as $\generr$, without the argument.
 - **Do:** put "R's `var()` divides by $n - 1$, not $n$" in a `.callout-tip`.
 - **Don't:** put a synonym or a historical note in a `.callout-note`.
 - **Don't:** put a result, with or without its proof, in a remark.
+- **Don't:** leave "requiring mean zero does not change which distributions the data can have, because ..." in a remark.
+  State it as a result and prove it.
 
 ## Style remarks like definitions
 

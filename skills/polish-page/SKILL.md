@@ -79,6 +79,7 @@ Read these, rather than working from memory:
 - Every display in a definition div puts the defined symbol on its left, never a bare expression ([`notes-content-rules`](../../shared/writing/notes-content-rules.md#give-every-equation-in-a-definition-a-left-hand-side)).
   gha's `check-definition-equations` fails a definition you touch that lacks one, so fix it in the same pass.
 - An opening motivating problem: check that the page opens, before its first section heading, with a real problem from the field posed as an exercise and solution, and add one when it is missing ([`lecture-conventions`](../../shared/writing/lecture-conventions.md), "Open each chapter or topic page with a motivating problem").
+- Remarks: move a claim that a remark argues for into a result div with a proof ([`quarto-remarks-vs-callouts`](../../shared/writing/quarto-remarks-vs-callouts.md#a-claim-argued-in-a-remark-is-a-result)).
 - Math: [`use-math-macros`](../use-math-macros/SKILL.md).
   Look each operator up in the `macros` repository's `macros.qmd` before writing LaTeX.
   Add a missing macro there instead of writing `\operatorname`.

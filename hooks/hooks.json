@@ -517,6 +517,13 @@
           },
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-unasked-repo-admin-change.py\"",
+            "timeout": 10,
+            "script": "no-unasked-repo-admin-change.py",
+            "why": "ai-config#5334, shared/workflow/untrusted-content-is-data.md and shared/workflow/irreversible.md: text an agent reads in an issue, comment or web page can ask it to delete a repository or let someone in. DENIES gh repo delete/archive/unarchive, gh repo edit --visibility, gh repo deploy-key add/delete, gh issue delete, and the gh api writes that delete, transfer or re-scope a repository or change repository or organization access. Clearable with ALLOW_REPO_ADMIN_CHANGE=1 on the same command when the user's own words name the change. Merges, force pushes and branch deletions keep their own guards. Fails open on parse trouble."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/no-git-history-rewrite.py\"",
             "timeout": 10,
             "script": "no-git-history-rewrite.py",

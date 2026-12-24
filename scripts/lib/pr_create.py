@@ -54,12 +54,12 @@ PUSH_TOOL = re.compile(r"^mcp__github__(?:push_files|create_or_update_file|delet
 GH_PR_CREATE_WORDS = ("create", "new")  # `gh pr new` is a documented alias.
 WRAPPERS = COMMAND_WRAPPERS | {"xargs"}
 # gh api options that take a value, so their value is not the endpoint.
-GH_API_VALUE_OPTS = frozenset({
-    "-X", "--method", "-f", "--raw-field", "-F", "--field", "--input",
-    "-H", "--header", "-q", "--jq", "-t", "--template", "--hostname",
-    "--cache", "-p", "--preview",
+GH_API_LONG_VALUE = frozenset({
+    "--method", "--raw-field", "--field", "--input", "--header", "--jq",
+    "--template", "--hostname", "--cache", "--preview",
 })
-GH_API_FIELD_OPTS = frozenset({"-f", "--raw-field", "-F", "--field", "--input"})
+# `-p` is `--preview`, which takes a value; `--paginate` has no short form (gh 2.89).
+GH_API_SHORT_VALUE = "XfFHpqt"
 # repos/<owner>/<repo>/pulls, or repos/$REPO/pulls with one variable for both.
 REPO_PART = r"(?:(?P<owner>[^/?\s$]+)/(?P<repo>[^/?\s]+)|\$\{?\w+\}?|[^/?\s]+/[^/?\s]+)"
 PULLS_ENDPOINT = re.compile(
@@ -71,6 +71,8 @@ SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
 XARGS_VALUE_OPTS = frozenset({"-I", "-n", "-L", "-P", "-d", "-E", "-s", "-a", "-J", "-R", "-S",
                               "--max-args", "--max-procs", "--max-chars", "--delimiter",
                               "--arg-file", "--process-slot-var"})
+# Options with no value in front of one that takes the next word (`-rI {}`, `-0n 1`).
+XARGS_VALUE_CLUSTER = re.compile(r"\A-[0oprtx]+[InLPdEsaJRS]\Z")
 # Same shape as shellcmd's DASH_C_FLAG: `-c`, `-lc`, `-ce`.
 SHELL_C_FLAG = re.compile(r"\A[-+][A-Za-z]*c[A-Za-z]*\Z")
 # Fallbacks for a command shlex cannot split (an unbalanced quote).
@@ -183,38 +185,61 @@ def _substitutions(text):
     return out
 
 
+def _gh_api_options(args):
+    """(name, value) for each word of `gh api <args>`, read as gh's pflag does.
+
+    A positional's name is "". A short flag's value may be attached, follow
+    `=`, or end a cluster: `-XDELETE`, `-X=DELETE`, `-iXDELETE`, `-iX DELETE`.
+    """
+    words = iter(args)
+    for tok in words:
+        if tok == "--":
+            for rest in words:
+                yield "", rest
+        elif tok.startswith("--"):
+            name, eq, value = tok.partition("=")
+            if name in GH_API_LONG_VALUE and not eq:
+                value = next(words, "")
+            yield name, value
+        elif tok.startswith("-") and len(tok) > 1:
+            letters = tok.partition("=")[0]  # `-i=false` sets a boolean
+            at = next((i for i, c in enumerate(letters) if c in GH_API_SHORT_VALUE), None)
+            if at is None:
+                yield tok, ""
+                continue
+            value = tok[at + 1:]
+            if value.startswith("=") and len(value) > 1:
+                value = value[1:]
+            yield "-" + tok[at], value or next(words, "")
+        else:
+            yield "", tok
+
+
 def _gh_api_endpoint(args):
-    """(endpoint, method, has_field) for `gh api <args>`."""
-    endpoint, method, has_field, i = None, None, False, 0
-    while i < len(args):
-        tok = args[i]
-        if tok.startswith("--method="):
-            method = tok.split("=", 1)[1]
-        elif tok.startswith("-X") and len(tok) > 2:
-            method = tok[2:]
-        elif tok in GH_API_VALUE_OPTS:
-            if tok in ("-X", "--method") and i + 1 < len(args):
-                method = args[i + 1]
-            has_field = has_field or tok in GH_API_FIELD_OPTS
-            i += 2
-            continue
-        elif tok.split("=", 1)[0] in GH_API_FIELD_OPTS and "=" in tok:
-            has_field = True
-        elif len(tok) > 2 and tok[:2] in ("-f", "-F"):
-            has_field = True  # an attached value, `-ftitle=x`
-        elif not tok.startswith("-") and endpoint is None:
-            endpoint = tok
-        i += 1
-    return endpoint, method, has_field
+    """(endpoint, method, fields) for `gh api <args>`.
+
+    FIELDS holds each `-f` or `-F` value, and "" for an `--input` body.
+    """
+    endpoint, method, fields = None, None, []
+    for name, value in _gh_api_options(args):
+        if name == "" and endpoint is None:
+            endpoint = value
+        elif name in ("-X", "--method"):
+            method = value
+        elif name in ("-f", "-F", "--raw-field", "--field"):
+            fields.append(value)
+        elif name == "--input":
+            fields.append("")
+    return endpoint, method, fields
 
 
 def _gh_api_creates_pr(args):
     """True when `gh api <args>` POSTs to a repository's pulls endpoint."""
-    endpoint, method, has_field = _gh_api_endpoint(args)
+    endpoint, method, fields = _gh_api_endpoint(args)
     if endpoint is None or not PULLS_ENDPOINT.match(endpoint):
         return False
     # gh api sends POST when it has fields and no explicit method.
-    return method.upper() == "POST" if method else has_field
+    return method.upper() == "POST" if method else bool(fields)
 
 
 def _curl_creates_pr(args):
@@ -326,7 +351,8 @@ def _xargs_command(args):
     """The command `xargs <args>` runs: its options (`-n1`, `-I {}`) skipped."""
     i = 0
     while i < len(args) and args[i].startswith("-"):
-        i += 2 if args[i] in XARGS_VALUE_OPTS else 1
+        takes_next = args[i] in XARGS_VALUE_OPTS or XARGS_VALUE_CLUSTER.match(args[i])
+        i += 2 if takes_next else 1
     return args[i:]
 
 

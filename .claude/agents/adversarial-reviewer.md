@@ -816,7 +816,9 @@ The writer rule is in [`monitor-pushed-heads`](../../shared/workflow/monitor-pus
 
 ## Figures with a cut value axis
 
-On a diff that draws a figure in any tool or format (a Quarto chunk, matplotlib or plotly for a slide or Word file, a native PowerPoint chart, a Shiny app), check that a bar chart's value axis starts at zero, and that a dot or line plot of a count, rate or proportion that readers compare also starts at zero unless the quantity has no meaningful zero.
+On a diff that draws a figure in any tool or format (a Quarto chunk, matplotlib or plotly for a slide or Word file, a native PowerPoint chart, a Shiny app), check that every axis showing a ratio variable (one with a true zero, such as a count, length, price or rate) includes zero, whatever the mark, scatter plots and horizontal axes included.
+A variable with no true zero (a temperature in Celsius, a calendar year, an index) and a logarithmic axis are exempt.
+A scatter or line plot with no limit set for such an axis is a finding when its data sit away from zero, because the library's default range cuts the axis.
 Flag a caption or speaker note that warns about a cut axis instead of fixing it.
 Read the plotting code yourself, including limits computed at run time;
 do not report the output of `hooks/no-truncated-bar-axis.py` as your finding.

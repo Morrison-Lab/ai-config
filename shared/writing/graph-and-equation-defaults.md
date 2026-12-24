@@ -11,7 +11,8 @@ the exceptions are direct labels, no groups to name, and an inset legend that co
 psc's chapter `.qmd` files hold only include lines, so read the rendered page or the subfiles that cover the edit, not the chapter file ([ai-config#6825](https://github.com/Morrison-Lab/ai-config/issues/6825)).
 When authoring analysis figures, prefer `ggplot2` over base graphics wherever the dependency is available or appropriate to add.
 Title axes in words, not symbols; print ticks as plain numbers ([details](axis-tick-labels.md)).
-Start a bar chart's value axis at zero, and any axis readers judge size against, in every tool and output format, slides and Word included ([details](visuals-everywhere.md#axis-at-zero-in-every-format)).
+Include 0 on every axis that shows a ratio variable (one with a true zero, such as a count, length, price or rate), whatever the mark, scatter plots included, in every tool and output format, slides and Word included
+(Ezra, 2026-12-18, "include 0 for all ratio variables", [details](visuals-everywhere.md#axis-at-zero-in-every-format)).
 One equation per display line unless a reason favors more;
 one `=` per math line ([details](math-derivation-steps.md)).
 Include a visual wherever one helps a reader, in new work and in existing content you touch, as plotly where feasible with a static fallback.

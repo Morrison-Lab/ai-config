@@ -186,7 +186,7 @@ Check the EQUATOR page for the current version before citing one.
 - Colorblind-safe palettes, and do not use color as the only way to tell groups apart;
   pair it with shape or line type.
 - Show the data where possible (points with intervals beat bar charts of means).
-  Start a bar axis at zero.
+  Include zero on every axis that shows a ratio variable, scatter plots included ([details](../../shared/writing/visuals-everywhere.md#axis-at-zero-in-every-format)).
 - Vector formats (PDF, EPS, SVG) for plots;
   raster at 300 dpi or more (600 to 1200 for line art) in TIFF or PNG.
 - Multi-panel figures label panels A, B, C and refer to them in the legend.

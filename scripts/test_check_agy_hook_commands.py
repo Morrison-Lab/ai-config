@@ -205,6 +205,18 @@ class TestMissingInstalledManifest(unittest.TestCase):
         self.assertIn("is missing although", sink.getvalue())
         self.assertNotIn("SKIP", sink.getvalue())
 
+    def test_a_staged_copy_without_the_utf8_flag_is_reported(self):
+        """A copy staged before the flag existed must not report OK (#7200)."""
+        for windows in (True, False):
+            for command, expected in (
+                ("python.exe C:/p/hooks/x.py", 2),
+                ("python.exe -X utf8 C:/p/hooks/x.py", 0),
+            ):
+                findings = CHECKER.check_manifest(
+                    manifest_with(command), canonical=False, windows=windows)
+                flagged = [f for f in findings if "without `-X utf8`" in f]
+                self.assertEqual(len(flagged), expected, (windows, command))
+
     def test_a_missing_canonical_manifest_fails(self):
         """It is checked into the repo, so absence means nothing was examined."""
         with tempfile.TemporaryDirectory() as tmp:

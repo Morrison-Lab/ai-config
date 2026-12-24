@@ -9,7 +9,7 @@
 # cannot see `%APPDATA%\Claude`. The plugin lives under exactly that path, so
 # every hook dies on a file that is plainly there:
 #
-#   PreToolUse:Bash hook error: [python3 "...\hooks\flag-unmeasured-timestamp.py"]:
+#   PreToolUse:Bash hook error: [python3 -X utf8 "...\hooks\flag-unmeasured-timestamp.py"]:
 #   ...python.exe: can't open file '...': [Errno 2] No such file or directory
 #
 # A PreToolUse hook that fails to launch DENIES the call, so the outage is

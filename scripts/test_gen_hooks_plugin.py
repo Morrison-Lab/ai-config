@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -84,6 +85,8 @@ for bad in ('python3 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
             '/usr/bin/python3 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
             'py -3 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
             'python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py" && '
+            'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/y.py"',
+            'sh "${CLAUDE_PLUGIN_ROOT}/hooks/x.sh" && '
             'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/y.py"'):
     try:
         gen.rewrite_command(bad)
@@ -94,6 +97,8 @@ for bad in ('python3 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"',
 check("environment settings before the flagged interpreter are accepted",
       gen.rewrite_command(
           'X=1 python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"'))
+check("a shell hook with a .py argument needs no flag",
+      gen.rewrite_command('sh "${CLAUDE_PLUGIN_ROOT}/hooks/x.sh" y.py'))
 
 
 def commands(node):
@@ -111,12 +116,13 @@ def commands(node):
 
 # The generator reads hooks/hooks.json alone, so the other manifests are held
 # to the flag here.
+RX_FLAGGED = re.compile(r"(?:\w+=\S+ )*" + re.escape(gen.UTF8_FLAG))
 for manifest in ("plugins/ai-config/codex-hooks.json",
                  "plugins/ai-config/hooks.json", ".cursor/hooks.json"):
     found = [c for c in commands(json.loads(
         (gen.ROOT / manifest).read_text(encoding="utf-8"))) if ".py" in c]
     check(f"every Python hook command in {manifest} has the flag",
-          found and all(c.startswith(gen.UTF8_FLAG) for c in found))
+          found and all(RX_FLAGGED.match(c) for c in found))
 
 # The flag is what makes the payload readable where the console is not UTF-8.
 # An ASCII locale stands in for Windows' cp1252, which Linux cannot select.

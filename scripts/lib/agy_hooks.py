@@ -149,6 +149,22 @@ def command_problems(command: str) -> list[str]:
     return problems
 
 
+def utf8_problems(command: str) -> list[str]:
+    """Return a problem when a Python hook command lacks `-X utf8`.
+
+    Without the flag, Windows Python decodes the UTF-8 payload with the ANSI
+    code page, the JSON parse raises, and the hook fails open. A manifest
+    staged before the flag existed still has that form
+    (https://github.com/Morrison-Lab/ai-config/issues/7200).
+    """
+    if not isinstance(command, str) or ".py" not in command:
+        return []
+    if f" {UTF8_FLAG}" in command:
+        return []
+    return ["runs a Python hook without `-X utf8`, so Windows misreads its "
+            "UTF-8 input; re-run bootstrap.sh to refresh a staged copy"]
+
+
 def canonical_problems(command: str) -> list[str]:
     """Return defects specific to the repo's own `plugins/ai-config/hooks.json`.
 

@@ -6,6 +6,23 @@ No hook blocks an unreviewed push: `hooks/no-push-without-self-review.py` did un
 [`self-review-fallback`](self-review-fallback.md) governs *when* a self-review is owed and to what standard.
 This governs *who performs it*, which that fragment left to the author by default.
 
+## When the review has to come before the push
+
+Two steps wait for a clean self-review of the exact head (Ezra, 2026-09, [#3316](https://github.com/Morrison-Lab/ai-config/issues/3316)):
+
+- **A push, or a pull request action, that starts an automated review.**
+  One example is a push to an open pull request whose reviewer runs on each push, drafts included where it reads drafts.
+  Opening a draft in such a repository is another.
+  Pushing work that is not ready spends a review round on it.
+- **Opening a pull request ready for review, or marking a draft ready.**
+  This holds wherever a skill or fragment says to mark a pull request ready, whether or not that text names the review.
+
+Every other push goes early and often, without waiting for a review.
+Commits on the remote cannot be lost with a container, and collaborators can see them.
+
+- **Do:** push unfinished commits to a branch with no pull request, then get the review before opening one that is ready.
+- **Don't:** hold unpushed commits for a review when the push would start none.
+
 ## Why the authoring session cannot be the reviewer
 
 A reviewer's job is to read what the diff **says**.
@@ -860,7 +877,7 @@ Moved to [`self-review-verdict-mechanics.md`](self-review-verdict-mechanics.md#s
 
 ## The review gates the push, not the work --- and it is one round, not a loop
 
-The pre-push self-review rule (its guard is in [`self-review-verdict-mechanics.md`](self-review-verdict-mechanics.md#the-mechanism)) is a gate on a **push**.
+The pre-push self-review rule (its guard is in [`self-review-verdict-mechanics.md`](self-review-verdict-mechanics.md#the-mechanism)) is a gate on a **push that starts a review** ([when](#when-the-review-has-to-come-before-the-push)).
 It is not a rule that the work must stop moving until the reviewer is happy,
 and reading it that way turns one gate into an unbounded loop.
 
@@ -888,18 +905,18 @@ other sessions, it is unbacked-up, and its merge conflict with a moving base
 grows the whole time.
 
 So the gate is per push and the review is of what that push ships.
-No harness has a strict local push guard now, so once a round's fix is verified ---
-its own tests, its own mutation control, its own measurement ---
-push it, and let the next review run against the pushed head, which is the head that matters.
+Once a round's fix is verified (its own tests, its own mutation control, its own measurement), push it.
+Where that push would start a review, get the round's small diff a clean self-review first.
+If the self-review keeps finding things, push the verified commits to a branch with no pull request meanwhile, so they are never held locally.
 
 Keep each round's scope minimal, so its focused diff gets a clean verdict quickly.
 
-- **Do:** push a verified round and let the reviewer read the pushed head.
+- **Do:** push a verified round at once when the push starts no review, and after one clean self-review of that round when it starts one.
 - **Do:** keep the scope of each fix round small.
 - **Do:** batch a round's fixes into one push, per
   [`efficient-pr-babysitting`](efficient-pr-babysitting.md), rather than
   trickling or hoarding.
-- **Don't:** hold a branch until some future round returns clean if the harness allows pushing ---
+- **Don't:** keep commits only on your machine until some future round returns clean ---
   that condition recedes with every fix.
 - **Don't:** read a gate on pushing as a gate on shipping any of the work.
 

@@ -55,7 +55,7 @@ The rest of this page, which says to fetch and merge before every push, applies 
 A PR that is already fully clean on its current head and waiting for a merge word costs the most when `main` is merged in without need.
 The merge moves the head and voids the Clean review and the checker pass (ids#47 lost its Clean verdict this way, 2026-11-07, [ai-config#5093](https://github.com/Morrison-Lab/ai-config/issues/5093)).
 `hooks/no-update-branch-on-clean-pr.py` also denies `update_pull_request_branch`, `gh api .../update-branch` and `gh pr update-branch` there.
-At merge time the no-update rule covers every repository, not only lds (Ezra, 2026-11-14, [#5675](https://github.com/Morrison-Lab/ai-config/issues/5675)): a PR behind only by other PRs' content merges on its current head, and the branch is updated only on a real conflict, a base-drift failure, or a base that requires an up-to-date branch, per the content-only rule in [`fully-clean`](fully-clean.md).
+At merge time the no-update rule covers every repository, not only lds (Ezra, 2026-11-14, [#5675](https://github.com/Morrison-Lab/ai-config/issues/5675)): a PR behind only by other PRs' content merges on its current head, and the branch is updated only on a real conflict or a base-drift failure, per the content-only rule in [`fully-clean`](fully-clean.md).
 
 **lds came first** (Ezra, 2026-11-09, [ai-config#5210](https://github.com/Morrison-Lab/ai-config/issues/5210)): lds stopped routine main merges for the same reason before the rule covered every repository.
 lds keeps one rule of its own: while you have two or more open lds PRs, open no new ones: drive the existing ones to final, or do non-lds work.

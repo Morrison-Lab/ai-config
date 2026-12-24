@@ -2411,43 +2411,18 @@ AGENT_ID_IN_TEXT = re.compile(r"\bagent[-_ ]?id[:=]\s*[`\"']?(?:agent-)?([\w-]+)
 AGENT_ID_FROM_PROSE = re.compile(r"message from [`\"']?agent-?([\w-]+)[`\"']?", re.I)
 
 
-def _subagents_dir(transcript_path: str) -> str:
-    """The `subagents/` directory a hand-back subagent's own transcript and
-    `.meta.json` live under, next to the PARENT session's own transcript file.
+try:
+    from subagent_transcript import own_subagent_transcript as _own_subagent_transcript
+    from subagent_transcript import subagents_dir as _subagents_dir
+except ImportError as _exc:  # broken install: no subagent's transcript is found
+    print(f"no-push-without-self-review: cannot load scripts/lib/subagent_transcript.py ({_exc})",
+          file=sys.stderr)
 
-    Measured layout (Claude Code desktop, Windows, 2026-09-25): a transcript
-    at `<dir>/<session-id>.jsonl` has its subagents under
-    `<dir>/<session-id>/subagents/`.
-
-    A transcript that is itself a subagent's (`.../subagents/agent-<id>.jsonl`,
-    read when the push is made inside that subagent, ai-config#2496) maps to
-    the same `subagents/` directory, on the inference that nested dispatches
-    are stored beside it rather than one level deeper. Not yet measured.
-    """
-    parent = os.path.dirname(transcript_path)
-    if os.path.basename(parent) == "subagents":
-        return parent
-    base = os.path.basename(transcript_path)
-    session_id = base[:-len(".jsonl")] if base.lower().endswith(".jsonl") else base
-    return os.path.join(os.path.dirname(transcript_path), session_id, "subagents")
-
-
-def _own_subagent_transcript(transcript_path: str, agent_id) -> str:
-    """The calling subagent's own transcript, or "" when this push is not
-    made inside a subagent or that file does not exist (ai-config#2496).
-
-    The path follows the layout `_subagents_dir` documents and the hooks
-    reference shows for SubagentStop's `agent_transcript_path`:
-    `<dir>/<session-id>/subagents/agent-<agent_id>.jsonl`. An id that is not
-    a bare filename component resolves to "" rather than to a traversal.
-    """
-    if not transcript_path or not isinstance(agent_id, str) or not agent_id:
+    def _subagents_dir(transcript_path: str) -> str:  # noqa: D103
         return ""
-    raw = agent_id[len("agent-"):] if agent_id.startswith("agent-") else agent_id
-    if not raw or "/" in raw or "\\" in raw or raw in (".", ".."):
+
+    def _own_subagent_transcript(transcript_path: str, agent_id) -> str:  # noqa: D103
         return ""
-    path = os.path.join(_subagents_dir(transcript_path), f"agent-{raw}.jsonl")
-    return path if os.path.isfile(path) else ""
 
 
 def _read_json_file(path: str):

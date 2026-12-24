@@ -74,6 +74,8 @@ The rest are prose because no condition in the transcript can decide them.
 - Routine pushed scripts (Canvas upload and replace, CI_RUNNER and variable scripts) are allow-listed in the user-level settings on the Mac and cf463-02, so the classifier does not demand typed phrases.
   Merge commands are never allow-listed.
   Ezra, 2026-10-25: "stop making me give so many manual orders".
+- When a Remote Control step writes to an outside system or a secret store and is not allow-listed, ask Ezra once, in the thread that starts the session, for a message that names the action.
+  A choice relayed from another thread did not satisfy the session's classifier, and his own message naming the action did (2026-11-11, [ai-config#5434](https://github.com/Morrison-Lab/ai-config/issues/5434)).
 
 ## Built output
 

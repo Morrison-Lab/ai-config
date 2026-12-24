@@ -1558,13 +1558,6 @@
           },
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" block-project-memory-write.py'",
-            "timeout": 10,
-            "script": "block-project-memory-write.py",
-            "why": "Ezra, 2026-11-03: 'cai: always save memories as tracked files in repos'. The rule existed (memories/project-memory-store.md, 2026-10-16) but the Stop hook no-memory-only-learning.py only reacted after the write and accepted 'memory only: <reason>', so a session wrote the memory and explained it away. BLOCKS a Write, Edit or MultiEdit inside the project memory store (a path containing /memory/team/), except the MEMORY.md index, and names the repo homes to use instead. Fails open on any parse trouble."
-          },
-          {
-            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" no-truncated-bar-axis.py'",
             "timeout": 10,
             "script": "no-truncated-bar-axis.py",
@@ -1583,6 +1576,18 @@
             "timeout": 60,
             "script": "no-delete-flagged-term.py",
             "why": "Ezra, 2026-11-20: \"never remove technical terms that get flagged as unlinked; always link to them to a definition instead, writing one if necessary\" (ai-config#6009). A session dropped 'finite' from an lds exercise (lds#3017) to quiet check-term-links, which then passed. DENIES a Write/Edit/MultiEdit of a .qmd or .md file, in a repository whose workflows call gha's check-term-links, that rewords lines (difflib ratio 0.5 or more) where the check flags a term as unlinked or undefined and leaves the file with fewer uses of that term. Pure deletions, wholesale rewrites and a term moved within the file pass. ALLOW_DELETE_FLAGGED_TERM=1 clears it. Fails open when there is no caller, no gha checkout, or the check errors."
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/run-hook.sh 'python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/../../hooks/_live.py\" block-project-memory-write.py'",
+            "timeout": 10,
+            "script": "block-project-memory-write.py",
+            "why": "Ezra, 2026-11-03: 'cai: always save memories as tracked files in repos'. The rule existed (memories/project-memory-store.md, 2026-10-16) but the Stop hook no-memory-only-learning.py only reacted after the write and accepted 'memory only: <reason>', so a session wrote the memory and explained it away. BLOCKS a Write, Edit or MultiEdit inside the project memory store (a path containing /memory/team/), except the MEMORY.md index, and names the repo homes to use instead. Also a Bash command that writes there by a redirect, tee, sed -i, a cp/mv/install/rsync destination or a script given a store path (#5485); inline code is not read. Fails open on any parse trouble."
           }
         ]
       },
